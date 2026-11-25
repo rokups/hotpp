@@ -17,6 +17,10 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#ifndef _WIN32
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 #include <vector>
 
 namespace
@@ -293,6 +297,38 @@ TEST_F(ObjectCacheStore, ConcurrentStoresOfOneKeyStillHit)
         ASSERT_TRUE(cache.lookup(key).has_value()) << "round " << round;
     }
 }
+
+#ifndef _WIN32
+// Many processes store one key at the same time: the manifest follows the last object file.
+TEST_F(ObjectCacheStore, ConcurrentStoresFromProcessesStillHit)
+{
+    const int n = 6;
+    for (int round = 0; round < 20; ++round)
+    {
+        std::vector<pid_t> pids;
+        for (int i = 0; i < n; ++i)
+        {
+            const fs::path tmp = root.path / ("unit.o.proc" + std::to_string(i));
+            write_text(tmp, std::string("OBJECT-BYTES-") + std::string(static_cast<size_t>(i + round % 7), 'x'));
+            const pid_t pid = fork();
+            if (pid == 0)
+            {
+                std::string error;
+                ObjectCache own(root.path / "cache", 1000000);
+                _exit(own.store(key, tmp, depfile(), work_dir, started, error) ? 0 : 1);
+            }
+            pids.push_back(pid);
+        }
+        for (pid_t pid : pids)
+        {
+            int status = 0;
+            waitpid(pid, &status, 0);
+            EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0) << "round " << round;
+        }
+        ASSERT_TRUE(cache.lookup(key).has_value()) << "round " << round;
+    }
+}
+#endif
 
 TEST_F(ObjectCacheStore, LookupOfUnknownKeyMisses)
 {

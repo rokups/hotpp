@@ -747,7 +747,7 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
 
         // Two stores of the same key in one process must not interleave: the manifest of the first
         // would hold the stamp of an object file that the second replaced, and the lookup would miss.
-        // shortcut: this does not cover two processes, and the lookup then misses once more.
+        // Two processes are covered by the stamp check below, not by this mutex.
         static std::mutex store_mutex;
         std::lock_guard<std::mutex> store_lock(store_mutex);
 
@@ -778,29 +778,38 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
             fs::remove(obj_tmp, ec4);
         }
 
-        // The stamp of the object file: a later store of the same key (another process) replaces
-        // the object file. Then this manifest does not match it.
-        int64_t obj_mtime = 0, obj_size = 0;
-        if (!file_stamp(object, obj_mtime, obj_size))
+        // The manifest holds the stamp of the object file. Another process may store the same key and
+        // replace the object file at any time. So the manifest is written, then the object file is
+        // stamped again. A changed stamp means a rewrite. The last writer of the object file wins and
+        // the manifest follows it. A reader that sees a mismatch only misses (the lookup checks the stamp).
+        for (int attempt = 0;; ++attempt)
         {
-            error = "cannot stat " + object.string();
-            return false;
+            int64_t obj_mtime = 0, obj_size = 0;
+            if (!file_stamp(object, obj_mtime, obj_size))
+            {
+                error = "cannot stat " + object.string();
+                return false;
+            }
+            std::string json = "{\"version\":" + std::to_string(manifest_version) + ",\"key\":";
+            append_json_string(json, key.hex());
+            json += ",\"object\":" + stamp_json(obj_mtime, obj_size);
+            json += ",\"headers\":[";
+            for (size_t i = 0; i < stamps.size(); ++i)
+            {
+                if (i)
+                    json += ',';
+                json += "{\"path\":";
+                append_json_string(json, stamps[i].path);
+                json += ",\"mtime\":" + std::to_string(stamps[i].mtime_ns);
+                json += ",\"size\":" + std::to_string(stamps[i].size) + "}";
+            }
+            json += "]}\n";
+            if (!write_file_atomic(entry_file(key, ".json"), json, error))
+                return false;
+            int64_t m2 = 0, s2 = 0;
+            if ((file_stamp(object, m2, s2) && m2 == obj_mtime && s2 == obj_size) || attempt >= 3)
+                return true;
         }
-        std::string json = "{\"version\":" + std::to_string(manifest_version) + ",\"key\":";
-        append_json_string(json, key.hex());
-        json += ",\"object\":" + stamp_json(obj_mtime, obj_size);
-        json += ",\"headers\":[";
-        for (size_t i = 0; i < stamps.size(); ++i)
-        {
-            if (i)
-                json += ',';
-            json += "{\"path\":";
-            append_json_string(json, stamps[i].path);
-            json += ",\"mtime\":" + std::to_string(stamps[i].mtime_ns);
-            json += ",\"size\":" + std::to_string(stamps[i].size) + "}";
-        }
-        json += "]}\n";
-        return write_file_atomic(entry_file(key, ".json"), json, error);
     }
     catch (const std::exception& e)
     {
