@@ -210,6 +210,25 @@ TEST(MigrationPlan, ConvertHookIsChosenOnlyForTheMatchingOldType)
     EXPECT_EQ(p.warnings.size(), 1u);
 }
 
+TEST(MigrationPlan, ConvertHookRunsForNativeContainerOfChangedStruct)
+{
+    hot::FieldInfo of[] = {mk<int>("items", nullptr, 0, nullptr)};
+    hot::FieldInfo nf[] = {mk<int>("items", nullptr, 0, nullptr)};
+    of[0].type_key = "std::vector<S#1>";
+    nf[0].type_key = "std::vector<S#2>";
+    hot::StateLayout o{"S", 4, 4, 1, of};
+    hot::StateLayout n{"S", 4, 4, 1, nf};
+    hot::MigrationPlan p = hot::build_plan(o, n);
+    EXPECT_EQ(p.steps[0].action, hot::FieldAction::Init);
+    EXPECT_EQ(p.warnings.size(), 1u);
+
+    nf[0].convert = [](void*, const void*) {};
+    nf[0].convert_from = of[0].type_key;
+    p = hot::build_plan(o, n);
+    EXPECT_EQ(p.steps[0].action, hot::FieldAction::Convert);
+    EXPECT_TRUE(p.warnings.empty());
+}
+
 TEST(MigrationPlan, RenameWithoutAliasWarnsAndAliasDoesNot)
 {
     hot::FieldInfo of[] = {mk<float>("hp", nullptr, 0, nullptr)};

@@ -167,6 +167,12 @@ MigrationPlan build_plan(const StateLayout& o, const StateLayout& n)
         }
         // The type changed (design 4.7): the convert hook, else the default value.
         plan.changed.push_back(j);
+        // A convert hook handles the change, also for a native container.
+        if (nf.convert && nf.convert_from && std::strcmp(nf.convert_from, of.type_key) == 0)
+        {
+            plan.steps[i] = {FieldAction::Convert, j};
+            return;
+        }
         // A native container of a struct with a changed layout (design 5.3). The
         // runtime cannot migrate the elements of a native container, so the container resets.
         const char* nh = std::strchr(nf.type_key, '#');
@@ -180,16 +186,9 @@ MigrationPlan build_plan(const StateLayout& o, const StateLayout& n)
                                     "container resets to the default value");
             return;
         }
-        if (nf.convert && nf.convert_from && std::strcmp(nf.convert_from, of.type_key) == 0)
-        {
-            plan.steps[i] = {FieldAction::Convert, j};
-        }
-        else
-        {
-            plan.warnings.push_back(readable_layout(n.name) + ": field " + nf.name + " changed its type ("
-                + readable_type(of.type_key) + " -> " + readable_type(nf.type_key)
-                + "); no matching convert hook, the default value is used");
-        }
+        plan.warnings.push_back(readable_layout(n.name) + ": field " + nf.name + " changed its type ("
+            + readable_type(of.type_key) + " -> " + readable_type(nf.type_key)
+            + "); no matching convert hook, the default value is used");
     };
 
     // Pass 1: same name.
