@@ -167,6 +167,18 @@ inline void end_host_suspend(HostSuspend& record) noexcept
     if (task_waiters().load() > 0)
         task_cv().notify_all();
 }
+// A host await_suspend can block for a long time. It runs host code, so the work leaves the work
+// count for the call, and an unload of other generations can go on. The pin keeps the code of the
+// frame generation: the work returns into it. The pin comes before the leave and goes after the
+// enter. Thus the loader reads the pins, then the work count, then the pins again.
+struct HostAwaitGuard
+{
+    GenerationPin pin; // destroyed after the body of the destructor
+    HOT_HIDDEN explicit HostAwaitGuard(uint32_t gen) : pin(gen) { leave_suspend_work(); }
+    HOT_HIDDEN ~HostAwaitGuard() { enter_suspend_work(); }
+    HostAwaitGuard(const HostAwaitGuard&) = delete;
+    HostAwaitGuard& operator=(const HostAwaitGuard&) = delete;
+};
 inline std::coroutine_handle<> complete(TaskPromiseBase& p) noexcept;
 inline std::coroutine_handle<> detach_frame(TaskPromiseBase& p, bool own_run) noexcept;
 inline std::coroutine_handle<> retire_frame(TaskPromiseBase& p, std::coroutine_handle<> h, bool own_run) noexcept;
@@ -398,6 +410,7 @@ struct TaskPromiseBase
             std::coroutine_handle<> next;
             try
             {
+                const HostAwaitGuard guard(s->pin.gen); // read "s" before the frame is published
                 // The host awaitable can publish the frame: after it, do not touch "w".
                 using R = decltype(w.inner.await_suspend(h));
                 if constexpr (std::is_void_v<R>)

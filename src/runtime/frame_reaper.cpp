@@ -106,6 +106,16 @@ uint32_t suspend_work_count() noexcept
     return g_works.load();
 }
 
+void leave_suspend_work() noexcept
+{
+    g_works.fetch_sub(1);
+}
+
+void enter_suspend_work() noexcept
+{
+    g_works.fetch_add(1);
+}
+
 HOT_EXPORT std::coroutine_handle<> after_suspend(SuspendWork work, void* ctx, std::coroutine_handle<> frame) noexcept
 {
     thread_local Pool pool;

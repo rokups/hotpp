@@ -283,20 +283,27 @@ bool Loader::reset(std::string& error)
             return false;
         }
     }
-    for (const Gen& g : gens_)
+    const auto pinned = [&]
     {
-        if (g.state != GenState::Unloaded && pin_count(g.generation) != 0)
-        {
-            error = "generation " + std::to_string(g.generation) + " is pinned (a closure or a task is alive)";
-            return false;
-        }
-    }
-    // After the pins, as in frame_boundary: a suspend work can run module code with no pin.
+        for (const Gen& g : gens_)
+            if (g.state != GenState::Unloaded && pin_count(g.generation) != 0)
+            {
+                error = "generation " + std::to_string(g.generation) + " is pinned (a closure or a task is alive)";
+                return true;
+            }
+        return false;
+    };
+    // The order is as in frame_boundary: pins, work count, pins. A suspend work can run module
+    // code with no pin. A host await_suspend pins first, then leaves the work count.
+    if (pinned())
+        return false;
     if (detail::suspend_work_count() != 0)
     {
         error = "a suspend work runs (the code after a coroutine suspension)";
         return false;
     }
+    if (pinned())
+        return false;
     // The code of the field destroyers is still loaded here: "gens_" goes later.
     for (auto& [unit, mb] : mod_blocks_)
     {
@@ -948,6 +955,9 @@ unsigned Loader::frame_boundary()
         // code of any generation). The generations stay Retired, so the next boundary tries again.
         if (detail::suspend_work_count() != 0)
             break;
+        // A work that blocks in a host await_suspend pins its generation, then leaves the count.
+        if (pin_count(g.generation) != 0)
+            continue;
         if (!have_live)
         {
             // A field value can point to the code of any generation that ran (design 4.9).

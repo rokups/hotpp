@@ -704,8 +704,9 @@ TEST(AsyncHostPin, ParameterDestructorRunsUnderThePin)
     EXPECT_EQ(hot::pin_count(77), 0u);
 }
 
-// HOT-99: a host await_suspend runs in module code after the frame is published. The work count
-// is 1 then, and the loader does not unload a generation.
+// HOT-99, HOT-109: a host await_suspend runs after the frame is published. The work leaves the work
+// count for the call and pins only the generation of its frame. A host frame has generation 0, so
+// a blocked call does not delay the unload of generation 1.
 struct BlockingAwait
 {
     std::latch* in_wait;
@@ -725,7 +726,7 @@ hot::Task<void> blocking_task(std::latch* in_wait, std::latch* go)
     co_await BlockingAwait{in_wait, go};
 }
 
-TEST_P(AsyncHost, SuspendWorkCountBlocksAnUnloadUntilTheWorkEnds)
+TEST_P(AsyncHost, BlockedHostAwaitDoesNotDelayAnUnload)
 {
     Host h;
     ASSERT_NO_FATAL_FAILURE(start(h, "async_sched_v1.hot", "SchedRunner"));
@@ -742,22 +743,16 @@ TEST_P(AsyncHost, SuspendWorkCountBlocksAnUnloadUntilTheWorkEnds)
     hot::Task<void> t = blocking_task(&in_wait, &go);
     std::thread worker([&] { t.resume(); });
     in_wait.wait();
-    EXPECT_EQ(hot::detail::suspend_work_count(), 1u);
+    EXPECT_EQ(hot::detail::suspend_work_count(), 0u);
     h.loader.frame_boundary();
-    hot::LoaderStats st = h.loader.stats();
+    const hot::LoaderStats st = h.loader.stats();
     ASSERT_NE(find_gen(st, 1), nullptr);
     if (!aot()) // AOT code does not unload
-        EXPECT_EQ(find_gen(st, 1)->state, hot::GenState::Retired);
+        EXPECT_EQ(find_gen(st, 1)->state, hot::GenState::Unloaded);
     go.count_down();
     worker.join();
     EXPECT_EQ(hot::detail::suspend_work_count(), 0u);
     EXPECT_TRUE(t.done());
-    h.loader.frame_boundary();
-    if (aot())
-        return;
-    st = h.loader.stats();
-    ASSERT_NE(find_gen(st, 1), nullptr);
-    EXPECT_EQ(find_gen(st, 1)->state, hot::GenState::Unloaded);
 }
 
 // The Aot mode overrides an AOT unit and reads the fields of an AOT object. That needs the slots and

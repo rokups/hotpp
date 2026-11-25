@@ -95,6 +95,9 @@ HOT_NODEBUG HOT_EXPORT void leave_script();
 // The number of suspend works (the code after a coroutine suspension) that run now on a trampoline.
 // They run module code after the frame is published, so the pin count can be 0 while they run.
 HOT_EXPORT uint32_t suspend_work_count() noexcept;
+// A work that calls a host await_suspend leaves the count for the call and enters it again after.
+HOT_EXPORT void leave_suspend_work() noexcept;
+HOT_EXPORT void enter_suspend_work() noexcept;
 } // namespace detail
 
 // True when the process uses the EntryCounters mode.
