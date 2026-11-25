@@ -555,12 +555,12 @@ TEST(ReferenceTranslation, ARefCallIsValidWhileNoFieldChangesItsShape)
 // HOT-121: a call of a method that changes the owner ends a "ref" local. A member chain callee counts.
 TEST(ReferenceTranslation, NonConstOwnerCallAndMemberChainEndARef)
 {
-    const char* const prelude = "using <vector>;\nstruct Box {\n    std.vector<int> items;\n}\nclass A {\n"
+    const char* const prelude = "using <vector>;\nstruct Box {\n    std.vector<int> items;\n    ref int Item(int i) { return this.items[i]; }\n    void Grow() { this.items.push_back(1); }\n}\nclass A {\n"
                                 "    std.vector<int> xs;\n    Box box;\n"
                                 "    ref int Item(int i) { return this.xs[i]; }\n"
                                 "    void Grow() { this.xs.push_back(1); }\n    int Count() { return this.n; }\n";
     for (const char* body : {"ref r = this.Item(0); Grow(); r = 9;", "ref r = this.Item(0); this.Grow(); r = 9;",
-             "Box c; ref r = c.Item(0); c.items.push_back(1); r = 9;"})
+             "Box c; ref r = c.Item(0); c.items.push_back(1); r = 9;", "Box c; ref r = c.Item(0); c.Grow(); r = 9;"})
     {
         const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
         EXPECT_FALSE(r.ok) << body;

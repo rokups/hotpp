@@ -19,6 +19,8 @@ This list shows what version 1 does not support.
 - The static check of a `ref` call result (rule R5 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
   - It sees these changes: a call of a method name from the shape list (also on a callee with 3 or more name parts, such as `p.items.push_back(x)`, which counts for its root `p`), an assignment, a bare name passed to a `ref` or `out` parameter, and a call of an own method that changes the object (`Grow();` or `this.Grow();`). The error tells you to take the `ref` again after the call.
   - A method of the class changes the object by the rules of the const inference. A native or inherited method is not known and does not end the `ref`.
+  - The set of writing methods means "changes the object". It does not see which field. A call of `Bump()` with `this.n++` ends a `ref` to an element of another field.
+  - The same rule covers `c.Grow()` on a local `c` of a script class or struct of the unit.
   - A `ref` into a field of another object with 3 or more name parts, such as `ref r = a.b.c`, uses the root `a` only.
   - A field of a type that is not a builtin scalar (a struct, an enum, a native type) counts as able to change shape after a `ref` call. This can give a false error.
   - After a call of a `ref` method, a shape change of any reshapeable field ends the `ref`, even a field that the method does not touch. This is a false error.

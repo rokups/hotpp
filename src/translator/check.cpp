@@ -585,7 +585,6 @@ struct Checker
     std::map<std::string, std::string> field_types = {}; // the declared type of each field
     std::set<const Expr*> callee_names = {}; // names in the callee place of a call
     std::set<const Expr*> arg_names = {}; // the arguments of a call: a method group is valid there
-    std::optional<std::set<std::string>> writing = std::nullopt; // the own methods that change the object
     std::map<std::string, RefInfo> refs = {}; // the "ref" locals that are live in the body in progress
     std::vector<std::map<std::string, RefInfo>> refs_stack = {}; // "refs" at the start of each open block
     std::set<std::string> ref_params = {}; // the "ref" and "out" parameters of the body in progress
@@ -1698,14 +1697,18 @@ struct Checker
 
     // True when an own plain method with this name can change the object (the const inference rules).
     // A name that is not an own plain method (a native or inherited method) is not known: false.
-    bool own_method_writes(const std::string& name)
+    bool own_method_writes(const std::string& name) { return class_method_writes(cd, name); }
+
+    // The names of the methods of the class "k" that change the object. A later class of the unit
+    // is lowered after its own check, so "ClassDef::writers" keeps the result of the raw body.
+    const std::set<std::string>& writers_of(const ClassDef& k)
     {
-        if (!writing)
+        if (!k.writers)
         {
             ConstContext cc;
-            cc.script_fn = [this](const std::string& n) -> const Method*
+            cc.script_fn = [&k](const std::string& n) -> const Method*
             {
-                for (const Method& m : cd.methods)
+                for (const Method& m : k.methods)
                     if (m.name == n)
                         return &m;
                 return nullptr;
@@ -1716,13 +1719,34 @@ struct Checker
                 const size_t e = t.find_last_not_of(" \t");
                 return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
             };
-            writing = self_writing_methods(cd, cc);
+            k.writers = self_writing_methods(k, cc);
         }
+        return *k.writers;
+    }
+
+    bool class_method_writes(const ClassDef& k, const std::string& name)
+    {
         // A method with a "ref" return counts as a writer in the rules, but a call of it keeps a ref.
-        for (const Method& m : cd.methods)
+        for (const Method& m : k.methods)
             if (m.name == name && is_ref_ret(m))
                 return false;
-        return writing->count(name) > 0;
+        return writers_of(k).count(name) > 0;
+    }
+
+    // True when "o.M()" calls a method that changes the object, and "o" is a local of a script class
+    // or struct of the unit.
+    bool local_method_writes(const std::string& o, const std::string& method)
+    {
+        auto t = local_types.find(o);
+        if (!classes || t == local_types.end())
+            return false;
+        std::string type = trim(t->second);
+        if (!type.empty() && type[0] == '$')
+            type.erase(0, 1);
+        for (const ClassDef& k : *classes)
+            if (k.name == type)
+                return class_method_writes(k, method);
+        return false;
     }
 
     // R2: a call of a method that changes the object ends each "ref" that points into the object.
@@ -1809,6 +1833,8 @@ struct Checker
                 }
             }
             if (!r.empty() && is_mutating_method(method))
+                report_shape_change(c->pos, r, "'" + root_text(r) + "." + method + "()'");
+            else if (!r.empty() && !is_cpp && local_method_writes(r, method))
                 report_shape_change(c->pos, r, "'" + root_text(r) + "." + method + "()'");
         }
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
@@ -2174,6 +2200,9 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
 {
     Checker c{cd, types, map, diag, strict_borrowed, is_cpp, std_below_20, {}, false, {}, {}, {}, {}, {}, {}};
     c.classes = classes;
+    if (classes && !is_cpp)
+        for (const ClassDef& k : *classes) // before the first class is lowered
+            c.writers_of(k);
     c.run();
 }
 

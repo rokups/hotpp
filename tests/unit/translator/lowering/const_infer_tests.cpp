@@ -286,6 +286,30 @@ TEST(ConstInfer, WrittenLocalThatNoLambdaCapturesIsNoCell)
     EXPECT_FALSE(has(r.cpp, "make_cell")) << r.cpp;
 }
 
+// HOT-118: these locals stay snapshots, also when a lambda captures them and the function writes them.
+TEST(ConstInfer, LoopCatchBindingAndForInitLocalsStaySnapshots)
+{
+    const std::string head = "using <vector>;\nusing <utility>;\nusing <stdexcept>;\nclass A {\n    int n = 0;\n"
+                             "    std.pair<int, int> Mk() { return std.make_pair(1, 2); }\n";
+    for (const char* body : {"void Run() { std.vector<int> v; foreach (int e in v) { var f = () => e; e = 2; n = f(); } }",
+             "void Run() { try { n = 1; } catch (std.runtime_error e) { var f = () => e.what(); n = 1; f(); } }",
+             "void Run() { var (a, b) = Mk(); var f = () => a; a = 5; n = f() + b; }",
+             "void Run() { for (int i = 0; i < 2; i = i + 1) { var f = () => i; n = f(); } }"})
+    {
+        const hotc::TranslateResult r = translate_text(head + "    " + body + "\n}\n");
+        ASSERT_TRUE(r.ok) << body << r.diagnostics;
+        EXPECT_FALSE(has(r.cpp, "make_cell")) << body << r.cpp;
+    }
+}
+
+TEST(ConstInfer, LocalOfALambdaThatANestedLambdaCapturesAndTheLambdaWritesIsACell)
+{
+    const hotc::TranslateResult r = run(
+        "    void Run() { var f = () => { int k = 0; var g = () => k; k = 5; return g(); }; n = f(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "auto __cell_k = hot::make_cell<int32_t>(0);")) << r.cpp;
+}
+
 TEST(ConstInfer, ForInitLocalThatALambdaWritesIsAnError)
 {
     const hotc::TranslateResult r
