@@ -22,7 +22,30 @@
 namespace hotc
 {
 
-std::string rewrite_number(const std::string& n, std::string* error)
+namespace
+{
+
+// The value of a decimal integer literal text (with "_" separators). False when it is not a decimal or too large.
+bool decimal_value(const std::string& core, unsigned __int128& v)
+{
+    v = 0;
+    for (char ch : core)
+    {
+        if (ch == '_')
+            continue;
+        if (!std::isdigit(static_cast<unsigned char>(ch)))
+            return false;
+        v = v * 10 + static_cast<unsigned>(ch - '0');
+        if (v > (static_cast<unsigned __int128>(1) << 100))
+            return false;
+    }
+    return true;
+}
+
+} // namespace
+
+std::string rewrite_number(
+    const std::string& n, std::string* error, const std::string& target, bool negative, bool direct)
 {
     if (n.size() > 1 && n[0] == '0' && (n[1] == 'x' || n[1] == 'X' || n[1] == 'b' || n[1] == 'B'))
         return n;
@@ -51,10 +74,21 @@ std::string rewrite_number(const std::string& n, std::string* error)
     const std::string suffix = n.substr(i);
     const bool is_f = suffix == "f" || suffix == "F";
     const bool is_d = suffix == "d" || suffix == "D";
+    const bool int_target = target.compare(0, 3, "int") == 0 || target.compare(0, 4, "uint") == 0;
     if (fp)
     {
         if (suffix.empty())
+        {
+            if (target == "double")
+                return n;
+            if (int_target && direct)
+            {
+                if (error)
+                    *error = "'" + n + "' has a fraction: it does not fit the type " + target;
+                return n;
+            }
             return n + "f";
+        }
         if (is_f)
             return n;
         if (is_d)
@@ -62,8 +96,39 @@ std::string rewrite_number(const std::string& n, std::string* error)
     }
     else
     {
+        if (suffix.empty() && int_target)
+        {
+            unsigned __int128 v = 0;
+            if (!decimal_value(core, v))
+                return n;
+            const bool is_unsigned = target[0] == 'u';
+            const unsigned bits = static_cast<unsigned>(std::atoi(target.c_str() + (is_unsigned ? 4 : 3)));
+            if (direct)
+            {
+                if (is_unsigned && negative && v != 0)
+                {
+                    if (error)
+                        *error = "'-" + n + "' is negative: it does not fit the unsigned type " + target;
+                    return n;
+                }
+                const unsigned __int128 max =
+                    (static_cast<unsigned __int128>(1) << (is_unsigned ? bits : bits - 1)) - (is_unsigned || negative ? 0 : 1);
+                if (v > max)
+                {
+                    if (error)
+                        *error = "'" + n + "' is out of range for the type " + target;
+                    return n;
+                }
+            }
+            // A 64-bit context gives the literal its size: "1 << 40" is a 64-bit shift.
+            return bits == 64 ? target + "{" + core + "}" : n;
+        }
         if (suffix.empty())
             return n;
+        if ((suffix == "u" || suffix == "U") && int_target)
+        { // the suffix "u" gives an unsigned type with the size of the context
+            return std::atoi(target.c_str() + (target[0] == 'u' ? 4 : 3)) == 64 ? "uint64_t{" + core + "}" : n;
+        }
         if (is_f)
             return core + ".0f";
         if (is_d)
@@ -916,6 +981,72 @@ struct Lowerer
         Float,
         Other // another known type, for example a class with its own operator
     };
+
+    // The C++ name of the numeric type "t" (int8_t .. uint64_t, float, double). Empty: not a plain number type.
+    std::string number_target(std::string t) const
+    {
+        if (t.compare(0, 6, "const ") == 0)
+            t.erase(0, 6);
+        while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+            t.pop_back();
+        if (const char* cpp = builtin_cpp_name(t))
+            t = cpp;
+        static const std::set<std::string> ok = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t",
+            "uint32_t", "uint64_t", "float", "double"};
+        return ok.count(t) ? t : std::string();
+    }
+
+    // True when "e" has only literals, signs, parentheses and arithmetic operators.
+    static bool constant_tree(const Expr& e)
+    {
+        if (std::holds_alternative<NumberExpr>(e.v))
+            return true;
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && constant_tree(*p->inner);
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return !u->postfix && (u->op == "-" || u->op == "+") && u->operand && constant_tree(*u->operand);
+        if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+            return b->lhs && b->rhs && constant_tree(*b->lhs) && constant_tree(*b->rhs)
+                && (b->op == "+" || b->op == "-" || b->op == "*" || b->op == "/" || b->op == "%" || b->op == "<<"
+                    || b->op == ">>" || b->op == "&" || b->op == "|" || b->op == "^");
+        return false;
+    }
+
+    // The literals of "e" take the numeric type "type" of the context (call it before the lowering).
+    // "direct": the type is the declared type of the whole value, so a literal that does not fit is an error.
+    void lit_target(Expr& e, const std::string& type, bool direct = true, bool negative = false)
+    {
+        const std::string t = number_target(type);
+        if (t.empty())
+            return;
+        if (auto* n = std::get_if<NumberExpr>(&e.v))
+        {
+            n->target = t;
+            n->negative = negative;
+            n->direct = direct;
+        }
+        else if (auto* p = std::get_if<ParenExpr>(&e.v); p && p->inner)
+            lit_target(*p->inner, type, direct, negative);
+        else if (auto* u = std::get_if<UnaryExpr>(&e.v); u && !u->postfix && u->operand && (u->op == "-" || u->op == "+"))
+            lit_target(*u->operand, type, direct, negative != (u->op == "-"));
+        else if (auto* b = std::get_if<BinaryExpr>(&e.v); b && b->lhs && b->rhs && constant_tree(e))
+        { // "int64 y = 1 << 40;": the size of the context reaches all literals, not the shift count
+            lit_target(*b->lhs, type, false);
+            if (b->op != "<<" && b->op != ">>")
+                lit_target(*b->rhs, type, false);
+        }
+    }
+
+    // A literal next to an operand of a known numeric type takes that type ("x * 0.1" with a double "x").
+    void lit_neighbor(Expr* lit, const Expr* other)
+    {
+        if (!lit || !other || !constant_tree(*lit) || constant_tree(*other))
+            return;
+        const std::string t = operand_type(*other);
+        if (t.empty() || type_kind(t) == NumKind::Other)
+            return;
+        lit_target(*lit, t, false);
+    }
 
     // The kind of a type text.
     NumKind type_kind(std::string t) const
@@ -2006,6 +2137,8 @@ struct Lowerer
     // Where a handle type is expected, a bare "this" becomes a handle (design 7.10.1).
     void coerce(ExprP& e, const std::string& type)
     {
+        if (e)
+            lit_target(*e, type);
         if (e && is_optional(type) && std::holds_alternative<NullExpr>(e->v))
         { // "null" for a "T?" is the empty optional
             e = raw(cx.types ? cx.types->nullopt_text() : "std::nullopt", pos_of(*e));
@@ -3918,7 +4051,7 @@ struct Lowerer
         else if (auto* num = std::get_if<NumberExpr>(&x.v))
         {
             std::string bad;
-            num->text = rewrite_number(num->text, &bad);
+            num->text = rewrite_number(num->text, &bad, num->target, num->negative, num->direct);
             if (!bad.empty())
                 error(num->pos, bad);
         }
@@ -4197,6 +4330,11 @@ struct Lowerer
             // "w = e" writes the weak handle "w": the target is not locked. "w = null" resets it.
             if (b->op == "=" && b->lhs)
                 member_chain(b->lhs);
+            if (b->lhs && b->rhs && b->op != "<<" && b->op != ">>" && b->op != "<<=" && b->op != ">>=" && b->op != "=")
+            { // a literal takes the type of the other operand
+                lit_neighbor(b->lhs.get(), b->rhs.get());
+                lit_neighbor(b->rhs.get(), b->lhs.get());
+            }
             const bool div_op = (b->op == "/" || b->op == "%" || b->op == "/=" || b->op == "%=") && b->lhs && b->rhs;
             const bool shift_op = (b->op == "<<" || b->op == ">>" || b->op == "<<=" || b->op == ">>=") && b->lhs && b->rhs;
             if (div_op || shift_op)
@@ -4264,6 +4402,8 @@ struct Lowerer
         }
         else if (auto* t = std::get_if<TernaryExpr>(&x.v))
         {
+            lit_neighbor(t->a.get(), t->b.get());
+            lit_neighbor(t->b.get(), t->a.get());
             expr(t->cond);
             expr(t->a);
             expr(t->b);

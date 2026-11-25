@@ -248,6 +248,10 @@ struct NumberExpr
 {
     std::string text;
     uint32_t pos = 0;
+    // The lowering: the C++ numeric type of the context (int8_t .. uint64_t, float, double). Empty: none.
+    std::string target{};
+    bool negative = false; // a minus sign is in front of the literal
+    bool direct = false;   // the context is the declared type of the literal itself: a literal that does not fit is an error
 };
 struct StringExpr
 { // the text keeps the quotes
