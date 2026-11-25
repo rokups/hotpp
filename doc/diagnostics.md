@@ -83,14 +83,14 @@ These forms narrow a name:
 - `while (p != null)`.
 - `p != null && p.m`, `p == null || p.m`, `p != null ? p.m : d` and `!`.
 - `p is $T q`, `p?.m` and `p ?? d`.
-- `p!` makes the result not null. After `p!;` the local name or parameter `p` is not null. A field never narrows. `$C v = f()!;` makes `v` not null. A cast keeps the null state of its operand, so `($C)h.m()` with a possibly null `h` is an error: write `($C)h!.m()`. A downcast result can be null.
+- `p!` makes the result not null. After `p!;` the local name or parameter `p` is not null. `p!;` does not narrow a field. `$C v = f()!;` makes `v` not null. A cast keeps the null state of its operand, so `($C)h.m()` with a possibly null `h` is an error: write `($C)h!.m()`. A downcast result can be null.
 - Warning: `a cast to the same type has no effect`. It is permanent. It shows for `(T*)p` where `p` is `T*`, and for `($C)h` where `h` is `$C`.
 - The result of `p?.m` can be null: a handle member stays nullable, a value member gives `T?`.
 
 Other rules:
 
 - An assignment clears the narrowing. An assignment of a value that is not null sets it.
-- A field never narrows. Copy the field to a local.
+- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, so the run-time null check stays at each access. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
 - A lambda body starts with no narrowing. A lambda that assigns a captured name removes its narrowing.
 - A loop keeps the narrowing from the entry. It drops the narrowing of each name that the loop assigns.
 - The narrowing from a `try` body does not hold in `catch`.

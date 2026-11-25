@@ -373,13 +373,37 @@ TEST(NullCheck, AssignmentClearsTheNarrowing)
 }
 
 // ---- fields
-TEST(NullCheck, FieldNeverNarrows)
+TEST(NullCheck, FieldNarrowsAfterANullTestUntilAWrite)
 {
     EXPECT_EQ(warns("this.f.hp = 1;"), 1);
     EXPECT_EQ(warns("f.hp = 1;"), 1);
-    EXPECT_EQ(warns("if (f != null) { f.hp = 1; }"), 1);
-    EXPECT_EQ(warns("if (this.f == null) return; this.f.hp = 1;"), 1);
+    EXPECT_EQ(warns("if (f != null) { f.hp = 1; }"), 0);
+    EXPECT_EQ(warns("if (this.f != null) { this.f.hp = 1; f.hp = 2; }"), 0);
+    EXPECT_EQ(warns("if (this.f == null) return; this.f.hp = 1;"), 0);
+    EXPECT_EQ(warns("if (f == null) return; f.hp = 1; f = p; f.hp = 2;"), 1);
+    EXPECT_EQ(warns("if (f == null) return; f.hp = 1; this.f = null; f.hp = 2;"), 1);
+    EXPECT_EQ(warns("if (f == null) return; f = new $Node(); f.hp = 2;"), 0);
+    EXPECT_EQ(warns("if (f != null) { } f.hp = 1;"), 1);
     EXPECT_EQ(warns("var l = f; if (l != null) { l.hp = 1; }"), 0);
+}
+
+TEST(NullCheck, FieldNarrowingSurvivesACall)
+{
+    // A call does not end the narrowing: the run-time check stays at the access.
+    EXPECT_EQ(warns("if (f == null) return; Reset(); f.hp = 1;", "    void Reset() { f = null; }\n"), 0);
+}
+
+TEST(NullCheck, FieldDoesNotNarrowInALambdaFromATestOutside)
+{
+    EXPECT_EQ(warns("if (f != null) { var g = () => { f.hp = 1; }; g(); }"), 1);
+    EXPECT_EQ(warns("var g = () => { if (f != null) { f.hp = 1; } }; g();"), 0);
+}
+
+TEST(NullCheck, WeakFieldAndFieldOfAnotherObjectDoNotNarrow)
+{
+    // A weak field has no null finding at all: it has no narrowing id.
+    EXPECT_EQ(warns("w.hp = 1;", "    [weak] $Node w;\n"), 0);
+    EXPECT_EQ(warns("if (p == null) return; if (p.next != null) { p.next.hp = 1; }"), 1);
 }
 
 TEST(NullCheck, FieldMessageAsksForALocal)
@@ -603,7 +627,7 @@ TEST(NullCheck, AssertionDoesNotChangeTheConditions)
 
 TEST(NullCheck, AssertionDoesNotNarrowAField)
 {
-    // A field is not a narrowable place: "f!" leaves the finding of the later "f.hp".
+    // "f!" does not narrow a field: it leaves the finding of the later "f.hp".
     EXPECT_EQ(warns("f!;\n        f.hp = 1;"), 1);
     EXPECT_EQ(warns("f!.hp = 1;"), 0);
 }
@@ -622,10 +646,10 @@ TEST(NullCheck, LocalAssignedFromAssertionIsNonNull)
     EXPECT_EQ(warns("$Node n = null;\n        n = p!.find();\n        n.hp = 1;"), 1);
 }
 
-TEST(NullCheck, FieldAssignedFromAssertionStaysNullable)
+TEST(NullCheck, FieldAssignedFromAssertionIsNonNull)
 {
-    EXPECT_EQ(warns("this.f = p!.find()!;\n        this.f.hp = 1;"), 1);
-    EXPECT_EQ(warns("f = p!.find()!;\n        f.hp = 1;"), 1);
+    EXPECT_EQ(warns("this.f = p!.find()!;\n        this.f.hp = 1;"), 0);
+    EXPECT_EQ(warns("f = p!.find()!;\n        f.hp = 1;"), 0);
 }
 
 TEST(NullCheck, LocalFromAnUntypedCallAssertionIsNonNull)

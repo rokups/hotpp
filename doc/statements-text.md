@@ -88,7 +88,7 @@ The postfix `x!` asserts that `x` is not null. It throws `hot::NullReference` wh
 - `x!` always checks. `HOT_RUNTIME_CHECKS` does not turn it off.
 - `x!` does not parse before `=`: `a != b` stays `!=`.
 - The prefix `!x` is not changed.
-- The result of `x!` is not null. After the statement `x!;`, a local name or a parameter `x` is not null. A field never narrows.
+- The result of `x!` is not null. After the statement `x!;`, a local name or a parameter `x` is not null. `x!;` does not narrow a field (see [Type design](type-design.html)).
 
 ```hot
 class Node {
