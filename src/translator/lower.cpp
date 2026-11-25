@@ -2873,11 +2873,13 @@ struct Lowerer
             const bool box = !handle_new && cx.types;
             const bool shared = h.rfind("std::shared_ptr<", 0) == 0
                 || (h.rfind("\x01std::shared_ptr<", 0) == 0 && (!cx.types || cx.types->std_ns() == "std"));
-            c.callee = raw(n.type + (shared ? "__new_shared" : "__new"), pos);
+            // Another handle owns the shell before the body runs: "Name__new_as<H>(args)".
+            const bool owned = !shared && cx.types && h != type;
+            c.callee = raw(owned ? n.type + "__new_as<" + h + ">" : n.type + (shared ? "__new_shared" : "__new"), pos);
             e = make_expr(std::move(c));
             if (cx.types)
             {
-                if (h != type)
+                if (h != type && !owned)
                 {
                     CallExpr w;
                     w.pos = pos;

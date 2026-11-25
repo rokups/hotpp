@@ -10305,6 +10305,9 @@ void translate_impl(
                     o.w(shell + "* " + fn + "new(" + nodef + ");\n");
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "new(" + decl + ")\n{\n    return " + fn
                         + "new(" + as + ");\n}\n");
+                    // An imported class: the owner unit builds the object, so the handle comes after it.
+                    o.w("template <class __H>\n[[maybe_unused]] HOT_HIDDEN static __H " + P + "new_as(" + decl
+                        + ")\n{\n    return __H(" + fn + "new(" + as + "));\n}\n");
                     o.w("std::shared_ptr<" + shell + "> " + fn + "new_shared(" + nodef + ");\n");
                     o.w("[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<" + shell + "> " + P + "new_shared(" + decl
                         + ")\n{\n    return " + fn + "new_shared(" + as + ");\n}\n");
@@ -10314,6 +10317,8 @@ void translate_impl(
                     + "\")" + fwd_args(ps) + ")";
                 o.w("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "new(" + decl + ")\n{\n    return " + make
                     + ";\n}\n");
+                o.w("template <class __H>\n[[maybe_unused]] HOT_HIDDEN static __H " + P + "new_as(" + decl
+                    + ")\n{\n    return __H(" + make + ");\n}\n");
                 o.w("[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<" + shell + "> " + P + "new_shared(" + decl
                     + ")\n{\n    return std::shared_ptr<" + shell + ">(" + make + ");\n}\n");
             }
@@ -10622,15 +10627,16 @@ void translate_impl(
                 const uint32_t cpos = cm.pos != 0 ? cm.pos : cd.pos;
                 std::string build_text = "HOT_HIDDEN static " + shell + "* " + P + "build([[maybe_unused]] bool __note"
                     + param_decl(cm) + ")\n{\n";
-                build_text += "    auto __plan = " + P + "plan("
+                std::string create = "    auto __plan = " + P + "plan("
                     + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
                 // The optimized code has one generation: the shell is a plain "new" of the class.
                 if (opt.aot_optimized)
-                    build_text += "    auto* __self = \x01std::apply([](auto&... x) { return new " + shell
+                    create += "    auto* __self = \x01std::apply([](auto&... x) { return new " + shell
                         + "(hot::Construct{}, x...); }, __plan.first);\n";
                 else
-                    build_text += "    auto* __self = static_cast<" + shell + "*>(hot::construct_shell(&" + cn
+                    create += "    auto* __self = static_cast<" + shell + "*>(hot::construct_shell(&" + cn
                         + "_record, typeid(" + sa_name(k) + ").name(), &__plan.first, __note));\n";
+                build_text += create;
                 if (has_entry)
                 {
                     build_text += "    try {\n        " + entry + "(__self, __plan.second" + ctor_fwd
@@ -10653,6 +10659,23 @@ void translate_impl(
                 mapped("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "new(" + pd_def + ")\n{\n    return "
                         + (!iface_make.empty() ? iface_make : P + "build(true" + ctor_fwd + ")") + ";\n}\n",
                     cline, cpos);
+                // "new" with a handle "__H" (not a std::shared_ptr): the handle owns the shell before the
+                // constructor body runs, so a weak reference to the owner works in the body. An exception
+                // of the body releases the handle, and the handle destroys the object one time.
+                {
+                    std::string as_text = "template <class __H>\n[[maybe_unused]] HOT_HIDDEN static __H " + P + "new_as("
+                        + pd_def + ")\n{\n";
+                    if (!iface_make.empty())
+                        as_text += "    return __H(" + iface_make + ");\n}\n";
+                    else
+                    {
+                        as_text += create + "    __H __h(__self);\n";
+                        if (has_entry)
+                            as_text += "    " + entry + "(__self, __plan.second" + ctor_fwd + ");\n";
+                        as_text += "    return __h;\n}\n";
+                    }
+                    mapped(as_text, cline, cpos);
+                }
                 // "new" of a class with a std::shared_ptr handle: one block for the shell and the
                 // control block (make_shared_shell). An exception of the constructor frees the object
                 // through the handle. A template, so a class without such a "new" does not compile it.

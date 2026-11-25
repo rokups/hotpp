@@ -152,6 +152,7 @@ TEST_P(BackendTests, CustomIntrusiveAndWeakHandle)
     ASSERT_NE(field("alive"), nullptr);
     EXPECT_EQ(*field("alive"), 4);
     EXPECT_EQ(*field("petValue"), 10);
+    EXPECT_EQ(*field("spyOk"), 1); // a handle owns the object before the constructor body (HOT-115)
 
     s.world.Tick(kDt);
     EXPECT_EQ(*field("alive"), 4);

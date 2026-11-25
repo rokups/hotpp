@@ -17,7 +17,21 @@ class Pet : Thing {
     int Value() { return value + 1; }
 }
 
+// The constructor body takes a strong handle of this and drops it. The handle that owns the
+// object before the body runs keeps the object alive.
+class Spy : Thing {
+    int ok;
+
+    Spy() : base(1) {
+        $Spy me = this;
+        me = null;
+        ok = 1;
+    }
+}
+
 class Keeper : Actor {
+    $Spy spy = null;
+    int spyOk;
     Thing held = null;
     [weak]
     Thing seen = null;
@@ -37,6 +51,8 @@ class Keeper : Actor {
             seen = held;
             pet = new $Pet();
             Watch(pet);
+            spy = new $Spy();
+            spyOk = spy.ok;
         }
         if (ticks == 3) {
             held = null;
