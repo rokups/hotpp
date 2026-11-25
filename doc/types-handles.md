@@ -187,13 +187,15 @@ A value is valid for a script class with no native base in its chain. The class 
 
 ### Copy rules
 
+A copy of a class value needs a mark in the text. An implicit copy is a compile error. The message names `Clone()` and `$T`.
+
 - `new Pt()` is not copied. The new object goes into the box.
-- A source that is a handle is copied. `Pt hv = h;` makes a new object, and `hv.x = 43;` does not change `h`. When `h` is `null`, the copy throws a null reference error.
-- A source that is a value is copied: `this.b = this.a;` gives `b` its own object.
-- A parameter copies its argument. In `Bump(this.a)`, the callee changes the copy, and `this.a` stays the same.
-- A return copies the returned value. `Pt Dup() { return this.a; }` gives a copy.
+- `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Pt b = a.Clone();` and `Pt hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.
+- `Pt b = a;`, `Pt hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
+- A call result is not copied: `Pt a = Make();` is valid.
+- `foreach (Pt p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.
+- `$Pt h2 = h;` shares the object and stays valid.
 - `Pt f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.
-- `var x = valueExpr;` makes a value. In `var m = this.a;`, `m` is a copy, and `m.x = 1000;` does not change `this.a`.
 - A lambda that uses a value local captures a copy. A later change to the local is not visible in the lambda.
 - A value is never null. Its object is not shared with a handle.
 

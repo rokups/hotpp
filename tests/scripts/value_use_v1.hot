@@ -47,19 +47,19 @@ class Holder : Actor {
     }
 
     Pt Dup() {
-        return this.a;
+        return this.a.Clone();
     }
 
     override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks == 1) {
             this.a.x = 10;
-            this.b = this.a;
+            this.b = this.a.Clone();
             this.b.x = 20;
             this.r_a = this.a.x;
             this.r_b = this.b.x;
 
-            this.r_param = this.Bump(this.a);
+            this.r_param = this.Bump(this.a.Clone());
             this.r_param_a = this.a.x;
 
             this.b = this.Make(7);
@@ -71,7 +71,7 @@ class Holder : Actor {
 
             $Pt h = new $Pt();
             h.x = 42;
-            Pt hv = h;
+            Pt hv = h.Clone();
             hv.x = 43;
             this.r_handle = h.x;
             this.r_hv = hv.x;
@@ -86,16 +86,16 @@ class Holder : Actor {
             this.r_lam = f();
             this.r_cap = cap.x;
 
-            Pt s2 = this.sub;
+            Pt s2 = this.sub.Clone();
             s2.x = 8;
 
-            var m = this.a;
+            var m = this.a.Clone();
             m.x = 1000;
             this.r_var = this.a.x;
 
             try {
                 $Pt n = null;
-                Pt bad = n;
+                Pt bad = n!.Clone();
                 bad.x = 1;
             } catch (std.exception e) {
                 this.caught_null = 1;

@@ -19,7 +19,7 @@ class Holder : Actor {
         if (this.ticks == 1) {
             Pt src = new $Pt();
             src.x = 5;
-            this.keep = src;
+            this.keep = src.Clone();
         }
     }
 }
