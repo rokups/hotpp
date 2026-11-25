@@ -58,6 +58,13 @@
     #include <fcntl.h>
     #include <io.h>
     #include <process.h>
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
 #endif
 
 #include "hot/runtime/process.h"
@@ -2715,8 +2722,13 @@ static fs::path shell_base_dir()
 static bool process_is_alive(long long pid)
 {
 #ifdef _WIN32
-    (void)pid;
-    return true; // no prune on Windows
+    HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+    if (!h)
+        return ::GetLastError() != ERROR_INVALID_PARAMETER; // invalid parameter: no such process
+    DWORD code = 0;
+    const bool alive = !::GetExitCodeProcess(h, &code) || code == STILL_ACTIVE;
+    ::CloseHandle(h);
+    return alive;
 #else
     return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno != ESRCH;
 #endif
