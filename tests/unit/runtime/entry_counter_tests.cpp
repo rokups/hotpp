@@ -144,6 +144,8 @@ TEST_F(EntryCounters, CommitWaitsForEntryAndBlocksNewEntries)
 
 // Many threads enter in a loop while another thread opens many windows.
 // The pair (x, y) changes only in a window, so an entry always sees x == y.
+// The link epoch changes between the windows, as an unload does. The workers read it through a
+// field site: under TSan, this shows that the read is race-free.
 TEST_F(EntryCounters, ManyWindowsWhileThreadsEnter)
 {
     constexpr int kThreads = 4;
@@ -156,6 +158,8 @@ TEST_F(EntryCounters, ManyWindowsWhileThreadsEnter)
     std::atomic<bool> stop{false};
     std::atomic<long> torn{0};
     std::atomic<long> entries{0};
+    const hot::StateLayout layout{};
+    hot::FieldSite site;
     std::vector<std::thread> workers;
     for (int t = 0; t < kThreads; ++t)
         workers.emplace_back([&]
@@ -169,6 +173,8 @@ TEST_F(EntryCounters, ManyWindowsWhileThreadsEnter)
                     if (shared.y != x)
                         torn.fetch_add(1);
                 }
+                if (hot::detail::site_offset(site, &layout, [] { return 4u; }) != 4u)
+                    torn.fetch_add(1);
                 entries.fetch_add(1, std::memory_order_relaxed);
             }
         });
@@ -178,9 +184,12 @@ TEST_F(EntryCounters, ManyWindowsWhileThreadsEnter)
     const uint64_t windows0 = hot::commit_window_count();
     for (int i = 0; i < kWindows; ++i)
     {
-        hot::CommitWindow window;
-        ++shared.x;
-        ++shared.y;
+        {
+            hot::CommitWindow window;
+            ++shared.x;
+            ++shared.y;
+        }
+        ++hot::link_epoch;
     }
     stop.store(true);
     for (std::thread& w : workers)

@@ -531,7 +531,7 @@ template <class T> inline T* field_ptr(ShellCore* s, const char* name)
 // offset 0xffffffff is "busy": no field has this offset. A reader accepts the site only when
 // "packed" is the same before and after it reads "layout". Other layouts resolve each time.
 // The link epoch can change while workers run (EntryCounters mode). The protocol tolerates mixed
-// epochs. The plain read of "link_epoch" is a known benign race: a later change must make it atomic.
+// epochs.
 struct FieldSite
 {
     std::atomic<const StateLayout*> layout{nullptr};
@@ -550,7 +550,7 @@ HOT_NODEBUG HOT_EXPORT uint32_t resolve_field_offset(
 template <class F> HOT_HIDDEN uint32_t site_offset(FieldSite& site, const StateLayout* layout, F&& resolve)
 {
     constexpr uint32_t busy = 0xffffffffu; // a fill runs now
-    const uint64_t ep = uint64_t(link_epoch) + 1;
+    const uint64_t ep = uint64_t(link_epoch.load(std::memory_order_relaxed)) + 1;
     uint64_t p = site.packed.load(std::memory_order_acquire);
     if (layout && (p >> 32) == ep && uint32_t(p) != busy)
     {
