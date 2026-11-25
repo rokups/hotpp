@@ -291,6 +291,13 @@ template <class T> struct tag_what<T, std::void_t<decltype(T::what)>>
 {
     static constexpr const char* get() { return T::what; }
 };
+// A tag has "owner_used" when the body of the lambda does not use 'this': then the call does not lock the owner.
+template <class T, class = void> struct tag_owner_used : std::true_type
+{
+};
+template <class T> struct tag_owner_used<T, std::void_t<decltype(T::owner_used)>> : std::bool_constant<T::owner_used>
+{
+};
 template <class T, class = void> struct tag_names
 {
     static constexpr const char* const* get() { return nullptr; }
@@ -326,7 +333,8 @@ template <class T> struct tag_layout<T, std::void_t<decltype(T::layout())>>
 
 template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p)
 {
-    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value)
+    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value
+                  && tag_owner_used<Tag>::value)
     {
         const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
         // The hold is the last local: the owner stays alive to the end of the call. The closure box can belong

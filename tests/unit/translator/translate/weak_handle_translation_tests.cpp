@@ -244,7 +244,7 @@ TEST(WeakHandleTranslation, ShadowEndsWithItsScope)
                                                      "    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "[]([[maybe_unused]] auto& __c, const std::shared_ptr<Weapon>& x) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; "
-                           "{ HOT_NODEBUG_LOCAL auto* __st = state_of(__self); return hot::deref(x).dmg; } }"))
+                           "{ return hot::deref(x).dmg; } }"))
         << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int32_t d = hot::deref(hot::lock(x)).dmg;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "d = state_of(hot::shell_of<Node_Shell>(parent, \"Node\"))->hp;")) << r.cpp;

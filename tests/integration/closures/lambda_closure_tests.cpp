@@ -402,6 +402,23 @@ TEST_F(LambdaClosure, OwnerLambdaOfAnUnownedObjectKeepsTheRawPointer)
     EXPECT_EQ(f(1), 8);
 }
 
+// HOT-126: a body that does not use the owner runs after the owner died: no lock, no stale call.
+struct TagOwnerUnused
+{
+    static constexpr const char* key = "Test::OwnerUnused#0";
+    static constexpr const char* what = "unused";
+    static constexpr bool owner_used = false;
+};
+
+TEST_F(LambdaClosure, OwnerLambdaThatDoesNotUseTheOwnerRunsAfterTheOwnerDied)
+{
+    auto owner = std::make_shared<OwnerObj>();
+    auto f = hot::make_lambda<TagOwnerUnused, int(int)>(
+        9304, hot::caps(hot::owner_cap(owner.get())), [](auto&, int p) { return p + 5; });
+    owner.reset();
+    EXPECT_EQ(f(1), 6);
+}
+
 // A const owner pointer compiles: the capture is a plain read.
 TEST_F(LambdaClosure, OwnerLambdaOfAConstOwnerCompiles)
 {

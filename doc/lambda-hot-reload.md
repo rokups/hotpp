@@ -28,7 +28,7 @@ Yes. The current closure design does not allow it. A new design that treats a la
 
 ## The owner capture
 
-A lambda that uses `this` captures `hot::OwnerCap` as its first capture (name `__self`). The capture holds the raw pointer and a weak reference to the owner. The entry of the lambda locks the weak reference and holds the owner for the call. A failed lock is a stale call (no action, the default result, a stale call warning). The capture has the same name and layout rules as the old raw pointer, so a reload rebinds it as before.
+A lambda in an instance method of a class captures `hot::OwnerCap` as its first capture (name `__self`), also when the body does not use `this`. A first use of a member and the end of a member use do not change the captures. The tag of a lambda that does not use `this` has `owner_used = false`: the call does not lock the owner, and a dead owner gives no stale call. The capture holds the raw pointer and a weak reference to the owner. The entry of the lambda locks the weak reference and holds the owner for the call. A failed lock is a stale call (no action, the default result, a stale call warning). The capture has the same name and layout rules as the old raw pointer, so a reload rebinds it as before.
 
 ## Box lowering
 
@@ -67,7 +67,7 @@ The translator does not know the result type or the capture types. C++ knows the
 - The runtime moves each capture with the same name and type key into a new block. It destroys a removed capture.
 - Then the box gets the new captures, entry, record and destroy function. The old block goes with the old destroy function.
 - The name of the box (`what`) stays. It is in the generation that the closure pins.
-- These changes detach the box: the lambda is removed, the signature changed, a capture is added, or a capture changed its type.
+- These changes detach the box: the lambda is removed, the signature changed, a capture of a local is added, or a capture changed its type. A removed capture does not detach the box: the rebind destroys its value.
 - A capture of a script struct type also detaches the box if the layout hash changed. The type key does not show a layout change.
 - The runtime logs one warning for each key: `lambda <key>: <cause>; <n> stored closures are detached`.
 - A bound method group is a lambda box with the key part `m:<object>.<Method>` (see [Method groups](lambdas.html#method-groups)). It uses the same rebind.

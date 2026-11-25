@@ -41,6 +41,19 @@ TEST(LambdaTranslation, ArrowLambdaBecomesABoxLambdaThatCapturesByValue)
     EXPECT_EQ(r.cpp.find("=>"), std::string::npos);
 }
 
+// HOT-126: a lambda in an instance method always has the owner slot. The tag tells that the body does not use it.
+TEST(LambdaTranslation, ALambdaWithoutThisKeepsTheOwnerSlotAndTheTagSaysUnused)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir, lambda_script("        var f = (int x) => x + 1;")));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("static constexpr bool owner_used = false; static constexpr const char* names[] = {\"__self\", nullptr};"),
+        std::string::npos)
+        << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::caps(hot::owner_cap(__self))"), std::string::npos) << r.cpp;
+}
+
 TEST(LambdaTranslation, ParametersGetTypesAndPointersUseArrow)
 {
     TempDir dir;
@@ -127,8 +140,8 @@ TEST(LambdaTranslation, WrittenLocalIsACellCapture)
         temp_options(dir, lambda_script("        int c = 0;\n        var inc = () => { c += 1; };\n        inc();\n        this.n = c;")));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::caps(hot::owner_cap(__self), __cell_c), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; "
-                         "[[maybe_unused]] auto& __cell_c = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = "
-                         "state_of(__self); [[maybe_unused]] auto& c = *__cell_c;"),
+                         "[[maybe_unused]] auto& __cell_c = std::get<1>(__c); { "
+                         "[[maybe_unused]] auto& c = *__cell_c;"),
         std::string::npos)
         << r.cpp;
 }
