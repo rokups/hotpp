@@ -16,6 +16,7 @@
 #include <cctype>
 #include <functional>
 #include <map>
+#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -584,6 +585,7 @@ struct Checker
     std::map<std::string, std::string> field_types = {}; // the declared type of each field
     std::set<const Expr*> callee_names = {}; // names in the callee place of a call
     std::set<const Expr*> arg_names = {}; // the arguments of a call: a method group is valid there
+    std::optional<std::set<std::string>> writing = std::nullopt; // the own methods that change the object
     std::map<std::string, RefInfo> refs = {}; // the "ref" locals that are live in the body in progress
     std::vector<std::map<std::string, RefInfo>> refs_stack = {}; // "refs" at the start of each open block
     std::set<std::string> ref_params = {}; // the "ref" and "out" parameters of the body in progress
@@ -1694,6 +1696,50 @@ struct Checker
         }
     }
 
+    // True when an own plain method with this name can change the object (the const inference rules).
+    // A name that is not an own plain method (a native or inherited method) is not known: false.
+    bool own_method_writes(const std::string& name)
+    {
+        if (!writing)
+        {
+            ConstContext cc;
+            cc.script_fn = [this](const std::string& n) -> const Method*
+            {
+                for (const Method& m : cd.methods)
+                    if (m.name == n)
+                        return &m;
+                return nullptr;
+            };
+            cc.is_handle = [this](const std::string& t)
+            {
+                const size_t b = t.find_first_not_of(" \t");
+                const size_t e = t.find_last_not_of(" \t");
+                return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
+            };
+            writing = self_writing_methods(cd, cc);
+        }
+        // A method with a "ref" return counts as a writer in the rules, but a call of it keeps a ref.
+        for (const Method& m : cd.methods)
+            if (m.name == name && is_ref_ret(m))
+                return false;
+        return writing->count(name) > 0;
+    }
+
+    // R2: a call of a method that changes the object ends each "ref" that points into the object.
+    void report_owner_call(uint32_t pos, const std::string& method)
+    {
+        for (const auto& [n, info] : refs)
+        {
+            bool in_this = info.place.any_field;
+            for (const std::string& r : info.place.roots)
+                in_this = in_this || r.rfind("this.", 0) == 0;
+            if (!info.place.element || !info.call || !in_this)
+                continue;
+            error(pos, "'" + method + "()' can move or remove the elements of the object while the 'ref' '" + n
+                               + "' points to one. Take the 'ref' again after the call");
+        }
+    }
+
     static bool is_assign_op(const std::string& op)
     {
         return !op.empty() && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=";
@@ -1735,7 +1781,10 @@ struct Checker
         {
             std::string r, method;
             // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
-            if (const std::string own = own_callee_name(*c); !own.empty())
+            const std::string own = own_callee_name(*c);
+            if (!own.empty() && !is_cpp && own_method_writes(own))
+                report_owner_call(c->pos, own);
+            if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
                     if (c->args[i] && own_ref_param(own, c->args.size(), i))
                     {
@@ -1745,10 +1794,10 @@ struct Checker
                     }
             if (const auto* cn = std::get_if<NameExpr>(&c->callee->v))
             {
-                if (cn->parts.size() == 2)
+                if (cn->parts.size() >= 2) // "c.items.push_back(x)" changes the shape of its root "c"
                 {
                     r = name_root(cn->parts[0]);
-                    method = cn->parts[1];
+                    method = cn->parts.back();
                 }
             }
             else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v))

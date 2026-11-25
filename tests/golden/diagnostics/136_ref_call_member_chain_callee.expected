@@ -1,0 +1,3 @@
+136_ref_call_member_chain_callee.hot:15:9: error: 'c.push_back()' can move or remove the elements of 'c' while the 'ref' 'r' points to one. Copy the value with 'var', or end the ref before the call
+   15 |         c.items.push_back(1);
+1 error generated.

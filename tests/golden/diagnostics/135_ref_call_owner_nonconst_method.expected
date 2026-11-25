@@ -1,0 +1,3 @@
+135_ref_call_owner_nonconst_method.hot:21:9: error: 'Grow()' can move or remove the elements of the object while the 'ref' 'r' points to one. Take the 'ref' again after the call
+   21 |         Grow();
+1 error generated.
