@@ -220,7 +220,7 @@ HOT_HIDDEN static Probe_Shell* Probe__build([[maybe_unused]] bool __note)
 #line 9 "borrowed_args_v1.hot"
 {
 #line 9 "borrowed_args_v1.hot"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 9 "borrowed_args_v1.hot"
     auto __plan = Probe__plan();
 #line 9 "borrowed_args_v1.hot"
@@ -297,7 +297,7 @@ HOT_HIDDEN static Probe_Shell* Probe__build([[maybe_unused]] bool __note, Vec3* 
 #line 10 "borrowed_args_v1.hot"
 {
 #line 10 "borrowed_args_v1.hot"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 10 "borrowed_args_v1.hot"
     auto __plan = Probe__plan(p);
 #line 10 "borrowed_args_v1.hot"
@@ -733,6 +733,8 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
 #line 28 "borrowed_args_v1.hot"
 {
 #line 28 "borrowed_args_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 28 "borrowed_args_v1.hot"
     auto __plan = Caller__plan();
 #line 28 "borrowed_args_v1.hot"
     auto* __self = static_cast<Caller_Shell*>(hot::construct_shell(&Caller_record, typeid(Caller_SuperArgs).name(), &__plan.first, __note));
@@ -740,7 +742,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
     return __self;
 #line 28 "borrowed_args_v1.hot"
 }
-#line 744 "borrowed_args_v1.hot.cpp"
+#line 746 "borrowed_args_v1.hot.cpp"
 #line 28 "borrowed_args_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Caller_Shell* Caller__new()
 #line 28 "borrowed_args_v1.hot"
@@ -749,7 +751,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
     return Caller__build(true);
 #line 28 "borrowed_args_v1.hot"
 }
-#line 753 "borrowed_args_v1.hot.cpp"
+#line 755 "borrowed_args_v1.hot.cpp"
 #line 28 "borrowed_args_v1.hot"
 template <class __H>
 #line 28 "borrowed_args_v1.hot"
@@ -766,7 +768,7 @@ template <class __H>
     return __h;
 #line 28 "borrowed_args_v1.hot"
 }
-#line 770 "borrowed_args_v1.hot.cpp"
+#line 772 "borrowed_args_v1.hot.cpp"
 #line 28 "borrowed_args_v1.hot"
 template <int = 0>
 #line 28 "borrowed_args_v1.hot"
@@ -781,7 +783,7 @@ template <int = 0>
     return __h;
 #line 28 "borrowed_args_v1.hot"
 }
-#line 785 "borrowed_args_v1.hot.cpp"
+#line 787 "borrowed_args_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -795,7 +797,7 @@ static float Caller__Run__thunk(Actor* __a, Vec3& v, Vec3* p, bool c)
     return hot::call<float(Actor*, Vec3&, Vec3*, bool)>(__self, Caller_SLOT_Run, v, p, c);
 #line 32 "borrowed_args_v1.hot"
 }
-#line 799 "borrowed_args_v1.hot.cpp"
+#line 801 "borrowed_args_v1.hot.cpp"
 
 static void* Caller___native__thunk(hot::ShellCore* __s)
 {
@@ -831,12 +833,14 @@ HOT_NODEBUG static hot::Instance Caller_create()
 #line 28 "borrowed_args_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 28 "borrowed_args_v1.hot"
+    (void)hot::claim_owner();
+#line 28 "borrowed_args_v1.hot"
     auto* p = new Caller_Shell(hot::Construct{}, std::string("Caller"));
 #line 28 "borrowed_args_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 28 "borrowed_args_v1.hot"
 }
-#line 840 "borrowed_args_v1.hot.cpp"
+#line 844 "borrowed_args_v1.hot.cpp"
 
 #line 28 "borrowed_args_v1.hot"
 HOT_NODEBUG static hot::Instance Caller__make_0([[maybe_unused]] void** __a)
@@ -846,7 +850,7 @@ HOT_NODEBUG static hot::Instance Caller__make_0([[maybe_unused]] void** __a)
     return Caller_create();
 #line 28 "borrowed_args_v1.hot"
 }
-#line 850 "borrowed_args_v1.hot.cpp"
+#line 854 "borrowed_args_v1.hot.cpp"
 
 static const hot::CtorEntry Caller__constructors[] = {
     {hot::ctor_key<>(), &Caller__make_0, hot::ctor_write_mask<>()},
@@ -861,7 +865,7 @@ static const hot::CtorEntry Caller__constructors[] = {
     return state_of(__self)->ctor();
 #line 9 "borrowed_args_v1.hot"
 }
-#line 865 "borrowed_args_v1.hot.cpp"
+#line 869 "borrowed_args_v1.hot.cpp"
 #line 9 "borrowed_args_v1.hot"
 void hot_state_Probe::ctor()
 #line 9 "borrowed_args_v1.hot"
@@ -884,7 +888,7 @@ void hot_state_Probe::ctor()
     HOT_TRACE_FRAME("Probe.Probe", "borrowed_args_v1.hot");
 #line 9 "borrowed_args_v1.hot"
 }
-#line 888 "borrowed_args_v1.hot.cpp"
+#line 892 "borrowed_args_v1.hot.cpp"
 
 #line 10 "borrowed_args_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Probe__ctor(Probe_Shell* __self, Vec3* p)
@@ -894,7 +898,7 @@ void hot_state_Probe::ctor()
     return state_of(__self)->ctor(std::forward<Vec3*>(p));
 #line 10 "borrowed_args_v1.hot"
 }
-#line 898 "borrowed_args_v1.hot.cpp"
+#line 902 "borrowed_args_v1.hot.cpp"
 #line 10 "borrowed_args_v1.hot"
 void hot_state_Probe::ctor(Vec3* p)
 #line 10 "borrowed_args_v1.hot"
@@ -925,7 +929,7 @@ void hot_state_Probe::ctor(Vec3* p)
     last = hot::deref(p).x;
 #line 13 "borrowed_args_v1.hot"
 }
-#line 929 "borrowed_args_v1.hot.cpp"
+#line 933 "borrowed_args_v1.hot.cpp"
 
 #line 14 "borrowed_args_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Probe__Look(Probe_Shell* __self, Vec3& v)
@@ -935,7 +939,7 @@ void hot_state_Probe::ctor(Vec3* p)
     return state_of(__self)->Look(std::forward<Vec3&>(v));
 #line 14 "borrowed_args_v1.hot"
 }
-#line 939 "borrowed_args_v1.hot.cpp"
+#line 943 "borrowed_args_v1.hot.cpp"
 #line 14 "borrowed_args_v1.hot"
 void hot_state_Probe::Look(Vec3& v)
 #line 14 "borrowed_args_v1.hot"
@@ -962,7 +966,7 @@ void hot_state_Probe::Look(Vec3& v)
     last = hot::deref(v).x;
 #line 14 "borrowed_args_v1.hot"
 }
-#line 966 "borrowed_args_v1.hot.cpp"
+#line 970 "borrowed_args_v1.hot.cpp"
 
 #line 15 "borrowed_args_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Probe__Take(Probe_Shell* __self, Vec3* p)
@@ -972,7 +976,7 @@ void hot_state_Probe::Look(Vec3& v)
     return state_of(__self)->Take(std::forward<Vec3*>(p));
 #line 15 "borrowed_args_v1.hot"
 }
-#line 976 "borrowed_args_v1.hot.cpp"
+#line 980 "borrowed_args_v1.hot.cpp"
 #line 15 "borrowed_args_v1.hot"
 void hot_state_Probe::Take(Vec3* const p)
 #line 15 "borrowed_args_v1.hot"
@@ -1003,7 +1007,7 @@ void hot_state_Probe::Take(Vec3* const p)
     last = hot::deref(p).y;
 #line 18 "borrowed_args_v1.hot"
 }
-#line 1007 "borrowed_args_v1.hot.cpp"
+#line 1011 "borrowed_args_v1.hot.cpp"
 
 #line 20 "borrowed_args_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static float Probe__Pass(Probe_Shell* __self, Vec3& v, Vec3* p)
@@ -1013,7 +1017,7 @@ void hot_state_Probe::Take(Vec3* const p)
     return state_of(__self)->Pass(std::forward<Vec3&>(v), std::forward<Vec3*>(p));
 #line 20 "borrowed_args_v1.hot"
 }
-#line 1017 "borrowed_args_v1.hot.cpp"
+#line 1021 "borrowed_args_v1.hot.cpp"
 #line 20 "borrowed_args_v1.hot"
 float hot_state_Probe::Pass(Vec3& v, Vec3* const p)
 #line 20 "borrowed_args_v1.hot"
@@ -1052,7 +1056,7 @@ float hot_state_Probe::Pass(Vec3& v, Vec3* const p)
     return Distance(v, hot::star(p));
 #line 25 "borrowed_args_v1.hot"
 }
-#line 1056 "borrowed_args_v1.hot.cpp"
+#line 1060 "borrowed_args_v1.hot.cpp"
 
 #line 32 "borrowed_args_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static float Caller__Run(Caller_Shell* __self, Vec3& v, Vec3* p, bool c)
@@ -1062,7 +1066,7 @@ float hot_state_Probe::Pass(Vec3& v, Vec3* const p)
     return state_of(__self)->Run(std::forward<Vec3&>(v), std::forward<Vec3*>(p), std::forward<bool>(c));
 #line 32 "borrowed_args_v1.hot"
 }
-#line 1066 "borrowed_args_v1.hot.cpp"
+#line 1070 "borrowed_args_v1.hot.cpp"
 #line 32 "borrowed_args_v1.hot"
 float hot_state_Caller::Run(Vec3& v, Vec3* p, bool const c)
 #line 32 "borrowed_args_v1.hot"
@@ -1201,7 +1205,7 @@ float hot_state_Caller::Run(Vec3& v, Vec3* p, bool const c)
     return d + peeked + Probe__Pass(hot::shell_of<Probe_Shell>(pb, "Probe"), v, p) + Probe__Pass(hot::shell_of<Probe_Shell>(other, "Probe"), hot::star(q), p) + Util::Sum(r);
 #line 62 "borrowed_args_v1.hot"
 }
-#line 1205 "borrowed_args_v1.hot.cpp"
+#line 1209 "borrowed_args_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

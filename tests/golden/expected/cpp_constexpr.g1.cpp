@@ -269,7 +269,7 @@ HOT_HIDDEN static Limiter_Shell* Limiter__build([[maybe_unused]] bool __note)
 #line 21 "cpp_constexpr.cpp"
 {
 #line 21 "cpp_constexpr.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 21 "cpp_constexpr.cpp"
     auto __plan = Limiter__plan();
 #line 21 "cpp_constexpr.cpp"

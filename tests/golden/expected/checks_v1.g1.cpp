@@ -241,6 +241,8 @@ HOT_HIDDEN static Checks_Shell* Checks__build([[maybe_unused]] bool __note)
 #line 4 "checks_v1.hot"
 {
 #line 4 "checks_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 4 "checks_v1.hot"
     auto __plan = Checks__plan();
 #line 4 "checks_v1.hot"
     auto* __self = static_cast<Checks_Shell*>(hot::construct_shell(&Checks_record, typeid(Checks_SuperArgs).name(), &__plan.first, __note));
@@ -248,7 +250,7 @@ HOT_HIDDEN static Checks_Shell* Checks__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "checks_v1.hot"
 }
-#line 252 "checks_v1.hot.cpp"
+#line 254 "checks_v1.hot.cpp"
 #line 4 "checks_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Checks_Shell* Checks__new()
 #line 4 "checks_v1.hot"
@@ -257,7 +259,7 @@ HOT_HIDDEN static Checks_Shell* Checks__build([[maybe_unused]] bool __note)
     return Checks__build(true);
 #line 4 "checks_v1.hot"
 }
-#line 261 "checks_v1.hot.cpp"
+#line 263 "checks_v1.hot.cpp"
 #line 4 "checks_v1.hot"
 template <class __H>
 #line 4 "checks_v1.hot"
@@ -274,7 +276,7 @@ template <class __H>
     return __h;
 #line 4 "checks_v1.hot"
 }
-#line 278 "checks_v1.hot.cpp"
+#line 280 "checks_v1.hot.cpp"
 #line 4 "checks_v1.hot"
 template <int = 0>
 #line 4 "checks_v1.hot"
@@ -289,7 +291,7 @@ template <int = 0>
     return __h;
 #line 4 "checks_v1.hot"
 }
-#line 293 "checks_v1.hot.cpp"
+#line 295 "checks_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -303,7 +305,7 @@ static int32_t Checks__at__thunk(Actor* __a, int32_t i)
     return hot::call<int32_t(Actor*, int32_t)>(__self, SLOT_at, i);
 #line 7 "checks_v1.hot"
 }
-#line 307 "checks_v1.hot.cpp"
+#line 309 "checks_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -317,7 +319,7 @@ static int32_t Checks__load__thunk(Actor* __a, int32_t* p)
     return hot::call<int32_t(Actor*, int32_t*)>(__self, SLOT_load, p);
 #line 11 "checks_v1.hot"
 }
-#line 321 "checks_v1.hot.cpp"
+#line 323 "checks_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -331,7 +333,7 @@ static int32_t Checks__safe_at__thunk(Actor* __a, int32_t i)
     return hot::call<int32_t(Actor*, int32_t)>(__self, SLOT_safe_at, i);
 #line 15 "checks_v1.hot"
 }
-#line 335 "checks_v1.hot.cpp"
+#line 337 "checks_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -345,7 +347,7 @@ static int32_t Checks__safe_load__thunk(Actor* __a, int32_t* p)
     return hot::call<int32_t(Actor*, int32_t*)>(__self, SLOT_safe_load, p);
 #line 23 "checks_v1.hot"
 }
-#line 349 "checks_v1.hot.cpp"
+#line 351 "checks_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -359,7 +361,7 @@ static void Checks__first_member__thunk(Actor* __a, Actor* other)
     return hot::call<void(Actor*, Actor*)>(__self, SLOT_first_member, other);
 #line 35 "checks_v1.hot"
 }
-#line 363 "checks_v1.hot.cpp"
+#line 365 "checks_v1.hot.cpp"
 
 static void* Checks___native__thunk(hot::ShellCore* __s)
 {
@@ -399,12 +401,14 @@ HOT_NODEBUG static hot::Instance Checks_create()
 #line 4 "checks_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 4 "checks_v1.hot"
+    (void)hot::claim_owner();
+#line 4 "checks_v1.hot"
     auto* p = new Checks_Shell(hot::Construct{}, std::string("Checks"));
 #line 4 "checks_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 4 "checks_v1.hot"
 }
-#line 408 "checks_v1.hot.cpp"
+#line 412 "checks_v1.hot.cpp"
 
 #line 4 "checks_v1.hot"
 HOT_NODEBUG static hot::Instance Checks__make_0([[maybe_unused]] void** __a)
@@ -414,7 +418,7 @@ HOT_NODEBUG static hot::Instance Checks__make_0([[maybe_unused]] void** __a)
     return Checks_create();
 #line 4 "checks_v1.hot"
 }
-#line 418 "checks_v1.hot.cpp"
+#line 422 "checks_v1.hot.cpp"
 
 static const hot::CtorEntry Checks__constructors[] = {
     {hot::ctor_key<>(), &Checks__make_0, hot::ctor_write_mask<>()},
@@ -429,7 +433,7 @@ static const hot::CtorEntry Checks__constructors[] = {
     return state_of(__self)->at(std::forward<int32_t>(i));
 #line 7 "checks_v1.hot"
 }
-#line 433 "checks_v1.hot.cpp"
+#line 437 "checks_v1.hot.cpp"
 #line 7 "checks_v1.hot"
 int32_t hot_state_Checks::at(int32_t const i)
 #line 7 "checks_v1.hot"
@@ -456,7 +460,7 @@ int32_t hot_state_Checks::at(int32_t const i)
     return hot::index(__st->vals, i);
 #line 9 "checks_v1.hot"
 }
-#line 460 "checks_v1.hot.cpp"
+#line 464 "checks_v1.hot.cpp"
 
 #line 11 "checks_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Checks__load(Checks_Shell* __self, int32_t* p)
@@ -466,7 +470,7 @@ int32_t hot_state_Checks::at(int32_t const i)
     return state_of(__self)->load(std::forward<int32_t*>(p));
 #line 11 "checks_v1.hot"
 }
-#line 470 "checks_v1.hot.cpp"
+#line 474 "checks_v1.hot.cpp"
 #line 11 "checks_v1.hot"
 int32_t hot_state_Checks::load(int32_t* const p)
 #line 11 "checks_v1.hot"
@@ -493,7 +497,7 @@ int32_t hot_state_Checks::load(int32_t* const p)
     return hot::star(hot::cast_ptr<int32_t*>(hot::nonnull(p, "checks_v1.hot:12: 'p' is null")));
 #line 13 "checks_v1.hot"
 }
-#line 497 "checks_v1.hot.cpp"
+#line 501 "checks_v1.hot.cpp"
 
 #line 15 "checks_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Checks__safe_at(Checks_Shell* __self, int32_t i)
@@ -503,7 +507,7 @@ int32_t hot_state_Checks::load(int32_t* const p)
     return state_of(__self)->safe_at(std::forward<int32_t>(i));
 #line 15 "checks_v1.hot"
 }
-#line 507 "checks_v1.hot.cpp"
+#line 511 "checks_v1.hot.cpp"
 #line 15 "checks_v1.hot"
 int32_t hot_state_Checks::safe_at(int32_t const i)
 #line 15 "checks_v1.hot"
@@ -542,7 +546,7 @@ int32_t hot_state_Checks::safe_at(int32_t const i)
     }
 #line 21 "checks_v1.hot"
 }
-#line 546 "checks_v1.hot.cpp"
+#line 550 "checks_v1.hot.cpp"
 
 #line 23 "checks_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Checks__safe_load(Checks_Shell* __self, int32_t* p)
@@ -552,7 +556,7 @@ int32_t hot_state_Checks::safe_at(int32_t const i)
     return state_of(__self)->safe_load(std::forward<int32_t*>(p));
 #line 23 "checks_v1.hot"
 }
-#line 556 "checks_v1.hot.cpp"
+#line 560 "checks_v1.hot.cpp"
 #line 23 "checks_v1.hot"
 int32_t hot_state_Checks::safe_load(int32_t* const p)
 #line 23 "checks_v1.hot"
@@ -603,7 +607,7 @@ int32_t hot_state_Checks::safe_load(int32_t* const p)
     }
 #line 33 "checks_v1.hot"
 }
-#line 607 "checks_v1.hot.cpp"
+#line 611 "checks_v1.hot.cpp"
 
 #line 35 "checks_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Checks__first_member(Checks_Shell* __self, Actor* other)
@@ -613,7 +617,7 @@ int32_t hot_state_Checks::safe_load(int32_t* const p)
     return state_of(__self)->first_member(std::forward<Actor*>(other));
 #line 35 "checks_v1.hot"
 }
-#line 617 "checks_v1.hot.cpp"
+#line 621 "checks_v1.hot.cpp"
 #line 35 "checks_v1.hot"
 void hot_state_Checks::first_member(Actor* const other)
 #line 35 "checks_v1.hot"
@@ -640,7 +644,7 @@ void hot_state_Checks::first_member(Actor* const other)
     hot::deref((hot::cast_ptr<Actor*>(hot::nonnull(other, "checks_v1.hot:36: 'other' is null")))).Move(Vec3());
 #line 37 "checks_v1.hot"
 }
-#line 644 "checks_v1.hot.cpp"
+#line 648 "checks_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

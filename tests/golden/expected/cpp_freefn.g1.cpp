@@ -284,7 +284,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 31 "cpp_freefn.cpp"
 {
 #line 31 "cpp_freefn.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 31 "cpp_freefn.cpp"
     auto __plan = Counter__plan();
 #line 31 "cpp_freefn.cpp"

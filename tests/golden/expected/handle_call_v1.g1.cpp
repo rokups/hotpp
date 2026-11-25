@@ -435,6 +435,8 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
 #line 10 "handle_call_v1.hot"
 {
 #line 10 "handle_call_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 10 "handle_call_v1.hot"
     auto __plan = Caller__plan();
 #line 10 "handle_call_v1.hot"
     auto* __self = static_cast<Caller_Shell*>(hot::construct_shell(&Caller_record, typeid(Caller_SuperArgs).name(), &__plan.first, __note));
@@ -442,7 +444,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "handle_call_v1.hot"
 }
-#line 446 "handle_call_v1.hot.cpp"
+#line 448 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Caller_Shell* Caller__new()
 #line 10 "handle_call_v1.hot"
@@ -451,7 +453,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
     return Caller__build(true);
 #line 10 "handle_call_v1.hot"
 }
-#line 455 "handle_call_v1.hot.cpp"
+#line 457 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
 template <class __H>
 #line 10 "handle_call_v1.hot"
@@ -468,7 +470,7 @@ template <class __H>
     return __h;
 #line 10 "handle_call_v1.hot"
 }
-#line 472 "handle_call_v1.hot.cpp"
+#line 474 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
 template <int = 0>
 #line 10 "handle_call_v1.hot"
@@ -483,7 +485,7 @@ template <int = 0>
     return __h;
 #line 10 "handle_call_v1.hot"
 }
-#line 487 "handle_call_v1.hot.cpp"
+#line 489 "handle_call_v1.hot.cpp"
 
 static void* Caller___native__thunk(hot::ShellCore* __s)
 {
@@ -526,12 +528,14 @@ HOT_NODEBUG static hot::Instance Caller_create()
 #line 10 "handle_call_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 10 "handle_call_v1.hot"
+    (void)hot::claim_owner();
+#line 10 "handle_call_v1.hot"
     auto* p = new Caller_Shell(hot::Construct{}, std::string("Caller"));
 #line 10 "handle_call_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 10 "handle_call_v1.hot"
 }
-#line 535 "handle_call_v1.hot.cpp"
+#line 539 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
 HOT_NODEBUG static hot::Instance Caller__make_0([[maybe_unused]] void** __a)
@@ -541,7 +545,7 @@ HOT_NODEBUG static hot::Instance Caller__make_0([[maybe_unused]] void** __a)
     return Caller_create();
 #line 10 "handle_call_v1.hot"
 }
-#line 545 "handle_call_v1.hot.cpp"
+#line 549 "handle_call_v1.hot.cpp"
 
 static const hot::CtorEntry Caller__constructors[] = {
     {hot::ctor_key<>(), &Caller__make_0, hot::ctor_write_mask<>()},
@@ -580,7 +584,7 @@ int hot_state_Caller::WearRaw(Charm* __c)
     return 1;
 #line 16 "handle_call_v1.hot"
 }
-#line 584 "handle_call_v1.hot.cpp"
+#line 588 "handle_call_v1.hot.cpp"
 
 #line 19 "handle_call_v1.hot"
 int hot_state_Caller::WearBlade(Blade* __b)
@@ -676,7 +680,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
     return Mixed(hot::star(local));
 #line 41 "handle_call_v1.hot"
 }
-#line 680 "handle_call_v1.hot.cpp"
+#line 684 "handle_call_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

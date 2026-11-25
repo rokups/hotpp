@@ -276,6 +276,8 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 11 "optional_attr_v1.hot"
 {
 #line 11 "optional_attr_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 11 "optional_attr_v1.hot"
     auto __plan = Counter__plan();
 #line 11 "optional_attr_v1.hot"
     auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __note));
@@ -283,7 +285,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return __self;
 #line 11 "optional_attr_v1.hot"
 }
-#line 287 "optional_attr_v1.hot.cpp"
+#line 289 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 11 "optional_attr_v1.hot"
@@ -292,7 +294,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 11 "optional_attr_v1.hot"
 }
-#line 296 "optional_attr_v1.hot.cpp"
+#line 298 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 template <class __H>
 #line 11 "optional_attr_v1.hot"
@@ -309,7 +311,7 @@ template <class __H>
     return __h;
 #line 11 "optional_attr_v1.hot"
 }
-#line 313 "optional_attr_v1.hot.cpp"
+#line 315 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 template <int = 0>
 #line 11 "optional_attr_v1.hot"
@@ -324,7 +326,7 @@ template <int = 0>
     return __h;
 #line 11 "optional_attr_v1.hot"
 }
-#line 328 "optional_attr_v1.hot.cpp"
+#line 330 "optional_attr_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -338,7 +340,7 @@ static void Counter__Set__thunk(Actor* __a, hot::In<fake::optional<int32_t>> v)
     return hot::call<void(Actor*, hot::In<fake::optional<int32_t>>)>(__self, Counter_SLOT_Set, v);
 #line 15 "optional_attr_v1.hot"
 }
-#line 342 "optional_attr_v1.hot.cpp"
+#line 344 "optional_attr_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -374,12 +376,14 @@ HOT_NODEBUG static hot::Instance Counter_create()
 #line 11 "optional_attr_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 11 "optional_attr_v1.hot"
+    (void)hot::claim_owner();
+#line 11 "optional_attr_v1.hot"
     auto* p = new Counter_Shell(hot::Construct{}, std::string("Counter"));
 #line 11 "optional_attr_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 11 "optional_attr_v1.hot"
 }
-#line 383 "optional_attr_v1.hot.cpp"
+#line 387 "optional_attr_v1.hot.cpp"
 
 #line 11 "optional_attr_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -389,7 +393,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 11 "optional_attr_v1.hot"
 }
-#line 393 "optional_attr_v1.hot.cpp"
+#line 397 "optional_attr_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
@@ -404,7 +408,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->Set(std::forward<fake::optional<int32_t>>(v));
 #line 15 "optional_attr_v1.hot"
 }
-#line 408 "optional_attr_v1.hot.cpp"
+#line 412 "optional_attr_v1.hot.cpp"
 #line 15 "optional_attr_v1.hot"
 void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
 #line 15 "optional_attr_v1.hot"
@@ -441,7 +445,7 @@ void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
     __st->where = fake::nullopt;
 #line 19 "optional_attr_v1.hot"
 }
-#line 445 "optional_attr_v1.hot.cpp"
+#line 449 "optional_attr_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

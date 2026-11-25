@@ -256,7 +256,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 9 "cpp_fluent_v2.cpp"
 {
 #line 9 "cpp_fluent_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 9 "cpp_fluent_v2.cpp"
     auto __plan = Counter__plan();
 #line 9 "cpp_fluent_v2.cpp"
@@ -663,7 +663,7 @@ HOT_HIDDEN static Builder_Shell* Builder__build([[maybe_unused]] bool __note)
 #line 30 "cpp_fluent_v2.cpp"
 {
 #line 30 "cpp_fluent_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 30 "cpp_fluent_v2.cpp"
     auto __plan = Builder__plan();
 #line 30 "cpp_fluent_v2.cpp"

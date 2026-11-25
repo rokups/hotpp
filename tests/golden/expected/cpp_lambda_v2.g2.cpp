@@ -331,7 +331,7 @@ HOT_HIDDEN static Lamp_Shell* Lamp__build([[maybe_unused]] bool __note)
 #line 13 "cpp_lambda_v2.cpp"
 {
 #line 13 "cpp_lambda_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 13 "cpp_lambda_v2.cpp"
     auto __plan = Lamp__plan();
 #line 13 "cpp_lambda_v2.cpp"

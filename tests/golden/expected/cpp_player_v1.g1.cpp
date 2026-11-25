@@ -285,7 +285,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
 #line 28 "cpp_player_v1.cpp"
 {
 #line 28 "cpp_player_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 28 "cpp_player_v1.cpp"
     auto __plan = Player__plan();
 #line 28 "cpp_player_v1.cpp"

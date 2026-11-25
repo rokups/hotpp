@@ -265,7 +265,7 @@ HOT_HIDDEN static Scaler_Shell* Scaler__build([[maybe_unused]] bool __note)
 #line 20 "cpp_template_fn.cpp"
 {
 #line 20 "cpp_template_fn.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 20 "cpp_template_fn.cpp"
     auto __plan = Scaler__plan();
 #line 20 "cpp_template_fn.cpp"

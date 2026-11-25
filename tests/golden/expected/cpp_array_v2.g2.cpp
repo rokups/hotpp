@@ -319,7 +319,7 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
 #line 13 "cpp_array_v2.cpp"
 {
 #line 13 "cpp_array_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 13 "cpp_array_v2.cpp"
     auto __plan = Buf__plan();
 #line 13 "cpp_array_v2.cpp"

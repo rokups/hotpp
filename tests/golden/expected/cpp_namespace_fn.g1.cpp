@@ -269,7 +269,7 @@ HOT_HIDDEN static Bumper_Shell* Bumper__build([[maybe_unused]] bool __note)
 #line 23 "cpp_namespace_fn.cpp"
 {
 #line 23 "cpp_namespace_fn.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 23 "cpp_namespace_fn.cpp"
     auto __plan = Bumper__plan();
 #line 23 "cpp_namespace_fn.cpp"

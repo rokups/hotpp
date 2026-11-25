@@ -169,6 +169,8 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
 #line 4 "async_virtual.hot"
 {
 #line 4 "async_virtual.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 4 "async_virtual.hot"
     auto __plan = Base__plan();
 #line 4 "async_virtual.hot"
     auto* __self = static_cast<Base_Shell*>(hot::construct_shell(&Base_record, typeid(Base_SuperArgs).name(), &__plan.first, __note));
@@ -176,7 +178,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "async_virtual.hot"
 }
-#line 180 "async_virtual.hot.cpp"
+#line 182 "async_virtual.hot.cpp"
 #line 4 "async_virtual.hot"
 [[maybe_unused]] HOT_HIDDEN static Base_Shell* Base__new()
 #line 4 "async_virtual.hot"
@@ -185,7 +187,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
     return Base__build(true);
 #line 4 "async_virtual.hot"
 }
-#line 189 "async_virtual.hot.cpp"
+#line 191 "async_virtual.hot.cpp"
 #line 4 "async_virtual.hot"
 template <class __H>
 #line 4 "async_virtual.hot"
@@ -202,7 +204,7 @@ template <class __H>
     return __h;
 #line 4 "async_virtual.hot"
 }
-#line 206 "async_virtual.hot.cpp"
+#line 208 "async_virtual.hot.cpp"
 #line 4 "async_virtual.hot"
 template <int = 0>
 #line 4 "async_virtual.hot"
@@ -217,7 +219,7 @@ template <int = 0>
     return __h;
 #line 4 "async_virtual.hot"
 }
-#line 221 "async_virtual.hot.cpp"
+#line 223 "async_virtual.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -231,7 +233,7 @@ static hot::Task<int32_t> Base__Compute__thunk(hot::PlainObject* __a, int32_t x)
     return hot::call<hot::Task<int32_t>(hot::PlainObject*, int32_t)>(__self, Base_SLOT_Compute, x);
 #line 5 "async_virtual.hot"
 }
-#line 235 "async_virtual.hot.cpp"
+#line 237 "async_virtual.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -245,7 +247,7 @@ static hot::Task<int32_t> Base__Run__thunk(hot::PlainObject* __a, int32_t x)
     return hot::call<hot::Task<int32_t>(hot::PlainObject*, int32_t)>(__self, Base_SLOT_Run, x);
 #line 9 "async_virtual.hot"
 }
-#line 249 "async_virtual.hot.cpp"
+#line 251 "async_virtual.hot.cpp"
 
 static void* Base___native__thunk(hot::ShellCore* __s)
 {
@@ -279,12 +281,14 @@ HOT_NODEBUG static hot::Instance Base_create()
 #line 4 "async_virtual.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 4 "async_virtual.hot"
+    (void)hot::claim_owner();
+#line 4 "async_virtual.hot"
     auto* p = new Base_Shell(hot::Construct{});
 #line 4 "async_virtual.hot"
     return {static_cast<hot::PlainObject*>(p), p};
 #line 4 "async_virtual.hot"
 }
-#line 288 "async_virtual.hot.cpp"
+#line 292 "async_virtual.hot.cpp"
 
 #line 4 "async_virtual.hot"
 HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
@@ -294,7 +298,7 @@ HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
     return Base_create();
 #line 4 "async_virtual.hot"
 }
-#line 298 "async_virtual.hot.cpp"
+#line 302 "async_virtual.hot.cpp"
 
 static const hot::CtorEntry Base__constructors[] = {
     {hot::ctor_key<>(), &Base__make_0, hot::ctor_write_mask<>()},
@@ -324,7 +328,7 @@ struct Derived_Shell final : Base_Shell {
         hot::init_state(this, &Derived_record);
 #line 14 "async_virtual.hot"
     }
-#line 328 "async_virtual.hot.cpp"
+#line 332 "async_virtual.hot.cpp"
 #line 14 "async_virtual.hot"
     explicit Derived_Shell(hot::CloneFrom, const hot::ShellBase* src) : Base_Shell(hot::ConstructChild{})
 #line 14 "async_virtual.hot"
@@ -333,7 +337,7 @@ struct Derived_Shell final : Base_Shell {
         hot::clone_state(this, &Derived_record, src);
 #line 14 "async_virtual.hot"
     }
-#line 337 "async_virtual.hot.cpp"
+#line 341 "async_virtual.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -382,7 +386,7 @@ HOT_HIDDEN static auto Derived__plan()
     return std::make_pair(std::make_tuple(), std::make_pair(std::move(__up), std::move(__pp.second)));
 #line 14 "async_virtual.hot"
 }
-#line 386 "async_virtual.hot.cpp"
+#line 390 "async_virtual.hot.cpp"
 using Derived_SuperArgs = decltype(Derived__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -415,7 +419,7 @@ HOT_NODEBUG static hot::ShellBase* Derived__construct(void* mem, const char* key
     return nullptr;
 #line 14 "async_virtual.hot"
 }
-#line 419 "async_virtual.hot.cpp"
+#line 423 "async_virtual.hot.cpp"
 
 static const char* const Derived__construct_keys[] = {typeid(Derived_SuperArgs).name(), hot::kCloneKey, nullptr};
 
@@ -424,6 +428,8 @@ HOT_HIDDEN static Derived_Shell* Derived__build([[maybe_unused]] bool __note)
 #line 14 "async_virtual.hot"
 {
 #line 14 "async_virtual.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 14 "async_virtual.hot"
     auto __plan = Derived__plan();
 #line 14 "async_virtual.hot"
     auto* __self = static_cast<Derived_Shell*>(hot::construct_shell(&Derived_record, typeid(Derived_SuperArgs).name(), &__plan.first, __note));
@@ -431,7 +437,7 @@ HOT_HIDDEN static Derived_Shell* Derived__build([[maybe_unused]] bool __note)
     return __self;
 #line 14 "async_virtual.hot"
 }
-#line 435 "async_virtual.hot.cpp"
+#line 441 "async_virtual.hot.cpp"
 #line 14 "async_virtual.hot"
 [[maybe_unused]] HOT_HIDDEN static Derived_Shell* Derived__new()
 #line 14 "async_virtual.hot"
@@ -440,7 +446,7 @@ HOT_HIDDEN static Derived_Shell* Derived__build([[maybe_unused]] bool __note)
     return Derived__build(true);
 #line 14 "async_virtual.hot"
 }
-#line 444 "async_virtual.hot.cpp"
+#line 450 "async_virtual.hot.cpp"
 #line 14 "async_virtual.hot"
 template <class __H>
 #line 14 "async_virtual.hot"
@@ -457,7 +463,7 @@ template <class __H>
     return __h;
 #line 14 "async_virtual.hot"
 }
-#line 461 "async_virtual.hot.cpp"
+#line 467 "async_virtual.hot.cpp"
 #line 14 "async_virtual.hot"
 template <int = 0>
 #line 14 "async_virtual.hot"
@@ -472,7 +478,7 @@ template <int = 0>
     return __h;
 #line 14 "async_virtual.hot"
 }
-#line 476 "async_virtual.hot.cpp"
+#line 482 "async_virtual.hot.cpp"
 
 static void* Derived___native__thunk(hot::ShellCore* __s)
 {
@@ -506,12 +512,14 @@ HOT_NODEBUG static hot::Instance Derived_create()
 #line 14 "async_virtual.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 14 "async_virtual.hot"
+    (void)hot::claim_owner();
+#line 14 "async_virtual.hot"
     auto* p = new Derived_Shell(hot::Construct{});
 #line 14 "async_virtual.hot"
     return {static_cast<hot::PlainObject*>(p), p};
 #line 14 "async_virtual.hot"
 }
-#line 515 "async_virtual.hot.cpp"
+#line 523 "async_virtual.hot.cpp"
 
 #line 14 "async_virtual.hot"
 HOT_NODEBUG static hot::Instance Derived__make_0([[maybe_unused]] void** __a)
@@ -521,7 +529,7 @@ HOT_NODEBUG static hot::Instance Derived__make_0([[maybe_unused]] void** __a)
     return Derived_create();
 #line 14 "async_virtual.hot"
 }
-#line 525 "async_virtual.hot.cpp"
+#line 533 "async_virtual.hot.cpp"
 
 static const hot::CtorEntry Derived__constructors[] = {
     {hot::ctor_key<>(), &Derived__make_0, hot::ctor_write_mask<>()},
@@ -536,7 +544,7 @@ static const hot::CtorEntry Derived__constructors[] = {
     return state_of(__self)->Compute(std::forward<int32_t>(x));
 #line 5 "async_virtual.hot"
 }
-#line 540 "async_virtual.hot.cpp"
+#line 548 "async_virtual.hot.cpp"
 #line 5 "async_virtual.hot"
 [[maybe_unused]] static hot::Task<int32_t> Base__Compute_co(hot::detail::TaskOriginData, Base_Shell* __self, int32_t x)
 #line 5 "async_virtual.hot"
@@ -547,7 +555,7 @@ static const hot::CtorEntry Derived__constructors[] = {
     co_return x + 1;
 #line 7 "async_virtual.hot"
 }
-#line 551 "async_virtual.hot.cpp"
+#line 559 "async_virtual.hot.cpp"
 
 #line 5 "async_virtual.hot"
 hot::Task<int32_t> hot_state_Base::Compute(int32_t x)
@@ -573,7 +581,7 @@ hot::Task<int32_t> hot_state_Base::Compute(int32_t x)
     return Base__Compute_co(hot::detail::TaskOriginData{GEN, &hot_live, "Base::Compute"}, __self, std::forward<int32_t>(x));
 #line 7 "async_virtual.hot"
 }
-#line 577 "async_virtual.hot.cpp"
+#line 585 "async_virtual.hot.cpp"
 
 #line 9 "async_virtual.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<int32_t> Base__Run(Base_Shell* __self, int32_t x)
@@ -583,7 +591,7 @@ hot::Task<int32_t> hot_state_Base::Compute(int32_t x)
     return state_of(__self)->Run(std::forward<int32_t>(x));
 #line 9 "async_virtual.hot"
 }
-#line 587 "async_virtual.hot.cpp"
+#line 595 "async_virtual.hot.cpp"
 #line 9 "async_virtual.hot"
 [[maybe_unused]] static hot::Task<int32_t> Base__Run_co(hot::detail::TaskOriginData, Base_Shell* __self, int32_t x)
 #line 9 "async_virtual.hot"
@@ -594,7 +602,7 @@ hot::Task<int32_t> hot_state_Base::Compute(int32_t x)
     co_return co_await Base__Compute_virt(__self, x);
 #line 11 "async_virtual.hot"
 }
-#line 598 "async_virtual.hot.cpp"
+#line 606 "async_virtual.hot.cpp"
 
 #line 9 "async_virtual.hot"
 hot::Task<int32_t> hot_state_Base::Run(int32_t x)
@@ -620,7 +628,7 @@ hot::Task<int32_t> hot_state_Base::Run(int32_t x)
     return Base__Run_co(hot::detail::TaskOriginData{GEN, &hot_live, "Base::Run"}, __self, std::forward<int32_t>(x));
 #line 11 "async_virtual.hot"
 }
-#line 624 "async_virtual.hot.cpp"
+#line 632 "async_virtual.hot.cpp"
 
 #line 15 "async_virtual.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<int32_t> Derived__Compute(Derived_Shell* __self, int32_t x)
@@ -630,7 +638,7 @@ hot::Task<int32_t> hot_state_Base::Run(int32_t x)
     return state_of(__self)->Compute(std::forward<int32_t>(x));
 #line 15 "async_virtual.hot"
 }
-#line 634 "async_virtual.hot.cpp"
+#line 642 "async_virtual.hot.cpp"
 #line 15 "async_virtual.hot"
 [[maybe_unused]] static hot::Task<int32_t> Derived__Compute_co(hot::detail::TaskOriginData, Derived_Shell* __self, int32_t x)
 #line 15 "async_virtual.hot"
@@ -643,7 +651,7 @@ hot::Task<int32_t> hot_state_Base::Run(int32_t x)
     co_return b * 10;
 #line 18 "async_virtual.hot"
 }
-#line 647 "async_virtual.hot.cpp"
+#line 655 "async_virtual.hot.cpp"
 
 #line 15 "async_virtual.hot"
 hot::Task<int32_t> hot_state_Derived::Compute(int32_t x)
@@ -669,7 +677,7 @@ hot::Task<int32_t> hot_state_Derived::Compute(int32_t x)
     return Derived__Compute_co(hot::detail::TaskOriginData{GEN, &hot_live, "Derived::Compute"}, __self, std::forward<int32_t>(x));
 #line 18 "async_virtual.hot"
 }
-#line 673 "async_virtual.hot.cpp"
+#line 681 "async_virtual.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

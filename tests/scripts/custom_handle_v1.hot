@@ -41,6 +41,20 @@ class NestBoom : Thing {
     }
 }
 
+// No constructor: the field initializer makes a value Plain with a plain "new" (Spy__new, build).
+// It must not take the hook of the construct_owned call of Quiet.
+class Plain {
+    int x = 1;
+
+    Plain() {
+        x = 2;
+    }
+}
+
+class Quiet : Actor {
+    Plain inner = new Plain();
+}
+
 // The body throws. The handle owns the object, so it destroys the object one time.
 class Boom : Thing {
     Boom() : base(2) {

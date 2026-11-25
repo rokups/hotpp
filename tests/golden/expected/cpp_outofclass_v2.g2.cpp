@@ -278,7 +278,7 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
 #line 11 "cpp_outofclass_v2.cpp"
 {
 #line 11 "cpp_outofclass_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 11 "cpp_outofclass_v2.cpp"
     auto __plan = Fighter__plan();
 #line 11 "cpp_outofclass_v2.cpp"
@@ -673,7 +673,7 @@ HOT_HIDDEN static Marker_Shell* Marker__build([[maybe_unused]] bool __note)
 #line 26 "cpp_outofclass_v2.cpp"
 {
 #line 26 "cpp_outofclass_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 26 "cpp_outofclass_v2.cpp"
     auto __plan = Marker__plan();
 #line 26 "cpp_outofclass_v2.cpp"

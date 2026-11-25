@@ -296,7 +296,7 @@ HOT_HIDDEN static Minion_Shell* Minion__build([[maybe_unused]] bool __note, int 
 #line 9 "cpp_objects_v2.cpp"
 {
 #line 9 "cpp_objects_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 9 "cpp_objects_v2.cpp"
     auto __plan = Minion__plan(p);
 #line 9 "cpp_objects_v2.cpp"
@@ -842,7 +842,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 41 "cpp_objects_v2.cpp"
 {
 #line 41 "cpp_objects_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 41 "cpp_objects_v2.cpp"
     auto __plan = Spawner__plan();
 #line 41 "cpp_objects_v2.cpp"

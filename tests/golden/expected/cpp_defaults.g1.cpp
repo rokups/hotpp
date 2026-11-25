@@ -252,7 +252,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note, in
 #line 17 "cpp_defaults.cpp"
 {
 #line 17 "cpp_defaults.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 17 "cpp_defaults.cpp"
     auto __plan = Counter__plan(start);
 #line 17 "cpp_defaults.cpp"

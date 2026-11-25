@@ -10636,8 +10636,8 @@ void translate_impl(
                 else
                     create += "    auto* __self = static_cast<" + shell + "*>(hot::construct_shell(&" + cn
                         + "_record, typeid(" + sa_name(k) + ").name(), &__plan.first, __note));\n";
-                if (has_entry)
-                    build_text += "    hot::OwnerHook* __hook = hot::claim_owner();\n";
+                // Always claim the hook, also with no constructor body: the plan can build another object.
+                build_text += "    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();\n";
                 build_text += create;
                 if (has_entry)
                 {
@@ -11473,7 +11473,7 @@ void translate_impl(
         else
         {
             mapped("HOT_NODEBUG static hot::Instance " + cn
-                    + "_create()\n{\n    hot::ScriptEntry entry;  // the creation is an entry (S27)\n    auto* p = new "
+                    + "_create()\n{\n    hot::ScriptEntry entry;  // the creation is an entry (S27)\n    (void)hot::claim_owner();\n    auto* p = new "
                     + shell + "(hot::Construct{}" + ctor_args + ");\n    return {static_cast<" + B + "*>(p), p};\n}\n",
                 cd.line, cd.pos);
             o.w("\n");

@@ -314,7 +314,7 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note)
 #line 22 "xmod_lib.hot"
 {
 #line 22 "xmod_lib.hot"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 22 "xmod_lib.hot"
     auto __plan = Box__plan();
 #line 22 "xmod_lib.hot"
@@ -391,7 +391,7 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note, int32_t s)
 #line 23 "xmod_lib.hot"
 {
 #line 23 "xmod_lib.hot"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 23 "xmod_lib.hot"
     auto __plan = Box__plan(s);
 #line 23 "xmod_lib.hot"

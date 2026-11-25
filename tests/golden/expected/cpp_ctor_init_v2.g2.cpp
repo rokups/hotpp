@@ -275,7 +275,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note, int hp_,
 #line 12 "cpp_ctor_init_v2.cpp"
 {
 #line 12 "cpp_ctor_init_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 12 "cpp_ctor_init_v2.cpp"
     auto __plan = Unit__plan(hp_, n, bonus);
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -666,7 +666,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 42 "cpp_ctor_init_v2.cpp"
 {
 #line 42 "cpp_ctor_init_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 42 "cpp_ctor_init_v2.cpp"
     auto __plan = Spawner__plan();
 #line 42 "cpp_ctor_init_v2.cpp"

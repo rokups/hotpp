@@ -199,6 +199,15 @@ TEST_P(BackendTests, ConstructOwnedHandleOwnsObjectInConstructorBody)
         EXPECT_EQ(RefBase::live, liveBefore + 1);
     }
     EXPECT_EQ(RefBase::live, liveBefore);
+    // A class with no constructor body: a nested plain build must not take the hook.
+    {
+        const hot::ClassEntry* quiet = s.loader.find("Quiet");
+        ASSERT_NE(quiet, nullptr);
+        auto owned = quiet->construct_owned<std::unique_ptr<Actor>, Actor>();
+        ASSERT_NE(owned, nullptr);
+        EXPECT_NE(std::string(typeid(*owned).name()).find("Quiet"), std::string::npos);
+    }
+    EXPECT_EQ(RefBase::live, liveBefore);
     const hot::ClassEntry* nestBoom = s.loader.find("NestBoom");
     ASSERT_NE(nestBoom, nullptr);
     EXPECT_THROW((nestBoom->construct_owned<RefPtr<Thing>, Thing>()), hot::ScriptError);

@@ -312,7 +312,7 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
 #line 8 "xmod_use.hot"
 {
 #line 8 "xmod_use.hot"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 8 "xmod_use.hot"
     auto __plan = User__plan();
 #line 8 "xmod_use.hot"

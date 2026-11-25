@@ -151,6 +151,8 @@ HOT_HIDDEN static Parser_Shell* Parser__build([[maybe_unused]] bool __note)
 #line 6 "out_ptr_v1.hot"
 {
 #line 6 "out_ptr_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 6 "out_ptr_v1.hot"
     auto __plan = Parser__plan();
 #line 6 "out_ptr_v1.hot"
     auto* __self = static_cast<Parser_Shell*>(hot::construct_shell(&Parser_record, typeid(Parser_SuperArgs).name(), &__plan.first, __note));
@@ -158,7 +160,7 @@ HOT_HIDDEN static Parser_Shell* Parser__build([[maybe_unused]] bool __note)
     return __self;
 #line 6 "out_ptr_v1.hot"
 }
-#line 162 "out_ptr_v1.hot.cpp"
+#line 164 "out_ptr_v1.hot.cpp"
 #line 6 "out_ptr_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Parser_Shell* Parser__new()
 #line 6 "out_ptr_v1.hot"
@@ -167,7 +169,7 @@ HOT_HIDDEN static Parser_Shell* Parser__build([[maybe_unused]] bool __note)
     return Parser__build(true);
 #line 6 "out_ptr_v1.hot"
 }
-#line 171 "out_ptr_v1.hot.cpp"
+#line 173 "out_ptr_v1.hot.cpp"
 #line 6 "out_ptr_v1.hot"
 template <class __H>
 #line 6 "out_ptr_v1.hot"
@@ -184,7 +186,7 @@ template <class __H>
     return __h;
 #line 6 "out_ptr_v1.hot"
 }
-#line 188 "out_ptr_v1.hot.cpp"
+#line 190 "out_ptr_v1.hot.cpp"
 #line 6 "out_ptr_v1.hot"
 template <int = 0>
 #line 6 "out_ptr_v1.hot"
@@ -199,7 +201,7 @@ template <int = 0>
     return __h;
 #line 6 "out_ptr_v1.hot"
 }
-#line 203 "out_ptr_v1.hot.cpp"
+#line 205 "out_ptr_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -213,7 +215,7 @@ static int32_t Parser__Run__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, SLOT_Run);
 #line 7 "out_ptr_v1.hot"
 }
-#line 217 "out_ptr_v1.hot.cpp"
+#line 219 "out_ptr_v1.hot.cpp"
 
 static void* Parser___native__thunk(hot::ShellCore* __s)
 {
@@ -246,12 +248,14 @@ HOT_NODEBUG static hot::Instance Parser_create()
 #line 6 "out_ptr_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 6 "out_ptr_v1.hot"
+    (void)hot::claim_owner();
+#line 6 "out_ptr_v1.hot"
     auto* p = new Parser_Shell(hot::Construct{});
 #line 6 "out_ptr_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
 #line 6 "out_ptr_v1.hot"
 }
-#line 255 "out_ptr_v1.hot.cpp"
+#line 259 "out_ptr_v1.hot.cpp"
 
 #line 6 "out_ptr_v1.hot"
 HOT_NODEBUG static hot::Instance Parser__make_0([[maybe_unused]] void** __a)
@@ -261,7 +265,7 @@ HOT_NODEBUG static hot::Instance Parser__make_0([[maybe_unused]] void** __a)
     return Parser_create();
 #line 6 "out_ptr_v1.hot"
 }
-#line 265 "out_ptr_v1.hot.cpp"
+#line 269 "out_ptr_v1.hot.cpp"
 
 static const hot::CtorEntry Parser__constructors[] = {
     {hot::ctor_key<>(), &Parser__make_0, hot::ctor_write_mask<>()},
@@ -276,7 +280,7 @@ static const hot::CtorEntry Parser__constructors[] = {
     return state_of(__self)->Run();
 #line 7 "out_ptr_v1.hot"
 }
-#line 280 "out_ptr_v1.hot.cpp"
+#line 284 "out_ptr_v1.hot.cpp"
 #line 7 "out_ptr_v1.hot"
 int32_t hot_state_Parser::Run()
 #line 7 "out_ptr_v1.hot"
@@ -319,7 +323,7 @@ int32_t hot_state_Parser::Run()
     return Consumed("12.5xyz", end) + n + hot::float_to_int<int32_t>(v);
 #line 13 "out_ptr_v1.hot"
 }
-#line 323 "out_ptr_v1.hot.cpp"
+#line 327 "out_ptr_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

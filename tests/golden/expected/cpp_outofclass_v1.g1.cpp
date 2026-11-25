@@ -274,7 +274,7 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
 #line 11 "cpp_outofclass_v1.cpp"
 {
 #line 11 "cpp_outofclass_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 11 "cpp_outofclass_v1.cpp"
     auto __plan = Fighter__plan();
 #line 11 "cpp_outofclass_v1.cpp"

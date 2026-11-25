@@ -242,7 +242,7 @@ HOT_HIDDEN static red__Unit_Shell* red__Unit__build([[maybe_unused]] bool __note
 #line 13 "cpp_ns_v1.cpp"
 {
 #line 13 "cpp_ns_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 13 "cpp_ns_v1.cpp"
     auto __plan = red__Unit__plan();
 #line 13 "cpp_ns_v1.cpp"
@@ -611,7 +611,7 @@ HOT_HIDDEN static blue__Unit_Shell* blue__Unit__build([[maybe_unused]] bool __no
 #line 26 "cpp_ns_v1.cpp"
 {
 #line 26 "cpp_ns_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 26 "cpp_ns_v1.cpp"
     auto __plan = blue__Unit__plan();
 #line 26 "cpp_ns_v1.cpp"
@@ -1170,7 +1170,7 @@ HOT_HIDDEN static game__Player_Shell* game__Player__build([[maybe_unused]] bool 
 #line 52 "cpp_ns_v1.cpp"
 {
 #line 52 "cpp_ns_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 52 "cpp_ns_v1.cpp"
     auto __plan = game__Player__plan();
 #line 52 "cpp_ns_v1.cpp"
@@ -1479,7 +1479,7 @@ HOT_HIDDEN static game__ai__Brain_Shell* game__ai__Brain__build([[maybe_unused]]
 #line 73 "cpp_ns_v1.cpp"
 {
 #line 73 "cpp_ns_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 73 "cpp_ns_v1.cpp"
     auto __plan = game__ai__Brain__plan();
 #line 73 "cpp_ns_v1.cpp"
@@ -2008,7 +2008,7 @@ HOT_HIDDEN static Watcher_Shell* Watcher__build([[maybe_unused]] bool __note)
 #line 103 "cpp_ns_v1.cpp"
 {
 #line 103 "cpp_ns_v1.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 103 "cpp_ns_v1.cpp"
     auto __plan = Watcher__plan();
 #line 103 "cpp_ns_v1.cpp"

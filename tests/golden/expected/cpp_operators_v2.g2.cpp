@@ -350,7 +350,7 @@ HOT_HIDDEN static Vec_Shell* Vec__build([[maybe_unused]] bool __note)
 #line 11 "cpp_operators_v2.cpp"
 {
 #line 11 "cpp_operators_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 11 "cpp_operators_v2.cpp"
     auto __plan = Vec__plan();
 #line 11 "cpp_operators_v2.cpp"
@@ -778,7 +778,7 @@ HOT_HIDDEN static Driver_Shell* Driver__build([[maybe_unused]] bool __note)
 #line 37 "cpp_operators_v2.cpp"
 {
 #line 37 "cpp_operators_v2.cpp"
-    hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
 #line 37 "cpp_operators_v2.cpp"
     auto __plan = Driver__plan();
 #line 37 "cpp_operators_v2.cpp"

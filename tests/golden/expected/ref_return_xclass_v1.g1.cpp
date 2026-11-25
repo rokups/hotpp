@@ -197,6 +197,8 @@ HOT_HIDDEN static Catalog_Shell* Catalog__build([[maybe_unused]] bool __note)
 #line 13 "ref_return_xclass_v1.hot"
 {
 #line 13 "ref_return_xclass_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 13 "ref_return_xclass_v1.hot"
     auto __plan = Catalog__plan();
 #line 13 "ref_return_xclass_v1.hot"
     auto* __self = static_cast<Catalog_Shell*>(hot::construct_shell(&Catalog_record, typeid(Catalog_SuperArgs).name(), &__plan.first, __note));
@@ -204,7 +206,7 @@ HOT_HIDDEN static Catalog_Shell* Catalog__build([[maybe_unused]] bool __note)
     return __self;
 #line 13 "ref_return_xclass_v1.hot"
 }
-#line 208 "ref_return_xclass_v1.hot.cpp"
+#line 210 "ref_return_xclass_v1.hot.cpp"
 #line 13 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Catalog_Shell* Catalog__new()
 #line 13 "ref_return_xclass_v1.hot"
@@ -213,7 +215,7 @@ HOT_HIDDEN static Catalog_Shell* Catalog__build([[maybe_unused]] bool __note)
     return Catalog__build(true);
 #line 13 "ref_return_xclass_v1.hot"
 }
-#line 217 "ref_return_xclass_v1.hot.cpp"
+#line 219 "ref_return_xclass_v1.hot.cpp"
 #line 13 "ref_return_xclass_v1.hot"
 template <class __H>
 #line 13 "ref_return_xclass_v1.hot"
@@ -230,7 +232,7 @@ template <class __H>
     return __h;
 #line 13 "ref_return_xclass_v1.hot"
 }
-#line 234 "ref_return_xclass_v1.hot.cpp"
+#line 236 "ref_return_xclass_v1.hot.cpp"
 #line 13 "ref_return_xclass_v1.hot"
 template <int = 0>
 #line 13 "ref_return_xclass_v1.hot"
@@ -245,7 +247,7 @@ template <int = 0>
     return __h;
 #line 13 "ref_return_xclass_v1.hot"
 }
-#line 249 "ref_return_xclass_v1.hot.cpp"
+#line 251 "ref_return_xclass_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -259,7 +261,7 @@ static Info& Catalog__Find__thunk(hot::PlainObject* __a, int32_t i)
     return hot::call<Info&(hot::PlainObject*, int32_t)>(__self, Catalog_SLOT_Find, i);
 #line 16 "ref_return_xclass_v1.hot"
 }
-#line 263 "ref_return_xclass_v1.hot.cpp"
+#line 265 "ref_return_xclass_v1.hot.cpp"
 
 static void* Catalog___native__thunk(hot::ShellCore* __s)
 {
@@ -292,12 +294,14 @@ HOT_NODEBUG static hot::Instance Catalog_create()
 #line 13 "ref_return_xclass_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 13 "ref_return_xclass_v1.hot"
+    (void)hot::claim_owner();
+#line 13 "ref_return_xclass_v1.hot"
     auto* p = new Catalog_Shell(hot::Construct{});
 #line 13 "ref_return_xclass_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
 #line 13 "ref_return_xclass_v1.hot"
 }
-#line 301 "ref_return_xclass_v1.hot.cpp"
+#line 305 "ref_return_xclass_v1.hot.cpp"
 
 #line 13 "ref_return_xclass_v1.hot"
 HOT_NODEBUG static hot::Instance Catalog__make_0([[maybe_unused]] void** __a)
@@ -307,7 +311,7 @@ HOT_NODEBUG static hot::Instance Catalog__make_0([[maybe_unused]] void** __a)
     return Catalog_create();
 #line 13 "ref_return_xclass_v1.hot"
 }
-#line 311 "ref_return_xclass_v1.hot.cpp"
+#line 315 "ref_return_xclass_v1.hot.cpp"
 
 static const hot::CtorEntry Catalog__constructors[] = {
     {hot::ctor_key<>(), &Catalog__make_0, hot::ctor_write_mask<>()},
@@ -340,7 +344,7 @@ struct User_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 25 "ref_return_xclass_v1.hot"
     ~User_Shell() override { hot::destroy_state(this); }
-#line 344 "ref_return_xclass_v1.hot.cpp"
+#line 348 "ref_return_xclass_v1.hot.cpp"
 #line 25 "ref_return_xclass_v1.hot"
     explicit User_Shell(hot::CloneFrom, const hot::ShellBase* src)
 #line 25 "ref_return_xclass_v1.hot"
@@ -349,7 +353,7 @@ struct User_Shell final : hot::PlainObject, hot::ShellBase {
         hot::clone_state(this, &User_record, src);
 #line 25 "ref_return_xclass_v1.hot"
     }
-#line 353 "ref_return_xclass_v1.hot.cpp"
+#line 357 "ref_return_xclass_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -365,10 +369,10 @@ struct hot_state_User {
 
 #line 26 "ref_return_xclass_v1.hot"
 static void User__init_cat(void*, void* f) { using T = hot::Value<Catalog>; new (f) T(hot::Value<Catalog>(std::shared_ptr<Catalog>(Catalog__new_shared()))); }
-#line 369 "ref_return_xclass_v1.hot.cpp"
+#line 373 "ref_return_xclass_v1.hot.cpp"
 #line 27 "ref_return_xclass_v1.hot"
 static void User__init_mine(void*, void* f) { using T = Info; new (f) T(); }
-#line 372 "ref_return_xclass_v1.hot.cpp"
+#line 376 "ref_return_xclass_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -420,7 +424,7 @@ HOT_HIDDEN static auto User__plan()
     return std::make_pair(User__super_args(), std::tuple<>());
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 424 "ref_return_xclass_v1.hot.cpp"
+#line 428 "ref_return_xclass_v1.hot.cpp"
 using User_SuperArgs = decltype(User__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -453,7 +457,7 @@ HOT_NODEBUG static hot::ShellBase* User__construct(void* mem, const char* key, c
     return nullptr;
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 457 "ref_return_xclass_v1.hot.cpp"
+#line 461 "ref_return_xclass_v1.hot.cpp"
 
 static const char* const User__construct_keys[] = {typeid(User_SuperArgs).name(), hot::kCloneKey, nullptr};
 
@@ -462,6 +466,8 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
 #line 25 "ref_return_xclass_v1.hot"
 {
 #line 25 "ref_return_xclass_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 25 "ref_return_xclass_v1.hot"
     auto __plan = User__plan();
 #line 25 "ref_return_xclass_v1.hot"
     auto* __self = static_cast<User_Shell*>(hot::construct_shell(&User_record, typeid(User_SuperArgs).name(), &__plan.first, __note));
@@ -469,7 +475,7 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
     return __self;
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 473 "ref_return_xclass_v1.hot.cpp"
+#line 479 "ref_return_xclass_v1.hot.cpp"
 #line 25 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static User_Shell* User__new()
 #line 25 "ref_return_xclass_v1.hot"
@@ -478,7 +484,7 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
     return User__build(true);
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 482 "ref_return_xclass_v1.hot.cpp"
+#line 488 "ref_return_xclass_v1.hot.cpp"
 #line 25 "ref_return_xclass_v1.hot"
 template <class __H>
 #line 25 "ref_return_xclass_v1.hot"
@@ -495,7 +501,7 @@ template <class __H>
     return __h;
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 499 "ref_return_xclass_v1.hot.cpp"
+#line 505 "ref_return_xclass_v1.hot.cpp"
 #line 25 "ref_return_xclass_v1.hot"
 template <int = 0>
 #line 25 "ref_return_xclass_v1.hot"
@@ -510,7 +516,7 @@ template <int = 0>
     return __h;
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 514 "ref_return_xclass_v1.hot.cpp"
+#line 520 "ref_return_xclass_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -524,7 +530,7 @@ static void User__Field__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, User_SLOT_Field);
 #line 29 "ref_return_xclass_v1.hot"
 }
-#line 528 "ref_return_xclass_v1.hot.cpp"
+#line 534 "ref_return_xclass_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -538,7 +544,7 @@ static void User__Param__thunk(hot::PlainObject* __a, std::shared_ptr<Catalog>& 
     return hot::call<void(hot::PlainObject*, std::shared_ptr<Catalog>&)>(__self, User_SLOT_Param, c);
 #line 34 "ref_return_xclass_v1.hot"
 }
-#line 542 "ref_return_xclass_v1.hot.cpp"
+#line 548 "ref_return_xclass_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -552,7 +558,7 @@ static void User__Static__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, User_SLOT_Static);
 #line 40 "ref_return_xclass_v1.hot"
 }
-#line 556 "ref_return_xclass_v1.hot.cpp"
+#line 562 "ref_return_xclass_v1.hot.cpp"
 
 static void* User___native__thunk(hot::ShellCore* __s)
 {
@@ -587,12 +593,14 @@ HOT_NODEBUG static hot::Instance User_create()
 #line 25 "ref_return_xclass_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 25 "ref_return_xclass_v1.hot"
+    (void)hot::claim_owner();
+#line 25 "ref_return_xclass_v1.hot"
     auto* p = new User_Shell(hot::Construct{});
 #line 25 "ref_return_xclass_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 596 "ref_return_xclass_v1.hot.cpp"
+#line 604 "ref_return_xclass_v1.hot.cpp"
 
 #line 25 "ref_return_xclass_v1.hot"
 HOT_NODEBUG static hot::Instance User__make_0([[maybe_unused]] void** __a)
@@ -602,7 +610,7 @@ HOT_NODEBUG static hot::Instance User__make_0([[maybe_unused]] void** __a)
     return User_create();
 #line 25 "ref_return_xclass_v1.hot"
 }
-#line 606 "ref_return_xclass_v1.hot.cpp"
+#line 614 "ref_return_xclass_v1.hot.cpp"
 
 static const hot::CtorEntry User__constructors[] = {
     {hot::ctor_key<>(), &User__make_0, hot::ctor_write_mask<>()},
@@ -611,7 +619,7 @@ static const hot::CtorEntry User__constructors[] = {
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static Info& Catalog__s_Pick(Info& a);
 
-#line 615 "ref_return_xclass_v1.hot.cpp"
+#line 623 "ref_return_xclass_v1.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 16 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Info& Catalog__Find(Catalog_Shell* __self, int32_t i)
@@ -621,7 +629,7 @@ static const hot::CtorEntry User__constructors[] = {
     return state_of(__self)->Find(std::forward<int32_t>(i));
 #line 16 "ref_return_xclass_v1.hot"
 }
-#line 625 "ref_return_xclass_v1.hot.cpp"
+#line 633 "ref_return_xclass_v1.hot.cpp"
 #line 16 "ref_return_xclass_v1.hot"
 Info& hot_state_Catalog::Find(int32_t const i)
 #line 16 "ref_return_xclass_v1.hot"
@@ -648,7 +656,7 @@ Info& hot_state_Catalog::Find(int32_t const i)
     return hot::index(__st->items, i);
 #line 18 "ref_return_xclass_v1.hot"
 }
-#line 652 "ref_return_xclass_v1.hot.cpp"
+#line 660 "ref_return_xclass_v1.hot.cpp"
 
 #line 29 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void User__Field(User_Shell* __self)
@@ -658,7 +666,7 @@ Info& hot_state_Catalog::Find(int32_t const i)
     return state_of(__self)->Field();
 #line 29 "ref_return_xclass_v1.hot"
 }
-#line 662 "ref_return_xclass_v1.hot.cpp"
+#line 670 "ref_return_xclass_v1.hot.cpp"
 #line 29 "ref_return_xclass_v1.hot"
 void hot_state_User::Field()
 #line 29 "ref_return_xclass_v1.hot"
@@ -689,7 +697,7 @@ void hot_state_User::Field()
     hot::deref(r).x = 1;
 #line 32 "ref_return_xclass_v1.hot"
 }
-#line 693 "ref_return_xclass_v1.hot.cpp"
+#line 701 "ref_return_xclass_v1.hot.cpp"
 
 #line 34 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void User__Param(User_Shell* __self, std::shared_ptr<Catalog>& c)
@@ -699,7 +707,7 @@ void hot_state_User::Field()
     return state_of(__self)->Param(std::forward<std::shared_ptr<Catalog>&>(c));
 #line 34 "ref_return_xclass_v1.hot"
 }
-#line 703 "ref_return_xclass_v1.hot.cpp"
+#line 711 "ref_return_xclass_v1.hot.cpp"
 #line 34 "ref_return_xclass_v1.hot"
 void hot_state_User::Param(std::shared_ptr<Catalog>& c)
 #line 34 "ref_return_xclass_v1.hot"
@@ -734,7 +742,7 @@ void hot_state_User::Param(std::shared_ptr<Catalog>& c)
     hot::deref(r).x = 2;
 #line 38 "ref_return_xclass_v1.hot"
 }
-#line 738 "ref_return_xclass_v1.hot.cpp"
+#line 746 "ref_return_xclass_v1.hot.cpp"
 
 #line 40 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void User__Static(User_Shell* __self)
@@ -744,7 +752,7 @@ void hot_state_User::Param(std::shared_ptr<Catalog>& c)
     return state_of(__self)->Static();
 #line 40 "ref_return_xclass_v1.hot"
 }
-#line 748 "ref_return_xclass_v1.hot.cpp"
+#line 756 "ref_return_xclass_v1.hot.cpp"
 #line 40 "ref_return_xclass_v1.hot"
 void hot_state_User::Static()
 #line 40 "ref_return_xclass_v1.hot"
@@ -775,7 +783,7 @@ void hot_state_User::Static()
     hot::deref(p).x = 3;
 #line 43 "ref_return_xclass_v1.hot"
 }
-#line 779 "ref_return_xclass_v1.hot.cpp"
+#line 787 "ref_return_xclass_v1.hot.cpp"
 
 #line 20 "ref_return_xclass_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Info& Catalog__s_Pick(Info& a)
@@ -791,7 +799,7 @@ void hot_state_User::Static()
     return a;
 #line 22 "ref_return_xclass_v1.hot"
 }
-#line 795 "ref_return_xclass_v1.hot.cpp"
+#line 803 "ref_return_xclass_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
