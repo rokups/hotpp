@@ -207,6 +207,23 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
 }
 #line 209 "player_v1.hot.cpp"
 #line 5 "player_v1.hot"
+template <class __H>
+#line 5 "player_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Player__new_as()
+#line 5 "player_v1.hot"
+{
+#line 5 "player_v1.hot"
+    auto __plan = Player__plan();
+#line 5 "player_v1.hot"
+    auto* __self = static_cast<Player_Shell*>(hot::construct_shell(&Player_record, typeid(Player_SuperArgs).name(), &__plan.first, true));
+#line 5 "player_v1.hot"
+    __H __h(__self);
+#line 5 "player_v1.hot"
+    return __h;
+#line 5 "player_v1.hot"
+}
+#line 226 "player_v1.hot.cpp"
+#line 5 "player_v1.hot"
 template <int = 0>
 #line 5 "player_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Player_Shell> Player__new_shared()
@@ -220,7 +237,7 @@ template <int = 0>
     return __h;
 #line 5 "player_v1.hot"
 }
-#line 224 "player_v1.hot.cpp"
+#line 241 "player_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -234,7 +251,7 @@ static void Player__heal__thunk(Actor* __a, float amount)
     return hot::call<void(Actor*, float)>(__self, SLOT_heal, amount);
 #line 28 "player_v1.hot"
 }
-#line 238 "player_v1.hot.cpp"
+#line 255 "player_v1.hot.cpp"
 
 static void* Player___native__thunk(hot::ShellCore* __s)
 {
@@ -275,7 +292,7 @@ HOT_NODEBUG static hot::Instance Player_create()
     return {static_cast<Actor*>(p), p};
 #line 5 "player_v1.hot"
 }
-#line 279 "player_v1.hot.cpp"
+#line 296 "player_v1.hot.cpp"
 
 #line 5 "player_v1.hot"
 HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
@@ -285,7 +302,7 @@ HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
     return Player_create();
 #line 5 "player_v1.hot"
 }
-#line 289 "player_v1.hot.cpp"
+#line 306 "player_v1.hot.cpp"
 
 static const hot::CtorEntry Player__constructors[] = {
     {hot::ctor_key<>(), &Player__make_0, hot::ctor_write_mask<>()},
@@ -328,7 +345,7 @@ void hot_state_Player::Tick(float dt)
     Player__heal(__self, 1.0f);
 #line 15 "player_v1.hot"
 }
-#line 332 "player_v1.hot.cpp"
+#line 349 "player_v1.hot.cpp"
 
 #line 17 "player_v1.hot"
 void hot_state_Player::TakeDamage_f(float amount)
@@ -360,7 +377,7 @@ void hot_state_Player::TakeDamage_f(float amount)
     std::printf("[v1] %s: TakeDamage %.1f -> hp=%.1f\n", hot::deref(__self->Name).c_str(), amount, __st->hp);
 #line 20 "player_v1.hot"
 }
-#line 364 "player_v1.hot.cpp"
+#line 381 "player_v1.hot.cpp"
 
 #line 22 "player_v1.hot"
 void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
@@ -396,7 +413,7 @@ void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
     __self->TakeDamage(amount);
 #line 26 "player_v1.hot"
 }
-#line 400 "player_v1.hot.cpp"
+#line 417 "player_v1.hot.cpp"
 
 #line 28 "player_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Player__heal(Player_Shell* __self, float amount)
@@ -406,7 +423,7 @@ void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
     return state_of(__self)->heal(std::forward<float>(amount));
 #line 28 "player_v1.hot"
 }
-#line 410 "player_v1.hot.cpp"
+#line 427 "player_v1.hot.cpp"
 #line 28 "player_v1.hot"
 void hot_state_Player::heal(float amount)
 #line 28 "player_v1.hot"
@@ -437,7 +454,7 @@ void hot_state_Player::heal(float amount)
     std::printf("[v1] %s: heal %.1f -> hp=%.1f\n", hot::deref(__self->Name).c_str(), amount, __st->hp);
 #line 31 "player_v1.hot"
 }
-#line 441 "player_v1.hot.cpp"
+#line 458 "player_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

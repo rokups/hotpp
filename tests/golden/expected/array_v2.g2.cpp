@@ -258,6 +258,23 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
 }
 #line 260 "array_v2.hot.cpp"
 #line 5 "array_v2.hot"
+template <class __H>
+#line 5 "array_v2.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Grid__new_as()
+#line 5 "array_v2.hot"
+{
+#line 5 "array_v2.hot"
+    auto __plan = Grid__plan();
+#line 5 "array_v2.hot"
+    auto* __self = static_cast<Grid_Shell*>(hot::construct_shell(&Grid_record, typeid(Grid_SuperArgs).name(), &__plan.first, true));
+#line 5 "array_v2.hot"
+    __H __h(__self);
+#line 5 "array_v2.hot"
+    return __h;
+#line 5 "array_v2.hot"
+}
+#line 277 "array_v2.hot.cpp"
+#line 5 "array_v2.hot"
 template <int = 0>
 #line 5 "array_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Grid_Shell> Grid__new_shared()
@@ -271,7 +288,7 @@ template <int = 0>
     return __h;
 #line 5 "array_v2.hot"
 }
-#line 275 "array_v2.hot.cpp"
+#line 292 "array_v2.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -313,7 +330,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 5 "array_v2.hot"
 }
-#line 317 "array_v2.hot.cpp"
+#line 334 "array_v2.hot.cpp"
 
 #line 5 "array_v2.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -323,7 +340,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 5 "array_v2.hot"
 }
-#line 327 "array_v2.hot.cpp"
+#line 344 "array_v2.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
@@ -366,7 +383,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
 #line 17 "array_v2.hot"
 }
-#line 370 "array_v2.hot.cpp"
+#line 387 "array_v2.hot.cpp"
 
 #line 19 "array_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Grid__total(Grid_Shell* __self)
@@ -376,7 +393,7 @@ void hot_state_Grid::Tick(float dt)
     return state_of(__self)->total();
 #line 19 "array_v2.hot"
 }
-#line 380 "array_v2.hot.cpp"
+#line 397 "array_v2.hot.cpp"
 #line 19 "array_v2.hot"
 int32_t hot_state_Grid::total()
 #line 19 "array_v2.hot"
@@ -417,7 +434,7 @@ int32_t hot_state_Grid::total()
     return sum + hot::deref(__st->a).size() + __st->extra;
 #line 25 "array_v2.hot"
 }
-#line 421 "array_v2.hot.cpp"
+#line 438 "array_v2.hot.cpp"
 
 #line 27 "array_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static std::array<int32_t, 4> Grid__make(Grid_Shell* __self, hot::In<std::array<int32_t, 2>> p)
@@ -427,7 +444,7 @@ int32_t hot_state_Grid::total()
     return state_of(__self)->make(std::forward<hot::In<std::array<int32_t, 2>>>(p));
 #line 27 "array_v2.hot"
 }
-#line 431 "array_v2.hot.cpp"
+#line 448 "array_v2.hot.cpp"
 #line 27 "array_v2.hot"
 std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
 #line 27 "array_v2.hot"
@@ -462,7 +479,7 @@ std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
     return r;
 #line 31 "array_v2.hot"
 }
-#line 466 "array_v2.hot.cpp"
+#line 483 "array_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

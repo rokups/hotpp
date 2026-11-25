@@ -328,6 +328,25 @@ HOT_HIDDEN static Minion_Shell* Minion__build([[maybe_unused]] bool __note, int 
 }
 #line 330 "cpp_objects_v1.cpp.cpp"
 #line 9 "cpp_objects_v1.cpp"
+template <class __H>
+#line 9 "cpp_objects_v1.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Minion__new_as(int p = 1)
+#line 9 "cpp_objects_v1.cpp"
+{
+#line 9 "cpp_objects_v1.cpp"
+    auto __plan = Minion__plan(p);
+#line 9 "cpp_objects_v1.cpp"
+    auto* __self = static_cast<Minion_Shell*>(hot::construct_shell(&Minion_record, typeid(Minion_SuperArgs).name(), &__plan.first, true));
+#line 9 "cpp_objects_v1.cpp"
+    __H __h(__self);
+#line 9 "cpp_objects_v1.cpp"
+    Minion__ctor_chain(__self, __plan.second, p);
+#line 9 "cpp_objects_v1.cpp"
+    return __h;
+#line 9 "cpp_objects_v1.cpp"
+}
+#line 349 "cpp_objects_v1.cpp.cpp"
+#line 9 "cpp_objects_v1.cpp"
 template <int = 0>
 #line 9 "cpp_objects_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Minion_Shell> Minion__new_shared(int p = 1)
@@ -343,7 +362,7 @@ template <int = 0>
     return __h;
 #line 9 "cpp_objects_v1.cpp"
 }
-#line 347 "cpp_objects_v1.cpp.cpp"
+#line 366 "cpp_objects_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -355,7 +374,7 @@ HOT_NODEBUG static hot::ShellCore* Minion__new_default()
     return Minion__build(false, 1);
 #line 9 "cpp_objects_v1.cpp"
 }
-#line 359 "cpp_objects_v1.cpp.cpp"
+#line 378 "cpp_objects_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Minion__ctor_export0(hot::ShellBase* __s, int p)
 {
@@ -373,7 +392,7 @@ static void Minion__boost__thunk(Actor* __a, int v)
     return hot::call<void(Actor*, int)>(__self, Minion_SLOT_boost, v);
 #line 13 "cpp_objects_v1.cpp"
 }
-#line 377 "cpp_objects_v1.cpp.cpp"
+#line 396 "cpp_objects_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -387,7 +406,7 @@ static int Minion__total__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, Minion_SLOT_total);
 #line 14 "cpp_objects_v1.cpp"
 }
-#line 391 "cpp_objects_v1.cpp.cpp"
+#line 410 "cpp_objects_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -401,7 +420,7 @@ static void Minion__copy_from__thunk(Actor* __a, const Minion & other)
     return hot::call<void(Actor*, const Minion &)>(__self, Minion_SLOT_copy_from, other);
 #line 17 "cpp_objects_v1.cpp"
 }
-#line 405 "cpp_objects_v1.cpp.cpp"
+#line 424 "cpp_objects_v1.cpp.cpp"
 
 static void* Minion___native__thunk(hot::ShellCore* __s)
 {
@@ -458,7 +477,7 @@ HOT_NODEBUG static hot::Instance Minion_create()
     return {static_cast<Actor*>(p), p};
 #line 6 "cpp_objects_v1.cpp"
 }
-#line 462 "cpp_objects_v1.cpp.cpp"
+#line 481 "cpp_objects_v1.cpp.cpp"
 
 #line 9 "cpp_objects_v1.cpp"
 HOT_NODEBUG static hot::Instance Minion__make_0([[maybe_unused]] void** __a)
@@ -472,7 +491,7 @@ HOT_NODEBUG static hot::Instance Minion__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 9 "cpp_objects_v1.cpp"
 }
-#line 476 "cpp_objects_v1.cpp.cpp"
+#line 495 "cpp_objects_v1.cpp.cpp"
 
 static const hot::CtorEntry Minion__constructors[] = {
     {hot::ctor_key<int>(), &Minion__make_0, hot::ctor_write_mask<int>()},
@@ -487,7 +506,7 @@ static const hot::CtorEntry Minion__constructors[] = {
     return state_of(__self)->ctor(std::forward<int>(p));
 #line 9 "cpp_objects_v1.cpp"
 }
-#line 491 "cpp_objects_v1.cpp.cpp"
+#line 510 "cpp_objects_v1.cpp.cpp"
 #line 9 "cpp_objects_v1.cpp"
 void hot_state_Minion::ctor([[maybe_unused]] int p)
 #line 9 "cpp_objects_v1.cpp"
@@ -512,7 +531,7 @@ void hot_state_Minion::ctor([[maybe_unused]] int p)
  power = p; 
 #line 9 "cpp_objects_v1.cpp"
 }
-#line 516 "cpp_objects_v1.cpp.cpp"
+#line 535 "cpp_objects_v1.cpp.cpp"
 
 #line 11 "cpp_objects_v1.cpp"
 void hot_state_Minion::Tick(float dt)
@@ -538,7 +557,7 @@ void hot_state_Minion::Tick(float dt)
  __self->Move(Vec3(dt, 0, 0)); 
 #line 11 "cpp_objects_v1.cpp"
 }
-#line 542 "cpp_objects_v1.cpp.cpp"
+#line 561 "cpp_objects_v1.cpp.cpp"
 
 #line 13 "cpp_objects_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Minion__boost(Minion_Shell* __self, int v)
@@ -548,7 +567,7 @@ void hot_state_Minion::Tick(float dt)
     return state_of(__self)->boost(std::forward<int>(v));
 #line 13 "cpp_objects_v1.cpp"
 }
-#line 552 "cpp_objects_v1.cpp.cpp"
+#line 571 "cpp_objects_v1.cpp.cpp"
 #line 13 "cpp_objects_v1.cpp"
 void hot_state_Minion::boost(int v)
 #line 13 "cpp_objects_v1.cpp"
@@ -573,7 +592,7 @@ void hot_state_Minion::boost(int v)
  power += v; 
 #line 13 "cpp_objects_v1.cpp"
 }
-#line 577 "cpp_objects_v1.cpp.cpp"
+#line 596 "cpp_objects_v1.cpp.cpp"
 
 #line 14 "cpp_objects_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Minion__total(Minion_Shell* __self)
@@ -583,7 +602,7 @@ void hot_state_Minion::boost(int v)
     return state_of(__self)->total();
 #line 14 "cpp_objects_v1.cpp"
 }
-#line 587 "cpp_objects_v1.cpp.cpp"
+#line 606 "cpp_objects_v1.cpp.cpp"
 #line 14 "cpp_objects_v1.cpp"
 int hot_state_Minion::total()
 #line 14 "cpp_objects_v1.cpp"
@@ -608,7 +627,7 @@ int hot_state_Minion::total()
  return power + hits; 
 #line 14 "cpp_objects_v1.cpp"
 }
-#line 612 "cpp_objects_v1.cpp.cpp"
+#line 631 "cpp_objects_v1.cpp.cpp"
 
 #line 17 "cpp_objects_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Minion__copy_from(Minion_Shell* __self, const Minion & other)
@@ -618,7 +637,7 @@ int hot_state_Minion::total()
     return state_of(__self)->copy_from(std::forward<const Minion &>(other));
 #line 17 "cpp_objects_v1.cpp"
 }
-#line 622 "cpp_objects_v1.cpp.cpp"
+#line 641 "cpp_objects_v1.cpp.cpp"
 #line 17 "cpp_objects_v1.cpp"
 void hot_state_Minion::copy_from(const Minion & other)
 #line 17 "cpp_objects_v1.cpp"
@@ -643,13 +662,13 @@ void hot_state_Minion::copy_from(const Minion & other)
  power = state_of(const_cast<Minion_Shell*>(&(other)))->power; 
 #line 17 "cpp_objects_v1.cpp"
 }
-#line 647 "cpp_objects_v1.cpp.cpp"
+#line 666 "cpp_objects_v1.cpp.cpp"
 
 
 #line 20 "cpp_objects_v1.cpp"
 Minion_Shell* Minion__s_spawn(int p) { return Minion__new(p); }
 
-#line 653 "cpp_objects_v1.cpp.cpp"
+#line 672 "cpp_objects_v1.cpp.cpp"
 
 #line 33 "cpp_objects_v1.cpp"
 static Minion_Shell* find_minion(Actor* a)
@@ -657,7 +676,7 @@ static Minion_Shell* find_minion(Actor* a)
     return hot::as_script<Minion_Shell>(a, "Minion");
 }
 
-#line 661 "cpp_objects_v1.cpp.cpp"
+#line 680 "cpp_objects_v1.cpp.cpp"
 
 // ---------------------------------------------------------------- class Spawner
 // Slot numbers. Native virtuals come first, in the order of Actor.
@@ -685,7 +704,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
     }
 #line 38 "cpp_objects_v1.cpp"
     ~Spawner_Shell() override { hot::destroy_state(this); }
-#line 689 "cpp_objects_v1.cpp.cpp"
+#line 708 "cpp_objects_v1.cpp.cpp"
 #line 38 "cpp_objects_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 38 "cpp_objects_v1.cpp"
@@ -694,7 +713,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 698 "cpp_objects_v1.cpp.cpp"
+#line 717 "cpp_objects_v1.cpp.cpp"
 #line 38 "cpp_objects_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 38 "cpp_objects_v1.cpp"
@@ -703,7 +722,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 707 "cpp_objects_v1.cpp.cpp"
+#line 726 "cpp_objects_v1.cpp.cpp"
 
 #line 38 "cpp_objects_v1.cpp"
     void Tick(float a0) override
@@ -713,7 +732,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_Tick, a0);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 717 "cpp_objects_v1.cpp.cpp"
+#line 736 "cpp_objects_v1.cpp.cpp"
 
 #line 38 "cpp_objects_v1.cpp"
     void TakeDamage(float a0) override
@@ -723,7 +742,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_TakeDamage_f, a0);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 727 "cpp_objects_v1.cpp.cpp"
+#line 746 "cpp_objects_v1.cpp.cpp"
 
 #line 38 "cpp_objects_v1.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -733,7 +752,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Spawner_SLOT_TakeDamage_Af, a0, a1);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 737 "cpp_objects_v1.cpp.cpp"
+#line 756 "cpp_objects_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -753,7 +772,7 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 757 "cpp_objects_v1.cpp.cpp"
+#line 776 "cpp_objects_v1.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 38 "cpp_objects_v1.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -763,12 +782,12 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 38 "cpp_objects_v1.cpp"
     }
-#line 767 "cpp_objects_v1.cpp.cpp"
+#line 786 "cpp_objects_v1.cpp.cpp"
 };
 
 #line 73 "cpp_objects_v1.cpp"
 static void Spawner__init_last(void*, void* f) { using T = int; new (f) T(0); }
-#line 772 "cpp_objects_v1.cpp.cpp"
+#line 791 "cpp_objects_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -827,7 +846,7 @@ HOT_HIDDEN static void Spawner__ctor_chain(Spawner_Shell* __self, [[maybe_unused
     Spawner__ctor(__self);
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 831 "cpp_objects_v1.cpp.cpp"
+#line 850 "cpp_objects_v1.cpp.cpp"
 using Spawner_SuperArgs = decltype(Spawner__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -852,7 +871,7 @@ HOT_NODEBUG static hot::ShellBase* Spawner__construct(void* mem, const char* key
     return nullptr;
 #line 38 "cpp_objects_v1.cpp"
 }
-#line 856 "cpp_objects_v1.cpp.cpp"
+#line 875 "cpp_objects_v1.cpp.cpp"
 
 static const char* const Spawner__construct_keys[] = {typeid(Spawner_SuperArgs).name(), nullptr};
 
@@ -880,7 +899,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
     return __self;
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 884 "cpp_objects_v1.cpp.cpp"
+#line 903 "cpp_objects_v1.cpp.cpp"
 #line 41 "cpp_objects_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Spawner_Shell* Spawner__new()
 #line 41 "cpp_objects_v1.cpp"
@@ -889,7 +908,26 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
     return Spawner__build(true);
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 893 "cpp_objects_v1.cpp.cpp"
+#line 912 "cpp_objects_v1.cpp.cpp"
+#line 41 "cpp_objects_v1.cpp"
+template <class __H>
+#line 41 "cpp_objects_v1.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Spawner__new_as()
+#line 41 "cpp_objects_v1.cpp"
+{
+#line 41 "cpp_objects_v1.cpp"
+    auto __plan = Spawner__plan();
+#line 41 "cpp_objects_v1.cpp"
+    auto* __self = static_cast<Spawner_Shell*>(hot::construct_shell(&Spawner_record, typeid(Spawner_SuperArgs).name(), &__plan.first, true));
+#line 41 "cpp_objects_v1.cpp"
+    __H __h(__self);
+#line 41 "cpp_objects_v1.cpp"
+    Spawner__ctor_chain(__self, __plan.second);
+#line 41 "cpp_objects_v1.cpp"
+    return __h;
+#line 41 "cpp_objects_v1.cpp"
+}
+#line 931 "cpp_objects_v1.cpp.cpp"
 #line 41 "cpp_objects_v1.cpp"
 template <int = 0>
 #line 41 "cpp_objects_v1.cpp"
@@ -906,7 +944,7 @@ template <int = 0>
     return __h;
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 910 "cpp_objects_v1.cpp.cpp"
+#line 948 "cpp_objects_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -918,7 +956,7 @@ HOT_NODEBUG static hot::ShellCore* Spawner__new_default()
     return Spawner__build(false);
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 922 "cpp_objects_v1.cpp.cpp"
+#line 960 "cpp_objects_v1.cpp.cpp"
 
 #line 43 "cpp_objects_v1.cpp"
 static void Spawner__dtor_slot(hot::ShellCore* s)
@@ -928,7 +966,7 @@ static void Spawner__dtor_slot(hot::ShellCore* s)
     Spawner__dtor(static_cast<Spawner_Shell*>(s));
 #line 43 "cpp_objects_v1.cpp"
 }
-#line 932 "cpp_objects_v1.cpp.cpp"
+#line 970 "cpp_objects_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Spawner__ctor_export0(hot::ShellBase* __s)
 {
@@ -990,7 +1028,7 @@ HOT_NODEBUG static hot::Instance Spawner_create()
     return {static_cast<Actor*>(p), p};
 #line 38 "cpp_objects_v1.cpp"
 }
-#line 994 "cpp_objects_v1.cpp.cpp"
+#line 1032 "cpp_objects_v1.cpp.cpp"
 
 #line 41 "cpp_objects_v1.cpp"
 HOT_NODEBUG static hot::Instance Spawner__make_0([[maybe_unused]] void** __a)
@@ -1004,7 +1042,7 @@ HOT_NODEBUG static hot::Instance Spawner__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 1008 "cpp_objects_v1.cpp.cpp"
+#line 1046 "cpp_objects_v1.cpp.cpp"
 
 static const hot::CtorEntry Spawner__constructors[] = {
     {hot::ctor_key<>(), &Spawner__make_0, hot::ctor_write_mask<>()},
@@ -1019,7 +1057,7 @@ static const hot::CtorEntry Spawner__constructors[] = {
     return state_of(__self)->ctor();
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 1023 "cpp_objects_v1.cpp.cpp"
+#line 1061 "cpp_objects_v1.cpp.cpp"
 #line 41 "cpp_objects_v1.cpp"
 void hot_state_Spawner::ctor()
 #line 41 "cpp_objects_v1.cpp"
@@ -1044,7 +1082,7 @@ void hot_state_Spawner::ctor()
 
 #line 41 "cpp_objects_v1.cpp"
 }
-#line 1048 "cpp_objects_v1.cpp.cpp"
+#line 1086 "cpp_objects_v1.cpp.cpp"
 
 #line 43 "cpp_objects_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Spawner__dtor(Spawner_Shell* __self)
@@ -1054,7 +1092,7 @@ void hot_state_Spawner::ctor()
     return state_of(__self)->dtor();
 #line 43 "cpp_objects_v1.cpp"
 }
-#line 1058 "cpp_objects_v1.cpp.cpp"
+#line 1096 "cpp_objects_v1.cpp.cpp"
 #line 43 "cpp_objects_v1.cpp"
 void hot_state_Spawner::dtor()
 #line 43 "cpp_objects_v1.cpp"
@@ -1080,7 +1118,7 @@ void hot_state_Spawner::dtor()
     
 #line 47 "cpp_objects_v1.cpp"
 }
-#line 1084 "cpp_objects_v1.cpp.cpp"
+#line 1122 "cpp_objects_v1.cpp.cpp"
 
 #line 49 "cpp_objects_v1.cpp"
 void hot_state_Spawner::Tick(float dt)
@@ -1127,7 +1165,7 @@ void hot_state_Spawner::Tick(float dt)
     
 #line 71 "cpp_objects_v1.cpp"
 }
-#line 1131 "cpp_objects_v1.cpp.cpp"
+#line 1169 "cpp_objects_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

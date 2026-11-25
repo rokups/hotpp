@@ -10669,7 +10669,10 @@ void translate_impl(
                         as_text += "    return __H(" + iface_make + ");\n}\n";
                     else
                     {
-                        as_text += create + "    __H __h(__self);\n";
+                        std::string made = create; // "new" always notes the creator
+                        if (const size_t at = made.find("__note"); at != std::string::npos) // no note in optimized code
+                            made.replace(at, 6, "true");
+                        as_text += made + "    __H __h(__self);\n";
                         if (has_entry)
                             as_text += "    " + entry + "(__self, __plan.second" + ctor_fwd + ");\n";
                         as_text += "    return __h;\n}\n";

@@ -234,6 +234,23 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note)
 }
 #line 236 "ref_return_v1.hot.cpp"
 #line 15 "ref_return_v1.hot"
+template <class __H>
+#line 15 "ref_return_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Unit__new_as()
+#line 15 "ref_return_v1.hot"
+{
+#line 15 "ref_return_v1.hot"
+    auto __plan = Unit__plan();
+#line 15 "ref_return_v1.hot"
+    auto* __self = static_cast<Unit_Shell*>(hot::construct_shell(&Unit_record, typeid(Unit_SuperArgs).name(), &__plan.first, true));
+#line 15 "ref_return_v1.hot"
+    __H __h(__self);
+#line 15 "ref_return_v1.hot"
+    return __h;
+#line 15 "ref_return_v1.hot"
+}
+#line 253 "ref_return_v1.hot.cpp"
+#line 15 "ref_return_v1.hot"
 template <int = 0>
 #line 15 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Unit_Shell> Unit__new_shared()
@@ -247,7 +264,7 @@ template <int = 0>
     return __h;
 #line 15 "ref_return_v1.hot"
 }
-#line 251 "ref_return_v1.hot.cpp"
+#line 268 "ref_return_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -261,7 +278,7 @@ static int32_t& Unit__Hp__thunk(hot::PlainObject* __a)
     return hot::call<int32_t&(hot::PlainObject*)>(__self, Unit_SLOT_Hp);
 #line 19 "ref_return_v1.hot"
 }
-#line 265 "ref_return_v1.hot.cpp"
+#line 282 "ref_return_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -275,7 +292,7 @@ static int32_t& Unit__Choose__thunk(hot::PlainObject* __a, int32_t& a)
     return hot::call<int32_t&(hot::PlainObject*, int32_t&)>(__self, Unit_SLOT_Choose, a);
 #line 27 "ref_return_v1.hot"
 }
-#line 279 "ref_return_v1.hot.cpp"
+#line 296 "ref_return_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -289,7 +306,7 @@ static void Unit__Run__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, Unit_SLOT_Run);
 #line 31 "ref_return_v1.hot"
 }
-#line 293 "ref_return_v1.hot.cpp"
+#line 310 "ref_return_v1.hot.cpp"
 
 static void* Unit___native__thunk(hot::ShellCore* __s)
 {
@@ -329,7 +346,7 @@ HOT_NODEBUG static hot::Instance Unit_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 15 "ref_return_v1.hot"
 }
-#line 333 "ref_return_v1.hot.cpp"
+#line 350 "ref_return_v1.hot.cpp"
 
 #line 15 "ref_return_v1.hot"
 HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
@@ -339,7 +356,7 @@ HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
     return Unit_create();
 #line 15 "ref_return_v1.hot"
 }
-#line 343 "ref_return_v1.hot.cpp"
+#line 360 "ref_return_v1.hot.cpp"
 
 static const hot::CtorEntry Unit__constructors[] = {
     {hot::ctor_key<>(), &Unit__make_0, hot::ctor_write_mask<>()},
@@ -348,7 +365,7 @@ static const hot::CtorEntry Unit__constructors[] = {
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__s_Pick(int32_t& a, int32_t& b);
 
-#line 352 "ref_return_v1.hot.cpp"
+#line 369 "ref_return_v1.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 5 "ref_return_v1.hot"
 static float& Vec3__At(Vec3* __self, int32_t i)
@@ -360,7 +377,7 @@ static float& Vec3__At(Vec3* __self, int32_t i)
     return hot::index(__st->data, i);
 #line 7 "ref_return_v1.hot"
 }
-#line 364 "ref_return_v1.hot.cpp"
+#line 381 "ref_return_v1.hot.cpp"
 
 #line 9 "ref_return_v1.hot"
 static void Vec3__Fill(Vec3* __self)
@@ -374,7 +391,7 @@ static void Vec3__Fill(Vec3* __self)
     r = 1;
 #line 12 "ref_return_v1.hot"
 }
-#line 378 "ref_return_v1.hot.cpp"
+#line 395 "ref_return_v1.hot.cpp"
 
 #line 19 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__Hp(Unit_Shell* __self)
@@ -384,7 +401,7 @@ static void Vec3__Fill(Vec3* __self)
     return state_of(__self)->Hp();
 #line 19 "ref_return_v1.hot"
 }
-#line 388 "ref_return_v1.hot.cpp"
+#line 405 "ref_return_v1.hot.cpp"
 #line 19 "ref_return_v1.hot"
 int32_t& hot_state_Unit::Hp()
 #line 19 "ref_return_v1.hot"
@@ -411,7 +428,7 @@ int32_t& hot_state_Unit::Hp()
     return __st->hp;
 #line 21 "ref_return_v1.hot"
 }
-#line 415 "ref_return_v1.hot.cpp"
+#line 432 "ref_return_v1.hot.cpp"
 
 #line 27 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__Choose(Unit_Shell* __self, int32_t& a)
@@ -421,7 +438,7 @@ int32_t& hot_state_Unit::Hp()
     return state_of(__self)->Choose(std::forward<int32_t&>(a));
 #line 27 "ref_return_v1.hot"
 }
-#line 425 "ref_return_v1.hot.cpp"
+#line 442 "ref_return_v1.hot.cpp"
 #line 27 "ref_return_v1.hot"
 int32_t& hot_state_Unit::Choose(int32_t& a)
 #line 27 "ref_return_v1.hot"
@@ -448,7 +465,7 @@ int32_t& hot_state_Unit::Choose(int32_t& a)
     return Unit__s_Pick(a, __st->hp);
 #line 29 "ref_return_v1.hot"
 }
-#line 452 "ref_return_v1.hot.cpp"
+#line 469 "ref_return_v1.hot.cpp"
 
 #line 31 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Unit__Run(Unit_Shell* __self)
@@ -458,7 +475,7 @@ int32_t& hot_state_Unit::Choose(int32_t& a)
     return state_of(__self)->Run();
 #line 31 "ref_return_v1.hot"
 }
-#line 462 "ref_return_v1.hot.cpp"
+#line 479 "ref_return_v1.hot.cpp"
 #line 31 "ref_return_v1.hot"
 void hot_state_Unit::Run()
 #line 31 "ref_return_v1.hot"
@@ -497,7 +514,7 @@ void hot_state_Unit::Run()
     k = 3;
 #line 36 "ref_return_v1.hot"
 }
-#line 501 "ref_return_v1.hot.cpp"
+#line 518 "ref_return_v1.hot.cpp"
 
 #line 23 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__s_Pick(int32_t& a, int32_t& b)
@@ -513,7 +530,7 @@ void hot_state_Unit::Run()
     return a > 0 ? a : b;
 #line 25 "ref_return_v1.hot"
 }
-#line 517 "ref_return_v1.hot.cpp"
+#line 534 "ref_return_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

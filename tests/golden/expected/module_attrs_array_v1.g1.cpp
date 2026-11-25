@@ -236,6 +236,23 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
 }
 #line 238 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
+template <class __H>
+#line 7 "module_attrs_array_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Grid__new_as()
+#line 7 "module_attrs_array_v1.hot"
+{
+#line 7 "module_attrs_array_v1.hot"
+    auto __plan = Grid__plan();
+#line 7 "module_attrs_array_v1.hot"
+    auto* __self = static_cast<Grid_Shell*>(hot::construct_shell(&Grid_record, typeid(Grid_SuperArgs).name(), &__plan.first, true));
+#line 7 "module_attrs_array_v1.hot"
+    __H __h(__self);
+#line 7 "module_attrs_array_v1.hot"
+    return __h;
+#line 7 "module_attrs_array_v1.hot"
+}
+#line 255 "module_attrs_array_v1.hot.cpp"
+#line 7 "module_attrs_array_v1.hot"
 template <int = 0>
 #line 7 "module_attrs_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Grid_Shell> Grid__new_shared()
@@ -249,7 +266,7 @@ template <int = 0>
     return __h;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 253 "module_attrs_array_v1.hot.cpp"
+#line 270 "module_attrs_array_v1.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -289,7 +306,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 293 "module_attrs_array_v1.hot.cpp"
+#line 310 "module_attrs_array_v1.hot.cpp"
 
 #line 7 "module_attrs_array_v1.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -299,7 +316,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 303 "module_attrs_array_v1.hot.cpp"
+#line 320 "module_attrs_array_v1.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
@@ -336,7 +353,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index(hot::index(__st->weights, 1), 2) = dt;
 #line 14 "module_attrs_array_v1.hot"
 }
-#line 340 "module_attrs_array_v1.hot.cpp"
+#line 357 "module_attrs_array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

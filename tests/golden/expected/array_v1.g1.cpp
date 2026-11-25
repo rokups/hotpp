@@ -252,6 +252,23 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
 }
 #line 254 "array_v1.hot.cpp"
 #line 5 "array_v1.hot"
+template <class __H>
+#line 5 "array_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Grid__new_as()
+#line 5 "array_v1.hot"
+{
+#line 5 "array_v1.hot"
+    auto __plan = Grid__plan();
+#line 5 "array_v1.hot"
+    auto* __self = static_cast<Grid_Shell*>(hot::construct_shell(&Grid_record, typeid(Grid_SuperArgs).name(), &__plan.first, true));
+#line 5 "array_v1.hot"
+    __H __h(__self);
+#line 5 "array_v1.hot"
+    return __h;
+#line 5 "array_v1.hot"
+}
+#line 271 "array_v1.hot.cpp"
+#line 5 "array_v1.hot"
 template <int = 0>
 #line 5 "array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Grid_Shell> Grid__new_shared()
@@ -265,7 +282,7 @@ template <int = 0>
     return __h;
 #line 5 "array_v1.hot"
 }
-#line 269 "array_v1.hot.cpp"
+#line 286 "array_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -279,7 +296,7 @@ static int32_t Grid__total__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_total);
 #line 18 "array_v1.hot"
 }
-#line 283 "array_v1.hot.cpp"
+#line 300 "array_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -293,7 +310,7 @@ static std::array<int32_t, 4> Grid__make__thunk(Actor* __a, hot::In<std::array<i
     return hot::call<std::array<int32_t, 4>(Actor*, hot::In<std::array<int32_t, 2>>)>(__self, SLOT_make, p);
 #line 26 "array_v1.hot"
 }
-#line 297 "array_v1.hot.cpp"
+#line 314 "array_v1.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -335,7 +352,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 5 "array_v1.hot"
 }
-#line 339 "array_v1.hot.cpp"
+#line 356 "array_v1.hot.cpp"
 
 #line 5 "array_v1.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -345,7 +362,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 5 "array_v1.hot"
 }
-#line 349 "array_v1.hot.cpp"
+#line 366 "array_v1.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
@@ -388,7 +405,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
 #line 16 "array_v1.hot"
 }
-#line 392 "array_v1.hot.cpp"
+#line 409 "array_v1.hot.cpp"
 
 #line 18 "array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Grid__total(Grid_Shell* __self)
@@ -398,7 +415,7 @@ void hot_state_Grid::Tick(float dt)
     return state_of(__self)->total();
 #line 18 "array_v1.hot"
 }
-#line 402 "array_v1.hot.cpp"
+#line 419 "array_v1.hot.cpp"
 #line 18 "array_v1.hot"
 int32_t hot_state_Grid::total()
 #line 18 "array_v1.hot"
@@ -439,7 +456,7 @@ int32_t hot_state_Grid::total()
     return sum + hot::deref(__st->a).size();
 #line 24 "array_v1.hot"
 }
-#line 443 "array_v1.hot.cpp"
+#line 460 "array_v1.hot.cpp"
 
 #line 26 "array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::array<int32_t, 4> Grid__make(Grid_Shell* __self, hot::In<std::array<int32_t, 2>> p)
@@ -449,7 +466,7 @@ int32_t hot_state_Grid::total()
     return state_of(__self)->make(std::forward<hot::In<std::array<int32_t, 2>>>(p));
 #line 26 "array_v1.hot"
 }
-#line 453 "array_v1.hot.cpp"
+#line 470 "array_v1.hot.cpp"
 #line 26 "array_v1.hot"
 std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
 #line 26 "array_v1.hot"
@@ -484,7 +501,7 @@ std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
     return r;
 #line 30 "array_v1.hot"
 }
-#line 488 "array_v1.hot.cpp"
+#line 505 "array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

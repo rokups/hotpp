@@ -266,6 +266,23 @@ HOT_HIDDEN static Tracker_Shell* Tracker__build([[maybe_unused]] bool __note)
 }
 #line 268 "native_std_v1.hot.cpp"
 #line 10 "native_std_v1.hot"
+template <class __H>
+#line 10 "native_std_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Tracker__new_as()
+#line 10 "native_std_v1.hot"
+{
+#line 10 "native_std_v1.hot"
+    auto __plan = Tracker__plan();
+#line 10 "native_std_v1.hot"
+    auto* __self = static_cast<Tracker_Shell*>(hot::construct_shell(&Tracker_record, typeid(Tracker_SuperArgs).name(), &__plan.first, true));
+#line 10 "native_std_v1.hot"
+    __H __h(__self);
+#line 10 "native_std_v1.hot"
+    return __h;
+#line 10 "native_std_v1.hot"
+}
+#line 285 "native_std_v1.hot.cpp"
+#line 10 "native_std_v1.hot"
 template <int = 0>
 #line 10 "native_std_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Tracker_Shell> Tracker__new_shared()
@@ -279,7 +296,7 @@ template <int = 0>
     return __h;
 #line 10 "native_std_v1.hot"
 }
-#line 283 "native_std_v1.hot.cpp"
+#line 300 "native_std_v1.hot.cpp"
 
 static void* Tracker___native__thunk(hot::ShellCore* __s)
 {
@@ -319,7 +336,7 @@ HOT_NODEBUG static hot::Instance Tracker_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "native_std_v1.hot"
 }
-#line 323 "native_std_v1.hot.cpp"
+#line 340 "native_std_v1.hot.cpp"
 
 #line 10 "native_std_v1.hot"
 HOT_NODEBUG static hot::Instance Tracker__make_0([[maybe_unused]] void** __a)
@@ -329,7 +346,7 @@ HOT_NODEBUG static hot::Instance Tracker__make_0([[maybe_unused]] void** __a)
     return Tracker_create();
 #line 10 "native_std_v1.hot"
 }
-#line 333 "native_std_v1.hot.cpp"
+#line 350 "native_std_v1.hot.cpp"
 
 static const hot::CtorEntry Tracker__constructors[] = {
     {hot::ctor_key<>(), &Tracker__make_0, hot::ctor_write_mask<>()},
@@ -410,7 +427,7 @@ void hot_state_Tracker::Tick(float dt)
     hot::deref(__st->history).push_back(hot::float_to_int<int32_t>(hot::deref(__st->history).size()) * 10);
 #line 32 "native_std_v1.hot"
 }
-#line 414 "native_std_v1.hot.cpp"
+#line 431 "native_std_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

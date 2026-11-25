@@ -295,6 +295,25 @@ HOT_HIDDEN static Scaler_Shell* Scaler__build([[maybe_unused]] bool __note)
 }
 #line 297 "cpp_template_fn.cpp.cpp"
 #line 20 "cpp_template_fn.cpp"
+template <class __H>
+#line 20 "cpp_template_fn.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Scaler__new_as()
+#line 20 "cpp_template_fn.cpp"
+{
+#line 20 "cpp_template_fn.cpp"
+    auto __plan = Scaler__plan();
+#line 20 "cpp_template_fn.cpp"
+    auto* __self = static_cast<Scaler_Shell*>(hot::construct_shell(&Scaler_record, typeid(Scaler_SuperArgs).name(), &__plan.first, true));
+#line 20 "cpp_template_fn.cpp"
+    __H __h(__self);
+#line 20 "cpp_template_fn.cpp"
+    Scaler__ctor_chain(__self, __plan.second);
+#line 20 "cpp_template_fn.cpp"
+    return __h;
+#line 20 "cpp_template_fn.cpp"
+}
+#line 316 "cpp_template_fn.cpp.cpp"
+#line 20 "cpp_template_fn.cpp"
 template <int = 0>
 #line 20 "cpp_template_fn.cpp"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Scaler_Shell> Scaler__new_shared()
@@ -310,7 +329,7 @@ template <int = 0>
     return __h;
 #line 20 "cpp_template_fn.cpp"
 }
-#line 314 "cpp_template_fn.cpp.cpp"
+#line 333 "cpp_template_fn.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -322,7 +341,7 @@ HOT_NODEBUG static hot::ShellCore* Scaler__new_default()
     return Scaler__build(false);
 #line 20 "cpp_template_fn.cpp"
 }
-#line 326 "cpp_template_fn.cpp.cpp"
+#line 345 "cpp_template_fn.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Scaler__ctor_export0(hot::ShellBase* __s)
 {
@@ -380,7 +399,7 @@ HOT_NODEBUG static hot::Instance Scaler_create()
     return {static_cast<Actor*>(p), p};
 #line 15 "cpp_template_fn.cpp"
 }
-#line 384 "cpp_template_fn.cpp.cpp"
+#line 403 "cpp_template_fn.cpp.cpp"
 
 #line 20 "cpp_template_fn.cpp"
 HOT_NODEBUG static hot::Instance Scaler__make_0([[maybe_unused]] void** __a)
@@ -394,7 +413,7 @@ HOT_NODEBUG static hot::Instance Scaler__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 20 "cpp_template_fn.cpp"
 }
-#line 398 "cpp_template_fn.cpp.cpp"
+#line 417 "cpp_template_fn.cpp.cpp"
 
 static const hot::CtorEntry Scaler__constructors[] = {
     {hot::ctor_key<>(), &Scaler__make_0, hot::ctor_write_mask<>()},
@@ -409,7 +428,7 @@ static const hot::CtorEntry Scaler__constructors[] = {
     return state_of(__self)->ctor();
 #line 20 "cpp_template_fn.cpp"
 }
-#line 413 "cpp_template_fn.cpp.cpp"
+#line 432 "cpp_template_fn.cpp.cpp"
 #line 20 "cpp_template_fn.cpp"
 void hot_state_Scaler::ctor()
 #line 20 "cpp_template_fn.cpp"
@@ -434,7 +453,7 @@ void hot_state_Scaler::ctor()
 
 #line 20 "cpp_template_fn.cpp"
 }
-#line 438 "cpp_template_fn.cpp.cpp"
+#line 457 "cpp_template_fn.cpp.cpp"
 
 #line 22 "cpp_template_fn.cpp"
 void hot_state_Scaler::Tick(float dt)
@@ -464,7 +483,7 @@ void hot_state_Scaler::Tick(float dt)
     
 #line 27 "cpp_template_fn.cpp"
 }
-#line 468 "cpp_template_fn.cpp.cpp"
+#line 487 "cpp_template_fn.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

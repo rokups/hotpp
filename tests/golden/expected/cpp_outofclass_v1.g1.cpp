@@ -304,6 +304,25 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
 }
 #line 306 "cpp_outofclass_v1.cpp.cpp"
 #line 11 "cpp_outofclass_v1.cpp"
+template <class __H>
+#line 11 "cpp_outofclass_v1.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Fighter__new_as()
+#line 11 "cpp_outofclass_v1.cpp"
+{
+#line 11 "cpp_outofclass_v1.cpp"
+    auto __plan = Fighter__plan();
+#line 11 "cpp_outofclass_v1.cpp"
+    auto* __self = static_cast<Fighter_Shell*>(hot::construct_shell(&Fighter_record, typeid(Fighter_SuperArgs).name(), &__plan.first, true));
+#line 11 "cpp_outofclass_v1.cpp"
+    __H __h(__self);
+#line 11 "cpp_outofclass_v1.cpp"
+    Fighter__ctor_chain(__self, __plan.second);
+#line 11 "cpp_outofclass_v1.cpp"
+    return __h;
+#line 11 "cpp_outofclass_v1.cpp"
+}
+#line 325 "cpp_outofclass_v1.cpp.cpp"
+#line 11 "cpp_outofclass_v1.cpp"
 template <int = 0>
 #line 11 "cpp_outofclass_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Fighter_Shell> Fighter__new_shared()
@@ -319,7 +338,7 @@ template <int = 0>
     return __h;
 #line 11 "cpp_outofclass_v1.cpp"
 }
-#line 323 "cpp_outofclass_v1.cpp.cpp"
+#line 342 "cpp_outofclass_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -331,7 +350,7 @@ HOT_NODEBUG static hot::ShellCore* Fighter__new_default()
     return Fighter__build(false);
 #line 11 "cpp_outofclass_v1.cpp"
 }
-#line 335 "cpp_outofclass_v1.cpp.cpp"
+#line 354 "cpp_outofclass_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Fighter__ctor_export0(hot::ShellBase* __s)
 {
@@ -349,7 +368,7 @@ static int Fighter__hit__thunk(Actor* __a, int d, int scale)
     return hot::call<int(Actor*, int, int)>(__self, SLOT_hit, d, scale);
 #line 21 "cpp_outofclass_v1.cpp"
 }
-#line 353 "cpp_outofclass_v1.cpp.cpp"
+#line 372 "cpp_outofclass_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -363,7 +382,7 @@ static int Fighter__get__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, SLOT_get);
 #line 27 "cpp_outofclass_v1.cpp"
 }
-#line 367 "cpp_outofclass_v1.cpp.cpp"
+#line 386 "cpp_outofclass_v1.cpp.cpp"
 
 static void* Fighter___native__thunk(hot::ShellCore* __s)
 {
@@ -419,7 +438,7 @@ HOT_NODEBUG static hot::Instance Fighter_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "cpp_outofclass_v1.cpp"
 }
-#line 423 "cpp_outofclass_v1.cpp.cpp"
+#line 442 "cpp_outofclass_v1.cpp.cpp"
 
 #line 11 "cpp_outofclass_v1.cpp"
 HOT_NODEBUG static hot::Instance Fighter__make_0([[maybe_unused]] void** __a)
@@ -433,7 +452,7 @@ HOT_NODEBUG static hot::Instance Fighter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 11 "cpp_outofclass_v1.cpp"
 }
-#line 437 "cpp_outofclass_v1.cpp.cpp"
+#line 456 "cpp_outofclass_v1.cpp.cpp"
 
 static const hot::CtorEntry Fighter__constructors[] = {
     {hot::ctor_key<>(), &Fighter__make_0, hot::ctor_write_mask<>()},
@@ -448,7 +467,7 @@ static const hot::CtorEntry Fighter__constructors[] = {
     return state_of(__self)->ctor();
 #line 11 "cpp_outofclass_v1.cpp"
 }
-#line 452 "cpp_outofclass_v1.cpp.cpp"
+#line 471 "cpp_outofclass_v1.cpp.cpp"
 #line 11 "cpp_outofclass_v1.cpp"
 void hot_state_Fighter::ctor()
 #line 11 "cpp_outofclass_v1.cpp"
@@ -473,7 +492,7 @@ void hot_state_Fighter::ctor()
 
 #line 11 "cpp_outofclass_v1.cpp"
 }
-#line 477 "cpp_outofclass_v1.cpp.cpp"
+#line 496 "cpp_outofclass_v1.cpp.cpp"
 
 #line 13 "cpp_outofclass_v1.cpp"
 void hot_state_Fighter::Tick(float dt)
@@ -504,7 +523,7 @@ void hot_state_Fighter::Tick(float dt)
     
 #line 19 "cpp_outofclass_v1.cpp"
 }
-#line 508 "cpp_outofclass_v1.cpp.cpp"
+#line 527 "cpp_outofclass_v1.cpp.cpp"
 
 #line 21 "cpp_outofclass_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Fighter__hit(Fighter_Shell* __self, int d, int scale)
@@ -514,7 +533,7 @@ void hot_state_Fighter::Tick(float dt)
     return state_of(__self)->hit(std::forward<int>(d), std::forward<int>(scale));
 #line 21 "cpp_outofclass_v1.cpp"
 }
-#line 518 "cpp_outofclass_v1.cpp.cpp"
+#line 537 "cpp_outofclass_v1.cpp.cpp"
 #line 21 "cpp_outofclass_v1.cpp"
 int hot_state_Fighter::hit(int d, int scale)
 #line 21 "cpp_outofclass_v1.cpp"
@@ -542,7 +561,7 @@ int hot_state_Fighter::hit(int d, int scale)
     
 #line 25 "cpp_outofclass_v1.cpp"
 }
-#line 546 "cpp_outofclass_v1.cpp.cpp"
+#line 565 "cpp_outofclass_v1.cpp.cpp"
 
 #line 27 "cpp_outofclass_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Fighter__get(Fighter_Shell* __self)
@@ -552,7 +571,7 @@ int hot_state_Fighter::hit(int d, int scale)
     return state_of(__self)->get();
 #line 27 "cpp_outofclass_v1.cpp"
 }
-#line 556 "cpp_outofclass_v1.cpp.cpp"
+#line 575 "cpp_outofclass_v1.cpp.cpp"
 #line 27 "cpp_outofclass_v1.cpp"
 int hot_state_Fighter::get()
 #line 27 "cpp_outofclass_v1.cpp"
@@ -577,7 +596,7 @@ int hot_state_Fighter::get()
  return hp; 
 #line 27 "cpp_outofclass_v1.cpp"
 }
-#line 581 "cpp_outofclass_v1.cpp.cpp"
+#line 600 "cpp_outofclass_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

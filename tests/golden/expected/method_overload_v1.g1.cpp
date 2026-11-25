@@ -312,6 +312,23 @@ HOT_HIDDEN static Ov_Shell* Ov__build([[maybe_unused]] bool __note)
 }
 #line 314 "method_overload_v1.hot.cpp"
 #line 9 "method_overload_v1.hot"
+template <class __H>
+#line 9 "method_overload_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Ov__new_as()
+#line 9 "method_overload_v1.hot"
+{
+#line 9 "method_overload_v1.hot"
+    auto __plan = Ov__plan();
+#line 9 "method_overload_v1.hot"
+    auto* __self = static_cast<Ov_Shell*>(hot::construct_shell(&Ov_record, typeid(Ov_SuperArgs).name(), &__plan.first, true));
+#line 9 "method_overload_v1.hot"
+    __H __h(__self);
+#line 9 "method_overload_v1.hot"
+    return __h;
+#line 9 "method_overload_v1.hot"
+}
+#line 331 "method_overload_v1.hot.cpp"
+#line 9 "method_overload_v1.hot"
 template <int = 0>
 #line 9 "method_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Ov_Shell> Ov__new_shared()
@@ -325,7 +342,7 @@ template <int = 0>
     return __h;
 #line 9 "method_overload_v1.hot"
 }
-#line 329 "method_overload_v1.hot.cpp"
+#line 346 "method_overload_v1.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Ov__base_Tick(Actor* a, float a0)
 {
@@ -354,7 +371,7 @@ static int32_t Ov__Score__ov_int32_Ut__thunk(Actor* __a, int32_t x)
     return hot::call<int32_t(Actor*, int32_t)>(__self, Ov_SLOT_Score__ov_int32_Ut, x);
 #line 14 "method_overload_v1.hot"
 }
-#line 358 "method_overload_v1.hot.cpp"
+#line 375 "method_overload_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -368,7 +385,7 @@ static int32_t Ov__Score__ov_float__thunk(Actor* __a, float x)
     return hot::call<int32_t(Actor*, float)>(__self, Ov_SLOT_Score__ov_float, x);
 #line 18 "method_overload_v1.hot"
 }
-#line 372 "method_overload_v1.hot.cpp"
+#line 389 "method_overload_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -382,7 +399,7 @@ static int32_t Ov__Kind__ov_int32_Ut__thunk(Actor* __a, int32_t x)
     return hot::call<int32_t(Actor*, int32_t)>(__self, Ov_SLOT_Kind__ov_int32_Ut, x);
 #line 22 "method_overload_v1.hot"
 }
-#line 386 "method_overload_v1.hot.cpp"
+#line 403 "method_overload_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -396,7 +413,7 @@ static int32_t Ov__Kind__ov_std_Sstring__thunk(Actor* __a, hot::In<std::string> 
     return hot::call<int32_t(Actor*, hot::In<std::string>)>(__self, Ov_SLOT_Kind__ov_std_Sstring, s);
 #line 26 "method_overload_v1.hot"
 }
-#line 400 "method_overload_v1.hot.cpp"
+#line 417 "method_overload_v1.hot.cpp"
 
 static void* Ov___native__thunk(hot::ShellCore* __s)
 {
@@ -440,7 +457,7 @@ HOT_NODEBUG static hot::Instance Ov_create()
     return {static_cast<Actor*>(p), p};
 #line 9 "method_overload_v1.hot"
 }
-#line 444 "method_overload_v1.hot.cpp"
+#line 461 "method_overload_v1.hot.cpp"
 
 #line 9 "method_overload_v1.hot"
 HOT_NODEBUG static hot::Instance Ov__make_0([[maybe_unused]] void** __a)
@@ -450,7 +467,7 @@ HOT_NODEBUG static hot::Instance Ov__make_0([[maybe_unused]] void** __a)
     return Ov_create();
 #line 9 "method_overload_v1.hot"
 }
-#line 454 "method_overload_v1.hot.cpp"
+#line 471 "method_overload_v1.hot.cpp"
 
 static const hot::CtorEntry Ov__constructors[] = {
     {hot::ctor_key<>(), &Ov__make_0, hot::ctor_write_mask<>()},
@@ -483,7 +500,7 @@ struct OvChild_Shell final : Ov_Shell {
         hot::init_state(this, &OvChild_record);
 #line 38 "method_overload_v1.hot"
     }
-#line 487 "method_overload_v1.hot.cpp"
+#line 504 "method_overload_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -559,7 +576,7 @@ HOT_HIDDEN static auto OvChild__plan()
     return std::make_pair(std::make_tuple(std::string("OvChild")), std::make_pair(std::move(__up), std::move(__pp.second)));
 #line 38 "method_overload_v1.hot"
 }
-#line 563 "method_overload_v1.hot.cpp"
+#line 580 "method_overload_v1.hot.cpp"
 using OvChild_SuperArgs = decltype(OvChild__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -584,7 +601,7 @@ HOT_NODEBUG static hot::ShellBase* OvChild__construct(void* mem, const char* key
     return nullptr;
 #line 38 "method_overload_v1.hot"
 }
-#line 588 "method_overload_v1.hot.cpp"
+#line 605 "method_overload_v1.hot.cpp"
 
 static const char* const OvChild__construct_keys[] = {typeid(OvChild_SuperArgs).name(), nullptr};
 
@@ -600,7 +617,7 @@ HOT_HIDDEN static OvChild_Shell* OvChild__build([[maybe_unused]] bool __note)
     return __self;
 #line 38 "method_overload_v1.hot"
 }
-#line 604 "method_overload_v1.hot.cpp"
+#line 621 "method_overload_v1.hot.cpp"
 #line 38 "method_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static OvChild_Shell* OvChild__new()
 #line 38 "method_overload_v1.hot"
@@ -609,7 +626,24 @@ HOT_HIDDEN static OvChild_Shell* OvChild__build([[maybe_unused]] bool __note)
     return OvChild__build(true);
 #line 38 "method_overload_v1.hot"
 }
-#line 613 "method_overload_v1.hot.cpp"
+#line 630 "method_overload_v1.hot.cpp"
+#line 38 "method_overload_v1.hot"
+template <class __H>
+#line 38 "method_overload_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H OvChild__new_as()
+#line 38 "method_overload_v1.hot"
+{
+#line 38 "method_overload_v1.hot"
+    auto __plan = OvChild__plan();
+#line 38 "method_overload_v1.hot"
+    auto* __self = static_cast<OvChild_Shell*>(hot::construct_shell(&OvChild_record, typeid(OvChild_SuperArgs).name(), &__plan.first, true));
+#line 38 "method_overload_v1.hot"
+    __H __h(__self);
+#line 38 "method_overload_v1.hot"
+    return __h;
+#line 38 "method_overload_v1.hot"
+}
+#line 647 "method_overload_v1.hot.cpp"
 #line 38 "method_overload_v1.hot"
 template <int = 0>
 #line 38 "method_overload_v1.hot"
@@ -624,7 +658,7 @@ template <int = 0>
     return __h;
 #line 38 "method_overload_v1.hot"
 }
-#line 628 "method_overload_v1.hot.cpp"
+#line 662 "method_overload_v1.hot.cpp"
 
 static void* OvChild___native__thunk(hot::ShellCore* __s)
 {
@@ -668,7 +702,7 @@ HOT_NODEBUG static hot::Instance OvChild_create()
     return {static_cast<Actor*>(p), p};
 #line 38 "method_overload_v1.hot"
 }
-#line 672 "method_overload_v1.hot.cpp"
+#line 706 "method_overload_v1.hot.cpp"
 
 #line 38 "method_overload_v1.hot"
 HOT_NODEBUG static hot::Instance OvChild__make_0([[maybe_unused]] void** __a)
@@ -678,7 +712,7 @@ HOT_NODEBUG static hot::Instance OvChild__make_0([[maybe_unused]] void** __a)
     return OvChild_create();
 #line 38 "method_overload_v1.hot"
 }
-#line 682 "method_overload_v1.hot.cpp"
+#line 716 "method_overload_v1.hot.cpp"
 
 static const hot::CtorEntry OvChild__constructors[] = {
     {hot::ctor_key<>(), &OvChild__make_0, hot::ctor_write_mask<>()},
@@ -693,7 +727,7 @@ static const hot::CtorEntry OvChild__constructors[] = {
     return state_of(__self)->Score__ov_int32_Ut(std::forward<int32_t>(x));
 #line 14 "method_overload_v1.hot"
 }
-#line 697 "method_overload_v1.hot.cpp"
+#line 731 "method_overload_v1.hot.cpp"
 #line 14 "method_overload_v1.hot"
 int32_t hot_state_Ov::Score__ov_int32_Ut(int32_t const x)
 #line 14 "method_overload_v1.hot"
@@ -720,7 +754,7 @@ int32_t hot_state_Ov::Score__ov_int32_Ut(int32_t const x)
     return x * 2;
 #line 16 "method_overload_v1.hot"
 }
-#line 724 "method_overload_v1.hot.cpp"
+#line 758 "method_overload_v1.hot.cpp"
 
 #line 18 "method_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Ov__Score__ov_float(Ov_Shell* __self, float x)
@@ -730,7 +764,7 @@ int32_t hot_state_Ov::Score__ov_int32_Ut(int32_t const x)
     return state_of(__self)->Score__ov_float(std::forward<float>(x));
 #line 18 "method_overload_v1.hot"
 }
-#line 734 "method_overload_v1.hot.cpp"
+#line 768 "method_overload_v1.hot.cpp"
 #line 18 "method_overload_v1.hot"
 int32_t hot_state_Ov::Score__ov_float(float const x)
 #line 18 "method_overload_v1.hot"
@@ -757,7 +791,7 @@ int32_t hot_state_Ov::Score__ov_float(float const x)
     return 1000;
 #line 20 "method_overload_v1.hot"
 }
-#line 761 "method_overload_v1.hot.cpp"
+#line 795 "method_overload_v1.hot.cpp"
 
 #line 22 "method_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Ov__Kind__ov_int32_Ut(Ov_Shell* __self, int32_t x)
@@ -767,7 +801,7 @@ int32_t hot_state_Ov::Score__ov_float(float const x)
     return state_of(__self)->Kind__ov_int32_Ut(std::forward<int32_t>(x));
 #line 22 "method_overload_v1.hot"
 }
-#line 771 "method_overload_v1.hot.cpp"
+#line 805 "method_overload_v1.hot.cpp"
 #line 22 "method_overload_v1.hot"
 int32_t hot_state_Ov::Kind__ov_int32_Ut(int32_t x)
 #line 22 "method_overload_v1.hot"
@@ -794,7 +828,7 @@ int32_t hot_state_Ov::Kind__ov_int32_Ut(int32_t x)
     return 1;
 #line 24 "method_overload_v1.hot"
 }
-#line 798 "method_overload_v1.hot.cpp"
+#line 832 "method_overload_v1.hot.cpp"
 
 #line 26 "method_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Ov__Kind__ov_std_Sstring(Ov_Shell* __self, hot::In<std::string> s)
@@ -804,7 +838,7 @@ int32_t hot_state_Ov::Kind__ov_int32_Ut(int32_t x)
     return state_of(__self)->Kind__ov_std_Sstring(std::forward<hot::In<std::string>>(s));
 #line 26 "method_overload_v1.hot"
 }
-#line 808 "method_overload_v1.hot.cpp"
+#line 842 "method_overload_v1.hot.cpp"
 #line 26 "method_overload_v1.hot"
 int32_t hot_state_Ov::Kind__ov_std_Sstring(hot::In<std::string> s)
 #line 26 "method_overload_v1.hot"
@@ -831,7 +865,7 @@ int32_t hot_state_Ov::Kind__ov_std_Sstring(hot::In<std::string> s)
     return 2;
 #line 28 "method_overload_v1.hot"
 }
-#line 835 "method_overload_v1.hot.cpp"
+#line 869 "method_overload_v1.hot.cpp"
 
 #line 30 "method_overload_v1.hot"
 void hot_state_Ov::Tick(float dt)
@@ -871,7 +905,7 @@ void hot_state_Ov::Tick(float dt)
     __st->kinds = Ov__Kind(__self, 1) + Ov__Kind(__self, "a");
 #line 35 "method_overload_v1.hot"
 }
-#line 875 "method_overload_v1.hot.cpp"
+#line 909 "method_overload_v1.hot.cpp"
 
 #line 39 "method_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t OvChild__Kind__ov_int32_Ut(OvChild_Shell* __self, int32_t x)
@@ -881,7 +915,7 @@ void hot_state_Ov::Tick(float dt)
     return state_of(__self)->Kind__ov_int32_Ut(std::forward<int32_t>(x));
 #line 39 "method_overload_v1.hot"
 }
-#line 885 "method_overload_v1.hot.cpp"
+#line 919 "method_overload_v1.hot.cpp"
 #line 39 "method_overload_v1.hot"
 int32_t hot_state_OvChild::Kind__ov_int32_Ut(int32_t x)
 #line 39 "method_overload_v1.hot"
@@ -908,7 +942,7 @@ int32_t hot_state_OvChild::Kind__ov_int32_Ut(int32_t x)
     return 10;
 #line 41 "method_overload_v1.hot"
 }
-#line 912 "method_overload_v1.hot.cpp"
+#line 946 "method_overload_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

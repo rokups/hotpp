@@ -286,6 +286,25 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 }
 #line 288 "cpp_fluent_v1.cpp.cpp"
 #line 9 "cpp_fluent_v1.cpp"
+template <class __H>
+#line 9 "cpp_fluent_v1.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Counter__new_as()
+#line 9 "cpp_fluent_v1.cpp"
+{
+#line 9 "cpp_fluent_v1.cpp"
+    auto __plan = Counter__plan();
+#line 9 "cpp_fluent_v1.cpp"
+    auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, true));
+#line 9 "cpp_fluent_v1.cpp"
+    __H __h(__self);
+#line 9 "cpp_fluent_v1.cpp"
+    Counter__ctor_chain(__self, __plan.second);
+#line 9 "cpp_fluent_v1.cpp"
+    return __h;
+#line 9 "cpp_fluent_v1.cpp"
+}
+#line 307 "cpp_fluent_v1.cpp.cpp"
+#line 9 "cpp_fluent_v1.cpp"
 template <int = 0>
 #line 9 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Counter_Shell> Counter__new_shared()
@@ -301,7 +320,7 @@ template <int = 0>
     return __h;
 #line 9 "cpp_fluent_v1.cpp"
 }
-#line 305 "cpp_fluent_v1.cpp.cpp"
+#line 324 "cpp_fluent_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -313,7 +332,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__new_default()
     return Counter__build(false);
 #line 9 "cpp_fluent_v1.cpp"
 }
-#line 317 "cpp_fluent_v1.cpp.cpp"
+#line 336 "cpp_fluent_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Counter__ctor_export0(hot::ShellBase* __s)
 {
@@ -331,7 +350,7 @@ static Counter & Counter__add__thunk(Actor* __a, int v)
     return hot::call<Counter &(Actor*, int)>(__self, Counter_SLOT_add, v);
 #line 12 "cpp_fluent_v1.cpp"
 }
-#line 335 "cpp_fluent_v1.cpp.cpp"
+#line 354 "cpp_fluent_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -345,7 +364,7 @@ static const Counter & Counter__peek__thunk(Actor* __a)
     return hot::call<const Counter &(Actor*)>(__self, Counter_SLOT_peek);
 #line 18 "cpp_fluent_v1.cpp"
 }
-#line 349 "cpp_fluent_v1.cpp.cpp"
+#line 368 "cpp_fluent_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -359,7 +378,7 @@ static Counter * Counter__self__thunk(Actor* __a)
     return hot::call<Counter *(Actor*)>(__self, Counter_SLOT_self);
 #line 19 "cpp_fluent_v1.cpp"
 }
-#line 363 "cpp_fluent_v1.cpp.cpp"
+#line 382 "cpp_fluent_v1.cpp.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -416,7 +435,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 6 "cpp_fluent_v1.cpp"
 }
-#line 420 "cpp_fluent_v1.cpp.cpp"
+#line 439 "cpp_fluent_v1.cpp.cpp"
 
 #line 9 "cpp_fluent_v1.cpp"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -430,7 +449,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 9 "cpp_fluent_v1.cpp"
 }
-#line 434 "cpp_fluent_v1.cpp.cpp"
+#line 453 "cpp_fluent_v1.cpp.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
@@ -444,7 +463,7 @@ struct HotModule {
 
 #line 25 "cpp_fluent_v1.cpp"
 static void HotModule__init_counter(void*, void* f) { using T = Counter *; new (f) T(nullptr); }
-#line 448 "cpp_fluent_v1.cpp.cpp"
+#line 467 "cpp_fluent_v1.cpp.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -492,7 +511,7 @@ struct Builder_Shell final : Actor, hot::ShellBase {
     }
 #line 27 "cpp_fluent_v1.cpp"
     ~Builder_Shell() override { hot::destroy_state(this); }
-#line 496 "cpp_fluent_v1.cpp.cpp"
+#line 515 "cpp_fluent_v1.cpp.cpp"
 #line 27 "cpp_fluent_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 27 "cpp_fluent_v1.cpp"
@@ -501,7 +520,7 @@ struct Builder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 505 "cpp_fluent_v1.cpp.cpp"
+#line 524 "cpp_fluent_v1.cpp.cpp"
 #line 27 "cpp_fluent_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 27 "cpp_fluent_v1.cpp"
@@ -510,7 +529,7 @@ struct Builder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 514 "cpp_fluent_v1.cpp.cpp"
+#line 533 "cpp_fluent_v1.cpp.cpp"
 
 #line 27 "cpp_fluent_v1.cpp"
     void Tick(float a0) override
@@ -520,7 +539,7 @@ struct Builder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Builder_SLOT_Tick, a0);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 524 "cpp_fluent_v1.cpp.cpp"
+#line 543 "cpp_fluent_v1.cpp.cpp"
 
 #line 27 "cpp_fluent_v1.cpp"
     void TakeDamage(float a0) override
@@ -530,7 +549,7 @@ struct Builder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Builder_SLOT_TakeDamage_f, a0);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 534 "cpp_fluent_v1.cpp.cpp"
+#line 553 "cpp_fluent_v1.cpp.cpp"
 
 #line 27 "cpp_fluent_v1.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -540,7 +559,7 @@ struct Builder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Builder_SLOT_TakeDamage_Af, a0, a1);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 544 "cpp_fluent_v1.cpp.cpp"
+#line 563 "cpp_fluent_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -562,7 +581,7 @@ struct hot_state_Builder {
         return static_cast<Builder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 566 "cpp_fluent_v1.cpp.cpp"
+#line 585 "cpp_fluent_v1.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 27 "cpp_fluent_v1.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -572,18 +591,18 @@ struct hot_state_Builder {
         return static_cast<Builder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 27 "cpp_fluent_v1.cpp"
     }
-#line 576 "cpp_fluent_v1.cpp.cpp"
+#line 595 "cpp_fluent_v1.cpp.cpp"
 };
 
 #line 52 "cpp_fluent_v1.cpp"
 static void Builder__init_same_ref(void*, void* f) { using T = int; new (f) T(0); }
-#line 581 "cpp_fluent_v1.cpp.cpp"
+#line 600 "cpp_fluent_v1.cpp.cpp"
 #line 53 "cpp_fluent_v1.cpp"
 static void Builder__init_same_ptr(void*, void* f) { using T = int; new (f) T(0); }
-#line 584 "cpp_fluent_v1.cpp.cpp"
+#line 603 "cpp_fluent_v1.cpp.cpp"
 #line 54 "cpp_fluent_v1.cpp"
 static void Builder__init_total(void*, void* f) { using T = int; new (f) T(0); }
-#line 587 "cpp_fluent_v1.cpp.cpp"
+#line 606 "cpp_fluent_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -646,7 +665,7 @@ HOT_HIDDEN static void Builder__ctor_chain(Builder_Shell* __self, [[maybe_unused
     Builder__ctor(__self);
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 650 "cpp_fluent_v1.cpp.cpp"
+#line 669 "cpp_fluent_v1.cpp.cpp"
 using Builder_SuperArgs = decltype(Builder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -671,7 +690,7 @@ HOT_NODEBUG static hot::ShellBase* Builder__construct(void* mem, const char* key
     return nullptr;
 #line 27 "cpp_fluent_v1.cpp"
 }
-#line 675 "cpp_fluent_v1.cpp.cpp"
+#line 694 "cpp_fluent_v1.cpp.cpp"
 
 static const char* const Builder__construct_keys[] = {typeid(Builder_SuperArgs).name(), nullptr};
 
@@ -699,7 +718,7 @@ HOT_HIDDEN static Builder_Shell* Builder__build([[maybe_unused]] bool __note)
     return __self;
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 703 "cpp_fluent_v1.cpp.cpp"
+#line 722 "cpp_fluent_v1.cpp.cpp"
 #line 30 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Builder_Shell* Builder__new()
 #line 30 "cpp_fluent_v1.cpp"
@@ -708,7 +727,26 @@ HOT_HIDDEN static Builder_Shell* Builder__build([[maybe_unused]] bool __note)
     return Builder__build(true);
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 712 "cpp_fluent_v1.cpp.cpp"
+#line 731 "cpp_fluent_v1.cpp.cpp"
+#line 30 "cpp_fluent_v1.cpp"
+template <class __H>
+#line 30 "cpp_fluent_v1.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Builder__new_as()
+#line 30 "cpp_fluent_v1.cpp"
+{
+#line 30 "cpp_fluent_v1.cpp"
+    auto __plan = Builder__plan();
+#line 30 "cpp_fluent_v1.cpp"
+    auto* __self = static_cast<Builder_Shell*>(hot::construct_shell(&Builder_record, typeid(Builder_SuperArgs).name(), &__plan.first, true));
+#line 30 "cpp_fluent_v1.cpp"
+    __H __h(__self);
+#line 30 "cpp_fluent_v1.cpp"
+    Builder__ctor_chain(__self, __plan.second);
+#line 30 "cpp_fluent_v1.cpp"
+    return __h;
+#line 30 "cpp_fluent_v1.cpp"
+}
+#line 750 "cpp_fluent_v1.cpp.cpp"
 #line 30 "cpp_fluent_v1.cpp"
 template <int = 0>
 #line 30 "cpp_fluent_v1.cpp"
@@ -725,7 +763,7 @@ template <int = 0>
     return __h;
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 729 "cpp_fluent_v1.cpp.cpp"
+#line 767 "cpp_fluent_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -737,7 +775,7 @@ HOT_NODEBUG static hot::ShellCore* Builder__new_default()
     return Builder__build(false);
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 741 "cpp_fluent_v1.cpp.cpp"
+#line 779 "cpp_fluent_v1.cpp.cpp"
 
 #line 32 "cpp_fluent_v1.cpp"
 static void Builder__dtor_slot(hot::ShellCore* s)
@@ -747,7 +785,7 @@ static void Builder__dtor_slot(hot::ShellCore* s)
     Builder__dtor(static_cast<Builder_Shell*>(s));
 #line 32 "cpp_fluent_v1.cpp"
 }
-#line 751 "cpp_fluent_v1.cpp.cpp"
+#line 789 "cpp_fluent_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Builder__ctor_export0(hot::ShellBase* __s)
 {
@@ -809,7 +847,7 @@ HOT_NODEBUG static hot::Instance Builder_create()
     return {static_cast<Actor*>(p), p};
 #line 27 "cpp_fluent_v1.cpp"
 }
-#line 813 "cpp_fluent_v1.cpp.cpp"
+#line 851 "cpp_fluent_v1.cpp.cpp"
 
 #line 30 "cpp_fluent_v1.cpp"
 HOT_NODEBUG static hot::Instance Builder__make_0([[maybe_unused]] void** __a)
@@ -823,7 +861,7 @@ HOT_NODEBUG static hot::Instance Builder__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 827 "cpp_fluent_v1.cpp.cpp"
+#line 865 "cpp_fluent_v1.cpp.cpp"
 
 static const hot::CtorEntry Builder__constructors[] = {
     {hot::ctor_key<>(), &Builder__make_0, hot::ctor_write_mask<>()},
@@ -838,7 +876,7 @@ static const hot::CtorEntry Builder__constructors[] = {
     return state_of(__self)->ctor();
 #line 9 "cpp_fluent_v1.cpp"
 }
-#line 842 "cpp_fluent_v1.cpp.cpp"
+#line 880 "cpp_fluent_v1.cpp.cpp"
 #line 9 "cpp_fluent_v1.cpp"
 void hot_state_Counter::ctor()
 #line 9 "cpp_fluent_v1.cpp"
@@ -863,7 +901,7 @@ void hot_state_Counter::ctor()
 
 #line 9 "cpp_fluent_v1.cpp"
 }
-#line 867 "cpp_fluent_v1.cpp.cpp"
+#line 905 "cpp_fluent_v1.cpp.cpp"
 
 #line 12 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Counter & Counter__add(Counter_Shell* __self, int v)
@@ -873,7 +911,7 @@ void hot_state_Counter::ctor()
     return state_of(__self)->add(std::forward<int>(v));
 #line 12 "cpp_fluent_v1.cpp"
 }
-#line 877 "cpp_fluent_v1.cpp.cpp"
+#line 915 "cpp_fluent_v1.cpp.cpp"
 #line 12 "cpp_fluent_v1.cpp"
 Counter & hot_state_Counter::add(int v)
 #line 12 "cpp_fluent_v1.cpp"
@@ -901,7 +939,7 @@ Counter & hot_state_Counter::add(int v)
     
 #line 16 "cpp_fluent_v1.cpp"
 }
-#line 905 "cpp_fluent_v1.cpp.cpp"
+#line 943 "cpp_fluent_v1.cpp.cpp"
 
 #line 18 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static const Counter & Counter__peek(Counter_Shell* __self)
@@ -911,7 +949,7 @@ Counter & hot_state_Counter::add(int v)
     return state_of(__self)->peek();
 #line 18 "cpp_fluent_v1.cpp"
 }
-#line 915 "cpp_fluent_v1.cpp.cpp"
+#line 953 "cpp_fluent_v1.cpp.cpp"
 #line 18 "cpp_fluent_v1.cpp"
 const Counter & hot_state_Counter::peek()
 #line 18 "cpp_fluent_v1.cpp"
@@ -936,7 +974,7 @@ const Counter & hot_state_Counter::peek()
  return *__self; 
 #line 18 "cpp_fluent_v1.cpp"
 }
-#line 940 "cpp_fluent_v1.cpp.cpp"
+#line 978 "cpp_fluent_v1.cpp.cpp"
 
 #line 19 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Counter * Counter__self(Counter_Shell* __self)
@@ -946,7 +984,7 @@ const Counter & hot_state_Counter::peek()
     return state_of(__self)->self();
 #line 19 "cpp_fluent_v1.cpp"
 }
-#line 950 "cpp_fluent_v1.cpp.cpp"
+#line 988 "cpp_fluent_v1.cpp.cpp"
 #line 19 "cpp_fluent_v1.cpp"
 Counter * hot_state_Counter::self()
 #line 19 "cpp_fluent_v1.cpp"
@@ -971,7 +1009,7 @@ Counter * hot_state_Counter::self()
  return __self; 
 #line 19 "cpp_fluent_v1.cpp"
 }
-#line 975 "cpp_fluent_v1.cpp.cpp"
+#line 1013 "cpp_fluent_v1.cpp.cpp"
 
 #line 30 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Builder__ctor(Builder_Shell* __self)
@@ -981,7 +1019,7 @@ Counter * hot_state_Counter::self()
     return state_of(__self)->ctor();
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 985 "cpp_fluent_v1.cpp.cpp"
+#line 1023 "cpp_fluent_v1.cpp.cpp"
 #line 30 "cpp_fluent_v1.cpp"
 void hot_state_Builder::ctor()
 #line 30 "cpp_fluent_v1.cpp"
@@ -1006,7 +1044,7 @@ void hot_state_Builder::ctor()
 
 #line 30 "cpp_fluent_v1.cpp"
 }
-#line 1010 "cpp_fluent_v1.cpp.cpp"
+#line 1048 "cpp_fluent_v1.cpp.cpp"
 
 #line 32 "cpp_fluent_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Builder__dtor(Builder_Shell* __self)
@@ -1016,7 +1054,7 @@ void hot_state_Builder::ctor()
     return state_of(__self)->dtor();
 #line 32 "cpp_fluent_v1.cpp"
 }
-#line 1020 "cpp_fluent_v1.cpp.cpp"
+#line 1058 "cpp_fluent_v1.cpp.cpp"
 #line 32 "cpp_fluent_v1.cpp"
 void hot_state_Builder::dtor()
 #line 32 "cpp_fluent_v1.cpp"
@@ -1042,7 +1080,7 @@ void hot_state_Builder::dtor()
     
 #line 36 "cpp_fluent_v1.cpp"
 }
-#line 1046 "cpp_fluent_v1.cpp.cpp"
+#line 1084 "cpp_fluent_v1.cpp.cpp"
 
 #line 38 "cpp_fluent_v1.cpp"
 void hot_state_Builder::Tick(float dt)
@@ -1079,7 +1117,7 @@ void hot_state_Builder::Tick(float dt)
     
 #line 50 "cpp_fluent_v1.cpp"
 }
-#line 1083 "cpp_fluent_v1.cpp.cpp"
+#line 1121 "cpp_fluent_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

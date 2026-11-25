@@ -272,6 +272,23 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
 }
 #line 274 "abi_child_v2.hot.cpp"
 #line 7 "abi_child_v2.hot"
+template <class __H>
+#line 7 "abi_child_v2.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Base__new_as()
+#line 7 "abi_child_v2.hot"
+{
+#line 7 "abi_child_v2.hot"
+    auto __plan = Base__plan();
+#line 7 "abi_child_v2.hot"
+    auto* __self = static_cast<Base_Shell*>(hot::construct_shell(&Base_record, typeid(Base_SuperArgs).name(), &__plan.first, true));
+#line 7 "abi_child_v2.hot"
+    __H __h(__self);
+#line 7 "abi_child_v2.hot"
+    return __h;
+#line 7 "abi_child_v2.hot"
+}
+#line 291 "abi_child_v2.hot.cpp"
+#line 7 "abi_child_v2.hot"
 template <int = 0>
 #line 7 "abi_child_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Base_Shell> Base__new_shared()
@@ -285,7 +302,7 @@ template <int = 0>
     return __h;
 #line 7 "abi_child_v2.hot"
 }
-#line 289 "abi_child_v2.hot.cpp"
+#line 306 "abi_child_v2.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Base__base_Tick(Actor* a, float a0)
 {
@@ -343,7 +360,7 @@ HOT_NODEBUG static hot::Instance Base_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "abi_child_v2.hot"
 }
-#line 347 "abi_child_v2.hot.cpp"
+#line 364 "abi_child_v2.hot.cpp"
 
 #line 7 "abi_child_v2.hot"
 HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
@@ -353,7 +370,7 @@ HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
     return Base_create();
 #line 7 "abi_child_v2.hot"
 }
-#line 357 "abi_child_v2.hot.cpp"
+#line 374 "abi_child_v2.hot.cpp"
 
 static const hot::CtorEntry Base__constructors[] = {
     {hot::ctor_key<>(), &Base__make_0, hot::ctor_write_mask<>()},
@@ -386,7 +403,7 @@ struct Kid_Shell final : Base_Shell {
         hot::init_state(this, &Kid_record);
 #line 25 "abi_child_v2.hot"
     }
-#line 390 "abi_child_v2.hot.cpp"
+#line 407 "abi_child_v2.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -403,16 +420,16 @@ struct hot_state_Kid : hot_state_Base {
 
 #line 26 "abi_child_v2.hot"
 static void Kid__init_kid_hits(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 407 "abi_child_v2.hot.cpp"
+#line 424 "abi_child_v2.hot.cpp"
 #line 27 "abi_child_v2.hot"
 static void Kid__init_moved(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 410 "abi_child_v2.hot.cpp"
+#line 427 "abi_child_v2.hot.cpp"
 #line 28 "abi_child_v2.hot"
 static void Kid__init_super_power(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 413 "abi_child_v2.hot.cpp"
+#line 430 "abi_child_v2.hot.cpp"
 #line 29 "abi_child_v2.hot"
 static void Kid__init_gen(void*, void* f) { using T = int32_t; new (f) T(2); }
-#line 416 "abi_child_v2.hot.cpp"
+#line 433 "abi_child_v2.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -470,7 +487,7 @@ HOT_HIDDEN static auto Kid__plan()
     return std::make_pair(std::make_tuple(std::string("Kid")), std::make_pair(std::move(__up), std::move(__pp.second)));
 #line 25 "abi_child_v2.hot"
 }
-#line 474 "abi_child_v2.hot.cpp"
+#line 491 "abi_child_v2.hot.cpp"
 using Kid_SuperArgs = decltype(Kid__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -495,7 +512,7 @@ HOT_NODEBUG static hot::ShellBase* Kid__construct(void* mem, const char* key, co
     return nullptr;
 #line 25 "abi_child_v2.hot"
 }
-#line 499 "abi_child_v2.hot.cpp"
+#line 516 "abi_child_v2.hot.cpp"
 
 static const char* const Kid__construct_keys[] = {typeid(Kid_SuperArgs).name(), nullptr};
 
@@ -511,7 +528,7 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note)
     return __self;
 #line 25 "abi_child_v2.hot"
 }
-#line 515 "abi_child_v2.hot.cpp"
+#line 532 "abi_child_v2.hot.cpp"
 #line 25 "abi_child_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Kid_Shell* Kid__new()
 #line 25 "abi_child_v2.hot"
@@ -520,7 +537,24 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note)
     return Kid__build(true);
 #line 25 "abi_child_v2.hot"
 }
-#line 524 "abi_child_v2.hot.cpp"
+#line 541 "abi_child_v2.hot.cpp"
+#line 25 "abi_child_v2.hot"
+template <class __H>
+#line 25 "abi_child_v2.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Kid__new_as()
+#line 25 "abi_child_v2.hot"
+{
+#line 25 "abi_child_v2.hot"
+    auto __plan = Kid__plan();
+#line 25 "abi_child_v2.hot"
+    auto* __self = static_cast<Kid_Shell*>(hot::construct_shell(&Kid_record, typeid(Kid_SuperArgs).name(), &__plan.first, true));
+#line 25 "abi_child_v2.hot"
+    __H __h(__self);
+#line 25 "abi_child_v2.hot"
+    return __h;
+#line 25 "abi_child_v2.hot"
+}
+#line 558 "abi_child_v2.hot.cpp"
 #line 25 "abi_child_v2.hot"
 template <int = 0>
 #line 25 "abi_child_v2.hot"
@@ -535,7 +569,7 @@ template <int = 0>
     return __h;
 #line 25 "abi_child_v2.hot"
 }
-#line 539 "abi_child_v2.hot.cpp"
+#line 573 "abi_child_v2.hot.cpp"
 
 static void* Kid___native__thunk(hot::ShellCore* __s)
 {
@@ -578,7 +612,7 @@ HOT_NODEBUG static hot::Instance Kid_create()
     return {static_cast<Actor*>(p), p};
 #line 25 "abi_child_v2.hot"
 }
-#line 582 "abi_child_v2.hot.cpp"
+#line 616 "abi_child_v2.hot.cpp"
 
 #line 25 "abi_child_v2.hot"
 HOT_NODEBUG static hot::Instance Kid__make_0([[maybe_unused]] void** __a)
@@ -588,7 +622,7 @@ HOT_NODEBUG static hot::Instance Kid__make_0([[maybe_unused]] void** __a)
     return Kid_create();
 #line 25 "abi_child_v2.hot"
 }
-#line 592 "abi_child_v2.hot.cpp"
+#line 626 "abi_child_v2.hot.cpp"
 
 static const hot::CtorEntry Kid__constructors[] = {
     {hot::ctor_key<>(), &Kid__make_0, hot::ctor_write_mask<>()},
@@ -603,7 +637,7 @@ static const hot::CtorEntry Kid__constructors[] = {
     return state_of(__self)->Power();
 #line 13 "abi_child_v2.hot"
 }
-#line 607 "abi_child_v2.hot.cpp"
+#line 641 "abi_child_v2.hot.cpp"
 #line 13 "abi_child_v2.hot"
 int32_t hot_state_Base::Power()
 #line 13 "abi_child_v2.hot"
@@ -630,7 +664,7 @@ int32_t hot_state_Base::Power()
     return 1;
 #line 13 "abi_child_v2.hot"
 }
-#line 634 "abi_child_v2.hot.cpp"
+#line 668 "abi_child_v2.hot.cpp"
 
 #line 15 "abi_child_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Base__Twice(Base_Shell* __self)
@@ -640,7 +674,7 @@ int32_t hot_state_Base::Power()
     return state_of(__self)->Twice();
 #line 15 "abi_child_v2.hot"
 }
-#line 644 "abi_child_v2.hot.cpp"
+#line 678 "abi_child_v2.hot.cpp"
 #line 15 "abi_child_v2.hot"
 int32_t hot_state_Base::Twice()
 #line 15 "abi_child_v2.hot"
@@ -667,7 +701,7 @@ int32_t hot_state_Base::Twice()
     return Base__Power_virt(__self) * 2;
 #line 15 "abi_child_v2.hot"
 }
-#line 671 "abi_child_v2.hot.cpp"
+#line 705 "abi_child_v2.hot.cpp"
 
 #line 17 "abi_child_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static void Base__Bump(Base_Shell* __self)
@@ -677,7 +711,7 @@ int32_t hot_state_Base::Twice()
     return state_of(__self)->Bump();
 #line 17 "abi_child_v2.hot"
 }
-#line 681 "abi_child_v2.hot.cpp"
+#line 715 "abi_child_v2.hot.cpp"
 #line 17 "abi_child_v2.hot"
 void hot_state_Base::Bump()
 #line 17 "abi_child_v2.hot"
@@ -704,7 +738,7 @@ void hot_state_Base::Bump()
     __st->hits = __st->hits + 10;
 #line 17 "abi_child_v2.hot"
 }
-#line 708 "abi_child_v2.hot.cpp"
+#line 742 "abi_child_v2.hot.cpp"
 
 #line 19 "abi_child_v2.hot"
 void hot_state_Base::TakeDamage_f(float amount)
@@ -736,7 +770,7 @@ void hot_state_Base::TakeDamage_f(float amount)
     __st->hits = __st->hits + 1;
 #line 22 "abi_child_v2.hot"
 }
-#line 740 "abi_child_v2.hot.cpp"
+#line 774 "abi_child_v2.hot.cpp"
 
 #line 31 "abi_child_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Kid__Power(Kid_Shell* __self)
@@ -746,7 +780,7 @@ void hot_state_Base::TakeDamage_f(float amount)
     return state_of(__self)->Power();
 #line 31 "abi_child_v2.hot"
 }
-#line 750 "abi_child_v2.hot.cpp"
+#line 784 "abi_child_v2.hot.cpp"
 #line 31 "abi_child_v2.hot"
 int32_t hot_state_Kid::Power()
 #line 31 "abi_child_v2.hot"
@@ -773,7 +807,7 @@ int32_t hot_state_Kid::Power()
     return 7;
 #line 31 "abi_child_v2.hot"
 }
-#line 777 "abi_child_v2.hot.cpp"
+#line 811 "abi_child_v2.hot.cpp"
 
 #line 33 "abi_child_v2.hot"
 void hot_state_Kid::TakeDamage_f(float amount)
@@ -805,7 +839,7 @@ void hot_state_Kid::TakeDamage_f(float amount)
     __st->kid_hits = __st->kid_hits + 1;
 #line 36 "abi_child_v2.hot"
 }
-#line 809 "abi_child_v2.hot.cpp"
+#line 843 "abi_child_v2.hot.cpp"
 
 #line 38 "abi_child_v2.hot"
 void hot_state_Kid::Tick(float dt)
@@ -853,7 +887,7 @@ void hot_state_Kid::Tick(float dt)
     __st->super_power = Base__Power(__self);
 #line 45 "abi_child_v2.hot"
 }
-#line 857 "abi_child_v2.hot.cpp"
+#line 891 "abi_child_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

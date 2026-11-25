@@ -237,6 +237,23 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 7 "module_attrs_std_v1.hot"
 }
 #line 240 "module_attrs_std_v1.hot.cpp"
+#line 7 "module_attrs_std_v1.hot"
+template <class __H>
+#line 7 "module_attrs_std_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Counter__new_as()
+#line 7 "module_attrs_std_v1.hot"
+{
+#line 7 "module_attrs_std_v1.hot"
+    auto __plan = Counter__plan();
+#line 7 "module_attrs_std_v1.hot"
+    auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, true));
+#line 7 "module_attrs_std_v1.hot"
+    __H __h(__self);
+#line 7 "module_attrs_std_v1.hot"
+    return __h;
+#line 7 "module_attrs_std_v1.hot"
+}
+#line 257 "module_attrs_std_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -276,7 +293,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 280 "module_attrs_std_v1.hot.cpp"
+#line 297 "module_attrs_std_v1.hot.cpp"
 
 #line 7 "module_attrs_std_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -286,7 +303,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 290 "module_attrs_std_v1.hot.cpp"
+#line 307 "module_attrs_std_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
@@ -323,7 +340,7 @@ void hot_state_Counter::Tick(float dt)
     __st->label = mystd::to_string(hot::deref(__st->history).size());
 #line 14 "module_attrs_std_v1.hot"
 }
-#line 327 "module_attrs_std_v1.hot.cpp"
+#line 344 "module_attrs_std_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

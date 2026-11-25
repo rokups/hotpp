@@ -51,8 +51,9 @@ class Keeper : Actor {
             seen = held;
             pet = new $Pet();
             Watch(pet);
-            spy = new $Spy();
-            spyOk = spy.ok;
+            $Spy made = new $Spy();
+            spyOk = made.ok;
+            spy = made;
         }
         if (ticks == 3) {
             held = null;

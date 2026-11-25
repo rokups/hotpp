@@ -381,6 +381,23 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 }
 #line 383 "handle_override_v1.hot.cpp"
 #line 11 "handle_override_v1.hot"
+template <class __H>
+#line 11 "handle_override_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Holder__new_as()
+#line 11 "handle_override_v1.hot"
+{
+#line 11 "handle_override_v1.hot"
+    auto __plan = Holder__plan();
+#line 11 "handle_override_v1.hot"
+    auto* __self = static_cast<Holder_Shell*>(hot::construct_shell(&Holder_record, typeid(Holder_SuperArgs).name(), &__plan.first, true));
+#line 11 "handle_override_v1.hot"
+    __H __h(__self);
+#line 11 "handle_override_v1.hot"
+    return __h;
+#line 11 "handle_override_v1.hot"
+}
+#line 400 "handle_override_v1.hot.cpp"
+#line 11 "handle_override_v1.hot"
 template <int = 0>
 #line 11 "handle_override_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Holder_Shell> Holder__new_shared()
@@ -394,7 +411,7 @@ template <int = 0>
     return __h;
 #line 11 "handle_override_v1.hot"
 }
-#line 398 "handle_override_v1.hot.cpp"
+#line 415 "handle_override_v1.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -442,7 +459,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 11 "handle_override_v1.hot"
 }
-#line 446 "handle_override_v1.hot.cpp"
+#line 463 "handle_override_v1.hot.cpp"
 
 #line 11 "handle_override_v1.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -452,7 +469,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 11 "handle_override_v1.hot"
 }
-#line 456 "handle_override_v1.hot.cpp"
+#line 473 "handle_override_v1.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>()},
@@ -495,7 +512,7 @@ int hot_state_Holder::WearRaw(Charm* __c)
     return 1;
 #line 21 "handle_override_v1.hot"
 }
-#line 499 "handle_override_v1.hot.cpp"
+#line 516 "handle_override_v1.hot.cpp"
 
 #line 23 "handle_override_v1.hot"
 int hot_state_Holder::WearRef(const Charm& __c)
@@ -529,7 +546,7 @@ int hot_state_Holder::WearRef(const Charm& __c)
     return 2;
 #line 26 "handle_override_v1.hot"
 }
-#line 533 "handle_override_v1.hot.cpp"
+#line 550 "handle_override_v1.hot.cpp"
 
 #line 28 "handle_override_v1.hot"
 int hot_state_Holder::WearShared(std::shared_ptr<Charm> __c)
@@ -563,7 +580,7 @@ int hot_state_Holder::WearShared(std::shared_ptr<Charm> __c)
     return 3;
 #line 31 "handle_override_v1.hot"
 }
-#line 567 "handle_override_v1.hot.cpp"
+#line 584 "handle_override_v1.hot.cpp"
 
 #line 33 "handle_override_v1.hot"
 int hot_state_Holder::WearBlade(Blade* __b)
@@ -597,7 +614,7 @@ int hot_state_Holder::WearBlade(Blade* __b)
     return 5;
 #line 36 "handle_override_v1.hot"
 }
-#line 601 "handle_override_v1.hot.cpp"
+#line 618 "handle_override_v1.hot.cpp"
 
 #line 39 "handle_override_v1.hot"
 std::shared_ptr<Charm> hot_state_Holder::Spawn()
@@ -625,7 +642,7 @@ std::shared_ptr<Charm> hot_state_Holder::Spawn()
     return __st->last;
 #line 41 "handle_override_v1.hot"
 }
-#line 629 "handle_override_v1.hot.cpp"
+#line 646 "handle_override_v1.hot.cpp"
 
 #line 43 "handle_override_v1.hot"
 std::shared_ptr<Charm> hot_state_Holder::Make(int32_t power)
@@ -661,7 +678,7 @@ std::shared_ptr<Charm> hot_state_Holder::Make(int32_t power)
     return c;
 #line 47 "handle_override_v1.hot"
 }
-#line 665 "handle_override_v1.hot.cpp"
+#line 682 "handle_override_v1.hot.cpp"
 
 #line 49 "handle_override_v1.hot"
 int hot_state_Holder::WearItem(Item* __i)
@@ -695,7 +712,7 @@ int hot_state_Holder::WearItem(Item* __i)
     return 4;
 #line 52 "handle_override_v1.hot"
 }
-#line 699 "handle_override_v1.hot.cpp"
+#line 716 "handle_override_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
