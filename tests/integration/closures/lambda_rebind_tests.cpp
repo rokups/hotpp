@@ -98,10 +98,15 @@ std::string script(int v)
              : "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 2; }\n";
     // A method group handler with an edited body.
     s += two ? "    int hit(int x) { return x + 300; }\n" : "    int hit(int x) { return x + 3; }\n";
-    s += "    void group(ref std.function<int(int)> dst) { dst = hit; }\n";
+    s += "    void keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n";
+    s += "    void group(ref std.function<int(int)> dst) { keep(dst, hit); }\n";
+    // An object that dies at the end of the method: its lambda does not use the object, so the call stays silent.
+    s += "    void spawn(ref std.function<int(int)> dst) { $Cell c = new $Cell(); if (c != null) { c.fill(dst); } }\n";
     // A native delegate holds a lambda that uses "this".
     s += "    void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
     s += "}\n";
+    s += "class Cell {\n    int v = 0;\n    $Cell me() { return this; }\n"
+         "    void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
     return s;
 }
 
@@ -224,6 +229,18 @@ TEST_P(LambdaRebindScript, FirstMemberUseAndLastMemberUseStayAttached)
     EXPECT_EQ(first(0), 100);
     EXPECT_EQ(last(0), 200);
     EXPECT_EQ(group(0), 300);
+}
+
+// A lambda that does not use its owner stays silent after the owner died, and it runs.
+TEST_P(LambdaRebindScript, LambdaWithoutOwnerUseRunsAfterTheOwnerDied)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s));
+    IntFn f;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::spawn", f));
+    int r = -1;
+    EXPECT_EQ(stale_calls(f, 1, &r), 0);
+    EXPECT_EQ(r, 10);
 }
 
 // A host can run register_fn on a scratch registry to list the classes before it gives the module

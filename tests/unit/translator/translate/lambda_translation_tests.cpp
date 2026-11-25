@@ -54,6 +54,17 @@ TEST(LambdaTranslation, ALambdaWithoutThisKeepsTheOwnerSlotAndTheTagSaysUnused)
     EXPECT_NE(r.cpp.find("hot::caps(hot::owner_cap(__self))"), std::string::npos) << r.cpp;
 }
 
+// A lambda that calls only an inherited native method needs the object: the tag has no owner_used = false.
+TEST(LambdaTranslation, ALambdaThatCallsAnInheritedNativeMethodUsesTheOwner)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    const hotc::TranslateResult r =
+        hotc::translate(temp_options(dir, lambda_script("        var f = (int x) => { Update(1.0f); return x; };")));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.cpp.find("owner_used"), std::string::npos) << r.cpp;
+}
+
 TEST(LambdaTranslation, ParametersGetTypesAndPointersUseArrow)
 {
     TempDir dir;

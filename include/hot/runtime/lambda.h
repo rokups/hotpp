@@ -333,14 +333,14 @@ template <class T> struct tag_layout<T, std::void_t<decltype(T::layout())>>
 
 template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p)
 {
-    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value
-                  && tag_owner_used<Tag>::value)
+    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value)
     {
         const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
         // The hold is the last local: the owner stays alive to the end of the call. The closure box can belong
         // to the owner, so nothing touches caps after the hold goes. The owner destructor can run here.
+        // A body that does not use the owner (owner_used = false) also holds it, but a dead owner gives no stale call.
         const auto hold = owner.lock();
-        if (owner.tracked && !hold)
+        if (tag_owner_used<Tag>::value && owner.tracked && !hold)
         {
             stale_call(tag_what<Tag>::get() ? tag_what<Tag>::get() : "lambda");
             return R();
