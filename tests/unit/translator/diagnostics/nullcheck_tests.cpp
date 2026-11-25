@@ -393,6 +393,15 @@ TEST(NullCheck, FieldNarrowingSurvivesACall)
     EXPECT_EQ(warns("if (f == null) return; Reset(); f.hp = 1;", "    void Reset() { f = null; }\n"), 0);
 }
 
+TEST(NullCheck, RefAliasOfAFieldIsAnErrorAndLeavesOtherBodiesAlone)
+{
+    const hotc::TranslateResult r = translate_real(script("if (f == null) return; ref r = f; f.hp = 1;",
+        "    void other() { if (f != null) { f.hp = 2; } }\n"));
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("a ref cannot bind to a nullable field"), std::string::npos) << r.diagnostics;
+    EXPECT_EQ(null_warnings(r), 1) << r.diagnostics; // only the body with the alias: the other body keeps its narrowing
+}
+
 TEST(NullCheck, FieldDoesNotNarrowInALambdaFromATestOutside)
 {
     EXPECT_EQ(warns("if (f != null) { var g = () => { f.hp = 1; }; g(); }"), 1);

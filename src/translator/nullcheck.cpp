@@ -1352,6 +1352,9 @@ private:
         st_ = State{};
         loops_.clear();
         lambda_written_.clear();
+        for (const auto& [name, id] : field_ids_) // a "ref" alias of a field ends only the body that has it
+            if (id >= 0)
+                vars_[static_cast<size_t>(id)].disabled = false;
     }
 
     void init(const ExprP& e)

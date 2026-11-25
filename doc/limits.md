@@ -20,6 +20,7 @@ This list shows what version 1 does not support.
   - It sees these changes: a call of a method name from the shape list (also on a callee with 3 or more name parts, such as `p.items.push_back(x)`, which counts for its root `p`), an assignment, a bare name passed to a `ref` or `out` parameter, and a call of an own method that changes the object (`Grow();` or `this.Grow();`). The error tells you to take the `ref` again after the call.
   - A method of the class changes the object by the rules of the const inference. A native or inherited method is not known and does not end the `ref`.
   - The set of writing methods means "changes the object". It does not see which field. A call of `Bump()` with `this.n++` ends a `ref` to an element of another field.
+  - A writing method that the class inherits from a base class does not end a `ref`. The analysis sees the methods of the class itself.
   - The same rule covers `c.Grow()` on a local `c` of a script class or struct of the unit.
   - A `ref` into a field of another object with 3 or more name parts, such as `ref r = a.b.c`, uses the root `a` only.
   - A field of a type that is not a builtin scalar (a struct, an enum, a native type) counts as able to change shape after a `ref` call. This can give a false error.
@@ -101,7 +102,6 @@ A HotScript program does not crash the process through an invalid access, with t
 - A native function that stores a `ref`, a `T&` or a view. A view that a lambda or an `async` method keeps.
 - A change of a container through an alias, another method or a free function, while a `ref` or a view uses it. A `foreach` has a run-time guard (`ContainerChanged`).
 - A `.cpp` script. It has no null, bounds, shift, float cast or `ref` lifetime checks.
-- A null native pointer from a native call, when you build with `HOT_RUNTIME_CHECKS=0`.
 - A container with no bounds check, `a?.back()`, `begin()`, `end()` and `*it`.
 - An implicit float to integer conversion that is out of range.
 - Signed overflow in an MSVC build.

@@ -191,7 +191,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
   - `p?.m`.
   - `p ?? d`.
 - An assignment clears the narrowing.
-- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, so the run-time null check stays at each access. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
+- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
 - A lambda body starts with no narrowing.
 - A lambda that writes a local or a plain parameter makes it a shared cell (`hot::make_cell`, G06). The const inference finds the writes. The function reads the cell through a `T&` local, so the type of the name does not change.
 - A `ref` to a nullable name disables the narrowing of both names.
