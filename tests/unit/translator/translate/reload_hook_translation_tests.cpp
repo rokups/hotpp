@@ -163,3 +163,22 @@ TEST(ReloadHookTranslation, AotBuildHasNoHashes)
     EXPECT_EQ(r.cpp.find("ctor_hash"), std::string::npos) << r.cpp;
     EXPECT_TRUE(hashes(r.cpp, "Foo_fields[] = {").empty()) << r.cpp;
 }
+
+// The hash does not depend on the generation. A field initializer cannot hold a lambda, so a "new" stands for a generated name.
+TEST(ReloadHookTranslation, NewInitializerHashIsEqualInTwoGenerations)
+{
+    const std::string members = "    $Foo other = new $Foo();\n    float hp = 1.0;";
+    const auto hashes_of = [&](int generation)
+    {
+        TempDir dir;
+        write_file(dir.path() / "w.h", kHeaderV1);
+        hotc::TranslateOptions o = temp_options(dir, "using \"w.h\";\nclass Foo : Widget {\n" + members + "\n}\n");
+        o.generation = generation;
+        const hotc::TranslateResult r = hotc::translate(o);
+        EXPECT_TRUE(r.ok) << r.diagnostics;
+        return hashes(r.cpp, "Foo_fields[] = {");
+    };
+    const auto g1 = hashes_of(1);
+    ASSERT_GE(g1.size(), 2u);
+    EXPECT_EQ(hashes_of(2), g1);
+}

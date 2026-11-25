@@ -1568,7 +1568,7 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                 // A type change does not reject the reload (design 4.7): the plan converts the
                 // field or uses the default value. The commit logs the warnings of the plan.
                 pc.plan = build_plan(*cur->layout, *in.record->layout);
-                pc.plan.ctor_changed = cur->ctor_hash != in.record->ctor_hash;
+                pc.plan.ctor_changed = cur->ctor_hash && in.record->ctor_hash && cur->ctor_hash != in.record->ctor_hash;
             }
             u.classes.push_back(std::move(pc));
         }

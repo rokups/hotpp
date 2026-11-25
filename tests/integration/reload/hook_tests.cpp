@@ -189,6 +189,16 @@ TEST_P(BackendTests, ReloadLogsAChangedConstructor)
     EXPECT_EQ(log.find("initializer changed"), std::string::npos) << log;
 }
 
+// A class that gets or loses its constructor has a hash on one side only: no line.
+TEST_P(BackendTests, ReloadLogsNoConstructorLineWhenOneSideHasNoConstructor)
+{
+    std::string no_ctor = init_source("5.0", "5.0", true, "3", "3");
+    no_ctor.erase(no_ctor.find("    Boss() {"), std::string("    Boss() { this.speed = 5.0; }\n").size());
+    const std::string with_ctor = init_source("5.0", "5.0", true, "3", "3");
+    EXPECT_EQ(reload_log(*backend, no_ctor, with_ctor).find("constructor changed"), std::string::npos);
+    EXPECT_EQ(reload_log(*backend, with_ctor, no_ctor).find("constructor changed"), std::string::npos);
+}
+
 TEST_P(BackendTests, ReloadLogsARemovedFieldWithNoPartner)
 {
     const std::string log = reload_log(*backend, init_source("5.0", "5.0", true, "3", "3"), init_source("5.0", "5.0", false, "3", "3"));
