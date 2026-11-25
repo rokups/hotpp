@@ -48,6 +48,14 @@ public:
     ~NullReference() override;
 };
 
+// A handle cast "($C)h" met an object of another class. "h as $C" gives null instead.
+class HOT_EXPORT InvalidCast : public ScriptError
+{
+public:
+    using ScriptError::ScriptError;
+    ~InvalidCast() override;
+};
+
 // An integer divide or modulo had a zero divisor (arith.h).
 class HOT_EXPORT ArithmeticError : public ScriptError
 {
@@ -209,6 +217,7 @@ HOT_HIDDEN uint32_t& call_depth() noexcept
 // the limit.
 HOT_EXPORT void frame_overflow(uint32_t frames);
 [[noreturn]] HOT_EXPORT void throw_null_reference(const char* what);
+[[noreturn]] HOT_EXPORT void throw_invalid_cast(const char* from, const char* to);
 [[noreturn]] HOT_EXPORT void throw_index_out_of_range(std::size_t index, std::size_t size);
 
 // Call it in "catch (const std::exception&)". It rethrows a ScriptError as it is. Any other

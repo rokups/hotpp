@@ -266,7 +266,7 @@ void normalize_runtime_catch_type(std::string& type)
         }
     }
     if (t == "NullReference" || t == "IndexOutOfRange" || t == "ScriptError" || t == "TaskCancelled"
-        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "NativeError" || t == "ContainerChanged")
+        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "NativeError" || t == "ContainerChanged")
         type = "const hot::" + t + "&";
     else if (!type.empty() && type.find_first_of("&*") == std::string::npos)
         type = "const " + type + "&";
@@ -4130,8 +4130,8 @@ struct Lowerer
                 if (!from.empty() && from[0] == '$')
                     from.erase(0, 1);
                 // A cast to the same type is the operand. An upcast cannot fail: "static_pointer_cast".
-                // Every other cast is checked with the class record, as "as" is: a failed cast gives a
-                // null handle. A cast never throws: a null handle stays null.
+                // Every other cast is checked with the class record, as "as" is: a wrong class throws
+                // hot::InvalidCast. A null handle stays null.
                 bool upcast = false;
                 for (const ClassDef* d = class_named(from); d && !upcast; d = class_named(d->base))
                     upcast = d->name == to;
@@ -4146,7 +4146,7 @@ struct Lowerer
                         c.pos = u->pos;
                         if (checked)
                         {
-                            c.callee = raw("hot::as_script<" + to + "_Shell>", u->pos);
+                            c.callee = raw("hot::cast_script<" + to + "_Shell>", u->pos);
                             c.args.push_back(std::move(u->operand));
                             c.args.push_back(raw("\"" + to + "\"", u->pos));
                         }
@@ -4176,7 +4176,7 @@ struct Lowerer
                 {
                     CallExpr c;
                     c.pos = u->pos;
-                    c.callee = raw("hot::as_script<" + to + "_Shell>", u->pos);
+                    c.callee = raw("hot::cast_script<" + to + "_Shell>", u->pos);
                     c.args.push_back(std::move(u->operand));
                     c.args.push_back(raw("\"" + to + "\"", u->pos));
                     u->operand = make_expr(std::move(c));
