@@ -14,7 +14,7 @@ This list shows what version 1 does not support.
 - Reload while a worker thread runs script code, in the default `StopTheWorld` mode. The commit waits for the frame boundary. The `EntryCounters` mode allows it (see [Internals](internals.html)).
 - A stored `ref` parameter, `ref` local or `T*`. A borrowed value cannot go to a field. The option `--no-strict-borrowed` makes this a warning for `T*`. A stored `ref` is always an error. See [Borrowing](borrowing.html).
 - A `ref` with an element or an owner on its path is a checked path (rule R2 in [Type design](type-design.html#lifetime-of-a-ref)). It has these limits:
-  - With `HOT_RUNTIME_CHECKS` off, the index of the path is not checked. A use after `clear()` is undefined behavior.
+  - The index check of the path follows the table of [run-time checks](#run-time-checks). A use after `clear()` is undefined behavior when that check is off.
   - The path is evaluated at each use. A use costs one index check or one null check for each step.
 - The static check of a `ref` call result (rule R5 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
   - It sees these changes: a call of a method name from the shape list (also on a callee with 3 or more name parts, such as `p.items.push_back(x)`, which counts for its root `p`), an assignment, a bare name passed to a `ref` or `out` parameter, and a call of an own method that changes the object (`Grow();` or `this.Grow();`). The error tells you to take the `ref` again after the call.
@@ -32,7 +32,7 @@ This list shows what version 1 does not support.
 - A view local of a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path (B7). Each use takes the view of the owner again. It has these limits:
   - A view from a call (`var t = s.subspan(1)`), a view of a view parameter and a `var` view are plain views. A shape change of the owner can make them point to freed memory.
   - A view of a named owner cannot take a new value. Declare a new view.
-  - With `HOT_RUNTIME_CHECKS` off, the index of a view is not checked.
+  - The index check of a view follows the table of [run-time checks](#run-time-checks).
   - A view that a lambda captures, a view parameter of an `async` method, and a view that a native function stores are not checked. The translator cannot tell a stored closure from an immediate call (a sort comparator). The owner can end first, and the view then points to freed memory. Copy the values (`std.vector<T>`, `std.string`) in such code.
   - A native function that takes a `ref`, a `T&` or a view can keep it. The checker cannot see this. The `as_ref` check only tests for null at the call.
   - A view in a container field of a native type or in a tuple is not checked. A `std.string_view` that a script call returns from a native getter has the lifetime that the native code gives it.
@@ -49,7 +49,7 @@ This list shows what version 1 does not support.
 - An `async` free function or an `async` static method. An async function needs an object.
 - A collection literal without a declared type: `var x = [1, 2];` is an error.
 - A `.cpp` script has no null or bounds checks. The translator keeps a `.cpp` body as C++ text and does not parse expressions. The checks cover `.hot` scripts only.
-- `front()`, `back()`, `top()`, `pop()`, `pop_back()` and `pop_front()` on an empty container throw `IndexOutOfRange`, also with `HOT_RUNTIME_CHECKS=0`. The check covers a call on a name or a member access. It does not cover `a?.back()`, `begin()`, `end()` or `*it`, nor a receiver of an unknown type (`var` of an unknown type). The receiver is the first argument of the helper, so it runs before the other arguments. `m.at(k)` with an integer key and a missing key throws `IndexOutOfRange`. A native exception becomes a `NativeError` only inside a `try` block that has a `catch` clause for `ScriptError` or `NativeError` and no clause for `...` or a native type. See [Runtime errors](statements-errors.html#runtime-errors).
+- `front()`, `back()`, `top()`, `pop()`, `pop_back()` and `pop_front()` on an empty container throw `IndexOutOfRange`. The check is in the table of [run-time checks](#run-time-checks). The check covers a call on a name or a member access. It does not cover `a?.back()`, `begin()`, `end()` or `*it`, nor a receiver of an unknown type (`var` of an unknown type). The receiver is the first argument of the helper, so it runs before the other arguments. `m.at(k)` with an integer key and a missing key throws `IndexOutOfRange`. A native exception becomes a `NativeError` only inside a `try` block that has a `catch` clause for `ScriptError` or `NativeError` and no clause for `...` or a native type. See [Runtime errors](statements-errors.html#runtime-errors).
 - A bounds check covers a C array, `std::array`, `std::vector`, `std::deque`, `std::basic_string` (`std::string`), `std::basic_string_view`, `std::span`, `hot::span` and a stub with `[native, checked_index]`. `std::map` and `std::unordered_map` keep their own `operator[]`, which inserts a key. Use `at` or `find`. Other C++ containers have no bounds check, because the translator does not know their index rules.
 - A `ScriptError` in a constructor goes to the code that creates the object. A script `new` can catch it. A host `create` call gets the C++ exception. The script error handler does not see it, because no object exists yet.
 - A class with two constructors of the same arity does not coerce `null` for a `[weak]` parameter. Give the constructors different arities. The translator cannot choose the constructor from a `null` argument.
@@ -76,11 +76,11 @@ This list shows what version 1 does not support.
 - A raw string literal (`R"(...)"`), the operator `<=>`, `goto` and `nameof(x)`. Each one is an error with its own message.
 - A script reflection API and a name string of an enum value. An enum value has no members, so `c.ToString()` is a C++ error. Use a `switch` that returns the name. Custom attributes are for the host (see [Attributes](native-interop-attributes.html)).
 - A `struct` field of a move-only type, such as `std.unique_ptr<T>`. A copy of a struct copies each field. Use a class: a class field of a move-only type moves across a reload (see [Move-only fields](hot-reload.html#move-only-fields)).
-- Recursion deeper than 10000 script calls (1000 on Windows). The call throws `ScriptError("stack overflow")`, which a `catch` handles. The check is always on, also with `HOT_RUNTIME_CHECKS=0`. Every script member function, static method and free function counts one frame. Change the limit with `hot::set_max_call_depth(n)` (65519 at most). The macro `HOT_MAX_CALL_DEPTH` sets the default, but only when you compile the runtime library. The Windows default is lower because the main thread has a 1 MB stack. A script function frame uses about 100 to 400 bytes of stack in a Debug build, and more with many locals. A thread with a small stack (for example 512 KB on macOS) needs a lower limit.
-- Integer `/`, `%`, `/=` and `%=` throw `ArithmeticError` for a zero divisor (see [Runtime errors](statements-errors.html#runtime-errors)). The check is always on, also with `HOT_RUNTIME_CHECKS=0`. The translator skips it when the divisor is a nonzero integer literal other than `-1`, or when an operand has a float type or a script class type. `INT_MIN / -1` wraps and does not trap.
-- Integer `<<`, `>>`, `<<=` and `>>=` throw `ArithmeticError("shift count out of range")` for a negative count or a count not less than the bit width of the promoted left operand. The check is always on. The translator skips it when the count is a literal in range for a known left type, or when an operand has a float type or a script class type. A left shift wraps. A right shift of a negative value is arithmetic.
+- Recursion deeper than 10000 script calls (1000 on Windows). The call throws `ScriptError("stack overflow")`, which a `catch` handles. The check is in the table of [run-time checks](#run-time-checks). Every script member function, static method and free function counts one frame. Change the limit with `hot::set_max_call_depth(n)` (65519 at most). The macro `HOT_MAX_CALL_DEPTH` sets the default, but only when you compile the runtime library. The Windows default is lower because the main thread has a 1 MB stack. A script function frame uses about 100 to 400 bytes of stack in a Debug build, and more with many locals. A thread with a small stack (for example 512 KB on macOS) needs a lower limit.
+- Integer `/`, `%`, `/=` and `%=` throw `ArithmeticError` for a zero divisor (see [Runtime errors](statements-errors.html#runtime-errors)). The check is in the table of [run-time checks](#run-time-checks). The translator skips it when the divisor is a nonzero integer literal other than `-1`, or when an operand has a float type or a script class type. `INT_MIN / -1` wraps and does not trap.
+- Integer `<<`, `>>`, `<<=` and `>>=` throw `ArithmeticError("shift count out of range")` for a negative count or a count not less than the bit width of the promoted left operand. The check is in the table of [run-time checks](#run-time-checks). The translator skips it when the count is a literal in range for a known left type, or when an operand has a float type or a script class type. A left shift wraps. A right shift of a negative value is arithmetic.
 - Signed overflow wraps because the script compile has `-fwrapv`. The flag is in the JIT backend, the Clang files backend and the AOT library (`hot_add_scripts`). MSVC has no such flag: an MSVC build does not guard signed overflow in scripts. MSVC does not exploit it in practice.
-- A null handle, a null `T*` or an expired `CheckedPtr` that a script passes to a native `T&` or `const T&` parameter (the plain form `F(w)`) throws `NullReference`. The check (`hot::as_ref`) is always on, also with `HOT_RUNTIME_CHECKS=0`. A null value passed to a native `T*` parameter stays `nullptr`, because null is a valid pointer argument. The member access `p.x` and `*p` on a null `T*` or a null handle keep the check of `HOT_RUNTIME_CHECKS`: with `HOT_RUNTIME_CHECKS=0` a null native pointer from a native call is undefined behavior. A `CheckedPtr` field is always checked. The postfix `p!` is always checked. A cast never tests for null.
+- A null handle, a null `T*` or an expired `CheckedPtr` that a script passes to a native `T&` or `const T&` parameter (the plain form `F(w)`) throws `NullReference`. The check (`hot::as_ref`) is in the table of [run-time checks](#run-time-checks). A null value passed to a native `T*` parameter stays `nullptr`, because null is a valid pointer argument. The member access `p.x` and `*p` on a null `T*` or a null handle keep the check of `HOT_RUNTIME_CHECKS`: with `HOT_RUNTIME_CHECKS=0` a null native pointer from a native call is undefined behavior. A `CheckedPtr` field is always checked. The postfix `p!` is always checked. A cast never tests for null.
 - A cast from a float type to an integer type gives the nearest limit for a value out of range, and `0` for `NaN` (`hot::float_to_int`). It covers `(T)f` and `T(f)` when `T` is a builtin integer type or a C++ integer name. It does not cover: an implicit conversion (`int i = f;`, `i = f;`, `i += f;`, a float argument for an integer parameter, a `return` of a float), a cast to an alias of an integer type (`using Id = int;`), a cast to `bool`, and a cast that a native header writes. A `.cpp` script has no shift check and no float cast check, because the translator does not change it. It gets `-fwrapv`.
 - The compound helpers `hot::div_assign`, `hot::mod_assign`, `hot::shl_assign` and `hot::shr_assign` take the target by reference. A bit-field target (`s.bf <<= 1`, `s.bf /= n`) does not compile. Write `s.bf = s.bf << 1`.
 - A user `operator<<` or `operator>>` must be findable by argument-dependent lookup from the namespace `hot`, because `<<` becomes `hot::shl`. Put the operator in the namespace of its argument type.
@@ -105,6 +105,24 @@ A HotScript program does not crash the process through an invalid access, with t
 - Signed overflow in an MSVC build.
 - A recursion only through a closure, a coroutine or a free function of a `.cpp` script. A thread with a small stack.
 - A crash inside native code that the script calls.
+
+## Run-time checks
+
+The CMake option `HOT_RUNTIME_CHECKS` (macro `HOT_RUNTIME_CHECKS`) removes two checks only. All other checks stay on in each build.
+
+| Check | Error | `HOT_RUNTIME_CHECKS=1` | `HOT_RUNTIME_CHECKS=0` |
+| --- | --- | --- | --- |
+| Null pointer, null handle, expired `CheckedPtr` (`hot::deref`, `hot::star`) | `NullReference` | on | on |
+| Postfix `x!` and `hot::as_ref` | `NullReference` | on | on |
+| Index of an array, `std::vector` and a checked container | `IndexOutOfRange` | on | off |
+| Empty `T?` | `NullReference` | on | off |
+| `front()`, `back()`, `top()`, `pop()`, `pop_back()`, `pop_front()` on an empty container | `IndexOutOfRange` | on | on |
+| Integer divide and modulo by zero | `ArithmeticError` | on | on |
+| Shift count out of range | `ArithmeticError` | on | on |
+| Recursion deeper than the call depth limit | `ScriptError` | on | on |
+| `foreach` change of the container | `ScriptError` | on | on |
+
+The checks of `InvalidCast` (HOT-129) and `KeyNotFound` (HOT-131) are not in the code yet. Add them to this table when they arrive.
 
 ## Limits
 

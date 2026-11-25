@@ -51,10 +51,10 @@ template <class T> inline constexpr bool is_checked_ptr_v = is_checked_ptr<detai
 // range-for and in a reference binding: "for (auto x : deref(make()).list)".
 // A member of a temporary handle lives to the end of the full expression. A range-for
 // over a member of a temporary handle needs a local variable for the handle.
-// A null pointer or a null handle throws hot::NullReference, unless HOT_RUNTIME_CHECKS is 0.
+// A null pointer or a null handle throws hot::NullReference. The test is always on.
 template <class T> HOT_HIDDEN T& deref(T* p)
 {
-    if (HOT_RUNTIME_CHECKS && HOT_UNLIKELY(!p))
+    if (HOT_UNLIKELY(!p))
         detail::throw_null_reference("null pointer dereference");
     return *p;
 }
@@ -74,7 +74,7 @@ HOT_HIDDEN detail::remove_cvref_t<T> deref(T&& v)
 // The handle overload binds an lvalue and a temporary. It covers std::shared_ptr.
 template <class H, std::enable_if_t<is_handle_v<H>, int> = 0> HOT_HIDDEN decltype(auto) deref(H&& h)
 {
-    if (HOT_RUNTIME_CHECKS && HOT_UNLIKELY(!h))
+    if (HOT_UNLIKELY(!h))
         detail::throw_null_reference("null handle dereference");
     return *h;
 }
@@ -238,13 +238,13 @@ HOT_HIDDEN auto safe_access(P&& p, F&& f)
 // The helper has the same null test as hot::deref. Any other type uses its own operator*.
 template <class T> HOT_HIDDEN T& star(T* p)
 {
-    if (HOT_RUNTIME_CHECKS && HOT_UNLIKELY(!p))
+    if (HOT_UNLIKELY(!p))
         detail::throw_null_reference("null pointer dereference");
     return *p;
 }
 template <class H, std::enable_if_t<is_handle_v<H>, int> = 0> HOT_HIDDEN decltype(auto) star(H&& h)
 {
-    if (HOT_RUNTIME_CHECKS && HOT_UNLIKELY(!h))
+    if (HOT_UNLIKELY(!h))
         detail::throw_null_reference("null handle dereference");
     return *h;
 }
