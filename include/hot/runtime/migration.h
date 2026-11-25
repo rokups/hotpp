@@ -12,6 +12,7 @@
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -81,6 +82,25 @@ struct ClassEntry
         void* ptrs[sizeof...(Args) + 1] = {
             const_cast<void*>(static_cast<const volatile void*>(std::addressof(args)))..., nullptr};
         return c->make(ptrs);
+    }
+
+    // Like "construct", but a host handle "H" (for example a SharedPtr<Native>) owns the object
+    // before the script constructor body runs. "H" is made from a "Native*". An exception of the
+    // body destroys the object through "H". "construct" is not changed: it gives a raw "native".
+    // A class with no script constructor body gets "H" after the object exists.
+    template <class H, class Native, class... Args> H construct_owned(Args&&... args) const
+    {
+        struct Slot
+        {
+            std::optional<H> h;
+            OwnerHook hook{this, [](void* ctx, void* native) { static_cast<Slot*>(ctx)->h.emplace(static_cast<Native*>(native)); }};
+            Slot() { owner_hook_slot() = &hook; }
+            ~Slot() { owner_hook_slot() = nullptr; }
+        } slot;
+        Instance made = construct(std::forward<Args>(args)...);
+        if (!slot.h)
+            slot.h.emplace(static_cast<Native*>(made.native));
+        return std::move(*slot.h);
     }
 
 private:

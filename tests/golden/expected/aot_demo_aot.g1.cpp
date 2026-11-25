@@ -262,9 +262,13 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note, in
 #line 17 "aot_demo.hot"
 {
 #line 17 "aot_demo.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 17 "aot_demo.hot"
     auto __plan = Fighter__plan(start);
 #line 17 "aot_demo.hot"
     auto* __self = static_cast<Fighter_Shell*>(hot::construct_shell(&Fighter_record, typeid(Fighter_SuperArgs).name(), &__plan.first, __note));
+#line 17 "aot_demo.hot"
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 17 "aot_demo.hot"
     try {
 #line 17 "aot_demo.hot"
@@ -272,7 +276,9 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note, in
 #line 17 "aot_demo.hot"
     } catch (...) {
 #line 17 "aot_demo.hot"
-        delete static_cast<Actor*>(__self);
+        if (!__owned)
+#line 17 "aot_demo.hot"
+            delete static_cast<Actor*>(__self);
 #line 17 "aot_demo.hot"
         throw;
 #line 17 "aot_demo.hot"
@@ -281,7 +287,7 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note, in
     return __self;
 #line 17 "aot_demo.hot"
 }
-#line 285 "aot_demo.hot.cpp"
+#line 291 "aot_demo.hot.cpp"
 #line 17 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static Fighter_Shell* Fighter__new(int32_t start)
 #line 17 "aot_demo.hot"
@@ -290,7 +296,26 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note, in
     return Fighter__build(true, start);
 #line 17 "aot_demo.hot"
 }
-#line 294 "aot_demo.hot.cpp"
+#line 300 "aot_demo.hot.cpp"
+#line 17 "aot_demo.hot"
+template <class __H>
+#line 17 "aot_demo.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Fighter__new_as(int32_t start)
+#line 17 "aot_demo.hot"
+{
+#line 17 "aot_demo.hot"
+    auto __plan = Fighter__plan(start);
+#line 17 "aot_demo.hot"
+    auto* __self = static_cast<Fighter_Shell*>(hot::construct_shell(&Fighter_record, typeid(Fighter_SuperArgs).name(), &__plan.first, true));
+#line 17 "aot_demo.hot"
+    __H __h(__self);
+#line 17 "aot_demo.hot"
+    Fighter__ctor_chain(__self, __plan.second, start);
+#line 17 "aot_demo.hot"
+    return __h;
+#line 17 "aot_demo.hot"
+}
+#line 319 "aot_demo.hot.cpp"
 #line 17 "aot_demo.hot"
 template <int = 0>
 #line 17 "aot_demo.hot"
@@ -307,7 +332,7 @@ template <int = 0>
     return __h;
 #line 17 "aot_demo.hot"
 }
-#line 311 "aot_demo.hot.cpp"
+#line 336 "aot_demo.hot.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -319,7 +344,7 @@ HOT_NODEBUG static hot::ShellCore* Fighter__new_default()
     return Fighter__build(false, std::decay_t<int32_t>());
 #line 17 "aot_demo.hot"
 }
-#line 323 "aot_demo.hot.cpp"
+#line 348 "aot_demo.hot.cpp"
 
 #line 21 "aot_demo.hot"
 static void Fighter__dtor_slot(hot::ShellCore* s)
@@ -329,7 +354,7 @@ static void Fighter__dtor_slot(hot::ShellCore* s)
     Fighter__dtor(static_cast<Fighter_Shell*>(s));
 #line 21 "aot_demo.hot"
 }
-#line 333 "aot_demo.hot.cpp"
+#line 358 "aot_demo.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Fighter__ctor_export0(hot::ShellBase* __s, int32_t start)
 {
@@ -366,7 +391,7 @@ static int32_t Fighter__Power__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Fighter_SLOT_Power);
 #line 26 "aot_demo.hot"
 }
-#line 370 "aot_demo.hot.cpp"
+#line 395 "aot_demo.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -380,7 +405,7 @@ static int32_t Fighter__Attack__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Fighter_SLOT_Attack);
 #line 28 "aot_demo.hot"
 }
-#line 384 "aot_demo.hot.cpp"
+#line 409 "aot_demo.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -394,7 +419,7 @@ static int32_t Fighter__get_Level__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Fighter_SLOT_get_Level);
 #line 10 "aot_demo.hot"
 }
-#line 398 "aot_demo.hot.cpp"
+#line 423 "aot_demo.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -408,7 +433,7 @@ static void Fighter__set_Level__thunk(Actor* __a, int32_t value)
     return hot::call<void(Actor*, int32_t)>(__self, Fighter_SLOT_set_Level, value);
 #line 10 "aot_demo.hot"
 }
-#line 412 "aot_demo.hot.cpp"
+#line 437 "aot_demo.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -422,7 +447,7 @@ static float Fighter__get_Shield__thunk(Actor* __a)
     return hot::call<float(Actor*)>(__self, Fighter_SLOT_get_Shield);
 #line 13 "aot_demo.hot"
 }
-#line 426 "aot_demo.hot.cpp"
+#line 451 "aot_demo.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -436,7 +461,7 @@ static void Fighter__set_Shield__thunk(Actor* __a, float value)
     return hot::call<void(Actor*, float)>(__self, Fighter_SLOT_set_Shield, value);
 #line 14 "aot_demo.hot"
 }
-#line 440 "aot_demo.hot.cpp"
+#line 465 "aot_demo.hot.cpp"
 
 static void* Fighter___native__thunk(hot::ShellCore* __s)
 {
@@ -496,7 +521,7 @@ HOT_NODEBUG static hot::Instance Fighter_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "aot_demo.hot"
 }
-#line 500 "aot_demo.hot.cpp"
+#line 525 "aot_demo.hot.cpp"
 
 #line 17 "aot_demo.hot"
 HOT_NODEBUG static hot::Instance Fighter__make_0([[maybe_unused]] void** __a)
@@ -510,7 +535,7 @@ HOT_NODEBUG static hot::Instance Fighter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 17 "aot_demo.hot"
 }
-#line 514 "aot_demo.hot.cpp"
+#line 539 "aot_demo.hot.cpp"
 
 static const hot::CtorEntry Fighter__constructors[] = {
     {hot::ctor_key<int32_t>(), &Fighter__make_0, hot::ctor_write_mask<int32_t>()},
@@ -546,7 +571,7 @@ struct Veteran_Shell : Fighter_Shell {
         hot::init_state(this, &Veteran_record);
 #line 43 "aot_demo.hot"
     }
-#line 550 "aot_demo.hot.cpp"
+#line 575 "aot_demo.hot.cpp"
 #line 43 "aot_demo.hot"
     template <class... A>
 #line 43 "aot_demo.hot"
@@ -555,7 +580,7 @@ struct Veteran_Shell : Fighter_Shell {
     {
 #line 43 "aot_demo.hot"
     }
-#line 559 "aot_demo.hot.cpp"
+#line 584 "aot_demo.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -572,10 +597,10 @@ struct hot_state_Veteran : hot_state_Fighter {
 
 #line 44 "aot_demo.hot"
 static void Veteran__init_rage(void*, void* f) { using T = int32_t; new (f) T(3); }
-#line 576 "aot_demo.hot.cpp"
+#line 601 "aot_demo.hot.cpp"
 #line 45 "aot_demo.hot"
 static void Veteran__init_parent_power(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 579 "aot_demo.hot.cpp"
+#line 604 "aot_demo.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -644,7 +669,7 @@ HOT_HIDDEN static void Veteran__ctor_chain(Veteran_Shell* __self, [[maybe_unused
     Veteran__ctor(__self, start, r);
 #line 47 "aot_demo.hot"
 }
-#line 648 "aot_demo.hot.cpp"
+#line 673 "aot_demo.hot.cpp"
 using Veteran_SuperArgs = decltype(Veteran__plan(std::declval<int32_t>(), std::declval<int32_t>()).first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -669,7 +694,7 @@ HOT_NODEBUG static hot::ShellBase* Veteran__construct(void* mem, const char* key
     return nullptr;
 #line 43 "aot_demo.hot"
 }
-#line 673 "aot_demo.hot.cpp"
+#line 698 "aot_demo.hot.cpp"
 
 static const char* const Veteran__construct_keys[] = {typeid(Veteran_SuperArgs).name(), nullptr};
 
@@ -678,9 +703,13 @@ HOT_HIDDEN static Veteran_Shell* Veteran__build([[maybe_unused]] bool __note, in
 #line 47 "aot_demo.hot"
 {
 #line 47 "aot_demo.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 47 "aot_demo.hot"
     auto __plan = Veteran__plan(start, r);
 #line 47 "aot_demo.hot"
     auto* __self = static_cast<Veteran_Shell*>(hot::construct_shell(&Veteran_record, typeid(Veteran_SuperArgs).name(), &__plan.first, __note));
+#line 47 "aot_demo.hot"
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 47 "aot_demo.hot"
     try {
 #line 47 "aot_demo.hot"
@@ -688,7 +717,9 @@ HOT_HIDDEN static Veteran_Shell* Veteran__build([[maybe_unused]] bool __note, in
 #line 47 "aot_demo.hot"
     } catch (...) {
 #line 47 "aot_demo.hot"
-        delete static_cast<Actor*>(__self);
+        if (!__owned)
+#line 47 "aot_demo.hot"
+            delete static_cast<Actor*>(__self);
 #line 47 "aot_demo.hot"
         throw;
 #line 47 "aot_demo.hot"
@@ -697,7 +728,7 @@ HOT_HIDDEN static Veteran_Shell* Veteran__build([[maybe_unused]] bool __note, in
     return __self;
 #line 47 "aot_demo.hot"
 }
-#line 701 "aot_demo.hot.cpp"
+#line 732 "aot_demo.hot.cpp"
 #line 47 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static Veteran_Shell* Veteran__new(int32_t start, int32_t r)
 #line 47 "aot_demo.hot"
@@ -706,7 +737,26 @@ HOT_HIDDEN static Veteran_Shell* Veteran__build([[maybe_unused]] bool __note, in
     return Veteran__build(true, start, r);
 #line 47 "aot_demo.hot"
 }
-#line 710 "aot_demo.hot.cpp"
+#line 741 "aot_demo.hot.cpp"
+#line 47 "aot_demo.hot"
+template <class __H>
+#line 47 "aot_demo.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Veteran__new_as(int32_t start, int32_t r)
+#line 47 "aot_demo.hot"
+{
+#line 47 "aot_demo.hot"
+    auto __plan = Veteran__plan(start, r);
+#line 47 "aot_demo.hot"
+    auto* __self = static_cast<Veteran_Shell*>(hot::construct_shell(&Veteran_record, typeid(Veteran_SuperArgs).name(), &__plan.first, true));
+#line 47 "aot_demo.hot"
+    __H __h(__self);
+#line 47 "aot_demo.hot"
+    Veteran__ctor_chain(__self, __plan.second, start, r);
+#line 47 "aot_demo.hot"
+    return __h;
+#line 47 "aot_demo.hot"
+}
+#line 760 "aot_demo.hot.cpp"
 #line 47 "aot_demo.hot"
 template <int = 0>
 #line 47 "aot_demo.hot"
@@ -723,7 +773,7 @@ template <int = 0>
     return __h;
 #line 47 "aot_demo.hot"
 }
-#line 727 "aot_demo.hot.cpp"
+#line 777 "aot_demo.hot.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -735,7 +785,7 @@ HOT_NODEBUG static hot::ShellCore* Veteran__new_default()
     return Veteran__build(false, std::decay_t<int32_t>(), std::decay_t<int32_t>());
 #line 47 "aot_demo.hot"
 }
-#line 739 "aot_demo.hot.cpp"
+#line 789 "aot_demo.hot.cpp"
 
 #line 51 "aot_demo.hot"
 static void Veteran__dtor_slot(hot::ShellCore* s)
@@ -747,7 +797,7 @@ static void Veteran__dtor_slot(hot::ShellCore* s)
     Fighter__dtor_slot(s);
 #line 51 "aot_demo.hot"
 }
-#line 751 "aot_demo.hot.cpp"
+#line 801 "aot_demo.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Veteran__ctor_export0(hot::ShellBase* __s, int32_t start, int32_t r)
 {
@@ -769,7 +819,7 @@ static int32_t Veteran__Attack__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Veteran_SLOT_Attack);
 #line 57 "aot_demo.hot"
 }
-#line 773 "aot_demo.hot.cpp"
+#line 823 "aot_demo.hot.cpp"
 
 static void* Veteran___native__thunk(hot::ShellCore* __s)
 {
@@ -830,7 +880,7 @@ HOT_NODEBUG static hot::Instance Veteran_create()
     return {static_cast<Actor*>(p), p};
 #line 43 "aot_demo.hot"
 }
-#line 834 "aot_demo.hot.cpp"
+#line 884 "aot_demo.hot.cpp"
 
 #line 47 "aot_demo.hot"
 HOT_NODEBUG static hot::Instance Veteran__make_0([[maybe_unused]] void** __a)
@@ -844,7 +894,7 @@ HOT_NODEBUG static hot::Instance Veteran__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 47 "aot_demo.hot"
 }
-#line 848 "aot_demo.hot.cpp"
+#line 898 "aot_demo.hot.cpp"
 
 static const hot::CtorEntry Veteran__constructors[] = {
     {hot::ctor_key<int32_t, int32_t>(), &Veteran__make_0, hot::ctor_write_mask<int32_t, int32_t>()},
@@ -879,7 +929,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
     }
 #line 66 "aot_demo.hot"
     ~Spawner_Shell() override { hot::destroy_state(this); }
-#line 883 "aot_demo.hot.cpp"
+#line 933 "aot_demo.hot.cpp"
 #line 66 "aot_demo.hot"
     template <class... A>
 #line 66 "aot_demo.hot"
@@ -888,7 +938,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
     {
 #line 66 "aot_demo.hot"
     }
-#line 892 "aot_demo.hot.cpp"
+#line 942 "aot_demo.hot.cpp"
 #line 66 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 66 "aot_demo.hot"
@@ -897,7 +947,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 66 "aot_demo.hot"
     }
-#line 901 "aot_demo.hot.cpp"
+#line 951 "aot_demo.hot.cpp"
 #line 66 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 66 "aot_demo.hot"
@@ -906,7 +956,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 66 "aot_demo.hot"
     }
-#line 910 "aot_demo.hot.cpp"
+#line 960 "aot_demo.hot.cpp"
 
 #line 66 "aot_demo.hot"
     void Tick(float a0) override
@@ -916,7 +966,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_Tick, a0);
 #line 66 "aot_demo.hot"
     }
-#line 920 "aot_demo.hot.cpp"
+#line 970 "aot_demo.hot.cpp"
 
 #line 66 "aot_demo.hot"
     void TakeDamage(float a0) override
@@ -926,7 +976,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_TakeDamage_f, a0);
 #line 66 "aot_demo.hot"
     }
-#line 930 "aot_demo.hot.cpp"
+#line 980 "aot_demo.hot.cpp"
 
 #line 66 "aot_demo.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -936,7 +986,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Spawner_SLOT_TakeDamage_Af, a0, a1);
 #line 66 "aot_demo.hot"
     }
-#line 940 "aot_demo.hot.cpp"
+#line 990 "aot_demo.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -958,7 +1008,7 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 66 "aot_demo.hot"
     }
-#line 962 "aot_demo.hot.cpp"
+#line 1012 "aot_demo.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 66 "aot_demo.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -968,21 +1018,21 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 66 "aot_demo.hot"
     }
-#line 972 "aot_demo.hot.cpp"
+#line 1022 "aot_demo.hot.cpp"
 };
 
 #line 67 "aot_demo.hot"
 static void Spawner__init_kid(void*, void* f) { using T = std::shared_ptr<Fighter>; new (f) T(nullptr); }
-#line 977 "aot_demo.hot.cpp"
+#line 1027 "aot_demo.hot.cpp"
 #line 68 "aot_demo.hot"
 static void Spawner__init_power(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 980 "aot_demo.hot.cpp"
+#line 1030 "aot_demo.hot.cpp"
 #line 69 "aot_demo.hot"
 static void Spawner__init_attack(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 983 "aot_demo.hot.cpp"
+#line 1033 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
 static void Spawner__init_is_veteran(void*, void* f) { using T = bool; new (f) T(false); }
-#line 986 "aot_demo.hot.cpp"
+#line 1036 "aot_demo.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -1036,7 +1086,7 @@ HOT_HIDDEN static auto Spawner__plan()
     return std::make_pair(Spawner__super_args(), std::tuple<>());
 #line 66 "aot_demo.hot"
 }
-#line 1040 "aot_demo.hot.cpp"
+#line 1090 "aot_demo.hot.cpp"
 using Spawner_SuperArgs = decltype(Spawner__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -1061,7 +1111,7 @@ HOT_NODEBUG static hot::ShellBase* Spawner__construct(void* mem, const char* key
     return nullptr;
 #line 66 "aot_demo.hot"
 }
-#line 1065 "aot_demo.hot.cpp"
+#line 1115 "aot_demo.hot.cpp"
 
 static const char* const Spawner__construct_keys[] = {typeid(Spawner_SuperArgs).name(), nullptr};
 
@@ -1070,6 +1120,8 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 66 "aot_demo.hot"
 {
 #line 66 "aot_demo.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 66 "aot_demo.hot"
     auto __plan = Spawner__plan();
 #line 66 "aot_demo.hot"
     auto* __self = static_cast<Spawner_Shell*>(hot::construct_shell(&Spawner_record, typeid(Spawner_SuperArgs).name(), &__plan.first, __note));
@@ -1077,7 +1129,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
     return __self;
 #line 66 "aot_demo.hot"
 }
-#line 1081 "aot_demo.hot.cpp"
+#line 1133 "aot_demo.hot.cpp"
 #line 66 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static Spawner_Shell* Spawner__new()
 #line 66 "aot_demo.hot"
@@ -1086,7 +1138,24 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
     return Spawner__build(true);
 #line 66 "aot_demo.hot"
 }
-#line 1090 "aot_demo.hot.cpp"
+#line 1142 "aot_demo.hot.cpp"
+#line 66 "aot_demo.hot"
+template <class __H>
+#line 66 "aot_demo.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Spawner__new_as()
+#line 66 "aot_demo.hot"
+{
+#line 66 "aot_demo.hot"
+    auto __plan = Spawner__plan();
+#line 66 "aot_demo.hot"
+    auto* __self = static_cast<Spawner_Shell*>(hot::construct_shell(&Spawner_record, typeid(Spawner_SuperArgs).name(), &__plan.first, true));
+#line 66 "aot_demo.hot"
+    __H __h(__self);
+#line 66 "aot_demo.hot"
+    return __h;
+#line 66 "aot_demo.hot"
+}
+#line 1159 "aot_demo.hot.cpp"
 #line 66 "aot_demo.hot"
 template <int = 0>
 #line 66 "aot_demo.hot"
@@ -1101,7 +1170,7 @@ template <int = 0>
     return __h;
 #line 66 "aot_demo.hot"
 }
-#line 1105 "aot_demo.hot.cpp"
+#line 1174 "aot_demo.hot.cpp"
 
 #line 72 "aot_demo.hot"
 static void Spawner__dtor_slot(hot::ShellCore* s)
@@ -1111,7 +1180,7 @@ static void Spawner__dtor_slot(hot::ShellCore* s)
     Spawner__dtor(static_cast<Spawner_Shell*>(s));
 #line 72 "aot_demo.hot"
 }
-#line 1115 "aot_demo.hot.cpp"
+#line 1184 "aot_demo.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Spawner__dtor_export0(hot::ShellBase* __s)
 {
@@ -1150,12 +1219,14 @@ HOT_NODEBUG static hot::Instance Spawner_create()
 #line 66 "aot_demo.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 66 "aot_demo.hot"
+    (void)hot::claim_owner();
+#line 66 "aot_demo.hot"
     auto* p = new Spawner_Shell(hot::Construct{}, std::string("Spawner"));
 #line 66 "aot_demo.hot"
     return {static_cast<Actor*>(p), p};
 #line 66 "aot_demo.hot"
 }
-#line 1159 "aot_demo.hot.cpp"
+#line 1230 "aot_demo.hot.cpp"
 
 #line 66 "aot_demo.hot"
 HOT_NODEBUG static hot::Instance Spawner__make_0([[maybe_unused]] void** __a)
@@ -1165,7 +1236,7 @@ HOT_NODEBUG static hot::Instance Spawner__make_0([[maybe_unused]] void** __a)
     return Spawner_create();
 #line 66 "aot_demo.hot"
 }
-#line 1169 "aot_demo.hot.cpp"
+#line 1240 "aot_demo.hot.cpp"
 
 static const hot::CtorEntry Spawner__constructors[] = {
     {hot::ctor_key<>(), &Spawner__make_0, hot::ctor_write_mask<>()},
@@ -1180,7 +1251,7 @@ static const hot::CtorEntry Spawner__constructors[] = {
     return state_of(__self)->ctor(std::forward<int32_t>(start));
 #line 17 "aot_demo.hot"
 }
-#line 1184 "aot_demo.hot.cpp"
+#line 1255 "aot_demo.hot.cpp"
 #line 17 "aot_demo.hot"
 void hot_state_Fighter::ctor([[maybe_unused]] int32_t start)
 #line 17 "aot_demo.hot"
@@ -1207,7 +1278,7 @@ void hot_state_Fighter::ctor([[maybe_unused]] int32_t start)
     __st->hp = start + 100;
 #line 19 "aot_demo.hot"
 }
-#line 1211 "aot_demo.hot.cpp"
+#line 1282 "aot_demo.hot.cpp"
 
 #line 21 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static void Fighter__dtor(Fighter_Shell* __self)
@@ -1217,7 +1288,7 @@ void hot_state_Fighter::ctor([[maybe_unused]] int32_t start)
     return state_of(__self)->dtor();
 #line 21 "aot_demo.hot"
 }
-#line 1221 "aot_demo.hot.cpp"
+#line 1292 "aot_demo.hot.cpp"
 #line 21 "aot_demo.hot"
 void hot_state_Fighter::dtor()
 #line 21 "aot_demo.hot"
@@ -1244,7 +1315,7 @@ void hot_state_Fighter::dtor()
     Fighter__get_Shield(__self));
 #line 24 "aot_demo.hot"
 }
-#line 1248 "aot_demo.hot.cpp"
+#line 1319 "aot_demo.hot.cpp"
 
 #line 26 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Fighter__Power(Fighter_Shell* __self)
@@ -1254,7 +1325,7 @@ void hot_state_Fighter::dtor()
     return state_of(__self)->Power();
 #line 26 "aot_demo.hot"
 }
-#line 1258 "aot_demo.hot.cpp"
+#line 1329 "aot_demo.hot.cpp"
 #line 26 "aot_demo.hot"
 int32_t hot_state_Fighter::Power()
 #line 26 "aot_demo.hot"
@@ -1281,7 +1352,7 @@ int32_t hot_state_Fighter::Power()
     return 1;
 #line 26 "aot_demo.hot"
 }
-#line 1285 "aot_demo.hot.cpp"
+#line 1356 "aot_demo.hot.cpp"
 
 #line 28 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Fighter__Attack(Fighter_Shell* __self)
@@ -1291,7 +1362,7 @@ int32_t hot_state_Fighter::Power()
     return state_of(__self)->Attack();
 #line 28 "aot_demo.hot"
 }
-#line 1295 "aot_demo.hot.cpp"
+#line 1366 "aot_demo.hot.cpp"
 #line 28 "aot_demo.hot"
 int32_t hot_state_Fighter::Attack()
 #line 28 "aot_demo.hot"
@@ -1318,7 +1389,7 @@ int32_t hot_state_Fighter::Attack()
     return Fighter__Power_virt(__self) * 10;
 #line 28 "aot_demo.hot"
 }
-#line 1322 "aot_demo.hot.cpp"
+#line 1393 "aot_demo.hot.cpp"
 
 #line 30 "aot_demo.hot"
 void hot_state_Fighter::Tick(float dt)
@@ -1358,7 +1429,7 @@ void hot_state_Fighter::Tick(float dt)
     __self->Move(Vec3(dt, 0, 0));
 #line 35 "aot_demo.hot"
 }
-#line 1362 "aot_demo.hot.cpp"
+#line 1433 "aot_demo.hot.cpp"
 
 #line 37 "aot_demo.hot"
 void hot_state_Fighter::TakeDamage_f(float amount)
@@ -1390,7 +1461,7 @@ void hot_state_Fighter::TakeDamage_f(float amount)
     if (Fighter__get_Shield(__self) <= 0.0f) __st->hp = __st->hp - 1;
 #line 40 "aot_demo.hot"
 }
-#line 1394 "aot_demo.hot.cpp"
+#line 1465 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Fighter__get_Level(Fighter_Shell* __self)
@@ -1400,7 +1471,7 @@ void hot_state_Fighter::TakeDamage_f(float amount)
     return state_of(__self)->get_Level();
 #line 10 "aot_demo.hot"
 }
-#line 1404 "aot_demo.hot.cpp"
+#line 1475 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
 int32_t hot_state_Fighter::get_Level()
 #line 10 "aot_demo.hot"
@@ -1427,7 +1498,7 @@ int32_t hot_state_Fighter::get_Level()
     return __st->__p_Level;
 #line 10 "aot_demo.hot"
 }
-#line 1431 "aot_demo.hot.cpp"
+#line 1502 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static void Fighter__set_Level(Fighter_Shell* __self, int32_t value)
@@ -1437,7 +1508,7 @@ int32_t hot_state_Fighter::get_Level()
     return state_of(__self)->set_Level(std::forward<int32_t>(value));
 #line 10 "aot_demo.hot"
 }
-#line 1441 "aot_demo.hot.cpp"
+#line 1512 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
 void hot_state_Fighter::set_Level(int32_t const value)
 #line 10 "aot_demo.hot"
@@ -1464,7 +1535,7 @@ void hot_state_Fighter::set_Level(int32_t const value)
     __st->__p_Level = value;
 #line 10 "aot_demo.hot"
 }
-#line 1468 "aot_demo.hot.cpp"
+#line 1539 "aot_demo.hot.cpp"
 
 #line 13 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static float Fighter__get_Shield(Fighter_Shell* __self)
@@ -1474,7 +1545,7 @@ void hot_state_Fighter::set_Level(int32_t const value)
     return state_of(__self)->get_Shield();
 #line 13 "aot_demo.hot"
 }
-#line 1478 "aot_demo.hot.cpp"
+#line 1549 "aot_demo.hot.cpp"
 #line 13 "aot_demo.hot"
 float hot_state_Fighter::get_Shield()
 #line 13 "aot_demo.hot"
@@ -1501,7 +1572,7 @@ float hot_state_Fighter::get_Shield()
     return __st->shield_raw;
 #line 13 "aot_demo.hot"
 }
-#line 1505 "aot_demo.hot.cpp"
+#line 1576 "aot_demo.hot.cpp"
 
 #line 14 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static void Fighter__set_Shield(Fighter_Shell* __self, float value)
@@ -1511,7 +1582,7 @@ float hot_state_Fighter::get_Shield()
     return state_of(__self)->set_Shield(std::forward<float>(value));
 #line 14 "aot_demo.hot"
 }
-#line 1515 "aot_demo.hot.cpp"
+#line 1586 "aot_demo.hot.cpp"
 #line 14 "aot_demo.hot"
 void hot_state_Fighter::set_Shield(float const value)
 #line 14 "aot_demo.hot"
@@ -1538,7 +1609,7 @@ void hot_state_Fighter::set_Shield(float const value)
     __st->shield_raw = value < 0.0f ? 0.0f : value;
 #line 14 "aot_demo.hot"
 }
-#line 1542 "aot_demo.hot.cpp"
+#line 1613 "aot_demo.hot.cpp"
 
 #line 47 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static void Veteran__ctor(Veteran_Shell* __self, int32_t start, int32_t r)
@@ -1548,7 +1619,7 @@ void hot_state_Fighter::set_Shield(float const value)
     return state_of(__self)->ctor(std::forward<int32_t>(start), std::forward<int32_t>(r));
 #line 47 "aot_demo.hot"
 }
-#line 1552 "aot_demo.hot.cpp"
+#line 1623 "aot_demo.hot.cpp"
 #line 47 "aot_demo.hot"
 void hot_state_Veteran::ctor([[maybe_unused]] int32_t start, [[maybe_unused]] int32_t r)
 #line 47 "aot_demo.hot"
@@ -1575,7 +1646,7 @@ void hot_state_Veteran::ctor([[maybe_unused]] int32_t start, [[maybe_unused]] in
     __st->rage = r;
 #line 49 "aot_demo.hot"
 }
-#line 1579 "aot_demo.hot.cpp"
+#line 1650 "aot_demo.hot.cpp"
 
 #line 51 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static void Veteran__dtor(Veteran_Shell* __self)
@@ -1585,7 +1656,7 @@ void hot_state_Veteran::ctor([[maybe_unused]] int32_t start, [[maybe_unused]] in
     return state_of(__self)->dtor();
 #line 51 "aot_demo.hot"
 }
-#line 1589 "aot_demo.hot.cpp"
+#line 1660 "aot_demo.hot.cpp"
 #line 51 "aot_demo.hot"
 void hot_state_Veteran::dtor()
 #line 51 "aot_demo.hot"
@@ -1610,7 +1681,7 @@ void hot_state_Veteran::dtor()
     std::printf("[aot_demo] Veteran dtor %d parent_power=%d\n", __st->rage, __st->parent_power);
 #line 53 "aot_demo.hot"
 }
-#line 1614 "aot_demo.hot.cpp"
+#line 1685 "aot_demo.hot.cpp"
 
 #line 55 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Veteran__Power(Veteran_Shell* __self)
@@ -1620,7 +1691,7 @@ void hot_state_Veteran::dtor()
     return state_of(__self)->Power();
 #line 55 "aot_demo.hot"
 }
-#line 1624 "aot_demo.hot.cpp"
+#line 1695 "aot_demo.hot.cpp"
 #line 55 "aot_demo.hot"
 int32_t hot_state_Veteran::Power()
 #line 55 "aot_demo.hot"
@@ -1647,7 +1718,7 @@ int32_t hot_state_Veteran::Power()
     return __st->rage;
 #line 55 "aot_demo.hot"
 }
-#line 1651 "aot_demo.hot.cpp"
+#line 1722 "aot_demo.hot.cpp"
 
 #line 57 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Veteran__Attack(Veteran_Shell* __self)
@@ -1657,7 +1728,7 @@ int32_t hot_state_Veteran::Power()
     return state_of(__self)->Attack();
 #line 57 "aot_demo.hot"
 }
-#line 1661 "aot_demo.hot.cpp"
+#line 1732 "aot_demo.hot.cpp"
 #line 57 "aot_demo.hot"
 int32_t hot_state_Veteran::Attack()
 #line 57 "aot_demo.hot"
@@ -1684,7 +1755,7 @@ int32_t hot_state_Veteran::Attack()
     return Fighter__Attack(__self) + 1;
 #line 57 "aot_demo.hot"
 }
-#line 1688 "aot_demo.hot.cpp"
+#line 1759 "aot_demo.hot.cpp"
 
 #line 59 "aot_demo.hot"
 void hot_state_Veteran::Tick(float dt)
@@ -1720,7 +1791,7 @@ void hot_state_Veteran::Tick(float dt)
     __st->parent_power = Fighter__Power(__self);
 #line 63 "aot_demo.hot"
 }
-#line 1724 "aot_demo.hot.cpp"
+#line 1795 "aot_demo.hot.cpp"
 
 #line 72 "aot_demo.hot"
 [[maybe_unused]] HOT_HIDDEN static void Spawner__dtor(Spawner_Shell* __self)
@@ -1730,7 +1801,7 @@ void hot_state_Veteran::Tick(float dt)
     return state_of(__self)->dtor();
 #line 72 "aot_demo.hot"
 }
-#line 1734 "aot_demo.hot.cpp"
+#line 1805 "aot_demo.hot.cpp"
 #line 72 "aot_demo.hot"
 void hot_state_Spawner::dtor()
 #line 72 "aot_demo.hot"
@@ -1757,7 +1828,7 @@ void hot_state_Spawner::dtor()
     __st->is_veteran ? 1 : 0);
 #line 75 "aot_demo.hot"
 }
-#line 1761 "aot_demo.hot.cpp"
+#line 1832 "aot_demo.hot.cpp"
 
 #line 77 "aot_demo.hot"
 void hot_state_Spawner::Tick(float dt)
@@ -1805,7 +1876,7 @@ void hot_state_Spawner::Tick(float dt)
     __st->is_veteran = hot::is_script(__st->kid, "Veteran");
 #line 84 "aot_demo.hot"
 }
-#line 1809 "aot_demo.hot.cpp"
+#line 1880 "aot_demo.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

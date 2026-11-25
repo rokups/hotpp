@@ -139,6 +139,11 @@ struct Box_Shell final : hot::PlainObject, hot::ShellBase {
 {
     return hot::construct<Box_Shell>(hot::class_ref("Box"));
 }
+template <class __H>
+[[maybe_unused]] HOT_HIDDEN static __H Box__new_as()
+{
+    return __H(hot::construct<Box_Shell>(hot::class_ref("Box")));
+}
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Box_Shell> Box__new_shared()
 {
     return std::shared_ptr<Box_Shell>(hot::construct<Box_Shell>(hot::class_ref("Box")));
@@ -147,12 +152,17 @@ struct Box_Shell final : hot::PlainObject, hot::ShellBase {
 {
     return hot::construct<Box_Shell, int32_t>(hot::class_ref("Box"), std::forward<decltype(s)>(s));
 }
+template <class __H>
+[[maybe_unused]] HOT_HIDDEN static __H Box__new_as(int32_t s)
+{
+    return __H(hot::construct<Box_Shell, int32_t>(hot::class_ref("Box"), std::forward<decltype(s)>(s)));
+}
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Box_Shell> Box__new_shared(int32_t s)
 {
     return std::shared_ptr<Box_Shell>(hot::construct<Box_Shell, int32_t>(hot::class_ref("Box"), std::forward<decltype(s)>(s)));
 }
 
-#line 156 "xmod_use.hot.cpp"
+#line 166 "xmod_use.hot.cpp"
 
 // ---------------------------------------------------------------- class User
 // Slot numbers. Native virtuals come first, in the order of hot::PlainObject.
@@ -178,7 +188,7 @@ struct User_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 5 "xmod_use.hot"
     ~User_Shell() override { hot::destroy_state(this); }
-#line 182 "xmod_use.hot.cpp"
+#line 192 "xmod_use.hot.cpp"
 #line 5 "xmod_use.hot"
     explicit User_Shell(hot::CloneFrom, const hot::ShellBase* src)
 #line 5 "xmod_use.hot"
@@ -187,7 +197,7 @@ struct User_Shell final : hot::PlainObject, hot::ShellBase {
         hot::clone_state(this, &User_record, src);
 #line 5 "xmod_use.hot"
     }
-#line 191 "xmod_use.hot.cpp"
+#line 201 "xmod_use.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -201,7 +211,7 @@ struct hot_state_User {
 
 #line 6 "xmod_use.hot"
 static void User__init_box(void*, void* f) { using T = std::shared_ptr<Box>; new (f) T(); }
-#line 205 "xmod_use.hot.cpp"
+#line 215 "xmod_use.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -260,7 +270,7 @@ HOT_HIDDEN static void User__ctor_chain(User_Shell* __self, [[maybe_unused]] Cha
     User__ctor(__self);
 #line 8 "xmod_use.hot"
 }
-#line 264 "xmod_use.hot.cpp"
+#line 274 "xmod_use.hot.cpp"
 using User_SuperArgs = decltype(User__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -293,7 +303,7 @@ HOT_NODEBUG static hot::ShellBase* User__construct(void* mem, const char* key, c
     return nullptr;
 #line 5 "xmod_use.hot"
 }
-#line 297 "xmod_use.hot.cpp"
+#line 307 "xmod_use.hot.cpp"
 
 static const char* const User__construct_keys[] = {typeid(User_SuperArgs).name(), hot::kCloneKey, nullptr};
 
@@ -302,9 +312,13 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
 #line 8 "xmod_use.hot"
 {
 #line 8 "xmod_use.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 8 "xmod_use.hot"
     auto __plan = User__plan();
 #line 8 "xmod_use.hot"
     auto* __self = static_cast<User_Shell*>(hot::construct_shell(&User_record, typeid(User_SuperArgs).name(), &__plan.first, __note));
+#line 8 "xmod_use.hot"
+    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
 #line 8 "xmod_use.hot"
     try {
 #line 8 "xmod_use.hot"
@@ -312,7 +326,9 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
 #line 8 "xmod_use.hot"
     } catch (...) {
 #line 8 "xmod_use.hot"
-        delete static_cast<hot::PlainObject*>(__self);
+        if (!__owned)
+#line 8 "xmod_use.hot"
+            delete static_cast<hot::PlainObject*>(__self);
 #line 8 "xmod_use.hot"
         throw;
 #line 8 "xmod_use.hot"
@@ -321,7 +337,7 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
     return __self;
 #line 8 "xmod_use.hot"
 }
-#line 325 "xmod_use.hot.cpp"
+#line 341 "xmod_use.hot.cpp"
 #line 8 "xmod_use.hot"
 [[maybe_unused]] HOT_HIDDEN static User_Shell* User__new()
 #line 8 "xmod_use.hot"
@@ -330,7 +346,26 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
     return User__build(true);
 #line 8 "xmod_use.hot"
 }
-#line 334 "xmod_use.hot.cpp"
+#line 350 "xmod_use.hot.cpp"
+#line 8 "xmod_use.hot"
+template <class __H>
+#line 8 "xmod_use.hot"
+[[maybe_unused]] HOT_HIDDEN static __H User__new_as()
+#line 8 "xmod_use.hot"
+{
+#line 8 "xmod_use.hot"
+    auto __plan = User__plan();
+#line 8 "xmod_use.hot"
+    auto* __self = static_cast<User_Shell*>(hot::construct_shell(&User_record, typeid(User_SuperArgs).name(), &__plan.first, true));
+#line 8 "xmod_use.hot"
+    __H __h(__self);
+#line 8 "xmod_use.hot"
+    User__ctor_chain(__self, __plan.second);
+#line 8 "xmod_use.hot"
+    return __h;
+#line 8 "xmod_use.hot"
+}
+#line 369 "xmod_use.hot.cpp"
 #line 8 "xmod_use.hot"
 template <int = 0>
 #line 8 "xmod_use.hot"
@@ -347,7 +382,7 @@ template <int = 0>
     return __h;
 #line 8 "xmod_use.hot"
 }
-#line 351 "xmod_use.hot.cpp"
+#line 386 "xmod_use.hot.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -359,7 +394,7 @@ HOT_NODEBUG static hot::ShellCore* User__new_default()
     return User__build(false);
 #line 8 "xmod_use.hot"
 }
-#line 363 "xmod_use.hot.cpp"
+#line 398 "xmod_use.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void User__ctor_export0(hot::ShellBase* __s)
 {
@@ -377,7 +412,7 @@ static int32_t User__run__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, User_SLOT_run);
 #line 12 "xmod_use.hot"
 }
-#line 381 "xmod_use.hot.cpp"
+#line 416 "xmod_use.hot.cpp"
 
 static void* User___native__thunk(hot::ShellCore* __s)
 {
@@ -429,7 +464,7 @@ HOT_NODEBUG static hot::Instance User_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 5 "xmod_use.hot"
 }
-#line 433 "xmod_use.hot.cpp"
+#line 468 "xmod_use.hot.cpp"
 
 #line 8 "xmod_use.hot"
 HOT_NODEBUG static hot::Instance User__make_0([[maybe_unused]] void** __a)
@@ -443,7 +478,7 @@ HOT_NODEBUG static hot::Instance User__make_0([[maybe_unused]] void** __a)
     return {static_cast<hot::PlainObject*>(p), p};
 #line 8 "xmod_use.hot"
 }
-#line 447 "xmod_use.hot.cpp"
+#line 482 "xmod_use.hot.cpp"
 
 static const hot::CtorEntry User__constructors[] = {
     {hot::ctor_key<>(), &User__make_0, hot::ctor_write_mask<>()},
@@ -456,12 +491,12 @@ static const hot::CtorEntry User__constructors[] = {
     return hot::mod_var<int32_t>(hot::unit_ref("xmod_lib"), __site, "counter");
 }
 
-#line 460 "xmod_use.hot.cpp"
+#line 495 "xmod_use.hot.cpp"
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__s_unit();
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_twice(int32_t v);
 
-#line 465 "xmod_use.hot.cpp"
+#line 500 "xmod_use.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 8 "xmod_use.hot"
 [[maybe_unused]] HOT_HIDDEN static void User__ctor(User_Shell* __self)
@@ -471,7 +506,7 @@ static const hot::CtorEntry User__constructors[] = {
     return state_of(__self)->ctor();
 #line 8 "xmod_use.hot"
 }
-#line 475 "xmod_use.hot.cpp"
+#line 510 "xmod_use.hot.cpp"
 #line 8 "xmod_use.hot"
 void hot_state_User::ctor()
 #line 8 "xmod_use.hot"
@@ -498,7 +533,7 @@ void hot_state_User::ctor()
     __st->box = std::shared_ptr<Box>(Box__new_shared(3));
 #line 10 "xmod_use.hot"
 }
-#line 502 "xmod_use.hot.cpp"
+#line 537 "xmod_use.hot.cpp"
 
 #line 12 "xmod_use.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t User__run(User_Shell* __self)
@@ -508,7 +543,7 @@ void hot_state_User::ctor()
     return state_of(__self)->run();
 #line 12 "xmod_use.hot"
 }
-#line 512 "xmod_use.hot.cpp"
+#line 547 "xmod_use.hot.cpp"
 #line 12 "xmod_use.hot"
 int32_t hot_state_User::run()
 #line 12 "xmod_use.hot"
@@ -571,25 +606,25 @@ int32_t hot_state_User::run()
     return a + hot::deref(p).x + d + hot_mv_counter();
 #line 23 "xmod_use.hot"
 }
-#line 575 "xmod_use.hot.cpp"
+#line 610 "xmod_use.hot.cpp"
 
-#line 577 "xmod_use.hot.cpp"
+#line 612 "xmod_use.hot.cpp"
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__s_unit()
-#line 579 "xmod_use.hot.cpp"
+#line 614 "xmod_use.hot.cpp"
 {
     static hot::FnSite __site;
     return hot::call_fn<decltype(Box__s_unit)>(hot::unit_ref("xmod_lib"), __site, "Box::unit");
 }
-#line 584 "xmod_use.hot.cpp"
+#line 619 "xmod_use.hot.cpp"
 
-#line 586 "xmod_use.hot.cpp"
+#line 621 "xmod_use.hot.cpp"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_twice(int32_t v)
-#line 588 "xmod_use.hot.cpp"
+#line 623 "xmod_use.hot.cpp"
 {
     static hot::FnSite __site;
     return hot::call_fn<decltype(hot_fn_twice)>(hot::unit_ref("xmod_lib"), __site, "twice", std::forward<decltype(v)>(v));
 }
-#line 593 "xmod_use.hot.cpp"
+#line 628 "xmod_use.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

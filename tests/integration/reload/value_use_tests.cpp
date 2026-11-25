@@ -125,7 +125,7 @@ TEST_P(BackendTests, ValueLocalsCopyTheirSource)
     EXPECT_EQ(field_int(s, "r_handle"), 42); // the handle object did not change
     EXPECT_EQ(field_int(s, "r_hv"), 43);
     EXPECT_EQ(field_int(s, "r_z"), 1);
-    EXPECT_EQ(field_int(s, "r_lam"), 3); // the capture copied the value before "cap.x = 5"
+    EXPECT_EQ(field_int(s, "r_lam"), 5); // the lambda shares the handle, so it sees "cap.x = 5"
     EXPECT_EQ(field_int(s, "r_cap"), 5);
     EXPECT_EQ(field_int(s, "r_var"), 10);
 }

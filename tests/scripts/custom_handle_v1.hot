@@ -17,7 +17,55 @@ class Pet : Thing {
     int Value() { return value + 1; }
 }
 
+// The constructor body takes a strong handle of this and drops it. The handle that owns the
+// object before the body runs keeps the object alive.
+class Spy : Thing {
+    int ok;
+
+    Spy() : base(1) {
+        $Spy me = this;
+        me = null;
+        ok = 1;
+    }
+}
+
+// The base(...) argument builds another script object before the body runs.
+class Nest : Thing {
+    Nest() : base(new $Spy().ok + 40) {
+    }
+}
+
+class NestBoom : Thing {
+    NestBoom() : base(new $Spy().ok) {
+        throw hot.ScriptError("boom after base");
+    }
+}
+
+// No constructor: the field initializer makes a value Plain with a plain "new" (Spy__new, build).
+// It must not take the hook of the construct_owned call of Quiet.
+class Plain {
+    int x = 1;
+
+    Plain() {
+        x = 2;
+    }
+}
+
+class Quiet : Actor {
+    Plain inner = new Plain();
+}
+
+// The body throws. The handle owns the object, so it destroys the object one time.
+class Boom : Thing {
+    Boom() : base(2) {
+        throw hot.ScriptError("boom in constructor");
+    }
+}
+
 class Keeper : Actor {
+    int boomCaught;
+    $Spy spy = null;
+    int spyOk;
     Thing held = null;
     [weak]
     Thing seen = null;
@@ -37,6 +85,14 @@ class Keeper : Actor {
             seen = held;
             pet = new $Pet();
             Watch(pet);
+            try {
+                $Boom b = new $Boom();
+            } catch (hot.ScriptError e) {
+                boomCaught = 1;
+            }
+            $Spy made = new $Spy();
+            spyOk = made.ok;
+            spy = made;
         }
         if (ticks == 3) {
             held = null;

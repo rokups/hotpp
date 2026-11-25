@@ -314,6 +314,8 @@ HOT_HIDDEN static FnOvBase_Shell* FnOvBase__build([[maybe_unused]] bool __note)
 #line 29 "fn_overload_v1.hot"
 {
 #line 29 "fn_overload_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 29 "fn_overload_v1.hot"
     auto __plan = FnOvBase__plan();
 #line 29 "fn_overload_v1.hot"
     auto* __self = static_cast<FnOvBase_Shell*>(hot::construct_shell(&FnOvBase_record, typeid(FnOvBase_SuperArgs).name(), &__plan.first, __note));
@@ -321,7 +323,7 @@ HOT_HIDDEN static FnOvBase_Shell* FnOvBase__build([[maybe_unused]] bool __note)
     return __self;
 #line 29 "fn_overload_v1.hot"
 }
-#line 325 "fn_overload_v1.hot.cpp"
+#line 327 "fn_overload_v1.hot.cpp"
 #line 29 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static FnOvBase_Shell* FnOvBase__new()
 #line 29 "fn_overload_v1.hot"
@@ -330,7 +332,24 @@ HOT_HIDDEN static FnOvBase_Shell* FnOvBase__build([[maybe_unused]] bool __note)
     return FnOvBase__build(true);
 #line 29 "fn_overload_v1.hot"
 }
-#line 334 "fn_overload_v1.hot.cpp"
+#line 336 "fn_overload_v1.hot.cpp"
+#line 29 "fn_overload_v1.hot"
+template <class __H>
+#line 29 "fn_overload_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H FnOvBase__new_as()
+#line 29 "fn_overload_v1.hot"
+{
+#line 29 "fn_overload_v1.hot"
+    auto __plan = FnOvBase__plan();
+#line 29 "fn_overload_v1.hot"
+    auto* __self = static_cast<FnOvBase_Shell*>(hot::construct_shell(&FnOvBase_record, typeid(FnOvBase_SuperArgs).name(), &__plan.first, true));
+#line 29 "fn_overload_v1.hot"
+    __H __h(__self);
+#line 29 "fn_overload_v1.hot"
+    return __h;
+#line 29 "fn_overload_v1.hot"
+}
+#line 353 "fn_overload_v1.hot.cpp"
 #line 29 "fn_overload_v1.hot"
 template <int = 0>
 #line 29 "fn_overload_v1.hot"
@@ -345,7 +364,7 @@ template <int = 0>
     return __h;
 #line 29 "fn_overload_v1.hot"
 }
-#line 349 "fn_overload_v1.hot.cpp"
+#line 368 "fn_overload_v1.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void FnOvBase__base_Tick(Actor* a, float a0)
 {
@@ -374,7 +393,7 @@ static int32_t FnOvBase__Pick__ov_int32_Ut__thunk(Actor* __a, int32_t x)
     return hot::call<int32_t(Actor*, int32_t)>(__self, FnOvBase_SLOT_Pick__ov_int32_Ut, x);
 #line 30 "fn_overload_v1.hot"
 }
-#line 378 "fn_overload_v1.hot.cpp"
+#line 397 "fn_overload_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -388,7 +407,7 @@ static int32_t FnOvBase__Pick__ov_std_Sstring__thunk(Actor* __a, hot::In<std::st
     return hot::call<int32_t(Actor*, hot::In<std::string>)>(__self, FnOvBase_SLOT_Pick__ov_std_Sstring, s);
 #line 34 "fn_overload_v1.hot"
 }
-#line 392 "fn_overload_v1.hot.cpp"
+#line 411 "fn_overload_v1.hot.cpp"
 
 static void* FnOvBase___native__thunk(hot::ShellCore* __s)
 {
@@ -425,12 +444,14 @@ HOT_NODEBUG static hot::Instance FnOvBase_create()
 #line 29 "fn_overload_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 29 "fn_overload_v1.hot"
+    (void)hot::claim_owner();
+#line 29 "fn_overload_v1.hot"
     auto* p = new FnOvBase_Shell(hot::Construct{}, std::string("FnOvBase"));
 #line 29 "fn_overload_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 29 "fn_overload_v1.hot"
 }
-#line 434 "fn_overload_v1.hot.cpp"
+#line 455 "fn_overload_v1.hot.cpp"
 
 #line 29 "fn_overload_v1.hot"
 HOT_NODEBUG static hot::Instance FnOvBase__make_0([[maybe_unused]] void** __a)
@@ -440,7 +461,7 @@ HOT_NODEBUG static hot::Instance FnOvBase__make_0([[maybe_unused]] void** __a)
     return FnOvBase_create();
 #line 29 "fn_overload_v1.hot"
 }
-#line 444 "fn_overload_v1.hot.cpp"
+#line 465 "fn_overload_v1.hot.cpp"
 
 static const hot::CtorEntry FnOvBase__constructors[] = {
     {hot::ctor_key<>(), &FnOvBase__make_0, hot::ctor_write_mask<>()},
@@ -470,7 +491,7 @@ struct FnOvMade_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 39 "fn_overload_v1.hot"
     ~FnOvMade_Shell() override { hot::destroy_state(this); }
-#line 474 "fn_overload_v1.hot.cpp"
+#line 495 "fn_overload_v1.hot.cpp"
 #line 39 "fn_overload_v1.hot"
     explicit FnOvMade_Shell(hot::CloneFrom, const hot::ShellBase* src)
 #line 39 "fn_overload_v1.hot"
@@ -479,7 +500,7 @@ struct FnOvMade_Shell final : hot::PlainObject, hot::ShellBase {
         hot::clone_state(this, &FnOvMade_record, src);
 #line 39 "fn_overload_v1.hot"
     }
-#line 483 "fn_overload_v1.hot.cpp"
+#line 504 "fn_overload_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -493,7 +514,7 @@ struct hot_state_FnOvMade {
 
 #line 40 "fn_overload_v1.hot"
 static void FnOvMade__init_seed(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 497 "fn_overload_v1.hot.cpp"
+#line 518 "fn_overload_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -552,7 +573,7 @@ HOT_HIDDEN static void FnOvMade__ctor_chain(FnOvMade_Shell* __self, [[maybe_unus
     FnOvMade__ctor(__self, s);
 #line 42 "fn_overload_v1.hot"
 }
-#line 556 "fn_overload_v1.hot.cpp"
+#line 577 "fn_overload_v1.hot.cpp"
 using FnOvMade_SuperArgs = decltype(FnOvMade__plan(std::declval<int32_t>()).first);
 #line 46 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static auto FnOvMade__super_args([[maybe_unused]] hot::In<std::string> s)
@@ -580,7 +601,7 @@ HOT_HIDDEN static void FnOvMade__ctor_chain(FnOvMade_Shell* __self, [[maybe_unus
     FnOvMade__ctor(__self, s);
 #line 46 "fn_overload_v1.hot"
 }
-#line 584 "fn_overload_v1.hot.cpp"
+#line 605 "fn_overload_v1.hot.cpp"
 using FnOvMade_SuperArgs_1 = decltype(FnOvMade__plan(std::declval<hot::In<std::string>>()).first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -625,7 +646,7 @@ HOT_NODEBUG static hot::ShellBase* FnOvMade__construct(void* mem, const char* ke
     return nullptr;
 #line 39 "fn_overload_v1.hot"
 }
-#line 629 "fn_overload_v1.hot.cpp"
+#line 650 "fn_overload_v1.hot.cpp"
 
 static const char* const FnOvMade__construct_keys[] = {typeid(FnOvMade_SuperArgs).name(), typeid(FnOvMade_SuperArgs_1).name(), hot::kCloneKey, nullptr};
 
@@ -634,9 +655,13 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
 #line 42 "fn_overload_v1.hot"
 {
 #line 42 "fn_overload_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 42 "fn_overload_v1.hot"
     auto __plan = FnOvMade__plan(s);
 #line 42 "fn_overload_v1.hot"
     auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs).name(), &__plan.first, __note));
+#line 42 "fn_overload_v1.hot"
+    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
 #line 42 "fn_overload_v1.hot"
     try {
 #line 42 "fn_overload_v1.hot"
@@ -644,7 +669,9 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
 #line 42 "fn_overload_v1.hot"
     } catch (...) {
 #line 42 "fn_overload_v1.hot"
-        delete static_cast<hot::PlainObject*>(__self);
+        if (!__owned)
+#line 42 "fn_overload_v1.hot"
+            delete static_cast<hot::PlainObject*>(__self);
 #line 42 "fn_overload_v1.hot"
         throw;
 #line 42 "fn_overload_v1.hot"
@@ -653,7 +680,7 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
     return __self;
 #line 42 "fn_overload_v1.hot"
 }
-#line 657 "fn_overload_v1.hot.cpp"
+#line 684 "fn_overload_v1.hot.cpp"
 #line 42 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static FnOvMade_Shell* FnOvMade__new(int32_t s)
 #line 42 "fn_overload_v1.hot"
@@ -662,7 +689,26 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
     return FnOvMade__build(true, s);
 #line 42 "fn_overload_v1.hot"
 }
-#line 666 "fn_overload_v1.hot.cpp"
+#line 693 "fn_overload_v1.hot.cpp"
+#line 42 "fn_overload_v1.hot"
+template <class __H>
+#line 42 "fn_overload_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H FnOvMade__new_as(int32_t s)
+#line 42 "fn_overload_v1.hot"
+{
+#line 42 "fn_overload_v1.hot"
+    auto __plan = FnOvMade__plan(s);
+#line 42 "fn_overload_v1.hot"
+    auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs).name(), &__plan.first, true));
+#line 42 "fn_overload_v1.hot"
+    __H __h(__self);
+#line 42 "fn_overload_v1.hot"
+    FnOvMade__ctor_chain(__self, __plan.second, s);
+#line 42 "fn_overload_v1.hot"
+    return __h;
+#line 42 "fn_overload_v1.hot"
+}
+#line 712 "fn_overload_v1.hot.cpp"
 #line 42 "fn_overload_v1.hot"
 template <int = 0>
 #line 42 "fn_overload_v1.hot"
@@ -679,16 +725,20 @@ template <int = 0>
     return __h;
 #line 42 "fn_overload_v1.hot"
 }
-#line 683 "fn_overload_v1.hot.cpp"
+#line 729 "fn_overload_v1.hot.cpp"
 
 #line 46 "fn_overload_v1.hot"
 HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, hot::In<std::string> s)
 #line 46 "fn_overload_v1.hot"
 {
 #line 46 "fn_overload_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 46 "fn_overload_v1.hot"
     auto __plan = FnOvMade__plan(s);
 #line 46 "fn_overload_v1.hot"
     auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs_1).name(), &__plan.first, __note));
+#line 46 "fn_overload_v1.hot"
+    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
 #line 46 "fn_overload_v1.hot"
     try {
 #line 46 "fn_overload_v1.hot"
@@ -696,7 +746,9 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
 #line 46 "fn_overload_v1.hot"
     } catch (...) {
 #line 46 "fn_overload_v1.hot"
-        delete static_cast<hot::PlainObject*>(__self);
+        if (!__owned)
+#line 46 "fn_overload_v1.hot"
+            delete static_cast<hot::PlainObject*>(__self);
 #line 46 "fn_overload_v1.hot"
         throw;
 #line 46 "fn_overload_v1.hot"
@@ -705,7 +757,7 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
     return __self;
 #line 46 "fn_overload_v1.hot"
 }
-#line 709 "fn_overload_v1.hot.cpp"
+#line 761 "fn_overload_v1.hot.cpp"
 #line 46 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static FnOvMade_Shell* FnOvMade__new(hot::In<std::string> s)
 #line 46 "fn_overload_v1.hot"
@@ -714,7 +766,26 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
     return FnOvMade__build(true, s);
 #line 46 "fn_overload_v1.hot"
 }
-#line 718 "fn_overload_v1.hot.cpp"
+#line 770 "fn_overload_v1.hot.cpp"
+#line 46 "fn_overload_v1.hot"
+template <class __H>
+#line 46 "fn_overload_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H FnOvMade__new_as(hot::In<std::string> s)
+#line 46 "fn_overload_v1.hot"
+{
+#line 46 "fn_overload_v1.hot"
+    auto __plan = FnOvMade__plan(s);
+#line 46 "fn_overload_v1.hot"
+    auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs_1).name(), &__plan.first, true));
+#line 46 "fn_overload_v1.hot"
+    __H __h(__self);
+#line 46 "fn_overload_v1.hot"
+    FnOvMade__ctor_chain(__self, __plan.second, s);
+#line 46 "fn_overload_v1.hot"
+    return __h;
+#line 46 "fn_overload_v1.hot"
+}
+#line 789 "fn_overload_v1.hot.cpp"
 #line 46 "fn_overload_v1.hot"
 template <int = 0>
 #line 46 "fn_overload_v1.hot"
@@ -731,7 +802,7 @@ template <int = 0>
     return __h;
 #line 46 "fn_overload_v1.hot"
 }
-#line 735 "fn_overload_v1.hot.cpp"
+#line 806 "fn_overload_v1.hot.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -743,7 +814,7 @@ HOT_NODEBUG static hot::ShellCore* FnOvMade__new_default()
     return FnOvMade__build(false, std::decay_t<int32_t>());
 #line 42 "fn_overload_v1.hot"
 }
-#line 747 "fn_overload_v1.hot.cpp"
+#line 818 "fn_overload_v1.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void FnOvMade__ctor_export0(hot::ShellBase* __s, int32_t s)
 {
@@ -794,7 +865,7 @@ HOT_NODEBUG static hot::Instance FnOvMade_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 39 "fn_overload_v1.hot"
 }
-#line 798 "fn_overload_v1.hot.cpp"
+#line 869 "fn_overload_v1.hot.cpp"
 
 #line 42 "fn_overload_v1.hot"
 HOT_NODEBUG static hot::Instance FnOvMade__make_0([[maybe_unused]] void** __a)
@@ -808,7 +879,7 @@ HOT_NODEBUG static hot::Instance FnOvMade__make_0([[maybe_unused]] void** __a)
     return {static_cast<hot::PlainObject*>(p), p};
 #line 42 "fn_overload_v1.hot"
 }
-#line 812 "fn_overload_v1.hot.cpp"
+#line 883 "fn_overload_v1.hot.cpp"
 #line 46 "fn_overload_v1.hot"
 HOT_NODEBUG static hot::Instance FnOvMade__make_1([[maybe_unused]] void** __a)
 #line 46 "fn_overload_v1.hot"
@@ -821,7 +892,7 @@ HOT_NODEBUG static hot::Instance FnOvMade__make_1([[maybe_unused]] void** __a)
     return {static_cast<hot::PlainObject*>(p), p};
 #line 46 "fn_overload_v1.hot"
 }
-#line 825 "fn_overload_v1.hot.cpp"
+#line 896 "fn_overload_v1.hot.cpp"
 
 static const hot::CtorEntry FnOvMade__constructors[] = {
     {hot::ctor_key<int32_t>(), &FnOvMade__make_0, hot::ctor_write_mask<int32_t>()},
@@ -855,7 +926,7 @@ struct FnOv_Shell final : FnOvBase_Shell {
         hot::init_state(this, &FnOv_record);
 #line 51 "fn_overload_v1.hot"
     }
-#line 859 "fn_overload_v1.hot.cpp"
+#line 930 "fn_overload_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -874,22 +945,22 @@ struct hot_state_FnOv : hot_state_FnOvBase {
 
 #line 52 "fn_overload_v1.hot"
 static void FnOv__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 878 "fn_overload_v1.hot.cpp"
+#line 949 "fn_overload_v1.hot.cpp"
 #line 53 "fn_overload_v1.hot"
 static void FnOv__init_stat(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 881 "fn_overload_v1.hot.cpp"
+#line 952 "fn_overload_v1.hot.cpp"
 #line 54 "fn_overload_v1.hot"
 static void FnOv__init_free(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 884 "fn_overload_v1.hot.cpp"
+#line 955 "fn_overload_v1.hot.cpp"
 #line 55 "fn_overload_v1.hot"
 static void FnOv__init_strct(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 887 "fn_overload_v1.hot.cpp"
+#line 958 "fn_overload_v1.hot.cpp"
 #line 56 "fn_overload_v1.hot"
 static void FnOv__init_based(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 890 "fn_overload_v1.hot.cpp"
+#line 961 "fn_overload_v1.hot.cpp"
 #line 57 "fn_overload_v1.hot"
 static void FnOv__init_made(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 893 "fn_overload_v1.hot.cpp"
+#line 964 "fn_overload_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -954,7 +1025,7 @@ HOT_HIDDEN static auto FnOv__plan()
     return std::make_pair(std::make_tuple(std::string("FnOv")), std::make_pair(std::move(__up), std::move(__pp.second)));
 #line 51 "fn_overload_v1.hot"
 }
-#line 958 "fn_overload_v1.hot.cpp"
+#line 1029 "fn_overload_v1.hot.cpp"
 using FnOv_SuperArgs = decltype(FnOv__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -979,7 +1050,7 @@ HOT_NODEBUG static hot::ShellBase* FnOv__construct(void* mem, const char* key, c
     return nullptr;
 #line 51 "fn_overload_v1.hot"
 }
-#line 983 "fn_overload_v1.hot.cpp"
+#line 1054 "fn_overload_v1.hot.cpp"
 
 static const char* const FnOv__construct_keys[] = {typeid(FnOv_SuperArgs).name(), nullptr};
 
@@ -988,6 +1059,8 @@ HOT_HIDDEN static FnOv_Shell* FnOv__build([[maybe_unused]] bool __note)
 #line 51 "fn_overload_v1.hot"
 {
 #line 51 "fn_overload_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 51 "fn_overload_v1.hot"
     auto __plan = FnOv__plan();
 #line 51 "fn_overload_v1.hot"
     auto* __self = static_cast<FnOv_Shell*>(hot::construct_shell(&FnOv_record, typeid(FnOv_SuperArgs).name(), &__plan.first, __note));
@@ -995,7 +1068,7 @@ HOT_HIDDEN static FnOv_Shell* FnOv__build([[maybe_unused]] bool __note)
     return __self;
 #line 51 "fn_overload_v1.hot"
 }
-#line 999 "fn_overload_v1.hot.cpp"
+#line 1072 "fn_overload_v1.hot.cpp"
 #line 51 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static FnOv_Shell* FnOv__new()
 #line 51 "fn_overload_v1.hot"
@@ -1004,7 +1077,24 @@ HOT_HIDDEN static FnOv_Shell* FnOv__build([[maybe_unused]] bool __note)
     return FnOv__build(true);
 #line 51 "fn_overload_v1.hot"
 }
-#line 1008 "fn_overload_v1.hot.cpp"
+#line 1081 "fn_overload_v1.hot.cpp"
+#line 51 "fn_overload_v1.hot"
+template <class __H>
+#line 51 "fn_overload_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H FnOv__new_as()
+#line 51 "fn_overload_v1.hot"
+{
+#line 51 "fn_overload_v1.hot"
+    auto __plan = FnOv__plan();
+#line 51 "fn_overload_v1.hot"
+    auto* __self = static_cast<FnOv_Shell*>(hot::construct_shell(&FnOv_record, typeid(FnOv_SuperArgs).name(), &__plan.first, true));
+#line 51 "fn_overload_v1.hot"
+    __H __h(__self);
+#line 51 "fn_overload_v1.hot"
+    return __h;
+#line 51 "fn_overload_v1.hot"
+}
+#line 1098 "fn_overload_v1.hot.cpp"
 #line 51 "fn_overload_v1.hot"
 template <int = 0>
 #line 51 "fn_overload_v1.hot"
@@ -1019,7 +1109,7 @@ template <int = 0>
     return __h;
 #line 51 "fn_overload_v1.hot"
 }
-#line 1023 "fn_overload_v1.hot.cpp"
+#line 1113 "fn_overload_v1.hot.cpp"
 
 static void* FnOv___native__thunk(hot::ShellCore* __s)
 {
@@ -1056,12 +1146,14 @@ HOT_NODEBUG static hot::Instance FnOv_create()
 #line 51 "fn_overload_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 51 "fn_overload_v1.hot"
+    (void)hot::claim_owner();
+#line 51 "fn_overload_v1.hot"
     auto* p = new FnOv_Shell(hot::Construct{}, std::string("FnOv"));
 #line 51 "fn_overload_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 51 "fn_overload_v1.hot"
 }
-#line 1065 "fn_overload_v1.hot.cpp"
+#line 1157 "fn_overload_v1.hot.cpp"
 
 #line 51 "fn_overload_v1.hot"
 HOT_NODEBUG static hot::Instance FnOv__make_0([[maybe_unused]] void** __a)
@@ -1071,7 +1163,7 @@ HOT_NODEBUG static hot::Instance FnOv__make_0([[maybe_unused]] void** __a)
     return FnOv_create();
 #line 51 "fn_overload_v1.hot"
 }
-#line 1075 "fn_overload_v1.hot.cpp"
+#line 1167 "fn_overload_v1.hot.cpp"
 
 static const hot::CtorEntry FnOv__constructors[] = {
     {hot::ctor_key<>(), &FnOv__make_0, hot::ctor_write_mask<>()},
@@ -1099,7 +1191,7 @@ static const hot::CtorEntry FnOv__constructors[] = {
     return hot_fn_Half__ov_std_Sstring(std::forward<decltype(s)>(s));
 }
 
-#line 1103 "fn_overload_v1.hot.cpp"
+#line 1195 "fn_overload_v1.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 12 "fn_overload_v1.hot"
 static int32_t Pt__Add(Pt* __self, int32_t v)
@@ -1111,7 +1203,7 @@ static int32_t Pt__Add(Pt* __self, int32_t v)
     return __st->x + v;
 #line 14 "fn_overload_v1.hot"
 }
-#line 1115 "fn_overload_v1.hot.cpp"
+#line 1207 "fn_overload_v1.hot.cpp"
 
 #line 16 "fn_overload_v1.hot"
 static int32_t Pt__Add(Pt* __self, float v)
@@ -1123,7 +1215,7 @@ static int32_t Pt__Add(Pt* __self, float v)
     return __st->x + 100;
 #line 18 "fn_overload_v1.hot"
 }
-#line 1127 "fn_overload_v1.hot.cpp"
+#line 1219 "fn_overload_v1.hot.cpp"
 
 #line 30 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t FnOvBase__Pick__ov_int32_Ut(FnOvBase_Shell* __self, int32_t x)
@@ -1133,7 +1225,7 @@ static int32_t Pt__Add(Pt* __self, float v)
     return state_of(__self)->Pick__ov_int32_Ut(std::forward<int32_t>(x));
 #line 30 "fn_overload_v1.hot"
 }
-#line 1137 "fn_overload_v1.hot.cpp"
+#line 1229 "fn_overload_v1.hot.cpp"
 #line 30 "fn_overload_v1.hot"
 int32_t hot_state_FnOvBase::Pick__ov_int32_Ut(int32_t x)
 #line 30 "fn_overload_v1.hot"
@@ -1160,7 +1252,7 @@ int32_t hot_state_FnOvBase::Pick__ov_int32_Ut(int32_t x)
     return 1;
 #line 32 "fn_overload_v1.hot"
 }
-#line 1164 "fn_overload_v1.hot.cpp"
+#line 1256 "fn_overload_v1.hot.cpp"
 
 #line 34 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t FnOvBase__Pick__ov_std_Sstring(FnOvBase_Shell* __self, hot::In<std::string> s)
@@ -1170,7 +1262,7 @@ int32_t hot_state_FnOvBase::Pick__ov_int32_Ut(int32_t x)
     return state_of(__self)->Pick__ov_std_Sstring(std::forward<hot::In<std::string>>(s));
 #line 34 "fn_overload_v1.hot"
 }
-#line 1174 "fn_overload_v1.hot.cpp"
+#line 1266 "fn_overload_v1.hot.cpp"
 #line 34 "fn_overload_v1.hot"
 int32_t hot_state_FnOvBase::Pick__ov_std_Sstring(hot::In<std::string> s)
 #line 34 "fn_overload_v1.hot"
@@ -1197,7 +1289,7 @@ int32_t hot_state_FnOvBase::Pick__ov_std_Sstring(hot::In<std::string> s)
     return 2;
 #line 36 "fn_overload_v1.hot"
 }
-#line 1201 "fn_overload_v1.hot.cpp"
+#line 1293 "fn_overload_v1.hot.cpp"
 
 #line 42 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void FnOvMade__ctor(FnOvMade_Shell* __self, int32_t s)
@@ -1207,7 +1299,7 @@ int32_t hot_state_FnOvBase::Pick__ov_std_Sstring(hot::In<std::string> s)
     return state_of(__self)->ctor(std::forward<int32_t>(s));
 #line 42 "fn_overload_v1.hot"
 }
-#line 1211 "fn_overload_v1.hot.cpp"
+#line 1303 "fn_overload_v1.hot.cpp"
 #line 42 "fn_overload_v1.hot"
 void hot_state_FnOvMade::ctor(int32_t s)
 #line 42 "fn_overload_v1.hot"
@@ -1234,7 +1326,7 @@ void hot_state_FnOvMade::ctor(int32_t s)
     __st->seed = s;
 #line 44 "fn_overload_v1.hot"
 }
-#line 1238 "fn_overload_v1.hot.cpp"
+#line 1330 "fn_overload_v1.hot.cpp"
 
 #line 46 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void FnOvMade__ctor(FnOvMade_Shell* __self, hot::In<std::string> s)
@@ -1244,7 +1336,7 @@ void hot_state_FnOvMade::ctor(int32_t s)
     return state_of(__self)->ctor(std::forward<hot::In<std::string>>(s));
 #line 46 "fn_overload_v1.hot"
 }
-#line 1248 "fn_overload_v1.hot.cpp"
+#line 1340 "fn_overload_v1.hot.cpp"
 #line 46 "fn_overload_v1.hot"
 void hot_state_FnOvMade::ctor(hot::In<std::string> s)
 #line 46 "fn_overload_v1.hot"
@@ -1271,7 +1363,7 @@ void hot_state_FnOvMade::ctor(hot::In<std::string> s)
     __st->seed = 300;
 #line 48 "fn_overload_v1.hot"
 }
-#line 1275 "fn_overload_v1.hot.cpp"
+#line 1367 "fn_overload_v1.hot.cpp"
 
 #line 67 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t FnOv__Pick__ov_int32_Ut(FnOv_Shell* __self, int32_t x)
@@ -1281,7 +1373,7 @@ void hot_state_FnOvMade::ctor(hot::In<std::string> s)
     return state_of(__self)->Pick__ov_int32_Ut(std::forward<int32_t>(x));
 #line 67 "fn_overload_v1.hot"
 }
-#line 1285 "fn_overload_v1.hot.cpp"
+#line 1377 "fn_overload_v1.hot.cpp"
 #line 67 "fn_overload_v1.hot"
 int32_t hot_state_FnOv::Pick__ov_int32_Ut(int32_t x)
 #line 67 "fn_overload_v1.hot"
@@ -1308,7 +1400,7 @@ int32_t hot_state_FnOv::Pick__ov_int32_Ut(int32_t x)
     return FnOvBase__Pick__ovbase(__self, x) + 10;
 #line 69 "fn_overload_v1.hot"
 }
-#line 1312 "fn_overload_v1.hot.cpp"
+#line 1404 "fn_overload_v1.hot.cpp"
 
 #line 71 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t FnOv__Pick__ov_std_Sstring(FnOv_Shell* __self, hot::In<std::string> s)
@@ -1318,7 +1410,7 @@ int32_t hot_state_FnOv::Pick__ov_int32_Ut(int32_t x)
     return state_of(__self)->Pick__ov_std_Sstring(std::forward<hot::In<std::string>>(s));
 #line 71 "fn_overload_v1.hot"
 }
-#line 1322 "fn_overload_v1.hot.cpp"
+#line 1414 "fn_overload_v1.hot.cpp"
 #line 71 "fn_overload_v1.hot"
 int32_t hot_state_FnOv::Pick__ov_std_Sstring(hot::In<std::string> s)
 #line 71 "fn_overload_v1.hot"
@@ -1345,7 +1437,7 @@ int32_t hot_state_FnOv::Pick__ov_std_Sstring(hot::In<std::string> s)
     return FnOvBase__Pick__ovbase(__self, s) + 20;
 #line 73 "fn_overload_v1.hot"
 }
-#line 1349 "fn_overload_v1.hot.cpp"
+#line 1441 "fn_overload_v1.hot.cpp"
 
 #line 75 "fn_overload_v1.hot"
 void hot_state_FnOv::Tick(float dt)
@@ -1413,7 +1505,7 @@ void hot_state_FnOv::Tick(float dt)
     __st->made = state_of(hot::shell_of<FnOvMade_Shell>(a, "FnOvMade"))->seed + state_of(hot::shell_of<FnOvMade_Shell>(b, "FnOvMade"))->seed;
 #line 87 "fn_overload_v1.hot"
 }
-#line 1417 "fn_overload_v1.hot.cpp"
+#line 1509 "fn_overload_v1.hot.cpp"
 
 #line 59 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t FnOv__s_Twice__ov_int32_Ut(int32_t v)
@@ -1429,7 +1521,7 @@ void hot_state_FnOv::Tick(float dt)
     return v * 2;
 #line 61 "fn_overload_v1.hot"
 }
-#line 1433 "fn_overload_v1.hot.cpp"
+#line 1525 "fn_overload_v1.hot.cpp"
 
 #line 63 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t FnOv__s_Twice__ov_float(float v)
@@ -1445,7 +1537,7 @@ void hot_state_FnOv::Tick(float dt)
     return 500;
 #line 65 "fn_overload_v1.hot"
 }
-#line 1449 "fn_overload_v1.hot.cpp"
+#line 1541 "fn_overload_v1.hot.cpp"
 
 #line 21 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Half__ov_int32_Ut(int32_t v)
@@ -1461,7 +1553,7 @@ void hot_state_FnOv::Tick(float dt)
     return v / 2;
 #line 23 "fn_overload_v1.hot"
 }
-#line 1465 "fn_overload_v1.hot.cpp"
+#line 1557 "fn_overload_v1.hot.cpp"
 
 #line 25 "fn_overload_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Half__ov_std_Sstring(hot::In<std::string> s)
@@ -1477,7 +1569,7 @@ void hot_state_FnOv::Tick(float dt)
     return 70;
 #line 27 "fn_overload_v1.hot"
 }
-#line 1481 "fn_overload_v1.hot.cpp"
+#line 1573 "fn_overload_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -269,9 +269,13 @@ HOT_HIDDEN static Bumper_Shell* Bumper__build([[maybe_unused]] bool __note)
 #line 23 "cpp_namespace_fn.cpp"
 {
 #line 23 "cpp_namespace_fn.cpp"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 23 "cpp_namespace_fn.cpp"
     auto __plan = Bumper__plan();
 #line 23 "cpp_namespace_fn.cpp"
     auto* __self = static_cast<Bumper_Shell*>(hot::construct_shell(&Bumper_record, typeid(Bumper_SuperArgs).name(), &__plan.first, __note));
+#line 23 "cpp_namespace_fn.cpp"
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 23 "cpp_namespace_fn.cpp"
     try {
 #line 23 "cpp_namespace_fn.cpp"
@@ -279,7 +283,9 @@ HOT_HIDDEN static Bumper_Shell* Bumper__build([[maybe_unused]] bool __note)
 #line 23 "cpp_namespace_fn.cpp"
     } catch (...) {
 #line 23 "cpp_namespace_fn.cpp"
-        delete static_cast<Actor*>(__self);
+        if (!__owned)
+#line 23 "cpp_namespace_fn.cpp"
+            delete static_cast<Actor*>(__self);
 #line 23 "cpp_namespace_fn.cpp"
         throw;
 #line 23 "cpp_namespace_fn.cpp"
@@ -288,7 +294,7 @@ HOT_HIDDEN static Bumper_Shell* Bumper__build([[maybe_unused]] bool __note)
     return __self;
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 292 "cpp_namespace_fn.cpp.cpp"
+#line 298 "cpp_namespace_fn.cpp.cpp"
 #line 23 "cpp_namespace_fn.cpp"
 [[maybe_unused]] HOT_HIDDEN static Bumper_Shell* Bumper__new()
 #line 23 "cpp_namespace_fn.cpp"
@@ -297,7 +303,26 @@ HOT_HIDDEN static Bumper_Shell* Bumper__build([[maybe_unused]] bool __note)
     return Bumper__build(true);
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 301 "cpp_namespace_fn.cpp.cpp"
+#line 307 "cpp_namespace_fn.cpp.cpp"
+#line 23 "cpp_namespace_fn.cpp"
+template <class __H>
+#line 23 "cpp_namespace_fn.cpp"
+[[maybe_unused]] HOT_HIDDEN static __H Bumper__new_as()
+#line 23 "cpp_namespace_fn.cpp"
+{
+#line 23 "cpp_namespace_fn.cpp"
+    auto __plan = Bumper__plan();
+#line 23 "cpp_namespace_fn.cpp"
+    auto* __self = static_cast<Bumper_Shell*>(hot::construct_shell(&Bumper_record, typeid(Bumper_SuperArgs).name(), &__plan.first, true));
+#line 23 "cpp_namespace_fn.cpp"
+    __H __h(__self);
+#line 23 "cpp_namespace_fn.cpp"
+    Bumper__ctor_chain(__self, __plan.second);
+#line 23 "cpp_namespace_fn.cpp"
+    return __h;
+#line 23 "cpp_namespace_fn.cpp"
+}
+#line 326 "cpp_namespace_fn.cpp.cpp"
 #line 23 "cpp_namespace_fn.cpp"
 template <int = 0>
 #line 23 "cpp_namespace_fn.cpp"
@@ -314,7 +339,7 @@ template <int = 0>
     return __h;
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 318 "cpp_namespace_fn.cpp.cpp"
+#line 343 "cpp_namespace_fn.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -326,7 +351,7 @@ HOT_NODEBUG static hot::ShellCore* Bumper__new_default()
     return Bumper__build(false);
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 330 "cpp_namespace_fn.cpp.cpp"
+#line 355 "cpp_namespace_fn.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Bumper__ctor_export0(hot::ShellBase* __s)
 {
@@ -384,7 +409,7 @@ HOT_NODEBUG static hot::Instance Bumper_create()
     return {static_cast<Actor*>(p), p};
 #line 18 "cpp_namespace_fn.cpp"
 }
-#line 388 "cpp_namespace_fn.cpp.cpp"
+#line 413 "cpp_namespace_fn.cpp.cpp"
 
 #line 23 "cpp_namespace_fn.cpp"
 HOT_NODEBUG static hot::Instance Bumper__make_0([[maybe_unused]] void** __a)
@@ -398,7 +423,7 @@ HOT_NODEBUG static hot::Instance Bumper__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 402 "cpp_namespace_fn.cpp.cpp"
+#line 427 "cpp_namespace_fn.cpp.cpp"
 
 static const hot::CtorEntry Bumper__constructors[] = {
     {hot::ctor_key<>(), &Bumper__make_0, hot::ctor_write_mask<>()},
@@ -413,7 +438,7 @@ static const hot::CtorEntry Bumper__constructors[] = {
     return state_of(__self)->ctor();
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 417 "cpp_namespace_fn.cpp.cpp"
+#line 442 "cpp_namespace_fn.cpp.cpp"
 #line 23 "cpp_namespace_fn.cpp"
 void hot_state_Bumper::ctor()
 #line 23 "cpp_namespace_fn.cpp"
@@ -438,7 +463,7 @@ void hot_state_Bumper::ctor()
 
 #line 23 "cpp_namespace_fn.cpp"
 }
-#line 442 "cpp_namespace_fn.cpp.cpp"
+#line 467 "cpp_namespace_fn.cpp.cpp"
 
 #line 25 "cpp_namespace_fn.cpp"
 void hot_state_Bumper::Tick(float dt)
@@ -468,7 +493,7 @@ void hot_state_Bumper::Tick(float dt)
     
 #line 30 "cpp_namespace_fn.cpp"
 }
-#line 472 "cpp_namespace_fn.cpp.cpp"
+#line 497 "cpp_namespace_fn.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

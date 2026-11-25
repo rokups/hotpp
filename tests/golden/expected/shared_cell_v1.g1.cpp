@@ -256,6 +256,8 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 5 "shared_cell_v1.hot"
 {
 #line 5 "shared_cell_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 5 "shared_cell_v1.hot"
     auto __plan = Counter__plan();
 #line 5 "shared_cell_v1.hot"
     auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __note));
@@ -263,7 +265,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return __self;
 #line 5 "shared_cell_v1.hot"
 }
-#line 267 "shared_cell_v1.hot.cpp"
+#line 269 "shared_cell_v1.hot.cpp"
 #line 5 "shared_cell_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 5 "shared_cell_v1.hot"
@@ -272,7 +274,24 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 5 "shared_cell_v1.hot"
 }
-#line 276 "shared_cell_v1.hot.cpp"
+#line 278 "shared_cell_v1.hot.cpp"
+#line 5 "shared_cell_v1.hot"
+template <class __H>
+#line 5 "shared_cell_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Counter__new_as()
+#line 5 "shared_cell_v1.hot"
+{
+#line 5 "shared_cell_v1.hot"
+    auto __plan = Counter__plan();
+#line 5 "shared_cell_v1.hot"
+    auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, true));
+#line 5 "shared_cell_v1.hot"
+    __H __h(__self);
+#line 5 "shared_cell_v1.hot"
+    return __h;
+#line 5 "shared_cell_v1.hot"
+}
+#line 295 "shared_cell_v1.hot.cpp"
 #line 5 "shared_cell_v1.hot"
 template <int = 0>
 #line 5 "shared_cell_v1.hot"
@@ -287,7 +306,7 @@ template <int = 0>
     return __h;
 #line 5 "shared_cell_v1.hot"
 }
-#line 291 "shared_cell_v1.hot.cpp"
+#line 310 "shared_cell_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -301,7 +320,7 @@ static void Counter__count__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, SLOT_count);
 #line 12 "shared_cell_v1.hot"
 }
-#line 305 "shared_cell_v1.hot.cpp"
+#line 324 "shared_cell_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -315,7 +334,7 @@ static void Counter__share__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, SLOT_share);
 #line 22 "shared_cell_v1.hot"
 }
-#line 319 "shared_cell_v1.hot.cpp"
+#line 338 "shared_cell_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -329,7 +348,7 @@ static void Counter__bump__thunk(Actor* __a, int32_t p)
     return hot::call<void(Actor*, int32_t)>(__self, SLOT_bump, p);
 #line 32 "shared_cell_v1.hot"
 }
-#line 333 "shared_cell_v1.hot.cpp"
+#line 352 "shared_cell_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -343,7 +362,7 @@ static void Counter__arm__thunk(Actor* __a, World& w)
     return hot::call<void(Actor*, World&)>(__self, SLOT_arm, w);
 #line 40 "shared_cell_v1.hot"
 }
-#line 347 "shared_cell_v1.hot.cpp"
+#line 366 "shared_cell_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -382,12 +401,14 @@ HOT_NODEBUG static hot::Instance Counter_create()
 #line 5 "shared_cell_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 5 "shared_cell_v1.hot"
+    (void)hot::claim_owner();
+#line 5 "shared_cell_v1.hot"
     auto* p = new Counter_Shell(hot::Construct{}, std::string("Counter"));
 #line 5 "shared_cell_v1.hot"
     return {static_cast<Actor*>(p), p};
 #line 5 "shared_cell_v1.hot"
 }
-#line 391 "shared_cell_v1.hot.cpp"
+#line 412 "shared_cell_v1.hot.cpp"
 
 #line 5 "shared_cell_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -397,7 +418,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 5 "shared_cell_v1.hot"
 }
-#line 401 "shared_cell_v1.hot.cpp"
+#line 422 "shared_cell_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
@@ -412,7 +433,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->count();
 #line 12 "shared_cell_v1.hot"
 }
-#line 416 "shared_cell_v1.hot.cpp"
+#line 437 "shared_cell_v1.hot.cpp"
 #line 12 "shared_cell_v1.hot"
 void hot_state_Counter::count()
 #line 12 "shared_cell_v1.hot"
@@ -459,7 +480,7 @@ void hot_state_Counter::count()
     __st->counted = n;
 #line 19 "shared_cell_v1.hot"
 }
-#line 463 "shared_cell_v1.hot.cpp"
+#line 484 "shared_cell_v1.hot.cpp"
 
 #line 22 "shared_cell_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Counter__share(Counter_Shell* __self)
@@ -469,7 +490,7 @@ void hot_state_Counter::count()
     return state_of(__self)->share();
 #line 22 "shared_cell_v1.hot"
 }
-#line 473 "shared_cell_v1.hot.cpp"
+#line 494 "shared_cell_v1.hot.cpp"
 #line 22 "shared_cell_v1.hot"
 void hot_state_Counter::share()
 #line 22 "shared_cell_v1.hot"
@@ -516,7 +537,7 @@ void hot_state_Counter::share()
     __st->shared = read() * 100 + total;
 #line 29 "shared_cell_v1.hot"
 }
-#line 520 "shared_cell_v1.hot.cpp"
+#line 541 "shared_cell_v1.hot.cpp"
 
 #line 32 "shared_cell_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Counter__bump(Counter_Shell* __self, int32_t p)
@@ -526,7 +547,7 @@ void hot_state_Counter::share()
     return state_of(__self)->bump(std::forward<int32_t>(p));
 #line 32 "shared_cell_v1.hot"
 }
-#line 530 "shared_cell_v1.hot.cpp"
+#line 551 "shared_cell_v1.hot.cpp"
 #line 32 "shared_cell_v1.hot"
 void hot_state_Counter::bump(int32_t p)
 #line 32 "shared_cell_v1.hot"
@@ -569,7 +590,7 @@ void hot_state_Counter::bump(int32_t p)
     }
 #line 37 "shared_cell_v1.hot"
 }
-#line 573 "shared_cell_v1.hot.cpp"
+#line 594 "shared_cell_v1.hot.cpp"
 
 #line 40 "shared_cell_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Counter__arm(Counter_Shell* __self, World& w)
@@ -579,7 +600,7 @@ void hot_state_Counter::bump(int32_t p)
     return state_of(__self)->arm(std::forward<World&>(w));
 #line 40 "shared_cell_v1.hot"
 }
-#line 583 "shared_cell_v1.hot.cpp"
+#line 604 "shared_cell_v1.hot.cpp"
 #line 40 "shared_cell_v1.hot"
 void hot_state_Counter::arm(World& w)
 #line 40 "shared_cell_v1.hot"
@@ -626,7 +647,7 @@ void hot_state_Counter::arm(World& w)
         } }));
 #line 50 "shared_cell_v1.hot"
 }
-#line 630 "shared_cell_v1.hot.cpp"
+#line 651 "shared_cell_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

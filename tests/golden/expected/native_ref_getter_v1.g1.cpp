@@ -167,6 +167,8 @@ HOT_HIDDEN static Rig_Shell* Rig__build([[maybe_unused]] bool __note)
 #line 10 "native_ref_getter_v1.hot"
 {
 #line 10 "native_ref_getter_v1.hot"
+    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+#line 10 "native_ref_getter_v1.hot"
     auto __plan = Rig__plan();
 #line 10 "native_ref_getter_v1.hot"
     auto* __self = static_cast<Rig_Shell*>(hot::construct_shell(&Rig_record, typeid(Rig_SuperArgs).name(), &__plan.first, __note));
@@ -174,7 +176,7 @@ HOT_HIDDEN static Rig_Shell* Rig__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "native_ref_getter_v1.hot"
 }
-#line 178 "native_ref_getter_v1.hot.cpp"
+#line 180 "native_ref_getter_v1.hot.cpp"
 #line 10 "native_ref_getter_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Rig_Shell* Rig__new()
 #line 10 "native_ref_getter_v1.hot"
@@ -183,7 +185,24 @@ HOT_HIDDEN static Rig_Shell* Rig__build([[maybe_unused]] bool __note)
     return Rig__build(true);
 #line 10 "native_ref_getter_v1.hot"
 }
-#line 187 "native_ref_getter_v1.hot.cpp"
+#line 189 "native_ref_getter_v1.hot.cpp"
+#line 10 "native_ref_getter_v1.hot"
+template <class __H>
+#line 10 "native_ref_getter_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static __H Rig__new_as()
+#line 10 "native_ref_getter_v1.hot"
+{
+#line 10 "native_ref_getter_v1.hot"
+    auto __plan = Rig__plan();
+#line 10 "native_ref_getter_v1.hot"
+    auto* __self = static_cast<Rig_Shell*>(hot::construct_shell(&Rig_record, typeid(Rig_SuperArgs).name(), &__plan.first, true));
+#line 10 "native_ref_getter_v1.hot"
+    __H __h(__self);
+#line 10 "native_ref_getter_v1.hot"
+    return __h;
+#line 10 "native_ref_getter_v1.hot"
+}
+#line 206 "native_ref_getter_v1.hot.cpp"
 #line 10 "native_ref_getter_v1.hot"
 template <int = 0>
 #line 10 "native_ref_getter_v1.hot"
@@ -198,7 +217,7 @@ template <int = 0>
     return __h;
 #line 10 "native_ref_getter_v1.hot"
 }
-#line 202 "native_ref_getter_v1.hot.cpp"
+#line 221 "native_ref_getter_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -212,7 +231,7 @@ static void Rig__Step__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, SLOT_Step);
 #line 14 "native_ref_getter_v1.hot"
 }
-#line 216 "native_ref_getter_v1.hot.cpp"
+#line 235 "native_ref_getter_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -226,7 +245,7 @@ static void Rig__Local__thunk(hot::PlainObject* __a, const std::shared_ptr<Anima
     return hot::call<void(hot::PlainObject*, const std::shared_ptr<Animator>&)>(__self, SLOT_Local, a);
 #line 22 "native_ref_getter_v1.hot"
 }
-#line 230 "native_ref_getter_v1.hot.cpp"
+#line 249 "native_ref_getter_v1.hot.cpp"
 
 static void* Rig___native__thunk(hot::ShellCore* __s)
 {
@@ -260,12 +279,14 @@ HOT_NODEBUG static hot::Instance Rig_create()
 #line 10 "native_ref_getter_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
 #line 10 "native_ref_getter_v1.hot"
+    (void)hot::claim_owner();
+#line 10 "native_ref_getter_v1.hot"
     auto* p = new Rig_Shell(hot::Construct{});
 #line 10 "native_ref_getter_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
 #line 10 "native_ref_getter_v1.hot"
 }
-#line 269 "native_ref_getter_v1.hot.cpp"
+#line 290 "native_ref_getter_v1.hot.cpp"
 
 #line 10 "native_ref_getter_v1.hot"
 HOT_NODEBUG static hot::Instance Rig__make_0([[maybe_unused]] void** __a)
@@ -275,7 +296,7 @@ HOT_NODEBUG static hot::Instance Rig__make_0([[maybe_unused]] void** __a)
     return Rig_create();
 #line 10 "native_ref_getter_v1.hot"
 }
-#line 279 "native_ref_getter_v1.hot.cpp"
+#line 300 "native_ref_getter_v1.hot.cpp"
 
 static const hot::CtorEntry Rig__constructors[] = {
     {hot::ctor_key<>(), &Rig__make_0, hot::ctor_write_mask<>()},
@@ -290,7 +311,7 @@ static const hot::CtorEntry Rig__constructors[] = {
     return state_of(__self)->Step();
 #line 14 "native_ref_getter_v1.hot"
 }
-#line 294 "native_ref_getter_v1.hot.cpp"
+#line 315 "native_ref_getter_v1.hot.cpp"
 #line 14 "native_ref_getter_v1.hot"
 void hot_state_Rig::Step()
 #line 14 "native_ref_getter_v1.hot"
@@ -333,7 +354,7 @@ void hot_state_Rig::Step()
     hot::deref(k).frame = __st->frames;
 #line 20 "native_ref_getter_v1.hot"
 }
-#line 337 "native_ref_getter_v1.hot.cpp"
+#line 358 "native_ref_getter_v1.hot.cpp"
 
 #line 22 "native_ref_getter_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Rig__Local(Rig_Shell* __self, const std::shared_ptr<Animator>& a)
@@ -343,7 +364,7 @@ void hot_state_Rig::Step()
     return state_of(__self)->Local(std::forward<const std::shared_ptr<Animator>&>(a));
 #line 22 "native_ref_getter_v1.hot"
 }
-#line 347 "native_ref_getter_v1.hot.cpp"
+#line 368 "native_ref_getter_v1.hot.cpp"
 #line 22 "native_ref_getter_v1.hot"
 void hot_state_Rig::Local(const std::shared_ptr<Animator>& a)
 #line 22 "native_ref_getter_v1.hot"
@@ -382,7 +403,7 @@ void hot_state_Rig::Local(const std::shared_ptr<Animator>& a)
     hot::deref(s).frame = 3;
 #line 27 "native_ref_getter_v1.hot"
 }
-#line 386 "native_ref_getter_v1.hot.cpp"
+#line 407 "native_ref_getter_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -144,9 +144,11 @@ Note: the check sees direct mutation only. See doc/limits.md.
 | `new T(args)` on a struct or a native class | `T(args)` | `T` |
 | `new T(args)` on a script class | `hot::Value<T>(T__new(args))` | `T` |
 | `new $T(args)` on a script class, `std::shared_ptr` handle | `H(T__new_shared(args))` | `$T` |
-| `new $T(args)` on a script class, other handle | `H(T__new(args))` | `$T` |
+| `new $T(args)` on a script class, other handle | `T__new_as<H>(args)` | `$T` |
 | `new $T(args)` on a native class | `std::make_shared<T>(args)` | `$T` |
 | `new $S(args)` on a struct | `std::make_shared<S>(args)` | `$S` |
+
+`T__new_as<H>` makes the shell and the handle `H` first. Then it runs the constructor body. So a handle owns the object in the body: an intrusive count is 1 and a weak reference to the owner works. An exception in the body releases the handle, and the handle destroys the object one time. The `std::shared_ptr` form (`T__new_shared`) does the same. A class of another unit (an import) still builds the object in the owner unit, so its handle comes after the body. The factory of the host gets the same result with `ClassEntry::construct_owned` (see "Embedding interface").
 
 - A native class can use the factory of its stub rule. Example: the attribute `factory("std::make_shared<$T>")`.
 - The `[value]` attribute is removed.
