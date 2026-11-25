@@ -13,7 +13,7 @@ class Knight : Actor {
     int swings = 0;
     float rage = 1.0;
 
-    override void Tick(float dt) {
+        this.swings = this.swings + 1;
         this.weapon!.dmg = this.weapon!.dmg + 1;
         this.weapon.dmg = this.weapon.dmg + 1;
     }
