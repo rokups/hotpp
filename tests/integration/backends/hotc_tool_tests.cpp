@@ -1215,7 +1215,7 @@ TEST(HotcTool, CoalesceInVarKeepsTheOperandType)
         "        q?.F();\n"
         "        var m = s ?? a;\n"
         "        int r3 = m.F();\n"
-        "        Weapon w1 = null; Weapon w2 = new Weapon(5, \"axe\");\n"
+        "        $Weapon w1 = null; $Weapon w2 = new Weapon(5, \"axe\");\n"
         "        var w = w1 ?? w2;\n"
         "        int r4 = w.dmg;\n"
         "        Actor* x = this; Actor* y = null;\n"

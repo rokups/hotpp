@@ -955,7 +955,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    Weapon weapon = null;
+    $Weapon weapon = null;
     int[4] vals;
     float caught = 0.0;
     float caught2 = 0.0;
@@ -1323,7 +1323,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    Weapon weapon = null;
+    $Weapon weapon = null;
     float v = 0.0;
 
     void Inner() {

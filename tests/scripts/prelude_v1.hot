@@ -8,7 +8,7 @@ using "Object.h";
 
 class Smith : Actor {
     $Object root;
-    Item item;
+    $Item item;
     int ticks;
 
     override void Tick(float dt) {

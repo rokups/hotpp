@@ -37,6 +37,6 @@ class Caller : Actor, Wearer {
         if (b.power == 4) {
             return Mixed((Charm*)local);
         }
-        return Mixed(*local);
+        return Mixed(*local!);
     }
 }
