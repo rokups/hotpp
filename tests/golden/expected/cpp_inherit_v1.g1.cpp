@@ -266,13 +266,13 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note, int star
 #line 11 "cpp_inherit_v1.cpp"
 {
 #line 11 "cpp_inherit_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 11 "cpp_inherit_v1.cpp"
     auto __plan = Base__plan(start);
 #line 11 "cpp_inherit_v1.cpp"
     auto* __self = static_cast<Base_Shell*>(hot::construct_shell(&Base_record, typeid(Base_SuperArgs).name(), &__plan.first, __note));
 #line 11 "cpp_inherit_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 11 "cpp_inherit_v1.cpp"
     try {
 #line 11 "cpp_inherit_v1.cpp"
@@ -677,13 +677,13 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note, int start)
 #line 38 "cpp_inherit_v1.cpp"
 {
 #line 38 "cpp_inherit_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 38 "cpp_inherit_v1.cpp"
     auto __plan = Kid__plan(start);
 #line 38 "cpp_inherit_v1.cpp"
     auto* __self = static_cast<Kid_Shell*>(hot::construct_shell(&Kid_record, typeid(Kid_SuperArgs).name(), &__plan.first, __note));
 #line 38 "cpp_inherit_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 38 "cpp_inherit_v1.cpp"
     try {
 #line 38 "cpp_inherit_v1.cpp"

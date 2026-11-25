@@ -242,13 +242,13 @@ HOT_HIDDEN static red__Unit_Shell* red__Unit__build([[maybe_unused]] bool __note
 #line 13 "cpp_ns_v1.cpp"
 {
 #line 13 "cpp_ns_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 13 "cpp_ns_v1.cpp"
     auto __plan = red__Unit__plan();
 #line 13 "cpp_ns_v1.cpp"
     auto* __self = static_cast<red__Unit_Shell*>(hot::construct_shell(&red__Unit_record, typeid(red__Unit_SuperArgs).name(), &__plan.first, __note));
 #line 13 "cpp_ns_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 13 "cpp_ns_v1.cpp"
     try {
 #line 13 "cpp_ns_v1.cpp"
@@ -611,13 +611,13 @@ HOT_HIDDEN static blue__Unit_Shell* blue__Unit__build([[maybe_unused]] bool __no
 #line 26 "cpp_ns_v1.cpp"
 {
 #line 26 "cpp_ns_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 26 "cpp_ns_v1.cpp"
     auto __plan = blue__Unit__plan();
 #line 26 "cpp_ns_v1.cpp"
     auto* __self = static_cast<blue__Unit_Shell*>(hot::construct_shell(&blue__Unit_record, typeid(blue__Unit_SuperArgs).name(), &__plan.first, __note));
 #line 26 "cpp_ns_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 26 "cpp_ns_v1.cpp"
     try {
 #line 26 "cpp_ns_v1.cpp"
@@ -1170,13 +1170,13 @@ HOT_HIDDEN static game__Player_Shell* game__Player__build([[maybe_unused]] bool 
 #line 52 "cpp_ns_v1.cpp"
 {
 #line 52 "cpp_ns_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 52 "cpp_ns_v1.cpp"
     auto __plan = game__Player__plan();
 #line 52 "cpp_ns_v1.cpp"
     auto* __self = static_cast<game__Player_Shell*>(hot::construct_shell(&game__Player_record, typeid(game__Player_SuperArgs).name(), &__plan.first, __note));
 #line 52 "cpp_ns_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 52 "cpp_ns_v1.cpp"
     try {
 #line 52 "cpp_ns_v1.cpp"
@@ -1479,13 +1479,13 @@ HOT_HIDDEN static game__ai__Brain_Shell* game__ai__Brain__build([[maybe_unused]]
 #line 73 "cpp_ns_v1.cpp"
 {
 #line 73 "cpp_ns_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 73 "cpp_ns_v1.cpp"
     auto __plan = game__ai__Brain__plan();
 #line 73 "cpp_ns_v1.cpp"
     auto* __self = static_cast<game__ai__Brain_Shell*>(hot::construct_shell(&game__ai__Brain_record, typeid(game__ai__Brain_SuperArgs).name(), &__plan.first, __note));
 #line 73 "cpp_ns_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 73 "cpp_ns_v1.cpp"
     try {
 #line 73 "cpp_ns_v1.cpp"
@@ -2008,13 +2008,13 @@ HOT_HIDDEN static Watcher_Shell* Watcher__build([[maybe_unused]] bool __note)
 #line 103 "cpp_ns_v1.cpp"
 {
 #line 103 "cpp_ns_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 103 "cpp_ns_v1.cpp"
     auto __plan = Watcher__plan();
 #line 103 "cpp_ns_v1.cpp"
     auto* __self = static_cast<Watcher_Shell*>(hot::construct_shell(&Watcher_record, typeid(Watcher_SuperArgs).name(), &__plan.first, __note));
 #line 103 "cpp_ns_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 103 "cpp_ns_v1.cpp"
     try {
 #line 103 "cpp_ns_v1.cpp"

@@ -38,6 +38,7 @@ ScriptError::ScriptError(const char* what) : std::runtime_error(what) {}
 ScriptError::~ScriptError() = default;
 NullReference::~NullReference() = default;
 ArithmeticError::~ArithmeticError() = default;
+InvalidCast::~InvalidCast() = default;
 NativeError::~NativeError() = default;
 TaskCancelled::~TaskCancelled() = default;
 TaskReloadCancelled::~TaskReloadCancelled() = default;
@@ -125,6 +126,11 @@ void throw_null_reference(const char* what)
     throw NullReference(what);
 }
 
+void throw_invalid_cast(const char* from, const char* to)
+{
+    throw InvalidCast(std::string("cannot cast '") + from + "' to '" + to + "'");
+}
+
 void throw_index_out_of_range(std::size_t index, std::size_t size)
 {
     throw IndexOutOfRange(index, size);
@@ -185,6 +191,8 @@ void report_unhandled(const ShellCore* self, std::exception_ptr ep)
             type = "hot::NullReference";
         else if (dynamic_cast<const IndexOutOfRange*>(&e))
             type = "hot::IndexOutOfRange";
+        else if (dynamic_cast<const InvalidCast*>(&e))
+            type = "hot::InvalidCast";
         else if (dynamic_cast<const ArithmeticError*>(&e))
             type = "hot::ArithmeticError";
         else if (dynamic_cast<const NativeError*>(&e))

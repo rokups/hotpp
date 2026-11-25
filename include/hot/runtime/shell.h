@@ -636,6 +636,31 @@ HOT_HIDDEN Shell* as_script(T& v, const char* cls)
     return as_script<Shell>(&v, cls);
 }
 
+// "($C)h" of a script class C: as as_script, but an object of another class throws hot::InvalidCast.
+// A null source gives null. The test is always on.
+template <class Shell, class H> HOT_HIDDEN auto cast_script(const H& h, const char* cls)
+{
+    auto r = as_script<Shell>(h, cls);
+    if (!r)
+    {
+        if constexpr (std::is_pointer_v<H> || detail::has_get_v<H>)
+        {
+            auto* raw = [&] { if constexpr (std::is_pointer_v<H>) return h; else return detail::get_raw(h); }();
+            if (raw)
+            {
+                const ShellCore* s = shell_core_of(raw);
+                detail::throw_invalid_cast(s && s->cls ? s->cls->name : typeid(*raw).name(), cls);
+            }
+        }
+        else if constexpr (std::is_polymorphic_v<H>)
+        { // a reference to an object. A weak handle never reaches here: the lowering locks it first.
+            const ShellCore* s = shell_core_of(&h);
+            detail::throw_invalid_cast(s && s->cls ? s->cls->name : typeid(h).name(), cls);
+        }
+    }
+    return r;
+}
+
 // A ".cpp" "dynamic_cast<C&>(v)" of a script class C. The class records give the answer. An
 // object of another class throws std::bad_cast, as the C++ cast does.
 template <class Shell, class T> HOT_HIDDEN Shell& cast_ref(T& v, const char* cls)

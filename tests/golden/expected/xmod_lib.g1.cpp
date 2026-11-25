@@ -314,13 +314,13 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note)
 #line 22 "xmod_lib.hot"
 {
 #line 22 "xmod_lib.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 22 "xmod_lib.hot"
     auto __plan = Box__plan();
 #line 22 "xmod_lib.hot"
     auto* __self = static_cast<Box_Shell*>(hot::construct_shell(&Box_record, typeid(Box_SuperArgs).name(), &__plan.first, __note));
 #line 22 "xmod_lib.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<hot::PlainObject*>(__self));
 #line 22 "xmod_lib.hot"
     try {
 #line 22 "xmod_lib.hot"
@@ -391,13 +391,13 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note, int32_t s)
 #line 23 "xmod_lib.hot"
 {
 #line 23 "xmod_lib.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 23 "xmod_lib.hot"
     auto __plan = Box__plan(s);
 #line 23 "xmod_lib.hot"
     auto* __self = static_cast<Box_Shell*>(hot::construct_shell(&Box_record, typeid(Box_SuperArgs_1).name(), &__plan.first, __note));
 #line 23 "xmod_lib.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<hot::PlainObject*>(__self));
 #line 23 "xmod_lib.hot"
     try {
 #line 23 "xmod_lib.hot"

@@ -75,11 +75,11 @@ class Pick {
 
 ## Casts and the postfix `!`
 
-A cast changes the type. It never tests for null and never throws. This holds for `($C)h`, `(T*)p`, an up-cast and a cast to the same type. A cast to the same type has no effect, and the lint warns about it.
+A cast changes the type. It never tests for null. A cast to a handle type of a script class throws `InvalidCast` for a wrong class (see below). The casts `(T*)p`, an up-cast and a cast to the same type never throw. A cast to the same type has no effect, and the lint warns about it.
 
 - `(T*)p` writes `hot::cast_ptr<T*>(p)`.
 - `($C)h` for an up-cast keeps the handle conversion.
-- A down-cast `($Derived)h` to a script class keeps `hot::as_script`. The result is null when the class is wrong or when `h` is null.
+- A down-cast `($Derived)h` to a script class writes `hot::cast_script`. A wrong class throws `hot::InvalidCast` (a `ScriptError`). The message is `cannot cast 'From' to 'To'` and names the two classes. A null `h` gives null. The throw is always on. Write `h as $Derived` to test the class: it gives null for a wrong class.
 - `(const T*)p` keeps the null state of `p`.
 - `(T)x` for `x` of type `T?` is not a cast.
 

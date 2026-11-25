@@ -350,13 +350,13 @@ HOT_HIDDEN static Vec_Shell* Vec__build([[maybe_unused]] bool __note)
 #line 11 "cpp_operators_v2.cpp"
 {
 #line 11 "cpp_operators_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 11 "cpp_operators_v2.cpp"
     auto __plan = Vec__plan();
 #line 11 "cpp_operators_v2.cpp"
     auto* __self = static_cast<Vec_Shell*>(hot::construct_shell(&Vec_record, typeid(Vec_SuperArgs).name(), &__plan.first, __note));
 #line 11 "cpp_operators_v2.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 11 "cpp_operators_v2.cpp"
     try {
 #line 11 "cpp_operators_v2.cpp"
@@ -778,13 +778,13 @@ HOT_HIDDEN static Driver_Shell* Driver__build([[maybe_unused]] bool __note)
 #line 37 "cpp_operators_v2.cpp"
 {
 #line 37 "cpp_operators_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 37 "cpp_operators_v2.cpp"
     auto __plan = Driver__plan();
 #line 37 "cpp_operators_v2.cpp"
     auto* __self = static_cast<Driver_Shell*>(hot::construct_shell(&Driver_record, typeid(Driver_SuperArgs).name(), &__plan.first, __note));
 #line 37 "cpp_operators_v2.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 37 "cpp_operators_v2.cpp"
     try {
 #line 37 "cpp_operators_v2.cpp"

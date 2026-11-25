@@ -218,7 +218,10 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params);
 
 // The number text in C++: "1.5" becomes "1.5f", "3L" becomes "int64_t{3}".
 // "1f" becomes "1.0f" and "1d" becomes "1.0". An invalid suffix sets "error" (when given).
-std::string rewrite_number(const std::string& n, std::string* error = nullptr);
+// "target" is the C++ numeric type of the context (empty: none). "direct" is true when the literal
+// is the whole value that goes to the type: only then a literal that does not fit is an error.
+std::string rewrite_number(const std::string& n, std::string* error = nullptr, const std::string& target = {},
+    bool negative = false, bool direct = false);
 
 // Lowers the statements of a block. Each error goes to the diagnostics and the pass continues.
 void lower_block(ast::BlockStmt& b, RCtx& cx, Diagnostics& diag);

@@ -427,7 +427,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 #line 32 "operators_struct.hot"
 {
 #line 32 "operators_struct.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 32 "operators_struct.hot"
     auto __plan = Holder__plan();
 #line 32 "operators_struct.hot"

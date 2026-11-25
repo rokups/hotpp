@@ -103,7 +103,7 @@ TEST(SharedPointerRules, CastOfAnIntrusiveHandleHasNoNullTest)
         "        (($Foo)h!).Fn();\n        $Rc u = ($Rc)h;\n        $Foo d = ($Foo)r;\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::nonnull(h, ")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::as_script<Foo_Shell>(r, \"Foo\")")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::cast_script<Foo_Shell>(r, \"Foo\")")) << r.cpp;
 }
 
 TEST(SharedPointerRules, ResetWithAHandleOrWithoutAnArgumentWorks)

@@ -285,13 +285,13 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
 #line 28 "cpp_player_v1.cpp"
 {
 #line 28 "cpp_player_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 28 "cpp_player_v1.cpp"
     auto __plan = Player__plan();
 #line 28 "cpp_player_v1.cpp"
     auto* __self = static_cast<Player_Shell*>(hot::construct_shell(&Player_record, typeid(Player_SuperArgs).name(), &__plan.first, __note));
 #line 28 "cpp_player_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 28 "cpp_player_v1.cpp"
     try {
 #line 28 "cpp_player_v1.cpp"

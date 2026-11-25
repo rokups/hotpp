@@ -217,7 +217,7 @@ HOT_HIDDEN static Beeper_Shell* Beeper__build([[maybe_unused]] bool __note)
 #line 4 "timer_v2.hot"
 {
 #line 4 "timer_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 4 "timer_v2.hot"
     auto __plan = Beeper__plan();
 #line 4 "timer_v2.hot"

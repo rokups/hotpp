@@ -349,8 +349,8 @@ TEST(ScriptKindsTranslation, CastToAScriptHandle)
         "        $Squad s = ($Squad)u;\n        if (s == null) return 0;\n        return s.a;\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("std::shared_ptr<Squad> s = "), std::string::npos) << r.cpp;
-    // A downcast is checked with the class record: a failed cast gives a null handle.
-    EXPECT_NE(r.cpp.find("hot::as_script<Squad_Shell>(u, \"Squad\")"), std::string::npos) << r.cpp;
+    // A downcast is checked with the class record: a wrong class throws InvalidCast.
+    EXPECT_NE(r.cpp.find("hot::cast_script<Squad_Shell>(u, \"Squad\")"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("static_pointer_cast<Squad>"), std::string::npos) << r.cpp;
 }
 
@@ -376,8 +376,8 @@ TEST(ScriptKindsTranslation, UpcastToAScriptBaseHasNoNullTest)
         "        $Base u = ($Base)m;\n        $Mid d = ($Mid)u;\n        return 0;\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("std::static_pointer_cast<Base>(m)"), std::string::npos) << r.cpp;
-    // A downcast keeps hot::as_script: a failed cast gives null.
-    EXPECT_NE(r.cpp.find("hot::as_script<Mid_Shell>(u, \"Mid\")"), std::string::npos) << r.cpp;
+    // A downcast uses hot::cast_script: a wrong class throws InvalidCast.
+    EXPECT_NE(r.cpp.find("hot::cast_script<Mid_Shell>(u, \"Mid\")"), std::string::npos) << r.cpp;
 }
 
 // A loop over a map gives pairs: the variable has no script type. The index of a map gives the mapped type.
@@ -511,4 +511,15 @@ TEST(ScriptKindsTranslation, RawPointerOptionNeedsAHandle)
     const hotc::TranslateResult r = translate_script("[native, value, raw_pointer(\"Get\")] class Rc;\nclass Boss { }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("'raw_pointer' needs a handle"), std::string::npos) << r.diagnostics;
+}
+
+// HOT-129: a cast that is not an up-cast throws for a wrong class. "as" keeps the null result.
+TEST(ScriptKindsTranslation, CastThrowsAndAsGivesNull)
+{
+    const hotc::TranslateResult r = translate_script(
+        "class Squad : Unit { int a = 0; }\nclass Boss : Unit {\n    void Run($Unit u) {\n"
+        "        $Squad s = ($Squad)u;\n        $Squad t = u as $Squad;\n    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("hot::cast_script<Squad_Shell>(u, \"Squad\")"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::as_script<Squad_Shell>(u, \"Squad\")"), std::string::npos) << r.cpp;
 }

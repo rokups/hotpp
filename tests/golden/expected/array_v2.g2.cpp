@@ -240,7 +240,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
 #line 5 "array_v2.hot"
 {
 #line 5 "array_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 5 "array_v2.hot"
     auto __plan = Grid__plan();
 #line 5 "array_v2.hot"

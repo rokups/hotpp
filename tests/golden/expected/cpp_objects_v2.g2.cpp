@@ -296,13 +296,13 @@ HOT_HIDDEN static Minion_Shell* Minion__build([[maybe_unused]] bool __note, int 
 #line 9 "cpp_objects_v2.cpp"
 {
 #line 9 "cpp_objects_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 9 "cpp_objects_v2.cpp"
     auto __plan = Minion__plan(p);
 #line 9 "cpp_objects_v2.cpp"
     auto* __self = static_cast<Minion_Shell*>(hot::construct_shell(&Minion_record, typeid(Minion_SuperArgs).name(), &__plan.first, __note));
 #line 9 "cpp_objects_v2.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 9 "cpp_objects_v2.cpp"
     try {
 #line 9 "cpp_objects_v2.cpp"
@@ -842,13 +842,13 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 41 "cpp_objects_v2.cpp"
 {
 #line 41 "cpp_objects_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 41 "cpp_objects_v2.cpp"
     auto __plan = Spawner__plan();
 #line 41 "cpp_objects_v2.cpp"
     auto* __self = static_cast<Spawner_Shell*>(hot::construct_shell(&Spawner_record, typeid(Spawner_SuperArgs).name(), &__plan.first, __note));
 #line 41 "cpp_objects_v2.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 41 "cpp_objects_v2.cpp"
     try {
 #line 41 "cpp_objects_v2.cpp"
