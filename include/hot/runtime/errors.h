@@ -56,6 +56,15 @@ public:
     ~InvalidCast() override;
 };
 
+// "m.at(k)" on a map has no element for the key. The message has the key. An index of a vector or
+// an array throws IndexOutOfRange instead.
+class HOT_EXPORT KeyNotFound : public ScriptError
+{
+public:
+    using ScriptError::ScriptError;
+    ~KeyNotFound() override;
+};
+
 // An integer divide or modulo had a zero divisor (arith.h).
 class HOT_EXPORT ArithmeticError : public ScriptError
 {

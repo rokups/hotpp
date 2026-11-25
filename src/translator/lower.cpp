@@ -302,7 +302,7 @@ void normalize_runtime_catch_type(std::string& type)
         }
     }
     if (t == "NullReference" || t == "IndexOutOfRange" || t == "ScriptError" || t == "TaskCancelled"
-        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "NativeError" || t == "ContainerChanged")
+        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "KeyNotFound" || t == "NativeError" || t == "ContainerChanged")
         type = "const hot::" + t + "&";
     else if (!type.empty() && type.find_first_of("&*") == std::string::npos)
         type = "const " + type + "&";

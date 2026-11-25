@@ -828,6 +828,39 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
     EXPECT_TRUE(types.empty());
 }
 
+// HOT-131: a missing key throws KeyNotFound for an integer key and a string key. A vector index stays IndexOutOfRange.
+TEST_P(BackendTests, MissingMapKeyThrowsKeyNotFoundForEachKeyType)
+{
+    const hot::ScriptSource src = {"key_not_found.hot", R"(
+using "Actor.h";
+using <map>;
+using <string>;
+using <vector>;
+
+class Boss : Actor {
+    std.map<int, int> mi = [];
+    std.map<std.string, int> ms = [];
+    std.vector<int> v = [];
+    float k_int = 0.0;
+    float k_str = 0.0;
+    float idx = 0.0;
+    override void Tick(float dt) {
+        try { var a = this.mi.at(5); } catch (KeyNotFound e) { this.k_int = 1.0; }
+        try { var b = this.ms.at("x"); } catch (KeyNotFound e) { this.k_str = 1.0; }
+        try { var c = this.v.at(2); } catch (IndexOutOfRange e) { this.idx = 1.0; }
+    }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("k_int"), 1.0f);
+    EXPECT_EQ(*s.field("k_str"), 1.0f);
+    EXPECT_EQ(*s.field("idx"), 1.0f);
+}
+
 TEST_P(BackendTests, NativeExceptionOutsideTryIsReportedWithItsType)
 {
     const hot::ScriptSource src = {"native_report.hot", R"(
@@ -859,8 +892,8 @@ class Boss : Actor, IDamageable {
     ASSERT_NE(dmg, nullptr);
     EXPECT_EQ(dmg->Absorb(1), 0);
     ASSERT_EQ(types.size(), 1u);
-    EXPECT_EQ(types[0], "hot::ScriptError"); // the helper maps out_of_range
-    EXPECT_NE(messages[0].find("key not found"), std::string::npos) << messages[0];
+    EXPECT_EQ(types[0], "hot::KeyNotFound"); // the helper maps out_of_range of a map
+    EXPECT_NE(messages[0].find("key not found: \"none\""), std::string::npos) << messages[0];
 }
 
 // A null handle passed to a native "const T&" parameter throws NullReference. A null handle passed

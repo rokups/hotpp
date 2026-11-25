@@ -13,8 +13,9 @@
 // null pointer or a null handle throws hot::NullReference, as hot::deref does.
 //
 // The translator writes hot::at(c, k) for the call "c.at(k)". std::out_of_range from the member
-// becomes hot::IndexOutOfRange for an integer key. For a key of another type (std::map) it
-// becomes hot::ScriptError("key not found: <what>").
+// becomes hot::KeyNotFound for a map (a type with mapped_type), for each key type. For a type
+// with size() and an integer index it becomes hot::IndexOutOfRange. The message of a missing key
+// has the key.
 #pragma once
 #include "hot/runtime/compat.h"
 #include "hot/runtime/deref.h"
@@ -40,6 +41,20 @@ template <class C> constexpr bool has_empty_v<C, std::void_t<decltype(std::declv
 
 template <class C, class = void> constexpr bool has_size_v = false;
 template <class C> constexpr bool has_size_v<C, std::void_t<decltype(std::declval<const C&>().size())>> = true;
+
+template <class C, class = void> constexpr bool is_map_v = false;
+template <class C> constexpr bool is_map_v<C, std::void_t<typename C::mapped_type>> = true;
+
+// The text of a key for the message: a number, a quoted string, or "?" for another type.
+template <class K> std::string key_text(const K& k)
+{
+    if constexpr (std::is_arithmetic<K>::value)
+        return std::to_string(k);
+    else if constexpr (std::is_convertible<const K&, std::string_view>::value)
+        return "\"" + std::string(std::string_view(k)) + "\"";
+    else
+        return "?";
+}
 
 // Throws when the container is empty.
 template <class C> HOT_HIDDEN void require_nonempty(const C& c)
@@ -107,7 +122,10 @@ template <class C, class K> HOT_HIDDEN decltype(auto) at(C&& c, K&& k)
     }
     catch (const std::out_of_range& e)
     {
-        if constexpr (std::is_integral<detail::remove_cvref_t<K>>::value
+        // The container kind decides, not the key type: a map has a mapped_type.
+        if constexpr (detail::is_map_v<detail::remove_cvref_t<decltype(o)>>)
+            throw KeyNotFound("key not found: " + detail::key_text(k));
+        else if constexpr (std::is_integral<detail::remove_cvref_t<K>>::value
             && detail::has_size_v<detail::remove_cvref_t<decltype(o)>>)
             detail::throw_index_out_of_range(static_cast<std::size_t>(k), static_cast<std::size_t>(o.size()));
         else

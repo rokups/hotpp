@@ -11,6 +11,7 @@
 #include <deque>
 #include <list>
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <new>
 #include <optional>
@@ -142,7 +143,7 @@ TEST(ContainerOps, TypeWithoutEmptyKeepsTheMember)
     EXPECT_EQ(hot::back(n), 4);
 }
 
-TEST(ContainerOps, AtMapsStdOutOfRange)
+TEST(ContainerOps, AtOnAMapThrowsKeyNotFoundForEachKeyType)
 {
     std::map<std::string, int> m{{"a", 1}};
     EXPECT_EQ(hot::at(m, std::string("a")), 1);
@@ -151,10 +152,28 @@ TEST(ContainerOps, AtMapsStdOutOfRange)
         hot::at(m, std::string("zz"));
         FAIL();
     }
-    catch (const hot::ScriptError& e)
+    catch (const hot::KeyNotFound& e)
     {
-        EXPECT_NE(std::string(e.what()).find("key not found"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("key not found: \"zz\""), std::string::npos) << e.what();
     }
+    std::map<int, int> mi{{1, 1}};
+    EXPECT_EQ(hot::at(mi, 1), 1);
+    try
+    {
+        hot::at(mi, 7);
+        FAIL();
+    }
+    catch (const hot::KeyNotFound& e) // not IndexOutOfRange, although the key is an integer
+    {
+        EXPECT_NE(std::string(e.what()).find("key not found: 7"), std::string::npos) << e.what();
+    }
+    std::unordered_map<std::string, int> um;
+    EXPECT_THROW(hot::at(um, std::string("x")), hot::KeyNotFound);
+    EXPECT_THROW(hot::at(m, std::string("zz")), hot::ScriptError); // KeyNotFound derives from ScriptError
+}
+
+TEST(ContainerOps, AtOnAVectorKeepsIndexOutOfRange)
+{
     std::vector<int> v{1, 2};
     EXPECT_EQ(hot::at(v, 1), 2);
     EXPECT_THROW(hot::at(v, 2), hot::IndexOutOfRange);

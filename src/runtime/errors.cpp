@@ -39,6 +39,7 @@ ScriptError::~ScriptError() = default;
 NullReference::~NullReference() = default;
 ArithmeticError::~ArithmeticError() = default;
 InvalidCast::~InvalidCast() = default;
+KeyNotFound::~KeyNotFound() = default;
 NativeError::~NativeError() = default;
 TaskCancelled::~TaskCancelled() = default;
 TaskReloadCancelled::~TaskReloadCancelled() = default;
@@ -193,6 +194,8 @@ void report_unhandled(const ShellCore* self, std::exception_ptr ep)
             type = "hot::IndexOutOfRange";
         else if (dynamic_cast<const InvalidCast*>(&e))
             type = "hot::InvalidCast";
+        else if (dynamic_cast<const KeyNotFound*>(&e))
+            type = "hot::KeyNotFound";
         else if (dynamic_cast<const ArithmeticError*>(&e))
             type = "hot::ArithmeticError";
         else if (dynamic_cast<const NativeError*>(&e))
