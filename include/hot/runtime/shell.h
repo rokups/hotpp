@@ -361,7 +361,7 @@ struct OwnerHook
 HOT_NODEBUG HOT_EXPORT OwnerHook*& owner_hook_slot() noexcept;
 // Reads and clears the hook. "build" calls it first, before it evaluates the "base(...)" arguments,
 // because those arguments can build another object that would take the hook.
-HOT_HIDDEN inline OwnerHook* claim_owner() noexcept
+HOT_HIDDEN OwnerHook* claim_owner() noexcept
 {
     OwnerHook*& slot = owner_hook_slot();
     OwnerHook* h = slot;
@@ -370,7 +370,7 @@ HOT_HIDDEN inline OwnerHook* claim_owner() noexcept
 }
 // Gives "native" to the claimed hook "h". True when "h" took it. Then the host handle destroys
 // the object on an exception.
-HOT_HIDDEN inline bool give_owner(OwnerHook* h, void* native)
+HOT_HIDDEN bool give_owner(OwnerHook* h, void* native)
 {
     if (!h)
         return false;
