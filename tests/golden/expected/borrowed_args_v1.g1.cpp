@@ -1162,7 +1162,7 @@ float hot_state_Caller::Run(Vec3& v, Vec3* p, bool const c)
 #line 51 "borrowed_args_v1.hot"
     HOT_TRACE_LINE();
 #line 51 "borrowed_args_v1.hot"
-    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self, pb), []([[maybe_unused]] auto& __c, Vec3& w) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& pb = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); { if (pb) Probe__Look(hot::shell_of<Probe_Shell>(pb, "Probe"), w); } } });
+    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), pb), []([[maybe_unused]] auto& __c, Vec3& w) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& pb = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); { if (pb) Probe__Look(hot::shell_of<Probe_Shell>(pb, "Probe"), w); } } });
 #line 52 "borrowed_args_v1.hot"
     HOT_TRACE_LINE();
 #line 52 "borrowed_args_v1.hot"

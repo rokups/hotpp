@@ -101,6 +101,8 @@ A `[weak]` parameter does not match a native virtual method with a strong handle
 
 ### Custom handles
 
+A lambda in a method holds a weak reference to its owner (HOT-116). For a custom weak handle `W` the runtime makes the weak handle with `W(T*)`. The host contract: `W(T*)` does not change the strong count, and the lock gives a null handle while no handle owns the object (for example the `WeakPtr(U*)` and `TryAddRefStrong` of rbfx). A `W` with no such constructor keeps the raw pointer in the lambda, with no lock. A lambda made while no handle owns the object also keeps the raw pointer. A lambda made in the constructor of an object that a host made without `ClassEntry::construct_owned` has no owner yet, so it stays raw.
+
 A host can use its own smart pointer, for example an intrusive pointer of an engine. The stub gives the handle template and the weak template:
 
 ```

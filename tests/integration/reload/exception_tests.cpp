@@ -1050,6 +1050,7 @@ TEST_P(BackendTests, SafeChainArgumentsDoNotRunForANullReceiver)
         a.next = a;
         var r1 = a?.next.Bump(this.v = 2.0);
         if (r1 != null) { this.caught = 1.0; }
+        a.next = null; // the cycle keeps the object alive after the loader unloads the code
 )" + kChecksTail + R"(
 class Cnt {
     $Cnt next;
