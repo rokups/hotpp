@@ -164,7 +164,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
 #line 4 "nonnull_basic.hot"
 {
 #line 4 "nonnull_basic.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 4 "nonnull_basic.hot"
     auto __plan = Node__plan();
 #line 4 "nonnull_basic.hot"
@@ -506,7 +506,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 #line 10 "nonnull_basic.hot"
 {
 #line 10 "nonnull_basic.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 10 "nonnull_basic.hot"
     auto __plan = Holder__plan();
 #line 10 "nonnull_basic.hot"

@@ -175,13 +175,13 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note, in
 #line 17 "aot_demo.hot"
 {
 #line 17 "aot_demo.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 17 "aot_demo.hot"
     auto __plan = Fighter__plan(start);
 #line 17 "aot_demo.hot"
     auto* __self = std::apply([](auto&... x) { return new Fighter_Shell(hot::Construct{}, x...); }, __plan.first);
 #line 17 "aot_demo.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 17 "aot_demo.hot"
     try {
 #line 17 "aot_demo.hot"
@@ -517,13 +517,13 @@ HOT_HIDDEN static Veteran_Shell* Veteran__build([[maybe_unused]] bool __note, in
 #line 47 "aot_demo.hot"
 {
 #line 47 "aot_demo.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 47 "aot_demo.hot"
     auto __plan = Veteran__plan(start, r);
 #line 47 "aot_demo.hot"
     auto* __self = std::apply([](auto&... x) { return new Veteran_Shell(hot::Construct{}, x...); }, __plan.first);
 #line 47 "aot_demo.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 47 "aot_demo.hot"
     try {
 #line 47 "aot_demo.hot"
@@ -786,7 +786,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 66 "aot_demo.hot"
 {
 #line 66 "aot_demo.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 66 "aot_demo.hot"
     auto __plan = Spawner__plan();
 #line 66 "aot_demo.hot"

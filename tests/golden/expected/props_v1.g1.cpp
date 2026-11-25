@@ -232,7 +232,7 @@ HOT_HIDDEN static Gauge_Shell* Gauge__build([[maybe_unused]] bool __note)
 #line 6 "props_v1.hot"
 {
 #line 6 "props_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 6 "props_v1.hot"
     auto __plan = Gauge__plan();
 #line 6 "props_v1.hot"

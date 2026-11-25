@@ -171,7 +171,7 @@ HOT_HIDDEN static Worker_Shell* Worker__build([[maybe_unused]] bool __note)
 #line 5 "async_basic.hot"
 {
 #line 5 "async_basic.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 5 "async_basic.hot"
     auto __plan = Worker__plan();
 #line 5 "async_basic.hot"

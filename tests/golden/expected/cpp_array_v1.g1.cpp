@@ -313,13 +313,13 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
 #line 14 "cpp_array_v1.cpp"
 {
 #line 14 "cpp_array_v1.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 14 "cpp_array_v1.cpp"
     auto __plan = Buf__plan();
 #line 14 "cpp_array_v1.cpp"
     auto* __self = static_cast<Buf_Shell*>(hot::construct_shell(&Buf_record, typeid(Buf_SuperArgs).name(), &__plan.first, __note));
 #line 14 "cpp_array_v1.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 14 "cpp_array_v1.cpp"
     try {
 #line 14 "cpp_array_v1.cpp"
