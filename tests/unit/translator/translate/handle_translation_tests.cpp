@@ -344,3 +344,29 @@ TEST(HandleTranslation, RefPointerLocalOfAnInnerScopeDoesNotHideTheField)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, ".Get())")) << r.cpp;
 }
+
+TEST(HandleTranslation, BareHandleTypeIsAValueLikeTheMarkedOne)
+{
+    const std::string body = "    %s w = new Weapon();\n    void Hit() { %s a = new Weapon(); }\n";
+    auto text = [&](const char* t)
+    {
+        std::string s = body;
+        for (size_t p; (p = s.find("%s")) != std::string::npos;)
+            s.replace(p, 2, t);
+        return weapon_translate(s);
+    };
+    const hotc::TranslateResult bare = text("Weapon");
+    const hotc::TranslateResult marked = text("$Weapon");
+    ASSERT_TRUE(bare.ok) << bare.diagnostics;
+    ASSERT_TRUE(marked.ok) << marked.diagnostics;
+    EXPECT_EQ(bare.cpp, marked.cpp);
+}
+
+TEST(HandleTranslation, BareHandleValueIsNeverNull)
+{
+    const hotc::TranslateResult r = weapon_translate("    Weapon w = null;\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "a value cannot be null")) << r.diagnostics;
+    const hotc::TranslateResult w = weapon_translate("    [weak] Weapon w;\n");
+    EXPECT_TRUE(has(w.diagnostics, "write [weak] $Weapon")) << w.diagnostics;
+}

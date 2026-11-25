@@ -660,12 +660,17 @@ std::string weak_storage_or_fail(
     return w;
 }
 
+std::string cpp_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos,
+    const std::string& type, hotc::TypeModel::StorageUse use);
+
 // The C++ storage of a "C" (a bare script class) field, parameter or return: hot::Value<E>. A type that
 // is not a script class with a shared handle is an error.
 std::string value_storage_or_fail(
     const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos, const std::string& type)
 {
     std::string v = types.value_storage(type);
+    if (v.empty() && types.is_handle_value(type)) // the same storage as "$T"
+        return cpp_type_or_fail(types, map, pos, "$" + type, hotc::TypeModel::StorageUse::Field);
     if (v.empty())
         fail_at(map, pos, "a value of a script class needs a std::shared_ptr handle: '" + hotc::script_type_text(type) + "'");
     return v;

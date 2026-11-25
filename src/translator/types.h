@@ -259,6 +259,11 @@ public:
     // and a std::shared_ptr handle. Any other type gives an empty string.
     std::string value_storage(const std::string& type) const;
 
+    // True for a bare handle class "T" that is no box: a native handle class, a script class with a native
+    // base, and a script class with a handle that is not a std::shared_ptr. "T a;" builds the object.
+    // shortcut: a copy the translator does not see shares the object, upgrade to a move-only box if a defect shows
+    bool is_handle_value(const std::string& type) const;
+
     // The handle templates of the stubs that have the plain form "Name<$T>" and are not
     // "std::shared_ptr". The result is the qualified "Name" (the std placeholder expanded is not
     // done). The module header specializes hot::is_handle for each one.
@@ -391,8 +396,6 @@ std::string weak_handle_error(const std::string& script_type);
 std::string interface_attribute_error(const std::string& attribute, const std::string& script_type);
 
 // The error texts of the values of a script class (the box "hot::Value<C>") and of "null".
-inline constexpr const char* kNativeBaseValueError =
-    "a script class with a native base cannot be a value; write new $C(...)";
 // The error of a shared pointer that comes from a raw pointer ("$T" rules of the type design).
 inline constexpr const char* kRawToSharedError =
     "cannot create a shared pointer from a raw pointer; use new $T(...)";

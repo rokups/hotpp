@@ -221,3 +221,15 @@ TEST(CppStorage, UseSelectsTheForm)
     EXPECT_EQ(s.map("Vec3", TypeModel::StorageUse::Param), "hot::In<Vec3>");
     EXPECT_EQ(s.map("Vec3", TypeModel::StorageUse::LambdaParam), "Vec3");
 }
+
+TEST(CppStorage, HandleValueIsABareHandleThatIsNoBox)
+{
+    StorageFixture s;
+    EXPECT_TRUE(s.f.model.is_handle_value("Weapon"));
+    EXPECT_TRUE(s.f.model.is_handle_value("const Weapon"));
+    EXPECT_FALSE(s.f.model.is_handle_value("$Weapon"));
+    EXPECT_FALSE(s.f.model.is_handle_value("Squad")); // a box
+    EXPECT_FALSE(s.f.model.is_handle_value("Pt"));    // a struct
+    EXPECT_FALSE(s.f.model.is_handle_value("Vec3"));
+    EXPECT_FALSE(s.f.model.is_handle_value("int32_t"));
+}
