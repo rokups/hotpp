@@ -135,6 +135,6 @@ using "Weapon.h";
 [native, default_handle("std::shared_ptr<$T>")] class *;
 
 class Smith {
-    Weapon w = null;       // Weapon has no stub: it gets the fallback handle
+    $Weapon w = null;      // Weapon has no stub: it gets the fallback handle
 }
 ```

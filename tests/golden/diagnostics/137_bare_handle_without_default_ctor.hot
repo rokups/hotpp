@@ -1,6 +1,6 @@
 using "NoDefault.h";
 
-[native, handle("std::shared_ptr<$T>")] class NoDefault;
+[native, handle("$T*"), intrusive("AddRef", "Release")] class NoDefault;
 
 class Holder {
     void Make() {

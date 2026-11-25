@@ -22,7 +22,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Knight : Actor {
-    Weapon weapon = null;
+    $Weapon weapon = null;
 
     override void Tick(float dt) {
         if (weapon == null) weapon = new Weapon(7, "sword");
@@ -65,8 +65,8 @@ These are the rules:
 - The storage is `std::weak_ptr<T>`. Each read locks it and gives the strong handle. When the object is gone, the read gives `null`.
 - A stub with another handle template can name its weak template with `weak_handle` (see "Custom handles" below).
 - Assign a strong handle to set it. `x = null` clears it. A `null` argument or the default `= null` gives an empty weak handle.
-- `Weapon w = x;` copies a strong handle out. A lambda that uses `x` captures the weak handle, and each read in the body locks it.
-- A reference into the object is an error, for example `ref r = x.hp` or `foreach (var i in x.items)`. The lock ends with the statement, so the reference dangles. Copy the handle to a local first: `Node h = x;`.
+- `$Weapon w = x;` copies a strong handle out. A lambda that uses `x` captures the weak handle, and each read in the body locks it.
+- A reference into the object is an error, for example `ref r = x.hp` or `foreach (var i in x.items)`. The lock ends with the statement, so the reference dangles. Copy the handle to a local first: `$Node h = x;`.
 - A weak handle takes a strong handle, `this`, another weak handle, `null` or the result of a call. It cannot take a `new` object: see "A new object in a weak handle" below.
 - A reload that changes a field from strong to weak, or from weak to strong, resets the field to `null`.
 
@@ -143,7 +143,7 @@ A bare script class name `C` is a value. It holds its own object, and a copy is 
 
 For a type that is always a value, write a `struct` (see [Classes](classes.html#structs)).
 
-A value is valid on a field, a parameter, the return type of a method, a local, a foreach variable and a lambda parameter. A bare `C` in a template argument is a value too: `std.vector<C>` holds values. A class with a native base cannot be a value in any of these places.
+A value is valid on a field, a parameter, the return type of a method, a local, a foreach variable and a lambda parameter. A bare `C` in a template argument is a value too: `std.vector<C>` holds values. A bare name of a native class that has a handle stub, and a bare name of a script class with a native base, are values too. The object lives in the handle of the class. `Weapon w;` builds the object with the constructor with no arguments, and a class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon w = null;` and `[weak] Weapon w;` are errors: write `$Weapon w` and `[weak] $Weapon w`. `Weapon b = a;` is an error, `Weapon b = a.Clone();` copies, and `$Weapon b = a;` shares. Only a field and a local hold the object: a parameter, a return and a foreach variable keep the plain handle, and the translator rejects only the literal `null` for a parameter and a return.
 
 `as` and `is` need the handle: write `x as $C` and `x is $C`. A down-cast `($C)h` to a derived script class gives a null handle when the class is wrong or `h` is null. It never throws. A foreach over `std.vector<$C>` needs the variable `$C x`.
 

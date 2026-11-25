@@ -28,7 +28,7 @@ This page records an approved design for the types of HotScript. It is a design 
 |---|---|---|
 | `T` (builtin, struct, native class) | `T` | A value. |
 | `T` (script class) | `hot::Value<T>` | An owning box over the shell. See the notes below. |
-| `T` (native class with a `handle` stub or a `default_handle`) | The handle form of the stub. | The stub sets the storage. `$T` names the same handle. |
+| `T` (native class with a `handle` stub or a `default_handle`, or a script class with a native base) | The handle form of the stub. | A value: the object lives in the handle. `T a;` builds it, and it is never null. `T a = b;` is an error: write `b.Clone()` or `$T a = b;`. `$T` names the same handle and can be null. |
 | `T*` | `T*` | Borrowed. The analyzer treats it as nullable. |
 | `const T*` | `const T*` | Only in casts. |
 | `$T` | The handle form of the type rule. The default is `std::shared_ptr<T>`. | A shared owner. The analyzer treats it as nullable. A field with no initializer is null. |
@@ -141,7 +141,8 @@ Note: the check sees direct mutation only. See doc/limits.md.
 
 | Script | C++ | Type |
 |---|---|---|
-| `new T(args)` on a struct or a native class | `T(args)` | `T` |
+| `new T(args)` on a struct or a native class with no handle | `T(args)` | `T` |
+| `new T(args)` on a native class with a handle stub | The `new $T(args)` form | `T` (a value that holds the handle) |
 | `new T(args)` on a script class | `hot::Value<T>(T__new(args))` | `T` |
 | `new $T(args)` on a script class, `std::shared_ptr` handle | `H(T__new_shared(args))` | `$T` |
 | `new $T(args)` on a script class, other handle | `T__new_as<H>(args)` | `$T` |
@@ -252,7 +253,7 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `T x` parameter that must stay a copy | `[byval] T x` | A plain parameter is read only and the translator picks the C++ form. |
 | `ref var r = x;` | `ref r = x;` | `ref` replaces the pair of words. |
 | `var& r = x;` and `foreach (var& x in c)` | `ref r = x;` and `foreach (ref x in c)` | Same reason: `&` is not a type suffix. |
-| `Weapon w = null;` (a bare script class as a handle) | `$Weapon w;` | A bare script class is a value. `$` marks the shared owner. A value is never null. |
+| `Weapon w = null;` (a bare handle class as a handle) and `[weak] Weapon w;` | `$Weapon w;` and `[weak] $Weapon w;` | A bare script class is a value. `$` marks the shared owner. A value is never null. |
 | `const` on a local, a field or a script method | Remove it. | The translator infers `const`. A cast and a `[native]` stub still name it. |
 | `new T(args)` as a handle on a script class | `new $T(args)` | `new T(args)` gives a value. `new $T(args)` gives a handle. |
 | Old owning `T[]` | `std.vector<T>` | `T[]` is now a view (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). The default works with C++17. |

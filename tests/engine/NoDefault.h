@@ -9,5 +9,8 @@ class NoDefault
 {
 public:
     explicit NoDefault(int v) : value(v) {}
+    void AddRef() { ++refs; }
+    void Release() { --refs; }
     int value;
+    int refs = 0;
 };

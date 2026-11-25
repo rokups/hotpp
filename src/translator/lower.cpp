@@ -3123,6 +3123,7 @@ struct Lowerer
         amp_args(n.args);
         drop_handle_mark(n.type);
         const std::string type = n.type; // "n" is gone after "e" gets a new node
+        const bool implicit = n.implicit;
         if (cx.script_interfaces.count(n.type))
         {
             error(pos, "cannot create an instance of the interface '" + n.type + "'");
@@ -3204,6 +3205,7 @@ struct Lowerer
         TypeModel::Callee callee{n.type, false};
         if (cx.types)
             callee = cx.types->make_callee(n.type);
+        const bool pure_value = !cx.types || !cx.types->is_handle(type); // a plain native value has no handle
         CallExpr c;
         c.pos = pos;
         if (!callee.wrap_new)
@@ -3215,12 +3217,24 @@ struct Lowerer
         {
             CallExpr inner;
             inner.pos = pos;
-            inner.callee = raw(n.implicit ? "hot::new_default<" + n.type + ">" : "new " + n.type, pos);
+            inner.callee = raw("new " + n.type, pos);
             inner.args = std::move(n.args);
             c.callee = raw(callee.text, pos);
             c.args.push_back(make_expr(std::move(inner)));
         }
         e = make_expr(std::move(c));
+        if (implicit && !pure_value)
+        { // "T a;": the lambda asserts a constructor without arguments, in the code of the script
+            BinaryExpr b;
+            b.op = ",";
+            b.pos = pos;
+            b.lhs = raw("[] { static_assert(std::is_default_constructible_v<" + type + ">, \"hot: no default constructor\"); }()", pos);
+            b.rhs = std::move(e);
+            ParenExpr p;
+            p.pos = pos;
+            p.inner = make_expr(std::move(b));
+            e = make_expr(std::move(p));
+        }
     }
 
     // Wraps an object in "hot::deref(...)". The helper gives a reference for a pointer and

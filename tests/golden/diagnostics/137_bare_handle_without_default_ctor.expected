@@ -1,0 +1,14 @@
+137_bare_handle_without_default_ctor.hot:7:9: error: class 'NoDefault' has no constructor without arguments; write NoDefault a = new NoDefault(args)
+    7 |         NoDefault n;
+137_bare_handle_without_default_ctor.hot:7:9: error: no constructor of 'NoDefault' fits these arguments
+    7 |         NoDefault n;
+<src>/tests/engine/NoDefault.h:11:14: note: candidate constructor not viable: requires single argument 'v', but no arguments were provided
+   11 |     explicit NoDefault(int v) : value(v) {}
+      |              ^         ~~~~~
+<src>/tests/engine/NoDefault.h:8:7: note: candidate constructor (the implicit copy constructor) not viable: takes 1 argument, but 0 were given
+    8 | class NoDefault
+      |       ^~~~~~~~~
+<src>/tests/engine/NoDefault.h:8:7: note: candidate constructor (the implicit move constructor) not viable: takes 1 argument, but 0 were given
+    8 | class NoDefault
+      |       ^~~~~~~~~
+2 errors generated.

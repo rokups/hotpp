@@ -46,7 +46,7 @@ Write the type name in a `catch` clause. The prefix `hot.` is also valid. Use `c
 ```hot
 class Grid {
     int[4] vals;
-    Weapon weapon = null;
+    $Weapon weapon = null;
 
     int At(int i) {
         try {
