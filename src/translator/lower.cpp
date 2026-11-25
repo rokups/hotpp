@@ -29,17 +29,45 @@ namespace
 bool decimal_value(const std::string& core, unsigned __int128& v)
 {
     v = 0;
-    for (char ch : core)
+    unsigned base = 10;
+    size_t i = 0;
+    if (core.size() > 2 && core[0] == '0' && (core[1] == 'x' || core[1] == 'X'))
+        base = 16, i = 2;
+    else if (core.size() > 2 && core[0] == '0' && (core[1] == 'b' || core[1] == 'B'))
+        base = 2, i = 2;
+    for (; i < core.size(); ++i)
     {
+        const char ch = core[i];
         if (ch == '_')
             continue;
-        if (!std::isdigit(static_cast<unsigned char>(ch)))
+        unsigned d = 0;
+        if (ch >= '0' && ch <= '9')
+            d = static_cast<unsigned>(ch - '0');
+        else if (base == 16 && std::isxdigit(static_cast<unsigned char>(ch)))
+            d = static_cast<unsigned>(std::tolower(static_cast<unsigned char>(ch)) - 'a' + 10);
+        else
             return false;
-        v = v * 10 + static_cast<unsigned>(ch - '0');
+        if (d >= base)
+            return false;
+        v = v * base + d;
         if (v > (static_cast<unsigned __int128>(1) << 100))
             return false;
     }
     return true;
+}
+
+// The text of an integer literal of the context type "target" (int8_t .. uint64_t), or "n" when the size
+// does not change. A 64-bit context gives the literal its size: "1 << 40" is a 64-bit shift. A value above
+// INT64_MAX and an unsigned type need the suffix "u" (the C++ compiler rejects the literal otherwise).
+std::string sized_literal(const std::string& n, const std::string& core, const std::string& target,
+    unsigned __int128 v, bool force_unsigned)
+{
+    const bool is_unsigned = target[0] == 'u';
+    const unsigned bits = static_cast<unsigned>(std::atoi(target.c_str() + (is_unsigned ? 4 : 3)));
+    if (bits != 64)
+        return n;
+    const bool u = force_unsigned || is_unsigned || v > static_cast<unsigned __int128>(INT64_MAX);
+    return target + "{" + core + (u ? "u" : "") + "}";
 }
 
 } // namespace
@@ -48,7 +76,13 @@ std::string rewrite_number(
     const std::string& n, std::string* error, const std::string& target, bool negative, bool direct)
 {
     if (n.size() > 1 && n[0] == '0' && (n[1] == 'x' || n[1] == 'X' || n[1] == 'b' || n[1] == 'B'))
-        return n;
+    {
+        unsigned __int128 v = 0;
+        const bool int_ctx = target.compare(0, 3, "int") == 0 || target.compare(0, 4, "uint") == 0;
+        if (!int_ctx || !decimal_value(n, v))
+            return n;
+        return sized_literal(n, n, target, v, false); // a hex literal keeps its value: the range is not checked
+    }
     // Find the end of the digits: digits, a dot, and an exponent. The rest is the suffix.
     size_t i = 0;
     bool fp = false;
@@ -120,14 +154,16 @@ std::string rewrite_number(
                     return n;
                 }
             }
-            // A 64-bit context gives the literal its size: "1 << 40" is a 64-bit shift.
-            return bits == 64 ? target + "{" + core + "}" : n;
+            return sized_literal(n, core, target, v, false);
         }
         if (suffix.empty())
             return n;
         if ((suffix == "u" || suffix == "U") && int_target)
         { // the suffix "u" gives an unsigned type with the size of the context
-            return std::atoi(target.c_str() + (target[0] == 'u' ? 4 : 3)) == 64 ? "uint64_t{" + core + "}" : n;
+            unsigned __int128 v = 0;
+            if (!decimal_value(core, v))
+                return n;
+            return sized_literal(n, core, target, v, true);
         }
         if (is_f)
             return core + ".0f";
@@ -1016,6 +1052,15 @@ struct Lowerer
     // "direct": the type is the declared type of the whole value, so a literal that does not fit is an error.
     void lit_target(Expr& e, const std::string& type, bool direct = true, bool negative = false)
     {
+        if (auto* col = std::get_if<CollectionExpr>(&e.v))
+        { // "std.vector<double> v = [0.1];": the element type is the context of each element
+            if (!col->is_map)
+                if (const std::string el = container_element_type(type, true); !el.empty())
+                    for (ExprP& x : col->elems)
+                        if (x)
+                            lit_target(*x, el);
+            return;
+        }
         const std::string t = number_target(type);
         if (t.empty())
             return;

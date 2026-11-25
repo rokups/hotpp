@@ -652,8 +652,8 @@ template <class Shell, class H> HOT_HIDDEN auto cast_script(const H& h, const ch
                 detail::throw_invalid_cast(s && s->cls ? s->cls->name : typeid(*raw).name(), cls);
             }
         }
-        else
-        {
+        else if constexpr (std::is_polymorphic_v<H>)
+        { // a reference to an object. A weak handle never reaches here: the lowering locks it first.
             const ShellCore* s = shell_core_of(&h);
             detail::throw_invalid_cast(s && s->cls ? s->cls->name : typeid(h).name(), cls);
         }

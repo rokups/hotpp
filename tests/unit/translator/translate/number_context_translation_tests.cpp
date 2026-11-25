@@ -102,5 +102,63 @@ TEST(NumberContext, SuffixU)
 {
     const hotc::TranslateResult r = script("    void F() { ulong a = 5u; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "uint64_t{5}")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "uint64_t{5u}")) << r.cpp;
+}
+
+TEST(NumberContext, SixtyFourBitLiteralsAndHex)
+{
+    const hotc::TranslateResult r = script(
+        "    void F() {\n"
+        "        ulong a = 18446744073709551615;\n"  // above INT64_MAX: the suffix u is needed
+        "        ulong b = 5u;\n"
+        "        uint c = 5u;\n"                      // a 32-bit context keeps the plain literal
+        "        long y = 0x1 << 40;\n"               // hex gets the size of the context
+        "        long z = 9223372036854775807;\n"
+        "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "uint64_t{18446744073709551615u}")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "uint64_t{5u}")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "c = 5u;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int64_t{0x1}")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int64_t{9223372036854775807}")) << r.cpp;
+}
+
+TEST(NumberContext, NeighborsOfUnsignedAndLongOperands)
+{
+    const hotc::TranslateResult r = script(
+        "    uint u = 3;\n    long l = 4;\n"
+        "    void F(bool c) {\n"
+        "        bool a = u < 5;\n"
+        "        double b = u * 0.5;\n"                // an integer operand keeps the default float
+        "        long d = c ? l : 5;\n"                // a conditional with a long operand
+        "        long e = l + 1 << 3;\n"
+        "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "< 5")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "* 0.5f")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int64_t{5}")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int64_t{1}")) << r.cpp;
+}
+
+TEST(NumberContext, ArgumentsAndOverloads)
+{
+    expect_error("    void G(int a) { }\n    void F() { this.G(1.5); }\n", "'1.5' has a fraction");
+    expect_error("    void G(uint a) { }\n    void F() { this.G(-1); }\n", "negative");
+    const hotc::TranslateResult ok = script("    void G(int a) { }\n    void F() { this.G(-2147483648); }\n");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+    expect_error("    void G(int a) { }\n    void F() { this.G(-2147483649); }\n", "out of range");
+    // An overload set has no one parameter type: the literal keeps the default type.
+    const hotc::TranslateResult ov = script(
+        "    void P(int a) { }\n    void P(double a) { }\n    void F() { this.P(0.5); }\n");
+    ASSERT_TRUE(ov.ok) << ov.diagnostics;
+    EXPECT_TRUE(has(ov.cpp, "0.5f")) << ov.cpp;
+}
+
+TEST(NumberContext, ContainerElementsTakeTheElementType)
+{
+    const hotc::TranslateResult r = script("    std.vector<double> v = [0.1, 0.2];\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "0.1")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "0.1f")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "0.2f")) << r.cpp;
 }
