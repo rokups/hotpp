@@ -188,6 +188,21 @@ TEST_P(BackendTests, ConstructOwnedHandleOwnsObjectInConstructorBody)
     ASSERT_NE(boom, nullptr);
     EXPECT_THROW((boom->construct_owned<RefPtr<Thing>, Thing>()), hot::ScriptError);
     EXPECT_EQ(RefBase::live, liveBefore);
+    // The "base(...)" argument builds a Spy first: the hook must stay with the outer object.
+    {
+        const hot::ClassEntry* nest = s.loader.find("Nest");
+        ASSERT_NE(nest, nullptr);
+        RefPtr<Thing> owned = nest->construct_owned<RefPtr<Thing>, Thing>();
+        ASSERT_NE(owned.Get(), nullptr);
+        EXPECT_EQ(owned->value, 41);
+        EXPECT_EQ(owned->Refs(), 1);
+        EXPECT_EQ(RefBase::live, liveBefore + 1);
+    }
+    EXPECT_EQ(RefBase::live, liveBefore);
+    const hot::ClassEntry* nestBoom = s.loader.find("NestBoom");
+    ASSERT_NE(nestBoom, nullptr);
+    EXPECT_THROW((nestBoom->construct_owned<RefPtr<Thing>, Thing>()), hot::ScriptError);
+    EXPECT_EQ(RefBase::live, liveBefore);
 }
 
 // Script attributes: the loader stats give the tags of each class. A reload changes them.

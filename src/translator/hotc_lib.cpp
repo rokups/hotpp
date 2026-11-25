@@ -10636,11 +10636,13 @@ void translate_impl(
                 else
                     create += "    auto* __self = static_cast<" + shell + "*>(hot::construct_shell(&" + cn
                         + "_record, typeid(" + sa_name(k) + ").name(), &__plan.first, __note));\n";
+                if (has_entry)
+                    build_text += "    hot::OwnerHook* __hook = hot::claim_owner();\n";
                 build_text += create;
                 if (has_entry)
                 {
                     // A host hook (construct_owned) can own the object: then it destroys the object.
-                    build_text += "    const bool __owned = hot::take_owner(static_cast<" + B
+                    build_text += "    const bool __owned = hot::give_owner(__hook, static_cast<" + B
                         + "*>(__self));\n    try {\n        " + entry + "(__self, __plan.second" + ctor_fwd
                         + ");\n    } catch (...) {\n        if (!__owned)\n            delete static_cast<" + B
                         + "*>(__self);\n        throw;\n    }\n";

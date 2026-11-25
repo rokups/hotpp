@@ -269,11 +269,13 @@ HOT_HIDDEN static Limiter_Shell* Limiter__build([[maybe_unused]] bool __note)
 #line 21 "cpp_constexpr.cpp"
 {
 #line 21 "cpp_constexpr.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 21 "cpp_constexpr.cpp"
     auto __plan = Limiter__plan();
 #line 21 "cpp_constexpr.cpp"
     auto* __self = static_cast<Limiter_Shell*>(hot::construct_shell(&Limiter_record, typeid(Limiter_SuperArgs).name(), &__plan.first, __note));
 #line 21 "cpp_constexpr.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 21 "cpp_constexpr.cpp"
     try {
 #line 21 "cpp_constexpr.cpp"
@@ -292,7 +294,7 @@ HOT_HIDDEN static Limiter_Shell* Limiter__build([[maybe_unused]] bool __note)
     return __self;
 #line 21 "cpp_constexpr.cpp"
 }
-#line 296 "cpp_constexpr.cpp.cpp"
+#line 298 "cpp_constexpr.cpp.cpp"
 #line 21 "cpp_constexpr.cpp"
 [[maybe_unused]] HOT_HIDDEN static Limiter_Shell* Limiter__new()
 #line 21 "cpp_constexpr.cpp"
@@ -301,7 +303,7 @@ HOT_HIDDEN static Limiter_Shell* Limiter__build([[maybe_unused]] bool __note)
     return Limiter__build(true);
 #line 21 "cpp_constexpr.cpp"
 }
-#line 305 "cpp_constexpr.cpp.cpp"
+#line 307 "cpp_constexpr.cpp.cpp"
 #line 21 "cpp_constexpr.cpp"
 template <class __H>
 #line 21 "cpp_constexpr.cpp"
@@ -320,7 +322,7 @@ template <class __H>
     return __h;
 #line 21 "cpp_constexpr.cpp"
 }
-#line 324 "cpp_constexpr.cpp.cpp"
+#line 326 "cpp_constexpr.cpp.cpp"
 #line 21 "cpp_constexpr.cpp"
 template <int = 0>
 #line 21 "cpp_constexpr.cpp"
@@ -337,7 +339,7 @@ template <int = 0>
     return __h;
 #line 21 "cpp_constexpr.cpp"
 }
-#line 341 "cpp_constexpr.cpp.cpp"
+#line 343 "cpp_constexpr.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -349,7 +351,7 @@ HOT_NODEBUG static hot::ShellCore* Limiter__new_default()
     return Limiter__build(false);
 #line 21 "cpp_constexpr.cpp"
 }
-#line 353 "cpp_constexpr.cpp.cpp"
+#line 355 "cpp_constexpr.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Limiter__ctor_export0(hot::ShellBase* __s)
 {
@@ -407,7 +409,7 @@ HOT_NODEBUG static hot::Instance Limiter_create()
     return {static_cast<Actor*>(p), p};
 #line 16 "cpp_constexpr.cpp"
 }
-#line 411 "cpp_constexpr.cpp.cpp"
+#line 413 "cpp_constexpr.cpp.cpp"
 
 #line 21 "cpp_constexpr.cpp"
 HOT_NODEBUG static hot::Instance Limiter__make_0([[maybe_unused]] void** __a)
@@ -421,7 +423,7 @@ HOT_NODEBUG static hot::Instance Limiter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 21 "cpp_constexpr.cpp"
 }
-#line 425 "cpp_constexpr.cpp.cpp"
+#line 427 "cpp_constexpr.cpp.cpp"
 
 static const hot::CtorEntry Limiter__constructors[] = {
     {hot::ctor_key<>(), &Limiter__make_0, hot::ctor_write_mask<>()},
@@ -436,7 +438,7 @@ static const hot::CtorEntry Limiter__constructors[] = {
     return state_of(__self)->ctor();
 #line 21 "cpp_constexpr.cpp"
 }
-#line 440 "cpp_constexpr.cpp.cpp"
+#line 442 "cpp_constexpr.cpp.cpp"
 #line 21 "cpp_constexpr.cpp"
 void hot_state_Limiter::ctor()
 #line 21 "cpp_constexpr.cpp"
@@ -461,7 +463,7 @@ void hot_state_Limiter::ctor()
 
 #line 21 "cpp_constexpr.cpp"
 }
-#line 465 "cpp_constexpr.cpp.cpp"
+#line 467 "cpp_constexpr.cpp.cpp"
 
 #line 23 "cpp_constexpr.cpp"
 void hot_state_Limiter::Tick(float dt)
@@ -491,7 +493,7 @@ void hot_state_Limiter::Tick(float dt)
     
 #line 28 "cpp_constexpr.cpp"
 }
-#line 495 "cpp_constexpr.cpp.cpp"
+#line 497 "cpp_constexpr.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

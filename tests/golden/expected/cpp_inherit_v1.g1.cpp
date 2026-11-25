@@ -266,11 +266,13 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note, int star
 #line 11 "cpp_inherit_v1.cpp"
 {
 #line 11 "cpp_inherit_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 11 "cpp_inherit_v1.cpp"
     auto __plan = Base__plan(start);
 #line 11 "cpp_inherit_v1.cpp"
     auto* __self = static_cast<Base_Shell*>(hot::construct_shell(&Base_record, typeid(Base_SuperArgs).name(), &__plan.first, __note));
 #line 11 "cpp_inherit_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 11 "cpp_inherit_v1.cpp"
     try {
 #line 11 "cpp_inherit_v1.cpp"
@@ -289,7 +291,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note, int star
     return __self;
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 293 "cpp_inherit_v1.cpp.cpp"
+#line 295 "cpp_inherit_v1.cpp.cpp"
 #line 11 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Base_Shell* Base__new(int start = 0)
 #line 11 "cpp_inherit_v1.cpp"
@@ -298,7 +300,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note, int star
     return Base__build(true, start);
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 302 "cpp_inherit_v1.cpp.cpp"
+#line 304 "cpp_inherit_v1.cpp.cpp"
 #line 11 "cpp_inherit_v1.cpp"
 template <class __H>
 #line 11 "cpp_inherit_v1.cpp"
@@ -317,7 +319,7 @@ template <class __H>
     return __h;
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 321 "cpp_inherit_v1.cpp.cpp"
+#line 323 "cpp_inherit_v1.cpp.cpp"
 #line 11 "cpp_inherit_v1.cpp"
 template <int = 0>
 #line 11 "cpp_inherit_v1.cpp"
@@ -334,7 +336,7 @@ template <int = 0>
     return __h;
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 338 "cpp_inherit_v1.cpp.cpp"
+#line 340 "cpp_inherit_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -346,7 +348,7 @@ HOT_NODEBUG static hot::ShellCore* Base__new_default()
     return Base__build(false, 0);
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 350 "cpp_inherit_v1.cpp.cpp"
+#line 352 "cpp_inherit_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Base__ctor_export0(hot::ShellBase* __s, int start)
 {
@@ -379,7 +381,7 @@ static int Base__Power__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, Base_SLOT_Power);
 #line 13 "cpp_inherit_v1.cpp"
 }
-#line 383 "cpp_inherit_v1.cpp.cpp"
+#line 385 "cpp_inherit_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -393,7 +395,7 @@ static int Base__Twice__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, Base_SLOT_Twice);
 #line 15 "cpp_inherit_v1.cpp"
 }
-#line 397 "cpp_inherit_v1.cpp.cpp"
+#line 399 "cpp_inherit_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -407,7 +409,7 @@ static void Base__Bump__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, Base_SLOT_Bump);
 #line 17 "cpp_inherit_v1.cpp"
 }
-#line 411 "cpp_inherit_v1.cpp.cpp"
+#line 413 "cpp_inherit_v1.cpp.cpp"
 
 static void* Base___native__thunk(hot::ShellCore* __s)
 {
@@ -464,7 +466,7 @@ HOT_NODEBUG static hot::Instance Base_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "cpp_inherit_v1.cpp"
 }
-#line 468 "cpp_inherit_v1.cpp.cpp"
+#line 470 "cpp_inherit_v1.cpp.cpp"
 
 #line 11 "cpp_inherit_v1.cpp"
 HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
@@ -478,7 +480,7 @@ HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 482 "cpp_inherit_v1.cpp.cpp"
+#line 484 "cpp_inherit_v1.cpp.cpp"
 
 static const hot::CtorEntry Base__constructors[] = {
     {hot::ctor_key<int>(), &Base__make_0, hot::ctor_write_mask<int>()},
@@ -493,10 +495,10 @@ struct HotModule {
 
 #line 31 "cpp_inherit_v1.cpp"
 static void HotModule__init_last_ticked(void*, void* f) { using T = Base *; new (f) T(nullptr); }
-#line 497 "cpp_inherit_v1.cpp.cpp"
+#line 499 "cpp_inherit_v1.cpp.cpp"
 #line 32 "cpp_inherit_v1.cpp"
 static void HotModule__init_kid_casts(void*, void* f) { using T = int; new (f) T(0); }
-#line 500 "cpp_inherit_v1.cpp.cpp"
+#line 502 "cpp_inherit_v1.cpp.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -546,7 +548,7 @@ struct Kid_Shell final : Base_Shell {
         hot::init_state(this, &Kid_record);
 #line 34 "cpp_inherit_v1.cpp"
     }
-#line 550 "cpp_inherit_v1.cpp.cpp"
+#line 552 "cpp_inherit_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -563,16 +565,16 @@ struct hot_state_Kid : hot_state_Base {
 
 #line 57 "cpp_inherit_v1.cpp"
 static void Kid__init_kid_hits(void*, void* f) { using T = int; new (f) T(0); }
-#line 567 "cpp_inherit_v1.cpp.cpp"
+#line 569 "cpp_inherit_v1.cpp.cpp"
 #line 58 "cpp_inherit_v1.cpp"
 static void Kid__init_moved(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 570 "cpp_inherit_v1.cpp.cpp"
+#line 572 "cpp_inherit_v1.cpp.cpp"
 #line 59 "cpp_inherit_v1.cpp"
 static void Kid__init_super_power(void*, void* f) { using T = int; new (f) T(0); }
-#line 573 "cpp_inherit_v1.cpp.cpp"
+#line 575 "cpp_inherit_v1.cpp.cpp"
 #line 60 "cpp_inherit_v1.cpp"
 static void Kid__init_seen_hits(void*, void* f) { using T = int; new (f) T(0); }
-#line 576 "cpp_inherit_v1.cpp.cpp"
+#line 578 "cpp_inherit_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -641,7 +643,7 @@ HOT_HIDDEN static void Kid__ctor_chain(Kid_Shell* __self, [[maybe_unused]] Chain
     Kid__ctor(__self, start);
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 645 "cpp_inherit_v1.cpp.cpp"
+#line 647 "cpp_inherit_v1.cpp.cpp"
 using Kid_SuperArgs = decltype(Kid__plan(std::declval<int>()).first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -666,7 +668,7 @@ HOT_NODEBUG static hot::ShellBase* Kid__construct(void* mem, const char* key, co
     return nullptr;
 #line 34 "cpp_inherit_v1.cpp"
 }
-#line 670 "cpp_inherit_v1.cpp.cpp"
+#line 672 "cpp_inherit_v1.cpp.cpp"
 
 static const char* const Kid__construct_keys[] = {typeid(Kid_SuperArgs).name(), nullptr};
 
@@ -675,11 +677,13 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note, int start)
 #line 38 "cpp_inherit_v1.cpp"
 {
 #line 38 "cpp_inherit_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 38 "cpp_inherit_v1.cpp"
     auto __plan = Kid__plan(start);
 #line 38 "cpp_inherit_v1.cpp"
     auto* __self = static_cast<Kid_Shell*>(hot::construct_shell(&Kid_record, typeid(Kid_SuperArgs).name(), &__plan.first, __note));
 #line 38 "cpp_inherit_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 38 "cpp_inherit_v1.cpp"
     try {
 #line 38 "cpp_inherit_v1.cpp"
@@ -698,7 +702,7 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note, int start)
     return __self;
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 702 "cpp_inherit_v1.cpp.cpp"
+#line 706 "cpp_inherit_v1.cpp.cpp"
 #line 38 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Kid_Shell* Kid__new(int start = 3)
 #line 38 "cpp_inherit_v1.cpp"
@@ -707,7 +711,7 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note, int start)
     return Kid__build(true, start);
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 711 "cpp_inherit_v1.cpp.cpp"
+#line 715 "cpp_inherit_v1.cpp.cpp"
 #line 38 "cpp_inherit_v1.cpp"
 template <class __H>
 #line 38 "cpp_inherit_v1.cpp"
@@ -726,7 +730,7 @@ template <class __H>
     return __h;
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 730 "cpp_inherit_v1.cpp.cpp"
+#line 734 "cpp_inherit_v1.cpp.cpp"
 #line 38 "cpp_inherit_v1.cpp"
 template <int = 0>
 #line 38 "cpp_inherit_v1.cpp"
@@ -743,7 +747,7 @@ template <int = 0>
     return __h;
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 747 "cpp_inherit_v1.cpp.cpp"
+#line 751 "cpp_inherit_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -755,7 +759,7 @@ HOT_NODEBUG static hot::ShellCore* Kid__new_default()
     return Kid__build(false, 3);
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 759 "cpp_inherit_v1.cpp.cpp"
+#line 763 "cpp_inherit_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Kid__ctor_export0(hot::ShellBase* __s, int start)
 {
@@ -816,7 +820,7 @@ HOT_NODEBUG static hot::Instance Kid_create()
     return {static_cast<Actor*>(p), p};
 #line 34 "cpp_inherit_v1.cpp"
 }
-#line 820 "cpp_inherit_v1.cpp.cpp"
+#line 824 "cpp_inherit_v1.cpp.cpp"
 
 #line 38 "cpp_inherit_v1.cpp"
 HOT_NODEBUG static hot::Instance Kid__make_0([[maybe_unused]] void** __a)
@@ -830,7 +834,7 @@ HOT_NODEBUG static hot::Instance Kid__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 834 "cpp_inherit_v1.cpp.cpp"
+#line 838 "cpp_inherit_v1.cpp.cpp"
 
 static const hot::CtorEntry Kid__constructors[] = {
     {hot::ctor_key<int>(), &Kid__make_0, hot::ctor_write_mask<int>()},
@@ -845,7 +849,7 @@ static const hot::CtorEntry Kid__constructors[] = {
     return state_of(__self)->ctor(std::forward<int>(start));
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 849 "cpp_inherit_v1.cpp.cpp"
+#line 853 "cpp_inherit_v1.cpp.cpp"
 #line 11 "cpp_inherit_v1.cpp"
 void hot_state_Base::ctor([[maybe_unused]] int start)
 #line 11 "cpp_inherit_v1.cpp"
@@ -872,7 +876,7 @@ void hot_state_Base::ctor([[maybe_unused]] int start)
 
 #line 11 "cpp_inherit_v1.cpp"
 }
-#line 876 "cpp_inherit_v1.cpp.cpp"
+#line 880 "cpp_inherit_v1.cpp.cpp"
 
 #line 13 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Base__Power(Base_Shell* __self)
@@ -882,7 +886,7 @@ void hot_state_Base::ctor([[maybe_unused]] int start)
     return state_of(__self)->Power();
 #line 13 "cpp_inherit_v1.cpp"
 }
-#line 886 "cpp_inherit_v1.cpp.cpp"
+#line 890 "cpp_inherit_v1.cpp.cpp"
 #line 13 "cpp_inherit_v1.cpp"
 int hot_state_Base::Power()
 #line 13 "cpp_inherit_v1.cpp"
@@ -907,7 +911,7 @@ int hot_state_Base::Power()
  return 1; 
 #line 13 "cpp_inherit_v1.cpp"
 }
-#line 911 "cpp_inherit_v1.cpp.cpp"
+#line 915 "cpp_inherit_v1.cpp.cpp"
 
 #line 15 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Base__Twice(Base_Shell* __self)
@@ -917,7 +921,7 @@ int hot_state_Base::Power()
     return state_of(__self)->Twice();
 #line 15 "cpp_inherit_v1.cpp"
 }
-#line 921 "cpp_inherit_v1.cpp.cpp"
+#line 925 "cpp_inherit_v1.cpp.cpp"
 #line 15 "cpp_inherit_v1.cpp"
 int hot_state_Base::Twice()
 #line 15 "cpp_inherit_v1.cpp"
@@ -942,7 +946,7 @@ int hot_state_Base::Twice()
  return Base__Power_virt(__self) * 2; 
 #line 15 "cpp_inherit_v1.cpp"
 }
-#line 946 "cpp_inherit_v1.cpp.cpp"
+#line 950 "cpp_inherit_v1.cpp.cpp"
 
 #line 17 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Base__Bump(Base_Shell* __self)
@@ -952,7 +956,7 @@ int hot_state_Base::Twice()
     return state_of(__self)->Bump();
 #line 17 "cpp_inherit_v1.cpp"
 }
-#line 956 "cpp_inherit_v1.cpp.cpp"
+#line 960 "cpp_inherit_v1.cpp.cpp"
 #line 17 "cpp_inherit_v1.cpp"
 void hot_state_Base::Bump()
 #line 17 "cpp_inherit_v1.cpp"
@@ -977,7 +981,7 @@ void hot_state_Base::Bump()
  hits += 10; 
 #line 17 "cpp_inherit_v1.cpp"
 }
-#line 981 "cpp_inherit_v1.cpp.cpp"
+#line 985 "cpp_inherit_v1.cpp.cpp"
 
 #line 19 "cpp_inherit_v1.cpp"
 void hot_state_Base::TakeDamage_f(float amount)
@@ -1006,7 +1010,7 @@ void hot_state_Base::TakeDamage_f(float amount)
     
 #line 23 "cpp_inherit_v1.cpp"
 }
-#line 1010 "cpp_inherit_v1.cpp.cpp"
+#line 1014 "cpp_inherit_v1.cpp.cpp"
 
 #line 38 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Kid__ctor(Kid_Shell* __self, int start)
@@ -1016,7 +1020,7 @@ void hot_state_Base::TakeDamage_f(float amount)
     return state_of(__self)->ctor(std::forward<int>(start));
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 1020 "cpp_inherit_v1.cpp.cpp"
+#line 1024 "cpp_inherit_v1.cpp.cpp"
 #line 38 "cpp_inherit_v1.cpp"
 void hot_state_Kid::ctor([[maybe_unused]] int start)
 #line 38 "cpp_inherit_v1.cpp"
@@ -1041,7 +1045,7 @@ void hot_state_Kid::ctor([[maybe_unused]] int start)
  kid_hits = start; 
 #line 38 "cpp_inherit_v1.cpp"
 }
-#line 1045 "cpp_inherit_v1.cpp.cpp"
+#line 1049 "cpp_inherit_v1.cpp.cpp"
 
 #line 40 "cpp_inherit_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Kid__Power(Kid_Shell* __self)
@@ -1051,7 +1055,7 @@ void hot_state_Kid::ctor([[maybe_unused]] int start)
     return state_of(__self)->Power();
 #line 40 "cpp_inherit_v1.cpp"
 }
-#line 1055 "cpp_inherit_v1.cpp.cpp"
+#line 1059 "cpp_inherit_v1.cpp.cpp"
 #line 40 "cpp_inherit_v1.cpp"
 int hot_state_Kid::Power()
 #line 40 "cpp_inherit_v1.cpp"
@@ -1076,7 +1080,7 @@ int hot_state_Kid::Power()
  return 5; 
 #line 40 "cpp_inherit_v1.cpp"
 }
-#line 1080 "cpp_inherit_v1.cpp.cpp"
+#line 1084 "cpp_inherit_v1.cpp.cpp"
 
 #line 42 "cpp_inherit_v1.cpp"
 void hot_state_Kid::Tick(float dt)
@@ -1114,7 +1118,7 @@ void hot_state_Kid::Tick(float dt)
     
 #line 55 "cpp_inherit_v1.cpp"
 }
-#line 1118 "cpp_inherit_v1.cpp.cpp"
+#line 1122 "cpp_inherit_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -359,14 +359,21 @@ struct OwnerHook
     void (*adopt)(void* ctx, void* native);
 };
 HOT_NODEBUG HOT_EXPORT OwnerHook*& owner_hook_slot() noexcept;
-// True when a hook took "native". Then the host handle destroys the object on an exception.
-HOT_HIDDEN inline bool take_owner(void* native)
+// Reads and clears the hook. "build" calls it first, before it evaluates the "base(...)" arguments,
+// because those arguments can build another object that would take the hook.
+HOT_HIDDEN inline OwnerHook* claim_owner() noexcept
 {
     OwnerHook*& slot = owner_hook_slot();
-    if (!slot)
-        return false;
     OwnerHook* h = slot;
     slot = nullptr;
+    return h;
+}
+// Gives "native" to the claimed hook "h". True when "h" took it. Then the host handle destroys
+// the object on an exception.
+HOT_HIDDEN inline bool give_owner(OwnerHook* h, void* native)
+{
+    if (!h)
+        return false;
     h->adopt(h->ctx, native);
     return true;
 }

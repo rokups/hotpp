@@ -275,11 +275,13 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note, int hp_,
 #line 12 "cpp_ctor_init_v2.cpp"
 {
 #line 12 "cpp_ctor_init_v2.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 12 "cpp_ctor_init_v2.cpp"
     auto __plan = Unit__plan(hp_, n, bonus);
 #line 12 "cpp_ctor_init_v2.cpp"
     auto* __self = static_cast<Unit_Shell*>(hot::construct_shell(&Unit_record, typeid(Unit_SuperArgs).name(), &__plan.first, __note));
 #line 12 "cpp_ctor_init_v2.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 12 "cpp_ctor_init_v2.cpp"
     try {
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -298,7 +300,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note, int hp_,
     return __self;
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 302 "cpp_ctor_init_v2.cpp.cpp"
+#line 304 "cpp_ctor_init_v2.cpp.cpp"
 #line 12 "cpp_ctor_init_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static Unit_Shell* Unit__new(int hp_, std::string n, int bonus = 1)
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -307,7 +309,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note, int hp_,
     return Unit__build(true, hp_, n, bonus);
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 311 "cpp_ctor_init_v2.cpp.cpp"
+#line 313 "cpp_ctor_init_v2.cpp.cpp"
 #line 12 "cpp_ctor_init_v2.cpp"
 template <class __H>
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -326,7 +328,7 @@ template <class __H>
     return __h;
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 330 "cpp_ctor_init_v2.cpp.cpp"
+#line 332 "cpp_ctor_init_v2.cpp.cpp"
 #line 12 "cpp_ctor_init_v2.cpp"
 template <int = 0>
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -343,7 +345,7 @@ template <int = 0>
     return __h;
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 347 "cpp_ctor_init_v2.cpp.cpp"
+#line 349 "cpp_ctor_init_v2.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -355,7 +357,7 @@ HOT_NODEBUG static hot::ShellCore* Unit__new_default()
     return Unit__build(false, std::decay_t<int>(), std::decay_t<std::string>(), 1);
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 359 "cpp_ctor_init_v2.cpp.cpp"
+#line 361 "cpp_ctor_init_v2.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Unit__ctor_export0(hot::ShellBase* __s, int hp_, std::string n, int bonus)
 {
@@ -413,7 +415,7 @@ HOT_NODEBUG static hot::Instance Unit_create()
     return {static_cast<Actor*>(p), p};
 #line 9 "cpp_ctor_init_v2.cpp"
 }
-#line 417 "cpp_ctor_init_v2.cpp.cpp"
+#line 419 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 12 "cpp_ctor_init_v2.cpp"
 HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
@@ -427,7 +429,7 @@ HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 431 "cpp_ctor_init_v2.cpp.cpp"
+#line 433 "cpp_ctor_init_v2.cpp.cpp"
 
 static const hot::CtorEntry Unit__constructors[] = {
     {hot::ctor_key<int, std::string, int>(), &Unit__make_0, hot::ctor_write_mask<int, std::string, int>()},
@@ -442,10 +444,10 @@ struct HotModule {
 
 #line 36 "cpp_ctor_init_v2.cpp"
 static void HotModule__init_first(void*, void* f) { using T = Unit *; new (f) T(nullptr); }
-#line 446 "cpp_ctor_init_v2.cpp.cpp"
+#line 448 "cpp_ctor_init_v2.cpp.cpp"
 #line 37 "cpp_ctor_init_v2.cpp"
 static void HotModule__init_second(void*, void* f) { using T = Unit *; new (f) T(nullptr); }
-#line 449 "cpp_ctor_init_v2.cpp.cpp"
+#line 451 "cpp_ctor_init_v2.cpp.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -495,7 +497,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
     }
 #line 39 "cpp_ctor_init_v2.cpp"
     ~Spawner_Shell() override { hot::destroy_state(this); }
-#line 499 "cpp_ctor_init_v2.cpp.cpp"
+#line 501 "cpp_ctor_init_v2.cpp.cpp"
 #line 39 "cpp_ctor_init_v2.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 39 "cpp_ctor_init_v2.cpp"
@@ -504,7 +506,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 508 "cpp_ctor_init_v2.cpp.cpp"
+#line 510 "cpp_ctor_init_v2.cpp.cpp"
 #line 39 "cpp_ctor_init_v2.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 39 "cpp_ctor_init_v2.cpp"
@@ -513,7 +515,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 517 "cpp_ctor_init_v2.cpp.cpp"
+#line 519 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 39 "cpp_ctor_init_v2.cpp"
     void Tick(float a0) override
@@ -523,7 +525,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_Tick, a0);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 527 "cpp_ctor_init_v2.cpp.cpp"
+#line 529 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 39 "cpp_ctor_init_v2.cpp"
     void TakeDamage(float a0) override
@@ -533,7 +535,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_TakeDamage_f, a0);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 537 "cpp_ctor_init_v2.cpp.cpp"
+#line 539 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 39 "cpp_ctor_init_v2.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -543,7 +545,7 @@ struct Spawner_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Spawner_SLOT_TakeDamage_Af, a0, a1);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 547 "cpp_ctor_init_v2.cpp.cpp"
+#line 549 "cpp_ctor_init_v2.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -562,7 +564,7 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 566 "cpp_ctor_init_v2.cpp.cpp"
+#line 568 "cpp_ctor_init_v2.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 39 "cpp_ctor_init_v2.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -572,7 +574,7 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 39 "cpp_ctor_init_v2.cpp"
     }
-#line 576 "cpp_ctor_init_v2.cpp.cpp"
+#line 578 "cpp_ctor_init_v2.cpp.cpp"
 };
 
 
@@ -630,7 +632,7 @@ HOT_HIDDEN static void Spawner__ctor_chain(Spawner_Shell* __self, [[maybe_unused
     Spawner__ctor(__self);
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 634 "cpp_ctor_init_v2.cpp.cpp"
+#line 636 "cpp_ctor_init_v2.cpp.cpp"
 using Spawner_SuperArgs = decltype(Spawner__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -655,7 +657,7 @@ HOT_NODEBUG static hot::ShellBase* Spawner__construct(void* mem, const char* key
     return nullptr;
 #line 39 "cpp_ctor_init_v2.cpp"
 }
-#line 659 "cpp_ctor_init_v2.cpp.cpp"
+#line 661 "cpp_ctor_init_v2.cpp.cpp"
 
 static const char* const Spawner__construct_keys[] = {typeid(Spawner_SuperArgs).name(), nullptr};
 
@@ -664,11 +666,13 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 42 "cpp_ctor_init_v2.cpp"
 {
 #line 42 "cpp_ctor_init_v2.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 42 "cpp_ctor_init_v2.cpp"
     auto __plan = Spawner__plan();
 #line 42 "cpp_ctor_init_v2.cpp"
     auto* __self = static_cast<Spawner_Shell*>(hot::construct_shell(&Spawner_record, typeid(Spawner_SuperArgs).name(), &__plan.first, __note));
 #line 42 "cpp_ctor_init_v2.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 42 "cpp_ctor_init_v2.cpp"
     try {
 #line 42 "cpp_ctor_init_v2.cpp"
@@ -687,7 +691,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
     return __self;
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 691 "cpp_ctor_init_v2.cpp.cpp"
+#line 695 "cpp_ctor_init_v2.cpp.cpp"
 #line 42 "cpp_ctor_init_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static Spawner_Shell* Spawner__new()
 #line 42 "cpp_ctor_init_v2.cpp"
@@ -696,7 +700,7 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
     return Spawner__build(true);
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 700 "cpp_ctor_init_v2.cpp.cpp"
+#line 704 "cpp_ctor_init_v2.cpp.cpp"
 #line 42 "cpp_ctor_init_v2.cpp"
 template <class __H>
 #line 42 "cpp_ctor_init_v2.cpp"
@@ -715,7 +719,7 @@ template <class __H>
     return __h;
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 719 "cpp_ctor_init_v2.cpp.cpp"
+#line 723 "cpp_ctor_init_v2.cpp.cpp"
 #line 42 "cpp_ctor_init_v2.cpp"
 template <int = 0>
 #line 42 "cpp_ctor_init_v2.cpp"
@@ -732,7 +736,7 @@ template <int = 0>
     return __h;
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 736 "cpp_ctor_init_v2.cpp.cpp"
+#line 740 "cpp_ctor_init_v2.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -744,7 +748,7 @@ HOT_NODEBUG static hot::ShellCore* Spawner__new_default()
     return Spawner__build(false);
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 748 "cpp_ctor_init_v2.cpp.cpp"
+#line 752 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 44 "cpp_ctor_init_v2.cpp"
 static void Spawner__dtor_slot(hot::ShellCore* s)
@@ -754,7 +758,7 @@ static void Spawner__dtor_slot(hot::ShellCore* s)
     Spawner__dtor(static_cast<Spawner_Shell*>(s));
 #line 44 "cpp_ctor_init_v2.cpp"
 }
-#line 758 "cpp_ctor_init_v2.cpp.cpp"
+#line 762 "cpp_ctor_init_v2.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Spawner__ctor_export0(hot::ShellBase* __s)
 {
@@ -816,7 +820,7 @@ HOT_NODEBUG static hot::Instance Spawner_create()
     return {static_cast<Actor*>(p), p};
 #line 39 "cpp_ctor_init_v2.cpp"
 }
-#line 820 "cpp_ctor_init_v2.cpp.cpp"
+#line 824 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 42 "cpp_ctor_init_v2.cpp"
 HOT_NODEBUG static hot::Instance Spawner__make_0([[maybe_unused]] void** __a)
@@ -830,7 +834,7 @@ HOT_NODEBUG static hot::Instance Spawner__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 834 "cpp_ctor_init_v2.cpp.cpp"
+#line 838 "cpp_ctor_init_v2.cpp.cpp"
 
 static const hot::CtorEntry Spawner__constructors[] = {
     {hot::ctor_key<>(), &Spawner__make_0, hot::ctor_write_mask<>()},
@@ -845,7 +849,7 @@ static const hot::CtorEntry Spawner__constructors[] = {
     return state_of(__self)->ctor(std::forward<int>(hp_), std::forward<std::string>(n), std::forward<int>(bonus));
 #line 12 "cpp_ctor_init_v2.cpp"
 }
-#line 849 "cpp_ctor_init_v2.cpp.cpp"
+#line 853 "cpp_ctor_init_v2.cpp.cpp"
 #line 12 "cpp_ctor_init_v2.cpp"
 void hot_state_Unit::ctor([[maybe_unused]] int hp_, [[maybe_unused]] std::string n, [[maybe_unused]] int bonus)
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -884,7 +888,7 @@ void hot_state_Unit::ctor([[maybe_unused]] int hp_, [[maybe_unused]] std::string
     
 #line 22 "cpp_ctor_init_v2.cpp"
 }
-#line 888 "cpp_ctor_init_v2.cpp.cpp"
+#line 892 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 24 "cpp_ctor_init_v2.cpp"
 void hot_state_Unit::Tick(float dt)
@@ -910,7 +914,7 @@ void hot_state_Unit::Tick(float dt)
  __self->Move(Vec3(dt, 0, 0)); 
 #line 24 "cpp_ctor_init_v2.cpp"
 }
-#line 914 "cpp_ctor_init_v2.cpp.cpp"
+#line 918 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 42 "cpp_ctor_init_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Spawner__ctor(Spawner_Shell* __self)
@@ -920,7 +924,7 @@ void hot_state_Unit::Tick(float dt)
     return state_of(__self)->ctor();
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 924 "cpp_ctor_init_v2.cpp.cpp"
+#line 928 "cpp_ctor_init_v2.cpp.cpp"
 #line 42 "cpp_ctor_init_v2.cpp"
 void hot_state_Spawner::ctor()
 #line 42 "cpp_ctor_init_v2.cpp"
@@ -945,7 +949,7 @@ void hot_state_Spawner::ctor()
 
 #line 42 "cpp_ctor_init_v2.cpp"
 }
-#line 949 "cpp_ctor_init_v2.cpp.cpp"
+#line 953 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 44 "cpp_ctor_init_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Spawner__dtor(Spawner_Shell* __self)
@@ -955,7 +959,7 @@ void hot_state_Spawner::ctor()
     return state_of(__self)->dtor();
 #line 44 "cpp_ctor_init_v2.cpp"
 }
-#line 959 "cpp_ctor_init_v2.cpp.cpp"
+#line 963 "cpp_ctor_init_v2.cpp.cpp"
 #line 44 "cpp_ctor_init_v2.cpp"
 void hot_state_Spawner::dtor()
 #line 44 "cpp_ctor_init_v2.cpp"
@@ -983,7 +987,7 @@ void hot_state_Spawner::dtor()
     
 #line 50 "cpp_ctor_init_v2.cpp"
 }
-#line 987 "cpp_ctor_init_v2.cpp.cpp"
+#line 991 "cpp_ctor_init_v2.cpp.cpp"
 
 #line 52 "cpp_ctor_init_v2.cpp"
 void hot_state_Spawner::Tick(float )
@@ -1014,7 +1018,7 @@ void hot_state_Spawner::Tick(float )
     
 #line 58 "cpp_ctor_init_v2.cpp"
 }
-#line 1018 "cpp_ctor_init_v2.cpp.cpp"
+#line 1022 "cpp_ctor_init_v2.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

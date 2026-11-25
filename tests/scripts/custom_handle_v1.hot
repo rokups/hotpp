@@ -29,6 +29,18 @@ class Spy : Thing {
     }
 }
 
+// The base(...) argument builds another script object before the body runs.
+class Nest : Thing {
+    Nest() : base(new $Spy().ok + 40) {
+    }
+}
+
+class NestBoom : Thing {
+    NestBoom() : base(new $Spy().ok) {
+        throw hot.ScriptError("boom after base");
+    }
+}
+
 // The body throws. The handle owns the object, so it destroys the object one time.
 class Boom : Thing {
     Boom() : base(2) {

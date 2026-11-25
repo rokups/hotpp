@@ -313,11 +313,13 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
 #line 14 "cpp_array_v1.cpp"
 {
 #line 14 "cpp_array_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 14 "cpp_array_v1.cpp"
     auto __plan = Buf__plan();
 #line 14 "cpp_array_v1.cpp"
     auto* __self = static_cast<Buf_Shell*>(hot::construct_shell(&Buf_record, typeid(Buf_SuperArgs).name(), &__plan.first, __note));
 #line 14 "cpp_array_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 14 "cpp_array_v1.cpp"
     try {
 #line 14 "cpp_array_v1.cpp"
@@ -336,7 +338,7 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
     return __self;
 #line 14 "cpp_array_v1.cpp"
 }
-#line 340 "cpp_array_v1.cpp.cpp"
+#line 342 "cpp_array_v1.cpp.cpp"
 #line 14 "cpp_array_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Buf_Shell* Buf__new()
 #line 14 "cpp_array_v1.cpp"
@@ -345,7 +347,7 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
     return Buf__build(true);
 #line 14 "cpp_array_v1.cpp"
 }
-#line 349 "cpp_array_v1.cpp.cpp"
+#line 351 "cpp_array_v1.cpp.cpp"
 #line 14 "cpp_array_v1.cpp"
 template <class __H>
 #line 14 "cpp_array_v1.cpp"
@@ -364,7 +366,7 @@ template <class __H>
     return __h;
 #line 14 "cpp_array_v1.cpp"
 }
-#line 368 "cpp_array_v1.cpp.cpp"
+#line 370 "cpp_array_v1.cpp.cpp"
 #line 14 "cpp_array_v1.cpp"
 template <int = 0>
 #line 14 "cpp_array_v1.cpp"
@@ -381,7 +383,7 @@ template <int = 0>
     return __h;
 #line 14 "cpp_array_v1.cpp"
 }
-#line 385 "cpp_array_v1.cpp.cpp"
+#line 387 "cpp_array_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -393,7 +395,7 @@ HOT_NODEBUG static hot::ShellCore* Buf__new_default()
     return Buf__build(false);
 #line 14 "cpp_array_v1.cpp"
 }
-#line 397 "cpp_array_v1.cpp.cpp"
+#line 399 "cpp_array_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Buf__ctor_export0(hot::ShellBase* __s)
 {
@@ -411,7 +413,7 @@ static int Buf__sum__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, SLOT_sum);
 #line 28 "cpp_array_v1.cpp"
 }
-#line 415 "cpp_array_v1.cpp.cpp"
+#line 417 "cpp_array_v1.cpp.cpp"
 
 static void* Buf___native__thunk(hot::ShellCore* __s)
 {
@@ -466,7 +468,7 @@ HOT_NODEBUG static hot::Instance Buf_create()
     return {static_cast<Actor*>(p), p};
 #line 11 "cpp_array_v1.cpp"
 }
-#line 470 "cpp_array_v1.cpp.cpp"
+#line 472 "cpp_array_v1.cpp.cpp"
 
 #line 14 "cpp_array_v1.cpp"
 HOT_NODEBUG static hot::Instance Buf__make_0([[maybe_unused]] void** __a)
@@ -480,7 +482,7 @@ HOT_NODEBUG static hot::Instance Buf__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 14 "cpp_array_v1.cpp"
 }
-#line 484 "cpp_array_v1.cpp.cpp"
+#line 486 "cpp_array_v1.cpp.cpp"
 
 static const hot::CtorEntry Buf__constructors[] = {
     {hot::ctor_key<>(), &Buf__make_0, hot::ctor_write_mask<>()},
@@ -495,7 +497,7 @@ static const hot::CtorEntry Buf__constructors[] = {
     return state_of(__self)->ctor();
 #line 14 "cpp_array_v1.cpp"
 }
-#line 499 "cpp_array_v1.cpp.cpp"
+#line 501 "cpp_array_v1.cpp.cpp"
 #line 14 "cpp_array_v1.cpp"
 void hot_state_Buf::ctor()
 #line 14 "cpp_array_v1.cpp"
@@ -520,7 +522,7 @@ void hot_state_Buf::ctor()
  names[0] = "first"; 
 #line 14 "cpp_array_v1.cpp"
 }
-#line 524 "cpp_array_v1.cpp.cpp"
+#line 526 "cpp_array_v1.cpp.cpp"
 
 #line 16 "cpp_array_v1.cpp"
 void hot_state_Buf::Tick(float dt)
@@ -555,7 +557,7 @@ void hot_state_Buf::Tick(float dt)
     
 #line 26 "cpp_array_v1.cpp"
 }
-#line 559 "cpp_array_v1.cpp.cpp"
+#line 561 "cpp_array_v1.cpp.cpp"
 
 #line 28 "cpp_array_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Buf__sum(Buf_Shell* __self)
@@ -565,7 +567,7 @@ void hot_state_Buf::Tick(float dt)
     return state_of(__self)->sum();
 #line 28 "cpp_array_v1.cpp"
 }
-#line 569 "cpp_array_v1.cpp.cpp"
+#line 571 "cpp_array_v1.cpp.cpp"
 #line 28 "cpp_array_v1.cpp"
 int hot_state_Buf::sum()
 #line 28 "cpp_array_v1.cpp"
@@ -595,7 +597,7 @@ int hot_state_Buf::sum()
     
 #line 34 "cpp_array_v1.cpp"
 }
-#line 599 "cpp_array_v1.cpp.cpp"
+#line 601 "cpp_array_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

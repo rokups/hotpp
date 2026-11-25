@@ -242,11 +242,13 @@ HOT_HIDDEN static red__Unit_Shell* red__Unit__build([[maybe_unused]] bool __note
 #line 13 "cpp_ns_v1.cpp"
 {
 #line 13 "cpp_ns_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 13 "cpp_ns_v1.cpp"
     auto __plan = red__Unit__plan();
 #line 13 "cpp_ns_v1.cpp"
     auto* __self = static_cast<red__Unit_Shell*>(hot::construct_shell(&red__Unit_record, typeid(red__Unit_SuperArgs).name(), &__plan.first, __note));
 #line 13 "cpp_ns_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 13 "cpp_ns_v1.cpp"
     try {
 #line 13 "cpp_ns_v1.cpp"
@@ -265,7 +267,7 @@ HOT_HIDDEN static red__Unit_Shell* red__Unit__build([[maybe_unused]] bool __note
     return __self;
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 269 "cpp_ns_v1.cpp.cpp"
+#line 271 "cpp_ns_v1.cpp.cpp"
 #line 13 "cpp_ns_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static red__Unit_Shell* red__Unit__new()
 #line 13 "cpp_ns_v1.cpp"
@@ -274,7 +276,7 @@ HOT_HIDDEN static red__Unit_Shell* red__Unit__build([[maybe_unused]] bool __note
     return red__Unit__build(true);
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 278 "cpp_ns_v1.cpp.cpp"
+#line 280 "cpp_ns_v1.cpp.cpp"
 #line 13 "cpp_ns_v1.cpp"
 template <class __H>
 #line 13 "cpp_ns_v1.cpp"
@@ -293,7 +295,7 @@ template <class __H>
     return __h;
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 297 "cpp_ns_v1.cpp.cpp"
+#line 299 "cpp_ns_v1.cpp.cpp"
 #line 13 "cpp_ns_v1.cpp"
 template <int = 0>
 #line 13 "cpp_ns_v1.cpp"
@@ -310,7 +312,7 @@ template <int = 0>
     return __h;
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 314 "cpp_ns_v1.cpp.cpp"
+#line 316 "cpp_ns_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -322,7 +324,7 @@ HOT_NODEBUG static hot::ShellCore* red__Unit__new_default()
     return red__Unit__build(false);
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 326 "cpp_ns_v1.cpp.cpp"
+#line 328 "cpp_ns_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void red__Unit__ctor_export0(hot::ShellBase* __s)
 {
@@ -380,7 +382,7 @@ HOT_NODEBUG static hot::Instance red__Unit_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "cpp_ns_v1.cpp"
 }
-#line 384 "cpp_ns_v1.cpp.cpp"
+#line 386 "cpp_ns_v1.cpp.cpp"
 
 #line 13 "cpp_ns_v1.cpp"
 HOT_NODEBUG static hot::Instance red__Unit__make_0([[maybe_unused]] void** __a)
@@ -394,7 +396,7 @@ HOT_NODEBUG static hot::Instance red__Unit__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 398 "cpp_ns_v1.cpp.cpp"
+#line 400 "cpp_ns_v1.cpp.cpp"
 
 static const hot::CtorEntry red__Unit__constructors[] = {
     {hot::ctor_key<>(), &red__Unit__make_0, hot::ctor_write_mask<>()},
@@ -429,7 +431,7 @@ struct blue__Unit_Shell final : Actor, hot::ShellBase {
     }
 #line 23 "cpp_ns_v1.cpp"
     ~blue__Unit_Shell() override { hot::destroy_state(this); }
-#line 433 "cpp_ns_v1.cpp.cpp"
+#line 435 "cpp_ns_v1.cpp.cpp"
 #line 23 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 23 "cpp_ns_v1.cpp"
@@ -438,7 +440,7 @@ struct blue__Unit_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 442 "cpp_ns_v1.cpp.cpp"
+#line 444 "cpp_ns_v1.cpp.cpp"
 #line 23 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 23 "cpp_ns_v1.cpp"
@@ -447,7 +449,7 @@ struct blue__Unit_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 451 "cpp_ns_v1.cpp.cpp"
+#line 453 "cpp_ns_v1.cpp.cpp"
 
 #line 23 "cpp_ns_v1.cpp"
     void Tick(float a0) override
@@ -457,7 +459,7 @@ struct blue__Unit_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, blue__Unit_SLOT_Tick, a0);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 461 "cpp_ns_v1.cpp.cpp"
+#line 463 "cpp_ns_v1.cpp.cpp"
 
 #line 23 "cpp_ns_v1.cpp"
     void TakeDamage(float a0) override
@@ -467,7 +469,7 @@ struct blue__Unit_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, blue__Unit_SLOT_TakeDamage_f, a0);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 471 "cpp_ns_v1.cpp.cpp"
+#line 473 "cpp_ns_v1.cpp.cpp"
 
 #line 23 "cpp_ns_v1.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -477,7 +479,7 @@ struct blue__Unit_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, blue__Unit_SLOT_TakeDamage_Af, a0, a1);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 481 "cpp_ns_v1.cpp.cpp"
+#line 483 "cpp_ns_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -497,7 +499,7 @@ struct hot_state_blue__Unit {
         return static_cast<blue__Unit_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 501 "cpp_ns_v1.cpp.cpp"
+#line 503 "cpp_ns_v1.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 23 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -507,15 +509,15 @@ struct hot_state_blue__Unit {
         return static_cast<blue__Unit_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 23 "cpp_ns_v1.cpp"
     }
-#line 511 "cpp_ns_v1.cpp.cpp"
+#line 513 "cpp_ns_v1.cpp.cpp"
 };
 
 #line 34 "cpp_ns_v1.cpp"
 static void blue__Unit__init_hits(void*, void* f) { using T = int; new (f) T(0); }
-#line 516 "cpp_ns_v1.cpp.cpp"
+#line 518 "cpp_ns_v1.cpp.cpp"
 #line 35 "cpp_ns_v1.cpp"
 static void blue__Unit__init_armor(void*, void* f) { using T = int; new (f) T(5); }
-#line 519 "cpp_ns_v1.cpp.cpp"
+#line 521 "cpp_ns_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -575,7 +577,7 @@ HOT_HIDDEN static void blue__Unit__ctor_chain(blue__Unit_Shell* __self, [[maybe_
     blue__Unit__ctor(__self);
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 579 "cpp_ns_v1.cpp.cpp"
+#line 581 "cpp_ns_v1.cpp.cpp"
 using blue__Unit_SuperArgs = decltype(blue__Unit__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -600,7 +602,7 @@ HOT_NODEBUG static hot::ShellBase* blue__Unit__construct(void* mem, const char* 
     return nullptr;
 #line 23 "cpp_ns_v1.cpp"
 }
-#line 604 "cpp_ns_v1.cpp.cpp"
+#line 606 "cpp_ns_v1.cpp.cpp"
 
 static const char* const blue__Unit__construct_keys[] = {typeid(blue__Unit_SuperArgs).name(), nullptr};
 
@@ -609,11 +611,13 @@ HOT_HIDDEN static blue__Unit_Shell* blue__Unit__build([[maybe_unused]] bool __no
 #line 26 "cpp_ns_v1.cpp"
 {
 #line 26 "cpp_ns_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 26 "cpp_ns_v1.cpp"
     auto __plan = blue__Unit__plan();
 #line 26 "cpp_ns_v1.cpp"
     auto* __self = static_cast<blue__Unit_Shell*>(hot::construct_shell(&blue__Unit_record, typeid(blue__Unit_SuperArgs).name(), &__plan.first, __note));
 #line 26 "cpp_ns_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 26 "cpp_ns_v1.cpp"
     try {
 #line 26 "cpp_ns_v1.cpp"
@@ -632,7 +636,7 @@ HOT_HIDDEN static blue__Unit_Shell* blue__Unit__build([[maybe_unused]] bool __no
     return __self;
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 636 "cpp_ns_v1.cpp.cpp"
+#line 640 "cpp_ns_v1.cpp.cpp"
 #line 26 "cpp_ns_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static blue__Unit_Shell* blue__Unit__new()
 #line 26 "cpp_ns_v1.cpp"
@@ -641,7 +645,7 @@ HOT_HIDDEN static blue__Unit_Shell* blue__Unit__build([[maybe_unused]] bool __no
     return blue__Unit__build(true);
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 645 "cpp_ns_v1.cpp.cpp"
+#line 649 "cpp_ns_v1.cpp.cpp"
 #line 26 "cpp_ns_v1.cpp"
 template <class __H>
 #line 26 "cpp_ns_v1.cpp"
@@ -660,7 +664,7 @@ template <class __H>
     return __h;
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 664 "cpp_ns_v1.cpp.cpp"
+#line 668 "cpp_ns_v1.cpp.cpp"
 #line 26 "cpp_ns_v1.cpp"
 template <int = 0>
 #line 26 "cpp_ns_v1.cpp"
@@ -677,7 +681,7 @@ template <int = 0>
     return __h;
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 681 "cpp_ns_v1.cpp.cpp"
+#line 685 "cpp_ns_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -689,7 +693,7 @@ HOT_NODEBUG static hot::ShellCore* blue__Unit__new_default()
     return blue__Unit__build(false);
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 693 "cpp_ns_v1.cpp.cpp"
+#line 697 "cpp_ns_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void blue__Unit__ctor_export0(hot::ShellBase* __s)
 {
@@ -747,7 +751,7 @@ HOT_NODEBUG static hot::Instance blue__Unit_create()
     return {static_cast<Actor*>(p), p};
 #line 23 "cpp_ns_v1.cpp"
 }
-#line 751 "cpp_ns_v1.cpp.cpp"
+#line 755 "cpp_ns_v1.cpp.cpp"
 
 #line 26 "cpp_ns_v1.cpp"
 HOT_NODEBUG static hot::Instance blue__Unit__make_0([[maybe_unused]] void** __a)
@@ -761,7 +765,7 @@ HOT_NODEBUG static hot::Instance blue__Unit__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 765 "cpp_ns_v1.cpp.cpp"
+#line 769 "cpp_ns_v1.cpp.cpp"
 
 static const hot::CtorEntry blue__Unit__constructors[] = {
     {hot::ctor_key<>(), &blue__Unit__make_0, hot::ctor_write_mask<>()},
@@ -782,15 +786,15 @@ namespace game::hot_gen {
 #line 42 "cpp_ns_v1.cpp"
 static void HotModule__init_game__score(void*, void* f) { using T = ::game::hot_gen::game__score_t; new (f) T(0); }
 }
-#line 786 "cpp_ns_v1.cpp.cpp"
+#line 790 "cpp_ns_v1.cpp.cpp"
 namespace game::ai::hot_gen {
 #line 68 "cpp_ns_v1.cpp"
 static void HotModule__init_game__ai__mood(void*, void* f) { using T = ::game::ai::hot_gen::game__ai__mood_t; new (f) T(3); }
 }
-#line 791 "cpp_ns_v1.cpp.cpp"
+#line 795 "cpp_ns_v1.cpp.cpp"
 #line 96 "cpp_ns_v1.cpp"
 static void HotModule__init_brain(void*, void* f) { using T = game__ai__Brain *; new (f) T(nullptr); }
-#line 794 "cpp_ns_v1.cpp.cpp"
+#line 798 "cpp_ns_v1.cpp.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -825,7 +829,7 @@ namespace red::hot_gen {
     return state_of(__self)->ctor();
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 829 "cpp_ns_v1.cpp.cpp"
+#line 833 "cpp_ns_v1.cpp.cpp"
 #line 13 "cpp_ns_v1.cpp"
 void hot_state_red__Unit::ctor()
 #line 13 "cpp_ns_v1.cpp"
@@ -850,7 +854,7 @@ void hot_state_red__Unit::ctor()
 
 #line 13 "cpp_ns_v1.cpp"
 }
-#line 854 "cpp_ns_v1.cpp.cpp"
+#line 858 "cpp_ns_v1.cpp.cpp"
 
 #line 15 "cpp_ns_v1.cpp"
 void hot_state_red__Unit::Tick(float )
@@ -876,7 +880,7 @@ void hot_state_red__Unit::Tick(float )
  hits += 1; 
 #line 15 "cpp_ns_v1.cpp"
 }
-#line 880 "cpp_ns_v1.cpp.cpp"
+#line 884 "cpp_ns_v1.cpp.cpp"
 
 } // namespace red::hot_gen
 namespace blue::hot_gen {
@@ -888,7 +892,7 @@ namespace blue::hot_gen {
     return state_of(__self)->ctor();
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 892 "cpp_ns_v1.cpp.cpp"
+#line 896 "cpp_ns_v1.cpp.cpp"
 #line 26 "cpp_ns_v1.cpp"
 void hot_state_blue__Unit::ctor()
 #line 26 "cpp_ns_v1.cpp"
@@ -913,7 +917,7 @@ void hot_state_blue__Unit::ctor()
 
 #line 26 "cpp_ns_v1.cpp"
 }
-#line 917 "cpp_ns_v1.cpp.cpp"
+#line 921 "cpp_ns_v1.cpp.cpp"
 
 #line 28 "cpp_ns_v1.cpp"
 void hot_state_blue__Unit::Tick(float dt)
@@ -942,7 +946,7 @@ void hot_state_blue__Unit::Tick(float dt)
     
 #line 32 "cpp_ns_v1.cpp"
 }
-#line 946 "cpp_ns_v1.cpp.cpp"
+#line 950 "cpp_ns_v1.cpp.cpp"
 
 } // namespace blue::hot_gen
 
@@ -954,7 +958,7 @@ int bonus(int x)
 }
 }
 
-#line 958 "cpp_ns_v1.cpp.cpp"
+#line 962 "cpp_ns_v1.cpp.cpp"
 namespace game::hot_gen {
 
 // ---------------------------------------------------------------- class game__Player
@@ -983,7 +987,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
     }
 #line 49 "cpp_ns_v1.cpp"
     ~game__Player_Shell() override { hot::destroy_state(this); }
-#line 987 "cpp_ns_v1.cpp.cpp"
+#line 991 "cpp_ns_v1.cpp.cpp"
 #line 49 "cpp_ns_v1.cpp"
     template <class... A>
 #line 49 "cpp_ns_v1.cpp"
@@ -992,7 +996,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
     {
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 996 "cpp_ns_v1.cpp.cpp"
+#line 1000 "cpp_ns_v1.cpp.cpp"
 #line 49 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 49 "cpp_ns_v1.cpp"
@@ -1001,7 +1005,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
         return Actor::TakeDamage(a0);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1005 "cpp_ns_v1.cpp.cpp"
+#line 1009 "cpp_ns_v1.cpp.cpp"
 #line 49 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 49 "cpp_ns_v1.cpp"
@@ -1010,7 +1014,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
         return Actor::TakeDamage(a0, a1);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1014 "cpp_ns_v1.cpp.cpp"
+#line 1018 "cpp_ns_v1.cpp.cpp"
 
 #line 49 "cpp_ns_v1.cpp"
     void Tick(float a0) override
@@ -1020,7 +1024,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
         return hot::call<void(Actor*, float)>(this, game__Player_SLOT_Tick, a0);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1024 "cpp_ns_v1.cpp.cpp"
+#line 1028 "cpp_ns_v1.cpp.cpp"
 
 #line 49 "cpp_ns_v1.cpp"
     void TakeDamage(float a0) override
@@ -1030,7 +1034,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
         return hot::call<void(Actor*, float)>(this, game__Player_SLOT_TakeDamage_f, a0);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1034 "cpp_ns_v1.cpp.cpp"
+#line 1038 "cpp_ns_v1.cpp.cpp"
 
 #line 49 "cpp_ns_v1.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -1040,7 +1044,7 @@ struct game__Player_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<
         return hot::call<void(Actor*, Actor&, float)>(this, game__Player_SLOT_TakeDamage_Af, a0, a1);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1044 "cpp_ns_v1.cpp.cpp"
+#line 1048 "cpp_ns_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -1059,7 +1063,7 @@ struct hot_state_game__Player {
         return static_cast<game__Player_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1063 "cpp_ns_v1.cpp.cpp"
+#line 1067 "cpp_ns_v1.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 49 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -1069,12 +1073,12 @@ struct hot_state_game__Player {
         return static_cast<game__Player_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 49 "cpp_ns_v1.cpp"
     }
-#line 1073 "cpp_ns_v1.cpp.cpp"
+#line 1077 "cpp_ns_v1.cpp.cpp"
 };
 
 #line 61 "cpp_ns_v1.cpp"
 static void game__Player__init_points(void*, void* f) { using T = int; new (f) T(0); }
-#line 1078 "cpp_ns_v1.cpp.cpp"
+#line 1082 "cpp_ns_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -1132,7 +1136,7 @@ HOT_HIDDEN static void game__Player__ctor_chain(game__Player_Shell* __self, [[ma
     game__Player__ctor(__self);
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1136 "cpp_ns_v1.cpp.cpp"
+#line 1140 "cpp_ns_v1.cpp.cpp"
 using game__Player_SuperArgs = decltype(game__Player__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -1157,7 +1161,7 @@ HOT_NODEBUG static hot::ShellBase* game__Player__construct(void* mem, const char
     return nullptr;
 #line 49 "cpp_ns_v1.cpp"
 }
-#line 1161 "cpp_ns_v1.cpp.cpp"
+#line 1165 "cpp_ns_v1.cpp.cpp"
 
 static const char* const game__Player__construct_keys[] = {typeid(game__Player_SuperArgs).name(), nullptr};
 
@@ -1166,11 +1170,13 @@ HOT_HIDDEN static game__Player_Shell* game__Player__build([[maybe_unused]] bool 
 #line 52 "cpp_ns_v1.cpp"
 {
 #line 52 "cpp_ns_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 52 "cpp_ns_v1.cpp"
     auto __plan = game__Player__plan();
 #line 52 "cpp_ns_v1.cpp"
     auto* __self = static_cast<game__Player_Shell*>(hot::construct_shell(&game__Player_record, typeid(game__Player_SuperArgs).name(), &__plan.first, __note));
 #line 52 "cpp_ns_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 52 "cpp_ns_v1.cpp"
     try {
 #line 52 "cpp_ns_v1.cpp"
@@ -1189,7 +1195,7 @@ HOT_HIDDEN static game__Player_Shell* game__Player__build([[maybe_unused]] bool 
     return __self;
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1193 "cpp_ns_v1.cpp.cpp"
+#line 1199 "cpp_ns_v1.cpp.cpp"
 #line 52 "cpp_ns_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static game__Player_Shell* game__Player__new()
 #line 52 "cpp_ns_v1.cpp"
@@ -1198,7 +1204,7 @@ HOT_HIDDEN static game__Player_Shell* game__Player__build([[maybe_unused]] bool 
     return game__Player__build(true);
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1202 "cpp_ns_v1.cpp.cpp"
+#line 1208 "cpp_ns_v1.cpp.cpp"
 #line 52 "cpp_ns_v1.cpp"
 template <class __H>
 #line 52 "cpp_ns_v1.cpp"
@@ -1217,7 +1223,7 @@ template <class __H>
     return __h;
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1221 "cpp_ns_v1.cpp.cpp"
+#line 1227 "cpp_ns_v1.cpp.cpp"
 #line 52 "cpp_ns_v1.cpp"
 template <int = 0>
 #line 52 "cpp_ns_v1.cpp"
@@ -1234,7 +1240,7 @@ template <int = 0>
     return __h;
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1238 "cpp_ns_v1.cpp.cpp"
+#line 1244 "cpp_ns_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -1246,7 +1252,7 @@ HOT_NODEBUG static hot::ShellCore* game__Player__new_default()
     return game__Player__build(false);
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1250 "cpp_ns_v1.cpp.cpp"
+#line 1256 "cpp_ns_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void game__Player__ctor_export0(hot::ShellBase* __s)
 {
@@ -1319,7 +1325,7 @@ HOT_NODEBUG static hot::Instance game__Player_create()
     return {static_cast<Actor*>(p), p};
 #line 49 "cpp_ns_v1.cpp"
 }
-#line 1323 "cpp_ns_v1.cpp.cpp"
+#line 1329 "cpp_ns_v1.cpp.cpp"
 
 #line 52 "cpp_ns_v1.cpp"
 HOT_NODEBUG static hot::Instance game__Player__make_0([[maybe_unused]] void** __a)
@@ -1333,7 +1339,7 @@ HOT_NODEBUG static hot::Instance game__Player__make_0([[maybe_unused]] void** __
     return {static_cast<Actor*>(p), p};
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1337 "cpp_ns_v1.cpp.cpp"
+#line 1343 "cpp_ns_v1.cpp.cpp"
 
 static const hot::CtorEntry game__Player__constructors[] = {
     {hot::ctor_key<>(), &game__Player__make_0, hot::ctor_write_mask<>()},
@@ -1368,7 +1374,7 @@ struct game__ai__Brain_Shell final : game__Player_Shell {
         hot::init_state(this, &game__ai__Brain_record);
 #line 70 "cpp_ns_v1.cpp"
     }
-#line 1372 "cpp_ns_v1.cpp.cpp"
+#line 1378 "cpp_ns_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -1381,7 +1387,7 @@ struct hot_state_game__ai__Brain : hot_state_game__Player {
 
 #line 82 "cpp_ns_v1.cpp"
 static void game__ai__Brain__init_thought(void*, void* f) { using T = int; new (f) T(0); }
-#line 1385 "cpp_ns_v1.cpp.cpp"
+#line 1391 "cpp_ns_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -1439,7 +1445,7 @@ HOT_HIDDEN static void game__ai__Brain__ctor_chain(game__ai__Brain_Shell* __self
     game__ai__Brain__ctor(__self);
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1443 "cpp_ns_v1.cpp.cpp"
+#line 1449 "cpp_ns_v1.cpp.cpp"
 using game__ai__Brain_SuperArgs = decltype(game__ai__Brain__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -1464,7 +1470,7 @@ HOT_NODEBUG static hot::ShellBase* game__ai__Brain__construct(void* mem, const c
     return nullptr;
 #line 70 "cpp_ns_v1.cpp"
 }
-#line 1468 "cpp_ns_v1.cpp.cpp"
+#line 1474 "cpp_ns_v1.cpp.cpp"
 
 static const char* const game__ai__Brain__construct_keys[] = {typeid(game__ai__Brain_SuperArgs).name(), nullptr};
 
@@ -1473,11 +1479,13 @@ HOT_HIDDEN static game__ai__Brain_Shell* game__ai__Brain__build([[maybe_unused]]
 #line 73 "cpp_ns_v1.cpp"
 {
 #line 73 "cpp_ns_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 73 "cpp_ns_v1.cpp"
     auto __plan = game__ai__Brain__plan();
 #line 73 "cpp_ns_v1.cpp"
     auto* __self = static_cast<game__ai__Brain_Shell*>(hot::construct_shell(&game__ai__Brain_record, typeid(game__ai__Brain_SuperArgs).name(), &__plan.first, __note));
 #line 73 "cpp_ns_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 73 "cpp_ns_v1.cpp"
     try {
 #line 73 "cpp_ns_v1.cpp"
@@ -1496,7 +1504,7 @@ HOT_HIDDEN static game__ai__Brain_Shell* game__ai__Brain__build([[maybe_unused]]
     return __self;
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1500 "cpp_ns_v1.cpp.cpp"
+#line 1508 "cpp_ns_v1.cpp.cpp"
 #line 73 "cpp_ns_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static game__ai__Brain_Shell* game__ai__Brain__new()
 #line 73 "cpp_ns_v1.cpp"
@@ -1505,7 +1513,7 @@ HOT_HIDDEN static game__ai__Brain_Shell* game__ai__Brain__build([[maybe_unused]]
     return game__ai__Brain__build(true);
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1509 "cpp_ns_v1.cpp.cpp"
+#line 1517 "cpp_ns_v1.cpp.cpp"
 #line 73 "cpp_ns_v1.cpp"
 template <class __H>
 #line 73 "cpp_ns_v1.cpp"
@@ -1524,7 +1532,7 @@ template <class __H>
     return __h;
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1528 "cpp_ns_v1.cpp.cpp"
+#line 1536 "cpp_ns_v1.cpp.cpp"
 #line 73 "cpp_ns_v1.cpp"
 template <int = 0>
 #line 73 "cpp_ns_v1.cpp"
@@ -1541,7 +1549,7 @@ template <int = 0>
     return __h;
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1545 "cpp_ns_v1.cpp.cpp"
+#line 1553 "cpp_ns_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -1553,7 +1561,7 @@ HOT_NODEBUG static hot::ShellCore* game__ai__Brain__new_default()
     return game__ai__Brain__build(false);
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1557 "cpp_ns_v1.cpp.cpp"
+#line 1565 "cpp_ns_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void game__ai__Brain__ctor_export0(hot::ShellBase* __s)
 {
@@ -1611,7 +1619,7 @@ HOT_NODEBUG static hot::Instance game__ai__Brain_create()
     return {static_cast<Actor*>(p), p};
 #line 70 "cpp_ns_v1.cpp"
 }
-#line 1615 "cpp_ns_v1.cpp.cpp"
+#line 1623 "cpp_ns_v1.cpp.cpp"
 
 #line 73 "cpp_ns_v1.cpp"
 HOT_NODEBUG static hot::Instance game__ai__Brain__make_0([[maybe_unused]] void** __a)
@@ -1625,7 +1633,7 @@ HOT_NODEBUG static hot::Instance game__ai__Brain__make_0([[maybe_unused]] void**
     return {static_cast<Actor*>(p), p};
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1629 "cpp_ns_v1.cpp.cpp"
+#line 1637 "cpp_ns_v1.cpp.cpp"
 
 static const hot::CtorEntry game__ai__Brain__constructors[] = {
     {hot::ctor_key<>(), &game__ai__Brain__make_0, hot::ctor_write_mask<>()},
@@ -1642,7 +1650,7 @@ namespace game::hot_gen {
     return state_of(__self)->ctor();
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1646 "cpp_ns_v1.cpp.cpp"
+#line 1654 "cpp_ns_v1.cpp.cpp"
 #line 52 "cpp_ns_v1.cpp"
 void hot_state_game__Player::ctor()
 #line 52 "cpp_ns_v1.cpp"
@@ -1667,7 +1675,7 @@ void hot_state_game__Player::ctor()
 
 #line 52 "cpp_ns_v1.cpp"
 }
-#line 1671 "cpp_ns_v1.cpp.cpp"
+#line 1679 "cpp_ns_v1.cpp.cpp"
 
 #line 54 "cpp_ns_v1.cpp"
 void hot_state_game__Player::Tick(float dt)
@@ -1697,7 +1705,7 @@ void hot_state_game__Player::Tick(float dt)
     
 #line 59 "cpp_ns_v1.cpp"
 }
-#line 1701 "cpp_ns_v1.cpp.cpp"
+#line 1709 "cpp_ns_v1.cpp.cpp"
 
 } // namespace game::hot_gen
 namespace game::ai::hot_gen {
@@ -1709,7 +1717,7 @@ namespace game::ai::hot_gen {
     return state_of(__self)->ctor();
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1713 "cpp_ns_v1.cpp.cpp"
+#line 1721 "cpp_ns_v1.cpp.cpp"
 #line 73 "cpp_ns_v1.cpp"
 void hot_state_game__ai__Brain::ctor()
 #line 73 "cpp_ns_v1.cpp"
@@ -1734,7 +1742,7 @@ void hot_state_game__ai__Brain::ctor()
 
 #line 73 "cpp_ns_v1.cpp"
 }
-#line 1738 "cpp_ns_v1.cpp.cpp"
+#line 1746 "cpp_ns_v1.cpp.cpp"
 
 #line 75 "cpp_ns_v1.cpp"
 void hot_state_game__ai__Brain::Tick(float dt)
@@ -1764,19 +1772,19 @@ void hot_state_game__ai__Brain::Tick(float dt)
     
 #line 80 "cpp_ns_v1.cpp"
 }
-#line 1768 "cpp_ns_v1.cpp.cpp"
+#line 1776 "cpp_ns_v1.cpp.cpp"
 
 } // namespace game::ai::hot_gen
 
 #line 86 "cpp_ns_v1.cpp"
 namespace gai = game::ai;
 
-#line 1775 "cpp_ns_v1.cpp.cpp"
+#line 1783 "cpp_ns_v1.cpp.cpp"
 
 #line 87 "cpp_ns_v1.cpp"
 using namespace game::ai;
 
-#line 1780 "cpp_ns_v1.cpp.cpp"
+#line 1788 "cpp_ns_v1.cpp.cpp"
 
 #line 90 "cpp_ns_v1.cpp"
 int mood_now()
@@ -1784,7 +1792,7 @@ int mood_now()
     return hot_mod()->game__ai__mood;
 }
 
-#line 1788 "cpp_ns_v1.cpp.cpp"
+#line 1796 "cpp_ns_v1.cpp.cpp"
 
 // ---------------------------------------------------------------- class Watcher
 // Slot numbers. Native virtuals come first, in the order of Actor.
@@ -1812,7 +1820,7 @@ struct Watcher_Shell final : Actor, hot::ShellBase {
     }
 #line 100 "cpp_ns_v1.cpp"
     ~Watcher_Shell() override { hot::destroy_state(this); }
-#line 1816 "cpp_ns_v1.cpp.cpp"
+#line 1824 "cpp_ns_v1.cpp.cpp"
 #line 100 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 100 "cpp_ns_v1.cpp"
@@ -1821,7 +1829,7 @@ struct Watcher_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1825 "cpp_ns_v1.cpp.cpp"
+#line 1833 "cpp_ns_v1.cpp.cpp"
 #line 100 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 100 "cpp_ns_v1.cpp"
@@ -1830,7 +1838,7 @@ struct Watcher_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1834 "cpp_ns_v1.cpp.cpp"
+#line 1842 "cpp_ns_v1.cpp.cpp"
 
 #line 100 "cpp_ns_v1.cpp"
     void Tick(float a0) override
@@ -1840,7 +1848,7 @@ struct Watcher_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Watcher_SLOT_Tick, a0);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1844 "cpp_ns_v1.cpp.cpp"
+#line 1852 "cpp_ns_v1.cpp.cpp"
 
 #line 100 "cpp_ns_v1.cpp"
     void TakeDamage(float a0) override
@@ -1850,7 +1858,7 @@ struct Watcher_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Watcher_SLOT_TakeDamage_f, a0);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1854 "cpp_ns_v1.cpp.cpp"
+#line 1862 "cpp_ns_v1.cpp.cpp"
 
 #line 100 "cpp_ns_v1.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -1860,7 +1868,7 @@ struct Watcher_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Watcher_SLOT_TakeDamage_Af, a0, a1);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1864 "cpp_ns_v1.cpp.cpp"
+#line 1872 "cpp_ns_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -1882,7 +1890,7 @@ struct hot_state_Watcher {
         return static_cast<Watcher_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1886 "cpp_ns_v1.cpp.cpp"
+#line 1894 "cpp_ns_v1.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 100 "cpp_ns_v1.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -1892,18 +1900,18 @@ struct hot_state_Watcher {
         return static_cast<Watcher_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 100 "cpp_ns_v1.cpp"
     }
-#line 1896 "cpp_ns_v1.cpp.cpp"
+#line 1904 "cpp_ns_v1.cpp.cpp"
 };
 
 #line 123 "cpp_ns_v1.cpp"
 static void Watcher__init_seen(void*, void* f) { using T = int; new (f) T(0); }
-#line 1901 "cpp_ns_v1.cpp.cpp"
+#line 1909 "cpp_ns_v1.cpp.cpp"
 #line 124 "cpp_ns_v1.cpp"
 static void Watcher__init_points_seen(void*, void* f) { using T = int; new (f) T(0); }
-#line 1904 "cpp_ns_v1.cpp.cpp"
+#line 1912 "cpp_ns_v1.cpp.cpp"
 #line 125 "cpp_ns_v1.cpp"
 static void Watcher__init_thought_seen(void*, void* f) { using T = int; new (f) T(0); }
-#line 1907 "cpp_ns_v1.cpp.cpp"
+#line 1915 "cpp_ns_v1.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -1966,7 +1974,7 @@ HOT_HIDDEN static void Watcher__ctor_chain(Watcher_Shell* __self, [[maybe_unused
     Watcher__ctor(__self);
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 1970 "cpp_ns_v1.cpp.cpp"
+#line 1978 "cpp_ns_v1.cpp.cpp"
 using Watcher_SuperArgs = decltype(Watcher__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -1991,7 +1999,7 @@ HOT_NODEBUG static hot::ShellBase* Watcher__construct(void* mem, const char* key
     return nullptr;
 #line 100 "cpp_ns_v1.cpp"
 }
-#line 1995 "cpp_ns_v1.cpp.cpp"
+#line 2003 "cpp_ns_v1.cpp.cpp"
 
 static const char* const Watcher__construct_keys[] = {typeid(Watcher_SuperArgs).name(), nullptr};
 
@@ -2000,11 +2008,13 @@ HOT_HIDDEN static Watcher_Shell* Watcher__build([[maybe_unused]] bool __note)
 #line 103 "cpp_ns_v1.cpp"
 {
 #line 103 "cpp_ns_v1.cpp"
+    hot::OwnerHook* __hook = hot::claim_owner();
+#line 103 "cpp_ns_v1.cpp"
     auto __plan = Watcher__plan();
 #line 103 "cpp_ns_v1.cpp"
     auto* __self = static_cast<Watcher_Shell*>(hot::construct_shell(&Watcher_record, typeid(Watcher_SuperArgs).name(), &__plan.first, __note));
 #line 103 "cpp_ns_v1.cpp"
-    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
 #line 103 "cpp_ns_v1.cpp"
     try {
 #line 103 "cpp_ns_v1.cpp"
@@ -2023,7 +2033,7 @@ HOT_HIDDEN static Watcher_Shell* Watcher__build([[maybe_unused]] bool __note)
     return __self;
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2027 "cpp_ns_v1.cpp.cpp"
+#line 2037 "cpp_ns_v1.cpp.cpp"
 #line 103 "cpp_ns_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Watcher_Shell* Watcher__new()
 #line 103 "cpp_ns_v1.cpp"
@@ -2032,7 +2042,7 @@ HOT_HIDDEN static Watcher_Shell* Watcher__build([[maybe_unused]] bool __note)
     return Watcher__build(true);
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2036 "cpp_ns_v1.cpp.cpp"
+#line 2046 "cpp_ns_v1.cpp.cpp"
 #line 103 "cpp_ns_v1.cpp"
 template <class __H>
 #line 103 "cpp_ns_v1.cpp"
@@ -2051,7 +2061,7 @@ template <class __H>
     return __h;
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2055 "cpp_ns_v1.cpp.cpp"
+#line 2065 "cpp_ns_v1.cpp.cpp"
 #line 103 "cpp_ns_v1.cpp"
 template <int = 0>
 #line 103 "cpp_ns_v1.cpp"
@@ -2068,7 +2078,7 @@ template <int = 0>
     return __h;
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2072 "cpp_ns_v1.cpp.cpp"
+#line 2082 "cpp_ns_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -2080,7 +2090,7 @@ HOT_NODEBUG static hot::ShellCore* Watcher__new_default()
     return Watcher__build(false);
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2084 "cpp_ns_v1.cpp.cpp"
+#line 2094 "cpp_ns_v1.cpp.cpp"
 
 #line 105 "cpp_ns_v1.cpp"
 static void Watcher__dtor_slot(hot::ShellCore* s)
@@ -2090,7 +2100,7 @@ static void Watcher__dtor_slot(hot::ShellCore* s)
     Watcher__dtor(static_cast<Watcher_Shell*>(s));
 #line 105 "cpp_ns_v1.cpp"
 }
-#line 2094 "cpp_ns_v1.cpp.cpp"
+#line 2104 "cpp_ns_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Watcher__ctor_export0(hot::ShellBase* __s)
 {
@@ -2152,7 +2162,7 @@ HOT_NODEBUG static hot::Instance Watcher_create()
     return {static_cast<Actor*>(p), p};
 #line 100 "cpp_ns_v1.cpp"
 }
-#line 2156 "cpp_ns_v1.cpp.cpp"
+#line 2166 "cpp_ns_v1.cpp.cpp"
 
 #line 103 "cpp_ns_v1.cpp"
 HOT_NODEBUG static hot::Instance Watcher__make_0([[maybe_unused]] void** __a)
@@ -2166,7 +2176,7 @@ HOT_NODEBUG static hot::Instance Watcher__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2170 "cpp_ns_v1.cpp.cpp"
+#line 2180 "cpp_ns_v1.cpp.cpp"
 
 static const hot::CtorEntry Watcher__constructors[] = {
     {hot::ctor_key<>(), &Watcher__make_0, hot::ctor_write_mask<>()},
@@ -2181,7 +2191,7 @@ static const hot::CtorEntry Watcher__constructors[] = {
     return state_of(__self)->ctor();
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2185 "cpp_ns_v1.cpp.cpp"
+#line 2195 "cpp_ns_v1.cpp.cpp"
 #line 103 "cpp_ns_v1.cpp"
 void hot_state_Watcher::ctor()
 #line 103 "cpp_ns_v1.cpp"
@@ -2206,7 +2216,7 @@ void hot_state_Watcher::ctor()
 
 #line 103 "cpp_ns_v1.cpp"
 }
-#line 2210 "cpp_ns_v1.cpp.cpp"
+#line 2220 "cpp_ns_v1.cpp.cpp"
 
 #line 105 "cpp_ns_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Watcher__dtor(Watcher_Shell* __self)
@@ -2216,7 +2226,7 @@ void hot_state_Watcher::ctor()
     return state_of(__self)->dtor();
 #line 105 "cpp_ns_v1.cpp"
 }
-#line 2220 "cpp_ns_v1.cpp.cpp"
+#line 2230 "cpp_ns_v1.cpp.cpp"
 #line 105 "cpp_ns_v1.cpp"
 void hot_state_Watcher::dtor()
 #line 105 "cpp_ns_v1.cpp"
@@ -2242,7 +2252,7 @@ void hot_state_Watcher::dtor()
     
 #line 109 "cpp_ns_v1.cpp"
 }
-#line 2246 "cpp_ns_v1.cpp.cpp"
+#line 2256 "cpp_ns_v1.cpp.cpp"
 
 #line 111 "cpp_ns_v1.cpp"
 void hot_state_Watcher::Tick(float dt)
@@ -2277,7 +2287,7 @@ void hot_state_Watcher::Tick(float dt)
     
 #line 121 "cpp_ns_v1.cpp"
 }
-#line 2281 "cpp_ns_v1.cpp.cpp"
+#line 2291 "cpp_ns_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
