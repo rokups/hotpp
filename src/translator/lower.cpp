@@ -1220,6 +1220,8 @@ struct Lowerer
         }
         if (auto* c = std::get_if<CallExpr>(&e.v))
         {
+            if (const std::string el = clone_elem(e); !el.empty())
+                return el;
             if (const std::string* n = simple_name(*c->callee))
             {
                 if (cx.locals.count(*n))
@@ -1540,6 +1542,64 @@ struct Lowerer
         return nullptr;
     }
 
+    // The receiver of "x.Clone()" when "x" is a script class without a native base and the class has no
+    // own Clone. The built-in Clone gives a copy of the object as a value. Call it before the lowering.
+    const Expr* clone_recv(const Expr& e, size_t* name_parts = nullptr) const
+    {
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        if (!c || !c->args.empty() || !c->callee)
+            return nullptr;
+        if (const auto* m = std::get_if<MemberExpr>(&c->callee->v))
+            return m->name == "Clone" && m->obj && !std::holds_alternative<BaseExpr>(m->obj->v) ? m->obj.get() : nullptr;
+        if (const auto* nm = std::get_if<NameExpr>(&c->callee->v))
+            if (nm->parts.size() >= 2 && nm->parts.back() == "Clone" && nm->template_args.empty())
+            {
+                *name_parts = nm->parts.size() - 1;
+                return c->callee.get();
+            }
+        return nullptr;
+    }
+
+    // The class (the element of hot::Value) that "x.Clone()" copies. Empty: "e" is not a built-in Clone.
+    std::string clone_elem(const Expr& e) const
+    {
+        size_t np = 0;
+        const Expr* r = clone_recv(e, &np);
+        if (!r)
+            return {};
+        const auto* nm = np ? std::get_if<NameExpr>(&r->v) : nullptr;
+        const std::string t = nm ? type_of(NameExprView(*nm, np)) : type_of(*r);
+        const ClassDef* d = class_named(object_type(t));
+        return d && !d->is_value && !find_fn(*d, "Clone") ? value_elem(object_type(t)) : std::string();
+    }
+
+    // "x.Clone()" becomes the copy of the object: a box is copied by its owner, a handle by hot::as_value.
+    void lower_clone(ExprP& e, const std::string& elem)
+    {
+        size_t np = 0;
+        const Expr* r = clone_recv(*e, &np);
+        const uint32_t pos = pos_of(*e);
+        const bool box = np ? is_value_ref(NameExprView(*std::get_if<NameExpr>(&r->v), np)) : is_value_ref(*r);
+        ExprP recv;
+        if (np)
+        {
+            NameExpr n = *std::get_if<NameExpr>(&r->v);
+            n.parts.pop_back();
+            if (!n.part_pos.empty())
+                n.part_pos.pop_back();
+            recv = make_expr(std::move(n));
+        }
+        else
+            recv = std::move(std::get<MemberExpr>(std::get<CallExpr>(e->v).callee->v).obj);
+        if (!box)
+        {
+            coerce(recv, "$" + elem); // a bare "this" becomes the handle of the object
+            recv = call_of("hot::as_value<" + elem + ">", args_of(std::move(recv)), pos);
+        }
+        e = std::move(recv);
+        expr(e);
+    }
+
     // True when the expression is a box storage or reads one: a name, "this.f", "obj.f" of
     // a box field or a box local, or a call of a function that returns "C" (a bare script class).
     // Call it before the lowering of the expression.
@@ -1568,7 +1628,7 @@ struct Lowerer
         if (auto* c = std::get_if<CallExpr>(&e.v))
         {
             const Method* fn = callee_fn(*c);
-            return fn && fn->ret_value;
+            return (fn && fn->ret_value) || !clone_elem(e).empty();
         }
         if (auto* n = std::get_if<NewExpr>(&e.v))
             return new_makes_box(*n);
@@ -1609,11 +1669,41 @@ struct Lowerer
             "it");
     }
 
+    // True when "e" is the name of a local box (not a field, not a "ref" local).
+    bool value_local_name(const Expr& e) const
+    {
+        const auto* n = std::get_if<NameExpr>(&e.v);
+        return n && n->parts.size() == 1 && cx.locals.count(n->parts[0])
+            && !cx.ref_value_locals.count(n->parts[0]) && value_bare(n->parts[0]);
+    }
+
+    // False when the script type "t" is a script class that can be a value (a copy of it needs Clone).
+    bool clone_error_free(const std::string& t) const
+    {
+        const ClassDef* d = class_named(object_type(t));
+        return !d || d->is_value || value_elem(object_type(t)).empty();
+    }
+
+    // True when "e" reads an existing object: a name, a member, "this" and so on. A new object, a call
+    // result and an operator result are moves. The text of the translator (RawExpr) is not a source.
+    bool copies_implicitly(const Expr& e) const
+    {
+        if (std::holds_alternative<NewExpr>(e.v) || std::holds_alternative<CallExpr>(e.v)
+            || std::holds_alternative<RawExpr>(e.v))
+            return false;
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && copies_implicitly(*p->inner);
+        if (std::holds_alternative<BinaryExpr>(e.v) || std::holds_alternative<UnaryExpr>(e.v)
+            || std::holds_alternative<IndexExpr>(e.v))
+            return !op_use(e);
+        return true;
+    }
+
     // Prepares "e" for a "C" (a bare script class) target (call it before the lowering of "e"). "new C()" becomes
     // "hot::Value<E>(new C())": the new object goes into the box without a copy. A box stays: the
     // copy or the move of the box does the work. Any other expression is a handle (or it is not
     // known): hot::as_value<E>(e) copies the object, and a null handle throws.
-    void value_wrap(ExprP& e, const std::string& type)
+    void value_wrap(ExprP& e, const std::string& type, bool moved = false)
     {
         if (!e)
             return;
@@ -1626,6 +1716,10 @@ struct Lowerer
             error(pos, kNullValueError);
             return;
         }
+        if (!moved && copies_implicitly(*e))
+            error(pos,
+                "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or '$" + elem
+                    + "' to share the object");
         coerce(e, "$" + elem); // a bare "this" becomes the handle of the object
         if (is_value_ref(*e))
             return;
@@ -2620,6 +2714,18 @@ struct Lowerer
         }
         // A handle that goes to a native parameter "T*" or "T&": the call-site conversion
         // (task 33). The types are from before the lowering of the arguments.
+        // "xs.push_back(a)" of a container of class values copies "a".
+        if (auto* im = std::get_if<MemberExpr>(&c.callee->v);
+            im && im->obj && !std::holds_alternative<ThisExpr>(im->obj->v) && !std::holds_alternative<BaseExpr>(im->obj->v)
+            && (im->name == "push_back" || im->name == "push_front" || im->name == "emplace_back"
+                || im->name == "insert"))
+            if (const std::string el = element_type(type_of(*im->obj), true);
+                !el.empty() && el[0] != '$' && !clone_error_free(el))
+                for (const ExprP& arg : c.args)
+                    if (arg && is_value_ref(*arg) && copies_implicitly(*arg))
+                        error(pos_of(*arg),
+                            "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or "
+                            "'new $T(...)' for a new element");
         // "xs.push_back(c)" of a container of interface values: the class handle converts.
         if (auto* pm = std::get_if<MemberExpr>(&c.callee->v);
             pm && c.args.size() == 1 && (pm->name == "push_back" || pm->name == "push_front")
@@ -3223,6 +3329,11 @@ struct Lowerer
         for (const std::string& n : scope)
             if (n != "__self" && !param_names.count(n) && !binding_captures({n}, text, false, param_names).empty())
                 names.push_back(n);
+        for (const std::string& n : names)
+            if (cx.value_locals.count(n))
+                error(c.pos,
+                    "an implicit copy of a class value is not valid: the lambda captures '" + n
+                        + "' by copy. Capture a handle ('$T') or write 'x.Clone()' into a new local");
         if (!names.empty())
         {
             BlockStmt inner = std::move(l.body);
@@ -3818,6 +3929,11 @@ struct Lowerer
         }
         else if (auto* c = std::get_if<CallExpr>(&x.v))
         {
+            if (const std::string el = clone_elem(x); !el.empty())
+            {
+                lower_clone(e, el);
+                return;
+            }
             // "int(f)" and "static_cast<int>(f)" are casts too.
             std::string to = functional_int_cast(*c);
             if (!to.empty())
@@ -5107,6 +5223,10 @@ struct Lowerer
             else if (d->type.empty() && d->init && !d->is_ref && is_value_ref(*d->init))
             {
                 value_local = true;
+                if (copies_implicitly(*d->init))
+                    error(pos_of(*d->init),
+                        "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or 'ref "
+                            + d->name + "' to borrow it");
             }
             else if (d->type.empty() && d->init && d->is_ref && is_value_ref(*d->init))
             {
@@ -5135,6 +5255,10 @@ struct Lowerer
             if (value_local)
             {
                 cx.value_locals.insert(d->name);
+                if (d->is_ref)
+                    cx.ref_value_locals.insert(d->name);
+                else
+                    cx.ref_value_locals.erase(d->name);
                 if (d->value && cx.types)
                     if (const std::string v = cx.types->value_storage(object_type(d->type)); !v.empty())
                         d->type = v;
@@ -5210,6 +5334,12 @@ struct Lowerer
             if (!fo->type.empty())
                 elem = class_named(object_type(fo->type)) ? fo->type : std::string();
             declare(fo->name, elem);
+            // Each pass copies an element that is a class value: "ref x" borrows it.
+            if (!fo->is_ref && fo->names.empty() && fo->range
+                && (fo->value || (fo->type.empty() && !elem.empty() && elem[0] != '$' && !clone_error_free(elem))))
+                error(fo->pos,
+                    "an implicit copy of a class value is not valid: write 'ref " + fo->name
+                        + "' to borrow the element, or use 'x.Clone()' for a copy");
             if (fo->value)
             { // a bare script class variable holds a box: the range must hold boxes too
                 cx.value_locals.insert(fo->name);
@@ -5243,7 +5373,8 @@ struct Lowerer
             if (r->co)
                 ++cx.co_keywords;
             if (cx.ret_value && !in_lambda)
-                value_wrap(r->expr, cx.ret_type);
+                // The return of a local is a move: the local ends with the function.
+                value_wrap(r->expr, cx.ret_type, r->expr && value_local_name(*r->expr));
             else
             {
                 coerce(r->expr, cx.ret_type);

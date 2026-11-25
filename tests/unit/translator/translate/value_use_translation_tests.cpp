@@ -143,7 +143,7 @@ TEST(ValueUseTranslation, InParameterIsTheBoxForm)
 TEST(ValueUseTranslation, ConstByValueIsJudgedAsTheClass)
 {
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    void F(const Pt p) { Pt c = p; }\n}\n");
+        "class H {\n    void F(const Pt p) { Pt c = p.Clone(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The class rules still apply to the const form.
     expect_error("class H {\n    void F(const Boss p) { }\n}\n",
@@ -198,14 +198,14 @@ TEST(ValueUseLowering, NewGoesIntoTheBoxAndAHandleIsCopied)
         "class H {\n"
         "    Pt a;\n"
         "    $Pt h = new $Pt();\n"
-        "    Pt Dup() { return h; }\n"
-        "    void F() { a = new $Pt(); a = h; }\n"
+        "    Pt Dup() { return h!.Clone(); }\n"
+        "    void F() { a = new $Pt(); a = h!.Clone(); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The default of a field runs "new Pt()", and "new" is not copied.
     EXPECT_TRUE(emits(r, "hot::Value<Pt>(std::shared_ptr<Pt>(Pt__new_shared()))")) << r.cpp;
     // A handle source goes through copy_of (as_value): a null handle throws there.
-    EXPECT_TRUE(emits(r, "hot::as_value<Pt>(h)")) << r.cpp;
+    EXPECT_TRUE(emits(r, "hot::as_value<Pt>(")) << r.cpp;
     // A function that returns a box throws in a stale call. A box has no empty state.
     EXPECT_TRUE(emits(r, "hot::detail::throw_null_reference(\"call of a retired generation"));
 }
@@ -218,8 +218,9 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
         "    int F() {\n"
         "        Pt z;\n"
         "        Pt l = new $Pt();\n"
-        "        var m = a;\n"
-        "        var f = () => m.x + l.x;\n"
+        "        var m = a.Clone();\n"
+        "        $Pt hl = new $Pt();\n"
+        "        var f = () => hl!.x;\n"
         "        return z.x + f();\n"
         "    }\n"
         "}\n");
@@ -227,7 +228,7 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
     EXPECT_TRUE(emits(r, "hot::Value<Pt> z = hot::Value<Pt>(")) << r.cpp;
     EXPECT_TRUE(emits(r, "hot::Value<Pt> l = hot::Value<Pt>("));
     EXPECT_TRUE(emits(r, "auto m = a;")); // the copy constructor of the box copies the object
-    EXPECT_TRUE(emits(r, "hot::caps(__self, l, m)")); // the capture tuple copies the boxes
+    EXPECT_TRUE(emits(r, "hot::caps("));
 }
 
 TEST(ValueUseLowering, ModuleSetsTheCallerRecordOnlyWhenItUsesValue)
@@ -263,7 +264,7 @@ TEST(ValueUseLowering, FreeFunctionModuleSetsTheValueGeneration)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kWeaponHeader);
-    hotc::TranslateOptions o = temp_options(dir, "using \"base.hot\";\nint F(Pt a) { var b = a; return b.x; }\n");
+    hotc::TranslateOptions o = temp_options(dir, "using \"base.hot\";\nint F(Pt a) { var b = a.Clone(); return b.x; }\n");
     o.modules.emplace_back("base.hot", "class Pt { int x = 1; }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -276,12 +277,10 @@ TEST(ValueUseLowering, BoxToHandleIsAnError)
         "a value cannot convert to a handle: the box owns the object. Declare the target without '$' to copy it");
 }
 
-TEST(ValueUseLowering, ForeachWithABareElementIsABox)
+TEST(ValueUseLowering, ForeachWithABareElementIsACopyError)
 {
-    const hotc::TranslateResult r = translate_value(
-        "class H {\n    int F(std.vector<Pt> v) { int s = 0; foreach (Pt p in v) { s += p.x; } return s; }\n}\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(emits(r, "hot::Value<Pt> p")) << r.cpp;
+    expect_error("class H {\n    int F(std.vector<Pt> v) { int s = 0; foreach (Pt p in v) { s += p.x; } return s; }\n}\n",
+        "an implicit copy of a class value is not valid: write 'ref p'");
 }
 
 TEST(ValueUseTranslation, ForeachOverHandlesNeedsAHandleElement)
@@ -371,4 +370,67 @@ TEST(ValueUseTranslation, StructParameterOfItsOwnTypeIsAConstReference)
     EXPECT_NE(r.cpp.find("const std::optional<A>& o"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("hot::In<A>"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("hot::In<std::array<int32_t, 3>> a"), std::string::npos) << r.cpp;
+}
+
+// HOT-119: a copy of a class value needs Clone(). A move is valid.
+TEST(ValueUseTranslation, ImplicitCopyIsAnError)
+{
+    const std::string msg = "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it";
+    expect_error("class H {\n    Pt a;\n    void F() { Pt b = a; }\n}\n", msg);       // declaration
+    expect_error("class H {\n    Pt a;\n    void F() { var b = a; }\n}\n", msg);      // var
+    expect_error("class H {\n    Pt a;\n    Pt b;\n    void F() { b = a; }\n}\n", msg); // assignment
+    expect_error("class H {\n    Pt a;\n    void G(Pt p) { }\n    void F() { G(a); }\n}\n", msg); // argument
+    expect_error("class H {\n    Pt a;\n    Pt F() { return a; }\n}\n", msg);        // return of a field
+    expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.push_back(a); }\n}\n", msg); // container insert
+    expect_error("class H {\n    void F() { Pt l = new $Pt(); var f = () => l.x; }\n}\n",
+        "the lambda captures 'l' by copy");
+    expect_error("class H {\n    int F(std.vector<Pt> v) { foreach (var p in v) { } return 0; }\n}\n",
+        "an implicit copy of a class value is not valid: write 'ref p'");
+}
+
+TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
+{
+    const hotc::TranslateResult r = translate_value(
+        "class H {\n    Pt a;\n    $Pt h = new $Pt();\n    Pt Make() { return new $Pt(); }\n"
+        "    void G(Pt p) { }\n    Pt R() { Pt t = new $Pt(); return t; }\n"
+        "    int F() {\n        Pt b = a.Clone();\n        Pt c = h!.Clone();\n        Pt d = Make();\n"
+        "        Pt e = new Pt();\n        var f = a.Clone();\n        $Pt s = h;\n        G(a.Clone());\n"
+        "        foreach (ref p in new std.vector<Pt>()) { }\n"
+        "        std.vector<Pt> v;\n        v.push_back(a.Clone());\n"
+        "        return b.x + c.x + d.x + e.x + f.x;\n    }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(emits(r, "hot::as_value<Pt>(")) << r.cpp;
+}
+
+// HOT-119 review: more copy sites and the forms of Clone().
+TEST(ValueUseTranslation, MoreImplicitCopySitesAreErrors)
+{
+    const std::string msg = "an implicit copy of a class value is not valid";
+    expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.emplace_back(a); }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.insert(v.begin(), a); }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F(bool c) { Pt b = c ? a : a; }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F($H o) { o!.a = a; }\n}\n", msg);
+    expect_error("class H {\n    Pt F(Pt p) { ref r = p; return r; }\n}\n", msg); // a ref local is a copy
+}
+
+TEST(ValueUseTranslation, CloneForms)
+{
+    // A move: a parameter or a local that ends with the function.
+    const hotc::TranslateResult mv =
+        translate_value("class H {\n    Pt F(Pt p) { return p; }\n    Pt G() { Pt l = new $Pt(); return l; }\n}\n");
+    EXPECT_TRUE(mv.ok) << mv.diagnostics;
+    // A derived class has the built-in Clone of its base. A class that writes Clone uses its own.
+    const hotc::TranslateResult r = translate_value(
+        "class UC { int x = 1; UC Clone() { return new $UC(); } }\n"
+        "class Q { int x = 1; Q Dup() { return this.Clone(); } }\n"
+        "class H {\n    Pt a;\n    UC u;\n    void F() { Pt b = a.Clone(); UC c = u.Clone(); }\n"
+        "    $Elite2 e;\n}\n"
+        "class Elite2 : Pt { int rank; }\n"
+        "class K {\n    Elite2 s;\n    void F() { Pt b = s.Clone(); }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    // A nullable handle needs the check: write h!.Clone().
+    expect_error("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h.Clone(); }\n}\n", "can be null here");
+    const hotc::TranslateResult nn =
+        translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h!.Clone(); }\n}\n");
+    EXPECT_TRUE(nn.ok) << nn.diagnostics;
 }

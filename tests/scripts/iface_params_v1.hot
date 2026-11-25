@@ -60,7 +60,7 @@ class Prober : Actor {
         this.out_ref = o;
         this.r_const = ip.ByConst("abc");
         this.r_weak = ip.Weak(p);
-        this.r_val = ip.Val(v);
+        this.r_val = ip.Val(v.Clone());
         this.r_val_after = v.x;
         $Pt h = ip.Handle(p);
         if (h == null) return;

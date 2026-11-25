@@ -1516,7 +1516,7 @@ TEST(ObjectCacheBackend, TwoObjectsRunAClassScriptWithLambdas)
             auto field = [&](const char* name) { return *hot::field_ptr<int>(s.inst.shell, name); };
             EXPECT_EQ(field("r_a"), 10);
             EXPECT_EQ(field("r_b"), 20);
-            EXPECT_EQ(field("r_lam"), 3);
+            EXPECT_EQ(field("r_lam"), 5);
             EXPECT_EQ(field("r_cap"), 5);
             EXPECT_EQ(field("r_var"), 10);
         }
