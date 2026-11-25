@@ -219,7 +219,8 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
         "        Pt z;\n"
         "        Pt l = new $Pt();\n"
         "        var m = a.Clone();\n"
-        "        var f = () => m.x + l.x;\n"
+        "        $Pt hl = new $Pt();\n"
+        "        var f = () => hl!.x;\n"
         "        return z.x + f();\n"
         "    }\n"
         "}\n");
@@ -227,7 +228,7 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
     EXPECT_TRUE(emits(r, "hot::Value<Pt> z = hot::Value<Pt>(")) << r.cpp;
     EXPECT_TRUE(emits(r, "hot::Value<Pt> l = hot::Value<Pt>("));
     EXPECT_TRUE(emits(r, "auto m = a;")); // the copy constructor of the box copies the object
-    EXPECT_TRUE(emits(r, "hot::caps(__self, l, m)")); // the capture tuple copies the boxes
+    EXPECT_TRUE(emits(r, "hot::caps("));
 }
 
 TEST(ValueUseLowering, ModuleSetsTheCallerRecordOnlyWhenItUsesValue)
@@ -380,6 +381,9 @@ TEST(ValueUseTranslation, ImplicitCopyIsAnError)
     expect_error("class H {\n    Pt a;\n    Pt b;\n    void F() { b = a; }\n}\n", msg); // assignment
     expect_error("class H {\n    Pt a;\n    void G(Pt p) { }\n    void F() { G(a); }\n}\n", msg); // argument
     expect_error("class H {\n    Pt a;\n    Pt F() { return a; }\n}\n", msg);        // return of a field
+    expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.push_back(a); }\n}\n", msg); // container insert
+    expect_error("class H {\n    void F() { Pt l = new $Pt(); var f = () => l.x; }\n}\n",
+        "the lambda captures 'l' by copy");
     expect_error("class H {\n    int F(std.vector<Pt> v) { foreach (var p in v) { } return 0; }\n}\n",
         "an implicit copy of a class value is not valid: write 'ref p'");
 }
@@ -392,6 +396,7 @@ TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
         "    int F() {\n        Pt b = a.Clone();\n        Pt c = h!.Clone();\n        Pt d = Make();\n"
         "        Pt e = new Pt();\n        var f = a.Clone();\n        $Pt s = h;\n        G(a.Clone());\n"
         "        foreach (ref p in new std.vector<Pt>()) { }\n"
+        "        std.vector<Pt> v;\n        v.push_back(a.Clone());\n"
         "        return b.x + c.x + d.x + e.x + f.x;\n    }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "hot::as_value<Pt>(")) << r.cpp;

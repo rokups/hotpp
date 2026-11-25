@@ -2713,6 +2713,18 @@ struct Lowerer
         }
         // A handle that goes to a native parameter "T*" or "T&": the call-site conversion
         // (task 33). The types are from before the lowering of the arguments.
+        // "xs.push_back(a)" of a container of class values copies "a".
+        if (auto* im = std::get_if<MemberExpr>(&c.callee->v);
+            im && im->obj && !std::holds_alternative<ThisExpr>(im->obj->v) && !std::holds_alternative<BaseExpr>(im->obj->v)
+            && (im->name == "push_back" || im->name == "push_front" || im->name == "emplace_back"
+                || im->name == "insert"))
+            if (const std::string el = element_type(type_of(*im->obj), true);
+                !el.empty() && el[0] != '$' && !clone_error_free(el))
+                for (const ExprP& arg : c.args)
+                    if (arg && is_value_ref(*arg) && copies_implicitly(*arg))
+                        error(pos_of(*arg),
+                            "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or "
+                            "'new $T(...)' for a new element");
         // "xs.push_back(c)" of a container of interface values: the class handle converts.
         if (auto* pm = std::get_if<MemberExpr>(&c.callee->v);
             pm && c.args.size() == 1 && (pm->name == "push_back" || pm->name == "push_front")
@@ -3314,6 +3326,11 @@ struct Lowerer
         for (const std::string& n : scope)
             if (n != "__self" && !param_names.count(n) && !binding_captures({n}, text, false, param_names).empty())
                 names.push_back(n);
+        for (const std::string& n : names)
+            if (cx.value_locals.count(n))
+                error(c.pos,
+                    "an implicit copy of a class value is not valid: the lambda captures '" + n
+                        + "' by copy. Capture a handle ('$T') or write 'x.Clone()' into a new local");
         if (!names.empty())
         {
             BlockStmt inner = std::move(l.body);

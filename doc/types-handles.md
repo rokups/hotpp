@@ -196,14 +196,15 @@ A copy of a class value needs a mark in the text. An implicit copy is a compile 
 - `foreach (Pt p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.
 - `$Pt h2 = h;` shares the object and stays valid.
 - `Pt f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.
-- A lambda that uses a value local captures a copy. A later change to the local is not visible in the lambda.
+- A lambda that uses a value local is an error: the capture would copy it. Capture a handle (`$Pt`) instead.
+- `v.push_back(a)` on a `std.vector<Pt>` is an error. Write `v.push_back(a.Clone())`.
 - A value is never null. Its object is not shared with a handle.
 
 ```hot
-Pt cap = new Pt();
+$Pt cap = new $Pt();
 cap.x = 3;
-var f = () => cap.x;     // the lambda has its own copy
-cap.x = 5;               // f() still gives 3
+var f = () => cap.x;     // the lambda shares the object
+cap.x = 5;               // f() gives 5
 ```
 
 A copy needs a copyable object. When a field of the class cannot be copied, the copy throws a run-time error with this text:
@@ -244,7 +245,7 @@ An `out T x` parameter must have a value on every path. The body assigns it befo
 
 The prefix `&` (address-of) is an optional marker. It is valid only as a whole call argument, also in `new`. It is not allowed in `base(...)`: a constructor parameter ends with the constructor. Pass a value lvalue `x` to a native `T*` parameter as `f(x)` or `f(&x)`: the call writes `hot::as_ptr(x)`. This also holds for a field, `this.x` and a native type in a namespace. The pointer is the address of the real field, not of a copy. Write `&x` when the callee is not a known native `T*`: a `void*`, a template, a script function or an unknown callee. The call then gets the raw address `std::addressof(x)`. `&x` of a `T` gives `T*`. `&p` of a `T*` gives `T**`. `var p = &x;` is an error: a pointer that the callee keeps to a field is not valid after a reload, because the state block moves. A pointer to a local or a parameter is valid until the function returns: a native callee or a native constructor must not keep it. `*e` reads through an iterator, an `std.optional`, a smart pointer or a handle. [Native interop](native-interop.html) shows the forms for a handle.
 
-`ref r = x;` makes a reference local. `var r = x;` copies.
+`ref r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a script class value it is an error: write `var r = x.Clone();`.
 
 ```hot
 using "Actor.h";

@@ -79,9 +79,9 @@ class Holder : Actor {
             Pt z;
             this.r_z = z.x;
 
-            Pt cap = new $Pt();
+            $Pt cap = new $Pt();
             cap.x = 3;
-            var f = () => cap.x;
+            var f = () => cap!.x;
             cap.x = 5;
             this.r_lam = f();
             this.r_cap = cap.x;
