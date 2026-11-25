@@ -131,6 +131,22 @@ const std::string* single_name(const Expr& e)
     return n && n->parts.size() == 1 && n->template_args.empty() ? &n->parts[0] : nullptr;
 }
 
+// The name "f" of "this.f" (also in parentheses), else null.
+const std::string* this_field(const Expr& e)
+{
+    if (auto* p = std::get_if<ParenExpr>(&e.v))
+        return p->inner ? this_field(*p->inner) : nullptr;
+    auto* m = std::get_if<MemberExpr>(&e.v);
+    return m && !m->safe && m->obj && std::holds_alternative<ThisExpr>(m->obj->v) ? &m->name : nullptr;
+}
+
+// The name of a plain name or of "this.f".
+const std::string* target_name(const Expr& e)
+{
+    const std::string* n = single_name(e);
+    return n ? n : this_field(e);
+}
+
 // True for "x!" (also in parentheses): the value is not null, also when its type is not known.
 bool is_asserted(const Expr& e)
 {
@@ -153,12 +169,12 @@ template <class Drive> std::set<std::string> assigned_by(Drive&& drive)
     {
         if (auto* b = std::get_if<BinaryExpr>(&e.v); b && b->lhs && is_assign_op(b->op))
         {
-            if (const std::string* n = single_name(*b->lhs))
+            if (const std::string* n = target_name(*b->lhs))
                 names.insert(*n);
         }
         else if (auto* u = std::get_if<UnaryExpr>(&e.v); u && u->operand && (u->op == "++" || u->op == "--"))
         {
-            if (const std::string* n = single_name(*u->operand))
+            if (const std::string* n = target_name(*u->operand))
                 names.insert(*n);
         }
     };
@@ -232,6 +248,7 @@ private:
     Diagnostics& diag_;
     const NullOptions& opt_;
     std::vector<Var> vars_;
+    std::map<std::string, int> field_ids_; // the narrowing ids of the pointer fields of "this" (HOT-130)
     std::vector<std::map<std::string, int>> scopes_;
     State st_;
     std::vector<LoopCtx> loops_;
@@ -300,21 +317,57 @@ private:
         return v;
     }
 
-    // The variable that a condition can narrow: a plain local name.
-    int narrowable(const Expr& e) const
+    // The id of the narrowing of the field "name" of this class (C# rule, HOT-130). A field narrows
+    // after a null test until a write to it in the same function. A weak field, a value field, a
+    // property and a field that is not a pointer or a handle have no id. The run-time check stays.
+    int field_id(const std::string& name)
     {
+        if (auto it = field_ids_.find(name); it != field_ids_.end())
+            return it->second;
+        int id = -1;
+        int depth = 0;
+        for (const ClassDef* d = &cd_; d && id < 0 && depth < 64; d = parent_of(*d), ++depth)
+            for (const Field& f : d->fields)
+                if (f.name == name)
+                {
+                    const Val v = field_val(f);
+                    if (v.ptr)
+                    {
+                        vars_.push_back(Var{v, false});
+                        id = static_cast<int>(vars_.size()) - 1;
+                    }
+                    break;
+                }
+        field_ids_[name] = id;
+        return id;
+    }
+
+    // The id of the name "n" as a local, else as a field of this class.
+    int var_or_field(const std::string& n)
+    {
+        const int id = find_var(n);
+        return id >= 0 ? id : field_id(n);
+    }
+
+    // The variable that a condition can narrow: a plain local name, a field of this class or "this.f".
+    int narrowable(const Expr& e)
+    {
+        if (const std::string* f = this_field(e))
+            return field_id(*f);
         const std::string* n = single_name(e);
         if (!n)
             return -1;
         const int id = find_var(*n);
-        return id >= 0 && !vars_[static_cast<size_t>(id)].disabled ? id : -1;
+        if (id < 0)
+            return field_id(*n);
+        return !vars_[static_cast<size_t>(id)].disabled ? id : -1;
     }
 
-    void strip_names(State& s, const std::set<std::string>& names) const
+    void strip_names(State& s, const std::set<std::string>& names)
     {
         for (const std::string& n : names)
         {
-            const int id = find_var(n);
+            const int id = var_or_field(n);
             if (id >= 0)
                 s.nn.erase(id);
         }
@@ -497,8 +550,8 @@ private:
         return v;
     }
 
-    // The member "name" of a value: a field of a script class, else unknown. A field never narrows.
-    Val member_val(const Val& obj, const std::string& name) const
+    // The member "name" of a value: a field of a script class, else unknown. Only a field of "this" narrows.
+    Val member_val(const Val& obj, const std::string& name)
     {
         const ClassDef* c = obj.type.empty() ? nullptr : find_cls(obj.type);
         if (!c)
@@ -508,6 +561,9 @@ private:
             return {};
         m->origin = Origin::Field;
         m->text = obj.text.empty() ? std::string() : obj.text + "." + name;
+        if (obj.text == "this" && obj.type == cd_.name)
+            if (const int fid = field_id(name); fid >= 0)
+                m->nonnull = st_.nn.count(fid) != 0;
         return *m;
     }
 
@@ -535,6 +591,8 @@ private:
             cur = *f;
             cur.origin = Origin::Field;
             cur.text = head;
+            if (const int fid = field_id(head); fid >= 0)
+                cur.nonnull = st_.nn.count(fid) != 0;
             known = true;
         }
         else if (const Field* mv = opt_.module_var ? opt_.module_var(head) : nullptr)
@@ -678,7 +736,8 @@ private:
         { // "x!" throws when "x" is null: the result is not null, and the name is not null after it
             Val v = ov;
             v.nonnull = ov.ptr;
-            if (const int id = narrowable(*u.operand); id >= 0)
+            const std::string* sn = single_name(*u.operand);
+            if (const int id = narrowable(*u.operand); id >= 0 && sn && find_var(*sn) >= 0) // a local only
                 st_.nn.insert(id);
             return v;
         }
@@ -719,8 +778,8 @@ private:
         {
             if (b.op == "=")
             {
-                if (const std::string* n = single_name(*b.lhs))
-                    if (const int id = find_var(*n); id >= 0)
+                if (const std::string* n = target_name(*b.lhs))
+                    if (const int id = single_name(*b.lhs) ? var_or_field(*n) : field_id(*n); id >= 0)
                     {
                         const Val r = expr(*b.rhs);
                         const Var& var = vars_[static_cast<size_t>(id)];
@@ -826,8 +885,8 @@ private:
             const bool stores = !m || (i < m->params.size()
                 && (m->params[i].mode == ParamMode::Ref || m->params[i].mode == ParamMode::Out));
             if (stores)
-                if (const std::string* n = single_name(*c.args[i]))
-                    if (const int id = find_var(*n); id >= 0)
+                if (const std::string* n = target_name(*c.args[i]))
+                    if (const int id = single_name(*c.args[i]) ? var_or_field(*n) : field_id(*n); id >= 0)
                     {
                         st_.nn.erase(id);
                         if (store_log_)
@@ -1293,6 +1352,9 @@ private:
         st_ = State{};
         loops_.clear();
         lambda_written_.clear();
+        for (const auto& [name, id] : field_ids_) // a "ref" alias of a field ends only the body that has it
+            if (id >= 0)
+                vars_[static_cast<size_t>(id)].disabled = false;
     }
 
     void init(const ExprP& e)

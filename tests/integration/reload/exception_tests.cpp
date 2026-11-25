@@ -903,6 +903,48 @@ class Boss : Actor {
     EXPECT_TRUE(types.empty());
 }
 
+// A callee sets a narrowed field to null. The next access of the field still throws NullReference.
+TEST_P(BackendTests, NarrowedFieldStillChecksAtRunTime)
+{
+    const hot::ScriptSource src = {"chk_field_narrow.hot", R"(
+using "Actor.h";
+
+class Box {
+    int n = 3;
+}
+
+class Player : Actor {
+    $Box box = new $Box();
+    float caught = 0.0;
+    float after = 0.0;
+
+    void Clear() { this.box = null; }
+
+    override void Tick(float dt) {
+        if (this.box != null) {
+            Clear();
+            try {
+                var v = this.box.n;
+                this.after = 1.0;
+            } catch (NullReference e) {
+                this.caught = 1.0;
+            }
+        }
+    }
+
+    override void TakeDamage(float amount) {}
+    override void TakeDamage(ref Actor source, float amount) {}
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+}
+
 #if HOT_RUNTIME_CHECKS
 
 // The class of the checks tests. Tick runs the body that the test gives. The handle is null.

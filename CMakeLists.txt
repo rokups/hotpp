@@ -372,7 +372,7 @@ endif()
 # The runtime checks of the scripts: the null test of a pointer and a handle, and the bounds test
 # of an array (include/hot/runtime/errors.h). OFF removes them. The runtime library defines
 # HOT_RUNTIME_CHECKS=0 for the host and for the installed SDK (src/runtime/CMakeLists.txt).
-option(HOT_RUNTIME_CHECKS "Check null dereference and array bounds in scripts" ON)
+option(HOT_RUNTIME_CHECKS "Check the index of a checked container and an empty T? in scripts (the null check is always on)" ON)
 
 # The script traceback (include/hot/runtime/trace.h). ON makes each script function record a frame
 # and each script exception keep the call stack of its throw point. The cost is a few stores in

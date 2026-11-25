@@ -34,7 +34,7 @@ A `std.function` value tests against `null`. `f == null` gives `!f` and `f != nu
 
 ## Captures
 
-A lambda copies the locals that it uses. It also reaches the members of `this`. A later change of the local does not change the copy. A lambda that writes a local makes the local a shared cell (see below).
+A lambda copies the locals that it uses. It also reaches the members of `this`. A lambda that captures a local that a later write changes makes the local a shared cell, as in C# (see below). The write is in the function or in a lambda. Else the lambda keeps a copy.
 
 ```hot
 using "Actor.h";
@@ -54,7 +54,7 @@ class Beeper : Actor {
 
 ### A lambda that writes a captured variable
 
-A lambda can write a local or a plain parameter of its function. The variable is then a shared cell, as in C#. No keyword is necessary. The variable lives on the heap. The function and each lambda use the same cell, so all of them see each write. The cell lives while a lambda or the function holds it.
+A write of a captured local or plain parameter makes the variable a shared cell, as in C#. The write is in a lambda or in the enclosing function. The rule matches the declaration that the lambda captures. A local with the same name in another block stays a plain local. No keyword is necessary. The variable lives on the heap. The function and each lambda use the same cell, so all of them see each write. The cell lives while a lambda or the function holds it.
 
 ```hot
 using "Actor.h";

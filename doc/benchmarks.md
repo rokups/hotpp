@@ -426,7 +426,7 @@ The cost does not grow with the number of reloads. A new object, made after the 
 - The native time of the script to script virtual call was 1.75 ns in this run. Another build of the tool gave 1.46 ns. The native time of a virtual call depends on the layout of the code. Compare the script with the native twin of the same run.
 - libstdc++ uses plain (not atomic) `std::shared_ptr` counts while a process has only one thread. The tool starts a thread first, so all cases use the atomic counts, as in a host with threads.
 - The compiler can move work out of a loop in one case and not in its twin. The cases use a value that each iteration needs, but a ratio near 1.0x can still hide a small cost.
-- `HOT_RUNTIME_CHECKS=OFF` removes the null and index checks of `.hot` code. Build again with that option to compare. The tool prints the value of the option. A `.cpp` script has no such checks.
+- `HOT_RUNTIME_CHECKS=OFF` removes the index and `T?` checks of `.hot` code. Build again with that option to compare. The tool prints the value of the option. A `.cpp` script has no such checks.
 - The `aot` backend has no reload. The reload cases run in `files` and in `jit`.
 - The `aot-opt` backend has no reload and no override. The loader refuses both. A program that needs a reload uses `aot` (`MODE AOT_RELOAD`).
 - `bench_backends_opt` is a separate program, so its native twin is a separate copy of the code. The native times of the two programs differ by up to 0.1 ns. The tables of the comparison use the ratio of each program.
