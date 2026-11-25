@@ -326,18 +326,24 @@ template <class T> struct tag_layout<T, std::void_t<decltype(T::layout())>>
 
 template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p)
 {
-    if constexpr (std::tuple_size<Caps>::value > 0)
-        if constexpr (is_owner_cap<std::tuple_element_t<0, Caps>>::value)
+    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value)
+    {
+        const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
+        // The hold is the last local: the owner stays alive to the end of the call. The closure box can belong
+        // to the owner, so nothing touches caps after the hold goes. The owner destructor can run here.
+        const auto hold = owner.lock();
+        if (owner.tracked && !hold)
         {
-            const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
-            [[maybe_unused]] const auto hold = owner.lock(); // the owner stays alive to the end of the call
-            if (owner.tracked && !hold)
-            {
-                stale_call(tag_what<Tag>::get() ? tag_what<Tag>::get() : "lambda");
-                return R();
-            }
+            stale_call(tag_what<Tag>::get() ? tag_what<Tag>::get() : "lambda");
+            return R();
         }
-    return lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
+        if constexpr (std::is_void<R>::value)
+            lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
+        else
+            return lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
+    }
+    else
+        return lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
 }
 
 // True for a capture type that cannot hold a script struct by value. A pointer is a value. A class

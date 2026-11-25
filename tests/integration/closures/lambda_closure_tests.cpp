@@ -402,17 +402,39 @@ TEST_F(LambdaClosure, OwnerLambdaOfAnUnownedObjectKeepsTheRawPointer)
     EXPECT_EQ(f(1), 8);
 }
 
-// The call holds the owner: the last handle goes inside the call and the body still reads the owner.
+// The call holds the owner: the last handle goes inside the call and the owner lives to the end of the call.
+// The destructor of the owner runs after the body, on the calling thread.
+struct ClearOwner : std::enable_shared_from_this<ClearOwner>
+{
+    int value = 7;
+    int* gone;
+    explicit ClearOwner(int* g) : gone(g) {}
+    ~ClearOwner() { *gone = 1; }
+};
+
+int RunOwnerHoldCall(bool worker)
+{
+    int gone = 0;
+    auto owner = std::make_shared<ClearOwner>(&gone);
+    std::shared_ptr<ClearOwner>* slot = &owner;
+    auto f = hot::make_lambda<TagOwner, int(int)>(9302, hot::caps(hot::owner_cap(owner.get()), slot, &gone),
+        [](auto& c, int) {
+            std::get<1>(c)->reset();
+            // 7 only when the owner is still alive after the reset
+            return *std::get<2>(c) == 0 ? std::get<0>(c).raw->value : -1;
+        });
+    int r = 0;
+    if (worker)
+        std::thread([&] { r = f(0); }).join();
+    else
+        r = f(0);
+    return r == 7 && gone == 1 ? 7 : -1; // the destructor ran, but after the body
+}
+
 TEST_F(LambdaClosure, OwnerLambdaHoldsTheOwnerDuringTheCall)
 {
-    auto owner = std::make_shared<OwnerObj>();
-    std::weak_ptr<OwnerObj> watch = owner;
-    std::shared_ptr<OwnerObj>* slot = &owner;
-    auto f = hot::make_lambda<TagOwner, int(int)>(9301,
-        hot::caps(hot::owner_cap(owner.get()), slot),
-        [](auto& c, int) { std::get<1>(c)->reset(); return std::get<0>(c).raw->value; });
-    EXPECT_EQ(f(0), 7);
-    EXPECT_TRUE(watch.expired()); // the hold ended with the call
+    EXPECT_EQ(RunOwnerHoldCall(false), 7);
+    EXPECT_EQ(RunOwnerHoldCall(true), 7);
 }
 
 } // namespace
