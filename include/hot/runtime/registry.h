@@ -10,6 +10,7 @@
 #include "hot/runtime/records.h"
 #include "hot/runtime/shell.h"
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -137,12 +138,14 @@ private:
 };
 
 // The slot of a call site of call_fn: the function that the site found, and the id of the table it
-// came from. The site is a static variable of the generated code. It follows the thread rule of
-// script code (threads.h).
+// came from. The site is a static variable of the generated code. Worker threads share it. One
+// thread fills the site: it moves "table_id" from an older id to "busy", then writes "fn", then
+// writes the new id. Table ids only grow, so a thread with an older table cannot move the site
+// back. A reader accepts "fn" only when "table_id" is the same before and after it reads "fn".
 struct FnSite
 {
-    uint64_t table_id = 0;
-    void* fn = nullptr;
+    std::atomic<uint64_t> table_id{0};
+    std::atomic<void*> fn{nullptr};
 };
 
 namespace detail
@@ -164,13 +167,25 @@ template <class Sig, class... A>
 HOT_HIDDEN typename detail::sig_result<Sig>::type call_fn(
     const UnitRef& unit, FnSite& site, const char* name, A&&... a)
 {
+    using Fn = typename detail::sig_fnptr<Sig>::type;
+    constexpr uint64_t busy = ~uint64_t(0); // a fill runs now; no table has this id
     const FnTable* t = unit.info.fns;
-    if (HOT_UNLIKELY(!t || site.table_id != t->id))
+    uint64_t id = site.table_id.load(std::memory_order_acquire);
+    if (t && id == t->id)
     {
-        site.fn = detail::resolve_fn(unit, name, typeid(Sig).name());
-        site.table_id = t->id;
+        void* fn = site.fn.load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (site.table_id.load(std::memory_order_relaxed) == id)
+            return reinterpret_cast<Fn>(fn)(std::forward<A>(a)...);
     }
-    return reinterpret_cast<typename detail::sig_fnptr<Sig>::type>(site.fn)(std::forward<A>(a)...);
+    void* fn = detail::resolve_fn(unit, name, typeid(Sig).name()); // throws when "t" is null
+    if (id < t->id && site.table_id.compare_exchange_strong(id, busy, std::memory_order_relaxed))
+    {
+        std::atomic_thread_fence(std::memory_order_release);
+        site.fn.store(fn, std::memory_order_relaxed);
+        site.table_id.store(t->id, std::memory_order_release);
+    }
+    return reinterpret_cast<Fn>(fn)(std::forward<A>(a)...);
 }
 
 } // namespace hot

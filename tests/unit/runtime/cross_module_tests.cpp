@@ -9,10 +9,14 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <array>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -274,13 +278,60 @@ TEST_F(CrossModule, CallFnCallsThroughTheTable)
     g_unit.fns = &reg.fn_table();
     hot::FnSite site;
     EXPECT_EQ((hot::call_fn<int(int, int)>(hot::unit_ref("X"), site, "f", 5, 3)), 8);
-    EXPECT_EQ(site.table_id, reg.fn_table().id);
+    EXPECT_EQ(site.table_id.load(), reg.fn_table().id);
     // A table swap: a new table with another function. The site finds it by the table id.
     hot::Registry reg2;
     reg2.add_fn("f", typeid(int(int, int)).name(), reinterpret_cast<void*>(&sub_fn));
     EXPECT_NE(reg.fn_table().id, reg2.fn_table().id);
     g_unit.fns = &reg2.fn_table();
     EXPECT_EQ((hot::call_fn<int(int, int)>(hot::unit_ref("X"), site, "f", 5, 3)), 2);
+}
+
+template <int N> int ret_n(int x)
+{
+    return x + N;
+}
+template <int... N> constexpr std::array<int (*)(int), sizeof...(N)> ret_fns(std::integer_sequence<int, N...>)
+{
+    return {&ret_n<N>...};
+}
+
+// Workers call through one site while the tables swap. A torn pair of id and function gives a
+// wrong result (and a data race under TSan).
+TEST_F(CrossModule, CallFnSiteIsSafeWhileTablesSwap)
+{
+    constexpr int fn_count = 16;
+    constexpr int table_count = 400;
+    constexpr auto fns = ret_fns(std::make_integer_sequence<int, fn_count>{});
+    std::vector<std::unique_ptr<hot::Registry>> regs;
+    for (int i = 0; i < table_count; ++i)
+    {
+        regs.push_back(std::make_unique<hot::Registry>());
+        regs.back()->add_fn("f", typeid(int(int)).name(), reinterpret_cast<void*>(fns[i % fn_count]));
+    }
+    hot::FnSite site;
+    std::atomic<int> cur{0};
+    std::atomic<int> wrong{0};
+    auto work = [&](int lag) {
+        for (int c; (c = cur.load()) < table_count;)
+        {
+            const int i = c >= lag ? c - lag : c; // some workers use an older table
+            const hot::UnitRef unit{"X", {nullptr, nullptr, &regs[i]->fn_table()}};
+            if (hot::call_fn<int(int)>(unit, site, "f", 1000) != 1000 + i % fn_count)
+                wrong.fetch_add(1);
+        }
+    };
+    std::vector<std::thread> workers;
+    for (int lag = 0; lag < 4; ++lag)
+        workers.emplace_back(work, lag);
+    for (int i = 1; i <= table_count; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::microseconds(50));
+        cur.store(i);
+    }
+    for (std::thread& t : workers)
+        t.join();
+    EXPECT_EQ(wrong.load(), 0);
 }
 
 TEST_F(CrossModule, CallFnSignatureMismatchThrows)
@@ -292,7 +343,7 @@ TEST_F(CrossModule, CallFnSignatureMismatchThrows)
     EXPECT_THROW((hot::call_fn<float(int, int)>(hot::unit_ref("X"), site, "f", 5, 3)), hot::ScriptError);
     EXPECT_THROW((hot::call_fn<int(int)>(hot::unit_ref("X"), site, "f", 5)), hot::ScriptError);
     EXPECT_THROW((hot::call_fn<int(int, int)>(hot::unit_ref("X"), site, "missing", 5, 3)), hot::ScriptError);
-    EXPECT_EQ(site.fn, nullptr);
+    EXPECT_EQ(site.fn.load(), nullptr);
     // A reload changes the signature: the cached site resolves again and throws.
     EXPECT_EQ((hot::call_fn<int(int, int)>(hot::unit_ref("X"), site, "f", 1, 2)), 3);
     hot::Registry reg2;
