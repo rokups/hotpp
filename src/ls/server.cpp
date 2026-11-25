@@ -3178,9 +3178,9 @@ static std::string script_file_path(const Doc& d, const std::string& name)
     fs::path f = utf8_path(name);
     if (f.is_relative())
     {
-        const fs::path near = utf8_path(d.path).parent_path() / f;
+        const fs::path sibling = utf8_path(d.path).parent_path() / f;
         std::error_code ec;
-        f = fs::exists(near, ec) ? near : fs::absolute(f);
+        f = fs::exists(sibling, ec) ? sibling : fs::absolute(f);
     }
     return path_utf8(f.lexically_normal());
 }
@@ -8548,8 +8548,8 @@ json disk_to_script(const std::string& cpp_path, int line)
     fs::path f = t->file;
     if (f.is_relative())
     {
-        const fs::path near = fs::path(cpp_path).parent_path() / f;
-        f = fs::exists(near) ? near : fs::absolute(f);
+        const fs::path sibling = fs::path(cpp_path).parent_path() / f;
+        f = fs::exists(sibling) ? sibling : fs::absolute(f);
     }
     const json p = {{"line", t->line}, {"character", 0}};
     return {{"uri", path_to_uri(f.lexically_normal().string())}, {"range", {{"start", p}, {"end", p}}}};
