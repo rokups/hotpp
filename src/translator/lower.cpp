@@ -1920,6 +1920,14 @@ struct Lowerer
         e = call_of((fresh ? "hot::Value<" : "hot::as_value<") + elem + ">", args_of(std::move(e)), pos);
     }
 
+    // A parameter or a return of a bare handle class is a value too: the literal "null" is not valid.
+    // shortcut: only the literal "null" is checked, a null handle from a call passes, add hot::nonnull at the boundary if a defect shows
+    void null_to_handle_value(const ExprP& e, const std::string& type)
+    {
+        if (e && std::holds_alternative<NullExpr>(e->v) && cx.types && cx.types->is_handle_value(object_type(type)))
+            error(pos_of(*e), kNullValueError);
+    }
+
     // The expression "e" goes to the target of the script type "type", which is not a box.
     void value_not_to_handle(const ExprP& e, const std::string& type)
     {
@@ -2255,7 +2263,10 @@ struct Lowerer
                 continue;
             }
             if (!p.weak)
+            {
+                null_to_handle_value(c.args[i], t);
                 value_not_to_handle(c.args[i], t);
+            }
             if (p.weak)
             { // "null" for a "[weak] T" parameter: the empty weak_ptr (a weak_ptr has no nullptr form)
                 reject_weak_new(c.args[i]);
@@ -3204,7 +3215,7 @@ struct Lowerer
         {
             CallExpr inner;
             inner.pos = pos;
-            inner.callee = raw("new " + n.type, pos);
+            inner.callee = raw(n.implicit ? "hot::new_default<" + n.type + ">" : "new " + n.type, pos);
             inner.args = std::move(n.args);
             c.callee = raw(callee.text, pos);
             c.args.push_back(make_expr(std::move(inner)));
@@ -5399,6 +5410,7 @@ struct Lowerer
                     NewExpr n;
                     n.type = d->type;
                     n.pos = d->pos;
+                    n.implicit = true;
                     d->init = make_expr(std::move(n));
                 }
                 value_local = true;
@@ -5562,6 +5574,8 @@ struct Lowerer
                 value_wrap(r->expr, cx.ret_type, r->expr && value_local_name(*r->expr));
             else
             {
+                if (!in_lambda)
+                    null_to_handle_value(r->expr, cx.ret_type);
                 coerce(r->expr, cx.ret_type);
                 if (!in_lambda)
                     value_not_to_handle(r->expr, cx.ret_type);
@@ -5885,6 +5899,7 @@ void lower_value_init(ast::ExprP& e, const std::string& type, RCtx& cx, Diagnost
     { // a "box T f;" field runs "new T()"
         ast::NewExpr n;
         n.type = type;
+        n.implicit = true;
         e = make_expr(std::move(n));
     }
     lw.value_wrap(e, type);

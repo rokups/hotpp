@@ -12,7 +12,7 @@ class Knight : Actor {
     int n;
     float f;
     bool b;
-    Weapon weapon;
+    $Weapon weapon;
     int seen = 5;
 
     override void Tick(float dt) {

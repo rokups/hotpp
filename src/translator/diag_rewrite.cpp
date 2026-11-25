@@ -462,6 +462,9 @@ struct Rule
 const std::vector<Rule>& mistakes()
 {
     static const std::vector<Rule> kMistakes = {
+        // 0. "T a;" of a native class that has no constructor without arguments.
+        {std::regex(R"(^static assertion failed due to requirement 'std::is_default_constructible_v<([^']+)>'.*hot: no default constructor)"),
+            "class '$1' has no constructor without arguments; write $1 a = new $1(args)"},
         // 1. A typo in a member name of a script class (field, property or method).
         {std::regex(R"(^no member named '([^']+)' in '(\w+?)(?:_Shell|State_g\d+)')"),
             "script class '$2' has no member '$1'"},

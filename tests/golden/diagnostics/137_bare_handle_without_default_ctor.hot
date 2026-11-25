@@ -1,0 +1,9 @@
+using "NoDefault.h";
+
+[native, handle("std::shared_ptr<$T>")] class NoDefault;
+
+class Holder {
+    void Make() {
+        NoDefault n;
+    }
+}

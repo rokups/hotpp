@@ -54,7 +54,7 @@ TEST(ModuleAttrsTranslation, ANestedNamespaceIsValid)
 
 TEST(ModuleAttrsTranslation, TheHandleStubUsesTheNamespace)
 {
-    const hotc::TranslateResult r = check_translate("", "    Mesh m;\n    void Make() { this.m = new Mesh(); }\n",
+    const hotc::TranslateResult r = check_translate("", "    $Mesh m;\n    void Make() { this.m = new Mesh(); }\n",
         {{"host.prelude", std::string(kMystd) + kDefaultHandle}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::shared_ptr<Mesh> m;")) << r.cpp;
@@ -63,7 +63,7 @@ TEST(ModuleAttrsTranslation, TheHandleStubUsesTheNamespace)
 
 TEST(ModuleAttrsTranslation, PlainStdInAStubStaysLiteral)
 {
-    const hotc::TranslateResult r = check_translate("", "    Mesh m;\n",
+    const hotc::TranslateResult r = check_translate("", "    $Mesh m;\n",
         {{"host.prelude", std::string(kMystd) + "[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Mesh> m;")) << r.cpp;
@@ -440,7 +440,7 @@ TEST(ModuleAttrsTranslation, LibSharedPtrHandleHasTheWeakPtrAndMakeShared)
 {
     const hotc::TranslateResult r = check_translate(
         "[lib(\"mystd\")];\n[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n",
-        "    [weak] Mesh w;\n    Mesh m;\n    void Make() { this.m = new Mesh(); this.w = this.m; }\n");
+        "    [weak] $Mesh w;\n    $Mesh m;\n    void Make() { this.m = new Mesh(); this.w = this.m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::weak_ptr<Mesh> w;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "mystd::make_shared<Mesh>()")) << r.cpp;
@@ -449,7 +449,7 @@ TEST(ModuleAttrsTranslation, LibSharedPtrHandleHasTheWeakPtrAndMakeShared)
 TEST(ModuleAttrsTranslation, WithoutLibAnOtherSharedPtrHasNoWeakHandle)
 {
     const hotc::TranslateResult r = check_translate(
-        "[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n", "    [weak] Mesh w;\n");
+        "[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n", "    [weak] $Mesh w;\n");
     EXPECT_FALSE(r.ok) << r.cpp;
 }
 

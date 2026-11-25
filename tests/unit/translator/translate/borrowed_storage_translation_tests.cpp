@@ -74,7 +74,7 @@ TEST(BorrowedStorage, ReturnValueIsAnError)
 TEST(BorrowedStorage, HandleIsAllowed)
 {
     const hotc::TranslateResult r =
-        check_translate(kHandleStubs, "    Handled h;\n    Handled Get() { return null; }\n");
+        check_translate(kHandleStubs, "    $Handled h;\n    $Handled Get() { return null; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }
@@ -216,7 +216,7 @@ TEST(RefLocal, ARefLocalCannotBeStoredInAPointerField)
 TEST(RefLocal, AConditionalOfTwoHandlesInAVarLocalIsAllowed)
 {
     const hotc::TranslateResult r = check_translate(kHandleStubs,
-        "    Handled a;\n    Handled b;\n    void Move(bool c) { var h = c ? a : b; var f = () => { var k = h; }; }\n");
+        "    $Handled a;\n    $Handled b;\n    void Move(bool c) { var h = c ? a : b; var f = () => { var k = h; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 

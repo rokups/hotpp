@@ -202,6 +202,13 @@ HOT_VALUE_COMPOUND_OP(<<=)
 HOT_VALUE_COMPOUND_OP(>>=)
 #undef HOT_VALUE_COMPOUND_OP
 
+// "T a;" of a native handle class builds the object with no arguments. The assert gives the diagnostic.
+template <class T> HOT_HIDDEN T* new_default()
+{
+    static_assert(std::is_default_constructible_v<T>, "hot: no default constructor");
+    return new T();
+}
+
 // The conversion of an expression to "Value<T>" in generated code. A Value copies or moves
 // (the copy makes a new object). A handle gives a copy of its object, and a null handle throws.
 // "new C()" does not use this function: the generated code builds the Value from the new object.

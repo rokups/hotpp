@@ -16,7 +16,7 @@ using namespace stub_translate_test;
 
 TEST(HandleTranslation, FieldStorage)
 {
-    const hotc::TranslateResult r = weapon_translate("    Weapon w = null;\n");
+    const hotc::TranslateResult r = weapon_translate("    $Weapon w = null;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Weapon> w;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "using T = std::shared_ptr<Weapon>; new (f) T(nullptr);")) << r.cpp;
@@ -26,7 +26,7 @@ TEST(HandleTranslation, FieldStorage)
 TEST(HandleTranslation, ParamIsConstRef)
 {
     // The handle is only read: the generation function keeps the const reference.
-    const hotc::TranslateResult r = weapon_translate("    Weapon w = null;\n    void Hit(Weapon src) { src.Use(); }\n");
+    const hotc::TranslateResult r = weapon_translate("    $Weapon w = null;\n    void Hit(Weapon src) { src.Use(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const std::string p = "const std::shared_ptr<Weapon>& src";
     EXPECT_TRUE(has(r.cpp, "static void Foo__Hit(Foo_Shell* __self, " + p + ");")) << r.cpp;
@@ -43,7 +43,7 @@ TEST(HandleTranslation, StoredParamTakesACopyInTheBody)
     // The body stores the handle: the generation function takes a copy (design 7.10.5).
     // The state member and the thunk keep the canonical form, so a reload keeps the interface.
     const hotc::TranslateResult r =
-        weapon_translate("    Weapon w = null;\n    void Hit(Weapon src) { this.w = src; }\n");
+        weapon_translate("    $Weapon w = null;\n    void Hit(Weapon src) { this.w = src; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const std::string p = "const std::shared_ptr<Weapon>& src";
     EXPECT_TRUE(has(r.cpp, "static void Foo__Hit(Foo_Shell* __self, std::shared_ptr<Weapon> src);")) << r.cpp;
@@ -57,7 +57,7 @@ TEST(HandleTranslation, StoredParamTakesACopyInTheBody)
 TEST(HandleTranslation, ReferenceParamIsNotRewritten)
 {
     const hotc::TranslateResult r =
-        weapon_translate("    Weapon w = null;\n    void Swap(ref Weapon wp, ref Vec3 v) { this.w = wp; ref Vec3 r = v; }\n");
+        weapon_translate("    $Weapon w = null;\n    void Swap(ref Weapon wp, ref Vec3 v) { this.w = wp; ref Vec3 r = v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const std::string p = "Weapon& wp, Vec3& v";
     EXPECT_TRUE(has(r.cpp, "static void Foo__Swap(Foo_Shell* __self, " + p + ");")) << r.cpp;
@@ -89,7 +89,7 @@ TEST(HandleTranslation, ParamPassedToAReferenceParamTakesACopyInTheBody)
 
 TEST(HandleTranslation, AddressOfAHandleIsTheGeneralError)
 {
-    const hotc::TranslateResult r = weapon_translate("    void Run() { Weapon h = null; var q = &h; }\n");
+    const hotc::TranslateResult r = weapon_translate("    void Run() { $Weapon h = null; var q = &h; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'&' is valid only as a call argument")) << r.diagnostics;
 }
@@ -97,7 +97,7 @@ TEST(HandleTranslation, AddressOfAHandleIsTheGeneralError)
 TEST(HandleTranslation, CastOfAHandleToAPointerGivesTheRawPointer)
 {
     const hotc::TranslateResult r =
-        weapon_translate("    void Take(Weapon* q) { }\n    void Run() { Weapon h = null; this.Take((Weapon*)h); }\n");
+        weapon_translate("    void Take(Weapon* q) { }\n    void Run() { $Weapon h = null; this.Take((Weapon*)h); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::cast_ptr<Weapon*>(h.get())")) << r.cpp;
 }
@@ -105,7 +105,7 @@ TEST(HandleTranslation, CastOfAHandleToAPointerGivesTheRawPointer)
 // The member that gives the raw pointer of a handle: "get" by default, else [raw_pointer].
 TEST(HandleTranslation, RawPointerCastUsesTheConfiguredAccessor)
 {
-    const std::string members = "    void Take(Weapon* q) { }\n    void Run() { Weapon h = null; this.Take((Weapon*)h); }\n";
+    const std::string members = "    void Take(Weapon* q) { }\n    void Run() { $Weapon h = null; this.Take((Weapon*)h); }\n";
     const hotc::TranslateResult d = weapon_translate(members);
     ASSERT_TRUE(d.ok) << d.diagnostics;
     EXPECT_TRUE(has(d.cpp, "hot::cast_ptr<Weapon*>(h.get())")) << d.cpp;
@@ -152,7 +152,7 @@ TEST(HandleTranslation, AmpersandAndAndAreUnchanged)
 TEST(HandleTranslation, NewAssignsAField)
 {
     const hotc::TranslateResult r =
-        weapon_translate("    Weapon w = null;\n    void Arm() { this.w = new Weapon(3); }\n");
+        weapon_translate("    $Weapon w = null;\n    void Arm() { this.w = new Weapon(3); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "__st->w = std::make_shared<Weapon>(3);")) << r.cpp;
 }
@@ -160,20 +160,20 @@ TEST(HandleTranslation, NewAssignsAField)
 TEST(HandleTranslation, LocalAndReturn)
 {
     const hotc::TranslateResult r = weapon_translate(
-        "    Weapon w = null;\n"
-        "    Weapon Get() { Weapon x = this.w; return x; }\n"
-        "    int Dmg() { return this.w.dmg; }\n");
+        "    $Weapon w = null;\n"
+        "    Weapon Get() { $Weapon x = this.w; return x; }\n"
+        "    int Dmg() { return this.w!.dmg; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "static std::shared_ptr<Weapon> Foo__Get(Foo_Shell* __self);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Weapon> x = __st->w;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::deref(__st->w).dmg")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::deref(hot::nonnull(__st->w, ")) << r.cpp;
 }
 
 TEST(HandleTranslation, PreludeStub)
 {
     const std::string members =
-        "    Weapon w = null;\n    void Hit(Weapon src) { this.w = src; }\n"
-        "    Weapon Get() { Weapon x = this.w; return x; }\n";
+        "    $Weapon w = null;\n    void Hit(Weapon src) { this.w = src; }\n"
+        "    Weapon Get() { $Weapon x = this.w; return x; }\n";
     const hotc::TranslateResult a = weapon_translate(members);
     const hotc::TranslateResult b = weapon_translate(members, true);
     ASSERT_TRUE(a.ok) << a.diagnostics;
@@ -199,9 +199,9 @@ TEST(HandleTranslation, PreludeWithClassIsAnError)
 // "h.get()" on a handle calls "get" of the pointee, so the member must exist there.
 TEST(HandleTranslation, GetOnAHandleIsAMemberOfThePointee)
 {
-    const hotc::TranslateResult r = weapon_translate("    void Run() { Weapon h = null; h.get(); }\n");
+    const hotc::TranslateResult r = weapon_translate("    void Run() { $Weapon h = null; h!.get(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::deref(h).get()")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::deref(hot::nonnull(h, ")) << r.cpp;
 }
 
 // "this" is a handle where a script handle parameter is expected.
@@ -312,7 +312,7 @@ hotc::TranslateResult get_stub_translate(const std::string& members, const std::
 TEST(HandleTranslation, RawPointerCastOfAWeakHandleUsesTheAccessor)
 {
     const hotc::TranslateResult r =
-        get_stub_translate("    void Take(Weapon* q) { }\n    [weak] Weapon w;\n    void Run() { this.Take((Weapon*)this.w); }\n");
+        get_stub_translate("    void Take(Weapon* q) { }\n    [weak] $Weapon w;\n    void Run() { this.Take((Weapon*)this.w); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::lock(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, ").Get())")) << r.cpp;
@@ -330,7 +330,7 @@ TEST(HandleTranslation, ANewHandleInALaterStubDropsTheOldAccessor)
 {
     // The prelude states raw_pointer("Get"). The script stub states another handle form without it.
     const hotc::TranslateResult r = get_stub_translate(
-        "    void Take(Weapon* q) { }\n    void Run() { Weapon h = null; this.Take((Weapon*)h); }\n",
+        "    void Take(Weapon* q) { }\n    void Run() { $Weapon h = null; this.Take((Weapon*)h); }\n",
         "[native, handle(\"Other<$T>\"), raw_pointer(\"Get\")] class Weapon;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "h.get()")) << r.cpp;
@@ -340,7 +340,7 @@ TEST(HandleTranslation, ANewHandleInALaterStubDropsTheOldAccessor)
 TEST(HandleTranslation, RefPointerLocalOfAnInnerScopeDoesNotHideTheField)
 {
     const hotc::TranslateResult r = get_stub_translate(
-        "    Weapon w;\n    void Take(Weapon* q) { }\n    void Run(Weapon* q) { { ref Weapon* w = q; } this.Take((Weapon*)w); }\n");
+        "    $Weapon w;\n    void Take(Weapon* q) { }\n    void Run(Weapon* q) { { ref Weapon* w = q; } this.Take((Weapon*)w); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, ".Get())")) << r.cpp;
 }

@@ -60,24 +60,25 @@ TEST(ValueUseTranslation, ValidUsesAreAccepted)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-TEST(ValueUseTranslation, NativeBaseIsAnError)
+TEST(ValueUseTranslation, NativeBaseIsAHandleValue)
 {
-    const std::string msg = "a script class with a native base cannot be a value; write new $C(...)";
-    expect_error("class H {\n    Boss b = new $Boss();\n}\n", msg);
-    // The native base can be far up the parent chain.
-    expect_error("class H {\n    Elite e = new $Elite();\n}\n", msg);
-    expect_error("class H {\n    void F(Boss b) { }\n}\n", msg);
-    expect_error("class H {\n    void F() { Boss b = new Boss(); }\n}\n", msg);
-    // A handle of the class is valid.
-    const hotc::TranslateResult r = translate_value("class H {\n    $Boss b = new $Boss();\n}\n");
+    // A bare script class with a native base is a value too: the object lives in the handle of the base.
+    const hotc::TranslateResult r = translate_value(
+        "class H {\n    Boss b = new $Boss();\n    Elite e;\n    void F(Boss b) { }\n"
+        "    void G() { Boss b = new Boss(); Boss c; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
+    expect_error("class H {\n    Boss b = null;\n}\n", "a value cannot be null");
+    expect_error("class H {\n    void F(Boss a) { Boss c = a; }\n}\n", "an implicit copy of a class value");
+    expect_error("class H {\n    [weak] Boss w;\n}\n", "write [weak] $Boss");
+    const hotc::TranslateResult h = translate_value("class H {\n    $Boss b = new $Boss();\n}\n");
+    EXPECT_TRUE(h.ok) << h.diagnostics;
 }
 
 TEST(ValueUseTranslation, NativeAndStructTypesAreAccepted)
 {
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    Weapon w;\n    Stats s;\n    int n;\n    Vec3 v;\n"
-        "    void F(int n) { Weapon l = null; }\n    Stats G() { return Stats(); }\n}\n");
+        "class H {\n    $Weapon w;\n    Stats s;\n    int n;\n    Vec3 v;\n"
+        "    void F(int n) { $Weapon l = null; }\n    Stats G() { return Stats(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -146,8 +147,7 @@ TEST(ValueUseTranslation, ConstByValueIsJudgedAsTheClass)
         "class H {\n    void F(const Pt p) { Pt c = p.Clone(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The class rules still apply to the const form.
-    expect_error("class H {\n    void F(const Boss p) { }\n}\n",
-        "a script class with a native base cannot be a value; write new $C(...)");
+    expect_error("class H {\n    void F(const Pt p) { Pt c = p; }\n}\n", "an implicit copy of a class value");
 }
 
 TEST(ValueUseTranslation, OverrideMustMatchTheSpelling)
@@ -290,8 +290,6 @@ TEST(ValueUseTranslation, ForeachOverHandlesNeedsAHandleElement)
     const hotc::TranslateResult r =
         translate_value("class H {\n    void F(std.vector<$Pt> v) { foreach ($Pt p in v) { } }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
-    expect_error("class H {\n    void F(std.vector<$Boss> v) { foreach (Boss b in v) { } }\n}\n",
-        "a script class with a native base cannot be a value; write new $C(...)");
 }
 
 TEST(ValueUseLowering, LambdaParameterIsABox)
@@ -299,8 +297,6 @@ TEST(ValueUseLowering, LambdaParameterIsABox)
     const hotc::TranslateResult r = translate_value("class H {\n    void F() { var f = (Pt x) => x.x; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "hot::Value<Pt> x")) << r.cpp;
-    expect_error("class H {\n    void F() { var f = (Boss x) => 0; }\n}\n",
-        "a script class with a native base cannot be a value; write new $C(...)");
 }
 
 TEST(ValueUseLowering, StructHandleParameterThatIsAssignedIsByValue)
@@ -327,11 +323,8 @@ TEST(ValueUseTranslation, BareScriptClassInATemplateArgumentIsABox)
     const hotc::TranslateResult r = translate_value("class H {\n    std.vector<Pt> v;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "std::vector<hot::Value<Pt>> v")) << r.cpp;
-    const std::string msg = "a script class with a native base cannot be a value; write new $C(...)";
-    expect_error("class H {\n    std.vector<Boss> v;\n}\n", msg);
-    expect_error("class H {\n    void F(std.vector<Elite> v) { }\n}\n", msg);
-    expect_error("class H {\n    void F() { std.vector<Boss> v; }\n}\n", msg);
-    const hotc::TranslateResult ok = translate_value("class H {\n    std.vector<$Boss> v;\n}\n");
+    // A class with a native base is a handle in a template argument.
+    const hotc::TranslateResult ok = translate_value("class H {\n    std.vector<Boss> v;\n    std.vector<$Boss> w;\n}\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
 

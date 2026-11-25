@@ -8,7 +8,7 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Blade;
 
 class Caller : Actor, Wearer {
-    Charm last;
+    $Charm last;
 
     override int WearRaw(Charm c) {
         this.last = c;
@@ -17,7 +17,7 @@ class Caller : Actor, Wearer {
 
     // The power of the blade selects the call.
     override int WearBlade(Blade b) {
-        Charm local = this.last;
+        $Charm local = this.last;
         if (b.power == 0) {
             return Polish(local);
         }

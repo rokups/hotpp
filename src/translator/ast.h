@@ -318,6 +318,7 @@ struct NewExpr
     std::string type;
     std::vector<ExprP> args;
     uint32_t pos = 0;
+    bool implicit = false; // "T a;" built it: the class must have a constructor without arguments
 };
 
 // The shared part of a parameter with a default value.

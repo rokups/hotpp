@@ -7,7 +7,7 @@ using "Object.h";
 [native, handle("std::shared_ptr<$T>"), cpp_prelude("OBJECT_DATA;")] class : Object;
 
 class Smith : Actor {
-    Object root;
+    $Object root;
     Item item;
     int ticks;
 
