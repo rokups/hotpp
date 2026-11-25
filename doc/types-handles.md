@@ -192,7 +192,7 @@ A copy of a class value needs a mark in the text. An implicit copy is a compile 
 - `new Pt()` is not copied. The new object goes into the box.
 - `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Pt b = a.Clone();` and `Pt hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.
 - `Pt b = a;`, `Pt hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
-- A call result is not copied: `Pt a = Make();` is valid.
+- A call result is not copied: `Pt a = Make();` is valid. `return param;` and `return local;` are moves. `return r;` of a `ref` local is a copy, so it is an error.
 - `foreach (Pt p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.
 - `$Pt h2 = h;` shares the object and stays valid.
 - `Pt f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.

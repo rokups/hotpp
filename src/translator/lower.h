@@ -77,6 +77,8 @@ struct RCtx
     // object goes into the Value without a copy. A handle that goes to a box target is copied.
     std::set<std::string> value_fields;
     std::set<std::string> value_locals;
+    // The names in "value_locals" that are "ref" locals: they name another box, so a return of one copies.
+    std::set<std::string> ref_value_locals;
     // The shared cells (G06): the locals with "VarDeclStmt::shared". A lambda that uses such a
     // name binds "auto& x = *__cell_x;" at the start of its body.
     std::set<std::string> cell_locals;

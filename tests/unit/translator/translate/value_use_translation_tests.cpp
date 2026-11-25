@@ -401,3 +401,36 @@ TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "hot::as_value<Pt>(")) << r.cpp;
 }
+
+// HOT-119 review: more copy sites and the forms of Clone().
+TEST(ValueUseTranslation, MoreImplicitCopySitesAreErrors)
+{
+    const std::string msg = "an implicit copy of a class value is not valid";
+    expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.emplace_back(a); }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.insert(v.begin(), a); }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F(bool c) { Pt b = c ? a : a; }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F($H o) { o!.a = a; }\n}\n", msg);
+    expect_error("class H {\n    Pt F(Pt p) { ref r = p; return r; }\n}\n", msg); // a ref local is a copy
+}
+
+TEST(ValueUseTranslation, CloneForms)
+{
+    // A move: a parameter or a local that ends with the function.
+    const hotc::TranslateResult mv =
+        translate_value("class H {\n    Pt F(Pt p) { return p; }\n    Pt G() { Pt l = new $Pt(); return l; }\n}\n");
+    EXPECT_TRUE(mv.ok) << mv.diagnostics;
+    // A derived class has the built-in Clone of its base. A class that writes Clone uses its own.
+    const hotc::TranslateResult r = translate_value(
+        "class UC { int x = 1; UC Clone() { return new $UC(); } }\n"
+        "class Q { int x = 1; Q Dup() { return this.Clone(); } }\n"
+        "class H {\n    Pt a;\n    UC u;\n    void F() { Pt b = a.Clone(); UC c = u.Clone(); }\n"
+        "    $Elite2 e;\n}\n"
+        "class Elite2 : Pt { int rank; }\n"
+        "class K {\n    Elite2 s;\n    void F() { Pt b = s.Clone(); }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    // A nullable handle needs the check: write h!.Clone().
+    expect_error("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h.Clone(); }\n}\n", "can be null here");
+    const hotc::TranslateResult nn =
+        translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h!.Clone(); }\n}\n");
+    EXPECT_TRUE(nn.ok) << nn.diagnostics;
+}

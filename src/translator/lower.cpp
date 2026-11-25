@@ -1669,11 +1669,12 @@ struct Lowerer
             "it");
     }
 
-    // True when "e" is the name of a local box (not a field).
+    // True when "e" is the name of a local box (not a field, not a "ref" local).
     bool value_local_name(const Expr& e) const
     {
         const auto* n = std::get_if<NameExpr>(&e.v);
-        return n && n->parts.size() == 1 && cx.locals.count(n->parts[0]) && value_bare(n->parts[0]);
+        return n && n->parts.size() == 1 && cx.locals.count(n->parts[0])
+            && !cx.ref_value_locals.count(n->parts[0]) && value_bare(n->parts[0]);
     }
 
     // False when the script type "t" is a script class that can be a value (a copy of it needs Clone).
@@ -5252,6 +5253,10 @@ struct Lowerer
             if (value_local)
             {
                 cx.value_locals.insert(d->name);
+                if (d->is_ref)
+                    cx.ref_value_locals.insert(d->name);
+                else
+                    cx.ref_value_locals.erase(d->name);
                 if (d->value && cx.types)
                     if (const std::string v = cx.types->value_storage(object_type(d->type)); !v.empty())
                         d->type = v;
