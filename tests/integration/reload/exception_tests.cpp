@@ -1040,6 +1040,32 @@ TEST_P(BackendTests, SafeAccessInAnExpression)
     EXPECT_EQ(*s.field("ticks"), 1.0f);
 }
 
+// HOT-128: the arguments in the tail of a "?." chain do not run for a null receiver.
+TEST_P(BackendTests, SafeChainArgumentsDoNotRunForANullReceiver)
+{
+    const hot::ScriptSource src = {"chk_safe_args.hot", std::string(kChecksHead) + R"(
+        $Cnt none = null;
+        var r0 = none?.next.Bump(this.after = 1.0);
+        $Cnt a = new $Cnt();
+        a.next = a;
+        var r1 = a?.next.Bump(this.v = 2.0);
+        if (r1 != null) { this.caught = 1.0; }
+)" + kChecksTail + R"(
+class Cnt {
+    $Cnt next;
+    float Bump(float x) { return x; }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("after"), 0.0f); // the argument did not run
+    EXPECT_EQ(*s.field("v"), 2.0f); // the argument ran for a non-null receiver
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+}
+
 // A cast to the same handle type never throws: a null handle stays null. "x!" is the assertion.
 TEST_P(BackendTests, SameTypeCastKeepsNull)
 {

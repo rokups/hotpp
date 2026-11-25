@@ -3969,6 +3969,11 @@ struct Lowerer
             if (!u->postfix && u->op != "!" && u->operand
                 && op_on_handle(*u->operand, u->op, 0, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
+            if ((u->op == "++" || u->op == "--") && u->operand && safe_target(*u->operand))
+            {
+                error(pos_of(*u->operand), "'?.' cannot be the target of an assignment inside an expression");
+                return;
+            }
             if ((u->op == "++" || u->op == "--") && u->operand
                 && op_index_target_error(*u->operand, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
@@ -4581,14 +4586,8 @@ struct Lowerer
     }
 
     // True when the expression is "a?.b" or "a?.f(x)": a value that is not a place.
-    static bool safe_target(const Expr& x)
-    {
-        const MemberExpr* m = std::get_if<MemberExpr>(&x.v);
-        if (!m)
-            if (const auto* c = std::get_if<CallExpr>(&x.v); c && c->callee)
-                m = std::get_if<MemberExpr>(&c->callee->v);
-        return m && m->safe;
-    }
+    // True when "x" has a "?." step in its chain: the value is a temporary, so a write is lost.
+    static bool safe_target(const Expr& x) { return chain_safe(const_cast<Expr&>(x)) != nullptr; }
 
     // A new node for a name without template arguments.
     static ExprP copy_name(const NameExpr& n)

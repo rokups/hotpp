@@ -303,6 +303,7 @@ private:
     {
         v.origin = Origin::Local;
         v.text = name;
+        v.safe_chain = false; // a stored value is no longer part of the chain
         vars_.push_back(Var{v, false});
         const int id = static_cast<int>(vars_.size()) - 1;
         scopes_.back()[name] = id;

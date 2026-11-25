@@ -213,3 +213,42 @@ TEST(SafeCallTranslation, ChainWriteAtTheStartOfAStatementIsOneIf)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "if (n)")) << r.cpp;
 }
+
+// The result of a "?." chain that a variable holds is a plain nullable value: it is no part of the chain.
+TEST(SafeCallTranslation, StoredChainResultCanBeNull)
+{
+    const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { var x = n?.next; var y = x.v; }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "can be null here")) << r.diagnostics;
+}
+
+static const std::string kArr = std::string(kDefaultShared) + "class Arr { int[3] arr; $Arr next; int v; }\n";
+
+TEST(SafeCallTranslation, IndexTailIsInsideTheLambda)
+{
+    const hotc::TranslateResult r = check_translate(kArr, "    int Idx() { return 1; }\n    void Run($Arr a) { var x = a?.arr[Idx()]; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::safe_access(a, [&](auto&& __safe0) { return (")) << r.cpp;
+}
+
+TEST(SafeCallTranslation, ValueTailGivesAnOptionalAndMeetsCoalesce)
+{
+    const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { int x = n?.next.v ?? 0; var o = n?.next.v; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(SafeCallTranslation, TwoSafeStepsInOneChain)
+{
+    const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { var x = n?.next.Self()?.v; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(SafeCallTranslation, IncrementAndAssignmentThroughAChainInAnExpression)
+{
+    const hotc::TranslateResult i = check_translate(kNode, "    void Run($Node n) { var x = n?.v++; }\n");
+    EXPECT_FALSE(i.ok) << i.cpp;
+    EXPECT_TRUE(has(i.diagnostics, "cannot be the target of an assignment")) << i.diagnostics;
+    const hotc::TranslateResult a = check_translate(kNode, "    void Run($Node n) { var x = (n?.next.v = 3); }\n");
+    EXPECT_FALSE(a.ok) << a.cpp;
+    EXPECT_TRUE(has(a.diagnostics, "cannot be the target of an assignment")) << a.diagnostics;
+}
