@@ -928,18 +928,41 @@ private:
         if (preludes && !suffix.empty())
         {
             // The walk result is shared by all callers. The key is the dirs and the suffix.
-            // on_watched_files clears the cache when a file is created, deleted or changed.
+            // The entry stores the mtime of each walked directory. A changed mtime means a file
+            // was created or deleted there, so the walk runs again. on_watched_files also clears it.
             const std::vector<std::string>& dirs = host ? host->script_dirs : roots_;
             std::vector<std::string> found;
             {
                 std::lock_guard<std::mutex> lock(prelude_walk_mutex_);
                 auto it = prelude_walks_.find({suffix, dirs});
+                if (it != prelude_walks_.end())
+                {
+                    for (const auto& [d, t] : it->second.dir_times)
+                    {
+                        std::error_code ec;
+                        if (fs::last_write_time(utf8_path(d), ec) != t || ec)
+                        {
+                            prelude_walks_.erase(it);
+                            it = prelude_walks_.end();
+                            break;
+                        }
+                    }
+                }
                 if (it == prelude_walks_.end())
                 {
                     ++prelude_walk_runs_;
+                    PreludeWalk walk;
+                    auto note_dir = [&walk](const std::string& d)
+                    {
+                        std::error_code ec;
+                        const auto t = fs::last_write_time(utf8_path(d), ec);
+                        if (!ec)
+                            walk.dir_times.emplace_back(d, t);
+                    };
                     for (const std::string& dir : dirs)
                     {
                         std::error_code ec;
+                        note_dir(dir);
                         fs::recursive_directory_iterator rit(utf8_path(dir), fs::directory_options::skip_permission_denied, ec);
                         for (; !ec && rit != fs::recursive_directory_iterator(); rit.increment(ec))
                         {
@@ -947,12 +970,15 @@ private:
                             if (name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0
                                 && rit->is_regular_file(ec))
                                 found.push_back(path_utf8(rit->path().lexically_normal()));
+                            else if (rit->is_directory(ec))
+                                note_dir(path_utf8(rit->path()));
                         }
                     }
                     std::sort(found.begin(), found.end());
-                    it = prelude_walks_.emplace(std::make_pair(suffix, dirs), std::move(found)).first;
+                    walk.files = std::move(found);
+                    it = prelude_walks_.emplace(std::make_pair(suffix, dirs), std::move(walk)).first;
                 }
-                found = it->second;
+                found = it->second.files;
             }
             for (const std::string& f : found)
                 if (std::find(e.preludes.begin(), e.preludes.end(), f) == e.preludes.end())
@@ -1037,7 +1063,12 @@ private:
     const std::string& shell_dir();
     // The user prelude files found by the walk of effective_options, for each (suffix, dirs).
     mutable std::mutex prelude_walk_mutex_;
-    mutable std::map<std::pair<std::string, std::vector<std::string>>, std::vector<std::string>> prelude_walks_;
+    struct PreludeWalk
+    {
+        std::vector<std::string> files;
+        std::vector<std::pair<std::string, fs::file_time_type>> dir_times;
+    };
+    mutable std::map<std::pair<std::string, std::vector<std::string>>, PreludeWalk> prelude_walks_;
     mutable std::atomic<int> prelude_walk_runs_{0}; // the walks (hot/indexStats "preludeWalks")
     // After an in-place change of the shell header (HOT-52): true when the new preamble is shown. After the hold,
     // one documentSymbol request waits for the AST, which needs the new preamble. A time-out keeps the doc

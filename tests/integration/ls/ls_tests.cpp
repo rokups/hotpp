@@ -5791,6 +5791,29 @@ TEST(LanguageServer, PreludeWalkIsCached)
     EXPECT_GT(walks(), first);
 }
 
+// A new prelude file without a watch notification still makes a new walk (directory mtime check).
+TEST(LanguageServer, PreludeWalkSeesFileWithoutNotification)
+{
+    TempDir dir;
+    const std::string text = "class Marker { int n = 0; }\n";
+    const std::string a = (dir.path() / "a.hot").string();
+    write_file(a, text);
+    hot::ls::ServerOptions o = options(dir, false);
+    o.prelude_suffix = ".prelude.hot";
+    LsClient client(o);
+    client.initialize(uri_of(dir.path().string()));
+    auto walks = [&] { return client.request("hot/indexStats", json::object())["result"].value("preludeWalks", -1); };
+    client.open(uri_of(a), text);
+    ASSERT_FALSE(client.wait_notification("textDocument/publishDiagnostics",
+        [&](const json& p) { return p.value("uri", std::string()) == uri_of(a); }).is_null());
+    const int first = walks();
+    write_file((dir.path() / "new.prelude.hot").string(), "[attribute] class Tagged;\n");
+    client.change(uri_of(a), 2, text + "\n");
+    ASSERT_FALSE(client.wait_notification("textDocument/publishDiagnostics",
+        [&](const json& p) { return p.value("uri", std::string()) == uri_of(a); }).is_null());
+    EXPECT_GT(walks(), first);
+}
+
 // An open prelude file is a script. It does not get its own text as a prelude, so its stubs
 // are not duplicates. The new stub attributes are known.
 TEST(LanguageServer, OpenPreludeFileHasNoErrors)
