@@ -402,6 +402,18 @@ TEST_F(LambdaClosure, OwnerLambdaOfAnUnownedObjectKeepsTheRawPointer)
     EXPECT_EQ(f(1), 8);
 }
 
+// A const owner pointer compiles: the capture is a plain read.
+TEST_F(LambdaClosure, OwnerLambdaOfAConstOwnerCompiles)
+{
+    auto owner = std::make_shared<OwnerObj>();
+    const OwnerObj* c = owner.get();
+    auto f = hot::make_lambda<TagOwner, int(int)>(
+        9303, hot::caps(hot::owner_cap(c)), [](auto& cp, int p) { return std::get<0>(cp).raw->value + p; });
+    EXPECT_EQ(f(1), 8);
+    owner.reset();
+    EXPECT_EQ(f(1), 0); // the owner is dead: a stale call
+}
+
 // The call holds the owner: the last handle goes inside the call and the owner lives to the end of the call.
 // The destructor of the owner runs after the body, on the calling thread.
 struct ClearOwner : std::enable_shared_from_this<ClearOwner>
