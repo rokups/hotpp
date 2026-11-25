@@ -432,29 +432,65 @@ struct BodyInfo
     }
 
     // The shared cells (G06). Each lambda gets "assigns": the names outside it that its body assigns.
-    // A local or a plain parameter that a lambda writes lives in a shared cell. The pass sets
-    // "VarDeclStmt::shared" on the local. A parameter gets a new shared local with its name and
-    // value: the body becomes "{ var p = p; <body> }". The C++ local hides the parameter.
+    // A local or a plain parameter that a lambda captures and that the function or a lambda writes
+    // lives in a shared cell, as in C#. The pass sets "VarDeclStmt::shared" on the local. A parameter
+    // gets a new shared local with its name and value: the body becomes "{ var p = p; <body> }".
+    // The C++ local hides the parameter. The capture matches the declaration, the write matches the name.
+    // shortcut: a write before the capture also makes a cell, and so does a write of the same name in
+    // another block. Both are safe and only cost a heap cell. Upgrade when a profile shows it.
     void mark_shared(std::vector<Param>* params, BlockStmt& body) const
     {
-        std::set<std::string> lambda_written;
+        BodyInfo fn = *this; // the handle and scalar facts of the function
+        fn.written.clear();
+        fn.assigned.clear();
+        fn.return_writes = false;
+        fn.collect_writes(body);
+        // The scopes of the declarations in the script text. "nullptr" is a name that cannot be a cell.
+        std::vector<std::map<std::string, const void*>> scopes(1);
+        if (params)
+            for (const Param& p : *params)
+                scopes[0][p.name] = &p;
+        std::vector<size_t> bases; // the scope index of each open lambda
+        std::set<const void*> captured;
         auto fe = [&](const Expr& e)
         {
+            if (auto* n = std::get_if<NameExpr>(&e.v))
+            {
+                if (bases.empty() || n->parts.empty())
+                    return;
+                for (size_t i = scopes.size(); i-- > 0;)
+                {
+                    auto it = scopes[i].find(n->parts[0]);
+                    if (it == scopes[i].end())
+                        continue;
+                    if (i < bases.back() && it->second)
+                        captured.insert(it->second);
+                    return;
+                }
+                return;
+            }
+            if (auto* t = std::get_if<TypeTestExpr>(&e.v))
+            {
+                if (!t->bind.empty())
+                    scopes.back()[t->bind] = nullptr;
+                return;
+            }
             auto* l = std::get_if<LambdaExpr>(&e.v);
             if (!l)
                 return;
+            bases.push_back(scopes.size());
+            scopes.emplace_back();
+            for (const Param& p : l->params)
+                scopes.back()[p.name] = nullptr;
             BodyInfo own{ctx, {}, {}, {}, {}};
             own.collect_declarations(l->params, l->body);
-            BodyInfo in = *this; // the handle and scalar facts of the function
+            BodyInfo in = *this;
             in.written.clear();
             in.assigned.clear();
             in.return_writes = false;
             in.collect_writes(l->body);
             auto* ml = const_cast<LambdaExpr*>(l);
             ml->assigns.clear();
-            for (const std::string& n : in.written)
-                if (!own.declared.count(n))
-                    lambda_written.insert(n);
             for (const std::string& n : in.assigned)
                 if (!own.declared.count(n))
                     ml->assigns.insert(n);
@@ -463,23 +499,64 @@ struct BodyInfo
         std::set<const VarDeclStmt*> for_init;
         auto fs = [&](const Stmt& s)
         {
+            if (auto* d = std::get_if<VarDeclStmt>(&s.v))
+            {
+                for (const std::string& n : d->names)
+                    scopes.back()[n] = nullptr;
+                if (d->names.empty())
+                    scopes.back()[d->name] = d;
+                return;
+            }
+            // A "for", a "foreach" and a "try" own the names of their header or catch clauses.
             if (auto* f = std::get_if<ForStmt>(&s.v))
+            {
+                scopes.emplace_back();
                 for (const StmtP& i : f->init)
                     if (i)
                         if (auto* d = std::get_if<VarDeclStmt>(&i->v))
                             for_init.insert(d);
+            }
+            else if (auto* fo = std::get_if<ForOfStmt>(&s.v))
+            {
+                scopes.emplace_back();
+                for (const std::string& n : fo->names)
+                    scopes.back()[n] = nullptr;
+                scopes.back()[fo->name] = nullptr;
+            }
+            else if (auto* tr = std::get_if<TryStmt>(&s.v))
+            {
+                scopes.emplace_back();
+                for (const CatchClause& c : tr->catches)
+                    scopes.back()[c.name] = nullptr;
+            }
         };
-        walk::make_walker(fe, fs).block(body);
-        if (lambda_written.empty())
+        auto none = [](const Expr&) {};
+        auto walker = walk::make_walker(fe, fs);
+        walker.block_begin = [&] { scopes.emplace_back(); };
+        walker.block_end = [&] { scopes.pop_back(); };
+        walker.lambda_end = [&]
+        {
+            scopes.pop_back();
+            bases.pop_back();
+        };
+        walker.stmt_end = [&](const Stmt& s)
+        {
+            if (std::holds_alternative<ForStmt>(s.v) || std::holds_alternative<ForOfStmt>(s.v)
+                || std::holds_alternative<TryStmt>(s.v))
+                scopes.pop_back();
+        };
+        walker.block(body);
+        if (fn.written.empty())
             return;
+        const auto cell = [&](const void* key, const std::string& name)
+        { return captured.count(key) && fn.written.count(name); };
         auto mark = [&](const Stmt& s)
         {
             auto* d = std::get_if<VarDeclStmt>(&s.v);
             if (d && d->names.empty() && !d->is_ref && !is_ref_type(d->type) && !d->weak && !d->value
-                && !for_init.count(d) && lambda_written.count(d->name))
+                && !for_init.count(d) && cell(d, d->name))
                 const_cast<VarDeclStmt*>(d)->shared = true;
         };
-        auto none = [](const Expr&) {};
         walk::make_walker(none, mark).block(body);
         if (!params)
             return;
@@ -487,7 +564,7 @@ struct BodyInfo
         for (const Param& p : *params)
         {
             const bool plain = p.mode == ParamMode::Plain || p.mode == ParamMode::ByVal;
-            if (!plain || p.weak || p.value || p.name.empty() || is_ref_type(p.type) || !lambda_written.count(p.name))
+            if (!plain || p.weak || p.value || p.name.empty() || is_ref_type(p.type) || !cell(&p, p.name))
                 continue;
             VarDeclStmt d;
             d.shared = true;
@@ -528,9 +605,9 @@ bool returns_access(const Method& m)
     return m.ret_ref;
 }
 
-// Sets "Method::self_const" on each plain method of a struct that never changes the object. The
-// pass is conservative: a use that is not surely a read changes the object.
-void infer_self_const(ClassDef& cd, const ConstContext& ctx)
+// The plain methods of the class that change the object. The pass is conservative: a use that is
+// not surely a read changes the object.
+std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstContext& ctx)
 {
     std::set<std::string> names; // the plain methods of the struct
     for (const Method& m : cd.methods)
@@ -543,9 +620,8 @@ void infer_self_const(ClassDef& cd, const ConstContext& ctx)
     // The direct result of each method, and the methods of the struct that it calls.
     std::map<const Method*, bool> writes;
     std::map<const Method*, std::set<std::string>> calls;
-    for (Method& m : cd.methods)
+    for (const Method& m : cd.methods)
     {
-        m.self_const = false;
         if (!m.op.empty())
             continue;
         if (m.raw || m.is_async || m.is_coroutine || m.is_static || returns_access(m))
@@ -575,7 +651,7 @@ void infer_self_const(ClassDef& cd, const ConstContext& ctx)
     for (bool changed = true; changed;)
     {
         changed = false;
-        for (Method& m : cd.methods)
+        for (const Method& m : cd.methods)
         {
             if (!m.op.empty() || writes[&m])
                 continue;
@@ -585,12 +661,30 @@ void infer_self_const(ClassDef& cd, const ConstContext& ctx)
                         writes[&m] = changed = true;
         }
     }
+    std::set<const Method*> out;
+    for (const Method& m : cd.methods)
+        if (m.op.empty() && writes[&m])
+            out.insert(&m);
+    return out;
+}
+
+// Sets "Method::self_const" on each plain method of a struct that never changes the object.
+void infer_self_const(ClassDef& cd, const ConstContext& ctx)
+{
+    const std::set<const Method*> writing = self_writing_methods_of(cd, ctx);
     for (Method& m : cd.methods)
-        if (m.op.empty())
-            m.self_const = !writes[&m];
+        m.self_const = !m.op.empty() ? false : !writing.count(&m);
 }
 
 } // namespace
+
+std::set<std::string> self_writing_methods(const ast::ClassDef& cd, const ConstContext& ctx)
+{
+    std::set<std::string> out;
+    for (const Method* m : self_writing_methods_of(cd, ctx))
+        out.insert(m->name);
+    return out;
+}
 
 DirectWrites direct_writes(const ast::Method& m)
 {

@@ -255,6 +255,37 @@ TEST(ConstInfer, ParameterThatALambdaWritesIsCopiedIntoACell)
     EXPECT_TRUE(has(r.cpp, "auto __cell_p = hot::make_cell<int32_t>(p); [[maybe_unused]] int32_t& p = *__cell_p;")) << r.cpp;
 }
 
+// HOT-118: a write in the enclosing function also makes a captured local a cell.
+TEST(ConstInfer, FunctionWriteAfterTheLambdaMakesACell)
+{
+    const hotc::TranslateResult r = run("    void Run() { int x = 3; var f = () => x; x = 4; n = f(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "auto __cell_x = hot::make_cell<int32_t>(3);")) << r.cpp;
+}
+
+TEST(ConstInfer, ParameterWrittenByTheFunctionAndCapturedIsACell)
+{
+    const hotc::TranslateResult r = run("    void Run(int p) { var f = () => p; p = 2; n = f(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "auto __cell_p = hot::make_cell<int32_t>(p);")) << r.cpp;
+}
+
+TEST(ConstInfer, SameNameInAnotherBlockIsNoCell)
+{
+    const hotc::TranslateResult r = run("    void Run() { { int x = 3; var f = () => { x = 4; }; f(); }"
+                                        " { int x = 5; n = x; } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "auto __cell_x = hot::make_cell<int32_t>(3);")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("make_cell"), r.cpp.rfind("make_cell")) << r.cpp;
+}
+
+TEST(ConstInfer, WrittenLocalThatNoLambdaCapturesIsNoCell)
+{
+    const hotc::TranslateResult r = run("    void Run() { int x = 3; x = 4; n = x; var f = () => 1; n = f(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "make_cell")) << r.cpp;
+}
+
 TEST(ConstInfer, ForInitLocalThatALambdaWritesIsAnError)
 {
     const hotc::TranslateResult r
