@@ -186,3 +186,17 @@ TEST(DefaultHandleTranslation, TheFactsOfUsedTypesComeFromTheSessionCache)
     ASSERT_TRUE(run().ok);
     EXPECT_EQ(session.parse_count(), 1);
 }
+
+// HOT-116: a lambda of a class with a custom weak handle captures the owner with that weak type.
+// The class with a std::shared_ptr handle keeps the plain form.
+TEST(DefaultHandleTranslation, ALambdaCapturesTheOwnerWithTheWeakHandleOfTheClass)
+{
+    const char* body = "    int n;\n    void F() { var g = () => { n = n + 1; }; g(); }\n";
+    const hotc::TranslateResult custom = check_translate(
+        "[native, handle(\"Arrow<$T>\"), weak_handle(\"Dart<$T>\")] class Widget;\n", body);
+    ASSERT_TRUE(custom.ok) << custom.diagnostics;
+    EXPECT_TRUE(has(custom.cpp, "hot::owner_cap<Dart<Foo_Shell>>(__self)")) << custom.cpp;
+    const hotc::TranslateResult shared = check_translate("[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n", body);
+    ASSERT_TRUE(shared.ok) << shared.diagnostics;
+    EXPECT_TRUE(has(shared.cpp, "hot::owner_cap")) << shared.cpp;
+}

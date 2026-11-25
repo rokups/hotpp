@@ -9,7 +9,10 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <functional>
+#include <memory>
+#include <thread>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -280,6 +283,170 @@ TEST_F(LambdaClosure, EmptyClosureCountsAsStale)
     const uint64_t stale0 = hot::stale_call_count();
     EXPECT_EQ(c(4), 0);
     EXPECT_EQ(hot::stale_call_count(), stale0 + 1);
+}
+
+struct TagOwner
+{
+    static constexpr const char* key = "Test::Owner#0";
+    static constexpr const char* what = "Test owner lambda";
+};
+struct OwnerObj : std::enable_shared_from_this<OwnerObj>
+{
+    int value = 7;
+};
+
+hot::LambdaClosure<int(int)> make_owner_lambda(OwnerObj* o)
+{
+    return hot::make_lambda<TagOwner, int(int)>(
+        9301, hot::caps(hot::owner_cap(o)), [](auto& c, int p) { return std::get<0>(c).raw->value + p; });
+}
+
+// HOT-116: a lambda locks its owner for each call. A dead owner gives a stale call.
+TEST_F(LambdaClosure, OwnerLambdaLocksTheOwnerAndStaleAfterItDies)
+{
+    auto owner = std::make_shared<OwnerObj>();
+    auto f = make_owner_lambda(owner.get());
+    EXPECT_EQ(f(1), 8);
+    // A worker thread calls while the owner lives.
+    int fromThread = 0;
+    std::thread([&] { fromThread = f(2); }).join();
+    EXPECT_EQ(fromThread, 9);
+    owner.reset();
+    const uint64_t stale0 = hot::stale_call_count();
+    EXPECT_EQ(f(1), 0);
+    EXPECT_EQ(hot::stale_call_count(), stale0 + 1);
+}
+
+// A local intrusive pair (the host contract of OwnerCapW): IWeak(IObj*) does not change the count,
+// and Lock() gives a null handle while the count is 0.
+struct IObj
+{
+    std::atomic<int> refs{0};
+    int value = 7;
+};
+struct IStrong
+{
+    IObj* p = nullptr;
+    IStrong() = default;
+    explicit IStrong(IObj* o) : p(o)
+    {
+        if (p)
+            ++p->refs;
+    }
+    IStrong(IStrong&& o) noexcept : p(o.p) { o.p = nullptr; }
+    ~IStrong()
+    {
+        if (p)
+            --p->refs;
+    }
+    explicit operator bool() const { return p != nullptr; }
+};
+struct IWeak
+{
+    IObj* p = nullptr;
+    IWeak() = default;
+    IWeak(IObj* o) : p(o) {}
+    IStrong Lock() const
+    {
+        int n = p ? p->refs.load() : 0;
+        while (n > 0 && !p->refs.compare_exchange_weak(n, n + 1))
+        {
+        }
+        if (n <= 0)
+            return IStrong();
+        IStrong s;
+        s.p = p;
+        return s;
+    }
+};
+
+hot::LambdaClosure<int(int)> make_intrusive_lambda(IObj* o)
+{
+    return hot::make_lambda<TagOwner, int(int)>(
+        9301, hot::caps(hot::owner_cap<IWeak>(o)), [](auto& c, int p) { return std::get<0>(c).raw->value + p; });
+}
+
+TEST_F(LambdaClosure, OwnerLambdaOfAnIntrusiveOwnerLocksAndGoesStale)
+{
+    IObj obj;
+    auto f = [&]
+    {
+        IStrong owner(&obj); // the owner handle
+        auto lam = make_intrusive_lambda(&obj);
+        EXPECT_EQ(lam(1), 8);
+        EXPECT_EQ(obj.refs.load(), 1); // the call took no count away
+        int fromThread = 0;
+        std::thread([&] { fromThread = lam(2); }).join();
+        EXPECT_EQ(fromThread, 9);
+        return lam;
+    }();
+    EXPECT_EQ(obj.refs.load(), 0); // the owner handle is gone
+    const uint64_t stale0 = hot::stale_call_count();
+    EXPECT_EQ(f(1), 0);
+    EXPECT_EQ(hot::stale_call_count(), stale0 + 1);
+}
+
+// The count is 0 at the capture time: no handle owns the object, so the capture keeps the raw pointer.
+TEST_F(LambdaClosure, OwnerLambdaOfAnIntrusiveObjectWithCountZeroKeepsTheRawPointer)
+{
+    IObj obj;
+    auto f = make_intrusive_lambda(&obj);
+    EXPECT_EQ(f(1), 8);
+}
+
+// An object that no handle owns keeps the raw pointer: the call runs, as before.
+TEST_F(LambdaClosure, OwnerLambdaOfAnUnownedObjectKeepsTheRawPointer)
+{
+    OwnerObj local;
+    auto f = make_owner_lambda(&local);
+    EXPECT_EQ(f(1), 8);
+}
+
+// A const owner pointer compiles: the capture is a plain read.
+TEST_F(LambdaClosure, OwnerLambdaOfAConstOwnerCompiles)
+{
+    auto owner = std::make_shared<OwnerObj>();
+    const OwnerObj* c = owner.get();
+    auto f = hot::make_lambda<TagOwner, int(int)>(
+        9303, hot::caps(hot::owner_cap(c)), [](auto& cp, int p) { return std::get<0>(cp).raw->value + p; });
+    EXPECT_EQ(f(1), 8);
+    owner.reset();
+    EXPECT_EQ(f(1), 0); // the owner is dead: a stale call
+}
+
+// The call holds the owner: the last handle goes inside the call and the owner lives to the end of the call.
+// The destructor of the owner runs after the body, on the calling thread.
+struct ClearOwner : std::enable_shared_from_this<ClearOwner>
+{
+    int value = 7;
+    int* gone;
+    explicit ClearOwner(int* g) : gone(g) {}
+    ~ClearOwner() { *gone = 1; }
+};
+
+int RunOwnerHoldCall(bool worker)
+{
+    int gone = 0;
+    auto owner = std::make_shared<ClearOwner>(&gone);
+    std::shared_ptr<ClearOwner>* slot = &owner;
+    auto f = hot::make_lambda<TagOwner, int(int)>(9302, hot::caps(hot::owner_cap(owner.get()), slot, &gone),
+        [](auto& c, int) {
+            std::get<1>(c)->reset();
+            // 7 only when the owner is still alive after the reset
+            return *std::get<2>(c) == 0 ? std::get<0>(c).raw->value : -1;
+        });
+    int r = 0;
+    if (worker)
+        std::thread([&] { r = f(0); }).join();
+    else
+        r = f(0);
+    return r == 7 && gone == 1 ? 7 : -1; // the destructor ran, but after the body
+}
+
+TEST_F(LambdaClosure, OwnerLambdaHoldsTheOwnerDuringTheCall)
+{
+    EXPECT_EQ(RunOwnerHoldCall(false), 7);
+    EXPECT_EQ(RunOwnerHoldCall(true), 7);
 }
 
 } // namespace

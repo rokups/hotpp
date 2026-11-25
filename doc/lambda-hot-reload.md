@@ -26,6 +26,10 @@ Yes. The current closure design does not allow it. A new design that treats a la
 - The runtime does not unregister or rebind native callbacks. Only `ClearTimers` drops timers.
 - A named method already reloads. Native code holds a thunk. The thunk calls through the slot table. Slot numbers do not change.
 
+## The owner capture
+
+A lambda that uses `this` captures `hot::OwnerCap` as its first capture (name `__self`). The capture holds the raw pointer and a weak reference to the owner. The entry of the lambda locks the weak reference and holds the owner for the call. A failed lock is a stale call (no action, the default result, a stale call warning). The capture has the same name and layout rules as the old raw pointer, so a reload rebinds it as before.
+
 ## Box lowering
 
 The translator lowers each `.hot` lambda to this form:

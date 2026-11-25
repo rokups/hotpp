@@ -3500,10 +3500,28 @@ struct Lowerer
         for (const std::string& n : cx.cell_locals)
             scope.insert("__cell_" + n);
         const bool has_self = cx.allow_this && cx.cls;
+        // The lambda of a class object holds a weak reference to the owner (hot::OwnerCap): a call
+        // after the owner died is a stale call. A value class has no handle: it keeps the raw pointer.
+        const bool owner_cap = has_self && !cx.cls->is_value;
+        // A class with a custom weak handle (a "weak_handle" stub) gives that weak type: the runtime
+        // makes the weak handle from the raw pointer when the handle has such a constructor.
+        // The shell is the type in the lambda body: the text names "Class_Shell". The std::weak_ptr form
+        // has no constructor from a raw pointer: the plain capture does the same with its base.
+        std::string owner_weak_type = owner_cap && cx.types ? cx.types->weak_storage(cx.cls->name) : std::string();
+        if (owner_weak_type.find("weak_ptr<") != std::string::npos)
+            owner_weak_type.clear();
+        if (const size_t at = owner_weak_type.find("<" + cx.cls->name + ">"); at != std::string::npos)
+            owner_weak_type.replace(at, cx.cls->name.size() + 2, "<" + cx.cls->name + "_Shell>");
+        const std::string owner_weak = owner_weak_type.empty() ? std::string() : "<" + owner_weak_type + ">";
         std::vector<std::string> names;
         const std::string text = text_of(l.body);
         if (has_self && !binding_captures({"__self"}, text, false, param_names).empty())
+        {
+            // A struct value can move or die: the lambda would keep a pointer to a dead value.
+            if (cx.cls->is_value)
+                error(l.pos, "a lambda in a method of a struct cannot use 'this'. Copy the members into locals first");
             names.push_back("__self");
+        }
         for (const std::string& n : scope)
             if (n != "__self" && !param_names.count(n) && !binding_captures({n}, text, false, param_names).empty())
                 names.push_back(n);
@@ -3520,7 +3538,10 @@ struct Lowerer
             l.body.end_pos = inner.end_pos;
             for (size_t i = 0; i < names.size(); ++i)
                 l.body.stmts.push_back(make_stmt(RawStmt{
-                    "[[maybe_unused]] auto& " + names[i] + " = std::get<" + std::to_string(i) + ">(__c);", 0}));
+                    names[i] == "__self" && owner_cap
+                        ? "[[maybe_unused]] auto* __self = std::get<" + std::to_string(i) + ">(__c).raw;"
+                        : "[[maybe_unused]] auto& " + names[i] + " = std::get<" + std::to_string(i) + ">(__c);",
+                    0}));
             l.body.stmts.push_back(make_stmt(std::move(inner)));
         }
         l.boxed = true;
@@ -3559,7 +3580,8 @@ struct Lowerer
         c.args.push_back(raw("GEN", 0));
         std::string caps = "hot::caps(";
         for (size_t i = 0; i < names.size(); ++i)
-            caps += (i ? ", " : "") + names[i];
+            caps += (i ? ", " : "")
+                + (names[i] == "__self" && owner_cap ? "hot::owner_cap" + owner_weak + "(__self)" : names[i]);
         c.args.push_back(raw(caps + ")", 0));
     }
 
