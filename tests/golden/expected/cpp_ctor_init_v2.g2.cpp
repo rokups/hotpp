@@ -275,13 +275,13 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note, int hp_,
 #line 12 "cpp_ctor_init_v2.cpp"
 {
 #line 12 "cpp_ctor_init_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 12 "cpp_ctor_init_v2.cpp"
     auto __plan = Unit__plan(hp_, n, bonus);
 #line 12 "cpp_ctor_init_v2.cpp"
     auto* __self = static_cast<Unit_Shell*>(hot::construct_shell(&Unit_record, typeid(Unit_SuperArgs).name(), &__plan.first, __note));
 #line 12 "cpp_ctor_init_v2.cpp"
-    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 12 "cpp_ctor_init_v2.cpp"
     try {
 #line 12 "cpp_ctor_init_v2.cpp"
@@ -666,13 +666,13 @@ HOT_HIDDEN static Spawner_Shell* Spawner__build([[maybe_unused]] bool __note)
 #line 42 "cpp_ctor_init_v2.cpp"
 {
 #line 42 "cpp_ctor_init_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 42 "cpp_ctor_init_v2.cpp"
     auto __plan = Spawner__plan();
 #line 42 "cpp_ctor_init_v2.cpp"
     auto* __self = static_cast<Spawner_Shell*>(hot::construct_shell(&Spawner_record, typeid(Spawner_SuperArgs).name(), &__plan.first, __note));
 #line 42 "cpp_ctor_init_v2.cpp"
-    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 42 "cpp_ctor_init_v2.cpp"
     try {
 #line 42 "cpp_ctor_init_v2.cpp"

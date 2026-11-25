@@ -1,0 +1,30 @@
+using <vector>;
+
+class Holder {
+    std.vector<int> xs;
+    int n = 0;
+
+    ref int Item(int i) {
+        return this.xs[i];
+    }
+
+    void Grow() {
+        this.xs.push_back(1);
+    }
+
+    int Count() {
+        return this.n;
+    }
+
+    void Bad() {
+        ref r = this.Item(0);
+        Grow();
+        r = 1;
+    }
+
+    void Good() {
+        ref r = this.Item(0);
+        Count();
+        r = 1;
+    }
+}

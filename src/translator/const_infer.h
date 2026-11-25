@@ -78,6 +78,10 @@ DirectWrites direct_writes(const ast::Method& m);
 // "std::span<T>". A "const T[]" and a view of const elements cannot write.
 bool is_mutable_view(const std::string& type);
 
+// The names of the plain methods of the class that can change the object (the rules of "self_const").
+// The checker uses it for the "ref" lifetime rule. It does not change the class.
+std::set<std::string> self_writing_methods(const ast::ClassDef& cd, const ConstContext& ctx);
+
 // Sets the flags for each body of the class: the methods, the constructors and the destructors.
 void infer_const(ast::ClassDef& cd, const ConstContext& ctx);
 

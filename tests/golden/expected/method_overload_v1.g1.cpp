@@ -294,7 +294,7 @@ HOT_HIDDEN static Ov_Shell* Ov__build([[maybe_unused]] bool __note)
 #line 9 "method_overload_v1.hot"
 {
 #line 9 "method_overload_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 9 "method_overload_v1.hot"
     auto __plan = Ov__plan();
 #line 9 "method_overload_v1.hot"
@@ -614,7 +614,7 @@ HOT_HIDDEN static OvChild_Shell* OvChild__build([[maybe_unused]] bool __note)
 #line 38 "method_overload_v1.hot"
 {
 #line 38 "method_overload_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 38 "method_overload_v1.hot"
     auto __plan = OvChild__plan();
 #line 38 "method_overload_v1.hot"

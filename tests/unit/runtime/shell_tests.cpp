@@ -96,6 +96,34 @@ TEST(IsAs, ScriptClassesWalkTheParentRecords)
     EXPECT_EQ(hot::as_script<Child_Shell>(none, "Child"), nullptr);
 }
 
+// HOT-129: "($C)h" throws InvalidCast for a wrong class. A null source gives null. "as" gives null.
+TEST(IsAs, CastThrowsForAWrongClassAndAsGivesNull)
+{
+    hot::ClassRecord parent{};
+    parent.name = "Parent";
+    hot::ClassRecord child{};
+    child.name = "Child";
+    child.super = &parent;
+    auto obj = std::make_shared<Child_Shell>();
+    obj->cls = &child;
+    const std::shared_ptr<Base> h = obj;
+    EXPECT_EQ(hot::cast_script<Child_Shell>(h, "Child").get(), obj.get());
+    EXPECT_EQ(hot::as_script<Child_Shell>(h, "Other"), nullptr);
+    try
+    {
+        hot::cast_script<Child_Shell>(h, "Other");
+        FAIL() << "no throw";
+    }
+    catch (const hot::InvalidCast& e)
+    {
+        EXPECT_STREQ(e.what(), "cannot cast 'Child' to 'Other'");
+    }
+    std::shared_ptr<Base> none;
+    EXPECT_EQ(hot::cast_script<Child_Shell>(none, "Child"), nullptr);
+    Base* raw = obj.get();
+    EXPECT_THROW(hot::cast_script<Child_Shell>(raw, "Other"), hot::InvalidCast);
+}
+
 TEST(IsAs, NativeTypesUseRtti)
 {
     auto cell = std::make_shared<Cell_Shell>();

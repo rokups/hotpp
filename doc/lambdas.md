@@ -34,9 +34,9 @@ A `std.function` value tests against `null`. `f == null` gives `!f` and `f != nu
 
 ## Captures
 
-A lambda copies the locals that it uses. It also reaches the members of `this`. A later change of the local does not change the copy.
+A lambda copies the locals that it uses. It also reaches the members of `this`. A lambda that captures a local that a later write changes makes the local a shared cell, as in C# (see below). The write is in the function or in a lambda. Else the lambda keeps a copy.
 
-A lambda that uses `this` or a member holds a weak reference to the owner, not a raw pointer. Each call locks the weak reference and holds the owner until the call returns. A call after the owner died is a stale call: the lambda does nothing, returns the default value of its result type and logs a stale call warning. The reference needs a weak source: a class with a `std::shared_ptr` handle whose shell derives from `std::enable_shared_from_this` (the class uses `this` as a handle; a lambda alone does not add the base, because the base changes the layout and a reload would need a restart), or a class with a custom weak handle that the host makes from a raw pointer (see "Custom handles" in types-handles.md). A lambda made while no handle owns the object keeps the raw pointer. A lambda in a method of a struct cannot use `this`: this is a compile error. A lambda that writes a local makes the local a shared cell (see below).
+A lambda that uses `this` or a member holds a weak reference to the owner, not a raw pointer. Each call locks the weak reference and holds the owner until the call returns. A call after the owner died is a stale call: the lambda does nothing, returns the default value of its result type and logs a stale call warning. The reference needs a weak source: a class with a `std::shared_ptr` handle whose shell derives from `std::enable_shared_from_this` (the class uses `this` as a handle; a lambda alone does not add the base, because the base changes the layout and a reload would need a restart), or a class with a custom weak handle that the host makes from a raw pointer (see "Custom handles" in types-handles.md). A lambda made while no handle owns the object keeps the raw pointer. A lambda in a method of a struct cannot use `this`: this is a compile error.
 
 ```hot
 using "Actor.h";
@@ -56,7 +56,7 @@ class Beeper : Actor {
 
 ### A lambda that writes a captured variable
 
-A lambda can write a local or a plain parameter of its function. The variable is then a shared cell, as in C#. No keyword is necessary. The variable lives on the heap. The function and each lambda use the same cell, so all of them see each write. The cell lives while a lambda or the function holds it.
+A write of a captured local or plain parameter makes the variable a shared cell, as in C#. The write is in a lambda or in the enclosing function. The rule matches the declaration that the lambda captures. A local with the same name in another block stays a plain local. No keyword is necessary. The variable lives on the heap. The function and each lambda use the same cell, so all of them see each write. The cell lives while a lambda or the function holds it.
 
 ```hot
 using "Actor.h";

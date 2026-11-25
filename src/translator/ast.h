@@ -248,6 +248,10 @@ struct NumberExpr
 {
     std::string text;
     uint32_t pos = 0;
+    // The lowering: the C++ numeric type of the context (int8_t .. uint64_t, float, double). Empty: none.
+    std::string target{};
+    bool negative = false; // a minus sign is in front of the literal
+    bool direct = false;   // the context is the declared type of the literal itself: a literal that does not fit is an error
 };
 struct StringExpr
 { // the text keeps the quotes
@@ -832,6 +836,9 @@ struct ClassDef
     std::vector<Property> props; // in source order
     std::vector<TypeAlias> aliases; // "using Name = type;" in the class body, in source order
     bool is_value = false; // a struct
+    // The methods that change the object (the checker fills it from the raw bodies before the lowering).
+    // Not thread safe: fill it before the class is shared.
+    mutable std::optional<std::set<std::string>> writers;
     bool is_abstract = false; // "abstract class C { }": the class can have abstract methods
     bool is_private = false; // "private class C { }" at file level: importers do not see the class
     // A body or a field initializer has a "this" that is not the object of a member access. The

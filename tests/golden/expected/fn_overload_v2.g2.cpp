@@ -317,7 +317,7 @@ HOT_HIDDEN static FnOvBase_Shell* FnOvBase__build([[maybe_unused]] bool __note)
 #line 37 "fn_overload_v2.hot"
 {
 #line 37 "fn_overload_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 37 "fn_overload_v2.hot"
     auto __plan = FnOvBase__plan();
 #line 37 "fn_overload_v2.hot"
@@ -672,13 +672,13 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
 #line 50 "fn_overload_v2.hot"
 {
 #line 50 "fn_overload_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 50 "fn_overload_v2.hot"
     auto __plan = FnOvMade__plan(s);
 #line 50 "fn_overload_v2.hot"
     auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs).name(), &__plan.first, __note));
 #line 50 "fn_overload_v2.hot"
-    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<hot::PlainObject*>(__self));
 #line 50 "fn_overload_v2.hot"
     try {
 #line 50 "fn_overload_v2.hot"
@@ -749,13 +749,13 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
 #line 54 "fn_overload_v2.hot"
 {
 #line 54 "fn_overload_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 54 "fn_overload_v2.hot"
     auto __plan = FnOvMade__plan(s);
 #line 54 "fn_overload_v2.hot"
     auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs_1).name(), &__plan.first, __note));
 #line 54 "fn_overload_v2.hot"
-    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<hot::PlainObject*>(__self));
 #line 54 "fn_overload_v2.hot"
     try {
 #line 54 "fn_overload_v2.hot"
@@ -826,13 +826,13 @@ HOT_HIDDEN static FnOvMade_Shell* FnOvMade__build([[maybe_unused]] bool __note, 
 #line 58 "fn_overload_v2.hot"
 {
 #line 58 "fn_overload_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 58 "fn_overload_v2.hot"
     auto __plan = FnOvMade__plan(a, b);
 #line 58 "fn_overload_v2.hot"
     auto* __self = static_cast<FnOvMade_Shell*>(hot::construct_shell(&FnOvMade_record, typeid(FnOvMade_SuperArgs_2).name(), &__plan.first, __note));
 #line 58 "fn_overload_v2.hot"
-    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<hot::PlainObject*>(__self));
 #line 58 "fn_overload_v2.hot"
     try {
 #line 58 "fn_overload_v2.hot"
@@ -1171,7 +1171,7 @@ HOT_HIDDEN static FnOv_Shell* FnOv__build([[maybe_unused]] bool __note)
 #line 63 "fn_overload_v2.hot"
 {
 #line 63 "fn_overload_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 63 "fn_overload_v2.hot"
     auto __plan = FnOv__plan();
 #line 63 "fn_overload_v2.hot"

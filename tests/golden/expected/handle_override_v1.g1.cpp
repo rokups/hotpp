@@ -363,7 +363,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 #line 11 "handle_override_v1.hot"
 {
 #line 11 "handle_override_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 11 "handle_override_v1.hot"
     auto __plan = Holder__plan();
 #line 11 "handle_override_v1.hot"

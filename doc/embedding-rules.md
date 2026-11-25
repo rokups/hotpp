@@ -108,13 +108,13 @@ template <> struct noexcept_result<const std::string&>
 } // namespace hot
 ```
 
-The checks are a build-time choice. The CMake option `HOT_RUNTIME_CHECKS` (default `ON`) sets the macro `HOT_RUNTIME_CHECKS`. With `OFF` the macro is `0`: the generated code has no checks, and an installed host sees the same setting. Each check costs one compare for a pointer access, a handle access or an index of a checked container (`std::array`, `std::vector`, a stub with `checked_index`). See [CMake](cmake-options.html).
+The checks are a build-time choice. The CMake option `HOT_RUNTIME_CHECKS` (default `ON`) sets the macro `HOT_RUNTIME_CHECKS`. With `OFF` the macro is `0`: the generated code has no index check and no check of an empty `T?`, and an installed host sees the same setting. The null check is always on. See the table in [Limits](limits.html#run-time-checks). See [CMake](cmake-options.html).
 
 ### Traceback
 
 The traceback is off by default in Hot++. rbfx-script turns it on by default. To turn it on in Hot++, configure Hot++ with `-DHOT_TRACEBACK=ON`. The option sets the macro `HOT_TRACEBACK` to `1` for the runtime library and for the compile of the scripts. It works for `.hot` scripts only.
 
-A null handle dereference throws `hot::NullReference` ("null handle dereference") when `HOT_RUNTIME_CHECKS` is ON. The method and the script line come only with `HOT_TRACEBACK=ON`.
+A null handle dereference throws `hot::NullReference` ("null handle dereference") in each build. The method and the script line come only with `HOT_TRACEBACK=ON`.
 
 With the traceback on, each script member function records a frame on a thread-local stack. Each statement stores its script line in the frame. A `hot::ScriptError` copies the stack when the script throws it, because the unwind removes the frames. `hot::ScriptError::traceback()` gives the text. `hot::ScriptErrorReport::traceback` has the same text. Each frame is one line, and the innermost frame is first:
 

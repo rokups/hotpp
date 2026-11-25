@@ -312,13 +312,13 @@ HOT_HIDDEN static User_Shell* User__build([[maybe_unused]] bool __note)
 #line 8 "xmod_use.hot"
 {
 #line 8 "xmod_use.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 8 "xmod_use.hot"
     auto __plan = User__plan();
 #line 8 "xmod_use.hot"
     auto* __self = static_cast<User_Shell*>(hot::construct_shell(&User_record, typeid(User_SuperArgs).name(), &__plan.first, __note));
 #line 8 "xmod_use.hot"
-    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<hot::PlainObject*>(__self));
 #line 8 "xmod_use.hot"
     try {
 #line 8 "xmod_use.hot"

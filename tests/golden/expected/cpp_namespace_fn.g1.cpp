@@ -269,13 +269,13 @@ HOT_HIDDEN static Bumper_Shell* Bumper__build([[maybe_unused]] bool __note)
 #line 23 "cpp_namespace_fn.cpp"
 {
 #line 23 "cpp_namespace_fn.cpp"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 23 "cpp_namespace_fn.cpp"
     auto __plan = Bumper__plan();
 #line 23 "cpp_namespace_fn.cpp"
     auto* __self = static_cast<Bumper_Shell*>(hot::construct_shell(&Bumper_record, typeid(Bumper_SuperArgs).name(), &__plan.first, __note));
 #line 23 "cpp_namespace_fn.cpp"
-    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 23 "cpp_namespace_fn.cpp"
     try {
 #line 23 "cpp_namespace_fn.cpp"

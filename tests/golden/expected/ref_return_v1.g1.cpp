@@ -216,7 +216,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note)
 #line 15 "ref_return_v1.hot"
 {
 #line 15 "ref_return_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 15 "ref_return_v1.hot"
     auto __plan = Unit__plan();
 #line 15 "ref_return_v1.hot"

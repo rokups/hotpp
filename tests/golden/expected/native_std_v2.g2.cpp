@@ -254,7 +254,7 @@ HOT_HIDDEN static Tracker_Shell* Tracker__build([[maybe_unused]] bool __note)
 #line 10 "native_std_v2.hot"
 {
 #line 10 "native_std_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 10 "native_std_v2.hot"
     auto __plan = Tracker__plan();
 #line 10 "native_std_v2.hot"

@@ -331,13 +331,13 @@ HOT_HIDDEN static Lamp_Shell* Lamp__build([[maybe_unused]] bool __note)
 #line 13 "cpp_lambda_v2.cpp"
 {
 #line 13 "cpp_lambda_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 13 "cpp_lambda_v2.cpp"
     auto __plan = Lamp__plan();
 #line 13 "cpp_lambda_v2.cpp"
     auto* __self = static_cast<Lamp_Shell*>(hot::construct_shell(&Lamp_record, typeid(Lamp_SuperArgs).name(), &__plan.first, __note));
 #line 13 "cpp_lambda_v2.cpp"
-    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 13 "cpp_lambda_v2.cpp"
     try {
 #line 13 "cpp_lambda_v2.cpp"

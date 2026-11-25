@@ -31,8 +31,8 @@
         #define HOT_CXX_STANDARD 17
     #endif
 #endif
-// The runtime checks of a script: the null test of a pointer and a handle, and the bounds test
-// of an array. The value 0 removes them from the generated code. The default is 1.
+// The runtime checks of a script. The value 0 removes the index test of a checked container and
+// the test of an empty T?. The null test of a pointer and a handle is always on. The default is 1.
 #ifndef HOT_RUNTIME_CHECKS
     #define HOT_RUNTIME_CHECKS 1
 #endif

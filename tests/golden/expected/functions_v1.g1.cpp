@@ -278,7 +278,7 @@ HOT_HIDDEN static Hero_Shell* Hero__build([[maybe_unused]] bool __note)
 #line 32 "functions_v1.hot"
 {
 #line 32 "functions_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 32 "functions_v1.hot"
     auto __plan = Hero__plan();
 #line 32 "functions_v1.hot"
@@ -575,7 +575,7 @@ HOT_HIDDEN static Helper_Shell* Helper__build([[maybe_unused]] bool __note)
 #line 55 "functions_v1.hot"
 {
 #line 55 "functions_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 55 "functions_v1.hot"
     auto __plan = Helper__plan();
 #line 55 "functions_v1.hot"

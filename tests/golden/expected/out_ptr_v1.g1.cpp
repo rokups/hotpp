@@ -151,7 +151,7 @@ HOT_HIDDEN static Parser_Shell* Parser__build([[maybe_unused]] bool __note)
 #line 6 "out_ptr_v1.hot"
 {
 #line 6 "out_ptr_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 6 "out_ptr_v1.hot"
     auto __plan = Parser__plan();
 #line 6 "out_ptr_v1.hot"

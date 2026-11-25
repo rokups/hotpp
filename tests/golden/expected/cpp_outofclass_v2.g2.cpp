@@ -278,13 +278,13 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
 #line 11 "cpp_outofclass_v2.cpp"
 {
 #line 11 "cpp_outofclass_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 11 "cpp_outofclass_v2.cpp"
     auto __plan = Fighter__plan();
 #line 11 "cpp_outofclass_v2.cpp"
     auto* __self = static_cast<Fighter_Shell*>(hot::construct_shell(&Fighter_record, typeid(Fighter_SuperArgs).name(), &__plan.first, __note));
 #line 11 "cpp_outofclass_v2.cpp"
-    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 11 "cpp_outofclass_v2.cpp"
     try {
 #line 11 "cpp_outofclass_v2.cpp"
@@ -673,13 +673,13 @@ HOT_HIDDEN static Marker_Shell* Marker__build([[maybe_unused]] bool __note)
 #line 26 "cpp_outofclass_v2.cpp"
 {
 #line 26 "cpp_outofclass_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 26 "cpp_outofclass_v2.cpp"
     auto __plan = Marker__plan();
 #line 26 "cpp_outofclass_v2.cpp"
     auto* __self = static_cast<Marker_Shell*>(hot::construct_shell(&Marker_record, typeid(Marker_SuperArgs).name(), &__plan.first, __note));
 #line 26 "cpp_outofclass_v2.cpp"
-    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 26 "cpp_outofclass_v2.cpp"
     try {
 #line 26 "cpp_outofclass_v2.cpp"

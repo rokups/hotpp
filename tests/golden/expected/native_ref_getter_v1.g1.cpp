@@ -167,7 +167,7 @@ HOT_HIDDEN static Rig_Shell* Rig__build([[maybe_unused]] bool __note)
 #line 10 "native_ref_getter_v1.hot"
 {
 #line 10 "native_ref_getter_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 10 "native_ref_getter_v1.hot"
     auto __plan = Rig__plan();
 #line 10 "native_ref_getter_v1.hot"

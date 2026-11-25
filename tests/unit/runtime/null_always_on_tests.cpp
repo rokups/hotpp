@@ -42,6 +42,16 @@ TEST(NullAlwaysOn, AsRefOfNullCheckedPtrThrows)
     EXPECT_THROW((void)hot::as_ref(p), hot::NullReference);
 }
 
+TEST(NullAlwaysOn, DerefAndStarOfNullThrow)
+{
+    std::shared_ptr<Probe> h;
+    Probe* p = nullptr;
+    EXPECT_THROW((void)hot::deref(h), hot::NullReference);
+    EXPECT_THROW((void)hot::deref(p), hot::NullReference);
+    EXPECT_THROW((void)hot::star(h), hot::NullReference);
+    EXPECT_THROW((void)hot::star(p), hot::NullReference);
+}
+
 TEST(NullAlwaysOn, AsPtrOfNullGivesNullptr)
 {
     std::shared_ptr<Probe> h;

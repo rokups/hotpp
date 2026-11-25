@@ -193,7 +193,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
   - `p?.m`.
   - `p ?? d`.
 - An assignment clears the narrowing.
-- A field never narrows. Copy it to a local.
+- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
 - A lambda body starts with no narrowing.
 - A lambda that writes a local or a plain parameter makes it a shared cell (`hot::make_cell`, G06). The const inference finds the writes. The function reads the cell through a `T&` local, so the type of the name does not change.
 - A `ref` to a nullable name disables the narrowing of both names.
@@ -205,7 +205,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
 - A cast `($C)h`, `(T*)p`, an up-cast and a cast to the same type change the type only. They never test for null and never throw. The translator writes `hot::cast_ptr<T*>(p)` for `(T*)p`. For a handle `h` of a derived class, `(Base*)h` gives the raw pointer of the object, converted to `Base*`.
 - A down-cast `($Derived)h` keeps `hot::as_script`. The result can be null.
 - A cast keeps the null state of its operand. `(T)x` for a `T?` is not a cast. So `($C)h.m()` with a possibly null `h` is an error: write `($C)h!.m()` or check `h` first.
-- `x!` makes the result not null. It throws `hot::NullReference` on null, also when `HOT_RUNTIME_CHECKS` is 0. After `x!;` the local name or parameter `x` is not null. A field never narrows. `$C v = f()!;` makes the local `v` not null.
+- `x!` makes the result not null. It throws `hot::NullReference` on null, in each build. After `x!;` the local name or parameter `x` is not null. `x!;` does not narrow a field. `$C v = f()!;` makes the local `v` not null.
 - The error text is `"p" can be null here; check it with "if (p != null)" or use "p?.m"`.
 - A comparison with `null` is never a warning.
 - Imports from libclang are nullable.

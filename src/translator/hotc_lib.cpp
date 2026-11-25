@@ -10637,12 +10637,12 @@ void translate_impl(
                     create += "    auto* __self = static_cast<" + shell + "*>(hot::construct_shell(&" + cn
                         + "_record, typeid(" + sa_name(k) + ").name(), &__plan.first, __note));\n";
                 // Always claim the hook, also with no constructor body: the plan can build another object.
-                build_text += "    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();\n";
+                build_text += "    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();\n";
                 build_text += create;
                 if (has_entry)
                 {
                     // A host hook (construct_owned) can own the object: then it destroys the object.
-                    build_text += "    const bool __owned = hot::give_owner(__ownh, static_cast<" + B
+                    build_text += "    const bool __owned = hot::give_owner(__owner, static_cast<" + B
                         + "*>(__self));\n    try {\n        " + entry + "(__self, __plan.second" + ctor_fwd
                         + ");\n    } catch (...) {\n        if (!__owned)\n            delete static_cast<" + B
                         + "*>(__self);\n        throw;\n    }\n";

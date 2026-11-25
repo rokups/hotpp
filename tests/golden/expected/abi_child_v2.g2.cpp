@@ -254,7 +254,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
 #line 7 "abi_child_v2.hot"
 {
 #line 7 "abi_child_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 7 "abi_child_v2.hot"
     auto __plan = Base__plan();
 #line 7 "abi_child_v2.hot"
@@ -525,7 +525,7 @@ HOT_HIDDEN static Kid_Shell* Kid__build([[maybe_unused]] bool __note)
 #line 25 "abi_child_v2.hot"
 {
 #line 25 "abi_child_v2.hot"
-    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 25 "abi_child_v2.hot"
     auto __plan = Kid__plan();
 #line 25 "abi_child_v2.hot"
