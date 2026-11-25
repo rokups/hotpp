@@ -291,6 +291,12 @@ bool Loader::reset(std::string& error)
             return false;
         }
     }
+    // After the pins, as in frame_boundary: a suspend work can run module code with no pin.
+    if (detail::suspend_work_count() != 0)
+    {
+        error = "a suspend work runs (the code after a coroutine suspension)";
+        return false;
+    }
     // The code of the field destroyers is still loaded here: "gens_" goes later.
     for (auto& [unit, mb] : mod_blocks_)
     {

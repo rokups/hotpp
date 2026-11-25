@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <string>
 #include <future>
+#include <latch>
 #include <thread>
 #include <vector>
 
@@ -1458,6 +1459,42 @@ TEST_F(TaskReload, PinBlocksResetUntilTheTaskIsDestroyed)
         EXPECT_EQ(error, "generation 1 is pinned (a closure or a task is alive)");
     }
     EXPECT_EQ(hot::pin_count(1), 0u);
+    EXPECT_TRUE(loader.reset(error)) << error;
+}
+
+// A host await_suspend that blocks until "go". It runs in a suspend work.
+struct BlockingAwait
+{
+    std::latch* in_wait;
+    std::latch* go;
+    bool await_ready() const noexcept { return false; }
+    bool await_suspend(std::coroutine_handle<>) const
+    {
+        in_wait->count_down();
+        go->wait();
+        return false;
+    }
+    void await_resume() const noexcept {}
+};
+
+Task<void> blocking_task(std::latch* in_wait, std::latch* go)
+{
+    co_await BlockingAwait{in_wait, go};
+}
+
+TEST_F(TaskReload, SuspendWorkBlocksReset)
+{
+    ASSERT_RELOAD_OK(loader.load(module_of(register_flag1, "gen1")));
+    std::latch in_wait(1), go(1);
+    Task<void> t = blocking_task(&in_wait, &go);
+    std::thread worker([&] { t.resume(); });
+    in_wait.wait();
+    std::string error;
+    EXPECT_FALSE(loader.reset(error));
+    EXPECT_EQ(error, "a suspend work runs (the code after a coroutine suspension)");
+    go.count_down();
+    worker.join();
+    EXPECT_TRUE(t.done());
     EXPECT_TRUE(loader.reset(error)) << error;
 }
 
