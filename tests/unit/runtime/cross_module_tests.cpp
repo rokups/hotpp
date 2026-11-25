@@ -334,6 +334,22 @@ TEST_F(CrossModule, CallFnSiteIsSafeWhileTablesSwap)
     EXPECT_EQ(wrong.load(), 0);
 }
 
+// A UnitRef is a snapshot. A later change of the source does not change a call that uses it, and a
+// null table throws ScriptError (no null read).
+TEST_F(CrossModule, CallFnUsesOneSnapshotOfTheTable)
+{
+    hot::Registry reg;
+    reg.add_fn("f", typeid(int(int, int)).name(), reinterpret_cast<void*>(&add_fn));
+    hot::FnSite site;
+    g_unit.fns = nullptr;
+    const hot::UnitRef empty = hot::unit_ref("X");
+    g_unit.fns = &reg.fn_table();
+    EXPECT_THROW((hot::call_fn<int(int, int)>(empty, site, "f", 5, 3)), hot::ScriptError);
+    const hot::UnitRef full = hot::unit_ref("X");
+    g_unit.fns = nullptr;
+    EXPECT_EQ((hot::call_fn<int(int, int)>(full, site, "f", 5, 3)), 8);
+}
+
 TEST_F(CrossModule, CallFnSignatureMismatchThrows)
 {
     hot::Registry reg;

@@ -169,6 +169,8 @@ HOT_HIDDEN typename detail::sig_result<Sig>::type call_fn(
 {
     using Fn = typename detail::sig_fnptr<Sig>::type;
     constexpr uint64_t busy = ~uint64_t(0); // a fill runs now; no table has this id
+    // "unit" is a snapshot (unit_ref) that the caller owns. No other thread writes "unit.info", so
+    // "t" and the read in resolve_fn always agree. The loader changes only its own tables.
     const FnTable* t = unit.info.fns;
     uint64_t id = site.table_id.load(std::memory_order_acquire);
     if (t && id == t->id)
