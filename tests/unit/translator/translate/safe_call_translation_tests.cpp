@@ -143,12 +143,12 @@ TEST(SafeCallTranslation, TemplateCallOnAScriptHandle)
     EXPECT_TRUE(has(r.cpp, ".template Size<")) << r.cpp;
 }
 
-// "x?.A().M<T>()" is "(x?.A()).M<T>()": the call is outside the lambda, so it needs no "template".
-TEST(SafeCallTranslation, TemplateCallAfterAChainIsOutsideTheLambda)
+// "x?.A().M<T>()" is one chain (HOT-128): the call is inside the lambda, so it needs "template".
+TEST(SafeCallTranslation, TemplateCallAfterAChainIsInsideTheLambda)
 {
     const hotc::TranslateResult r = check_translate(kHost, "    void Run(Host* x) { var y = x?.A().Get<Item>(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "}))).Get<Item>()") || has(r.cpp, "})).Get<Item>()")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, ".template Get<Item>()); })")) << r.cpp;
 }
 
 // The temporary of a receiver that is not a name keeps its script type: a property and a method
@@ -170,4 +170,46 @@ TEST(SafeCallTranslation, MethodCallOnATemporaryReceiver)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto&& __safe0 = ")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Fire(")) << r.cpp;
+}
+
+// HOT-128: a "?." stops the rest of its chain (C# rule). The lambda of hot::safe_access holds the tail.
+TEST(SafeCallTranslation, ChainTailIsInsideTheSafeLambda)
+{
+    const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { var x = n?.next.v; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.cpp.find("hot::safe_access"), r.cpp.rfind("hot::safe_access")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::safe_access(n, [&](auto&& __safe0) { return (")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "->v); })")) << r.cpp;
+}
+
+TEST(SafeCallTranslation, ChainTailCallAndIndexRunOnlyForANonNullReceiver)
+{
+    const hotc::TranslateResult c = check_translate(kNode, "    int Next() { return 1; }\n"
+                                                           "    void Run($Node n) { var x = n?.Self().Add(Next()); }\n");
+    ASSERT_TRUE(c.ok) << c.diagnostics;
+    EXPECT_TRUE(has(c.cpp, "hot::safe_access(n, [&](auto&& __safe0) { return (")) << c.cpp;
+    EXPECT_TRUE(has(c.cpp, "Node__Add(")) << c.cpp;
+    EXPECT_TRUE(has(c.cpp, "Foo__Next(__self))); })")) << c.cpp; // the argument is in the lambda
+}
+
+TEST(SafeCallTranslation, ParenthesisAndPostfixBangEndTheChain)
+{
+    const hotc::TranslateResult p = check_translate(kNode, "    void Run($Node n) { var x = (n?.next).v; }\n");
+    EXPECT_FALSE(p.ok);
+    EXPECT_TRUE(has(p.diagnostics, "can be null here")) << p.diagnostics;
+    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next!.v; }\n");
+    ASSERT_TRUE(b.ok) << b.diagnostics;
+}
+
+TEST(SafeCallTranslation, ChainTailNeedsNoNullCheckAfterTheSafeStep)
+{
+    const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { var a = n?.next.next; var b = n?.next.Self(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(SafeCallTranslation, ChainWriteAtTheStartOfAStatementIsOneIf)
+{
+    const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { n?.next.v = 3; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "if (n)")) << r.cpp;
 }
