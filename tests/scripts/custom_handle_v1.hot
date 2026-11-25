@@ -29,7 +29,15 @@ class Spy : Thing {
     }
 }
 
+// The body throws. The handle owns the object, so it destroys the object one time.
+class Boom : Thing {
+    Boom() : base(2) {
+        throw hot.ScriptError("boom in constructor");
+    }
+}
+
 class Keeper : Actor {
+    int boomCaught;
     $Spy spy = null;
     int spyOk;
     Thing held = null;
@@ -51,6 +59,11 @@ class Keeper : Actor {
             seen = held;
             pet = new $Pet();
             Watch(pet);
+            try {
+                $Boom b = new $Boom();
+            } catch (hot.ScriptError e) {
+                boomCaught = 1;
+            }
             $Spy made = new $Spy();
             spyOk = made.ok;
             spy = made;

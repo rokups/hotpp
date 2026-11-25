@@ -349,6 +349,28 @@ HOT_NODEBUG inline ShellBase* construct_shell(
     return s;
 }
 
+// The owner hook (ClassEntry::construct_owned). The host sets it for one construction on the
+// current thread. A script constructor chain calls take_owner with the native base pointer after the
+// shell exists and before the body runs. The hook gives the pointer to the host handle, so the
+// handle owns the object in the body. The hook works one time: objects that the body makes do not use it.
+struct OwnerHook
+{
+    void* ctx;
+    void (*adopt)(void* ctx, void* native);
+};
+HOT_NODEBUG HOT_EXPORT OwnerHook*& owner_hook_slot() noexcept;
+// True when a hook took "native". Then the host handle destroys the object on an exception.
+HOT_HIDDEN inline bool take_owner(void* native)
+{
+    OwnerHook*& slot = owner_hook_slot();
+    if (!slot)
+        return false;
+    OwnerHook* h = slot;
+    slot = nullptr;
+    h->adopt(h->ctx, native);
+    return true;
+}
+
 namespace detail
 {
 // True when the class T has its own operator new (in T or in a base class).

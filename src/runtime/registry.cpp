@@ -192,6 +192,12 @@ void* Registry::thunk(const std::string& name) const
     return it == thunks_.end() ? nullptr : it->second.fn;
 }
 
+OwnerHook*& owner_hook_slot() noexcept
+{
+    static thread_local OwnerHook* slot = nullptr;
+    return slot;
+}
+
 namespace detail
 {
 

@@ -21,11 +21,13 @@ struct HOT_RTTI RefBase
         bool alive = true;
     };
 
-    RefBase() = default;
+    static inline int live = 0; // objects alive, for the tests of the owner before the constructor body
+    RefBase() { ++live; }
     RefBase(const RefBase&) = delete;
     RefBase& operator=(const RefBase&) = delete;
     virtual ~RefBase()
     {
+        --live;
         if (block_ && --block_->weak == 0)
             delete block_;
     }

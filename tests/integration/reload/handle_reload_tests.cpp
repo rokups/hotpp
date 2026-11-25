@@ -144,6 +144,7 @@ TEST_P(BackendTests, CustomIntrusiveAndWeakHandle)
     s.commit_at_frame_boundary();
     auto field = [&](const char* name) { return hot::field_ptr<int>(s.inst.shell, name); };
 
+    const int liveBefore = RefBase::live;
     s.world.Tick(kDt);
     auto held = hot::field_ptr<RefPtr<Thing>>(s.inst.shell, "held");
     ASSERT_NE(held, nullptr);
@@ -152,6 +153,9 @@ TEST_P(BackendTests, CustomIntrusiveAndWeakHandle)
     ASSERT_NE(field("alive"), nullptr);
     EXPECT_EQ(*field("alive"), 4);
     EXPECT_EQ(*field("petValue"), 10);
+    EXPECT_EQ(*field("boomCaught"), 1);
+    // The throwing constructor left no object: the new live objects are held, pet and spy.
+    EXPECT_EQ(RefBase::live, liveBefore + 3);
     EXPECT_EQ(*field("spyOk"), 1); // a handle owns the object before the constructor body (HOT-115)
 
     s.world.Tick(kDt);
@@ -159,6 +163,31 @@ TEST_P(BackendTests, CustomIntrusiveAndWeakHandle)
     s.world.Tick(kDt); // the script drops the strong handles
     EXPECT_EQ(*field("alive"), -1);
     EXPECT_EQ(*field("petValue"), -1);
+}
+
+// ClassEntry::construct_owned: the host handle owns the object before the constructor body (HOT-115).
+// "Spy" drops a strong handle of this in the body. "Boom" throws in the body: no object stays.
+TEST_P(BackendTests, ConstructOwnedHandleOwnsObjectInConstructorBody)
+{
+    hot::LoadResult v1 = backend->load(source("custom_handle_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    const int liveBefore = RefBase::live;
+    {
+        const hot::ClassEntry* spy = s.loader.find("Spy");
+        ASSERT_NE(spy, nullptr);
+        RefPtr<Thing> owned = spy->construct_owned<RefPtr<Thing>, Thing>();
+        ASSERT_NE(owned.Get(), nullptr);
+        EXPECT_EQ(owned->Refs(), 1);
+        EXPECT_EQ(RefBase::live, liveBefore + 1);
+    }
+    EXPECT_EQ(RefBase::live, liveBefore);
+    const hot::ClassEntry* boom = s.loader.find("Boom");
+    ASSERT_NE(boom, nullptr);
+    EXPECT_THROW((boom->construct_owned<RefPtr<Thing>, Thing>()), hot::ScriptError);
+    EXPECT_EQ(RefBase::live, liveBefore);
 }
 
 // Script attributes: the loader stats give the tags of each class. A reload changes them.

@@ -229,13 +229,17 @@ HOT_HIDDEN static Money_Shell* Money__build([[maybe_unused]] bool __note, int32_
 #line 12 "operators_class_v2.hot"
     auto* __self = static_cast<Money_Shell*>(hot::construct_shell(&Money_record, typeid(Money_SuperArgs).name(), &__plan.first, __note));
 #line 12 "operators_class_v2.hot"
+    const bool __owned = hot::take_owner(static_cast<hot::PlainObject*>(__self));
+#line 12 "operators_class_v2.hot"
     try {
 #line 12 "operators_class_v2.hot"
         Money__ctor_chain(__self, __plan.second, c);
 #line 12 "operators_class_v2.hot"
     } catch (...) {
 #line 12 "operators_class_v2.hot"
-        delete static_cast<hot::PlainObject*>(__self);
+        if (!__owned)
+#line 12 "operators_class_v2.hot"
+            delete static_cast<hot::PlainObject*>(__self);
 #line 12 "operators_class_v2.hot"
         throw;
 #line 12 "operators_class_v2.hot"
@@ -244,7 +248,7 @@ HOT_HIDDEN static Money_Shell* Money__build([[maybe_unused]] bool __note, int32_
     return __self;
 #line 12 "operators_class_v2.hot"
 }
-#line 248 "operators_class_v2.hot.cpp"
+#line 252 "operators_class_v2.hot.cpp"
 #line 12 "operators_class_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Money_Shell* Money__new(int32_t c)
 #line 12 "operators_class_v2.hot"
@@ -253,7 +257,7 @@ HOT_HIDDEN static Money_Shell* Money__build([[maybe_unused]] bool __note, int32_
     return Money__build(true, c);
 #line 12 "operators_class_v2.hot"
 }
-#line 257 "operators_class_v2.hot.cpp"
+#line 261 "operators_class_v2.hot.cpp"
 #line 12 "operators_class_v2.hot"
 template <class __H>
 #line 12 "operators_class_v2.hot"
@@ -272,7 +276,7 @@ template <class __H>
     return __h;
 #line 12 "operators_class_v2.hot"
 }
-#line 276 "operators_class_v2.hot.cpp"
+#line 280 "operators_class_v2.hot.cpp"
 #line 12 "operators_class_v2.hot"
 template <int = 0>
 #line 12 "operators_class_v2.hot"
@@ -289,7 +293,7 @@ template <int = 0>
     return __h;
 #line 12 "operators_class_v2.hot"
 }
-#line 293 "operators_class_v2.hot.cpp"
+#line 297 "operators_class_v2.hot.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -301,7 +305,7 @@ HOT_NODEBUG static hot::ShellCore* Money__new_default()
     return Money__build(false, std::decay_t<int32_t>());
 #line 12 "operators_class_v2.hot"
 }
-#line 305 "operators_class_v2.hot.cpp"
+#line 309 "operators_class_v2.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Money__ctor_export0(hot::ShellBase* __s, int32_t c)
 {
@@ -360,7 +364,7 @@ HOT_NODEBUG static hot::Instance Money_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 9 "operators_class_v2.hot"
 }
-#line 364 "operators_class_v2.hot.cpp"
+#line 368 "operators_class_v2.hot.cpp"
 
 #line 12 "operators_class_v2.hot"
 HOT_NODEBUG static hot::Instance Money__make_0([[maybe_unused]] void** __a)
@@ -374,7 +378,7 @@ HOT_NODEBUG static hot::Instance Money__make_0([[maybe_unused]] void** __a)
     return {static_cast<hot::PlainObject*>(p), p};
 #line 12 "operators_class_v2.hot"
 }
-#line 378 "operators_class_v2.hot.cpp"
+#line 382 "operators_class_v2.hot.cpp"
 
 static const hot::CtorEntry Money__constructors[] = {
     {hot::ctor_key<int32_t>(), &Money__make_0, hot::ctor_write_mask<int32_t>()},
@@ -407,7 +411,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
     }
 #line 34 "operators_class_v2.hot"
     ~Holder_Shell() override { hot::destroy_state(this); }
-#line 411 "operators_class_v2.hot.cpp"
+#line 415 "operators_class_v2.hot.cpp"
 #line 34 "operators_class_v2.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 34 "operators_class_v2.hot"
@@ -416,7 +420,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 34 "operators_class_v2.hot"
     }
-#line 420 "operators_class_v2.hot.cpp"
+#line 424 "operators_class_v2.hot.cpp"
 #line 34 "operators_class_v2.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 34 "operators_class_v2.hot"
@@ -425,7 +429,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 34 "operators_class_v2.hot"
     }
-#line 429 "operators_class_v2.hot.cpp"
+#line 433 "operators_class_v2.hot.cpp"
 
 #line 34 "operators_class_v2.hot"
     void Tick(float a0) override
@@ -435,7 +439,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_Tick, a0);
 #line 34 "operators_class_v2.hot"
     }
-#line 439 "operators_class_v2.hot.cpp"
+#line 443 "operators_class_v2.hot.cpp"
 
 #line 34 "operators_class_v2.hot"
     void TakeDamage(float a0) override
@@ -445,7 +449,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_TakeDamage_f, a0);
 #line 34 "operators_class_v2.hot"
     }
-#line 449 "operators_class_v2.hot.cpp"
+#line 453 "operators_class_v2.hot.cpp"
 
 #line 34 "operators_class_v2.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -455,7 +459,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Holder_SLOT_TakeDamage_Af, a0, a1);
 #line 34 "operators_class_v2.hot"
     }
-#line 459 "operators_class_v2.hot.cpp"
+#line 463 "operators_class_v2.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -476,7 +480,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 34 "operators_class_v2.hot"
     }
-#line 480 "operators_class_v2.hot.cpp"
+#line 484 "operators_class_v2.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 34 "operators_class_v2.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -486,21 +490,21 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 34 "operators_class_v2.hot"
     }
-#line 490 "operators_class_v2.hot.cpp"
+#line 494 "operators_class_v2.hot.cpp"
 };
 
 #line 35 "operators_class_v2.hot"
 static void Holder__init_a(void*, void* f) { using T = hot::Value<Money>; new (f) T(hot::Value<Money>(std::shared_ptr<Money>(Money__new_shared(100)))); }
-#line 495 "operators_class_v2.hot.cpp"
+#line 499 "operators_class_v2.hot.cpp"
 #line 36 "operators_class_v2.hot"
 static void Holder__init_b(void*, void* f) { using T = hot::Value<Money>; new (f) T(hot::Value<Money>(std::shared_ptr<Money>(Money__new_shared(250)))); }
-#line 498 "operators_class_v2.hot.cpp"
+#line 502 "operators_class_v2.hot.cpp"
 #line 37 "operators_class_v2.hot"
 static void Holder__init_c(void*, void* f) { using T = hot::Value<Money>; new (f) T(hot::Value<Money>(std::shared_ptr<Money>(Money__new_shared(100)))); }
-#line 501 "operators_class_v2.hot.cpp"
+#line 505 "operators_class_v2.hot.cpp"
 #line 38 "operators_class_v2.hot"
 static void Holder__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 504 "operators_class_v2.hot.cpp"
+#line 508 "operators_class_v2.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -553,7 +557,7 @@ HOT_HIDDEN static auto Holder__plan()
     return std::make_pair(Holder__super_args(), std::tuple<>());
 #line 34 "operators_class_v2.hot"
 }
-#line 557 "operators_class_v2.hot.cpp"
+#line 561 "operators_class_v2.hot.cpp"
 using Holder_SuperArgs = decltype(Holder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -578,7 +582,7 @@ HOT_NODEBUG static hot::ShellBase* Holder__construct(void* mem, const char* key,
     return nullptr;
 #line 34 "operators_class_v2.hot"
 }
-#line 582 "operators_class_v2.hot.cpp"
+#line 586 "operators_class_v2.hot.cpp"
 
 static const char* const Holder__construct_keys[] = {typeid(Holder_SuperArgs).name(), nullptr};
 
@@ -594,7 +598,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 34 "operators_class_v2.hot"
 }
-#line 598 "operators_class_v2.hot.cpp"
+#line 602 "operators_class_v2.hot.cpp"
 #line 34 "operators_class_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 34 "operators_class_v2.hot"
@@ -603,7 +607,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 34 "operators_class_v2.hot"
 }
-#line 607 "operators_class_v2.hot.cpp"
+#line 611 "operators_class_v2.hot.cpp"
 #line 34 "operators_class_v2.hot"
 template <class __H>
 #line 34 "operators_class_v2.hot"
@@ -620,7 +624,7 @@ template <class __H>
     return __h;
 #line 34 "operators_class_v2.hot"
 }
-#line 624 "operators_class_v2.hot.cpp"
+#line 628 "operators_class_v2.hot.cpp"
 #line 34 "operators_class_v2.hot"
 template <int = 0>
 #line 34 "operators_class_v2.hot"
@@ -635,7 +639,7 @@ template <int = 0>
     return __h;
 #line 34 "operators_class_v2.hot"
 }
-#line 639 "operators_class_v2.hot.cpp"
+#line 643 "operators_class_v2.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -675,7 +679,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 34 "operators_class_v2.hot"
 }
-#line 679 "operators_class_v2.hot.cpp"
+#line 683 "operators_class_v2.hot.cpp"
 
 #line 34 "operators_class_v2.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -685,7 +689,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 34 "operators_class_v2.hot"
 }
-#line 689 "operators_class_v2.hot.cpp"
+#line 693 "operators_class_v2.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>()},
@@ -700,7 +704,7 @@ static const hot::CtorEntry Holder__constructors[] = {
     return state_of(__self)->ctor(std::forward<int32_t>(c));
 #line 12 "operators_class_v2.hot"
 }
-#line 704 "operators_class_v2.hot.cpp"
+#line 708 "operators_class_v2.hot.cpp"
 #line 12 "operators_class_v2.hot"
 void hot_state_Money::ctor(int32_t c)
 #line 12 "operators_class_v2.hot"
@@ -727,7 +731,7 @@ void hot_state_Money::ctor(int32_t c)
     __st->cents = c;
 #line 14 "operators_class_v2.hot"
 }
-#line 731 "operators_class_v2.hot.cpp"
+#line 735 "operators_class_v2.hot.cpp"
 
 #line 16 "operators_class_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Value<Money> Money__op_add(Money_Shell* __self, hot::In<hot::Value<Money>> o)
@@ -737,7 +741,7 @@ void hot_state_Money::ctor(int32_t c)
     return state_of(__self)->op_add(std::forward<hot::In<hot::Value<Money>>>(o));
 #line 16 "operators_class_v2.hot"
 }
-#line 741 "operators_class_v2.hot.cpp"
+#line 745 "operators_class_v2.hot.cpp"
 #line 16 "operators_class_v2.hot"
 hot::Value<Money> hot_state_Money::op_add(hot::In<hot::Value<Money>> o)
 #line 16 "operators_class_v2.hot"
@@ -764,7 +768,7 @@ hot::Value<Money> hot_state_Money::op_add(hot::In<hot::Value<Money>> o)
     return hot::Value<Money>(std::shared_ptr<Money>(Money__new_shared(__st->cents + state_of(hot::shell_of<Money_Shell>(o, "Money"))->cents + 1)));
 #line 18 "operators_class_v2.hot"
 }
-#line 768 "operators_class_v2.hot.cpp"
+#line 772 "operators_class_v2.hot.cpp"
 
 #line 20 "operators_class_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static bool Money__op_eq(Money_Shell* __self, hot::In<hot::Value<Money>> o)
@@ -774,7 +778,7 @@ hot::Value<Money> hot_state_Money::op_add(hot::In<hot::Value<Money>> o)
     return state_of(__self)->op_eq(std::forward<hot::In<hot::Value<Money>>>(o));
 #line 20 "operators_class_v2.hot"
 }
-#line 778 "operators_class_v2.hot.cpp"
+#line 782 "operators_class_v2.hot.cpp"
 #line 20 "operators_class_v2.hot"
 bool hot_state_Money::op_eq(hot::In<hot::Value<Money>> o)
 #line 20 "operators_class_v2.hot"
@@ -801,7 +805,7 @@ bool hot_state_Money::op_eq(hot::In<hot::Value<Money>> o)
     return __st->cents == state_of(hot::shell_of<Money_Shell>(o, "Money"))->cents;
 #line 22 "operators_class_v2.hot"
 }
-#line 805 "operators_class_v2.hot.cpp"
+#line 809 "operators_class_v2.hot.cpp"
 
 #line 24 "operators_class_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static bool Money__op_lt(Money_Shell* __self, hot::In<hot::Value<Money>> o)
@@ -811,7 +815,7 @@ bool hot_state_Money::op_eq(hot::In<hot::Value<Money>> o)
     return state_of(__self)->op_lt(std::forward<hot::In<hot::Value<Money>>>(o));
 #line 24 "operators_class_v2.hot"
 }
-#line 815 "operators_class_v2.hot.cpp"
+#line 819 "operators_class_v2.hot.cpp"
 #line 24 "operators_class_v2.hot"
 bool hot_state_Money::op_lt(hot::In<hot::Value<Money>> o)
 #line 24 "operators_class_v2.hot"
@@ -838,7 +842,7 @@ bool hot_state_Money::op_lt(hot::In<hot::Value<Money>> o)
     return __st->cents < state_of(hot::shell_of<Money_Shell>(o, "Money"))->cents;
 #line 26 "operators_class_v2.hot"
 }
-#line 842 "operators_class_v2.hot.cpp"
+#line 846 "operators_class_v2.hot.cpp"
 
 #line 28 "operators_class_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static bool Money__op_gt(Money_Shell* __self, hot::In<hot::Value<Money>> o)
@@ -848,7 +852,7 @@ bool hot_state_Money::op_lt(hot::In<hot::Value<Money>> o)
     return state_of(__self)->op_gt(std::forward<hot::In<hot::Value<Money>>>(o));
 #line 28 "operators_class_v2.hot"
 }
-#line 852 "operators_class_v2.hot.cpp"
+#line 856 "operators_class_v2.hot.cpp"
 #line 28 "operators_class_v2.hot"
 bool hot_state_Money::op_gt(hot::In<hot::Value<Money>> o)
 #line 28 "operators_class_v2.hot"
@@ -875,7 +879,7 @@ bool hot_state_Money::op_gt(hot::In<hot::Value<Money>> o)
     return __st->cents > state_of(hot::shell_of<Money_Shell>(o, "Money"))->cents;
 #line 30 "operators_class_v2.hot"
 }
-#line 879 "operators_class_v2.hot.cpp"
+#line 883 "operators_class_v2.hot.cpp"
 
 #line 40 "operators_class_v2.hot"
 void hot_state_Holder::Tick(float dt)
@@ -903,7 +907,7 @@ void hot_state_Holder::Tick(float dt)
     __st->ticks = __st->ticks + 1;
 #line 42 "operators_class_v2.hot"
 }
-#line 907 "operators_class_v2.hot.cpp"
+#line 911 "operators_class_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

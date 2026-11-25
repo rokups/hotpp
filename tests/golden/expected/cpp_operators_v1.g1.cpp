@@ -343,13 +343,17 @@ HOT_HIDDEN static Vec_Shell* Vec__build([[maybe_unused]] bool __note)
 #line 10 "cpp_operators_v1.cpp"
     auto* __self = static_cast<Vec_Shell*>(hot::construct_shell(&Vec_record, typeid(Vec_SuperArgs).name(), &__plan.first, __note));
 #line 10 "cpp_operators_v1.cpp"
+    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+#line 10 "cpp_operators_v1.cpp"
     try {
 #line 10 "cpp_operators_v1.cpp"
         Vec__ctor_chain(__self, __plan.second);
 #line 10 "cpp_operators_v1.cpp"
     } catch (...) {
 #line 10 "cpp_operators_v1.cpp"
-        delete static_cast<Actor*>(__self);
+        if (!__owned)
+#line 10 "cpp_operators_v1.cpp"
+            delete static_cast<Actor*>(__self);
 #line 10 "cpp_operators_v1.cpp"
         throw;
 #line 10 "cpp_operators_v1.cpp"
@@ -358,7 +362,7 @@ HOT_HIDDEN static Vec_Shell* Vec__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 362 "cpp_operators_v1.cpp.cpp"
+#line 366 "cpp_operators_v1.cpp.cpp"
 #line 10 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Vec_Shell* Vec__new()
 #line 10 "cpp_operators_v1.cpp"
@@ -367,7 +371,7 @@ HOT_HIDDEN static Vec_Shell* Vec__build([[maybe_unused]] bool __note)
     return Vec__build(true);
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 371 "cpp_operators_v1.cpp.cpp"
+#line 375 "cpp_operators_v1.cpp.cpp"
 #line 10 "cpp_operators_v1.cpp"
 template <class __H>
 #line 10 "cpp_operators_v1.cpp"
@@ -386,7 +390,7 @@ template <class __H>
     return __h;
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 390 "cpp_operators_v1.cpp.cpp"
+#line 394 "cpp_operators_v1.cpp.cpp"
 #line 10 "cpp_operators_v1.cpp"
 template <int = 0>
 #line 10 "cpp_operators_v1.cpp"
@@ -403,7 +407,7 @@ template <int = 0>
     return __h;
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 407 "cpp_operators_v1.cpp.cpp"
+#line 411 "cpp_operators_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -415,7 +419,7 @@ HOT_NODEBUG static hot::ShellCore* Vec__new_default()
     return Vec__build(false);
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 419 "cpp_operators_v1.cpp.cpp"
+#line 423 "cpp_operators_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Vec__ctor_export0(hot::ShellBase* __s)
 {
@@ -433,7 +437,7 @@ static Vec & Vec__op_add_assign__thunk(Actor* __a, int v)
     return hot::call<Vec &(Actor*, int)>(__self, Vec_SLOT_op_add_assign, v);
 #line 12 "cpp_operators_v1.cpp"
 }
-#line 437 "cpp_operators_v1.cpp.cpp"
+#line 441 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -447,7 +451,7 @@ static bool Vec__op_eq__thunk(Actor* __a, const Vec & o)
     return hot::call<bool(Actor*, const Vec &)>(__self, Vec_SLOT_op_eq, o);
 #line 17 "cpp_operators_v1.cpp"
 }
-#line 451 "cpp_operators_v1.cpp.cpp"
+#line 455 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -461,7 +465,7 @@ static bool Vec__op_ne__thunk(Actor* __a, const Vec & o)
     return hot::call<bool(Actor*, const Vec &)>(__self, Vec_SLOT_op_ne, o);
 #line 18 "cpp_operators_v1.cpp"
 }
-#line 465 "cpp_operators_v1.cpp.cpp"
+#line 469 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -475,7 +479,7 @@ static bool Vec__op_lt__thunk(Actor* __a, const Vec & o)
     return hot::call<bool(Actor*, const Vec &)>(__self, Vec_SLOT_op_lt, o);
 #line 19 "cpp_operators_v1.cpp"
 }
-#line 479 "cpp_operators_v1.cpp.cpp"
+#line 483 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -489,7 +493,7 @@ static int Vec__op_call__thunk(Actor* __a, int k)
     return hot::call<int(Actor*, int)>(__self, Vec_SLOT_op_call, k);
 #line 20 "cpp_operators_v1.cpp"
 }
-#line 493 "cpp_operators_v1.cpp.cpp"
+#line 497 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -503,7 +507,7 @@ static int Vec__op_index__thunk(Actor* __a, int i)
     return hot::call<int(Actor*, int)>(__self, Vec_SLOT_op_index, i);
 #line 21 "cpp_operators_v1.cpp"
 }
-#line 507 "cpp_operators_v1.cpp.cpp"
+#line 511 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -517,7 +521,7 @@ static int Vec__op_neg__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, Vec_SLOT_op_neg);
 #line 22 "cpp_operators_v1.cpp"
 }
-#line 521 "cpp_operators_v1.cpp.cpp"
+#line 525 "cpp_operators_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -531,7 +535,7 @@ static int Vec__op_sub__thunk(Actor* __a, const Vec & o)
     return hot::call<int(Actor*, const Vec &)>(__self, Vec_SLOT_op_sub, o);
 #line 23 "cpp_operators_v1.cpp"
 }
-#line 535 "cpp_operators_v1.cpp.cpp"
+#line 539 "cpp_operators_v1.cpp.cpp"
 
 static void* Vec___native__thunk(hot::ShellCore* __s)
 {
@@ -593,7 +597,7 @@ HOT_NODEBUG static hot::Instance Vec_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "cpp_operators_v1.cpp"
 }
-#line 597 "cpp_operators_v1.cpp.cpp"
+#line 601 "cpp_operators_v1.cpp.cpp"
 
 #line 10 "cpp_operators_v1.cpp"
 HOT_NODEBUG static hot::Instance Vec__make_0([[maybe_unused]] void** __a)
@@ -607,7 +611,7 @@ HOT_NODEBUG static hot::Instance Vec__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 611 "cpp_operators_v1.cpp.cpp"
+#line 615 "cpp_operators_v1.cpp.cpp"
 
 static const hot::CtorEntry Vec__constructors[] = {
     {hot::ctor_key<>(), &Vec__make_0, hot::ctor_write_mask<>()},
@@ -622,10 +626,10 @@ struct HotModule {
 
 #line 29 "cpp_operators_v1.cpp"
 static void HotModule__init_a(void*, void* f) { using T = Vec *; new (f) T(nullptr); }
-#line 626 "cpp_operators_v1.cpp.cpp"
+#line 630 "cpp_operators_v1.cpp.cpp"
 #line 30 "cpp_operators_v1.cpp"
 static void HotModule__init_b(void*, void* f) { using T = Vec *; new (f) T(nullptr); }
-#line 629 "cpp_operators_v1.cpp.cpp"
+#line 633 "cpp_operators_v1.cpp.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -675,7 +679,7 @@ struct Driver_Shell final : Actor, hot::ShellBase {
     }
 #line 32 "cpp_operators_v1.cpp"
     ~Driver_Shell() override { hot::destroy_state(this); }
-#line 679 "cpp_operators_v1.cpp.cpp"
+#line 683 "cpp_operators_v1.cpp.cpp"
 #line 32 "cpp_operators_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 32 "cpp_operators_v1.cpp"
@@ -684,7 +688,7 @@ struct Driver_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 688 "cpp_operators_v1.cpp.cpp"
+#line 692 "cpp_operators_v1.cpp.cpp"
 #line 32 "cpp_operators_v1.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 32 "cpp_operators_v1.cpp"
@@ -693,7 +697,7 @@ struct Driver_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 697 "cpp_operators_v1.cpp.cpp"
+#line 701 "cpp_operators_v1.cpp.cpp"
 
 #line 32 "cpp_operators_v1.cpp"
     void Tick(float a0) override
@@ -703,7 +707,7 @@ struct Driver_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Driver_SLOT_Tick, a0);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 707 "cpp_operators_v1.cpp.cpp"
+#line 711 "cpp_operators_v1.cpp.cpp"
 
 #line 32 "cpp_operators_v1.cpp"
     void TakeDamage(float a0) override
@@ -713,7 +717,7 @@ struct Driver_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Driver_SLOT_TakeDamage_f, a0);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 717 "cpp_operators_v1.cpp.cpp"
+#line 721 "cpp_operators_v1.cpp.cpp"
 
 #line 32 "cpp_operators_v1.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -723,7 +727,7 @@ struct Driver_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Driver_SLOT_TakeDamage_Af, a0, a1);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 727 "cpp_operators_v1.cpp.cpp"
+#line 731 "cpp_operators_v1.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -742,7 +746,7 @@ struct hot_state_Driver {
         return static_cast<Driver_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 746 "cpp_operators_v1.cpp.cpp"
+#line 750 "cpp_operators_v1.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 32 "cpp_operators_v1.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -752,7 +756,7 @@ struct hot_state_Driver {
         return static_cast<Driver_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 32 "cpp_operators_v1.cpp"
     }
-#line 756 "cpp_operators_v1.cpp.cpp"
+#line 760 "cpp_operators_v1.cpp.cpp"
 };
 
 
@@ -810,7 +814,7 @@ HOT_HIDDEN static void Driver__ctor_chain(Driver_Shell* __self, [[maybe_unused]]
     Driver__ctor(__self);
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 814 "cpp_operators_v1.cpp.cpp"
+#line 818 "cpp_operators_v1.cpp.cpp"
 using Driver_SuperArgs = decltype(Driver__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -835,7 +839,7 @@ HOT_NODEBUG static hot::ShellBase* Driver__construct(void* mem, const char* key,
     return nullptr;
 #line 32 "cpp_operators_v1.cpp"
 }
-#line 839 "cpp_operators_v1.cpp.cpp"
+#line 843 "cpp_operators_v1.cpp.cpp"
 
 static const char* const Driver__construct_keys[] = {typeid(Driver_SuperArgs).name(), nullptr};
 
@@ -848,13 +852,17 @@ HOT_HIDDEN static Driver_Shell* Driver__build([[maybe_unused]] bool __note)
 #line 35 "cpp_operators_v1.cpp"
     auto* __self = static_cast<Driver_Shell*>(hot::construct_shell(&Driver_record, typeid(Driver_SuperArgs).name(), &__plan.first, __note));
 #line 35 "cpp_operators_v1.cpp"
+    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+#line 35 "cpp_operators_v1.cpp"
     try {
 #line 35 "cpp_operators_v1.cpp"
         Driver__ctor_chain(__self, __plan.second);
 #line 35 "cpp_operators_v1.cpp"
     } catch (...) {
 #line 35 "cpp_operators_v1.cpp"
-        delete static_cast<Actor*>(__self);
+        if (!__owned)
+#line 35 "cpp_operators_v1.cpp"
+            delete static_cast<Actor*>(__self);
 #line 35 "cpp_operators_v1.cpp"
         throw;
 #line 35 "cpp_operators_v1.cpp"
@@ -863,7 +871,7 @@ HOT_HIDDEN static Driver_Shell* Driver__build([[maybe_unused]] bool __note)
     return __self;
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 867 "cpp_operators_v1.cpp.cpp"
+#line 875 "cpp_operators_v1.cpp.cpp"
 #line 35 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Driver_Shell* Driver__new()
 #line 35 "cpp_operators_v1.cpp"
@@ -872,7 +880,7 @@ HOT_HIDDEN static Driver_Shell* Driver__build([[maybe_unused]] bool __note)
     return Driver__build(true);
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 876 "cpp_operators_v1.cpp.cpp"
+#line 884 "cpp_operators_v1.cpp.cpp"
 #line 35 "cpp_operators_v1.cpp"
 template <class __H>
 #line 35 "cpp_operators_v1.cpp"
@@ -891,7 +899,7 @@ template <class __H>
     return __h;
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 895 "cpp_operators_v1.cpp.cpp"
+#line 903 "cpp_operators_v1.cpp.cpp"
 #line 35 "cpp_operators_v1.cpp"
 template <int = 0>
 #line 35 "cpp_operators_v1.cpp"
@@ -908,7 +916,7 @@ template <int = 0>
     return __h;
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 912 "cpp_operators_v1.cpp.cpp"
+#line 920 "cpp_operators_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -920,7 +928,7 @@ HOT_NODEBUG static hot::ShellCore* Driver__new_default()
     return Driver__build(false);
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 924 "cpp_operators_v1.cpp.cpp"
+#line 932 "cpp_operators_v1.cpp.cpp"
 
 #line 37 "cpp_operators_v1.cpp"
 static void Driver__dtor_slot(hot::ShellCore* s)
@@ -930,7 +938,7 @@ static void Driver__dtor_slot(hot::ShellCore* s)
     Driver__dtor(static_cast<Driver_Shell*>(s));
 #line 37 "cpp_operators_v1.cpp"
 }
-#line 934 "cpp_operators_v1.cpp.cpp"
+#line 942 "cpp_operators_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Driver__ctor_export0(hot::ShellBase* __s)
 {
@@ -992,7 +1000,7 @@ HOT_NODEBUG static hot::Instance Driver_create()
     return {static_cast<Actor*>(p), p};
 #line 32 "cpp_operators_v1.cpp"
 }
-#line 996 "cpp_operators_v1.cpp.cpp"
+#line 1004 "cpp_operators_v1.cpp.cpp"
 
 #line 35 "cpp_operators_v1.cpp"
 HOT_NODEBUG static hot::Instance Driver__make_0([[maybe_unused]] void** __a)
@@ -1006,7 +1014,7 @@ HOT_NODEBUG static hot::Instance Driver__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 1010 "cpp_operators_v1.cpp.cpp"
+#line 1018 "cpp_operators_v1.cpp.cpp"
 
 static const hot::CtorEntry Driver__constructors[] = {
     {hot::ctor_key<>(), &Driver__make_0, hot::ctor_write_mask<>()},
@@ -1021,7 +1029,7 @@ static const hot::CtorEntry Driver__constructors[] = {
     return state_of(__self)->ctor();
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 1025 "cpp_operators_v1.cpp.cpp"
+#line 1033 "cpp_operators_v1.cpp.cpp"
 #line 10 "cpp_operators_v1.cpp"
 void hot_state_Vec::ctor()
 #line 10 "cpp_operators_v1.cpp"
@@ -1046,7 +1054,7 @@ void hot_state_Vec::ctor()
 
 #line 10 "cpp_operators_v1.cpp"
 }
-#line 1050 "cpp_operators_v1.cpp.cpp"
+#line 1058 "cpp_operators_v1.cpp.cpp"
 
 #line 12 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Vec & Vec__op_add_assign(Vec_Shell* __self, int v)
@@ -1056,7 +1064,7 @@ void hot_state_Vec::ctor()
     return state_of(__self)->op_add_assign(std::forward<int>(v));
 #line 12 "cpp_operators_v1.cpp"
 }
-#line 1060 "cpp_operators_v1.cpp.cpp"
+#line 1068 "cpp_operators_v1.cpp.cpp"
 #line 12 "cpp_operators_v1.cpp"
 Vec & hot_state_Vec::op_add_assign(int v)
 #line 12 "cpp_operators_v1.cpp"
@@ -1084,7 +1092,7 @@ Vec & hot_state_Vec::op_add_assign(int v)
     
 #line 16 "cpp_operators_v1.cpp"
 }
-#line 1088 "cpp_operators_v1.cpp.cpp"
+#line 1096 "cpp_operators_v1.cpp.cpp"
 
 #line 17 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static bool Vec__op_eq(Vec_Shell* __self, const Vec & o)
@@ -1094,7 +1102,7 @@ Vec & hot_state_Vec::op_add_assign(int v)
     return state_of(__self)->op_eq(std::forward<const Vec &>(o));
 #line 17 "cpp_operators_v1.cpp"
 }
-#line 1098 "cpp_operators_v1.cpp.cpp"
+#line 1106 "cpp_operators_v1.cpp.cpp"
 #line 17 "cpp_operators_v1.cpp"
 bool hot_state_Vec::op_eq(const Vec & o)
 #line 17 "cpp_operators_v1.cpp"
@@ -1119,7 +1127,7 @@ bool hot_state_Vec::op_eq(const Vec & o)
  return n == state_of(const_cast<Vec_Shell*>(&(o)))->n; 
 #line 17 "cpp_operators_v1.cpp"
 }
-#line 1123 "cpp_operators_v1.cpp.cpp"
+#line 1131 "cpp_operators_v1.cpp.cpp"
 
 #line 18 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static bool Vec__op_ne(Vec_Shell* __self, const Vec & o)
@@ -1129,7 +1137,7 @@ bool hot_state_Vec::op_eq(const Vec & o)
     return state_of(__self)->op_ne(std::forward<const Vec &>(o));
 #line 18 "cpp_operators_v1.cpp"
 }
-#line 1133 "cpp_operators_v1.cpp.cpp"
+#line 1141 "cpp_operators_v1.cpp.cpp"
 #line 18 "cpp_operators_v1.cpp"
 bool hot_state_Vec::op_ne(const Vec & o)
 #line 18 "cpp_operators_v1.cpp"
@@ -1154,7 +1162,7 @@ bool hot_state_Vec::op_ne(const Vec & o)
  return n != state_of(const_cast<Vec_Shell*>(&(o)))->n; 
 #line 18 "cpp_operators_v1.cpp"
 }
-#line 1158 "cpp_operators_v1.cpp.cpp"
+#line 1166 "cpp_operators_v1.cpp.cpp"
 
 #line 19 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static bool Vec__op_lt(Vec_Shell* __self, const Vec & o)
@@ -1164,7 +1172,7 @@ bool hot_state_Vec::op_ne(const Vec & o)
     return state_of(__self)->op_lt(std::forward<const Vec &>(o));
 #line 19 "cpp_operators_v1.cpp"
 }
-#line 1168 "cpp_operators_v1.cpp.cpp"
+#line 1176 "cpp_operators_v1.cpp.cpp"
 #line 19 "cpp_operators_v1.cpp"
 bool hot_state_Vec::op_lt(const Vec & o)
 #line 19 "cpp_operators_v1.cpp"
@@ -1189,7 +1197,7 @@ bool hot_state_Vec::op_lt(const Vec & o)
  return n < state_of(const_cast<Vec_Shell*>(&(o)))->n; 
 #line 19 "cpp_operators_v1.cpp"
 }
-#line 1193 "cpp_operators_v1.cpp.cpp"
+#line 1201 "cpp_operators_v1.cpp.cpp"
 
 #line 20 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Vec__op_call(Vec_Shell* __self, int k)
@@ -1199,7 +1207,7 @@ bool hot_state_Vec::op_lt(const Vec & o)
     return state_of(__self)->op_call(std::forward<int>(k));
 #line 20 "cpp_operators_v1.cpp"
 }
-#line 1203 "cpp_operators_v1.cpp.cpp"
+#line 1211 "cpp_operators_v1.cpp.cpp"
 #line 20 "cpp_operators_v1.cpp"
 int hot_state_Vec::op_call(int k)
 #line 20 "cpp_operators_v1.cpp"
@@ -1224,7 +1232,7 @@ int hot_state_Vec::op_call(int k)
  return n + k; 
 #line 20 "cpp_operators_v1.cpp"
 }
-#line 1228 "cpp_operators_v1.cpp.cpp"
+#line 1236 "cpp_operators_v1.cpp.cpp"
 
 #line 21 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Vec__op_index(Vec_Shell* __self, int i)
@@ -1234,7 +1242,7 @@ int hot_state_Vec::op_call(int k)
     return state_of(__self)->op_index(std::forward<int>(i));
 #line 21 "cpp_operators_v1.cpp"
 }
-#line 1238 "cpp_operators_v1.cpp.cpp"
+#line 1246 "cpp_operators_v1.cpp.cpp"
 #line 21 "cpp_operators_v1.cpp"
 int hot_state_Vec::op_index(int i)
 #line 21 "cpp_operators_v1.cpp"
@@ -1259,7 +1267,7 @@ int hot_state_Vec::op_index(int i)
  return n * 10 + i; 
 #line 21 "cpp_operators_v1.cpp"
 }
-#line 1263 "cpp_operators_v1.cpp.cpp"
+#line 1271 "cpp_operators_v1.cpp.cpp"
 
 #line 22 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Vec__op_neg(Vec_Shell* __self)
@@ -1269,7 +1277,7 @@ int hot_state_Vec::op_index(int i)
     return state_of(__self)->op_neg();
 #line 22 "cpp_operators_v1.cpp"
 }
-#line 1273 "cpp_operators_v1.cpp.cpp"
+#line 1281 "cpp_operators_v1.cpp.cpp"
 #line 22 "cpp_operators_v1.cpp"
 int hot_state_Vec::op_neg()
 #line 22 "cpp_operators_v1.cpp"
@@ -1294,7 +1302,7 @@ int hot_state_Vec::op_neg()
  return -n; 
 #line 22 "cpp_operators_v1.cpp"
 }
-#line 1298 "cpp_operators_v1.cpp.cpp"
+#line 1306 "cpp_operators_v1.cpp.cpp"
 
 #line 23 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Vec__op_sub(Vec_Shell* __self, const Vec & o)
@@ -1304,7 +1312,7 @@ int hot_state_Vec::op_neg()
     return state_of(__self)->op_sub(std::forward<const Vec &>(o));
 #line 23 "cpp_operators_v1.cpp"
 }
-#line 1308 "cpp_operators_v1.cpp.cpp"
+#line 1316 "cpp_operators_v1.cpp.cpp"
 #line 23 "cpp_operators_v1.cpp"
 int hot_state_Vec::op_sub(const Vec & o)
 #line 23 "cpp_operators_v1.cpp"
@@ -1329,7 +1337,7 @@ int hot_state_Vec::op_sub(const Vec & o)
  return n - state_of(const_cast<Vec_Shell*>(&(o)))->n; 
 #line 23 "cpp_operators_v1.cpp"
 }
-#line 1333 "cpp_operators_v1.cpp.cpp"
+#line 1341 "cpp_operators_v1.cpp.cpp"
 
 #line 35 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Driver__ctor(Driver_Shell* __self)
@@ -1339,7 +1347,7 @@ int hot_state_Vec::op_sub(const Vec & o)
     return state_of(__self)->ctor();
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 1343 "cpp_operators_v1.cpp.cpp"
+#line 1351 "cpp_operators_v1.cpp.cpp"
 #line 35 "cpp_operators_v1.cpp"
 void hot_state_Driver::ctor()
 #line 35 "cpp_operators_v1.cpp"
@@ -1364,7 +1372,7 @@ void hot_state_Driver::ctor()
 
 #line 35 "cpp_operators_v1.cpp"
 }
-#line 1368 "cpp_operators_v1.cpp.cpp"
+#line 1376 "cpp_operators_v1.cpp.cpp"
 
 #line 37 "cpp_operators_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Driver__dtor(Driver_Shell* __self)
@@ -1374,7 +1382,7 @@ void hot_state_Driver::ctor()
     return state_of(__self)->dtor();
 #line 37 "cpp_operators_v1.cpp"
 }
-#line 1378 "cpp_operators_v1.cpp.cpp"
+#line 1386 "cpp_operators_v1.cpp.cpp"
 #line 37 "cpp_operators_v1.cpp"
 void hot_state_Driver::dtor()
 #line 37 "cpp_operators_v1.cpp"
@@ -1402,7 +1410,7 @@ void hot_state_Driver::dtor()
     
 #line 43 "cpp_operators_v1.cpp"
 }
-#line 1406 "cpp_operators_v1.cpp.cpp"
+#line 1414 "cpp_operators_v1.cpp.cpp"
 
 #line 45 "cpp_operators_v1.cpp"
 void hot_state_Driver::Tick(float dt)
@@ -1442,7 +1450,7 @@ void hot_state_Driver::Tick(float dt)
     
 #line 60 "cpp_operators_v1.cpp"
 }
-#line 1446 "cpp_operators_v1.cpp.cpp"
+#line 1454 "cpp_operators_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

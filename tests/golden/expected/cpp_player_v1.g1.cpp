@@ -289,13 +289,17 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
 #line 28 "cpp_player_v1.cpp"
     auto* __self = static_cast<Player_Shell*>(hot::construct_shell(&Player_record, typeid(Player_SuperArgs).name(), &__plan.first, __note));
 #line 28 "cpp_player_v1.cpp"
+    const bool __owned = hot::take_owner(static_cast<Actor*>(__self));
+#line 28 "cpp_player_v1.cpp"
     try {
 #line 28 "cpp_player_v1.cpp"
         Player__ctor_chain(__self, __plan.second);
 #line 28 "cpp_player_v1.cpp"
     } catch (...) {
 #line 28 "cpp_player_v1.cpp"
-        delete static_cast<Actor*>(__self);
+        if (!__owned)
+#line 28 "cpp_player_v1.cpp"
+            delete static_cast<Actor*>(__self);
 #line 28 "cpp_player_v1.cpp"
         throw;
 #line 28 "cpp_player_v1.cpp"
@@ -304,7 +308,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
     return __self;
 #line 28 "cpp_player_v1.cpp"
 }
-#line 308 "cpp_player_v1.cpp.cpp"
+#line 312 "cpp_player_v1.cpp.cpp"
 #line 28 "cpp_player_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Player_Shell* Player__new()
 #line 28 "cpp_player_v1.cpp"
@@ -313,7 +317,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
     return Player__build(true);
 #line 28 "cpp_player_v1.cpp"
 }
-#line 317 "cpp_player_v1.cpp.cpp"
+#line 321 "cpp_player_v1.cpp.cpp"
 #line 28 "cpp_player_v1.cpp"
 template <class __H>
 #line 28 "cpp_player_v1.cpp"
@@ -332,7 +336,7 @@ template <class __H>
     return __h;
 #line 28 "cpp_player_v1.cpp"
 }
-#line 336 "cpp_player_v1.cpp.cpp"
+#line 340 "cpp_player_v1.cpp.cpp"
 #line 28 "cpp_player_v1.cpp"
 template <int = 0>
 #line 28 "cpp_player_v1.cpp"
@@ -349,7 +353,7 @@ template <int = 0>
     return __h;
 #line 28 "cpp_player_v1.cpp"
 }
-#line 353 "cpp_player_v1.cpp.cpp"
+#line 357 "cpp_player_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -361,7 +365,7 @@ HOT_NODEBUG static hot::ShellCore* Player__new_default()
     return Player__build(false);
 #line 28 "cpp_player_v1.cpp"
 }
-#line 365 "cpp_player_v1.cpp.cpp"
+#line 369 "cpp_player_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Player__ctor_export0(hot::ShellBase* __s)
 {
@@ -379,7 +383,7 @@ static void Player__heal__thunk(Actor* __a, float a)
     return hot::call<void(Actor*, float)>(__self, SLOT_heal, a);
 #line 53 "cpp_player_v1.cpp"
 }
-#line 383 "cpp_player_v1.cpp.cpp"
+#line 387 "cpp_player_v1.cpp.cpp"
 
 static void* Player___native__thunk(hot::ShellCore* __s)
 {
@@ -434,7 +438,7 @@ HOT_NODEBUG static hot::Instance Player_create()
     return {static_cast<Actor*>(p), p};
 #line 25 "cpp_player_v1.cpp"
 }
-#line 438 "cpp_player_v1.cpp.cpp"
+#line 442 "cpp_player_v1.cpp.cpp"
 
 #line 28 "cpp_player_v1.cpp"
 HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
@@ -448,7 +452,7 @@ HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 28 "cpp_player_v1.cpp"
 }
-#line 452 "cpp_player_v1.cpp.cpp"
+#line 456 "cpp_player_v1.cpp.cpp"
 
 static const hot::CtorEntry Player__constructors[] = {
     {hot::ctor_key<>(), &Player__make_0, hot::ctor_write_mask<>()},
@@ -463,7 +467,7 @@ static const hot::CtorEntry Player__constructors[] = {
     return state_of(__self)->ctor();
 #line 28 "cpp_player_v1.cpp"
 }
-#line 467 "cpp_player_v1.cpp.cpp"
+#line 471 "cpp_player_v1.cpp.cpp"
 #line 28 "cpp_player_v1.cpp"
 void hot_state_Player::ctor()
 #line 28 "cpp_player_v1.cpp"
@@ -488,7 +492,7 @@ void hot_state_Player::ctor()
 
 #line 28 "cpp_player_v1.cpp"
 }
-#line 492 "cpp_player_v1.cpp.cpp"
+#line 496 "cpp_player_v1.cpp.cpp"
 
 #line 30 "cpp_player_v1.cpp"
 void hot_state_Player::Tick(float dt)
@@ -521,7 +525,7 @@ void hot_state_Player::Tick(float dt)
     
 #line 38 "cpp_player_v1.cpp"
 }
-#line 525 "cpp_player_v1.cpp.cpp"
+#line 529 "cpp_player_v1.cpp.cpp"
 
 #line 40 "cpp_player_v1.cpp"
 void hot_state_Player::TakeDamage_f(float amount)
@@ -550,7 +554,7 @@ void hot_state_Player::TakeDamage_f(float amount)
     
 #line 44 "cpp_player_v1.cpp"
 }
-#line 554 "cpp_player_v1.cpp.cpp"
+#line 558 "cpp_player_v1.cpp.cpp"
 
 #line 46 "cpp_player_v1.cpp"
 void hot_state_Player::TakeDamage_Af(Actor & source, float amount)
@@ -580,7 +584,7 @@ void hot_state_Player::TakeDamage_Af(Actor & source, float amount)
     
 #line 51 "cpp_player_v1.cpp"
 }
-#line 584 "cpp_player_v1.cpp.cpp"
+#line 588 "cpp_player_v1.cpp.cpp"
 
 #line 53 "cpp_player_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Player__heal(Player_Shell* __self, float a)
@@ -590,7 +594,7 @@ void hot_state_Player::TakeDamage_Af(Actor & source, float amount)
     return state_of(__self)->heal(std::forward<float>(a));
 #line 53 "cpp_player_v1.cpp"
 }
-#line 594 "cpp_player_v1.cpp.cpp"
+#line 598 "cpp_player_v1.cpp.cpp"
 #line 53 "cpp_player_v1.cpp"
 void hot_state_Player::heal(float a)
 #line 53 "cpp_player_v1.cpp"
@@ -618,7 +622,7 @@ void hot_state_Player::heal(float a)
     
 #line 57 "cpp_player_v1.cpp"
 }
-#line 622 "cpp_player_v1.cpp.cpp"
+#line 626 "cpp_player_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
