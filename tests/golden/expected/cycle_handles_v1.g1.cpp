@@ -175,7 +175,7 @@ HOT_HIDDEN static Child_Shell* Child__build([[maybe_unused]] bool __note)
 #line 22 "cycle_handles_v1.hot"
 {
 #line 22 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 22 "cycle_handles_v1.hot"
     auto __plan = Child__plan();
 #line 22 "cycle_handles_v1.hot"
@@ -441,7 +441,7 @@ HOT_HIDDEN static Parent_Shell* Parent__build([[maybe_unused]] bool __note)
 #line 9 "cycle_handles_v1.hot"
 {
 #line 9 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 9 "cycle_handles_v1.hot"
     auto __plan = Parent__plan();
 #line 9 "cycle_handles_v1.hot"
@@ -722,7 +722,7 @@ HOT_HIDDEN static Pong_Shell* Pong__build([[maybe_unused]] bool __note)
 #line 40 "cycle_handles_v1.hot"
 {
 #line 40 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 40 "cycle_handles_v1.hot"
     auto __plan = Pong__plan();
 #line 40 "cycle_handles_v1.hot"
@@ -994,7 +994,7 @@ HOT_HIDDEN static Ping_Shell* Ping__build([[maybe_unused]] bool __note)
 #line 34 "cycle_handles_v1.hot"
 {
 #line 34 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 34 "cycle_handles_v1.hot"
     auto __plan = Ping__plan();
 #line 34 "cycle_handles_v1.hot"
@@ -1251,7 +1251,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
 #line 54 "cycle_handles_v1.hot"
 {
 #line 54 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 54 "cycle_handles_v1.hot"
     auto __plan = Node__plan();
 #line 54 "cycle_handles_v1.hot"
@@ -1497,7 +1497,7 @@ HOT_HIDDEN static Part_Shell* Part__build([[maybe_unused]] bool __note)
 #line 67 "cycle_handles_v1.hot"
 {
 #line 67 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 67 "cycle_handles_v1.hot"
     auto __plan = Part__plan();
 #line 67 "cycle_handles_v1.hot"
@@ -1722,7 +1722,7 @@ HOT_HIDDEN static Owner_Shell* Owner__build([[maybe_unused]] bool __note)
 #line 61 "cycle_handles_v1.hot"
 {
 #line 61 "cycle_handles_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 61 "cycle_handles_v1.hot"
     auto __plan = Owner__plan();
 #line 61 "cycle_handles_v1.hot"

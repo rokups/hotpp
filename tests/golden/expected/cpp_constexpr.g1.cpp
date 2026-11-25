@@ -269,13 +269,13 @@ HOT_HIDDEN static Limiter_Shell* Limiter__build([[maybe_unused]] bool __note)
 #line 21 "cpp_constexpr.cpp"
 {
 #line 21 "cpp_constexpr.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 21 "cpp_constexpr.cpp"
     auto __plan = Limiter__plan();
 #line 21 "cpp_constexpr.cpp"
     auto* __self = static_cast<Limiter_Shell*>(hot::construct_shell(&Limiter_record, typeid(Limiter_SuperArgs).name(), &__plan.first, __note));
 #line 21 "cpp_constexpr.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 21 "cpp_constexpr.cpp"
     try {
 #line 21 "cpp_constexpr.cpp"

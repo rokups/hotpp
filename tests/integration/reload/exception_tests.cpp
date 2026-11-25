@@ -1067,53 +1067,62 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
     EXPECT_EQ(*s.field("after"), 1.0f);
 }
 
-// "x as $C" and a cast "($C)x" to a derived script class never crash. A wrong class and a null
-// source give a null handle. The use of that handle throws hot::NullReference.
-TEST_P(BackendTests, BadAsAndDerivedCastGiveNullAndTheUseThrows)
+// HOT-129: "x as $C" gives null for a wrong class or a null source. A cast "($C)x" throws InvalidCast for a
+// wrong class, gives null for a null source and works after a reload.
+TEST_P(BackendTests, BadAsGivesNullAndBadCastThrows)
 {
-    const hot::ScriptSource src = {"chk_bad_as.hot", R"(
+    auto script = [](const char* extra) {
+        return std::string(R"(
 using "Actor.h";
 
 class Base { int n = 3; }
 class Derived : Base { int m = 4; }
 
 class Player : Actor {
-    std.vector<$Derived> xs;
-    float caught = 0.0;
-    float caught2 = 0.0;
+    float asnull = 0.0;
+    float bad = 0.0;
+    float nul = 0.0;
+    float good = 0.0;
     float ticks = 0.0;
-    float after = 0.0;
-    float v = 0.0;
 
     override void Tick(float dt) {
+        this.ticks = this.ticks + 1.0;
         $Base b = new $Base();
         $Base none = null;
-        this.xs.push_back(b as $Derived);
-        this.xs.push_back(($Derived)b);
-        this.xs.push_back(none as $Derived);
-        this.xs.push_back(new $Derived());
-        $Derived first = this.xs[0];
-        if (first == null) { this.caught = 1.0; }
-        try { this.v = this.xs[0].m; this.after = 1.0; } catch (NullReference e) { this.caught2 = 1.0; }
-        try { this.v = this.xs[1].m; this.after = 1.0; } catch (NullReference e) { this.ticks = 1.0; }
-        try { this.v = this.xs[2].m; this.after = 1.0; } catch (NullReference e) { this.ticks = this.ticks + 1.0; }
-        this.v = this.xs[3].m;
+        $Base d = new $Derived();
+        if ((b as $Derived) == null) { this.asnull = this.asnull + 1.0; }
+        if ((none as $Derived) == null) { this.nul = this.nul + 1.0; }
+        try { $Derived x = ($Derived)b; } catch (InvalidCast e) { this.bad = this.bad + 1.0; }
+        $Derived n = ($Derived)none;
+        if (n == null) { this.nul = this.nul + 1.0; }
+        $Derived ok = ($Derived)d;
+        if (ok != null) { this.good = this.good + 1.0; }
+)") + extra + R"(
     }
 
     override void TakeDamage(float amount) {}
     override void TakeDamage(ref Actor source, float amount) {}
 }
-)"};
-    hot::LoadResult r = backend->load(src, 1);
-    ASSERT_TRUE(r) << r.error;
+)";
+    };
+    const hot::ScriptSource src1 = {"chk_bad_as.hot", script("")};
+    const hot::ScriptSource src2 = {"chk_bad_as.hot", script("        this.good = this.good + 10.0;")};
+    hot::LoadResult v1 = backend->load(src1, 1);
+    ASSERT_TRUE(v1) << v1.error;
     Session s;
-    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module)));
     s.world.Tick(kDt);
-    EXPECT_EQ(*s.field("caught"), 1.0f);
-    EXPECT_EQ(*s.field("caught2"), 1.0f);
-    EXPECT_EQ(*s.field("ticks"), 2.0f);
-    EXPECT_EQ(*s.field("after"), 0.0f);
-    EXPECT_EQ(*s.field("v"), 4.0f);
+    EXPECT_EQ(*s.field("asnull"), 1.0f);
+    EXPECT_EQ(*s.field("bad"), 1.0f);
+    EXPECT_EQ(*s.field("nul"), 2.0f);
+    EXPECT_EQ(*s.field("good"), 1.0f);
+    hot::LoadResult v2 = backend->load(src2, 2);
+    ASSERT_TRUE(v2) << v2.error;
+    EXPECT_TRUE(s.loader.request_reload(std::move(*v2.module)));
+    EXPECT_TRUE(s.loader.commit_pending());
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("bad"), 2.0f); // the cast still throws after the reload
+    EXPECT_EQ(*s.field("good"), 12.0f);
 }
 
 // The assertion "x!" on a null handle throws hot::NullReference. The message has the script, the

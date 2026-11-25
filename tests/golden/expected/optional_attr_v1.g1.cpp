@@ -276,7 +276,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 11 "optional_attr_v1.hot"
 {
 #line 11 "optional_attr_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 11 "optional_attr_v1.hot"
     auto __plan = Counter__plan();
 #line 11 "optional_attr_v1.hot"

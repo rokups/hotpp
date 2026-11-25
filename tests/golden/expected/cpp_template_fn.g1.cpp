@@ -265,13 +265,13 @@ HOT_HIDDEN static Scaler_Shell* Scaler__build([[maybe_unused]] bool __note)
 #line 20 "cpp_template_fn.cpp"
 {
 #line 20 "cpp_template_fn.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
 #line 20 "cpp_template_fn.cpp"
     auto __plan = Scaler__plan();
 #line 20 "cpp_template_fn.cpp"
     auto* __self = static_cast<Scaler_Shell*>(hot::construct_shell(&Scaler_record, typeid(Scaler_SuperArgs).name(), &__plan.first, __note));
 #line 20 "cpp_template_fn.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__owner, static_cast<Actor*>(__self));
 #line 20 "cpp_template_fn.cpp"
     try {
 #line 20 "cpp_template_fn.cpp"
