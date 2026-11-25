@@ -4147,6 +4147,11 @@ struct Lowerer
             if (!u->postfix && u->op != "!" && u->operand
                 && op_on_handle(*u->operand, u->op, 0, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
+            if ((u->op == "++" || u->op == "--") && u->operand && safe_target(*u->operand))
+            {
+                error(pos_of(*u->operand), "'?.' cannot be the target of an assignment inside an expression");
+                return;
+            }
             if ((u->op == "++" || u->op == "--") && u->operand
                 && op_index_target_error(*u->operand, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
@@ -4766,14 +4771,8 @@ struct Lowerer
     }
 
     // True when the expression is "a?.b" or "a?.f(x)": a value that is not a place.
-    static bool safe_target(const Expr& x)
-    {
-        const MemberExpr* m = std::get_if<MemberExpr>(&x.v);
-        if (!m)
-            if (const auto* c = std::get_if<CallExpr>(&x.v); c && c->callee)
-                m = std::get_if<MemberExpr>(&c->callee->v);
-        return m && m->safe;
-    }
+    // True when "x" has a "?." step in its chain: the value is a temporary, so a write is lost.
+    static bool safe_target(const Expr& x) { return chain_safe(const_cast<Expr&>(x)) != nullptr; }
 
     // A new node for a name without template arguments.
     static ExprP copy_name(const NameExpr& n)
@@ -5150,13 +5149,36 @@ struct Lowerer
     // The lambda body is the member access (or the call) with the parameter as the receiver. The
     // result is the member type made nullable (see hot::safe_access). A "?." after the first one
     // is in the receiver, so it is lowered by the same function. Returns true when it did so.
+    // The outermost "?." of the chain of "x": members, calls and indexes, down the receiver. A
+    // parenthesis and a postfix "!" end the chain, so "(a?.b).c" and "a?.b!.c" keep their meaning.
+    static MemberExpr* chain_safe(Expr& x)
+    {
+        for (Expr* cur = &x;;)
+        {
+            MemberExpr* m = std::get_if<MemberExpr>(&cur->v);
+            if (auto* c = std::get_if<CallExpr>(&cur->v); c && c->callee)
+                m = std::get_if<MemberExpr>(&c->callee->v);
+            Expr* next = nullptr;
+            if (m)
+            {
+                if (m->safe)
+                    return m;
+                next = m->obj.get();
+            }
+            else if (auto* ix = std::get_if<IndexExpr>(&cur->v))
+                next = ix->obj.get();
+            if (!next)
+                return nullptr;
+            cur = next;
+        }
+    }
+
+    // A "?." stops the rest of its chain: "a?.b.c" is null when "a" is null (C# rule). The lambda holds
+    // the whole chain, so the tail and its arguments do not run for a null receiver.
     bool safe_expr(ExprP& e)
     {
-        MemberExpr* m = std::get_if<MemberExpr>(&e->v);
-        if (!m)
-            if (auto* c = std::get_if<CallExpr>(&e->v); c && c->callee)
-                m = std::get_if<MemberExpr>(&c->callee->v);
-        if (!m || !m->safe || !m->obj)
+        MemberExpr* m = chain_safe(*e);
+        if (!m || !m->obj)
             return false;
         const uint32_t pos = m->pos;
         std::string recv_type = type_of(*m->obj);

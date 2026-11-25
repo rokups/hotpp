@@ -52,8 +52,9 @@ For a checked cast to a script class, use `as` (see "is and as").
 - A pointer or a handle member stays that pointer or handle. It is null when `a` is null.
 - A value member (`int`, a struct, a string) gives `T?` (`std::optional<T>`, or the optional of the module attribute `optional`). It is empty when `a` is null.
 - A call of a function that returns `void` is a statement only: `h?.F();` does nothing when `h` is null.
+- A `?.` stops the rest of its chain, as in C#. `a?.b.c` and `a?.b.F(x)` give null (or an empty `T?`) when `a` is null. The tail does not run, and its arguments are not evaluated. A parenthesis and a postfix `!` end the chain: `(a?.b).c` and `a?.b!.c` take the value of `a?.b` first.
 
-At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if`. Inside an expression, the translator writes `hot::safe_access(a, [&](auto&& __safe0) { return ...; })`. The code in the lambda cannot hold an `await`. A `?.` cannot be the target of an assignment inside an expression. A `.` after a `?.` reads the nullable result: `a?.b.c` is `(a?.b).c`, so write `a?.b?.c`. A call with template arguments works after `?.`: `a?.F<T>(x)` and `node?.GetComponent<T>()`.
+At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if`. Inside an expression, the translator writes `hot::safe_access(a, [&](auto&& __safe0) { return ...; })`. The whole tail of the chain is in the lambda, so it cannot hold an `await`: `a?.b.F(await x)` is an error. A `?.` cannot be the target of an assignment inside an expression. A call with template arguments works after `?.`: `a?.F<T>(x)` and `node?.GetComponent<T>()`.
 
 ```hot
 class Pick {

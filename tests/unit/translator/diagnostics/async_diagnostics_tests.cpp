@@ -262,3 +262,18 @@ TEST(AsyncTranslation, FinallyInAsyncBodyChecksTheGeneration)
     // Only the async body has the check. The plain method h has none.
     EXPECT_EQ(r.cpp.find("if (HOT_UNLIKELY(!hot_live)) return;", first + 1), std::string::npos) << r.cpp;
 }
+
+// HOT-128: the whole tail of a "?." chain is in one lambda, so it cannot hold an await.
+TEST(AsyncDiagnostics, AwaitInTheTailOfASafeChainIsAnError)
+{
+    const hotc::TranslateResult r = translate_std(
+        "class N {\n"
+        "    $N next;\n"
+        "    int Add(int a) { return a; }\n"
+        "    async int Get() { return 1; }\n"
+        "    async void Run($N n) { var x = n?.next.Add(await this.Get()); }\n"
+        "}\n",
+        "c++20");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r, "'await' cannot be used inside this expression yet")) << r.diagnostics;
+}

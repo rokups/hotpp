@@ -100,6 +100,7 @@ struct Val
     bool ptr = false; // the type is "T*", "$T", "T?" or a native pointer or handle
     bool nonnull = false; // the value is known as non null (only with "ptr")
     Origin origin = Origin::Other;
+    bool safe_chain = false; // the value is the result of a "?." chain: a "." after it is part of the chain
     std::string text; // the text of a simple name or of a chain of names, else empty
     bool maybe_null() const { return ptr && !nonnull; }
 };
@@ -302,6 +303,7 @@ private:
     {
         v.origin = Origin::Local;
         v.text = name;
+        v.safe_chain = false; // a stored value is no longer part of the chain
         vars_.push_back(Var{v, false});
         const int id = static_cast<int>(vars_.size()) - 1;
         scopes_.back()[name] = id;
@@ -490,6 +492,7 @@ private:
         }
         m.nonnull = false;
         m.origin = Origin::Other;
+        m.safe_chain = true;
         m.text.clear();
         return m;
     }
@@ -650,6 +653,8 @@ private:
             const Val ov = expr(*m->obj);
             if (m->safe)
                 return nullable_of(member_val(ov, m->name)); // "p?.m" is the null check
+            if (ov.safe_chain) // "a?.b.c": a null "a" stops the chain
+                return nullable_of(member_val(ov, m->name));
             require(ov, pos_of(*m->obj));
             return member_val(ov, m->name);
         }
@@ -658,7 +663,8 @@ private:
         if (auto* ix = std::get_if<IndexExpr>(&e.v))
         {
             if (ix->obj)
-                require(expr(*ix->obj), pos_of(*ix->obj));
+                if (const Val ov = expr(*ix->obj); !ov.safe_chain)
+                    require(ov, pos_of(*ix->obj));
             expr(ix->index);
             return {};
         }
@@ -678,7 +684,11 @@ private:
         if (auto* t = std::get_if<TernaryExpr>(&e.v))
             return ternary(*t);
         if (auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner ? expr(*p->inner) : Val{};
+        {
+            Val v = p->inner ? expr(*p->inner) : Val{};
+            v.safe_chain = false; // "(a?.b).c" ends the chain
+            return v;
+        }
         if (auto* nw = std::get_if<NewExpr>(&e.v))
         {
             exprs(nw->args);
@@ -736,6 +746,7 @@ private:
         { // "x!" throws when "x" is null: the result is not null, and the name is not null after it
             Val v = ov;
             v.nonnull = ov.ptr;
+            v.safe_chain = false; // "a?.b!.c" ends the chain
             const std::string* sn = single_name(*u.operand);
             if (const int id = narrowable(*u.operand); id >= 0 && sn && find_var(*sn) >= 0) // a local only
                 st_.nn.insert(id);
@@ -862,11 +873,12 @@ private:
             if (mm->obj)
             {
                 const Val ov = expr(*mm->obj);
-                if (!mm->safe)
+                const bool chained = mm->safe || ov.safe_chain;
+                if (!chained)
                     require(ov, pos_of(*mm->obj));
                 if (const ClassDef* cls = ov.type.empty() ? nullptr : find_cls(ov.type))
                     if ((m = method_of(cls, mm->name)))
-                        result = mm->safe ? nullable_of(ret_val(*m)) : ret_val(*m);
+                        result = chained ? nullable_of(ret_val(*m)) : ret_val(*m);
             }
         }
         else
