@@ -164,7 +164,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
 #line 4 "nonnull_basic.hot"
 {
 #line 4 "nonnull_basic.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 4 "nonnull_basic.hot"
     auto __plan = Node__plan();
 #line 4 "nonnull_basic.hot"
@@ -506,7 +506,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 #line 10 "nonnull_basic.hot"
 {
 #line 10 "nonnull_basic.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 10 "nonnull_basic.hot"
     auto __plan = Holder__plan();
 #line 10 "nonnull_basic.hot"
@@ -807,7 +807,7 @@ void hot_state_Holder::arm(World& w, float delay)
 #line 24 "nonnull_basic.hot"
     HOT_TRACE_LINE();
 #line 24 "nonnull_basic.hot"
-    hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
+    hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; { HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
 #line 25 "nonnull_basic.hot"
             __st->n = state_of(hot::shell_of<Node_Shell>(hot::nonnull(__st->head, "nonnull_basic.hot:25: 'head' is null"), "Node"))->v;
 #line 26 "nonnull_basic.hot"

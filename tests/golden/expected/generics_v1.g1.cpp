@@ -211,7 +211,7 @@ HOT_HIDDEN static Counter_G_int_Shell* Counter_G_int__build([[maybe_unused]] boo
 #line 9 "generics_v1.hot"
 {
 #line 9 "generics_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 9 "generics_v1.hot"
     auto __plan = Counter_G_int__plan();
 #line 9 "generics_v1.hot"
@@ -553,7 +553,7 @@ HOT_HIDDEN static Keeper_Shell* Keeper__build([[maybe_unused]] bool __note)
 #line 25 "generics_v1.hot"
 {
 #line 25 "generics_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 25 "generics_v1.hot"
     auto __plan = Keeper__plan();
 #line 25 "generics_v1.hot"

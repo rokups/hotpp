@@ -56,7 +56,7 @@ TEST(MethodGroupTranslation, BareAndThisFormsAreBoundGroups)
     // Two equal parts are legal. The second gets an ordinal.
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/m:this.Hit#1\";")) << r.cpp;
     // The bound group is a lambda box with the parameter types of the method.
-    EXPECT_TRUE(has(r, "hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self), []([[maybe_unused]] auto& __c, int32_t __mg0)"))
+    EXPECT_TRUE(has(r, "hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c, int32_t __mg0)"))
         << r.cpp;
 }
 
@@ -75,7 +75,7 @@ TEST(MethodGroupTranslation, GroupOnALocalCapturesTheLocal)
     const auto r = run(kFoo + "    void run($Foo o) { if (o != null) { take(o.Hit); } }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/m:o.Hit\";")) << r.cpp;
-    EXPECT_TRUE(has(r, "hot::caps(__self, o)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot::caps(hot::owner_cap(__self), o)")) << r.cpp;
 }
 
 TEST(MethodGroupTranslation, GroupInALambdaHasTheKeyOfTheLambdaAsPrefix)

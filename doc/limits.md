@@ -93,6 +93,8 @@ A `.cpp` script (see [C++ scripts](cpp-scripts.html)) has more limits. It has no
 
 ## What can still crash
 
+- A lambda that uses `this` in a class whose weak handle has no `W(T*)` constructor, or that a lambda captures before a handle owns the object. The lambda keeps a raw pointer to the owner: a call after the owner died reads freed memory. A class with a `std::shared_ptr` handle, or a custom weak handle with `W(T*)`, gives a stale call instead.
+
 A HotScript program does not crash the process through an invalid access, with these exceptions. Each item has its details in the list above. The table of the checks that exist is in [Checks against crashes](statements-errors.html#checks-against-crashes).
 
 - A raw `T*` in a local or a parameter, after a native free. This includes a frame that an `await` suspends.

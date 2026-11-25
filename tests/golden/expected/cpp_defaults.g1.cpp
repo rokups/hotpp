@@ -252,13 +252,13 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note, in
 #line 17 "cpp_defaults.cpp"
 {
 #line 17 "cpp_defaults.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 17 "cpp_defaults.cpp"
     auto __plan = Counter__plan(start);
 #line 17 "cpp_defaults.cpp"
     auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __note));
 #line 17 "cpp_defaults.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
 #line 17 "cpp_defaults.cpp"
     try {
 #line 17 "cpp_defaults.cpp"

@@ -220,13 +220,13 @@ HOT_HIDDEN static Probe_Shell* Probe__build([[maybe_unused]] bool __note)
 #line 9 "borrowed_args_v1.hot"
 {
 #line 9 "borrowed_args_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 9 "borrowed_args_v1.hot"
     auto __plan = Probe__plan();
 #line 9 "borrowed_args_v1.hot"
     auto* __self = static_cast<Probe_Shell*>(hot::construct_shell(&Probe_record, typeid(Probe_SuperArgs).name(), &__plan.first, __note));
 #line 9 "borrowed_args_v1.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
 #line 9 "borrowed_args_v1.hot"
     try {
 #line 9 "borrowed_args_v1.hot"
@@ -297,13 +297,13 @@ HOT_HIDDEN static Probe_Shell* Probe__build([[maybe_unused]] bool __note, Vec3* 
 #line 10 "borrowed_args_v1.hot"
 {
 #line 10 "borrowed_args_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 10 "borrowed_args_v1.hot"
     auto __plan = Probe__plan(p);
 #line 10 "borrowed_args_v1.hot"
     auto* __self = static_cast<Probe_Shell*>(hot::construct_shell(&Probe_record, typeid(Probe_SuperArgs_1).name(), &__plan.first, __note));
 #line 10 "borrowed_args_v1.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
 #line 10 "borrowed_args_v1.hot"
     try {
 #line 10 "borrowed_args_v1.hot"
@@ -733,7 +733,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
 #line 28 "borrowed_args_v1.hot"
 {
 #line 28 "borrowed_args_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 28 "borrowed_args_v1.hot"
     auto __plan = Caller__plan();
 #line 28 "borrowed_args_v1.hot"
@@ -1162,7 +1162,7 @@ float hot_state_Caller::Run(Vec3& v, Vec3* p, bool const c)
 #line 51 "borrowed_args_v1.hot"
     HOT_TRACE_LINE();
 #line 51 "borrowed_args_v1.hot"
-    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self, pb), []([[maybe_unused]] auto& __c, Vec3& w) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& pb = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); { if (pb) Probe__Look(hot::shell_of<Probe_Shell>(pb, "Probe"), w); } } });
+    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), pb), []([[maybe_unused]] auto& __c, Vec3& w) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& pb = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); { if (pb) Probe__Look(hot::shell_of<Probe_Shell>(pb, "Probe"), w); } } });
 #line 52 "borrowed_args_v1.hot"
     HOT_TRACE_LINE();
 #line 52 "borrowed_args_v1.hot"

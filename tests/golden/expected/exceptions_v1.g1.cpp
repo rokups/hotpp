@@ -321,7 +321,7 @@ HOT_HIDDEN static Thrower_Shell* Thrower__build([[maybe_unused]] bool __note)
 #line 22 "exceptions_v1.hot"
 {
 #line 22 "exceptions_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 22 "exceptions_v1.hot"
     auto __plan = Thrower__plan();
 #line 22 "exceptions_v1.hot"

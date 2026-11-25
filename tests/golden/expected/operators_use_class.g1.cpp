@@ -268,13 +268,13 @@ HOT_HIDDEN static Money_Shell* Money__build([[maybe_unused]] bool __note, int32_
 #line 12 "operators_use_class.hot"
 {
 #line 12 "operators_use_class.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 12 "operators_use_class.hot"
     auto __plan = Money__plan(c);
 #line 12 "operators_use_class.hot"
     auto* __self = static_cast<Money_Shell*>(hot::construct_shell(&Money_record, typeid(Money_SuperArgs).name(), &__plan.first, __note));
 #line 12 "operators_use_class.hot"
-    const bool __owned = hot::give_owner(__hook, static_cast<hot::PlainObject*>(__self));
+    const bool __owned = hot::give_owner(__ownh, static_cast<hot::PlainObject*>(__self));
 #line 12 "operators_use_class.hot"
     try {
 #line 12 "operators_use_class.hot"
@@ -803,7 +803,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 #line 45 "operators_use_class.hot"
 {
 #line 45 "operators_use_class.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 45 "operators_use_class.hot"
     auto __plan = Holder__plan();
 #line 45 "operators_use_class.hot"

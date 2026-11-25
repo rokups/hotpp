@@ -162,7 +162,7 @@ HOT_HIDDEN static Shared_Shell* Shared__build([[maybe_unused]] bool __note)
 #line 9 "checked_paths_v1.hot"
 {
 #line 9 "checked_paths_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 9 "checked_paths_v1.hot"
     auto __plan = Shared__plan();
 #line 9 "checked_paths_v1.hot"
@@ -392,7 +392,7 @@ HOT_HIDDEN static Q_Shell* Q__build([[maybe_unused]] bool __note)
 #line 13 "checked_paths_v1.hot"
 {
 #line 13 "checked_paths_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 13 "checked_paths_v1.hot"
     auto __plan = Q__plan();
 #line 13 "checked_paths_v1.hot"
@@ -678,7 +678,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
 #line 17 "checked_paths_v1.hot"
 {
 #line 17 "checked_paths_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 17 "checked_paths_v1.hot"
     auto __plan = Player__plan();
 #line 17 "checked_paths_v1.hot"

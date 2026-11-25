@@ -169,7 +169,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
 #line 4 "async_virtual.hot"
 {
 #line 4 "async_virtual.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 4 "async_virtual.hot"
     auto __plan = Base__plan();
 #line 4 "async_virtual.hot"
@@ -428,7 +428,7 @@ HOT_HIDDEN static Derived_Shell* Derived__build([[maybe_unused]] bool __note)
 #line 14 "async_virtual.hot"
 {
 #line 14 "async_virtual.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 14 "async_virtual.hot"
     auto __plan = Derived__plan();
 #line 14 "async_virtual.hot"

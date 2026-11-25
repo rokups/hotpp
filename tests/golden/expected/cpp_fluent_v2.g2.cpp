@@ -256,13 +256,13 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 9 "cpp_fluent_v2.cpp"
 {
 #line 9 "cpp_fluent_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 9 "cpp_fluent_v2.cpp"
     auto __plan = Counter__plan();
 #line 9 "cpp_fluent_v2.cpp"
     auto* __self = static_cast<Counter_Shell*>(hot::construct_shell(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __note));
 #line 9 "cpp_fluent_v2.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
 #line 9 "cpp_fluent_v2.cpp"
     try {
 #line 9 "cpp_fluent_v2.cpp"
@@ -663,13 +663,13 @@ HOT_HIDDEN static Builder_Shell* Builder__build([[maybe_unused]] bool __note)
 #line 30 "cpp_fluent_v2.cpp"
 {
 #line 30 "cpp_fluent_v2.cpp"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 30 "cpp_fluent_v2.cpp"
     auto __plan = Builder__plan();
 #line 30 "cpp_fluent_v2.cpp"
     auto* __self = static_cast<Builder_Shell*>(hot::construct_shell(&Builder_record, typeid(Builder_SuperArgs).name(), &__plan.first, __note));
 #line 30 "cpp_fluent_v2.cpp"
-    const bool __owned = hot::give_owner(__hook, static_cast<Actor*>(__self));
+    const bool __owned = hot::give_owner(__ownh, static_cast<Actor*>(__self));
 #line 30 "cpp_fluent_v2.cpp"
     try {
 #line 30 "cpp_fluent_v2.cpp"

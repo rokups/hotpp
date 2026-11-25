@@ -217,7 +217,7 @@ HOT_HIDDEN static Beeper_Shell* Beeper__build([[maybe_unused]] bool __note)
 #line 5 "timer_v1.hot"
 {
 #line 5 "timer_v1.hot"
-    [[maybe_unused]] hot::OwnerHook* __hook = hot::claim_owner();
+    [[maybe_unused]] hot::OwnerHook* __ownh = hot::claim_owner();
 #line 5 "timer_v1.hot"
     auto __plan = Beeper__plan();
 #line 5 "timer_v1.hot"
@@ -401,7 +401,7 @@ void hot_state_Beeper::arm(World& w, float delay)
 #line 14 "timer_v1.hot"
     HOT_TRACE_LINE();
 #line 14 "timer_v1.hot"
-    hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
+    hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; { HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
 #line 15 "timer_v1.hot"
             __st->fired = __st->fired + 1;
 #line 16 "timer_v1.hot"

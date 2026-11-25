@@ -34,7 +34,9 @@ A `std.function` value tests against `null`. `f == null` gives `!f` and `f != nu
 
 ## Captures
 
-A lambda copies the locals that it uses. It also reaches the members of `this`. A later change of the local does not change the copy. A lambda that writes a local makes the local a shared cell (see below).
+A lambda copies the locals that it uses. It also reaches the members of `this`. A later change of the local does not change the copy.
+
+A lambda that uses `this` or a member holds a weak reference to the owner, not a raw pointer. Each call locks the weak reference and holds the owner until the call returns. A call after the owner died is a stale call: the lambda does nothing, returns the default value of its result type and logs a stale call warning. The reference needs a weak source: a class with a `std::shared_ptr` handle whose shell derives from `std::enable_shared_from_this` (the class uses `this` as a handle; a lambda alone does not add the base, because the base changes the layout and a reload would need a restart), or a class with a custom weak handle that the host makes from a raw pointer (see "Custom handles" in types-handles.md). A lambda made while no handle owns the object keeps the raw pointer. A lambda in a method of a struct cannot use `this`: this is a compile error. A lambda that writes a local makes the local a shared cell (see below).
 
 ```hot
 using "Actor.h";
@@ -157,7 +159,7 @@ class Ship : Actor {
 ### Lowering
 
 - A bound group is the lambda `(P... a) => o.M(a...)`. The parameter types `P` are the types of the method. The body calls the method with the normal call lowering.
-- The lambda captures the object. `this` gives `__self`. A local gives a copy of its handle. The handle keeps the object alive.
+- The lambda captures the object. `this` gives `__self`, held as a weak reference to the owner (see above). A local gives a copy of its handle. The handle keeps the object alive.
 - The lambda is a lambda box (`make_lambda_deduced`). The closure has the signature of the method, so a native template parameter takes it directly. A `std::function` parameter and a delegate take it too.
 - A reload gives the box the new method body. A removed method or a changed signature detaches the box. The commit logs one warning for each key.
 - An unbound group `C.M` is a `hot::MethodRef` (`include/hot/runtime/method_ref.h`). Its call operator takes `(C_Shell*, P...)`, so an API with a receiver and a handler can call it. The call goes through the slot of `M` (`hot::call`). The object holds only a pin of its generation.
