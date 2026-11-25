@@ -457,9 +457,9 @@ static void HotModule__init_second(void*, void* f) { using T = Unit *; new (f) T
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"first", nullptr, hot::type_key<Unit *>(), offsetof(HotModule, first), sizeof(Unit *),
-     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_first, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>()},
+     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_first, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>(), nullptr, 12016174467795742688ull},
     {"second", nullptr, hot::type_key<Unit *>(), offsetof(HotModule, second), sizeof(Unit *),
-     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_second, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>()},
+     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_second, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

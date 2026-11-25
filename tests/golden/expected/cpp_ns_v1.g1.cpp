@@ -804,11 +804,11 @@ static void HotModule__init_brain(void*, void* f) { using T = game__ai__Brain *;
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"game__score", nullptr, hot::type_key<::game::hot_gen::game__score_t>(), offsetof(HotModule, game__score), sizeof(::game::hot_gen::game__score_t),
-     alignof(::game::hot_gen::game__score_t), hot::field_flags<::game::hot_gen::game__score_t>(), HotModule__init_game__score, hot::move_field<::game::hot_gen::game__score_t>, hot::field_destroyer<::game::hot_gen::game__score_t>(), nullptr, nullptr, nullptr, hot::field_copy<::game::hot_gen::game__score_t>()},
+     alignof(::game::hot_gen::game__score_t), hot::field_flags<::game::hot_gen::game__score_t>(), HotModule__init_game__score, hot::move_field<::game::hot_gen::game__score_t>, hot::field_destroyer<::game::hot_gen::game__score_t>(), nullptr, nullptr, nullptr, hot::field_copy<::game::hot_gen::game__score_t>(), nullptr, 4953216133211441449ull},
     {"game__ai__mood", nullptr, hot::type_key<::game::ai::hot_gen::game__ai__mood_t>(), offsetof(HotModule, game__ai__mood), sizeof(::game::ai::hot_gen::game__ai__mood_t),
-     alignof(::game::ai::hot_gen::game__ai__mood_t), hot::field_flags<::game::ai::hot_gen::game__ai__mood_t>(), HotModule__init_game__ai__mood, hot::move_field<::game::ai::hot_gen::game__ai__mood_t>, hot::field_destroyer<::game::ai::hot_gen::game__ai__mood_t>(), nullptr, nullptr, nullptr, hot::field_copy<::game::ai::hot_gen::game__ai__mood_t>()},
+     alignof(::game::ai::hot_gen::game__ai__mood_t), hot::field_flags<::game::ai::hot_gen::game__ai__mood_t>(), HotModule__init_game__ai__mood, hot::move_field<::game::ai::hot_gen::game__ai__mood_t>, hot::field_destroyer<::game::ai::hot_gen::game__ai__mood_t>(), nullptr, nullptr, nullptr, hot::field_copy<::game::ai::hot_gen::game__ai__mood_t>(), nullptr, 4953212834676556816ull},
     {"brain", nullptr, hot::type_key<game__ai__Brain *>(), offsetof(HotModule, brain), sizeof(game__ai__Brain *),
-     alignof(game__ai__Brain *), hot::field_flags<game__ai__Brain *>(), HotModule__init_brain, hot::move_field<game__ai__Brain *>, hot::field_destroyer<game__ai__Brain *>(), nullptr, nullptr, nullptr, hot::field_copy<game__ai__Brain *>()},
+     alignof(game__ai__Brain *), hot::field_flags<game__ai__Brain *>(), HotModule__init_brain, hot::move_field<game__ai__Brain *>, hot::field_destroyer<game__ai__Brain *>(), nullptr, nullptr, nullptr, hot::field_copy<game__ai__Brain *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

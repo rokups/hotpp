@@ -62,11 +62,11 @@ static void HotModule__init_snapshot(void*, void* f) { using T = int; new (f) T(
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"Counter__s_count", nullptr, hot::type_key<int>(), offsetof(HotModule, Counter__s_count), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_Counter__s_count, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_Counter__s_count, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 11171351502336826354ull},
     {"Counter__s_hits", nullptr, hot::type_key<int>(), offsetof(HotModule, Counter__s_hits), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_Counter__s_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_Counter__s_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953219431746326082ull},
     {"snapshot", nullptr, hot::type_key<int>(), offsetof(HotModule, snapshot), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_snapshot, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_snapshot, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 744871038464566122ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

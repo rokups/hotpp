@@ -146,6 +146,30 @@ class Hero : Actor {
 }
 ```
 
+## Changed initializers, constructors and removed fields
+
+A reload does not run a changed initializer or a changed constructor body for a live object. The object keeps its value. The commit writes one `[script] WARNING` line to stderr for each case:
+
+- `Boss.speed: the initializer changed; 2 live object(s) keep the old value. Set it in onReload`. The line shows the number of live objects of the class. A class with no live object gives no line.
+- `class Boss: the constructor changed; live objects do not run it again`.
+- `Boss: field gone is removed and no new field takes its place; the value is lost`.
+- `module variable total: the initializer changed; the variable keeps its value. Set it in onReload`.
+- `static field Boss.Count: the initializer changed; the field keeps its value. Use 'static const' for a constant, or set it in onReload`.
+
+White space and comments do not change the hash of an initializer. An AOT build has no hash, so it writes no such line. To give the new value to a live object, set it in `onReload`:
+
+```hot
+using "Actor.h";
+
+class Boss : Actor {
+    float speed = 8.0;          // was: 5.0
+
+    void onReload(OldState old) {
+        speed = 8.0;
+    }
+}
+```
+
 ## Module variables
 
 A module variable can have a `convert_<name>` hook at file level. It is the only free function that a script can have.

@@ -88,11 +88,11 @@ static void Vec2__init_data(void*, void* f) { using T = std::array<float, 2>; ne
 #endif
 static const hot::FieldInfo Vec2_fields[] = {
     {"x", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(Vec2, x), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Vec2__init_x, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Vec2__init_x, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"y", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(Vec2, y), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Vec2__init_y, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Vec2__init_y, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"data", nullptr, typeid(hot::typekey_t<std::array<float, 2>>).name(), offsetof(Vec2, data), sizeof(std::array<float, 2>),
-     alignof(std::array<float, 2>), hot::field_flags<std::array<float, 2>>(), Vec2__init_data, hot::move_field<std::array<float, 2>>, hot::field_destroyer<std::array<float, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 2>>()},
+     alignof(std::array<float, 2>), hot::field_flags<std::array<float, 2>>(), Vec2__init_data, hot::move_field<std::array<float, 2>>, hot::field_destroyer<std::array<float, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 2>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -149,13 +149,13 @@ static void Pair__init_list(void*, void* f) { using T = std::vector<int32_t>; ne
 #endif
 static const hot::FieldInfo Pair_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pair, a), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pair__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pair__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"v", nullptr, typeid(hot::typekey_t<Vec2>).name(), offsetof(Pair, v), sizeof(Vec2),
-     alignof(Vec2), hot::value_field_flags<Vec2>(), Pair__init_v, hot::move_field<Vec2>, hot::field_destroyer<Vec2>(), nullptr, nullptr, &Vec2_layout, hot::field_copy<Vec2>()},
+     alignof(Vec2), hot::value_field_flags<Vec2>(), Pair__init_v, hot::move_field<Vec2>, hot::field_destroyer<Vec2>(), nullptr, nullptr, &Vec2_layout, hot::field_copy<Vec2>(), nullptr, 1469598103934665603ull},
     {"arr", nullptr, typeid(hot::typekey_t<std::array<int32_t, 3>>).name(), offsetof(Pair, arr), sizeof(std::array<int32_t, 3>),
-     alignof(std::array<int32_t, 3>), hot::field_flags<std::array<int32_t, 3>>(), Pair__init_arr, hot::move_field<std::array<int32_t, 3>>, hot::field_destroyer<std::array<int32_t, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<int32_t, 3>>()},
+     alignof(std::array<int32_t, 3>), hot::field_flags<std::array<int32_t, 3>>(), Pair__init_arr, hot::move_field<std::array<int32_t, 3>>, hot::field_destroyer<std::array<int32_t, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<int32_t, 3>>(), nullptr, 1469598103934665603ull},
     {"list", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(Pair, list), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Pair__init_list, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>()},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Pair__init_list, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

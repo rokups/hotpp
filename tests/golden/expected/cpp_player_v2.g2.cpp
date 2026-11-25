@@ -73,7 +73,7 @@ static void HotModule__init_total(void*, void* f) { using T = float; new (f) T(0
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"total", nullptr, hot::type_key<float>(), offsetof(HotModule, total), sizeof(float),
-     alignof(float), hot::field_flags<float>(), HotModule__init_total, hot::move_field<float>, hot::field_destroyer<float>(), hot::type_key<int>(), HotModule__convert_total_hook, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), HotModule__init_total, hot::move_field<float>, hot::field_destroyer<float>(), hot::type_key<int>(), HotModule__convert_total_hook, nullptr, hot::field_copy<float>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

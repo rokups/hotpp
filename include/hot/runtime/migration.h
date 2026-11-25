@@ -138,6 +138,8 @@ struct MigrationPlan
     std::vector<uint32_t> removed; // old fields that nothing receives
     std::vector<uint32_t> changed; // old fields whose type changed (converted or lost)
     std::vector<std::string> warnings; // data loss that the reload accepts; the commit logs them
+    std::vector<uint32_t> init_changed; // new fields that keep their value but have a changed initializer
+    bool ctor_changed = false; // the constructor of the class changed (the loader sets it)
 };
 
 // Readable text for the log (design 6.6). "type_key" is a mangled type name from typeid, for

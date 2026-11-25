@@ -51,7 +51,7 @@ static void Vec3__init_data(void*, void* f) { using T = std::array<float, 3>; ne
 #endif
 static const hot::FieldInfo Vec3_fields[] = {
     {"data", nullptr, typeid(hot::typekey_t<std::array<float, 3>>).name(), offsetof(Vec3, data), sizeof(std::array<float, 3>),
-     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Vec3__init_data, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>()},
+     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Vec3__init_data, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

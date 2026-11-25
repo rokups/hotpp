@@ -48,9 +48,9 @@ static void HotModule__init_step(void*, void* f) { using T = int; new (f) T(1); 
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"ticks", nullptr, hot::type_key<int>(), offsetof(HotModule, ticks), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_ticks, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_ticks, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"step", nullptr, hot::type_key<int>(), offsetof(HotModule, step), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_step, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_step, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953215033699813238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

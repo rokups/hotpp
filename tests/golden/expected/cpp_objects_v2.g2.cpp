@@ -54,11 +54,11 @@ static void HotModule__init_cast_hits(void*, void* f) { using T = int; new (f) T
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"Minion__s_first_made", nullptr, hot::type_key<Minion *>(), offsetof(HotModule, Minion__s_first_made), sizeof(Minion *),
-     alignof(Minion *), hot::field_flags<Minion *>(), HotModule__init_Minion__s_first_made, hot::move_field<Minion *>, hot::field_destroyer<Minion *>(), nullptr, nullptr, nullptr, hot::field_copy<Minion *>()},
+     alignof(Minion *), hot::field_flags<Minion *>(), HotModule__init_Minion__s_first_made, hot::move_field<Minion *>, hot::field_destroyer<Minion *>(), nullptr, nullptr, nullptr, hot::field_copy<Minion *>(), nullptr, 12016174467795742688ull},
     {"minion", nullptr, hot::type_key<Minion *>(), offsetof(HotModule, minion), sizeof(Minion *),
-     alignof(Minion *), hot::field_flags<Minion *>(), HotModule__init_minion, hot::move_field<Minion *>, hot::field_destroyer<Minion *>(), nullptr, nullptr, nullptr, hot::field_copy<Minion *>()},
+     alignof(Minion *), hot::field_flags<Minion *>(), HotModule__init_minion, hot::move_field<Minion *>, hot::field_destroyer<Minion *>(), nullptr, nullptr, nullptr, hot::field_copy<Minion *>(), nullptr, 12016174467795742688ull},
     {"cast_hits", nullptr, hot::type_key<int>(), offsetof(HotModule, cast_hits), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_cast_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_cast_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

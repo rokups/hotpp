@@ -58,9 +58,9 @@ static void Pair_G_int_G_float__init_b(void*, void* f) { using T = float; new (f
 #endif
 static const hot::FieldInfo Pair_G_int_G_float_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pair_G_int_G_float, a), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pair_G_int_G_float__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pair_G_int_G_float__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
     {"b", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(Pair_G_int_G_float, b), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Pair_G_int_G_float__init_b, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Pair_G_int_G_float__init_b, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

@@ -163,6 +163,8 @@ MigrationPlan build_plan(const StateLayout& o, const StateLayout& n)
                 return;
             }
             plan.steps[i] = {FieldAction::Move, j};
+            if (nf.init_hash && of.init_hash && nf.init_hash != of.init_hash)
+                plan.init_changed.push_back(i);
             return;
         }
         // The type changed (design 4.7): the convert hook, else the default value.
@@ -242,6 +244,7 @@ MigrationPlan build_plan(const StateLayout& o, const StateLayout& n)
             if (done[i] || paired[i])
                 continue;
             paired[i] = true;
+            warned[j] = true;
             plan.warnings.push_back(readable_layout(n.name) + ": field " + o.fields[j].name + " is removed and field "
                 + n.fields[i].name + " is added. This looks like a rename with a type change ("
                 + readable_type(o.fields[j].type_key) + " -> " + readable_type(n.fields[i].type_key)
@@ -249,6 +252,9 @@ MigrationPlan build_plan(const StateLayout& o, const StateLayout& n)
                 + "\")] and a convert_ hook to keep it");
             break;
         }
+        if (!warned[j])
+            plan.warnings.push_back(readable_layout(n.name) + ": field " + o.fields[j].name
+                + " is removed and no new field takes its place; the value is lost");
     }
     return plan;
 }

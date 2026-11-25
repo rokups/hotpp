@@ -65,9 +65,9 @@ static void Pt__init_y(void*, void* f) { using T = int32_t; new (f) T(0); }
 #endif
 static const hot::FieldInfo Pt_fields[] = {
     {"x", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pt, x), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pt__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pt__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"y", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pt, y), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pt__init_y, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pt__init_y, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -100,7 +100,7 @@ static void HotModule__init_counter(void*, void* f) { using T = int32_t; new (f)
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"counter", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(HotModule, counter), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), HotModule__init_counter, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), HotModule__init_counter, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

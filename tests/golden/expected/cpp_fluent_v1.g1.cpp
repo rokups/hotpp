@@ -479,7 +479,7 @@ static void HotModule__init_counter(void*, void* f) { using T = Counter *; new (
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"counter", nullptr, hot::type_key<Counter *>(), offsetof(HotModule, counter), sizeof(Counter *),
-     alignof(Counter *), hot::field_flags<Counter *>(), HotModule__init_counter, hot::move_field<Counter *>, hot::field_destroyer<Counter *>(), nullptr, nullptr, nullptr, hot::field_copy<Counter *>()},
+     alignof(Counter *), hot::field_flags<Counter *>(), HotModule__init_counter, hot::move_field<Counter *>, hot::field_destroyer<Counter *>(), nullptr, nullptr, nullptr, hot::field_copy<Counter *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

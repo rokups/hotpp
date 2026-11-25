@@ -53,7 +53,7 @@ static void Rack__init_held(void*, void* f) { using T = std::weak_ptr<Weapon>; n
 #endif
 static const hot::FieldInfo Rack_fields[] = {
     {"held", nullptr, typeid(hot::typekey_t<std::weak_ptr<Weapon>>).name(), offsetof(Rack, held), sizeof(std::weak_ptr<Weapon>),
-     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Rack__init_held, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>()},
+     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Rack__init_held, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

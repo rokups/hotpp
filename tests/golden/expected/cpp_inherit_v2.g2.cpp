@@ -472,9 +472,9 @@ static void HotModule__init_kid_casts(void*, void* f) { using T = int; new (f) T
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"last_ticked", nullptr, hot::type_key<Base *>(), offsetof(HotModule, last_ticked), sizeof(Base *),
-     alignof(Base *), hot::field_flags<Base *>(), HotModule__init_last_ticked, hot::move_field<Base *>, hot::field_destroyer<Base *>(), nullptr, nullptr, nullptr, hot::field_copy<Base *>()},
+     alignof(Base *), hot::field_flags<Base *>(), HotModule__init_last_ticked, hot::move_field<Base *>, hot::field_destroyer<Base *>(), nullptr, nullptr, nullptr, hot::field_copy<Base *>(), nullptr, 12016174467795742688ull},
     {"kid_casts", nullptr, hot::type_key<int>(), offsetof(HotModule, kid_casts), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_kid_casts, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_kid_casts, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

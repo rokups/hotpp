@@ -54,9 +54,9 @@ static void HotModule__init_Buf__s_hits(void*, void* f) { using T = int[3]; new 
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"table", nullptr, hot::type_key<int[4]>(), offsetof(HotModule, table), sizeof(int[4]),
-     alignof(int[4]), hot::field_flags<int[4]>(), HotModule__init_table, hot::move_field<int[4]>, hot::field_destroyer<int[4]>(), nullptr, nullptr, nullptr, hot::field_copy<int[4]>()},
+     alignof(int[4]), hot::field_flags<int[4]>(), HotModule__init_table, hot::move_field<int[4]>, hot::field_destroyer<int[4]>(), nullptr, nullptr, nullptr, hot::field_copy<int[4]>(), nullptr, 1163738493846585103ull},
     {"Buf__s_hits", nullptr, hot::type_key<int[3]>(), offsetof(HotModule, Buf__s_hits), sizeof(int[3]),
-     alignof(int[3]), hot::field_flags<int[3]>(), HotModule__init_Buf__s_hits, hot::move_field<int[3]>, hot::field_destroyer<int[3]>(), nullptr, nullptr, nullptr, hot::field_copy<int[3]>()},
+     alignof(int[3]), hot::field_flags<int[3]>(), HotModule__init_Buf__s_hits, hot::move_field<int[3]>, hot::field_destroyer<int[3]>(), nullptr, nullptr, nullptr, hot::field_copy<int[3]>(), nullptr, 4801403068758733483ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

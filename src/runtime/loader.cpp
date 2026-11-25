@@ -1568,6 +1568,7 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                 // A type change does not reject the reload (design 4.7): the plan converts the
                 // field or uses the default value. The commit logs the warnings of the plan.
                 pc.plan = build_plan(*cur->layout, *in.record->layout);
+                pc.plan.ctor_changed = cur->ctor_hash != in.record->ctor_hash;
             }
             u.classes.push_back(std::move(pc));
         }
@@ -1712,9 +1713,36 @@ ReloadResult Loader::commit_locked()
     {
         for (const std::string& w : u.mod_plan.warnings)
             std::fprintf(stderr, "[script] WARNING: %s\n", w.c_str());
+        // A changed initializer does not reach a value that the module block or an object holds.
+        if (const ModuleStateInfo& nms = u.staged.module_state(); nms.layout)
+            for (const uint32_t i : u.mod_plan.init_changed)
+            {
+                const std::string name = nms.layout->fields[i].name;
+                const size_t sep = name.find("__");
+                if (sep == std::string::npos)
+                    std::fprintf(stderr, "[script] WARNING: module variable %s: the initializer changed; the variable keeps its value. "
+                                         "Set it in onReload\n", name.c_str());
+                else
+                    std::fprintf(stderr, "[script] WARNING: static field %s.%s: the initializer changed; the field keeps its value. "
+                                         "Use 'static const' for a constant, or set it in onReload\n",
+                        name.substr(0, sep).c_str(), name.substr(sep + 2).c_str());
+            }
         for (const PendingClass& pc : u.classes)
+        {
             for (const std::string& w : pc.plan.warnings)
                 std::fprintf(stderr, "[script] WARNING: %s\n", w.c_str());
+            uint32_t live = 0;
+            for (const Work& w : work)
+                live += w.pc == &pc;
+            if (live)
+                for (const uint32_t i : pc.plan.init_changed)
+                    std::fprintf(stderr, "[script] WARNING: %s.%s: the initializer changed; %u live object(s) keep the old value. "
+                                         "Set it in onReload\n",
+                        pc.incoming->name, pc.incoming->layout->fields[i].name, live);
+            if (pc.plan.ctor_changed)
+                std::fprintf(stderr, "[script] WARNING: class %s: the constructor changed; live objects do not run it again\n",
+                    pc.incoming->name);
+        }
     }
 
     // Step 2: migrate. A throwing move constructor (or initializer) is fatal (design 6.6): the

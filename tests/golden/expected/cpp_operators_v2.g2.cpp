@@ -569,9 +569,9 @@ static void HotModule__init_b(void*, void* f) { using T = Vec *; new (f) T(nullp
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"a", nullptr, hot::type_key<Vec *>(), offsetof(HotModule, a), sizeof(Vec *),
-     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_a, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>()},
+     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_a, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>(), nullptr, 12016174467795742688ull},
     {"b", nullptr, hot::type_key<Vec *>(), offsetof(HotModule, b), sizeof(Vec *),
-     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_b, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>()},
+     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_b, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

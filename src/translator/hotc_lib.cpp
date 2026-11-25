@@ -7807,8 +7807,9 @@ void translate_impl(
                 emit_field_tags(tag_tables, P, f);
             o.w(tag_tables);
             o.w("static const hot::FieldInfo " + cn + "_fields[] = {\n");
-            for (const Field& f : cd.fields)
+            for (size_t fi = 0; fi < cd.fields.size(); ++fi)
             {
+                const Field& f = cd.fields[fi];
                 const std::string T = f.type;
                 const bool sub = types.is_script_value(T);
                 o.w("    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
@@ -7824,7 +7825,8 @@ void translate_impl(
                 std::string unused;
                 const std::string tags = emit_field_tags(unused, P, f);
                 o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
-                    + (f.attributes.empty() ? "" : ", " + tags) + "},\n");
+                    + (!f.attributes.empty() ? ", " + tags : opt.aot ? "" : ", nullptr")
+                    + (opt.aot ? "" : ", " + std::to_string(token_hash(inits[fi])) + "ull") + "},\n");
             }
             o.w("};\n");
         }
