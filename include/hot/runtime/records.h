@@ -188,6 +188,9 @@ struct FieldInfo
     // The script attribute tags of the field in source order, or null. The list ends with a
     // row with "name" null. The text lives in the module of the record.
     const AttributeTag* attributes = nullptr;
+    // Hash of the tokens of the field initializer (white space and comments do not count), or 0
+    // when the module has no data (an AOT build). A reload compares it to log a changed initializer.
+    uint64_t init_hash = 0;
 };
 
 // One property with script attribute tags (a property with no tag has no row). The thunks
@@ -311,6 +314,9 @@ struct ClassRecord
     // factory (ClassEntry::create) can still make an instance of an abstract class. A call of an
     // abstract slot of that instance throws ScriptError at call time. Script code cannot use "new".
     bool is_abstract = false;
+    // Hash of the tokens of all script constructors, or 0 (no constructor, or an AOT build). The
+    // translator sets it in script_register. A reload compares it to log a changed constructor.
+    uint64_t ctor_hash = 0;
     // The interface methods of the class (see IfaceRow). Null: none. The text lives in the module
     // of the record. Only the loader reads it, when it builds "iface_slots".
     const IfaceRow* iface_rows = nullptr;

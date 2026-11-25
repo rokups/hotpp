@@ -88,7 +88,7 @@ static void Probe__init_last(void*, void* f) { using T = float; new (f) T(0); }
 static_assert(offsetof(hot_state_Probe, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Probe_fields[] = {
     {"last", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Probe, last), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Probe__init_last, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Probe__init_last, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -661,9 +661,9 @@ static void Caller__init_spot(void*, void* f) { using T = Vec3; new (f) T(); }
 static_assert(offsetof(hot_state_Caller, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Caller_fields[] = {
     {"probe", nullptr, typeid(hot::typekey_t<std::shared_ptr<Probe>>).name(), offsetof(hot_state_Caller, probe), sizeof(std::shared_ptr<Probe>),
-     alignof(std::shared_ptr<Probe>), hot::field_flags<std::shared_ptr<Probe>>(), Caller__init_probe, hot::move_field<std::shared_ptr<Probe>>, hot::field_destroyer<std::shared_ptr<Probe>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Probe>>()},
+     alignof(std::shared_ptr<Probe>), hot::field_flags<std::shared_ptr<Probe>>(), Caller__init_probe, hot::move_field<std::shared_ptr<Probe>>, hot::field_destroyer<std::shared_ptr<Probe>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Probe>>(), nullptr, 12016174467795742688ull},
     {"spot", nullptr, typeid(hot::typekey_t<Vec3>).name(), offsetof(hot_state_Caller, spot), sizeof(Vec3),
-     alignof(Vec3), hot::field_flags<Vec3>(), Caller__init_spot, hot::move_field<Vec3>, hot::field_destroyer<Vec3>(), nullptr, nullptr, nullptr, hot::field_copy<Vec3>()},
+     alignof(Vec3), hot::field_flags<Vec3>(), Caller__init_spot, hot::move_field<Vec3>, hot::field_destroyer<Vec3>(), nullptr, nullptr, nullptr, hot::field_copy<Vec3>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1210,6 +1210,7 @@ float hot_state_Caller::Run(Vec3& v, Vec3* p, bool const c)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Probe_record.ctor_hash = 1912934824078835877ull;
     Probe_record.generation = GEN;
     Caller_record.generation = GEN;
     reg.set_live_flag(&hot_live);

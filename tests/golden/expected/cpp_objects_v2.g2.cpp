@@ -209,11 +209,11 @@ static void Minion__init_shield(void*, void* f) { using T = int; new (f) T(5); }
 static_assert(offsetof(hot_state_Minion, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Minion_fields[] = {
     {"power", nullptr, hot::type_key<int>(), offsetof(hot_state_Minion, power), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Minion__init_power, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Minion__init_power, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"hits", nullptr, hot::type_key<int>(), offsetof(hot_state_Minion, hits), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Minion__init_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Minion__init_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"shield", nullptr, hot::type_key<int>(), offsetof(hot_state_Minion, shield), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Minion__init_shield, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Minion__init_shield, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953219431746326082ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -761,7 +761,7 @@ static void Spawner__init_last(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Spawner, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Spawner_fields[] = {
     {"last", nullptr, hot::type_key<int>(), offsetof(hot_state_Spawner, last), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Spawner__init_last, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Spawner__init_last, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1130,7 +1130,9 @@ void hot_state_Spawner::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Minion_record.ctor_hash = 18357644518090830895ull;
     Minion_record.generation = GEN;
+    Spawner_record.ctor_hash = 4953221630769582504ull;
     Spawner_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

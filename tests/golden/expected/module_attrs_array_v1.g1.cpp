@@ -147,9 +147,9 @@ static void Grid__init_weights(void*, void* f) { using T = hostns::FixedArray<ho
 static_assert(offsetof(hot_state_Grid, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Grid_fields[] = {
     {"cells", nullptr, typeid(hot::typekey_t<hostns::FixedArray<int32_t, 4>>).name(), offsetof(hot_state_Grid, cells), sizeof(hostns::FixedArray<int32_t, 4>),
-     alignof(hostns::FixedArray<int32_t, 4>), hot::field_flags<hostns::FixedArray<int32_t, 4>>(), Grid__init_cells, hot::move_field<hostns::FixedArray<int32_t, 4>>, hot::field_destroyer<hostns::FixedArray<int32_t, 4>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns::FixedArray<int32_t, 4>>()},
+     alignof(hostns::FixedArray<int32_t, 4>), hot::field_flags<hostns::FixedArray<int32_t, 4>>(), Grid__init_cells, hot::move_field<hostns::FixedArray<int32_t, 4>>, hot::field_destroyer<hostns::FixedArray<int32_t, 4>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns::FixedArray<int32_t, 4>>(), nullptr, 1469598103934665603ull},
     {"weights", nullptr, typeid(hot::typekey_t<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>).name(), offsetof(hot_state_Grid, weights), sizeof(hostns::FixedArray<hostns::FixedArray<float, 3>, 2>),
-     alignof(hostns::FixedArray<hostns::FixedArray<float, 3>, 2>), hot::field_flags<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>(), Grid__init_weights, hot::move_field<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>, hot::field_destroyer<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>()},
+     alignof(hostns::FixedArray<hostns::FixedArray<float, 3>, 2>), hot::field_flags<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>(), Grid__init_weights, hot::move_field<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>, hot::field_destroyer<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns::FixedArray<hostns::FixedArray<float, 3>, 2>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

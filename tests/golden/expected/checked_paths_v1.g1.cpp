@@ -85,7 +85,7 @@ static void Shared__init_hp(void*, void* f) { using T = int32_t; new (f) T(0); }
 static_assert(offsetof(hot_state_Shared, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Shared_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Shared, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Shared__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Shared__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -315,7 +315,7 @@ static void Q__init_items(void*, void* f) { using T = std::vector<int32_t>; new 
 static_assert(offsetof(hot_state_Q, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Q_fields[] = {
     {"items", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Q, items), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Q__init_items, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>()},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Q__init_items, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -597,13 +597,13 @@ static void Player__init_shared(void*, void* f) { using T = std::shared_ptr<Shar
 static_assert(offsetof(hot_state_Player, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Player_fields[] = {
     {"xs", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Player, xs), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Player__init_xs, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>()},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Player__init_xs, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
     {"m", nullptr, typeid(hot::typekey_t<std::map<int32_t, int32_t>>).name(), offsetof(hot_state_Player, m), sizeof(std::map<int32_t, int32_t>),
-     alignof(std::map<int32_t, int32_t>), hot::field_flags<std::map<int32_t, int32_t>>(), Player__init_m, hot::move_field<std::map<int32_t, int32_t>>, hot::field_destroyer<std::map<int32_t, int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::map<int32_t, int32_t>>()},
+     alignof(std::map<int32_t, int32_t>), hot::field_flags<std::map<int32_t, int32_t>>(), Player__init_m, hot::move_field<std::map<int32_t, int32_t>>, hot::field_destroyer<std::map<int32_t, int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::map<int32_t, int32_t>>(), nullptr, 1469598103934665603ull},
     {"label", nullptr, typeid(hot::typekey_t<std::string>).name(), offsetof(hot_state_Player, label), sizeof(std::string),
-     alignof(std::string), hot::field_flags<std::string>(), Player__init_label, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>()},
+     alignof(std::string), hot::field_flags<std::string>(), Player__init_label, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), nullptr, 1469598103934665603ull},
     {"shared", nullptr, typeid(hot::typekey_t<std::shared_ptr<Shared>>).name(), offsetof(hot_state_Player, shared), sizeof(std::shared_ptr<Shared>),
-     alignof(std::shared_ptr<Shared>), hot::field_flags<std::shared_ptr<Shared>>(), Player__init_shared, hot::move_field<std::shared_ptr<Shared>>, hot::field_destroyer<std::shared_ptr<Shared>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Shared>>()},
+     alignof(std::shared_ptr<Shared>), hot::field_flags<std::shared_ptr<Shared>>(), Player__init_shared, hot::move_field<std::shared_ptr<Shared>>, hot::field_destroyer<std::shared_ptr<Shared>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Shared>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

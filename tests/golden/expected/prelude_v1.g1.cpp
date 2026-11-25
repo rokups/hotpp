@@ -151,11 +151,11 @@ static void Smith__init_ticks(void*, void* f) { using T = int32_t; new (f) T(); 
 static_assert(offsetof(hot_state_Smith, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Smith_fields[] = {
     {"root", nullptr, typeid(hot::typekey_t<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>).name(), offsetof(hot_state_Smith, root), sizeof(hot::Intrusive<Object, &Object::AddRef, &Object::Release>),
-     alignof(hot::Intrusive<Object, &Object::AddRef, &Object::Release>), hot::field_flags<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>(), Smith__init_root, hot::move_field<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>, hot::field_destroyer<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>()},
+     alignof(hot::Intrusive<Object, &Object::AddRef, &Object::Release>), hot::field_flags<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>(), Smith__init_root, hot::move_field<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>, hot::field_destroyer<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Object, &Object::AddRef, &Object::Release>>(), nullptr, 1469598103934665603ull},
     {"item", nullptr, typeid(hot::typekey_t<std::shared_ptr<Item>>).name(), offsetof(hot_state_Smith, item), sizeof(std::shared_ptr<Item>),
-     alignof(std::shared_ptr<Item>), hot::field_flags<std::shared_ptr<Item>>(), Smith__init_item, hot::move_field<std::shared_ptr<Item>>, hot::field_destroyer<std::shared_ptr<Item>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Item>>()},
+     alignof(std::shared_ptr<Item>), hot::field_flags<std::shared_ptr<Item>>(), Smith__init_item, hot::move_field<std::shared_ptr<Item>>, hot::field_destroyer<std::shared_ptr<Item>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Item>>(), nullptr, 1469598103934665603ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Smith, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Smith__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Smith__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -384,7 +384,7 @@ static void Tool__init_uses(void*, void* f) { using T = int32_t; new (f) T(); }
 static_assert(offsetof(hot_state_Tool, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Tool_fields[] = {
     {"uses", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Tool, uses), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Tool__init_uses, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Tool__init_uses, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

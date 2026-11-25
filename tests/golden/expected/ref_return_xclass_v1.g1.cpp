@@ -119,7 +119,7 @@ static void Catalog__init_items(void*, void* f) { using T = std::vector<Info>; n
 static_assert(offsetof(hot_state_Catalog, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Catalog_fields[] = {
     {"items", nullptr, hot::layout_keyed(typeid(hot::typekey_t<std::vector<Info>>).name(), "fdeeb9edf63f05af"), offsetof(hot_state_Catalog, items), sizeof(std::vector<Info>),
-     alignof(std::vector<Info>), hot::field_flags<std::vector<Info>>(), Catalog__init_items, hot::move_field<std::vector<Info>>, hot::field_destroyer<std::vector<Info>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<Info>>()},
+     alignof(std::vector<Info>), hot::field_flags<std::vector<Info>>(), Catalog__init_items, hot::move_field<std::vector<Info>>, hot::field_destroyer<std::vector<Info>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<Info>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -384,9 +384,9 @@ static void User__init_mine(void*, void* f) { using T = Info; new (f) T(); }
 static_assert(offsetof(hot_state_User, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo User_fields[] = {
     {"cat", nullptr, typeid(hot::typekey_t<hot::Value<Catalog>>).name(), offsetof(hot_state_User, cat), sizeof(hot::Value<Catalog>),
-     alignof(hot::Value<Catalog>), hot::field_flags<hot::Value<Catalog>>(), User__init_cat, hot::move_field<hot::Value<Catalog>>, hot::field_destroyer<hot::Value<Catalog>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Catalog>>()},
+     alignof(hot::Value<Catalog>), hot::field_flags<hot::Value<Catalog>>(), User__init_cat, hot::move_field<hot::Value<Catalog>>, hot::field_destroyer<hot::Value<Catalog>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Catalog>>(), nullptr, 9102825230272454655ull},
     {"mine", nullptr, typeid(hot::typekey_t<Info>).name(), offsetof(hot_state_User, mine), sizeof(Info),
-     alignof(Info), hot::value_field_flags<Info>(), User__init_mine, hot::move_field<Info>, hot::field_destroyer<Info>(), nullptr, nullptr, &Info_layout, hot::field_copy<Info>()},
+     alignof(Info), hot::value_field_flags<Info>(), User__init_mine, hot::move_field<Info>, hot::field_destroyer<Info>(), nullptr, nullptr, &Info_layout, hot::field_copy<Info>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

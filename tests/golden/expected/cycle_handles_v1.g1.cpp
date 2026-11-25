@@ -95,9 +95,9 @@ static void Child__init_age(void*, void* f) { using T = int32_t; new (f) T(3); }
 static_assert(offsetof(hot_state_Child, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Child_fields[] = {
     {"parent", nullptr, typeid(hot::typekey_t<std::weak_ptr<Parent>>).name(), offsetof(hot_state_Child, parent), sizeof(std::weak_ptr<Parent>),
-     alignof(std::weak_ptr<Parent>), hot::field_flags<std::weak_ptr<Parent>>(), Child__init_parent, hot::move_field<std::weak_ptr<Parent>>, hot::field_destroyer<std::weak_ptr<Parent>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Parent>>()},
+     alignof(std::weak_ptr<Parent>), hot::field_flags<std::weak_ptr<Parent>>(), Child__init_parent, hot::move_field<std::weak_ptr<Parent>>, hot::field_destroyer<std::weak_ptr<Parent>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Parent>>(), nullptr, 1469598103934665603ull},
     {"age", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Child, age), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Child__init_age, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Child__init_age, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953212834676556816ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -360,9 +360,9 @@ static void Parent__init_hp(void*, void* f) { using T = int32_t; new (f) T(7); }
 static_assert(offsetof(hot_state_Parent, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Parent_fields[] = {
     {"kid", nullptr, typeid(hot::typekey_t<std::shared_ptr<Child>>).name(), offsetof(hot_state_Parent, kid), sizeof(std::shared_ptr<Child>),
-     alignof(std::shared_ptr<Child>), hot::field_flags<std::shared_ptr<Child>>(), Parent__init_kid, hot::move_field<std::shared_ptr<Child>>, hot::field_destroyer<std::shared_ptr<Child>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Child>>()},
+     alignof(std::shared_ptr<Child>), hot::field_flags<std::shared_ptr<Child>>(), Parent__init_kid, hot::move_field<std::shared_ptr<Child>>, hot::field_destroyer<std::shared_ptr<Child>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Child>>(), nullptr, 12016174467795742688ull},
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Parent, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Parent__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Parent__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953217232723069660ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -641,9 +641,9 @@ static void Pong__init_n(void*, void* f) { using T = int32_t; new (f) T(2); }
 static_assert(offsetof(hot_state_Pong, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Pong_fields[] = {
     {"other", nullptr, typeid(hot::typekey_t<std::shared_ptr<Ping>>).name(), offsetof(hot_state_Pong, other), sizeof(std::shared_ptr<Ping>),
-     alignof(std::shared_ptr<Ping>), hot::field_flags<std::shared_ptr<Ping>>(), Pong__init_other, hot::move_field<std::shared_ptr<Ping>>, hot::field_destroyer<std::shared_ptr<Ping>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Ping>>()},
+     alignof(std::shared_ptr<Ping>), hot::field_flags<std::shared_ptr<Ping>>(), Pong__init_other, hot::move_field<std::shared_ptr<Ping>>, hot::field_destroyer<std::shared_ptr<Ping>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Ping>>(), nullptr, 12016174467795742688ull},
     {"n", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Pong, n), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pong__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pong__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953213934188185027ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -916,7 +916,7 @@ static void Ping__init_other(void*, void* f) { using T = std::shared_ptr<Pong>; 
 static_assert(offsetof(hot_state_Ping, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Ping_fields[] = {
     {"other", nullptr, typeid(hot::typekey_t<std::shared_ptr<Pong>>).name(), offsetof(hot_state_Ping, other), sizeof(std::shared_ptr<Pong>),
-     alignof(std::shared_ptr<Pong>), hot::field_flags<std::shared_ptr<Pong>>(), Ping__init_other, hot::move_field<std::shared_ptr<Pong>>, hot::field_destroyer<std::shared_ptr<Pong>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Pong>>()},
+     alignof(std::shared_ptr<Pong>), hot::field_flags<std::shared_ptr<Pong>>(), Ping__init_other, hot::move_field<std::shared_ptr<Pong>>, hot::field_destroyer<std::shared_ptr<Pong>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Pong>>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1173,7 +1173,7 @@ static void Node__init_next(void*, void* f) { using T = std::shared_ptr<Node>; n
 static_assert(offsetof(hot_state_Node, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Node_fields[] = {
     {"next", nullptr, typeid(hot::typekey_t<std::shared_ptr<Node>>).name(), offsetof(hot_state_Node, next), sizeof(std::shared_ptr<Node>),
-     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_next, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>()},
+     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_next, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1425,9 +1425,9 @@ static void Part__init_v(void*, void* f) { using T = int32_t; new (f) T(4); }
 static_assert(offsetof(hot_state_Part, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Part_fields[] = {
     {"owner", nullptr, typeid(hot::typekey_t<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>).name(), offsetof(hot_state_Part, owner), sizeof(hot::Intrusive<Owner, &Object::AddRef, &Object::Release>),
-     alignof(hot::Intrusive<Owner, &Object::AddRef, &Object::Release>), hot::field_flags<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>(), Part__init_owner, hot::move_field<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>, hot::field_destroyer<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>()},
+     alignof(hot::Intrusive<Owner, &Object::AddRef, &Object::Release>), hot::field_flags<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>(), Part__init_owner, hot::move_field<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>, hot::field_destroyer<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Owner, &Object::AddRef, &Object::Release>>(), nullptr, 1469598103934665603ull},
     {"v", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Part, v), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Part__init_v, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Part__init_v, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953220531257954293ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1652,7 +1652,7 @@ static void Owner__init_part(void*, void* f) { using T = hot::Intrusive<Part, &O
 static_assert(offsetof(hot_state_Owner, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Owner_fields[] = {
     {"part", nullptr, typeid(hot::typekey_t<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>).name(), offsetof(hot_state_Owner, part), sizeof(hot::Intrusive<Part, &Object::AddRef, &Object::Release>),
-     alignof(hot::Intrusive<Part, &Object::AddRef, &Object::Release>), hot::field_flags<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>(), Owner__init_part, hot::move_field<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>, hot::field_destroyer<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>()},
+     alignof(hot::Intrusive<Part, &Object::AddRef, &Object::Release>), hot::field_flags<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>(), Owner__init_part, hot::move_field<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>, hot::field_destroyer<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Part, &Object::AddRef, &Object::Release>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

@@ -3958,6 +3958,17 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     }
 }
 
+// FNV-1a over the text without white space. Never 0: 0 means "no hash" in the records.
+// shortcut: white space inside a string literal does not count, so "a b" and "ab" are equal; use a lexer if that matters.
+static uint64_t token_hash(const std::string& text)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (const unsigned char c : text)
+        if (!std::isspace(c))
+            h = (h ^ c) * 1099511628211ull;
+    return h ? h : 1;
+}
+
 // The tag table of a field (FieldInfo::attributes). "out" gets the arrays. The result is the
 // table name for the row, or "nullptr" when the field has no tag. A string argument keeps the
 // escapes of the script text, as an alias does, so it is a valid C++ literal.
@@ -9995,6 +10006,7 @@ void translate_impl(
                 gen.empty() ? std::string() : "} // namespace " + gen + "\n"});
         }
         bool state_of_declared = false;
+        std::map<std::string, std::string> init_texts; // the lowered initializers, for the init_hash column
         for (Field& f : cd.fields)
         {
             if (opt.aot_optimized)
@@ -10030,6 +10042,7 @@ void translate_impl(
                 init = hotc::ast::print(*f.init);
             }
             declare_foreign_accessors(init);
+            init_texts[f.name] = init;
             o.w(shell_line(f.line, f.pos));
             // A ".cpp" initializer can have a lambda that captures the shell ("[__self]"). The state block
             // starts with the owner, so the function finds the shell there. The lambda reads the state
@@ -10100,7 +10113,10 @@ void translate_impl(
             // A row without a tag leaves out the last member: FieldInfo::attributes is null then.
             const std::string tags = emit_field_tags(tag_tables, P, f);
             row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
-                + (f.attributes.empty() ? "" : ", " + tags);
+                + (!f.attributes.empty() ? ", " + tags : opt.aot || !init_texts.count(f.name) ? "" : ", nullptr");
+            // An AOT build has no reload, so it has no hash.
+            if (!opt.aot && init_texts.count(f.name))
+                row += ", " + std::to_string(token_hash(init_texts[f.name])) + "ull";
             o.w(tag_tables);
             info.rows.push_back(row + "},\n");
         }
@@ -11067,6 +11083,23 @@ void translate_impl(
                 }});
         };
 
+        // The hash of all constructors (source text, so a change of a base(...) argument counts too).
+        if (!opt.aot && has_ctor)
+        {
+            std::string text;
+            for (const hotc::ast::Ctor& c : cd.ctors)
+            {
+                text += c.raw ? c.raw_body : std::string();
+                for (const auto& a : c.base_args)
+                    if (a)
+                        text += hotc::ast::print(*a) + ",";
+                for (const auto& st : c.body.stmts)
+                    if (st)
+                        text += hotc::ast::print(*st);
+                text += ";";
+            }
+            gen_regs.push_back("    " + cn + "_record.ctor_hash = " + std::to_string(token_hash(text)) + "ull;\n");
+        }
         for (size_t k = 0; has_ctor && k < cd.ctors.size(); ++k)
         {
             ctor_ms[k].body = std::move(cd.ctors[k].body);

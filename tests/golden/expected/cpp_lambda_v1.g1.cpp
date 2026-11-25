@@ -227,29 +227,29 @@ static void Lamp__init_from_init(void* st, void* f) { [[maybe_unused]] auto* __s
 static_assert(offsetof(hot_state_Lamp, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Lamp_fields[] = {
     {"base_level", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, base_level), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_base_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_base_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953212834676556816ull},
     {"level", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, level), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"count", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, count), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_count, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_count, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"sum", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, sum), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_sum, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_sum, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"gen", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, gen), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_gen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_gen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"nested", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, nested), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_nested, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_nested, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"flag", nullptr, hot::type_key<bool>(), offsetof(hot_state_Lamp, flag), sizeof(bool),
-     alignof(bool), hot::field_flags<bool>(), Lamp__init_flag, hot::move_field<bool>, hot::field_destroyer<bool>(), nullptr, nullptr, nullptr, hot::field_copy<bool>()},
+     alignof(bool), hot::field_flags<bool>(), Lamp__init_flag, hot::move_field<bool>, hot::field_destroyer<bool>(), nullptr, nullptr, nullptr, hot::field_copy<bool>(), nullptr, 14681686554902133202ull},
     {"stored_result", nullptr, hot::type_key<int>(), offsetof(hot_state_Lamp, stored_result), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Lamp__init_stored_result, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Lamp__init_stored_result, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"stored", nullptr, hot::type_key<std::function<int ()>>(), offsetof(hot_state_Lamp, stored), sizeof(std::function<int ()>),
-     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_stored, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>()},
+     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_stored, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>(), nullptr, 1469598103934665603ull},
     {"kept_ref", nullptr, hot::type_key<std::function<int ()>>(), offsetof(hot_state_Lamp, kept_ref), sizeof(std::function<int ()>),
-     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_kept_ref, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>()},
+     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_kept_ref, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>(), nullptr, 1469598103934665603ull},
     {"kept_init", nullptr, hot::type_key<std::function<int ()>>(), offsetof(hot_state_Lamp, kept_init), sizeof(std::function<int ()>),
-     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_kept_init, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>()},
+     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_kept_init, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>(), nullptr, 1469598103934665603ull},
     {"from_init", nullptr, hot::type_key<std::function<int ()>>(), offsetof(hot_state_Lamp, from_init), sizeof(std::function<int ()>),
-     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_from_init, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>()},
+     alignof(std::function<int ()>), hot::field_flags<std::function<int ()>>(), Lamp__init_from_init, hot::move_field<std::function<int ()>>, hot::field_destroyer<std::function<int ()>>(), nullptr, nullptr, nullptr, hot::field_copy<std::function<int ()>>(), nullptr, 9614098318065104704ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -688,6 +688,7 @@ bool hot_state_Lamp::self_is_set(Actor * a)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Lamp_record.ctor_hash = 14138319868403609299ull;
     Lamp_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

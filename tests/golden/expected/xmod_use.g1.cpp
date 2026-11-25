@@ -223,7 +223,7 @@ static void User__init_box(void*, void* f) { using T = std::shared_ptr<Box>; new
 static_assert(offsetof(hot_state_User, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo User_fields[] = {
     {"box", nullptr, typeid(hot::typekey_t<std::shared_ptr<Box>>).name(), offsetof(hot_state_User, box), sizeof(std::shared_ptr<Box>),
-     alignof(std::shared_ptr<Box>), hot::field_flags<std::shared_ptr<Box>>(), User__init_box, hot::move_field<std::shared_ptr<Box>>, hot::field_destroyer<std::shared_ptr<Box>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Box>>()},
+     alignof(std::shared_ptr<Box>), hot::field_flags<std::shared_ptr<Box>>(), User__init_box, hot::move_field<std::shared_ptr<Box>>, hot::field_destroyer<std::shared_ptr<Box>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Box>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -629,6 +629,7 @@ int32_t hot_state_User::run()
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    User_record.ctor_hash = 6417579128497628036ull;
     User_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&User_record, &User_create);

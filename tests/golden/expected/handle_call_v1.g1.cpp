@@ -366,7 +366,7 @@ static void Caller__init_last(void*, void* f) { using T = std::shared_ptr<Charm>
 static_assert(offsetof(hot_state_Caller, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Caller_fields[] = {
     {"last", nullptr, typeid(hot::typekey_t<std::shared_ptr<Charm>>).name(), offsetof(hot_state_Caller, last), sizeof(std::shared_ptr<Charm>),
-     alignof(std::shared_ptr<Charm>), hot::field_flags<std::shared_ptr<Charm>>(), Caller__init_last, hot::move_field<std::shared_ptr<Charm>>, hot::field_destroyer<std::shared_ptr<Charm>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Charm>>()},
+     alignof(std::shared_ptr<Charm>), hot::field_flags<std::shared_ptr<Charm>>(), Caller__init_last, hot::move_field<std::shared_ptr<Charm>>, hot::field_destroyer<std::shared_ptr<Charm>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Charm>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

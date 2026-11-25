@@ -189,7 +189,7 @@ static void Bumper__init_last(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Bumper, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Bumper_fields[] = {
     {"last", nullptr, hot::type_key<int>(), offsetof(hot_state_Bumper, last), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Bumper__init_last, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Bumper__init_last, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -498,6 +498,7 @@ void hot_state_Bumper::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Bumper_record.ctor_hash = 4953221630769582504ull;
     Bumper_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

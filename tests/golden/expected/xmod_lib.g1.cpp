@@ -180,9 +180,9 @@ static void Box__init_corner(void*, void* f) { using T = Pt; new (f) T(); }
 static_assert(offsetof(hot_state_Box, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Box_fields[] = {
     {"size", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Box, size), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Box__init_size, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Box__init_size, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953215033699813238ull},
     {"corner", nullptr, typeid(hot::typekey_t<Pt>).name(), offsetof(hot_state_Box, corner), sizeof(Pt),
-     alignof(Pt), hot::value_field_flags<Pt>(), Box__init_corner, hot::move_field<Pt>, hot::field_destroyer<Pt>(), nullptr, nullptr, &Pt_layout, hot::field_copy<Pt>()},
+     alignof(Pt), hot::value_field_flags<Pt>(), Box__init_corner, hot::move_field<Pt>, hot::field_destroyer<Pt>(), nullptr, nullptr, &Pt_layout, hot::field_copy<Pt>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -833,6 +833,7 @@ int32_t hot_state_Box::get_Doubled()
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Box_record.ctor_hash = 7558324843818249421ull;
     Box_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

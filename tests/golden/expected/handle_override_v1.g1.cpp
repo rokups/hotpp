@@ -288,13 +288,13 @@ static void Holder__init_worn(void*, void* f) { using T = int32_t; new (f) T(); 
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"last", nullptr, typeid(hot::typekey_t<std::shared_ptr<Charm>>).name(), offsetof(hot_state_Holder, last), sizeof(std::shared_ptr<Charm>),
-     alignof(std::shared_ptr<Charm>), hot::field_flags<std::shared_ptr<Charm>>(), Holder__init_last, hot::move_field<std::shared_ptr<Charm>>, hot::field_destroyer<std::shared_ptr<Charm>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Charm>>()},
+     alignof(std::shared_ptr<Charm>), hot::field_flags<std::shared_ptr<Charm>>(), Holder__init_last, hot::move_field<std::shared_ptr<Charm>>, hot::field_destroyer<std::shared_ptr<Charm>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Charm>>(), nullptr, 1469598103934665603ull},
     {"kept", nullptr, typeid(hot::typekey_t<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>).name(), offsetof(hot_state_Holder, kept), sizeof(hot::Intrusive<Item, &Item::AddRef, &Item::Release>),
-     alignof(hot::Intrusive<Item, &Item::AddRef, &Item::Release>), hot::field_flags<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(), Holder__init_kept, hot::move_field<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>, hot::field_destroyer<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>()},
+     alignof(hot::Intrusive<Item, &Item::AddRef, &Item::Release>), hot::field_flags<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(), Holder__init_kept, hot::move_field<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>, hot::field_destroyer<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(), nullptr, 1469598103934665603ull},
     {"blade", nullptr, typeid(hot::typekey_t<std::shared_ptr<Blade>>).name(), offsetof(hot_state_Holder, blade), sizeof(std::shared_ptr<Blade>),
-     alignof(std::shared_ptr<Blade>), hot::field_flags<std::shared_ptr<Blade>>(), Holder__init_blade, hot::move_field<std::shared_ptr<Blade>>, hot::field_destroyer<std::shared_ptr<Blade>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Blade>>()},
+     alignof(std::shared_ptr<Blade>), hot::field_flags<std::shared_ptr<Blade>>(), Holder__init_blade, hot::move_field<std::shared_ptr<Blade>>, hot::field_destroyer<std::shared_ptr<Blade>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Blade>>(), nullptr, 1469598103934665603ull},
     {"worn", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, worn), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_worn, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_worn, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

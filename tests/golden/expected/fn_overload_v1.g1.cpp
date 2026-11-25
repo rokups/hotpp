@@ -526,7 +526,7 @@ static void FnOvMade__init_seed(void*, void* f) { using T = int32_t; new (f) T(0
 static_assert(offsetof(hot_state_FnOvMade, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo FnOvMade_fields[] = {
     {"seed", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOvMade, seed), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOvMade__init_seed, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOvMade__init_seed, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -972,17 +972,17 @@ static void FnOv__init_made(void*, void* f) { using T = int32_t; new (f) T(0); }
 static_assert(offsetof(hot_state_FnOv, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo FnOv_fields[] = {
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOv, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"stat", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOv, stat), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_stat, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_stat, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"free", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOv, free), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_free, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_free, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"strct", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOv, strct), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_strct, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_strct, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"based", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOv, based), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_based, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_based, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"made", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_FnOv, made), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_made, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), FnOv__init_made, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1575,6 +1575,7 @@ extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
     FnOvBase_record.generation = GEN;
+    FnOvMade_record.ctor_hash = 12750382057520656957ull;
     FnOvMade_record.generation = GEN;
     FnOv_record.generation = GEN;
     reg.set_live_flag(&hot_live);

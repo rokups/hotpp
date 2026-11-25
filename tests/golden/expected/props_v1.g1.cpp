@@ -149,13 +149,13 @@ static void Gauge__init___p_Level(void*, void* f) { using T = int32_t; new (f) T
 static_assert(offsetof(hot_state_Gauge, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Gauge_fields[] = {
     {"shield_raw", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Gauge, shield_raw), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Gauge__init_shield_raw, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Gauge__init_shield_raw, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"__p_Hp", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Gauge, __p_Hp), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Gauge__init___p_Hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Gauge__init___p_Hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 17799093015815998794ull},
     {"__p_MaxHp", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Gauge, __p_MaxHp), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Gauge__init___p_MaxHp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Gauge__init___p_MaxHp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 9061011747030823546ull},
     {"__p_Level", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Gauge, __p_Level), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Gauge__init___p_Level, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Gauge__init___p_Level, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953215033699813238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

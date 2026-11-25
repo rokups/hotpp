@@ -171,13 +171,13 @@ static void Base__init_armor(void*, void* f) { using T = int32_t; new (f) T(4); 
 static_assert(offsetof(hot_state_Base, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Base_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Base, hp), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Base__init_hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Base__init_hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 9061011747030823546ull},
     {"hits", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Base, hits), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_hits, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_hits, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"twice", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Base, twice), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"armor", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Base, armor), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_armor, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_armor, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953220531257954293ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -445,21 +445,21 @@ static void Kid__init_gen(void*, void* f) { using T = int32_t; new (f) T(2); }
 static_assert(offsetof(hot_state_Kid, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Kid_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Kid, hp), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Base__init_hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Base__init_hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 9061011747030823546ull},
     {"hits", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Kid, hits), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_hits, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_hits, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"twice", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Kid, twice), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"armor", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Kid, armor), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_armor, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Base__init_armor, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953220531257954293ull},
     {"kid_hits", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Kid, kid_hits), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Kid__init_kid_hits, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Kid__init_kid_hits, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"moved", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Kid, moved), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Kid__init_moved, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Kid__init_moved, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"super_power", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Kid, super_power), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Kid__init_super_power, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Kid__init_super_power, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"gen", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Kid, gen), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Kid__init_gen, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Kid__init_gen, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953213934188185027ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

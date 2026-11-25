@@ -8,7 +8,9 @@
 
 #include <gtest/gtest.h>
 
+#include <regex>
 #include <string>
+#include <vector>
 
 using namespace translator_test;
 
@@ -52,7 +54,7 @@ TEST(ReloadHookTranslation, AClassWithoutHooksHasNoHookMembers)
     const hotc::TranslateResult r = translate_class("    float hp = 1.0;");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("onReload"), std::string::npos) << r.cpp;
-    EXPECT_EQ(r.cpp.find("_hook"), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("Foo__convert_"), std::string::npos) << r.cpp;
 }
 
 TEST(ReloadHookTranslation, OnReloadNeedsTheOldStateParameter)
@@ -69,13 +71,13 @@ TEST(ReloadHookTranslation, ConvertHookGoesToTheFieldRow)
         "    float convert_level(int old) { return old * 2.0; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("static float Foo__convert_level(int32_t old)"), std::string::npos) << r.cpp;
-    EXPECT_NE(r.cpp.find("typeid(hot::typekey_t<int32_t>).name(), Foo__convert_level_hook, nullptr, hot::field_copy<float>()},"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("typeid(hot::typekey_t<int32_t>).name(), Foo__convert_level_hook, nullptr, hot::field_copy<float>(), nullptr, "), std::string::npos) << r.cpp;
     // The convert function has no state: it never reads "st".
     const size_t at = r.cpp.find("static float Foo__convert_level(int32_t old)\n");
     ASSERT_NE(at, std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.substr(at, r.cpp.find("\n}\n", at) - at).find("__st->"), std::string::npos) << r.cpp;
     // The field "other" has no convert hook.
-    EXPECT_NE(r.cpp.find("hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, "), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("SLOT_convert_level"), std::string::npos) << r.cpp;
 }
 
@@ -96,4 +98,68 @@ TEST(ReloadHookTranslation, AFunctionWithAConvertNameButNoFieldIsAnOrdinaryFunct
         translate_class("    float level = 1.0;\n    float convert_other(int old) { return 1.0; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("SLOT_convert_other"), std::string::npos) << r.cpp;
+}
+
+// HOT-122: the field rows and the record carry token hashes of the initializers and the constructors.
+namespace
+{
+
+// The numbers "<digits>ull" of the text, in order.
+std::vector<std::string> hashes(const std::string& cpp, const std::string& after)
+{
+    std::vector<std::string> out;
+    static const std::regex re("([0-9]+)ull");
+    const size_t from = cpp.find(after);
+    for (std::sregex_iterator it(cpp.begin() + (from == std::string::npos ? 0 : from), cpp.end(), re), end; it != end; ++it)
+        out.push_back((*it)[1]);
+    return out;
+}
+
+std::vector<std::string> field_hashes(const std::string& members)
+{
+    const hotc::TranslateResult r = translate_class(members);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    return hashes(r.cpp, "Foo_fields[] = {");
+}
+
+std::string ctor_hash(const std::string& members)
+{
+    const hotc::TranslateResult r = translate_class(members);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    const size_t at = r.cpp.find("Foo_record.ctor_hash = ");
+    return at == std::string::npos ? std::string() : r.cpp.substr(at, r.cpp.find(';', at) - at);
+}
+
+} // namespace
+
+TEST(ReloadHookTranslation, FieldInitializerHashIgnoresSpacesAndTracksTokens)
+{
+    const auto a = field_hashes("    float speed = 5.0;\n    float hp = 1.0;");
+    ASSERT_GE(a.size(), 2u);
+    EXPECT_EQ(field_hashes("    float speed =   5.0 ; /* c */\n    float hp = 1.0; // c"), a);
+    const auto b = field_hashes("    float speed = 8.0;\n    float hp = 1.0;");
+    EXPECT_NE(a[0], b[0]);
+    EXPECT_EQ(a[1], b[1]);
+}
+
+TEST(ReloadHookTranslation, ConstructorHashIgnoresSpacesAndTracksBody)
+{
+    const std::string a = ctor_hash("    float x = 0.0;\n    Foo() { this.x = 1.0; }");
+    ASSERT_FALSE(a.empty());
+    EXPECT_EQ(ctor_hash("    float x = 0.0;\n    Foo()  {  this.x=1.0 ; /* c */ }"), a);
+    EXPECT_NE(ctor_hash("    float x = 0.0;\n    Foo() { this.x = 2.0; }"), a);
+    EXPECT_TRUE(ctor_hash("    float x = 0.0;").empty()); // no constructor: no hash
+}
+
+TEST(ReloadHookTranslation, AotBuildHasNoHashes)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    hotc::TranslateOptions o = temp_options(
+        dir, "using \"w.h\";\nclass Foo : Widget {\n    float x = 1.0;\n    Foo() { this.x = 2.0; }\n}\n");
+    o.aot = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.cpp.find("ctor_hash"), std::string::npos) << r.cpp;
+    EXPECT_TRUE(hashes(r.cpp, "Foo_fields[] = {").empty()) << r.cpp;
 }

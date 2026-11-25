@@ -177,13 +177,13 @@ static void Counter__init_fired(void*, void* f) { using T = int32_t; new (f) T(0
 static_assert(offsetof(hot_state_Counter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Counter_fields[] = {
     {"counted", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, counted), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_counted, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_counted, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"shared", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, shared), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_shared, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_shared, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"param", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, param), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_param, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_param, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"fired", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, fired), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_fired, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_fired, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
