@@ -210,3 +210,33 @@ TEST(ContainerOps, RethrowAsScriptError)
     EXPECT_EQ(convert([] { throw hot::ScriptError("mine"); }), "mine|script");
     EXPECT_EQ(convert([] { throw hot::IndexOutOfRange(1, 0); }).find("|native"), std::string::npos);
 }
+
+// HOT-134: a read of a map throws KeyNotFound. Only index_w (the target of "=") inserts.
+TEST(ContainerOps, IndexOfAMapReadsAndThrowsOnAMissingKey)
+{
+    std::map<int, int> m{{1, 10}};
+    EXPECT_EQ(hot::index(m, 1), 10);
+    EXPECT_THROW(hot::index(m, 2), hot::KeyNotFound);
+    EXPECT_EQ(m.size(), 1u); // the read did not insert
+    hot::index(m, 1) = 11; // the element is an lvalue
+    EXPECT_EQ(m[1], 11);
+    const std::map<std::string, int> cm{{"a", 1}};
+    EXPECT_EQ(hot::index(cm, "a"), 1);
+    EXPECT_THROW(hot::index(cm, "b"), hot::KeyNotFound);
+    std::unordered_map<std::string, int> um;
+    EXPECT_THROW(hot::index(um, std::string("x")), hot::KeyNotFound);
+}
+
+TEST(ContainerOps, IndexWInsertsIntoAMapAndChecksAVector)
+{
+    std::map<int, int> m;
+    hot::index_w(m, 5) = 7;
+    EXPECT_EQ(m.at(5), 7);
+    std::unordered_map<std::string, int> um;
+    hot::index_w(um, std::string("k")) = 1;
+    EXPECT_EQ(um.size(), 1u);
+    std::vector<int> v{1};
+    hot::index_w(v, 0) = 3;
+    EXPECT_EQ(v[0], 3);
+    EXPECT_THROW(hot::index_w(v, 1), hot::IndexOutOfRange);
+}

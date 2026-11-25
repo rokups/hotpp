@@ -30,6 +30,7 @@ class Platoon : Actor {
     override void Tick(float dt) {
         $Recruit r = new $Recruit();
         this.recruits.push_back(r);
+        if (this.groups.count(1) == 0) { this.groups[1] = std.vector<$Recruit>(); } // a read of a missing key throws
         this.groups[1].push_back(r);
         this.recruits[0].Bump();
         this.count = (int)this.recruits.size();

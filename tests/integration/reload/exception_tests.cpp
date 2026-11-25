@@ -861,6 +861,48 @@ class Boss : Actor {
     EXPECT_EQ(*s.field("idx"), 1.0f);
 }
 
+// HOT-134: only "m[k] = v" inserts. Each other use of m[k] reads and throws KeyNotFound for a missing key.
+TEST_P(BackendTests, MapIndexReadThrowsAndOnlyAssignmentInserts)
+{
+    const hot::ScriptSource src = {"map_index.hot", R"(
+using "Actor.h";
+using <map>;
+
+class Box { int n = 0; }
+
+class Boss : Actor {
+    std.map<int, int> m = [];
+    std.map<int, $Box> boxes = [];
+    float t_read = 0.0;
+    float t_inc = 0.0;
+    float t_add = 0.0;
+    float t_field = 0.0;
+    float t_ref = 0.0;
+    float inserted = 0.0;
+    float size_after = 0.0;
+    override void Tick(float dt) {
+        try { var x = this.m[1]; } catch (KeyNotFound e) { this.t_read = 1.0; }
+        try { this.m[2]++; } catch (KeyNotFound e) { this.t_inc = 1.0; }
+        try { this.m[3] += 4; } catch (KeyNotFound e) { this.t_add = 1.0; }
+        try { this.boxes[4].n = 5; } catch (KeyNotFound e) { this.t_field = 1.0; }
+        try { ref r = this.m[5]; r = 1; } catch (KeyNotFound e) { this.t_ref = 1.0; }
+        this.size_after = (float)this.m.size();
+        this.m[6] = 9;
+        this.inserted = (float)this.m[6];
+    }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.world.Tick(kDt);
+    for (const char* f : {"t_read", "t_inc", "t_add", "t_field", "t_ref"})
+        EXPECT_EQ(*s.field(f), 1.0f) << f;
+    EXPECT_EQ(*s.field("size_after"), 0.0f); // no read inserted a key
+    EXPECT_EQ(*s.field("inserted"), 9.0f);
+}
+
 TEST_P(BackendTests, NativeExceptionOutsideTryIsReportedWithItsType)
 {
     const hot::ScriptSource src = {"native_report.hot", R"(

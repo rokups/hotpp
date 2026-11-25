@@ -42,20 +42,6 @@ template <class C> constexpr bool has_empty_v<C, std::void_t<decltype(std::declv
 template <class C, class = void> constexpr bool has_size_v = false;
 template <class C> constexpr bool has_size_v<C, std::void_t<decltype(std::declval<const C&>().size())>> = true;
 
-template <class C, class = void> constexpr bool is_map_v = false;
-template <class C> constexpr bool is_map_v<C, std::void_t<typename C::mapped_type>> = true;
-
-// The text of a key for the message: a number, a quoted string, or "?" for another type.
-template <class K> std::string key_text(const K& k)
-{
-    if constexpr (std::is_arithmetic<K>::value)
-        return std::to_string(k);
-    else if constexpr (std::is_convertible<const K&, std::string_view>::value)
-        return "\"" + std::string(std::string_view(k)) + "\"";
-    else
-        return "?";
-}
-
 // Throws when the container is empty.
 template <class C> HOT_HIDDEN void require_nonempty(const C& c)
 {

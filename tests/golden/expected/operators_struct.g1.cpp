@@ -697,11 +697,11 @@ void hot_state_Holder::Tick(float dt)
 #line 61 "operators_struct.hot"
     HOT_TRACE_LINE();
 #line 61 "operators_struct.hot"
-    hot::index(d, 0) = 4.0f;
+    hot::index_w(d, 0) = 4.0f;
 #line 62 "operators_struct.hot"
     HOT_TRACE_LINE();
 #line 62 "operators_struct.hot"
-    hot::index(d, 1) = 9.0f;
+    hot::index_w(d, 1) = 9.0f;
 #line 63 "operators_struct.hot"
     HOT_TRACE_LINE();
 #line 63 "operators_struct.hot"

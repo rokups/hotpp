@@ -257,10 +257,12 @@ struct ExprPrinter
         expr_list(n.args, e);
         e.put(")");
     }
-    void operator()(const IndexExpr& n) const
+    void operator()(const IndexExpr& n) const { index_call(n, "hot::index("); }
+    // "fn" is "hot::index(" for a read and "hot::index_w(" for the target of a plain "=". The helper
+    // checks the bounds of an array. A map read throws KeyNotFound; only the target of "=" inserts.
+    void index_call(const IndexExpr& n, const char* fn) const
     {
-        // The helper checks the bounds of an array. Another container uses its own operator[].
-        e.put("hot::index(", n.pos);
+        e.put(fn, n.pos);
         emit_expr(*n.obj, e);
         e.put(", ");
         emit_expr(*n.index, e);
@@ -298,7 +300,10 @@ struct ExprPrinter
     }
     void operator()(const BinaryExpr& n) const
     {
-        emit_expr(*n.lhs, e);
+        if (const auto* ix = n.op == "=" ? std::get_if<IndexExpr>(&n.lhs->v) : nullptr)
+            index_call(*ix, "hot::index_w(");
+        else
+            emit_expr(*n.lhs, e);
         e.space();
         e.put(n.op);
         e.space();
