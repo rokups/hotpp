@@ -91,9 +91,22 @@ std::string script(int v)
     // A nested lambda: the outer box holds the closure "add".
     s += two ? "    void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a * 10; dst = (int y) => add(add(y)) + 1000; }\n"
              : "    void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a; dst = (int y) => add(add(y)); }\n";
+    // A first use of a member, and the end of a use of a member.
+    s += two ? "    void first(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 100; }\n"
+             : "    void first(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
+    s += two ? "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + 200; }\n"
+             : "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 2; }\n";
+    // A method group handler with an edited body.
+    s += two ? "    int hit(int x) { return x + 300; }\n" : "    int hit(int x) { return x + 3; }\n";
+    s += "    void keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n";
+    s += "    void group(ref std.function<int(int)> dst) { keep(dst, hit); }\n";
+    // An object that dies at the end of the method: its lambda does not use the object, so the call stays silent.
+    s += "    void spawn(ref std.function<int(int)> dst) { $Cell c = new $Cell(); if (c != null) { c.fill(dst); } }\n";
     // A native delegate holds a lambda that uses "this".
     s += "    void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
     s += "}\n";
+    s += "class Cell {\n    int v = 0;\n    $Cell me() { return this; }\n"
+         "    void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
     return s;
 }
 
@@ -196,6 +209,38 @@ TEST_P(LambdaRebindScript, RemovedCaptureIsDestroyedAndTheBoxMoves)
     EXPECT_EQ(f(0), 3);
     reload(s, 2, 2);
     EXPECT_EQ(f(0), 1000);
+}
+
+// A first member use and the end of a member use keep the stored lambda attached. A method group too.
+TEST_P(LambdaRebindScript, FirstMemberUseAndLastMemberUseStayAttached)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s));
+    IntFn first, last, group;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::first", first));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::last", last));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::group", group));
+    EXPECT_EQ(first(0), 1);
+    EXPECT_EQ(last(0), 2);
+    EXPECT_EQ(group(0), 3);
+    const std::string log = reload(s, 2, 2);
+    EXPECT_EQ(log.find("lambda lambda_rebind:Rb::first"), std::string::npos) << log;
+    EXPECT_EQ(log.find("lambda lambda_rebind:Rb::last"), std::string::npos) << log;
+    EXPECT_EQ(first(0), 100);
+    EXPECT_EQ(last(0), 200);
+    EXPECT_EQ(group(0), 300);
+}
+
+// A lambda that does not use its owner stays silent after the owner died, and it runs.
+TEST_P(LambdaRebindScript, LambdaWithoutOwnerUseRunsAfterTheOwnerDied)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s));
+    IntFn f;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::spawn", f));
+    int r = -1;
+    EXPECT_EQ(stale_calls(f, 1, &r), 0);
+    EXPECT_EQ(r, 10);
 }
 
 // A host can run register_fn on a scratch registry to list the classes before it gives the module

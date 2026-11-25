@@ -402,6 +402,23 @@ TEST_F(LambdaClosure, OwnerLambdaOfAnUnownedObjectKeepsTheRawPointer)
     EXPECT_EQ(f(1), 8);
 }
 
+// HOT-126: a body that does not use the owner runs after the owner died: no lock, no stale call.
+struct TagOwnerUnused
+{
+    static constexpr const char* key = "Test::OwnerUnused#0";
+    static constexpr const char* what = "unused";
+    static constexpr bool owner_used = false;
+};
+
+TEST_F(LambdaClosure, OwnerLambdaThatDoesNotUseTheOwnerRunsAfterTheOwnerDied)
+{
+    auto owner = std::make_shared<OwnerObj>();
+    auto f = hot::make_lambda<TagOwnerUnused, int(int)>(
+        9304, hot::caps(hot::owner_cap(owner.get())), [](auto&, int p) { return p + 5; });
+    owner.reset();
+    EXPECT_EQ(f(1), 6);
+}
+
 // A const owner pointer compiles: the capture is a plain read.
 TEST_F(LambdaClosure, OwnerLambdaOfAConstOwnerCompiles)
 {
@@ -448,5 +465,31 @@ TEST_F(LambdaClosure, OwnerLambdaHoldsTheOwnerDuringTheCall)
     EXPECT_EQ(RunOwnerHoldCall(false), 7);
     EXPECT_EQ(RunOwnerHoldCall(true), 7);
 }
+
+// A body that does not use the owner still holds it: the body can drop the last handle and the call ends well.
+int RunUnusedOwnerDestroyedInCall(bool worker)
+{
+    int gone = 0;
+    auto owner = std::make_shared<ClearOwner>(&gone);
+    std::shared_ptr<ClearOwner>* slot = &owner;
+    auto f = hot::make_lambda<TagOwnerUnused, int(int)>(9305, hot::caps(hot::owner_cap(owner.get()), slot, &gone),
+        [](auto& c, int p) {
+            std::get<1>(c)->reset();
+            return *std::get<2>(c) == 0 ? p + 5 : -1; // the owner must be alive after the reset
+        });
+    int r = 0;
+    if (worker)
+        std::thread([&] { r = f(1); }).join();
+    else
+        r = f(1);
+    return r == 6 && gone == 1 ? 6 : -1;
+}
+
+TEST_F(LambdaClosure, UnusedOwnerLambdaHoldsTheOwnerWhileTheBodyDestroysIt)
+{
+    EXPECT_EQ(RunUnusedOwnerDestroyedInCall(false), 6);
+    EXPECT_EQ(RunUnusedOwnerDestroyedInCall(true), 6);
+}
+
 
 } // namespace

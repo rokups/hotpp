@@ -19,7 +19,7 @@
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
 // The live flag of this module. The loader sets it. The guard of each function reads it.
-static uint32_t hot_live = 0; namespace { constexpr const char* hot_lambda_layout = "cbf29ce484222325"; struct __LamTag_0 { static constexpr const char* key = "borrowed_args_v1:Caller::Run/v:f"; static constexpr const char* what = "Caller::Run lambda"; static constexpr const char* names[] = {"__self", "pb", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; }
+static uint32_t hot_live = 0; namespace { constexpr const char* hot_lambda_layout = "cbf29ce484222325"; struct __LamTag_0 { static constexpr const char* key = "borrowed_args_v1:Caller::Run/v:f"; static constexpr const char* what = "Caller::Run lambda"; static constexpr bool owner_used = false; static constexpr const char* names[] = {"__self", "pb", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; }
 struct Probe_Shell;
 using Probe = Probe_Shell;
 struct Caller_Shell;
@@ -1162,7 +1162,7 @@ float hot_state_Caller::Run(Vec3& v, Vec3* p, bool const c)
 #line 51 "borrowed_args_v1.hot"
     HOT_TRACE_LINE();
 #line 51 "borrowed_args_v1.hot"
-    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), pb), []([[maybe_unused]] auto& __c, Vec3& w) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& pb = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); { if (pb) Probe__Look(hot::shell_of<Probe_Shell>(pb, "Probe"), w); } } });
+    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), pb), []([[maybe_unused]] auto& __c, Vec3& w) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& pb = std::get<1>(__c); { { if (pb) Probe__Look(hot::shell_of<Probe_Shell>(pb, "Probe"), w); } } });
 #line 52 "borrowed_args_v1.hot"
     HOT_TRACE_LINE();
 #line 52 "borrowed_args_v1.hot"

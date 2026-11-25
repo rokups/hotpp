@@ -291,6 +291,13 @@ template <class T> struct tag_what<T, std::void_t<decltype(T::what)>>
 {
     static constexpr const char* get() { return T::what; }
 };
+// A tag has "owner_used" when the body of the lambda does not use 'this': then the call does not lock the owner.
+template <class T, class = void> struct tag_owner_used : std::true_type
+{
+};
+template <class T> struct tag_owner_used<T, std::void_t<decltype(T::owner_used)>> : std::bool_constant<T::owner_used>
+{
+};
 template <class T, class = void> struct tag_names
 {
     static constexpr const char* const* get() { return nullptr; }
@@ -331,8 +338,9 @@ template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(vo
         const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
         // The hold is the last local: the owner stays alive to the end of the call. The closure box can belong
         // to the owner, so nothing touches caps after the hold goes. The owner destructor can run here.
+        // A body that does not use the owner (owner_used = false) also holds it, but a dead owner gives no stale call.
         const auto hold = owner.lock();
-        if (owner.tracked && !hold)
+        if (tag_owner_used<Tag>::value && owner.tracked && !hold)
         {
             stale_call(tag_what<Tag>::get() ? tag_what<Tag>::get() : "lambda");
             return R();

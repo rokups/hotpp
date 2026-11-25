@@ -3457,7 +3457,9 @@ struct Lowerer
         // The lambda captures by value. "self" is a pointer to the shell. The state pointer
         // is read again inside, so a lambda never keeps the pointer to a block.
         // A static method has no "__self", so its lambda has no state pointer.
-        if (cx.allow_this && cx.cls)
+        // The state pointer is only for a body that uses the object: a body that does not use it can run after the owner died.
+        lambda_uses_owner = !binding_captures({"__self", "__st"}, body_text, false, param_names).empty();
+        if (cx.allow_this && cx.cls && (lambda_uses_owner || !cx.lambda_tags))
             l.body.stmts.insert(
                 l.body.stmts.begin(), make_stmt(RawStmt{cx.aot_optimized ? "HOT_NODEBUG_LOCAL auto* __st = __self;"
                                                : "HOT_NODEBUG_LOCAL auto* __st = state_of(__self);",
@@ -3489,6 +3491,7 @@ struct Lowerer
     // the body can hide a captured name. The tag struct holds the key, the alias keys and the
     // capture names. A lambda with an "auto" parameter has no signature of its own:
     // hot::make_lambda_deferred waits for the target type.
+    bool lambda_uses_owner = false; // set by the lowering of a lambda for box_lambda
     void box_lambda(CallExpr& c, LambdaExpr& l, const std::set<std::string>& param_names)
     {
         std::set<std::string> scope;
@@ -3515,13 +3518,13 @@ struct Lowerer
         const std::string owner_weak = owner_weak_type.empty() ? std::string() : "<" + owner_weak_type + ">";
         std::vector<std::string> names;
         const std::string text = text_of(l.body);
-        if (has_self && !binding_captures({"__self"}, text, false, param_names).empty())
-        {
-            // A struct value can move or die: the lambda would keep a pointer to a dead value.
-            if (cx.cls->is_value)
-                error(l.pos, "a lambda in a method of a struct cannot use 'this'. Copy the members into locals first");
+        const bool uses_self = has_self && lambda_uses_owner;
+        // A struct value can move or die: the lambda would keep a pointer to a dead value.
+        if (uses_self && cx.cls->is_value)
+            error(l.pos, "a lambda in a method of a struct cannot use 'this'. Copy the members into locals first");
+        // The owner slot is always the first capture: a later edit that first uses 'this' keeps the layout.
+        if (owner_cap || uses_self)
             names.push_back("__self");
-        }
         for (const std::string& n : scope)
             if (n != "__self" && !param_names.count(n) && !binding_captures({n}, text, false, param_names).empty())
                 names.push_back(n);
@@ -3562,6 +3565,8 @@ struct Lowerer
         std::string t = "struct " + tag + " { ";
         t += "static constexpr const char* key = " + quote(l.key.empty() ? what + "#" + tag.substr(9) : l.key) + "; ";
         t += "static constexpr const char* what = " + quote(what) + "; ";
+        if (owner_cap && !uses_self)
+            t += "static constexpr bool owner_used = false; ";
         t += "static constexpr const char* names[] = {";
         for (const std::string& n : names)
             t += quote(n) + ", ";
