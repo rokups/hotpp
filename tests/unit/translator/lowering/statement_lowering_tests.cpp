@@ -220,3 +220,38 @@ TEST(StatementLowering, CollectionLiteralAsFieldInitializer)
     EXPECT_EQ(f.expr("[1, 2]"), "{1, 2}");
     EXPECT_EQ(f.errors().size(), 0u);
 }
+
+// HOT-135: a write to a value loop variable changes a copy, so it is an error.
+TEST(StatementLowering, WriteToAValueLoopVariableIsAnError)
+{
+    for (const char* body : {"foreach (var x in xs) { x = 1; }", "foreach (int x in xs) { x += 1; }",
+             "foreach (var x in xs) { x++; }", "foreach (var x in xs) { --x; }",
+             "foreach (var s in ss) { s.push_back(1); }", "foreach (var s in ss) { s[0] = 1; }"})
+    {
+        Fixture f;
+        f.param("xs");
+        f.cx.local_type["xs"] = "int[]";
+        f.param("ss");
+        f.cx.local_type["ss"] = "std.vector<std.vector<int>>";
+        f.body(body);
+        const auto errs = f.errors();
+        ASSERT_FALSE(errs.empty()) << body;
+        EXPECT_NE(errs[0].find("changes a copy of the element: write 'ref "), std::string::npos) << body << errs[0];
+    }
+}
+
+TEST(StatementLowering, ReadAndRefLoopVariablesHaveNoWriteError)
+{
+    for (const char* body : {"foreach (var x in xs) { var y = x; y++; this.n = x + y; }",
+             "foreach (ref x in xs) { x = 1; }", "foreach (var s in ss) { var t = s; t.push_back(1); }",
+             "foreach (var s in ss) { this.n = s.size(); }"})
+    {
+        Fixture f;
+        f.param("xs");
+        f.cx.local_type["xs"] = "int[]";
+        f.param("ss");
+        f.cx.local_type["ss"] = "std.vector<std.vector<int>>";
+        f.body(body);
+        EXPECT_EQ(f.errors(), std::vector<std::string>{}) << body;
+    }
+}

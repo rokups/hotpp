@@ -72,7 +72,7 @@ class Speed {
 
 ## `foreach`
 
-`foreach` walks a container. `var x` and `T x` copy each element. `ref x` binds a reference to the element. A `ref x` that the body never writes is a const reference.
+`foreach` walks a container. `var x` and `T x` copy each element. `ref x` binds a reference to the element. A `ref x` that the body never writes is a const reference. A write to the copy is a compile error: an assignment to `x` or to its field or element, `++`, `--`, or a call of a method that changes the container (`x.push_back(1)`). Write `foreach (ref x in xs)` to change the element, or `var y = x;` for a copy that you want to change. An element that is a handle stays valid for `x.f = v`, but `x = other` is an error.
 
 ```hot
 using <map>;

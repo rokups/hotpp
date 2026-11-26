@@ -6,9 +6,11 @@
 #include "lower.h"
 
 
+#include "ast_walk.h"
 #include "builtin_types.h"
 #include "emit.h"
 #include "lambda_key.h"
+#include "mutating_methods.h"
 #include "operator_names.h"
 
 #include <algorithm>
@@ -5038,6 +5040,84 @@ struct Lowerer
 
     // The run-time guard of a "foreach" (foreach.h). "range(a, b)" gives values: it keeps the
     // plain loop. "enumerate(c)" walks "c" with an index.
+    // HOT-135: "var x" and "T x" of a foreach copy the element. A write to the copy is lost, so it is an
+    // error: the hint is "ref x". A handle element is a pointer: "x.f = v" writes the object and is valid,
+    // but "x = other" is not. "elem" is empty when the element type is not known: then only "x = v",
+    // "x++" and "x--" are sure.
+    void check_value_loop_writes(const ForOfStmt& fo, const std::string& elem)
+    {
+        if (fo.is_ref || !fo.names.empty() || fo.name.empty() || !fo.body)
+            return;
+        const bool known = !elem.empty();
+        const bool handle = known
+            && (elem[0] == '$' || elem.find('*') != std::string::npos || elem.find("Ptr<") != std::string::npos
+                || (cx.types && cx.types->is_handle(elem)));
+        // 0: not the loop variable, 1: the bare name, 2: a path from it ("x.f", "x[i]")
+        const auto path_of = [&](const Expr* e)
+        {
+            int kind = 1;
+            while (e)
+            {
+                if (const auto* n = std::get_if<NameExpr>(&e->v))
+                    return !n->parts.empty() && n->parts[0] == fo.name ? (n->parts.size() == 1 ? kind : 2) : 0;
+                if (const auto* m = std::get_if<MemberExpr>(&e->v))
+                    e = m->obj.get(), kind = 2;
+                else if (const auto* ix = std::get_if<IndexExpr>(&e->v))
+                    e = ix->obj.get(), kind = 2;
+                else if (const auto* pe = std::get_if<ParenExpr>(&e->v))
+                    e = pe->inner.get();
+                else
+                    return 0;
+            }
+            return 0;
+        };
+        const auto fail = [&](uint32_t pos, const char* what)
+        {
+            error(pos,
+                std::string(what) + " the loop variable '" + fo.name + "' changes a copy of the element: write 'ref "
+                    + fo.name + "' to change the element, or 'var y = " + fo.name + ";' for a copy");
+        };
+        const auto write = [&](const Expr* target, uint32_t pos, const char* what)
+        {
+            const int k = path_of(target);
+            if (k == 1 || (k == 2 && known && !handle))
+                fail(pos, what);
+        };
+        auto fe = [&](const Expr& e)
+        {
+            if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+            {
+                if (is_assign_op(b->op))
+                    write(b->lhs.get(), b->pos != 0 ? b->pos : pos_of(*b->lhs), "a write to");
+            }
+            else if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            {
+                if (u->op == "++" || u->op == "--")
+                    write(u->operand.get(), u->pos, "a change of");
+            }
+            else if (const auto* c = std::get_if<CallExpr>(&e.v))
+            {
+                // A call of a method that changes the container or the string.
+                const Expr* callee = c->callee.get();
+                if (known && !handle && callee)
+                {
+                    if (const auto* m = std::get_if<MemberExpr>(&callee->v))
+                    {
+                        if (is_mutating_method(m->name) && path_of(m->obj.get()) == 1)
+                            fail(c->pos, "a call of a method that changes");
+                    }
+                    else if (const auto* n = std::get_if<NameExpr>(&callee->v))
+                    {
+                        if (n->parts.size() == 2 && n->parts[0] == fo.name && is_mutating_method(n->parts[1]))
+                            fail(c->pos, "a call of a method that changes");
+                    }
+                }
+            }
+        };
+        auto fs = [](const Stmt&) {};
+        walk::make_walker(fe, fs).stmt(fo.body);
+    }
+
     void guard_foreach(ForOfStmt& fo)
     {
         if (!fo.range)
@@ -5586,6 +5666,7 @@ struct Lowerer
                 declare(n, std::string());
             if (cx.types && !fo->type.empty())
                 fo->type = cpp_type(fo->type, TypeModel::StorageUse::Local, fo->pos);
+            check_value_loop_writes(*fo, fo->type.empty() ? elem : fo->type);
             check_ref_range(*fo);
             guard_foreach(*fo);
             if (fo->guard_root)
