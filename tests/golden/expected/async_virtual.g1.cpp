@@ -546,7 +546,7 @@ static const hot::CtorEntry Derived__constructors[] = {
 }
 #line 548 "async_virtual.hot.cpp"
 #line 5 "async_virtual.hot"
-[[maybe_unused]] static hot::Task<int32_t> Base__Compute_co(hot::detail::TaskOriginData, Base_Shell* __self, int32_t x)
+[[maybe_unused]] static hot::Task<int32_t> Base__Compute_co(hot::detail::TaskOriginData, Base_Shell* __self, [[maybe_unused]] std::shared_ptr<Base> __hold, int32_t x)
 #line 5 "async_virtual.hot"
 {
 #line 6 "async_virtual.hot"
@@ -578,7 +578,7 @@ hot::Task<int32_t> hot_state_Base::Compute(int32_t x)
 #line 6 "async_virtual.hot"
     HOT_TRACE_FRAME("Base.Compute", "async_virtual.hot");
 #line 6 "async_virtual.hot"
-    return Base__Compute_co(hot::detail::TaskOriginData{GEN, &hot_live, "Base::Compute"}, __self, std::forward<int32_t>(x));
+    return Base__Compute_co(hot::detail::TaskOriginData{GEN, &hot_live, "Base::Compute"}, __self, hot::hold_this<std::shared_ptr<Base>>(__self), std::forward<int32_t>(x));
 #line 7 "async_virtual.hot"
 }
 #line 585 "async_virtual.hot.cpp"
@@ -593,7 +593,7 @@ hot::Task<int32_t> hot_state_Base::Compute(int32_t x)
 }
 #line 595 "async_virtual.hot.cpp"
 #line 9 "async_virtual.hot"
-[[maybe_unused]] static hot::Task<int32_t> Base__Run_co(hot::detail::TaskOriginData, Base_Shell* __self, int32_t x)
+[[maybe_unused]] static hot::Task<int32_t> Base__Run_co(hot::detail::TaskOriginData, Base_Shell* __self, [[maybe_unused]] std::shared_ptr<Base> __hold, int32_t x)
 #line 9 "async_virtual.hot"
 {
 #line 10 "async_virtual.hot"
@@ -625,7 +625,7 @@ hot::Task<int32_t> hot_state_Base::Run(int32_t x)
 #line 10 "async_virtual.hot"
     HOT_TRACE_FRAME("Base.Run", "async_virtual.hot");
 #line 10 "async_virtual.hot"
-    return Base__Run_co(hot::detail::TaskOriginData{GEN, &hot_live, "Base::Run"}, __self, std::forward<int32_t>(x));
+    return Base__Run_co(hot::detail::TaskOriginData{GEN, &hot_live, "Base::Run"}, __self, hot::hold_this<std::shared_ptr<Base>>(__self), std::forward<int32_t>(x));
 #line 11 "async_virtual.hot"
 }
 #line 632 "async_virtual.hot.cpp"
@@ -640,7 +640,7 @@ hot::Task<int32_t> hot_state_Base::Run(int32_t x)
 }
 #line 642 "async_virtual.hot.cpp"
 #line 15 "async_virtual.hot"
-[[maybe_unused]] static hot::Task<int32_t> Derived__Compute_co(hot::detail::TaskOriginData, Derived_Shell* __self, int32_t x)
+[[maybe_unused]] static hot::Task<int32_t> Derived__Compute_co(hot::detail::TaskOriginData, Derived_Shell* __self, [[maybe_unused]] std::shared_ptr<Derived> __hold, int32_t x)
 #line 15 "async_virtual.hot"
 {
 #line 16 "async_virtual.hot"
@@ -674,7 +674,7 @@ hot::Task<int32_t> hot_state_Derived::Compute(int32_t x)
 #line 16 "async_virtual.hot"
     HOT_TRACE_FRAME("Derived.Compute", "async_virtual.hot");
 #line 16 "async_virtual.hot"
-    return Derived__Compute_co(hot::detail::TaskOriginData{GEN, &hot_live, "Derived::Compute"}, __self, std::forward<int32_t>(x));
+    return Derived__Compute_co(hot::detail::TaskOriginData{GEN, &hot_live, "Derived::Compute"}, __self, hot::hold_this<std::shared_ptr<Derived>>(__self), std::forward<int32_t>(x));
 #line 18 "async_virtual.hot"
 }
 #line 681 "async_virtual.hot.cpp"

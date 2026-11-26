@@ -3555,6 +3555,9 @@ struct Lowerer
                 l.body.stmts.begin(), make_stmt(RawStmt{cx.aot_optimized ? "HOT_NODEBUG_LOCAL auto* __st = __self;"
                                                : "HOT_NODEBUG_LOCAL auto* __st = state_of(__self);",
                     0}));
+        // A closure body counts its frame for the recursion limit, as a method does (shell.h).
+        if (!cx.in_dtor)
+            l.body.stmts.insert(l.body.stmts.begin(), make_stmt(RawStmt{"HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;", 0}));
         const uint32_t pos = l.pos;
         CallExpr c;
         c.pos = pos;
@@ -3804,43 +3807,48 @@ struct Lowerer
     void method_groups(CallExpr& c)
     {
         for (ExprP& a : c.args)
+            method_group(a, true);
+    }
+
+    // The same for one expression. A bound group is also valid as an initializer, the right side of
+    // an assignment and a return value ("arg" is false). An unbound group stays an error there.
+    void method_group(ExprP& a, bool arg)
+    {
+        if (!a)
+            return;
+        const std::optional<Group> g = group_of(*a);
+        if (!g || (!arg && g->unbound))
+            return;
+        const uint32_t pos = pos_of(*a);
+        const std::string name = g->m->written_name();
+        if (!g->m->src_name.empty())
         {
-            if (!a)
-                continue;
-            const std::optional<Group> g = group_of(*a);
-            if (!g)
-                continue;
-            const uint32_t pos = pos_of(*a);
-            const std::string name = g->m->written_name();
-            if (!g->m->src_name.empty())
-            {
-                error(pos, "ambiguous method group '" + name + "': the method has overloads. Write a lambda");
-                continue;
-            }
-            if (g->bad_object)
-            {
-                error(pos, "the method group '" + g->text
-                               + "' needs 'this' or a local as its object. Copy the object into a local");
-                continue;
-            }
-            if (g->unbound)
-            {
-                if (!cx.cls || g->owner != cx.cls || g->object != cx.cls->name)
-                {
-                    error(pos, "the unbound method group '" + g->text + "' needs a method of the class '"
-                                   + (cx.cls ? cx.cls->name : std::string()) + "'");
-                    continue;
-                }
-                if (!cx.method_ref)
-                {
-                    error(pos, "the unbound method group '" + g->text + "' needs a class with a slot table");
-                    continue;
-                }
-                a = raw(cx.method_ref(*g->m), pos);
-                continue;
-            }
-            a = bound_group(*g, pos);
+            error(pos, "ambiguous method group '" + name + "': the method has overloads. Write a lambda");
+            return;
         }
+        if (g->bad_object)
+        {
+            error(pos,
+                "the method group '" + g->text + "' needs 'this' or a local as its object. Copy the object into a local");
+            return;
+        }
+        if (g->unbound)
+        {
+            if (!cx.cls || g->owner != cx.cls || g->object != cx.cls->name)
+            {
+                error(pos, "the unbound method group '" + g->text + "' needs a method of the class '"
+                               + (cx.cls ? cx.cls->name : std::string()) + "'");
+                return;
+            }
+            if (!cx.method_ref)
+            {
+                error(pos, "the unbound method group '" + g->text + "' needs a class with a slot table");
+                return;
+            }
+            a = raw(cx.method_ref(*g->m), pos);
+            return;
+        }
+        a = bound_group(*g, pos);
     }
 
     // The lambda of a bound group. The parameters have the C++ types of the method. The body
@@ -4501,6 +4509,8 @@ struct Lowerer
                 return;
             }
             // "w = e" writes the weak handle "w": the target is not locked. "w = null" resets it.
+            if (b->op == "=")
+                method_group(b->rhs, false);
             if (b->op == "=" && b->lhs)
                 member_chain(b->lhs);
             if (b->lhs && b->rhs && b->op != "<<" && b->op != ">>" && b->op != "<<=" && b->op != ">>=" && b->op != "=")
@@ -5670,6 +5680,7 @@ struct Lowerer
         }
         else if (auto* d = std::get_if<VarDeclStmt>(&x.v))
         {
+            method_group(d->init, false);
             if (path_ref(*d) || view_path(*d))
                 return;
             if (!d->names.empty())
@@ -5865,6 +5876,7 @@ struct Lowerer
         {
             if (fin.inside)
                 error(r->pos, "'return' is not allowed in a 'finally' block");
+            method_group(r->expr, false);
             r->co = cx.async_body && !in_lambda;
             if (r->co)
                 ++cx.co_keywords;

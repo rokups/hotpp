@@ -92,6 +92,122 @@ TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
     EXPECT_EQ(r.cpp.find("as_value<Pt>"), std::string::npos) << r.cpp;
 }
 
+// HOT-136: the frame of an async method holds a handle, so a struct (no handle) cannot have one.
+TEST(AsyncTranslation, AnAsyncMethodOfAStructIsAnError)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(dir, "struct S {\n    int x = 0;\n    async void Run() { await hot.yield(); }\n}\n");
+    o.std_version = "c++20";
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("'async' is only valid on a class method"), std::string::npos) << r.diagnostics;
+}
+
+// HOT-137: a raw pointer local that an await suspended is not valid until it gets a new value.
+namespace
+{
+std::string await_ptr_diag(const std::string& body, bool* ok = nullptr)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(
+        dir, "class Cell {\n    int x = 0;\n}\nclass Runner {\n    int q = 0;\n    async void Run() {\n        int v = 0;\n"
+            + body + "    }\n}\n");
+    o.std_version = "c++20";
+    const hotc::TranslateResult r = hotc::translate(o);
+    if (ok)
+        *ok = r.ok;
+    return r.diagnostics;
+}
+const char* const kAwaitPtrMsg = "is used after 'await'";
+} // namespace
+
+TEST(AwaitPtrTranslation, ReadAfterAwaitIsAnError)
+{
+    bool ok = true;
+    const std::string d = await_ptr_diag("        int* p = &v;\n        await hot.yield();\n        *p = 1;\n", &ok);
+    EXPECT_FALSE(ok);
+    EXPECT_NE(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AssignAfterAwaitMakesItValid)
+{
+    bool ok = false;
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        await hot.yield();\n        p = &v;\n        if (p != null) { *p = 1; }\n", &ok);
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, ReadBeforeAwaitAndHandleStayValid)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        if (p != null) { *p = 1; }\n        $Cell h = new $Cell();\n"
+        "        await hot.yield();\n        h.x = 2;\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AwaitInALoopCountsForTheNextStep)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        for (int i = 0; i < 3; i = i + 1) {\n            if (p != null) { *p = i; }\n"
+        "            await hot.yield();\n        }\n");
+    EXPECT_NE(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AssignAfterTheAwaitInALoopIsValid)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        for (int i = 0; i < 3; i = i + 1) {\n            if (p != null) { *p = i; }\n"
+        "            await hot.yield();\n            p = &v;\n        }\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AwaitInABranchThatReturnsDoesNotCount)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        if (p == null) {\n            await hot.yield();\n            return;\n        }\n"
+        "        if (p != null) { *p = 1; }\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, NameOfADeadLocalIsAnotherVariable)
+{
+    const std::string d = await_ptr_diag(
+        "        if (v == 0) {\n            int* q = &v;\n            await hot.yield();\n        }\n        int y = this.q;\n"
+        "        int z = q;\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+// HOT-136: the optimized AOT code holds the object too: the coroutine takes the handle as a parameter.
+TEST(AsyncTranslation, OptimizedAotTaskHoldsItsObject)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(
+        dir, "class Runner {\n    int n = 0;\n    async void Run() { await hot.yield(); this.n = 1; }\n}\n");
+    o.std_version = "c++20";
+    o.aot = true;
+    o.aot_optimized = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("[[maybe_unused]] std::shared_ptr<Runner> __hold"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::hold_this<std::shared_ptr<Runner>>(__self)"), std::string::npos) << r.cpp;
+}
+
+// HOT-138: a destructor must not throw, so a lambda in it has no frame guard.
+TEST(LambdaTranslation, LambdaInADestructorHasNoFrameGuard)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n    ~Foo() { var f = (int x) => x + 1; n = f(1); }\n"
+        "    void run() { var g = (int x) => x + 2; n = g(1); }\n}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    size_t count = 0;
+    for (size_t at = r.cpp.find("FrameGuard __hot_frame;"); at != std::string::npos; at = r.cpp.find("FrameGuard __hot_frame;", at + 1))
+        ++count;
+    // The guards: the member run and its lambda. The destructor and its lambda have none.
+    EXPECT_EQ(count, 2u) << r.cpp;
+}
+
 // The Clone() of a child replaces the Clone() of a plain base, but not a virtual one.
 TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
 {
@@ -225,7 +341,7 @@ TEST(LambdaTranslation, WrittenLocalIsACellCapture)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::caps(hot::owner_cap(__self), __cell_c), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; "
                          "[[maybe_unused]] auto& __cell_c = std::get<1>(__c); { "
-                         "[[maybe_unused]] auto& c = *__cell_c;"),
+                         "HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& c = *__cell_c;"),
         std::string::npos)
         << r.cpp;
 }
@@ -239,7 +355,7 @@ TEST(LambdaTranslation, LambdaWithoutCapturesHasAnEmptyTuple)
         "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n"
         "    static int run(int k) {\n        var f = (int x) => { return x + 1; };\n        return f(k);\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(), []([[maybe_unused]] auto& __c, int32_t x) { return x + 1; })"),
+    EXPECT_NE(r.cpp.find("hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(), []([[maybe_unused]] auto& __c, int32_t x) { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; return x + 1; })"),
         std::string::npos)
         << r.cpp;
     EXPECT_NE(r.cpp.find("names[] = {nullptr};"), std::string::npos) << r.cpp;

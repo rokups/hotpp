@@ -125,7 +125,7 @@ class Beeper : Actor {
 
 ## Method groups
 
-A method name without a call is a method group, as in C#. A method group is valid only as a call argument. It gives a handler to a native API.
+A method name without a call is a method group, as in C#. A method group is valid where a lambda is valid: a call argument, an initializer, the right side of `=` and a return value. It gives a handler to a native API.
 
 ```hot
 using "Actor.h";
@@ -174,11 +174,11 @@ The key of a bound group has the part `m:<object>.<Method>`: `m:this.HandleHit` 
 
 | Code | Error |
 |---|---|
-| `var f = HandleHit;`, `f = this.HandleHit;`, `return o.HandleHit;` | `'HandleHit' is a method group. A method group is accepted only as a call argument; call it, or write a lambda` |
 | `Take(M)` where `M` has overloads | `ambiguous method group 'M': the method has overloads. Write a lambda` |
 | `Take(this.target.M)`, `Take(target.M)` with a field `target` | `the method group 'target.M' needs 'this' or a local as its object. Copy the object into a local` |
 | `Subscribe(this, Other.M)` in a method of another class | `the unbound method group 'Other.M' needs a method of the class '<Class>'` |
 
+- A bound group is valid where a lambda is valid: as a call argument, as an initializer (`var f = HandleHit;`), as the right side of `=` (`f = this.HandleHit;`) and as a return value (`return o.HandleHit;`). The lowering is the same, and the reload key `m:<object>.<Method>` is the same. An unbound group `C.M` stays valid only as a call argument. Any other use of a group is the error `'M' is a method group`.
 - An overloaded method is always ambiguous in this version. The target parameter type does not select the overload. Write a lambda.
 - The object of a bound group is `this`, a local or a parameter. A field would give the value at the call time, not at the creation time.
 - An unbound group needs a method of the class of the function, not of a script parent.

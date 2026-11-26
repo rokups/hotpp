@@ -87,7 +87,7 @@ TEST(NameResolutionLowering, LambdaParameterEndsWithTheLambda)
     Fixture f;
     EXPECT_EQ(f.body("var g = (int* q) => { }; q.x;"),
         "auto g = hot::make_closure(GEN, &hot_live, \"Player::run lambda\", [=](int32_t* q) "
-        "{ HOT_NODEBUG_LOCAL auto* __st = state_of(__self); }); q::x;");
+        "{ HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); }); q::x;");
 }
 
 TEST(NameResolutionLowering, ForOfVariableIsLocal)
@@ -99,9 +99,9 @@ TEST(NameResolutionLowering, ForOfVariableIsLocal)
 TEST(NameResolutionLowering, ErrorScriptFnMustBeCalled)
 {
     Fixture f;
-    EXPECT_EQ(f.body("var a = 1;\nvar b = this.heal;"), "auto a = 1; auto b = this.heal;");
+    EXPECT_EQ(f.body("var a = 1;\nvar b = this.heal + 1;"), "auto a = 1; auto b = this.heal + 1;");
     ASSERT_EQ(f.errors().size(), 1u);
-    EXPECT_EQ(f.errors()[0], "2:9: 'heal' is a method group. A method group is accepted only as a call argument; call it, or write a lambda");
+    EXPECT_EQ(f.errors()[0], "2:9: 'heal' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value; call it, or write a lambda");
 }
 
 // A bare field before "." is the field (as "this.f"), not a scope.

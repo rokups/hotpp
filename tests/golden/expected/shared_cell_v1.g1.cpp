@@ -461,7 +461,7 @@ void hot_state_Counter::count()
 #line 14 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 14 "shared_cell_v1.hot"
-    auto inc = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { [[maybe_unused]] auto& n = *__cell_n; n++; } });
+    auto inc = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& n = *__cell_n; n++; } });
 #line 15 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 15 "shared_cell_v1.hot"
@@ -518,11 +518,11 @@ void hot_state_Counter::share()
 #line 24 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 24 "shared_cell_v1.hot"
-    auto add = hot::make_lambda_deduced<__LamTag_1>(GEN, hot::caps(hot::owner_cap(__self), __cell_total), []([[maybe_unused]] auto& __c, int32_t k) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { [[maybe_unused]] auto& total = *__cell_total; total += k; } });
+    auto add = hot::make_lambda_deduced<__LamTag_1>(GEN, hot::caps(hot::owner_cap(__self), __cell_total), []([[maybe_unused]] auto& __c, int32_t k) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& total = *__cell_total; total += k; } });
 #line 25 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 25 "shared_cell_v1.hot"
-    auto read = hot::make_lambda_deduced<__LamTag_2>(GEN, hot::caps(hot::owner_cap(__self), __cell_total), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { [[maybe_unused]] auto& total = *__cell_total; return total; } });
+    auto read = hot::make_lambda_deduced<__LamTag_2>(GEN, hot::caps(hot::owner_cap(__self), __cell_total), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& total = *__cell_total; return total; } });
 #line 26 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 26 "shared_cell_v1.hot"
@@ -573,7 +573,7 @@ void hot_state_Counter::bump(int32_t p)
 #line 33 "shared_cell_v1.hot"
         HOT_TRACE_LINE();
 #line 33 "shared_cell_v1.hot"
-        auto f = hot::make_lambda_deduced<__LamTag_3>(GEN, hot::caps(hot::owner_cap(__self), __cell_p), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_p = std::get<1>(__c); { [[maybe_unused]] auto& p = *__cell_p; p = p * 2; } });
+        auto f = hot::make_lambda_deduced<__LamTag_3>(GEN, hot::caps(hot::owner_cap(__self), __cell_p), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_p = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& p = *__cell_p; p = p * 2; } });
 #line 34 "shared_cell_v1.hot"
         HOT_TRACE_LINE();
 #line 34 "shared_cell_v1.hot"
@@ -628,7 +628,7 @@ void hot_state_Counter::arm(World& w)
 #line 42 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 42 "shared_cell_v1.hot"
-    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_4>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
+    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_4>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
 #line 43 "shared_cell_v1.hot"
             n += 1;
 #line 44 "shared_cell_v1.hot"
@@ -638,7 +638,7 @@ void hot_state_Counter::arm(World& w)
 #line 46 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 46 "shared_cell_v1.hot"
-    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_5>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
+    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_5>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
 #line 47 "shared_cell_v1.hot"
             n += 10;
 #line 48 "shared_cell_v1.hot"

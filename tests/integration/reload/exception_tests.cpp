@@ -225,6 +225,41 @@ TEST_P(BackendTests, InfiniteRecursionIsCaughtInScript)
     EXPECT_EQ(hot::detail::call_depth(), 0u);
 }
 
+// HOT-138: a recursion only through a lambda throws "stack overflow", and the script catches it.
+TEST_P(BackendTests, InfiniteRecursionThroughALambdaIsCaught)
+{
+    const hot::ScriptSource src = {"rec_lambda.hot", R"(
+using "Actor.h";
+
+class Player : Actor {
+    int result = 0;
+    float caught = 0.0;
+    std.function<int(int)> fn;
+
+    override void Tick(float dt) {
+        this.fn = (int n) => this.fn(n + 1) + 1;
+        try {
+            this.result = this.fn(0);
+        } catch (ScriptError e) {
+            this.caught = 1.0;
+        }
+    }
+
+    override void TakeDamage(float amount) {}
+    override void TakeDamage(ref Actor source, float amount) {}
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    s.world.Tick(kDt); // the host continues
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(hot::detail::call_depth(), 0u);
+}
+
 // An infinite recursion of a virtual function that nobody catches goes to the error handler. The
 // host stays alive, and the next tick works.
 TEST_P(BackendTests, InfiniteVirtualRecursionIsReported)

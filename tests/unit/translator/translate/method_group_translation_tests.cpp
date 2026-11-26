@@ -94,12 +94,29 @@ TEST(MethodGroupTranslation, LocalAndFieldHideTheMethod)
 
 TEST(MethodGroupTranslation, GroupOutsideACallArgumentIsAnError)
 {
-    const std::string msg = "'Hit' is a method group. A method group is accepted only as a call argument";
-    expect_error(kFoo + "    void run() { var f = Hit; }\n}\n", msg);
-    expect_error(kFoo + "    void run() { var f = this.Hit; }\n}\n", msg);
-    expect_error(kFoo + "    std.function<void(int)> f;\n    void run() { f = Hit; }\n}\n", msg);
-    expect_error(kFoo + "    void run($Foo o) { if (o != null) { var f = o.Hit; } }\n}\n", msg);
+    const std::string msg = "'Hit' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value";
+    expect_error(kFoo + "    void run() { var f = Hit + 1; }\n}\n", msg);
+    expect_error(kFoo + "    void run() { var f = this.Hit + 1; }\n}\n", msg);
+    expect_error(kFoo + "    void run($Foo o) { if (o != null) { var f = o.Hit + 1; } }\n}\n", msg);
     expect_error(kFoo + "    void run() { var f = Foo.Hit; }\n}\n", msg);
+}
+
+// HOT-139: a bound group is valid as an initializer, the right side of "=" and a return value.
+TEST(MethodGroupTranslation, BoundGroupIsValidAsInitializerAssignmentAndReturn)
+{
+    const auto r = run(kFoo
+        + "    std.function<void(int)> f;\n"
+        + "    std.function<void(int)> make() { return Hit; }\n"
+        + "    void run($Foo o) {\n        var g = Hit;\n        f = this.Hit;\n        if (o != null) { f = o.Hit; }\n    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r, "m:this.Hit")) << r.cpp;
+    EXPECT_TRUE(has(r, "m:o.Hit")) << r.cpp;
+}
+
+TEST(MethodGroupTranslation, OverloadsAndAFieldObjectStayErrorsInTheNewPlaces)
+{
+    expect_error(kFoo + "    void Hit(float x) { }\n    void run() { var f = Hit; }\n}\n",
+        "ambiguous method group 'Hit': the method has overloads. Write a lambda");
 }
 
 TEST(MethodGroupTranslation, OverloadedMethodIsAmbiguous)

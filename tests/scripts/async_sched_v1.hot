@@ -2,6 +2,17 @@
 // The scripts spawn tasks, step them and wait for them with the scheduler.
 using "Actor.h";
 
+class Mote {
+    int n = 0;
+
+    async void Wait(int k) {
+        for (int i = 0; i < k; i = i + 1) {
+            await hot.yield();
+        }
+        this.n = this.n + 1;
+    }
+}
+
 class SchedRunner : Actor {
     int ticks = 0;
 
@@ -24,6 +35,11 @@ class SchedRunner : Actor {
 
     hot.TaskHandle Start() {
         return hot.spawn(this.Ticker(3));
+    }
+
+    hot.TaskHandle SpawnMote(int k) {
+        $Mote m = new $Mote();
+        return hot.spawn(m.Wait(k));
     }
 
     hot.TaskHandle StartLong() {
