@@ -80,7 +80,7 @@ std::string format_stats(const LoaderStats& stats);
 
 // The backup handler of a defunct slot (a removed class or function, design 6.1). A defunct slot
 // has the key kRemovedSlotKey or kDefunctSlotKey, so a normal call does not reach the handler: a
-// call of a removed class detaches, and a call of a removed function throws ScriptError. The
+// call of a removed class or function detaches. The
 // handler logs the first call, counts the calls and returns zero. A caller that reads a class
 // result or a floating point result from it is not defined.
 void* removed_class_handler();

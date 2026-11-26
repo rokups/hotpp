@@ -6,9 +6,11 @@
 #include "lower.h"
 
 
+#include "ast_walk.h"
 #include "builtin_types.h"
 #include "emit.h"
 #include "lambda_key.h"
+#include "mutating_methods.h"
 #include "operator_names.h"
 
 #include <algorithm>
@@ -2181,10 +2183,97 @@ struct Lowerer
     }
 
     // Where a handle type is expected, a bare "this" becomes a handle (design 7.10.1).
+    // HOT-125: "i += f" with an integer local "i" and a floating value "f" is "i = (int)(i + f)". Another
+    // target (a field, an element) only gets the warning, because the target would be read twice.
+    void narrow_compound(BinaryExpr& b)
+    {
+        const std::string lt = type_of(*b.lhs), to = number_target(lt), from = number_target(type_of(*b.rhs));
+        if (to.empty() || from.empty() || to == "float" || to == "double" || (from != "float" && from != "double"))
+            return;
+        if (cx.map)
+            diag.warn(b.pos != 0 ? b.pos : pos_of(*b.lhs), *cx.map,
+                "implicit conversion from '" + type_of(*b.rhs) + "' to '" + lt + "' in '" + b.op + "': write '" + b.op.substr(0, 1) + "' with the cast '(" + lt + ")'");
+        const auto* n = std::get_if<NameExpr>(&b.lhs->v);
+        if (!n || n->parts.size() != 1 || !n->template_args.empty() || !cx.locals.count(n->parts[0]))
+            return;
+        NameExpr again;
+        again.parts = n->parts;
+        again.pos = n->pos;
+        BinaryExpr sum;
+        sum.op = b.op.substr(0, 1);
+        sum.pos = b.pos;
+        sum.lhs = make_expr(std::move(again));
+        sum.rhs = std::move(b.rhs);
+        CallExpr c;
+        c.pos = b.pos;
+        c.callee = raw("hot::float_to_int<" + to + ">", b.pos);
+        c.args.push_back(make_expr(std::move(sum)));
+        b.op = "=";
+        b.rhs = make_expr(std::move(c));
+    }
+
+    // The floating type of "a + b", "a * 2.0f" and the like: "double" when a side is a double, "float" when
+    // a side is a float. A literal has no type here. Empty: not known or not floating.
+    std::string float_arith_type(const Expr& e) const
+    {
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? float_arith_type(*p->inner) : std::string();
+        const auto* b = std::get_if<BinaryExpr>(&e.v);
+        if (!b || !b->lhs || !b->rhs || b->op.size() != 1 || !std::strchr("+-*/", b->op[0]))
+            return std::string();
+        const auto side = [&](const Expr& x)
+        {
+            std::string t = number_target(type_of(x));
+            return t.empty() ? number_target(float_arith_type(x)) : t;
+        };
+        const std::string l = side(*b->lhs), r = side(*b->rhs);
+        if (l == "double" || r == "double")
+            return "double";
+        return l == "float" || r == "float" ? "float" : std::string();
+    }
+
+    // HOT-125: an implicit narrowing conversion. A floating value for an integer target gets the
+    // result of the cast ("hot::float_to_int"); each narrowing gives a warning that names the cast.
+    // A literal is not here: the check of the literals (lit_target) owns it.
+    // "wrap" false: only the warning (the caller rewrites the value).
+    bool narrow_implicit(ExprP& e, const std::string& type, bool wrap = true)
+    {
+        if (!e || type.empty() || constant_tree(*e))
+            return false;
+        std::string from_text = type_of(*e);
+        if (from_text.empty())
+            from_text = float_arith_type(*e);
+        const std::string to = number_target(type), from = number_target(from_text);
+        if (to.empty() || from.empty() || to == from)
+            return false;
+        const auto is_float = [](const std::string& t) { return t == "float" || t == "double"; };
+        const auto bits = [](const std::string& t)
+        { return t == "int8_t" || t == "uint8_t" ? 8 : t == "int16_t" || t == "uint16_t" ? 16 : t == "int32_t" || t == "uint32_t" ? 32 : 64; };
+        const bool float_to_integer = is_float(from) && !is_float(to);
+        const bool narrower = is_float(from) ? from == "double" && to == "float"
+                                             : !is_float(to) && bits(from) > bits(to);
+        if (!float_to_integer && !narrower)
+            return false;
+        const uint32_t pos = pos_of(*e);
+        if (cx.map)
+            diag.warn(pos, *cx.map,
+                "implicit conversion from '" + from_text + "' to '" + type + "': write the cast '(" + type + ")'");
+        if (float_to_integer && wrap)
+        {
+            CallExpr c;
+            c.pos = pos;
+            c.callee = raw("hot::float_to_int<" + to + ">", pos);
+            c.args.push_back(std::move(e));
+            e = make_expr(std::move(c));
+        }
+        return float_to_integer;
+    }
+
     void coerce(ExprP& e, const std::string& type)
     {
         if (e)
             lit_target(*e, type);
+        narrow_implicit(e, type);
         if (e && is_optional(type) && std::holds_alternative<NullExpr>(e->v))
         { // "null" for a "T?" is the empty optional
             e = raw(cx.types ? cx.types->nullopt_text() : "std::nullopt", pos_of(*e));
@@ -2229,6 +2318,7 @@ struct Lowerer
 
     void coerce_args(CallExpr& c, const std::vector<Param>& params, size_t first)
     {
+        check_ref_args_of_loop_vars(c, params, first);
         for (size_t i = first; i < c.args.size() && i - first < params.size(); ++i)
         {
             const Param& p = params[i - first];
@@ -4162,6 +4252,9 @@ struct Lowerer
         {
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
+            // HOT-125: a floating index of a sequence (vector, array, deque) is the cast to an integer.
+            if (ix->obj && ix->index && !container_element_type(type_of(*ix->obj), true).empty())
+                narrow_implicit(ix->index, "int64_t");
             expr(ix->obj);
             expr(ix->index);
         }
@@ -4342,6 +4435,8 @@ struct Lowerer
                     value_not_to_handle(b->rhs, type_of(*b->lhs));
                 }
             }
+            else if (b->lhs && b->rhs && b->op.size() == 2 && b->op[1] == '=' && std::strchr("+-*/", b->op[0]))
+                narrow_compound(*b);
             if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
             { // "x == null" and "x != null" on a "T?" compare with the empty optional
                 if (std::holds_alternative<NullExpr>(b->rhs->v) && is_optional(type_of(*b->lhs)))
@@ -5039,6 +5134,165 @@ struct Lowerer
 
     // The run-time guard of a "foreach" (foreach.h). "range(a, b)" gives values: it keeps the
     // plain loop. "enumerate(c)" walks "c" with an index.
+    // ---- HOT-135: a write to the copy that "var x" or "T x" of a foreach holds.
+    // The names of the value loop variables in scope. A body that declares the name again is not here.
+    std::vector<std::string> value_loops;
+
+    // True when the type text is a handle: "$C", a pointer, a smart pointer or a native handle class.
+    bool handle_text(const std::string& t) const
+    {
+        std::string low = t;
+        std::transform(low.begin(), low.end(), low.begin(), [](unsigned char ch) { return std::tolower(ch); });
+        return (!t.empty() && t[0] == '$') || t.find('*') != std::string::npos || low.find("ptr<") != std::string::npos
+            || (cx.types && cx.types->is_handle(t));
+    }
+    // True when the type is known and is a value (not a handle).
+    bool value_text(const std::string& t) const { return !t.empty() && !handle_text(t); }
+
+    // True when the body declares "name" again: a local, an inner foreach, a catch variable, a binding or a
+    // lambda parameter. Then the name is not the loop variable everywhere, and the check skips the loop.
+    static bool redeclares(const StmtP& body, const std::string& name)
+    {
+        bool found = false;
+        auto fe = [&](const Expr& e)
+        {
+            if (const auto* l = std::get_if<LambdaExpr>(&e.v))
+                for (const Param& p : l->params)
+                    found = found || p.name == name;
+        };
+        auto fs = [&](const Stmt& st)
+        {
+            const auto in = [&](const std::vector<std::string>& v) { return std::find(v.begin(), v.end(), name) != v.end(); };
+            if (const auto* d = std::get_if<VarDeclStmt>(&st.v))
+                found = found || d->name == name || in(d->names);
+            else if (const auto* f = std::get_if<ForOfStmt>(&st.v))
+                found = found || f->name == name || in(f->names);
+            else if (const auto* t = std::get_if<TryStmt>(&st.v))
+                for (const CatchClause& c : t->catches)
+                    found = found || c.name == name;
+        };
+        walk::make_walker(fe, fs).stmt(body);
+        return found;
+    }
+
+    // Follows the path of "e" down to the loop variable "name". Gives 0 when the path does not start at the
+    // name, 1 for the bare name, 2 for a path from it ("x.f", "x[i]"). "values" is cleared when an object
+    // on the path (not the last part) is not a known value: the write then goes through a handle or the
+    // type is not known.
+    int loop_path(const Expr* e, const std::string& name, bool& values) const
+    {
+        if (!e)
+            return 0;
+        if (const auto* n = std::get_if<NameExpr>(&e->v))
+        {
+            if (n->parts.empty() || n->parts[0] != name)
+                return 0;
+            for (size_t k = 1; k < n->parts.size(); ++k)
+            {
+                NameExpr prefix;
+                prefix.parts.assign(n->parts.begin(), n->parts.begin() + k);
+                const Expr as_expr{prefix};
+                values = values && value_text(type_of(as_expr));
+            }
+            return n->parts.size() == 1 ? 1 : 2;
+        }
+        const Expr* obj = nullptr;
+        if (const auto* m = std::get_if<MemberExpr>(&e->v))
+            obj = m->obj.get();
+        else if (const auto* ix = std::get_if<IndexExpr>(&e->v))
+            obj = ix->obj.get();
+        else if (const auto* pe = std::get_if<ParenExpr>(&e->v))
+            return loop_path(pe->inner.get(), name, values);
+        else
+            return 0;
+        if (!loop_path(obj, name, values))
+            return 0;
+        values = values && value_text(type_of(*obj));
+        return 2;
+    }
+
+    // True when a write to "target" changes the copy of the loop variable "name". "self_value": the
+    // target must be a known value too (a call of a method that changes it).
+    bool writes_copy(const Expr* target, const std::string& name, bool self_value) const
+    {
+        bool values = true;
+        const int kind = loop_path(target, name, values);
+        if (kind == 0)
+            return false;
+        if (self_value && !value_text(type_of(*target)))
+            return false;
+        return kind == 1 ? true : values;
+    }
+
+    void check_value_loop_writes(const ForOfStmt& fo, const std::string&)
+    {
+        if (fo.is_ref || !fo.names.empty() || fo.name.empty() || !fo.body || redeclares(fo.body, fo.name))
+            return;
+        const std::string& name = fo.name;
+        const auto fail = [&](uint32_t pos, const char* what)
+        {
+            error(pos,
+                std::string(what) + " the loop variable '" + name + "' changes a copy of the element: write 'ref "
+                    + name + "' to change the element, or 'var y = " + name + ";' for a copy");
+        };
+        auto fe = [&](const Expr& e)
+        {
+            if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+            {
+                if (is_assign_op(b->op) && writes_copy(b->lhs.get(), name, false))
+                    fail(b->pos != 0 ? b->pos : pos_of(*b->lhs), "a write to");
+            }
+            else if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            {
+                if ((u->op == "++" || u->op == "--") && writes_copy(u->operand.get(), name, false))
+                    fail(u->pos, "a change of");
+            }
+            else if (const auto* c = std::get_if<CallExpr>(&e.v))
+            {
+                // A call of a method that changes the container or the string.
+                if (c->callee)
+                {
+                    if (const auto* m = std::get_if<MemberExpr>(&c->callee->v))
+                    {
+                        if (is_mutating_method(m->name) && writes_copy(m->obj.get(), name, true))
+                            fail(c->pos, "a call of a method that changes");
+                    }
+                    else if (const auto* n = std::get_if<NameExpr>(&c->callee->v))
+                    {
+                        if (n->parts.size() >= 2 && is_mutating_method(n->parts.back()))
+                        {
+                            NameExpr recv;
+                            recv.parts.assign(n->parts.begin(), n->parts.end() - 1);
+                            const Expr recv_expr{recv};
+                            if (writes_copy(&recv_expr, name, true))
+                                fail(c->pos, "a call of a method that changes");
+                        }
+                    }
+                }
+            }
+        };
+        auto fs = [](const Stmt&) {};
+        walk::make_walker(fe, fs).stmt(fo.body);
+    }
+
+    // A script call "f(x)" where the parameter is "ref" or "out" and "x" is a value loop variable.
+    void check_ref_args_of_loop_vars(const CallExpr& c, const std::vector<Param>& params, size_t first)
+    {
+        if (value_loops.empty())
+            return;
+        for (size_t i = first; i < c.args.size() && i - first < params.size(); ++i)
+        {
+            const Param& p = params[i - first];
+            if (p.mode != ParamMode::Ref && p.mode != ParamMode::Out)
+                continue;
+            for (const std::string& name : value_loops)
+                if (writes_copy(c.args[i].get(), name, false))
+                    error(pos_of(*c.args[i]),
+                        "the loop variable '" + name + "' is a copy of the element and the parameter '" + p.name
+                            + "' is a reference: write 'ref " + name + "' to change the element");
+        }
+    }
+
     void guard_foreach(ForOfStmt& fo)
     {
         if (!fo.range)
@@ -5587,6 +5841,7 @@ struct Lowerer
                 declare(n, std::string());
             if (cx.types && !fo->type.empty())
                 fo->type = cpp_type(fo->type, TypeModel::StorageUse::Local, fo->pos);
+            check_value_loop_writes(*fo, fo->type.empty() ? elem : fo->type);
             check_ref_range(*fo);
             guard_foreach(*fo);
             if (fo->guard_root)
@@ -5597,7 +5852,13 @@ struct Lowerer
             guard_names(*fo);
             const size_t mark = bindings.size();
             bindings.insert(bindings.end(), fo->names.begin(), fo->names.end());
+            const bool value_loop = !fo->is_ref && fo->names.empty() && !fo->name.empty() && fo->body
+                && !redeclares(fo->body, fo->name);
+            if (value_loop)
+                value_loops.push_back(fo->name);
             loop_body(fo->body);
+            if (value_loop)
+                value_loops.pop_back();
             bindings.resize(mark);
         }
         else if (auto* r = std::get_if<ReturnStmt>(&x.v))

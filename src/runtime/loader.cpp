@@ -77,7 +77,6 @@ void adopt(ClassRecord* canon, ClassRecord* in)
     canon->is_abstract = in->is_abstract;
     canon->dtor = in->dtor;
     canon->attributes = in->attributes;
-    canon->slot_names = in->slot_names;
     canon->ctors = in->ctors;
     canon->clone = in->clone;
     if (in != canon)
@@ -1070,8 +1069,10 @@ void Loader::set_slot_key(const ThunkEntry& t)
 // is defunct, and a call through it is wrong for a result that the caller builds in a buffer
 // (std::string, a handle, a struct), so such a slot gets a key that no signature matches. A slot of
 // a removed class gets kRemovedSlotKey: hot::call detaches and makes a default result. A defunct
-// slot of a live class (a removed function) gets kDefunctSlotKey: the call throws ScriptError. A
-// defunct slot that a function reuses gets its own key back at the next refresh. The tables stay allocated, so a record keeps a valid pointer.
+// slot of a live class (a removed function) gets kDefunctSlotKey: the call detaches too. A
+// defunct slot that a function reuses gets its own key back at the next refresh. The tables stay
+// allocated, so a record keeps a valid pointer. A slot that becomes defunct rearms the log of the
+// ignored calls: one removal logs one line.
 void Loader::refresh_slot_keys()
 {
     const SlotFn removed = reinterpret_cast<SlotFn>(&StateBase::__removed);
@@ -1086,6 +1087,7 @@ void Loader::refresh_slot_keys()
         if (!defunct && real == slot_keys_.end() && eff == eff_keys_.end())
             continue;
         std::vector<const char*>& keys = eff_keys_[name];
+        const std::vector<const char*> before = keys;
         keys.assign(r->slot_count, nullptr);
         if (real != slot_keys_.end())
             for (size_t i = 0; i < keys.size() && i < real->second.size(); ++i)
@@ -1093,7 +1095,11 @@ void Loader::refresh_slot_keys()
         const char* const defunct_key = removed_.count(name) ? kRemovedSlotKey : kDefunctSlotKey;
         for (uint32_t i = 0; r->slots && i < r->slot_count; ++i)
             if (r->slots[i] == removed)
+            {
+                if (i >= before.size() || before[i] != defunct_key)
+                    rearm_removed_call_log(); // a new removal: its first ignored call logs
                 keys[i] = defunct_key;
+            }
         r->slot_keys = keys.data();
     }
 }
@@ -1350,8 +1356,6 @@ ReloadResult Loader::revert_unit(const std::string& unit, Backend& backend)
                 revert_slots_.push_back(std::move(table));
                 copy.slots = revert_slots_.back().data();
                 copy.slot_count = static_cast<uint32_t>(revert_slots_.back().size());
-                // The name array has only the entries of the AOT record. The padded slots have no name.
-                copy.slot_names = nullptr;
             }
             revert_records_.push_back(copy);
             st.add(&revert_records_.back(), e.create);
@@ -1843,7 +1847,6 @@ ReloadResult Loader::commit_locked()
             r->dtor = nullptr; // the script destructor belongs to a source that does not exist now
             r->new_default = nullptr; // the same: the factory makes an object without a constructor
             r->attributes = nullptr; // the text is in the module of a source that does not exist now
-            r->slot_names = nullptr; // the same
             r->clone = nullptr;
             r->ctors = nullptr; // the same: only the factory makes an object of a removed class
             r->iface_rows = nullptr; // the rows are in the module; the tables of the loader stay

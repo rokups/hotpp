@@ -9402,14 +9402,10 @@ void translate_impl(
         if (pinfo)
             for (size_t i = native_count; i < pinfo->table.size() && i < table_size; ++i)
                 table[i] = pinfo->table[i];
-        // The name of each defunct slot, for the error of a call of a removed function (empty: not defunct).
-        std::vector<std::string> defunct_names(table_size);
         for (size_t i = native_count; i < slots.size(); ++i)
         {
             const size_t at = slots[i].index >= 0 ? size_t(slots[i].index) : i;
             table[at] = slots[i].defunct() ? std::string("hot::StateBase::__removed") : member_text(slots[i].id);
-            if (slots[i].defunct())
-                defunct_names[at] = cd.key_name() + "::" + slots[i].id;
         }
         // An "override" of a script virtual uses the slot of the parent: its member fills the entry.
         for (const Method& m : cd.methods)
@@ -11352,18 +11348,6 @@ void translate_impl(
             for (const std::string& fn : table)
                 o.w(fn.empty() || inherited(fn) ? std::string("    nullptr,\n") : "    reinterpret_cast<hot::SlotFn>(&" + fn + "),\n");
             o.w("};\n#if defined(__GNUC__) && !defined(__clang__)\n#pragma GCC diagnostic pop\n#endif\n\n");
-            // The names of the defunct slots (removed functions). The loader copies the pointer into
-            // the record, and a call of a removed function names the function in its error.
-            if (std::any_of(defunct_names.begin(), defunct_names.end(), [](const std::string& n) { return !n.empty(); }))
-            {
-                o.w("static const char* const " + P + "slot_names[" + slot_id("COUNT") + "] = {\n");
-                for (size_t i = 0; i < table.size(); ++i)
-                    o.w(i < defunct_names.size() && !defunct_names[i].empty()
-                            ? "    \"" + defunct_names[i] + "\",\n"
-                            : std::string("    nullptr,\n"));
-                o.w("};\n\n");
-                flag_regs.push_back("    " + cn + "_record.slot_names = " + P + "slot_names;\n");
-            }
         }
         // The interface rows of the class (design 41b, B5): all the interface methods of the class
         // and of its script parents, each with the slot of the implementation in this table. The

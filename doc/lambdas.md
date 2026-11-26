@@ -163,7 +163,7 @@ class Ship : Actor {
 - The lambda is a lambda box (`make_lambda_deduced`). The closure has the signature of the method, so a native template parameter takes it directly. A `std::function` parameter and a delegate take it too.
 - A reload gives the box the new method body. A removed method or a changed signature detaches the box. The commit logs one warning for each key.
 - An unbound group `C.M` is a `hot::MethodRef` (`include/hot/runtime/method_ref.h`). Its call operator takes `(C_Shell*, P...)`, so an API with a receiver and a handler can call it. The call goes through the slot of `M` (`hot::call`). The object holds only a pin of its generation.
-- A call of an unbound group after a change of the signature detaches. After the removal of `M`, the call reports the script error of a removed function.
+- A call of an unbound group after a change of the signature detaches. After the removal of `M`, the call gives the default result of a removed function.
 - Optimized AOT code has no reload. There an unbound group is a plain C++ lambda.
 
 ### Keys
