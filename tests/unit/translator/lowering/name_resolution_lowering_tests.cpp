@@ -87,7 +87,7 @@ TEST(NameResolutionLowering, LambdaParameterEndsWithTheLambda)
     Fixture f;
     EXPECT_EQ(f.body("var g = (int* q) => { }; q.x;"),
         "auto g = hot::make_closure(GEN, &hot_live, \"Player::run lambda\", [=](int32_t* q) "
-        "{ HOT_NODEBUG_LOCAL auto* __st = state_of(__self); }); q::x;");
+        "{ HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); }); q::x;");
 }
 
 TEST(NameResolutionLowering, ForOfVariableIsLocal)

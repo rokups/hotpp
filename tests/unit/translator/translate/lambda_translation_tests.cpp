@@ -302,7 +302,7 @@ TEST(LambdaTranslation, WrittenLocalIsACellCapture)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::caps(hot::owner_cap(__self), __cell_c), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; "
                          "[[maybe_unused]] auto& __cell_c = std::get<1>(__c); { "
-                         "[[maybe_unused]] auto& c = *__cell_c;"),
+                         "HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& c = *__cell_c;"),
         std::string::npos)
         << r.cpp;
 }
@@ -316,7 +316,7 @@ TEST(LambdaTranslation, LambdaWithoutCapturesHasAnEmptyTuple)
         "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n"
         "    static int run(int k) {\n        var f = (int x) => { return x + 1; };\n        return f(k);\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(), []([[maybe_unused]] auto& __c, int32_t x) { return x + 1; })"),
+    EXPECT_NE(r.cpp.find("hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(), []([[maybe_unused]] auto& __c, int32_t x) { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; return x + 1; })"),
         std::string::npos)
         << r.cpp;
     EXPECT_NE(r.cpp.find("names[] = {nullptr};"), std::string::npos) << r.cpp;
