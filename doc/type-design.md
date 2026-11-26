@@ -79,6 +79,7 @@ Notes on `hot::Value<T>`:
 - `var x = null;` is an error.
 - `ref r = x;` gives `auto& r = x;`. See "Lifetime of a ref".
 - `foreach (ref x in c)` is the loop form of `ref`.
+- The global rule: `var` is always a value and `ref` is always a reference. This holds for a local, a `foreach` variable and a parameter. No alias exists without the word `ref`.
 - `null` lowers by the target type:
   - `nullptr` for `T*`.
   - The empty handle for `$T`.

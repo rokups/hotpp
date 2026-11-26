@@ -275,6 +275,7 @@ int F() => Spawner.count_;
 - `private` keeps the field in `C`. `protected` keeps it in `C` and its script children.
 - An importer reads and writes a public or protected static field through `hot::mod_var`. The owner module keeps the storage.
 - The interface hash changes when a public or protected static field is added, removed or retyped. A private one is not in the interface.
+- A reload keeps the value of a static field. A value that never changes is a `static const`: a reload then gives the new value from the source.
 - Native code has no access to a static field.
 
 ### Static properties

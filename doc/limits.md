@@ -7,7 +7,8 @@ group: Hot script
 
 This list shows what version 1 does not support.
 
-- The words `thread_local`, `friend`, `mutable` and `volatile` on a member of a `.hot` class. A `static` method works (see [Static methods](classes.html#static-methods)). A `static` field does not. Use a module variable (a variable at file level).
+- `size()` is unsigned: `xs.size() - 1` wraps for an empty list, and a signed value compares as unsigned with it. Write `(int)xs.size() - 1`. See [Types](types.html).
+- The words `thread_local`, `friend`, `mutable` and `volatile` on a member of a `.hot` class. A `static` method works (see [Static methods](classes.html#static-methods)). A `static` field works too, and a reload keeps its value (see [Static fields](classes.html#static-fields)).
 - Coroutines other than `async` methods. See [Async and await](async.html).
 - Generic methods, generic interfaces, generic enums, constraints, type argument inference and the use of a generic of an imported unit. See [Generics](generics.html#not-supported).
 - An exception struct (a struct with the base `ScriptError`) as the type of a field, a module variable or an element of a container. Use it only for `throw` and `catch`. A `.cpp` script has no exception struct. The only base of an exception struct is `ScriptError` (or another exception struct). See [Script exception types](statements-errors.html#script-exception-types).

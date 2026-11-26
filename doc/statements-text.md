@@ -43,7 +43,7 @@ For a checked cast to a script class, use `as` (see "is and as").
 
 ## Null coalescing and safe calls
 
-`a ?? b` gives `a` when `a` is not null (or not false). Otherwise it gives `b`. The right side runs only when it is needed. `??` binds between `||` and `?:`. It is right associative. The left side is read one time.
+`a ?? b` gives `a` when `a` is not null (or not false). Otherwise it gives `b`. The right side runs only when it is needed. `??` binds between `||` and `?:`. It is right associative. The left side is read one time. The test is for "true or false", by design: for a number or a `bool`, `a ?? b` gives `b` when `a` is `0` or `false`. `int n = 0; var m = n ?? 5;` gives `5`. To test for "no value", use `int? n`.
 
 `a ?? b` works for a pointer, a handle and a `T?`. When `b` is known as not null, the result is known as not null too.
 
