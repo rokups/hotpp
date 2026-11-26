@@ -58,9 +58,9 @@ static void Pair_G_int_G_float__init_b(void*, void* f) { using T = float; new (f
 #endif
 static const hot::FieldInfo Pair_G_int_G_float_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pair_G_int_G_float, a), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pair_G_int_G_float__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pair_G_int_G_float__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
     {"b", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(Pair_G_int_G_float, b), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Pair_G_int_G_float__init_b, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Pair_G_int_G_float__init_b, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -132,7 +132,7 @@ static void Counter_G_int__init_total(void*, void* f) { using T = int32_t; new (
 static_assert(offsetof(hot_state_Counter_G_int, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Counter_G_int_fields[] = {
     {"total", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter_G_int, total), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter_G_int__init_total, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter_G_int__init_total, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -478,13 +478,13 @@ static void Keeper__init_twice(void*, void* f) { using T = int32_t; new (f) T(0)
 static_assert(offsetof(hot_state_Keeper, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Keeper_fields[] = {
     {"ints", nullptr, typeid(hot::typekey_t<std::shared_ptr<Counter_G_int>>).name(), offsetof(hot_state_Keeper, ints), sizeof(std::shared_ptr<Counter_G_int>),
-     alignof(std::shared_ptr<Counter_G_int>), hot::field_flags<std::shared_ptr<Counter_G_int>>(), Keeper__init_ints, hot::move_field<std::shared_ptr<Counter_G_int>>, hot::field_destroyer<std::shared_ptr<Counter_G_int>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Counter_G_int>>()},
+     alignof(std::shared_ptr<Counter_G_int>), hot::field_flags<std::shared_ptr<Counter_G_int>>(), Keeper__init_ints, hot::move_field<std::shared_ptr<Counter_G_int>>, hot::field_destroyer<std::shared_ptr<Counter_G_int>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Counter_G_int>>(), nullptr, 1469598103934665603ull},
     {"got", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Keeper, got), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Keeper__init_got, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Keeper__init_got, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"pair", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Keeper, pair), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Keeper__init_pair, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Keeper__init_pair, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"twice", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Keeper, twice), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Keeper__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Keeper__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

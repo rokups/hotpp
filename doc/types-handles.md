@@ -101,6 +101,8 @@ A `[weak]` parameter does not match a native virtual method with a strong handle
 
 ### Custom handles
 
+A lambda in a method holds a weak reference to its owner (HOT-116). For a custom weak handle `W` the runtime makes the weak handle with `W(T*)`. The host contract: `W(T*)` does not change the strong count, and the lock gives a null handle while no handle owns the object (for example the `WeakPtr(U*)` and `TryAddRefStrong` of rbfx). A `W` with no such constructor keeps the raw pointer in the lambda, with no lock. A lambda made while no handle owns the object also keeps the raw pointer. A lambda made in the constructor of an object that a host made without `ClassEntry::construct_owned` has no owner yet, so it stays raw.
+
 A host can use its own smart pointer, for example an intrusive pointer of an engine. The stub gives the handle template and the weak template:
 
 ```
@@ -191,6 +193,7 @@ A copy of a class value needs a mark in the text. An implicit copy is a compile 
 
 - `new Pt()` is not copied. The new object goes into the box.
 - `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Pt b = a.Clone();` and `Pt hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.
+- A class with no native base can define `T Clone()` (no parameter, not static, returns the bare class `T`). It replaces the default field copy for each copy of the class: `a.Clone()`, a box copy and a copy of a box field. A box of a base class that holds a derived object calls the `Clone()` of the real class. A child of a class with `Clone()` must define its own `Clone()`, else it is an error: `class 'Sub' must define Clone(): its base 'Base' defines Clone()`. A `Clone()` that returns another type is an error. The default copy shares a lambda field: the lambda of the clone still calls the source object, and it is a stale call after the source dies. A user `Clone()` makes the clone with `new T()`: the constructor makes new lambdas for the clone. `return this.Clone();` inside `Clone()` recurses without end. Optimized AOT code calls a written `Clone()` as a plain method.
 - `Pt b = a;`, `Pt hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
 - A call result is not copied: `Pt a = Make();` is valid. `return param;` and `return local;` are moves. `return r;` of a `ref` local is a copy, so it is an error.
 - `foreach (Pt p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.

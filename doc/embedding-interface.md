@@ -182,9 +182,11 @@ template <> struct weak_ref_traits<Urho3D::RefCounted>
     : custom_weak_ref<Urho3D::RefCounted, Urho3D::SharedPtr<Urho3D::RefCounted>, Urho3D::WeakPtr<Urho3D::RefCounted>>
 {
     // Optional. Without it, a pointer field takes a handle only, not a raw pointer.
+    // It gives a null handle when no handle owns the object (the count is 0): a handle made from
+    // a count of 0 would delete the object when it goes.
     static Urho3D::SharedPtr<Urho3D::RefCounted> from_raw(Urho3D::RefCounted* p)
     {
-        return Urho3D::SharedPtr<Urho3D::RefCounted>(p);
+        return p && p->Refs() > 0 ? Urho3D::SharedPtr<Urho3D::RefCounted>(p) : Urho3D::SharedPtr<Urho3D::RefCounted>();
     }
 };
 } // namespace hot

@@ -115,11 +115,11 @@ static void Player__init_target(void*, void* f) { using T = std::string; new (f)
 static_assert(offsetof(hot_state_Player, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Player_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Player, hp), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Player__init_hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Player__init_hp, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 9061011747030823546ull},
     {"speed", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Player, speed), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Player__init_speed, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Player__init_speed, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 8986291261634832398ull},
     {"target", nullptr, typeid(hot::typekey_t<std::string>).name(), offsetof(hot_state_Player, target), sizeof(std::string),
-     alignof(std::string), hot::field_flags<std::string>(), Player__init_target, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>()},
+     alignof(std::string), hot::field_flags<std::string>(), Player__init_target, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), nullptr, 11155175487265802947ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

@@ -51,7 +51,7 @@ static void Vec3__init_data(void*, void* f) { using T = std::array<float, 3>; ne
 #endif
 static const hot::FieldInfo Vec3_fields[] = {
     {"data", nullptr, typeid(hot::typekey_t<std::array<float, 3>>).name(), offsetof(Vec3, data), sizeof(std::array<float, 3>),
-     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Vec3__init_data, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>()},
+     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Vec3__init_data, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -129,9 +129,9 @@ static void Unit__init_pos(void*, void* f) { using T = Vec3; new (f) T(); }
 static_assert(offsetof(hot_state_Unit, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Unit_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Unit, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Unit__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Unit__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953219431746326082ull},
     {"pos", nullptr, typeid(hot::typekey_t<Vec3>).name(), offsetof(hot_state_Unit, pos), sizeof(Vec3),
-     alignof(Vec3), hot::value_field_flags<Vec3>(), Unit__init_pos, hot::move_field<Vec3>, hot::field_destroyer<Vec3>(), nullptr, nullptr, &Vec3_layout, hot::field_copy<Vec3>()},
+     alignof(Vec3), hot::value_field_flags<Vec3>(), Unit__init_pos, hot::move_field<Vec3>, hot::field_destroyer<Vec3>(), nullptr, nullptr, &Vec3_layout, hot::field_copy<Vec3>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

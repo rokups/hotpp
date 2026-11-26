@@ -181,21 +181,21 @@ static void Unit__init_extra(void*, void* f) { using T = int; new (f) T(); }
 static_assert(offsetof(hot_state_Unit, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Unit_fields[] = {
     {"hp", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, hp), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_hp, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_hp, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 1469598103934665603ull},
     {"tag", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, tag), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_tag, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_tag, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 1469598103934665603ull},
     {"name", nullptr, hot::type_key<std::string>(), offsetof(hot_state_Unit, name), sizeof(std::string),
-     alignof(std::string), hot::field_flags<std::string>(), Unit__init_name, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>()},
+     alignof(std::string), hot::field_flags<std::string>(), Unit__init_name, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), nullptr, 1469598103934665603ull},
     {"twice", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, twice), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_twice, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_twice, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 1469598103934665603ull},
     {"len", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, len), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_len, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_len, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 1469598103934665603ull},
     {"stamp", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, stamp), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_stamp, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_stamp, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953219431746326082ull},
     {"kept", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, kept), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_kept, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_kept, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953217232723069660ull},
     {"extra", nullptr, hot::type_key<int>(), offsetof(hot_state_Unit, extra), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Unit__init_extra, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Unit__init_extra, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -457,9 +457,9 @@ static void HotModule__init_second(void*, void* f) { using T = Unit *; new (f) T
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"first", nullptr, hot::type_key<Unit *>(), offsetof(HotModule, first), sizeof(Unit *),
-     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_first, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>()},
+     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_first, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>(), nullptr, 12016174467795742688ull},
     {"second", nullptr, hot::type_key<Unit *>(), offsetof(HotModule, second), sizeof(Unit *),
-     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_second, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>()},
+     alignof(Unit *), hot::field_flags<Unit *>(), HotModule__init_second, hot::move_field<Unit *>, hot::field_destroyer<Unit *>(), nullptr, nullptr, nullptr, hot::field_copy<Unit *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1023,7 +1023,9 @@ void hot_state_Spawner::Tick(float )
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Unit_record.ctor_hash = 8561458340427677983ull;
     Unit_record.generation = GEN;
+    Spawner_record.ctor_hash = 4953221630769582504ull;
     Spawner_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

@@ -169,17 +169,17 @@ static void Tracker__init_described(void*, void* f) { using T = std::string; new
 static_assert(offsetof(hot_state_Tracker, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Tracker_fields[] = {
     {"label", nullptr, typeid(hot::typekey_t<std::string>).name(), offsetof(hot_state_Tracker, label), sizeof(std::string),
-     alignof(std::string), hot::field_flags<std::string>(), Tracker__init_label, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>()},
+     alignof(std::string), hot::field_flags<std::string>(), Tracker__init_label, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), nullptr, 13722792111362093679ull},
     {"history", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Tracker, history), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Tracker__init_history, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>()},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Tracker__init_history, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 545955526035291376ull},
     {"dist", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Tracker, dist), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Tracker__init_dist, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Tracker__init_dist, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"lowest", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Tracker, lowest), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Tracker__init_lowest, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Tracker__init_lowest, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"sum", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Tracker, sum), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Tracker__init_sum, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Tracker__init_sum, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"described", nullptr, typeid(hot::typekey_t<std::string>).name(), offsetof(hot_state_Tracker, described), sizeof(std::string),
-     alignof(std::string), hot::field_flags<std::string>(), Tracker__init_described, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>()},
+     alignof(std::string), hot::field_flags<std::string>(), Tracker__init_described, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), nullptr, 11155175487265802947ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

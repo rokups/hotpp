@@ -173,7 +173,7 @@ static void Counter__init_n(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Counter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Counter_fields[] = {
     {"n", nullptr, hot::type_key<int>(), offsetof(hot_state_Counter, n), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Counter__init_n, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Counter__init_n, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -437,7 +437,7 @@ static void HotModule__init_counter(void*, void* f) { using T = Counter *; new (
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"counter", nullptr, hot::type_key<Counter *>(), offsetof(HotModule, counter), sizeof(Counter *),
-     alignof(Counter *), hot::field_flags<Counter *>(), HotModule__init_counter, hot::move_field<Counter *>, hot::field_destroyer<Counter *>(), nullptr, nullptr, nullptr, hot::field_copy<Counter *>()},
+     alignof(Counter *), hot::field_flags<Counter *>(), HotModule__init_counter, hot::move_field<Counter *>, hot::field_destroyer<Counter *>(), nullptr, nullptr, nullptr, hot::field_copy<Counter *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -578,11 +578,11 @@ static void Builder__init_total(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Builder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Builder_fields[] = {
     {"same_ref", nullptr, hot::type_key<int>(), offsetof(hot_state_Builder, same_ref), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Builder__init_same_ref, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Builder__init_same_ref, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"same_ptr", nullptr, hot::type_key<int>(), offsetof(hot_state_Builder, same_ptr), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Builder__init_same_ptr, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Builder__init_same_ptr, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"total", nullptr, hot::type_key<int>(), offsetof(hot_state_Builder, total), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Builder__init_total, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Builder__init_total, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1092,7 +1092,9 @@ void hot_state_Builder::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Counter_record.ctor_hash = 4953221630769582504ull;
     Counter_record.generation = GEN;
+    Builder_record.ctor_hash = 4953221630769582504ull;
     Builder_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

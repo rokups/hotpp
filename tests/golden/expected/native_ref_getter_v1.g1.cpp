@@ -86,9 +86,9 @@ static void Rig__init_frames(void*, void* f) { using T = int32_t; new (f) T(0); 
 static_assert(offsetof(hot_state_Rig, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Rig_fields[] = {
     {"anim", nullptr, typeid(hot::typekey_t<std::shared_ptr<Animator>>).name(), offsetof(hot_state_Rig, anim), sizeof(std::shared_ptr<Animator>),
-     alignof(std::shared_ptr<Animator>), hot::field_flags<std::shared_ptr<Animator>>(), Rig__init_anim, hot::move_field<std::shared_ptr<Animator>>, hot::field_destroyer<std::shared_ptr<Animator>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Animator>>()},
+     alignof(std::shared_ptr<Animator>), hot::field_flags<std::shared_ptr<Animator>>(), Rig__init_anim, hot::move_field<std::shared_ptr<Animator>>, hot::field_destroyer<std::shared_ptr<Animator>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Animator>>(), nullptr, 12016174467795742688ull},
     {"frames", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Rig, frames), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Rig__init_frames, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Rig__init_frames, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

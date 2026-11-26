@@ -56,7 +56,7 @@ static void AppError__init_code(void*, void* f) { using T = int32_t; new (f) T(0
 #endif
 static const hot::FieldInfo AppError_fields[] = {
     {"code", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(AppError, code), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), AppError__init_code, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), AppError__init_code, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -104,7 +104,7 @@ static void NetError__init_port(void*, void* f) { using T = int32_t; new (f) T(0
 #endif
 static const hot::FieldInfo NetError_fields[] = {
     {"port", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(NetError, port), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), NetError__init_port, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), NetError__init_port, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

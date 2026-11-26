@@ -236,6 +236,7 @@ TEST(NullCheck, SafeMemberResultCanBeNull)
 {
     // A handle member stays a handle that can be null. A value member gives "T?".
     EXPECT_EQ(warns("var n = p?.next; n.hp = 1;"), 1);
+    EXPECT_EQ(warns("var n = p?.next; var m = n.next;"), 1); // a stored chain result is no part of a chain
     EXPECT_EQ(warns("var n = p?.next; if (n != null) n.hp = 1;"), 0);
     EXPECT_EQ(warns("var n = p?.find(); n.hp = 1;"), 1);
     EXPECT_EQ(warns("var n = p?.next?.next; n.hp = 1;"), 1);

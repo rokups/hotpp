@@ -24,7 +24,6 @@ std::atomic<uint64_t> g_detached_calls{0};
 std::atomic<uint64_t> g_removed_calls{0};
 std::mutex g_detached_mutex;
 std::set<std::pair<std::string, unsigned>> g_detached_logged;
-std::set<std::pair<std::string, unsigned>> g_removed_fn_logged; // under g_detached_mutex
 std::atomic<bool> g_removed_logged{false}; // a commit that removes a class clears it
 
 // This reference keeps errors.cpp in the link. The host must export the symbols of errors.cpp
@@ -57,23 +56,6 @@ void rearm_removed_call_log()
     g_removed_logged.store(false, std::memory_order_relaxed);
 }
 
-void removed_function_called(const ClassRecord* cls, unsigned slot)
-{
-    const char* const* names = cls->slot_names;
-    const std::string what = names && names[slot] ? std::string(names[slot])
-                                                  : "slot " + std::to_string(slot) + " of " + cls->name;
-    g_removed_calls.fetch_add(1, std::memory_order_relaxed);
-    {
-        std::lock_guard<std::mutex> lock(g_detached_mutex);
-        if (g_removed_fn_logged.emplace(cls->name, slot).second)
-            std::fprintf(stderr,
-                "[script] call of removed script function %s (it is no longer in the source); the call "
-                "throws ScriptError\n",
-                what.c_str());
-    }
-    throw ScriptError("call of removed script function " + what);
-}
-
 uint64_t removed_call_count()
 {
     return g_removed_calls.load(std::memory_order_relaxed);
@@ -81,7 +63,7 @@ uint64_t removed_call_count()
 
 void detached_call(const ClassRecord* cls, unsigned slot)
 {
-    if (slot_is_removed(cls, slot))
+    if (slot_is_removed(cls, slot) || slot_is_defunct(cls, slot))
     {
         note_removed_call(); // a removed function or class: no warning about a signature
         return;

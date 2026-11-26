@@ -257,10 +257,12 @@ struct ExprPrinter
         expr_list(n.args, e);
         e.put(")");
     }
-    void operator()(const IndexExpr& n) const
+    void operator()(const IndexExpr& n) const { index_call(n, "hot::index("); }
+    // "fn" is "hot::index(" for a read and "hot::index_w(" for the target of a plain "=". The helper
+    // checks the bounds of an array. A map read throws KeyNotFound; only the target of "=" inserts.
+    void index_call(const IndexExpr& n, const char* fn) const
     {
-        // The helper checks the bounds of an array. Another container uses its own operator[].
-        e.put("hot::index(", n.pos);
+        e.put(fn, n.pos);
         emit_expr(*n.obj, e);
         e.put(", ");
         emit_expr(*n.index, e);
@@ -298,7 +300,10 @@ struct ExprPrinter
     }
     void operator()(const BinaryExpr& n) const
     {
-        emit_expr(*n.lhs, e);
+        if (const auto* ix = n.op == "=" ? std::get_if<IndexExpr>(&n.lhs->v) : nullptr)
+            index_call(*ix, "hot::index_w(");
+        else
+            emit_expr(*n.lhs, e);
         e.space();
         e.put(n.op);
         e.space();
@@ -769,20 +774,7 @@ struct StmtPrinter
         // A try without a catch clause has no use in C++. The body is a plain block.
         if (!n.catches.empty())
             e.put("try", n.pos);
-        if (n.convert_native && !n.catches.empty())
-        { // try { try BLOCK catch (const std::exception&) { convert } } catch ...
-            e.space();
-            e.put("{");
-            e.space();
-            e.put("try");
-            block(n.block, e);
-            e.space();
-            e.put("catch (const std::exception&) { hot::detail::rethrow_as_script_error(); }");
-            e.space();
-            e.put("}");
-        }
-        else
-            block(n.block, e);
+        block(n.block, e);
         for (const CatchClause& c : n.catches)
         {
             e.space();

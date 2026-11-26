@@ -36,6 +36,8 @@ A `std.function` value tests against `null`. `f == null` gives `!f` and `f != nu
 
 A lambda copies the locals that it uses. It also reaches the members of `this`. A lambda that captures a local that a later write changes makes the local a shared cell, as in C# (see below). The write is in the function or in a lambda. Else the lambda keeps a copy.
 
+A default copy of an object (`x.Clone()` without a written `Clone()`) shares the lambda fields of the source: the lambda of the clone calls the source object. A class can define `Clone()` to give the clone its own lambdas (see "Copy rules" in types-handles.md). A lambda that uses `this` or a member holds a weak reference to the owner, not a raw pointer. Each call locks the weak reference and holds the owner until the call returns. A call after the owner died is a stale call: the lambda does nothing, returns the default value of its result type and logs a stale call warning. The reference needs a weak source: a class with a `std::shared_ptr` handle whose shell derives from `std::enable_shared_from_this` (the class uses `this` as a handle; a lambda alone does not add the base, because the base changes the layout and a reload would need a restart), or a class with a custom weak handle that the host makes from a raw pointer (see "Custom handles" in types-handles.md). A lambda made while no handle owns the object keeps the raw pointer. A lambda in a method of a struct cannot use `this`: this is a compile error. If the last handle of the owner drops during the call, the owner destructor runs on the calling thread, after the body ends. A call from a worker thread destroys the owner on that worker thread. The lock costs one atomic compare-and-swap and one atomic decrement for each call. A stale call logs a warning each time.
+
 ```hot
 using "Actor.h";
 
@@ -123,7 +125,7 @@ class Beeper : Actor {
 
 ## Method groups
 
-A method name without a call is a method group, as in C#. A method group is valid only as a call argument. It gives a handler to a native API.
+A method name without a call is a method group, as in C#. A method group is valid where a lambda is valid: a call argument, an initializer, the right side of `=` and a return value. It gives a handler to a native API.
 
 ```hot
 using "Actor.h";
@@ -157,11 +159,11 @@ class Ship : Actor {
 ### Lowering
 
 - A bound group is the lambda `(P... a) => o.M(a...)`. The parameter types `P` are the types of the method. The body calls the method with the normal call lowering.
-- The lambda captures the object. `this` gives `__self`. A local gives a copy of its handle. The handle keeps the object alive.
+- The lambda captures the object. `this` gives `__self`, held as a weak reference to the owner (see above). A local gives a copy of its handle. The handle keeps the object alive.
 - The lambda is a lambda box (`make_lambda_deduced`). The closure has the signature of the method, so a native template parameter takes it directly. A `std::function` parameter and a delegate take it too.
 - A reload gives the box the new method body. A removed method or a changed signature detaches the box. The commit logs one warning for each key.
 - An unbound group `C.M` is a `hot::MethodRef` (`include/hot/runtime/method_ref.h`). Its call operator takes `(C_Shell*, P...)`, so an API with a receiver and a handler can call it. The call goes through the slot of `M` (`hot::call`). The object holds only a pin of its generation.
-- A call of an unbound group after a change of the signature detaches. After the removal of `M`, the call reports the script error of a removed function.
+- A call of an unbound group after a change of the signature detaches. After the removal of `M`, the call gives the default result of a removed function.
 - Optimized AOT code has no reload. There an unbound group is a plain C++ lambda.
 
 ### Keys
@@ -172,11 +174,11 @@ The key of a bound group has the part `m:<object>.<Method>`: `m:this.HandleHit` 
 
 | Code | Error |
 |---|---|
-| `var f = HandleHit;`, `f = this.HandleHit;`, `return o.HandleHit;` | `'HandleHit' is a method group. A method group is accepted only as a call argument; call it, or write a lambda` |
 | `Take(M)` where `M` has overloads | `ambiguous method group 'M': the method has overloads. Write a lambda` |
 | `Take(this.target.M)`, `Take(target.M)` with a field `target` | `the method group 'target.M' needs 'this' or a local as its object. Copy the object into a local` |
 | `Subscribe(this, Other.M)` in a method of another class | `the unbound method group 'Other.M' needs a method of the class '<Class>'` |
 
+- A bound group is valid where a lambda is valid: as a call argument, as an initializer (`var f = HandleHit;`), as the right side of `=` (`f = this.HandleHit;`) and as a return value (`return o.HandleHit;`). The lowering is the same, and the reload key `m:<object>.<Method>` is the same. An unbound group `C.M` stays valid only as a call argument. Any other use of a group is the error `'M' is a method group`.
 - An overloaded method is always ambiguous in this version. The target parameter type does not select the overload. Write a lambda.
 - The object of a bound group is `this`, a local or a parameter. A field would give the value at the call time, not at the creation time.
 - An unbound group needs a method of the class of the function, not of a script parent.

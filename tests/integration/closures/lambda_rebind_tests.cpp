@@ -91,9 +91,51 @@ std::string script(int v)
     // A nested lambda: the outer box holds the closure "add".
     s += two ? "    void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a * 10; dst = (int y) => add(add(y)) + 1000; }\n"
              : "    void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a; dst = (int y) => add(add(y)); }\n";
+    // A first use of a member, and the end of a use of a member.
+    s += two ? "    void first(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 100; }\n"
+             : "    void first(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
+    s += two ? "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + 200; }\n"
+             : "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 2; }\n";
+    // A method group handler with an edited body.
+    s += two ? "    int hit(int x) { return x + 300; }\n" : "    int hit(int x) { return x + 3; }\n";
+    s += "    void keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n";
+    s += "    void group(ref std.function<int(int)> dst) { keep(dst, hit); }\n";
+    // An object that dies at the end of the method: its lambda does not use the object, so the call stays silent.
+    s += "    void spawn(ref std.function<int(int)> dst) { $Cell c = new $Cell(); if (c != null) { c.fill(dst); } }\n";
     // A native delegate holds a lambda that uses "this".
     s += "    void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
     s += "}\n";
+    s += "class Cell {\n    int v = 0;\n    $Cell me() { return this; }\n"
+         "    void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
+    return s;
+}
+
+// HOT-117 script: an own class, so that the fields stay out of the class of the other tests.
+std::string clone_script()
+{
+    std::string s = "using \"Actor.h\";\nclass Ck : Actor {\n";
+    // HOT-117: the default copy shares the lambda of the source. A user Clone() makes its own lambda.
+    s += "    $Holder h; $Holder h2;\n";
+    s += "    void userClone(ref std.function<int(int)> dst) { h = new $Holder(); h.runUser(dst); }\n";
+    s += "    void defaultClone(ref std.function<int(int)> dst) { h2 = new $Holder(); h2.runPlain(dst); }\n";
+    // A derived object in a box of its base class: the Clone() of the real class runs.
+    s += "    void subClone(ref int r) { Base b = new Sub(); b.x = 1; Base c = b.Clone(); r = c.x; }\n";
+    s += "    void nested(ref int r) { Nest n = new Nest(); n.inner.x = 1; Nest m = n.Clone(); r = m.inner.x; }\n";
+    s += "    void bag(ref int r) { Bag b = new Bag(); Pt p = new Pt(); p.x = 1; b.items.push_back(p.Clone()); Bag c = b.Clone(); r = c.items[0].x; }\n";
+    s += "    void thrown() { Thrw a = new Thrw(); Thrw b = a.Clone(); }\n";
+    s += "}\n";
+    s += "class Pt {\n    int x = 0;\n    std.function<int(int)> cb;\n    Pt() { cb = (int a) => a + x; }\n"
+         "    Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n}\n";
+    s += "class Plain {\n    int x = 0;\n    std.function<int(int)> cb;\n    Plain() { cb = (int a) => a + x; }\n}\n";
+    s += "class Holder {\n    Pt src; Pt kept; Plain src2; Plain kept2;\n"
+         "    void runUser(ref std.function<int(int)> dst) { src = new Pt(); src.x = 1; kept = src.Clone(); kept.x = 7; dst = kept.cb; }\n"
+         "    void runPlain(ref std.function<int(int)> dst) { src2 = new Plain(); src2.x = 1; kept2 = src2.Clone(); kept2.x = 7; dst = kept2.cb; }\n}\n";
+    s += "class Base {\n    int x = 0;\n    Base Clone() { Base p = new Base(); p.x = x + 100; return p; }\n}\n";
+    s += "class Sub : Base {\n    Sub Clone() { Sub p = new Sub(); p.x = x + 200; return p; }\n}\n";
+    s += "struct CloneFail : ScriptError {\n    CloneFail(std.string m) : base(m) { }\n}\n";
+    s += "class Thrw {\n    int x = 0;\n    Thrw Clone() { throw CloneFail(\"no copy\"); }\n}\n";
+    s += "class Nest {\n    Pt inner;\n}\n";
+    s += "class Bag {\n    std.vector<Pt> items;\n}\n";
     return s;
 }
 
@@ -196,6 +238,136 @@ TEST_P(LambdaRebindScript, RemovedCaptureIsDestroyedAndTheBoxMoves)
     EXPECT_EQ(f(0), 3);
     reload(s, 2, 2);
     EXPECT_EQ(f(0), 1000);
+}
+
+// A first member use and the end of a member use keep the stored lambda attached. A method group too.
+TEST_P(LambdaRebindScript, FirstMemberUseAndLastMemberUseStayAttached)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s));
+    IntFn first, last, group;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::first", first));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::last", last));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::group", group));
+    EXPECT_EQ(first(0), 1);
+    EXPECT_EQ(last(0), 2);
+    EXPECT_EQ(group(0), 3);
+    const std::string log = reload(s, 2, 2);
+    EXPECT_EQ(log.find("lambda lambda_rebind:Rb::first"), std::string::npos) << log;
+    EXPECT_EQ(log.find("lambda lambda_rebind:Rb::last"), std::string::npos) << log;
+    EXPECT_EQ(first(0), 100);
+    EXPECT_EQ(last(0), 200);
+    EXPECT_EQ(group(0), 300);
+}
+
+// A lambda that does not use its owner stays silent after the owner died, and it runs.
+TEST_P(LambdaRebindScript, LambdaWithoutOwnerUseRunsAfterTheOwnerDied)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s));
+    IntFn f;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Rb::spawn", f));
+    int r = -1;
+    EXPECT_EQ(stale_calls(f, 1, &r), 0);
+    EXPECT_EQ(r, 10);
+}
+
+// HOT-117: the default copy shares a lambda field. A Clone() of the class gives the clone its own lambda.
+TEST_P(LambdaRebindScript, UserCloneGivesTheCloneItsOwnLambda)
+{
+    Session s;
+    hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone.hot", clone_script(), {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Ck"));
+    IntFn user, plain;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::userClone", user));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::defaultClone", plain));
+    EXPECT_EQ(user(1), 8);  // the lambda reads the clone: x is 7
+    EXPECT_EQ(plain(1), 2); // the lambda reads the source: x is 1
+}
+
+TEST_P(LambdaRebindScript, UserCloneOfTheRealClassRunsForABoxOfTheBase)
+{
+    Session s;
+    hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone.hot", clone_script(), {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Ck"));
+    int res = 0;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::subClone", res));
+    EXPECT_EQ(res, 201);
+}
+
+// HOT-117: the copy path follows the commit. v1 has no Clone(), v2 adds it, v3 removes it.
+TEST_P(LambdaRebindScript, CloneAddedAndRemovedByAReloadChangesTheCopyPath)
+{
+    auto text = [](int v)
+    {
+        std::string t = "using \"Actor.h\";\nclass Pt {\n    int x = 0;\n";
+        if (v == 2)
+            t += "    Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n";
+        t += "}\nclass Ck2 : Actor {\n    void run(ref int r) { Pt a = new Pt(); a.x = 1; Pt b = a.Clone(); r = b.x; }\n}\n";
+        return t;
+    };
+    auto load = [&](int v)
+    {
+        hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone_reload.hot", text(v), {}},
+            static_cast<uint32_t>(v));
+        if (!r)
+            throw std::runtime_error(r.error);
+        return std::move(*r.module);
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(load(1), "Ck2"));
+    s.commit_at_frame_boundary();
+    int res = 0;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck2::run", res));
+    EXPECT_EQ(res, 1); // the default copy
+    const int expect[] = {0, 1, 101, 1};
+    for (int v = 2; v <= 3; ++v)
+    {
+        testing::internal::CaptureStderr();
+        const hot::ReloadResult r = s.loader.request_reload(load(v));
+        s.world.Tick(kDt);
+        testing::internal::GetCapturedStderr();
+        ASSERT_TRUE(r) << r.error;
+        ASSERT_NO_FATAL_FAILURE(call(s, "Ck2::run", res));
+        EXPECT_EQ(res, expect[v]) << "version " << v;
+    }
+}
+
+// HOT-117: a nested box field and a container field of a class with Clone() copy each element with it.
+TEST_P(LambdaRebindScript, UserCloneRunsForANestedBoxFieldAndForAContainerElement)
+{
+    Session s;
+    hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone.hot", clone_script(), {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Ck"));
+    int nested = 0, bag = 0;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::nested", nested));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::bag", bag));
+    EXPECT_EQ(nested, 101);
+    EXPECT_EQ(bag, 201); // two Clone() calls: the argument, then the copy of the field
+}
+
+// HOT-117: a Clone() that throws gives the exception to the caller and leaks no object.
+TEST_P(LambdaRebindScript, UserCloneThatThrowsReachesTheCallerWithoutALeak)
+{
+    Session s;
+    hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone.hot", clone_script(), {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Ck"));
+    const size_t before = s.loader.stats().live_objects;
+    int reports = 0;
+    hot::set_script_error_handler([&](const hot::ScriptErrorReport& e)
+    {
+        EXPECT_EQ(std::string(e.message), "no copy");
+        ++reports;
+    });
+    for (int i = 0; i < 3; ++i)
+        call(s, "Ck::thrown");
+    hot::set_script_error_handler({});
+    EXPECT_EQ(reports, 3);
+    EXPECT_EQ(s.loader.stats().live_objects, before);
 }
 
 // A host can run register_fn on a scratch registry to list the classes before it gives the module

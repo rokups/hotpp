@@ -31,6 +31,7 @@
 #include "builtin_types.h"
 #include "check.h"
 #include "const_infer.h"
+#include "await_ptr.h"
 #include "nullcheck.h"
 #include "lambda_key.h"
 #include "lint.h"
@@ -3963,6 +3964,17 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     }
 }
 
+// FNV-1a over the text without white space. Never 0: 0 means "no hash" in the records.
+// shortcut: white space inside a string literal does not count, so "a b" and "ab" are equal; use a lexer if that matters.
+static uint64_t token_hash(const std::string& text)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (const unsigned char c : text)
+        if (!std::isspace(c))
+            h = (h ^ c) * 1099511628211ull;
+    return h ? h : 1;
+}
+
 // The tag table of a field (FieldInfo::attributes). "out" gets the arrays. The result is the
 // table name for the row, or "nullptr" when the field has no tag. A string argument keeps the
 // escapes of the script text, as an alias does, so it is a valid C++ literal.
@@ -6921,6 +6933,7 @@ void translate_impl(
         };
         const size_t before = g_diag.items.size();
         hotc::check_nulls(cd, types, map, g_diag, no);
+        hotc::check_await_ptrs(cd, map, g_diag);
         if (g_diag.items.size() != before)
             throw TranslateAbort{};
         hotc::lint_class(cd, map, g_diag); // the warnings: dead code, unused locals, shadowing
@@ -7048,7 +7061,8 @@ void translate_impl(
                 continue;
             // A cpp_prelude text can use "$N" as a C++ type name: the alias makes it one.
             const bool named = sc.is_cpp || !c.ctors.empty() || new_set.count(c.name) || used_types.count(c.name)
-                || script_parent(c) || has_children.count(c.name) || !types.preludes(c.name).empty();
+                || script_parent(c) || has_children.count(c.name) || !types.preludes(c.name).empty()
+                || std::any_of(c.methods.begin(), c.methods.end(), [](const Method& m) { return m.is_async; });
             const std::string alias = named ? " using " + c.name + " = " + c.name + "_Shell;" : std::string();
             // A public class of this script: the interface header gets the same declarations.
             const bool exported = opt.aot && c.foreign_unit.empty() && !c.is_private;
@@ -7801,8 +7815,9 @@ void translate_impl(
                 emit_field_tags(tag_tables, P, f);
             o.w(tag_tables);
             o.w("static const hot::FieldInfo " + cn + "_fields[] = {\n");
-            for (const Field& f : cd.fields)
+            for (size_t fi = 0; fi < cd.fields.size(); ++fi)
             {
+                const Field& f = cd.fields[fi];
                 const std::string T = f.type;
                 const bool sub = types.is_script_value(T);
                 o.w("    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
@@ -7818,7 +7833,8 @@ void translate_impl(
                 std::string unused;
                 const std::string tags = emit_field_tags(unused, P, f);
                 o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
-                    + (f.attributes.empty() ? "" : ", " + tags) + "},\n");
+                    + (!f.attributes.empty() ? ", " + tags : opt.aot ? "" : ", nullptr")
+                    + (opt.aot ? "" : ", " + std::to_string(token_hash(inits[fi])) + "ull") + "},\n");
             }
             o.w("};\n");
         }
@@ -8769,7 +8785,8 @@ void translate_impl(
                     }
                     else
                     {
-                        if (am && !m.is_new)
+                        // The Clone() of a derived class replaces the Clone() of its base (HOT-117): no 'new'.
+                        if (am && !m.is_new && !(m.name == "Clone" && m.params.empty() && am->params.empty() && !am->is_static && am->vslot_owner.empty()))
                         {
                             const bool v = !am->vslot_owner.empty();
                             fail_at(map, m.pos,
@@ -8923,6 +8940,29 @@ void translate_impl(
                         fail_at(map, cd.pos, msg);
                     }
                 }
+        }
+
+        // ---- Clone() (HOT-117): the zero-parameter Clone of a class with no native base replaces the default copy
+        if (script_root(cd)->base.empty())
+        {
+            auto zero_clone = [](const ClassDef& c) -> const Method*
+            {
+                for (const Method& m : c.methods)
+                    if (m.name == "Clone" && m.params.empty() && !m.is_static)
+                        return &m;
+                return nullptr;
+            };
+            if (const Method* m = zero_clone(cd))
+            {
+                if (opt.aot_optimized && script_parent(cd))
+                    fail_at(map, m->pos, "user Clone() in a class hierarchy is not supported in optimized AOT");
+                if (m->script_ret != cd.name && m->ret != cd.name)
+                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return '" + cn + "'");
+            }
+            else
+                for (const ClassDef* p = script_parent(cd); p; p = script_parent(*p))
+                    if (zero_clone(*p))
+                        fail_at(map, cd.pos, "class '" + cn + "' must define Clone(): its base '" + p->name + "' defines Clone()");
         }
 
         // ---- the hooks (design 4.7)
@@ -9370,14 +9410,10 @@ void translate_impl(
         if (pinfo)
             for (size_t i = native_count; i < pinfo->table.size() && i < table_size; ++i)
                 table[i] = pinfo->table[i];
-        // The name of each defunct slot, for the error of a call of a removed function (empty: not defunct).
-        std::vector<std::string> defunct_names(table_size);
         for (size_t i = native_count; i < slots.size(); ++i)
         {
             const size_t at = slots[i].index >= 0 ? size_t(slots[i].index) : i;
             table[at] = slots[i].defunct() ? std::string("hot::StateBase::__removed") : member_text(slots[i].id);
-            if (slots[i].defunct())
-                defunct_names[at] = cd.key_name() + "::" + slots[i].id;
         }
         // An "override" of a script virtual uses the slot of the parent: its member fills the entry.
         for (const Method& m : cd.methods)
@@ -10000,6 +10036,7 @@ void translate_impl(
                 gen.empty() ? std::string() : "} // namespace " + gen + "\n"});
         }
         bool state_of_declared = false;
+        std::map<std::string, std::string> init_texts; // the lowered initializers, for the init_hash column
         for (Field& f : cd.fields)
         {
             if (opt.aot_optimized)
@@ -10035,6 +10072,7 @@ void translate_impl(
                 init = hotc::ast::print(*f.init);
             }
             declare_foreign_accessors(init);
+            init_texts[f.name] = init;
             o.w(shell_line(f.line, f.pos));
             // A ".cpp" initializer can have a lambda that captures the shell ("[__self]"). The state block
             // starts with the owner, so the function finds the shell there. The lambda reads the state
@@ -10105,7 +10143,10 @@ void translate_impl(
             // A row without a tag leaves out the last member: FieldInfo::attributes is null then.
             const std::string tags = emit_field_tags(tag_tables, P, f);
             row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
-                + (f.attributes.empty() ? "" : ", " + tags);
+                + (!f.attributes.empty() ? ", " + tags : opt.aot || !init_texts.count(f.name) ? "" : ", nullptr");
+            // An AOT build has no reload, so it has no hash.
+            if (!opt.aot && init_texts.count(f.name))
+                row += ", " + std::to_string(token_hash(init_texts[f.name])) + "ull";
             o.w(tag_tables);
             info.rows.push_back(row + "},\n");
         }
@@ -10773,6 +10814,7 @@ void translate_impl(
             cx.ret_value = m.ret_value;
             cx.new_classes = body_new;
             cx.async_body = m.is_async;
+            cx.in_dtor = member == "dtor";
             hotc::add_params(cx, m.params);
             const std::string file = esc(file_at(m.pos));
             // A method of an imported class has no body here: its lines are the lines of the generated file.
@@ -10815,11 +10857,15 @@ void translate_impl(
             std::string co_head, co_call;
             if (is_async)
             {
+                // The coroutine takes a handle of the object as a parameter: the frame holds it from the
+                // call until the task ends, also before the first resume (as in C#).
+                handle_this = true; // the class shares its handle
+                const std::string hold_h = types.cpp_storage("$" + cd.name, hotc::TypeModel::StorageUse::Local);
                 const std::string co_sym = sym + "_co";
                 co_head = "[[maybe_unused]] static " + ret + " " + co_sym + "(hot::detail::TaskOriginData, " + shell
-                    + "* __self";
+                    + "* __self, [[maybe_unused]] " + hold_h + " __hold";
                 co_call = "    return " + co_sym + "(hot::detail::TaskOriginData{GEN, &hot_live, \"" + what
-                    + "\"}, __self";
+                    + "\"}, __self, hot::hold_this<" + hold_h + ">(__self)";
                 for (const Param& p : m.params)
                 {
                     co_head += ", " + name_in_type(coroutine_param_type(p.type), p.name);
@@ -10955,6 +11001,7 @@ void translate_impl(
                         o.w(co_head);
                         o.w(line_at(m.line));
                         o.w("{\n");
+                        // The frame holds a handle of the object until the task ends (as in C#).
                         o.w(line_at(first_line));
                         o.w(aot_optimized ? "    HOT_NODEBUG_LOCAL auto* __st = __self;\n"
                                           : "    HOT_NODEBUG_LOCAL auto* __st = state_of(__self);\n");
@@ -11072,6 +11119,23 @@ void translate_impl(
                 }});
         };
 
+        // The hash of all constructors (source text, so a change of a base(...) argument counts too).
+        if (!opt.aot && has_ctor)
+        {
+            std::string text;
+            for (const hotc::ast::Ctor& c : cd.ctors)
+            {
+                text += c.raw ? c.raw_body : std::string();
+                for (const auto& a : c.base_args)
+                    if (a)
+                        text += hotc::ast::print(*a) + ",";
+                for (const auto& st : c.body.stmts)
+                    if (st)
+                        text += hotc::ast::print(*st);
+                text += ";";
+            }
+            gen_regs.push_back("    " + cn + "_record.ctor_hash = " + std::to_string(token_hash(text)) + "ull;\n");
+        }
         for (size_t k = 0; has_ctor && k < cd.ctors.size(); ++k)
         {
             ctor_ms[k].body = std::move(cd.ctors[k].body);
@@ -11298,18 +11362,6 @@ void translate_impl(
             for (const std::string& fn : table)
                 o.w(fn.empty() || inherited(fn) ? std::string("    nullptr,\n") : "    reinterpret_cast<hot::SlotFn>(&" + fn + "),\n");
             o.w("};\n#if defined(__GNUC__) && !defined(__clang__)\n#pragma GCC diagnostic pop\n#endif\n\n");
-            // The names of the defunct slots (removed functions). The loader copies the pointer into
-            // the record, and a call of a removed function names the function in its error.
-            if (std::any_of(defunct_names.begin(), defunct_names.end(), [](const std::string& n) { return !n.empty(); }))
-            {
-                o.w("static const char* const " + P + "slot_names[" + slot_id("COUNT") + "] = {\n");
-                for (size_t i = 0; i < table.size(); ++i)
-                    o.w(i < defunct_names.size() && !defunct_names[i].empty()
-                            ? "    \"" + defunct_names[i] + "\",\n"
-                            : std::string("    nullptr,\n"));
-                o.w("};\n\n");
-                flag_regs.push_back("    " + cn + "_record.slot_names = " + P + "slot_names;\n");
-            }
         }
         // The interface rows of the class (design 41b, B5): all the interface methods of the class
         // and of its script parents, each with the slot of the implementation in this table. The
@@ -11433,6 +11485,18 @@ void translate_impl(
                 on_reload_init = " " + P + "onReload_hook,\n";
                 info.on_reload = P + "onReload_hook";
             }
+        // The user Clone() of a class with no native base replaces the default copy (clone_shell_in).
+        if (has_clone)
+            for (const Method& m : cd.methods)
+                if (m.name == "Clone" && m.params.empty() && !m.is_static)
+                {
+                    mapped("static std::shared_ptr<hot::ShellBase> " + P
+                            + "clone_hook(const hot::ShellBase* s)\n{\n    return " + P + "Clone(static_cast<" + shell
+                            + "*>(const_cast<hot::ShellBase*>(s))).handle();\n}\n",
+                        m.line, m.pos);
+                    o.w("\n");
+                    flag_regs.push_back("    " + cn + "_record.clone = &" + P + "clone_hook;\n");
+                }
         // A child without an onReload hook uses the hook of the parent.
         if (on_reload_init.empty() && pinfo && !pinfo->on_reload.empty())
         {

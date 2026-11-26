@@ -15,6 +15,7 @@
 // commit gives the box the code of the new generation, or detaches it. LambdaClosure is the value
 // of the lambda: a box pointer and a generation.
 #pragma once
+#include "hot/runtime/checked_ptr.h"
 #include "hot/runtime/closure.h"
 #include "hot/runtime/compat.h"
 #include "hot/runtime/hidden.h"
@@ -190,8 +191,85 @@ template <class F> const F& lambda_object()
     }
 }
 
-// The entry of a lambda.
-template <class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p)
+} // namespace detail
+
+// The owner of a lambda in a method (HOT-116). The capture holds the raw pointer and, when a handle
+// owns the object at the capture time, a weak reference. Each call locks the weak reference and
+// holds the owner until the call returns. A failed lock is a stale call. An owner without a weak
+// source, or without a handle at the capture time, keeps the raw pointer and has no lock.
+template <class S, bool Weak = has_weak_ref_v<std::remove_const_t<S>>> struct OwnerCap
+{
+    S* raw = nullptr;
+    bool tracked = false;
+    OwnerCap() = default;
+    explicit OwnerCap(S* p) : raw(p) {}
+    int lock() const { return 0; }
+};
+template <class S> struct OwnerCap<S, true>
+{
+    using U = std::remove_const_t<S>;
+    using Traits = weak_ref_traits<U>;
+    S* raw = nullptr;
+    bool tracked = false;
+    typename Traits::weak_type weak;
+    OwnerCap() = default;
+    explicit OwnerCap(S* p) : raw(p)
+    {
+        if constexpr (detail::has_from_raw<Traits, U>::value)
+            if (p)
+                if (auto strong = Traits::from_raw(const_cast<U*>(p)))
+                {
+                    weak = Traits::to_weak(strong);
+                    tracked = true;
+                }
+    }
+    typename Traits::strong_type lock() const { return tracked ? Traits::lock(weak) : typename Traits::strong_type(); }
+};
+template <class S> OwnerCap<S> owner_cap(S* p)
+{
+    return OwnerCap<S>(p);
+}
+// The owner of a class with a custom weak handle "W" (a "weak_handle" stub). The contract of the
+// host: W(S*) makes a weak handle and does not change the strong count, and hot::lock(weak) gives
+// a null handle while no handle owns the object. The capture is tracked only when a handle owns
+// the object at the capture time. A "W" with no such constructor keeps the raw pointer.
+template <class S, class W> struct OwnerCapW
+{
+    S* raw = nullptr;
+    bool tracked = false;
+    W weak;
+    OwnerCapW() = default;
+    explicit OwnerCapW(S* p) : raw(p)
+    {
+        if (p)
+        {
+            weak = W(p);
+            tracked = static_cast<bool>(hot::lock(weak));
+        }
+    }
+    auto lock() const { return tracked ? hot::lock(weak) : decltype(hot::lock(weak))(); }
+};
+template <class W, class S> auto owner_cap(S* p)
+{
+    if constexpr (std::is_constructible_v<W, S*>)
+        return OwnerCapW<S, W>(p);
+    else
+        return OwnerCap<S>(p);
+}
+namespace detail
+{
+template <class T> struct is_owner_cap : std::false_type
+{
+};
+template <class S, bool W> struct is_owner_cap<OwnerCap<S, W>> : std::true_type
+{
+};
+template <class S, class W> struct is_owner_cap<OwnerCapW<S, W>> : std::true_type
+{
+};
+
+// The call of the body: the lambda type has no capture and gets the capture tuple.
+template <class F, class R, class Caps, class... P> R lambda_entry_call(void* caps, P... p)
 {
     static_assert(std::is_empty<F>::value, "the lambda of the lowering has no capture");
     // A void signature drops the value of the body (a std::function<void()> target, for example).
@@ -201,6 +279,9 @@ template <class Caps, class F, class R, class... P> R lambda_entry(void* caps, P
         return lambda_object<F>()(*static_cast<Caps*>(caps), static_cast<P&&>(p)...);
 }
 
+// The entry of a lambda. A first capture that is an OwnerCap is locked for the call.
+template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p);
+
 // The optional members of a tag: "what", "names", "aliases" and "live()".
 template <class T, class = void> struct tag_what
 {
@@ -209,6 +290,13 @@ template <class T, class = void> struct tag_what
 template <class T> struct tag_what<T, std::void_t<decltype(T::what)>>
 {
     static constexpr const char* get() { return T::what; }
+};
+// A tag has "owner_used" when the body of the lambda does not use 'this': then the call does not lock the owner.
+template <class T, class = void> struct tag_owner_used : std::true_type
+{
+};
+template <class T> struct tag_owner_used<T, std::void_t<decltype(T::owner_used)>> : std::bool_constant<T::owner_used>
+{
 };
 template <class T, class = void> struct tag_names
 {
@@ -243,6 +331,29 @@ template <class T> struct tag_layout<T, std::void_t<decltype(T::layout())>>
     static const char* get() { return T::layout(); }
 };
 
+template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p)
+{
+    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value)
+    {
+        const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
+        // The hold is the last local: the owner stays alive to the end of the call. The closure box can belong
+        // to the owner, so nothing touches caps after the hold goes. The owner destructor can run here.
+        // A body that does not use the owner (owner_used = false) also holds it, but a dead owner gives no stale call.
+        const auto hold = owner.lock();
+        if (tag_owner_used<Tag>::value && owner.tracked && !hold)
+        {
+            stale_call(tag_what<Tag>::get() ? tag_what<Tag>::get() : "lambda");
+            return R();
+        }
+        if constexpr (std::is_void<R>::value)
+            lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
+        else
+            return lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
+    }
+    else
+        return lambda_entry_call<F, R, Caps, P...>(caps, static_cast<P&&>(p)...);
+}
+
 // True for a capture type that cannot hold a script struct by value. A pointer is a value. A class
 // can hold a script struct, except the known wrappers of the lowering.
 template <class T> struct capture_layout_free : std::bool_constant<!std::is_class<T>::value>
@@ -258,6 +369,12 @@ template <class C, class T, class A> struct capture_layout_free<std::basic_strin
 {
 };
 template <class S> struct capture_layout_free<LambdaClosure<S>> : std::true_type
+{
+};
+template <class S, bool W> struct capture_layout_free<OwnerCap<S, W>> : std::true_type
+{
+};
+template <class S, class W> struct capture_layout_free<OwnerCapW<S, W>> : std::true_type
 {
 };
 
@@ -313,7 +430,7 @@ template <class Tag, class R, class... P, class Caps, class F> struct LambdaReg<
         LambdaRecord r;
         r.key = Tag::key;
         r.sig = typeid(R(P...)).name();
-        r.entry = reinterpret_cast<void*>(&lambda_entry<Caps, F, R, P...>);
+        r.entry = reinterpret_cast<void*>(&lambda_entry<Tag, Caps, F, R, P...>);
         r.destroy = &lambda_destroy_caps<Caps>;
         r.what = tag_what<Tag>::get();
         r.names = tag_names<Tag>::get();

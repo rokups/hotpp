@@ -261,7 +261,7 @@ static void Vec__init_n(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Vec, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Vec_fields[] = {
     {"n", nullptr, hot::type_key<int>(), offsetof(hot_state_Vec, n), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Vec__init_n, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Vec__init_n, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -569,9 +569,9 @@ static void HotModule__init_b(void*, void* f) { using T = Vec *; new (f) T(nullp
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"a", nullptr, hot::type_key<Vec *>(), offsetof(HotModule, a), sizeof(Vec *),
-     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_a, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>()},
+     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_a, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>(), nullptr, 12016174467795742688ull},
     {"b", nullptr, hot::type_key<Vec *>(), offsetof(HotModule, b), sizeof(Vec *),
-     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_b, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>()},
+     alignof(Vec *), hot::field_flags<Vec *>(), HotModule__init_b, hot::move_field<Vec *>, hot::field_destroyer<Vec *>(), nullptr, nullptr, nullptr, hot::field_copy<Vec *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1422,7 +1422,9 @@ void hot_state_Driver::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Vec_record.ctor_hash = 4953221630769582504ull;
     Vec_record.generation = GEN;
+    Driver_record.ctor_hash = 4953221630769582504ull;
     Driver_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

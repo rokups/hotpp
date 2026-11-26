@@ -49,7 +49,7 @@ static void Point__init_x(void*, void* f) { using T = int32_t; new (f) T(); }
 #endif
 static const hot::FieldInfo Point_fields[] = {
     {"x", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Point, x), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Point__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Point__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -204,9 +204,9 @@ static void Counter__init_where(void*, void* f) { using T = fake::optional<Point
 static_assert(offsetof(hot_state_Counter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Counter_fields[] = {
     {"last", nullptr, typeid(hot::typekey_t<fake::optional<int32_t>>).name(), offsetof(hot_state_Counter, last), sizeof(fake::optional<int32_t>),
-     alignof(fake::optional<int32_t>), hot::field_flags<fake::optional<int32_t>>(), Counter__init_last, hot::move_field<fake::optional<int32_t>>, hot::field_destroyer<fake::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<int32_t>>()},
+     alignof(fake::optional<int32_t>), hot::field_flags<fake::optional<int32_t>>(), Counter__init_last, hot::move_field<fake::optional<int32_t>>, hot::field_destroyer<fake::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<int32_t>>(), nullptr, 1469598103934665603ull},
     {"where", nullptr, hot::layout_keyed(typeid(hot::typekey_t<fake::optional<Point>>).name(), "f407c03a1a145a13"), offsetof(hot_state_Counter, where), sizeof(fake::optional<Point>),
-     alignof(fake::optional<Point>), hot::field_flags<fake::optional<Point>>(), Counter__init_where, hot::move_field<fake::optional<Point>>, hot::field_destroyer<fake::optional<Point>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<Point>>()},
+     alignof(fake::optional<Point>), hot::field_flags<fake::optional<Point>>(), Counter__init_where, hot::move_field<fake::optional<Point>>, hot::field_destroyer<fake::optional<Point>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<Point>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

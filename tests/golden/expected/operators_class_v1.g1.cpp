@@ -133,7 +133,7 @@ static void Money__init_cents(void*, void* f) { using T = int32_t; new (f) T(0);
 static_assert(offsetof(hot_state_Money, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Money_fields[] = {
     {"cents", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Money, cents), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Money__init_cents, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Money__init_cents, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -574,13 +574,13 @@ static void Holder__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0)
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, a), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_a, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>()},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_a, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 14358331997644218535ull},
     {"b", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, b), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_b, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>()},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_b, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 5848040465429750679ull},
     {"c", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, c), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_c, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>()},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_c, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 14358331997644218535ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -974,6 +974,7 @@ void hot_state_Holder::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Money_record.ctor_hash = 14970941956480255788ull;
     Money_record.generation = GEN;
     Holder_record.generation = GEN;
     reg.set_live_flag(&hot_live);

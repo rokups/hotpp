@@ -161,15 +161,15 @@ static void Grid__init_extra(void*, void* f) { using T = int32_t; new (f) T(7); 
 static_assert(offsetof(hot_state_Grid, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Grid_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<std::array<int32_t, 3>>).name(), offsetof(hot_state_Grid, a), sizeof(std::array<int32_t, 3>),
-     alignof(std::array<int32_t, 3>), hot::field_flags<std::array<int32_t, 3>>(), Grid__init_a, hot::move_field<std::array<int32_t, 3>>, hot::field_destroyer<std::array<int32_t, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<int32_t, 3>>()},
+     alignof(std::array<int32_t, 3>), hot::field_flags<std::array<int32_t, 3>>(), Grid__init_a, hot::move_field<std::array<int32_t, 3>>, hot::field_destroyer<std::array<int32_t, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<int32_t, 3>>(), nullptr, 1469598103934665603ull},
     {"v", nullptr, typeid(hot::typekey_t<std::array<float, 3>>).name(), offsetof(hot_state_Grid, v), sizeof(std::array<float, 3>),
-     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Grid__init_v, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>()},
+     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Grid__init_v, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>(), nullptr, 11113911093479700959ull},
     {"m", nullptr, typeid(hot::typekey_t<std::array<std::array<int32_t, 3>, 2>>).name(), offsetof(hot_state_Grid, m), sizeof(std::array<std::array<int32_t, 3>, 2>),
-     alignof(std::array<std::array<int32_t, 3>, 2>), hot::field_flags<std::array<std::array<int32_t, 3>, 2>>(), Grid__init_m, hot::move_field<std::array<std::array<int32_t, 3>, 2>>, hot::field_destroyer<std::array<std::array<int32_t, 3>, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<std::array<int32_t, 3>, 2>>()},
+     alignof(std::array<std::array<int32_t, 3>, 2>), hot::field_flags<std::array<std::array<int32_t, 3>, 2>>(), Grid__init_m, hot::move_field<std::array<std::array<int32_t, 3>, 2>>, hot::field_destroyer<std::array<std::array<int32_t, 3>, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<std::array<int32_t, 3>, 2>>(), nullptr, 1469598103934665603ull},
     {"rows", nullptr, typeid(hot::typekey_t<std::vector<std::array<int32_t, 3>>>).name(), offsetof(hot_state_Grid, rows), sizeof(std::vector<std::array<int32_t, 3>>),
-     alignof(std::vector<std::array<int32_t, 3>>), hot::field_flags<std::vector<std::array<int32_t, 3>>>(), Grid__init_rows, hot::move_field<std::vector<std::array<int32_t, 3>>>, hot::field_destroyer<std::vector<std::array<int32_t, 3>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<std::array<int32_t, 3>>>()},
+     alignof(std::vector<std::array<int32_t, 3>>), hot::field_flags<std::vector<std::array<int32_t, 3>>>(), Grid__init_rows, hot::move_field<std::vector<std::array<int32_t, 3>>>, hot::field_destroyer<std::vector<std::array<int32_t, 3>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<std::array<int32_t, 3>>>(), nullptr, 1469598103934665603ull},
     {"extra", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Grid, extra), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Grid__init_extra, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Grid__init_extra, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953217232723069660ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -384,7 +384,7 @@ void hot_state_Grid::Tick(float dt)
 #line 16 "array_v2.hot"
     HOT_TRACE_LINE();
 #line 16 "array_v2.hot"
-    hot::index(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
+    hot::index_w(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
 #line 17 "array_v2.hot"
 }
 #line 391 "array_v2.hot.cpp"
@@ -476,7 +476,7 @@ std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
 #line 29 "array_v2.hot"
     HOT_TRACE_LINE();
 #line 29 "array_v2.hot"
-    hot::index(r, 0) = hot::index(p, 0);
+    hot::index_w(r, 0) = hot::index(p, 0);
 #line 30 "array_v2.hot"
     HOT_TRACE_LINE();
 #line 30 "array_v2.hot"

@@ -83,10 +83,6 @@ void note_removed_call();
 // The commit that removes a class calls this. The next call of a removed slot logs again.
 void rearm_removed_call_log();
 uint64_t removed_call_count();
-// The call of a defunct slot of a live class (key kDefunctSlotKey): the function is removed from the
-// source. The call counts, logs the first call of the slot and throws ScriptError "call of removed
-// script function Cls::fn". The name comes from ClassRecord::slot_names, else the text has the slot number.
-[[noreturn]] HOT_NODEBUG HOT_EXPORT void removed_function_called(const ClassRecord* cls, unsigned slot);
 // True when the slot is a slot of a removed class.
 HOT_HIDDEN bool slot_is_removed(const ClassRecord* cls, unsigned slot)
 {
@@ -130,7 +126,7 @@ template <class R> HOT_HIDDEN R detached_result()
 // signature of the slot. When the slot has a signature key (ClassRecord::slot_keys) and "Sig" is another signature, the
 // call detaches. A slot of a removed class has a key that no signature matches, so its call detaches too: it
 // gives a default result and does not run the slot. A defunct slot of a live class (a removed function)
-// throws ScriptError (removed_function_called). The call is a script entry (threads.h). In StopTheWorld mode the entry is one flag check. The entry
+// follows the same rule: a default result and one log line. The call is a script entry (threads.h). In StopTheWorld mode the entry is one flag check. The entry
 // starts before the read of the slot, so a commit cannot change the slot under it.
 // This form lets an exception pass to the caller. A call from one script function to another
 // script virtual function uses it, because the script caller can catch the exception.
@@ -144,8 +140,8 @@ HOT_HIDDEN typename detail::sig_result<Sig>::type call_script(ShellBase* self, u
     {
         if (keys[slot] && std::strcmp(keys[slot], typeid(Sig).name()) != 0)
         {
-            if (std::strcmp(keys[slot], kDefunctSlotKey) == 0)
-                removed_function_called(cls, slot);
+            // A defunct slot (a removed function) follows the rule of a removed class: no action, a
+            // default result, one log line. A result that is a reference throws (detached_result).
             detached_call(cls, slot);
             return detail::detached_result<typename detail::sig_result<Sig>::type>();
         }
@@ -443,6 +439,14 @@ HOT_NODEBUG inline std::shared_ptr<S> clone_shell_in(const S& src, uint32_t gene
 {
     const ShellBase* p = &src;
     const ClassRecord* canon = src.cls->canonical ? src.cls->canonical : src.cls;
+    // The Clone() of the class gives the copy: it makes its own lambdas with its own constructor calls.
+    // A commit must not swap the code while the Clone() runs: a host thread holds a script entry.
+    if (canon->clone)
+    {
+        ScriptEntry entry;
+        if (auto user = canon->clone)
+            return std::static_pointer_cast<S>(user(&src));
+    }
     ShellBase* s = canon->construct ? canon->construct(nullptr, kCloneKey, &p) : nullptr;
     if (!s)
         throw std::runtime_error(std::string("class ") + src.cls->name
@@ -503,6 +507,18 @@ template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
     {
         return H(self);
     }
+}
+
+// The handle that the frame of an "async" method holds: the object lives until the task ends.
+// An object that no handle owns (a host object made with "create") gives a null handle: it has no owner to keep.
+template <class H, class S> HOT_HIDDEN H hold_this(S* self)
+{
+    if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
+        return std::static_pointer_cast<typename H::element_type>(self->weak_from_this().lock());
+    else if constexpr (detail::has_element_type<H>::value)
+        return H(); // a shared pointer cannot come from a raw pointer
+    else
+        return H(self);
 }
 
 // A handle "H" of an object that a raw pointer of a native call gives, for example

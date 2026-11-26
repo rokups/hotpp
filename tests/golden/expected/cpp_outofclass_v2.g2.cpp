@@ -50,9 +50,9 @@ static void HotModule__init_step(void*, void* f) { using T = int; new (f) T(1); 
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"ticks", nullptr, hot::type_key<int>(), offsetof(HotModule, ticks), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_ticks, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_ticks, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"step", nullptr, hot::type_key<int>(), offsetof(HotModule, step), sizeof(int),
-     alignof(int), hot::field_flags<int>(), HotModule__init_step, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), HotModule__init_step, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953215033699813238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -193,9 +193,9 @@ static void Fighter__init_last(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Fighter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Fighter_fields[] = {
     {"hp", nullptr, hot::type_key<int>(), offsetof(hot_state_Fighter, hp), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Fighter__init_hp, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Fighter__init_hp, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 11170500480336780265ull},
     {"last", nullptr, hot::type_key<int>(), offsetof(hot_state_Fighter, last), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Fighter__init_last, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Fighter__init_last, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -593,7 +593,7 @@ static void Marker__init_n(void*, void* f) { using T = int; new (f) T(0); }
 static_assert(offsetof(hot_state_Marker, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Marker_fields[] = {
     {"n", nullptr, hot::type_key<int>(), offsetof(hot_state_Marker, n), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Marker__init_n, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Marker__init_n, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1050,7 +1050,9 @@ void hot_state_Marker::ctor()
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Fighter_record.ctor_hash = 16329881558348042398ull;
     Fighter_record.generation = GEN;
+    Marker_record.ctor_hash = 4953221630769582504ull;
     Marker_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

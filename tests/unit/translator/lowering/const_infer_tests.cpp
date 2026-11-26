@@ -291,7 +291,7 @@ TEST(ConstInfer, LoopCatchBindingAndForInitLocalsStaySnapshots)
 {
     const std::string head = "using <vector>;\nusing <utility>;\nusing <stdexcept>;\nclass A {\n    int n = 0;\n"
                              "    std.pair<int, int> Mk() { return std.make_pair(1, 2); }\n";
-    for (const char* body : {"void Run() { std.vector<int> v; foreach (int e in v) { var f = () => e; e = 2; n = f(); } }",
+    for (const char* body : {"void Run() { std.vector<int> v; foreach (int e in v) { var f = () => e; n = f(); } }",
              "void Run() { try { n = 1; } catch (std.runtime_error e) { var f = () => e.what(); n = 1; f(); } }",
              "void Run() { var (a, b) = Mk(); var f = () => a; a = 5; n = f() + b; }",
              "void Run() { for (int i = 0; i < 2; i = i + 1) { var f = () => i; n = f(); } }"})

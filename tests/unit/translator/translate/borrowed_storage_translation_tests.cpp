@@ -147,16 +147,16 @@ TEST(BorrowedStorage, RefInACallArgumentIsAllowed)
 
 TEST(ErrorRows, AddressOfAScriptFunctionIsAnError)
 {
-    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { var f = G; }\n");
+    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { var f = G + 1; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "error: 'G' is a method group. A method group is accepted only as a call argument")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "error: 'G' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value")) << r.diagnostics;
 }
 
 TEST(ErrorRows, AddressOfAScriptFunctionIsAnErrorEvenWithoutStrictMode)
 {
-    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { var f = G; }\n", {}, false);
+    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { var f = G + 1; }\n", {}, false);
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "'G' is a method group. A method group is accepted only as a call argument")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "'G' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value")) << r.diagnostics;
 }
 
 // A script method as a call argument is a method group (doc/lambdas.md, "Method groups"). The C++

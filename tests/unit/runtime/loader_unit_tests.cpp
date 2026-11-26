@@ -208,6 +208,28 @@ TEST_F(CrossParent, LoaderFillsTheInheritedSlotsFromTheParentOfAnotherUnit)
     EXPECT_TRUE(kid->slots[1] == kK1);
 }
 
+std::shared_ptr<hot::ShellBase> clone_one(const hot::ShellBase*) { return nullptr; }
+std::shared_ptr<hot::ShellBase> clone_two(const hot::ShellBase*) { return nullptr; }
+void register_none(hot::Registry&) { }
+
+// HOT-117: a commit copies the clone hook of the new record. A class that a reload removes loses it.
+TEST_F(CrossParent, CloneHookFollowsTheCommitAndEndsWithTheClass)
+{
+    par1.clone = &clone_one;
+    par2.clone = &clone_two;
+    ASSERT_RELOAD_OK(loader.load(module_of(register_par1, "P1", "P")));
+    EXPECT_TRUE(loader.find("Par")->record->clone == &clone_one);
+    ASSERT_RELOAD_OK(loader.request_reload(module_of(register_par2, "P2", "P")));
+    ASSERT_RELOAD_OK(loader.commit_pending());
+    EXPECT_TRUE(loader.find("Par")->record->clone == &clone_two);
+    ASSERT_RELOAD_OK(loader.request_reload(module_of(register_none, "P3", "P")));
+    testing::internal::CaptureStderr();
+    ASSERT_RELOAD_OK(loader.commit_pending());
+    testing::internal::GetCapturedStderr();
+    EXPECT_TRUE(is_removed(loader, "Par"));
+    EXPECT_TRUE(loader.find("Par")->record->clone == nullptr);
+}
+
 // A child that compiled against another layout of the parent is rejected.
 TEST_F(CrossParent, ParentWithAnotherLayoutIsRejected)
 {

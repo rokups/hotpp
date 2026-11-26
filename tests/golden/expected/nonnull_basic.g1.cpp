@@ -84,9 +84,9 @@ static void Node__init_next(void*, void* f) { using T = std::shared_ptr<Node>; n
 static_assert(offsetof(hot_state_Node, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Node_fields[] = {
     {"v", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Node, v), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Node__init_v, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Node__init_v, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953219431746326082ull},
     {"next", nullptr, typeid(hot::typekey_t<std::shared_ptr<Node>>).name(), offsetof(hot_state_Node, next), sizeof(std::shared_ptr<Node>),
-     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_next, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>()},
+     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_next, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -432,9 +432,9 @@ static void Holder__init_n(void*, void* f) { using T = int32_t; new (f) T(0); }
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"head", nullptr, typeid(hot::typekey_t<std::shared_ptr<Node>>).name(), offsetof(hot_state_Holder, head), sizeof(std::shared_ptr<Node>),
-     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Holder__init_head, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>()},
+     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Holder__init_head, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>(), nullptr, 12016174467795742688ull},
     {"n", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, n), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -807,7 +807,7 @@ void hot_state_Holder::arm(World& w, float delay)
 #line 24 "nonnull_basic.hot"
     HOT_TRACE_LINE();
 #line 24 "nonnull_basic.hot"
-    hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
+    hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
 #line 25 "nonnull_basic.hot"
             __st->n = state_of(hot::shell_of<Node_Shell>(hot::nonnull(__st->head, "nonnull_basic.hot:25: 'head' is null"), "Node"))->v;
 #line 26 "nonnull_basic.hot"

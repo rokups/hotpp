@@ -53,7 +53,7 @@ static void Rack__init_held(void*, void* f) { using T = std::weak_ptr<Weapon>; n
 #endif
 static const hot::FieldInfo Rack_fields[] = {
     {"held", nullptr, typeid(hot::typekey_t<std::weak_ptr<Weapon>>).name(), offsetof(Rack, held), sizeof(std::weak_ptr<Weapon>),
-     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Rack__init_held, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>()},
+     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Rack__init_held, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -151,13 +151,13 @@ static void Node__init_hp(void*, void* f) { using T = int32_t; new (f) T(5); }
 static_assert(offsetof(hot_state_Node, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Node_fields[] = {
     {"child", nullptr, typeid(hot::typekey_t<std::shared_ptr<Node>>).name(), offsetof(hot_state_Node, child), sizeof(std::shared_ptr<Node>),
-     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_child, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>()},
+     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_child, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>(), nullptr, 12016174467795742688ull},
     {"parent", nullptr, typeid(hot::typekey_t<std::weak_ptr<Node>>).name(), offsetof(hot_state_Node, parent), sizeof(std::weak_ptr<Node>),
-     alignof(std::weak_ptr<Node>), hot::field_flags<std::weak_ptr<Node>>(), Node__init_parent, hot::move_field<std::weak_ptr<Node>>, hot::field_destroyer<std::weak_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Node>>()},
+     alignof(std::weak_ptr<Node>), hot::field_flags<std::weak_ptr<Node>>(), Node__init_parent, hot::move_field<std::weak_ptr<Node>>, hot::field_destroyer<std::weak_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Node>>(), nullptr, 1469598103934665603ull},
     {"seen", nullptr, typeid(hot::typekey_t<std::weak_ptr<Weapon>>).name(), offsetof(hot_state_Node, seen), sizeof(std::weak_ptr<Weapon>),
-     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Node__init_seen, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>()},
+     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Node__init_seen, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Node, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Node__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Node__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953219431746326082ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -757,7 +757,7 @@ int32_t hot_state_Node::Watch()
 #line 53 "weak_handle_v1.hot"
     HOT_TRACE_LINE();
 #line 53 "weak_handle_v1.hot"
-    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); return hot::lock(__st->seen) != nullptr ? hot::deref(hot::lock(__st->seen)).dmg : 0; } });
+    auto f = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); return hot::lock(__st->seen) != nullptr ? hot::deref(hot::lock(__st->seen)).dmg : 0; } });
 #line 54 "weak_handle_v1.hot"
     HOT_TRACE_LINE();
 #line 54 "weak_handle_v1.hot"

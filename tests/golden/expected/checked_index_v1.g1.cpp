@@ -153,11 +153,11 @@ static void Grid__init_plain(void*, void* f) { using T = hostns2::Plain; new (f)
 static_assert(offsetof(hot_state_Grid, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Grid_fields[] = {
     {"cells", nullptr, typeid(hot::typekey_t<hostns2::Fixed<int32_t, 4>>).name(), offsetof(hot_state_Grid, cells), sizeof(hostns2::Fixed<int32_t, 4>),
-     alignof(hostns2::Fixed<int32_t, 4>), hot::field_flags<hostns2::Fixed<int32_t, 4>>(), Grid__init_cells, hot::move_field<hostns2::Fixed<int32_t, 4>>, hot::field_destroyer<hostns2::Fixed<int32_t, 4>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns2::Fixed<int32_t, 4>>()},
+     alignof(hostns2::Fixed<int32_t, 4>), hot::field_flags<hostns2::Fixed<int32_t, 4>>(), Grid__init_cells, hot::move_field<hostns2::Fixed<int32_t, 4>>, hot::field_destroyer<hostns2::Fixed<int32_t, 4>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns2::Fixed<int32_t, 4>>(), nullptr, 1469598103934665603ull},
     {"ring", nullptr, typeid(hot::typekey_t<hostns2::Ring<int32_t>>).name(), offsetof(hot_state_Grid, ring), sizeof(hostns2::Ring<int32_t>),
-     alignof(hostns2::Ring<int32_t>), hot::field_flags<hostns2::Ring<int32_t>>(), Grid__init_ring, hot::move_field<hostns2::Ring<int32_t>>, hot::field_destroyer<hostns2::Ring<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns2::Ring<int32_t>>()},
+     alignof(hostns2::Ring<int32_t>), hot::field_flags<hostns2::Ring<int32_t>>(), Grid__init_ring, hot::move_field<hostns2::Ring<int32_t>>, hot::field_destroyer<hostns2::Ring<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<hostns2::Ring<int32_t>>(), nullptr, 1469598103934665603ull},
     {"plain", nullptr, typeid(hot::typekey_t<hostns2::Plain>).name(), offsetof(hot_state_Grid, plain), sizeof(hostns2::Plain),
-     alignof(hostns2::Plain), hot::field_flags<hostns2::Plain>(), Grid__init_plain, hot::move_field<hostns2::Plain>, hot::field_destroyer<hostns2::Plain>(), nullptr, nullptr, nullptr, hot::field_copy<hostns2::Plain>()},
+     alignof(hostns2::Plain), hot::field_flags<hostns2::Plain>(), Grid__init_plain, hot::move_field<hostns2::Plain>, hot::field_destroyer<hostns2::Plain>(), nullptr, nullptr, nullptr, hot::field_copy<hostns2::Plain>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -358,15 +358,15 @@ void hot_state_Grid::Tick(float dt)
 #line 17 "checked_index_v1.hot"
     HOT_TRACE_LINE();
 #line 17 "checked_index_v1.hot"
-    hot::index(__st->cells, 1) = 7;
+    hot::index_w(__st->cells, 1) = 7;
 #line 18 "checked_index_v1.hot"
     HOT_TRACE_LINE();
 #line 18 "checked_index_v1.hot"
-    hot::index(__st->ring, 2) = 3;
+    hot::index_w(__st->ring, 2) = 3;
 #line 19 "checked_index_v1.hot"
     HOT_TRACE_LINE();
 #line 19 "checked_index_v1.hot"
-    hot::index(__st->plain, 0) = 1;
+    hot::index_w(__st->plain, 0) = 1;
 #line 20 "checked_index_v1.hot"
 }
 #line 373 "checked_index_v1.hot.cpp"

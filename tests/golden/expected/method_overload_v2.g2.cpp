@@ -169,11 +169,11 @@ static void Ov__init_kinds(void*, void* f) { using T = int32_t; new (f) T(0); }
 static_assert(offsetof(hot_state_Ov, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Ov_fields[] = {
     {"total", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Ov, total), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_total, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_total, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Ov, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"kinds", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Ov, kinds), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_kinds, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_kinds, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -496,11 +496,11 @@ struct hot_state_OvChild : hot_state_Ov {
 static_assert(offsetof(hot_state_OvChild, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo OvChild_fields[] = {
     {"total", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_OvChild, total), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_total, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_total, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_OvChild, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"kinds", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_OvChild, kinds), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_kinds, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Ov__init_kinds, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

@@ -173,7 +173,7 @@ static void Money__init_cents(void*, void* f) { using T = int32_t; new (f) T(0);
 static_assert(offsetof(hot_state_Money, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Money_fields[] = {
     {"cents", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Money, cents), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Money__init_cents, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Money__init_cents, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -706,35 +706,35 @@ static void Holder__init_r_field(void*, void* f) { using T = int32_t; new (f) T(
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, a), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_a, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>()},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_a, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 14358331997644218535ull},
     {"b", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, b), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_b, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>()},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_b, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 5848040465429750679ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_add", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_add), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_add, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_add, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_mul_int", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_mul_int), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_mul_int, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_mul_int, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_member", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_member), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_member, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_member, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_var", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_var), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_var, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_var, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_neg", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_neg), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_neg, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_neg, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_eq", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_eq), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_eq, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_eq, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_ne", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_ne), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_ne, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_ne, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_lt", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_lt), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_lt, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_lt, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_index", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_index), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_index, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_index, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_compound", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_compound), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_compound, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_compound, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_chain", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_chain), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_chain, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_chain, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_field", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_field), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_field, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_field, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1335,6 +1335,7 @@ void hot_state_Holder::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Money_record.ctor_hash = 14970941956480255788ull;
     Money_record.generation = GEN;
     Holder_record.generation = GEN;
     reg.set_live_flag(&hot_live);

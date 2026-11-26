@@ -4,6 +4,7 @@
 
 // Records of the script runtime: the field table, the state layout and the class record.
 #pragma once
+#include <memory>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -118,7 +119,7 @@ template <class Pmf> inline Pmf slot_cast(SlotFn f)
 // slot detaches (a silent default result) and does not call StateBase::__removed (see call_script).
 inline constexpr const char* kRemovedSlotKey = "!removed";
 // The signature key of a defunct slot of a live class: the function is removed from the source.
-// A call of the slot throws ScriptError (removed_function_called in shell.h).
+// A call of the slot detaches, as for a removed class (a default result, one log line).
 inline constexpr const char* kDefunctSlotKey = "!defunct";
 class OldState;
 
@@ -188,6 +189,9 @@ struct FieldInfo
     // The script attribute tags of the field in source order, or null. The list ends with a
     // row with "name" null. The text lives in the module of the record.
     const AttributeTag* attributes = nullptr;
+    // Hash of the tokens of the field initializer (white space and comments do not count), or 0
+    // when the module has no data (an AOT build). A reload compares it to log a changed initializer.
+    uint64_t init_hash = 0;
 };
 
 // One property with script attribute tags (a property with no tag has no row). The thunks
@@ -281,13 +285,9 @@ struct ClassRecord
     // sets it when a reload changes the signature of a script function. hot::call compares
     // the key with its own signature. A call with another signature detaches: it does not run.
     // A slot of a removed class has the key kRemovedSlotKey: a call gives a default result. A
-    // defunct slot of a live class (a removed function) has the key kDefunctSlotKey: a call throws
-    // ScriptError. No signature matches these keys.
+    // defunct slot of a live class (a removed function) has the key kDefunctSlotKey: a call gives a
+    // default result too. A result that is a reference throws ScriptError. No signature matches these keys.
     const char* const* slot_keys = nullptr;
-    // The names ("Cls::fn") of the defunct slots, one entry for each slot (null for a slot that is not
-    // defunct), or null when the class has no defunct slot. The error of a call of a removed function
-    // uses it. The text lives in the module of the record. A commit copies the pointer.
-    const char* const* slot_names = nullptr;
     // True when the shell derives from std::enable_shared_from_this (design 7.10.1): the class
     // uses "this" as a handle or has script children. The bit changes the shell layout.
     bool shares_this = false;
@@ -311,6 +311,9 @@ struct ClassRecord
     // factory (ClassEntry::create) can still make an instance of an abstract class. A call of an
     // abstract slot of that instance throws ScriptError at call time. Script code cannot use "new".
     bool is_abstract = false;
+    // Hash of the tokens of all script constructors, or 0 (no constructor, or an AOT build). The
+    // translator sets it in script_register. A reload compares it to log a changed constructor.
+    uint64_t ctor_hash = 0;
     // The interface methods of the class (see IfaceRow). Null: none. The text lives in the module
     // of the record. Only the loader reads it, when it builds "iface_slots".
     const IfaceRow* iface_rows = nullptr;
@@ -329,6 +332,9 @@ struct ClassRecord
     // compiled against. The loader rejects a parent with another layout.
     const char* super_name = nullptr;
     uint64_t super_layout_hash = 0;
+    // The Clone() that the class defines (HOT-117): it makes the copy of "src", which has this real class.
+    // Null: the default copy (clone_shell_in). A commit copies it from the new record.
+    std::shared_ptr<ShellBase> (*clone)(const ShellBase* src) = nullptr;
 };
 
 } // namespace hot

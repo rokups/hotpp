@@ -3,7 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests of hot::front, hot::back, hot::top, hot::pop, hot::pop_back, hot::pop_front and hot::at
-// (container_ops.h), and of hot::detail::rethrow_as_script_error (errors.h).
+// (container_ops.h).
 #include "hot/runtime.h"
 
 #include <gtest/gtest.h>
@@ -11,6 +11,7 @@
 #include <deque>
 #include <list>
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <new>
 #include <optional>
@@ -142,7 +143,7 @@ TEST(ContainerOps, TypeWithoutEmptyKeepsTheMember)
     EXPECT_EQ(hot::back(n), 4);
 }
 
-TEST(ContainerOps, AtMapsStdOutOfRange)
+TEST(ContainerOps, AtOnAMapThrowsKeyNotFoundForEachKeyType)
 {
     std::map<std::string, int> m{{"a", 1}};
     EXPECT_EQ(hot::at(m, std::string("a")), 1);
@@ -151,43 +152,59 @@ TEST(ContainerOps, AtMapsStdOutOfRange)
         hot::at(m, std::string("zz"));
         FAIL();
     }
-    catch (const hot::ScriptError& e)
+    catch (const hot::KeyNotFound& e)
     {
-        EXPECT_NE(std::string(e.what()).find("key not found"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("key not found: \"zz\""), std::string::npos) << e.what();
     }
+    std::map<int, int> mi{{1, 1}};
+    EXPECT_EQ(hot::at(mi, 1), 1);
+    try
+    {
+        hot::at(mi, 7);
+        FAIL();
+    }
+    catch (const hot::KeyNotFound& e) // not IndexOutOfRange, although the key is an integer
+    {
+        EXPECT_NE(std::string(e.what()).find("key not found: 7"), std::string::npos) << e.what();
+    }
+    std::unordered_map<std::string, int> um;
+    EXPECT_THROW(hot::at(um, std::string("x")), hot::KeyNotFound);
+    EXPECT_THROW(hot::at(m, std::string("zz")), hot::ScriptError); // KeyNotFound derives from ScriptError
+}
+
+TEST(ContainerOps, AtOnAVectorKeepsIndexOutOfRange)
+{
     std::vector<int> v{1, 2};
     EXPECT_EQ(hot::at(v, 1), 2);
     EXPECT_THROW(hot::at(v, 2), hot::IndexOutOfRange);
 }
 
-TEST(ContainerOps, RethrowAsScriptError)
+// HOT-134: a read of a map throws KeyNotFound. Only index_w (the target of "=") inserts.
+TEST(ContainerOps, IndexOfAMapReadsAndThrowsOnAMissingKey)
 {
-    auto convert = [](auto thrower)
-    {
-        try
-        {
-            try
-            {
-                thrower();
-            }
-            catch (const std::exception&)
-            {
-                hot::detail::rethrow_as_script_error();
-            }
-        }
-        catch (const hot::ScriptError& e)
-        {
-            return std::string(e.what()) + "|" + (dynamic_cast<const hot::NativeError*>(&e) ? "native" : "script");
-        }
-        return std::string("none");
-    };
-    const std::string a = convert([] { throw std::out_of_range("bad key"); });
-    EXPECT_NE(a.find("std::out_of_range"), std::string::npos) << a;
-    EXPECT_NE(a.find("bad key"), std::string::npos) << a;
-    EXPECT_NE(a.find("|native"), std::string::npos) << a;
-    EXPECT_NE(convert([] { throw std::bad_optional_access(); }).find("|native"), std::string::npos);
-    EXPECT_NE(convert([] { throw std::bad_alloc(); }).find("|native"), std::string::npos);
-    // A ScriptError passes through with its own type.
-    EXPECT_EQ(convert([] { throw hot::ScriptError("mine"); }), "mine|script");
-    EXPECT_EQ(convert([] { throw hot::IndexOutOfRange(1, 0); }).find("|native"), std::string::npos);
+    std::map<int, int> m{{1, 10}};
+    EXPECT_EQ(hot::index(m, 1), 10);
+    EXPECT_THROW(hot::index(m, 2), hot::KeyNotFound);
+    EXPECT_EQ(m.size(), 1u); // the read did not insert
+    hot::index(m, 1) = 11; // the element is an lvalue
+    EXPECT_EQ(m[1], 11);
+    const std::map<std::string, int> cm{{"a", 1}};
+    EXPECT_EQ(hot::index(cm, "a"), 1);
+    EXPECT_THROW(hot::index(cm, "b"), hot::KeyNotFound);
+    std::unordered_map<std::string, int> um;
+    EXPECT_THROW(hot::index(um, std::string("x")), hot::KeyNotFound);
+}
+
+TEST(ContainerOps, IndexWInsertsIntoAMapAndChecksAVector)
+{
+    std::map<int, int> m;
+    hot::index_w(m, 5) = 7;
+    EXPECT_EQ(m.at(5), 7);
+    std::unordered_map<std::string, int> um;
+    hot::index_w(um, std::string("k")) = 1;
+    EXPECT_EQ(um.size(), 1u);
+    std::vector<int> v{1};
+    hot::index_w(v, 0) = 3;
+    EXPECT_EQ(v[0], 3);
+    EXPECT_THROW(hot::index_w(v, 1), hot::IndexOutOfRange);
 }

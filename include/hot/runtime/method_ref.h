@@ -11,7 +11,7 @@
 // template argument, so the object holds only the pin of the generation of its code.
 //
 // A changed signature of M detaches the call: the slot key does not agree (hot::call). A removed
-// M is a defunct slot: hot::call reports the script error and gives the default result.
+// M is a defunct slot: hot::call gives the default result and logs once.
 #pragma once
 
 #include "hot/runtime/hidden.h"

@@ -162,7 +162,7 @@ static void red__Unit__init_hits(void*, void* f) { using T = int; new (f) T(0); 
 static_assert(offsetof(hot_state_red__Unit, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo red__Unit_fields[] = {
     {"hits", nullptr, hot::type_key<int>(), offsetof(hot_state_red__Unit, hits), sizeof(int),
-     alignof(int), hot::field_flags<int>(), red__Unit__init_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), red__Unit__init_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -533,11 +533,11 @@ static void blue__Unit__init_shield(void*, void* f) { using T = int; new (f) T(9
 static_assert(offsetof(hot_state_blue__Unit, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo blue__Unit_fields[] = {
     {"hits", nullptr, hot::type_key<int>(), offsetof(hot_state_blue__Unit, hits), sizeof(int),
-     alignof(int), hot::field_flags<int>(), blue__Unit__init_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), blue__Unit__init_hits, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"armor", nullptr, hot::type_key<int>(), offsetof(hot_state_blue__Unit, armor), sizeof(int),
-     alignof(int), hot::field_flags<int>(), blue__Unit__init_armor, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), blue__Unit__init_armor, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953219431746326082ull},
     {"shield", nullptr, hot::type_key<int>(), offsetof(hot_state_blue__Unit, shield), sizeof(int),
-     alignof(int), hot::field_flags<int>(), blue__Unit__init_shield, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), blue__Unit__init_shield, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953223829792838926ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -820,11 +820,11 @@ static void HotModule__init_brain(void*, void* f) { using T = game__ai__Brain *;
 #endif
 static const hot::FieldInfo HotModule_fields[] = {
     {"game__score", nullptr, hot::type_key<::game::hot_gen::game__score_t>(), offsetof(HotModule, game__score), sizeof(::game::hot_gen::game__score_t),
-     alignof(::game::hot_gen::game__score_t), hot::field_flags<::game::hot_gen::game__score_t>(), HotModule__init_game__score, hot::move_field<::game::hot_gen::game__score_t>, hot::field_destroyer<::game::hot_gen::game__score_t>(), hot::type_key<int>(), HotModule__convert_game__score_hook, nullptr, hot::field_copy<::game::hot_gen::game__score_t>()},
+     alignof(::game::hot_gen::game__score_t), hot::field_flags<::game::hot_gen::game__score_t>(), HotModule__init_game__score, hot::move_field<::game::hot_gen::game__score_t>, hot::field_destroyer<::game::hot_gen::game__score_t>(), hot::type_key<int>(), HotModule__convert_game__score_hook, nullptr, hot::field_copy<::game::hot_gen::game__score_t>(), nullptr, 4953216133211441449ull},
     {"game__ai__mood", nullptr, hot::type_key<::game::ai::hot_gen::game__ai__mood_t>(), offsetof(HotModule, game__ai__mood), sizeof(::game::ai::hot_gen::game__ai__mood_t),
-     alignof(::game::ai::hot_gen::game__ai__mood_t), hot::field_flags<::game::ai::hot_gen::game__ai__mood_t>(), HotModule__init_game__ai__mood, hot::move_field<::game::ai::hot_gen::game__ai__mood_t>, hot::field_destroyer<::game::ai::hot_gen::game__ai__mood_t>(), nullptr, nullptr, nullptr, hot::field_copy<::game::ai::hot_gen::game__ai__mood_t>()},
+     alignof(::game::ai::hot_gen::game__ai__mood_t), hot::field_flags<::game::ai::hot_gen::game__ai__mood_t>(), HotModule__init_game__ai__mood, hot::move_field<::game::ai::hot_gen::game__ai__mood_t>, hot::field_destroyer<::game::ai::hot_gen::game__ai__mood_t>(), nullptr, nullptr, nullptr, hot::field_copy<::game::ai::hot_gen::game__ai__mood_t>(), nullptr, 4953212834676556816ull},
     {"brain", nullptr, hot::type_key<game__ai__Brain *>(), offsetof(HotModule, brain), sizeof(game__ai__Brain *),
-     alignof(game__ai__Brain *), hot::field_flags<game__ai__Brain *>(), HotModule__init_brain, hot::move_field<game__ai__Brain *>, hot::field_destroyer<game__ai__Brain *>(), nullptr, nullptr, nullptr, hot::field_copy<game__ai__Brain *>()},
+     alignof(game__ai__Brain *), hot::field_flags<game__ai__Brain *>(), HotModule__init_brain, hot::move_field<game__ai__Brain *>, hot::field_destroyer<game__ai__Brain *>(), nullptr, nullptr, nullptr, hot::field_copy<game__ai__Brain *>(), nullptr, 12016174467795742688ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1119,9 +1119,9 @@ static void game__Player__init_level(void*, void* f) { using T = int; new (f) T(
 static_assert(offsetof(hot_state_game__Player, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo game__Player_fields[] = {
     {"points", nullptr, hot::type_key<int>(), offsetof(hot_state_game__Player, points), sizeof(int),
-     alignof(int), hot::field_flags<int>(), game__Player__init_points, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), game__Player__init_points, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"level", nullptr, hot::type_key<int>(), offsetof(hot_state_game__Player, level), sizeof(int),
-     alignof(int), hot::field_flags<int>(), game__Player__init_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), game__Player__init_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953220531257954293ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1430,11 +1430,11 @@ static void game__ai__Brain__init_thought(void*, void* f) { using T = int; new (
 static_assert(offsetof(hot_state_game__ai__Brain, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo game__ai__Brain_fields[] = {
     {"points", nullptr, hot::type_key<int>(), offsetof(hot_state_game__ai__Brain, points), sizeof(int),
-     alignof(int), hot::field_flags<int>(), game__Player__init_points, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), game__Player__init_points, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"level", nullptr, hot::type_key<int>(), offsetof(hot_state_game__ai__Brain, level), sizeof(int),
-     alignof(int), hot::field_flags<int>(), game__Player__init_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), game__Player__init_level, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953220531257954293ull},
     {"thought", nullptr, hot::type_key<int>(), offsetof(hot_state_game__ai__Brain, thought), sizeof(int),
-     alignof(int), hot::field_flags<int>(), game__ai__Brain__init_thought, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), game__ai__Brain__init_thought, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1956,11 +1956,11 @@ static void Watcher__init_thought_seen(void*, void* f) { using T = int; new (f) 
 static_assert(offsetof(hot_state_Watcher, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Watcher_fields[] = {
     {"seen", nullptr, hot::type_key<int>(), offsetof(hot_state_Watcher, seen), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Watcher__init_seen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Watcher__init_seen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"points_seen", nullptr, hot::type_key<int>(), offsetof(hot_state_Watcher, points_seen), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Watcher__init_points_seen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Watcher__init_points_seen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
     {"thought_seen", nullptr, hot::type_key<int>(), offsetof(hot_state_Watcher, thought_seen), sizeof(int),
-     alignof(int), hot::field_flags<int>(), Watcher__init_thought_seen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>()},
+     alignof(int), hot::field_flags<int>(), Watcher__init_thought_seen, hot::move_field<int>, hot::field_destroyer<int>(), nullptr, nullptr, nullptr, hot::field_copy<int>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -2325,10 +2325,15 @@ void hot_state_Watcher::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    red__Unit_record.ctor_hash = 4953221630769582504ull;
     red__Unit_record.generation = GEN;
+    blue__Unit_record.ctor_hash = 4953221630769582504ull;
     blue__Unit_record.generation = GEN;
+    game__Player_record.ctor_hash = 4953221630769582504ull;
     game__Player_record.generation = GEN;
+    game__ai__Brain_record.ctor_hash = 4953221630769582504ull;
     game__ai__Brain_record.generation = GEN;
+    Watcher_record.ctor_hash = 4953221630769582504ull;
     Watcher_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.set_module_state(&HotModule_layout, &HotModule_slot);

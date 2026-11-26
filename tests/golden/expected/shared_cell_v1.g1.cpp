@@ -17,7 +17,7 @@
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
 // The live flag of this module. The loader sets it. The guard of each function reads it.
-static uint32_t hot_live = 0; namespace { constexpr const char* hot_lambda_layout = "cbf29ce484222325"; struct __LamTag_0 { static constexpr const char* key = "shared_cell_v1:Counter::count/v:inc"; static constexpr const char* what = "Counter::count lambda"; static constexpr const char* names[] = {"__self", "__cell_n", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_1 { static constexpr const char* key = "shared_cell_v1:Counter::share/v:add"; static constexpr const char* what = "Counter::share lambda"; static constexpr const char* names[] = {"__self", "__cell_total", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_2 { static constexpr const char* key = "shared_cell_v1:Counter::share/v:read"; static constexpr const char* what = "Counter::share lambda"; static constexpr const char* names[] = {"__self", "__cell_total", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_3 { static constexpr const char* key = "shared_cell_v1:Counter::bump/v:f"; static constexpr const char* what = "Counter::bump lambda"; static constexpr const char* names[] = {"__self", "__cell_p", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_4 { static constexpr const char* key = "shared_cell_v1:Counter::arm/#0"; static constexpr const char* what = "Counter::arm lambda"; static constexpr const char* names[] = {"__self", "__cell_n", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_5 { static constexpr const char* key = "shared_cell_v1:Counter::arm/#1"; static constexpr const char* what = "Counter::arm lambda"; static constexpr const char* names[] = {"__self", "__cell_n", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; }
+static uint32_t hot_live = 0; namespace { constexpr const char* hot_lambda_layout = "cbf29ce484222325"; struct __LamTag_0 { static constexpr const char* key = "shared_cell_v1:Counter::count/v:inc"; static constexpr const char* what = "Counter::count lambda"; static constexpr bool owner_used = false; static constexpr const char* names[] = {"__self", "__cell_n", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_1 { static constexpr const char* key = "shared_cell_v1:Counter::share/v:add"; static constexpr const char* what = "Counter::share lambda"; static constexpr bool owner_used = false; static constexpr const char* names[] = {"__self", "__cell_total", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_2 { static constexpr const char* key = "shared_cell_v1:Counter::share/v:read"; static constexpr const char* what = "Counter::share lambda"; static constexpr bool owner_used = false; static constexpr const char* names[] = {"__self", "__cell_total", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_3 { static constexpr const char* key = "shared_cell_v1:Counter::bump/v:f"; static constexpr const char* what = "Counter::bump lambda"; static constexpr bool owner_used = false; static constexpr const char* names[] = {"__self", "__cell_p", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_4 { static constexpr const char* key = "shared_cell_v1:Counter::arm/#0"; static constexpr const char* what = "Counter::arm lambda"; static constexpr const char* names[] = {"__self", "__cell_n", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; struct __LamTag_5 { static constexpr const char* key = "shared_cell_v1:Counter::arm/#1"; static constexpr const char* what = "Counter::arm lambda"; static constexpr const char* names[] = {"__self", "__cell_n", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; }
 struct Counter_Shell;
 
 // ---------------------------------------------------------------- class Counter
@@ -177,13 +177,13 @@ static void Counter__init_fired(void*, void* f) { using T = int32_t; new (f) T(0
 static_assert(offsetof(hot_state_Counter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Counter_fields[] = {
     {"counted", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, counted), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_counted, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_counted, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"shared", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, shared), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_shared, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_shared, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"param", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, param), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_param, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_param, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"fired", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Counter, fired), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_fired, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Counter__init_fired, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -461,7 +461,7 @@ void hot_state_Counter::count()
 #line 14 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 14 "shared_cell_v1.hot"
-    auto inc = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(__self, __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n; n++; } });
+    auto inc = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& n = *__cell_n; n++; } });
 #line 15 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 15 "shared_cell_v1.hot"
@@ -518,11 +518,11 @@ void hot_state_Counter::share()
 #line 24 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 24 "shared_cell_v1.hot"
-    auto add = hot::make_lambda_deduced<__LamTag_1>(GEN, hot::caps(__self, __cell_total), []([[maybe_unused]] auto& __c, int32_t k) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& total = *__cell_total; total += k; } });
+    auto add = hot::make_lambda_deduced<__LamTag_1>(GEN, hot::caps(hot::owner_cap(__self), __cell_total), []([[maybe_unused]] auto& __c, int32_t k) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& total = *__cell_total; total += k; } });
 #line 25 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 25 "shared_cell_v1.hot"
-    auto read = hot::make_lambda_deduced<__LamTag_2>(GEN, hot::caps(__self, __cell_total), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& total = *__cell_total; return total; } });
+    auto read = hot::make_lambda_deduced<__LamTag_2>(GEN, hot::caps(hot::owner_cap(__self), __cell_total), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_total = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& total = *__cell_total; return total; } });
 #line 26 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 26 "shared_cell_v1.hot"
@@ -573,7 +573,7 @@ void hot_state_Counter::bump(int32_t p)
 #line 33 "shared_cell_v1.hot"
         HOT_TRACE_LINE();
 #line 33 "shared_cell_v1.hot"
-        auto f = hot::make_lambda_deduced<__LamTag_3>(GEN, hot::caps(__self, __cell_p), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& __cell_p = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& p = *__cell_p; p = p * 2; } });
+        auto f = hot::make_lambda_deduced<__LamTag_3>(GEN, hot::caps(hot::owner_cap(__self), __cell_p), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_p = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; [[maybe_unused]] auto& p = *__cell_p; p = p * 2; } });
 #line 34 "shared_cell_v1.hot"
         HOT_TRACE_LINE();
 #line 34 "shared_cell_v1.hot"
@@ -628,7 +628,7 @@ void hot_state_Counter::arm(World& w)
 #line 42 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 42 "shared_cell_v1.hot"
-    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_4>(GEN, hot::caps(__self, __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
+    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_4>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
 #line 43 "shared_cell_v1.hot"
             n += 1;
 #line 44 "shared_cell_v1.hot"
@@ -638,7 +638,7 @@ void hot_state_Counter::arm(World& w)
 #line 46 "shared_cell_v1.hot"
     HOT_TRACE_LINE();
 #line 46 "shared_cell_v1.hot"
-    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_5>(GEN, hot::caps(__self, __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto& __self = std::get<0>(__c); [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
+    hot::deref(w).AddTimer(0.5f, hot::make_lambda_deduced<__LamTag_5>(GEN, hot::caps(hot::owner_cap(__self), __cell_n), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; [[maybe_unused]] auto& __cell_n = std::get<1>(__c); { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); [[maybe_unused]] auto& n = *__cell_n;
 #line 47 "shared_cell_v1.hot"
             n += 10;
 #line 48 "shared_cell_v1.hot"

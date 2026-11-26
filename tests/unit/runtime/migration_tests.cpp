@@ -401,14 +401,29 @@ TEST(MigrationPlan, MigrateBlockRunsTheInitializerForAFieldThatCannotMove)
     EXPECT_EQ(to, 77); // the initializer ran: the old value is not carried
 }
 
-TEST(MigrationPlan, PlainRemoveWithoutAnyNewFieldGivesNoWarning)
+TEST(MigrationPlan, PlainRemoveWithoutAnyNewFieldWarnsOncePerField)
 {
     hot::FieldInfo of[] = {mk<float>("hp", nullptr, 0, nullptr), mk<int>("level", nullptr, 4, nullptr)};
     hot::StateLayout o{"Player", 8, 4, 2, of};
     hot::StateLayout n{"Player", 0, 4, 0, nullptr};
     hot::MigrationPlan p = hot::build_plan(o, n);
     EXPECT_EQ(p.removed.size(), 2u);
-    EXPECT_TRUE(p.warnings.empty());
+    ASSERT_EQ(p.warnings.size(), 2u);
+    EXPECT_NE(p.warnings[0].find("field hp is removed and no new field takes its place"), std::string::npos) << p.warnings[0];
+}
+
+TEST(MigrationPlan, ChangedInitializerHashIsListedOnlyWithBothHashes)
+{
+    hot::FieldInfo of[] = {mk<float>("a", nullptr, 0, nullptr), mk<float>("b", nullptr, 4, nullptr), mk<float>("c", nullptr, 8, nullptr)};
+    hot::FieldInfo nf[] = {of[0], of[1], of[2]};
+    of[0].init_hash = 1, nf[0].init_hash = 2; // changed
+    of[1].init_hash = 5, nf[1].init_hash = 5; // same
+    of[2].init_hash = 0, nf[2].init_hash = 7; // the old module has no data
+    hot::StateLayout o{"P", 12, 4, 3, of};
+    hot::StateLayout n{"P", 12, 4, 3, nf};
+    const hot::MigrationPlan p = hot::build_plan(o, n);
+    ASSERT_EQ(p.init_changed.size(), 1u);
+    EXPECT_EQ(p.init_changed[0], 0u);
 }
 
 TEST(MigrationPlan, RenameWithATypeChangeWarnsWithBothTypes)

@@ -36,7 +36,7 @@ class Counter {
 }
 ```
 
-A method name without a call is a method group. A method group is valid only as a call argument, for example `Subscribe(this, HandleHit)`. See [Method groups](lambdas.html#method-groups).
+A method name without a call is a method group. A bound method group is valid where a lambda is valid, for example `Subscribe(this, HandleHit)`. See [Method groups](lambdas.html#method-groups).
 
 Do not write `const` on a field or on a method. A field is never const. A method has no `const` after the parameters. The translator infers the constness of a local variable and of a parameter in the body. A `virtual` or `override` method takes its constness from the native base. The error is `const is inferred; remove it`.
 
@@ -77,7 +77,7 @@ class Child : Scorer {
 - Each overload has its own slot. The key of the slot is the name and the parameter types, for example `Score__ov_int32_Ut`. A name with one method keeps the plain key, so its slot does not change.
 - The signature part of the key is injective. A letter or a digit stays. `_` becomes `_U`, `::` becomes `_S`, and `<`, `>`, `,`, `*`, `$`, `[`, `]` become `_L`, `_G`, `_C`, `_P`, `_H`, `_A`, `_B`. Another character becomes `_X` and two hex digits. `_N` separates two parameters, and `_V` is no parameter. So `f(Foo_Bar)` (`f__ov_Foo_UBar`) and `f(Foo, Bar)` (`f__ov_Foo_NBar`) have two keys.
 - A reload can add an overload, remove one or change a parameter type. A live object keeps its fields.
-- When a name gets a second overload, the first overload gets a new key. Its old slot becomes a removed function. Code of an older generation that calls the old slot gets the error of a removed function.
+- When a name gets a second overload, the first overload gets a new key. Its old slot becomes a removed function. Code of an older generation that calls the old slot gets the default result of a removed function (see [Hot reload](hot-reload.html)).
 - An `override` replaces the parent overload with the same parameter types.
 - The pass mode (`ref`, `in`) does not make two overloads. `$C` (a handle) and `C` (a value) are two types.
 - A static method can have overloads. Its key is `<Class>::<name>__ov_<sig>` in the function table of the unit. An importer calls each overload.
@@ -275,6 +275,7 @@ int F() => Spawner.count_;
 - `private` keeps the field in `C`. `protected` keeps it in `C` and its script children.
 - An importer reads and writes a public or protected static field through `hot::mod_var`. The owner module keeps the storage.
 - The interface hash changes when a public or protected static field is added, removed or retyped. A private one is not in the interface.
+- A reload keeps the value of a static field. A value that never changes is a `static const`: a reload then gives the new value from the source.
 - Native code has no access to a static field.
 
 ### Static properties

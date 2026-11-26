@@ -7,6 +7,7 @@
 #pragma once
 
 #include "hot/backend.h"
+#include "../../src/runtime/runtime_internal.h"
 
 #include <gtest/gtest.h>
 
@@ -16,6 +17,13 @@
 class BackendTests : public ::testing::TestWithParam<std::string>
 {
 protected:
-    void SetUp() override { backend = hot::make_default_backend(); }
+    void SetUp() override
+    {
+        backend = hot::make_default_backend();
+        live_at_start_ = hot::g_live.size();
+    }
+    // A leaked object points to the records of unloaded code. A later loader reads them and crashes.
+    void TearDown() override { EXPECT_EQ(hot::g_live.size(), live_at_start_) << "the test leaks a script object"; }
     std::unique_ptr<hot::Backend> backend;
+    size_t live_at_start_ = 0;
 };
