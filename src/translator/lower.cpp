@@ -3319,7 +3319,7 @@ struct Lowerer
             BinaryExpr b;
             b.op = ",";
             b.pos = pos;
-            b.lhs = raw("[] { static_assert(std::is_default_constructible_v<" + type + ">, \"hot: no default constructor\"); }()", pos);
+            b.lhs = raw("[] { static_assert(std::is_default_constructible_v<" + type + "> || std::is_abstract_v<" + type + ">, \"hot: no default constructor\"); }()", pos);
             b.rhs = std::move(e);
             ParenExpr p;
             p.pos = pos;

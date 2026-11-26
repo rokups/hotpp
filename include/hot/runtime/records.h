@@ -154,6 +154,9 @@ enum FieldFlags : uint8_t
     // The field type has no copy constructor and no move constructor (for example std::atomic).
     // The migration cannot carry the value, so the new field runs its initializer again.
     kNotMovable = 16,
+    // The field is a bare handle value of the script: it is never null. A migration that moves a
+    // null handle into it runs the initializer instead.
+    kNeverNull = 32,
 };
 
 // A script attribute tag on a field: "[Name]" or "[Name("a", "b")]". "args" is null for a

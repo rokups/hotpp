@@ -2304,6 +2304,37 @@ struct ValueUseChecker
                       "initializer");
     }
 
+    // A script class with a native base is a handle value. In a template argument it has no
+    // value form ("std.vector<C>" holds boxes), so the argument is an error: write "$C".
+    void targs(const std::string& type, uint32_t pos)
+    {
+        int depth = 0;
+        for (size_t i = 0; i < type.size();)
+        {
+            const char ch = type[i];
+            if (ch == '<')
+                ++depth;
+            else if (ch == '>')
+                --depth;
+            if (!(std::isalpha(static_cast<unsigned char>(ch)) || ch == '_'))
+            {
+                ++i;
+                continue;
+            }
+            size_t e = i;
+            while (e < type.size() && (std::isalnum(static_cast<unsigned char>(type[e])) || type[e] == '_' || type[e] == '.'))
+                ++e;
+            const std::string name = type.substr(i, e - i);
+            const bool marked = i > 0 && type[i - 1] == '$';
+            if (depth > 0 && !marked && !types.script_native_base(name).empty())
+            {
+                diag.add(pos, map, "a script class with a native base cannot be a value in a template argument; use $" + name);
+                return;
+            }
+            i = e;
+        }
+    }
+
     // "[weak] T" of a bare handle class: the value owns the object, so a weak reference needs the handle "$T".
     void weak_value(const std::string& type, bool weak, uint32_t pos)
     {
@@ -2322,10 +2353,15 @@ struct ValueUseChecker
         {
             const auto* d = std::get_if<VarDeclStmt>(&s.v);
             if (d)
+            {
+                targs(d->type, d->pos);
                 weak_value(d->type, d->weak, d->pos);
+            }
             if (d && d->value)
                 use(d->type, d->pos, "local '" + d->name + "'", d->init == nullptr);
             const auto* fo = std::get_if<ForOfStmt>(&s.v);
+            if (fo)
+                targs(fo->type, fo->pos);
             if (fo && fo->value)
                 use(fo->type, fo->pos, "foreach variable '" + fo->name + "'", false);
         };
@@ -2337,6 +2373,7 @@ struct ValueUseChecker
     {
         for (const Param& p : ps)
         {
+            targs(p.type, pos);
             weak_value(p.type, p.weak, pos);
             if (p.value)
                 use(p.type, pos, "parameter '" + p.name + "'", false);
@@ -2362,6 +2399,7 @@ struct ValueUseChecker
             for (const Field& f : cd.fields)
             {
                 ref_storage(f.type, f.pos);
+                targs(f.type, f.pos);
                 weak_value(f.type, f.weak, f.pos);
                 if (!f.value)
                     continue;
@@ -2379,6 +2417,7 @@ struct ValueUseChecker
                 for (const Method& m : *list)
                 {
                     params(m.params, m.pos);
+                    targs(m.ret, m.pos);
                     if (m.ret_value)
                         use(m.ret, m.pos, "the return type of '" + m.name + "'", false);
                     locals(m.body);

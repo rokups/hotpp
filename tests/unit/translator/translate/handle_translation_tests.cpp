@@ -359,7 +359,12 @@ TEST(HandleTranslation, BareHandleTypeIsAValueLikeTheMarkedOne)
     const hotc::TranslateResult marked = text("$Weapon");
     ASSERT_TRUE(bare.ok) << bare.diagnostics;
     ASSERT_TRUE(marked.ok) << marked.diagnostics;
-    EXPECT_EQ(bare.cpp, marked.cpp);
+    // Only the flag kNeverNull of the field row differs.
+    std::string flagged = bare.cpp;
+    const std::string flag = " | hot::kNeverNull";
+    EXPECT_NE(flagged.find(flag), std::string::npos);
+    flagged.erase(flagged.find(flag), flag.size());
+    EXPECT_EQ(flagged, marked.cpp);
 }
 
 TEST(HandleTranslation, BareHandleValueIsNeverNull)

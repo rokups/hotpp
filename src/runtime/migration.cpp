@@ -6,6 +6,7 @@
 
 #include "runtime_internal.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #if defined(__has_include)
@@ -291,8 +292,16 @@ void migrate_block(const StateLayout& o, const StateLayout& n, const MigrationPl
     {
         const FieldInfo& nf = n.fields[i];
         const FieldAction a = plan.steps[i].action;
-        if (a != FieldAction::Init && !(a == FieldAction::Move && (nf.flags & kNotMovable)))
+        // shortcut: a handle holds its pointer in the first word (shared_ptr, intrusive pointer); upgrade if a handle type breaks this
+        const bool nulled = a == FieldAction::Move && (nf.flags & kNeverNull) && nf.size >= sizeof(void*)
+            && !*reinterpret_cast<const void* const*>(to + nf.offset);
+        if (a != FieldAction::Init && !nulled && !(a == FieldAction::Move && (nf.flags & kNotMovable)))
             continue;
+        if (nulled)
+            std::fprintf(stderr, "[script] %s.%s: the old value is null, the field is never null: the initializer ran\n",
+                readable_layout(n.name).c_str(), nf.name);
+        if (nulled && nf.destroy)
+            nf.destroy(to + nf.offset);
         if (nf.init)
             nf.init(to, to + nf.offset);
     }

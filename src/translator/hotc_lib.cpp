@@ -7822,7 +7822,8 @@ void translate_impl(
                 const bool sub = types.is_script_value(T);
                 o.w("    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                     + field_key(T) + ", offsetof(" + cn + ", " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
-                    + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">(), " + P + "init_"
+                    + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
+                    + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_"
                     + f.name + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()");
                 auto hk = hooks.find(f.name);
                 if (hk != hooks.end())
@@ -10131,7 +10132,8 @@ void translate_impl(
             const bool sub = types.is_script_value(T);
             std::string row = "    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                 + field_key(T) + ", offsetof($S$, " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
-                + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">(), " + P + "init_" + f.name
+                + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
+                + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_" + f.name
                 + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()";
             auto cv = converts.find(f.name);
             if (cv != converts.end())

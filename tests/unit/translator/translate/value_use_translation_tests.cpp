@@ -71,8 +71,13 @@ TEST(ValueUseTranslation, NativeBaseIsAHandleValue)
     expect_error("class H {\n    void F(Boss a) { Boss c = a; }\n}\n", "an implicit copy of a class value");
     expect_error("class H {\n    [weak] Boss w;\n}\n", "write [weak] $Boss");
     const hotc::TranslateResult h = translate_value("class H {\n    $Boss b = new $Boss();\n}\n");
-    EXPECT_TRUE(h.ok) << h.diagnostics;
+    EXPECT_TRUE(h.ok) << h.diagnostics;    expect_error("class H {\n    Boss p;\n    void F() { Boss a = this.p; }\n}\n", "an implicit copy of a class value");
+    // A script class has a Clone, also as a handle value: the copy is a new object.
+    const hotc::TranslateResult c = translate_value("class H {\n    void F() { Boss c; Boss d = c.Clone(); }\n}\n");
+    EXPECT_TRUE(c.ok) << c.diagnostics;
+    EXPECT_TRUE(has(c.cpp, "Clone")) << c.cpp;
 }
+
 
 TEST(ValueUseTranslation, NativeAndStructTypesAreAccepted)
 {
@@ -323,8 +328,12 @@ TEST(ValueUseTranslation, BareScriptClassInATemplateArgumentIsABox)
     const hotc::TranslateResult r = translate_value("class H {\n    std.vector<Pt> v;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "std::vector<hot::Value<Pt>> v")) << r.cpp;
-    // A class with a native base is a handle in a template argument.
-    const hotc::TranslateResult ok = translate_value("class H {\n    std.vector<Boss> v;\n    std.vector<$Boss> w;\n}\n");
+    // A class with a native base has no value form in a template argument: write "$Boss".
+    const std::string msg = "a script class with a native base cannot be a value in a template argument; use $Boss";
+    expect_error("class H {\n    std.vector<Boss> v;\n}\n", msg);
+    expect_error("class H {\n    void F(std.map<int, Boss> v) { }\n}\n", msg);
+    expect_error("class H {\n    void F() { std.vector<Boss> v; }\n}\n", msg);
+    const hotc::TranslateResult ok = translate_value("class H {\n    std.vector<$Boss> v;\n}\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
 

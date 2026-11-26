@@ -1015,6 +1015,36 @@ class Boss : Actor {
     EXPECT_TRUE(types.empty());
 }
 
+// A bare handle value is never null. A call that gives a null handle throws NullReference at the
+// initializer and at the assignment. The test does not depend on HOT_RUNTIME_CHECKS.
+TEST_P(BackendTests, NullCallResultInABareHandleValueThrows)
+{
+    const hot::ScriptSource src = {"null_call_result.hot", R"(
+using "Actor.h";
+using "Equip.h";
+
+[native, handle("std::shared_ptr<$T>")] class Charm;
+
+class Boss : Actor, Vault {
+    float n = 0.0;
+
+    override void Tick(float dt) {
+        try { Charm a = this.Held(); } catch (NullReference e) { this.n = 1.0; }
+        Charm b;
+        try { b = this.Held(); } catch (NullReference e) { this.n = this.n + 1.0; }
+        this.n = this.n + 10.0;
+    }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("n"), 12.0f);
+}
+
 // A callee sets a narrowed field to null. The next access of the field still throws NullReference.
 TEST_P(BackendTests, NarrowedFieldStillChecksAtRunTime)
 {
