@@ -1,0 +1,39 @@
+// HOT-143. Lambdas that capture nothing. The constant K is a literal, so a lambda does not capture it.
+// The test changes K in the text and reloads. Each lambda must then run the new body.
+using "Actor.h";
+
+int apply(std.function<int(int)> f, int x) {
+    return f(x);
+}
+
+// A lambda with no capture in a module function.
+int module_call(int x) {
+    var f = (int v) => { return v + 10; };
+    return f(x);
+}
+
+class Nocap : Actor {
+    int viaVar = 0;
+    int viaArg = 0;
+    int viaField = 0;
+    int viaMethod = 0;
+    int viaModule = 0;
+    std.function<int(int)> stored;
+
+    // The lambda has no capture. The function calls it, passes it, and stores it in a field.
+    void run() {
+        std.function<int(int)> f = (int v) => { return v + 10; };
+        this.viaVar = f(1);
+        this.viaArg = apply((int v) => { return v + 10; }, 2);
+        this.stored = (int v) => { return v + 10; };
+        this.viaField = this.stored(3);
+        this.viaModule = module_call(4);
+    }
+
+    // A lambda with no capture in a method, and the call of the stored lambda after a reload.
+    void again() {
+        var g = () => { return 10; };
+        this.viaMethod = g();
+        this.viaField = this.stored(3);
+    }
+}
