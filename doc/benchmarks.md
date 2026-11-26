@@ -716,13 +716,13 @@ Notes:
 
 ## HOT-45 body objects (several compiles of the bodies)
 
-The two object split (shape and bodies) is now a split in more objects. The bodies part is cut in chunks. The chunks compile in parallel. `ld.lld -r` joins the shape object and the chunk objects. The size rule is one chunk for each 96 KB of bodies, at most 8, and one object below 192 KB. `HOT_BODY_OBJECTS=1` turns it off. `HOT_BODY_OBJECTS=N` forces N objects.
+The two object split (shape and bodies) is now a split in more objects. The bodies part is cut in chunks. The chunks compile in parallel. `ld.lld -r` joins the shape object and the chunk objects. The size rule is one chunk for each 20 KB of bodies, at most 8, and one object below 40 KB. `HOT_BODY_OBJECTS=1` turns it off. `HOT_BODY_OBJECTS=N` forces N objects.
 
 Floor facts (an object with the shape PCH, clang, debug build of the host, load 5 to 6):
 - An empty file with the shape PCH takes about 0.85 s for GameCore and 0.32 s for WeaponHolder. Each object pays this cost. Each object has 589 `StringHash` event constants (from `URHO3D_EVENT`) and 742 dynamic initializers.
 - The bodies part of GameCore (770 KB) takes 9.8 s in one object. With all bodies blank but one it takes 2.05 s. That part is the fixed cost of the template instantiations and the code outside the bodies.
 - 8 chunks in parallel: 2.43 s wall, 14.4 s CPU, `ld.lld -r` 0.13 s. 4 chunks: 3.0 s wall, 10.1 s CPU.
-- A unit as small as WeaponHolder (a body part below 192 KB) stays one object: a second object adds 0.32 s of floor and no gain.
+- WeaponHolder (86 KB of bodies) gets 4 body objects. The sweep (K = 1, 2, 3, 4, 6, load 8 to 20) is fastest at K=4, 73 to 192 ms below K=1. A bodies part below 40 KB stays one object.
 
 Result of a body edit in `GameCore.hot` (`bench_reload` with the BiteSizedWar flags, 8 reps, load average 6.8 to 8.6 on 32 cores):
 
