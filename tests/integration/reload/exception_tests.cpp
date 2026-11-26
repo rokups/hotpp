@@ -1383,7 +1383,7 @@ TEST_P(BackendTests, StarNullCaught)
 {
     const hot::ScriptSource src = checks_source("chk_star.hot", R"(
         try {
-            var w = *this.weapon;
+            var w = *this.weapon!;
             this.after = 1.0;
         } catch (NullReference e) {
             this.caught = 1.0;
