@@ -7,6 +7,7 @@
 #include "hot/runtime/process.h"
 
 #include "cache_io.h"
+#include "parallel_probe.h"
 
 #include <algorithm>
 #include <chrono>
@@ -651,6 +652,14 @@ std::optional<ObjectCache::Hit> ObjectCache::lookup(const Key& key)
                 headers->type == Json::Type::Array;
             if (ok)
             {
+                struct Head
+                {
+                    const std::string* path;
+                    int64_t mtime, size;
+                    bool match = false;
+                };
+                std::vector<Head> list;
+                list.reserve(headers->items.size());
                 for (const Json& h : headers->items)
                 {
                     const Json* p = h.find("path");
@@ -662,16 +671,20 @@ std::optional<ObjectCache::Hit> ObjectCache::lookup(const Key& key)
                         ok = false;
                         break;
                     }
-                    if (p->text.compare(0, std::char_traits<char>::length(work_marker), work_marker) == 0)
-                        continue;
-                    std::error_code ec;
-                    const fs::file_time_type t = fs::last_write_time(fs::path(p->text), ec);
-                    const uintmax_t size = ec ? 0 : fs::file_size(fs::path(p->text), ec);
-                    if (ec || to_ns(t) != m->number || static_cast<int64_t>(size) != s->number)
-                    {
-                        ok = false;
-                        break;
-                    }
+                    if (p->text.compare(0, std::char_traits<char>::length(work_marker), work_marker) != 0)
+                        list.push_back({&p->text, m->number, s->number});
+                }
+                // The stat calls of many headers run in parallel.
+                if (ok)
+                {
+                    detail::parallel_for(list.size(), [&](size_t i) {
+                        std::error_code ec;
+                        const fs::file_time_type t = fs::last_write_time(fs::path(*list[i].path), ec);
+                        const uintmax_t size = ec ? 0 : fs::file_size(fs::path(*list[i].path), ec);
+                        list[i].match = !ec && to_ns(t) == list[i].mtime && static_cast<int64_t>(size) == list[i].size;
+                    });
+                    for (const Head& h : list)
+                        ok = ok && h.match;
                 }
             }
         }
@@ -708,29 +721,40 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
         const std::string work = trim_dir(work_dir);
         std::vector<Stamp> stamps;
         std::string list;
-        for (const std::string& dep : deps)
+        std::vector<fs::file_time_type> times(deps.size());
+        std::vector<uintmax_t> sizes(deps.size());
+        std::vector<std::error_code> errors(deps.size());
+        detail::parallel_for(deps.size(), [&](size_t i) {
+            if (is_under(deps[i], work))
+                return;
+            std::error_code ec;
+            const fs::file_time_type t = fs::last_write_time(fs::path(deps[i]), ec);
+            const uintmax_t size = ec ? 0 : fs::file_size(fs::path(deps[i]), ec);
+            errors[i] = ec;
+            times[i] = t;
+            sizes[i] = size;
+        });
+        for (size_t i = 0; i < deps.size(); ++i)
         {
+            const std::string& dep = deps[i];
             Stamp st;
             if (is_under(dep, work))
                 st.path = work_marker + dep.substr(work.size());
             else
             {
                 st.path = dep;
-                std::error_code ec;
-                const fs::file_time_type t = fs::last_write_time(fs::path(dep), ec);
-                const uintmax_t size = ec ? 0 : fs::file_size(fs::path(dep), ec);
-                if (ec)
+                if (errors[i])
                 {
-                    error = "cannot stat " + dep + ": " + ec.message();
+                    error = "cannot stat " + dep + ": " + errors[i].message();
                     return false;
                 }
-                if (t > started - start_margin)
+                if (times[i] > started - start_margin)
                 {
                     error = "the header '" + dep + "' changed during the compile";
                     return false;
                 }
-                st.mtime_ns = to_ns(t);
-                st.size = static_cast<int64_t>(size);
+                st.mtime_ns = to_ns(times[i]);
+                st.size = static_cast<int64_t>(sizes[i]);
             }
             list += st.path;
             list += '\n';
