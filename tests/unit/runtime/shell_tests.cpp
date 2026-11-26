@@ -196,6 +196,12 @@ TEST(SlotKeys, OtherSignatureDetaches)
 
 // HOT-127: a defunct slot of a live class (a removed function) gives a default result, counts the call
 // and does not throw. A result that is a reference still throws: no default exists.
+struct NoDefault
+{
+    explicit NoDefault(int v) : value(v) {}
+    int value;
+};
+
 TEST(SlotKeys, DefunctSlotGivesADefaultResultAndAReferenceThrows)
 {
     const hot::SlotFn slots[1] = {slot_of(&TestState::add_one)};
@@ -212,8 +218,10 @@ TEST(SlotKeys, DefunctSlotGivesADefaultResultAndAReferenceThrows)
     EXPECT_EQ(hot::call_script<int(Base*, int)>(&shell, 0, 4), 0);
     EXPECT_EQ(hot::call_script<int(Base*, int)>(&shell, 0, 4), 0);
     EXPECT_THROW(hot::call_script<int&(Base*, int)>(&shell, 0, 4), hot::ScriptError);
+    // A result type that has no default value throws too.
+    EXPECT_THROW(hot::call_script<NoDefault(Base*, int)>(&shell, 0, 4), hot::ScriptError);
     testing::internal::GetCapturedStderr();
-    EXPECT_EQ(hot::removed_call_count(), before + 3);
+    EXPECT_EQ(hot::removed_call_count(), before + 4);
 }
 
 // ---- the call boundary of hot::call: the call depth and the catch path

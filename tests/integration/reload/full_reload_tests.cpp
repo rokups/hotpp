@@ -188,7 +188,8 @@ TEST_P(BackendTests, RemovedNativeOverrideCallsTheBase)
 // no action, a default result (an empty string, 0, a null handle), no error and one log line. A call
 // inside another call gives the default result too. The calls are counted.
 TEST_P(BackendTests, CallOfARemovedFunctionGivesADefaultResult)
-{    hot::LoadResult v1 = backend->load(source("defunct_v1.hot"), 1);
+{
+    hot::LoadResult v1 = backend->load(source("defunct_v1.hot"), 1);
     ASSERT_TRUE(v1) << v1.error;
     Session s;
     ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Oracle"));
@@ -213,7 +214,6 @@ TEST_P(BackendTests, CallOfARemovedFunctionGivesADefaultResult)
     const uint64_t calls0 = hot::removed_call_count();
     std::vector<std::string> reports;
     hot::set_script_error_handler([&reports](const hot::ScriptErrorReport& r) { reports.push_back(r.message); });
-    hot::rearm_removed_call_log();
     testing::internal::CaptureStderr();
     EXPECT_EQ(label(s.actor), "");
     EXPECT_EQ(label(s.actor), "");
@@ -228,7 +228,7 @@ TEST_P(BackendTests, CallOfARemovedFunctionGivesADefaultResult)
     hot::set_script_error_handler(nullptr);
     EXPECT_TRUE(reports.empty());
     const std::string log = testing::internal::GetCapturedStderr();
-    // One log line in all, then the calls are counted only.
+    // One log line for the removal (the commit rearms the log), then the calls are counted only.
     const std::string line = "call of a method of a removed script class or function ignored";
     const size_t at = log.find(line);
     EXPECT_NE(at, std::string::npos) << log;

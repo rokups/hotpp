@@ -287,9 +287,6 @@ struct ClassRecord
     // defunct slot of a live class (a removed function) has the key kDefunctSlotKey: a call gives a
     // default result too. A result that is a reference throws ScriptError. No signature matches these keys.
     const char* const* slot_keys = nullptr;
-    // The names ("Cls::fn") of the defunct slots, one entry for each slot (null for a slot that is not
-    // defunct), or null when the class has no defunct slot. The text lives in the module of the record. A commit copies the pointer.
-    const char* const* slot_names = nullptr;
     // True when the shell derives from std::enable_shared_from_this (design 7.10.1): the class
     // uses "this" as a handle or has script children. The bit changes the shell layout.
     bool shares_this = false;
