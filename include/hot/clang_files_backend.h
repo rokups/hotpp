@@ -17,6 +17,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <optional>
 #include <map>
 #include <memory>
@@ -260,6 +261,7 @@ private:
                 marks.emplace_back(name, std::chrono::steady_clock::now());
         }
         std::filesystem::file_time_type translate_start;
+        std::future<void> store; // the translate cache store, it reads "tr"
         std::string built_object; // the object file of the compile, for the compile database
         std::optional<ObjectCache::Key> cached_module;
         std::string error;

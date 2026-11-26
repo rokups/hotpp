@@ -32,6 +32,7 @@ constexpr int STB_LOCAL = 0, STT_OBJECT = 1, STT_FUNC = 2, STT_TLS = 6;
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <future>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -4154,9 +4155,14 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     job.mark("translate");
     if (tr_cache && !job.translate_hit && tr.ok && tr.diagnostics.empty())
     {
-        std::string store_error;
-        if (!tr_cache->store(to, tr, job.translate_start, store_error) && job.timing)
-            std::fprintf(stderr, "hot: %s has no translate cache entry: %s\n", unit.c_str(), store_error.c_str());
+        // The store runs beside the compile. Nothing changes job.tr after this point. The compile
+        // stage and the destructor of the job wait for it.
+        job.store = std::async(std::launch::async, [tr_cache, to, &tr, start = job.translate_start,
+                                                     timing = job.timing, unit] {
+            std::string store_error;
+            if (!tr_cache->store(to, tr, start, store_error) && timing)
+                std::fprintf(stderr, "hot: %s has no translate cache entry: %s\n", unit.c_str(), store_error.c_str());
+        });
     }
     job.mark("store");
     job.t1 = std::chrono::steady_clock::now();
@@ -4241,6 +4247,12 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
 
 bool ClangFilesBackend::compile_stage(BuildJob& job)
 {
+    // The translate cache store ends before the stage ends.
+    struct WaitStore
+    {
+        BuildJob& j;
+        ~WaitStore() { if (j.store.valid()) j.store.wait(); }
+    } wait_store{job};
     // The units use the fmt code of the host. If a module needs an fmt symbol that the host does not
     // export, the module would not load. Then this backend turns the own fmt copy on and compiles again.
     const bool host_fmt = !fmt_header_only(opt_);
