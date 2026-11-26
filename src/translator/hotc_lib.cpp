@@ -9583,6 +9583,32 @@ void translate_impl(
                     field_inits[fi] = hotc::ast::print(*f.init);
                 }
             }
+        // Optimized AOT code: the shell is in the header, so the initializer runs in the TU of an importer.
+        // There "hot_mod()" is the module of the importer. Use the forwarder of the owner unit.
+        if (opt.aot_optimized && cn != kModuleName)
+            for (const ClassDef& mc : sc.classes)
+                if (mc.name == kModuleName && mc.foreign_unit.empty())
+                    for (const Field& mf : mc.fields)
+                        for (std::string& init : field_inits)
+                        {
+                            const std::string key = "hot_mod()->" + mf.name;
+                            const std::string fn = "hot_mv_" + unit_symbol(opt.unit) + "__" + mf.name;
+                            bool found = false;
+                            for (size_t at = init.find(key); at != std::string::npos; at = init.find(key, at))
+                            {
+                                const size_t end = at + key.size();
+                                if (end < init.size() && (std::isalnum((unsigned char)init[end]) || init[end] == '_'))
+                                {
+                                    at = end; // a longer name
+                                    continue;
+                                }
+                                init.replace(at, key.size(), fn + "()");
+                                at += fn.size();
+                                found = true;
+                            }
+                            if (found)
+                                o.w(mf.type + "& " + fn + "();\n"); // mf.type is the storage type already
+                        }
         // A shell with script children is not final. The tag hot::ConstructChild builds the base
         // without the state: the shell of the child makes the state of the child (design 4.5).
         const bool parent_shell = has_children.count(cn) > 0;
@@ -10235,7 +10261,8 @@ void translate_impl(
             {
                 const std::string t = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Field);
                 if (opt.aot_optimized)
-                    o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name + "(" + shell
+                    // f.type is the storage type of the shell member already. A second mapping wraps a weak handle again.
+                    o.w("[[maybe_unused]] HOT_HIDDEN static " + f.type + "& " + P + "fld_" + f.name + "(" + shell
                         + "* __s)\n{\n    return __s->" + f.name + ";\n}\n");
                 else
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name
@@ -10319,7 +10346,8 @@ void translate_impl(
             {
                 const std::string t = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Field);
                 if (opt.aot_optimized)
-                    o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name + "(" + shell
+                    // f.type is the storage type of the shell member already. A second mapping wraps a weak handle again.
+                    o.w("[[maybe_unused]] HOT_HIDDEN static " + f.type + "& " + P + "fld_" + f.name + "(" + shell
                         + "* __s)\n{\n    return __s->" + f.name + ";\n}\n");
                 else
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name
@@ -11636,7 +11664,7 @@ void translate_impl(
             if (c.name == kModuleName && c.foreign_unit.empty())
                 for (const Field& f : c.fields)
                 {
-                    const std::string t = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Field);
+                    const std::string& t = f.type; // the storage type already
                     o.w(t + "& hot_mv_" + unit_symbol(opt.unit) + "__" + f.name
                         + "()\n{\n    return hot_mod()->" + f.name + ";\n}\n\n");
                     reset();
