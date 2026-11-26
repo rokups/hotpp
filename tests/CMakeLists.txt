@@ -26,6 +26,13 @@ add_test(NAME module_link_options
 add_test(NAME host_embedded
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/host_embedded
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check_host_embedded.cmake)
+# HOT-143: lambda.h compiles with g++ for a lambda without captures.
+find_program(HOT_GXX g++)
+if(HOT_GXX AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME lambda_header_gcc
+        COMMAND ${HOT_GXX} -std=c++20 -fsyntax-only -I ${PROJECT_SOURCE_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/check_lambda_gcc.cpp)
+endif()
 # The tests. Each folder has its own CMakeLists.txt.
 add_subdirectory(engine)
 # The scripts need hotc (hot::hotc). A cross build has it only with HOT_HOST_HOTC.

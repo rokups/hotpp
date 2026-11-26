@@ -267,6 +267,13 @@ template <class S, bool W> struct is_owner_cap<OwnerCap<S, W>> : std::true_type
 template <class S, class W> struct is_owner_cap<OwnerCapW<S, W>> : std::true_type
 {
 };
+// Lazy: the first element type is taken only when the tuple has an element.
+template <class Caps> struct first_is_owner_cap : std::false_type
+{
+};
+template <class Head, class... Tail> struct first_is_owner_cap<std::tuple<Head, Tail...>> : is_owner_cap<Head>
+{
+};
 
 // The call of the body: the lambda type has no capture and gets the capture tuple.
 template <class F, class R, class Caps, class... P> R lambda_entry_call(void* caps, P... p)
@@ -333,7 +340,7 @@ template <class T> struct tag_layout<T, std::void_t<decltype(T::layout())>>
 
 template <class Tag, class Caps, class F, class R, class... P> R lambda_entry(void* caps, P... p)
 {
-    if constexpr (std::tuple_size<Caps>::value > 0 && is_owner_cap<std::tuple_element_t<0, Caps>>::value)
+    if constexpr (first_is_owner_cap<Caps>::value)
     {
         const auto& owner = std::get<0>(*static_cast<Caps*>(caps));
         // The hold is the last local: the owner stays alive to the end of the call. The closure box can belong
