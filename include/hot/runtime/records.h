@@ -4,6 +4,7 @@
 
 // Records of the script runtime: the field table, the state layout and the class record.
 #pragma once
+#include <memory>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -335,6 +336,9 @@ struct ClassRecord
     // compiled against. The loader rejects a parent with another layout.
     const char* super_name = nullptr;
     uint64_t super_layout_hash = 0;
+    // The Clone() that the class defines (HOT-117): it makes the copy of "src", which has this real class.
+    // Null: the default copy (clone_shell_in). A commit copies it from the new record.
+    std::shared_ptr<ShellBase> (*clone)(const ShellBase* src) = nullptr;
 };
 
 } // namespace hot

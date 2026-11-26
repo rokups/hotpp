@@ -303,6 +303,48 @@ TEST_F(CloneState, ModuleWithoutCloneKeyThrows)
     a->cls = &cell_record;
 }
 
+// HOT-117: a class with a Clone() hook gives the copy through the hook, also for a base type.
+int g_hook_calls = 0;
+std::shared_ptr<hot::ShellBase> counting_clone(const hot::ShellBase* src)
+{
+    ++g_hook_calls;
+    const hot::ShellBase* p = src;
+    return std::shared_ptr<hot::ShellBase>(std::shared_ptr<Sub_Shell>(static_cast<Sub_Shell*>(src->cls->construct(nullptr, hot::kCloneKey, &p))));
+}
+
+TEST_F(CloneState, CloneHookGivesTheCopy)
+{
+    auto d = make_sub();
+    sub_record.clone = &counting_clone;
+    g_hook_calls = 0;
+    std::shared_ptr<Cell_Shell> c = hot::clone_shell<Cell_Shell>(*d); // through the base type
+    sub_record.clone = nullptr;
+    EXPECT_EQ(g_hook_calls, 1);
+    EXPECT_NE(dynamic_cast<Sub_Shell*>(c.get()), nullptr);
+    hot::clone_shell<Cell_Shell>(*d);
+    EXPECT_EQ(g_hook_calls, 1) << "no hook: the default copy";
+}
+
+// HOT-117: the hook runs inside a script entry, so a commit cannot swap the code under it.
+uint32_t g_hook_depth = 0;
+std::shared_ptr<hot::ShellBase> depth_clone(const hot::ShellBase* src)
+{
+    g_hook_depth = hot::entry_depth();
+    return counting_clone(src);
+}
+
+TEST_F(CloneState, CloneHookRunsInsideAScriptEntry)
+{
+    auto d = make_sub();
+    sub_record.clone = &depth_clone;
+    hot::detail::store_entry_counters(true);
+    g_hook_depth = 0;
+    hot::clone_shell<Cell_Shell>(*d);
+    hot::detail::store_entry_counters(false);
+    sub_record.clone = nullptr;
+    EXPECT_EQ(g_hook_depth, 1u);
+}
+
 TEST_F(CloneState, CallerRecordSetsTheCreatorGeneration)
 {
     auto a = make_cell();

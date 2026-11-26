@@ -8777,7 +8777,8 @@ void translate_impl(
                     }
                     else
                     {
-                        if (am && !m.is_new)
+                        // The Clone() of a derived class replaces the Clone() of its base (HOT-117): no 'new'.
+                        if (am && !m.is_new && !(m.name == "Clone" && m.params.empty() && am->params.empty() && !am->is_static && am->vslot_owner.empty()))
                         {
                             const bool v = !am->vslot_owner.empty();
                             fail_at(map, m.pos,
@@ -8931,6 +8932,29 @@ void translate_impl(
                         fail_at(map, cd.pos, msg);
                     }
                 }
+        }
+
+        // ---- Clone() (HOT-117): the zero-parameter Clone of a class with no native base replaces the default copy
+        if (script_root(cd)->base.empty())
+        {
+            auto zero_clone = [](const ClassDef& c) -> const Method*
+            {
+                for (const Method& m : c.methods)
+                    if (m.name == "Clone" && m.params.empty() && !m.is_static)
+                        return &m;
+                return nullptr;
+            };
+            if (const Method* m = zero_clone(cd))
+            {
+                if (opt.aot_optimized && script_parent(cd))
+                    fail_at(map, m->pos, "user Clone() in a class hierarchy is not supported in optimized AOT");
+                if (m->script_ret != cd.name && m->ret != cd.name)
+                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return '" + cn + "'");
+            }
+            else
+                for (const ClassDef* p = script_parent(cd); p; p = script_parent(*p))
+                    if (zero_clone(*p))
+                        fail_at(map, cd.pos, "class '" + cn + "' must define Clone(): its base '" + p->name + "' defines Clone()");
         }
 
         // ---- the hooks (design 4.7)
@@ -11463,6 +11487,18 @@ void translate_impl(
                 on_reload_init = " " + P + "onReload_hook,\n";
                 info.on_reload = P + "onReload_hook";
             }
+        // The user Clone() of a class with no native base replaces the default copy (clone_shell_in).
+        if (has_clone)
+            for (const Method& m : cd.methods)
+                if (m.name == "Clone" && m.params.empty() && !m.is_static)
+                {
+                    mapped("static std::shared_ptr<hot::ShellBase> " + P
+                            + "clone_hook(const hot::ShellBase* s)\n{\n    return " + P + "Clone(static_cast<" + shell
+                            + "*>(const_cast<hot::ShellBase*>(s))).handle();\n}\n",
+                        m.line, m.pos);
+                    o.w("\n");
+                    flag_regs.push_back("    " + cn + "_record.clone = &" + P + "clone_hook;\n");
+                }
         // A child without an onReload hook uses the hook of the parent.
         if (on_reload_init.empty() && pinfo && !pinfo->on_reload.empty())
         {
