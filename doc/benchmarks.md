@@ -734,3 +734,26 @@ Result of a body edit in `GameCore.hot` (`bench_reload` with the BiteSizedWar fl
 WeaponHolder (one object, 12 reps, load 10): total median 679 ms, compile 553 ms. It is the same as before the change.
 
 The guard reads the symbols of each object. A cause of a slow guard was the read of the object file with a stream iterator (1.2 s for 8 objects in the debug build). It is now one read. The guard takes 30 ms.
+
+### HOT-45 follow-up: the work outside clang
+
+The old bar was a `bench_reload.py --kind hot` total below 320 ms. This bar is not reachable. The quiet floor of one object (the shape PCH, the code that it emits) is 117 ms. The WeaponHolder total is now about 550 to 600 ms on a quiet machine (599 ms at load 3.7 before these changes). The commit eb97a477 (the old baseline of 490 ms) gives about 600 ms in the same session. The old number came from a quieter machine.
+
+Changes:
+- The chunk size is 20 KB (at most 8). WeaponHolder (86 KB) gets 4 body objects. Sweep of K at load 8 to 20: K=4 gives 550 to 568 ms, K=1 gives 624 to 760 ms.
+- The translate cache store (about 27 ms) runs beside the compile. The compile stage and the job destructor wait for it.
+- ObjectCache `lookup` and `store` stat the headers in parallel. `plan_pch` goes from 6 or 7 ms to 4 ms. `obj_store` goes from 12 ms to 9 ms.
+- The sweep of the probe paths of the shared PCH starts before the translates. `prewarm_pch` goes from 19 to 27 ms to 14 to 18 ms.
+- With `HOT_TIMING=1` the line shows `compile_start` (the gap before the compile) and `obj_store` apart from `link`.
+
+Same-session A/B against master (90264057), RelWithDebInfo, interleaved. The load stayed at 17 to 50 because of other work, so the numbers have a large spread and give only the direction.
+
+| Case | Master total | This tree total | Load before |
+|---|---|---|---|
+| WeaponHolder, pair 1 (12 reps) | 991 ms | 773 ms | 19 / 20 |
+| WeaponHolder, pair 2 | 2254 ms | 1026 ms | 21 / 47 |
+| WeaponHolder, pair 3 | 1071 ms | 1739 ms | 45 / 45 |
+| GameCore, pair 1 (6 reps) | 5757 ms | 4567 ms | 50 / 36 |
+| GameCore, pair 2 | 4277 ms | 4535 ms | 22 / 17 |
+
+The pairs do not agree under this load. The earlier A/B (K=1 against the automatic rule, load 10 to 14, 10 reps) gave 667 to 663, 640 to 524 and 811 to 633 ms. No quiet run exists yet for the 1.03x limit of GameCore.
