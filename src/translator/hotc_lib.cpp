@@ -31,6 +31,7 @@
 #include "builtin_types.h"
 #include "check.h"
 #include "const_infer.h"
+#include "await_ptr.h"
 #include "nullcheck.h"
 #include "lambda_key.h"
 #include "lint.h"
@@ -6927,6 +6928,7 @@ void translate_impl(
         };
         const size_t before = g_diag.items.size();
         hotc::check_nulls(cd, types, map, g_diag, no);
+        hotc::check_await_ptrs(cd, map, g_diag);
         if (g_diag.items.size() != before)
             throw TranslateAbort{};
         hotc::lint_class(cd, map, g_diag); // the warnings: dead code, unused locals, shadowing

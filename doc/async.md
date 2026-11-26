@@ -264,6 +264,7 @@ Include `hot/runtime/task.h` in host code that uses `hot::Task` or `hot::sync_wa
 - `await` is not valid in a `catch` block, in a `finally` block, on the right side of `??` or in a lambda.
 - A hook (for example `onReload`) cannot be `async`.
 - `async` is only for class methods. There are no free `async` functions.
+- A raw `T*` local that an `await` suspended cannot be read until it gets a new value. The host can free the target while the task waits. Keep a `CheckedPtr` or a handle, or get the pointer again after the `await`.
 - `async` is not valid in a struct: a struct has no handle that the task can hold.
 - A task has one awaiter, and its result can be taken once.
 - A spawned task has no awaiter and no result. An error of a spawned task goes to the handler of unhandled script errors.

@@ -96,10 +96,77 @@ TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
 TEST(AsyncTranslation, AnAsyncMethodOfAStructIsAnError)
 {
     TempDir dir;
-    const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "struct S {\n    int x = 0;\n    async void Run() { await hot.yield(); }\n}\n"));
+    hotc::TranslateOptions o = temp_options(dir, "struct S {\n    int x = 0;\n    async void Run() { await hot.yield(); }\n}\n");
+    o.std_version = "c++20";
+    const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("'async' is only valid on a class method"), std::string::npos) << r.diagnostics;
+}
+
+// HOT-137: a raw pointer local that an await suspended is not valid until it gets a new value.
+namespace
+{
+std::string await_ptr_diag(const std::string& body, bool* ok = nullptr)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(
+        dir, "class Cell {\n    int x = 0;\n}\nclass Runner {\n    async void Run() {\n        int v = 0;\n"
+            + body + "    }\n}\n");
+    o.std_version = "c++20";
+    const hotc::TranslateResult r = hotc::translate(o);
+    if (ok)
+        *ok = r.ok;
+    return r.diagnostics;
+}
+const char* const kAwaitPtrMsg = "is used after 'await'";
+} // namespace
+
+TEST(AwaitPtrTranslation, ReadAfterAwaitIsAnError)
+{
+    bool ok = true;
+    const std::string d = await_ptr_diag("        int* p = &v;\n        await hot.yield();\n        *p = 1;\n", &ok);
+    EXPECT_FALSE(ok);
+    EXPECT_NE(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AssignAfterAwaitMakesItValid)
+{
+    bool ok = false;
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        await hot.yield();\n        p = &v;\n        if (p != null) { *p = 1; }\n", &ok);
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, ReadBeforeAwaitAndHandleStayValid)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        if (p != null) { *p = 1; }\n        $Cell h = new $Cell();\n"
+        "        await hot.yield();\n        h.x = 2;\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AwaitInALoopCountsForTheNextStep)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        for (int i = 0; i < 3; i = i + 1) {\n            if (p != null) { *p = i; }\n"
+        "            await hot.yield();\n        }\n");
+    EXPECT_NE(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AssignAfterTheAwaitInALoopIsValid)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        for (int i = 0; i < 3; i = i + 1) {\n            if (p != null) { *p = i; }\n"
+        "            await hot.yield();\n            p = &v;\n        }\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, AwaitInABranchThatReturnsDoesNotCount)
+{
+    const std::string d = await_ptr_diag(
+        "        int* p = &v;\n        if (p == null) {\n            await hot.yield();\n            return;\n        }\n"
+        "        if (p != null) { *p = 1; }\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
 }
 
 // The Clone() of a child replaces the Clone() of a plain base, but not a virtual one.
