@@ -1380,11 +1380,10 @@ struct Lowerer
             return d && !d->is_value ? tt->type : std::string();
         }
         if (auto* nm = std::get_if<NameExpr>(&e.v))
-        { // a.b.c with a local head, before member_chain
-            if (nm->parts.size() < 2 || !cx.locals.count(nm->parts[0]))
+        { // a.b.c with a local or field head, before member_chain
+            if (nm->parts.size() < 2)
                 return {};
-            auto it = cx.local_type.find(nm->parts[0]);
-            std::string t = it == cx.local_type.end() ? std::string() : it->second;
+            std::string t = type_of(NameExprView(*nm, 1));
             for (size_t i = 1; i < nm->parts.size() && !t.empty(); ++i)
                 t = member_type(t, nm->parts[i]);
             return t;

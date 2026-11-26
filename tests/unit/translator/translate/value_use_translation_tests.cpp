@@ -436,3 +436,13 @@ TEST(ValueUseTranslation, CloneForms)
         translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h!.Clone(); }\n}\n");
     EXPECT_TRUE(nn.ok) << nn.diagnostics;
 }
+
+// HOT-141: Clone() of a box field reached through a handle field is the built-in copy.
+TEST(ValueUseTranslation, CloneOfFieldThroughHandleField)
+{
+    const hotc::TranslateResult r = translate_value(
+        "class Plain { int x = 0; }\nclass Holder { Plain src2; Plain kept2; }\n"
+        "class Outer { $Holder h; void go() { h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, ".Clone(")) << r.cpp;
+}
