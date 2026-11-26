@@ -9583,6 +9583,22 @@ void translate_impl(
                     field_inits[fi] = hotc::ast::print(*f.init);
                 }
             }
+        // Optimized AOT code: the shell is in the header, so the initializer runs in the TU of an importer.
+        // There "hot_mod()" is the module of the importer. Use the forwarder of the owner unit.
+        if (opt.aot_optimized && cn != kModuleName)
+            for (const ClassDef& mc : sc.classes)
+                if (mc.name == kModuleName && mc.foreign_unit.empty())
+                    for (const Field& mf : mc.fields)
+                        for (std::string& init : field_inits)
+                        {
+                            const std::string key = "hot_mod()->" + mf.name;
+                            const size_t at = init.find(key);
+                            if (at == std::string::npos || (at + key.size() < init.size() && (std::isalnum((unsigned char)init[at + key.size()]) || init[at + key.size()] == '_')))
+                                continue;
+                            const std::string fn = "hot_mv_" + unit_symbol(opt.unit) + "__" + mf.name;
+                            o.w(types.cpp_storage(mf.type, hotc::TypeModel::StorageUse::Field) + "& " + fn + "();\n");
+                            init.replace(at, key.size(), fn + "()");
+                        }
         // A shell with script children is not final. The tag hot::ConstructChild builds the base
         // without the state: the shell of the child makes the state of the child (design 4.5).
         const bool parent_shell = has_children.count(cn) > 0;
@@ -10235,7 +10251,8 @@ void translate_impl(
             {
                 const std::string t = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Field);
                 if (opt.aot_optimized)
-                    o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name + "(" + shell
+                    // f.type is the storage type of the shell member already. A second mapping wraps a weak handle again.
+                    o.w("[[maybe_unused]] HOT_HIDDEN static " + f.type + "& " + P + "fld_" + f.name + "(" + shell
                         + "* __s)\n{\n    return __s->" + f.name + ";\n}\n");
                 else
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name
@@ -10319,7 +10336,8 @@ void translate_impl(
             {
                 const std::string t = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Field);
                 if (opt.aot_optimized)
-                    o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name + "(" + shell
+                    // f.type is the storage type of the shell member already. A second mapping wraps a weak handle again.
+                    o.w("[[maybe_unused]] HOT_HIDDEN static " + f.type + "& " + P + "fld_" + f.name + "(" + shell
                         + "* __s)\n{\n    return __s->" + f.name + ";\n}\n");
                 else
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + t + "& " + P + "fld_" + f.name

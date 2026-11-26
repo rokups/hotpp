@@ -725,6 +725,19 @@ TEST(ScriptImportTranslation, UnitSymbolsOfOtherUnitNamesDiffer)
     }
 }
 
+// Optimized AOT code: the shell is in the header and runs in the TU of an importer. A field initializer
+// reads a static of the class through the forwarder of the unit, not through "hot_mod()".
+TEST(ScriptImportTranslation, OptimizedAotFieldInitializerReadsAStaticThroughTheForwarder)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(dir, "class B {\n    static int s_ = 3;\n    int t_ = s_;\n}\n");
+    o.aot = true;
+    o.aot_optimized = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("t_ = hot::field_init<int32_t>(hot_mv_"), std::string::npos) << r.cpp;
+}
+
 } // namespace
 
 // An import holds a class that derives from another class of the same import. The main script
