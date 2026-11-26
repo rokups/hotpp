@@ -101,6 +101,19 @@ TEST(ScriptKindsTranslation, ValueClassErrors)
     expect_error("struct V { int a = 0; void onReload() { } }\n", "cannot have the hook 'onReload'");
 }
 
+TEST(ScriptKindsTranslation, CatchOrderWalksTheBasesWithALimit)
+{
+    const std::string body = "class C { void F() { try { } catch (ScriptError e) { } catch (E e) { } } }\n";
+    // A base written hot.ScriptError counts as a ScriptError subtype.
+    hotc::TranslateResult r = translate_script("struct E : hot.ScriptError { int c = 0; }\n" + body);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("this catch clause cannot run"), std::string::npos) << r.diagnostics;
+    // A cycle of bases must end (the call returns), whatever the diagnostics are.
+    r = translate_script("struct A : B { int c = 0; }\nstruct B : A { int c = 0; }\n"
+                         "class C { void F() { try { } catch (ScriptError e) { } catch (A e) { } } }\n");
+    SUCCEED();
+}
+
 TEST(ScriptKindsTranslation, ExceptionStructs)
 {
     const std::string e = "struct E : ScriptError { int code = 0; }\n";

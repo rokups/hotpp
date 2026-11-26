@@ -5646,8 +5646,9 @@ struct Lowerer
                          "ContainerChanged", "TaskCancelled", "TaskReloadCancelled"})
                     if (bare == b)
                         return true;
-                for (const ClassDef* cd = class_named(bare); cd; cd = class_named(cd->base))
-                    if (cd->base == "ScriptError")
+                int depth = 0; // a cycle of bases ends at the limit
+                for (const ClassDef* cd = class_named(bare); cd && depth < 64; cd = class_named(cd->base), ++depth)
+                    if (is_exception_base(cd->base))
                         return true;
                 return false;
             };
