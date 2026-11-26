@@ -1661,6 +1661,24 @@ TEST(ObjectCacheBackend, SplitRefusesOverloadsAndAcceptsTrailingComments)
     EXPECT_NE(main.find("HOT_UNIT_FN int g(int x)"), std::string::npos) << main;
 }
 
+// A prototype with default arguments matches the definition without them. A maybe_unused layout
+// line becomes a shared variable.
+TEST(ObjectCacheBackend, SplitMatchesDefaultArgumentsAndMaybeUnusedLayout)
+{
+    std::string header, main, shape;
+    std::vector<std::string> fns;
+    ASSERT_TRUE(hot::split_unit_for_test(
+        handmade_unit("static int h(int a = K(1, 2), hot::In<ea::string> s = \"a,b)\");\n"
+                      "[[maybe_unused]] static const hot::StateLayout W_layout = {};\n"
+                      "[[maybe_unused]] static const ea::string D = \"x\";\n",
+            "static int h(int a, hot::In<ea::string> s) { return a; }\n"),
+        "u.hot", header, main, shape, fns));
+    EXPECT_EQ(fns, std::vector<std::string>{"h"});
+    EXPECT_NE(main.find("HOT_UNIT_FN int h(int a, hot::In<ea::string> s)"), std::string::npos) << main;
+    EXPECT_NE(header.find("[[maybe_unused]] HOT_UNIT_VAR const hot::StateLayout W_layout"), std::string::npos) << header;
+    EXPECT_NE(header.find("[[maybe_unused]] HOT_UNIT_VAR const ea::string D = "), std::string::npos) << header;
+}
+
 TEST(ObjectCacheBackend, TwoObjectsRefuseLtoAndOtherLinkers)
 {
     EXPECT_TRUE(hot::two_object_flags_ok_of({"-O2", "-fuse-ld=lld", "-g"}));

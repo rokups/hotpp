@@ -2867,7 +2867,45 @@ bool split_unit_into_two(const std::string& text, const std::string& name, UnitS
     auto sig_of = [&](const std::string& l, int k) {
         const std::string t = l.substr(0, l.find("//"));
         const size_t close = t.rfind(')');
-        return close == std::string::npos ? std::string() : t.substr(std::strlen(kinds[k]), close + 1 - std::strlen(kinds[k]));
+        if (close == std::string::npos)
+            return std::string();
+        // A prototype can have default arguments that the definition does not repeat: drop them.
+        std::string sig;
+        int depth = 0, skip = 0; // skip: the nesting depth inside a default value, 0 when none
+        bool quote = false;
+        for (size_t i = std::strlen(kinds[k]); i <= close; ++i)
+        {
+            const char c = t[i];
+            if (skip > 0 && quote)
+            {
+                if (c == '\\')
+                    ++i;
+                else if (c == '"')
+                    quote = false;
+                continue;
+            }
+            if (skip > 0 && c == '"')
+                quote = true;
+            else if (c == '(' || c == '[' || c == '{' || c == '<')
+                skip > 0 ? ++skip : ++depth;
+            else if (skip > 0 && (c == ')' || c == ']' || c == '}' || c == '>') && skip > 1)
+                --skip;
+            else if (skip > 0 && (c == ',' || c == ')') && skip == 1)
+                skip = 0;
+            else if (skip == 0 && depth == 1 && c == '=' && t[i - 1] == ' ' && i + 1 < t.size() && t[i + 1] == ' ')
+            {
+                skip = 1;
+                while (!sig.empty() && sig.back() == ' ')
+                    sig.pop_back();
+                continue;
+            }
+            if (skip > 0)
+                continue;
+            if (c == ')' || c == ']' || c == '}' || c == '>')
+                --depth;
+            sig += c;
+        }
+        return sig;
     };
     std::set<std::pair<std::string, int>> protos;
     std::vector<std::string> p_lines;
@@ -2942,6 +2980,12 @@ bool split_unit_into_two(const std::string& text, const std::string& name, UnitS
         else if ((starts_with(l, "static const hot::FieldInfo ") && l.find("_fields[] =") != std::string::npos)
             || (starts_with(l, "static const hot::StateLayout ") && l.find("_layout =") != std::string::npos))
             l = "HOT_UNIT_VAR const " + l.substr(std::strlen("static const "));
+        else if (starts_with(l, "[[maybe_unused]] static const hot::StateLayout ") && l.find("_layout =") != std::string::npos)
+            l = "[[maybe_unused]] HOT_UNIT_VAR const " + l.substr(std::strlen("[[maybe_unused]] static const "));
+        else if (starts_with(l, "[[maybe_unused]] static const ") && l.find(" = ") != std::string::npos
+            && l.find('(') > l.find(" = "))
+            // A constant of the unit (a default value): both objects read it, so it is one inline variable.
+            l = "[[maybe_unused]] HOT_UNIT_VAR const " + l.substr(std::strlen("[[maybe_unused]] static const "));
         else
             convert(l, true);
     }
