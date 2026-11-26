@@ -33,7 +33,9 @@ constexpr int STB_LOCAL = 0, STT_OBJECT = 1, STT_FUNC = 2, STT_TLS = 6;
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <random>
 #include <sstream>
@@ -2768,7 +2770,7 @@ const char* const kBodiesBanner = "// ------------------------------------------
 // shape PCH with one object, or the whole unit.
 // The version of the split transform. It is in the object key and in the shape PCH key: a change of
 // the transform makes the old joined objects invalid.
-const char* const kSplitVersion = "hot-split=2obj-v2";
+const char* const kSplitVersion = "hot-split=2obj-v3";
 
 // The tag in the object key: the version with the two object decision.
 std::string split_object_tag(bool two_objects)
@@ -3031,6 +3033,147 @@ bool split_unit_into_two(const std::string& text, const std::string& name, UnitS
     return true;
 }
 
+// Cuts the text of the bodies object (B of the split) into at most "k" chunks. Each chunk is a
+// run of top-level definitions with its own "#line" first. The chunks have about the same size
+// by bytes. A chunk after the first one gets the top-level "using" lines (type aliases) of the
+// chunks before it in front; else the chunks in order are the text. A text with a top-level line
+// of an unknown form, or a "static" function with its name in an other chunk, is not cut.
+// The result is then the whole text.
+std::vector<std::string> split_bodies(const std::string& text, size_t k)
+{
+    if (k <= 1)
+        return {text};
+    std::vector<std::string> lines;
+    for (size_t at = 0; at < text.size();)
+    {
+        const size_t nl = text.find('\n', at);
+        const size_t end = nl == std::string::npos ? text.size() : nl + 1;
+        lines.push_back(text.substr(at, end - at));
+        at = end;
+    }
+    struct Item
+    {
+        size_t begin = 0; // the first "#line" line of the item
+        size_t bytes = 0;
+        std::string static_name;
+        std::vector<std::string> uses; // the "using" lines of the item, each with its "#line"
+    };
+    std::vector<Item> items;
+    Item cur;
+    bool have_begin = false, in_head = false, in_body = false;
+    size_t last_line = 0;
+    bool have_line = false;
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        std::string l = lines[i];
+        while (!l.empty() && (l.back() == '\n' || l.back() == '\r'))
+            l.pop_back();
+        if (in_body)
+        {
+            if (l == "}")
+            {
+                items.push_back(std::move(cur));
+                cur = Item();
+                have_begin = in_head = in_body = have_line = false;
+            }
+            continue;
+        }
+        if (l.empty() || starts_with(l, "//"))
+            continue;
+        if (starts_with(l, "#line "))
+        {
+            last_line = i;
+            have_line = true;
+            if (!have_begin && !in_head)
+                cur.begin = i, have_begin = true;
+            continue;
+        }
+        if (l == "{")
+        {
+            if (!in_head)
+                return {text};
+            in_body = true;
+            continue;
+        }
+        if (l[0] == ' ' || l[0] == '\t' || l[0] == '#' || l[0] == '}')
+            return {text};
+        if (l.back() == ';')
+        {
+            if (!starts_with(l, "using ") || in_head || !have_line)
+                return {text};
+            cur.uses.push_back(lines[last_line] + lines[i]);
+            continue;
+        }
+        if (!in_head)
+        {
+            if (!have_begin)
+                return {text}; // a definition without a "#line"
+            in_head = true;
+            std::string h = l;
+            if (starts_with(h, "[[maybe_unused]] "))
+                h = h.substr(17);
+            if (starts_with(h, "static "))
+                cur.static_name = function_name_of(h, 7);
+        }
+    }
+    if (in_head || in_body || items.size() < 2) // "using" lines after the last body stay in the last chunk
+        return {text};
+    items[0].begin = 0; // the text before the first definition is in the first chunk
+    std::vector<size_t> offset(lines.size() + 1, 0);
+    for (size_t i = 0; i < lines.size(); ++i)
+        offset[i + 1] = offset[i] + lines[i].size();
+    for (size_t j = 0; j < items.size(); ++j)
+        items[j].bytes = offset[j + 1 < items.size() ? items[j + 1].begin : lines.size()] - offset[items[j].begin];
+    // Greedy: close a chunk when it has its share of the bytes.
+    std::vector<size_t> first_item = {0};
+    size_t acc = 0, rest = text.size();
+    for (size_t j = 0; j < items.size(); ++j)
+    {
+        acc += items[j].bytes;
+        // The share of the chunk: the bytes that are left, divided by the chunks that are left.
+        if (acc >= rest / (k - first_item.size() + 1) && first_item.size() < k && j + 1 < items.size())
+        {
+            first_item.push_back(j + 1);
+            rest -= acc;
+            acc = 0;
+        }
+    }
+    if (first_item.size() < 2)
+        return {text};
+    std::vector<std::string> chunks;
+    std::vector<std::string> uses_before;
+    for (size_t c = 0; c < first_item.size(); ++c)
+    {
+        const size_t j0 = first_item[c], j1 = c + 1 < first_item.size() ? first_item[c + 1] : items.size();
+        const size_t l0 = items[j0].begin, l1 = j1 < items.size() ? items[j1].begin : lines.size();
+        std::string chunk;
+        for (const std::string& u : uses_before)
+            chunk += u;
+        for (size_t i = l0; i < l1; ++i)
+            chunk += lines[i];
+        chunks.push_back(std::move(chunk));
+        for (size_t j = j0; j < j1; ++j)
+            uses_before.insert(uses_before.end(), items[j].uses.begin(), items[j].uses.end());
+    }
+    // A static function is private to its chunk: no other chunk may use its name.
+    auto word_in = [](const std::string& hay, const std::string& name) {
+        for (size_t at = hay.find(name); at != std::string::npos; at = hay.find(name, at + 1))
+        {
+            auto ident = [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_'; };
+            if ((at == 0 || !ident(hay[at - 1])) && (at + name.size() >= hay.size() || !ident(hay[at + name.size()])))
+                return true;
+        }
+        return false;
+    };
+    for (size_t c = 0, j = 0; c < first_item.size(); ++c)
+        for (; j < (c + 1 < first_item.size() ? first_item[c + 1] : items.size()); ++j)
+            if (!items[j].static_name.empty())
+                for (size_t o = 0; o < chunks.size(); ++o)
+                    if (o != c && word_in(chunks[o], items[j].static_name))
+                        return {text};
+    return chunks;
+}
+
 struct ElfSym
 {
     std::string name;
@@ -3049,7 +3192,8 @@ bool elf_symbols(const std::string& path, std::vector<ElfSym>& syms)
 {
 #if defined(__linux__)
     std::ifstream in(path, std::ios::binary);
-    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string data(in ? static_cast<size_t>(fs::file_size(path)) : 0, '\0');
+    in.read(data.data(), static_cast<std::streamsize>(data.size()));
     Elf64_Ehdr eh;
     if (data.size() < sizeof eh)
         return false;
@@ -3365,6 +3509,17 @@ bool reserve_compile_place()
     return false;
 }
 
+// The number of body objects for a bodies part of "bytes". HOT_BODY_OBJECTS=1 is one object, a
+// number N forces N, else one object for each 96 KB of bodies (at most 8, one below two of them):
+// each object pays the fixed cost of the shape PCH (0.3 s to 0.9 s), so a small part stays whole.
+size_t body_object_count(size_t bytes)
+{
+    constexpr size_t kChunkBytes = 96 * 1024, kMaxObjects = 8;
+    if (const char* e = std::getenv("HOT_BODY_OBJECTS"); e && *e)
+        return static_cast<size_t>(std::clamp(std::strtol(e, nullptr, 10), 1L, 64L));
+    return bytes < 2 * kChunkBytes ? 1 : std::min(kMaxObjects, bytes / kChunkBytes);
+}
+
 // Removes the files when it ends (also on an exception).
 struct TempFiles
 {
@@ -3452,6 +3607,11 @@ bool split_unit_for_test(const std::string& text, const std::string& name, std::
     shape = u.shape;
     fns = u.fns;
     return true;
+}
+
+std::vector<std::string> split_bodies_for_test(const std::string& text, size_t k)
+{
+    return split_bodies(text, k);
 }
 
 bool unit_state_symbols_of(const std::string& object_path, std::set<std::string>& names)
@@ -4323,73 +4483,150 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                             cmd2[cmd2.size() - 4] = dep_shape;
                             cmd2 = with_pch(std::move(cmd2), shape.pch);
                             std::string out_a, out_b;
-                            int rc_a = 1, rc_b = 1;
+                            int rc_a = 1, rc_b = -1; // -1: not run yet
                             bool io_error = false;
                             TempFiles temp{{obj_main, obj_shape, dep_shape, second_path}};
+                            // The extra body chunks: objects 2 to N, with the chunk files and the objects.
+                            std::vector<std::string> x_obj, x_dep, x_out;
+                            std::vector<std::vector<std::string>> x_cmd;
+                            std::vector<int> x_rc;
                             if (write_text(second_path, shape.second_text))
                             {
-                                // The second compile runs next to the first one only when a place is free
-                                // (the job limit, HOT_JOBS); else one after the other.
-                                std::thread second;
-                                if (reserve_compile_place())
+                                // The second compile and each extra chunk run next to the first one only when a
+                                // place is free (the job limit, HOT_JOBS); else one after the other.
+                                const bool shape_place = reserve_compile_place();
+                                size_t extra = 0;
+                                const size_t want = body_object_count(shape.main_text.size());
+                                while (shape_place && extra + 1 < want && reserve_compile_place())
+                                    ++extra;
+                                const std::vector<std::string> chunks = split_bodies(shape.main_text, 1 + extra);
+                                for (size_t spare = extra - (chunks.size() - 1); spare > 0; --spare)
+                                    --g_running_compiles; // a place that no chunk uses
+                                extra = chunks.size() - 1;
+                                if (extra > 0 && !write_text(main_path, chunks[0]))
+                                    io_error = true;
+                                for (size_t c = 1; c <= extra && !io_error; ++c)
                                 {
-                                    try
-                                    {
-                                        second = std::thread([&] {
-                                            PlaceGuard place; // the place of the reservation
-                                            rc_b = run_command(cmd2, out_b);
-                                        });
-                                    }
-                                    catch (const std::system_error&)
-                                    {
-                                        --g_running_compiles; // no thread: the compile runs here
-                                    }
+                                    const std::string file = tmp + ".main" + std::to_string(c) + ".cpp";
+                                    x_obj.push_back(tmp + ".main" + std::to_string(c) + ".o");
+                                    x_dep.push_back(dep + ".b" + std::to_string(c));
+                                    temp.files.insert(temp.files.end(), {file, x_obj.back(), x_dep.back()});
+                                    std::vector<std::string> xc = plain;
+                                    xc[xc.size() - 3] = file;
+                                    xc[xc.size() - 4] = x_dep.back();
+                                    xc[xc.size() - 1] = x_obj.back();
+                                    x_cmd.push_back(with_pch(std::move(xc), shape.pch));
+                                    io_error = !write_text(file, chunks[c]);
                                 }
-                                JoinGuard join_second{second};
-                                rc_a = run_counted(cmd, out_a);
-                                if (second.joinable())
-                                    second.join();
+                                x_out.assign(extra, std::string());
+                                x_rc.assign(extra, -1);
+                                if (io_error)
+                                {
+                                    g_running_compiles -= static_cast<unsigned>(extra + (shape_place ? 1 : 0));
+                                }
                                 else
-                                    rc_b = run_counted(cmd2, out_b);
+                                {
+                                    std::vector<std::thread> threads(extra + 1); // 0: the shape compile
+                                    struct JoinAll
+                                    {
+                                        std::vector<std::thread>& t;
+                                        ~JoinAll()
+                                        {
+                                            for (std::thread& th : t)
+                                                if (th.joinable())
+                                                    th.join();
+                                        }
+                                    } join_all{threads};
+                                    auto start = [&](size_t n, bool reserved, std::function<void()> work) {
+                                        if (!reserved)
+                                            return;
+                                        try
+                                        {
+                                            threads[n] = std::thread([work = std::move(work)] {
+                                                PlaceGuard place; // the place of the reservation
+                                                work();
+                                            });
+                                        }
+                                        catch (const std::system_error&)
+                                        {
+                                            --g_running_compiles; // no thread: the compile runs here
+                                        }
+                                    };
+                                    start(0, shape_place, [&] { rc_b = run_command(cmd2, out_b); });
+                                    for (size_t c = 0; c < extra; ++c)
+                                        start(c + 1, true, [&, c] { x_rc[c] = run_command(x_cmd[c], x_out[c]); });
+                                    rc_a = run_counted(cmd, out_a);
+                                    for (std::thread& th : threads)
+                                        if (th.joinable())
+                                            th.join();
+                                    if (rc_b == -1)
+                                        rc_b = run_counted(cmd2, out_b);
+                                    for (size_t c = 0; c < extra; ++c)
+                                        if (x_rc[c] == -1)
+                                            x_rc[c] = run_counted(x_cmd[c], x_out[c]);
+                                }
                             }
                             else
                                 io_error = true;
                             std::string why = io_error ? "cannot write the second file" : std::string();
                             rc = rc_a != 0 ? rc_a : rc_b;
+                            for (int r : x_rc)
+                                rc = rc != 0 ? rc : r;
                             if (rc == 0)
                             {
-                                // The guard: no copy of the unit state in both objects.
+                                // The guard: no copy of the unit state in two objects.
                                 const auto guard_start = std::chrono::steady_clock::now();
-                                std::set<std::string> state_a, state_b;
-                                if (!unit_state_symbols(obj_main, state_a) || !unit_state_symbols(obj_shape, state_b))
-                                    why = "cannot read the symbols of the objects";
-                                else
-                                    for (const std::string& n : state_a)
-                                        if (state_b.count(n))
-                                            why = "the unit state " + n + " is in both objects";
+                                std::set<std::string> seen;
+                                std::vector<std::string> all_objs = {obj_shape, obj_main};
+                                all_objs.insert(all_objs.end(), x_obj.begin(), x_obj.end());
+                                for (const std::string& o : all_objs)
+                                {
+                                    std::set<std::string> state;
+                                    if (!unit_state_symbols(o, state))
+                                        why = "cannot read the symbols of the objects";
+                                    else
+                                        for (const std::string& n : state)
+                                            if (!seen.insert(n).second)
+                                                why = "the unit state " + n + " is in both objects";
+                                }
+                                const auto guard_done = std::chrono::steady_clock::now();
                                 if (why.empty())
                                 {
                                     std::string link_out;
-                                    if (run_command({lld, "-r", obj_shape, obj_main, "-o", tmp}, link_out) != 0)
+                                    std::vector<std::string> join = {lld, "-r"};
+                                    join.insert(join.end(), all_objs.begin(), all_objs.end());
+                                    join.insert(join.end(), {"-o", tmp});
+                                    if (run_command(join, link_out) != 0)
                                         why = "the join of the objects failed: " + link_out;
                                     else
                                         why = merged_object_problem(tmp, shape.fns);
                                 }
                                 if (timing)
-                                    std::fprintf(stderr, "hot: %s split guard and join %.1f ms\n", unit.c_str(),
-                                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - guard_start).count());
+                                    std::fprintf(stderr, "hot: %s split guard %.1f ms, guard and join %.1f ms (%zu body objects)\n", unit.c_str(),
+                                        std::chrono::duration<double, std::milli>(guard_done - guard_start).count(),
+                                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - guard_start).count(),
+                                        x_obj.size() + 1);
                                 if (!why.empty())
                                     rc = 1;
                                 else
                                 {
-                                    std::string dep_a, dep_b;
-                                    read_text(dep, dep_a);
-                                    read_text(dep_shape, dep_b);
-                                    write_text(dep, dep_a + "\n" + dep_b);
+                                    std::string deps_text;
+                                    read_text(dep, deps_text);
+                                    for (const std::string& d : [&] {
+                                             std::vector<std::string> v = {dep_shape};
+                                             v.insert(v.end(), x_dep.begin(), x_dep.end());
+                                             return v;
+                                         }())
+                                    {
+                                        std::string more;
+                                        read_text(d, more);
+                                        deps_text += "\n" + more;
+                                    }
+                                    write_text(dep, deps_text);
                                 }
                             }
                             split_io_error = io_error;
-                            split_out = out_a + out_b + why;
+                            split_out = out_a + out_b + std::accumulate(x_out.begin(), x_out.end(), std::string()) + why;
                             output = split_out;
                             shape_hit = rc == 0;
                             for (const std::string& f : {obj_main, obj_shape, dep_shape, second_path})
