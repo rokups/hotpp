@@ -7,7 +7,7 @@ using "Weapon.h";
 // A script struct with a weak field. A read through the struct locks the handle too.
 struct Rack {
     [weak]
-    Weapon held = null;
+    $Weapon held = null;
     int Dmg() { return held != null ? held.dmg : 0; }
 }
 
@@ -16,7 +16,7 @@ class Node {
     [weak]
     $Node parent = null;
     [weak]
-    Weapon seen = null;
+    $Weapon seen = null;
     int hp = 5;
 
     void Adopt($Node kid) {
@@ -40,10 +40,10 @@ class Node {
         return parent.hp;
     }
 
-    void See([weak] Weapon w) {
+    void See([weak] $Weapon w) {
         seen = w;
-        [weak] Weapon local = w;
-        Weapon strong = local;
+        [weak] $Weapon local = w;
+        $Weapon strong = local;
         if (strong != null)
             hp = hp + strong.dmg;
         local = null;
@@ -55,12 +55,12 @@ class Node {
     }
 
     // A "[weak]" parameter with the default "null": the empty weak_ptr.
-    int Try([weak] Weapon w = null) { return w != null ? w.dmg : 0; }
+    int Try([weak] $Weapon w = null) { return w != null ? w.dmg : 0; }
 
     int Racks(Weapon w) {
         Rack r;
         r.held = w;
-        Weapon h = r.held;
+        $Weapon h = r.held;
         int n = r.held != null ? r.held.dmg : 0;
         r.held = null;
         return n + Try(null) + Try() + Try(h);

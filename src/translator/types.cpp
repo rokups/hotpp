@@ -1114,6 +1114,19 @@ std::string TypeModel::value_storage(const std::string& type_in) const
     return shared ? "hot::Value<" + type + ">" : std::string();
 }
 
+bool TypeModel::is_handle_value(const std::string& type_in) const
+{
+    std::string type = trim_blank(type_in);
+    while (type.rfind("const ", 0) == 0)
+        type.erase(0, 6);
+    if (type.empty() || type[0] == '$' || is_script_interface(type) || !value_storage(type).empty())
+        return false;
+    const auto it = script_.find(type);
+    if (it != script_.end() && it->second.is_value)
+        return false;
+    return is_handle(type);
+}
+
 std::vector<std::string> TypeModel::custom_handle_templates() const
 {
     std::set<std::string> out;

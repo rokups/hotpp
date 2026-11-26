@@ -2236,7 +2236,13 @@ bool is_box_type(const TypeModel& types, const std::string& type)
     std::string t = trim(type);
     if (starts_with(t, "const "))
         t = trim(t.substr(6));
-    return !t.empty() && t[0] != '$' && types.is_script_class(t) && !types.is_script_value(t);
+    return !t.empty() && t[0] != '$' && !types.value_storage(t).empty();
+}
+
+// A local, field or foreach variable of a bare handle class is a value too: "T a;" builds the object.
+bool is_object_type(const TypeModel& types, const std::string& type)
+{
+    return is_box_type(types, type) || types.is_handle_value(type);
 }
 
 // The type of a reference without the "const" and the "&": "const C&" gives "C".
@@ -2287,14 +2293,9 @@ struct ValueUseChecker
 
     void use(const std::string& type, uint32_t pos, const std::string& what, bool needs_ctor)
     {
-        if (!is_box_type(types, type))
+        if (!is_object_type(types, type))
             return;
         const std::string t = referent_type(type);
-        if (!types.script_native_base(t).empty())
-        {
-            diag.add(pos, map, kNativeBaseValueError);
-            return;
-        }
         const ClassDef* c = find(t);
         if (needs_ctor && c && !has_default_ctor(*c))
             diag.add(pos, map,
@@ -2303,8 +2304,8 @@ struct ValueUseChecker
                       "initializer");
     }
 
-    // A bare script class in a template argument is a box too: "std.vector<C>" holds boxes.
-    // A class with a native base cannot be a box, so the argument is an error.
+    // A script class with a native base is a handle value. In a template argument it has no
+    // value form ("std.vector<C>" holds boxes), so the argument is an error: write "$C".
     void targs(const std::string& type, uint32_t pos)
     {
         int depth = 0;
@@ -2323,14 +2324,22 @@ struct ValueUseChecker
             size_t e = i;
             while (e < type.size() && (std::isalnum(static_cast<unsigned char>(type[e])) || type[e] == '_' || type[e] == '.'))
                 ++e;
+            const std::string name = type.substr(i, e - i);
             const bool marked = i > 0 && type[i - 1] == '$';
-            if (depth > 0 && !marked && !types.script_native_base(type.substr(i, e - i)).empty())
+            if (depth > 0 && !marked && !types.script_native_base(name).empty())
             {
-                diag.add(pos, map, kNativeBaseValueError);
+                diag.add(pos, map, "a script class with a native base cannot be a value in a template argument; use $" + name);
                 return;
             }
             i = e;
         }
+    }
+
+    // "[weak] T" of a bare handle class: the value owns the object, so a weak reference needs the handle "$T".
+    void weak_value(const std::string& type, bool weak, uint32_t pos)
+    {
+        if (weak && types.is_handle_value(type))
+            diag.add(pos, map, "a weak reference needs a handle: write [weak] $" + trim(type));
     }
 
     void locals(const BlockStmt& body)
@@ -2344,7 +2353,10 @@ struct ValueUseChecker
         {
             const auto* d = std::get_if<VarDeclStmt>(&s.v);
             if (d)
+            {
                 targs(d->type, d->pos);
+                weak_value(d->type, d->weak, d->pos);
+            }
             if (d && d->value)
                 use(d->type, d->pos, "local '" + d->name + "'", d->init == nullptr);
             const auto* fo = std::get_if<ForOfStmt>(&s.v);
@@ -2362,6 +2374,7 @@ struct ValueUseChecker
         for (const Param& p : ps)
         {
             targs(p.type, pos);
+            weak_value(p.type, p.weak, pos);
             if (p.value)
                 use(p.type, pos, "parameter '" + p.name + "'", false);
             else if (p.mode != ParamMode::Plain && p.mode != ParamMode::ByVal && p.mode != ParamMode::In && !p.weak
@@ -2387,6 +2400,7 @@ struct ValueUseChecker
             {
                 ref_storage(f.type, f.pos);
                 targs(f.type, f.pos);
+                weak_value(f.type, f.weak, f.pos);
                 if (!f.value)
                     continue;
                 if (cd.is_value)
@@ -2458,7 +2472,7 @@ struct ValueResolver
         auto fs = [&](const Stmt& s)
         {
             auto* d = std::get_if<VarDeclStmt>(&const_cast<Stmt&>(s).v);
-            if (d && !d->weak && !d->is_ref && d->names.empty() && is_box_type(types, d->type))
+            if (d && !d->weak && !d->is_ref && d->names.empty() && is_object_type(types, d->type))
                 d->value = true;
             auto* fo = std::get_if<ForOfStmt>(&const_cast<Stmt&>(s).v);
             if (fo && !fo->is_ref && fo->names.empty() && is_box_type(types, fo->type))
@@ -2470,7 +2484,7 @@ struct ValueResolver
     void run(ClassDef& cd)
     {
         for (Field& f : cd.fields)
-            f.value = !f.weak && is_box_type(types, f.type);
+            f.value = !f.weak && is_object_type(types, f.type);
         for (std::vector<Method>* list : {&cd.methods, &cd.statics})
             for (Method& m : *list)
             {

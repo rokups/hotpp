@@ -1,0 +1,18 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2: a bare handle field, never null.
+using "Actor.h";
+using "Equip.h";
+
+[native, handle("std::shared_ptr<$T>")] class Charm;
+
+class Holder : Actor {
+    Charm w;
+    int ticks = 0;
+
+    override void Tick(float dt) {
+        this.ticks = this.ticks + 1;
+    }
+}

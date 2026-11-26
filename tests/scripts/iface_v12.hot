@@ -20,7 +20,7 @@ class Pet : Thing {
 class Keeper : Actor {
     $Pet pet = null;
     [weak]
-    Thing seen = null;
+    $Thing seen = null;
     int step = 0;
     int ticks = 0;
     int refs = -1;

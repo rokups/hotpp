@@ -8,7 +8,7 @@ using "Motion.h";
 [native, handle("std::shared_ptr<$T>")] class Animator;
 
 class Rig {
-    Animator anim = null;
+    $Animator anim = null;
     int frames = 0;
 
     void Step() {

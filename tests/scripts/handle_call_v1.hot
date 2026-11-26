@@ -1,5 +1,5 @@
-// Generation 1: a handle goes to a native parameter without a cast and without "*" (task 33, phase 3).
-// Polish takes a "Charm*" and Shine takes a "const Charm&": the plain handle converts.
+// Generation 1: a handle goes to a native parameter with a cast or with "*" (task 33, phase 3).
+// Polish takes a "Charm*" and Shine takes a "const Charm&": a "$Charm" needs the written form.
 // Mixed has both forms: no conversion happens, so the script writes the form.
 using "Actor.h";
 using "Equip.h";
@@ -8,7 +8,7 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Blade;
 
 class Caller : Actor, Wearer {
-    Charm last;
+    $Charm last;
 
     override int WearRaw(Charm c) {
         this.last = c;
@@ -17,16 +17,16 @@ class Caller : Actor, Wearer {
 
     // The power of the blade selects the call.
     override int WearBlade(Blade b) {
-        Charm local = this.last;
+        $Charm local = this.last;
         if (b.power == 0) {
-            return Polish(local);
+            return Polish((Charm*)local);
         }
         if (b.power == 1) {
-            return Polish(this.last);
+            return Polish((Charm*)this.last);
         }
         if (b.power == 2) {
             try {
-                return Shine(local);
+                return Shine(*local!);
             } catch (NullReference e) {
                 return -99;
             }
@@ -37,6 +37,6 @@ class Caller : Actor, Wearer {
         if (b.power == 4) {
             return Mixed((Charm*)local);
         }
-        return Mixed(*local);
+        return Mixed(*local!);
     }
 }

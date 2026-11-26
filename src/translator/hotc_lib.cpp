@@ -661,12 +661,17 @@ std::string weak_storage_or_fail(
     return w;
 }
 
+std::string cpp_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos,
+    const std::string& type, hotc::TypeModel::StorageUse use);
+
 // The C++ storage of a "C" (a bare script class) field, parameter or return: hot::Value<E>. A type that
 // is not a script class with a shared handle is an error.
 std::string value_storage_or_fail(
     const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos, const std::string& type)
 {
     std::string v = types.value_storage(type);
+    if (v.empty() && types.is_handle_value(type)) // the same storage as "$T"
+        return cpp_type_or_fail(types, map, pos, "$" + type, hotc::TypeModel::StorageUse::Field);
     if (v.empty())
         fail_at(map, pos, "a value of a script class needs a std::shared_ptr handle: '" + hotc::script_type_text(type) + "'");
     return v;
@@ -7817,7 +7822,8 @@ void translate_impl(
                 const bool sub = types.is_script_value(T);
                 o.w("    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                     + field_key(T) + ", offsetof(" + cn + ", " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
-                    + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">(), " + P + "init_"
+                    + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
+                    + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_"
                     + f.name + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()");
                 auto hk = hooks.find(f.name);
                 if (hk != hooks.end())
@@ -10126,7 +10132,8 @@ void translate_impl(
             const bool sub = types.is_script_value(T);
             std::string row = "    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                 + field_key(T) + ", offsetof($S$, " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
-                + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">(), " + P + "init_" + f.name
+                + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
+                + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_" + f.name
                 + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()";
             auto cv = converts.find(f.name);
             if (cv != converts.end())

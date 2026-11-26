@@ -1824,7 +1824,7 @@ struct Lowerer
     bool new_makes_box(const NewExpr& n) const
     {
         const ClassDef* d = n.type.compare(0, 1, "$") != 0 ? class_named(n.type) : nullptr;
-        return d && !d->is_value;
+        return d && !d->is_value && !value_elem(object_type(n.type)).empty();
     }
 
     // The element type E of hot::Value<E> for the script type "t". Empty: "t" cannot be a box.
@@ -1887,7 +1887,8 @@ struct Lowerer
         if (!e)
             return;
         const std::string elem = value_elem(object_type(type));
-        if (elem.empty())
+        const bool handle_value = elem.empty() && cx.types && cx.types->is_handle_value(object_type(type));
+        if (elem.empty() && !handle_value)
             return;
         const uint32_t pos = pos_of(*e);
         if (std::holds_alternative<NullExpr>(e->v))
@@ -1897,13 +1898,37 @@ struct Lowerer
         }
         if (!moved && copies_implicitly(*e))
             error(pos,
-                "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or '$" + elem
-                    + "' to share the object");
+                "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or '$"
+                    + (handle_value ? object_type(type) : elem) + "' to share the object");
+        if (handle_value)
+        { // a handle value is the handle: a new object and a call result go in, a call result must not be null
+            if (!std::holds_alternative<NewExpr>(e->v) && !is_value_ref(*e))
+            {
+                std::string file = cx.map ? cx.map->file(pos) : std::string();
+                if (file.empty() && cx.map)
+                    file = cx.map->main_file;
+                file = std::filesystem::path(file).filename().string();
+                const std::string where = file + ":" + std::to_string(cx.map ? cx.map->line(pos) : 0);
+                std::vector<ExprP> a;
+                a.push_back(std::move(e));
+                a.push_back(raw(cpp_string(where + ": a value of '" + object_type(type) + "' cannot be null"), 0));
+                e = call_of("hot::nonnull", std::move(a), pos);
+            }
+            return;
+        }
         coerce(e, "$" + elem); // a bare "this" becomes the handle of the object
         if (is_value_ref(*e))
             return;
         const bool fresh = std::holds_alternative<NewExpr>(e->v); // "new $C()": the box takes the object
         e = call_of((fresh ? "hot::Value<" : "hot::as_value<") + elem + ">", args_of(std::move(e)), pos);
+    }
+
+    // A parameter or a return of a bare handle class is a value too: the literal "null" is not valid.
+    // shortcut: only the literal "null" is checked, a null handle from a call passes, add hot::nonnull at the boundary if a defect shows
+    void null_to_handle_value(const ExprP& e, const std::string& type)
+    {
+        if (e && std::holds_alternative<NullExpr>(e->v) && cx.types && cx.types->is_handle_value(object_type(type)))
+            error(pos_of(*e), kNullValueError);
     }
 
     // The expression "e" goes to the target of the script type "type", which is not a box.
@@ -2329,7 +2354,10 @@ struct Lowerer
                 continue;
             }
             if (!p.weak)
+            {
+                null_to_handle_value(c.args[i], t);
                 value_not_to_handle(c.args[i], t);
+            }
             if (p.weak)
             { // "null" for a "[weak] T" parameter: the empty weak_ptr (a weak_ptr has no nullptr form)
                 reject_weak_new(c.args[i]);
@@ -3186,6 +3214,7 @@ struct Lowerer
         amp_args(n.args);
         drop_handle_mark(n.type);
         const std::string type = n.type; // "n" is gone after "e" gets a new node
+        const bool implicit = n.implicit;
         if (cx.script_interfaces.count(n.type))
         {
             error(pos, "cannot create an instance of the interface '" + n.type + "'");
@@ -3204,13 +3233,6 @@ struct Lowerer
                 return;
             }
             check_ctor_access(n);
-            const ClassDef* script_def = class_named(type);
-            if (!handle_new && script_def && !script_def->is_value && cx.types
-                && !cx.types->script_native_base(type).empty())
-            {
-                error(pos, kNativeBaseValueError);
-                return;
-            }
             CallExpr c;
             c.pos = pos;
             c.args = std::move(n.args);
@@ -3245,7 +3267,7 @@ struct Lowerer
             // make_shared_shell gives a std::shared_ptr. So the shared pointer of another standard
             // namespace (the module attribute "std") uses "H(Name__new(args))".
             const std::string h = cx.types ? cx.types->cpp_storage("$" + type, TypeModel::StorageUse::Local) : type;
-            const bool box = !handle_new && cx.types;
+            const bool box = !handle_new && cx.types && !cx.types->is_handle_value(type);
             const bool shared = h.rfind("std::shared_ptr<", 0) == 0
                 || (h.rfind("\x01std::shared_ptr<", 0) == 0 && (!cx.types || cx.types->std_ns() == "std"));
             // Another handle owns the shell before the body runs: "Name__new_as<H>(args)".
@@ -3266,13 +3288,7 @@ struct Lowerer
             if (box)
             {
                 // "new C(args)" is a box: the new object goes into it without a copy.
-                const std::string elem = value_elem(type);
-                if (elem.empty())
-                {
-                    error(pos, "a script class value needs a std::shared_ptr handle, and '" + type + "' has not");
-                    return;
-                }
-                e = call_of("hot::Value<" + elem + ">", args_of(std::move(e)), pos);
+                e = call_of("hot::Value<" + value_elem(type) + ">", args_of(std::move(e)), pos);
             }
             return;
         }
@@ -3280,6 +3296,7 @@ struct Lowerer
         TypeModel::Callee callee{n.type, false};
         if (cx.types)
             callee = cx.types->make_callee(n.type);
+        const bool pure_value = !cx.types || !cx.types->is_handle(type); // a plain native value has no handle
         CallExpr c;
         c.pos = pos;
         if (!callee.wrap_new)
@@ -3297,6 +3314,18 @@ struct Lowerer
             c.args.push_back(make_expr(std::move(inner)));
         }
         e = make_expr(std::move(c));
+        if (implicit && !pure_value)
+        { // "T a;": the lambda asserts a constructor without arguments, in the code of the script
+            BinaryExpr b;
+            b.op = ",";
+            b.pos = pos;
+            b.lhs = raw("[] { static_assert(std::is_default_constructible_v<" + type + "> || std::is_abstract_v<" + type + ">, \"hot: no default constructor\"); }()", pos);
+            b.rhs = std::move(e);
+            ParenExpr p;
+            p.pos = pos;
+            p.inner = make_expr(std::move(b));
+            e = make_expr(std::move(p));
+        }
     }
 
     // Wraps an object in "hot::deref(...)". The helper gives a reference for a pointer and
@@ -5710,15 +5739,11 @@ struct Lowerer
                     NewExpr n;
                     n.type = d->type;
                     n.pos = d->pos;
+                    n.implicit = true;
                     d->init = make_expr(std::move(n));
                 }
                 value_local = true;
-                if (cx.types && cx.types->value_storage(object_type(d->type)).empty())
-                    error(d->pos,
-                        "a script class value needs a std::shared_ptr handle, and '" + script_type_text(d->type)
-                            + "' has not");
-                else
-                    value_wrap(d->init, d->type);
+                value_wrap(d->init, d->type);
             }
             else if (d->type.empty() && d->init && !d->is_ref && is_value_ref(*d->init))
             {
@@ -5760,8 +5785,9 @@ struct Lowerer
                 else
                     cx.ref_value_locals.erase(d->name);
                 if (d->value && cx.types)
-                    if (const std::string v = cx.types->value_storage(object_type(d->type)); !v.empty())
-                        d->type = v;
+                    d->type = cx.types->is_handle_value(object_type(d->type))
+                        ? cx.types->cpp_storage("$" + object_type(d->type), TypeModel::StorageUse::Local)
+                        : cx.types->value_storage(object_type(d->type));
                 expr(d->init);
                 return;
             }
@@ -5885,6 +5911,8 @@ struct Lowerer
                 value_wrap(r->expr, cx.ret_type, r->expr && value_local_name(*r->expr));
             else
             {
+                if (!in_lambda)
+                    null_to_handle_value(r->expr, cx.ret_type);
                 coerce(r->expr, cx.ret_type);
                 if (!in_lambda)
                     value_not_to_handle(r->expr, cx.ret_type);
@@ -6223,6 +6251,7 @@ void lower_value_init(ast::ExprP& e, const std::string& type, RCtx& cx, Diagnost
     { // a "box T f;" field runs "new T()"
         ast::NewExpr n;
         n.type = type;
+        n.implicit = true;
         e = make_expr(std::move(n));
     }
     lw.value_wrap(e, type);

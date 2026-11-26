@@ -29,7 +29,7 @@ class Prober : Actor, Vault {
             this.other = this.Best();
         }
         if (this.phase == 2) {
-            Charm h = this.Held();
+            $Charm h = this.Held();
             this.other = h;
         }
         if (this.phase == 3) {

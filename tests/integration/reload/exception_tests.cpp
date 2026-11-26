@@ -986,16 +986,16 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor {
-    Charm last;
+    $Charm last;
     float n_ref = 0.0;
     float n_ptr = 0.0;
     float after = 0.0;
 
     override void Tick(float dt) {
-        Charm local = this.last;
-        try { var x = Shine(local); } catch (NullReference e) { this.n_ref = 1.0; }
-        try { var x = Shine(this.last); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
-        this.n_ptr = Polish(local);
+        $Charm local = this.last;
+        try { var x = Shine(*local!); } catch (NullReference e) { this.n_ref = 1.0; }
+        try { var x = Shine(*this.last!); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
+        this.n_ptr = Polish((Charm*)local);
         this.after = 1.0;
     }
 }
@@ -1013,6 +1013,36 @@ class Boss : Actor {
     EXPECT_EQ(*s.field("n_ptr"), -1.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
     EXPECT_TRUE(types.empty());
+}
+
+// A bare handle value is never null. A call that gives a null handle throws NullReference at the
+// initializer and at the assignment. The test does not depend on HOT_RUNTIME_CHECKS.
+TEST_P(BackendTests, NullCallResultInABareHandleValueThrows)
+{
+    const hot::ScriptSource src = {"null_call_result.hot", R"(
+using "Actor.h";
+using "Equip.h";
+
+[native, handle("std::shared_ptr<$T>")] class Charm;
+
+class Boss : Actor, Vault {
+    float n = 0.0;
+
+    override void Tick(float dt) {
+        try { Charm a = this.Held(); } catch (NullReference e) { this.n = 1.0; }
+        Charm b;
+        try { b = this.Held(); } catch (NullReference e) { this.n = this.n + 1.0; }
+        this.n = this.n + 10.0;
+    }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("n"), 12.0f);
 }
 
 // A callee sets a narrowed field to null. The next access of the field still throws NullReference.
@@ -1067,7 +1097,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    Weapon weapon = null;
+    $Weapon weapon = null;
     int[4] vals;
     float caught = 0.0;
     float caught2 = 0.0;
@@ -1101,7 +1131,7 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 {
     const hot::ScriptSource src = checks_source("chk_null.hot", R"(
         try {
-            this.v = this.weapon.dmg;
+            this.v = this.weapon!.dmg;
             this.after = 1.0;
         } catch (NullReference e) {
             this.caught = 1.0;
@@ -1308,7 +1338,7 @@ TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)
             this.caught = 1.0;
         }
         try {
-            this.v = this.weapon.dmg;
+            this.v = this.weapon!.dmg;
         } catch (ScriptError e) {
             this.caught2 = 1.0;
         }
@@ -1383,7 +1413,7 @@ TEST_P(BackendTests, StarNullCaught)
 {
     const hot::ScriptSource src = checks_source("chk_star.hot", R"(
         try {
-            var w = *this.weapon;
+            var w = *this.weapon!;
             this.after = 1.0;
         } catch (NullReference e) {
             this.caught = 1.0;
@@ -1462,11 +1492,11 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    Weapon weapon = null;
+    $Weapon weapon = null;
     float v = 0.0;
 
     void Inner() {
-        this.v = this.weapon.dmg;
+        this.v = this.weapon!.dmg;
     }
 
     void Outer() {
@@ -1498,7 +1528,7 @@ class Player : Actor {
     ASSERT_EQ(tracebacks.size(), 1u);
 #if HOT_TRACEBACK
     const std::string& t = tracebacks[0];
-    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon.dmg")) + ")\n";
+    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon!.dmg")) + ")\n";
     const std::string outer = "  at Player.Outer (chk_trace.hot:" + std::to_string(line_of("this.Inner();")) + ")\n";
     const std::string tick = "  at Player.Tick (chk_trace.hot:" + std::to_string(line_of("this.Outer();")) + ")\n";
     EXPECT_EQ(t, inner + outer + tick);

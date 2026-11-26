@@ -462,6 +462,9 @@ struct Rule
 const std::vector<Rule>& mistakes()
 {
     static const std::vector<Rule> kMistakes = {
+        // 0. "T a;" of a native class that has no constructor without arguments.
+        {std::regex(R"(^static assertion failed due to requirement 'std::is_default_constructible_v<([^<>']+)>.*hot: no default constructor)"),
+            "class '$1' has no constructor without arguments; write $1 a = new $1(args)"},
         // 1. A typo in a member name of a script class (field, property or method).
         {std::regex(R"(^no member named '([^']+)' in '(\w+?)(?:_Shell|State_g\d+)')"),
             "script class '$2' has no member '$1'"},
@@ -537,6 +540,51 @@ const std::vector<Rule>& mistakes()
         {std::regex(R"(^previous definition is here)"), "the first declaration is here"},
     };
     return kMistakes;
+}
+
+// "T a;" of a class with no constructor without arguments gives the hint of rule 0 and then the
+// compiler error of the call itself at the same place. The second error says the same: drop it.
+void drop_constructor_follow_up(std::vector<std::string>& out)
+{
+    static const std::regex header(R"(^(\S+:\d+:\d+): (error|note|warning): (.*)$)");
+    static const std::regex total(R"(^(\d+) errors? generated\.$)");
+    std::vector<std::string> kept;
+    std::string hint_at;
+    size_t dropped = 0;
+    bool skipping = false;
+    for (const std::string& l : out)
+    {
+        std::smatch m;
+        if (std::regex_match(l, m, header))
+        {
+            const std::string where = m[1], level = m[2], msg = m[3];
+            if (level == "error")
+            {
+                skipping = !hint_at.empty() && where == hint_at
+                    && (msg.rfind("no constructor of '", 0) == 0 || msg.rfind("no matching constructor", 0) == 0);
+                if (skipping)
+                {
+                    ++dropped;
+                    continue;
+                }
+                if (msg.rfind("class '", 0) == 0 && msg.find("has no constructor without arguments") != std::string::npos)
+                    hint_at = where;
+            }
+            else if (skipping)
+                continue;
+        }
+        else if (skipping && !std::regex_match(l, total))
+            continue;
+        else if (std::regex_match(l, m, total) && dropped)
+        {
+            skipping = false;
+            const size_t n = std::stoul(m[1]) - dropped;
+            kept.push_back(std::to_string(n) + (n == 1 ? " error generated." : " errors generated."));
+            continue;
+        }
+        kept.push_back(l);
+    }
+    out = std::move(kept);
 }
 
 // The first quoted name with "__" in it: a generated script function such as 'Player__heal'.
@@ -1085,6 +1133,7 @@ std::string rewrite_diagnostic(
         out.push_back(l.rfind("In ", 0) == 0 ? rename_generated(l, cur_cpp, classes) : l);
     }
     flush_hidden();
+    drop_constructor_follow_up(out);
 
     std::string result;
     for (size_t i = 0; i < out.size(); ++i)

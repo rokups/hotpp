@@ -694,6 +694,7 @@ private:
             exprs(nw->args);
             // "new $C(...)" is a handle that is not null. "new C(...)" is a value (a box).
             Val v = from_script(nw->type);
+            v.ptr = v.ptr || types_.is_handle_value(nw->type); // "new T(...)" of a bare handle class gives the handle
             v.nonnull = v.ptr;
             return v;
         }

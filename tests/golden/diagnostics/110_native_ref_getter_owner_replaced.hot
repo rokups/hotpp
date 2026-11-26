@@ -3,9 +3,9 @@ using "Motion.h";
 [native, handle("std::shared_ptr<$T>")] class Animator;
 
 class Rig {
-    Animator anim = null;
+    $Animator anim = null;
     [weak]
-    Animator seen = null;
+    $Animator seen = null;
 
     void Replace() {
         ref m = this.anim.GetMotion();
@@ -18,7 +18,7 @@ class Rig {
         m.x = 1;
     }
 
-    void WeakParam([weak] Animator w) {
+    void WeakParam([weak] $Animator w) {
         ref m = w.GetMotion();
         m.x = 1;
     }

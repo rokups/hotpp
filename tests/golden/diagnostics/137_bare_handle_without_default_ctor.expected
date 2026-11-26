@@ -1,0 +1,3 @@
+137_bare_handle_without_default_ctor.hot:7:9: error: class 'NoDefault' has no constructor without arguments; write NoDefault a = new NoDefault(args)
+    7 |         NoDefault n;
+1 error generated.

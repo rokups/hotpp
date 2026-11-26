@@ -108,7 +108,7 @@ TEST(HandleOverrideTranslation, OtherTypeStillHides)
 
 TEST(HandleOverrideTranslation, PlainHandleReturn)
 {
-    const hotc::TranslateResult r = gun_translate("    Weapon w;\n    override Weapon Spawn() { return this.w; }\n");
+    const hotc::TranslateResult r = gun_translate("    $Weapon w;\n    override Weapon Spawn() { return this.w; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The slot keeps the native return type.
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Weapon> hot_state_Foo::Spawn()")) << r.cpp;
@@ -116,9 +116,9 @@ TEST(HandleOverrideTranslation, PlainHandleReturn)
 
 TEST(HandleOverrideTranslation, RawPointerReturnIsNotRelaxed)
 {
-    const hotc::TranslateResult r = gun_translate("    override Weapon Borrow() { return null; }\n");
+    const hotc::TranslateResult r = gun_translate("    override $Weapon Borrow() { return null; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "return type 'Weapon' differs from 'Weapon*'")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "return type '$Weapon' differs from 'Weapon*'")) << r.diagnostics;
 }
 
 // An override with a bare parameter type under "using ns;" matches the native virtual method.

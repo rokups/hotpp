@@ -66,9 +66,9 @@ class Keeper : Actor {
     int boomCaught;
     $Spy spy = null;
     int spyOk;
-    Thing held = null;
+    $Thing held = null;
     [weak]
-    Thing seen = null;
+    $Thing seen = null;
     $Pet pet = null;
     [weak]
     $Pet seenPet = null;
