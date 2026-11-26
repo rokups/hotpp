@@ -125,6 +125,18 @@ TEST(ScriptKindsTranslation, ImplicitFloatToIntegerAtArgumentAndReturn)
     EXPECT_TRUE(has(r, "(__self, hot::float_to_int<int32_t>(x))")) << r.cpp;
 }
 
+// HOT-125: the index of a sequence with a floating value; a map key keeps its own type.
+TEST(ScriptKindsTranslation, ImplicitFloatIndexAndMethodArgument)
+{
+    const hotc::TranslateResult r = translate_script(
+        "using <vector>;\nusing <map>;\nclass C {\n    int G(int a) { return a; }\n"
+        "    int F(std.vector<int> v, std.map<float, int> m, float x) { var a = v[x]; var b = m[x]; return this.G(x) + a + b; }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r, "hot::index(v, hot::float_to_int<int64_t>(x))")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot::index(m, x)")) << r.cpp;
+    EXPECT_TRUE(has(r, "G(__self, hot::float_to_int<int32_t>(x))")) << r.cpp;
+}
+
 // HOT-135: the check of a write to a value loop variable knows the scope, the handles and the ref arguments.
 TEST(ScriptKindsTranslation, ForeachValueVariableWriteCheck)
 {

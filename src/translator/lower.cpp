@@ -4251,6 +4251,9 @@ struct Lowerer
         {
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
+            // HOT-125: a floating index of a sequence (vector, array, deque) is the cast to an integer.
+            if (ix->obj && ix->index && !container_element_type(type_of(*ix->obj), true).empty())
+                narrow_implicit(ix->index, "int64_t");
             expr(ix->obj);
             expr(ix->index);
         }
