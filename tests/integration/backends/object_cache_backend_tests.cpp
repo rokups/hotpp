@@ -1587,7 +1587,13 @@ TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
     EXPECT_EQ(count_defined_symbols(o.work_dir, "GEN"), 1u);
     EXPECT_EQ(count_defined_symbols(o.work_dir, "hot_live"), 1u);
     if (shape_pch_expected())
-        EXPECT_NE(log.find(" body objects)"), std::string::npos) << log;
+    {
+        // More than one body object in some compile: "(2 body objects)" up to "(4 body objects)".
+        bool several = false;
+        for (const char* n : {"(2 body objects)", "(3 body objects)", "(4 body objects)"})
+            several = several || log.find(n) != std::string::npos;
+        EXPECT_TRUE(several) << log;
+    }
     size_t reports = 0;
     for (size_t at = error.find("static assertion failed"); at != std::string::npos;
          at = error.find("static assertion failed", at + 1))
@@ -1907,6 +1913,49 @@ TEST(ObjectCacheBackend, FailedJoinFallsBackAndWritesTheMarker)
     {
         EXPECT_NE(log.find("does not compile with its shape PCH"), std::string::npos) << log;
         EXPECT_GE(count_ext(shape_dir, ".nosplit"), 1u);
+    }
+#else
+    GTEST_SKIP() << "ELF only";
+#endif
+}
+
+// A join that fails with several body objects: the backend tries once with one body object, then
+// it writes the marker (that try fails too) and uses the whole unit. The result is right.
+TEST(ObjectCacheBackend, FailedJoinOfBodyChunksRetriesWithOneObject)
+{
+#if defined(__linux__)
+    if (hot::find_lld_of(HOT_CXX).empty())
+        GTEST_SKIP() << "no ld.lld";
+    CleanEnv env;
+    EnvGuard timing("HOT_TIMING", "1");
+    EnvGuard chunks("HOT_BODY_OBJECTS", "4");
+    TestScratch scratch;
+    const std::string tool = scratch.file("badlld.sh");
+    std::ofstream(tool) << "#!/bin/sh\necho join broken >&2\nexit 1\n";
+    fs::permissions(tool, fs::perms::owner_all);
+    EnvGuard lld("HOT_LLD", tool.c_str());
+    std::ifstream in(std::string(HOT_SOURCE_DIR) + "/tests/scripts/value_use_v1.hot");
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const std::string original = ss.str();
+    const std::string tick = "override void Tick(float dt) {";
+    hot::ClangFilesOptions o = fmt_options(scratch, "r", {});
+    testing::internal::CaptureStderr();
+    {
+        hot::ClangFilesBackend backend(o);
+        for (int i = 1; i <= 8; ++i)
+        {
+            std::string text = original;
+            text.insert(text.find(tick) + tick.size(), "\n        int hot_edit = " + std::to_string(i) + ";");
+            hot::LoadResult r = backend.load({"value_use.hot", text, {}, "Holder"}, 1);
+            ASSERT_TRUE(static_cast<bool>(r)) << r.error;
+        }
+    }
+    const std::string log = testing::internal::GetCapturedStderr();
+    if (shape_pch_expected())
+    {
+        EXPECT_NE(log.find("retrying with one body object"), std::string::npos) << log;
+        EXPECT_GE(count_ext(fs::path(o.cache_dir) / "pch" / "shape", ".nosplit"), 1u);
     }
 #else
     GTEST_SKIP() << "ELF only";

@@ -4471,13 +4471,14 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                     bool split_io_error = false; // a file write failed: no marker, the next build tries again
                     std::string split_out;
                     const fs::path shape_pch_path(shape.pch);
-                    // A refusal with more than one body object is tried again with one body object, as
-                    // before the chunks: only a refusal of that form makes the marker.
+                    // A guard or join refusal with more than one body object is tried again with one body
+                    // object, as before the chunks: only a refusal of that form makes the marker.
                     size_t used_chunks = 1;
                     bool one_body_object = false;
+                    bool guard_refused = false; // all compiles worked, the guard or the join refused
                     for (int attempt = 0; attempt < 2; ++attempt)
                     {
-                    shape_hit = split_failed = split_io_error = false;
+                    shape_hit = split_failed = split_io_error = guard_refused = false;
                     split_out.clear();
                     shape_deps.clear();
                     if (!shape.key.empty() && fs::exists(shape_pch_path, ec))
@@ -4633,7 +4634,10 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - guard_start).count(),
                                         x_obj.size() + 1);
                                 if (!why.empty())
+                                {
                                     rc = 1;
+                                    guard_refused = true;
+                                }
                                 else
                                 {
                                     std::string deps_text;
@@ -4695,9 +4699,11 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                         }
                         fs::remove(main_path, ec);
                     }
-                    if (shape_hit || !split_failed || used_chunks <= 1)
-                        break;
+                    if (shape_hit || !split_failed || used_chunks <= 1 || !guard_refused)
+                        break; // a compile error is not a chunk problem: no second try
                     one_body_object = true;
+                    if (timing)
+                        std::fprintf(stderr, "hot: %s retrying with one body object\n", unit.c_str());
                     }
                     if (shape_hit)
                         shape_deps = {shape.pch, fs::path(shape.pch).replace_extension(".h").string()};
