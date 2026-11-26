@@ -110,6 +110,28 @@ std::string script(int v)
     return s;
 }
 
+// HOT-117 script: an own class, so that the fields stay out of the class of the other tests.
+std::string clone_script()
+{
+    std::string s = "using \"Actor.h\";\nclass Ck : Actor {\n";
+    // HOT-117: the default copy shares the lambda of the source. A user Clone() makes its own lambda.
+    s += "    $Holder h; $Holder h2;\n";
+    s += "    void userClone(ref std.function<int(int)> dst) { h = new $Holder(); h.runUser(dst); }\n";
+    s += "    void defaultClone(ref std.function<int(int)> dst) { h2 = new $Holder(); h2.runPlain(dst); }\n";
+    // A derived object in a box of its base class: the Clone() of the real class runs.
+    s += "    void subClone(ref int r) { Base b = new Sub(); b.x = 1; Base c = b.Clone(); r = c.x; }\n";
+    s += "}\n";
+    s += "class Pt {\n    int x = 0;\n    std.function<int(int)> cb;\n    Pt() { cb = (int a) => a + x; }\n"
+         "    Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n}\n";
+    s += "class Plain {\n    int x = 0;\n    std.function<int(int)> cb;\n    Plain() { cb = (int a) => a + x; }\n}\n";
+    s += "class Holder {\n    Pt src; Pt kept; Plain src2; Plain kept2;\n"
+         "    void runUser(ref std.function<int(int)> dst) { src = new Pt(); src.x = 1; kept = src.Clone(); kept.x = 7; dst = kept.cb; }\n"
+         "    void runPlain(ref std.function<int(int)> dst) { src2 = new Plain(); src2.x = 1; kept2 = src2.Clone(); kept2.x = 7; dst = kept2.cb; }\n}\n";
+    s += "class Base {\n    int x = 0;\n    Base Clone() { Base p = new Base(); p.x = x + 100; return p; }\n}\n";
+    s += "class Sub : Base {\n    Sub Clone() { Sub p = new Sub(); p.x = x + 200; return p; }\n}\n";
+    return s;
+}
+
 class LambdaRebindScript : public ::testing::TestWithParam<hot::BackendKind>
 {
 public:
@@ -241,6 +263,31 @@ TEST_P(LambdaRebindScript, LambdaWithoutOwnerUseRunsAfterTheOwnerDied)
     int r = -1;
     EXPECT_EQ(stale_calls(f, 1, &r), 0);
     EXPECT_EQ(r, 10);
+}
+
+// HOT-117: the default copy shares a lambda field. A Clone() of the class gives the clone its own lambda.
+TEST_P(LambdaRebindScript, UserCloneGivesTheCloneItsOwnLambda)
+{
+    Session s;
+    hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone.hot", clone_script(), {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Ck"));
+    IntFn user, plain;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::userClone", user));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::defaultClone", plain));
+    EXPECT_EQ(user(1), 8);  // the lambda reads the clone: x is 7
+    EXPECT_EQ(plain(1), 2); // the lambda reads the source: x is 1
+}
+
+TEST_P(LambdaRebindScript, UserCloneOfTheRealClassRunsForABoxOfTheBase)
+{
+    Session s;
+    hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone.hot", clone_script(), {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Ck"));
+    int res = 0;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck::subClone", res));
+    EXPECT_EQ(res, 201);
 }
 
 // A host can run register_fn on a scratch registry to list the classes before it gives the module

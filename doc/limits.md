@@ -44,6 +44,7 @@ This list shows what version 1 does not support.
 - Shared state in an `inline` function, an `inline` variable or a template static member of a host header. The script modules build with hidden symbol visibility. Each module gets its own copy of that state, and the host does not share it. Put such state in a `.cpp` file of the host, or mark it exported.
 - A namespace block in a `.hot` script. Use `using ns;` for a native namespace.
 - A call of a free function by name from the host through `Loader::thunk`. Call a method of a class.
+- The default copy of a script object shares its lambda fields: the lambda of the clone calls the source object. Define `Clone()` in the class to give the clone its own lambdas.
 - A function as a value, such as `var f = Add;`. Call it, or write a lambda.
 - A `foreach` over a `std.map`, a `std.set` or an unordered container finds the current key again at each step and at each use of a `ref` loop variable. A `var` loop variable takes its copy without a second find. On a map of 4096 elements and an empty body, the loop is about 11 times slower than a plain C++ loop. A `foreach` over a vector, an array, a string or a span has no measured cost.
 - A `foreach` over a span that a call returns, such as `foreach (var x in this.Make().View())`. The guard keeps the span, but not the object of the buffer. The span can point to freed memory after the call. A `foreach` over a member of a temporary, such as `this.Make().items`, is safe: the guard keeps the temporary alive.

@@ -1746,7 +1746,8 @@ struct Lowerer
         const auto* nm = np ? std::get_if<NameExpr>(&r->v) : nullptr;
         const std::string t = nm ? type_of(NameExprView(*nm, np)) : type_of(*r);
         const ClassDef* d = class_named(object_type(t));
-        return d && !d->is_value && !find_fn(*d, "Clone") ? value_elem(object_type(t)) : std::string();
+        // Optimized AOT code has no clone constructor: a written Clone() is a plain call there.
+        return d && !d->is_value && !(cx.aot_optimized && find_fn(*d, "Clone")) ? value_elem(object_type(t)) : std::string();
     }
 
     // "x.Clone()" becomes the copy of the object: a box is copied by its owner, a handle by hot::as_value.

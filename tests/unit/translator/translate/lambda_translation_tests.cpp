@@ -65,6 +65,36 @@ TEST(LambdaTranslation, ALambdaThatCallsAnInheritedNativeMethodUsesTheOwner)
     EXPECT_EQ(r.cpp.find("owner_used"), std::string::npos) << r.cpp;
 }
 
+// HOT-117: a class with no native base can define Clone(). It replaces the default copy.
+TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
+{
+    TempDir dir;
+    const hotc::TranslateResult r = hotc::translate(temp_options(
+        dir, "class Pt {\n    int x = 0;\n    Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("clone_hook(const hot::ShellBase* s)"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("Pt_record.clone = &"), std::string::npos) << r.cpp;
+}
+
+TEST(CloneTranslation, ACloneThatReturnsAnotherClassIsAnError)
+{
+    TempDir dir;
+    const hotc::TranslateResult r = hotc::translate(temp_options(
+        dir, "class Pt {\n    int x = 0;\n    int Clone() { return x; }\n}\n"));
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("Clone() of class 'Pt' must return 'Pt'"), std::string::npos) << r.diagnostics;
+}
+
+TEST(CloneTranslation, AChildWithoutCloneOfABaseWithCloneIsAnError)
+{
+    TempDir dir;
+    const hotc::TranslateResult r = hotc::translate(temp_options(
+        dir, "class Base {\n    Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    int y = 0;\n}\n"));
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("class 'Sub' must define Clone(): its base 'Base' defines Clone()"), std::string::npos)
+        << r.diagnostics;
+}
+
 TEST(LambdaTranslation, ParametersGetTypesAndPointersUseArrow)
 {
     TempDir dir;

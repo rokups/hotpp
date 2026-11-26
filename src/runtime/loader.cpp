@@ -79,6 +79,7 @@ void adopt(ClassRecord* canon, ClassRecord* in)
     canon->attributes = in->attributes;
     canon->slot_names = in->slot_names;
     canon->ctors = in->ctors;
+    canon->clone = in->clone;
     if (in != canon)
         in->canonical = canon;
 }
@@ -1815,6 +1816,7 @@ ReloadResult Loader::commit_locked()
             r->new_default = nullptr; // the same: the factory makes an object without a constructor
             r->attributes = nullptr; // the text is in the module of a source that does not exist now
             r->slot_names = nullptr; // the same
+            r->clone = nullptr;
             r->ctors = nullptr; // the same: only the factory makes an object of a removed class
             r->iface_rows = nullptr; // the rows are in the module; the tables of the loader stay
             r->ifaces = session_ifaces(r->ifaces); // the module of the record can unload
