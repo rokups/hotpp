@@ -3,8 +3,12 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 #include "hot/backend.h"
+#include "hot/config.h"
 #include "hot/module.h"
 
+#if defined(HOT_WIN_STORE) && !defined(HOT_AOT_ONLY)
+    #error "A WindowsStore build needs HOT_AOT_ONLY: the store forbids LoadLibrary and CreateProcess."
+#endif
 #ifdef _WIN32
     // The Windows branch uses LoadLibraryA and GetProcAddress.
     #ifndef WIN32_LEAN_AND_MEAN
@@ -51,7 +55,9 @@ namespace hot
 std::filesystem::path core_app_folder(const std::filesystem::path& temp)
 {
     std::string name;
-#if defined(_WIN32)
+#if defined(HOT_WIN_STORE)
+    // GetModuleFileName is forbidden: the folder name has no exe name.
+#elif defined(_WIN32)
     wchar_t buf[MAX_PATH];
     const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
     if (n > 0 && n < MAX_PATH)
@@ -93,7 +99,7 @@ void sweep_core_folder(const std::filesystem::path& folder)
 namespace
 {
 
-#ifdef _WIN32
+#ifdef HOT_WIN_DESKTOP
 // These helpers wrap the Windows loader.
 std::string last_error_text()
 {
@@ -213,6 +219,12 @@ LoadResult open_library(const std::string& path, const std::string& origin, bool
 // Copies "src" to the new file "dst". The creation is exclusive and does not follow a symlink.
 bool copy_new_file(const std::filesystem::path& src, const std::filesystem::path& dst, std::string& err)
 {
+#ifdef HOT_WIN_STORE
+    // CreateFileW is forbidden, and a store build copies no library (HOT_AOT_ONLY).
+    (void)src;
+    err = "cannot create " + dst.string() + ": not supported on WindowsStore";
+    return false;
+#else
     std::ifstream in(src, std::ios::binary);
     if (!in)
     {
@@ -269,6 +281,7 @@ bool copy_new_file(const std::filesystem::path& src, const std::filesystem::path
         err = "cannot write " + dst.string();
     }
     return ok;
+#endif
 }
 
 #ifndef _WIN32

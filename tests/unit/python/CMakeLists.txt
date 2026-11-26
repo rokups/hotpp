@@ -12,6 +12,17 @@ else()
     message(STATUS "python3 not found: the test of the lldb formatters is off")
 endif()
 
+# The scan for Win32 calls that WindowsStore forbids (tools/uwp-guard-check). The fixture "bad" must fail.
+if(Python3_Interpreter_FOUND)
+    set(HOT_UWP_GUARD ${PROJECT_SOURCE_DIR}/tools/uwp-guard-check)
+    add_test(NAME PythonUwpGuard COMMAND ${Python3_EXECUTABLE} -I ${HOT_UWP_GUARD}/check.py)
+    add_test(NAME PythonUwpGuardFixtureGood
+             COMMAND ${Python3_EXECUTABLE} -I ${HOT_UWP_GUARD}/check.py ${HOT_UWP_GUARD}/fixture_good.cpp)
+    add_test(NAME PythonUwpGuardFixtureBad
+             COMMAND ${Python3_EXECUTABLE} -I ${HOT_UWP_GUARD}/check.py ${HOT_UWP_GUARD}/fixture_bad.cpp)
+    set_tests_properties(PythonUwpGuardFixtureBad PROPERTIES WILL_FAIL TRUE)
+endif()
+
 # The natvis file: well formed XML, and the types that it names exist in the headers.
 if(Python3_Interpreter_FOUND)
     add_test(NAME PythonNatvis

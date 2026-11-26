@@ -6,7 +6,11 @@
 // each platform.
 #pragma once
 
-#ifdef _WIN32
+#include "hot/config.h"
+
+#ifdef HOT_WIN_STORE
+    #include <windows.h>
+#elif defined(_WIN32)
     #include <process.h>
 #else
     #include <fcntl.h>
@@ -19,7 +23,9 @@ namespace hot::detail
 // The id of the running process.
 inline int process_id()
 {
-#ifdef _WIN32
+#ifdef HOT_WIN_STORE
+    return static_cast<int>(GetCurrentProcessId()); // _getpid is not in the store family
+#elif defined(_WIN32)
     return _getpid();
 #else
     return static_cast<int>(getpid());

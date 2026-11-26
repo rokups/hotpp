@@ -40,6 +40,19 @@
 // script function called above this depth throws ScriptError "stack overflow". The check is always
 // on. The largest value is 65519. The macro has an effect only when the runtime library is compiled.
 // The default is 10000. On Windows the main thread stack is 1 MB, so the default is 1000.
+// WindowsStore (UWP) and the other non desktop Windows families forbid some Win32 calls: LoadLibrary,
+// CreateProcess, GetModuleFileName, FormatMessage, CreateFileW and others. HOT_WIN_DESKTOP is defined
+// on the desktop family, HOT_WIN_STORE on any other family. Neither is defined off Windows. The code
+// that uses a forbidden call stands in a branch of HOT_WIN_DESKTOP or of a build without HOT_AOT_ONLY.
+// tools/uwp-guard-check/check.py checks this on Linux. Not tested on the target.
+#ifdef _WIN32
+    #include <winapifamily.h>
+    #if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)
+        #define HOT_WIN_DESKTOP 1
+    #else
+        #define HOT_WIN_STORE 1
+    #endif
+#endif
 #ifndef HOT_MAX_CALL_DEPTH
     #ifdef _WIN32
         #define HOT_MAX_CALL_DEPTH 1000

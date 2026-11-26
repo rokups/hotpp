@@ -7,6 +7,7 @@
 // CMake defines HOT_DEFAULT_CXXFLAGS ("|" between the items) in every build.
 // A development build also gets HOT_DEFAULT_CXX, HOT_DEFAULT_INCLUDES, HOT_DEFAULT_RESOURCE_DIR
 // and HOT_DEFAULT_WORK_DIR. A portable build defines HOT_PORTABLE and none of these paths.
+#include "hot/config.h"
 #include "hot/paths.h"
 
 #include <cstdio>
@@ -15,6 +16,9 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#if defined(HOT_WIN_STORE) && !defined(HOT_AOT_ONLY)
+#error "A WindowsStore build needs HOT_AOT_ONLY: the store forbids CreateProcess and popen."
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -58,7 +62,9 @@ const char* const k_cxxflags = "";
 // build uses it only on Windows.
 [[maybe_unused]] fs::path exe_path()
 {
-#if defined(_WIN32)
+#if defined(HOT_WIN_STORE)
+    // GetModuleFileName is forbidden. A store build has no development paths.
+#elif defined(_WIN32)
     // The wide form keeps the characters that are not in the ANSI code page.
     std::wstring buf(32768, L'\0');
     const DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));

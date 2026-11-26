@@ -65,4 +65,20 @@ On Linux with the preset `linux-clang-aot`:
 - No test runs a throw path of the runtime (`ScriptError`) in web.
 - The preset `web-emscripten` is checked with an override of `HOT_HOST_HOTC`. It is not checked with its real host `hotc` path until CI runs.
 - Script coroutines (`frame_reaper.cpp`) need C++20 coroutine support in the target library.
-- UWP forbids some Win32 calls. The AOT part uses none of them, but this is not tested.
+- UWP: the code has gates, but no Windows SDK is available, so no WindowsStore build ran. Not tested on the target. See "UWP gates".
+
+## UWP gates
+
+`include/hot/config.h` defines `HOT_WIN_DESKTOP` when `WINAPI_PARTITION_DESKTOP` is set, and `HOT_WIN_STORE` for any other Windows family. A WindowsStore build must set `HOT_AOT_ONLY`. `module.cpp` and `paths.cpp` stop with `#error` when it does not.
+
+These calls are forbidden on WindowsStore. The runtime keeps them in a branch that a store build does not compile.
+
+| Call | File | Store build |
+|---|---|---|
+| `LoadLibraryA`, `GetProcAddress`, `FreeLibrary`, `FormatMessageA` | `src/runtime/module.cpp` | not compiled (`HOT_AOT_ONLY` stub, `HOT_WIN_DESKTOP`) |
+| `CreateFileW` | `src/runtime/module.cpp` (`copy_new_file`) | returns an error |
+| `GetModuleFileNameW` | `module.cpp`, `paths.cpp` | not compiled (empty name or path) |
+| `_popen` | `src/runtime/paths.cpp` | not compiled (`HOT_AOT_ONLY`) |
+| `_getpid` | `include/hot/runtime/process.h` | `GetCurrentProcessId` |
+
+`tools/uwp-guard-check/check.py` scans the runtime sources for forbidden names outside these gates. The ctest tests `PythonUwpGuard` and the two fixture tests run it on Linux. The scan is a text scan: it does not prove that no other forbidden call exists. Not tested on the target.
