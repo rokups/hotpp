@@ -9607,7 +9607,7 @@ void translate_impl(
                                 found = true;
                             }
                             if (found)
-                                o.w(types.cpp_storage(mf.type, hotc::TypeModel::StorageUse::Field) + "& " + fn + "();\n");
+                                o.w(mf.type + "& " + fn + "();\n"); // mf.type is the storage type already
                         }
         // A shell with script children is not final. The tag hot::ConstructChild builds the base
         // without the state: the shell of the child makes the state of the child (design 4.5).
@@ -11664,7 +11664,7 @@ void translate_impl(
             if (c.name == kModuleName && c.foreign_unit.empty())
                 for (const Field& f : c.fields)
                 {
-                    const std::string t = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Field);
+                    const std::string& t = f.type; // the storage type already
                     o.w(t + "& hot_mv_" + unit_symbol(opt.unit) + "__" + f.name
                         + "()\n{\n    return hot_mod()->" + f.name + ";\n}\n\n");
                     reset();

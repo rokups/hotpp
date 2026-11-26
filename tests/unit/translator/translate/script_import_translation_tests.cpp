@@ -739,6 +739,29 @@ TEST(ScriptImportTranslation, OptimizedAotFieldInitializerReadsAStaticThroughThe
     // Two uses in one initializer: no "hot_mod()" stays in the shell.
     EXPECT_EQ(r.cpp.find("hot_mod()->B__s_ +"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("+ hot_mod()->B__s_"), std::string::npos) << r.cpp;
+    // One declaration of the forwarder, before the shell.
+    const size_t decl = r.cpp.find("int32_t& hot_mv_t__B__s_();");
+    ASSERT_NE(decl, std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("int32_t& hot_mv_t__B__s_();", decl + 1), std::string::npos) << r.cpp;
+    EXPECT_LT(decl, r.cpp.find("struct B_Shell final")) << r.cpp;
+}
+
+// Optimized AOT code: the forwarder of a weak static has the storage type of the variable.
+TEST(ScriptImportTranslation, OptimizedAotWeakStaticForwarderMapsTheStorageOnce)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    const std::string stub =
+        "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
+    hotc::TranslateOptions o = temp_options(
+        dir, "using \"w.h\";\n" + stub
+                 + "class D : Widget { int z = 1; }\nclass B {\n    [weak] static $D g_ = null;\n    bool has_ = g_ != null;\n}\n");
+    o.aot = true;
+    o.aot_optimized = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("hot_mv_"), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("WeakPtr<Urho3D::SharedPtr"), std::string::npos) << r.cpp;
 }
 
 // Optimized AOT code: the accessor of a weak field has the storage type of the member. The mapping
