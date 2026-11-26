@@ -110,7 +110,7 @@ std::string await_ptr_diag(const std::string& body, bool* ok = nullptr)
 {
     TempDir dir;
     hotc::TranslateOptions o = temp_options(
-        dir, "class Cell {\n    int x = 0;\n}\nclass Runner {\n    async void Run() {\n        int v = 0;\n"
+        dir, "class Cell {\n    int x = 0;\n}\nclass Runner {\n    int q = 0;\n    async void Run() {\n        int v = 0;\n"
             + body + "    }\n}\n");
     o.std_version = "c++20";
     const hotc::TranslateResult r = hotc::translate(o);
@@ -167,6 +167,45 @@ TEST(AwaitPtrTranslation, AwaitInABranchThatReturnsDoesNotCount)
         "        int* p = &v;\n        if (p == null) {\n            await hot.yield();\n            return;\n        }\n"
         "        if (p != null) { *p = 1; }\n");
     EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+TEST(AwaitPtrTranslation, NameOfADeadLocalIsAnotherVariable)
+{
+    const std::string d = await_ptr_diag(
+        "        if (v == 0) {\n            int* q = &v;\n            await hot.yield();\n        }\n        int y = this.q;\n"
+        "        int z = q;\n");
+    EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
+}
+
+// HOT-136: the optimized AOT code holds the object too: the coroutine takes the handle as a parameter.
+TEST(AsyncTranslation, OptimizedAotTaskHoldsItsObject)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(
+        dir, "class Runner {\n    int n = 0;\n    async void Run() { await hot.yield(); this.n = 1; }\n}\n");
+    o.std_version = "c++20";
+    o.aot = true;
+    o.aot_optimized = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("[[maybe_unused]] std::shared_ptr<Runner> __hold"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::hold_this<std::shared_ptr<Runner>>(__self)"), std::string::npos) << r.cpp;
+}
+
+// HOT-138: a destructor must not throw, so a lambda in it has no frame guard.
+TEST(LambdaTranslation, LambdaInADestructorHasNoFrameGuard)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n    ~Foo() { var f = (int x) => x + 1; n = f(1); }\n"
+        "    void run() { var g = (int x) => x + 2; n = g(1); }\n}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    size_t count = 0;
+    for (size_t at = r.cpp.find("FrameGuard __hot_frame;"); at != std::string::npos; at = r.cpp.find("FrameGuard __hot_frame;", at + 1))
+        ++count;
+    // The guards: the member run and its lambda. The destructor and its lambda have none.
+    EXPECT_EQ(count, 2u) << r.cpp;
 }
 
 // The Clone() of a child replaces the Clone() of a plain base, but not a virtual one.

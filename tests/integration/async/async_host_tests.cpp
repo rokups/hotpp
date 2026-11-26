@@ -561,7 +561,6 @@ TEST_P(AsyncHost, ScriptSpawnsATaskAndTheHostTicks)
     EXPECT_FALSE(id.alive());
 }
 
-// t.step() runs the task to its first suspension. The task sleeps, so it is not done.
 // The frame of an async method holds a handle to the object: the object lives until the task ends.
 TEST_P(AsyncHost, TaskHoldsItsObjectUntilItEnds)
 {
@@ -592,6 +591,7 @@ TEST_P(AsyncHost, CancelReleasesTheObjectOfTheTask)
     EXPECT_EQ(h.loader.stats().live_objects, base);
 }
 
+// t.step() runs the task to its first suspension. The task sleeps, so it is not done.
 TEST_P(AsyncHost, ScriptStepReturnsFalseAtTheFirstSuspension)
 {
     Host h;

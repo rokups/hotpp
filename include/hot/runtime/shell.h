@@ -519,6 +519,8 @@ template <class H, class S> HOT_HIDDEN H hold_this(S* self)
 {
     if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
         return std::static_pointer_cast<typename H::element_type>(self->weak_from_this().lock());
+    else if constexpr (detail::has_element_type<H>::value)
+        return H(); // a shared pointer cannot come from a raw pointer
     else
         return H(self);
 }

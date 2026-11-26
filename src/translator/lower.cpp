@@ -3466,7 +3466,8 @@ struct Lowerer
                                                : "HOT_NODEBUG_LOCAL auto* __st = state_of(__self);",
                     0}));
         // A closure body counts its frame for the recursion limit, as a method does (shell.h).
-        l.body.stmts.insert(l.body.stmts.begin(), make_stmt(RawStmt{"HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;", 0}));
+        if (!cx.in_dtor)
+            l.body.stmts.insert(l.body.stmts.begin(), make_stmt(RawStmt{"HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;", 0}));
         const uint32_t pos = l.pos;
         CallExpr c;
         c.pos = pos;

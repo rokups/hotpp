@@ -10813,6 +10813,7 @@ void translate_impl(
             cx.ret_value = m.ret_value;
             cx.new_classes = body_new;
             cx.async_body = m.is_async;
+            cx.in_dtor = member == "dtor";
             hotc::add_params(cx, m.params);
             const std::string file = esc(file_at(m.pos));
             // A method of an imported class has no body here: its lines are the lines of the generated file.
@@ -10857,17 +10858,13 @@ void translate_impl(
             {
                 // The coroutine takes a handle of the object as a parameter: the frame holds it from the
                 // call until the task ends, also before the first resume (as in C#).
-                std::string hold_h;
-                if (!opt.aot_optimized)
-                {
-                    handle_this = true; // the class shares its handle
-                    hold_h = types.cpp_storage("$" + cd.name, hotc::TypeModel::StorageUse::Local);
-                }
+                handle_this = true; // the class shares its handle
+                const std::string hold_h = types.cpp_storage("$" + cd.name, hotc::TypeModel::StorageUse::Local);
                 const std::string co_sym = sym + "_co";
                 co_head = "[[maybe_unused]] static " + ret + " " + co_sym + "(hot::detail::TaskOriginData, " + shell
-                    + "* __self" + (hold_h.empty() ? "" : ", [[maybe_unused]] " + hold_h + " __hold");
+                    + "* __self, [[maybe_unused]] " + hold_h + " __hold";
                 co_call = "    return " + co_sym + "(hot::detail::TaskOriginData{GEN, &hot_live, \"" + what
-                    + "\"}, __self" + (hold_h.empty() ? "" : ", hot::hold_this<" + hold_h + ">(__self)");
+                    + "\"}, __self, hot::hold_this<" + hold_h + ">(__self)";
                 for (const Param& p : m.params)
                 {
                     co_head += ", " + name_in_type(coroutine_param_type(p.type), p.name);

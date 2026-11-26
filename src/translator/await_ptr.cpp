@@ -111,7 +111,7 @@ private:
             }
             else if (auto* n = std::get_if<NameExpr>(&x.v))
             {
-                if (!n->parts.empty() && st.stale.count(n->parts[0]) && !writes.count(&x))
+                if (!n->parts.empty() && ptrs_.count(n->parts[0]) && st.stale.count(n->parts[0]) && !writes.count(&x))
                     report(n->pos, n->parts[0]);
             }
         };
@@ -129,6 +129,9 @@ private:
         const std::set<std::string> outer = ptrs_;
         for (const StmtP& s : b.stmts)
             stmt(s, st);
+        for (const std::string& n : ptrs_)
+            if (!outer.count(n))
+                st.stale.erase(n); // a dead local: a later name like it is another variable
         ptrs_ = outer;
     }
 
@@ -214,6 +217,9 @@ private:
                     for (const ExprP& e : f->step)
                         expr(e, x);
                 });
+            for (const std::string& n : ptrs_)
+                if (!outer.count(n))
+                    st.stale.erase(n);
             ptrs_ = outer;
         }
         else if (auto* fo = std::get_if<ForOfStmt>(&s.v))

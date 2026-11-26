@@ -93,6 +93,8 @@ struct RCtx
     // false then. "static_name" is the function name. "in_free_fn" is true for a free function: its
     // class (cls) is an empty synthetic class.
     bool in_static = false;
+    // The body of a destructor: it must not throw, so a lambda in it has no frame guard.
+    bool in_dtor = false;
     bool in_free_fn = false;
     std::string static_name;
     // The free functions of the script ("T name(args) { }" at file level). A bare call "F(args)"
