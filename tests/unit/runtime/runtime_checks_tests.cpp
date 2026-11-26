@@ -297,7 +297,8 @@ TEST(RuntimeChecks, ContainerWithoutTheTraitIsNotChecked)
     hostns2::Plain plain;
     EXPECT_NO_THROW(hot::index(plain, 3));
     std::map<int, int> m;
-    EXPECT_NO_THROW(hot::index(m, 99));
+    EXPECT_THROW(hot::index(m, 99), hot::KeyNotFound); // a map read throws (HOT-134)
+    EXPECT_NO_THROW(hot::index_w(m, 99)); // the target of "=" inserts
     EXPECT_EQ(m.size(), 1u);
 }
 
@@ -392,11 +393,12 @@ TEST(RuntimeChecks, StringViewIndexInRangeReturnsConstRef)
     EXPECT_EQ(d[1], 9);
 }
 
-TEST(RuntimeChecks, IndexOfMapUsesItsOperator)
+TEST(RuntimeChecks, IndexWOfMapUsesItsOperator)
 {
     std::map<int, int> m;
-    hot::index(m, 3) = 7;
+    hot::index_w(m, 3) = 7;
     EXPECT_EQ(m.at(3), 7);
+    EXPECT_EQ(hot::index(m, 3), 7);
 }
 
 } // namespace

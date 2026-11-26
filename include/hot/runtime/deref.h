@@ -392,6 +392,24 @@ template <class C> struct checked_index : detail::default_checked_index<C>
 {
 };
 
+namespace detail
+{
+template <class C, class = void> constexpr bool is_map_v = false;
+template <class C> constexpr bool is_map_v<C, std::void_t<typename C::mapped_type>> = true;
+
+// The text of a key for the message: a number, a quoted string, or "?" for another type.
+template <class K> std::string key_text(const K& k)
+{
+    if constexpr (std::is_arithmetic<K>::value)
+        return std::to_string(k);
+    else if constexpr (std::is_convertible<const K&, std::string_view>::value)
+        return "\"" + std::string(std::string_view(k)) + "\"";
+    else
+        return "?";
+}
+
+} // namespace detail
+
 // The script writes "c[i]". The translator writes "hot::index(c, i)". A container with
 // checked_index<C> and a C array have a bounds test: an index that is negative or not less than
 // the size throws hot::IndexOutOfRange, unless HOT_RUNTIME_CHECKS is 0. A negative index
@@ -425,8 +443,29 @@ template <class C, class I> HOT_HIDDEN decltype(auto) index(C&& c, I&& i)
         else
             return static_cast<C&&>(c)[pos];
     }
+    else if constexpr (detail::is_map_v<detail::remove_cvref_t<C>>)
+    {
+        // A read of a map: a missing key throws, as in C#. Only index_w (the target of "=") inserts.
+        auto it = c.find(i);
+        if (it == c.end())
+            throw KeyNotFound("key not found: " + detail::key_text(i));
+        if constexpr (std::is_lvalue_reference_v<C>)
+            return (it->second);
+        else
+            return detail::remove_cvref_t<decltype(it->second)>(std::move(it->second)); // the map is a temporary
+    }
     else
         return static_cast<C&&>(c)[static_cast<I&&>(i)];
+}
+
+// The target of a plain "m[k] = v": a map inserts the key when it is missing. Another container
+// has the checks of hot::index.
+template <class C, class I> HOT_HIDDEN decltype(auto) index_w(C&& c, I&& i)
+{
+    if constexpr (detail::is_map_v<detail::remove_cvref_t<C>>)
+        return static_cast<C&&>(c)[static_cast<I&&>(i)];
+    else
+        return hot::index(static_cast<C&&>(c), static_cast<I&&>(i));
 }
 
 } // namespace hot

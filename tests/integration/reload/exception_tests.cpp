@@ -711,9 +711,9 @@ TEST_P(BackendTests, SignedOverflowWrapsWithTheOptimizer)
     run_shift_script(*optimized);
 }
 
-// front, back, pop and at on an empty container throw. A native std exception in a try block
-// with a catch clause for ScriptError becomes a catchable NativeError. The checks do not depend on
-// HOT_RUNTIME_CHECKS.
+// front, back, pop and at on an empty container throw. A native std exception is not a ScriptError:
+// catch (ScriptError e) does not take it, catch (std.exception e) and catch (...) do. The checks do
+// not depend on HOT_RUNTIME_CHECKS.
 const char* const kContainerSource = R"(
 using "Actor.h";
 using "Damageable.h";
@@ -774,20 +774,22 @@ class Boss : Actor, IDamageable {
         this.r_ok = this.v.front() * 10 + this.v.back();
         this.v.pop_back();
         this.r_at = this.m.at("a");
-        try { var x = this.m.at("zz"); } catch (ScriptError e) {
+        try { var x = this.m.at("zz"); } catch (KeyNotFound e) {
             this.n_at = 1.0;
         }
-        try { throw std.out_of_range("native"); } catch (ScriptError e) {
-            this.n_native = 1.0;
-            if (e.what()[0] == 'n') { this.n_native_type = 1.0; }
-        }
-        try { throw std.out_of_range("native"); } catch (NativeError e) { this.n_native_sub = 1.0; }
+        // ScriptError does not take a native exception: the clause for the native type does.
+        try { throw std.out_of_range("native"); }
+        catch (ScriptError e) { this.n_native = 5.0; }
+        catch (std.out_of_range e) { this.n_native_type = 1.0; }
+        try { throw std.out_of_range("native"); } catch (...) { this.n_native_sub = 1.0; }
         try {
             try { throw std.bad_optional_access(); } finally { this.n_finally = 1.0; }
-        } catch (ScriptError e) { this.n_native = this.n_native + 1.0; }
+        } catch (std.exception e) { this.n_native = this.n_native + 1.0; }
+        // std.exception takes a script error too.
+        try { var x = this.d.front(); } catch (std.exception e) { this.n_native = this.n_native + 1.0; }
         try { throw std.out_of_range("order"); }
-        catch (ScriptError e) { this.n_order = 5.0; }
         catch (std.out_of_range e) { this.n_order = 1.0; }
+        catch (std.exception e) { this.n_order = 5.0; }
         try { throw std.out_of_range("order"); }
         catch (std.exception e) { if (e.what()[0] == 'o') { this.n_std = 1.0; } }
         this.after = 1.0;
@@ -816,7 +818,7 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
              "n_queue_pop", "n_stack_top", "n_stack_pop", "n_pq_top", "n_at", "n_native_type", "n_native_sub",
              "n_finally", "n_order", "n_std", "after"})
         EXPECT_EQ(*s.field(name), 1.0f) << name;
-    EXPECT_EQ(*s.field("n_native"), 2.0f); // two catches
+    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches, and ScriptError took no native exception
     EXPECT_EQ(*s.field("r_ok"), 45.0f);
     EXPECT_EQ(*s.field("r_at"), 1.0f);
     EXPECT_TRUE(types.empty());
@@ -826,6 +828,81 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
     ASSERT_NE(dmg, nullptr);
     EXPECT_EQ(dmg->Absorb(0), 4); // v has one element left
     EXPECT_TRUE(types.empty());
+}
+
+// HOT-131: a missing key throws KeyNotFound for an integer key and a string key. A vector index stays IndexOutOfRange.
+TEST_P(BackendTests, MissingMapKeyThrowsKeyNotFoundForEachKeyType)
+{
+    const hot::ScriptSource src = {"key_not_found.hot", R"(
+using "Actor.h";
+using <map>;
+using <string>;
+using <vector>;
+
+class Boss : Actor {
+    std.map<int, int> mi = [];
+    std.map<std.string, int> ms = [];
+    std.vector<int> v = [];
+    float k_int = 0.0;
+    float k_str = 0.0;
+    float idx = 0.0;
+    override void Tick(float dt) {
+        try { var a = this.mi.at(5); } catch (KeyNotFound e) { this.k_int = 1.0; }
+        try { var b = this.ms.at("x"); } catch (KeyNotFound e) { this.k_str = 1.0; }
+        try { var c = this.v.at(2); } catch (IndexOutOfRange e) { this.idx = 1.0; }
+    }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("k_int"), 1.0f);
+    EXPECT_EQ(*s.field("k_str"), 1.0f);
+    EXPECT_EQ(*s.field("idx"), 1.0f);
+}
+
+// HOT-134: only "m[k] = v" inserts. Each other use of m[k] reads and throws KeyNotFound for a missing key.
+TEST_P(BackendTests, MapIndexReadThrowsAndOnlyAssignmentInserts)
+{
+    const hot::ScriptSource src = {"map_index.hot", R"(
+using "Actor.h";
+using <map>;
+
+class Box { int n = 0; }
+
+class Boss : Actor {
+    std.map<int, int> m = [];
+    std.map<int, $Box> boxes = [];
+    float t_read = 0.0;
+    float t_inc = 0.0;
+    float t_add = 0.0;
+    float t_field = 0.0;
+    float t_ref = 0.0;
+    float inserted = 0.0;
+    float size_after = 0.0;
+    override void Tick(float dt) {
+        try { var x = this.m[1]; } catch (KeyNotFound e) { this.t_read = 1.0; }
+        try { this.m[2]++; } catch (KeyNotFound e) { this.t_inc = 1.0; }
+        try { this.m[3] += 4; } catch (KeyNotFound e) { this.t_add = 1.0; }
+        try { this.boxes[4].n = 5; } catch (KeyNotFound e) { this.t_field = 1.0; }
+        try { ref r = this.m[5]; r = 1; } catch (KeyNotFound e) { this.t_ref = 1.0; }
+        this.size_after = (float)this.m.size();
+        this.m[6] = 9;
+        this.inserted = (float)this.m[6];
+    }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.world.Tick(kDt);
+    for (const char* f : {"t_read", "t_inc", "t_add", "t_field", "t_ref"})
+        EXPECT_EQ(*s.field(f), 1.0f) << f;
+    EXPECT_EQ(*s.field("size_after"), 0.0f); // no read inserted a key
+    EXPECT_EQ(*s.field("inserted"), 9.0f);
 }
 
 TEST_P(BackendTests, NativeExceptionOutsideTryIsReportedWithItsType)
@@ -859,8 +936,8 @@ class Boss : Actor, IDamageable {
     ASSERT_NE(dmg, nullptr);
     EXPECT_EQ(dmg->Absorb(1), 0);
     ASSERT_EQ(types.size(), 1u);
-    EXPECT_EQ(types[0], "hot::ScriptError"); // the helper maps out_of_range
-    EXPECT_NE(messages[0].find("key not found"), std::string::npos) << messages[0];
+    EXPECT_EQ(types[0], "hot::KeyNotFound"); // the helper maps out_of_range of a map
+    EXPECT_NE(messages[0].find("key not found: \"none\""), std::string::npos) << messages[0];
 }
 
 // A null handle passed to a native "const T&" parameter throws NullReference. A null handle passed

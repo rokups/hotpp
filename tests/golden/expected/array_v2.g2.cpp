@@ -384,7 +384,7 @@ void hot_state_Grid::Tick(float dt)
 #line 16 "array_v2.hot"
     HOT_TRACE_LINE();
 #line 16 "array_v2.hot"
-    hot::index(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
+    hot::index_w(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
 #line 17 "array_v2.hot"
 }
 #line 391 "array_v2.hot.cpp"
@@ -476,7 +476,7 @@ std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
 #line 29 "array_v2.hot"
     HOT_TRACE_LINE();
 #line 29 "array_v2.hot"
-    hot::index(r, 0) = hot::index(p, 0);
+    hot::index_w(r, 0) = hot::index(p, 0);
 #line 30 "array_v2.hot"
     HOT_TRACE_LINE();
 #line 30 "array_v2.hot"

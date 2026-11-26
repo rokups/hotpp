@@ -41,22 +41,48 @@ TEST(ContainerOpsLowering, OtherCallsStayPlain)
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 
-TEST(ContainerOpsLowering, TryWithScriptErrorCatchConvertsNativeExceptions)
+// HOT-132: no conversion at a try. The clauses apply in source order, as in C++.
+TEST(ContainerOpsLowering, TryHasNoNativeConversion)
 {
-    Fixture f;
-    const std::string convert = "catch (const std::exception&) { hot::detail::rethrow_as_script_error(); }";
-    for (const char* type : {"ScriptError", "NativeError"})
+    for (const char* clause : {"catch (ScriptError e)", "catch (IndexOutOfRange e)", "catch (...)", "catch (std.exception e)"})
     {
-        const std::string out = f.body(std::string("try { this.n = 1; } catch (") + type + " e) { this.n = 2; }");
-        EXPECT_NE(out.find(convert), std::string::npos) << type << "\n" << out;
-    }
-    // A catch clause for a subtype, for "..." or for std::exception needs no conversion.
-    for (const char* clause : {"catch (IndexOutOfRange e)", "catch (...)", "catch (std.exception e)"})
-    {
+        Fixture f;
         const std::string out = f.body(std::string("try { this.n = 1; } ") + clause + " { this.n = 2; }");
-        EXPECT_EQ(out.find(convert), std::string::npos) << clause << "\n" << out;
+        EXPECT_EQ(out.find("rethrow_as_script_error"), std::string::npos) << clause << "\n" << out;
+        EXPECT_EQ(out.find("try { try"), std::string::npos) << clause << "\n" << out;
+        EXPECT_EQ(f.errors(), std::vector<std::string>{});
     }
-    EXPECT_EQ(f.errors(), std::vector<std::string>{});
+}
+
+TEST(ContainerOpsLowering, ValidClauseOrdersHaveNoError)
+{
+    for (const char* clauses : {"catch (IndexOutOfRange e) { this.n = 2; } catch (ScriptError e) { this.n = 3; }",
+             "catch (ScriptError e) { this.n = 2; } catch (std.out_of_range e) { this.n = 3; }",
+             "catch (ScriptError e) { this.n = 2; } catch (std.exception e) { this.n = 3; }",
+             "catch (std.out_of_range e) { this.n = 2; } catch (std.exception e) { this.n = 3; } ",
+             "catch (ScriptError e) { this.n = 2; } catch (...) { this.n = 3; }"})
+    {
+        Fixture f;
+        f.body(std::string("try { this.n = 1; } ") + clauses);
+        EXPECT_EQ(f.errors(), std::vector<std::string>{}) << clauses;
+    }
+}
+
+TEST(ContainerOpsLowering, UnreachableCatchClauseIsAnError)
+{
+    for (const char* clauses : {"catch (std.exception e) { this.n = 2; } catch (ScriptError e) { this.n = 3; }",
+             "catch (std.exception e) { this.n = 2; } catch (std.out_of_range e) { this.n = 3; }",
+             "catch (...) { this.n = 2; } catch (IndexOutOfRange e) { this.n = 3; }",
+             "catch (...) { this.n = 2; } catch (std.exception e) { this.n = 3; }",
+             "catch (ScriptError e) { this.n = 2; } catch (IndexOutOfRange e) { this.n = 3; }",
+             "catch (ScriptError e) { this.n = 2; } catch (KeyNotFound e) { this.n = 3; }"})
+    {
+        Fixture f;
+        f.body(std::string("try { this.n = 1; } ") + clauses);
+        const auto errs = f.errors();
+        ASSERT_FALSE(errs.empty()) << clauses;
+        EXPECT_NE(errs[0].find("this catch clause cannot run"), std::string::npos) << clauses << "\n" << errs[0];
+    }
 }
 
 TEST(ContainerOpsLowering, UnknownTypeAndScriptClassStayPlain)
@@ -76,20 +102,4 @@ TEST(ContainerOpsLowering, OptionalReceiverOfAKnownTypeUsesTheHelper)
     f.param("xs");
     f.cx.local_type["xs"] = "std.vector<int>?";
     EXPECT_EQ(f.expr("xs.back()"), "hot::back(xs)");
-}
-
-TEST(ContainerOpsLowering, NativeCatchClauseKeepsTheOriginalException)
-{
-    Fixture f;
-    const std::string convert = "hot::detail::rethrow_as_script_error()";
-    for (const char* clauses : {"catch (ScriptError e) { this.n = 2; } catch (std.out_of_range e) { this.n = 3; }",
-             "catch (NativeError e) { this.n = 2; } catch (std.exception e) { this.n = 3; }",
-             "catch (ScriptError e) { this.n = 2; } catch (...) { this.n = 3; }"})
-    {
-        const std::string out = f.body(std::string("try { this.n = 1; } ") + clauses);
-        EXPECT_EQ(out.find(convert), std::string::npos) << clauses << "\n" << out;
-    }
-    EXPECT_NE(f.body("try { this.n = 1; } catch (IndexOutOfRange e) { this.n = 2; } catch (ScriptError e) { }")
-                  .find(convert),
-        std::string::npos);
 }

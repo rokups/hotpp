@@ -302,7 +302,7 @@ void normalize_runtime_catch_type(std::string& type)
         }
     }
     if (t == "NullReference" || t == "IndexOutOfRange" || t == "ScriptError" || t == "TaskCancelled"
-        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "NativeError" || t == "ContainerChanged")
+        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "KeyNotFound" || t == "ContainerChanged")
         type = "const hot::" + t + "&";
     else if (!type.empty() && type.find_first_of("&*") == std::string::npos)
         type = "const " + type + "&";
@@ -5643,37 +5643,52 @@ struct Lowerer
         else if (auto* tr = std::get_if<TryStmt>(&x.v))
         {
             block(tr->block);
-            // A native exception becomes a NativeError only when each clause names a runtime type
-            // or a script exception type. A clause for "..." or for a native type (std::exception,
-            // std::out_of_range) must keep the original exception and the order of the clauses.
-            bool wants_convert = false, has_native_clause = false;
+            // The clauses apply in source order. A clause that an earlier clause always takes is an error.
+            std::string taken_by; // the text of the earlier clause that takes the exception, or empty
+            const auto is_script_error_subclass = [&](std::string bare)
+            {
+                for (const char* b : {"NullReference", "IndexOutOfRange", "KeyNotFound", "InvalidCast", "ArithmeticError",
+                         "ContainerChanged", "TaskCancelled", "TaskReloadCancelled"})
+                    if (bare == b)
+                        return true;
+                int depth = 0; // a cycle of bases ends at the limit
+                for (const ClassDef* cd = class_named(bare); cd && depth < 64; cd = class_named(cd->base), ++depth)
+                    if (is_exception_base(cd->base))
+                        return true;
+                return false;
+            };
+            bool seen_script_error = false;
             for (CatchClause& c : tr->catches)
             {
                 const ScopeSave scope(cx);
-                if (c.is_all)
-                    has_native_clause = true;
-                else
+                std::string bare;
+                if (!c.is_all)
                 {
                     declare(c.name, std::string());
                     normalize_runtime_catch_type(c.type);
-                    if (c.type == "const hot::ScriptError&" || c.type == "const hot::NativeError&")
-                        wants_convert = true;
-                    if (c.type.compare(0, 11, "const hot::") != 0)
-                    {
-                        std::string bare = c.type;
-                        if (bare.compare(0, 6, "const ") == 0)
-                            bare.erase(0, 6);
-                        while (!bare.empty() && (bare.back() == '&' || bare.back() == ' '))
-                            bare.pop_back();
-                        if (!class_named(bare))
-                            has_native_clause = true;
-                    }
+                    bare = c.type;
+                    if (bare.compare(0, 6, "const ") == 0)
+                        bare.erase(0, 6);
+                    while (!bare.empty() && (bare.back() == '&' || bare.back() == ' '))
+                        bare.pop_back();
+                    bare.erase(std::remove_if(bare.begin(), bare.end(), [](unsigned char ch) { return ch <= ' '; }), bare.end()); // drop spaces and marker bytes
+                    if (bare.compare(0, 5, "hot::") == 0)
+                        bare.erase(0, 5);
                 }
+                if (!taken_by.empty())
+                    error(c.pos, "this catch clause cannot run: the clause for " + taken_by + " before it takes each exception");
+                else if (seen_script_error && is_script_error_subclass(bare))
+                    error(c.pos, "this catch clause cannot run: the clause for ScriptError before it takes '" + bare + "'");
+                if (c.is_all)
+                    taken_by = "'...'";
+                else if (bare == "std.exception" || bare == "std::exception")
+                    taken_by = "'std.exception'";
+                else if (bare == "ScriptError")
+                    seen_script_error = true;
                 ++catch_depth;
                 block(c.block);
                 --catch_depth;
             }
-            tr->convert_native = wants_convert && !has_native_clause;
             if (tr->finally_block)
             {
                 const FinallyState outer = fin;

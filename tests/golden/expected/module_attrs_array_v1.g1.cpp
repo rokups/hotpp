@@ -350,11 +350,11 @@ void hot_state_Grid::Tick(float dt)
 #line 12 "module_attrs_array_v1.hot"
     HOT_TRACE_LINE();
 #line 12 "module_attrs_array_v1.hot"
-    hot::index(__st->cells, 1) = 7;
+    hot::index_w(__st->cells, 1) = 7;
 #line 13 "module_attrs_array_v1.hot"
     HOT_TRACE_LINE();
 #line 13 "module_attrs_array_v1.hot"
-    hot::index(hot::index(__st->weights, 1), 2) = dt;
+    hot::index_w(hot::index(__st->weights, 1), 2) = dt;
 #line 14 "module_attrs_array_v1.hot"
 }
 #line 361 "module_attrs_array_v1.hot.cpp"
