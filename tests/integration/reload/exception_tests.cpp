@@ -711,9 +711,9 @@ TEST_P(BackendTests, SignedOverflowWrapsWithTheOptimizer)
     run_shift_script(*optimized);
 }
 
-// front, back, pop and at on an empty container throw. A native std exception in a try block
-// with a catch clause for ScriptError becomes a catchable NativeError. The checks do not depend on
-// HOT_RUNTIME_CHECKS.
+// front, back, pop and at on an empty container throw. A native std exception is not a ScriptError:
+// catch (ScriptError e) does not take it, catch (std.exception e) and catch (...) do. The checks do
+// not depend on HOT_RUNTIME_CHECKS.
 const char* const kContainerSource = R"(
 using "Actor.h";
 using "Damageable.h";
@@ -774,20 +774,22 @@ class Boss : Actor, IDamageable {
         this.r_ok = this.v.front() * 10 + this.v.back();
         this.v.pop_back();
         this.r_at = this.m.at("a");
-        try { var x = this.m.at("zz"); } catch (ScriptError e) {
+        try { var x = this.m.at("zz"); } catch (KeyNotFound e) {
             this.n_at = 1.0;
         }
-        try { throw std.out_of_range("native"); } catch (ScriptError e) {
-            this.n_native = 1.0;
-            if (e.what()[0] == 'n') { this.n_native_type = 1.0; }
-        }
-        try { throw std.out_of_range("native"); } catch (NativeError e) { this.n_native_sub = 1.0; }
+        // ScriptError does not take a native exception: the clause for the native type does.
+        try { throw std.out_of_range("native"); }
+        catch (ScriptError e) { this.n_native = 5.0; }
+        catch (std.out_of_range e) { this.n_native_type = 1.0; }
+        try { throw std.out_of_range("native"); } catch (...) { this.n_native_sub = 1.0; }
         try {
             try { throw std.bad_optional_access(); } finally { this.n_finally = 1.0; }
-        } catch (ScriptError e) { this.n_native = this.n_native + 1.0; }
+        } catch (std.exception e) { this.n_native = this.n_native + 1.0; }
+        // std.exception takes a script error too.
+        try { var x = this.d.front(); } catch (std.exception e) { this.n_native = this.n_native + 1.0; }
         try { throw std.out_of_range("order"); }
-        catch (ScriptError e) { this.n_order = 5.0; }
         catch (std.out_of_range e) { this.n_order = 1.0; }
+        catch (std.exception e) { this.n_order = 5.0; }
         try { throw std.out_of_range("order"); }
         catch (std.exception e) { if (e.what()[0] == 'o') { this.n_std = 1.0; } }
         this.after = 1.0;
@@ -816,7 +818,7 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
              "n_queue_pop", "n_stack_top", "n_stack_pop", "n_pq_top", "n_at", "n_native_type", "n_native_sub",
              "n_finally", "n_order", "n_std", "after"})
         EXPECT_EQ(*s.field(name), 1.0f) << name;
-    EXPECT_EQ(*s.field("n_native"), 2.0f); // two catches
+    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches, and ScriptError took no native exception
     EXPECT_EQ(*s.field("r_ok"), 45.0f);
     EXPECT_EQ(*s.field("r_at"), 1.0f);
     EXPECT_TRUE(types.empty());

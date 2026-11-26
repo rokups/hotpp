@@ -40,7 +40,6 @@ NullReference::~NullReference() = default;
 ArithmeticError::~ArithmeticError() = default;
 InvalidCast::~InvalidCast() = default;
 KeyNotFound::~KeyNotFound() = default;
-NativeError::~NativeError() = default;
 TaskCancelled::~TaskCancelled() = default;
 TaskReloadCancelled::~TaskReloadCancelled() = default;
 
@@ -160,22 +159,6 @@ std::string exception_type_name(const std::exception& e)
 
 } // namespace
 
-void rethrow_as_script_error()
-{
-    try
-    {
-        throw;
-    }
-    catch (const ScriptError&)
-    {
-        throw;
-    }
-    catch (const std::exception& e)
-    {
-        throw NativeError("native exception " + exception_type_name(e) + ": " + e.what());
-    }
-}
-
 void report_unhandled(const ShellCore* self, std::exception_ptr ep)
 {
     if (!ep)
@@ -198,8 +181,6 @@ void report_unhandled(const ShellCore* self, std::exception_ptr ep)
             type = "hot::KeyNotFound";
         else if (dynamic_cast<const ArithmeticError*>(&e))
             type = "hot::ArithmeticError";
-        else if (dynamic_cast<const NativeError*>(&e))
-            type = "hot::NativeError";
         else
             type = "hot::ScriptError";
         message = e.what();

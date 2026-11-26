@@ -3,7 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests of hot::front, hot::back, hot::top, hot::pop, hot::pop_back, hot::pop_front and hot::at
-// (container_ops.h), and of hot::detail::rethrow_as_script_error (errors.h).
+// (container_ops.h).
 #include "hot/runtime.h"
 
 #include <gtest/gtest.h>
@@ -177,38 +177,6 @@ TEST(ContainerOps, AtOnAVectorKeepsIndexOutOfRange)
     std::vector<int> v{1, 2};
     EXPECT_EQ(hot::at(v, 1), 2);
     EXPECT_THROW(hot::at(v, 2), hot::IndexOutOfRange);
-}
-
-TEST(ContainerOps, RethrowAsScriptError)
-{
-    auto convert = [](auto thrower)
-    {
-        try
-        {
-            try
-            {
-                thrower();
-            }
-            catch (const std::exception&)
-            {
-                hot::detail::rethrow_as_script_error();
-            }
-        }
-        catch (const hot::ScriptError& e)
-        {
-            return std::string(e.what()) + "|" + (dynamic_cast<const hot::NativeError*>(&e) ? "native" : "script");
-        }
-        return std::string("none");
-    };
-    const std::string a = convert([] { throw std::out_of_range("bad key"); });
-    EXPECT_NE(a.find("std::out_of_range"), std::string::npos) << a;
-    EXPECT_NE(a.find("bad key"), std::string::npos) << a;
-    EXPECT_NE(a.find("|native"), std::string::npos) << a;
-    EXPECT_NE(convert([] { throw std::bad_optional_access(); }).find("|native"), std::string::npos);
-    EXPECT_NE(convert([] { throw std::bad_alloc(); }).find("|native"), std::string::npos);
-    // A ScriptError passes through with its own type.
-    EXPECT_EQ(convert([] { throw hot::ScriptError("mine"); }), "mine|script");
-    EXPECT_EQ(convert([] { throw hot::IndexOutOfRange(1, 0); }).find("|native"), std::string::npos);
 }
 
 // HOT-134: a read of a map throws KeyNotFound. Only index_w (the target of "=") inserts.
