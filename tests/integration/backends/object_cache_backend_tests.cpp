@@ -1539,7 +1539,8 @@ TEST(ObjectCacheBackend, TwoObjectsRunAClassScriptWithLambdas)
 }
 
 // HOT_BODY_OBJECTS=4: the bodies are compiled in more than one object. Each edit runs right, the
-// module has one copy of the unit state, and an error in a body is reported once.
+// module has one copy of the unit state, and a clang error in a body (a failed static_assert) is
+// reported once, not once for each chunk.
 TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
 {
 #if defined(__linux__)
@@ -1574,7 +1575,7 @@ TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
             EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "r_lam"), 5);
         }
         std::string text = original;
-        text.insert(text.find(tick) + tick.size(), "\n        int hot_edit = no_such_name_xyz;");
+        text.insert(text.find(tick) + tick.size(), "\n        static_assert(sizeof(int) == 5, \"chunk_fail_xyz\");");
         hot::LoadResult bad = backend.load({"value_use.hot", text, {}, "Holder"}, 1);
         EXPECT_FALSE(static_cast<bool>(bad));
         error = bad.error;
@@ -1588,8 +1589,8 @@ TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
     if (shape_pch_expected())
         EXPECT_NE(log.find(" body objects)"), std::string::npos) << log;
     size_t reports = 0;
-    for (size_t at = error.find("error: unknown name 'no_such_name_xyz'"); at != std::string::npos;
-         at = error.find("error: unknown name 'no_such_name_xyz'", at + 1))
+    for (size_t at = error.find("static assertion failed"); at != std::string::npos;
+         at = error.find("static assertion failed", at + 1))
         ++reports;
     EXPECT_EQ(reports, 1u) << error;
 #else
