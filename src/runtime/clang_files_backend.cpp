@@ -3060,7 +3060,7 @@ std::vector<std::string> split_bodies(const std::string& text, size_t k)
     };
     std::vector<Item> items;
     Item cur;
-    bool have_begin = false, in_head = false, in_body = false;
+    bool have_begin = false, in_head = false, in_body = false, template_head = false;
     size_t last_line = 0;
     bool have_line = false;
     for (size_t i = 0; i < lines.size(); ++i)
@@ -3074,7 +3074,7 @@ std::vector<std::string> split_bodies(const std::string& text, size_t k)
             {
                 items.push_back(std::move(cur));
                 cur = Item();
-                have_begin = in_head = in_body = have_line = false;
+                have_begin = in_head = in_body = have_line = template_head = false;
             }
             continue;
         }
@@ -3113,8 +3113,15 @@ std::vector<std::string> split_bodies(const std::string& text, size_t k)
             if (starts_with(h, "[[maybe_unused]] "))
                 h = h.substr(17);
             if (starts_with(h, "static "))
+            {
                 cur.static_name = function_name_of(h, 7);
+                if (cur.static_name.empty())
+                    return {text}; // an operator or a form that has no plain name
+            }
+            template_head = starts_with(h, "template");
         }
+        else if (template_head && l.find("static") != std::string::npos)
+            return {text}; // a static template function: its name is not in the first line
     }
     if (in_head || in_body || items.size() < 2) // "using" lines after the last body stay in the last chunk
         return {text};
@@ -3192,7 +3199,9 @@ bool elf_symbols(const std::string& path, std::vector<ElfSym>& syms)
 {
 #if defined(__linux__)
     std::ifstream in(path, std::ios::binary);
-    std::string data(in ? static_cast<size_t>(fs::file_size(path)) : 0, '\0');
+    std::error_code size_ec;
+    const uintmax_t file_bytes = in ? fs::file_size(path, size_ec) : 0;
+    std::string data(size_ec ? 0 : static_cast<size_t>(file_bytes), '\0');
     in.read(data.data(), static_cast<std::streamsize>(data.size()));
     Elf64_Ehdr eh;
     if (data.size() < sizeof eh)
@@ -4461,8 +4470,16 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                     bool split_failed = false;
                     bool split_io_error = false; // a file write failed: no marker, the next build tries again
                     std::string split_out;
-                    shape_deps.clear();
                     const fs::path shape_pch_path(shape.pch);
+                    // A refusal with more than one body object is tried again with one body object, as
+                    // before the chunks: only a refusal of that form makes the marker.
+                    size_t used_chunks = 1;
+                    bool one_body_object = false;
+                    for (int attempt = 0; attempt < 2; ++attempt)
+                    {
+                    shape_hit = split_failed = split_io_error = false;
+                    split_out.clear();
+                    shape_deps.clear();
                     if (!shape.key.empty() && fs::exists(shape_pch_path, ec))
                     {
                         const std::string main_path = tmp + ".main.cpp";
@@ -4494,15 +4511,26 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                             {
                                 // The second compile and each extra chunk run next to the first one only when a
                                 // place is free (the job limit, HOT_JOBS); else one after the other.
+                                // The places that no thread owns yet: an exception gives them back.
+                                struct Pending
+                                {
+                                    unsigned n = 0;
+                                    ~Pending() { g_running_compiles -= n; }
+                                } held;
                                 const bool shape_place = reserve_compile_place();
+                                held.n += shape_place ? 1 : 0;
                                 size_t extra = 0;
-                                const size_t want = body_object_count(shape.main_text.size());
+                                const size_t want = one_body_object ? 1 : body_object_count(shape.main_text.size());
                                 while (shape_place && extra + 1 < want && reserve_compile_place())
-                                    ++extra;
+                                    ++extra, ++held.n;
                                 const std::vector<std::string> chunks = split_bodies(shape.main_text, 1 + extra);
                                 for (size_t spare = extra - (chunks.size() - 1); spare > 0; --spare)
+                                {
                                     --g_running_compiles; // a place that no chunk uses
+                                    --held.n;
+                                }
                                 extra = chunks.size() - 1;
+                                used_chunks = chunks.size();
                                 if (extra > 0 && !write_text(main_path, chunks[0]))
                                     io_error = true;
                                 for (size_t c = 1; c <= extra && !io_error; ++c)
@@ -4520,11 +4548,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                 }
                                 x_out.assign(extra, std::string());
                                 x_rc.assign(extra, -1);
-                                if (io_error)
-                                {
-                                    g_running_compiles -= static_cast<unsigned>(extra + (shape_place ? 1 : 0));
-                                }
-                                else
+                                if (!io_error)
                                 {
                                     std::vector<std::thread> threads(extra + 1); // 0: the shape compile
                                     struct JoinAll
@@ -4546,9 +4570,11 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                                 PlaceGuard place; // the place of the reservation
                                                 work();
                                             });
+                                            --held.n; // the thread owns the place
                                         }
                                         catch (const std::system_error&)
                                         {
+                                            --held.n;
                                             --g_running_compiles; // no thread: the compile runs here
                                         }
                                     };
@@ -4668,6 +4694,10 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                             }
                         }
                         fs::remove(main_path, ec);
+                    }
+                    if (shape_hit || !split_failed || used_chunks <= 1)
+                        break;
+                    one_body_object = true;
                     }
                     if (shape_hit)
                         shape_deps = {shape.pch, fs::path(shape.pch).replace_extension(".h").string()};

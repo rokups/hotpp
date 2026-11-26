@@ -1821,6 +1821,20 @@ TEST(ObjectCacheBackend, SplitBodiesRefusesAndCopiesAliases)
     EXPECT_EQ(hot::split_bodies_for_test(own, 2).size(), 2u);
 }
 
+// A static template function or a static operator has no plain name in its first line: no cut.
+TEST(ObjectCacheBackend, SplitBodiesRefusesStaticTemplatesAndOperators)
+{
+    auto unit = [](const std::string& odd) {
+        std::string text = "#line 1 \"u.hot\"\n";
+        for (int n = 0; n < 8; ++n)
+            text += body_function(n);
+        return text + odd;
+    };
+    EXPECT_EQ(hot::split_bodies_for_test(unit(""), 2).size(), 2u);
+    EXPECT_EQ(hot::split_bodies_for_test(unit("#line 900 \"u.hot\"\ntemplate <class T>\nstatic int g(T a)\n#line 900 \"u.hot\"\n{\n    return 1;\n}\n"), 2).size(), 1u);
+    EXPECT_EQ(hot::split_bodies_for_test(unit("#line 900 \"u.hot\"\nstatic bool operator==(int a, int b)\n#line 900 \"u.hot\"\n{\n    return true;\n}\n"), 2).size(), 1u);
+}
+
 TEST(ObjectCacheBackend, TwoObjectsRefuseLtoAndOtherLinkers)
 {
     EXPECT_TRUE(hot::two_object_flags_ok_of({"-O2", "-fuse-ld=lld", "-g"}));
