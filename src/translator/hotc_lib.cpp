@@ -9592,12 +9592,22 @@ void translate_impl(
                         for (std::string& init : field_inits)
                         {
                             const std::string key = "hot_mod()->" + mf.name;
-                            const size_t at = init.find(key);
-                            if (at == std::string::npos || (at + key.size() < init.size() && (std::isalnum((unsigned char)init[at + key.size()]) || init[at + key.size()] == '_')))
-                                continue;
                             const std::string fn = "hot_mv_" + unit_symbol(opt.unit) + "__" + mf.name;
-                            o.w(types.cpp_storage(mf.type, hotc::TypeModel::StorageUse::Field) + "& " + fn + "();\n");
-                            init.replace(at, key.size(), fn + "()");
+                            bool found = false;
+                            for (size_t at = init.find(key); at != std::string::npos; at = init.find(key, at))
+                            {
+                                const size_t end = at + key.size();
+                                if (end < init.size() && (std::isalnum((unsigned char)init[end]) || init[end] == '_'))
+                                {
+                                    at = end; // a longer name
+                                    continue;
+                                }
+                                init.replace(at, key.size(), fn + "()");
+                                at += fn.size();
+                                found = true;
+                            }
+                            if (found)
+                                o.w(types.cpp_storage(mf.type, hotc::TypeModel::StorageUse::Field) + "& " + fn + "();\n");
                         }
         // A shell with script children is not final. The tag hot::ConstructChild builds the base
         // without the state: the shell of the child makes the state of the child (design 4.5).
