@@ -92,6 +92,33 @@ TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
     EXPECT_EQ(r.cpp.find("as_value<Pt>"), std::string::npos) << r.cpp;
 }
 
+// The Clone() of a child replaces the Clone() of a plain base, but not a virtual one.
+TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
+{
+    TempDir dir;
+    const hotc::TranslateResult ok = hotc::translate(temp_options(
+        dir, "class Base {\n    Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    Sub Clone() { return new Sub(); }\n}\n"));
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+    const hotc::TranslateResult bad = hotc::translate(temp_options(
+        dir, "class Base {\n    virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    Sub Clone() { return new Sub(); }\n}\n"));
+    EXPECT_FALSE(bad.ok);
+    EXPECT_NE(bad.diagnostics.find("hides the virtual function of Base"), std::string::npos) << bad.diagnostics;
+}
+
+// Optimized AOT code has no hook: a Clone() in a class hierarchy is an error there, a lone class works.
+TEST(CloneTranslation, OptimizedAotRejectsACloneInAHierarchy)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = temp_options(
+        dir, "class Base {\n    Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    Sub Clone() { return new Sub(); }\n}\n");
+    o.aot = true;
+    o.aot_optimized = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("user Clone() in a class hierarchy is not supported in optimized AOT"), std::string::npos)
+        << r.diagnostics;
+}
+
 TEST(CloneTranslation, ACloneThatReturnsAnotherClassIsAnError)
 {
     TempDir dir;

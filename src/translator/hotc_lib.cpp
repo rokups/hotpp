@@ -8765,7 +8765,7 @@ void translate_impl(
                     else
                     {
                         // The Clone() of a derived class replaces the Clone() of its base (HOT-117): no 'new'.
-                        if (am && !m.is_new && !(m.name == "Clone" && m.params.empty()))
+                        if (am && !m.is_new && !(m.name == "Clone" && m.params.empty() && am->params.empty() && !am->is_static && am->vslot_owner.empty()))
                         {
                             const bool v = !am->vslot_owner.empty();
                             fail_at(map, m.pos,
@@ -8933,6 +8933,8 @@ void translate_impl(
             };
             if (const Method* m = zero_clone(cd))
             {
+                if (opt.aot_optimized && script_parent(cd))
+                    fail_at(map, m->pos, "user Clone() in a class hierarchy is not supported in optimized AOT");
                 if (m->script_ret != cd.name && m->ret != cd.name)
                     fail_at(map, m->pos, "Clone() of class '" + cn + "' must return '" + cn + "'");
             }

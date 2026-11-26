@@ -444,8 +444,13 @@ HOT_NODEBUG inline std::shared_ptr<S> clone_shell_in(const S& src, uint32_t gene
     const ShellBase* p = &src;
     const ClassRecord* canon = src.cls->canonical ? src.cls->canonical : src.cls;
     // The Clone() of the class gives the copy: it makes its own lambdas with its own constructor calls.
-    if (auto user = canon->clone)
-        return std::static_pointer_cast<S>(user(&src));
+    // A commit must not swap the code while the Clone() runs: a host thread holds a script entry.
+    if (canon->clone)
+    {
+        ScriptEntry entry;
+        if (auto user = canon->clone)
+            return std::static_pointer_cast<S>(user(&src));
+    }
     ShellBase* s = canon->construct ? canon->construct(nullptr, kCloneKey, &p) : nullptr;
     if (!s)
         throw std::runtime_error(std::string("class ") + src.cls->name

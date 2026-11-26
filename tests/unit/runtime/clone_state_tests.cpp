@@ -325,6 +325,26 @@ TEST_F(CloneState, CloneHookGivesTheCopy)
     EXPECT_EQ(g_hook_calls, 1) << "no hook: the default copy";
 }
 
+// HOT-117: the hook runs inside a script entry, so a commit cannot swap the code under it.
+uint32_t g_hook_depth = 0;
+std::shared_ptr<hot::ShellBase> depth_clone(const hot::ShellBase* src)
+{
+    g_hook_depth = hot::entry_depth();
+    return counting_clone(src);
+}
+
+TEST_F(CloneState, CloneHookRunsInsideAScriptEntry)
+{
+    auto d = make_sub();
+    sub_record.clone = &depth_clone;
+    hot::detail::store_entry_counters(true);
+    g_hook_depth = 0;
+    hot::clone_shell<Cell_Shell>(*d);
+    hot::detail::store_entry_counters(false);
+    sub_record.clone = nullptr;
+    EXPECT_EQ(g_hook_depth, 1u);
+}
+
 TEST_F(CloneState, CallerRecordSetsTheCreatorGeneration)
 {
     auto a = make_cell();
