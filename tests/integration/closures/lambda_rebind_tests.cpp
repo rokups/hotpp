@@ -290,6 +290,44 @@ TEST_P(LambdaRebindScript, UserCloneOfTheRealClassRunsForABoxOfTheBase)
     EXPECT_EQ(res, 201);
 }
 
+// HOT-117: the copy path follows the commit. v1 has no Clone(), v2 adds it, v3 removes it.
+TEST_P(LambdaRebindScript, CloneAddedAndRemovedByAReloadChangesTheCopyPath)
+{
+    auto text = [](int v)
+    {
+        std::string t = "using \"Actor.h\";\nclass Pt {\n    int x = 0;\n";
+        if (v == 2)
+            t += "    Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n";
+        t += "}\nclass Ck2 : Actor {\n    void run(ref int r) { Pt a = new Pt(); a.x = 1; Pt b = a.Clone(); r = b.x; }\n}\n";
+        return t;
+    };
+    auto load = [&](int v)
+    {
+        hot::LoadResult r = backend->load({std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_clone_reload.hot", text(v), {}},
+            static_cast<uint32_t>(v));
+        if (!r)
+            throw std::runtime_error(r.error);
+        return std::move(*r.module);
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(load(1), "Ck2"));
+    s.commit_at_frame_boundary();
+    int res = 0;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Ck2::run", res));
+    EXPECT_EQ(res, 1); // the default copy
+    const int expect[] = {0, 1, 101, 1};
+    for (int v = 2; v <= 3; ++v)
+    {
+        testing::internal::CaptureStderr();
+        const hot::ReloadResult r = s.loader.request_reload(load(v));
+        s.world.Tick(kDt);
+        testing::internal::GetCapturedStderr();
+        ASSERT_TRUE(r) << r.error;
+        ASSERT_NO_FATAL_FAILURE(call(s, "Ck2::run", res));
+        EXPECT_EQ(res, expect[v]) << "version " << v;
+    }
+}
+
 // A host can run register_fn on a scratch registry to list the classes before it gives the module
 // to the loader. The module must still give its lambdas to the loader registry.
 TEST_P(LambdaRebindScript, ScratchRegistryBeforeTheLoadKeepsTheLambdas)

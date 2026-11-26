@@ -76,6 +76,22 @@ TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
     EXPECT_NE(r.cpp.find("Pt_record.clone = &"), std::string::npos) << r.cpp;
 }
 
+// Optimized AOT code has no clone constructor and no hook: a written Clone() is a plain call there.
+TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
+{
+    TempDir dir;
+    const std::string text = "class Pt {\n    int x = 0;\n    Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n"
+                             "    void run() { Pt a = new Pt(); Pt b = a.Clone(); b.x = 2; }\n}\n";
+    hotc::TranslateOptions o = temp_options(dir, text);
+    o.aot = true;
+    o.aot_optimized = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.cpp.find("clone_hook"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("Pt__Clone("), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("as_value<Pt>"), std::string::npos) << r.cpp;
+}
+
 TEST(CloneTranslation, ACloneThatReturnsAnotherClassIsAnError)
 {
     TempDir dir;
