@@ -68,7 +68,7 @@ class Keeper : Actor {
     int spyOk;
     Thing held = null;
     [weak]
-    Thing seen = null;
+    $Thing seen = null;
     $Pet pet = null;
     [weak]
     $Pet seenPet = null;

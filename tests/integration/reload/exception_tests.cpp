@@ -986,16 +986,16 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor {
-    Charm last;
+    $Charm last;
     float n_ref = 0.0;
     float n_ptr = 0.0;
     float after = 0.0;
 
     override void Tick(float dt) {
-        Charm local = this.last;
-        try { var x = Shine(local); } catch (NullReference e) { this.n_ref = 1.0; }
-        try { var x = Shine(this.last); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
-        this.n_ptr = Polish(local);
+        $Charm local = this.last;
+        try { var x = Shine(*local!); } catch (NullReference e) { this.n_ref = 1.0; }
+        try { var x = Shine(*this.last!); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
+        this.n_ptr = Polish((Charm*)local);
         this.after = 1.0;
     }
 }
@@ -1101,7 +1101,7 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 {
     const hot::ScriptSource src = checks_source("chk_null.hot", R"(
         try {
-            this.v = this.weapon.dmg;
+            this.v = this.weapon!.dmg;
             this.after = 1.0;
         } catch (NullReference e) {
             this.caught = 1.0;
@@ -1308,7 +1308,7 @@ TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)
             this.caught = 1.0;
         }
         try {
-            this.v = this.weapon.dmg;
+            this.v = this.weapon!.dmg;
         } catch (ScriptError e) {
             this.caught2 = 1.0;
         }
@@ -1466,7 +1466,7 @@ class Player : Actor {
     float v = 0.0;
 
     void Inner() {
-        this.v = this.weapon.dmg;
+        this.v = this.weapon!.dmg;
     }
 
     void Outer() {
@@ -1498,7 +1498,7 @@ class Player : Actor {
     ASSERT_EQ(tracebacks.size(), 1u);
 #if HOT_TRACEBACK
     const std::string& t = tracebacks[0];
-    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon.dmg")) + ")\n";
+    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon!.dmg")) + ")\n";
     const std::string outer = "  at Player.Outer (chk_trace.hot:" + std::to_string(line_of("this.Inner();")) + ")\n";
     const std::string tick = "  at Player.Tick (chk_trace.hot:" + std::to_string(line_of("this.Outer();")) + ")\n";
     EXPECT_EQ(t, inner + outer + tick);

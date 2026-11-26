@@ -611,7 +611,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 20 "handle_call_v1.hot"
     HOT_TRACE_LINE();
 #line 20 "handle_call_v1.hot"
-    std::shared_ptr<Charm> local = __st->last;
+    const std::shared_ptr<Charm> local = __st->last;
 #line 21 "handle_call_v1.hot"
     HOT_TRACE_LINE();
 #line 21 "handle_call_v1.hot"
@@ -619,7 +619,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 22 "handle_call_v1.hot"
         HOT_TRACE_LINE();
 #line 22 "handle_call_v1.hot"
-        return Polish(local);
+        return Polish(hot::cast_ptr<Charm*>(local.get()));
 #line 23 "handle_call_v1.hot"
     }
 #line 24 "handle_call_v1.hot"
@@ -629,7 +629,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 25 "handle_call_v1.hot"
         HOT_TRACE_LINE();
 #line 25 "handle_call_v1.hot"
-        return Polish(__st->last);
+        return Polish(hot::cast_ptr<Charm*>(__st->last.get()));
 #line 26 "handle_call_v1.hot"
     }
 #line 27 "handle_call_v1.hot"
@@ -643,7 +643,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 29 "handle_call_v1.hot"
             HOT_TRACE_LINE();
 #line 29 "handle_call_v1.hot"
-            return Shine(local);
+            return Shine(hot::star(hot::nonnull(local, "handle_call_v1.hot:29: 'local' is null")));
 #line 30 "handle_call_v1.hot"
         } catch (const hot::NullReference& e) {
 #line 31 "handle_call_v1.hot"
