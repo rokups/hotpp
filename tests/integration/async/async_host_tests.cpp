@@ -562,6 +562,36 @@ TEST_P(AsyncHost, ScriptSpawnsATaskAndTheHostTicks)
 }
 
 // t.step() runs the task to its first suspension. The task sleeps, so it is not done.
+// The frame of an async method holds a handle to the object: the object lives until the task ends.
+TEST_P(AsyncHost, TaskHoldsItsObjectUntilItEnds)
+{
+    Host h;
+    ASSERT_NO_FATAL_FAILURE(start(h, "async_sched_v1.hot", "SchedRunner"));
+    const size_t base = h.loader.stats().live_objects;
+    sync_call<hot::TaskHandle>(h, "SchedRunner::SpawnMote", int32_t(2)); // the script drops its handle at once
+    EXPECT_EQ(h.loader.stats().live_objects, base + 1);
+    for (int i = 0; i < 4; ++i)
+    {
+        hot::scheduler().tick();
+        h.loader.frame_boundary();
+    }
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+    EXPECT_EQ(h.loader.stats().live_objects, base);
+}
+
+TEST_P(AsyncHost, CancelReleasesTheObjectOfTheTask)
+{
+    Host h;
+    ASSERT_NO_FATAL_FAILURE(start(h, "async_sched_v1.hot", "SchedRunner"));
+    const size_t base = h.loader.stats().live_objects;
+    const hot::TaskHandle id = sync_call<hot::TaskHandle>(h, "SchedRunner::SpawnMote", int32_t(1000));
+    EXPECT_EQ(h.loader.stats().live_objects, base + 1);
+    sync_call<void>(h, "SchedRunner::Stop", id);
+    hot::scheduler().tick();
+    h.loader.frame_boundary();
+    EXPECT_EQ(h.loader.stats().live_objects, base);
+}
+
 TEST_P(AsyncHost, ScriptStepReturnsFalseAtTheFirstSuspension)
 {
     Host h;

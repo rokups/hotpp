@@ -104,6 +104,7 @@ hot.TaskHandle Start() {
 - A spawned task has no awaiter and no result. The scheduler discards the result.
 - An error of a spawned task goes to the handler of unhandled script errors. `hot.TaskCancelled` is silent.
 - `hot.spawn` returns a `hot.TaskHandle`. The handle does not own the task. You can copy it. The default handle means no task.
+- The task holds a handle to its object from the call of the `async` method until the task ends, throws or is cancelled (as in C#). The object lives that long, also when the script drops the last other handle. A spawned task with a loop keeps its object alive until `h.cancel()`.
 - `h.cancel()` destroys the spawned task. It returns `false` when the scheduler does not know the task.
 - `h.alive()` returns `true` while the scheduler owns the task and the task is not finished.
 - `h.value()` returns the id of type `uint64_t`. Use `if (h)` to test that the handle is not empty.
@@ -263,7 +264,7 @@ Include `hot/runtime/task.h` in host code that uses `hot::Task` or `hot::sync_wa
 - `await` is not valid in a `catch` block, in a `finally` block, on the right side of `??` or in a lambda.
 - A hook (for example `onReload`) cannot be `async`.
 - `async` is only for class methods. There are no free `async` functions.
-- A task must not live longer than its object.
+- `async` is not valid in a struct: a struct has no handle that the task can hold.
 - A task has one awaiter, and its result can be taken once.
 - A spawned task has no awaiter and no result. An error of a spawned task goes to the handler of unhandled script errors.
 - `hot.yield()` and `hot.sleep(d)` are only valid in an `async` method.

@@ -513,6 +513,16 @@ template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
     }
 }
 
+// The handle that the frame of an "async" method holds: the object lives until the task ends.
+// An object that no handle owns (a host object made with "create") gives a null handle: it has no owner to keep.
+template <class H, class S> HOT_HIDDEN H hold_this(S* self)
+{
+    if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
+        return std::static_pointer_cast<typename H::element_type>(self->weak_from_this().lock());
+    else
+        return H(self);
+}
+
 // A handle "H" of an object that a raw pointer of a native call gives, for example
 // "$C h = node.GetComponent<C>()" or "p as $C". A value that converts to "H" passes through.
 // A null pointer gives a null handle. A raw pointer uses handle_from_this: shared_from_this for a

@@ -92,6 +92,16 @@ TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
     EXPECT_EQ(r.cpp.find("as_value<Pt>"), std::string::npos) << r.cpp;
 }
 
+// HOT-136: the frame of an async method holds a handle, so a struct (no handle) cannot have one.
+TEST(AsyncTranslation, AnAsyncMethodOfAStructIsAnError)
+{
+    TempDir dir;
+    const hotc::TranslateResult r = hotc::translate(temp_options(
+        dir, "struct S {\n    int x = 0;\n    async void Run() { await hot.yield(); }\n}\n"));
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("'async' is only valid on a class method"), std::string::npos) << r.diagnostics;
+}
+
 // The Clone() of a child replaces the Clone() of a plain base, but not a virtual one.
 TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
 {

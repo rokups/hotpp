@@ -7054,7 +7054,8 @@ void translate_impl(
                 continue;
             // A cpp_prelude text can use "$N" as a C++ type name: the alias makes it one.
             const bool named = sc.is_cpp || !c.ctors.empty() || new_set.count(c.name) || used_types.count(c.name)
-                || script_parent(c) || has_children.count(c.name) || !types.preludes(c.name).empty();
+                || script_parent(c) || has_children.count(c.name) || !types.preludes(c.name).empty()
+                || std::any_of(c.methods.begin(), c.methods.end(), [](const Method& m) { return m.is_async; });
             const std::string alias = named ? " using " + c.name + " = " + c.name + "_Shell;" : std::string();
             // A public class of this script: the interface header gets the same declarations.
             const bool exported = opt.aot && c.foreign_unit.empty() && !c.is_private;
@@ -10852,11 +10853,19 @@ void translate_impl(
             std::string co_head, co_call;
             if (is_async)
             {
+                // The coroutine takes a handle of the object as a parameter: the frame holds it from the
+                // call until the task ends, also before the first resume (as in C#).
+                std::string hold_h;
+                if (!opt.aot_optimized)
+                {
+                    handle_this = true; // the class shares its handle
+                    hold_h = types.cpp_storage("$" + cd.name, hotc::TypeModel::StorageUse::Local);
+                }
                 const std::string co_sym = sym + "_co";
                 co_head = "[[maybe_unused]] static " + ret + " " + co_sym + "(hot::detail::TaskOriginData, " + shell
-                    + "* __self";
+                    + "* __self" + (hold_h.empty() ? "" : ", [[maybe_unused]] " + hold_h + " __hold");
                 co_call = "    return " + co_sym + "(hot::detail::TaskOriginData{GEN, &hot_live, \"" + what
-                    + "\"}, __self";
+                    + "\"}, __self" + (hold_h.empty() ? "" : ", hot::hold_this<" + hold_h + ">(__self)");
                 for (const Param& p : m.params)
                 {
                     co_head += ", " + name_in_type(coroutine_param_type(p.type), p.name);
@@ -10992,6 +11001,7 @@ void translate_impl(
                         o.w(co_head);
                         o.w(line_at(m.line));
                         o.w("{\n");
+                        // The frame holds a handle of the object until the task ends (as in C#).
                         o.w(line_at(first_line));
                         o.w(aot_optimized ? "    HOT_NODEBUG_LOCAL auto* __st = __self;\n"
                                           : "    HOT_NODEBUG_LOCAL auto* __st = state_of(__self);\n");
