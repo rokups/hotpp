@@ -255,3 +255,53 @@ TEST(StatementLowering, ReadAndRefLoopVariablesHaveNoWriteError)
         EXPECT_EQ(f.errors(), std::vector<std::string>{}) << body;
     }
 }
+
+// HOT-125: an implicit float to integer conversion gives the result of the cast and a warning.
+TEST(StatementLowering, ImplicitFloatToIntegerUsesTheCastAndWarns)
+{
+    struct Case
+    {
+        const char* body;
+        const char* expect; // the text in the C++ output
+    };
+    for (const Case& c : {Case{"int i = x;", "hot::float_to_int<int32_t>(x)"},
+             Case{"int i = 0; i = y;", "i = hot::float_to_int<int32_t>(y)"},
+             Case{"int i = 0; i += x;", "i = hot::float_to_int<int32_t>(i + x)"},
+             Case{"int i = x * 2.0f;", "hot::float_to_int<int32_t>(x * 2.0f)"}})
+    {
+        Fixture f;
+        f.param("x");
+        f.cx.local_type["x"] = "float";
+        f.param("y");
+        f.cx.local_type["y"] = "double";
+        const std::string out = f.body(c.body);
+        EXPECT_NE(out.find(c.expect), std::string::npos) << c.body << "\n" << out;
+        ASSERT_FALSE(f.diag.warnings.empty()) << c.body;
+        EXPECT_NE(f.diag.warnings[0].msg.find("implicit conversion from"), std::string::npos) << c.body;
+    }
+}
+
+TEST(StatementLowering, ImplicitNarrowingWarnsAndAnExplicitCastDoesNot)
+{
+    for (const char* body : {"float g = y;", "short s = i;", "int8_t t = i;"})
+    {
+        Fixture f;
+        f.param("y");
+        f.cx.local_type["y"] = "double";
+        f.param("i");
+        f.cx.local_type["i"] = "int";
+        const std::string out = f.body(body);
+        EXPECT_EQ(out.find("float_to_int"), std::string::npos) << body << out; // no helper: the C++ conversion is defined
+        ASSERT_EQ(f.diag.warnings.size(), 1u) << body;
+    }
+    for (const char* body : {"int i = (int)x;", "float g = x;", "double d = x;", "long l = i;", "int i2 = 3.0;"})
+    {
+        Fixture f;
+        f.param("x");
+        f.cx.local_type["x"] = "float";
+        f.param("i");
+        f.cx.local_type["i"] = "int";
+        f.body(body);
+        EXPECT_EQ(f.diag.warnings.size(), 0u) << body;
+    }
+}

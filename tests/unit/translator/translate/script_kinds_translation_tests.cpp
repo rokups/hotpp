@@ -114,6 +114,17 @@ TEST(ScriptKindsTranslation, CatchOrderWalksTheBasesWithALimit)
     SUCCEED();
 }
 
+// HOT-125: the sites of an implicit float to integer conversion: an argument, a return and a property.
+TEST(ScriptKindsTranslation, ImplicitFloatToIntegerAtArgumentAndReturn)
+{
+    const hotc::TranslateResult r = translate_script(
+        "class C {\n    int n = 0;\n    int G(int a) { return a; }\n    int R(float x) { return x; }\n"
+        "    void F(float x) { this.n = G(x); }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r, "return hot::float_to_int<int32_t>(x);")) << r.cpp;
+    EXPECT_TRUE(has(r, "(__self, hot::float_to_int<int32_t>(x))")) << r.cpp;
+}
+
 TEST(ScriptKindsTranslation, ExceptionStructs)
 {
     const std::string e = "struct E : ScriptError { int code = 0; }\n";

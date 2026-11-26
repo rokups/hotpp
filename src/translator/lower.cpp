@@ -2182,10 +2182,97 @@ struct Lowerer
     }
 
     // Where a handle type is expected, a bare "this" becomes a handle (design 7.10.1).
+    // HOT-125: "i += f" with an integer local "i" and a floating value "f" is "i = (int)(i + f)". Another
+    // target (a field, an element) only gets the warning, because the target would be read twice.
+    void narrow_compound(BinaryExpr& b)
+    {
+        const std::string lt = type_of(*b.lhs), to = number_target(lt), from = number_target(type_of(*b.rhs));
+        if (to.empty() || from.empty() || to == "float" || to == "double" || (from != "float" && from != "double"))
+            return;
+        if (cx.map)
+            diag.warn(b.pos != 0 ? b.pos : pos_of(*b.lhs), *cx.map,
+                "implicit conversion from '" + type_of(*b.rhs) + "' to '" + lt + "' in '" + b.op + "': write '" + b.op.substr(0, 1) + "' with the cast '(" + lt + ")'");
+        const auto* n = std::get_if<NameExpr>(&b.lhs->v);
+        if (!n || n->parts.size() != 1 || !n->template_args.empty() || !cx.locals.count(n->parts[0]))
+            return;
+        NameExpr again;
+        again.parts = n->parts;
+        again.pos = n->pos;
+        BinaryExpr sum;
+        sum.op = b.op.substr(0, 1);
+        sum.pos = b.pos;
+        sum.lhs = make_expr(std::move(again));
+        sum.rhs = std::move(b.rhs);
+        CallExpr c;
+        c.pos = b.pos;
+        c.callee = raw("hot::float_to_int<" + to + ">", b.pos);
+        c.args.push_back(make_expr(std::move(sum)));
+        b.op = "=";
+        b.rhs = make_expr(std::move(c));
+    }
+
+    // The floating type of "a + b", "a * 2.0f" and the like: "double" when a side is a double, "float" when
+    // a side is a float. A literal has no type here. Empty: not known or not floating.
+    std::string float_arith_type(const Expr& e) const
+    {
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? float_arith_type(*p->inner) : std::string();
+        const auto* b = std::get_if<BinaryExpr>(&e.v);
+        if (!b || !b->lhs || !b->rhs || b->op.size() != 1 || !std::strchr("+-*/", b->op[0]))
+            return std::string();
+        const auto side = [&](const Expr& x)
+        {
+            std::string t = number_target(type_of(x));
+            return t.empty() ? number_target(float_arith_type(x)) : t;
+        };
+        const std::string l = side(*b->lhs), r = side(*b->rhs);
+        if (l == "double" || r == "double")
+            return "double";
+        return l == "float" || r == "float" ? "float" : std::string();
+    }
+
+    // HOT-125: an implicit narrowing conversion. A floating value for an integer target gets the
+    // result of the cast ("hot::float_to_int"); each narrowing gives a warning that names the cast.
+    // A literal is not here: the check of the literals (lit_target) owns it.
+    // "wrap" false: only the warning (the caller rewrites the value).
+    bool narrow_implicit(ExprP& e, const std::string& type, bool wrap = true)
+    {
+        if (!e || type.empty() || constant_tree(*e))
+            return false;
+        std::string from_text = type_of(*e);
+        if (from_text.empty())
+            from_text = float_arith_type(*e);
+        const std::string to = number_target(type), from = number_target(from_text);
+        if (to.empty() || from.empty() || to == from)
+            return false;
+        const auto is_float = [](const std::string& t) { return t == "float" || t == "double"; };
+        const auto bits = [](const std::string& t)
+        { return t == "int8_t" || t == "uint8_t" ? 8 : t == "int16_t" || t == "uint16_t" ? 16 : t == "int32_t" || t == "uint32_t" ? 32 : 64; };
+        const bool float_to_integer = is_float(from) && !is_float(to);
+        const bool narrower = is_float(from) ? from == "double" && to == "float"
+                                             : !is_float(to) && bits(from) > bits(to);
+        if (!float_to_integer && !narrower)
+            return false;
+        const uint32_t pos = pos_of(*e);
+        if (cx.map)
+            diag.warn(pos, *cx.map,
+                "implicit conversion from '" + from_text + "' to '" + type + "': write the cast '(" + type + ")'");
+        if (float_to_integer && wrap)
+        {
+            CallExpr c;
+            c.pos = pos;
+            c.callee = raw("hot::float_to_int<" + to + ">", pos);
+            c.args.push_back(std::move(e));
+            e = make_expr(std::move(c));
+        }
+        return float_to_integer;
+    }
+
     void coerce(ExprP& e, const std::string& type)
     {
         if (e)
             lit_target(*e, type);
+        narrow_implicit(e, type);
         if (e && is_optional(type) && std::holds_alternative<NullExpr>(e->v))
         { // "null" for a "T?" is the empty optional
             e = raw(cx.types ? cx.types->nullopt_text() : "std::nullopt", pos_of(*e));
@@ -4343,6 +4430,8 @@ struct Lowerer
                     value_not_to_handle(b->rhs, type_of(*b->lhs));
                 }
             }
+            else if (b->lhs && b->rhs && b->op.size() == 2 && b->op[1] == '=' && std::strchr("+-*/", b->op[0]))
+                narrow_compound(*b);
             if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
             { // "x == null" and "x != null" on a "T?" compare with the empty optional
                 if (std::holds_alternative<NullExpr>(b->rhs->v) && is_optional(type_of(*b->lhs)))

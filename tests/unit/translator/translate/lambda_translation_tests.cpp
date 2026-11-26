@@ -74,7 +74,7 @@ TEST(LambdaTranslation, ParametersGetTypesAndPointersUseArrow)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c, float x, int32_t* q)"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("hot::deref(q).foo();"), std::string::npos) << r.cpp;
-    EXPECT_NE(r.cpp.find("__st->n = x;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("__st->n = hot::float_to_int<int32_t>(x);"), std::string::npos) << r.cpp;
 }
 
 TEST(LambdaTranslation, ParameterWithoutTypeIsAuto)

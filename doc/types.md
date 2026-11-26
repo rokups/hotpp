@@ -51,7 +51,7 @@ The shift check and the divide check are always on, also with `HOT_RUNTIME_CHECK
 
 MSVC has no `-fwrapv`. The script compile in an MSVC build does not guard signed overflow. MSVC does not use signed overflow for optimization in practice, so a wrap is the result there too.
 
-The implicit conversion from a float to an integer is not checked. Use a cast (see [Limits](limits.html)).
+An implicit conversion from a float to an integer (`int i = f;`, `i = f;`, `i += f;` for a local `i`, an argument with a known parameter type, a `return`) gives the same result as the cast: `hot::float_to_int`. Each implicit narrowing gives a lint warning that names the cast: float to integer, `double` to `float`, and a wider integer to a narrower integer. Write the cast to remove the warning. The translator needs to know the type of the value: the result of a native call with an unknown type gets no change and no warning. An index is not covered.
 
 ## Variables
 

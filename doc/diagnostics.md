@@ -123,6 +123,8 @@ p.hot:20:17: warning: 'i' hides the local variable 'i' that is declared at line 
 
 **Shadowing.** A local, a lambda parameter, a `foreach` variable, a `catch` variable, a name of a `var (a, b)` or `foreach (var (k, v) in c)` binding, or an `is T name` binding that has the name of a local, a binding or a parameter of the enclosing function (also an outer function of a lambda) gives `'x' hides ...`. The message says if the hidden name is a parameter, a local or a pattern binding, and the line of the local or the binding. The scope of an `is T name` binding is the condition and the `then` branch. So `if (o is A n) { } else if (o is B n) { }` gives no warning. The name `_` is exempt. A field does not count: a local with the name of a field is common, and `this.name` still reaches the field. Two sibling blocks, two sibling lambdas or two `if` statements can use the same name.
 
+**Implicit narrowing.** A conversion without a cast from a float to an integer, from `double` to `float`, or from a wider integer to a narrower integer gives `implicit conversion from 'A' to 'B': write the cast '(B)'`. The lowering gives this warning, not `lint.cpp`. A float to an integer conversion also uses the result of the cast. An explicit cast gives no warning.
+
 The pass is in `src/translator/lint.cpp`. There is no option to turn it off.
 
 ## Diagnostics of a .cpp script
