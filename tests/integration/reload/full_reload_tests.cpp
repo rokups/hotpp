@@ -184,14 +184,11 @@ TEST_P(BackendTests, RemovedNativeOverrideCallsTheBase)
     EXPECT_EQ(hot::removed_call_count(), calls0);
 }
 
-// A host call of a removed function through the old thunk throws ScriptError with the name of the
-// function. The call does not run the slot: a removed function can return a class by value, and the
-// caller then owns a result buffer. The call is a normal script error: the outermost call reports it
-// to the error handler and gives a default result (an empty string, 0, a null handle). A call inside
-// another call lets the error pass to the caller. The log line comes once for each function.
-TEST_P(BackendTests, CallOfARemovedFunctionThrows)
-{
-    hot::LoadResult v1 = backend->load(source("defunct_v1.hot"), 1);
+// HOT-127: a host call of a removed function through the old thunk follows the rule of a removed class:
+// no action, a default result (an empty string, 0, a null handle), no error and one log line. A call
+// inside another call gives the default result too. The calls are counted.
+TEST_P(BackendTests, CallOfARemovedFunctionGivesADefaultResult)
+{    hot::LoadResult v1 = backend->load(source("defunct_v1.hot"), 1);
     ASSERT_TRUE(v1) << v1.error;
     Session s;
     ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Oracle"));
@@ -216,48 +213,27 @@ TEST_P(BackendTests, CallOfARemovedFunctionThrows)
     const uint64_t calls0 = hot::removed_call_count();
     std::vector<std::string> reports;
     hot::set_script_error_handler([&reports](const hot::ScriptErrorReport& r) { reports.push_back(r.message); });
+    hot::rearm_removed_call_log();
     testing::internal::CaptureStderr();
-    // The outermost call reports the error and gives a default result.
     EXPECT_EQ(label(s.actor), "");
     EXPECT_EQ(label(s.actor), "");
     EXPECT_EQ(score(s.actor), 0);
     EXPECT_EQ(friend_of(s.actor), nullptr);
-    hot::set_script_error_handler(nullptr);
-    ASSERT_EQ(reports.size(), 4u);
-    EXPECT_NE(reports[0].find("call of removed script function Oracle::Label"), std::string::npos) << reports[0];
-    EXPECT_NE(reports[2].find("call of removed script function Oracle::Score"), std::string::npos) << reports[2];
-    EXPECT_NE(reports[3].find("call of removed script function Oracle::Friend"), std::string::npos) << reports[3];
-    // A call inside another call (the depth is 1 more): the error passes to the caller.
     uint32_t& depth = hot::detail::call_depth();
-    ++depth;
-    auto thrown = [&](auto&& call) {
-        std::string what;
-        try
-        {
-            call();
-        }
-        catch (const hot::ScriptError& e)
-        {
-            what = e.what();
-        }
-        return what;
-    };
-    const std::string w_label = thrown([&] { label(s.actor); });
-    const std::string w_score = thrown([&] { score(s.actor); });
-    const std::string w_friend = thrown([&] { friend_of(s.actor); });
+    ++depth; // a call inside another call: no error passes to the caller
+    EXPECT_EQ(label(s.actor), "");
+    EXPECT_EQ(score(s.actor), 0);
+    EXPECT_EQ(friend_of(s.actor), nullptr);
     --depth;
-    EXPECT_NE(w_label.find("call of removed script function Oracle::Label"), std::string::npos) << w_label;
-    EXPECT_NE(w_score.find("call of removed script function Oracle::Score"), std::string::npos) << w_score;
-    EXPECT_NE(w_friend.find("call of removed script function Oracle::Friend"), std::string::npos) << w_friend;
+    hot::set_script_error_handler(nullptr);
+    EXPECT_TRUE(reports.empty());
     const std::string log = testing::internal::GetCapturedStderr();
-    // One log line for each function, although each function was called more than once.
-    for (const char* fn : {"Oracle::Label", "Oracle::Score", "Oracle::Friend"})
-    {
-        const std::string line = std::string("call of removed script function ") + fn + " (";
-        const size_t at = log.find(line);
-        // A test that ran before in the process can have logged the line already.
-        EXPECT_TRUE(at == std::string::npos || log.find(line, at + 1) == std::string::npos) << log;
-    }
+    // One log line in all, then the calls are counted only.
+    const std::string line = "call of a method of a removed script class or function ignored";
+    const size_t at = log.find(line);
+    EXPECT_NE(at, std::string::npos) << log;
+    EXPECT_EQ(log.find(line, at + 1), std::string::npos) << log;
+    EXPECT_EQ(log.find("call of removed script function"), std::string::npos) << log;
     EXPECT_EQ(hot::removed_call_count(), calls0 + 7);
     EXPECT_EQ(hot::active_generation, 2u);
     s.world.Tick(kDt); // the object still works

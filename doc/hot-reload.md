@@ -35,9 +35,7 @@ A `.cpp` script (see [C++ scripts](cpp-scripts.html)) follows the same table. It
 
 A removed function keeps its slot as a defunct entry. The reload applies live. The slot stays defunct until a full restart. A fresh load (generation 1) resets all slots.
 
-A call of a removed function throws `hot::ScriptError`. The message is "call of removed script function Cls::fn". A script caller can catch it. A host call of a thunk is a normal script error: the outermost call gives the error to the script error handler and returns a default result (zero, an empty string, a null handle). A host call inside another call lets the error pass to the caller. The runtime counts each call (`hot::removed_call_count()`) and logs the first call of each removed function on stderr.
-
-A removed class is different. A call of a method of a removed class does not throw. It logs once: "call of a method of a removed script class or function ignored (it is no longer in the source); later calls are counted only". Then the runtime counts the calls and returns a default result (zero, an empty string, a null handle).
+One rule covers code that is gone: a removed function, a method of a removed class, a detached lambda and a lambda with a dead owner. The call does no action and returns a default result (zero, an empty string, a null handle). It does not throw. The runtime logs once: "call of a method of a removed script class or function ignored (it is no longer in the source); later calls are counted only". Then it counts the calls (`hot::removed_call_count()`). A call whose result is a reference still throws `hot::ScriptError`, because no default exists.
 
 A function that returns with the same name reuses its slot. A function that returns with a new signature gets a new keyed thunk. The slot table grows by one entry for each distinct removed name until the restart. A parent virtual function that a child still overrides cannot be removed: this is a normal compile error ("'override' has no virtual method to override").
 

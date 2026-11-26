@@ -127,10 +127,7 @@ HOT_HIDDEN typename detail::sig_result<Sig>::type call_iface(
     const uint32_t slot = id < cls->iface_slot_count ? cls->iface_slots[id] : kNoIfaceSlot;
     if (HOT_UNLIKELY(slot == kNoIfaceSlot))
         detail::iface_not_implemented(cls, key);
-    if (HOT_UNLIKELY(cls->slot_keys != nullptr))
-        if (slot_is_defunct(cls, slot))
-            removed_function_called(cls, slot);
-    if (HOT_UNLIKELY(slot_is_removed(cls, slot)))
+    if (HOT_UNLIKELY(slot_is_removed(cls, slot) || slot_is_defunct(cls, slot)))
     {
         detached_call(cls, slot);
         return detail::detached_result<typename detail::sig_result<Sig>::type>();
