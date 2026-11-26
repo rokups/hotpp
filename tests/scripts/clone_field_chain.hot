@@ -1,0 +1,20 @@
+// HOT-141: the built-in Clone() of a box field that a handle field holds.
+using "Actor.h";
+
+class Plain { int x = 0; }
+class Holder { Plain src2; Plain kept2; }
+
+class Cloner : Actor {
+    $Holder h;
+    int kept = 0;
+    int src = 0;
+
+    void go() {
+        h = new $Holder();
+        h.src2.x = 7;
+        h.kept2 = h.src2.Clone();
+        h.src2.x = 9;
+        kept = h.kept2.x;
+        src = h.src2.x;
+    }
+}

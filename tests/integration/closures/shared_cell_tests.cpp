@@ -139,4 +139,17 @@ TEST_F(SharedCell, SurvivesAReload)
     EXPECT_EQ(field(s, "fired"), 11);
 }
 
+// HOT-141: Clone() of a box field through a handle field copies the box. A later write to the source
+// does not change the copy.
+TEST_F(SharedCell, CloneOfBoxFieldThroughHandleField)
+{
+    hot::LoadResult r = backend->load(source("clone_field_chain.hot"), 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Cloner"));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Cloner::go"));
+    EXPECT_EQ(field(s, "kept"), 7);
+    EXPECT_EQ(field(s, "src"), 9);
+}
+
 } // namespace

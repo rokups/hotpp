@@ -446,3 +446,35 @@ TEST(ValueUseTranslation, CloneOfFieldThroughHandleField)
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, ".Clone(")) << r.cpp;
 }
+
+// HOT-141: more heads of a name chain. Each script must translate and lower the Clone().
+TEST(ValueUseTranslation, CloneThroughOtherChainHeads)
+{
+    const char* kDefs = "class Plain { int x = 0; }\nclass Mid { Plain p; }\n"
+                        "class Holder { Plain src2; Plain kept2; Mid m; Plain Pick() { return src2.Clone(); } }\n";
+    const std::string bodies[] = {
+        // a module variable head
+        "$Holder g = null;\nclass A { void go() { g.kept2 = g.src2.Clone(); } }\n",
+        // a local head hides a field of the same name
+        "class A { Plain h; void go() { $Holder h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n",
+        // a static method has no field head
+        "class A { $Holder h; static void go() { $Holder h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n",
+        // a three-level chain
+        "class A { $Holder h; void go() { h = new $Holder(); Plain c = h.m.p.Clone(); } }\n",
+    };
+    for (const std::string& b : bodies)
+    {
+        const hotc::TranslateResult r = translate_value(std::string(kDefs) + b);
+        EXPECT_TRUE(r.ok) << r.diagnostics << b;
+        EXPECT_FALSE(has(r.cpp, ".Clone(")) << r.cpp;
+    }
+}
+
+// HOT-141: a chain with a type head or a call through a field keeps a valid output.
+TEST(ValueUseTranslation, ChainWithFieldHeadKeepsOtherForms)
+{
+    const hotc::TranslateResult r = translate_value(
+        "enum Mode { A, B }\nclass Inner { int Get() { return 1; } }\nclass Holder { Inner a; }\n"
+        "class A { $Holder h; int go() { h = new $Holder(); Mode m = Mode.A; return h.a.Get(); } }\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
