@@ -1679,6 +1679,31 @@ TEST(ObjectCacheBackend, SplitMatchesDefaultArgumentsAndMaybeUnusedLayout)
     EXPECT_NE(header.find("[[maybe_unused]] HOT_UNIT_VAR const ea::string D = "), std::string::npos) << header;
 }
 
+// Lines that the rewrite must not touch: a call initializer, a lambda default argument, a constexpr
+// line. A prototype and a definition with other parameters are other functions: no definition matches.
+TEST(ObjectCacheBackend, SplitKeepsCallInitializersAndOtherSignatures)
+{
+    std::string header, main, shape;
+    std::vector<std::string> fns;
+    ASSERT_TRUE(hot::split_unit_for_test(
+        handmade_unit("[[maybe_unused]] static const int c = f(1);\n"
+                      "[[maybe_unused]] static const ea::string d = ea::string(\"x\");\n"
+                      "static constexpr int e = 3;\n"
+                      "static int k(int a = [] { return 1; }());\n",
+            "static int k(int a) { return a; }\n"),
+        "u.hot", header, main, shape, fns));
+    EXPECT_NE(header.find("[[maybe_unused]] static const int c = f(1);"), std::string::npos) << header;
+    EXPECT_NE(header.find("[[maybe_unused]] static const ea::string d = ea::string"), std::string::npos) << header;
+    EXPECT_NE(header.find("static constexpr int e = 3;"), std::string::npos) << header;
+    EXPECT_EQ(header.find("HOT_UNIT_VAR const int c"), std::string::npos) << header;
+    // The prototype takes (int, int): the definition (int) is not its definition, so nothing is shared.
+    fns.clear();
+    ASSERT_TRUE(hot::split_unit_for_test(handmade_unit("static int m(int a, int b = 2);\n", "static int m(int a) { return a; }\n"),
+        "u.hot", header, main, shape, fns));
+    EXPECT_TRUE(fns.empty());
+    EXPECT_EQ(main.find("HOT_UNIT_FN int m"), std::string::npos) << main;
+}
+
 TEST(ObjectCacheBackend, TwoObjectsRefuseLtoAndOtherLinkers)
 {
     EXPECT_TRUE(hot::two_object_flags_ok_of({"-O2", "-fuse-ld=lld", "-g"}));

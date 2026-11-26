@@ -2768,7 +2768,7 @@ const char* const kBodiesBanner = "// ------------------------------------------
 // shape PCH with one object, or the whole unit.
 // The version of the split transform. It is in the object key and in the shape PCH key: a change of
 // the transform makes the old joined objects invalid.
-const char* const kSplitVersion = "hot-split=2obj-v1";
+const char* const kSplitVersion = "hot-split=2obj-v2";
 
 // The tag in the object key: the version with the two object decision.
 std::string split_object_tag(bool two_objects)
@@ -2983,8 +2983,8 @@ bool split_unit_into_two(const std::string& text, const std::string& name, UnitS
         else if (starts_with(l, "[[maybe_unused]] static const hot::StateLayout ") && l.find("_layout =") != std::string::npos)
             l = "[[maybe_unused]] HOT_UNIT_VAR const " + l.substr(std::strlen("[[maybe_unused]] static const "));
         else if (starts_with(l, "[[maybe_unused]] static const ") && l.find(" = ") != std::string::npos
-            && l.find('(') > l.find(" = "))
-            // A constant of the unit (a default value): both objects read it, so it is one inline variable.
+            && l.find('(') == std::string::npos)
+            // A constant of the unit (a plain literal, no call: its address is the same in all objects) is one inline variable.
             l = "[[maybe_unused]] HOT_UNIT_VAR const " + l.substr(std::strlen("[[maybe_unused]] static const "));
         else
             convert(l, true);
