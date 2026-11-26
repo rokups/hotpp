@@ -56,6 +56,10 @@ std::string script(int v)
              : "    void gone(ref std.function<int(int)> dst) { Keep(dst, Gone); }\n";
     s += "    void sig(ref std.function<int(int)> dst) { Keep(dst, Sig); }\n"
          "    void other(ref std.function<int(int)> dst) { var h = new $Helper(); Keep(dst, h.Add); }\n"
+         "    std.function<int(int)> mkret() { return Twice; }\n"
+         "    void viainit(ref std.function<int(int)> dst) { std.function<int(int)> f = this.Twice; dst = f; }\n"
+         "    void viaassign(ref std.function<int(int)> dst) { std.function<int(int)> f; f = Twice; dst = f; }\n"
+         "    void viaret(ref std.function<int(int)> dst) { dst = mkret(); }\n"
          "    void sigsub(ref Signal<int> sg) { sg.Subscribe(this, OnHit); sg.Subscribe(this, Mg.OnHit); }\n"
          "    void evt(ref EventHub hub) { hub.SubscribeToEvent(7, OnEvt); }\n"
          "    void read(ref int dst) { dst = got; }\n"
@@ -133,6 +137,24 @@ public:
 
     std::unique_ptr<hot::Backend> backend;
 };
+
+// HOT-139: a group in an initializer, an assignment and a return value keeps the new body.
+TEST_P(MethodGroupScript, GroupAsInitializerAssignmentAndReturnRunsTheNewBody)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s));
+    IntFn a, b, c;
+    ASSERT_NO_FATAL_FAILURE(call(s, "Mg::viainit", a));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Mg::viaassign", b));
+    ASSERT_NO_FATAL_FAILURE(call(s, "Mg::viaret", c));
+    EXPECT_EQ(a(3), 6);
+    EXPECT_EQ(b(3), 6);
+    EXPECT_EQ(c(3), 6);
+    reload(s, 2, 2);
+    EXPECT_EQ(a(3), 206);
+    EXPECT_EQ(b(3), 206);
+    EXPECT_EQ(c(3), 206);
+}
 
 // A bound group ("Twice" and "this.Twice") in a std::function keeps the new body.
 TEST_P(MethodGroupScript, BoundGroupRunsTheNewMethodBodyAfterReload)

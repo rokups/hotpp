@@ -162,7 +162,7 @@ std::string method_group_key(const std::string& prefix, const std::string& objec
 
 std::string method_group_error(const std::string& method)
 {
-    return "'" + method + "' is a method group. A method group is accepted only as a call argument; call it, "
+    return "'" + method + "' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value; call it, "
            "or write a lambda";
 }
 

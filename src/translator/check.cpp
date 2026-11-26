@@ -1522,6 +1522,11 @@ struct Checker
 
     void on_stmt(const Stmt& s)
     {
+        // A method group is valid as a return value, an initializer and the right side of "=" (HOT-139).
+        if (auto* r = std::get_if<ReturnStmt>(&s.v); r && r->expr)
+            arg_names.insert(r->expr.get());
+        if (auto* vd = std::get_if<VarDeclStmt>(&s.v); vd && vd->init)
+            arg_names.insert(vd->init.get());
         if (auto* r = std::get_if<ReturnStmt>(&s.v))
         {
             if (in_async_void && scopes.empty() && r->expr)
@@ -1895,6 +1900,8 @@ struct Checker
                                              "Copy the value, or put the ref in a block that ends before the await");
             }
         }
+        if (auto* as = std::get_if<BinaryExpr>(&e.v); as && as->op == "=" && as->rhs)
+            arg_names.insert(as->rhs.get());
         if (auto* c = std::get_if<CallExpr>(&e.v))
         {
             if (!is_cpp)

@@ -36,7 +36,7 @@ class Counter {
 }
 ```
 
-A method name without a call is a method group. A method group is valid only as a call argument, for example `Subscribe(this, HandleHit)`. See [Method groups](lambdas.html#method-groups).
+A method name without a call is a method group. A bound method group is valid where a lambda is valid, for example `Subscribe(this, HandleHit)`. See [Method groups](lambdas.html#method-groups).
 
 Do not write `const` on a field or on a method. A field is never const. A method has no `const` after the parameters. The translator infers the constness of a local variable and of a parameter in the body. A `virtual` or `override` method takes its constness from the native base. The error is `const is inferred; remove it`.
 
