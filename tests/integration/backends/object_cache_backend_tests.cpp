@@ -1538,6 +1538,72 @@ TEST(ObjectCacheBackend, TwoObjectsRunAClassScriptWithLambdas)
 #endif
 }
 
+// HOT_BODY_OBJECTS=4: the bodies are compiled in more than one object. Each edit runs right, the
+// module has one copy of the unit state, and a clang error in a body (a failed static_assert) is
+// reported once, not once for each chunk.
+TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
+{
+#if defined(__linux__)
+    if (hot::find_lld_of(HOT_CXX).empty())
+        GTEST_SKIP() << "no ld.lld: the two object split is off";
+    CleanEnv env;
+    EnvGuard timing("HOT_TIMING", "1");
+    EnvGuard chunks("HOT_BODY_OBJECTS", "4");
+    TestScratch scratch;
+    std::ifstream in(std::string(HOT_SOURCE_DIR) + "/tests/scripts/value_use_v1.hot");
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const std::string original = ss.str();
+    const std::string tick = "override void Tick(float dt) {";
+    ASSERT_NE(original.find(tick), std::string::npos);
+    hot::ClangFilesOptions o = fmt_options(scratch, "c", {});
+    testing::internal::CaptureStderr();
+    std::string error;
+    {
+        hot::ClangFilesBackend backend(o);
+        for (int i = 1; i <= 8; ++i)
+        {
+            std::string text = original;
+            text.insert(text.find(tick) + tick.size(), "\n        int hot_edit = " + std::to_string(i) + ";");
+            hot::LoadResult r = backend.load({"value_use.hot", text, {}, "Holder"}, 1);
+            ASSERT_TRUE(static_cast<bool>(r)) << r.error;
+            Session s;
+            s.start(std::move(*r.module), "Holder");
+            ASSERT_NE(s.actor, nullptr);
+            s.world.Tick(kDt);
+            EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "r_a"), 10);
+            EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "r_lam"), 5);
+        }
+        std::string text = original;
+        text.insert(text.find(tick) + tick.size(), "\n        static_assert(sizeof(int) == 5, \"chunk_fail_xyz\");");
+        hot::LoadResult bad = backend.load({"value_use.hot", text, {}, "Holder"}, 1);
+        EXPECT_FALSE(static_cast<bool>(bad));
+        error = bad.error;
+    }
+    const std::string log = testing::internal::GetCapturedStderr();
+    if (shape_pch_expected())
+        ASSERT_NE(log.find("hit, two objects"), std::string::npos) << log;
+    EXPECT_EQ(log.find("does not compile with its shape PCH; the whole unit is used\n"), std::string::npos) << log;
+    EXPECT_EQ(count_defined_symbols(o.work_dir, "GEN"), 1u);
+    EXPECT_EQ(count_defined_symbols(o.work_dir, "hot_live"), 1u);
+    if (shape_pch_expected())
+    {
+        // More than one body object in some compile: "(2 body objects)" up to "(4 body objects)".
+        bool several = false;
+        for (const char* n : {"(2 body objects)", "(3 body objects)", "(4 body objects)"})
+            several = several || log.find(n) != std::string::npos;
+        EXPECT_TRUE(several) << log;
+    }
+    size_t reports = 0;
+    for (size_t at = error.find("static assertion failed"); at != std::string::npos;
+         at = error.find("static assertion failed", at + 1))
+        ++reports;
+    EXPECT_EQ(reports, 1u) << error;
+#else
+    GTEST_SKIP() << "ELF only";
+#endif
+}
+
 // HOT_SPLIT_UNIT_OBJECTS=0 keeps one object (the split with the shape PCH stays).
 TEST(ObjectCacheBackend, TwoObjectsCanBeTurnedOff)
 {
@@ -1661,6 +1727,120 @@ TEST(ObjectCacheBackend, SplitRefusesOverloadsAndAcceptsTrailingComments)
     EXPECT_NE(main.find("HOT_UNIT_FN int g(int x)"), std::string::npos) << main;
 }
 
+// A prototype with default arguments matches the definition without them. A maybe_unused layout
+// line becomes a shared variable.
+TEST(ObjectCacheBackend, SplitMatchesDefaultArgumentsAndMaybeUnusedLayout)
+{
+    std::string header, main, shape;
+    std::vector<std::string> fns;
+    ASSERT_TRUE(hot::split_unit_for_test(
+        handmade_unit("static int h(int a = K(1, 2), hot::In<ea::string> s = \"a,b)\");\n"
+                      "[[maybe_unused]] static const hot::StateLayout W_layout = {};\n"
+                      "[[maybe_unused]] static const ea::string D = \"x\";\n",
+            "static int h(int a, hot::In<ea::string> s) { return a; }\n"),
+        "u.hot", header, main, shape, fns));
+    EXPECT_EQ(fns, std::vector<std::string>{"h"});
+    EXPECT_NE(main.find("HOT_UNIT_FN int h(int a, hot::In<ea::string> s)"), std::string::npos) << main;
+    EXPECT_NE(header.find("[[maybe_unused]] HOT_UNIT_VAR const hot::StateLayout W_layout"), std::string::npos) << header;
+    EXPECT_NE(header.find("[[maybe_unused]] HOT_UNIT_VAR const ea::string D = "), std::string::npos) << header;
+}
+
+// Lines that the rewrite must not touch: a call initializer, a lambda default argument, a constexpr
+// line. A prototype and a definition with other parameters are other functions: no definition matches.
+TEST(ObjectCacheBackend, SplitKeepsCallInitializersAndOtherSignatures)
+{
+    std::string header, main, shape;
+    std::vector<std::string> fns;
+    ASSERT_TRUE(hot::split_unit_for_test(
+        handmade_unit("[[maybe_unused]] static const int c = f(1);\n"
+                      "[[maybe_unused]] static const ea::string d = ea::string(\"x\");\n"
+                      "static constexpr int e = 3;\n"
+                      "static int k(int a = [] { return 1; }());\n",
+            "static int k(int a) { return a; }\n"),
+        "u.hot", header, main, shape, fns));
+    EXPECT_NE(header.find("[[maybe_unused]] static const int c = f(1);"), std::string::npos) << header;
+    EXPECT_NE(header.find("[[maybe_unused]] static const ea::string d = ea::string"), std::string::npos) << header;
+    EXPECT_NE(header.find("static constexpr int e = 3;"), std::string::npos) << header;
+    EXPECT_EQ(header.find("HOT_UNIT_VAR const int c"), std::string::npos) << header;
+    // The prototype takes (int, int): the definition (int) is not its definition, so nothing is shared.
+    fns.clear();
+    ASSERT_TRUE(hot::split_unit_for_test(handmade_unit("static int m(int a, int b = 2);\n", "static int m(int a) { return a; }\n"),
+        "u.hot", header, main, shape, fns));
+    EXPECT_TRUE(fns.empty());
+    EXPECT_EQ(main.find("HOT_UNIT_FN int m"), std::string::npos) << main;
+}
+
+namespace
+{
+
+// A bodies text in the form of the translator: a "#line" and a head before each function.
+std::string body_function(int n, const std::string& head_prefix = "HOT_UNIT_FN ", const std::string& extra = "")
+{
+    const std::string at = "#line " + std::to_string(100 + n * 10) + " \"u.hot\"\n";
+    return at + head_prefix + "int f" + std::to_string(n) + "(int a)\n" + at + "{\n    " + extra + "return a + "
+        + std::to_string(n) + ";\n}\n";
+}
+
+} // namespace
+
+// The chunks of the bodies: the same size, a "#line" first, and the text in order.
+TEST(ObjectCacheBackend, SplitBodiesBalancesAndKeepsTheText)
+{
+    std::string text = "#line 1 \"u.hot\"\n// function bodies\n";
+    for (int n = 0; n < 40; ++n)
+        text += body_function(n);
+    const auto chunks = hot::split_bodies_for_test(text, 4);
+    ASSERT_EQ(chunks.size(), 4u);
+    std::string joined;
+    for (const std::string& c : chunks)
+    {
+        EXPECT_EQ(c.compare(0, 6, "#line "), 0) << c;
+        EXPECT_NEAR(static_cast<double>(c.size()), static_cast<double>(text.size()) / 4, static_cast<double>(text.size()) / 8);
+        joined += c;
+    }
+    EXPECT_EQ(joined, text);
+    EXPECT_EQ(hot::split_bodies_for_test(text, 1), std::vector<std::string>{text});
+}
+
+// A "using" line goes to the chunks after it. An unknown top-level line, or a static function that
+// an other chunk uses, gives one chunk.
+TEST(ObjectCacheBackend, SplitBodiesRefusesAndCopiesAliases)
+{
+    std::string text = "#line 1 \"u.hot\"\n#line 7 \"u.hot\"\nusing A = int;\n";
+    for (int n = 0; n < 8; ++n)
+        text += body_function(n);
+    auto chunks = hot::split_bodies_for_test(text, 2);
+    ASSERT_EQ(chunks.size(), 2u);
+    EXPECT_NE(chunks[1].find("#line 7 \"u.hot\"\nusing A = int;\n"), std::string::npos) << chunks[1];
+    EXPECT_NE(chunks[1].find("#line 1"), std::string::npos);
+    // An unknown line at the top level.
+    EXPECT_EQ(hot::split_bodies_for_test(text + "int stray;\n" + body_function(9), 2).size(), 1u);
+    // A static function that is used in an other chunk.
+    std::string with_static = "#line 1 \"u.hot\"\n" + body_function(0, "static ");
+    for (int n = 1; n < 8; ++n)
+        with_static += body_function(n, "HOT_UNIT_FN ", n == 7 ? "f0(1); " : "");
+    EXPECT_EQ(hot::split_bodies_for_test(with_static, 2).size(), 1u);
+    // The same function, used in its own chunk only.
+    std::string own = "#line 1 \"u.hot\"\n" + body_function(0, "static ", "f0(0); ");
+    for (int n = 1; n < 8; ++n)
+        own += body_function(n);
+    EXPECT_EQ(hot::split_bodies_for_test(own, 2).size(), 2u);
+}
+
+// A static template function or a static operator has no plain name in its first line: no cut.
+TEST(ObjectCacheBackend, SplitBodiesRefusesStaticTemplatesAndOperators)
+{
+    auto unit = [](const std::string& odd) {
+        std::string text = "#line 1 \"u.hot\"\n";
+        for (int n = 0; n < 8; ++n)
+            text += body_function(n);
+        return text + odd;
+    };
+    EXPECT_EQ(hot::split_bodies_for_test(unit(""), 2).size(), 2u);
+    EXPECT_EQ(hot::split_bodies_for_test(unit("#line 900 \"u.hot\"\ntemplate <class T>\nstatic int g(T a)\n#line 900 \"u.hot\"\n{\n    return 1;\n}\n"), 2).size(), 1u);
+    EXPECT_EQ(hot::split_bodies_for_test(unit("#line 900 \"u.hot\"\nstatic bool operator==(int a, int b)\n#line 900 \"u.hot\"\n{\n    return true;\n}\n"), 2).size(), 1u);
+}
+
 TEST(ObjectCacheBackend, TwoObjectsRefuseLtoAndOtherLinkers)
 {
     EXPECT_TRUE(hot::two_object_flags_ok_of({"-O2", "-fuse-ld=lld", "-g"}));
@@ -1733,6 +1913,49 @@ TEST(ObjectCacheBackend, FailedJoinFallsBackAndWritesTheMarker)
     {
         EXPECT_NE(log.find("does not compile with its shape PCH"), std::string::npos) << log;
         EXPECT_GE(count_ext(shape_dir, ".nosplit"), 1u);
+    }
+#else
+    GTEST_SKIP() << "ELF only";
+#endif
+}
+
+// A join that fails with several body objects: the backend tries once with one body object, then
+// it writes the marker (that try fails too) and uses the whole unit. The result is right.
+TEST(ObjectCacheBackend, FailedJoinOfBodyChunksRetriesWithOneObject)
+{
+#if defined(__linux__)
+    if (hot::find_lld_of(HOT_CXX).empty())
+        GTEST_SKIP() << "no ld.lld";
+    CleanEnv env;
+    EnvGuard timing("HOT_TIMING", "1");
+    EnvGuard chunks("HOT_BODY_OBJECTS", "4");
+    TestScratch scratch;
+    const std::string tool = scratch.file("badlld.sh");
+    std::ofstream(tool) << "#!/bin/sh\necho join broken >&2\nexit 1\n";
+    fs::permissions(tool, fs::perms::owner_all);
+    EnvGuard lld("HOT_LLD", tool.c_str());
+    std::ifstream in(std::string(HOT_SOURCE_DIR) + "/tests/scripts/value_use_v1.hot");
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const std::string original = ss.str();
+    const std::string tick = "override void Tick(float dt) {";
+    hot::ClangFilesOptions o = fmt_options(scratch, "r", {});
+    testing::internal::CaptureStderr();
+    {
+        hot::ClangFilesBackend backend(o);
+        for (int i = 1; i <= 8; ++i)
+        {
+            std::string text = original;
+            text.insert(text.find(tick) + tick.size(), "\n        int hot_edit = " + std::to_string(i) + ";");
+            hot::LoadResult r = backend.load({"value_use.hot", text, {}, "Holder"}, 1);
+            ASSERT_TRUE(static_cast<bool>(r)) << r.error;
+        }
+    }
+    const std::string log = testing::internal::GetCapturedStderr();
+    if (shape_pch_expected())
+    {
+        EXPECT_NE(log.find("retrying with one body object"), std::string::npos) << log;
+        EXPECT_GE(count_ext(fs::path(o.cache_dir) / "pch" / "shape", ".nosplit"), 1u);
     }
 #else
     GTEST_SKIP() << "ELF only";

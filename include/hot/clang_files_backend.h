@@ -519,6 +519,7 @@ std::string merged_object_problem_of(const std::string& path, const std::vector<
 std::string find_lld_of(const std::string& compiler);
 bool split_unit_for_test(const std::string& text, const std::string& name, std::string& header, std::string& main,
     std::string& shape, std::vector<std::string>& fns);
+std::vector<std::string> split_bodies_for_test(const std::string& text, size_t k);
 bool unit_state_symbols_of(const std::string& object_path, std::set<std::string>& names);
 void evict_shape_files(const std::string& dir, const std::string& unit_id, size_t keep_unit, size_t keep_all);
 // True when the ELF module at "path" has an undefined fmt symbol that dlsym does not find. False on

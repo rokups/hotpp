@@ -177,6 +177,7 @@ def main():
             print(f"{name:<22}{statistics.median(vals):>10.1f}{pctl(vals, 95):>10.1f}")
         for line in sorted(set(why)):
             print(line)
+        print(f"two objects refused: {len(re.findall(r'two objects refused|does not compile with its shape PCH', p.stderr))} (the unit compiled as one object; each rep starts with an empty cache, so a refusal is always printed)")
         if args.trace:
             _, la2, _, _ = run_once(args.exe, script, extra, trace_file, args.out / f"work_{kind}_tr", args.out / f"cache_{kind}_tr", {"HOT_KEEP_TEMP": "1"}, f"{kind}_trace", argparse.Namespace(**{**vars(args), "reps": 1}))
             print(f"-ftime-trace of the last compile ({kind}), load average {la2:.2f}:")

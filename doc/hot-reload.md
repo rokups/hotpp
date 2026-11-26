@@ -185,3 +185,7 @@ class Probe : Actor {
     int seen = 0;
 }
 ```
+
+### Body objects
+
+A large unit compiles its function bodies in more than one object. The chunks run in parallel and `ld.lld -r` joins them. Each chunk takes a compile place (`HOT_JOBS`), so a busy machine uses fewer chunks. The size rule is one chunk for each 96 KB of bodies, at most 8. A unit with less than 192 KB of bodies stays one object. `HOT_BODY_OBJECTS=1` turns the chunks off. `HOT_BODY_OBJECTS=N` forces N chunks. A chunk that fails, or a copy of the unit state in two objects, makes the backend compile the whole unit again, so an error in a body is reported once.
