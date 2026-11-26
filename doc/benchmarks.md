@@ -746,14 +746,15 @@ Changes:
 - The sweep of the probe paths of the shared PCH starts before the translates. `prewarm_pch` goes from 19 to 27 ms to 14 to 18 ms.
 - With `HOT_TIMING=1` the line shows `compile_start` (the gap before the compile) and `obj_store` apart from `link`.
 
-Same-session A/B against master (90264057), RelWithDebInfo, interleaved. The load stayed at 17 to 50 because of other work, so the numbers have a large spread and give only the direction.
+Final A/B against master (90264057), RelWithDebInfo. The machine was never quiet (load 12 to 26 from other work). The runs alternate strictly (master, then this tree), 8 pairs for each unit. The minimum is the best estimate of the quiet cost. `Q1` is the lower quartile of all reps.
 
-| Case | Master total | This tree total | Load before |
-|---|---|---|---|
-| WeaponHolder, pair 1 (12 reps) | 991 ms | 773 ms | 19 / 20 |
-| WeaponHolder, pair 2 | 2254 ms | 1026 ms | 21 / 47 |
-| WeaponHolder, pair 3 | 1071 ms | 1739 ms | 45 / 45 |
-| GameCore, pair 1 (6 reps) | 5757 ms | 4567 ms | 50 / 36 |
-| GameCore, pair 2 | 4277 ms | 4535 ms | 22 / 17 |
+| Unit | Side | Reps | Min | Q1 | Median |
+|---|---|---|---|---|---|
+| WeaponHolder (12 reps a run) | master | 96 | 628 ms | 653 ms | 711 ms |
+| | this tree | 96 | 491 ms | 514 ms | 573 ms |
+| GameCore (6 reps a run) | master | 48 | 3607 ms | 4062 ms | 4564 ms |
+| | this tree | 48 | 3693 ms | 3834 ms | 4160 ms |
 
-The pairs do not agree under this load. The earlier A/B (K=1 against the automatic rule, load 10 to 14, 10 reps) gave 667 to 663, 640 to 524 and 811 to 633 ms. No quiet run exists yet for the 1.03x limit of GameCore.
+- WeaponHolder: the ratio of the minima is 0.78, and the median of the paired run medians is 0.79 (about 137 ms less at the minimum).
+- GameCore: the ratio of the minima is 1.02 (the limit is 1.03), the ratio of Q1 is 0.94 and the median of the paired run medians is 0.92. GameCore is 93 KB of bodies, so it has 3 or 4 chunks now. The gain is small because other work keeps all places busy.
+- Warm start: the test `ParallelBuild.SecondBackendHitsAll` (4 units, all cache hits, 6 alternating runs) takes 2015 to 2300 ms on master and 2005 to 2364 ms on this tree. The two are the same. A BiteSizedWarHot build with 87 units is not measured.
