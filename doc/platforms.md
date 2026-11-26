@@ -82,3 +82,16 @@ These calls are forbidden on WindowsStore. The runtime keeps them in a branch th
 | `_getpid` | `include/hot/runtime/process.h` | `GetCurrentProcessId` |
 
 `tools/uwp-guard-check/check.py` scans the runtime sources for forbidden names outside these gates. The ctest tests `PythonUwpGuard` and the two fixture tests run it on Linux. The scan is a text scan: it does not prove that no other forbidden call exists. Not tested on the target.
+
+## iOS and Android drafts
+
+Not tested on the target. No Xcode, NDK or Windows SDK exists on the Linux development host. These files are only checked as far as a Linux host can check them (the JSON and the YAML parse).
+
+- `cmake/toolchains/ios.cmake` sets `CMAKE_SYSTEM_NAME iOS`, arm64, and deployment target 13.0.
+- The presets `ios-arm64` and `android-arm64` (with `-rel` build presets) configure the AOT-only build. `android-arm64` reads the NDK from the environment variable `ANDROID_NDK` and uses `android-28`. Both need a host `hotc`.
+- The jobs `ios-arm64` and `android-arm64` in `.github/workflows/ci.yml` have `if: false`. Remove it when a runner works.
+
+### std::filesystem
+
+`hot_runtime` uses `std::filesystem` in `src/runtime/object_cache.cpp` and `src/runtime/command_line.cpp` (and in `module.cpp`, `paths.cpp`). The calls are `path`, `copy_file`, `create_directories`, `directory_iterator`, `file_size`, `file_time_type`, `is_directory`, `last_write_time`, `remove` and `rename`. All of them need the libc++ filesystem library, so the minimum levels are iOS 13 and Android API 28. The toolchain file and the preset set these levels. No call needs an extra guard.
+

@@ -126,6 +126,31 @@
       }
     },
     {
+      "name": "ios-arm64",
+      "description": "iOS AOT-only build (needs macOS with Xcode and a host hotc from macos-clang-files, RelWithDebInfo). Configure only. Not tested on the target.",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/ios.cmake",
+      "cacheVariables": {
+        "HOT_HOST_HOTC": "${sourceDir}/cmake-build/macos-clang-files/bin/RelWithDebInfo/hotc",
+        "HOT_BUILD_TESTS": "OFF",
+        "HOT_BUILD_SAMPLES": "ON"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "description": "Android AOT-only build (needs ANDROID_NDK and a host hotc from linux-clang-files, RelWithDebInfo). Configure only. Not tested on the target.",
+      "inherits": "base",
+      "toolchainFile": "$env{ANDROID_NDK}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-28",
+        "ANDROID_STL": "c++_shared",
+        "HOT_HOST_HOTC": "${sourceDir}/cmake-build/linux-clang-files/bin/RelWithDebInfo/hotc",
+        "HOT_BUILD_TESTS": "OFF",
+        "HOT_BUILD_SAMPLES": "ON"
+      }
+    },
+    {
       "name": "vs-files",
       "description": "No generator: CMake takes the newest Visual Studio of the host.",
       "binaryDir": "${sourceDir}/cmake-build/${presetName}",
@@ -233,6 +258,8 @@
     { "name": "linux-clang-aot-opt-rel", "configurePreset": "linux-clang-aot-opt", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-aot-only-rel", "configurePreset": "linux-clang-aot-only", "configuration": "RelWithDebInfo" },
     { "name": "web-emscripten-rel", "configurePreset": "web-emscripten", "configuration": "RelWithDebInfo" },
+    { "name": "ios-arm64-rel", "configurePreset": "ios-arm64", "configuration": "RelWithDebInfo" },
+    { "name": "android-arm64-rel", "configurePreset": "android-arm64", "configuration": "RelWithDebInfo" },
     { "name": "vs-aot-rel", "configurePreset": "vs-aot", "configuration": "RelWithDebInfo" },
     { "name": "vs-aot-opt-rel", "configurePreset": "vs-aot-opt", "configuration": "RelWithDebInfo" },
     { "name": "macos-clang-files-rel", "configurePreset": "macos-clang-files", "configuration": "RelWithDebInfo" },
