@@ -363,7 +363,15 @@ private:
     bool pch_is_bad(const PchPlan& plan, const char* ext = ".bad") const;
     // The shared startup PCH. After the translate of a batch, builds one PCH with the union of the
     // include lines of all units (see the .cpp file). "timing": print the build time.
-    void prewarm_pch(const std::vector<const BuildJob*>& jobs, bool timing);
+    // "probe" (can be empty) has the result of start_pch_probe: the sweep of the probe paths that
+    // ran beside the translates. It counts when its list generation is still the same.
+    struct PchProbe
+    {
+        uint64_t generation = 0;
+        bool exists = false;
+    };
+    std::future<PchProbe> start_pch_probe();
+    void prewarm_pch(const std::vector<const BuildJob*>& jobs, bool timing, std::future<PchProbe> probe);
     // The probe (missing) paths of "shared.shadow", in two steps. snapshot_pch_shadow gives a copy
     // of the list and its generation. The caller tests the paths without the lock.
     // apply_pch_shadow then adds the paths of the batch to the grow-only list. "exists": a listed
