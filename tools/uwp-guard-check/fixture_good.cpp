@@ -10,3 +10,6 @@ void c() {}
 void d() { CreateProcessW(nullptr); }
 #endif
 void e() { /* LoadLibraryA( in a comment */ }
+#if defined(_WIN32) && !defined(HOT_AOT_ONLY)
+void f() { auto p = &LoadLibraryA; }
+#endif

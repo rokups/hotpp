@@ -32,12 +32,14 @@ HEADER_DIRS = ["include/hot/runtime"]
 HEADERS = ["include/hot/module.h", "include/hot/paths.h", "include/hot/command_line.h", "include/hot/config.h",
            "include/hot/aot.h"]
 
-FORBIDDEN = re.compile(
-    r"\b(LoadLibrary\w*|FreeLibrary|GetModuleHandle\w*|GetModuleFileName\w*|CreateProcess\w*|ShellExecute\w*|"
+NAMES = (
+    r"LoadLibrary\w*|FreeLibrary|GetModuleHandle\w*|GetModuleFileName\w*|CreateProcess\w*|ShellExecute\w*|"
     r"_popen|_wpopen|popen|system|_getpid|FormatMessage\w*|LocalFree|CreateFile[AW]?|CreateFileMapping\w*|"
-    r"Reg(Open|Create|Query|Set|Close|Get)\w*|GetStdHandle|SetConsole\w*|GetConsole\w*|AllocConsole|"
-    r"SetUnhandledExceptionFilter|ExpandEnvironmentStrings\w*|SHGet\w*|GetVersion(Ex)?\w*|"
-    r"SetCurrentDirectory\w*|GetCurrentDirectory\w*|GetTempPath\w*|SetDllDirectory\w*|AddDllDirectory)\s*\(")
+    r"Reg(?:Open|Create|Query|Set|Close|Get)\w*|GetStdHandle|SetConsole\w*|GetConsole\w*|AllocConsole|"
+    r"SetUnhandledExceptionFilter|ExpandEnvironmentStrings\w*|SHGet\w*|GetVersion(?:Ex)?\w*|"
+    r"SetCurrentDirectory\w*|GetCurrentDirectory\w*|GetTempPath\w*|SetDllDirectory\w*|AddDllDirectory")
+# A call "Name(" or an address "&Name".
+FORBIDDEN = re.compile(r"\b(" + NAMES + r")\b\s*\(|&\s*(?:::)?\s*(" + NAMES + r")\b")
 
 DESKTOP, AOT_ONLY, STORE = "HOT_WIN_DESKTOP", "HOT_AOT_ONLY", "HOT_WIN_STORE"
 
@@ -48,8 +50,14 @@ def strip(line):
 
 
 def senses(cond, negate):
-    """The symbols that the branch fixes: {symbol: +1 when true, -1 when false}."""
-    r = {}
+    """The symbols that the branch fixes: {symbol: +1 when true, -1 when false}.
+
+    A condition with "||" fixes nothing (any term can be the true one). A condition with "&&" fixes its
+    terms when true, but its negation fixes nothing: the "_compound" key marks it.
+    """
+    if "||" in cond:
+        return {"_compound": 1}
+    r = {"_compound": 1} if "&&" in cond else {}
     for sym in (DESKTOP, AOT_ONLY, STORE):
         m = re.search(r"(!\s*)?(defined\s*\(\s*)?\b" + sym + r"\b", cond)
         if m:
@@ -67,6 +75,8 @@ def safe(stack):
 
 
 def negated(d):
+    if "_compound" in d:
+        return {}
     return {k: -v for k, v in d.items()}
 
 
@@ -112,7 +122,7 @@ def scan(path):
         code = strip(line)
         m = FORBIDDEN.search(code)
         if m and not safe(stack):
-            bad.append((no, m.group(1)))
+            bad.append((no, m.group(1) or m.group(2)))
     return bad
 
 
