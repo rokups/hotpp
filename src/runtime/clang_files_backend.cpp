@@ -32,6 +32,7 @@ constexpr int STB_LOCAL = 0, STT_OBJECT = 1, STT_FUNC = 2, STT_TLS = 6;
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <future>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -2584,7 +2585,26 @@ void ClangFilesBackend::write_pch_shadow()
     write_text_atomic(file, text);
 }
 
-void ClangFilesBackend::prewarm_pch(const std::vector<const BuildJob*>& jobs, bool timing)
+std::future<ClangFilesBackend::PchProbe> ClangFilesBackend::start_pch_probe()
+{
+    if (!pch_cache_ || !pch_enabled_by_env() || compiler_id_.find("clang") == std::string::npos)
+        return {};
+    return std::async(std::launch::async, [this] {
+        std::vector<std::string> listed;
+        PchProbe probe;
+        {
+            std::lock_guard<std::mutex> lock(pch_mutex_);
+            snapshot_pch_shadow(listed, probe.generation);
+        }
+        probe.exists = detail::find_any_parallel(listed, [](const std::string& path) {
+            std::error_code probe_ec;
+            return fs::exists(path, probe_ec);
+        }) != listed.size();
+        return probe;
+    });
+}
+
+void ClangFilesBackend::prewarm_pch(const std::vector<const BuildJob*>& jobs, bool timing, std::future<PchProbe> probe)
 {
     const PhaseTimer timer("prewarm_pch", timing);
     if (jobs.empty() || !pch_cache_ || !pch_enabled_by_env() || compiler_id_.find("clang") == std::string::npos)
@@ -2607,29 +2627,46 @@ void ClangFilesBackend::prewarm_pch(const std::vector<const BuildJob*>& jobs, bo
     const fs::path dir = fs::path(opt_.cache_dir) / "pch";
     // The probe path test does the stat calls (many) without "pch_mutex_". A change of the list
     // while they run (the generation) means a new test. The epoch changes only below, under the lock.
+    // The probe thread takes "pch_mutex_", so the result comes before this thread takes it.
+    std::optional<PchProbe> early;
+    if (probe.valid())
+        early = probe.get();
     std::unique_lock<std::mutex> lock(pch_mutex_);
     bool shadow_exists = false;
     std::set<std::string> batch_existing;
     for (;;)
     {
-        std::vector<std::string> listed;
-        uint64_t generation = 0;
-        snapshot_pch_shadow(listed, generation);
-        lock.unlock();
         std::error_code ec;
         shadow_exists = false;
         batch_existing.clear();
-        shadow_exists = detail::find_any_parallel(listed, [](const std::string& path) {
-            std::error_code probe_ec;
-            return fs::exists(path, probe_ec);
-        }) != listed.size();
+        if (early && early->generation == pch_shadow_gen_)
+            shadow_exists = early->exists; // the sweep beside the translates is still valid
+        else
+        {
+            std::vector<std::string> listed;
+            uint64_t generation = 0;
+            snapshot_pch_shadow(listed, generation);
+            lock.unlock();
+            shadow_exists = detail::find_any_parallel(listed, [](const std::string& path) {
+                std::error_code probe_ec;
+                return fs::exists(path, probe_ec);
+            }) != listed.size();
+            lock.lock();
+            if (generation != pch_shadow_gen_)
+            {
+                early.reset();
+                continue;
+            }
+        }
         if (shadow_exists)
+        {
+            lock.unlock();
             for (const std::string& path : batch_shadow)
                 if (fs::exists(path, ec))
                     batch_existing.insert(path);
-        lock.lock();
-        if (generation == pch_shadow_gen_)
-            break;
+            lock.lock();
+        }
+        break;
     }
     const bool startup = !pch_startup_done_;
     pch_startup_done_ = true;
@@ -3519,11 +3556,12 @@ bool reserve_compile_place()
 }
 
 // The number of body objects for a bodies part of "bytes". HOT_BODY_OBJECTS=1 is one object, a
-// number N forces N, else one object for each 96 KB of bodies (at most 8, one below two of them):
-// each object pays the fixed cost of the shape PCH (0.3 s to 0.9 s), so a small part stays whole.
+// number N forces N, else one object for each 20 KB of bodies (at most 8, one below two of them).
+// Each object pays a fixed cost of about 0.1 s (the shape PCH code that it emits); the sweep of
+// WeaponHolder (86 KB) is fastest with 4 objects, and a part below 40 KB gains nothing.
 size_t body_object_count(size_t bytes)
 {
-    constexpr size_t kChunkBytes = 96 * 1024, kMaxObjects = 8;
+    constexpr size_t kChunkBytes = 20 * 1024, kMaxObjects = 8;
     if (const char* e = std::getenv("HOT_BODY_OBJECTS"); e && *e)
         return static_cast<size_t>(std::clamp(std::strtol(e, nullptr, 10), 1L, 64L));
     return bytes < 2 * kChunkBytes ? 1 : std::min(kMaxObjects, bytes / kChunkBytes);
@@ -4153,9 +4191,14 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     job.mark("translate");
     if (tr_cache && !job.translate_hit && tr.ok && tr.diagnostics.empty())
     {
-        std::string store_error;
-        if (!tr_cache->store(to, tr, job.translate_start, store_error) && job.timing)
-            std::fprintf(stderr, "hot: %s has no translate cache entry: %s\n", unit.c_str(), store_error.c_str());
+        // The store runs beside the compile. Nothing changes job.tr after this point. The compile
+        // stage and the destructor of the job wait for it.
+        job.store = std::async(std::launch::async, [tr_cache, to, &tr, start = job.translate_start,
+                                                     timing = job.timing, unit] {
+            std::string store_error;
+            if (!tr_cache->store(to, tr, start, store_error) && timing)
+                std::fprintf(stderr, "hot: %s has no translate cache entry: %s\n", unit.c_str(), store_error.c_str());
+        });
     }
     job.mark("store");
     job.t1 = std::chrono::steady_clock::now();
@@ -4240,6 +4283,12 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
 
 bool ClangFilesBackend::compile_stage(BuildJob& job)
 {
+    // The translate cache store ends before the stage ends.
+    struct WaitStore
+    {
+        BuildJob& j;
+        ~WaitStore() { if (j.store.valid()) j.store.wait(); }
+    } wait_store{job};
     // The units use the fmt code of the host. If a module needs an fmt symbol that the host does not
     // export, the module would not load. Then this backend turns the own fmt copy on and compiles again.
     const bool host_fmt = !fmt_header_only(opt_);
@@ -4273,6 +4322,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
     const hotc::TranslateResult& tr = job.tr;
     const bool timing = job.timing;
     const auto translate_start = job.translate_start;
+    job.mark("compile_start");
     // The mirror of this job is not needed after the compile, on each return path.
     struct MirrorGuard
     {
@@ -4901,7 +4951,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
             bool in_compile = false;
             for (const auto& m : job.marks)
             {
-                std::string& dst = in_compile || std::string(m.first) == "write_cpp" ? cp : tp;
+                std::string& dst = in_compile || std::string(m.first) == "compile_start" ? cp : tp;
                 if (&dst == &cp && !in_compile)
                 {
                     in_compile = true;
@@ -4916,8 +4966,14 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
             if (!tp.empty() || !cp.empty())
                 parts = " [translate parts ms: " + tp + "] [compile parts ms: " + cp + "]";
         }
-        std::fprintf(stderr, "hot: %s translate %s, compile %lld ms, link %lld ms%s%s%s%s\n", unit.c_str(),
-            translate_note.c_str(), ms(job.t1, t2), ms(t2, t3), cache_note, pch_note.c_str(),
+        // The store in the object cache runs after the compiler, so its time is inside "link".
+        std::string link_note;
+        for (size_t i = 1; i < job.marks.size(); ++i)
+            if (std::string(job.marks[i].first) == "obj_store")
+                link_note = " (obj_store " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
+                    job.marks[i].second - job.marks[i - 1].second).count()) + " ms)";
+        std::fprintf(stderr, "hot: %s translate %s, compile %lld ms, link %lld ms%s%s%s%s%s\n", unit.c_str(),
+            translate_note.c_str(), ms(job.t1, t2), ms(t2, t3), link_note.c_str(), cache_note, pch_note.c_str(),
             translate_detail.c_str(), parts.c_str());
     }
     if (link_rc != 0)
@@ -5256,6 +5312,10 @@ std::vector<std::unique_ptr<PendingLoad>> ClangFilesBackend::begin_load_many(
         result.push_back(std::move(pending));
     }
     serial_timer.reset();
+    // The sweep of the probe paths of the shared PCH runs beside the translates.
+    std::future<PchProbe> probe;
+    if (in.use_cache)
+        probe = start_pch_probe();
     // The parallel part: the same thread pattern as run_compiles. HOT_JOBS=N gives N threads in total.
     std::atomic<size_t> next{0};
     const auto work = [&]
@@ -5301,7 +5361,7 @@ std::vector<std::unique_ptr<PendingLoad>> ClangFilesBackend::begin_load_many(
             for (TwoPhaseLoad* load : loads)
                 if (load->ok)
                     jobs.push_back(&load->job());
-            prewarm_pch(jobs, in.timing);
+            prewarm_pch(jobs, in.timing, std::move(probe));
         }
         catch (...)
         {

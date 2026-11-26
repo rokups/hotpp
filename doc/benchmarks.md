@@ -716,13 +716,13 @@ Notes:
 
 ## HOT-45 body objects (several compiles of the bodies)
 
-The two object split (shape and bodies) is now a split in more objects. The bodies part is cut in chunks. The chunks compile in parallel. `ld.lld -r` joins the shape object and the chunk objects. The size rule is one chunk for each 96 KB of bodies, at most 8, and one object below 192 KB. `HOT_BODY_OBJECTS=1` turns it off. `HOT_BODY_OBJECTS=N` forces N objects.
+The two object split (shape and bodies) is now a split in more objects. The bodies part is cut in chunks. The chunks compile in parallel. `ld.lld -r` joins the shape object and the chunk objects. The size rule is one chunk for each 20 KB of bodies, at most 8, and one object below 40 KB. `HOT_BODY_OBJECTS=1` turns it off. `HOT_BODY_OBJECTS=N` forces N objects.
 
 Floor facts (an object with the shape PCH, clang, debug build of the host, load 5 to 6):
-- An empty file with the shape PCH takes about 0.85 s for GameCore and 0.32 s for WeaponHolder. Each object pays this cost. Each object has 589 `StringHash` event constants (from `URHO3D_EVENT`) and 742 dynamic initializers.
+- An empty file with the shape PCH takes about 0.85 s for GameCore (debug build of the host, load 5 to 6). For WeaponHolder it takes about 0.12 s (quiet machine, RelWithDebInfo host). Each object pays this cost. Each object has 589 `StringHash` event constants (from `URHO3D_EVENT`) and 742 dynamic initializers.
 - The bodies part of GameCore (770 KB) takes 9.8 s in one object. With all bodies blank but one it takes 2.05 s. That part is the fixed cost of the template instantiations and the code outside the bodies.
 - 8 chunks in parallel: 2.43 s wall, 14.4 s CPU, `ld.lld -r` 0.13 s. 4 chunks: 3.0 s wall, 10.1 s CPU.
-- A unit as small as WeaponHolder (a body part below 192 KB) stays one object: a second object adds 0.32 s of floor and no gain.
+- WeaponHolder (86 KB of bodies) gets 4 body objects. The sweep (K = 1, 2, 3, 4, 6, load 8 to 20) is fastest at K=4, 73 to 192 ms below K=1. A bodies part below 40 KB stays one object.
 
 Result of a body edit in `GameCore.hot` (`bench_reload` with the BiteSizedWar flags, 8 reps, load average 6.8 to 8.6 on 32 cores):
 
@@ -734,3 +734,27 @@ Result of a body edit in `GameCore.hot` (`bench_reload` with the BiteSizedWar fl
 WeaponHolder (one object, 12 reps, load 10): total median 679 ms, compile 553 ms. It is the same as before the change.
 
 The guard reads the symbols of each object. A cause of a slow guard was the read of the object file with a stream iterator (1.2 s for 8 objects in the debug build). It is now one read. The guard takes 30 ms.
+
+### HOT-45 follow-up: the work outside clang
+
+The old bar was a `bench_reload.py --kind hot` total below 320 ms. This bar is not reachable. The quiet floor of one object (the shape PCH, the code that it emits) is 117 ms. The WeaponHolder total is now about 550 to 600 ms on a quiet machine (599 ms at load 3.7 before these changes). The commit eb97a477 (the old baseline of 490 ms) gives about 600 ms in the same session. The old number came from a quieter machine.
+
+Changes:
+- The chunk size is 20 KB (at most 8). WeaponHolder (86 KB) gets 4 body objects. Sweep of K at load 8 to 20: K=4 gives 550 to 568 ms, K=1 gives 624 to 760 ms.
+- The translate cache store (about 27 ms) runs beside the compile. The compile stage and the job destructor wait for it.
+- ObjectCache `lookup` and `store` stat the headers in parallel. `plan_pch` goes from 6 or 7 ms to 4 ms. `obj_store` goes from 12 ms to 9 ms.
+- The sweep of the probe paths of the shared PCH starts before the translates. `prewarm_pch` goes from 19 to 27 ms to 14 to 18 ms.
+- With `HOT_TIMING=1` the line shows `compile_start` (the gap before the compile) and `obj_store` apart from `link`.
+
+Final A/B against master (90264057), RelWithDebInfo. The machine was never quiet (load 12 to 26 from other work). The runs alternate strictly (master, then this tree), 8 pairs for each unit. The minimum is the best estimate of the quiet cost. `Q1` is the lower quartile of all reps.
+
+| Unit | Side | Reps | Min | Q1 | Median |
+|---|---|---|---|---|---|
+| WeaponHolder (12 reps a run) | master | 96 | 628 ms | 653 ms | 711 ms |
+| | this tree | 96 | 491 ms | 514 ms | 573 ms |
+| GameCore (6 reps a run) | master | 48 | 3607 ms | 4062 ms | 4564 ms |
+| | this tree | 48 | 3693 ms | 3834 ms | 4160 ms |
+
+- WeaponHolder: the ratio of the minima is 0.78, and the median of the paired run medians is 0.79 (about 137 ms less at the minimum).
+- GameCore: the ratio of the minima is 1.02 (the limit is 1.03), the ratio of Q1 is 0.94 and the median of the paired run medians is 0.92. GameCore is 93 KB of bodies, so it has 3 or 4 chunks now. The gain is small because other work keeps all places busy.
+- Warm start: the test `ParallelBuild.SecondBackendHitsAll` (4 units, all cache hits, 6 alternating runs) takes 2015 to 2300 ms on master and 2005 to 2364 ms on this tree. The two are the same. A BiteSizedWarHot build with 87 units is not measured.
