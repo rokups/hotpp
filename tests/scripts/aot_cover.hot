@@ -106,7 +106,7 @@ class Describe {
     std.string Text() {
         Acc a = Acc.R | Acc.W;
         Acc b = a & ~Acc.R;
-        return $"phase={m == Phase.Run ? m : Phase.Idle} a={a} b={b} has={a.HasFlag(Acc.R)} x={a:x}";
+        return $"phase={m == Phase.Run ? m : Phase.Idle} a={a} b={b} has={a.HasFlag(Acc.R)} x={a:x} n={m:04} p={m:>8} q={a:>8}|";
     }
 }
 

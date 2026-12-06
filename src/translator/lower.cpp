@@ -4754,26 +4754,8 @@ struct Lowerer
     void interp(ExprP& e, InterpExpr& n)
     {
         const uint32_t pos = n.pos;
-        for (size_t i = 0; i < n.args.size(); ++i)
-        {
-            // A script enum is an "enum class": the format library has no formatter for it. The
-            // text shows the member name. The spec "d" shows the underlying integer.
-            ExprP& a = n.args[i];
-            const std::string en = enum_type(*a);
+        for (ExprP& a : n.args)
             expr(a);
-            if (!en.empty())
-            {
-                std::vector<ExprP> one;
-                one.push_back(std::move(a));
-                // The name path takes an empty spec or "[[fill]align][width]". A type letter, a sign, "#",
-                // a leading "0" or a precision is a number format: the integer path keeps it.
-                const std::string& sp = n.specs[i];
-                size_t k = sp.size() > 1 && std::strchr("<>^", sp[1]) ? 2 : !sp.empty() && std::strchr("<>^", sp[0]) ? 1 : 0;
-                const bool num = k < sp.size() && (sp[k] == '0' || !std::all_of(sp.begin() + k, sp.end(), [](unsigned char c) { return std::isdigit(c); }));
-                a = call_of(num ? "static_cast<" + cx.script_enums.at(en) + ">" : std::string("hot_enum_str"),
-                    std::move(one), pos);
-            }
-        }
         const bool has_args = !n.args.empty();
         std::string f = "\"";
         for (size_t i = 0; i < n.lits.size(); ++i)

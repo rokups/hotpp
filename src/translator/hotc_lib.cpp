@@ -7142,6 +7142,9 @@ void translate_impl(
                 + std::string(e.is_flags ? "true" : "false") + ");\n}\n");
             if (e.is_flags)
                 o.w("HOT_FLAGS_ENUM(" + e.name + ")\n");
+            // The formatter needs the format header: the enum sets the flag even if no string prints it.
+            uses_format = true;
+            o.w("HOT_ENUM_FORMATTER(" + std::string(in.format_lib == "fmt" ? "fmt" : "std") + ", " + e.name + ")\n");
             reset();
         }
     }
