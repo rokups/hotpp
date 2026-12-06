@@ -29,11 +29,25 @@ struct MigrateFinding
     std::string message;
 };
 
+enum class MigrateMarkKind { PostfixBang, BangStatement, UnmarkedMember };
+
+// A position that the parser found. The rules "bang" and "access_default" read it.
+// PostfixBang: offset is the byte of the "!" token, length is 1.
+// BangStatement: offset and length cover the whole "x!;" statement with the ";".
+// UnmarkedMember: offset is the first token of the member declaration, length is 0.
+struct MigrateMark
+{
+    MigrateMarkKind kind;
+    size_t offset;
+    size_t length;
+};
+
 struct MigrateInput
 {
     const std::string& text;
     const std::vector<ResolvedRef>& refs;
     const std::vector<AnalyzeError>& errors;
+    const std::vector<MigrateMark>& marks; // sorted by offset, no duplicate
 };
 
 struct MigrateOutput
@@ -43,6 +57,9 @@ struct MigrateOutput
 };
 
 using MigrateRule = std::function<void(const MigrateInput&, MigrateOutput&)>;
+
+void migrate_bang(const MigrateInput&, MigrateOutput&);
+void migrate_access_default(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();

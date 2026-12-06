@@ -104,3 +104,12 @@ TEST(Migrate, ExceptionNamesAreRenamed)
     EXPECT_NE(first.text.find("// a ScriptError in a comment"), std::string::npos);
     EXPECT_EQ(run(first.text).text, first.text);
 }
+
+TEST(Migrate, EmptyRulesChangeNothing)
+{
+    const char* const text = "class C {\n    int F() { return 1; }\n}\n";
+    const hotc::MigrateResult r = run(text);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.text, text);
+    EXPECT_TRUE(r.findings.empty());
+}
