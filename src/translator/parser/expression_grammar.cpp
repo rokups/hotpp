@@ -368,6 +368,9 @@ struct Builder
         { // the position of the "!" and the text of the operand, for the message of the assertion
             u.op_pos = st.offset(t.pos);
             add_migrate_mark(MigrateMarkKind::PostfixBang, u.op_pos, 1); // MIGRATION-TEMP: remove after migration (rule "bang")
+            // MIGRATION-TEMP: remove after migration (the old "x!" is an error outside "hotc --migrate")
+            if (!g_migrate_marks)
+                st.error(t.pos, "the postfix '!' does not exist (rule 'bang'): run hotc --migrate");
             const char* b = st.at(pos);
             const char* en = t.pos;
             while (en > b && std::isspace(static_cast<unsigned char>(en[-1])))

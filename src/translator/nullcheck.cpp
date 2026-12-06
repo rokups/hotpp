@@ -742,13 +742,10 @@ private:
         }
         const Val ov = expr(*u.operand);
         if (is_bang(u))
-        { // "x!" throws when "x" is null: the result is not null, and the name is not null after it
+        { // the internal unwrap throws when the value is null: the result is not null
             Val v = ov;
             v.nonnull = ov.ptr;
             v.safe_chain = false; // "a?.b!.c" ends the chain
-            const std::string* sn = single_name(*u.operand);
-            if (const int id = narrowable(*u.operand); id >= 0 && sn && find_var(*sn) >= 0) // a local only
-                st_.nn.insert(id);
             return v;
         }
         if (!u.postfix && u.op == "*")

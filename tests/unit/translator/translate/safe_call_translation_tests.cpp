@@ -196,7 +196,7 @@ TEST(SafeCallTranslation, ParenthesisAndPostfixBangEndTheChain)
 {
     const hotc::TranslateResult p = check_translate(kNode, "    void Run($Node n) { var x = (n?.next).v; }\n");
     EXPECT_TRUE(p.ok) << p.diagnostics; // the null findings are off
-    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next!.v; }\n");
+    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next.v; }\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
 }
 

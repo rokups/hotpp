@@ -214,7 +214,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
 - A stub declares `[nonnull]` on a class. The returns of that class are not null. A stub has no members, so a member form is not possible. The members come from the C++ header. A member contract needs a header mark that libclang reads (see `doc/native-interop-attributes.md`). This is not done yet.
 - `[nonnull] class *;` sets a library default.
 - No script annotation exists.
-- The analyzer uses the existing Diagnostics (add, warn). Each finding is an error by default. `--null-warnings` makes each finding a warning.
+- The analyzer uses the existing Diagnostics (add, warn). Each finding is an error.
 - Null access never crashes. It is an analyzer error at compile time, or `hot::NullReference` at run time.
 
 ## Native declarations
@@ -259,6 +259,6 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `new T(args)` as a handle on a script class | `new $T(args)` | `new T(args)` gives a value. `new $T(args)` gives a handle. |
 | Old owning `T[]` | `std.vector<T>` | `T[]` is now a view (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). The default works with C++17. |
 | A checked pointer in script text | `T*`. It is borrowed and the analyzer treats it as nullable. | The null analysis checks each access at compile time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
-| `--null-errors` | None. A null finding is an error by default. Use `--null-warnings` for warnings. | The default is the strict form. |
+| `--null-errors` | None. A null finding is an error by default.. | The default is the strict form. |
 | An `extern` block | A `[native]` stub or a header import (`using "x.h";`) | `extern` is a reserved word only. It has no syntax. |
 | `[native]` stubs | They stay. | A stub gives the handle rule and the attributes. |

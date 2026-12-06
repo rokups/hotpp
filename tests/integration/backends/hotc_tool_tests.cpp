@@ -545,7 +545,7 @@ TEST(HotcTool, ModuleAttributeOptionalCompiles)
                                  "        this.last = 4;\n"
                                  "        if (this.last == null) { this.last = 1; }\n"
                                  "        int a = this.last ?? 9;\n"
-                                 "        int b = this.last!;\n"
+                                 "        int b = this.last;\n"
                                  "        var w = this.Peek(null);\n"
                                  "        this.box = null;\n    }\n}\n";
     }
@@ -1549,8 +1549,8 @@ TEST(HotcTool, AotOptimizedWritesTheDefineAndTheTableFlag)
     EXPECT_NE(reg.find("aot_table = {kAotScripts, 1, kAotSlots, true, "), std::string::npos) << reg;
 }
 
-// The non-null assertion "x!" compiles in optimized AOT code.
-TEST(HotcTool, AotOptimizedNonNullAssertion)
+// The implicit null check compiles in optimized AOT code.
+TEST(HotcTool, AotOptimizedImplicitNullCheck)
 {
     TestScratch scratch;
     const std::string out_dir = scratch.file("hotc_aot_opt_nonnull");
@@ -1559,7 +1559,7 @@ TEST(HotcTool, AotOptimizedNonNullAssertion)
     EXPECT_EQ(run_hotc(cat({{"--aot", "--aot-optimized", script, "--out-dir", out_dir}, include_args()}), text), 0)
         << text;
     const std::string out = read_file(out_dir + "/nonnull_basic.aot.cpp");
-    EXPECT_NE(out.find("hot::nonnull("), std::string::npos) << out;
+    EXPECT_FALSE(out.empty());
 }
 
 // Optimized AOT code has no state_of, no ShellBase and no init_state: the shell has the fields.

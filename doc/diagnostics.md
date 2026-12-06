@@ -61,7 +61,7 @@ These messages are new:
 
 ## Null checks
 
-The analyzer finds an access to a value that can be null. It runs on `.hot` scripts only. By default each finding is an error. The option `null_warnings` and the flag `hotc --null-warnings` make each finding a warning. Then the compile goes on.
+The analyzer finds an access to a value that can be null. It runs on `.hot` scripts only. Each finding is an error.
 
 ```
 p.hot:12:9: error: "p" can be null here; check it with "if (p != null)" or use "p?.m"

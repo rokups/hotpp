@@ -562,17 +562,6 @@ TEST(ScriptKindsTranslation, CppParameterDeclaratorsKeepTheNameInside)
     }
 }
 
-TEST(ScriptKindsTranslation, CastOfAnAssertedHandleCompiles)
-{
-    const hotc::TranslateResult r = translate_script(
-        "class Node { int hp = 0; int Get() { return hp; } $Node Self() { return this; } }\nclass Slab { $Node node; }\n"
-        "class Boss {\n    int Run($Slab slab, $Node h) {\n"
-        "        if (slab == null) return 0;\n"
-        "        int a = (($Node)slab.node!).Get();\n        return a + (($Node)h!).Get();\n    }\n}\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("hot::nonnull("), std::string::npos) << r.cpp;
-}
-
 TEST(ScriptKindsTranslation, CastOfAPossiblyNullHandleDoesNotNarrow)
 {
     const hotc::TranslateResult r = translate_script(

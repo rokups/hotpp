@@ -32,7 +32,7 @@
 //
 // AOT mode (--aot): translate scripts for an AOT build (design M7).
 //   hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]...
-//        [--no-strict-borrowed] [--null-warnings] [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
+//        [--no-strict-borrowed] [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
 // The flag --aot-optimized builds optimized AOT code. It needs --aot.
 // The option --unit-name NAME gives the unit name of a script (doc/module-level.md, "Unit names").
 // The n-th option is for the n-th file. Without it, the unit name of a file is its stem. The
@@ -118,7 +118,7 @@ namespace
 {
     std::fprintf(stderr,
         "usage: hotc <file.hot>... --gen N (--out-dir DIR | -o x.so) [-I dir]... [--resource-dir dir]\n"
-        "            [--cxx command] [--cxxflag flag]... [--slots file] [--no-strict-borrowed] [--null-warnings] [--format=std|fmt] [--view=hot|std]\n"
+        "            [--cxx command] [--cxxflag flag]... [--slots file] [--no-strict-borrowed] [--format=std|fmt] [--view=hot|std]\n"
         "            [--raw-diagnostics] [--compile-commands dir] [--std=c++17|c++20|c++23]\n"
         "       hotc --emit-cpp <file.hot> --gen N [-o out.cpp] [-I dir]... [--prelude file]... [--no-strict-borrowed] "
         "[--format=std|fmt] [--view=hot|std]\n"
@@ -187,7 +187,6 @@ struct Args
     bool view_given = false; // the flag --view is present
     bool format_given = false; // the flag --format is present
     bool strict_borrowed = true; // --no-strict-borrowed turns it off
-    bool null_warnings = false; // MIGRATION-TEMP: remove after migration (option kept for old build files)
     bool raw_diagnostics = false; // --raw-diagnostics: the compiler text as it is
     std::string compile_commands; // --compile-commands: the directory of compile_commands.json
     std::string depfile; // --depfile: the dependency file of the build system
@@ -300,8 +299,6 @@ Args parse_args(int argc, char** argv)
             r.strict_borrowed = true;
         else if (a == "--no-strict-borrowed")
             r.strict_borrowed = false;
-        else if (a == "--null-warnings")
-            r.null_warnings = true;
         else if (a == "--raw-diagnostics")
             r.raw_diagnostics = true;
         else if (a == "--compile-commands")
@@ -562,7 +559,6 @@ int run_aot(const Args& args)
     base.aot = true;
     base.aot_optimized = args.aot_optimized;
     base.strict_borrowed = args.strict_borrowed;
-    base.null_warnings = args.null_warnings;
     base.format_lib = args.format_lib;
     base.view_type = args.view_type;
     // Without --resource-dir the translator needs the default. A portable build finds it at run time.
@@ -925,7 +921,6 @@ int run_emit(const Args& args)
     opt.generation = args.gen;
     opt.export_generation = true; // "--gen N" is explicit: the module names its generation
     opt.strict_borrowed = args.strict_borrowed;
-    opt.null_warnings = args.null_warnings;
     opt.format_lib = args.format_lib;
     opt.view_type = args.view_type;
     opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
@@ -1094,7 +1089,6 @@ int run_build(const Args& args)
     opt.extra_flags = args.cxxflags;
     opt.include_dirs = args.include_dirs;
     opt.strict_borrowed = args.strict_borrowed;
-    opt.null_warnings = args.null_warnings;
     opt.raw_diagnostics = args.raw_diagnostics;
     std::string out_dir = args.out_dir;
     if (single_so)

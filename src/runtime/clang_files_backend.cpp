@@ -4166,7 +4166,6 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     to.target = opt_.target_triple;
     to.sysroot = opt_.sysroot;
     to.strict_borrowed = opt_.strict_borrowed;
-    to.null_warnings = opt_.null_warnings;
     to.format_lib = format_lib_name();
     to.view_type = view_type_name();
     to.fs = opt_.fs;

@@ -232,14 +232,13 @@ TEST(OptionalTranslation, ImplicitUnwrapOperands)
     EXPECT_TRUE(has(r.cpp, "hot::index(arr, hot::nonnull(o, \"t.hot:9: 'o' is null\"))")) << r.cpp;
 }
 
-// The text of the message is the text of "x!" for the same expression.
-TEST(OptionalTranslation, ImplicitUnwrapSameTextAsBang)
+// The message of the implicit unwrap has the place and the text of the expression.
+TEST(OptionalTranslation, ImplicitUnwrapMessageHasThePlace)
 {
     const hotc::TranslateResult r = script("    int? G() { return null; }\n"
-                                           "    void F() { int a = this.G(); int b = this.G()!; }\n");
+                                           "    void F() { int a = this.G(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "a = hot::nonnull(Foo__G(__self), \"t.hot:4: 'this.G()' is null\");")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "b = hot::nonnull(Foo__G(__self), \"t.hot:4: 'this.G()' is null\");")) << r.cpp;
 }
 
 // These forms keep the "T?": the null tests, "??", "?.", a "T?" target, "var" and a comparison.

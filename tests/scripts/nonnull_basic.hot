@@ -1,4 +1,4 @@
-// A test script for the non-null assertion "x!": a member access, a call, an initializer and a lambda.
+// A test script for the implicit null check: a member access, a call, an initializer and a lambda.
 using "Actor.h";
 
 class Node {
