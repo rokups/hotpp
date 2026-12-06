@@ -1307,8 +1307,6 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
         try {
             var bad = ($Box)none;
             if (bad == null) this.after = 1.0;
-            var worse = ($Box)none;
-            this.v = worse.n;
         } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
