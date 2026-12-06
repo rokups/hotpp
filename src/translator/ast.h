@@ -336,6 +336,7 @@ struct BlockStmt
 {
     std::vector<StmtP> stmts;
     uint32_t pos = 0, end_pos = 0;
+    bool checked = false; // "checked { ... }": the lowering uses the checked arithmetic helpers
 };
 
 // "obj is T" or "obj as T" (design 7.7). The type is C++ text, as in NewExpr. The pos is

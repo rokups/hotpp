@@ -279,6 +279,58 @@ HOT_HIDDEN constexpr T checked_neg(T a)
     return static_cast<T>(-a);
 }
 
+// The rest of the checked operations. The `checked` block calls these names for each "+", "-", "*" and unary "-".
+// Two integer types that differ: the operands become the promoted type of the C++ operator, then the exact
+// check applies. Any other type (a float, a class with an operator, a string): the plain C++ operator.
+// The "_assign" forms are "+=", "-=" and "*=". The target is a reference, so the caller evaluates it one time.
+namespace detail
+{
+
+template <class T>
+using bare_t = std::remove_cv_t<std::remove_reference_t<T>>;
+
+template <class A, class B>
+constexpr bool checked_pair_v = checked_int_v<bare_t<A>> && checked_int_v<bare_t<B>>;
+
+template <class A, class B>
+constexpr bool checked_mixed_v = checked_pair_v<A, B> && !std::is_same<bare_t<A>, bare_t<B>>::value;
+
+} // namespace detail
+
+#define HOT_CHECKED_OTHER(name, op) \
+    template <class A, class B, std::enable_if_t<detail::checked_mixed_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr auto name(A a, B b) \
+    { \
+        using R = decltype(a op b); \
+        return hot::name<R>(static_cast<R>(a), static_cast<R>(b)); \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr auto name(A&& a, B&& b) -> decltype(std::forward<A>(a) op std::forward<B>(b)) \
+    { \
+        return std::forward<A>(a) op std::forward<B>(b); \
+    } \
+    template <class A, class B, std::enable_if_t<detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr A& name##_assign(A& a, B b) \
+    { \
+        a = static_cast<A>(hot::name(a, b)); \
+        return a; \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr decltype(auto) name##_assign(A& a, B&& b) \
+    { \
+        return a op##= std::forward<B>(b); \
+    }
+HOT_CHECKED_OTHER(checked_add, +)
+HOT_CHECKED_OTHER(checked_sub, -)
+HOT_CHECKED_OTHER(checked_mul, *)
+#undef HOT_CHECKED_OTHER
+
+template <class T, std::enable_if_t<!detail::checked_int_v<detail::bare_t<T>>, int> = 0>
+HOT_HIDDEN constexpr auto checked_neg(T&& a) -> decltype(-std::forward<T>(a))
+{
+    return -std::forward<T>(a);
+}
+
 // "(To)f" for a floating point value f and an integer type To. A value out of the range of To gives
 // the nearest limit of To. NaN gives 0. The fraction is cut off, as in the C++ cast. The cast of any
 // other type (an integer, an enum, a class with a conversion operator, bool) is the static_cast. A

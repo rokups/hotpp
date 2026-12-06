@@ -613,7 +613,6 @@ class Boss : Actor {
     float fz = 0.0;
     float caught = 0.0;
     float after = 0.0;
-    float msg_ok = 0.0;
     float ok = 0.0;
     float bad = 0.0;
     int P { get; set; } = 1;
@@ -681,23 +680,22 @@ class Boss : Actor {
         this.Check(this.P == 16);
         this.P >>= 2;
         this.Check(this.P == 4);
-        try { var x = this.Shl(1, 32); } catch (DivideByZeroException e) {
-            this.Check(true);
-            if (e.what()[0] == 's') { this.msg_ok = 1.0; }
-        }
-        try { var x = this.Shl(1, -1); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.Shr(1, 32); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.Shr(1, -1); } catch (Exception e) { this.Check(true); }
-        try { var x = this.UShl(1, 33); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.LShl(1, 64); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.LShr(1, -1); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.ByteShl(1, 32); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.ShlAssign(1, 32); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.ShrAssign(1, -1); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.ByteAssign(1, 32); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.LitBad(1); } catch (DivideByZeroException e) { this.Check(true); }
-        try { var x = this.LitNeg(1); } catch (DivideByZeroException e) { this.Check(true); }
-        try { this.P <<= 32; } catch (DivideByZeroException e) { this.Check(true); }
+        // A shift count wraps to the width of the promoted left operand.
+        this.Check(this.Shl(1, 32) == 1);
+        this.Check(this.Shl(1, -1) == this.imin);
+        this.Check(this.Shr(1, 32) == 1);
+        this.Check(this.Shr(1, -1) == 0);
+        this.Check(this.UShl(1, 33) == 2);
+        this.Check(this.LShl(1, 64) == 1);
+        this.Check(this.LShr(1, -1) == 0);
+        this.Check(this.ByteShl(1, 32) == 1);
+        this.Check(this.ShlAssign(1, 32) == 1);
+        this.Check(this.ShrAssign(1, -1) == 0);
+        this.Check(this.ByteAssign(1, 32) == 1);
+        this.Check(this.LitBad(1) == 1);
+        this.Check(this.LitNeg(1) == 0);
+        this.P <<= 32;
+        this.Check(this.P == 4);
         this.Check(this.P == 4);
         // The signed overflow wraps.
         this.Check(this.Add(this.imax, 1) == this.imin);
@@ -756,7 +754,6 @@ void run_shift_script(hot::Backend& be)
     s.world.Tick(kDt);
     EXPECT_EQ(*s.field("bad"), 0.0f);
     EXPECT_EQ(*s.field("ok"), 73.0f);
-    EXPECT_EQ(*s.field("msg_ok"), 1.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
     EXPECT_EQ(reports, 0);
     EXPECT_EQ(hot::detail::call_depth(), 0u);
@@ -765,6 +762,64 @@ void run_shift_script(hot::Backend& be)
 TEST_P(BackendTests, ShiftsOverflowAndFloatCastsAreDefined)
 {
     run_shift_script(*backend);
+}
+
+// The "checked" block: "+", "-", "*" and unary "-" in it throw OverflowException. Outside the block the
+// overflow wraps.
+const char* const kCheckedSource = R"(
+using "Actor.h";
+
+class Boss : Actor {
+    int imax = 2147483647;
+    int imin = -2147483647 - 1;
+    float ok = 0.0;
+    float bad = 0.0;
+    float after = 0.0;
+
+    int AddChecked(int a, int b) { checked { return a + b; } }
+    int SubChecked(int a, int b) { checked { return a - b; } }
+    int MulChecked(int a, int b) { checked { return a * b; } }
+    int NegChecked(int a) { checked { return -a; } }
+    int AddAssign(int a, int b) { checked { a += b; } return a; }
+    long MixedChecked(int a, long b) { checked { return a + b; } }
+    int AddWrap(int a, int b) { return a + b; }
+
+    void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
+
+    override void Tick(float dt) {
+        this.Check(this.AddChecked(1, 2) == 3);
+        this.Check(this.SubChecked(5, 7) == -2);
+        this.Check(this.MulChecked(-3, 4) == -12);
+        this.Check(this.NegChecked(5) == -5);
+        this.Check(this.AddAssign(40, 2) == 42);
+        this.Check(this.MixedChecked(this.imax, 1) == 2147483648);
+        this.Check(this.AddWrap(this.imax, 1) == this.imin);
+        try { var x = this.AddChecked(this.imax, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.SubChecked(this.imin, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.MulChecked(this.imax, 2); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.NegChecked(this.imin); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.AddAssign(this.imax, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        this.after = 1.0;
+    }
+}
+)";
+
+TEST_P(BackendTests, CheckedBlockThrowsOverflowException)
+{
+    const hot::ScriptSource src = {"checked.hot", kCheckedSource};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.commit_at_frame_boundary();
+    HandlerGuard guard;
+    int reports = 0;
+    hot::set_script_error_handler([&reports](const hot::ScriptErrorReport&) { ++reports; });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("bad"), 0.0f);
+    EXPECT_EQ(*s.field("ok"), 12.0f);
+    EXPECT_EQ(*s.field("after"), 1.0f);
+    EXPECT_EQ(reports, 0);
 }
 
 // The same script with the optimizer. The compiler exploits a signed overflow unless the
@@ -1241,7 +1296,7 @@ class Cnt {
     EXPECT_EQ(*s.field("caught"), 1.0f);
 }
 
-// A cast to the same handle type never throws: a null handle stays null. "x!" is the assertion.
+// A cast to the same handle type never throws: a null handle stays null.
 TEST_P(BackendTests, SameTypeCastKeepsNull)
 {
     const hot::ScriptSource src = {"chk_unwrap.hot", std::string(kChecksHead) + R"(
@@ -1264,7 +1319,7 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
     ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
     s.world.Tick(kDt);
     EXPECT_EQ(*s.field("v"), 5.0f);
-    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*s.field("caught"), 0.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
 }
 

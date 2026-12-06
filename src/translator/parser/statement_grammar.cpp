@@ -88,6 +88,7 @@ constexpr auto kw_try = LEXY_KEYWORD("try", id);
 constexpr auto kw_catch = LEXY_KEYWORD("catch", id);
 constexpr auto kw_throw = LEXY_KEYWORD("throw", id);
 constexpr auto kw_goto = LEXY_KEYWORD("goto", id);
+constexpr auto kw_checked = LEXY_KEYWORD("checked", id);
 constexpr auto kw_true = LEXY_KEYWORD("true", id);
 constexpr auto kw_false = LEXY_KEYWORD("false", id);
 
@@ -1194,6 +1195,18 @@ struct finally_p
     static constexpr auto value = lexy::forward<StmtP>;
 };
 
+// "checked { ... }": a block whose arithmetic throws OverflowException. Only the block form exists.
+struct checked_stmt
+{
+    static constexpr auto rule = kw_checked + dsl::p<block_p>;
+    static constexpr auto value = lexy::callback<StmtP>(
+        [](StmtP&& b)
+    {
+        std::get<ast::BlockStmt>(b->v).checked = true;
+        return std::move(b);
+    });
+};
+
 // "try block catch..." with an optional "finally block", or "try block finally block".
 // A try without a catch clause and without a finally block is an error.
 struct try_stmt
@@ -1468,6 +1481,7 @@ struct stmt
         | dsl::peek(kw_return) >> dsl::p<return_stmt> | dsl::peek(kw_break) >> dsl::p<break_stmt>
         | dsl::peek(kw_continue) >> dsl::p<continue_stmt> | dsl::peek(kw_switch) >> dsl::p<switch_stmt>
         | dsl::peek(kw_throw) >> dsl::p<throw_stmt> | dsl::peek(kw_try) >> dsl::p<try_stmt>
+        | dsl::peek(kw_checked) >> dsl::p<checked_stmt>
         | dsl::peek(dsl::lit_c<';'>) >> dsl::p<empty_stmt> | dsl::peek(dsl::eof | dsl::lit_c<'}'>) >> dsl::error<e_stmt>
         | dsl::peek(kw_extern) >> dsl::error<e_extern_reserved> | dsl::peek(kw_ref) >> dsl::p<decl_stmt>
         | dsl::peek(kw_goto) >> dsl::error<e_goto> | dsl::peek(kw_void) >> dsl::error<e_local_fn>
