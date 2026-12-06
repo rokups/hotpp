@@ -77,6 +77,14 @@ public:
     ~ArithmeticError() override;
 };
 
+// A checked integer operation overflowed (arith.h: checked_add and the other checked_ functions).
+class HOT_EXPORT OverflowException : public ScriptError
+{
+public:
+    using ScriptError::ScriptError;
+    ~OverflowException() override;
+};
+
 // A task ended without a result because of a cancellation. User code can throw it. A task whose
 // body ends with it counts as cancelled: report_unhandled does not see it. The awaiter of the
 // task gets the exception with its dynamic type (task.h).

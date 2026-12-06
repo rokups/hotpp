@@ -38,6 +38,7 @@ ScriptError::ScriptError(const char* what) : std::runtime_error(what), Message(w
 ScriptError::~ScriptError() = default;
 NullReference::~NullReference() = default;
 ArithmeticError::~ArithmeticError() = default;
+OverflowException::~OverflowException() = default;
 InvalidCast::~InvalidCast() = default;
 KeyNotFound::~KeyNotFound() = default;
 TaskCancelled::~TaskCancelled() = default;
