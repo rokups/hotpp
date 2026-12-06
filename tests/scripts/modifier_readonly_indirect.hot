@@ -8,13 +8,24 @@ class Cell : Actor {
 class Holder : Actor {
     int n = 0;
     Cell c;
+    $Cell h;
+    int[4] arr;
 
     ref int Slot() { return this.n; }
+    void Bump() { this.c.v += 1; }
+    void Fill(ref int x) { x = 1; }
 
-    // known limit: a write through a handle field is not an error, the handle itself does not change.
+    // The check rejects each of these: the write goes through a handle or a pointer of the object.
     readonly void ThroughHandle() { this.c.v = 1; }
-    // The check rejects this one: the "ref" return writes the object.
+    readonly void ThroughHandleField() { this.h.v = 3; }
+    readonly void ThroughIndex() { this.arr[0] = 1; }
+    readonly void ThroughIncrement() { this.c.v++; }
+    readonly void ThroughCall() { this.Bump(); }
+    readonly void ThroughRefArg() { this.Fill(this.n); }
     readonly void ThroughRef() { this.Slot() = 2; }
-    // known limit: a write through a pointer target is not an error, the pointer is not a member.
-    readonly void ThroughPointer(Vec3* v) { v.x = 3.0; }
+    // A write through a pointer parameter does not change the object.
+    readonly void ThroughParameter(Vec3* v) { v.x = 3.0; }
+    // A read through a handle or a pointer is legal.
+    readonly int ReadHandle() { return this.c.v; }
+    readonly int ReadHandleField() { return this.h.v; }
 }
