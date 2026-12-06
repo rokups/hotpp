@@ -921,6 +921,8 @@ TEST(ObjectCacheBackend, StaleWorkDirectoriesGoAndLiveOnesStay)
 #ifdef _WIN32
     GTEST_SKIP() << "no cleanup on Windows";
 #else
+    if (!hot::backend_available(hot::BackendKind::ClangFiles))
+        GTEST_SKIP();
     CleanEnv env;
     EnvGuard keep("HOT_KEEP_TEMP", "");
     TestScratch scratch;
