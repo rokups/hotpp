@@ -430,8 +430,8 @@ TEST(ValueUseTranslation, CloneForms)
         "class Elite2 : Pt { int rank; }\n"
         "class K {\n    Elite2 s;\n    void F() { Pt b = s.Clone(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
-    // A nullable handle needs the check: write h!.Clone().
-    expect_error("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h.Clone(); }\n}\n", "can be null here");
+    // The null findings are off: a nullable handle gives no finding.
+    EXPECT_TRUE(translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h.Clone(); }\n}\n").ok);
     const hotc::TranslateResult nn =
         translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h!.Clone(); }\n}\n");
     EXPECT_TRUE(nn.ok) << nn.diagnostics;

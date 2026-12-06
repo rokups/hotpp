@@ -187,7 +187,7 @@ struct Args
     bool view_given = false; // the flag --view is present
     bool format_given = false; // the flag --format is present
     bool strict_borrowed = true; // --no-strict-borrowed turns it off
-    bool null_warnings = false; // --null-warnings: a nullability finding is a warning
+    bool null_warnings = false; // MIGRATION-TEMP: remove after migration (option kept for old build files)
     bool raw_diagnostics = false; // --raw-diagnostics: the compiler text as it is
     std::string compile_commands; // --compile-commands: the directory of compile_commands.json
     std::string depfile; // --depfile: the dependency file of the build system
