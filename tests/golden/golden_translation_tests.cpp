@@ -101,6 +101,12 @@ TEST(GoldenTranslation, NonNullBasic)
     golden_one("nonnull_basic");
 }
 
+// A value "T?" where a "T" is needed becomes the hot::nonnull of "x!" with the place and the text.
+TEST(GoldenTranslation, ImplicitUnwrap)
+{
+    golden_one("implicit_unwrap_v1");
+}
+
 // An async method is a coroutine that returns a hot::Task. The script needs C++20.
 TEST(GoldenTranslation, AsyncBasic)
 {
