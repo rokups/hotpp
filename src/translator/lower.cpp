@@ -430,6 +430,90 @@ struct Lowerer
         file = std::filesystem::path(file).filename().string();
         return cpp_string(file + ":" + std::to_string(line) + ": '" + text + "' is null");
     }
+
+    // The script text of an expression before the lowering, for the message of an implicit unwrap.
+    // The parser keeps the source text only for "x!". The usual forms give the same text.
+    static std::string script_text(const Expr& e)
+    {
+        const auto t = [](const ExprP& p) { return p ? script_text(*p) : std::string(); };
+        if (std::holds_alternative<ThisExpr>(e.v))
+            return "this";
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+        {
+            std::string s;
+            for (const std::string& p : n->parts)
+                s += (s.empty() ? "" : ".") + p;
+            return s + n->template_args;
+        }
+        if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            return t(m->obj) + (m->safe ? "?." : ".") + m->name;
+        if (const auto* c = std::get_if<CallExpr>(&e.v))
+        {
+            std::string s = t(c->callee) + "(";
+            for (size_t i = 0; i < c->args.size(); ++i)
+                s += (i ? ", " : "") + t(c->args[i]);
+            return s + ")";
+        }
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+            return t(ix->obj) + "[" + t(ix->index) + "]";
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return "(" + t(p->inner) + ")";
+        if (const auto* num = std::get_if<NumberExpr>(&e.v))
+            return num->text;
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return u->postfix ? t(u->operand) + u->op : u->op + t(u->operand);
+        if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+            return t(b->lhs) + " " + b->op + " " + t(b->rhs);
+        return "value";
+    }
+
+    // A value "T?" (a C++ optional), not a handle and not a pointer.
+    bool is_value_optional(const std::string& t) const
+    {
+        return is_optional(t) && t.compare(0, 1, "$") != 0 && !is_class_handle_text(t) && t.find('*') == std::string::npos;
+    }
+
+    // A value "T?" where a "T" is needed (07-null-safety: the conversion does the check). The node
+    // is the postfix "!" at the place of the value, so the lowering writes the same hot::nonnull.
+    void implicit_unwrap(ExprP& e)
+    {
+        if (!e || !is_value_optional(type_of(*e)))
+            return;
+        UnaryExpr u{"!", nullptr, true, pos_of(*e)};
+        u.op_pos = u.pos;
+        u.text = script_text(*e);
+        u.operand = std::move(e);
+        e = make_expr(std::move(u));
+    }
+
+    // The unwrap for a target of the type "type": only a target that cannot hold the optional,
+    // the base type itself or a number type for a number base.
+    void implicit_unwrap(ExprP& e, std::string type)
+    {
+        if (!e || is_optional(type))
+            return;
+        std::string from = type_of(*e);
+        if (!is_value_optional(from))
+            return;
+        while (!from.empty() && (from.back() == '&' || from.back() == ' ' || from.back() == '?'))
+            from.pop_back();
+        if (type.compare(0, 6, "const ") == 0)
+            type.erase(0, 6);
+        while (!type.empty() && (type.back() == '&' || type.back() == ' '))
+            type.pop_back();
+        if (type.empty())
+            return;
+        const bool numbers = !number_target(from).empty() && !number_target(type).empty();
+        if (numbers || canonical_type(from) == canonical_type(type))
+            implicit_unwrap(e);
+    }
+
+    // The operators that a C++ optional does not have: their operands need the value.
+    static bool unwrap_operator(const std::string& op)
+    {
+        static const std::set<std::string> ops = {"+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"};
+        return ops.count(op) != 0;
+    }
     // Raw text "prefix + name" where the name comes from the script name at name_pos.
     ExprP raw_named(const std::string& prefix, const std::string& name, uint32_t pos, uint32_t name_pos)
     {
@@ -1377,7 +1461,18 @@ struct Lowerer
         if (auto* u = std::get_if<UnaryExpr>(&e.v))
         {
             if (u->postfix)
-                return u->op == "!" && u->operand ? type_of(*u->operand) : std::string();
+            {
+                if (u->op != "!" || !u->operand)
+                    return {};
+                std::string t = type_of(*u->operand);
+                if (is_value_optional(t))
+                { // the unwrap of a value "T?" gives "T"
+                    while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+                        t.pop_back();
+                    t.pop_back();
+                }
+                return t;
+            }
             // "($C)h" has the class "C" when "C" is a script class: a member call on it is a script call.
             if (u->op.size() > 3 && u->op[0] == '(' && u->op[1] == '$' && u->op.back() == ')')
                 if (const std::string to = u->op.substr(2, u->op.size() - 3); class_named(to))
@@ -2315,8 +2410,11 @@ struct Lowerer
         return float_to_integer;
     }
 
-    void coerce(ExprP& e, const std::string& type)
+    // "unwrap" false: the type is not a declared target ("var"), so a "T?" stays a "T?".
+    void coerce(ExprP& e, const std::string& type, bool unwrap = true)
     {
+        if (unwrap)
+            implicit_unwrap(e, type);
         if (e)
             lit_target(*e, type);
         narrow_implicit(e, type);
@@ -4365,6 +4463,8 @@ struct Lowerer
         {
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
+            if (ix->obj && !container_element_type(type_of(*ix->obj), true).empty())
+                implicit_unwrap(ix->index); // the index of a sequence is a number
             // HOT-125: a floating index of a sequence (vector, array, deque) is the cast to an integer.
             if (ix->obj && ix->index && !container_element_type(type_of(*ix->obj), true).empty())
                 narrow_implicit(ix->index, "int64_t");
@@ -4378,6 +4478,8 @@ struct Lowerer
                 amp_expr(e, *u);
                 return;
             }
+            if (!u->postfix && (u->op == "-" || u->op == "+" || u->op == "~"))
+                implicit_unwrap(u->operand);
             if (!u->postfix && u->op != "!" && u->operand
                 && op_on_handle(*u->operand, u->op, 0, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
@@ -4538,6 +4640,11 @@ struct Lowerer
                     if (auto it = cx.path_exprs.find(n->parts[0]); it != cx.path_exprs.end() && !it->second.second.empty())
                         error(b->pos != 0 ? b->pos : n->pos, "the view '" + n->parts[0]
                                 + "' of a named owner cannot take a new value; declare a new view");
+            if (b->lhs && b->rhs && unwrap_operator(b->op))
+            {
+                implicit_unwrap(b->lhs);
+                implicit_unwrap(b->rhs);
+            }
             if (b->op == "=" && b->lhs && b->rhs)
             {
                 if (is_value_ref(*b->lhs))
@@ -5864,7 +5971,7 @@ struct Lowerer
             if (d->init && !d->type.empty())
                 nested_collection(d->init);
             // "var me = this;" holds a handle of the current class.
-            coerce(d->init, d->type.empty() && cx.cls ? cx.cls->name : d->type);
+            coerce(d->init, d->type.empty() && cx.cls ? cx.cls->name : d->type, !d->type.empty());
             // "ref r = w.f" or "ref r = w" of a weak handle: the lock is a temporary.
             if (d->is_ref && d->init)
                 if (const std::string w = weak_root(*d->init); !w.empty())

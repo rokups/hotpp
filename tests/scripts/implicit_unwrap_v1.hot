@@ -1,0 +1,35 @@
+// A test script for the implicit checked unwrap of a value "T?" where a "T" is needed: an
+// initializer, an assignment, an argument, a return, the operands of operators and an index.
+using "Actor.h";
+
+struct Pt {
+    int x = 1;
+}
+
+class Holder : Actor {
+    int? o = null;
+    Pt? p = null;
+    std.vector<int> arr;
+    int n = 0;
+
+    void Take(int a) { n = a; }
+
+    int Get() {
+        return o;
+    }
+
+    void Run() {
+        int v = o;
+        v = o;
+        Take(o);
+        Pt q = p;
+        int sum = o + v * o;
+        int neg = -o;
+        int at = arr[o];
+        n = sum + neg + at + q.x;
+        int d = o ?? 0;
+        bool none = o == null;
+        int? k = o;
+        n = n + d;
+    }
+}
