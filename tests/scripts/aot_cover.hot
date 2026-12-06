@@ -46,7 +46,7 @@ class Hooked {
     public float level = 3.0;
     public int reloads = 0;
 
-    public float convert_level(int old) { return old * 10.0; }
+    public float convert_level(int old) { return old * 10.0f; }
     public void onReload(OldState old) { this.reloads = this.reloads + 1; }
     public ~Hooked() { std.printf("[aot_cover] Hooked level=%.1f reloads=%d\n", this.level, this.reloads); }
 }

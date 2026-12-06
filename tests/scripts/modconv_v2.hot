@@ -13,7 +13,7 @@ float level = 1.0;
 int bonus = doubled + 100;
 
 float convert_level(int old) {
-    return old * 1.5;
+    return old * 1.5f;
 }
 
 class Probe : Actor {
