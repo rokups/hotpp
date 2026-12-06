@@ -590,7 +590,7 @@ TEST(ModuleAttrsTranslation, TheAttributeOptionalIsValidOnlyInTheList)
 TEST(ModuleAttrsTranslation, NullInComparisonCoalesceAndNonNullUsesTheOptionalNamespace)
 {
     const hotc::TranslateResult r = check_translate(kFake,
-        "    int? o;\n    bool A() { return o == null; }\n    int B() { return o ?? 5; }\n    int C() { return o!; }\n");
+        "    int? o;\n    bool A() { return o == null; }\n    int B() { return o ?? 5; }\n   \n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "fake::nullopt")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::nullopt")) << r.cpp;

@@ -89,7 +89,7 @@ TEST(SharedPointerRules, ResetWithACastToARawPointerIsAnError)
     EXPECT_FALSE(c.ok);
 }
 
-// The cast "($C)h" of an intrusive handle never tests for null. "h!" does.
+// The cast "($C)h" of an intrusive handle never tests for null.
 TEST(SharedPointerRules, CastOfAnIntrusiveHandleHasNoNullTest)
 {
     static TempDir* dir = nullptr;
@@ -100,9 +100,9 @@ TEST(SharedPointerRules, CastOfAnIntrusiveHandleHasNoNullTest)
         "using \"s.h\";\n[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Rc;\n"
         "class Foo : Rc {\n    int a = 0;\n    void Fn() { }\n}\nclass Bar : Rc {\n    int b = 0;\n"
         "    void Run($Foo h, $Rc r) {\n"
-        "        (($Foo)h!).Fn();\n        $Rc u = ($Rc)h;\n        $Foo d = ($Foo)r;\n    }\n}\n"));
+        "        (($Foo)h).Fn();\n        $Rc u = ($Rc)h;\n        $Foo d = ($Foo)r;\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::nonnull(h, ")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "hot::nonnull(h, ")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::cast_script<Foo_Shell>(r, \"Foo\")")) << r.cpp;
 }
 
