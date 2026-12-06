@@ -32,7 +32,8 @@ enum class Mode : int32_t {
     static constexpr hot::EnumName names[] = {{static_cast<int64_t>(Mode::Idle), "Idle"}, {static_cast<int64_t>(Mode::Walk), "Walk"}, {0, nullptr}};
     return hot::enum_string(static_cast<int64_t>(v), names, false);
 }
-#line 36 "enum_names_v1.hot.cpp"
+HOT_ENUM_FORMATTER(std, Mode)
+#line 37 "enum_names_v1.hot.cpp"
 
 #line 8 "enum_names_v1.hot"
 enum class Access : int32_t {
@@ -49,7 +50,8 @@ enum class Access : int32_t {
     return hot::enum_string(static_cast<int64_t>(v), names, true);
 }
 HOT_FLAGS_ENUM(Access)
-#line 53 "enum_names_v1.hot.cpp"
+HOT_ENUM_FORMATTER(std, Access)
+#line 55 "enum_names_v1.hot.cpp"
 
 // ---------------------------------------------------------------- class Probe
 // Slot numbers. Native virtuals come first, in the order of hot::PlainObject.
@@ -75,7 +77,7 @@ struct Probe_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 10 "enum_names_v1.hot"
     ~Probe_Shell() override { hot::destroy_state(this); }
-#line 79 "enum_names_v1.hot.cpp"
+#line 81 "enum_names_v1.hot.cpp"
 #line 10 "enum_names_v1.hot"
     explicit Probe_Shell(hot::CloneFrom, const hot::ShellBase* src)
 #line 10 "enum_names_v1.hot"
@@ -84,7 +86,7 @@ struct Probe_Shell final : hot::PlainObject, hot::ShellBase {
         hot::clone_state(this, &Probe_record, src);
 #line 10 "enum_names_v1.hot"
     }
-#line 88 "enum_names_v1.hot.cpp"
+#line 90 "enum_names_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -98,10 +100,10 @@ struct hot_state_Probe {
 
 #line 11 "enum_names_v1.hot"
 static void Probe__init_mode(void*, void* f) { using T = Mode; new (f) T(Mode::Walk); }
-#line 102 "enum_names_v1.hot.cpp"
+#line 104 "enum_names_v1.hot.cpp"
 #line 12 "enum_names_v1.hot"
 static void Probe__init_access(void*, void* f) { using T = Access; new (f) T(Access::Read | Access::Write); }
-#line 105 "enum_names_v1.hot.cpp"
+#line 107 "enum_names_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -151,7 +153,7 @@ HOT_HIDDEN static auto Probe__plan()
     return std::make_pair(Probe__super_args(), std::tuple<>());
 #line 10 "enum_names_v1.hot"
 }
-#line 155 "enum_names_v1.hot.cpp"
+#line 157 "enum_names_v1.hot.cpp"
 using Probe_SuperArgs = decltype(Probe__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -184,7 +186,7 @@ HOT_NODEBUG static hot::ShellBase* Probe__construct(void* mem, const char* key, 
     return nullptr;
 #line 10 "enum_names_v1.hot"
 }
-#line 188 "enum_names_v1.hot.cpp"
+#line 190 "enum_names_v1.hot.cpp"
 
 static const char* const Probe__construct_keys[] = {typeid(Probe_SuperArgs).name(), hot::kCloneKey, nullptr};
 
@@ -202,7 +204,7 @@ HOT_HIDDEN static Probe_Shell* Probe__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "enum_names_v1.hot"
 }
-#line 206 "enum_names_v1.hot.cpp"
+#line 208 "enum_names_v1.hot.cpp"
 #line 10 "enum_names_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Probe_Shell* Probe__new()
 #line 10 "enum_names_v1.hot"
@@ -211,7 +213,7 @@ HOT_HIDDEN static Probe_Shell* Probe__build([[maybe_unused]] bool __note)
     return Probe__build(true);
 #line 10 "enum_names_v1.hot"
 }
-#line 215 "enum_names_v1.hot.cpp"
+#line 217 "enum_names_v1.hot.cpp"
 #line 10 "enum_names_v1.hot"
 template <class __H>
 #line 10 "enum_names_v1.hot"
@@ -228,7 +230,7 @@ template <class __H>
     return __h;
 #line 10 "enum_names_v1.hot"
 }
-#line 232 "enum_names_v1.hot.cpp"
+#line 234 "enum_names_v1.hot.cpp"
 #line 10 "enum_names_v1.hot"
 template <int = 0>
 #line 10 "enum_names_v1.hot"
@@ -243,7 +245,7 @@ template <int = 0>
     return __h;
 #line 10 "enum_names_v1.hot"
 }
-#line 247 "enum_names_v1.hot.cpp"
+#line 249 "enum_names_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -257,7 +259,7 @@ static std::string Probe__Text__thunk(hot::PlainObject* __a)
     return hot::call<std::string(hot::PlainObject*)>(__self, SLOT_Text);
 #line 14 "enum_names_v1.hot"
 }
-#line 261 "enum_names_v1.hot.cpp"
+#line 263 "enum_names_v1.hot.cpp"
 
 static void* Probe___native__thunk(hot::ShellCore* __s)
 {
@@ -297,7 +299,7 @@ HOT_NODEBUG static hot::Instance Probe_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 10 "enum_names_v1.hot"
 }
-#line 301 "enum_names_v1.hot.cpp"
+#line 303 "enum_names_v1.hot.cpp"
 
 #line 10 "enum_names_v1.hot"
 HOT_NODEBUG static hot::Instance Probe__make_0([[maybe_unused]] void** __a)
@@ -307,7 +309,7 @@ HOT_NODEBUG static hot::Instance Probe__make_0([[maybe_unused]] void** __a)
     return Probe_create();
 #line 10 "enum_names_v1.hot"
 }
-#line 311 "enum_names_v1.hot.cpp"
+#line 313 "enum_names_v1.hot.cpp"
 
 static const hot::CtorEntry Probe__constructors[] = {
     {hot::ctor_key<>(), &Probe__make_0, hot::ctor_write_mask<>()},
@@ -322,7 +324,7 @@ static const hot::CtorEntry Probe__constructors[] = {
     return state_of(__self)->Text();
 #line 14 "enum_names_v1.hot"
 }
-#line 326 "enum_names_v1.hot.cpp"
+#line 328 "enum_names_v1.hot.cpp"
 #line 14 "enum_names_v1.hot"
 std::string hot_state_Probe::Text()
 #line 14 "enum_names_v1.hot"
@@ -350,10 +352,10 @@ std::string hot_state_Probe::Text()
 #line 16 "enum_names_v1.hot"
     HOT_TRACE_LINE();
 #line 16 "enum_names_v1.hot"
-    return std::format("{} {:d} {} {} {}", hot_enum_str(mode), static_cast<int32_t>(mode), hot_enum_str(access), hot::has_flag(access, Access::Write), hot_enum_str(mode));
+    return std::format("{} {:d} {} {} {}", mode, mode, access, hot::has_flag(access, Access::Write), hot_enum_str(mode));
 #line 17 "enum_names_v1.hot"
 }
-#line 357 "enum_names_v1.hot.cpp"
+#line 359 "enum_names_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
