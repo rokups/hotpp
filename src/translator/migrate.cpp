@@ -5,6 +5,7 @@
 #include "migrate.h"
 
 #include "parser/expression.h"
+#include "parser/lexy_common.hpp"
 #include "parser/parser.h"
 #include "types.h"
 
@@ -23,8 +24,7 @@ namespace
 // the new name.
 void reserved_identifiers(const MigrateInput& in, MigrateOutput& out)
 {
-    static const std::set<std::string> kReserved{
-        "unsafe", "checked", "readonly", "internal", "sealed", "string", "object", "typeof", "where"};
+    static const std::set<std::string> kReserved(std::begin(parser::kNewReservedWords), std::end(parser::kNewReservedWords));
     for (const ResolvedRef& r : in.refs)
     {
         if (r.kind == RefKind::Class || r.kind == RefKind::Interface || r.kind == RefKind::Enum)
