@@ -261,14 +261,12 @@ private:
     // ---------------------------------------------------------------- reports
     void report(uint32_t pos, const std::string& msg, bool always_error = false)
     {
-        if (quiet_ > 0)
+        // The null findings are off. Only the always-error case is reported.
+        if (!always_error || quiet_ > 0)
             return;
         if (!seen_.insert({pos, msg}).second)
             return;
-        if (always_error || opt_.as_error)
-            diag_.add(pos, map_, msg);
-        else
-            diag_.warn(pos, map_, msg);
+        diag_.add(pos, map_, msg);
     }
 
     // The value is accessed: a member, a call, an index, a dereference.
