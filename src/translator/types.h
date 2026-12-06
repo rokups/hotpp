@@ -46,6 +46,12 @@ struct TypeRule
 // "hot::ScriptError".
 bool is_exception_base(const std::string& name);
 
+// MIGRATION-TEMP: remove after migration (the old exception names are legal for "hotc --migrate")
+inline thread_local bool g_accept_old_exceptions = false;
+// The new name of an old exception name ("NullReference" gives "NullReferenceException"), else
+// nullptr. "hot." and "hot::" in front of the name are ignored.
+const char* new_exception_name(std::string name);
+
 class TypeModel
 {
 public:

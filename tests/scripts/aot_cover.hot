@@ -104,7 +104,7 @@ class Describe {
 }
 
 // Script exception types: a child struct is caught by the parent type.
-struct ProbeError : ScriptError {
+struct ProbeError : Exception {
     int code = 0;
     ProbeError(int c) : base("probe error") { code = c; }
 }

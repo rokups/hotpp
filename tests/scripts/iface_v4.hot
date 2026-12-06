@@ -36,7 +36,7 @@ class Holder : Actor {
         this.r = -5;
         try {
             this.r = this.keep.Get();
-        } catch (hot.ScriptError ex) {
+        } catch (hot.Exception ex) {
             this.threw = 1;
             this.why = ex.what();
         }

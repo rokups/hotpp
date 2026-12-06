@@ -270,6 +270,28 @@ const std::string* simple_name(const Expr& e)
     return &n->parts[0];
 }
 
+// True for the name of an exception type of the runtime, new or old (an old name is an error elsewhere).
+bool is_runtime_exception_name(const std::string& t)
+{
+    static const std::set<std::string> kNew = {"Exception", "NullReferenceException", "InvalidCastException",
+        "KeyNotFoundException", "DivideByZeroException", "TaskCanceledException", "TaskReloadCanceledException",
+        "IndexOutOfRangeException", "InvalidOperationException"};
+    return kNew.count(t) || new_exception_name(t);
+}
+
+bool is_script_error_name(const std::string& t)
+{
+    return t == "Exception" || t == "ScriptError";
+}
+
+// MIGRATION-TEMP: remove after migration (the old exception names)
+// The text of the error for an old exception name, or empty. "name" has no "hot." in front.
+std::string old_exception_error(const std::string& name)
+{
+    const char* now = g_accept_old_exceptions ? nullptr : new_exception_name(name);
+    return now ? "the exception name '" + name + "' is old: write '" + now + "' (run 'hotc --migrate')" : std::string();
+}
+
 // A catch clause for an exception type of the runtime (include/hot/runtime/errors.h): the type
 // text "NullReference", "hot.IndexOutOfRange" or "const hot::ScriptError &" becomes
 // "const hot::X&". Another type text becomes a const reference too, so the handler never slices an
@@ -303,8 +325,7 @@ void normalize_runtime_catch_type(std::string& type)
             break;
         }
     }
-    if (t == "NullReference" || t == "IndexOutOfRange" || t == "ScriptError" || t == "TaskCancelled"
-        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "KeyNotFound" || t == "ContainerChanged")
+    if (is_runtime_exception_name(t))
         type = "const hot::" + t + "&";
     else if (!type.empty() && type.find_first_of("&*") == std::string::npos)
         type = "const " + type + "&";
@@ -4109,6 +4130,12 @@ struct Lowerer
         }
         if (e && group_outside_call(*e, n.pos))
             return;
+        if (n.parts.size() == 1 || (n.parts.size() == 2 && n.parts[0] == "hot"))
+            if (const std::string msg = old_exception_error(n.parts.back()); !msg.empty())
+            {
+                error(n.pos, msg);
+                return;
+            }
         targs(n);
         // A bare member template of the native base ("GetSubsystem<C>()") takes the plain class C,
         // as the form "this.GetSubsystem<C>()" does.
@@ -5937,7 +5964,7 @@ struct Lowerer
                 if (thrown && !thrown->is_value)
                     error(th->pos,
                         "cannot throw the script class '" + thrown->name + "': declare 'struct " + thrown->name
-                            + " : ScriptError' for an exception");
+                            + " : Exception' for an exception");
             }
             expr(th->expr);
         }
@@ -5948,10 +5975,8 @@ struct Lowerer
             std::string taken_by; // the text of the earlier clause that takes the exception, or empty
             const auto is_script_error_subclass = [&](std::string bare)
             {
-                for (const char* b : {"NullReference", "IndexOutOfRange", "KeyNotFound", "InvalidCast", "ArithmeticError",
-                         "ContainerChanged", "TaskCancelled", "TaskReloadCancelled"})
-                    if (bare == b)
-                        return true;
+                if (is_runtime_exception_name(bare) && !is_script_error_name(bare))
+                    return true;
                 int depth = 0; // a cycle of bases ends at the limit
                 for (const ClassDef* cd = class_named(bare); cd && depth < 64; cd = class_named(cd->base), ++depth)
                     if (is_exception_base(cd->base))
@@ -5966,6 +5991,12 @@ struct Lowerer
                 if (!c.is_all)
                 {
                     declare(c.name, std::string());
+                    std::string old_type = c.type;
+                    old_type.erase(std::remove_if(old_type.begin(), old_type.end(), [](unsigned char ch) { return ch <= ' ' || ch == '&'; }), old_type.end());
+                    if (old_type.compare(0, 5, "const") == 0)
+                        old_type.erase(0, 5);
+                    if (const std::string msg = old_exception_error(old_type.compare(0, 4, "hot.") == 0 ? old_type.substr(4) : old_type); !msg.empty())
+                        error(c.pos, msg);
                     normalize_runtime_catch_type(c.type);
                     bare = c.type;
                     if (bare.compare(0, 6, "const ") == 0)
@@ -5979,12 +6010,12 @@ struct Lowerer
                 if (!taken_by.empty())
                     error(c.pos, "this catch clause cannot run: the clause for " + taken_by + " before it takes each exception");
                 else if (seen_script_error && is_script_error_subclass(bare))
-                    error(c.pos, "this catch clause cannot run: the clause for ScriptError before it takes '" + bare + "'");
+                    error(c.pos, "this catch clause cannot run: the clause for Exception before it takes '" + bare + "'");
                 if (c.is_all)
                     taken_by = "'...'";
                 else if (bare == "std.exception" || bare == "std::exception")
                     taken_by = "'std.exception'";
-                else if (bare == "ScriptError")
+                else if (is_script_error_name(bare))
                     seen_script_error = true;
                 ++catch_depth;
                 block(c.block);

@@ -22,12 +22,12 @@ class LibUser : Actor {
         }
         try {
             sum = sum + b[5];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             sum = sum + 100;
         }
         try {
             sum = sum + c[2];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             sum = sum + 1000;
         }
         sum = sum + a[0];

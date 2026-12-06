@@ -1,9 +1,9 @@
 // Generation 1 of the Thrower class: the script exception types.
-// A struct with the base ScriptError is an exception type. NetError derives from AppError.
+// A struct with the base Exception is an exception type. NetError derives from AppError.
 // AppError() without base(...) uses the name of the type as the message.
 using "Actor.h";
 
-struct AppError : ScriptError {
+struct AppError : Exception {
     int code = 0;
 
     AppError(std.string message) : base(message) {

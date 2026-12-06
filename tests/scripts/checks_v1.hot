@@ -15,7 +15,7 @@ class Checks : Actor {
     int safe_at(int i) {
         try {
             return this.vals[i];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             return -1;
         }
     }
@@ -23,9 +23,9 @@ class Checks : Actor {
     int safe_load(int* p) {
         try {
             return *(int*)p!;
-        } catch (hot.NullReference e) {
+        } catch (hot.NullReferenceException e) {
             return -1;
-        } catch (hot.ScriptError e) {
+        } catch (hot.Exception e) {
             return -2;
         } catch (...) {
             return -3;

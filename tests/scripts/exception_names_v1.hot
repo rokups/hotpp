@@ -1,0 +1,39 @@
+// Generation 1 of the Names class: each exception name, and the Message of an exception.
+using "Actor.h";
+
+struct AppError : Exception {
+}
+
+class Names : Actor {
+    int[4] vals;
+    std.string why;
+
+    int run(int i, int zero) {
+        try {
+            return this.vals[i] / zero;
+        } catch (IndexOutOfRangeException e) {
+            return -1;
+        } catch (DivideByZeroException e) {
+            return -2;
+        } catch (NullReferenceException e) {
+            return -3;
+        } catch (InvalidCastException e) {
+            return -4;
+        } catch (KeyNotFoundException e) {
+            return -5;
+        } catch (InvalidOperationException e) {
+            return -6;
+        } catch (TaskCanceledException e) {
+            return -7;
+        } catch (hot.TaskReloadCanceledException e) {
+            return -8;
+        } catch (Exception e) {
+            this.why = e.Message;
+            return -9;
+        }
+    }
+
+    void fail() {
+        throw hot.Exception("failed");
+    }
+}

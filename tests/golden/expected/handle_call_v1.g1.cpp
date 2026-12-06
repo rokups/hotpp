@@ -645,7 +645,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 29 "handle_call_v1.hot"
             return Shine(hot::star(hot::nonnull(local, "handle_call_v1.hot:29: 'local' is null")));
 #line 30 "handle_call_v1.hot"
-        } catch (const hot::NullReference& e) {
+        } catch (const hot::NullReferenceException& e) {
 #line 31 "handle_call_v1.hot"
             HOT_TRACE_LINE();
 #line 31 "handle_call_v1.hot"

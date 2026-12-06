@@ -132,7 +132,7 @@ std::string clone_script()
          "    void runPlain(ref std.function<int(int)> dst) { src2 = new Plain(); src2.x = 1; kept2 = src2.Clone(); kept2.x = 7; dst = kept2.cb; }\n}\n";
     s += "class Base {\n    int x = 0;\n    Base Clone() { Base p = new Base(); p.x = x + 100; return p; }\n}\n";
     s += "class Sub : Base {\n    Sub Clone() { Sub p = new Sub(); p.x = x + 200; return p; }\n}\n";
-    s += "struct CloneFail : ScriptError {\n    CloneFail(std.string m) : base(m) { }\n}\n";
+    s += "struct CloneFail : Exception {\n    CloneFail(std.string m) : base(m) { }\n}\n";
     s += "class Thrw {\n    int x = 0;\n    Thrw Clone() { throw CloneFail(\"no copy\"); }\n}\n";
     s += "class Nest {\n    Pt inner;\n}\n";
     s += "class Bag {\n    std.vector<Pt> items;\n}\n";

@@ -35,6 +35,9 @@ public:
     // It is empty when the traceback is off.
     const std::string& traceback() const noexcept { return traceback_; }
 
+    // The text of what(). A script reads it as "e.Message".
+    std::string Message;
+
 private:
     std::string traceback_;
 };
@@ -114,6 +117,17 @@ public:
     ContainerChanged();
     ~ContainerChanged() override;
 };
+
+// The names of the exceptions in a script. They are the same types as the names above.
+using Exception = ScriptError;
+using NullReferenceException = NullReference;
+using InvalidCastException = InvalidCast;
+using KeyNotFoundException = KeyNotFound;
+using DivideByZeroException = ArithmeticError;
+using TaskCanceledException = TaskCancelled;
+using TaskReloadCanceledException = TaskReloadCancelled;
+using IndexOutOfRangeException = IndexOutOfRange;
+using InvalidOperationException = ContainerChanged;
 
 // The data of an unhandled exception. The pointers are valid only during the handler call.
 struct ScriptErrorReport

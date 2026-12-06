@@ -44,7 +44,7 @@ TEST(ContainerOpsLowering, OtherCallsStayPlain)
 // HOT-132: no conversion at a try. The clauses apply in source order, as in C++.
 TEST(ContainerOpsLowering, TryHasNoNativeConversion)
 {
-    for (const char* clause : {"catch (ScriptError e)", "catch (IndexOutOfRange e)", "catch (...)", "catch (std.exception e)"})
+    for (const char* clause : {"catch (Exception e)", "catch (IndexOutOfRangeException e)", "catch (...)", "catch (std.exception e)"})
     {
         Fixture f;
         const std::string out = f.body(std::string("try { this.n = 1; } ") + clause + " { this.n = 2; }");
@@ -56,11 +56,11 @@ TEST(ContainerOpsLowering, TryHasNoNativeConversion)
 
 TEST(ContainerOpsLowering, ValidClauseOrdersHaveNoError)
 {
-    for (const char* clauses : {"catch (IndexOutOfRange e) { this.n = 2; } catch (ScriptError e) { this.n = 3; }",
-             "catch (ScriptError e) { this.n = 2; } catch (std.out_of_range e) { this.n = 3; }",
-             "catch (ScriptError e) { this.n = 2; } catch (std.exception e) { this.n = 3; }",
+    for (const char* clauses : {"catch (IndexOutOfRangeException e) { this.n = 2; } catch (Exception e) { this.n = 3; }",
+             "catch (Exception e) { this.n = 2; } catch (std.out_of_range e) { this.n = 3; }",
+             "catch (Exception e) { this.n = 2; } catch (std.exception e) { this.n = 3; }",
              "catch (std.out_of_range e) { this.n = 2; } catch (std.exception e) { this.n = 3; } ",
-             "catch (ScriptError e) { this.n = 2; } catch (...) { this.n = 3; }"})
+             "catch (Exception e) { this.n = 2; } catch (...) { this.n = 3; }"})
     {
         Fixture f;
         f.body(std::string("try { this.n = 1; } ") + clauses);
@@ -70,12 +70,12 @@ TEST(ContainerOpsLowering, ValidClauseOrdersHaveNoError)
 
 TEST(ContainerOpsLowering, UnreachableCatchClauseIsAnError)
 {
-    for (const char* clauses : {"catch (std.exception e) { this.n = 2; } catch (ScriptError e) { this.n = 3; }",
+    for (const char* clauses : {"catch (std.exception e) { this.n = 2; } catch (Exception e) { this.n = 3; }",
              "catch (std.exception e) { this.n = 2; } catch (std.out_of_range e) { this.n = 3; }",
-             "catch (...) { this.n = 2; } catch (IndexOutOfRange e) { this.n = 3; }",
+             "catch (...) { this.n = 2; } catch (IndexOutOfRangeException e) { this.n = 3; }",
              "catch (...) { this.n = 2; } catch (std.exception e) { this.n = 3; }",
-             "catch (ScriptError e) { this.n = 2; } catch (IndexOutOfRange e) { this.n = 3; }",
-             "catch (ScriptError e) { this.n = 2; } catch (KeyNotFound e) { this.n = 3; }"})
+             "catch (Exception e) { this.n = 2; } catch (IndexOutOfRangeException e) { this.n = 3; }",
+             "catch (Exception e) { this.n = 2; } catch (KeyNotFoundException e) { this.n = 3; }"})
     {
         Fixture f;
         f.body(std::string("try { this.n = 1; } ") + clauses);

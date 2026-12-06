@@ -163,6 +163,18 @@ TEST(GoldenTranslation, Exceptions)
     golden_one("exceptions_v1");
 }
 
+// Each exception name and the Message of an exception.
+TEST(GoldenTranslation, ExceptionNames)
+{
+    golden_one("exception_names_v1");
+}
+
+// The built-in names of the C++ types that have no fixed-width name.
+TEST(GoldenTranslation, BuiltinAliases)
+{
+    golden_one("builtin_aliases_v1");
+}
+
 // The scoped stub rules and cpp_prelude: "self", "class : Base" and the text in the shell.
 TEST(GoldenTranslation, Prelude)
 {

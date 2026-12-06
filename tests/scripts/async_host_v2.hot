@@ -28,18 +28,18 @@ class AsyncRunner : Actor {
     async int FailAfterGate() {
         await asynctest.wait_gate();
         this.steps = this.steps + 10;
-        throw hot.ScriptError("boom after resume");
+        throw hot.Exception("boom after resume");
     }
 
     async int Cancel() {
-        throw hot.TaskCancelled("cancelled by script");
+        throw hot.TaskCanceledException("cancelled by script");
     }
 
     async int CatchCancel() {
         try {
             var v = await Cancel();
             return v;
-        } catch (hot.TaskCancelled e) {
+        } catch (hot.TaskCanceledException e) {
             return -7;
         }
     }

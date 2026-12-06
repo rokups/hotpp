@@ -537,7 +537,7 @@ int32_t hot_state_Checks::safe_at(int32_t const i)
 #line 17 "checks_v1.hot"
         return hot::index(__st->vals, i);
 #line 18 "checks_v1.hot"
-    } catch (const hot::IndexOutOfRange& e) {
+    } catch (const hot::IndexOutOfRangeException& e) {
 #line 19 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 19 "checks_v1.hot"
@@ -586,13 +586,13 @@ int32_t hot_state_Checks::safe_load(int32_t* const p)
 #line 25 "checks_v1.hot"
         return hot::star(hot::cast_ptr<int32_t*>(hot::nonnull(p, "checks_v1.hot:25: 'p' is null")));
 #line 26 "checks_v1.hot"
-    } catch (const hot::NullReference& e) {
+    } catch (const hot::NullReferenceException& e) {
 #line 27 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 27 "checks_v1.hot"
         return -1;
 #line 28 "checks_v1.hot"
-    } catch (const hot::ScriptError& e) {
+    } catch (const hot::Exception& e) {
 #line 29 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 29 "checks_v1.hot"

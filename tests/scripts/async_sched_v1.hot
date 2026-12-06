@@ -30,7 +30,7 @@ class SchedRunner : Actor {
 
     async void Boom() {
         await hot.yield();
-        throw hot.ScriptError("spawned boom");
+        throw hot.Exception("spawned boom");
     }
 
     hot.TaskHandle Start() {

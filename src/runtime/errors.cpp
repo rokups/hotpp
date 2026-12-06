@@ -29,11 +29,11 @@ void abstract_called(const char* cls, const char* fn)
 }
 
 #if HOT_TRACEBACK
-ScriptError::ScriptError(const std::string& what) : std::runtime_error(what), traceback_(detail::trace_capture()) {}
-ScriptError::ScriptError(const char* what) : std::runtime_error(what), traceback_(detail::trace_capture()) {}
+ScriptError::ScriptError(const std::string& what) : std::runtime_error(what), Message(what), traceback_(detail::trace_capture()) {}
+ScriptError::ScriptError(const char* what) : std::runtime_error(what), Message(what), traceback_(detail::trace_capture()) {}
 #else
-ScriptError::ScriptError(const std::string& what) : std::runtime_error(what) {}
-ScriptError::ScriptError(const char* what) : std::runtime_error(what) {}
+ScriptError::ScriptError(const std::string& what) : std::runtime_error(what), Message(what) {}
+ScriptError::ScriptError(const char* what) : std::runtime_error(what), Message(what) {}
 #endif
 ScriptError::~ScriptError() = default;
 NullReference::~NullReference() = default;

@@ -37,7 +37,7 @@ class Nest : Thing {
 
 class NestBoom : Thing {
     NestBoom() : base(new $Spy().ok) {
-        throw hot.ScriptError("boom after base");
+        throw hot.Exception("boom after base");
     }
 }
 
@@ -58,7 +58,7 @@ class Quiet : Actor {
 // The body throws. The handle owns the object, so it destroys the object one time.
 class Boom : Thing {
     Boom() : base(2) {
-        throw hot.ScriptError("boom in constructor");
+        throw hot.Exception("boom in constructor");
     }
 }
 
@@ -87,7 +87,7 @@ class Keeper : Actor {
             Watch(pet);
             try {
                 $Boom b = new $Boom();
-            } catch (hot.ScriptError e) {
+            } catch (hot.Exception e) {
                 boomCaught = 1;
             }
             $Spy made = new $Spy();

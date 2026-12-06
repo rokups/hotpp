@@ -6,6 +6,7 @@
 
 #include "parser/expression.h"
 #include "parser/parser.h"
+#include "types.h"
 
 #include <algorithm>
 #include <cctype>
@@ -92,11 +93,54 @@ void interpolation(const MigrateInput& in, MigrateOutput& out)
     }
 }
 
+// MIGRATION-TEMP: remove after migration (the old exception names)
+// Rule 3: an old exception name becomes the new name. The rule reads the identifiers of the text and
+// skips comments and strings. A name after "." is a member, except the "hot" qualifier.
+// shortcut: a script name that equals an old name, for example a local "KeyNotFound", changes too.
+// The script is valid then, so a person fixes the rare case.
+void exception_names(const MigrateInput& in, MigrateOutput& out)
+{
+    const std::string& t = in.text;
+    const size_t n = t.size();
+    for (size_t i = 0; i < n;)
+    {
+        const char c = t[i];
+        if (c == '/' && i + 1 < n && (t[i + 1] == '/' || t[i + 1] == '*'))
+        {
+            const size_t e = t[i + 1] == '/' ? t.find('\n', i) : t.find("*/", i + 2);
+            i = e == std::string::npos ? n : e + (t[i + 1] == '/' ? 0 : 2);
+        }
+        else if (c == '"' || c == '\'')
+        {
+            for (++i; i < n && t[i] != c; ++i)
+                if (t[i] == '\\')
+                    ++i;
+            ++i;
+        }
+        else if (std::isalpha(static_cast<unsigned char>(c)) || c == '_')
+        {
+            const size_t b = i;
+            while (i < n && (std::isalnum(static_cast<unsigned char>(t[i])) || t[i] == '_'))
+                ++i;
+            size_t p = b;
+            while (p > 0 && std::isspace(static_cast<unsigned char>(t[p - 1])))
+                --p;
+            const bool hot_dot = p >= 4 && t.compare(p - 4, 4, "hot.") == 0
+                && (p == 4 || !(std::isalnum(static_cast<unsigned char>(t[p - 5])) || t[p - 5] == '_'));
+            const bool member = p > 0 && ((t[p - 1] == '.' && !hot_dot) || (t[p - 1] == ':' && p >= 2 && t[p - 2] == ':'));
+            if (const char* now = member ? nullptr : new_exception_name(t.substr(b, i - b)))
+                out.edits.push_back({static_cast<uint32_t>(b), static_cast<uint32_t>(i - b), now});
+        }
+        else
+            ++i;
+    }
+}
+
 } // namespace
 
 const std::vector<MigrateRule>& migrate_rules()
 {
-    static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation};
+    static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation, exception_names};
     return rules;
 }
 
@@ -119,7 +163,8 @@ MigrateResult migrate(hotc::TranslateOptions options)
     options.resolve_refs = true;
     // MIGRATION-TEMP: remove after migration (the new reserved words)
     g_accept_new_reserved = true;
-    const struct Reset { ~Reset() { g_accept_new_reserved = false; } } reset;
+    g_accept_old_exceptions = true;
+    const struct Reset { ~Reset() { g_accept_new_reserved = false; g_accept_old_exceptions = false; } } reset;
     const AnalyzeResult a = analyze(options.script_text, options);
     MigrateResult r;
     r.text = options.script_text;

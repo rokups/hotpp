@@ -81,3 +81,26 @@ TEST(Migrate, ScriptWithAnErrorIsNotOk)
 {
     EXPECT_FALSE(run("class {").ok);
 }
+
+// MIGRATION-TEMP: remove after migration (the old exception names)
+TEST(Migrate, ExceptionNamesAreRenamed)
+{
+    const char* const old_text = "struct E : ScriptError {}\n"
+                                 "class C {\n"
+                                 "    int F() {\n"
+                                 "        // a ScriptError in a comment\n"
+                                 "        try { throw hot.TaskCancelled(\"ScriptError\"); }\n"
+                                 "        catch (IndexOutOfRange e) { return 1; }\n"
+                                 "        catch (hot.ScriptError e) { return 2; }\n"
+                                 "        return 0;\n"
+                                 "    }\n"
+                                 "}\n";
+    const hotc::MigrateResult first = run(old_text);
+    ASSERT_TRUE(first.ok) << first.diagnostics;
+    EXPECT_NE(first.text.find("struct E : Exception {}"), std::string::npos);
+    EXPECT_NE(first.text.find("hot.TaskCanceledException(\"ScriptError\")"), std::string::npos);
+    EXPECT_NE(first.text.find("catch (IndexOutOfRangeException e)"), std::string::npos);
+    EXPECT_NE(first.text.find("catch (hot.Exception e)"), std::string::npos);
+    EXPECT_NE(first.text.find("// a ScriptError in a comment"), std::string::npos);
+    EXPECT_EQ(run(first.text).text, first.text);
+}

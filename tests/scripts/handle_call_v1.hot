@@ -27,7 +27,7 @@ class Caller : Actor, Wearer {
         if (b.power == 2) {
             try {
                 return Shine(*local!);
-            } catch (NullReference e) {
+            } catch (NullReferenceException e) {
                 return -99;
             }
         }
