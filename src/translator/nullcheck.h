@@ -36,9 +36,6 @@ namespace hotc
 
 struct NullOptions
 {
-    // MIGRATION-TEMP: remove after migration (option kept for old build files)
-    // No effect: the null findings are off. The error of a "ref" to a nullable field is always an error.
-    bool as_error = true;
     // The script class with a name. Null: not known.
     std::function<const ast::ClassDef*(const std::string&)> find_class;
     // The module variable with a name. Null: not known.

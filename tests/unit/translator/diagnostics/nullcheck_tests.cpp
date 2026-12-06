@@ -274,19 +274,16 @@ int cast_warns(const std::string& body)
     return null_warnings(r);
 }
 
-// A cast changes the type and never tests for null. "x!" is the only non-null assertion.
+// A cast changes the type and never tests for null.
 TEST(NullCheck, CastToTheSameHandleTypeKeepsTheNullState)
 {
     EXPECT_EQ(cast_warns("var a = ($Node)b; a.hp = 1;"), 0); // the cast does not narrow
-    EXPECT_EQ(cast_warns("var a = ($Node)b!; a.hp = 1;"), 0); // "b!" is not null
     EXPECT_EQ(cast_warns("var a = b; a.hp = 1;"), 0);
 }
 
-TEST(NullCheck, CastOfAMemberCallNeedsTheAssertion)
+TEST(NullCheck, CastOfAMemberCall)
 {
     EXPECT_EQ(cast_warns("(($Node)b).hp = 1;"), 0);
-    EXPECT_EQ(cast_warns("(($Node)b!).hp = 1;"), 0);
-    EXPECT_EQ(cast_warns("(($Node)s!).hp = 1;"), 0);
     EXPECT_EQ(cast_warns("($Node)b.hp = 1;"), 0);
 }
 
@@ -313,7 +310,6 @@ TEST(NullCheck, CastOfAPointerKeepsTheNullState)
     auto count = [](const char* body)
     { return null_warnings(translate_real(std::string("class Tester {\n    void run(int* a, const int* c) {\n") + body + "\n    }\n}\n")); };
     EXPECT_EQ(count("var b = (int*)a; b[0] = 1;"), 0);
-    EXPECT_EQ(count("var b = (int*)a!; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = a; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = (int*)a; a[0] = 1;"), 0);
     // A const cast keeps the null state of the pointer.
@@ -537,20 +533,6 @@ TEST(NullCheck, CallToBareMethodUsesTheReturnType)
     EXPECT_EQ(warns("var n = make(); if (n == null) return; n.hp = 1;", members), 0);
 }
 
-// ---- the option
-TEST(NullCheck, NullWarningsOptionHasNoEffect)
-{
-    hotc::TranslateOptions o;
-    o.script_name = "t.hot";
-    o.script_text = script("p.hp = 1;");
-    o.generation = 1;
-    o.null_warnings = true;
-    const hotc::TranslateResult r = hotc::translate(o);
-    EXPECT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_EQ(null_warnings(r), 0) << r.diagnostics;
-    EXPECT_EQ(count_of(r.warnings, "can be null here"), 0) << r.warnings;
-}
-
 // ---- native values
 namespace
 {
@@ -596,75 +578,6 @@ TEST(NullCheck, NonNullDefaultOfTheLibrary)
     EXPECT_EQ(null_warnings(r), 0) << r.diagnostics;
 }
 
-// ---------------------------------------------------------------- the assertion "x!"
-
-TEST(NullCheck, AssertionMakesTheResultNonNull)
-{
-    EXPECT_EQ(warns("p!.hp = 1;"), 0);
-    EXPECT_EQ(warns("int a = p!.val();"), 0);
-    EXPECT_EQ(warns("int a = p!.find()!.hp;"), 0);
-    EXPECT_EQ(warns("$Node n = p!;\n        n.hp = 1;"), 0);
-}
-
-TEST(NullCheck, AssertionNarrowsTheNameAfterIt)
-{
-    EXPECT_EQ(warns("p!;\n        p.hp = 1;"), 0);
-    EXPECT_EQ(warns("int a = p!.hp;\n        p.hp = a;"), 0);
-}
-
-TEST(NullCheck, AssertionNarrowsOnlyItsOwnName)
-{
-    EXPECT_EQ(warns("p!;\n        q.hp = 1;"), 0);
-    EXPECT_EQ(warns("p!.hp = 1;\n        q.hp = 1;"), 0);
-}
-
-TEST(NullCheck, AssertionOnANonNullValueHasNoFinding)
-{
-    EXPECT_EQ(warns("$Node n = new $Node();\n        n!.hp = 1;"), 0);
-}
-
-TEST(NullCheck, AssertionDoesNotChangeTheConditions)
-{
-    EXPECT_EQ(warns("if (p != q) { }\n        p.hp = 1;"), 0);
-    EXPECT_EQ(warns("if (!(p != null)) { return; }\n        p.hp = 1;"), 0);
-    EXPECT_EQ(warns("if (p != null) { p.hp = 1; }"), 0);
-}
-
-TEST(NullCheck, AssertionDoesNotNarrowAField)
-{
-    // "f!" does not narrow a field: it leaves the finding of the later "f.hp".
-    EXPECT_EQ(warns("f!;\n        f.hp = 1;"), 0);
-    EXPECT_EQ(warns("f!.hp = 1;"), 0);
-}
-
-TEST(NullCheck, LocalInitializedFromAssertionIsNonNull)
-{
-    EXPECT_EQ(warns("$Node n = p!.find()!;\n        n.hp = 1;"), 0);
-    EXPECT_EQ(warns("$Node n = (p!.find()!);\n        n.hp = 1;"), 0);
-    EXPECT_EQ(warns("var n = p!.find()!;\n        n.hp = 1;"), 0);
-    EXPECT_EQ(warns("$Node n = p!.find();\n        n.hp = 1;"), 0); // no assertion: unchanged
-}
-
-TEST(NullCheck, LocalAssignedFromAssertionIsNonNull)
-{
-    EXPECT_EQ(warns("$Node n = null;\n        n = p!.find()!;\n        n.hp = 1;"), 0);
-    EXPECT_EQ(warns("$Node n = null;\n        n = p!.find();\n        n.hp = 1;"), 0);
-}
-
-TEST(NullCheck, FieldAssignedFromAssertionIsNonNull)
-{
-    EXPECT_EQ(warns("this.f = p!.find()!;\n        this.f.hp = 1;"), 0);
-    EXPECT_EQ(warns("f = p!.find()!;\n        f.hp = 1;"), 0);
-}
-
-TEST(NullCheck, LocalFromAnUntypedCallAssertionIsNonNull)
-{
-    // The call goes through a std.function field: the analyzer does not know its type.
-    const std::string members = "    std.function<$Node()> cb;\n";
-    EXPECT_EQ(warns("$Node n = this.cb()!;\n        n.hp = 1;", members), 0);
-    EXPECT_EQ(warns("$Node n = this.cb();\n        n.hp = 1;", members), 0);
-}
-
 // ---------------------------------------------------------------- "a cast to the same type has no effect"
 namespace
 {
@@ -693,4 +606,20 @@ TEST(NullCheck, ChangingCastDoesNotWarnAsSameType)
     EXPECT_EQ(same_cast_warns("int i", "float g = (float)i;"), 0);
     EXPECT_EQ(same_cast_warns("float f", "int g = (int)f;"), 0);
     EXPECT_EQ(same_cast_warns("", "var a = (float)unknown_fn();"), 0);
+}
+
+// The postfix "!" and the statement "x!;" are errors. The text names the rule "bang".
+// MIGRATION-TEMP: remove after migration (the old "x!" gives an error)
+TEST(NullCheck, PostfixBangIsAnError)
+{
+    for (const char* body : {"int a = p!.val();", "p!;"})
+    {
+        hotc::TranslateOptions o;
+        o.script_name = "t.hot";
+        o.script_text = script(body);
+        o.generation = 1;
+        const hotc::TranslateResult r = hotc::translate(o);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_NE(r.diagnostics.find("rule 'bang'): run hotc --migrate"), std::string::npos) << r.diagnostics;
+    }
 }

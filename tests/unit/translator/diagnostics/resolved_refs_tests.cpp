@@ -26,7 +26,6 @@ hotc::AnalyzeResult analyze_refs(const std::string& text, const std::vector<std:
     write_file(dir.path() / "w.h", kWidget);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true; // the tests are about names, not about null checks
     o.modules = modules;
     return hotc::analyze(text, o);
 }
@@ -337,7 +336,6 @@ TEST(ResolvedRefs, IdsAreEqualOverTwoUnits)
     write_file(dir.path() / "b.hot", b);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "a.hot").string();
     const hotc::AnalyzeResult ra = hotc::analyze(a, o);
     o.script_name = (dir.path() / "b.hot").string();
@@ -430,7 +428,6 @@ TEST(ResolvedRefs, RootIdsAreEqualOverTwoUnits)
     write_file(dir.path() / "b.hot", b);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "a.hot").string();
     const hotc::AnalyzeResult ra = hotc::analyze(a, o);
     o.script_name = (dir.path() / "b.hot").string();
@@ -461,7 +458,6 @@ TEST(ResolvedRefs, MemberOfANativeValueIsUnresolved)
                              "}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     const hotc::AnalyzeResult r = hotc::analyze(text, o);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The bare call of the native function "Native" and the member "hp".
@@ -544,7 +540,6 @@ TEST(ResolvedRefs, SameClassNameInTwoImports)
                           "class User : Widget {\n    int Run($Gun g) { return g.ammo; }\n}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "b.hot").string();
     const hotc::AnalyzeResult r = hotc::analyze(b, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -584,7 +579,6 @@ TEST(ResolvedRefs, TransitiveImportGivesTheIdOfTheDeclaringUnit)
     write_file(dir.path() / "b.hot", b);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "c.hot").string();
     const hotc::AnalyzeResult r = hotc::analyze(c, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -642,7 +636,6 @@ TEST(ResolvedRefs, BareNativeNameIsUnresolved)
                              "}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     const hotc::AnalyzeResult r = hotc::analyze(text, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     std::set<uint32_t> got;
@@ -727,7 +720,6 @@ TEST(ResolvedRefs, NearDeclOverTwoUnits)
                           "}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "c.hot").string();
     const hotc::AnalyzeResult r = hotc::analyze(c, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -838,24 +830,4 @@ TEST(ResolvedRefs, NoClassRefInComparisonStringOrComment)
             const std::string line = text.substr(line_begin, text.find('\n', x.offset) - line_begin);
             EXPECT_TRUE(line.find("class ") == 0 || line.find("n < Max && Gun") != std::string::npos) << line;
         }
-}
-
-// A use of "n" in "n!" and in "n!.v" is a use of "n": the references find it.
-TEST(ResolvedRefs, NonNullAssertionIsAUseOfTheName)
-{
-    const std::string text = "using \"w.h\";\n"
-                             "class Box { int v = 1; }\n"
-                             "class Foo : Widget {\n"
-                             "    int Calc($Box n) {\n"
-                             "        $Box m = n!;\n"
-                             "        return n!.v + m!.v;\n"
-                             "    }\n"
-                             "}\n";
-    const hotc::AnalyzeResult r = analyze_refs(text);
-    EXPECT_TRUE(r.ok) << r.diagnostics;
-    const std::string n = decl_of(r, text, "n", 0);
-    EXPECT_EQ(uses_of(r, n), all_of(text, "n"));
-    // The member "v" after "n!." resolves to the field of "Box".
-    EXPECT_EQ(decl_of(r, text, "v", 1), "Box.v");
-    EXPECT_EQ(decl_of(r, text, "v", 2), "Box.v");
 }

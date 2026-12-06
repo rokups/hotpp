@@ -596,7 +596,6 @@ public:
             if (f.rfind("-D", 0) == 0 || f.rfind("-U", 0) == 0)
                 to_.defines.push_back(f);
         to_.strict_borrowed = opt.strict_borrowed;
-        to_.null_warnings = opt.null_warnings;
         to_.format_lib = format_lib_name();
         to_.view_type = view_type_name();
         to_.fs = opt.fs;

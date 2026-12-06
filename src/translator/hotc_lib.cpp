@@ -6924,7 +6924,6 @@ void translate_impl(
         if (sc.is_cpp)
             return;
         hotc::NullOptions no;
-        no.as_error = !in.null_warnings; // MIGRATION-TEMP: remove after migration (option kept for old build files)
         no.find_class = [&](const std::string& n) -> const ClassDef*
         {
             auto it = class_by_name.find(n);

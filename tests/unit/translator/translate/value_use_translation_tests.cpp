@@ -203,8 +203,8 @@ TEST(ValueUseLowering, NewGoesIntoTheBoxAndAHandleIsCopied)
         "class H {\n"
         "    Pt a;\n"
         "    $Pt h = new $Pt();\n"
-        "    Pt Dup() { return h!.Clone(); }\n"
-        "    void F() { a = new $Pt(); a = h!.Clone(); }\n"
+        "    Pt Dup() { return h.Clone(); }\n"
+        "    void F() { a = new $Pt(); a = h.Clone(); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The default of a field runs "new Pt()", and "new" is not copied.
@@ -225,7 +225,7 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
         "        Pt l = new $Pt();\n"
         "        var m = a.Clone();\n"
         "        $Pt hl = new $Pt();\n"
-        "        var f = () => hl!.x;\n"
+        "        var f = () => hl.x;\n"
         "        return z.x + f();\n"
         "    }\n"
         "}\n");
@@ -395,7 +395,7 @@ TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
     const hotc::TranslateResult r = translate_value(
         "class H {\n    Pt a;\n    $Pt h = new $Pt();\n    Pt Make() { return new $Pt(); }\n"
         "    void G(Pt p) { }\n    Pt R() { Pt t = new $Pt(); return t; }\n"
-        "    int F() {\n        Pt b = a.Clone();\n        Pt c = h!.Clone();\n        Pt d = Make();\n"
+        "    int F() {\n        Pt b = a.Clone();\n        Pt c = h.Clone();\n        Pt d = Make();\n"
         "        Pt e = new Pt();\n        var f = a.Clone();\n        $Pt s = h;\n        G(a.Clone());\n"
         "        foreach (ref p in new std.vector<Pt>()) { }\n"
         "        std.vector<Pt> v;\n        v.push_back(a.Clone());\n"
@@ -411,7 +411,7 @@ TEST(ValueUseTranslation, MoreImplicitCopySitesAreErrors)
     expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.emplace_back(a); }\n}\n", msg);
     expect_error("class H {\n    Pt a;\n    void F(std.vector<Pt> v) { v.insert(v.begin(), a); }\n}\n", msg);
     expect_error("class H {\n    Pt a;\n    void F(bool c) { Pt b = c ? a : a; }\n}\n", msg);
-    expect_error("class H {\n    Pt a;\n    void F($H o) { o!.a = a; }\n}\n", msg);
+    expect_error("class H {\n    Pt a;\n    void F($H o) { o.a = a; }\n}\n", msg);
     expect_error("class H {\n    Pt F(Pt p) { ref r = p; return r; }\n}\n", msg); // a ref local is a copy
 }
 
@@ -433,7 +433,7 @@ TEST(ValueUseTranslation, CloneForms)
     // The null findings are off: a nullable handle gives no finding.
     EXPECT_TRUE(translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h.Clone(); }\n}\n").ok);
     const hotc::TranslateResult nn =
-        translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h!.Clone(); }\n}\n");
+        translate_value("class H {\n    $Pt h = new $Pt();\n    void F() { Pt b = h.Clone(); }\n}\n");
     EXPECT_TRUE(nn.ok) << nn.diagnostics;
 }
 
