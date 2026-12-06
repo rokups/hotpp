@@ -25,8 +25,8 @@ hotc::MigrateResult run(const std::string& text)
 }
 
 const char* kCollisions = "class Counter {\n"
-                          "    int where;\n"
-                          "    void Set(int unsafe) {\n"
+                          "    public int where;\n"
+                          "    public void Set(int unsafe) {\n"
                           "        int object = unsafe;\n"
                           "        this.where = object;\n"
                           "    }\n"
@@ -108,7 +108,7 @@ TEST(Migrate, ExceptionNamesAreRenamed)
 
 TEST(Migrate, EmptyRulesChangeNothing)
 {
-    const char* const text = "class C {\n    int F() { return 1; }\n}\n";
+    const char* const text = "class C {\n    public int F() { return 1; }\n}\n";
     const hotc::MigrateResult r = run(text);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.text, text);
