@@ -1423,7 +1423,7 @@ struct member_p
             | dsl::peek(dsl::lit_c<'('>) >> dsl::error<e_tuple_type>(junk) | dsl::else_ >> dsl::error<e_member>(junk));
     static constexpr auto value = lexy::bind(
         lexy::callback<Member>(
-            [](const ParseState& st, const char*, const char* decl_pos, const auto& ann, const auto& mods, Member&& m)
+            [](const ParseState& st, const char*, const auto& ann, const char* decl_pos, const auto& mods, Member&& m)
     {
         // MIGRATION-TEMP: remove after migration (rule "access_default")
         // The value runs only when the member parsed, so a failed alternative adds no mark.

@@ -50,7 +50,7 @@ TEST(MigrateAccess, InsertsBeforeOtherModifiers)
 
 TEST(MigrateAccess, InsertsAfterAttributes)
 {
-    EXPECT_EQ(migrated("class A {\n    [alias] int x;\n}\n"), "class A {\n    [alias] public int x;\n}\n");
+    EXPECT_EQ(migrated("class A {\n    [alias(\"x\")] int x;\n}\n"), "class A {\n    [alias(\"x\")] public int x;\n}\n");
 }
 
 TEST(MigrateAccess, AccessWordGivesNoEdit)
@@ -74,5 +74,5 @@ TEST(MigrateAccess, NestedAndStructMembers)
 
 TEST(MigrateAccess, PreludeMembersGiveNoEdit)
 {
-    EXPECT_EQ(migrated("class A {\n    int x;\n}\n", "class P {\n    int p;\n}\n"), "class A {\n    public int x;\n}\n");
+    EXPECT_EQ(migrated("class A {\n    int x;\n}\n", "[array(\"my::Fixed<$T, $N>\")];\n"), "class A {\n    public int x;\n}\n");
 }
