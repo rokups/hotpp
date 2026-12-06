@@ -92,6 +92,7 @@
 #include "hot/paths.h"
 #include "hot/runtime/hashing.h"
 #include "hot/runtime/process.h"
+#include "migrate.h"
 
 #include <algorithm>
 #include <atomic>
@@ -126,6 +127,7 @@ namespace
         "            [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
         "            [-D<name>[=value]]... [-U<name>]... [--defines-file file] [--includes-file file]\n"
         "            [--scripts-file file] [--jobs N]\n"
+        "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
         "       hotc --mask-embedded <in.rml> <prefix-file> -o <out.hot> [--tag script] [--handlers <template-file>]\n"
         "  --defines-file <file> (--aot) one define for each line: NAME or NAME=value; -D and -U lines also work\n"
         "  --includes-file <file> (--aot) one include directory for each line, as -I\n"
@@ -157,6 +159,8 @@ struct Args
 {
     bool emit_cpp = false;
     bool aot = false;
+    bool migrate = false; // --migrate
+    bool check = false; // --check: with --migrate, change no file
     bool aot_optimized = false; // --aot-optimized: needs --aot
     bool has_compiler_option = false; // --cxx, --cxxflag, --slots, --gen, -o
     std::vector<std::string> inputs;
@@ -224,6 +228,10 @@ Args parse_args(int argc, char** argv)
         };
         if (a == "--emit-cpp")
             r.emit_cpp = true;
+        else if (a == "--migrate")
+            r.migrate = true;
+        else if (a == "--check")
+            r.check = true;
         else if (a == "--aot")
             r.aot = true;
         else if (a == "--aot-optimized")
@@ -985,6 +993,68 @@ int run_emit(const Args& args)
     return 0;
 }
 
+// Runs the migration rules on each script. Gives 1 when a script has a finding (with --check, also
+// when a rule would change the text), or when a script has an error.
+int run_migrate(const Args& args)
+{
+    if (args.inputs.empty() || args.aot || args.emit_cpp)
+        usage();
+    int status = 0;
+    for (const std::string& input : args.inputs)
+    {
+        hotc::TranslateOptions opt;
+        opt.generation = 1;
+        opt.strict_borrowed = args.strict_borrowed;
+        opt.format_lib = args.format_lib;
+        opt.view_type = args.view_type;
+        opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
+        opt.target = args.target;
+        opt.sysroot = args.sysroot;
+        opt.std_version = args.std_version;
+        opt.defines = args.defines;
+        opt.include_dirs = args.include_dirs;
+        for (const std::string& file : args.preludes)
+        {
+            std::string text;
+            if (!read_file(file, text))
+            {
+                std::fprintf(stderr, "hotc: error: cannot read %s\n", file.c_str());
+                return 1;
+            }
+            opt.preludes.emplace_back(file, std::move(text));
+        }
+        opt.script_name = input;
+        if (!read_file(input, opt.script_text))
+        {
+            std::fprintf(stderr, "hotc: error: cannot read %s\n", input.c_str());
+            return 1;
+        }
+        const std::string before = opt.script_text;
+        const hotc::MigrateResult m = hotc::migrate(std::move(opt));
+        if (!m.ok)
+        {
+            std::fprintf(stderr, "%s: %s\n", input.c_str(), m.diagnostics.c_str());
+            status = 1;
+            continue;
+        }
+        for (const hotc::MigrateFinding& f : m.findings)
+            std::printf("%s:%d:%d: migrate: %s\n", input.c_str(), f.pos.line, f.pos.col, f.message.c_str());
+        if (!m.findings.empty())
+            status = 1;
+        if (m.text != before)
+        {
+            if (args.check)
+            {
+                std::printf("%s: migrate: the script needs edits\n", input.c_str());
+                status = 1;
+            }
+            else if (!write_file(input, m.text))
+                return 1;
+        }
+    }
+    return status;
+}
+
 int run_build(const Args& args)
 {
     const bool single_so = !args.output.empty();
@@ -1233,6 +1303,10 @@ int main(int argc, char** argv)
         if (std::string(argv[i]) == "--mask-embedded")
             return run_mask(argc, argv);
     const Args args = parse_args(argc, argv);
+    if (args.migrate)
+        return run_migrate(args);
+    if (args.check)
+        usage();
     if (args.aot && args.emit_cpp)
         usage();
     if (args.aot_optimized && !args.aot)

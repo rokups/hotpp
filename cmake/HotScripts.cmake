@@ -31,6 +31,8 @@
 # The compiler of the libraries is HOT_SCRIPT_COMPILER (default: CMAKE_CXX_COMPILER). A
 # non-empty HOT_HOTC_TARGET or HOT_SCRIPT_SYSROOT gives hotc --target or --sysroot, in both modes.
 #
+# The target "TARGET_migrate" (not in "all") runs "hotc --migrate --check" on SCRIPTS.
+#
 # In both modes, the hotc call always has the include dir of Hot++ (HOT_INCLUDE_DIR) as the
 # first -I. INCLUDES come after it.
 #
@@ -231,6 +233,19 @@ function(hot_add_scripts)
     foreach(i ${A_INCLUDES})
         list(APPEND args -I ${i})
     endforeach()
+
+    # The target NAME_migrate runs "hotc --migrate --check" with the includes of the script set.
+    # It is not part of "all". It fails when a migrate rule has a finding.
+    if(TARGET hot::hotc)
+        set(migrate_args ${args})
+        foreach(p ${A_PRELUDES})
+            get_filename_component(abs ${p} ABSOLUTE)
+            list(APPEND migrate_args --prelude ${abs})
+        endforeach()
+        add_custom_target(${A_TARGET}_migrate
+            COMMAND hot::hotc --migrate --check ${scripts} ${migrate_args}
+            COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
+    endif()
 
     set(format_args --std=c++${std_num})
     if(format_lib STREQUAL "fmt")
