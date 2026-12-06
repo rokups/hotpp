@@ -4681,7 +4681,7 @@ struct Lowerer
         return it == cx.script_enums.end() ? std::string() : it->second;
     }
 
-    // A string with "${...}" (design 7.3, DECISIONS item 10) becomes a call of std::format or
+    // A string with $"{...}" (design 7.3, DECISIONS item 10) becomes a call of std::format or
     // fmt::format. The literal parts become the format string: "{" and "}" are doubled and the
     // escape "\$" gives "$". A string with no argument stays a plain literal.
     void interp(ExprP& e, InterpExpr& n)

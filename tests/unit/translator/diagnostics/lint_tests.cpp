@@ -225,7 +225,7 @@ TEST(LintUnused, OutArgumentCountsAsUse)
 
 TEST(LintUnused, UseInAStringInterpolationDoesNotWarn)
 {
-    const std::string w = warnings_of("        int x = 1;\n        var s = \"v=${x}\";\n        this.count = s.size();");
+    const std::string w = warnings_of("        int x = 1;\n        var s = $\"v={x}\";\n        this.count = s.size();");
     EXPECT_TRUE(w.empty()) << w;
 }
 

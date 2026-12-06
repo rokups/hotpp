@@ -75,6 +75,12 @@ void golden_one(const std::string& base, const std::string& ext = ".hot", const 
 
 } // namespace
 
+// A string $"{x:spec}" becomes std::format with the spec, and "{{" stays a brace.
+TEST(GoldenTranslation, InterpolationSpec)
+{
+    golden_one("interp_spec_v1");
+}
+
 // The non-null assertion "x!" becomes hot::nonnull with the place and the text.
 TEST(GoldenTranslation, NonNullBasic)
 {

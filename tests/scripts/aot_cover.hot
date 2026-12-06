@@ -95,12 +95,12 @@ class Watcher {
     int Alive() { return this.p != null ? 1 : 0; }
 }
 
-// A script enum in "${}" prints as its underlying integer.
+// A script enum in $"{}" prints as its underlying integer.
 enum Phase { Idle, Walk, Run }
 
 class Describe {
     Phase m = Phase.Run;
-    std.string Text() { return "phase=${m == Phase.Run ? m : Phase.Idle}"; }
+    std.string Text() { return $"phase={m == Phase.Run ? m : Phase.Idle}"; }
 }
 
 // Script exception types: a child struct is caught by the parent type.
@@ -172,7 +172,7 @@ class Boss : Actor, IDamageable, IGuarded {
         $Watcher watcher = new $Watcher(null);
         this.watcher = watcher;
         $Describe describe = new $Describe();
-        this.extras = "watcher=${watcher.Alive()} ${describe.Text()}";
+        this.extras = $"watcher={watcher.Alive()} {describe.Text()}";
     }
 
     override void Tick(float dt) {

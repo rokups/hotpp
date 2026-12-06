@@ -64,6 +64,19 @@ TEST(Migrate, EditsApplyFromTheEnd)
     EXPECT_EQ(t, "XXbcdY");
 }
 
+TEST(Migrate, OldInterpolationIsRewritten)
+{
+    const std::string old_text = "class Counter {\n"
+                                 "    int n;\n"
+                                 "    string Text() { return \"n=${n:>3} {a} ${n > 1 ? \"}\" : \"x\"} }\"; }\n"
+                                 "}\n";
+    const hotc::MigrateResult first = run(old_text);
+    ASSERT_TRUE(first.ok) << first.diagnostics;
+    EXPECT_NE(first.text.find("$\"n={n:>3} {{a}} {n > 1 ? \"}\" : \"x\"} }}\""), std::string::npos) << first.text;
+    const hotc::MigrateResult second = run(first.text);
+    EXPECT_EQ(second.text, first.text);
+}
+
 TEST(Migrate, ScriptWithAnErrorIsNotOk)
 {
     EXPECT_FALSE(run("class {").ok);

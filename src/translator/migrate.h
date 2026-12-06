@@ -33,6 +33,7 @@ struct MigrateInput
 {
     const std::string& text;
     const std::vector<ResolvedRef>& refs;
+    const std::vector<AnalyzeError>& errors;
 };
 
 struct MigrateOutput

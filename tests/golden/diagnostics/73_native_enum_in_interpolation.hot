@@ -3,6 +3,6 @@ using <string>;
 
 class Report {
     std.string Describe() {
-        return "weather: ${current_weather()}";
+        return $"weather: {current_weather()}";
     }
 }

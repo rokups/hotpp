@@ -149,7 +149,7 @@ TEST(NonNullTranslation, UnusualContextsGiveADiagnosticOrCorrectCode)
              "    void A() { int[Make()!.v] arr; }\n",
              "    void A($Node a) { var f = [a!]() => 1; }\n",
              "    [attr(a!)] void A($Node a) { }\n",
-             "    void A($Node a) { std.string s = \"v ${a!.v}\"; }\n",
+             "    void A($Node a) { std.string s = $\"v {a!.v}\"; }\n",
              "    void A($Node a) { for (int i = 0; i < a!.v; i++) { } while (a!.v > 0) { } }\n",
              "    int A($Node a) { return a!.v > 0 ? a!.v : 1; }\n",
              "    void A($Node a) { switch (a!.v) { case 1: break; } }\n",

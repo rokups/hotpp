@@ -17,7 +17,7 @@ TEST(StringInterpolationLowering, StdFormatByDefault)
     Fixture f;
     bool used = false;
     f.cx.uses_format = &used;
-    EXPECT_EQ(f.expr("\"hp = ${this.n}, h ${this.health}\""), "std::format(\"hp = {}, h {}\", __st->n, __st->health)");
+    EXPECT_EQ(f.expr("$\"hp = {this.n}, h {this.health}\""), "std::format(\"hp = {}, h {}\", __st->n, __st->health)");
     EXPECT_TRUE(used);
     EXPECT_EQ(f.diag.items.size(), 0u);
 }
@@ -26,25 +26,25 @@ TEST(StringInterpolationLowering, FmtFormat)
 {
     Fixture f;
     f.cx.format_lib = "fmt";
-    EXPECT_EQ(f.expr("\"x ${this.n}\""), "fmt::format(\"x {}\", __st->n)");
+    EXPECT_EQ(f.expr("$\"x {this.n}\""), "fmt::format(\"x {}\", __st->n)");
 }
 
 TEST(StringInterpolationLowering, SpecAndBraces)
 {
     Fixture f;
-    EXPECT_EQ(f.expr("\"{a} ${this.health:.2f} }b\""), "std::format(\"{{a}} {:.2f} }}b\", __st->health)");
+    EXPECT_EQ(f.expr("$\"{{a}} {this.health:.2f} }}b\""), "std::format(\"{{a}} {:.2f} }}b\", __st->health)");
 }
 
-TEST(StringInterpolationLowering, EscapedDollar)
+TEST(StringInterpolationLowering, DoubleBraces)
 {
     Fixture f;
     bool used = false;
     f.cx.uses_format = &used;
-    // No argument: a plain literal. The braces stay single.
-    EXPECT_EQ(f.expr("\"cost \\${x} {y}\""), "\"cost ${x} {y}\"");
+    // No argument: a plain literal. The braces are single.
+    EXPECT_EQ(f.expr("$\"cost {{x}}\""), "\"cost {x}\"");
     EXPECT_FALSE(used);
-    // With an argument: the "$" stays and the braces double.
-    EXPECT_EQ(f.expr("\"\\${x} ${this.n}\""), "std::format(\"${{x}} {}\", __st->n)");
+    // With an argument: the braces double again.
+    EXPECT_EQ(f.expr("$\"{{x}} {this.n}\""), "std::format(\"{{x}} {}\", __st->n)");
     EXPECT_TRUE(used);
 }
 
@@ -61,5 +61,5 @@ TEST(StringInterpolationLowering, ArgumentIsLowered)
 {
     Fixture f;
     EXPECT_EQ(
-        f.expr("\"${this.health > 1 ? \"hi\" : \"lo\"}\""), "std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
+        f.expr("$\"{this.health > 1 ? \"hi\" : \"lo\"}\""), "std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
 }

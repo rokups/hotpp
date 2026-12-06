@@ -376,7 +376,7 @@ struct LambdaExpr
     // makes it, so the parameter types are C++ types already.
     bool cpp_params = false;
 };
-// A string with "${expr}" or "${expr:spec}" (design 7.3, DECISIONS item 10). The literal parts
+// A string with $"{expr}" or $"{expr:spec}" (design 7.3, DECISIONS item 10). The literal parts
 // keep the script text between the quotes (with escapes). "lits" has one more item than "args".
 // The text is lits[0] args[0] lits[1] ... args[n-1] lits[n]. The lowering replaces the node with
 // a call of std::format or fmt::format.
