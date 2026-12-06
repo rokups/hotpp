@@ -92,12 +92,12 @@ constexpr bool enum_spec_is_number(It b, It e)
         mutable NS::formatter<U> n_; \
         mutable NS::formatter<std::string> s_; \
         bool num_ = false; \
-        constexpr auto parse(auto& ctx) \
+        template <class C> constexpr auto parse(C& ctx) \
         { \
             num_ = hot::enum_spec_is_number(ctx.begin(), ctx.end()); \
             return num_ ? n_.parse(ctx) : s_.parse(ctx); \
         } \
-        auto format(E v, auto& ctx) const \
+        template <class C> auto format(E v, C& ctx) const \
         { \
             return num_ ? n_.format(static_cast<U>(v), ctx) : s_.format(hot_enum_str(v), ctx); \
         } \
