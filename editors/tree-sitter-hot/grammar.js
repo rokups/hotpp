@@ -12,7 +12,7 @@
 const KEYWORDS = [
   'if', 'else', 'while', 'do', 'for', 'foreach', 'in', 'return', 'break', 'continue',
   'switch', 'case', 'default', 'await', 'try', 'catch', 'finally', 'throw',
-  'public', 'private', 'protected', 'override', 'virtual', 'abstract', 'async', 'const',
+  'public', 'private', 'protected', 'override', 'virtual', 'abstract', 'sealed', 'readonly', 'internal', 'async', 'const',
   'get', 'set', 'ref', 'out', 'var', 'void', 'new', 'delete', 'is', 'as', 'this', 'base',
   'true', 'false', 'null', 'class', 'struct', 'enum', 'interface', 'using', 'static_assert',
 ];

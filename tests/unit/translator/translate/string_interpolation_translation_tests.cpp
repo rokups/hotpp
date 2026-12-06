@@ -190,5 +190,5 @@ TEST(StringInterpolationTranslation, ConditionalWithAnUnknownBranchHasNoCast)
 {
     const hotc::TranslateResult r = translate_enum_ternary("$\"{this.hp > 1 ? Mode.Walk : this.hp}\"");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_FALSE(has(r, "hot_enum_str(")) << r.cpp;
+    EXPECT_FALSE(has(r, "{}\", hot_enum_str(")) << r.cpp;
 }

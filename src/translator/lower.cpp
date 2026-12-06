@@ -2863,14 +2863,33 @@ struct Lowerer
     // "e.ToString()" and "e.HasFlag(f)" on a script enum.
     bool enum_member_call(CallExpr& c)
     {
-        const auto* m = std::get_if<MemberExpr>(&c.callee->v);
-        if (!m || !m->obj || (m->name != "ToString" && m->name != "HasFlag") || enum_type(*m->obj).empty())
+        ExprP obj;
+        std::string name;
+        if (const auto* m = std::get_if<MemberExpr>(&c.callee->v))
+        {
+            if (!m->obj || enum_type(*m->obj).empty())
+                return false;
+            name = m->name;
+            obj = std::move(std::get<MemberExpr>(c.callee->v).obj);
+        }
+        else if (const auto* nm = std::get_if<NameExpr>(&c.callee->v); nm && nm->parts.size() == 2)
+        { // "access.HasFlag": the parser keeps a dotted name as one NameExpr
+            NameExpr first;
+            first.parts = {nm->parts[0]};
+            first.pos = nm->pos;
+            ExprP probe = make_expr(std::move(first));
+            if (enum_type(*probe).empty())
+                return false;
+            name = nm->parts[1];
+            obj = std::move(probe);
+        }
+        else
             return false;
-        const bool str = m->name == "ToString";
-        if (c.args.size() != (str ? 0u : 1u))
-            return false;
+        const bool str = name == "ToString";
+        if ((!str && name != "HasFlag") || c.args.size() != (str ? 0u : 1u))
+            return false; // shortcut: an enum has no other member call; the later passes report it
         std::vector<ExprP> args;
-        args.push_back(std::move(m->obj));
+        args.push_back(std::move(obj));
         for (ExprP& a : c.args)
             args.push_back(std::move(a));
         for (ExprP& a : args)

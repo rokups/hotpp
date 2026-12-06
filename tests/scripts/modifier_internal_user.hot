@@ -1,0 +1,14 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// The importer uses the accessors of a property. An internal method is not in its interface.
+using "modifier_internal_v1.hot";
+
+class Reader {
+    int Run() {
+        $Gauge g = new $Gauge();
+        g.Level = g.Level + 1;
+        return g.Open();
+    }
+}
