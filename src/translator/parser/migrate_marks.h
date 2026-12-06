@@ -15,10 +15,19 @@ namespace hotc
 {
 
 inline thread_local std::vector<MigrateMark>* g_migrate_marks = nullptr;
+// True only while the parser reads the main text. A prelude or an import has other offsets.
+inline thread_local bool g_migrate_marks_main = false;
+
+// analyze() holds this while it parses the main text.
+struct MigrateMarksMainScope
+{
+    MigrateMarksMainScope() { g_migrate_marks_main = true; }
+    ~MigrateMarksMainScope() { g_migrate_marks_main = false; }
+};
 
 inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length)
 {
-    if (g_migrate_marks)
+    if (g_migrate_marks && g_migrate_marks_main)
         g_migrate_marks->push_back({kind, offset, length});
 }
 

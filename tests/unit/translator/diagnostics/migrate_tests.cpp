@@ -5,6 +5,7 @@
 // Tests for the migration tool (migrate.h): the rule for the new reserved words, the edits and
 // the second run.
 #include "migrate.h"
+#include "parser/migrate_marks.h"
 #include "support/translator_test_support.h"
 
 #include <gtest/gtest.h>
@@ -112,4 +113,20 @@ TEST(Migrate, EmptyRulesChangeNothing)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.text, text);
     EXPECT_TRUE(r.findings.empty());
+}
+
+// MIGRATION-TEMP: remove after migration (marks for the migrate rules)
+TEST(Migrate, MarkOnlyFromMainText)
+{
+    std::vector<hotc::MigrateMark> marks;
+    hotc::g_migrate_marks = &marks;
+    hotc::add_migrate_mark(hotc::MigrateMarkKind::PostfixBang, 1, 1); // a prelude or an import
+    {
+        const hotc::MigrateMarksMainScope main_text;
+        hotc::add_migrate_mark(hotc::MigrateMarkKind::PostfixBang, 2, 1);
+    }
+    hotc::add_migrate_mark(hotc::MigrateMarkKind::PostfixBang, 3, 1);
+    hotc::g_migrate_marks = nullptr;
+    ASSERT_EQ(marks.size(), 1u);
+    EXPECT_EQ(marks[0].offset, 2u);
 }

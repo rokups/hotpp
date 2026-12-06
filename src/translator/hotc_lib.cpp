@@ -44,6 +44,7 @@
 #include "parser/cpp_frontend.h"
 #include "parser/parser.h"
 #include "parser/generics.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (marks for the migrate rules)
 #include "std_ns.h"
 #include "hot/command_line.h"
 #include "hot/config.h"
@@ -12309,7 +12310,11 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
                 host_array_tpl = m.array_tpl;
         }
     }
-    const ast::Script sc = parse_script_array(text, map, diag, host_array_tpl);
+    // MIGRATION-TEMP: remove after migration (marks for the migrate rules): only the main text gives marks
+    const ast::Script sc = [&] {
+        const MigrateMarksMainScope marks_main;
+        return parse_script_array(text, map, diag, host_array_tpl);
+    }();
 
     for (const Diag& d : diag.items)
         res.errors.push_back({{d.line, d.col}, d.pos, d.msg});
