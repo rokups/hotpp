@@ -57,6 +57,32 @@ TEST(StringInterpolationLowering, PlainStringIsUnchanged)
     EXPECT_FALSE(used);
 }
 
+TEST(StringInterpolationLowering, NameHoleStaysNamedWithFmt)
+{
+    Fixture f;
+    f.cx.format_lib = "fmt";
+    f.param("x");
+    f.param("y");
+    // A name-only hole stays in the text. An expression hole is positional and goes first.
+    EXPECT_EQ(f.expr("$\"{x} {x:>8} {y:.2f} {this.n}\""),
+        "fmt::format(\"{x} {x:>8} {y:.2f} {}\", __st->n, fmt::arg(\"x\", x), fmt::arg(\"y\", y))");
+}
+
+TEST(StringInterpolationLowering, NameHoleIsPositionalWithStd)
+{
+    Fixture f;
+    f.param("x");
+    // known limit: std::format has no named arguments
+    EXPECT_EQ(f.expr("$\"{x:.2f}\""), "std::format(\"{:.2f}\", x)");
+}
+
+TEST(StringInterpolationLowering, UnknownNameIsAnExpressionHole)
+{
+    Fixture f;
+    f.cx.format_lib = "fmt";
+    EXPECT_EQ(f.expr("$\"{z}\""), "fmt::format(\"{}\", z)");
+}
+
 TEST(StringInterpolationLowering, ArgumentIsLowered)
 {
     Fixture f;
