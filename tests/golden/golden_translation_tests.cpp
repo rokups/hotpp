@@ -567,3 +567,55 @@ TEST(GoldenTranslation, CrossModuleImporter)
     EXPECT_EQ(r.cpp.find("BoxState_g1"), std::string::npos);
     EXPECT_EQ(r.cpp.find("reg.add_fn(\"Box::unit\""), std::string::npos);
 }
+
+// The method modifiers "sealed", "readonly" and "internal".
+TEST(GoldenTranslation, ModifierSealed)
+{
+    golden_one("modifier_sealed_v1");
+}
+
+TEST(GoldenTranslation, ModifierReadonly)
+{
+    golden_one("modifier_readonly_v1");
+}
+
+TEST(GoldenTranslation, ModifierInternal)
+{
+    golden_one("modifier_internal_v1");
+}
+
+// A derived class cannot override a sealed method. A readonly method cannot change the object.
+TEST(GoldenTranslation, ModifierDiagnostics)
+{
+    for (const char* base : {"modifier_sealed_bad", "modifier_readonly_bad"})
+    {
+        const std::string file = std::string(base) + ".hot";
+        hotc::TranslateOptions o = engine_options(file.c_str(), 1);
+        o.script_name = file;
+        const hotc::TranslateResult r = hotc::translate(o);
+        EXPECT_FALSE(r.ok);
+        check_golden(std::string(base) + ".diag", r.diagnostics);
+    }
+}
+
+// An importer calls get_Level and set_Level of a property. It cannot see an internal method.
+TEST(GoldenTranslation, ModifierInternalImporter)
+{
+    for (const char* base : {"modifier_internal_user", "modifier_internal_bad"})
+    {
+        const std::string file = std::string(base) + ".hot";
+        hotc::TranslateOptions o = engine_options(file.c_str(), 1);
+        o.script_name = file;
+        o.modules = {{"modifier_internal_v1.hot", read_file(std::string(HOT_SOURCE_DIR) + "/tests/scripts/modifier_internal_v1.hot")}};
+        const hotc::TranslateResult r = hotc::translate(o);
+        if (std::string(base) == "modifier_internal_bad")
+        {
+            EXPECT_FALSE(r.ok);
+            check_golden("modifier_internal_bad.diag", r.diagnostics);
+            continue;
+        }
+        ASSERT_TRUE(r.ok) << r.diagnostics;
+        EXPECT_NE(r.cpp.find("Gauge_SLOT_get_Level"), std::string::npos) << r.cpp;
+        EXPECT_NE(r.cpp.find("Gauge_SLOT_set_Level"), std::string::npos) << r.cpp;
+    }
+}

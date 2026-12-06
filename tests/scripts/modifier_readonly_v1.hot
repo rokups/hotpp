@@ -1,0 +1,14 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A readonly method reads the object only.
+using "Actor.h";
+
+class Counter : Actor {
+    int n = 4;
+
+    readonly int Twice() { return this.n * 2; }
+    readonly int Quad() { return Twice() * 2; }
+    void Bump() { this.n = this.n + 1; }
+}

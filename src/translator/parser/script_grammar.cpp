@@ -260,6 +260,8 @@ struct Mods
     const char* const_pos = nullptr; // the "const" word, or null. Only a variable at file level can have it.
     ast::Access access = ast::Access::Public;
     std::vector<ModTok> kind_toks; // the "override", "virtual", "new" and "async" words
+    std::vector<ModTok> flag_toks; // the "sealed", "readonly" and "internal" words: a method only
+    bool is_sealed = false, is_readonly = false, is_internal = false;
 };
 
 bool is_access_word(const std::string& w)
@@ -332,7 +334,12 @@ Mods collect_mods(const ParseState& st, const std::vector<ModTok>& toks, bool is
             continue;
         }
         seen.push_back(&t);
-        if (is_access_word(t.word))
+        if (t.word == "sealed" || t.word == "readonly" || t.word == "internal")
+        {
+            m.flag_toks.push_back(t);
+            (t.word == "sealed" ? m.is_sealed : t.word == "readonly" ? m.is_readonly : m.is_internal) = true;
+        }
+        else if (is_access_word(t.word))
         {
             if (access_tok)
             {
@@ -421,6 +428,9 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
     }
     const bool is_op = m.kind == Member::IsMethod && !m.method.op.empty();
     const Mods mods = mods_of(st, mods_in, is_op);
+    if (m.kind != Member::IsMethod)
+        for (const ModTok& t : mods.flag_toks)
+            st.error(t.pos, "'" + t.word + "' is only valid on a method");
     if (mods.const_pos)
     {
         if (m.kind == Member::IsField)
@@ -487,7 +497,14 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
         m.method.is_new = mods.is_new;
         m.method.is_async = mods.is_async;
         m.method.is_static = mods.is_static;
+        m.method.is_sealed = mods.is_sealed;
+        m.method.is_readonly = mods.is_readonly;
+        m.method.is_internal = mods.is_internal;
         m.static_pos = mods.static_pos;
+        if (mods.is_sealed && !mods.is_override)
+            for (const ModTok& t : mods.flag_toks)
+                if (t.word == "sealed")
+                    st.error(t.pos, "'sealed' needs 'override'");
         if (mods.has_access)
             m.access_pos = mods.access_pos;
         for (const ModTok& t : mods.kind_toks)
@@ -1317,9 +1334,12 @@ constexpr auto kw_thread_local = LEXY_KEYWORD("thread_local", id);
 constexpr auto kw_friend = LEXY_KEYWORD("friend", id);
 constexpr auto kw_mutable = LEXY_KEYWORD("mutable", id);
 constexpr auto kw_volatile = LEXY_KEYWORD("volatile", id);
+constexpr auto kw_sealed = LEXY_KEYWORD("sealed", id);
+constexpr auto kw_readonly = LEXY_KEYWORD("readonly", id);
+constexpr auto kw_internal = LEXY_KEYWORD("internal", id);
 
 constexpr auto modifier_set = dsl::literal_set(kw_override, kw_virtual, kw_abstract, kw_async, kw_new, kw_public, kw_private,
-    kw_protected, kw_static, kw_thread_local, kw_friend, kw_mutable, kw_volatile, kw_const_mark);
+    kw_protected, kw_static, kw_thread_local, kw_friend, kw_mutable, kw_volatile, kw_sealed, kw_readonly, kw_internal, kw_const_mark);
 
 struct mod_item : lexy::token_production
 {

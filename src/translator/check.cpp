@@ -2210,6 +2210,10 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     if (classes && !is_cpp)
         for (const ClassDef& k : *classes) // before the first class is lowered
             c.writers_of(k);
+    if (!is_cpp)
+        for (const Method& m : cd.methods)
+            if (m.is_readonly && c.writers_of(cd).count(m.name))
+                diag.add(m.pos, map, "readonly method '" + m.name + "' changes the object");
     c.run();
 }
 
