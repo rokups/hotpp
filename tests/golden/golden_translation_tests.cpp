@@ -632,8 +632,8 @@ TEST(GoldenTranslation, ModifierInternalImporter)
     }
 }
 
-// The check of a readonly method sees a direct write only. A write through a handle, a "ref" return
-// or a pointer is not an error yet: see the "known limit" lines of the script.
+// A readonly method cannot write through a handle or a pointer field, a "ref" return or a "ref" argument.
+// A write through a parameter and a read are legal.
 TEST(GoldenTranslation, ModifierReadonlyIndirect)
 {
     const std::string file = "modifier_readonly_indirect.hot";

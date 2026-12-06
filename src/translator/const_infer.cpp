@@ -637,7 +637,7 @@ std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstC
         for (const Field& f : cd.fields)
         {
             const std::string& t = f.script_type.empty() ? f.type : f.script_type;
-            info.handle[f.name] = !f.weak && info.handle_type(t, false);
+            info.handle[f.name] = !ctx.handle_fields_write && !f.weak && info.handle_type(t, false);
             info.scalar[f.name] = is_builtin_scalar(t);
         }
         info.run(m.params, m.body);
