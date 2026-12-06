@@ -2,17 +2,17 @@
 using <cstdio>;
 
 class Base {
-    virtual async int Compute(int x) {
+    public virtual async int Compute(int x) {
         return x + 1;
     }
 
-    async int Run(int x) {
+    public async int Run(int x) {
         return await Compute(x);
     }
 }
 
 class Derived : Base {
-    override async int Compute(int x) {
+    public override async int Compute(int x) {
         var b = await base.Compute(x);
         return b * 10;
     }

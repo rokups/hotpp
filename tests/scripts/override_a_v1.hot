@@ -6,18 +6,18 @@
 using "Actor.h";
 
 class Alpha : Actor {
-    int count = 0;
-    int fired = 0;
+    public int count = 0;
+    public int fired = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.count = this.count + 1;
     }
 
-    int Total() {
+    public int Total() {
         return this.count;
     }
 
-    void arm(ref World w, float delay) {
+    public void arm(ref World w, float delay) {
         w.AddTimer(delay, () => {
             this.fired = this.fired + 1;
         });

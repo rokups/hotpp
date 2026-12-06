@@ -4,30 +4,30 @@ using "Actor.h";
 using "EngineMath.h";
 
 class Player : Actor {
-    [alias("hp")] float health = 100.0;
-    float speed = 5.0;
-    std.string target = "";  // the name of the last attacker (a value, not a borrowed pointer)
-    float shield = 25.0;
+    [alias("hp")] public float health = 100.0;
+    public float speed = 5.0;
+    public std.string target = "";  // the name of the last attacker (a value, not a borrowed pointer)
+    public float shield = 25.0;
 
-    override void Tick(float dt)  {
+    public override void Tick(float dt)  {
         this.Move(Vec3(2.0 * this.speed * dt, 0, 0));
         std.printf("[v2] %s: Tick dt=%.4f pos.x=%.4f health=%.1f shield=%.1f\n",
                     this.Name.c_str(), dt, this.Position.x, this.health, this.shield);
     }
 
-    override void TakeDamage(float amount)  {
+    public override void TakeDamage(float amount)  {
         this.health = Math.Max(this.health - amount, 0.0);
         std.printf("[v2] %s: TakeDamage %.1f -> health=%.1f\n", this.Name.c_str(), amount,
                     this.health);
     }
 
-    override void TakeDamage(ref Actor source, float amount)  {
+    public override void TakeDamage(ref Actor source, float amount)  {
         this.target = source.Name;
         std.printf("[v2] %s: hit by %s\n", this.Name.c_str(), this.target.c_str());
         this.TakeDamage(amount);
     }
 
-    void heal(float amount)  {
+    public void heal(float amount)  {
         this.health = Math.Min(this.health + 2.0 * amount, 100.0);
         std.printf("[v2] %s: heal %.1f (x2) -> health=%.1f\n", this.Name.c_str(), amount,
                     this.health);

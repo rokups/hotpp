@@ -1,0 +1,7 @@
+modifier_readonly_indirect.hot:19:14: error: readonly method 'ThroughHandle' changes the object
+modifier_readonly_indirect.hot:20:14: error: readonly method 'ThroughHandleField' changes the object
+modifier_readonly_indirect.hot:21:14: error: readonly method 'ThroughIndex' changes the object
+modifier_readonly_indirect.hot:22:14: error: readonly method 'ThroughIncrement' changes the object
+modifier_readonly_indirect.hot:23:14: error: readonly method 'ThroughCall' changes the object
+modifier_readonly_indirect.hot:24:14: error: readonly method 'ThroughRefArg' changes the object
+modifier_readonly_indirect.hot:25:14: error: readonly method 'ThroughRef' changes the object

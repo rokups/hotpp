@@ -14,7 +14,7 @@ A `ref` local has more rules about its lifetime. A `ref` cannot bind to a tempor
 ```hot
 using "Actor.h"; using "Armory.h";
 class Scan : Actor {
-    void Run(ref Armory a, ref Vec3 pos) {
+    public void Run(ref Armory a, ref Vec3 pos) {
         ref r = pos.x;                  // borrowed: reference
         var best = a.Best();             // borrowed: native Weapon*
         var copy = r;                    // a value ...
@@ -47,9 +47,9 @@ A call can return a pointer or a reference to its argument. The translator does 
 ```hot
 using "Actor.h"; using "Util.h";
 class Probe {
-    void Take(Vec3* p) { }
-    void See(ref Vec3 v) { }
-    float Run(ref Vec3 v, Vec3* p, bool c) {
+    public void Take(Vec3* p) { }
+    public void See(ref Vec3 v) { }
+    public float Run(ref Vec3 v, Vec3* p, bool c) {
         if (p == null) return 0;
         Vec3 a; Vec3 b;
         Take(c ? p : null);             // every call form takes it ...

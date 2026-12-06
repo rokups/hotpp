@@ -729,7 +729,7 @@ int32_t hot_state_Holder::First()
 #line 15 "nonnull_basic.hot"
     HOT_TRACE_LINE();
 #line 15 "nonnull_basic.hot"
-    return state_of(hot::shell_of<Node_Shell>(hot::nonnull(head, "nonnull_basic.hot:15: 'head' is null"), "Node"))->v;
+    return state_of(hot::shell_of<Node_Shell>(__st->head, "Node"))->v;
 #line 16 "nonnull_basic.hot"
 }
 #line 736 "nonnull_basic.hot.cpp"
@@ -766,11 +766,11 @@ int32_t hot_state_Holder::Second()
 #line 19 "nonnull_basic.hot"
     HOT_TRACE_LINE();
 #line 19 "nonnull_basic.hot"
-    const std::shared_ptr<Node> x = hot::nonnull(Node__Next(hot::shell_of<Node_Shell>(hot::nonnull(head, "nonnull_basic.hot:19: 'head' is null"), "Node")), "nonnull_basic.hot:19: 'head!.Next()' is null");
+    const std::shared_ptr<Node> x = Node__Next(hot::shell_of<Node_Shell>(__st->head, "Node"));
 #line 20 "nonnull_basic.hot"
     HOT_TRACE_LINE();
 #line 20 "nonnull_basic.hot"
-    return state_of(hot::shell_of<Node_Shell>(hot::nonnull(x, "nonnull_basic.hot:20: 'x' is null"), "Node"))->v;
+    return state_of(hot::shell_of<Node_Shell>(x, "Node"))->v;
 #line 21 "nonnull_basic.hot"
 }
 #line 777 "nonnull_basic.hot.cpp"
@@ -809,7 +809,7 @@ void hot_state_Holder::arm(World& w, float delay)
 #line 24 "nonnull_basic.hot"
     hot::deref(w).AddTimer(delay, hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self);
 #line 25 "nonnull_basic.hot"
-            __st->n = state_of(hot::shell_of<Node_Shell>(hot::nonnull(__st->head, "nonnull_basic.hot:25: 'head' is null"), "Node"))->v;
+            __st->n = state_of(hot::shell_of<Node_Shell>(__st->head, "Node"))->v;
 #line 26 "nonnull_basic.hot"
         } }));
 #line 27 "nonnull_basic.hot"

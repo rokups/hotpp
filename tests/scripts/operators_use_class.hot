@@ -7,59 +7,59 @@
 using "Actor.h";
 
 class Money {
-    int cents = 0;
+    public int cents = 0;
 
-    Money(int c) {
+    public Money(int c) {
         this.cents = c;
     }
 
-    Money operator+(in Money o) {
+    public Money operator+(in Money o) {
         return new Money(this.cents + o.cents);
     }
 
-    Money operator*(int f) {
+    public Money operator*(int f) {
         return new Money(this.cents * f);
     }
 
-    Money operator-() {
+    public Money operator-() {
         return new Money(-this.cents);
     }
 
-    bool operator==(in Money o) {
+    public bool operator==(in Money o) {
         return this.cents == o.cents;
     }
 
-    bool operator<(in Money o) {
+    public bool operator<(in Money o) {
         return this.cents < o.cents;
     }
 
-    bool operator>(in Money o) {
+    public bool operator>(in Money o) {
         return this.cents > o.cents;
     }
 
-    int operator[](int i) {
+    public int operator[](int i) {
         return this.cents * 10 + i;
     }
 }
 
 class Holder : Actor {
-    Money a = new Money(100);
-    Money b = new Money(250);
-    int ticks = 0;
-    int r_add = 0;
-    int r_mul_int = 0;
-    int r_member = 0;
-    int r_var = 0;
-    int r_neg = 0;
-    int r_eq = 0;
-    int r_ne = 0;
-    int r_lt = 0;
-    int r_index = 0;
-    int r_compound = 0;
-    int r_chain = 0;
-    int r_field = 0;
+    public Money a = new Money(100);
+    public Money b = new Money(250);
+    public int ticks = 0;
+    public int r_add = 0;
+    public int r_mul_int = 0;
+    public int r_member = 0;
+    public int r_var = 0;
+    public int r_neg = 0;
+    public int r_eq = 0;
+    public int r_ne = 0;
+    public int r_lt = 0;
+    public int r_index = 0;
+    public int r_compound = 0;
+    public int r_chain = 0;
+    public int r_field = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks != 1) { return; }
         Money c = this.a + this.b;

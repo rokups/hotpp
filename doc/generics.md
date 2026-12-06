@@ -9,22 +9,22 @@ A struct, a class and a free function can have type parameters. The translator m
 
 ```hot
 struct Box<T> {
-    T value;
-    T Get() => value;
+    public T value;
+    public T Get() => value;
 }
 
 class Bag<T> {
-    std.vector<T> items = std.vector<T>();
-    void Add(T v) { items.push_back(v); }
+    public std.vector<T> items = std.vector<T>();
+    public void Add(T v) { items.push_back(v); }
 }
 
 T Larger<T>(T a, T b) => a > b ? a : b;
 
 int Use() {
-    Box<int> b;
-    b.value = 3;
-    var bag = new $Bag<$Child>();
-    return Larger<int>(b.Get(), 2);
+    public Box<int> b;
+    public b.value = 3;
+    public var bag = new $Bag<$Child>();
+    public return Larger<int>(b.Get(), 2);
 }
 ```
 

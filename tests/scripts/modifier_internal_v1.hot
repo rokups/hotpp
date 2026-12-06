@@ -1,0 +1,12 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// An internal method stays inside the script set. A property has get_Level and set_Level.
+using "Actor.h";
+
+class Gauge : Actor {
+    public internal int Secret() { return 7; }
+    public int Open() { return Secret(); }
+    public int Level { get; set; } = 3;
+}

@@ -7,23 +7,25 @@ group: Hot script
 
 ## String interpolation
 
-`${expr}` puts a value in a string. Add `:` and a format spec after the expression.
+`$"..."` is an interpolated string. `{expr}` puts a value in it. Add `:` and a format spec after the expression.
 
 ```hot
 using "Actor.h";
 
 class Hud : Actor {
-    float hp = 12.3456;
+    public float hp = 12.3456;
 
-    override void Tick(float dt) {
-        Name = "hp = ${hp}";
-        Name = "hp = ${hp:.2f}";
-        Name = "${hp:>8.1f} at ${dt * 2}";
+    public override void Tick(float dt) {
+        Name = $"hp = {hp}";
+        Name = $"hp = {hp:.2f}";
+        Name = $"{hp:>8.1f} at {dt * 2}";
     }
 }
 ```
 
-The string must use double quotes. A backtick string is an error. Write `\${` to get a literal `${`. A `{` or `}` in the text of an interpolated string prints as one brace: the compiler doubles it for you. A string with no `${` stays a plain literal. A script enum prints as its underlying integer. A native `enum class` has no formatter. It is an error at the `${` string: cast the value to its integer type, for example `${(int)value}`.
+Write `{{` and `}}` to get a literal brace. A string with no `$` stays a plain literal. A plain string `"${x}"` is an error: run `hotc --migrate` to rewrite it. A native `enum class` has no formatter. It is an error at the `$"` string: cast the value to its integer type, for example `{(int)value}`.
+
+A script enum prints as the name of its member. `{mode:d}` prints the integer. A `[Flags]` enum prints the names of the set bits, joined with `, `. See [Enums and structs](module-level.html#enums-and-structs).
 
 ## Casts
 
@@ -31,7 +33,7 @@ There are two forms of cast: `(T)e` and `T(e)`. A C style cast `(T)e` works for 
 
 ```hot
 class Caster {
-    void Run(float f) {
+    public void Run(float f) {
         int i = (int)(f * 100.0);
         float g = (float)i;              // C style cast
         var k = int(f);                  // function style
@@ -58,11 +60,11 @@ At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if
 
 ```hot
 class Pick {
-    $Pick next = null;
-    int x = 0;
-    void F() { }
+    public $Pick next = null;
+    public int x = 0;
+    public void F() { }
 
-    $Pick Choose($Pick a, $Pick b, $Pick c) {
+    public $Pick Choose($Pick a, $Pick b, $Pick c) {
         var p = a ?? b ?? c;                  // a ?? (b ?? c)
         p?.F();
         p?.x = 1;
@@ -93,20 +95,19 @@ The postfix `x!` asserts that `x` is not null. It throws `hot::NullReference` wh
 
 ```hot
 class Node {
-    $Node next = null;
-    int x = 0;
+    public $Node next = null;
+    public int x = 0;
 
-    int First($Node n) {
-        n!;                      // n is not null from here
+    public int First($Node n) {
         return n.x;
     }
 
-    int Second($Node n) {
-        return n!.next!.x;       // checks n and n.next
+    public int Second($Node n) {
+        return n.next.x;
     }
 
-    void Third() {
-        $Node v = next!;         // v is not null
+    public void Third() {
+        $Node v = next;
         v.x = 1;
     }
 }
@@ -118,19 +119,19 @@ class Node {
 
 ```hot
 class Unit {
-    int hp = 100;
-    virtual int Power() { return 1; }
+    public int hp = 100;
+    public virtual int Power() { return 1; }
 }
 
 class Grunt : Unit {
-    int rage = 3;
-    override int Power() { return rage; }
+    public int rage = 3;
+    public override int Power() { return rage; }
 }
 
 class Spotter {
-    $Unit seen = null;
+    public $Unit seen = null;
 
-    void Look() {
+    public void Look() {
         if (seen == null) seen = new $Grunt();
         $Unit s = seen;
         if (s == null) return;

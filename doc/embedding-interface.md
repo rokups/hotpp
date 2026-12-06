@@ -209,6 +209,6 @@ Do not write a specialization for a class that already has a stub with `handle` 
 
 The page [CMake](cmake.html) describes the targets, the options and the functions `hot_add_host`, `hot_add_scripts` and `hot_script_host`. A complete project is the sample [aot](https://github.com/rokups/hotpp/tree/master/samples/aot).
 
-## Format library for `${}`
+## Format library for `$"{}"`
 
 The build chooses the format library for string interpolation. The page [CMake](cmake-options.html#the-format-library) has the rules and the table of `HOT_FMT_PROVIDER`.

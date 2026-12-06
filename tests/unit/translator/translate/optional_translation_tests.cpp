@@ -176,3 +176,85 @@ TEST(OptionalTranslation, HandleMarkInTemplateArgumentsAndForeach)
     EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<Foo>>")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Foo> e")) << r.cpp;
 }
+
+// A value "T?" where a "T" is needed: the checked unwrap of "x!" (hot::nonnull with the place and
+// the text). The members start on the script line 3.
+TEST(OptionalTranslation, ImplicitUnwrapInitializerAndAssignment)
+{
+    const hotc::TranslateResult r = script("    int? o;\n"
+                                           "    void F() {\n"
+                                           "        int v = o;\n"
+                                           "        v = o;\n"
+                                           "        float f = o;\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "v = hot::nonnull(o, \"t.hot:5: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "v = hot::nonnull(o, \"t.hot:6: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "f = hot::nonnull(o, \"t.hot:7: 'o' is null\");")) << r.cpp;
+}
+
+TEST(OptionalTranslation, ImplicitUnwrapStructValue)
+{
+    const hotc::TranslateResult r = script("    Pt? p;\n    void F() { Pt q = p; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "q = hot::nonnull(p, \"t.hot:4: 'p' is null\");")) << r.cpp;
+}
+
+TEST(OptionalTranslation, ImplicitUnwrapArgumentAndReturn)
+{
+    const hotc::TranslateResult r = script("    int? o;\n"
+                                           "    void Take(int a) {}\n"
+                                           "    void TakeO(int? a) {}\n"
+                                           "    int Ret() { return o; }\n"
+                                           "    int? RetO() { return o; }\n"
+                                           "    void F() { Take(o); TakeO(o); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "Foo__Take(__self, hot::nonnull(o, \"t.hot:8: 'o' is null\"))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Foo__TakeO(__self, o)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "return hot::nonnull(o, \"t.hot:6: 'o' is null\");")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("hot::nonnull(o, \"t.hot:7:"), std::string::npos) << r.cpp;
+}
+
+TEST(OptionalTranslation, ImplicitUnwrapOperands)
+{
+    const hotc::TranslateResult r = script("    int? o;\n"
+                                           "    std.vector<int> arr;\n"
+                                           "    void F() {\n"
+                                           "        int a = o + 1;\n"
+                                           "        int b = 2 * o;\n"
+                                           "        int c = -o;\n"
+                                           "        int d = arr[o];\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "a = hot::nonnull(o, \"t.hot:6: 'o' is null\") + 1;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "b = 2 * hot::nonnull(o, \"t.hot:7: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "c = -hot::nonnull(o, \"t.hot:8: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::index(arr, hot::nonnull(o, \"t.hot:9: 'o' is null\"))")) << r.cpp;
+}
+
+// The message of the implicit unwrap has the place and the text of the expression.
+TEST(OptionalTranslation, ImplicitUnwrapMessageHasThePlace)
+{
+    const hotc::TranslateResult r = script("    int? G() { return null; }\n"
+                                           "    void F() { int a = this.G(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "a = hot::nonnull(Foo__G(__self), \"t.hot:4: 'this.G()' is null\");")) << r.cpp;
+}
+
+// These forms keep the "T?": the null tests, "??", "?.", a "T?" target, "var" and a comparison.
+TEST(OptionalTranslation, ImplicitUnwrapNotForOptionalForms)
+{
+    const hotc::TranslateResult r = script("    int? o;\n"
+                                           "    Pt? p;\n"
+                                           "    void F() {\n"
+                                           "        bool n = o == null;\n"
+                                           "        bool m = o != null;\n"
+                                           "        int d = o ?? 3;\n"
+                                           "        int? s = p?.x;\n"
+                                           "        int? k = o;\n"
+                                           "        var w = o;\n"
+                                           "        bool lt = o < 2;\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "hot::nonnull")) << r.cpp;
+}

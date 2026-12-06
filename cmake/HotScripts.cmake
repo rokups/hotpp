@@ -31,6 +31,8 @@
 # The compiler of the libraries is HOT_SCRIPT_COMPILER (default: CMAKE_CXX_COMPILER). A
 # non-empty HOT_HOTC_TARGET or HOT_SCRIPT_SYSROOT gives hotc --target or --sysroot, in both modes.
 #
+# The target "TARGET_migrate" (not in "all") runs "hotc --migrate --check" on SCRIPTS.
+#
 # In both modes, the hotc call always has the include dir of Hot++ (HOT_INCLUDE_DIR) as the
 # first -I. INCLUDES come after it.
 #
@@ -343,10 +345,15 @@ function(hot_add_scripts)
             set(hotc_cmd hot::hotc)
             set(hotc_dep hot::hotc)
         endif()
+        # The translate step and the migrate target share these arguments, so they cannot drift.
+        set(hotc_args ${parse_args} ${args} ${A_FLAGS} ${format_args} ${A_HOTC_ARGS})
+        add_custom_target(${A_TARGET}_migrate
+            COMMAND ${hotc_cmd} --migrate --check ${scripts} ${hotc_args}
+            COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
         add_custom_command(
             OUTPUT ${sources} ${registry} ${iface_headers}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-            COMMAND ${hotc_cmd} --aot ${optimized_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${parse_args} ${args} ${A_FLAGS} ${format_args} ${depfile_args} ${A_HOTC_ARGS}
+            COMMAND ${hotc_cmd} --aot ${optimized_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${depfile_args}
             ${depfile_opts}
             DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${A_DEPENDS}
             COMMENT "hotc --aot: ${A_TARGET} (${scripts_count} scripts)"
@@ -421,11 +428,17 @@ function(hot_add_scripts)
         list(APPEND args --cxxflag ${f})
     endforeach()
     list(APPEND args ${format_args})
+    # The translate step and the migrate target share these arguments, so they cannot drift.
+    set(hotc_args --cxx ${script_cxx} ${args} ${A_HOTC_ARGS})
+    add_custom_target(${A_TARGET}_migrate
+        COMMAND hot::hotc --migrate --check ${scripts} ${hotc_args}
+        COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
     # Windows: a module DLL links the import library of the host, so it reaches the runtime
     # symbols of the host. So the host builds first.
     set(host_depends "")
+    set(host_args_hotc "")
     if(A_HOST AND WIN32)
-        list(APPEND args --host-implib $<TARGET_LINKER_FILE:${A_HOST}>)
+        set(host_args_hotc --host-implib $<TARGET_LINKER_FILE:${A_HOST}>)
         set(host_depends ${A_HOST})
     endif()
     if(use_depfile)
@@ -438,7 +451,7 @@ function(hot_add_scripts)
         OUTPUT ${outputs}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
         COMMAND hot::hotc ${scripts} --out-dir ${A_OUT_DIR}
-                --cxx ${script_cxx} ${args} --gen ${A_GEN} ${depfile_args} ${A_HOTC_ARGS}
+                ${hotc_args} ${host_args_hotc} --gen ${A_GEN} ${depfile_args}
         ${depfile_opts}
         DEPENDS hot::hotc ${scripts} ${A_DEPENDS} ${host_depends}
         COMMENT "hotc: generation ${A_GEN} of ${A_SCRIPTS}"

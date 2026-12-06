@@ -14,6 +14,15 @@
 namespace hotc
 {
 
+// MIGRATION-TEMP: remove after migration (the old-form error text)
+// The text of the error for the old interpolation "${x}". The migration rule finds the error by it.
+inline constexpr const char* kOldInterpolation =
+    "the interpolation \"${x}\" is removed: write $\"{x}\" (\"hotc --migrate\" rewrites it)";
+
+// MIGRATION-TEMP: remove after migration (only the migration rule calls it)
+// "p" is after the "{" or "${" of an interpolation. Gives the matching "}", or null.
+const char* interp_end(const char* p, const char* end);
+
 // Parses the text of the span as one expression. The function reads only the span.
 // The span must hold the whole expression. White space and comments around it are fine.
 // Text after the expression gives the error "expected end of expression".

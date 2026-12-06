@@ -6,17 +6,17 @@
 using "Actor.h";
 
 class Hero : Actor {
-    int ticks = 0;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }
 
 class Wraith : Actor {
-    int haunts = 0;
+    public int haunts = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.haunts = this.haunts + 1;
     }
 }

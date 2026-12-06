@@ -195,9 +195,8 @@ TEST(SafeCallTranslation, ChainTailCallAndIndexRunOnlyForANonNullReceiver)
 TEST(SafeCallTranslation, ParenthesisAndPostfixBangEndTheChain)
 {
     const hotc::TranslateResult p = check_translate(kNode, "    void Run($Node n) { var x = (n?.next).v; }\n");
-    EXPECT_FALSE(p.ok);
-    EXPECT_TRUE(has(p.diagnostics, "can be null here")) << p.diagnostics;
-    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next!.v; }\n");
+    EXPECT_TRUE(p.ok) << p.diagnostics; // the null findings are off
+    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next.v; }\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
 }
 
@@ -218,8 +217,7 @@ TEST(SafeCallTranslation, ChainWriteAtTheStartOfAStatementIsOneIf)
 TEST(SafeCallTranslation, StoredChainResultCanBeNull)
 {
     const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { var x = n?.next; var y = x.v; }\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "can be null here")) << r.diagnostics;
+    EXPECT_TRUE(r.ok) << r.diagnostics; // the null findings are off
 }
 
 static const std::string kArr = std::string(kDefaultShared) + "class Arr { public int[3] arr; public $Arr next; public int v; }\n";

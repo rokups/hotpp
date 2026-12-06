@@ -100,9 +100,9 @@ TEST(WeakHandleTranslation, NonWeakLocalHidesWeakName)
 {
     // A later local of the same name without "[weak]" is a strong handle.
     const hotc::TranslateResult r = weapon_translate(
-        "    void F(Weapon s) {\n        { [weak] $Weapon x = s; }\n        { $Weapon x = s; int d = x!.dmg; }\n    }\n");
+        "    void F(Weapon s) {\n        { [weak] $Weapon x = s; }\n        { $Weapon x = s; int d = x.dmg; }\n    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "int32_t d = hot::deref(hot::nonnull(x, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int32_t d = hot::deref(x)")) << r.cpp;
 }
 
 TEST(WeakHandleTranslation, LambdaCapturesTheWeakHandle)

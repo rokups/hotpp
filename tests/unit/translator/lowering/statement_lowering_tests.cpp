@@ -57,7 +57,10 @@ TEST(StatementLowering, NumberSuffixes)
     EXPECT_EQ(f.expr("0B11"), "0B11");
     EXPECT_EQ(f.expr("5L"), "int64_t{5}");
     EXPECT_EQ(f.expr("5u"), "5u");
-    EXPECT_EQ(f.expr("5UL"), "5UL");
+    EXPECT_EQ(f.expr("5UL"), "uint64_t{5u}");
+    EXPECT_EQ(f.expr("5l"), "int64_t{5}");
+    EXPECT_EQ(f.expr("5ul"), "uint64_t{5u}");
+    EXPECT_EQ(f.expr("1_000"), "1000");
     EXPECT_EQ(f.errors(), std::vector<std::string>{});
 }
 

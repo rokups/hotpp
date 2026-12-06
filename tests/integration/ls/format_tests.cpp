@@ -194,6 +194,17 @@ TEST(Formatter, KeepsTheBracesCommentsAndStringsOfTheAuthor)
     EXPECT_EQ(format_hot(multi), multi);
 }
 
+// A string "$"..."" keeps every byte. The code after it is formatted, so the lexer finds its end.
+TEST(Formatter, InterpolatedStringKeepsItsBytes)
+{
+    // Nested braces in an expression.
+    EXPECT_EQ(format_hot("string t = $\"a { f( {1,2} ) } b\"  +  c;\n"), "string t = $\"a { f( {1,2} ) } b\" + c;\n");
+    // "}}" and "{{" are literal braces.
+    EXPECT_EQ(format_hot("string t = $\"a }} {{ {x ,y} }}\"  +  c;\n"), "string t = $\"a }} {{ {x ,y} }}\" + c;\n");
+    // A "$"..."" string inside an interpolation.
+    EXPECT_EQ(format_hot("string t = $\"a {f($\"b {y ,z}\")} c\"  +  d;\n"), "string t = $\"a {f($\"b {y ,z}\")} c\" + d;\n");
+}
+
 TEST(Formatter, CollapsesBlankLinesAndTrimsTheEnds)
 {
     EXPECT_EQ(format_hot("\n\nint a;   \n\n\n\n  int b;\t\n\n\n"), "int a;\n\nint b;\n");

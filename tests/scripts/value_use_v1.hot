@@ -8,49 +8,49 @@ using "Actor.h";
 using <exception>;
 
 class Pt {
-    int x = 1;
-    int Get() { return this.x; }
+    public int x = 1;
+    public int Get() { return this.x; }
 }
 
 class Sub : Pt {
-    int y = 7;
+    public int y = 7;
 }
 
 class Holder : Actor {
-    Pt a;
-    Pt b = new $Pt();
-    Pt sub = new $Sub();
-    int ticks = 0;
-    int r_a = 0;
-    int r_b = 0;
-    int r_param = 0;
-    int r_param_a = 0;
-    int r_ret = 0;
-    int r_dup = 0;
-    int r_handle = 0;
-    int r_hv = 0;
-    int r_z = 0;
-    int r_lam = 0;
-    int r_cap = 0;
-    int r_var = 0;
-    int caught_null = 0;
+    public Pt a;
+    public Pt b = new $Pt();
+    public Pt sub = new $Sub();
+    public int ticks = 0;
+    public int r_a = 0;
+    public int r_b = 0;
+    public int r_param = 0;
+    public int r_param_a = 0;
+    public int r_ret = 0;
+    public int r_dup = 0;
+    public int r_handle = 0;
+    public int r_hv = 0;
+    public int r_z = 0;
+    public int r_lam = 0;
+    public int r_cap = 0;
+    public int r_var = 0;
+    public int caught_null = 0;
 
-    int Bump(Pt p) {
+    public int Bump(Pt p) {
         p.x = p.x + 1;
         return p.x;
     }
 
-    Pt Make(int v) {
+    public Pt Make(int v) {
         Pt t = new $Pt();
         t.x = v;
         return t;
     }
 
-    Pt Dup() {
+    public Pt Dup() {
         return this.a.Clone();
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks == 1) {
             this.a.x = 10;
@@ -81,7 +81,7 @@ class Holder : Actor {
 
             $Pt cap = new $Pt();
             cap.x = 3;
-            var f = () => cap!.x;
+            var f = () => cap.x;
             cap.x = 5;
             this.r_lam = f();
             this.r_cap = cap.x;
@@ -95,7 +95,7 @@ class Holder : Actor {
 
             try {
                 $Pt n = null;
-                Pt bad = n!.Clone();
+                Pt bad = n.Clone();
                 bad.x = 1;
             } catch (std.exception e) {
                 this.caught_null = 1;

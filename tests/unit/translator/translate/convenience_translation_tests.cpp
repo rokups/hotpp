@@ -59,7 +59,7 @@ TEST(DefaultValueTranslation, DefaultIsOnTheFirstDeclarationOnly)
         "    void Heal(float amount = 1.0, int times = 2 * 3) { n += 1; }\n"
         "    void Run() { Heal(); Heal(2.0); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "static void Foo__Heal(Foo_Shell* __self, float amount = 1.0f, int32_t times = 2 * 3);"))
+    EXPECT_TRUE(has(r.cpp, "static void Foo__Heal(Foo_Shell* __self, float amount = 1.0f, int32_t times = 6);"))
         << r.cpp;
     // The slot, the thunk and the definition have no default text.
     EXPECT_TRUE(has(r.cpp, "static void Foo__Heal(Foo_Shell* __self, float amount, int32_t times)\n")) << r.cpp;
@@ -220,7 +220,7 @@ TEST(DefaultValueTranslation, LiteralsOperatorsAndNativeNamesStayAllowed)
         "    int Add(int a, int b = 2 * 3 + 1, float f = 1.5, int m = std.numeric_limits<int>.max()) { return a + b; "
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "int32_t b = 2 * 3 + 1")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int32_t b = 7")) << r.cpp;
 }
 
 TEST(DefaultValueTranslation, CoalesceInADefaultHasNoCapture)

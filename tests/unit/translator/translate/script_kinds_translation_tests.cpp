@@ -103,6 +103,7 @@ TEST(ScriptKindsTranslation, ValueClassErrors)
 
 TEST(ScriptKindsTranslation, CatchOrderWalksTheBasesWithALimit)
 {
+<<<<<<< HEAD
     const std::string body = "class C { public void F() { try { } catch (ScriptError e) { } catch (E e) { } } }\n";
     // A base written hot.ScriptError counts as a ScriptError subtype.
     hotc::TranslateResult r = translate_script("struct E : hot.ScriptError { public int c = 0; }\n" + body);
@@ -111,6 +112,16 @@ TEST(ScriptKindsTranslation, CatchOrderWalksTheBasesWithALimit)
     // A cycle of bases must end (the call returns), whatever the diagnostics are.
     r = translate_script("struct A : B { public int c = 0; }\nstruct B : A { public int c = 0; }\n"
                          "class C { public void F() { try { } catch (ScriptError e) { } catch (A e) { } } }\n");
+=======
+    const std::string body = "class C { void F() { try { } catch (Exception e) { } catch (E e) { } } }\n";
+    // A base written hot.ScriptError counts as a ScriptError subtype.
+    hotc::TranslateResult r = translate_script("struct E : hot.Exception { int c = 0; }\n" + body);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("this catch clause cannot run"), std::string::npos) << r.diagnostics;
+    // A cycle of bases must end (the call returns), whatever the diagnostics are.
+    r = translate_script("struct A : B { int c = 0; }\nstruct B : A { int c = 0; }\n"
+                         "class C { void F() { try { } catch (Exception e) { } catch (A e) { } } }\n");
+>>>>>>> master
     SUCCEED();
 }
 
@@ -170,14 +181,22 @@ TEST(ScriptKindsTranslation, ForeachValueVariableWriteCheck)
 
 TEST(ScriptKindsTranslation, ExceptionStructs)
 {
+<<<<<<< HEAD
     const std::string e = "struct E : ScriptError { public int code = 0; }\n";
+=======
+    const std::string e = "struct E : Exception { int code = 0; }\n";
+>>>>>>> master
     hotc::TranslateResult r = translate_script(e);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "struct E : hot::ScriptError {")) << r.cpp;
     EXPECT_TRUE(has(r, "hot::ScriptError(\"E\")")) << r.cpp;
     EXPECT_FALSE(has(r, "hot::Construct")) << r.cpp;
 
+<<<<<<< HEAD
     r = translate_script("struct E : hot.ScriptError { public int code = 0; }\n");
+=======
+    r = translate_script("struct E : hot.Exception { int code = 0; }\n");
+>>>>>>> master
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "struct E : hot::ScriptError {")) << r.cpp;
 
@@ -185,7 +204,11 @@ TEST(ScriptKindsTranslation, ExceptionStructs)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "struct E2 : E {")) << r.cpp;
 
+<<<<<<< HEAD
     r = translate_script("struct E : ScriptError { public int c = 0; public E(int x) : base(\"boom\") { c = x; } }\n");
+=======
+    r = translate_script("struct E : Exception { int c = 0; E(int x) : base(\"boom\") { c = x; } }\n");
+>>>>>>> master
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "hot::ScriptError(\"boom\")")) << r.cpp;
     EXPECT_FALSE(has(r, "hot::Construct")) << r.cpp;
@@ -207,15 +230,35 @@ TEST(ScriptKindsTranslation, ExceptionStructs)
 TEST(ScriptKindsTranslation, ExceptionStructErrors)
 {
     const std::string need = "base() of an exception struct needs exactly one message argument";
+<<<<<<< HEAD
     expect_error("struct E : ScriptError { public E() : base() { } }\n", need);
     expect_error("struct E : ScriptError { public E() : base(\"a\", \"b\") { } }\n", need);
     expect_error("struct V : Unit { public int a = 0; }\n", "a struct 'V' has no base class");
     expect_error("struct E : ScriptError { public int a = 0; }\nclass C : E { }\n", "cannot derive from the struct 'E'");
+=======
+    expect_error("struct E : Exception { E() : base() { } }\n", need);
+    expect_error("struct E : Exception { E() : base(\"a\", \"b\") { } }\n", need);
+    expect_error("struct V : Unit { int a = 0; }\n", "a struct 'V' has no base class");
+    expect_error("struct E : Exception { int a = 0; }\nclass C : E { }\n", "cannot derive from the struct 'E'");
+}
+
+TEST(ScriptKindsTranslation, OldExceptionNameIsAnError)
+{
+    const std::string pre = "class C { void F() { try { } ";
+    expect_error(pre + "catch (NullReference e) { } } }\n", "is old: write 'NullReferenceException' (run 'hotc --migrate')");
+    expect_error(pre + "catch (hot.ScriptError e) { } } }\n", "is old: write 'Exception' (run 'hotc --migrate')");
+    expect_error("class C { void F() { throw hot.TaskCancelled(\"x\"); } }\n", "is old: write 'TaskCanceledException'");
+    expect_error("struct E : ScriptError { int c = 0; }\n", "a struct 'E' has no base class");
+>>>>>>> master
 }
 
 TEST(ScriptKindsTranslation, ExceptionStructIsNotStored)
 {
+<<<<<<< HEAD
     const std::string e = "struct E : ScriptError { public int c = 0; }\n";
+=======
+    const std::string e = "struct E : Exception { int c = 0; }\n";
+>>>>>>> master
     const std::string msg = "cannot have the exception type 'E': throw and catch it only";
     expect_error(e + "class C : Unit { public E last; }\n", msg);
     expect_error(e + "class C : Unit { public std.vector<E> all; }\n", msg);
@@ -229,10 +272,17 @@ TEST(ScriptKindsTranslation, ExceptionStructIsNotStored)
 
 TEST(ScriptKindsTranslation, ThrowOfAScriptClassIsAnError)
 {
+<<<<<<< HEAD
     const std::string e = "struct E : ScriptError { public int c = 0; }\n";
     const std::string msg = "cannot throw the script class 'C': declare 'struct C : ScriptError' for an exception";
     expect_error("class C : Unit { public void F() { throw new $C(); } }\n", msg);
     expect_error("class C : Unit { public void F() { $C h = new $C(); throw h; } }\n", msg);
+=======
+    const std::string e = "struct E : Exception { int c = 0; }\n";
+    const std::string msg = "cannot throw the script class 'C': declare 'struct C : Exception' for an exception";
+    expect_error("class C : Unit { void F() { throw new $C(); } }\n", msg);
+    expect_error("class C : Unit { void F() { $C h = new $C(); throw h; } }\n", msg);
+>>>>>>> master
     for (const char* ok : {"throw E();", "throw std.runtime_error(\"x\");", "throw 42;"})
     {
         const hotc::TranslateResult r =
@@ -553,6 +603,7 @@ TEST(ScriptKindsTranslation, CppParameterDeclaratorsKeepTheNameInside)
     }
 }
 
+<<<<<<< HEAD
 TEST(ScriptKindsTranslation, CastOfAnAssertedHandleCompiles)
 {
     const hotc::TranslateResult r = translate_script(
@@ -571,6 +622,14 @@ TEST(ScriptKindsTranslation, CastOfAPossiblyNullHandleDoesNotNarrow)
         "class Boss {\n    public int Run($Node h) {\n        return (($Node)h).Get();\n    }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("can be null here"), std::string::npos) << r.diagnostics;
+=======
+TEST(ScriptKindsTranslation, CastOfAPossiblyNullHandleDoesNotNarrow)
+{
+    const hotc::TranslateResult r = translate_script(
+        "class Node { int hp = 0; $Node Self() { return this; } int Get() { return hp; } }\n"
+        "class Boss {\n    int Run($Node h) {\n        return (($Node)h).Get();\n    }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics; // the null findings are off
+>>>>>>> master
 }
 
 TEST(ScriptKindsTranslation, RawPointerOptionNeedsAHandle)

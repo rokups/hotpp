@@ -17,7 +17,7 @@ TEST(StringInterpolationLowering, StdFormatByDefault)
     Fixture f;
     bool used = false;
     f.cx.uses_format = &used;
-    EXPECT_EQ(f.expr("\"hp = ${this.n}, h ${this.health}\""), "std::format(\"hp = {}, h {}\", __st->n, __st->health)");
+    EXPECT_EQ(f.expr("$\"hp = {this.n}, h {this.health}\""), "std::format(\"hp = {}, h {}\", __st->n, __st->health)");
     EXPECT_TRUE(used);
     EXPECT_EQ(f.diag.items.size(), 0u);
 }
@@ -26,25 +26,25 @@ TEST(StringInterpolationLowering, FmtFormat)
 {
     Fixture f;
     f.cx.format_lib = "fmt";
-    EXPECT_EQ(f.expr("\"x ${this.n}\""), "fmt::format(\"x {}\", __st->n)");
+    EXPECT_EQ(f.expr("$\"x {this.n}\""), "fmt::format(\"x {}\", __st->n)");
 }
 
 TEST(StringInterpolationLowering, SpecAndBraces)
 {
     Fixture f;
-    EXPECT_EQ(f.expr("\"{a} ${this.health:.2f} }b\""), "std::format(\"{{a}} {:.2f} }}b\", __st->health)");
+    EXPECT_EQ(f.expr("$\"{{a}} {this.health:.2f} }}b\""), "std::format(\"{{a}} {:.2f} }}b\", __st->health)");
 }
 
-TEST(StringInterpolationLowering, EscapedDollar)
+TEST(StringInterpolationLowering, DoubleBraces)
 {
     Fixture f;
     bool used = false;
     f.cx.uses_format = &used;
-    // No argument: a plain literal. The braces stay single.
-    EXPECT_EQ(f.expr("\"cost \\${x} {y}\""), "\"cost ${x} {y}\"");
+    // No argument: a plain literal. The braces are single.
+    EXPECT_EQ(f.expr("$\"cost {{x}}\""), "\"cost {x}\"");
     EXPECT_FALSE(used);
-    // With an argument: the "$" stays and the braces double.
-    EXPECT_EQ(f.expr("\"\\${x} ${this.n}\""), "std::format(\"${{x}} {}\", __st->n)");
+    // With an argument: the braces double again.
+    EXPECT_EQ(f.expr("$\"{{x}} {this.n}\""), "std::format(\"{{x}} {}\", __st->n)");
     EXPECT_TRUE(used);
 }
 
@@ -57,9 +57,47 @@ TEST(StringInterpolationLowering, PlainStringIsUnchanged)
     EXPECT_FALSE(used);
 }
 
+TEST(StringInterpolationLowering, NameHoleStaysNamedWithFmt)
+{
+    Fixture f;
+    f.cx.format_lib = "fmt";
+    f.param("x");
+    f.param("y");
+    // A name-only hole stays in the text. fmt rejects named and automatic holes in one string, so
+    // the expression hole gets a generated name.
+    EXPECT_EQ(f.expr("$\"{x} {x:>8} {y:.2f} {this.n}\""),
+        "fmt::format(\"{x} {x:>8} {y:.2f} {_h0}\", fmt::arg(\"x\", x), fmt::arg(\"y\", y), fmt::arg(\"_h0\", __st->n))");
+    EXPECT_EQ(f.expr("$\"{x + 1} {y}\""), "fmt::format(\"{_h0} {y}\", fmt::arg(\"_h0\", x + 1), fmt::arg(\"y\", y))");
+    EXPECT_EQ(f.expr("$\"{x}\""), "fmt::format(\"{x}\", fmt::arg(\"x\", x))");
+    EXPECT_EQ(f.expr("$\"{x + 1}\""), "fmt::format(\"{}\", x + 1)");
+}
+
+TEST(StringInterpolationLowering, GeneratedHoleNameAvoidsUserName)
+{
+    Fixture f;
+    f.cx.format_lib = "fmt";
+    f.param("_h0");
+    EXPECT_EQ(f.expr("$\"{_h0} {_h0 + 1}\""), "fmt::format(\"{_h0} {_h1}\", fmt::arg(\"_h0\", _h0), fmt::arg(\"_h1\", _h0 + 1))");
+}
+
+TEST(StringInterpolationLowering, NameHoleIsPositionalWithStd)
+{
+    Fixture f;
+    f.param("x");
+    // known limit: std::format has no named arguments
+    EXPECT_EQ(f.expr("$\"{x:.2f}\""), "std::format(\"{:.2f}\", x)");
+}
+
+TEST(StringInterpolationLowering, UnknownNameIsAnExpressionHole)
+{
+    Fixture f;
+    f.cx.format_lib = "fmt";
+    EXPECT_EQ(f.expr("$\"{z}\""), "fmt::format(\"{}\", z)");
+}
+
 TEST(StringInterpolationLowering, ArgumentIsLowered)
 {
     Fixture f;
     EXPECT_EQ(
-        f.expr("\"${this.health > 1 ? \"hi\" : \"lo\"}\""), "std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
+        f.expr("$\"{this.health > 1 ? \"hi\" : \"lo\"}\""), "std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
 }

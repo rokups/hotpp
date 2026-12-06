@@ -7,20 +7,20 @@ using "Object.h";
 [native, handle("std::shared_ptr<$T>"), cpp_prelude("OBJECT_DATA;")] class : Object;
 
 class Smith : Actor {
-    $Object root;
-    $Item item;
-    int ticks;
+    public $Object root;
+    public $Item item;
+    public int ticks;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }
 
 [cpp_prelude("HOT_OBJECT($T, $B);")]
 class Tool : Object {
-    int uses;
+    public int uses;
 
-    void Use() {
+    public void Use() {
         this.uses = this.uses + 1;
     }
 }

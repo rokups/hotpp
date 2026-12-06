@@ -225,7 +225,7 @@ TEST(LintUnused, OutArgumentCountsAsUse)
 
 TEST(LintUnused, UseInAStringInterpolationDoesNotWarn)
 {
-    const std::string w = warnings_of("        int x = 1;\n        var s = \"v=${x}\";\n        this.count = s.size();");
+    const std::string w = warnings_of("        int x = 1;\n        var s = $\"v={x}\";\n        this.count = s.size();");
     EXPECT_TRUE(w.empty()) << w;
 }
 
@@ -488,8 +488,8 @@ TEST(LintUnused, BodyWithRawCppTextGivesNoUnusedWarning)
 
 TEST(LintNonNull, AssertionUsesTheLocalAndGivesNoWarning)
 {
-    // A use of "n" in "n!" is a use of "n": no unused warning. The assertion is not dead code.
-    const std::string w = warnings_of("        $Node n = new $Node();\n        n!.count = 1;\n        n!;", "    int v = 0;\n");
+    // A use of "n" is a use of "n": no unused warning. The assertion is not dead code.
+    const std::string w = warnings_of("        $Node n = new $Node();\n        n.count = 1;", "    int v = 0;\n");
     EXPECT_FALSE(has(w, "unused")) << w;
     EXPECT_FALSE(has(w, "unreachable")) << w;
 }

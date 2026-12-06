@@ -424,7 +424,7 @@ TEST(ScriptImportTranslation, ImportedConstantIsUsableInTheChild)
     const size_t max_hp = r.cpp.find("static const int32_t MaxHp = 3;");
     ASSERT_NE(max_hp, std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("MaxHp = 3;", max_hp + 30), std::string::npos) << "the constant is in the output one time";
-    EXPECT_NE(r.cpp.find("static const float Scale = 0.5f * 2.0f;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("static const float Scale = 1.0f;"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("static const int32_t Twice = MaxHp * 2;"), std::string::npos) << r.cpp;
     EXPECT_LT(max_hp, r.cpp.find("static const int32_t Twice")) << "the imported constants come first";
     EXPECT_LT(max_hp, r.cpp.find("case MaxHp:")) << "the constants come before the method bodies";

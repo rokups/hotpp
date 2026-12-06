@@ -4233,7 +4233,6 @@ json Server::on_completion(const Doc& d, const json& p)
                 if (!this_entry)
                 {
                     hotc::TranslateOptions to = translate_options(d);
-                    to.null_warnings = true;
                     this_future = std::async(std::launch::async,
                         [this, to = std::move(to), text = this_text(std::string())]
                         {
@@ -4305,7 +4304,6 @@ json Server::on_completion(const Doc& d, const json& p)
                 // A completion needs no null check: the statement ends at the hole, so a local that
                 // is null at this place must not stop the translation.
                 hotc::TranslateOptions to = translate_options(d);
-                to.null_warnings = true;
                 hotc::AnalyzeResult facts = [&] { PhaseTimer pt("round analyze"); return timed_translate([&] { return hotc::analyze(patched, to, session_); }); }();
                 if (text_index == spec_index && !spec.empty() && !facts.cpp.empty())
                 {
@@ -4544,7 +4542,6 @@ json Server::on_completion(const Doc& d, const json& p)
                         {
                             ++this_analyzes_;
                             hotc::TranslateOptions to = translate_options(d);
-                            to.null_warnings = true;
                             PhaseTimer pt("this analyze");
                             facts = timed_translate([&] { return hotc::analyze(this_text(std::string()), to, session_); });
                         }
@@ -4568,7 +4565,6 @@ json Server::on_completion(const Doc& d, const json& p)
                     this_future = {};
                     ++this_analyzes_;
                     hotc::TranslateOptions to = translate_options(d);
-                    to.null_warnings = true;
                     const std::string with_this = this_text(prefix);
                     hotc::AnalyzeResult facts = [&] { PhaseTimer pt("this analyze"); return timed_translate([&] { return hotc::analyze(with_this, to, session_); }); }();
                     r2 = this_probe(std::move(facts), prefix);
@@ -5060,7 +5056,6 @@ json Server::on_signature_help(const Doc& d, const json& p)
         for (const std::string& patched : texts)
         {
             hotc::TranslateOptions to = translate_options(d);
-            to.null_warnings = true;
             hotc::AnalyzeResult facts = timed_translate([&] { return hotc::analyze(patched, to, session_); });
             if (facts.cpp.empty())
                 continue;

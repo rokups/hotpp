@@ -420,7 +420,7 @@ The cost does not grow with the number of reloads. A new object, made after the 
 ## Caveats
 
 - The cases are small loops. A real program has other costs: cache misses, the size of the code and the calls between modules.
-- A twin is only as fair as its code. The string twin uses `std::to_string`. The `.hot` script uses `${}` (`fmt`). The `.cpp` script uses `std::to_string`, as the twin does. So the `.hot` string row is a rough value. It is also the one row where `.hot` is more than 10% faster than native (0.80x to 0.82x). The cause is `fmt` against `std::to_string`.
+- A twin is only as fair as its code. The string twin uses `std::to_string`. The `.hot` script uses `$"{}"` (`fmt`). The `.cpp` script uses `std::to_string`, as the twin does. So the `.hot` string row is a rough value. It is also the one row where `.hot` is more than 10% faster than native (0.80x to 0.82x). The cause is `fmt` against `std::to_string`.
 - A `.cpp` script is a normal C++ file, and the compiler sees all of it. The native twin hides some values from the compiler (for the string, the closure and `new`). So a ratio of a `.cpp` script below 1.0x can come from this difference.
 - The `.cpp` twins with pointers have no generation check. The `.hot` handles have it. So these rows do not show the cost of a handle in `.hot` against a pointer in `.cpp` only. The language and the owner differ.
 - The native time of the script to script virtual call was 1.75 ns in this run. Another build of the tool gave 1.46 ns. The native time of a virtual call depends on the layout of the code. Compare the script with the native twin of the same run.

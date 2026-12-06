@@ -11,12 +11,12 @@ using "RefPtr.h";
 [native, handle("RefPtr<$T>"), weak_handle("WeakRef<$T>"), raw_pointer("Get")] class RefBase;
 
 class Holder : Actor {
-    RefBase* target = null;
-    int ticks = 0;
+    public RefBase* target = null;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 
-    ~Holder() { target = null; }
+    public ~Holder() { target = null; }
 }

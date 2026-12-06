@@ -11,14 +11,14 @@ using "aot_unit_mid.hot";
 [attribute] class Attribute;
 
 class UnitApp : UnitMid {
-    $UnitBox box;
-    int total = 0;
-    [Attribute("Total", "AM_DEFAULT")] int Total { get { return total; } set { total = value * 2; } }
+    public $UnitBox box;
+    public int total = 0;
+    [Attribute("Total", "AM_DEFAULT")] public int Total { get { return total; } set { total = value * 2; } }
 
-    override int Score() { return base.Score() + 1000; }
+    public override int Score() { return base.Score() + 1000; }
     // "this" as a handle: the shell of the parent has no shared_from_this, so this shell adds it.
-    int Selfie() { $UnitApp me = this; if (me == null) { return 0; } return me.m; }
-    override void Tick(float dt) {
+    public int Selfie() { $UnitApp me = this; if (me == null) { return 0; } return me.m; }
+    public override void Tick(float dt) {
         base.Tick(dt);
         $UnitBox b = this.box;
         if (b == null) {

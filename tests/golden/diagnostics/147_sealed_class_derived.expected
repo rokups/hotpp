@@ -1,0 +1,3 @@
+147_sealed_class_derived.hot:6:1: error: class 'Child' cannot derive from the sealed class 'Base'
+    6 | class Child : Base {
+1 error generated.

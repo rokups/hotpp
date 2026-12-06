@@ -11,6 +11,7 @@
 // using declaration or class skips to the next "using" or "class".
 #include "expression.h"
 #include "lexy_common.hpp"
+#include "migrate_marks.h"
 #include "parser.h"
 #include "statement.h"
 #include "../operator_names.h"
@@ -187,6 +188,8 @@ void check_name(const ParseState& st, const char* pos, const std::string& name)
     if (name == "get" || name == "set" || name == "async" || name == "await" || name == "interface"
         || name == "extern" || name == "ref" || name == "out" || name == "true" || name == "false")
         st.error(pos, "'" + name + "' is a reserved word");
+    else
+        check_new_reserved(st, pos, name); // MIGRATION-TEMP: remove after migration (the new reserved words)
 }
 
 // The value of the end ";" of a module attribute list: the position of the ";".
@@ -258,6 +261,8 @@ struct Mods
     const char* const_pos = nullptr; // the "const" word, or null. Only a variable at file level can have it.
     ast::Access access = ast::Access::Public;
     std::vector<ModTok> kind_toks; // the "override", "virtual", "new" and "async" words
+    std::vector<ModTok> flag_toks; // the "sealed", "readonly" and "internal" words: a method only
+    bool is_sealed = false, is_readonly = false, is_internal = false;
 };
 
 bool is_access_word(const std::string& w)
@@ -330,7 +335,12 @@ Mods collect_mods(const ParseState& st, const std::vector<ModTok>& toks, bool is
             continue;
         }
         seen.push_back(&t);
-        if (is_access_word(t.word))
+        if (t.word == "sealed" || t.word == "readonly" || t.word == "internal")
+        {
+            m.flag_toks.push_back(t);
+            (t.word == "sealed" ? m.is_sealed : t.word == "readonly" ? m.is_readonly : m.is_internal) = true;
+        }
+        else if (is_access_word(t.word))
         {
             if (access_tok)
             {
@@ -419,6 +429,11 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
     }
     const bool is_op = m.kind == Member::IsMethod && !m.method.op.empty();
     const Mods mods = mods_of(st, mods_in, is_op);
+    if (m.kind != Member::IsMethod)
+        for (const ModTok& t : mods.flag_toks)
+            // MIGRATION-TEMP: remove after migration (internal on all members)
+            st.error(t.pos, t.word == "internal" ? std::string("'internal' is only supported on methods")
+                                                  : "'" + t.word + "' is only valid on a method");
     if (mods.const_pos)
     {
         if (m.kind == Member::IsField)
@@ -485,7 +500,14 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
         m.method.is_new = mods.is_new;
         m.method.is_async = mods.is_async;
         m.method.is_static = mods.is_static;
+        m.method.is_sealed = mods.is_sealed;
+        m.method.is_readonly = mods.is_readonly;
+        m.method.is_internal = mods.is_internal;
         m.static_pos = mods.static_pos;
+        if (mods.is_sealed && !mods.is_override)
+            for (const ModTok& t : mods.flag_toks)
+                if (t.word == "sealed")
+                    st.error(t.pos, "'sealed' needs 'override'");
         if (mods.has_access)
             m.access_pos = mods.access_pos;
         for (const ModTok& t : mods.kind_toks)
@@ -1315,9 +1337,12 @@ constexpr auto kw_thread_local = LEXY_KEYWORD("thread_local", id);
 constexpr auto kw_friend = LEXY_KEYWORD("friend", id);
 constexpr auto kw_mutable = LEXY_KEYWORD("mutable", id);
 constexpr auto kw_volatile = LEXY_KEYWORD("volatile", id);
+constexpr auto kw_sealed = LEXY_KEYWORD("sealed", id);
+constexpr auto kw_readonly = LEXY_KEYWORD("readonly", id);
+constexpr auto kw_internal = LEXY_KEYWORD("internal", id);
 
 constexpr auto modifier_set = dsl::literal_set(kw_override, kw_virtual, kw_abstract, kw_async, kw_new, kw_public, kw_private,
-    kw_protected, kw_static, kw_thread_local, kw_friend, kw_mutable, kw_volatile, kw_const_mark);
+    kw_protected, kw_static, kw_thread_local, kw_friend, kw_mutable, kw_volatile, kw_sealed, kw_readonly, kw_internal, kw_const_mark);
 
 struct mod_item : lexy::token_production
 {
@@ -1390,15 +1415,29 @@ struct using_member_p
 struct member_p
 {
     static constexpr auto rule = dsl::position + dsl::opt(dsl::peek(dsl::lit_c<'['>) >> dsl::p<attrs_p>)
-        + dsl::opt(dsl::peek(modifier_set) >> dsl::p<mods_p>)
+        + dsl::position + dsl::opt(dsl::peek(modifier_set) >> dsl::p<mods_p>)
         + (dsl::eof >> dsl::error<e_unexpected_eof> | dsl::peek(dsl::lit_c<'~'>) >> dsl::p<dtor_p>
             | dsl::peek(kw_using) >> dsl::p<using_member_p>
             | dsl::peek(kw_static_assert) >> dsl::p<static_assert_member_p> | dsl::peek(id) >> dsl::p<typed_member>
             | dsl::peek(dsl::lit_c<'$'>) >> dsl::p<typed_member>
             | dsl::peek(dsl::lit_c<'('>) >> dsl::error<e_tuple_type>(junk) | dsl::else_ >> dsl::error<e_member>(junk));
     static constexpr auto value = lexy::bind(
-        lexy::callback<Member>([](const ParseState& st, const char*, const auto& ann, const auto& mods, Member&& m)
-    { return finish_member(st, ann, mods, std::move(m)); }),
+        lexy::callback<Member>(
+            [](const ParseState& st, const char*, const auto& ann, const char* decl_pos, const auto& mods, Member&& m)
+    {
+        // MIGRATION-TEMP: remove after migration (rule "access_default")
+        // The value runs only when the member parsed, so a failed alternative adds no mark.
+        if (m.kind != Member::IsStaticAssert && m.kind != Member::IsAlias)
+        {
+            bool has_access = false;
+            if constexpr (!std::is_same_v<std::decay_t<decltype(mods)>, lexy::nullopt>)
+                for (const ModTok& t : mods)
+                    has_access = has_access || is_access_word(t.word);
+            if (!has_access)
+                add_migrate_mark(MigrateMarkKind::UnmarkedMember, st.offset(decl_pos), 0);
+        }
+        return finish_member(st, ann, mods, std::move(m));
+    }),
         lexy::parse_state, lexy::values);
 };
 
@@ -1981,16 +2020,26 @@ constexpr auto class_rest = dsl::position
 // A "struct" is a script value type. Else the declaration is a module variable:
 // [alias("old")] Type name [= init];
 // "abstract" before "class" or "struct": the value is the position of the word, or nullopt.
-constexpr auto abstract_prefix = dsl::opt(dsl::peek(kw_abstract) >> (dsl::position + kw_abstract));
+constexpr auto abstract_prefix =
+    dsl::opt(dsl::peek(dsl::literal_set(kw_abstract, kw_sealed)) >> (dsl::position + dsl::literal_set(kw_abstract, kw_sealed)));
 constexpr auto class_or_struct = dsl::literal_set(kw_class, kw_struct);
 
+// The prefix is one word: "abstract" or "sealed".
 const char* abstract_pos_of(lexy::nullopt)
 {
     return nullptr;
 }
 const char* abstract_pos_of(const char* p)
 {
-    return p;
+    return *p == 'a' ? p : nullptr;
+}
+const char* sealed_pos_of(lexy::nullopt)
+{
+    return nullptr;
+}
+const char* sealed_pos_of(const char* p)
+{
+    return *p == 's' ? p : nullptr;
 }
 
 // ---------------------------------------------------------------- interfaces
@@ -2120,7 +2169,7 @@ struct class_p
 {
     static constexpr auto rule = dsl::position + dsl::opt(dsl::peek(dsl::lit_c<'['>) >> dsl::p<class_attrs_p>)
         + (dsl::peek(kw_interface) >> dsl::p<interface_p>
-            | dsl::peek(dsl::literal_set(kw_class, kw_struct, kw_abstract))
+            | dsl::peek(dsl::literal_set(kw_class, kw_struct, kw_abstract, kw_sealed))
                 >> (abstract_prefix
                     + (dsl::peek(kw_interface) >> dsl::p<interface_p>
                         | dsl::else_ >> (dsl::must(dsl::peek(class_or_struct)).error<e_abstract_target>
@@ -2141,6 +2190,8 @@ struct class_p
             st.error(a->pos, "an interface cannot have an attribute");
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "an interface cannot have the modifier 'abstract'");
+        if (const char* sp = sealed_pos_of(abs))
+            st.error(sp, "an interface cannot have the modifier 'sealed'");
         return std::move(t);
     },
                        [](const ParseState& st, const char* pos, const auto& attrs, const auto& abs, const auto& kw,
@@ -2148,6 +2199,8 @@ struct class_p
     {
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "a class stub cannot be 'abstract'");
+        if (const char* sp = sealed_pos_of(abs))
+            st.error(sp, "a class stub cannot be 'sealed'");
         return make_stub(st, pos, class_attrs_of(attrs), std::distance(kw.begin(), kw.end()) == 6,
             std::move(name), false);
     },
@@ -2156,6 +2209,8 @@ struct class_p
     {
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "a class stub cannot be 'abstract'");
+        if (const char* sp = sealed_pos_of(abs))
+            st.error(sp, "a class stub cannot be 'sealed'");
         return make_stub(st, pos, class_attrs_of(attrs), std::distance(kw.begin(), kw.end()) == 6,
             std::move(base), true);
     },
@@ -2167,6 +2222,9 @@ struct class_p
         const char* abstract_at = abstract_pos_of(abs);
         if (abstract_at && is_struct)
             st.error(abstract_at, "a struct cannot be 'abstract'; only a class can be");
+        const char* sealed_at = sealed_pos_of(abs);
+        if (sealed_at && is_struct)
+            st.error(sealed_at, "a struct cannot be 'sealed'; only a class can be");
         TopItem t;
         t.kind = TopItem::IsClass;
         ast::ClassDef& c = t.cls;
@@ -2186,6 +2244,7 @@ struct class_p
         // A struct is the only script value type (design 5.3, 7.10.1).
         c.is_value = is_struct;
         c.is_abstract = abstract_at != nullptr && !is_struct;
+        c.is_sealed = sealed_at != nullptr && !is_struct;
         if (a)
             c.cpp_prelude = a->cpp_prelude;
         if (a)
@@ -2372,10 +2431,24 @@ struct enum_p
             lexy::parse_state, lexy::values);
 };
 
+// "[Flags]" before "enum".
+constexpr auto flags_attr = dsl::lit_c<'['> + dsl::whitespace(ws_rule) + LEXY_LIT("Flags") + dsl::whitespace(ws_rule)
+    + dsl::lit_c<']'> + dsl::whitespace(ws_rule);
+
+struct flags_enum_p
+{
+    static constexpr auto rule = flags_attr + dsl::p<enum_p>;
+    static constexpr auto value = lexy::callback<TopItem>([](TopItem&& t)
+    {
+        t.en.is_flags = true;
+        return std::move(t);
+    });
+};
+
 // "private" before "class", "struct", "abstract" or "enum" at file level. Importers do not see
 // the name. A variable, a constant and a free function read "private" as their access word.
 constexpr auto private_then_type = kw_private + dsl::whitespace(ws_rule)
-    + dsl::literal_set(kw_class, kw_struct, kw_abstract, kw_enum);
+    + dsl::literal_set(kw_class, kw_struct, kw_abstract, kw_sealed, kw_enum);
 
 struct private_type_p
 {
@@ -2391,6 +2464,7 @@ struct private_type_p
 struct decl
 {
     static constexpr auto rule = dsl::peek(kw_using) >> dsl::p<import_p> | dsl::peek(kw_enum) >> dsl::p<enum_p>
+        | dsl::peek(flags_attr + kw_enum) >> dsl::p<flags_enum_p>
         | dsl::peek(dsl::literal_set(dsl::lit_c<'['>, dsl::lit_c<';'>, kw_class, kw_struct, kw_interface))
             >> dsl::p<class_p>
         | dsl::peek(private_then_type) >> dsl::p<private_type_p>

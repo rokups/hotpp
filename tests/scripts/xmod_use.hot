@@ -3,13 +3,13 @@
 using "xmod_lib.hot";
 
 class User {
-    $Box box;
+    public $Box box;
 
-    User() {
+    public User() {
         this.box = new $Box(3);
     }
 
-    int run() {
+    public int run() {
         $Box b = new $Box(3);
         b.grow(twice(1));
         int a = b.area();

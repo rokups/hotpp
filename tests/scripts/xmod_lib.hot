@@ -1,8 +1,8 @@
 // The owner module of the cross-module golden test. "xmod_use.hot" imports this file.
 // It has a class (with a property and a static method), a struct, an enum, a constant, a module variable and a free function.
 struct Pt {
-    int x = 0;
-    int y = 0;
+    public int x = 0;
+    public int y = 0;
 }
 
 enum Kind { Small, Big }
@@ -16,23 +16,23 @@ int twice(int v) {
 }
 
 class Box {
-    int size = 1;
-    Pt corner;
+    public int size = 1;
+    public Pt corner;
 
-    Box() { }
-    Box(int s) { this.size = s; }
+    public Box() { }
+    public Box(int s) { this.size = s; }
 
-    int Doubled { get { return this.size * 2; } }
+    public int Doubled { get { return this.size * 2; } }
 
-    static int unit() {
+    public static int unit() {
         return 1;
     }
 
-    int area() {
+    public int area() {
         return this.size * this.size;
     }
 
-    void grow(int by) {
+    public void grow(int by) {
         this.size = this.size + by;
     }
 }

@@ -205,7 +205,7 @@ TEST_P(BackendTests, InfiniteRecursionIsCaughtInScript)
         try {
             this.result = this.Forever(0);
             this.after = 1.0;
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
         this.result = this.Down(10);
@@ -225,6 +225,37 @@ TEST_P(BackendTests, InfiniteRecursionIsCaughtInScript)
     EXPECT_EQ(hot::detail::call_depth(), 0u);
 }
 
+// "Exception" catches a plain std exception from a C++ call, and "Message" is what().
+// OutOfMemoryException is std::bad_alloc. StackOverflowException is the depth check.
+TEST_P(BackendTests, ExceptionNamesCatchPlainStdExceptions)
+{
+    const hot::ScriptSource src = recursion_source("exc_names.hot", R"(
+        try {
+            std.stoi("abc");
+        } catch (Exception e) {
+            if (e.Message.size() > 0) { this.after = 1.0; }
+        }
+        try {
+            throw std.bad_alloc();
+        } catch (OutOfMemoryException e) {
+            if (e.Message.size() > 0) { this.result = 7; }
+        }
+        try {
+            this.Forever(0);
+        } catch (StackOverflowException e) {
+            this.caught = 1.0;
+        }
+)");
+    hot::LoadResult r = backend->load({src.name, "using <string>;\nusing <new>;\n" + src.text}, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("after"), 1.0f);
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "result"), 7);
+}
+
 // HOT-138: a recursion only through a lambda throws "stack overflow", and the script catches it.
 TEST_P(BackendTests, InfiniteRecursionThroughALambdaIsCaught)
 {
@@ -240,7 +271,7 @@ class Player : Actor {
         this.fn = (int n) => this.fn(n + 1) + 1;
         try {
             this.result = this.fn(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
     }
@@ -312,7 +343,7 @@ TEST_P(BackendTests, RecursionLimitIsExactAndCanChange)
     const hot::ScriptSource src = recursion_source("rec_exact.hot", R"(
         try {
             this.Probe(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
 )");
@@ -354,12 +385,12 @@ class Player : Actor {
     public override void Tick(float dt) {
         try {
             var a = FreeForever(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
         try {
             var b = Player.StaticForever(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught2 = 1.0;
         }
         this.after = 1.0;
@@ -405,7 +436,7 @@ class Player : Actor {
     public override void Tick(float dt) {
         try {
             var a = this.Deep(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
         this.after = 1.0;
@@ -507,20 +538,20 @@ class Boss : Actor, IDamageable {
         this.r_elem = this.arr[1];
         this.P /= this.three;
         this.r_prop = this.P;
-        try { var x = this.Div(1, this.zero); } catch (ArithmeticError e) {
+        try { var x = this.Div(1, this.zero); } catch (DivideByZeroException e) {
             this.n_div0 = 1.0;
             if (e.what()[0] == 'i') { this.msg_ok = 1.0; }
         }
-        try { var x = this.Mod(1, this.zero); } catch (ArithmeticError e) { this.n_mod0 = 1.0; }
-        try { var x = this.Assign(1, this.zero); } catch (ScriptError e) { this.n_assign0 = 1.0; }
-        try { var x = this.AssignMod(1, this.zero); } catch (ScriptError e) { this.n_amod0 = 1.0; }
-        try { var x = this.LDiv(1, 0); } catch (ArithmeticError e) { this.n_ldiv0 = 1.0; }
-        try { var x = this.UDiv(1, 0); } catch (ArithmeticError e) { this.n_udiv0 = 1.0; }
-        try { var x = this.ByteDiv(1, 0); } catch (ArithmeticError e) { this.n_byte0 = 1.0; }
-        try { var x = this.LitZero(1); } catch (ArithmeticError e) { this.n_lit0 = 1.0; }
-        try { this.arr[0] %= this.zero; } catch (ArithmeticError e) { this.n_elem0 = 1.0; }
-        try { this.P /= this.zero; } catch (ArithmeticError e) { this.n_prop0 = 1.0; }
-        try { var x = HitThrough(*this, 0); } catch (ScriptError e) { this.caught = 1.0; }
+        try { var x = this.Mod(1, this.zero); } catch (DivideByZeroException e) { this.n_mod0 = 1.0; }
+        try { var x = this.Assign(1, this.zero); } catch (Exception e) { this.n_assign0 = 1.0; }
+        try { var x = this.AssignMod(1, this.zero); } catch (Exception e) { this.n_amod0 = 1.0; }
+        try { var x = this.LDiv(1, 0); } catch (DivideByZeroException e) { this.n_ldiv0 = 1.0; }
+        try { var x = this.UDiv(1, 0); } catch (DivideByZeroException e) { this.n_udiv0 = 1.0; }
+        try { var x = this.ByteDiv(1, 0); } catch (DivideByZeroException e) { this.n_byte0 = 1.0; }
+        try { var x = this.LitZero(1); } catch (DivideByZeroException e) { this.n_lit0 = 1.0; }
+        try { this.arr[0] %= this.zero; } catch (DivideByZeroException e) { this.n_elem0 = 1.0; }
+        try { this.P /= this.zero; } catch (DivideByZeroException e) { this.n_prop0 = 1.0; }
+        try { var x = HitThrough(*this, 0); } catch (Exception e) { this.caught = 1.0; }
         this.after = 1.0;
     }
 }
@@ -582,7 +613,6 @@ class Boss : Actor {
     float fz = 0.0;
     float caught = 0.0;
     float after = 0.0;
-    float msg_ok = 0.0;
     float ok = 0.0;
     float bad = 0.0;
     int P { get; set; } = 1;
@@ -650,23 +680,22 @@ class Boss : Actor {
         this.Check(this.P == 16);
         this.P >>= 2;
         this.Check(this.P == 4);
-        try { var x = this.Shl(1, 32); } catch (ArithmeticError e) {
-            this.Check(true);
-            if (e.what()[0] == 's') { this.msg_ok = 1.0; }
-        }
-        try { var x = this.Shl(1, -1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.Shr(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.Shr(1, -1); } catch (ScriptError e) { this.Check(true); }
-        try { var x = this.UShl(1, 33); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LShl(1, 64); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LShr(1, -1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ByteShl(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ShlAssign(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ShrAssign(1, -1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ByteAssign(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LitBad(1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LitNeg(1); } catch (ArithmeticError e) { this.Check(true); }
-        try { this.P <<= 32; } catch (ArithmeticError e) { this.Check(true); }
+        // A shift count wraps to the width of the promoted left operand.
+        this.Check(this.Shl(1, 32) == 1);
+        this.Check(this.Shl(1, -1) == this.imin);
+        this.Check(this.Shr(1, 32) == 1);
+        this.Check(this.Shr(1, -1) == 0);
+        this.Check(this.UShl(1, 33) == 2);
+        this.Check(this.LShl(1, 64) == 1);
+        this.Check(this.LShr(1, -1) == 0);
+        this.Check(this.ByteShl(1, 32) == 1);
+        this.Check(this.ShlAssign(1, 32) == 1);
+        this.Check(this.ShrAssign(1, -1) == 0);
+        this.Check(this.ByteAssign(1, 32) == 1);
+        this.Check(this.LitBad(1) == 1);
+        this.Check(this.LitNeg(1) == 0);
+        this.P <<= 32;
+        this.Check(this.P == 4);
         this.Check(this.P == 4);
         // The signed overflow wraps.
         this.Check(this.Add(this.imax, 1) == this.imin);
@@ -725,7 +754,6 @@ void run_shift_script(hot::Backend& be)
     s.world.Tick(kDt);
     EXPECT_EQ(*s.field("bad"), 0.0f);
     EXPECT_EQ(*s.field("ok"), 73.0f);
-    EXPECT_EQ(*s.field("msg_ok"), 1.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
     EXPECT_EQ(reports, 0);
     EXPECT_EQ(hot::detail::call_depth(), 0u);
@@ -734,6 +762,64 @@ void run_shift_script(hot::Backend& be)
 TEST_P(BackendTests, ShiftsOverflowAndFloatCastsAreDefined)
 {
     run_shift_script(*backend);
+}
+
+// The "checked" block: "+", "-", "*" and unary "-" in it throw OverflowException. Outside the block the
+// overflow wraps.
+const char* const kCheckedSource = R"(
+using "Actor.h";
+
+class Boss : Actor {
+    int imax = 2147483647;
+    int imin = -2147483647 - 1;
+    float ok = 0.0;
+    float bad = 0.0;
+    float after = 0.0;
+
+    int AddChecked(int a, int b) { checked { return a + b; } }
+    int SubChecked(int a, int b) { checked { return a - b; } }
+    int MulChecked(int a, int b) { checked { return a * b; } }
+    int NegChecked(int a) { checked { return -a; } }
+    int AddAssign(int a, int b) { checked { a += b; } return a; }
+    long MixedChecked(int a, long b) { checked { return a + b; } }
+    int AddWrap(int a, int b) { return a + b; }
+
+    void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
+
+    override void Tick(float dt) {
+        this.Check(this.AddChecked(1, 2) == 3);
+        this.Check(this.SubChecked(5, 7) == -2);
+        this.Check(this.MulChecked(-3, 4) == -12);
+        this.Check(this.NegChecked(5) == -5);
+        this.Check(this.AddAssign(40, 2) == 42);
+        this.Check(this.MixedChecked(this.imax, 1) == 2147483648);
+        this.Check(this.AddWrap(this.imax, 1) == this.imin);
+        try { var x = this.AddChecked(this.imax, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.SubChecked(this.imin, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.MulChecked(this.imax, 2); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.NegChecked(this.imin); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.AddAssign(this.imax, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        this.after = 1.0;
+    }
+}
+)";
+
+TEST_P(BackendTests, CheckedBlockThrowsOverflowException)
+{
+    const hot::ScriptSource src = {"checked.hot", kCheckedSource};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.commit_at_frame_boundary();
+    HandlerGuard guard;
+    int reports = 0;
+    hot::set_script_error_handler([&reports](const hot::ScriptErrorReport&) { ++reports; });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("bad"), 0.0f);
+    EXPECT_EQ(*s.field("ok"), 12.0f);
+    EXPECT_EQ(*s.field("after"), 1.0f);
+    EXPECT_EQ(reports, 0);
 }
 
 // The same script with the optimizer. The compiler exploits a signed overflow unless the
@@ -747,7 +833,7 @@ TEST_P(BackendTests, SignedOverflowWrapsWithTheOptimizer)
 }
 
 // front, back, pop and at on an empty container throw. A native std exception is not a ScriptError:
-// catch (ScriptError e) does not take it, catch (std.exception e) and catch (...) do. The checks do
+// catch (Exception e) does not take it, catch (std.exception e) and catch (...) do. The checks do
 // not depend on HOT_RUNTIME_CHECKS.
 const char* const kContainerSource = R"(
 using "Actor.h";
@@ -794,28 +880,29 @@ class Boss : Actor, IDamageable {
     override int Absorb(int amount) { return this.v.back(); }
 
     override void Tick(float dt) {
-        try { var x = this.v.front(); } catch (IndexOutOfRange e) { this.n_front = 1.0; }
-        try { var x = this.v.back(); } catch (ScriptError e) { this.n_back = 1.0; }
-        try { this.v.pop_back(); } catch (IndexOutOfRange e) { this.n_pop_back = 1.0; }
-        try { this.d.pop_front(); } catch (IndexOutOfRange e) { this.n_pop_front = 1.0; }
-        try { var x = this.d.front(); } catch (IndexOutOfRange e) { this.n_dq_front = 1.0; }
-        try { var x = this.l.back(); } catch (IndexOutOfRange e) { this.n_list_back = 1.0; }
-        try { this.q.pop(); } catch (IndexOutOfRange e) { this.n_queue_pop = 1.0; }
-        try { var x = this.st.top(); } catch (IndexOutOfRange e) { this.n_stack_top = 1.0; }
-        try { this.st.pop(); } catch (IndexOutOfRange e) { this.n_stack_pop = 1.0; }
-        try { var x = this.pq.top(); } catch (IndexOutOfRange e) { this.n_pq_top = 1.0; }
+        try { var x = this.v.front(); } catch (IndexOutOfRangeException e) { this.n_front = 1.0; }
+        try { var x = this.v.back(); } catch (Exception e) { this.n_back = 1.0; }
+        try { this.v.pop_back(); } catch (IndexOutOfRangeException e) { this.n_pop_back = 1.0; }
+        try { this.d.pop_front(); } catch (IndexOutOfRangeException e) { this.n_pop_front = 1.0; }
+        try { var x = this.d.front(); } catch (IndexOutOfRangeException e) { this.n_dq_front = 1.0; }
+        try { var x = this.l.back(); } catch (IndexOutOfRangeException e) { this.n_list_back = 1.0; }
+        try { this.q.pop(); } catch (IndexOutOfRangeException e) { this.n_queue_pop = 1.0; }
+        try { var x = this.st.top(); } catch (IndexOutOfRangeException e) { this.n_stack_top = 1.0; }
+        try { this.st.pop(); } catch (IndexOutOfRangeException e) { this.n_stack_pop = 1.0; }
+        try { var x = this.pq.top(); } catch (IndexOutOfRangeException e) { this.n_pq_top = 1.0; }
         this.v.push_back(4);
         this.v.push_back(5);
         this.r_ok = this.v.front() * 10 + this.v.back();
         this.v.pop_back();
         this.r_at = this.m.at("a");
-        try { var x = this.m.at("zz"); } catch (KeyNotFound e) {
+        try { var x = this.m.at("zz"); } catch (KeyNotFoundException e) {
             this.n_at = 1.0;
         }
-        // ScriptError does not take a native exception: the clause for the native type does.
+        // Exception is std::exception (design 08): it takes a native exception too. The clause of the
+        // native type comes first and takes this one.
         try { throw std.out_of_range("native"); }
-        catch (ScriptError e) { this.n_native = 5.0; }
         catch (std.out_of_range e) { this.n_native_type = 1.0; }
+        catch (Exception e) { this.n_native = 5.0; }
         try { throw std.out_of_range("native"); } catch (...) { this.n_native_sub = 1.0; }
         try {
             try { throw std.bad_optional_access(); } finally { this.n_finally = 1.0; }
@@ -853,7 +940,7 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
              "n_queue_pop", "n_stack_top", "n_stack_pop", "n_pq_top", "n_at", "n_native_type", "n_native_sub",
              "n_finally", "n_order", "n_std", "after"})
         EXPECT_EQ(*s.field(name), 1.0f) << name;
-    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches, and ScriptError took no native exception
+    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches
     EXPECT_EQ(*s.field("r_ok"), 45.0f);
     EXPECT_EQ(*s.field("r_at"), 1.0f);
     EXPECT_TRUE(types.empty());
@@ -875,6 +962,7 @@ using <string>;
 using <vector>;
 
 class Boss : Actor {
+<<<<<<< HEAD
     public std.map<int, int> mi = [];
     public std.map<std.string, int> ms = [];
     public std.vector<int> v = [];
@@ -885,6 +973,18 @@ class Boss : Actor {
         try { var a = this.mi.at(5); } catch (KeyNotFound e) { this.k_int = 1.0; }
         try { var b = this.ms.at("x"); } catch (KeyNotFound e) { this.k_str = 1.0; }
         try { var c = this.v.at(2); } catch (IndexOutOfRange e) { this.idx = 1.0; }
+=======
+    std.map<int, int> mi = [];
+    std.map<std.string, int> ms = [];
+    std.vector<int> v = [];
+    float k_int = 0.0;
+    float k_str = 0.0;
+    float idx = 0.0;
+    override void Tick(float dt) {
+        try { var a = this.mi.at(5); } catch (KeyNotFoundException e) { this.k_int = 1.0; }
+        try { var b = this.ms.at("x"); } catch (KeyNotFoundException e) { this.k_str = 1.0; }
+        try { var c = this.v.at(2); } catch (IndexOutOfRangeException e) { this.idx = 1.0; }
+>>>>>>> master
     }
 }
 )"};
@@ -908,6 +1008,7 @@ using <map>;
 class Box { public int n = 0; }
 
 class Boss : Actor {
+<<<<<<< HEAD
     public std.map<int, int> m = [];
     public std.map<int, $Box> boxes = [];
     public float t_read = 0.0;
@@ -923,6 +1024,23 @@ class Boss : Actor {
         try { this.m[3] += 4; } catch (KeyNotFound e) { this.t_add = 1.0; }
         try { this.boxes[4].n = 5; } catch (KeyNotFound e) { this.t_field = 1.0; }
         try { ref r = this.m[5]; r = 1; } catch (KeyNotFound e) { this.t_ref = 1.0; }
+=======
+    std.map<int, int> m = [];
+    std.map<int, $Box> boxes = [];
+    float t_read = 0.0;
+    float t_inc = 0.0;
+    float t_add = 0.0;
+    float t_field = 0.0;
+    float t_ref = 0.0;
+    float inserted = 0.0;
+    float size_after = 0.0;
+    override void Tick(float dt) {
+        try { var x = this.m[1]; } catch (KeyNotFoundException e) { this.t_read = 1.0; }
+        try { this.m[2]++; } catch (KeyNotFoundException e) { this.t_inc = 1.0; }
+        try { this.m[3] += 4; } catch (KeyNotFoundException e) { this.t_add = 1.0; }
+        try { this.boxes[4].n = 5; } catch (KeyNotFoundException e) { this.t_field = 1.0; }
+        try { ref r = this.m[5]; r = 1; } catch (KeyNotFoundException e) { this.t_ref = 1.0; }
+>>>>>>> master
         this.size_after = (float)this.m.size();
         this.m[6] = 9;
         this.inserted = (float)this.m[6];
@@ -993,8 +1111,8 @@ class Boss : Actor {
 
     public override void Tick(float dt) {
         $Charm local = this.last;
-        try { var x = Shine(*local!); } catch (NullReference e) { this.n_ref = 1.0; }
-        try { var x = Shine(*this.last!); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
+        try { var x = Shine(*local); } catch (NullReferenceException e) { this.n_ref = 1.0; }
+        try { var x = Shine(*this.last); } catch (NullReferenceException e) { this.n_ref = this.n_ref + 1.0; }
         this.n_ptr = Polish((Charm*)local);
         this.after = 1.0;
     }
@@ -1028,10 +1146,15 @@ using "Equip.h";
 class Boss : Actor, Vault {
     public float n = 0.0;
 
+<<<<<<< HEAD
     public override void Tick(float dt) {
         try { Charm a = this.Held(); } catch (NullReference e) { this.n = 1.0; }
+=======
+    override void Tick(float dt) {
+        try { Charm a = this.Held(); } catch (NullReferenceException e) { this.n = 1.0; }
+>>>>>>> master
         Charm b;
-        try { b = this.Held(); } catch (NullReference e) { this.n = this.n + 1.0; }
+        try { b = this.Held(); } catch (NullReferenceException e) { this.n = this.n + 1.0; }
         this.n = this.n + 10.0;
     }
 }
@@ -1068,7 +1191,7 @@ class Player : Actor {
             try {
                 var v = this.box.n;
                 this.after = 1.0;
-            } catch (NullReference e) {
+            } catch (NullReferenceException e) {
                 this.caught = 1.0;
             }
         }
@@ -1131,9 +1254,9 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 {
     const hot::ScriptSource src = checks_source("chk_null.hot", R"(
         try {
-            this.v = this.weapon!.dmg;
+            this.v = this.weapon.dmg;
             this.after = 1.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
 )");
@@ -1209,7 +1332,7 @@ class Cnt {
     EXPECT_EQ(*s.field("caught"), 1.0f);
 }
 
-// A cast to the same handle type never throws: a null handle stays null. "x!" is the assertion.
+// A cast to the same handle type never throws: a null handle stays null.
 TEST_P(BackendTests, SameTypeCastKeepsNull)
 {
     const hot::ScriptSource src = {"chk_unwrap.hot", std::string(kChecksHead) + R"(
@@ -1220,9 +1343,7 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
         try {
             var bad = ($Box)none;
             if (bad == null) this.after = 1.0;
-            var worse = ($Box)none!;
-            this.v = 9.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
 )" + kChecksTail + kBoxClass};
@@ -1232,7 +1353,7 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
     ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
     s.world.Tick(kDt);
     EXPECT_EQ(*s.field("v"), 5.0f);
-    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*s.field("caught"), 0.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
 }
 
@@ -1261,7 +1382,7 @@ class Player : Actor {
         $Base d = new $Derived();
         if ((b as $Derived) == null) { this.asnull = this.asnull + 1.0; }
         if ((none as $Derived) == null) { this.nul = this.nul + 1.0; }
-        try { $Derived x = ($Derived)b; } catch (InvalidCast e) { this.bad = this.bad + 1.0; }
+        try { $Derived x = ($Derived)b; } catch (InvalidCastException e) { this.bad = this.bad + 1.0; }
         $Derived n = ($Derived)none;
         if (n == null) { this.nul = this.nul + 1.0; }
         $Derived ok = ($Derived)d;
@@ -1294,20 +1415,16 @@ class Player : Actor {
     EXPECT_EQ(*s.field("good"), 12.0f);
 }
 
-// The assertion "x!" on a null handle throws hot::NullReference. The message has the script, the
-// line and the text of the operand. A handle that is not null passes.
-TEST_P(BackendTests, NonNullAssertionThrowsWithPlaceAndText)
+// A null handle at its first use throws hot::NullReference. A handle that is not null passes.
+TEST_P(BackendTests, NullHandleThrowsAtFirstUse)
 {
     const std::string full = std::string(kChecksHead) + R"(
         $Box a = new $Box();
-        this.v = a!.n;
+        this.v = a.n;
         $Box none = null;
-        this.after = none!.n;
+        this.after = none.n;
 )" + kChecksTail + kBoxClass;
     const hot::ScriptSource src = {"chk_assert.hot", full};
-    const size_t bang = full.find("none!");
-    ASSERT_NE(bang, std::string::npos);
-    const auto line = std::count(full.begin(), full.begin() + static_cast<std::ptrdiff_t>(bang), '\n') + 1;
     hot::LoadResult r = backend->load(src, 1);
     ASSERT_TRUE(r) << r.error;
     Session s;
@@ -1321,7 +1438,37 @@ TEST_P(BackendTests, NonNullAssertionThrowsWithPlaceAndText)
     EXPECT_EQ(*s.field("after"), 0.0f);
     ASSERT_EQ(messages.size(), 1u);
     EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
-    EXPECT_NE(messages[0].find("chk_assert.hot:" + std::to_string(line) + ": 'none' is null"), std::string::npos)
+    EXPECT_NE(messages[0].find("the handle is null"), std::string::npos) << messages[0];
+}
+
+// A value "T?" as the operand of "+" has the implicit checked unwrap. A null value throws
+// hot::NullReference with the same message form as "x!".
+TEST_P(BackendTests, ImplicitUnwrapThrowsWithPlaceAndText)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        int? some = 3;
+        this.v = some + 1;
+        int? none = null;
+        this.after = none + 1;
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap.hot", full};
+    const size_t use = full.find("none + 1");
+    ASSERT_NE(use, std::string::npos);
+    const auto line = std::count(full.begin(), full.begin() + static_cast<std::ptrdiff_t>(use), '\n') + 1;
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 4.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("chk_unwrap.hot:" + std::to_string(line) + ": 'none' is null"), std::string::npos)
         << messages[0];
 }
 
@@ -1334,12 +1481,12 @@ TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)
         try {
             this.vals[i] = 1;
             this.after = 1.0;
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             this.caught = 1.0;
         }
         try {
-            this.v = this.weapon!.dmg;
-        } catch (ScriptError e) {
+            this.v = this.weapon.dmg;
+        } catch (Exception e) {
             this.caught2 = 1.0;
         }
 )");
@@ -1387,7 +1534,7 @@ class Player : Actor {
         this.sum = Sum(this.list) + Pick(this.fixed, 2);
         try {
             this.after = Pick(this.list, 3);
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             this.caught = 1.0;
         }
     }
@@ -1413,9 +1560,9 @@ TEST_P(BackendTests, StarNullCaught)
 {
     const hot::ScriptSource src = checks_source("chk_star.hot", R"(
         try {
-            var w = *this.weapon!;
+            var w = *this.weapon;
             this.after = 1.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
 )");
@@ -1495,8 +1642,13 @@ class Player : Actor {
     public $Weapon weapon = null;
     public float v = 0.0;
 
+<<<<<<< HEAD
     public void Inner() {
         this.v = this.weapon!.dmg;
+=======
+    void Inner() {
+        this.v = this.weapon.dmg;
+>>>>>>> master
     }
 
     public void Outer() {
@@ -1528,7 +1680,7 @@ class Player : Actor {
     ASSERT_EQ(tracebacks.size(), 1u);
 #if HOT_TRACEBACK
     const std::string& t = tracebacks[0];
-    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon!.dmg")) + ")\n";
+    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon.dmg")) + ")\n";
     const std::string outer = "  at Player.Outer (chk_trace.hot:" + std::to_string(line_of("this.Inner();")) + ")\n";
     const std::string tick = "  at Player.Tick (chk_trace.hot:" + std::to_string(line_of("this.Outer();")) + ")\n";
     EXPECT_EQ(t, inner + outer + tick);
@@ -1591,7 +1743,7 @@ class Player : Actor {
 
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1.0;
-        throw hot.ScriptError("module boom");
+        throw hot.Exception("module boom");
     }
 
     public override void TakeDamage(float amount) {}
@@ -1625,9 +1777,15 @@ TEST_P(BackendTests, ExceptionStructCaughtByParentType)
     const hot::ScriptSource src = {"chk_exc_struct.hot", R"(
 using "Actor.h";
 
+<<<<<<< HEAD
 struct GameError : ScriptError {
     public int code = 0;
     public GameError(int c) : base("game error") { code = c; }
+=======
+struct GameError : Exception {
+    int code = 0;
+    GameError(int c) : base("game error") { code = c; }
+>>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1666,9 +1824,15 @@ TEST_P(BackendTests, ExceptionStructEscapesToTheHost)
     const hot::ScriptSource src = {"chk_exc_escape.hot", R"(
 using "Actor.h";
 
+<<<<<<< HEAD
 struct GameError : ScriptError {
     public int code = 0;
     public GameError(int c) : base("game error") { code = c; }
+=======
+struct GameError : Exception {
+    int code = 0;
+    GameError(int c) : base("game error") { code = c; }
+>>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1710,9 +1874,15 @@ TEST_P(BackendTests, ExceptionStructSurvivesAReload)
     const hot::ScriptSource src1 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
+<<<<<<< HEAD
 struct GameError : ScriptError {
     public int code = 0;
     public GameError(int c) : base("game error") { code = c; }
+=======
+struct GameError : Exception {
+    int code = 0;
+    GameError(int c) : base("game error") { code = c; }
+>>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1737,10 +1907,17 @@ class Player : Actor {
     const hot::ScriptSource src2 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
+<<<<<<< HEAD
 struct GameError : ScriptError {
     public int code = 0;
     public int extra = 5;
     public GameError(int c) : base("game error") { code = c; extra = 10; }
+=======
+struct GameError : Exception {
+    int code = 0;
+    int extra = 5;
+    GameError(int c) : base("game error") { code = c; extra = 10; }
+>>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1794,9 +1971,9 @@ class Boss : Actor, IDamageable {
         try {
             var x = HitThrough(*this, 5);
             this.after = 1.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 2.0;
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             this.caught = 1.0;
         }
     }
@@ -1841,7 +2018,7 @@ class Boss : Actor, IGuarded {
     public override void Tick(float dt) {
         try {
             this.result = CallGuard(*this, 5);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.result = -2.0;
         }
         this.after = 1.0;
@@ -1901,26 +2078,31 @@ class Player : Actor {
         this.v.push_back(3);
     }
 
+<<<<<<< HEAD
     public override void Tick(float dt) {
         try { foreach (var x in this.v) { this.v.push_back(x); } } catch (ContainerChanged e) { this.n_push = 1.0; }
+=======
+    override void Tick(float dt) {
+        try { foreach (var x in this.v) { this.v.push_back(x); } } catch (InvalidOperationException e) { this.n_push = 1.0; }
+>>>>>>> master
         this.Reset();
-        try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (ContainerChanged e) { this.n_ref_write = 1.0; }
+        try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (InvalidOperationException e) { this.n_ref_write = 1.0; }
         this.Reset();
         try {
             foreach (var (k, val) in this.m) { this.m.erase(k); this.m[k + "z"] = val; }
-        } catch (ContainerChanged e) { this.n_map_same_size = 1.0; }
+        } catch (InvalidOperationException e) { this.n_map_same_size = 1.0; }
         var xs = std.vector<int>();
         xs.push_back(1);
         xs.push_back(2);
-        try { foreach (var x in xs) { xs.clear(); } } catch (ContainerChanged e) { this.n_local_clear = 1.0; }
+        try { foreach (var x in xs) { xs.clear(); } } catch (InvalidOperationException e) { this.n_local_clear = 1.0; }
         try {
             foreach (var x in this.rows[0]) { this.rows.push_back(std.vector<int>()); }
-        } catch (ContainerChanged e) { this.n_path = 1.0; }
+        } catch (InvalidOperationException e) { this.n_path = 1.0; }
         try {
             foreach (var (i, x) in enumerate(this.v)) { this.v.push_back(1); x = 3; }
-        } catch (ContainerChanged e) { this.n_enumerate = 1.0; }
+        } catch (InvalidOperationException e) { this.n_enumerate = 1.0; }
         this.Reset();
-        try { foreach (var x in this.v) { this.v.erase(this.v.begin()); } } catch (ScriptError e) { this.n_base = 1.0; }
+        try { foreach (var x in this.v) { this.v.erase(this.v.begin()); } } catch (Exception e) { this.n_base = 1.0; }
         this.Reset();
         foreach (ref x in this.v) { x = x + 1; }
         foreach (var x in this.v) { this.sum = this.sum + x; }
@@ -1979,7 +2161,7 @@ class Player : Actor {
         this.after_push = this.v[0];
         ref e = this.v[101];
         this.v.clear();
-        try { e = 1; } catch (IndexOutOfRange x) { this.n_clear = 1.0; }
+        try { e = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
         $Q h = new $Q();
         ref hp = h.hp;
         $Q o = new $Q();
@@ -1987,11 +2169,11 @@ class Player : Actor {
         h = o;
         this.other_hp = hp;
         h = null;
-        try { hp = 1; } catch (NullReference x) { this.n_null = 1.0; }
+        try { hp = 1; } catch (NullReferenceException x) { this.n_null = 1.0; }
         this.v.push_back(3);
         ref b = this.v.back();
         this.v.pop_back();
-        try { b = 1; } catch (IndexOutOfRange x) { this.n_back = 1.0; }
+        try { b = 1; } catch (IndexOutOfRangeException x) { this.n_back = 1.0; }
         this.m[1] = 10;
         ref at = this.m.at(1);
         this.m.rehash(1024);
@@ -2056,7 +2238,7 @@ class Player : Actor {
         s[0] = 7;
         this.after_push = this.xs[0];
         this.xs.clear();
-        try { s[0] = 1; } catch (IndexOutOfRange x) { this.n_clear = 1.0; }
+        try { s[0] = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
         std.string_view w = this.label;
         for (int k = 0; k < 100; k++) { this.label += "c"; }
         this.label_size = w.size();
@@ -2158,20 +2340,20 @@ class Player : Actor {
 HOT_PATH_CASE(ForeachOverARefPathThrowsContainerChanged,
     "ref row = this.rows[0];\n"
     "foreach (var x in row) { this.res2 += x; }\n"
-    "try { foreach (var x in row) { this.Grow(); } } catch (ContainerChanged e) { this.res = 1.0; }\n",
+    "try { foreach (var x in row) { this.Grow(); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 3.0f)
 
 // The inner range is the "ref" variable of the outer loop.
 HOT_PATH_CASE(NestedForeachOverARefLoopVariableThrowsContainerChanged,
     "try {\n"
     "    foreach (ref r2 in this.rows) { foreach (var y in r2) { this.res2 += y; this.Grow(); } }\n"
-    "} catch (ContainerChanged e) { this.res = 1.0; }\n",
+    "} catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 1.0f)
 
 // "s" is a view of a named owner: the loop walks the owner, not a copy of the old span.
 HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
     "int[] s = this.xs;\n"
-    "try { foreach (var x in s) { this.res2 += x; this.Fill(this.xs); } } catch (ContainerChanged e) { this.res = 1.0; }\n",
+    "try { foreach (var x in s) { this.res2 += x; this.Fill(this.xs); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 1.0f)
 
 // The guard keeps the new object alive during the loop.

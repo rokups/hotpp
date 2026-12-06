@@ -6,13 +6,13 @@
 using <vector>;
 
 struct Slot {
-    int x = 0;
+    public int x = 0;
 }
 
 class Shelf {
-    std.vector<Slot> slots;
+    public std.vector<Slot> slots;
 
-    ref Slot At(int i) {
+    public ref Slot At(int i) {
         return this.slots[i];
     }
 }

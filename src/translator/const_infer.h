@@ -60,6 +60,8 @@ struct ConstContext
     std::function<bool(const ast::Method&)> params_ok;
     // True for a struct: the pass sets "Method::self_const" on the plain methods.
     bool self_const = false;
+    // True for the "readonly" check: a write through a handle or pointer field changes the object.
+    bool handle_fields_write = false;
 };
 
 // The direct writes of a function body, for the checks of the operators. "roots" holds the names

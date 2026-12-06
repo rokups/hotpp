@@ -7,5 +7,5 @@
 using "IfaceNative.h";
 
 class Scout : IfaceNative {
-    int mark = 1;
+    public int mark = 1;
 }

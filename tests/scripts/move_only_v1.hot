@@ -3,11 +3,11 @@ using <memory>;
 using "Actor.h";
 
 class Holder : Actor {
-    std.unique_ptr<int> one = std.make_unique<int>(7);
-    std.vector<std.unique_ptr<int>> many;
-    std.unique_ptr<int> level = std.make_unique<int>(2);
+    public std.unique_ptr<int> one = std.make_unique<int>(7);
+    public std.vector<std.unique_ptr<int>> many;
+    public std.unique_ptr<int> level = std.make_unique<int>(2);
 
-    override void Tick(float dt)  {
+    public override void Tick(float dt)  {
         this.many.push_back(std.make_unique<int>(3));
     }
 }

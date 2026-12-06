@@ -119,28 +119,29 @@ TEST(Arith, ConstantExpression)
     EXPECT_EQ(r, 1);
 }
 
-TEST(ArithShift, CountOutOfRangeThrows)
+TEST(ArithShift, CountWraps)
 {
-    EXPECT_THROW(hot::shl(1, 32), hot::ArithmeticError);
-    EXPECT_THROW(hot::shr(1, 32), hot::ArithmeticError);
-    EXPECT_THROW(hot::shl(1, -1), hot::ArithmeticError);
-    EXPECT_THROW(hot::shr(1, -1), hot::ArithmeticError);
-    EXPECT_THROW(hot::shl(1u, 32u), hot::ArithmeticError);
-    EXPECT_THROW(hot::shl(int64_t(1), 64), hot::ArithmeticError);
-    EXPECT_THROW(hot::shr(int64_t(1), int64_t(-1)), hot::ArithmeticError);
-    EXPECT_THROW(hot::shl(int8_t(1), 32), hot::ArithmeticError); // int8_t promotes to int
-    EXPECT_THROW(hot::shl(uint8_t(1), int8_t(-1)), hot::ArithmeticError);
-    EXPECT_THROW(hot::shl(1, uint64_t(1) << 40), hot::ArithmeticError);
-    EXPECT_THROW(hot::shl(1, 32), hot::ScriptError); // ArithmeticError is a ScriptError
-    try
-    {
-        hot::shl(1, 32);
-        FAIL();
-    }
-    catch (const hot::ArithmeticError& e)
-    {
-        EXPECT_STREQ(e.what(), "shift count out of range");
-    }
+    EXPECT_EQ(hot::shl(1, 32), 1);
+    EXPECT_EQ(hot::shl(1, 33), 2);
+    EXPECT_EQ(hot::shl(1, -1), INT32_MIN); // -1 & 31 is 31
+    EXPECT_EQ(hot::shr(-8, 33), -4);
+    EXPECT_EQ(hot::shr(INT32_MIN, -1), -1);
+    EXPECT_EQ(hot::shl(1, 64), 1);
+    EXPECT_EQ(hot::shl(1u, 32u), 1u);
+    EXPECT_EQ(hot::shl(1u, 33u), 2u);
+    EXPECT_EQ(hot::shr(0x80000000u, -1), 1u);
+    EXPECT_EQ(hot::shl(int64_t(1), 64), 1);
+    EXPECT_EQ(hot::shl(int64_t(1), 65), 2);
+    EXPECT_EQ(hot::shl(int64_t(1), -1), INT64_MIN);
+    EXPECT_EQ(hot::shr(int64_t(-8), int64_t(65)), -4);
+    EXPECT_EQ(hot::shl(uint64_t(1), 64), 1u);
+    EXPECT_EQ(hot::shr(uint64_t(1) << 63, -1), 1u);
+    EXPECT_EQ(hot::shl(uint8_t(1), 32), 1); // uint8_t promotes to int: width 32
+    EXPECT_EQ(hot::shl(int8_t(1), 33), 2);
+    EXPECT_EQ(hot::shl(uint8_t(1), int8_t(-1)), INT32_MIN);
+    EXPECT_EQ(hot::shl(1, uint64_t(1) << 40), 1);
+    static_assert(hot::shl(1, 33) == 2, "constexpr");
+    static_assert(hot::shr(int64_t(-8), -63) == -4, "constexpr");
 }
 
 TEST(ArithShift, CountInRangeGivesTheOperatorValue)
@@ -193,9 +194,8 @@ TEST(ArithShift, CompoundForms)
     EXPECT_EQ(a, 12);
     EXPECT_EQ(hot::shr_assign(a, 1), 6);
     EXPECT_EQ(a, 6);
-    EXPECT_THROW(hot::shl_assign(a, 32), hot::ArithmeticError);
-    EXPECT_THROW(hot::shr_assign(a, -1), hot::ArithmeticError);
-    EXPECT_EQ(a, 6); // a failed shift does not change the target
+    EXPECT_EQ(hot::shl_assign(a, 33), 12); // the count wraps to 1
+    EXPECT_EQ(hot::shr_assign(a, -31), 6); // -31 & 31 is 1
     uint8_t b = 0x81;
     hot::shl_assign(b, 1);
     EXPECT_EQ(b, 0x02); // the result is cut to the type of the target
@@ -205,7 +205,7 @@ TEST(ArithShift, CompoundForms)
     int64_t d = 1;
     hot::shl_assign(d, 40);
     EXPECT_EQ(d, int64_t(1) << 40);
-    EXPECT_THROW(hot::shl_assign(d, 64), hot::ArithmeticError);
+    EXPECT_EQ(hot::shl_assign(d, 64), int64_t(1) << 40); // the count wraps to 0
 }
 
 namespace
@@ -364,4 +364,53 @@ TEST(ArithFloatToInt, BitFieldArgument)
     EXPECT_EQ(hot::float_to_int<uint8_t>(s.bf), uint8_t(251));
     EXPECT_EQ(hot::shl(s.ubf, 1), 12); // the shift takes the value, so a bit-field works
     EXPECT_EQ(hot::shr(s.bf, 1), -3);
+}
+
+TEST(ArithChecked, ThrowsAtTheLimits)
+{
+    EXPECT_THROW(hot::checked_add(INT32_MAX, 1), hot::OverflowException);
+    EXPECT_THROW(hot::checked_sub(INT32_MIN, 1), hot::OverflowException);
+    EXPECT_THROW(hot::checked_neg(INT32_MIN), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul(INT32_MAX, 2), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul(INT32_MIN, -1), hot::OverflowException);
+    EXPECT_THROW(hot::checked_add(INT64_MAX, int64_t(1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul(INT64_MIN, int64_t(-1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_add(UINT32_MAX, 1u), hot::OverflowException);
+    EXPECT_THROW(hot::checked_sub(0u, 1u), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul(UINT64_MAX, uint64_t(2)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_neg(1u), hot::OverflowException);
+    EXPECT_THROW(hot::checked_add(int8_t(127), int8_t(1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_sub(int16_t(-32768), int16_t(1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul(uint16_t(65535), uint16_t(65535)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_add(uint8_t(255), uint8_t(1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_neg(int8_t(-128)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_add(INT32_MAX, 1), hot::ScriptError);
+    try
+    {
+        hot::checked_add(INT32_MAX, 1);
+        FAIL();
+    }
+    catch (const hot::OverflowException& e)
+    {
+        EXPECT_STREQ(e.what(), "integer overflow");
+    }
+}
+
+TEST(ArithChecked, OrdinaryValuesPass)
+{
+    EXPECT_EQ(hot::checked_add(2, 3), 5);
+    EXPECT_EQ(hot::checked_add(INT32_MAX, -1), INT32_MAX - 1);
+    EXPECT_EQ(hot::checked_sub(INT32_MIN, -1), INT32_MIN + 1);
+    EXPECT_EQ(hot::checked_sub(5u, 5u), 0u);
+    EXPECT_EQ(hot::checked_mul(-4, 5), -20);
+    EXPECT_EQ(hot::checked_mul(INT32_MIN, 1), INT32_MIN);
+    EXPECT_EQ(hot::checked_mul(uint64_t(1) << 32, uint64_t(1) << 31), uint64_t(1) << 63);
+    EXPECT_EQ(hot::checked_neg(5), -5);
+    EXPECT_EQ(hot::checked_neg(0u), 0u);
+    EXPECT_EQ(hot::checked_add(uint8_t(250), uint8_t(5)), 255);
+    EXPECT_EQ(hot::checked_mul(int16_t(-181), int16_t(181)), -32761);
+    static_assert(hot::checked_add(2, 3) == 5, "constexpr");
+    static_assert(hot::checked_sub(INT64_MIN + 1, int64_t(1)) == INT64_MIN, "constexpr");
+    static_assert(hot::checked_mul(uint8_t(15), uint8_t(17)) == 255, "constexpr");
+    static_assert(hot::checked_neg(int8_t(-127)) == 127, "constexpr");
 }

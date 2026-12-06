@@ -40,8 +40,8 @@ using "Object.h";
 [native, handle("std::shared_ptr<$T>")] class : Object;
 
 class Cache {
-    Object root;       // Object itself: not a handle
-    Item item = null;  // a subclass of Object: std::shared_ptr<Item>
+    public Object root;       // Object itself: not a handle
+    public Item item = null;  // a subclass of Object: std::shared_ptr<Item>
 }
 ```
 
@@ -53,8 +53,8 @@ using "Object.h";
 [native, handle("$T*"), intrusive("AddRef", "Release"), self] class Object;
 
 class Cache {
-    Object root = null;  // intrusive handle
-    Item item;           // a subclass: no handle
+    public Object root = null;  // intrusive handle
+    public Item item;           // a subclass: no handle
 }
 ```
 
@@ -69,9 +69,9 @@ using "Actor.h";
 [native] class Item;
 
 class Cache {
-    Object o = null;   // the stub of Object
-    Item item;         // the stub of Item: raw
-    Actor a = null;    // no stub: the fallback handle
+    public Object o = null;   // the stub of Object
+    public Item item;         // the stub of Item: raw
+    public Actor a = null;    // no stub: the fallback handle
 }
 ```
 
@@ -136,7 +136,7 @@ using "Object.h";
 
 [cpp_prelude("HOT_OBJECT($T, $B);")]
 class Tool : Object {
-    int uses;
+    public int uses;
 }
 ```
 

@@ -3,13 +3,13 @@
 using "Actor.h";
 
 class Counter : Actor {
-    int counted = 0;
-    int shared = 0;
-    int param = 0;
-    int fired = 0;
+    public int counted = 0;
+    public int shared = 0;
+    public int param = 0;
+    public int fired = 0;
 
     // A counter lambda increments a captured local. The function reads the value after the calls.
-    void count() {
+    public void count() {
         int n = 0;
         var inc = () => { n++; };
         inc();
@@ -19,7 +19,7 @@ class Counter : Actor {
     }
 
     // Two lambdas share one cell. The lambda "read" only reads it.
-    void share() {
+    public void share() {
         var total = 1;
         var add = (int k) => { total += k; };
         var read = () => { return total; };
@@ -29,7 +29,7 @@ class Counter : Actor {
     }
 
     // A lambda writes a parameter. The function copies the parameter into a cell at the start.
-    void bump(int p) {
+    public void bump(int p) {
         var f = () => { p = p * 2; };
         f();
         f();
@@ -37,7 +37,7 @@ class Counter : Actor {
     }
 
     // Two timer lambdas outlive the function. They share the cell of "n".
-    void arm(ref World w) {
+    public void arm(ref World w) {
         int n = 0;
         w.AddTimer(0.5, () => {
             n += 1;

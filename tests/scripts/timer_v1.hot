@@ -3,14 +3,14 @@
 using "Actor.h";
 
 class Beeper : Actor {
-    int ticks = 0;
-    int fired = 0;
+    public int ticks = 0;
+    public int fired = 0;
 
-    override void Tick(float dt)  {
+    public override void Tick(float dt)  {
         this.ticks = this.ticks + 1;
     }
 
-    void arm(ref World w, float delay)  {
+    public void arm(ref World w, float delay)  {
         w.AddTimer(delay, () => {
             this.fired = this.fired + 1;
             std.printf("[timer v1] %s: fired=%d\n", this.Name.c_str(), this.fired);

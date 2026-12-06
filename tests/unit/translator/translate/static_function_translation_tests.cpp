@@ -239,9 +239,15 @@ TEST(StaticFunctionTranslation, FreeFunctionHasNoThis)
 
 TEST(StaticFunctionTranslation, FreeFunctionBodyIsChecked)
 {
+<<<<<<< HEAD
     // The null check runs on the body of a free function and of a static method.
     expect_error("class A : Unit { public int v; }\nint F($A a) { return a.v; }\n", "can be null here");
     expect_error("class A : Unit {\n    public int v;\n    public static int F($A a) { return a.v; }\n}\n", "can be null here");
+=======
+    // The null findings are off: a free function and a static method give no finding.
+    expect_ok("class A : Unit { int v; }\nint F($A a) { return a.v; }\n");
+    expect_ok("class A : Unit {\n    int v;\n    static int F($A a) { return a.v; }\n}\n");
+>>>>>>> master
 }
 
 TEST(StaticFunctionTranslation, InstanceCallOfAStaticIsAnError)

@@ -722,7 +722,7 @@ std::vector<std::string> promote_format_errors(
             out.pop_back();
         const Header& at = headers[script_note];
         const std::string message = "'" + type
-            + "' cannot be printed in a '${...}' string: it has no formatter. For an enum class, cast the "
+            + "' cannot be printed in a $-string: it has no formatter. For an enum class, cast the "
               "value to its integer type, for example '(int)value'";
         const std::string head = at.file + ":" + std::to_string(at.line) + ":" + std::to_string(at.col) + ": error: ";
         const bool again = std::find(shown.begin(), shown.end(), head) != shown.end();

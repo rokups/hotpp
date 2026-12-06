@@ -5,37 +5,37 @@ using "Actor.h";
 using "EngineMath.h";
 
 class Base : Actor {
-    float hp = 100.0;
-    int hits = 0;
-    int twice = 0;
-    int armor = 4;
+    public float hp = 100.0;
+    public int hits = 0;
+    public int twice = 0;
+    public int armor = 4;
 
-    virtual int Power() { return 1; }
+    public virtual int Power() { return 1; }
 
-    int Twice() { return Power() * 2; }
+    public int Twice() { return Power() * 2; }
 
-    void Bump() { this.hits = this.hits + 10; }
+    public void Bump() { this.hits = this.hits + 10; }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         this.hp = this.hp - amount;
         this.hits = this.hits + 1;
     }
 }
 
 class Kid : Base {
-    int kid_hits = 0;
-    float moved = 0.0;
-    int super_power = 0;
-    int gen = 2;
+    public int kid_hits = 0;
+    public float moved = 0.0;
+    public int super_power = 0;
+    public int gen = 2;
 
-    override int Power() { return 7; }
+    public override int Power() { return 7; }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         base.TakeDamage(amount * 3.0);
         this.kid_hits = this.kid_hits + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         base.Tick(dt);
         this.Move(Vec3(1.0, 0, 0));
         this.moved = this.Position.x;

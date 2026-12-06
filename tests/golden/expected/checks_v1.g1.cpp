@@ -494,7 +494,7 @@ int32_t hot_state_Checks::load(int32_t* const p)
 #line 12 "checks_v1.hot"
     HOT_TRACE_LINE();
 #line 12 "checks_v1.hot"
-    return hot::star(hot::cast_ptr<int32_t*>(hot::nonnull(p, "checks_v1.hot:12: 'p' is null")));
+    return hot::star(hot::cast_ptr<int32_t*>(p));
 #line 13 "checks_v1.hot"
 }
 #line 501 "checks_v1.hot.cpp"
@@ -537,7 +537,7 @@ int32_t hot_state_Checks::safe_at(int32_t const i)
 #line 17 "checks_v1.hot"
         return hot::index(__st->vals, i);
 #line 18 "checks_v1.hot"
-    } catch (const hot::IndexOutOfRange& e) {
+    } catch (const hot::IndexOutOfRangeException& e) {
 #line 19 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 19 "checks_v1.hot"
@@ -584,15 +584,15 @@ int32_t hot_state_Checks::safe_load(int32_t* const p)
 #line 25 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 25 "checks_v1.hot"
-        return hot::star(hot::cast_ptr<int32_t*>(hot::nonnull(p, "checks_v1.hot:25: 'p' is null")));
+        return hot::star(hot::cast_ptr<int32_t*>(p));
 #line 26 "checks_v1.hot"
-    } catch (const hot::NullReference& e) {
+    } catch (const hot::NullReferenceException& e) {
 #line 27 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 27 "checks_v1.hot"
         return -1;
 #line 28 "checks_v1.hot"
-    } catch (const hot::ScriptError& e) {
+    } catch (const ::std::exception& e) {
 #line 29 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 29 "checks_v1.hot"
@@ -641,7 +641,7 @@ void hot_state_Checks::first_member(Actor* const other)
 #line 36 "checks_v1.hot"
     HOT_TRACE_LINE();
 #line 36 "checks_v1.hot"
-    hot::deref((hot::cast_ptr<Actor*>(hot::nonnull(other, "checks_v1.hot:36: 'other' is null")))).Move(Vec3());
+    hot::deref((hot::cast_ptr<Actor*>(other))).Move(Vec3());
 #line 37 "checks_v1.hot"
 }
 #line 648 "checks_v1.hot.cpp"

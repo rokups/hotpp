@@ -7,9 +7,9 @@
 using "Actor.h";
 
 class Medic : Actor {
-    int hp = 10;
+    public int hp = 10;
 
-    void heal(int amount) {
+    public void heal(int amount) {
         this.hp = this.hp + amount;
     }
 }

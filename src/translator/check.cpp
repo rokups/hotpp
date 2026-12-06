@@ -1706,26 +1706,30 @@ struct Checker
 
     // The names of the methods of the class "k" that change the object. A later class of the unit
     // is lowered after its own check, so "ClassDef::writers" keeps the result of the raw body.
+    ConstContext const_context(const ClassDef& k, bool handle_fields_write)
+    {
+        ConstContext cc;
+        cc.handle_fields_write = handle_fields_write;
+        cc.script_fn = [&k](const std::string& n) -> const Method*
+        {
+            for (const Method& m : k.methods)
+                if (m.name == n)
+                    return &m;
+            return nullptr;
+        };
+        cc.is_handle = [this](const std::string& t)
+        {
+            const size_t b = t.find_first_not_of(" \t");
+            const size_t e = t.find_last_not_of(" \t");
+            return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
+        };
+        return cc;
+    }
+
     const std::set<std::string>& writers_of(const ClassDef& k)
     {
         if (!k.writers)
-        {
-            ConstContext cc;
-            cc.script_fn = [&k](const std::string& n) -> const Method*
-            {
-                for (const Method& m : k.methods)
-                    if (m.name == n)
-                        return &m;
-                return nullptr;
-            };
-            cc.is_handle = [this](const std::string& t)
-            {
-                const size_t b = t.find_first_not_of(" \t");
-                const size_t e = t.find_last_not_of(" \t");
-                return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
-            };
-            k.writers = self_writing_methods(k, cc);
-        }
+            k.writers = self_writing_methods(k, const_context(k, false));
         return *k.writers;
     }
 
@@ -2210,6 +2214,14 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     if (classes && !is_cpp)
         for (const ClassDef& k : *classes) // before the first class is lowered
             c.writers_of(k);
+    if (!is_cpp)
+    {
+        // A write through a handle or pointer field also changes the object.
+        const std::set<std::string> strict = self_writing_methods(cd, c.const_context(cd, true));
+        for (const Method& m : cd.methods)
+            if (m.is_readonly && strict.count(m.name))
+                diag.add(m.pos, map, "readonly method '" + m.name + "' changes the object");
+    }
     c.run();
 }
 

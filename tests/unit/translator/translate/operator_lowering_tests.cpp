@@ -301,16 +301,19 @@ TEST(OperatorLowering, CompoundOnAnOptionalIsAnError)
     EXPECT_TRUE(has_error(r, "operator '+=' needs a value, not an optional")) << r.diagnostics;
 }
 
-TEST(OperatorLowering, OperatorOnAnOptionalIsAnError)
+// An optional operand has the implicit checked unwrap of "x!" (07-null-safety).
+TEST(OperatorLowering, OperatorOnAnOptionalUnwraps)
 {
     const hotc::TranslateResult r = translate_with(kStruct, "    Pt F(Pt? a, Pt b) { return a + b; }\n");
-    EXPECT_TRUE(has_error(r, "operator '+' needs a value, not an optional")) << r.diagnostics;
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(a, \"")) << r.cpp;
 }
 
-TEST(OperatorLowering, UnaryOperatorOnAnOptionalIsAnError)
+TEST(OperatorLowering, UnaryOperatorOnAnOptionalUnwraps)
 {
     const hotc::TranslateResult r = translate_with(kStruct, "    Pt F(Pt? a) { return -a; }\n");
-    EXPECT_TRUE(has_error(r, "operator '-' needs a value, not an optional")) << r.diagnostics;
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(a, \"")) << r.cpp;
 }
 
 TEST(OperatorLowering, AssignToAnIndexThatReturnsAValueIsAnError)
