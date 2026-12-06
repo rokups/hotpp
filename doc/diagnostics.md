@@ -39,11 +39,11 @@ The prefix `&` is valid only as a whole call argument. Each other use gives an e
 132_address_stored.hot:7:17: error: '&' is valid only as a call argument; write ref name = expr for a local
 ```
 
-A value that has no formatter in a `${...}` string, for example a native `enum class`, gives one error at the script line:
+A value that has no formatter in a `$"{...}"` string, for example a native `enum class`, gives one error at the script line:
 
 ```
-73_native_enum_in_interpolation.hot:6:16: error: 'Weather' cannot be printed in a '${...}' string: it has no formatter. For an enum class, cast the value to its integer type, for example '(int)value'
-    6 |         return "weather: ${current_weather()}";
+73_native_enum_in_interpolation.hot:6:16: error: 'Weather' cannot be printed in a $-string: it has no formatter. For an enum class, cast the value to its integer type, for example '(int)value'
+    6 |         return $"weather: {current_weather()}";
 ```
 
 ## Run-time checks in place of compile errors
@@ -114,7 +114,7 @@ p.hot:20:17: warning: 'i' hides the local variable 'i' that is declared at line 
 **Unused local.** A local that the body never reads gives `local variable 'x' is never used`. The warning also covers a local with a side effect in the initializer, for example `int x = this.calc();`. The pass cannot know if the effect is wanted. To keep the call and drop the warning, start the name with `_`. The rules:
 
 - A name that starts with `_` is exempt.
-- A read in a nested block, in a lambda, in a `${...}` string or as a call argument (also for an `out` parameter) is a use.
+- A read in a nested block, in a lambda, in a `$"{...}"` string or as a call argument (also for an `out` parameter) is a use.
 - `x += 1`, `x++` and a member write such as `x.field = 1` are uses.
 - The statement `x = e;` is a write. A local that has only writes is unused. A later read makes it used.
 - A parameter, a `foreach` variable, a `catch` variable, a `var (a, b)` binding and an `is T name` binding never give this warning.

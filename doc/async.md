@@ -102,7 +102,7 @@ hot.TaskHandle Start() {
 - `hot.spawn` does not run the body. The next tick of the scheduler starts it.
 - The variable that held the task is empty after the call. Do not use it again.
 - A spawned task has no awaiter and no result. The scheduler discards the result.
-- An error of a spawned task goes to the handler of unhandled script errors. `hot.TaskCancelled` is silent.
+- An error of a spawned task goes to the handler of unhandled script errors. `hot.TaskCanceledException` is silent.
 - `hot.spawn` returns a `hot.TaskHandle`. The handle does not own the task. You can copy it. The default handle means no task.
 - The task holds a handle to its object from the call of the `async` method until the task ends, throws or is cancelled (as in C#). The object lives that long, also when the script drops the last other handle. A spawned task with a loop keeps its object alive until `h.cancel()`. A task that the object keeps itself (for example in a host object that the script object owns) makes a cycle: the task holds the object and the object holds the task. Both live until the task ends or is cancelled. The last handle can be released on a worker thread (the thread that ends or cancels the task). The destructor of the object runs on that thread then.
 - `h.cancel()` destroys the spawned task. It returns `false` when the scheduler does not know the task.
@@ -205,35 +205,35 @@ The runtime has two exception types:
 
 | Type | Script name | Meaning |
 |---|---|---|
-| `hot::TaskCancelled` | `hot.TaskCancelled` | A task ends without a result. |
-| `hot::TaskReloadCancelled` | catch it as `hot.TaskCancelled` | Derives from `TaskCancelled`. A reload cancelled the task. |
+| `hot::TaskCancelled` | `hot.TaskCanceledException` | A task ends without a result. |
+| `hot::TaskReloadCancelled` | catch it as `hot.TaskCanceledException` | Derives from `TaskCanceledException`. A reload cancelled the task. |
 
-A script can throw and catch `hot.TaskCancelled`. A task that ends with `TaskCancelled` is a normal cancellation. The runtime does not report it as an unhandled error.
+A script can throw and catch `hot.TaskCanceledException`. A task that ends with `TaskCanceledException` is a normal cancellation. The runtime does not report it as an unhandled error.
 
 ```hot
 async int Cancel() {
-    throw hot.TaskCancelled("cancelled by script");
+    throw hot.TaskCanceledException("cancelled by script");
 }
 
 async int CatchCancel() {
     try {
         var v = await Cancel();
         return v;
-    } catch (hot.TaskCancelled e) {
+    } catch (hot.TaskCanceledException e) {
         return -7;
     }
 }
 ```
 
-`TaskReloadCancelled` has the message `task cancelled by reload: <what>`. A script `catch (hot.TaskCancelled e)` also catches it. If your code must not hide it, rethrow it.
+`TaskReloadCanceledException` has the message `task cancelled by reload: <what>`. A script `catch (hot.TaskCanceledException e)` also catches it. If your code must not hide it, rethrow it.
 
-If the owner destroys a task that another task awaits, the awaiter gets `TaskCancelled`.
+If the owner destroys a task that another task awaits, the awaiter gets `TaskCanceledException`.
 
 ## Reload
 
 A reload replaces the code of a class (see [Hot reload](hot-reload.html)). The rules for tasks are these:
 
-- A suspended task of a replaced generation ends with `TaskReloadCancelled` at its next resume. The old code of that task does not run again.
+- A suspended task of a replaced generation ends with `TaskReloadCanceledException` at its next resume. The old code of that task does not run again.
 - A task that did not start, and that comes from an old generation, ends the same way when it starts.
 - A sleeping spawned task of a replaced generation does not wait for its timer. The next tick cancels it. A ready spawned task ends the same way when it is resumed.
 - A task keeps its generation alive. A retired generation unloads only after the task is destroyed.

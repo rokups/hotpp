@@ -71,7 +71,7 @@ Do not write a `hot::checked_index` or `hot::holds_no_code` specialization by ha
 
 Limits:
 
-- An interpolated string `"${x}"` is always a `std::string`. For a string of the library, write `eastl.string s = "${x}".c_str();`.
+- An interpolated string `$"{x}"` is always a `std::string`. For a string of the library, write `eastl.string s = $"{x}".c_str();`.
 - A script class without a native base uses the `shared_ptr` of the standard namespace (the attribute `std`).
 - `this` as a handle needs `enable_shared_from_this` in the shell. The translator adds it only for the `shared_ptr` of the standard namespace.
 - A fixed-size array `T[N]` uses the array template (the attribute `array`), not `L::array`.

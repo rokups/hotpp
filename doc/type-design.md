@@ -110,7 +110,7 @@ Rules:
   - An element is `c[i]`, `c.front()`, `c.back()` or `c.at(k)`. A replaceable owner is a handle `$T`, a pointer `T*`, a `T?` or a script class value.
   - The translator writes the path again at each use of the `ref`. It evaluates each index one time, at the `ref` statement. Thus `ref r = xs[i]; i = 1;` keeps the element 0.
   - A shape change of `c` or a new owner is safe. A later use reads the element of the new buffer or the field of the new owner.
-  - A removed element gives `IndexOutOfRange`, or `std::out_of_range` from `at`. A `null` owner gives `NullReference`. The index check needs `HOT_RUNTIME_CHECKS`.
+  - A removed element gives `IndexOutOfRangeException`, or `std::out_of_range` from `at`. A `null` owner gives `NullReferenceException`. The index check needs `HOT_RUNTIME_CHECKS`.
   - `ref (a, b) = c[0];` is an error. Copy with `var`, or take `ref p = c[0];` first.
   - `foreach (ref x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html).
   - A `ref` that takes the result of a `ref` call (rule R5) is a C++ reference. For it, a shape change of a root while the `ref` lives is an error. The list of shape changes is in rule R5.
@@ -130,7 +130,7 @@ Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`$T`
 
 Views. A view local with the declared type `T[]` or `std.string_view` and an initializer with a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path.
 
-- V1 Path. Each use of the view takes the view of the owner again. A shape change of the owner is safe. A removed element gives `IndexOutOfRange`. The view cannot take a new value: declare a new view. A view from a call or of a view parameter is a plain view.
+- V1 Path. Each use of the view takes the view of the owner again. A shape change of the owner is safe. A removed element gives `IndexOutOfRangeException`. The view cannot take a new value: declare a new view. A view from a call or of a view parameter is a plain view.
 - V2 Return. A method that returns a view cannot return a local owner, a view local over a local owner, or a temporary vector. Rule R4 covers a `ref` return only.
 - V3 Storage. A field cannot have the type `std.string_view` or `T[]`, also not inside a container type. A string literal as initializer is the exception.
 

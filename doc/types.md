@@ -41,8 +41,8 @@ The C++ spellings with many words are errors, for example `unsigned int` and `lo
 Integer operations have no undefined behavior in a script, except where this section says so.
 
 - Signed overflow wraps. `INT_MAX + 1` is `INT_MIN`, and `-INT_MIN` is `INT_MIN`. The script compile uses `-fwrapv` for the JIT backend, the Clang files backend and the AOT library.
-- A divide or modulo by zero throws `ArithmeticError`. `INT_MIN / -1` wraps.
-- `<<` and `>>` (and `<<=` and `>>=`) throw `ArithmeticError("shift count out of range")` when the count is negative or not less than the bit width of the promoted left operand. A `byte` or `short` operand promotes to `int`, so its width is 32.
+- A divide or modulo by zero throws `DivideByZeroException`. `INT_MIN / -1` wraps.
+- `<<` and `>>` (and `<<=` and `>>=`) throw `DivideByZeroException("shift count out of range")` when the count is negative or not less than the bit width of the promoted left operand. A `byte` or `short` operand promotes to `int`, so its width is 32.
 - A left shift keeps the low bits. A shift of a negative value, or into the sign bit, wraps: `1 << 31` is `INT_MIN`.
 - A right shift of a negative value is an arithmetic shift: `-8 >> 1` is `-4`.
 - A cast from `float` or `double` to an integer type cuts the fraction. A value out of range gives the nearest limit of the type. `NaN` gives `0`. This is true for `(int)f` and `int(f)`.
@@ -103,6 +103,8 @@ class Names {
 ```
 
 `string`, `vector` and the other headers in [Module level](module-level.html) need no `using`.
+
+The names of the C++ types without a fixed width are also builtin: `c_long`, `c_ulong`, `c_longlong`, `c_ulonglong`, `c_longdouble`, `char32`, `wchar_t`, `char8_t`, `char16_t` and `char32_t`. They map to the C++ type of the same meaning, for example `c_long` to `long`.
 
 ## Type aliases
 
@@ -202,7 +204,7 @@ These rules apply to an array:
 - The size is a literal. `int[n]` is an error.
 - The size is from 1 to 16777216 (`1 << 24`). `int[0]` and a larger size are errors.
 - `is`, `as` and casts do not take an array type. `x is int[3]`, `x as int[3]` and `(int[3])x` are errors.
-- An index is checked. An index that is negative or not less than the size throws `IndexOutOfRange` (see [Runtime errors](statements-errors.html#runtime-errors)). The build option `HOT_RUNTIME_CHECKS=OFF` removes the check. Then an index outside the array is undefined behavior. A custom array type from the module attribute `array` is checked also (see [The array type](native-interop-attributes.html#the-array-type)).
+- An index is checked. An index that is negative or not less than the size throws `IndexOutOfRangeException` (see [Runtime errors](statements-errors.html#runtime-errors)). The build option `HOT_RUNTIME_CHECKS=OFF` removes the check. Then an index outside the array is undefined behavior. A custom array type from the module attribute `array` is checked also (see [The array type](native-interop-attributes.html#the-array-type)).
 - `.size()` gives the number of values.
 - A copy of an array copies all values.
 - A reload keeps the values of an array field when the type stays the same.
@@ -247,11 +249,11 @@ These rules apply to a view:
 
 - A view is an error on a field and on a property. The text is `T[] is a view; a field needs std.vector<T> or T[N]`. Use `std.vector<T>` for a list that the object owns. Use `T[N]` for a fixed array.
 - `foreach (var x in s)`, `foreach (ref x in s)`, `s.size()` and `s.empty()` work on a view.
-- An index is checked as for an array. An index that is negative or not less than `s.size()` throws `IndexOutOfRange`. The build option `HOT_RUNTIME_CHECKS=OFF` removes the check.
+- An index is checked as for an array. An index that is negative or not less than `s.size()` throws `IndexOutOfRangeException`. The build option `HOT_RUNTIME_CHECKS=OFF` removes the check.
 - A write through a view changes the values of the owner. A local that is the source of a `T[]` call or local is not `const`.
 - A `T[]` does not accept a const source, for example an `in std.vector<T>` parameter. Take the same `in std.vector<T>` type for the parameter.
 - A view is valid while the owner lives. A method that returns `T[]` or `std.string_view` cannot return a local owner (`std.vector<T>`, `T[N]` or `std.string`), a view local over such an owner, or a temporary vector. This is an error: the local ends at the return. Return a `std.vector<T>` or a `std.string`, or a view that the method got as an argument.
-- A view local of a named owner (`T[] s = v;`, `std.string_view w = this.label;`) names the owner, not the address. Each use takes the view of `v` again. Thus a `push_back` on `v` is safe: a later `s[0]` reads the new buffer, or throws `IndexOutOfRange` after `clear()`. Such a view cannot take a new value: declare a new view. A view from a call (`var t = s.subspan(1)`) is a plain view and does not stay valid after a change of the owner size. See [Limits](limits.html).
+- A view local of a named owner (`T[] s = v;`, `std.string_view w = this.label;`) names the owner, not the address. Each use takes the view of `v` again. Thus a `push_back` on `v` is safe: a later `s[0]` reads the new buffer, or throws `IndexOutOfRangeException` after `clear()`. Such a view cannot take a new value: declare a new view. A view from a call (`var t = s.subspan(1)`) is a plain view and does not stay valid after a change of the owner size. See [Limits](limits.html).
 - A `std.string_view` or a `T[]` is an error as a field type, and as an element of a container field (`std.vector<std.string_view>`). A field of type `std.string_view` with a string literal as initializer is valid.
 
 #### The view type
@@ -261,7 +263,7 @@ These rules apply to a view:
 - It has a dynamic extent only. It has no fixed size in the type.
 - It needs C++17. The build does not need C++20.
 - It holds a pointer and a size. It does not own the values.
-- Its own `operator[]` has no check, as for `std::span`. The index in a script goes through `hot::index`, which throws `IndexOutOfRange` for a bad index. `HOT_RUNTIME_CHECKS=OFF` removes the check.
+- Its own `operator[]` has no check, as for `std::span`. The index in a script goes through `hot::index`, which throws `IndexOutOfRangeException` for a bad index. `HOT_RUNTIME_CHECKS=OFF` removes the check.
 
 A view converts to a native parameter of type `eastl::span<T>`, `std::span<T>` or `span<const T>`. A `const&` parameter of these types is also valid. The translator writes `hot::span_as(v)`. It gives a span of the same pointer and size. All overloads of the native function must take a span at that position.
 

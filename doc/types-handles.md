@@ -288,13 +288,13 @@ A `ref $C` parameter is a reference to the handle, so the callee can rebind it. 
 
 ### Pointer fields
 
-A field or a module variable `T*` of a native class is stored as `hot::CheckedPtr<T>`. It is a weak pointer. It does not keep the object alive and it reads `null` after the object dies. It keeps its target across a reload. `p.M()` and `*p` throw `NullReference` on a null or dead pointer.
+A field or a module variable `T*` of a native class is stored as `hot::CheckedPtr<T>`. It is a weak pointer. It does not keep the object alive and it reads `null` after the object dies. It keeps its target across a reload. `p.M()` and `*p` throw `NullReferenceException` on a null or dead pointer.
 
 `T` needs a weak source:
 
 | Weak source | Raw `T*` assignment | Handle assignment |
 |---|---|---|
-| A class with `std::enable_shared_from_this` | yes (`NullReference` if no `shared_ptr` owns the object) | yes |
+| A class with `std::enable_shared_from_this` | yes (`NullReferenceException` if no `shared_ptr` owns the object) | yes |
 | A stub with `handle("std::shared_ptr<$T>")` and no `enable_shared_from_this` | no | yes |
 | A stub with `handle` and `weak_handle` (see "Custom handles") | no | yes |
 | A `hot::weak_ref_traits<T>` specialization of the host | only with `from_raw` | yes |

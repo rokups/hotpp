@@ -140,6 +140,20 @@ struct Point {
 }
 ```
 
+A script enum prints as the name of its member, in `ToString()` and in an interpolated string. The spec `d` prints the number: `$"{mode:d}"`.
+
+`[Flags]` makes the members bit flags. The operators `|`, `&` and `~` and their assignment forms work on the enum. `HasFlag` tests the bits. `ToString()` joins the names of the set bits with `, `.
+
+```hot
+[Flags]
+enum Access { Read = 1, Write = 2, Execute = 4 }
+
+class Probe {
+    Access access = Access.Read | Access.Write;
+    bool CanWrite() { return access.HasFlag(Access.Write); }
+}
+```
+
 ## Module variables
 
 A variable at file level is shared by all classes of the file. A reload keeps its value.
