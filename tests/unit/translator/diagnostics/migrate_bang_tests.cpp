@@ -28,8 +28,8 @@ hotc::MigrateResult run(const std::string& text, const std::string& prelude = ""
 // The statements go into a method of a class.
 std::string body(const std::string& stmts)
 {
-    return "class C {\n    std.vector<int?> arr;\n    $C p;\n    int? a;\n    int? b;\n    int? x;\n    int F(int? v) { return 0; }\n"
-           "    void M(int i) {\n" + stmts + "    }\n}\n";
+    return "class C {\n    public std.vector<int?> arr;\n    public $C p;\n    public int? a;\n    public int? b;\n    public int? x;\n    public int F(int? v) { return 0; }\n"
+           "    public void M(int i) {\n" + stmts + "    }\n}\n";
 }
 
 void expect_migrates(const std::string& before, const std::string& after)
