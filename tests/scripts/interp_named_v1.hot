@@ -2,14 +2,14 @@
 using <string>;
 
 class Meter {
-    float level = 0.5;
-    int count = 3;
+    public float level = 0.5;
+    public int count = 3;
 
-    std.string Text(int limit) {
+    public std.string Text(int limit) {
         return $"level={level:.2f} count={count:>4} limit={limit} again={limit} sum={count + limit}";
     }
 
-    std.string Mixed(int limit) {
+    public std.string Mixed(int limit) {
         return $"{limit * 2} then {count}";
     }
 }

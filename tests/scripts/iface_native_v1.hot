@@ -16,21 +16,21 @@ interface IArea {
 }
 
 class P : IfaceNative, IFoo, IArea {
-    override int Foo(float x) { return 2000; }
-    override int Area() { return 70; }
+    public override int Foo(float x) { return 2000; }
+    public override int Area() { return 70; }
 }
 
 class C : P {
 }
 
 class NativeProbe : Actor {
-    int r_foo_p = 0;
-    int r_foo_c = 0;
-    int r_area_p = 0;
-    int r_area_c = 0;
-    int r_native_int = 0;
+    public int r_foo_p = 0;
+    public int r_foo_c = 0;
+    public int r_area_p = 0;
+    public int r_area_c = 0;
+    public int r_native_int = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $P p = new $P();
         $C c = new $C();
         IFoo fp = p;

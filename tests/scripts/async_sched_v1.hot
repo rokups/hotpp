@@ -3,9 +3,9 @@
 using "Actor.h";
 
 class Mote {
-    int n = 0;
+    public int n = 0;
 
-    async void Wait(int k) {
+    public async void Wait(int k) {
         for (int i = 0; i < k; i = i + 1) {
             await hot.yield();
         }
@@ -14,48 +14,48 @@ class Mote {
 }
 
 class SchedRunner : Actor {
-    int ticks = 0;
+    public int ticks = 0;
 
-    async void Ticker(int n) {
+    public async void Ticker(int n) {
         for (int i = 0; i < n; i = i + 1) {
             this.ticks = this.ticks + 1;
             await hot.yield();
         }
     }
 
-    async int Slow(int x) {
+    public async int Slow(int x) {
         await hot.sleep(std.chrono.milliseconds(5));
         return x * 2;
     }
 
-    async void Boom() {
+    public async void Boom() {
         await hot.yield();
         throw hot.Exception("spawned boom");
     }
 
-    hot.TaskHandle Start() {
+    public hot.TaskHandle Start() {
         return hot.spawn(this.Ticker(3));
     }
 
-    hot.TaskHandle SpawnMote(int k) {
+    public hot.TaskHandle SpawnMote(int k) {
         $Mote m = new $Mote();
         return hot.spawn(m.Wait(k));
     }
 
-    hot.TaskHandle StartLong() {
+    public hot.TaskHandle StartLong() {
         return hot.spawn(this.Ticker(1000));
     }
 
-    hot.TaskHandle SpawnBoom() {
+    public hot.TaskHandle SpawnBoom() {
         return hot.spawn(this.Boom());
     }
 
-    bool Once(int x) {
+    public bool Once(int x) {
         var t = this.Slow(x);
         return t.step();
     }
 
-    bool Finish(int x) {
+    public bool Finish(int x) {
         var t = this.Slow(x);
         if (t.run_until_done(std.chrono.milliseconds(100))) {
             return true;
@@ -64,11 +64,11 @@ class SchedRunner : Actor {
         return false;
     }
 
-    void Stop(hot.TaskHandle h) {
+    public void Stop(hot.TaskHandle h) {
         h.cancel();
     }
 
-    bool IsAlive(hot.TaskHandle h) {
+    public bool IsAlive(hot.TaskHandle h) {
         return h.alive();
     }
 }

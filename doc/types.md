@@ -62,14 +62,14 @@ A variable can have no initializer. It then gets the default value (zero, `false
 
 ```hot
 class Demo {
-    int hp = 100;
-    ulong id = 7;
-    float speed = 5.0;         // 5.0 and 5.0f are float, 5.0d is double
-    double ratio = 0.5d;
-    long big = 5L;
-    int count;                 // default value: 0
+    public int hp = 100;
+    public ulong id = 7;
+    public float speed = 5.0;         // 5.0 and 5.0f are float, 5.0d is double
+    public double ratio = 0.5d;
+    public long big = 5L;
+    public int count;                 // default value: 0
 
-    void Run() {
+    public void Run() {
         var x = 3;             // int
         int limit = 10;        // never assigned: the translator makes it const
     }
@@ -97,8 +97,8 @@ Use `.` for a scope. The translator writes `::` and `->` for you.
 
 ```hot
 class Names {
-    std.string name = "demo";
-    std.vector<int> list = std.vector<int>();
+    public std.string name = "demo";
+    public std.vector<int> list = std.vector<int>();
 }
 ```
 
@@ -112,15 +112,15 @@ The names of the C++ types without a fixed width are also builtin: `c_long`, `c_
 
 ```hot
 class Recruit {
-    int hp = 3;
+    public int hp = 3;
 }
 
 using Squad = std.vector<$Recruit>;   // a vector of handles
 using Soldier = $Recruit;
 
 class Platoon {
-    Squad squad;
-    Soldier lead;
+    public Squad squad;
+    public Soldier lead;
 }
 ```
 
@@ -132,13 +132,13 @@ A template argument `$Child` is a handle. `std.vector<$Child>` holds one handle 
 using <vector>;
 
 class Child {
-    int hp = 3;
+    public int hp = 3;
 }
 
 class Parent {
-    std.vector<$Child> kids = std.vector<$Child>();
+    public std.vector<$Child> kids = std.vector<$Child>();
 
-    void Run() {
+    public void Run() {
         this.kids.push_back(new $Child());
         foreach (var k in this.kids) { k.hp += 1; }
         this.kids[0].hp = 9;
@@ -169,10 +169,10 @@ A native function template can get a script class as an explicit argument (G09).
 using <map>;
 
 class Tables {
-    std.vector<int> ids = [1, 2, 3];
-    std.map<std.string, int> score = ["a": 1, "b": 2];
+    public std.vector<int> ids = [1, 2, 3];
+    public std.map<std.string, int> score = ["a": 1, "b": 2];
 
-    void Run() {
+    public void Run() {
         std.vector<std.vector<int>> grid = [[1, 2], [3]];
         std.vector<int> none = [];
     }
@@ -185,11 +185,11 @@ class Tables {
 
 ```hot
 class Grid {
-    int[4] cells;
-    float[3] v = [1.0, 2.0, 3.0];
-    int[2][3] table;
+    public int[4] cells;
+    public float[3] v = [1.0, 2.0, 3.0];
+    public int[2][3] table;
 
-    int Sum() {
+    public int Sum() {
         int sum = 0;
         foreach (var x in cells) {
             sum += x;
@@ -220,7 +220,7 @@ A view is valid for a parameter, a return type and a local. The owner of the val
 using <vector>;
 
 class Stats {
-    int Sum(int[] values) {
+    public int Sum(int[] values) {
         int sum = 0;
         foreach (var x in values) {
             sum += x;
@@ -228,13 +228,13 @@ class Stats {
         return sum;
     }
 
-    void Double(int[] values) {
+    public void Double(int[] values) {
         foreach (ref x in values) {
             x *= 2;
         }
     }
 
-    int Run() {
+    public int Run() {
         std.vector<int> list = [1, 2, 3];
         int[3] fixed;
         int[] head = list;

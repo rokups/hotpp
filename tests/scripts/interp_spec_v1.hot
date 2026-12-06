@@ -2,10 +2,10 @@
 using <string>;
 
 class Meter {
-    float level = 0.5;
-    int count = 3;
+    public float level = 0.5;
+    public int count = 3;
 
-    std.string Text() {
+    public std.string Text() {
         return $"level={level:.2f} count={count:>4} {{raw}} {count > 2 ? "many" : "few"}";
     }
 }

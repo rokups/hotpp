@@ -8,10 +8,10 @@ enum Mode { Idle, Walk }
 enum Access { Read = 1, Write = 2, Execute = 4 }
 
 class Probe {
-    Mode mode = Mode.Walk;
-    Access access = Access.Read | Access.Write;
+    public Mode mode = Mode.Walk;
+    public Access access = Access.Read | Access.Write;
 
-    std.string Text() {
+    public std.string Text() {
         access &= ~Access.Read;
         return $"{mode} {mode:d} {access} {access.HasFlag(Access.Write)} {mode.ToString()}";
     }

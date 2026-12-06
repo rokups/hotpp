@@ -11,9 +11,9 @@ int doubled = seed * 2;
 int level = 3;
 
 class Probe : Actor {
-    int seen = 0;
+    public int seen = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         doubled = doubled + 1;
         this.seen = doubled;
     }

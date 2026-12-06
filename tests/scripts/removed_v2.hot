@@ -6,9 +6,9 @@
 using "Actor.h";
 
 class Hero : Actor {
-    int ticks = 0;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 100;
     }
 }

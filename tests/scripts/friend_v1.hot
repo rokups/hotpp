@@ -7,15 +7,15 @@
 using "ProtBase.h";
 
 class Parent : ProtBase {
-    void PokeDirect(int n) {
+    public void PokeDirect(int n) {
         Poke(n);
     }
 
-    void PokeThis(int n) {
+    public void PokeThis(int n) {
         this.Poke(n);
     }
 
-    void PokeLambda() {
+    public void PokeLambda() {
         var f = () => {
             Poke(4);
         };
@@ -24,11 +24,11 @@ class Parent : ProtBase {
 }
 
 class Child : Parent {
-    void PokeChild(int n) {
+    public void PokeChild(int n) {
         Poke(n);
     }
 
-    void PokeChildLambda() {
+    public void PokeChildLambda() {
         var f = () => {
             this.Poke(2);
         };

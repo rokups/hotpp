@@ -6,9 +6,9 @@
 using "Actor.h";
 
 class Base : Actor {
-    virtual int Id() { return 1; }
+    public virtual int Id() { return 1; }
 }
 
 class Mid : Base {
-    sealed override int Id() { return 2; }
+    public sealed override int Id() { return 2; }
 }

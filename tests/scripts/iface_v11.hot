@@ -9,19 +9,19 @@ using <string>;
 
 
 class C : Actor {
-    int Get() { return 11; }
+    public int Get() { return 11; }
 }
 
 class Holder : Actor {
-    $C obj;
-    int keep = 7;
-    int r = 0;
-    int is_i = -1;
-    int threw = 0;
-    std.string why = "";
-    int ticks = 0;
+    public $C obj;
+    public int keep = 7;
+    public int r = 0;
+    public int is_i = -1;
+    public int threw = 0;
+    public std.string why = "";
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
 
         this.is_i = 0;

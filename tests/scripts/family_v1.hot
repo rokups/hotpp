@@ -10,40 +10,40 @@ using "Actor.h";
 using <string>;
 
 class A : Actor {
-    int a = 1;
-    int Score { get; set; } = 10;
+    public int a = 1;
+    public int Score { get; set; } = 10;
 
-    A(int v) : base(std.string("a")) { this.a = v; }
+    public A(int v) : base(std.string("a")) { this.a = v; }
 
-    virtual int f(int k) { return k; }
+    public virtual int f(int k) { return k; }
 }
 
 class B : A {
-    int b = 2;
-    int Bonus {
+    public int b = 2;
+    public int Bonus {
         get { return this.b * 2; }
         set { this.b = value; }
     }
 
-    B(int v) : base(v * 2) { }
+    public B(int v) : base(v * 2) { }
 
-    override int f(int k) { return k + this.b; }
+    public override int f(int k) { return k + this.b; }
 
-    virtual void h() { this.b = this.b + Score; }
+    public virtual void h() { this.b = this.b + Score; }
 }
 
 class S : A {
-    S() : base(3) { }
+    public S() : base(3) { }
 
-    int only() { return Score + 100; }
+    public int only() { return Score + 100; }
 }
 
 class G : B {
-    G() : base(4) { }
+    public G() : base(4) { }
 
-    override int f(int k) { return base.f(k) * 2; }
+    public override int f(int k) { return base.f(k) * 2; }
 
-    override void h() {
+    public override void h() {
         base.h();
         Score += 1;
         this.Bonus = Bonus + 1;
@@ -51,19 +51,19 @@ class G : B {
 }
 
 class Driver : Actor {
-    $A top = null;
-    $S sib = null;
-    $G leaf = null;
-    int top_score = 0;
-    int leaf_score = 0;
-    int sib_score = 0;
-    int sib_only = 0;
-    int top_f = 0;
-    int leaf_bonus = 0;
-    int leaf_a = 0;
-    int ticks = 0;
+    public $A top = null;
+    public $S sib = null;
+    public $G leaf = null;
+    public int top_score = 0;
+    public int leaf_score = 0;
+    public int sib_score = 0;
+    public int sib_only = 0;
+    public int top_f = 0;
+    public int leaf_bonus = 0;
+    public int leaf_a = 0;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.top == null) {
             $G g = new $G();
             $S s = new $S();

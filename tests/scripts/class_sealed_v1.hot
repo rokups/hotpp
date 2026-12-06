@@ -2,5 +2,5 @@
 using "Actor.h";
 
 sealed class Leaf : Actor {
-    int n = 1;
+    public int n = 1;
 }

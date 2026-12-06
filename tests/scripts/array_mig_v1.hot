@@ -6,10 +6,10 @@
 using "Actor.h";
 
 class Grid : Actor {
-    int[3] a = [1, 2, 3];
-    int count = 0;
+    public int[3] a = [1, 2, 3];
+    public int count = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.a[0] += 10;
         this.count++;
     }

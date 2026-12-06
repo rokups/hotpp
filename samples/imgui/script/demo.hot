@@ -8,11 +8,11 @@ using "UiApp.h";
 using "imgui.h";
 
 class Demo : UiApp {
-    int clicks = 0;
-    float speed = 1.0;
-    bool on = false;
+    public int clicks = 0;
+    public float speed = 1.0;
+    public bool on = false;
 
-    override void Frame() {
+    public override void Frame() {
         if (ImGui.Begin("Demo")) {
             ImGui.Text("Hello from a script");
             ImGui.Text("Clicks: %d", clicks);

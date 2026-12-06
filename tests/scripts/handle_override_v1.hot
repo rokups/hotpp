@@ -9,44 +9,44 @@ using "Equip.h";
 [native, handle("$T*"), intrusive("AddRef", "Release")] class Item;
 
 class Holder : Actor, Wearer {
-    $Charm last;
-    $Item kept;
-    $Blade blade;
-    int worn;
+    public $Charm last;
+    public $Item kept;
+    public $Blade blade;
+    public int worn;
 
-    override int WearRaw(Charm c) {
+    public override int WearRaw(Charm c) {
         this.last = c;
         this.worn = this.worn + c.power;
         return 1;
     }
 
-    override int WearRef(Charm c) {
+    public override int WearRef(Charm c) {
         this.worn = this.worn + c.power * 10;
         return 2;
     }
 
-    override int WearShared(Charm c) {
+    public override int WearShared(Charm c) {
         this.last = c;
         return 3;
     }
 
-    override int WearBlade(Blade b) {
+    public override int WearBlade(Blade b) {
         this.blade = b;
         return 5;
     }
 
     // The plain handle type as the return type of a native "std::shared_ptr<Charm>" virtual.
-    override Charm Spawn() {
+    public override Charm Spawn() {
         return this.last;
     }
 
-    override Charm Make(int power) {
+    public override Charm Make(int power) {
         $Charm c = new Charm();
         c.power = power;
         return c;
     }
 
-    override int WearItem(Item i) {
+    public override int WearItem(Item i) {
         this.kept = i;
         return 4;
     }

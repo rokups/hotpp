@@ -8,10 +8,10 @@ using "Actor.h";
 using "Util.h";
 
 class Holder : Actor {
-    IntCallback cb = MakeIntCallback();
-    int result = 0;
+    public IntCallback cb = MakeIntCallback();
+    public int result = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.result = CallIntCallback(this.cb, 1);
     }
 }

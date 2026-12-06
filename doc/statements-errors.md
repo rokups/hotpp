@@ -11,7 +11,7 @@ You throw and catch C++ exception types. A `finally` block always runs. A script
 
 ```hot
 class Safe {
-    int Div(int x, int y) {
+    public int Div(int x, int y) {
         try {
             if (y == 0) throw std.runtime_error("divide by zero");
             return x / y;
@@ -46,10 +46,10 @@ Write the type name in a `catch` clause. The prefix `hot.` is also valid. Use `c
 
 ```hot
 class Grid {
-    int[4] vals;
-    $Weapon weapon = null;
+    public int[4] vals;
+    public $Weapon weapon = null;
 
-    int At(int i) {
+    public int At(int i) {
         try {
             return this.vals[i];
         } catch (IndexOutOfRangeException e) {
@@ -57,7 +57,7 @@ class Grid {
         }
     }
 
-    int Dmg() {
+    public int Dmg() {
         try {
             return this.weapon.dmg;
         } catch (Exception e) {
@@ -76,19 +76,19 @@ A `struct` with the base `Exception` is an exception type. The base can also be 
 
 ```hot
 struct GameError : Exception {
-    int code = 0;
+    public int code = 0;
 
-    GameError(int c) : base("game error") { code = c; }
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int last = 0;
+    public int last = 0;
 
-    void Run() {
+    public void Run() {
         try {
             throw NetError(7);
         } catch (GameError e) {

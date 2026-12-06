@@ -6,7 +6,7 @@
 using "modifier_internal_v1.hot";
 
 class Reader {
-    int Run() {
+    public int Run() {
         $Gauge g = new $Gauge();
         g.Level = g.Level + 1;
         return g.Open();

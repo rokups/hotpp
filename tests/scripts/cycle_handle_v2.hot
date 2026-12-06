@@ -10,40 +10,40 @@ int dead_parents = 0;
 
 class Child {
     [weak]
-    $Parent parent = null;
-    [alias("age")] int years = 3;
+    public $Parent parent = null;
+    [alias("age")] public int years = 3;
 
-    int ParentHp() {
+    public int ParentHp() {
         $Parent p = parent;
         return p != null ? p.hp + (p.kid?.years ?? 0) : -1;
     }
 }
 
 class Parent {
-    $Child kid = null;
-    int hp = 9;
+    public $Child kid = null;
+    public int hp = 9;
 
-    void Adopt($Child c) {
+    public void Adopt($Child c) {
         if (c == null) return;
         kid = c;
         c.parent = this;
     }
 
-    ~Parent() {
+    public ~Parent() {
         dead_parents = dead_parents + 1;
     }
 }
 
 class Keeper : Actor {
-    $Parent dad = null;
-    $Child kid = null;
-    int frames = 0;
-    int parent_hp = -1;
-    int parent_alive = 0;
-    int deaths = 0;
-    int kid_age = -1;
+    public $Parent dad = null;
+    public $Child kid = null;
+    public int frames = 0;
+    public int parent_hp = -1;
+    public int parent_alive = 0;
+    public int deaths = 0;
+    public int kid_age = -1;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         frames = frames + 1;
         if (frames == 1) {
             $Parent newDad = new $Parent();

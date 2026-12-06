@@ -12,19 +12,19 @@ interface IThing {
 }
 
 class C : Actor, IThing {
-    int Get() { return 1; }
+    public int Get() { return 1; }
 }
 
 class Holder : Actor {
-    $C obj;
-    IThing keep;
-    int r = 0;
-    int is_i = -1;
-    int threw = 0;
-    std.string why = "";
-    int ticks = 0;
+    public $C obj;
+    public IThing keep;
+    public int r = 0;
+    public int is_i = -1;
+    public int threw = 0;
+    public std.string why = "";
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.keep == null) {
             this.obj = new $C();

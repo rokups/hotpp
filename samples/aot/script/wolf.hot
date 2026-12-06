@@ -10,16 +10,16 @@ using <string>;
 using "den.hot";
 
 class Wolf : Creature {
-    int bites = 0;
-    $Den den;
+    public int bites = 0;
+    public $Den den;
 
-    Wolf() : base(std.string("wolf")) {
+    public Wolf() : base(std.string("wolf")) {
         $Den d = new $Den();
         d.Enter();
         this.den = d;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         bites = Bite(bites);
         Hp = Hp - 1;
         // String interpolation: the build of the script needs std::format (C++20) or fmt.

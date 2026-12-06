@@ -13,15 +13,15 @@ int module_call(int x) {
 }
 
 class Nocap : Actor {
-    int viaVar = 0;
-    int viaArg = 0;
-    int viaField = 0;
-    int viaMethod = 0;
-    int viaModule = 0;
-    std.function<int(int)> stored;
+    public int viaVar = 0;
+    public int viaArg = 0;
+    public int viaField = 0;
+    public int viaMethod = 0;
+    public int viaModule = 0;
+    public std.function<int(int)> stored;
 
     // The lambda has no capture. The function calls it, passes it, and stores it in a field.
-    void run() {
+    public void run() {
         std.function<int(int)> f = (int v) => { return v + 10; };
         this.viaVar = f(1);
         this.viaArg = apply((int v) => { return v + 10; }, 2);
@@ -31,7 +31,7 @@ class Nocap : Actor {
     }
 
     // A lambda with no capture in a method, and the call of the stored lambda after a reload.
-    void again() {
+    public void again() {
         var g = () => { return 10; };
         this.viaMethod = g();
         this.viaField = this.stored(3);

@@ -13,9 +13,9 @@ group: Hot script
 using "Actor.h";
 
 class Hud : Actor {
-    float hp = 12.3456;
+    public float hp = 12.3456;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Name = $"hp = {hp}";
         Name = $"hp = {hp:.2f}";
         Name = $"{hp:>8.1f} at {dt * 2}";
@@ -33,7 +33,7 @@ There are two forms of cast: `(T)e` and `T(e)`. A C style cast `(T)e` works for 
 
 ```hot
 class Caster {
-    void Run(float f) {
+    public void Run(float f) {
         int i = (int)(f * 100.0);
         float g = (float)i;              // C style cast
         var k = int(f);                  // function style
@@ -60,11 +60,11 @@ At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if
 
 ```hot
 class Pick {
-    $Pick next = null;
-    int x = 0;
-    void F() { }
+    public $Pick next = null;
+    public int x = 0;
+    public void F() { }
 
-    $Pick Choose($Pick a, $Pick b, $Pick c) {
+    public $Pick Choose($Pick a, $Pick b, $Pick c) {
         var p = a ?? b ?? c;                  // a ?? (b ?? c)
         p?.F();
         p?.x = 1;
@@ -95,18 +95,18 @@ The postfix `x!` asserts that `x` is not null. It throws `hot::NullReference` wh
 
 ```hot
 class Node {
-    $Node next = null;
-    int x = 0;
+    public $Node next = null;
+    public int x = 0;
 
-    int First($Node n) {
+    public int First($Node n) {
         return n.x;
     }
 
-    int Second($Node n) {
+    public int Second($Node n) {
         return n.next.x;
     }
 
-    void Third() {
+    public void Third() {
         $Node v = next;
         v.x = 1;
     }
@@ -119,19 +119,19 @@ class Node {
 
 ```hot
 class Unit {
-    int hp = 100;
-    virtual int Power() { return 1; }
+    public int hp = 100;
+    public virtual int Power() { return 1; }
 }
 
 class Grunt : Unit {
-    int rage = 3;
-    override int Power() { return rage; }
+    public int rage = 3;
+    public override int Power() { return rage; }
 }
 
 class Spotter {
-    $Unit seen = null;
+    public $Unit seen = null;
 
-    void Look() {
+    public void Look() {
         if (seen == null) seen = new $Grunt();
         $Unit s = seen;
         if (s == null) return;

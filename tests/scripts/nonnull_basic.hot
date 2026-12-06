@@ -2,25 +2,25 @@
 using "Actor.h";
 
 class Node {
-    int v = 5;
-    $Node next = null;
-    $Node Next() { return next; }
+    public int v = 5;
+    public $Node next = null;
+    public $Node Next() { return next; }
 }
 
 class Holder : Actor {
-    $Node head = null;
-    int n = 0;
+    public $Node head = null;
+    public int n = 0;
 
-    int First() {
+    public int First() {
         return head.v;
     }
 
-    int Second() {
+    public int Second() {
         $Node x = head.Next();
         return x.v;
     }
 
-    void arm(ref World w, float delay) {
+    public void arm(ref World w, float delay) {
         w.AddTimer(delay, () => {
             this.n = head.v;
         });

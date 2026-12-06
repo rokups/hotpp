@@ -20,9 +20,9 @@ using "Creature.h";
 using <string>;
 
 class Wolf : Creature {
-    int bites = 0;
+    public int bites = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         bites = bites + 1;
         Hp = Hp - 1;
         std.string line = $"{Name}: bites={bites} hp={Hp:03d}";

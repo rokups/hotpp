@@ -4,26 +4,26 @@
 using "Actor.h";
 
 class Boxer : Actor {
-    int hits = 0;
-    int total = 0;
-    int result = 0;
+    public int hits = 0;
+    public int total = 0;
+    public int result = 0;
 
     // Declared parameter types and a value result.
-    void typed(int a) {
+    public void typed(int a) {
         int k = 3;
         var f = (int x, int y) => x * y + k;
         this.result = f(a, 2);
     }
 
     // A void result that writes the fields through "this".
-    void voids() {
+    public void voids() {
         var f = () => { this.hits = this.hits + 1; };
         f();
         f();
     }
 
     // A shared cell: the lambda writes the local.
-    void cell() {
+    public void cell() {
         int n = 0;
         var inc = (int d) => { n += d; };
         inc(2);
@@ -32,13 +32,13 @@ class Boxer : Actor {
     }
 
     // An "auto" parameter: the target type gives the signature.
-    void autos() {
+    public void autos() {
         std.function<int(int)> f = (x) => x + 1;
         this.result = f(4);
     }
 
     // A lambda that captures a closure, and a lambda in a lambda.
-    void nested(int a) {
+    public void nested(int a) {
         var add = (int x) => x + a;
         var twice = (int y) => add(add(y));
         var mk = (int b) => {
@@ -49,7 +49,7 @@ class Boxer : Actor {
     }
 
     // The timer lambda holds the closure "add". The closure "add" holds the shared cell of "n".
-    void store(ref World w) {
+    public void store(ref World w) {
         int n = 0;
         var add = (int x) => {
             n += x;

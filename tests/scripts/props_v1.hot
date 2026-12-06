@@ -4,27 +4,27 @@
 using "Actor.h";
 
 class Gauge : Actor {
-    float Hp { get; set; } = 50.0;
-    float MaxHp { get; } = 100.0;
-    int Level { get; private set; } = 1;
-    float shield_raw = 0.0;
-    float Shield {
+    public float Hp { get; set; } = 50.0;
+    public float MaxHp { get; } = 100.0;
+    public int Level { get; private set; } = 1;
+    public float shield_raw = 0.0;
+    public float Shield {
         get { return this.shield_raw; }
         set { this.shield_raw = value < 0.0 ? 0.0 : value; }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (Hp < this.MaxHp) Hp += 1.0;
         this.Shield = Shield + 2.0;
         Level++;
     }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         this.Shield -= amount;
         if (this.Shield <= 0.0) this.Hp = this.Hp - amount;
     }
 
-    float total() {
+    public float total() {
         return Hp + this.Shield;
     }
 }

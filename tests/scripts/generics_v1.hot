@@ -7,28 +7,28 @@
 using "Actor.h";
 
 class Counter<T> {
-    T total;
+    public T total;
 
-    void Add(T v) { this.total = this.total + v; }
-    T Get() => this.total;
+    public void Add(T v) { this.total = this.total + v; }
+    public T Get() => this.total;
 }
 
 struct Pair<A, B> {
-    A a;
-    B b;
+    public A a;
+    public B b;
 
-    A First() => this.a;
+    public A First() => this.a;
 }
 
 T Twice<T>(T x) => x + x;
 
 class Keeper : Actor {
-    $Counter<int> ints;
-    int got = 0;
-    int pair = 0;
-    int twice = 0;
+    public $Counter<int> ints;
+    public int got = 0;
+    public int pair = 0;
+    public int twice = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Counter<int> c = this.ints;
         if (c == null) {
             c = new $Counter<int>();

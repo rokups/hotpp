@@ -24,9 +24,9 @@ using "Creature.h";
 using <string>;
 
 class Wolf : Creature {
-    int bites = 0;
+    public int bites = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         bites = bites + 1;
         Hp = Hp - 1;
         std.string line = $"{Name}: bites={bites} hp={Hp:03d}";
@@ -116,16 +116,16 @@ using "Math.h";
 int ticks = 0;
 
 class Player : Actor {
-    float hp = 100.0;
-    float speed = 5.0;
+    public float hp = 100.0;
+    public float speed = 5.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Move(Vec3(speed * dt, 0, 0));
         heal(1.0);
         ticks++;
     }
 
-    void heal(float amount) {
+    public void heal(float amount) {
         hp = Math.Min(hp + amount, 100.0);
     }
 }

@@ -15,10 +15,10 @@ A method replaces a native virtual method only with `override`. Without it the t
 using "Actor.h";
 
 class Player : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Move(Vec3(dt, 0, 0));
     }
-    override void TakeDamage(float amount) { }
+    public override void TakeDamage(float amount) { }
 }
 ```
 
@@ -31,13 +31,13 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int hp = 50;
+    public int hp = 50;
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         hp = hp - amount;
         return hp;
     }
-    int BaseArmor() { return base.Armor(); }
+    public int BaseArmor() { return base.Armor(); }
 }
 ```
 
@@ -63,7 +63,7 @@ Two native bases can have `F()` and `F() const` as virtual methods. A script met
 ```hot
 class Foo : Widget, IConst {
     // Widget has `Size()` and IConst has `Size() const`.
-    override int Size() => 2; // overrides the non-const method of Widget
+    public override int Size() => 2; // overrides the non-const method of Widget
 }
 ```
 
@@ -82,7 +82,7 @@ A native virtual method can take a handle type in several forms. Write the plain
 ```hot
 class Foo : Gun {
     // Gun has `virtual void Hit(Weapon* w)`.
-    override void Hit(Weapon w) { w.dmg = 1; }
+    public override void Hit(Weapon w) { w.dmg = 1; }
 }
 ```
 
@@ -107,19 +107,19 @@ A script class can derive from a script class. `virtual` opens a method for over
 using "Actor.h";
 
 class Unit : Actor {
-    int hp = 100;
+    public int hp = 100;
 
-    Unit(int start) : base(std.string("unit")) { hp = start; }
-    virtual int Power() { return 1; }
-    int Attack() { return Power() * 10; }
+    public Unit(int start) : base(std.string("unit")) { hp = start; }
+    public virtual int Power() { return 1; }
+    public int Attack() { return Power() * 10; }
 }
 
 class Grunt : Unit {
-    int rage = 3;
+    public int rage = 3;
 
-    Grunt(int start, int r) : base(start + 1) { rage = r; }
-    override int Power() { return rage * 2; }
-    new int Attack() { return base.Attack() + 1; }
+    public Grunt(int start, int r) : base(start + 1) { rage = r; }
+    public override int Power() { return rage * 2; }
+    public new int Attack() { return base.Attack() + 1; }
 }
 ```
 
@@ -133,8 +133,8 @@ abstract class Shape {
 }
 
 class Square : Shape {
-    int side = 3;
-    override int Area() { return side * side; }
+    public int side = 3;
+    public override int Area() { return side * side; }
 }
 ```
 
@@ -159,7 +159,7 @@ A `.hot` class must override each pure virtual method of a native base, or it mu
 
 ```hot
 class Mid : Base {
-    sealed override int Id() { return 2; }
+    public sealed override int Id() { return 2; }
 }
 ```
 
@@ -172,7 +172,7 @@ using "parent.hot";
 using "Actor.h";
 
 class Grunt : Unit {
-    Grunt(int r) : base(r + 1) { }
+    public Grunt(int r) : base(r + 1) { }
 }
 ```
 
@@ -193,14 +193,14 @@ A class lists the interfaces in its base list. The parent class comes first. The
 
 ```hot
 class Square : Actor, IShape {
-    float side = 2.0;
-    float Area() { return side * side; }
-    std.string Name() { return "square"; }
+    public float side = 2.0;
+    public float Area() { return side * side; }
+    public std.string Name() { return "square"; }
 }
 
 class Disc : IShape {
-    float Area() { return 3.0; }
-    std.string Name() { return "disc"; }
+    public float Area() { return 3.0; }
+    public std.string Name() { return "disc"; }
 }
 ```
 
@@ -229,13 +229,13 @@ A class handle converts to the interface without a cast. An interface value work
 
 ```hot
 class Scene {
-    std.vector<IShape> shapes;
-    float Total() {
+    public std.vector<IShape> shapes;
+    public float Total() {
         float sum = 0.0;
         foreach (var s in shapes) sum += s.Area();
         return sum;
     }
-    void Add() {
+    public void Add() {
         IShape s = new $Disc();     // implicit conversion
         shapes.push_back(s);
         if (s is $Disc) { $Disc d = s as $Disc; }

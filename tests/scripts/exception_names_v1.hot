@@ -5,10 +5,10 @@ struct AppError : Exception {
 }
 
 class Names : Actor {
-    int[4] vals;
-    std.string why;
+    public int[4] vals;
+    public std.string why;
 
-    int run(int i, int zero) {
+    public int run(int i, int zero) {
         try {
             return this.vals[i] / zero;
         } catch (IndexOutOfRangeException e) {
@@ -40,7 +40,7 @@ class Names : Actor {
         }
     }
 
-    void fail() {
+    public void fail() {
         throw hot.Exception("failed");
     }
 }

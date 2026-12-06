@@ -7,23 +7,23 @@
 using "Actor.h";
 
 class Cell {
-    int hits = 0;
+    public int hits = 0;
 
-    void Hit() { this.hits = this.hits + 1; }
+    public void Hit() { this.hits = this.hits + 1; }
 }
 
 class Prober : Actor {
-    $Cell full;
-    $Cell empty;
-    int total = 0;
-    int calls = 0;
+    public $Cell full;
+    public $Cell empty;
+    public int total = 0;
+    public int calls = 0;
 
-    $Cell Pick() {
+    public $Cell Pick() {
         this.calls = this.calls + 1;
         return this.full;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.full == null) {
             this.full = new $Cell();
         }

@@ -4,23 +4,23 @@
 using "Actor.h";
 
 struct AppError : Exception {
-    int code = 0;
+    public int code = 0;
 
-    AppError(std.string message) : base(message) {
+    public AppError(std.string message) : base(message) {
         code = 7;
     }
 }
 
 struct NetError : AppError {
-    int port = 0;
+    public int port = 0;
 
-    NetError(int p) : base("net down") {
+    public NetError(int p) : base("net down") {
         port = p;
     }
 }
 
 class Thrower : Actor {
-    int caught() {
+    public int caught() {
         try {
             throw NetError(80);
         } catch (AppError e) {
@@ -29,7 +29,7 @@ class Thrower : Actor {
         return 0;
     }
 
-    void escape() {
+    public void escape() {
         throw AppError("app down");
     }
 }

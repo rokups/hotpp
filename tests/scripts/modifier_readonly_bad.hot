@@ -6,9 +6,9 @@
 using "Actor.h";
 
 class Counter : Actor {
-    int n = 4;
+    public int n = 4;
 
-    void Bump() { this.n = this.n + 1; }
-    readonly void A() { this.n = 1; }
-    readonly void B() { Bump(); }
+    public void Bump() { this.n = this.n + 1; }
+    public readonly void A() { this.n = 1; }
+    public readonly void B() { Bump(); }
 }

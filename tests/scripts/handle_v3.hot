@@ -6,10 +6,10 @@
 using "Actor.h";
 
 class Knight : Actor {
-    int weapon = 0;
-    int swings = 0;
+    public int weapon = 0;
+    public int swings = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.swings = this.swings + 1;
     }
 }

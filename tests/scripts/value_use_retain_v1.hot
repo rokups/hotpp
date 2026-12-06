@@ -7,14 +7,14 @@
 using "Actor.h";
 
 class Pt {
-    int x = 1;
+    public int x = 1;
 }
 
 class Holder : Actor {
-    Pt keep;
-    int ticks = 0;
+    public Pt keep;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks == 1) {
             Pt src = new $Pt();

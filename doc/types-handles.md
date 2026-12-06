@@ -22,9 +22,9 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Knight : Actor {
-    $Weapon weapon = null;
+    public $Weapon weapon = null;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (weapon == null) weapon = new Weapon(7, "sword");
     }
 }
@@ -38,10 +38,10 @@ Put `[weak]` before the declaration. On a field, write the attribute on its own 
 
 ```hot
 class Parent {
-    $Child kid = null;
-    int hp = 10;
+    public $Child kid = null;
+    public int hp = 10;
 
-    void Adopt($Child c) {
+    public void Adopt($Child c) {
         if (c == null) return;
         kid = c;
         c.parent = this;
@@ -49,11 +49,11 @@ class Parent {
 }
 
 class Child {
-    [weak]
-    $Parent parent = null;
+    public [weak]
+    public $Parent parent = null;
 
-    int ParentHp() { return parent != null ? parent.hp : 0; }
-    void See([weak] $Parent p) { [weak] $Parent seen = p; }
+    public int ParentHp() { return parent != null ? parent.hp : 0; }
+    public void See([weak] $Parent p) { [weak] $Parent seen = p; }
 }
 ```
 
@@ -153,18 +153,18 @@ A value is valid on a field, a parameter, the return type of a method, a local, 
 using "Actor.h";
 
 class Pt {
-    int x = 1;
+    public int x = 1;
 }
 
 class Holder : Actor {
-    Pt a;                                   // a field: new Pt() when you give no initializer
+    public Pt a;                                   // a field: new Pt() when you give no initializer
 
-    int Bump(Pt p) {                        // a parameter: p is a copy
+    public int Bump(Pt p) {                        // a parameter: p is a copy
         p.x = p.x + 1;
         return p.x;
     }
 
-    Pt Make(int v) {                        // a return type: the caller gets its own object
+    public Pt Make(int v) {                        // a return type: the caller gets its own object
         Pt t = new Pt();                    // a local
         t.x = v;
         return t;
@@ -254,21 +254,21 @@ The prefix `&` (address-of) is an optional marker. It is valid only as a whole c
 using "Actor.h";
 
 class Bullet {
-    int dmg = 1;
+    public int dmg = 1;
 }
 
 class Mover : Actor {
-    $Bullet shot = null;
-    int n = 0;
+    public $Bullet shot = null;
+    public int n = 0;
 
-    void Split(float total, ref float half, ref int calls) {
+    public void Split(float total, ref float half, ref int calls) {
         half = total / 2.0;
         calls++;
     }
 
-    void Make(ref $Bullet b) { b = new $Bullet(); }            // b is the handle itself
+    public void Make(ref $Bullet b) { b = new $Bullet(); }            // b is the handle itself
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         float h = 0.0;
         int calls = 0;
         Split(dt, h, calls);                              // no marker

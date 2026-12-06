@@ -3,22 +3,22 @@
 using "Actor.h";
 
 struct Pt {
-    int x = 1;
+    public int x = 1;
 }
 
 class Holder : Actor {
-    int? o = null;
-    Pt? p = null;
-    std.vector<int> arr;
-    int n = 0;
+    public int? o = null;
+    public Pt? p = null;
+    public std.vector<int> arr;
+    public int n = 0;
 
-    void Take(int a) { n = a; }
+    public void Take(int a) { n = a; }
 
-    int Get() {
+    public int Get() {
         return o;
     }
 
-    void Run() {
+    public void Run() {
         int v = o;
         v = o;
         Take(o);

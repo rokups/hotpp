@@ -10,23 +10,23 @@ using "RefPtr.h";
 [native, handle("RefPtr<$T>"), weak_handle("WeakRef<$T>"), raw_pointer("Get")] class RefBase;
 
 class Pet : Thing {
-    Pet() : base(9) {
+    public Pet() : base(9) {
     }
 
-    int Value() { return value + 1; }
-    int R() { return Refs(); }
+    public int Value() { return value + 1; }
+    public int R() { return Refs(); }
 }
 
 class Keeper : Actor {
-    $Pet pet = null;
+    public $Pet pet = null;
     [weak]
-    $Thing seen = null;
-    int step = 0;
-    int ticks = 0;
-    int refs = -1;
-    int alive = -1;
+    public $Thing seen = null;
+    public int step = 0;
+    public int ticks = 0;
+    public int refs = -1;
+    public int alive = -1;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.pet == null && this.ticks == 1) {
             this.pet = new $Pet();

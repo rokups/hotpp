@@ -6,7 +6,7 @@
 using "Actor.h";
 
 class Gauge : Actor {
-    internal int Secret() { return 7; }
+    public internal int Secret() { return 7; }
     public int Open() { return Secret(); }
     public int Level { get; set; } = 3;
 }

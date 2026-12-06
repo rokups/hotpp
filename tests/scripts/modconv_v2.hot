@@ -17,9 +17,9 @@ float convert_level(int old) {
 }
 
 class Probe : Actor {
-    int seen = 0;
+    public int seen = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.seen = doubled;
     }
 }

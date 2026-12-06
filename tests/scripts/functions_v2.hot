@@ -22,26 +22,26 @@ int Scale(int x, int k = 3) {
 }
 
 struct Vec {
-    int x = 0;
+    public int x = 0;
 
-    static int Twice(int v) {
+    public static int Twice(int v) {
         return v * 2;
     }
 }
 
 class Hero : Actor {
-    int sum = 0;
-    int weight = 0;
-    int fact = 0;
-    int scaled = 0;
-    int scaled2 = 0;
-    int twice = 0;
+    public int sum = 0;
+    public int weight = 0;
+    public int fact = 0;
+    public int scaled = 0;
+    public int scaled2 = 0;
+    public int twice = 0;
 
-    static int Weight(int m) {
+    public static int Weight(int m) {
         return m + 2;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.sum = Add(2, 3);
         this.weight = Hero.Weight(10) + Weight(0);
         this.fact = Fact(5);
@@ -53,9 +53,9 @@ class Hero : Actor {
 
 // A static method of a class is called from another class.
 class Helper : Actor {
-    int seen = 0;
+    public int seen = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.seen = Hero.Weight(100) + Add(1, 1);
     }
 }

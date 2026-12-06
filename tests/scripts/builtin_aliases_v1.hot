@@ -2,14 +2,14 @@
 using "Actor.h";
 
 class Aliases : Actor {
-    c_long a;
-    c_ulong b;
-    c_longlong c;
-    c_ulonglong d;
-    c_longdouble e;
-    char32 f;
-    wchar_t g;
-    char8_t h;
-    char16_t i;
-    char32_t j;
+    public c_long a;
+    public c_ulong b;
+    public c_longlong c;
+    public c_ulonglong d;
+    public c_longdouble e;
+    public char32 f;
+    public wchar_t g;
+    public char8_t h;
+    public char16_t i;
+    public char32_t j;
 }

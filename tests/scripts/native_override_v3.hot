@@ -7,7 +7,7 @@
 using "IfaceNative.h";
 
 class Scout : IfaceNative {
-    int mark = 1;
+    public int mark = 1;
 
-    override int Area() { return 700; }
+    public override int Area() { return 700; }
 }

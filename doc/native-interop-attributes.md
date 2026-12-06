@@ -159,8 +159,8 @@ A field takes a tag with optional string arguments:
 [attribute] class Attribute;
 
 class Enemy : Actor {
-    [Attribute("Max Health", "net")] float maxHealth = 100.0f;
-    [Attribute] int level = 1;
+    public [Attribute("Max Health", "net")] float maxHealth = 100.0f;
+    public [Attribute] int level = 1;
 }
 ```
 

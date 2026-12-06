@@ -20,20 +20,20 @@ Write `async` before the return type of a class method. Write the value type. Th
 using <cstdio>;
 
 class Worker {
-    int total = 0;
+    public int total = 0;
 
-    async int Double(int x) {
+    public async int Double(int x) {
         return x * 2;
     }
 
-    async int Sum(int a, int b) {
+    public async int Sum(int a, int b) {
         var left = await Double(a);
         var right = await Double(b);
         this.total = left + right;
         return this.total;
     }
 
-    async void Bump() {
+    public async void Bump() {
         this.total = this.total + await Double(1);
     }
 }
@@ -45,13 +45,13 @@ A method can be `virtual`. An `override` must have the same `async` as the base 
 
 ```hot
 class Base {
-    virtual async int Compute(int x) {
+    public virtual async int Compute(int x) {
         return x + 1;
     }
 }
 
 class Derived : Base {
-    override async int Compute(int x) {
+    public override async int Compute(int x) {
         var b = await base.Compute(x);
         return b * 10;
     }

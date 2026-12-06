@@ -9,27 +9,27 @@ using "Actor.h";
 using <string>;
 
 class Squad : Actor {
-    int size = 5;
-    int ctor_runs = 0;
+    public int size = 5;
+    public int ctor_runs = 0;
 
-    Squad(std.string label, int extra) : base(label) {
+    public Squad(std.string label, int extra) : base(label) {
         this.size = this.size + extra;
         this.ctor_runs = this.ctor_runs + 1;
         this.Position.x = extra;
     }
 
-    ~Squad() {
+    public ~Squad() {
         std.printf("[ctor_v1] %s gone\n", this.Name.c_str());
     }
 }
 
 class Spawner : Actor {
-    int spawned = 0;
-    std.string last = "";
-    float seen_x = 0.0;
-    $Squad kid;
+    public int spawned = 0;
+    public std.string last = "";
+    public float seen_x = 0.0;
+    public $Squad kid;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Squad kid = new $Squad(std.string("unit"), 2);
         this.kid = kid;
         this.last = kid.Name;

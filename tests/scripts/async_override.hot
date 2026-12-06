@@ -3,17 +3,17 @@
 using "Actor.h";
 
 class AsyncBase : Actor {
-    virtual async int Compute(int x) {
+    public virtual async int Compute(int x) {
         return x + 1;
     }
 
-    async int Run(int x) {
+    public async int Run(int x) {
         return await Compute(x);
     }
 }
 
 class AsyncDerived : AsyncBase {
-    override async int Compute(int x) {
+    public override async int Compute(int x) {
         var b = await base.Compute(x);
         return b * 10;
     }

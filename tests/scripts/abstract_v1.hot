@@ -10,19 +10,19 @@ using "Damageable.h";
 using "Guarded.h";
 
 abstract class Shape : Actor {
-    abstract int Area();
+    public abstract int Area();
 
-    int Twice() { return Area() * 2; }
+    public int Twice() { return Area() * 2; }
 }
 
 class Square : Shape {
-    int side = 3;
+    public int side = 3;
 
-    override int Area() { return this.side * this.side; }
+    public override int Area() { return this.side * this.side; }
 }
 
 abstract class Guard : Actor, IDamageable {
-    int hits = 0;
+    public int hits = 0;
 }
 
 // An abstract class with a noexcept pure virtual method of a native base. The trap must not terminate.
@@ -30,18 +30,18 @@ abstract class Warden : Actor, IStrict {
 }
 
 class Knight : Guard {
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         this.hits = this.hits + 1;
         return amount - 1;
     }
 }
 
 class Probe : Actor {
-    $Shape seen = null;
-    int area = 0;
-    int twice = 0;
+    public $Shape seen = null;
+    public int area = 0;
+    public int twice = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.seen == null) this.seen = new $Square();
         $Shape shape = this.seen;
         if (shape == null) return;

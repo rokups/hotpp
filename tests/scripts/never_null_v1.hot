@@ -9,10 +9,10 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Holder : Actor {
-    $Charm w = null;
-    int ticks = 0;
+    public $Charm w = null;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }

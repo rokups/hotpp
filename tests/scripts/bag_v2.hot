@@ -7,18 +7,18 @@ using "Actor.h";
 using <vector>;
 
 struct Entry {
-    int weight = 0;
+    public int weight = 0;
 
-    Entry(int w) {
+    public Entry(int w) {
         this.weight = w;
     }
 }
 
 class Bag : Actor {
-    std.vector<Entry> items = std.vector<Entry>();
-    int count = 0;
+    public std.vector<Entry> items = std.vector<Entry>();
+    public int count = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.items.push_back(Entry(7));
         this.count = (int)this.items.size();
     }

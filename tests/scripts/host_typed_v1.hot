@@ -8,13 +8,13 @@ using "TypedActor.h";
 [cpp_prelude("HOT_TEST_TYPED($N, $B);"), cpp_overrides("GetTag")] class : TypedActor;
 
 class Scout : TypedActor {
-    int ticks = 0;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }
 
 class Ranger : Scout {
-    int arrows = 10;
+    public int arrows = 10;
 }
