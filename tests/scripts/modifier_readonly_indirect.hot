@@ -1,0 +1,20 @@
+// Writes that a readonly method makes through a handle, a "ref" return and a pointer.
+using "Actor.h";
+
+class Cell : Actor {
+    int v = 0;
+}
+
+class Holder : Actor {
+    int n = 0;
+    Cell c;
+
+    ref int Slot() { return this.n; }
+
+    // known limit: a write through a handle field is not an error, the handle itself does not change.
+    readonly void ThroughHandle() { this.c.v = 1; }
+    // The check rejects this one: the "ref" return writes the object.
+    readonly void ThroughRef() { this.Slot() = 2; }
+    // known limit: a write through a pointer target is not an error, the pointer is not a member.
+    readonly void ThroughPointer(Vec3* v) { v.x = 3.0; }
+}

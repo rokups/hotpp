@@ -1,0 +1,6 @@
+// Generation 1 of a sealed class: no class derives from it. The shell is final.
+using "Actor.h";
+
+sealed class Leaf : Actor {
+    int n = 1;
+}

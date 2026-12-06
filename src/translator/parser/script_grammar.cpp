@@ -430,7 +430,9 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
     const Mods mods = mods_of(st, mods_in, is_op);
     if (m.kind != Member::IsMethod)
         for (const ModTok& t : mods.flag_toks)
-            st.error(t.pos, "'" + t.word + "' is only valid on a method");
+            // MIGRATION-TEMP: remove after migration (internal on all members)
+            st.error(t.pos, t.word == "internal" ? std::string("'internal' is only supported on methods")
+                                                  : "'" + t.word + "' is only valid on a method");
     if (mods.const_pos)
     {
         if (m.kind == Member::IsField)
@@ -2003,16 +2005,26 @@ constexpr auto class_rest = dsl::position
 // A "struct" is a script value type. Else the declaration is a module variable:
 // [alias("old")] Type name [= init];
 // "abstract" before "class" or "struct": the value is the position of the word, or nullopt.
-constexpr auto abstract_prefix = dsl::opt(dsl::peek(kw_abstract) >> (dsl::position + kw_abstract));
+constexpr auto abstract_prefix =
+    dsl::opt(dsl::peek(dsl::literal_set(kw_abstract, kw_sealed)) >> (dsl::position + dsl::literal_set(kw_abstract, kw_sealed)));
 constexpr auto class_or_struct = dsl::literal_set(kw_class, kw_struct);
 
+// The prefix is one word: "abstract" or "sealed".
 const char* abstract_pos_of(lexy::nullopt)
 {
     return nullptr;
 }
 const char* abstract_pos_of(const char* p)
 {
-    return p;
+    return *p == 'a' ? p : nullptr;
+}
+const char* sealed_pos_of(lexy::nullopt)
+{
+    return nullptr;
+}
+const char* sealed_pos_of(const char* p)
+{
+    return *p == 's' ? p : nullptr;
 }
 
 // ---------------------------------------------------------------- interfaces
@@ -2142,7 +2154,7 @@ struct class_p
 {
     static constexpr auto rule = dsl::position + dsl::opt(dsl::peek(dsl::lit_c<'['>) >> dsl::p<class_attrs_p>)
         + (dsl::peek(kw_interface) >> dsl::p<interface_p>
-            | dsl::peek(dsl::literal_set(kw_class, kw_struct, kw_abstract))
+            | dsl::peek(dsl::literal_set(kw_class, kw_struct, kw_abstract, kw_sealed))
                 >> (abstract_prefix
                     + (dsl::peek(kw_interface) >> dsl::p<interface_p>
                         | dsl::else_ >> (dsl::must(dsl::peek(class_or_struct)).error<e_abstract_target>
@@ -2163,6 +2175,8 @@ struct class_p
             st.error(a->pos, "an interface cannot have an attribute");
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "an interface cannot have the modifier 'abstract'");
+        if (const char* sp = sealed_pos_of(abs))
+            st.error(sp, "an interface cannot have the modifier 'sealed'");
         return std::move(t);
     },
                        [](const ParseState& st, const char* pos, const auto& attrs, const auto& abs, const auto& kw,
@@ -2170,6 +2184,8 @@ struct class_p
     {
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "a class stub cannot be 'abstract'");
+        if (const char* sp = sealed_pos_of(abs))
+            st.error(sp, "a class stub cannot be 'sealed'");
         return make_stub(st, pos, class_attrs_of(attrs), std::distance(kw.begin(), kw.end()) == 6,
             std::move(name), false);
     },
@@ -2178,6 +2194,8 @@ struct class_p
     {
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "a class stub cannot be 'abstract'");
+        if (const char* sp = sealed_pos_of(abs))
+            st.error(sp, "a class stub cannot be 'sealed'");
         return make_stub(st, pos, class_attrs_of(attrs), std::distance(kw.begin(), kw.end()) == 6,
             std::move(base), true);
     },
@@ -2189,6 +2207,9 @@ struct class_p
         const char* abstract_at = abstract_pos_of(abs);
         if (abstract_at && is_struct)
             st.error(abstract_at, "a struct cannot be 'abstract'; only a class can be");
+        const char* sealed_at = sealed_pos_of(abs);
+        if (sealed_at && is_struct)
+            st.error(sealed_at, "a struct cannot be 'sealed'; only a class can be");
         TopItem t;
         t.kind = TopItem::IsClass;
         ast::ClassDef& c = t.cls;
@@ -2208,6 +2229,7 @@ struct class_p
         // A struct is the only script value type (design 5.3, 7.10.1).
         c.is_value = is_struct;
         c.is_abstract = abstract_at != nullptr && !is_struct;
+        c.is_sealed = sealed_at != nullptr && !is_struct;
         if (a)
             c.cpp_prelude = a->cpp_prelude;
         if (a)
@@ -2411,7 +2433,7 @@ struct flags_enum_p
 // "private" before "class", "struct", "abstract" or "enum" at file level. Importers do not see
 // the name. A variable, a constant and a free function read "private" as their access word.
 constexpr auto private_then_type = kw_private + dsl::whitespace(ws_rule)
-    + dsl::literal_set(kw_class, kw_struct, kw_abstract, kw_enum);
+    + dsl::literal_set(kw_class, kw_struct, kw_abstract, kw_sealed, kw_enum);
 
 struct private_type_p
 {

@@ -1,0 +1,1 @@
+modifier_readonly_indirect.hot:17:14: error: readonly method 'ThroughRef' changes the object

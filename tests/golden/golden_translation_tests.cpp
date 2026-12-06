@@ -580,6 +580,12 @@ TEST(GoldenTranslation, ModifierSealed)
     golden_one("modifier_sealed_v1");
 }
 
+// "sealed class" gives a final shell.
+TEST(GoldenTranslation, SealedClass)
+{
+    golden_one("class_sealed_v1");
+}
+
 TEST(GoldenTranslation, ModifierReadonly)
 {
     golden_one("modifier_readonly_v1");
@@ -624,4 +630,15 @@ TEST(GoldenTranslation, ModifierInternalImporter)
         EXPECT_NE(r.cpp.find("Gauge_SLOT_get_Level"), std::string::npos) << r.cpp;
         EXPECT_NE(r.cpp.find("Gauge_SLOT_set_Level"), std::string::npos) << r.cpp;
     }
+}
+
+// The check of a readonly method sees a direct write only. A write through a handle, a "ref" return
+// or a pointer is not an error yet: see the "known limit" lines of the script.
+TEST(GoldenTranslation, ModifierReadonlyIndirect)
+{
+    const std::string file = "modifier_readonly_indirect.hot";
+    hotc::TranslateOptions o = engine_options(file.c_str(), 1);
+    o.script_name = file;
+    const hotc::TranslateResult r = hotc::translate(o);
+    check_golden("modifier_readonly_indirect.diag", r.diagnostics);
 }

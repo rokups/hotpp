@@ -1054,7 +1054,7 @@ std::string module_interface(
         // An importer copies a struct in full: each line of a struct is in the shape. The header of a
         // class is in the shape: the importer copies the shell, which has the parent and the bases.
         std::string head = std::string(c.is_private ? "private " : "")
-            + (c.is_value ? "struct " : c.is_abstract ? "abstract class " : "class ") + c.name + " : " + c.base;
+            + (c.is_value ? "struct " : c.is_abstract ? "abstract class " : c.is_sealed ? "sealed class " : "class ") + c.name + " : " + c.base;
         for (const std::string& i : c.interfaces)
             head += ", " + i;
         in_struct = c.is_value;
@@ -5877,6 +5877,8 @@ void translate_impl(
         if (cd.is_value)
             fail_at(
                 map, cd.pos, "the struct '" + cd.name + "' cannot derive from the script class '" + par->name + "'");
+        if (par->is_sealed)
+            fail_at(map, cd.pos, "class '" + cd.name + "' cannot derive from the sealed class '" + par->name + "'");
     }
     // Native interface bases (design 4.4): "class Boss : Actor, IDamageable". The primary base
     // comes first. An interface base is a native class. Only the root of a family has them; the
@@ -9634,7 +9636,7 @@ void translate_impl(
         // has the tag constructor. The shell has the same layout, so the shell hash does not change.
         const bool child_shell = parent_shell || (opt.aot && !cd.is_private && cn != kModuleName);
         bool has_clone = false; // true: the shell has the clone constructor
-        const std::string shell_head = "struct " + shell + (child_shell ? "" : " final") + " : "
+        const std::string shell_head = "struct " + shell + (child_shell && !cd.is_sealed ? "" : " final") + " : "
             + (par ? par->name + "_Shell" : BL + (opt.aot_optimized ? ", hot::ShellCore" : ", hot::ShellBase"));
         const size_t shell_head_end = o.s.size() + shell_head.size();
         o.w(shell_head + " {\n");

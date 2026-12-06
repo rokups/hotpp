@@ -841,6 +841,7 @@ struct ClassDef
     // Not thread safe: fill it before the class is shared.
     mutable std::optional<std::set<std::string>> writers;
     bool is_abstract = false; // "abstract class C { }": the class can have abstract methods
+    bool is_sealed = false; // "sealed class C { }": no class derives from it
     bool is_private = false; // "private class C { }" at file level: importers do not see the class
     // A body or a field initializer has a "this" that is not the object of a member access. The
     // parser sets it from the text. The owner unit and each importer get the same value.
