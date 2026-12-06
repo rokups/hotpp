@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace hot
@@ -20,6 +21,15 @@ struct EnumName
     int64_t value;
     const char* name;
 };
+
+// The name of the member with the value "v", or an empty view if no member has it.
+constexpr std::string_view enum_name(int64_t v, const EnumName* names)
+{
+    for (const EnumName* n = names; n->name; ++n)
+        if (n->value == v)
+            return n->name;
+    return {};
+}
 
 // A plain enum gives the member name, or the number if no member has the value. A flag enum
 // gives the names of the set bits joined with " | ". An empty set gives "0".

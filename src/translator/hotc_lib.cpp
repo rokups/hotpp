@@ -7135,10 +7135,12 @@ void translate_impl(
             }
             o.w("};\n");
             // The name table of the enum: ToString and $"{e}" read it.
-            o.w("[[maybe_unused]] static std::string hot_enum_str(" + e.name + " v)\n{\n    static constexpr hot::EnumName names[] = {");
+            o.w("[[maybe_unused]] static constexpr hot::EnumName hot_enum_names_" + e.name + "[] = {");
             for (const hotc::ast::Enumerator& m : e.items)
                 o.w("{static_cast<int64_t>(" + e.name + "::" + m.name + "), \"" + m.name + "\"}, ");
-            o.w("{0, nullptr}};\n    return hot::enum_string(static_cast<int64_t>(v), names, "
+            o.w("{0, nullptr}};\n");
+            o.w("[[maybe_unused]] static constexpr std::string_view hot_enum_name(" + e.name + " v)\n{\n    return hot::enum_name(static_cast<int64_t>(v), hot_enum_names_" + e.name + ");\n}\n");
+            o.w("[[maybe_unused]] static std::string hot_enum_str(" + e.name + " v)\n{\n    return hot::enum_string(static_cast<int64_t>(v), hot_enum_names_" + e.name + ", "
                 + std::string(e.is_flags ? "true" : "false") + ");\n}\n");
             if (e.is_flags)
                 o.w("HOT_FLAGS_ENUM(" + e.name + ")\n");

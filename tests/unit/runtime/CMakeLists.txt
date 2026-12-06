@@ -7,6 +7,7 @@ add_executable(unit_runtime_tests
     checked_ptr_tests.cpp
     cross_module_tests.cpp
     coalesce_tests.cpp
+    enum_name_tests.cpp
     container_ops_tests.cpp
     deref_tests.cpp
     optional_like_tests.cpp
