@@ -13,6 +13,11 @@
 namespace hotc
 {
 
+// "hotc --migrate" sets this flag. It must read a script that still uses a reserved word, so that it
+// can report each name. The parser then gives no error for the word.
+// MIGRATION-TEMP: remove after migration (the new reserved words)
+inline thread_local bool g_accept_new_reserved = false;
+
 // Parses the imports, classes, fields and methods of a script.
 // The bodies of the methods and the initializers of the fields stay raw spans.
 // The function adds each error to the diagnostics. It never throws for a bad script.

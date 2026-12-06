@@ -726,7 +726,17 @@ struct qname_tok : lexy::token_production
                 | dsl::peek(LEXY_LIT("::")) >> dsl::error<e_use_dot_colons> | dsl::else_ >> dsl::break_)
             + dsl::position;
     }();
-    static constexpr auto value = span_value;
+    // The first word of the name must not be a new reserved word.
+    static constexpr auto value = lexy::bind(lexy::callback<Span>([](const ParseState& st, const char* b, const char* e)
+    {
+        size_t n = 0;
+        while (b + n < e && (std::isalnum(static_cast<unsigned char>(b[n])) || b[n] == '_'))
+            ++n;
+        // MIGRATION-TEMP: remove after migration (the new reserved words)
+        check_new_reserved(st, b, std::string_view(b, n));
+        return Span{st.offset(b), st.offset(e)};
+    }),
+        lexy::parse_state, lexy::values);
 };
 
 // The type of "is" and "as": a name with an optional handle mark, for example "$Foo". The span

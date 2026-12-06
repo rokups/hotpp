@@ -10,11 +10,11 @@ struct Point {
 
 class Counter : Actor {
     int? last;
-    Point? where;
+    Point? place;
 
     void Set(int? v) {
         int? old = v;
         this.last = null;
-        this.where = null;
+        this.place = null;
     }
 }

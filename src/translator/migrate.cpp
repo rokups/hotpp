@@ -4,6 +4,8 @@
 
 #include "migrate.h"
 
+#include "parser/parser.h"
+
 #include <algorithm>
 #include <cctype>
 #include <set>
@@ -14,6 +16,7 @@ namespace hotc
 namespace
 {
 
+// MIGRATION-TEMP: remove after migration (the new reserved words)
 // Rule 1: an identifier that the new reserved words take. The rule only reports. A person gives
 // the new name.
 void reserved_identifiers(const MigrateInput& in, MigrateOutput& out)
@@ -67,6 +70,9 @@ std::string apply_edits(std::string text, std::vector<MigrateEdit> edits)
 MigrateResult migrate(hotc::TranslateOptions options)
 {
     options.resolve_refs = true;
+    // MIGRATION-TEMP: remove after migration (the new reserved words)
+    g_accept_new_reserved = true;
+    const struct Reset { ~Reset() { g_accept_new_reserved = false; } } reset;
     const AnalyzeResult a = analyze(options.script_text, options);
     MigrateResult r;
     r.text = options.script_text;

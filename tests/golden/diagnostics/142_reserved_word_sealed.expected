@@ -1,0 +1,3 @@
+142_reserved_word_sealed.hot:5:13: error: 'sealed' is a reserved word: run hotc --migrate --check to find the names
+    5 |         int sealed = 1;
+1 error generated.

@@ -294,7 +294,13 @@ std::vector<StmtP> keep(std::vector<StmtP>&& v)
 struct name_p : lexy::token_production
 {
     static constexpr auto rule = dsl::must(id_r).error<e_name>;
-    static constexpr auto value = lexy::as_string<std::string>;
+    static constexpr auto value = lexy::bind(lexy::callback<std::string>([](const ParseState& st, auto lex)
+    {
+        // MIGRATION-TEMP: remove after migration (the new reserved words)
+        check_new_reserved(st, lex.data(), std::string_view(lex.data(), lex.size()));
+        return std::string(lex.data(), lex.size());
+    }),
+        lexy::parse_state, lexy::values);
 };
 
 // A name of a structured binding, with its byte offset.

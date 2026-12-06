@@ -187,6 +187,8 @@ void check_name(const ParseState& st, const char* pos, const std::string& name)
     if (name == "get" || name == "set" || name == "async" || name == "await" || name == "interface"
         || name == "extern" || name == "ref" || name == "out" || name == "true" || name == "false")
         st.error(pos, "'" + name + "' is a reserved word");
+    else
+        check_new_reserved(st, pos, name); // MIGRATION-TEMP: remove after migration (the new reserved words)
 }
 
 // The value of the end ";" of a module attribute list: the position of the ";".
