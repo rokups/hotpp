@@ -878,14 +878,14 @@ TEST(HotcTool, BareMemberNamesCompileAndRun)
         "    void Add(int v) { hp += v; history.push_back(v); p.x = v; }\n"
         "}\n"
         "class Unit { int hp = 1; }\n"
-        "class Mid : Actor { std.vector<int> seen; Pt where; }\n"
+        "class Mid : Actor { std.vector<int> seen; Pt spot; }\n"
         "class Hero : Mid {\n"
         "    $Unit u = new $Unit();\n"
         "    Acc acc;\n"
         "    void Fill(int Name) {\n"
         "        $Unit k = u;\n"
         "        if (k == null) return;\n"
-        "        k.hp = 3; seen.push_back(Name); where.y = k.hp;\n"
+        "        k.hp = 3; seen.push_back(Name); spot.y = k.hp;\n"
         "    }\n"
         "    override void Tick(float dt) {\n"
         "        Fill(4);\n"
@@ -896,7 +896,7 @@ TEST(HotcTool, BareMemberNamesCompileAndRun)
         "        var p = Position;\n"
         "        Position.x = p.x + 1;\n"
         "        Name = $\"hp {k.hp} seen {seen.size()} eff {acc.Effective()} hist {acc.history.size()} "
-        "y {where.y} px {Position.x} p {p.x}\";\n"
+        "y {spot.y} px {Position.x} p {p.x}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
