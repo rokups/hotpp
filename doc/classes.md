@@ -40,6 +40,23 @@ A method name without a call is a method group. A bound method group is valid wh
 
 Do not write `const` on a field or on a method. A field is never const. A method has no `const` after the parameters. The translator infers the constness of a local variable and of a parameter in the body. A `virtual` or `override` method takes its constness from the native base. The error is `const is inferred; remove it`.
 
+## Method modifiers
+
+`readonly` on a method says that the method does not change the object. A body that assigns a field, or that calls a method that does, is an error: `readonly method 'A' changes the object`.
+
+`internal` on a method hides it from a script that imports the file. The class and its other methods stay visible. A call from the importer is an error.
+
+```hot
+class Counter : Actor {
+    int n = 4;
+
+    readonly int Twice() { return this.n * 2; }
+    internal int Secret() { return 7; }
+}
+```
+
+For `sealed`, see [Inheritance](inheritance.html#sealed-methods).
+
 ## Short bodies and default values
 
 `=>` gives a method or a read-only property an expression body. A parameter can have a default value. Put it on the first declaration. Constructors and destructors need a block body.
@@ -149,7 +166,7 @@ An accessor body can be an expression: `get => e;` is `get { return e; }`, and `
 
 A `struct` is a value type: a copy is a real copy. A bare `class` name is a value that owns its object, and `$C` is a handle. See [Value uses](types-handles.html#value-uses).
 
-A struct with the base `ScriptError` is an exception type. See [Script exception types](statements-errors.html#script-exception-types).
+A struct with the base `Exception` is an exception type. See [Script exception types](statements-errors.html#script-exception-types).
 
 ```hot
 struct Point {

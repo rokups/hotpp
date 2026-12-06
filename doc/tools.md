@@ -97,7 +97,17 @@ Or add the same flags to the entry of the script in `compile_commands.json`:
 
 ## `hotc` format flag
 
-`hotc --format=std|fmt` picks the format library for `${}` in the C++ text. The default is `std`. The flag is for build systems: `hot_add_scripts` sets it. `fmt` output also compiles as C++17. In build mode (without `--emit-cpp` and `--aot`), the build of `hotc` fixes the library, and a different `--format` is an error. See [CMake](cmake-options.html#the-format-library).
+`hotc --format=std|fmt` picks the format library for `$"{}"` in the C++ text. The default is `std`. The flag is for build systems: `hot_add_scripts` sets it. `fmt` output also compiles as C++17. In build mode (without `--emit-cpp` and `--aot`), the build of `hotc` fixes the library, and a different `--format` is an error. See [CMake](cmake-options.html#the-format-library).
+
+## `hotc --migrate`
+
+`hotc --migrate <file.hot>... [-I dir]...` rewrites old scripts in place. It makes these changes:
+
+- `"${x:spec}"` becomes `$"{x:spec}"`. A literal brace doubles.
+- An old exception name becomes the new name: for example `ArithmeticError` becomes `DivideByZeroException`, and `ScriptError` becomes `Exception`.
+- A name that is now a reserved word (`unsafe`, `checked`, `readonly`, `internal`, `sealed`, `string`, `object`, `typeof`, `where`) gets a report. A person picks the new name.
+
+`--check` changes no file. It prints each finding and exits with 1 when a script needs an edit or has a finding. `hot_add_scripts` adds the target `<name>_migrate`, which runs `hotc --migrate --check` on the scripts. The target is not part of `all`.
 
 ## `hotc --mask-embedded`
 

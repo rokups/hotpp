@@ -18,6 +18,8 @@ This guide has 3 pages. This page covers control flow, `switch`, `foreach`, stru
 
 The words `extern`, `ref` and `out` are reserved. `extern` is a reserved word only: it has no syntax. Native declarations are `[native]` stubs and header imports. A variable, field, parameter, method or class cannot have one of these names. Names such as `refx`, `outer` and `external` are valid.
 
+These words are reserved too: `unsafe`, `checked`, `readonly`, `internal`, `sealed`, `string`, `object`, `typeof` and `where`. A name cannot be one of them. `hotc --migrate --check` finds each use as a name (see [`hotc --migrate`](tools.html#hotc---migrate)).
+
 ## Const is inferred
 
 Do not write `const` on a local variable. The translator makes a local const when the body never assigns it after the declaration. The error is `const is inferred; remove it`. These uses count as a write: an assignment, `++` or `--`, `x[i]` on a value, a call of a method on `x`, and a pass of `x` to a function that takes it by reference. A `ref` local is never const. A local with no initializer is not const. A cast can still name `const`: `(const T*)p`.

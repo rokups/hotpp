@@ -7,7 +7,7 @@ group: Hot script
 
 ## String interpolation
 
-`${expr}` puts a value in a string. Add `:` and a format spec after the expression.
+`$"..."` is an interpolated string. `{expr}` puts a value in it. Add `:` and a format spec after the expression.
 
 ```hot
 using "Actor.h";
@@ -16,14 +16,16 @@ class Hud : Actor {
     float hp = 12.3456;
 
     override void Tick(float dt) {
-        Name = "hp = ${hp}";
-        Name = "hp = ${hp:.2f}";
-        Name = "${hp:>8.1f} at ${dt * 2}";
+        Name = $"hp = {hp}";
+        Name = $"hp = {hp:.2f}";
+        Name = $"{hp:>8.1f} at {dt * 2}";
     }
 }
 ```
 
-The string must use double quotes. A backtick string is an error. Write `\${` to get a literal `${`. A `{` or `}` in the text of an interpolated string prints as one brace: the compiler doubles it for you. A string with no `${` stays a plain literal. A script enum prints as its underlying integer. A native `enum class` has no formatter. It is an error at the `${` string: cast the value to its integer type, for example `${(int)value}`.
+Write `{{` and `}}` to get a literal brace. A string with no `$` stays a plain literal. A plain string `"${x}"` is an error: run `hotc --migrate` to rewrite it. A native `enum class` has no formatter. It is an error at the `$"` string: cast the value to its integer type, for example `{(int)value}`.
+
+A script enum prints as the name of its member. `{mode:d}` prints the integer. A `[Flags]` enum prints the names of the set bits, joined with `, `. See [Enums and structs](module-level.html#enums-and-structs).
 
 ## Casts
 

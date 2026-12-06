@@ -38,6 +38,7 @@ syn keyword hotType var void
 syn keyword hotType bool sbyte int8 byte uint8 short int16 ushort uint16 int int32
 syn keyword hotType uint uint32 long int64 ulong uint64 nint intptr nuint uintptr
 syn keyword hotType float double char wchar char16
+syn keyword hotType c_long c_ulong c_longlong c_ulonglong c_longdouble char32 wchar_t char8_t char16_t char32_t
 syn keyword hotBuiltin enumerate range
 
 " Attributes at the start of a line: [weak], [native, handle("Actor")]
@@ -49,11 +50,13 @@ syn match hotNumber "\<0[xX]\x\+[uUlL]*\>"
 syn match hotNumber "\<\d\+\(\.\d*\)\=\([eE][-+]\=\d\+\)\=[fFuUlL]*\>"
 syn match hotNumber "\.\d\+\([eE][-+]\=\d\+\)\=[fF]\=\>"
 
-" Strings and characters. A string can hold ${expression} and an escape \$.
+" Strings and characters. A string $"{expression}" doubles a brace: {{ and }}.
 syn match  hotEscape contained "\\."
-syn region hotInterp contained matchgroup=hotInterpDelim start="\${" end="}" contains=hotInterpBraces,hotNumber,hotConditional,hotOperatorWord,hotBoolean,hotSpecial,hotType,hotFunctionCall,hotString
+syn region hotInterp contained matchgroup=hotInterpDelim start="{" end="}" contains=hotInterpBraces,hotNumber,hotConditional,hotOperatorWord,hotBoolean,hotSpecial,hotType,hotFunctionCall,hotString
 syn region hotInterpBraces contained start="{" end="}" contains=hotInterpBraces,hotNumber,hotString
-syn region hotString start=+"+ skip=+\\\\\|\\"+ end=+"\|$+ contains=hotEscape,hotInterp,@Spell
+syn match  hotEscape contained "{{\|}}"
+syn region hotString start=+"+ skip=+\\\\\|\\"+ end=+"\|$+ contains=hotEscape,@Spell
+syn region hotString start=+\$"+ skip=+\\\\\|\\"+ end=+"\|$+ contains=hotEscape,hotInterp,@Spell
 syn region hotRawString start=+R"(+ end=+)"+
 syn region hotChar start=+'+ skip=+\\\\\|\\'+ end=+'\|$+ contains=hotEscape
 

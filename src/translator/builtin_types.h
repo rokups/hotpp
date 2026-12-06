@@ -50,19 +50,24 @@ inline const std::vector<BuiltinType>& builtin_types()
     return table;
 }
 
+// The names of the C++ types that have no fixed-width name. They have no row in the table,
+// so the reverse map above stays as it is.
+inline const std::vector<BuiltinType>& builtin_cpp_names()
+{
+    static const std::vector<BuiltinType> names = {{"c_long", nullptr, "long"}, {"c_ulong", nullptr, "unsigned long"},
+        {"c_longlong", nullptr, "long long"}, {"c_ulonglong", nullptr, "unsigned long long"},
+        {"c_longdouble", nullptr, "long double"}, {"char32", nullptr, "char32_t"}, {"wchar_t", nullptr, "wchar_t"},
+        {"char8_t", nullptr, "char8_t"}, {"char16_t", nullptr, "char16_t"}, {"char32_t", nullptr, "char32_t"}};
+    return names;
+}
+
 // The canonical C++ name of a script builtin name or alias. Gives nullptr for any other word.
 inline const char* builtin_cpp_name(std::string_view word)
 {
     for (const BuiltinType& b : builtin_types())
         if (word == b.script || (b.alias && word == b.alias))
             return b.cpp;
-    // The names of the C++ types that have no fixed-width name. They have no row in the table,
-    // so the reverse map above stays as it is.
-    static const BuiltinType kCppNames[] = {{"c_long", nullptr, "long"}, {"c_ulong", nullptr, "unsigned long"},
-        {"c_longlong", nullptr, "long long"}, {"c_ulonglong", nullptr, "unsigned long long"},
-        {"c_longdouble", nullptr, "long double"}, {"char32", nullptr, "char32_t"}, {"wchar_t", nullptr, "wchar_t"},
-        {"char8_t", nullptr, "char8_t"}, {"char16_t", nullptr, "char16_t"}, {"char32_t", nullptr, "char32_t"}};
-    for (const BuiltinType& b : kCppNames)
+    for (const BuiltinType& b : builtin_cpp_names())
         if (word == b.script)
             return b.cpp;
     return nullptr;

@@ -50,16 +50,16 @@
 11: "var" storage.type.hot
 11: " s " 
 11: "=" keyword.operator.assignment.hot
-11: "\"" string.quoted.double.hot
+11: "$\"" string.quoted.double.hot
 11: "hp " string.quoted.double.hot
-11: "${" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.begin.hot
+11: "{" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.begin.hot
 11: "this" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot variable.language.hot
 11: "." string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot punctuation.accessor.hot
 11: "hp" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
 11: ":.2f" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot constant.other.format-spec.hot
 11: "}" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.end.hot
 11: " of " string.quoted.double.hot
-11: "${" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.begin.hot
+11: "{" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.begin.hot
 11: "Max" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot entity.name.function.hot
 11: "(a" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
 11: "," string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot punctuation.separator.comma.hot
@@ -70,8 +70,9 @@
 11: "0" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot constant.numeric.integer.hot
 11: "])" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
 11: "}" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.end.hot
-11: "\\$" string.quoted.double.hot constant.character.escape.hot
-11: "{no} " string.quoted.double.hot
+11: "{{" string.quoted.double.hot constant.character.escape.hot
+11: "no" string.quoted.double.hot
+11: "}}" string.quoted.double.hot constant.character.escape.hot
 11: "\\\"" string.quoted.double.hot constant.character.escape.hot
 11: "q" string.quoted.double.hot
 11: "\\\"" string.quoted.double.hot constant.character.escape.hot

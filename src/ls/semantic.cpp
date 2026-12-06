@@ -267,6 +267,8 @@ const std::vector<std::string>& builtin_type_names()
             if (b.alias)
                 r.push_back(b.alias);
         }
+        for (const hotc::BuiltinType& b : hotc::builtin_cpp_names())
+            r.push_back(b.script);
         return r;
     }();
     return n;
