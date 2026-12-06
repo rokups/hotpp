@@ -354,7 +354,7 @@ TEST(DiagRewrite, FmtValueWithoutFormatterMovesToTheScriptLine)
         "/usr/include/fmt/base.h:2107:45: note: template is declared here\n"
         "1 error generated.\n";
     const std::string out = rewrite_diagnostic(in);
-    EXPECT_NE(out.find("a.hot:9:1: error: 'Weather' cannot be printed in a '${...}' string: it has no formatter"),
+    EXPECT_NE(out.find("a.hot:9:1: error: 'Weather' cannot be printed in a $-string: it has no formatter"),
         std::string::npos)
         << out;
     EXPECT_EQ(out.find("fmt"), std::string::npos) << out;
@@ -378,7 +378,7 @@ static void expect_fmt_error_moves_to_script(const std::string& dir)
         + dir + "/fmt/base.h:2107:45: note: template is declared here\n"
         "1 error generated.\n";
     const std::string out = rewrite_diagnostic(in);
-    EXPECT_NE(out.find("a.hot:9:1: error: 'Weather' cannot be printed in a '${...}' string: it has no formatter"),
+    EXPECT_NE(out.find("a.hot:9:1: error: 'Weather' cannot be printed in a $-string: it has no formatter"),
         std::string::npos)
         << out;
     EXPECT_EQ(out.find("fmt"), std::string::npos) << out;

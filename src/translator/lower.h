@@ -136,7 +136,7 @@ struct RCtx
     // The script interfaces by name (design 41b). A call "i.M(a)" of an interface value becomes
     // "I__M(i, a)". The methods give the parameter types for the conversion of the arguments.
     std::map<std::string, const ast::InterfaceDef*> iface_defs;
-    // The script enums: the name to the underlying type. "${e}" of an enum prints the integer.
+    // The script enums: the name to the underlying type. $"{e}" of an enum prints the integer.
     std::map<std::string, std::string> script_enums;
     // The script classes that "new" can build now: the class itself and the classes that the
     // translator emitted before it. "new C(args)" of such a class becomes "C__new(args)".

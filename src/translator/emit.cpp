@@ -206,13 +206,14 @@ struct ExprPrinter
     // The script form. The lowering replaces the node, so only a parse test prints it.
     void operator()(const InterpExpr& n) const
     {
-        std::string t = "\"";
+        std::string t = "$\"";
         for (size_t i = 0; i < n.lits.size(); ++i)
         {
-            t += n.lits[i];
+            for (const char c : n.lits[i])
+                t += (c == '{' || c == '}') ? std::string(2, c) : std::string(1, c);
             if (i < n.args.size())
             {
-                t += "${" + print(*n.args[i]);
+                t += "{" + print(*n.args[i]);
                 if (!n.specs[i].empty())
                     t += ":" + n.specs[i];
                 t += "}";

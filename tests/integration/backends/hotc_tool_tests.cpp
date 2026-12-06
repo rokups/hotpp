@@ -372,10 +372,10 @@ const char* kInterpScript =
     "class Hero : Actor {\n"
     "    int hp = 7;\n"
     "    float ratio = 0.5;\n"
-    "    std.string Label() { return \"L${this.hp}\"; }\n"
+    "    std.string Label() { return $\"L{this.hp}\"; }\n"
     "    override void Tick(float dt) {\n"
-    "        this.Name = \"hp = ${this.hp}, name ${this.Label()}, r ${this.ratio:.2f} {x} \\${y} "
-    "${this.hp > 3 ? \"hi\" : \"lo\"}\";\n"
+    "        this.Name = $\"hp = {this.hp}, name {this.Label()}, r {this.ratio:.2f} {{x}} "
+    "{this.hp > 3 ? \"hi\" : \"lo\"}\";\n"
     "    }\n"
     "}\n";
 
@@ -396,7 +396,7 @@ std::string write_interp_script(const TestScratch& scratch, const std::string& n
 void expect_compiles_as_cxx17(const std::string& script)
 {
     Args format, defines;
-    if (read_file(script).find("${") != std::string::npos)
+    if (read_file(script).find("$\"") != std::string::npos)
     {
 #if __has_include(<fmt/format.h>)
         format = {"--format=fmt"};
@@ -802,7 +802,7 @@ TEST(HotcTool, IsBindingCompilesAndRuns)
         "        if (a is $Grunt g && g.rage > 1) { g.Rage(); hits += g.rage; }\n"
         "        if (me is $Grunt g2) { hits += 100; } else if (a is $Grunt g3) { hits += 10; }\n"
         "        while (a is $Grunt g4 && g4.rage < 6) { g4.Rage(); n += 1; if (n == 2) continue; }\n"
-        "        this.Name = \"hits ${hits} n ${n}\";\n"
+        "        this.Name = $\"hits {hits} n {n}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -845,8 +845,8 @@ TEST(HotcTool, AccessWordsCompileAndRun)
         "    override void Tick(float dt) {\n"
         "        $Core other = new $Core();\n"
         "        int via = Via();\n"
-        "        this.Name = \"total ${Total(other)} sub ${shared + Thrice()} make ${Make()} via ${via} level "
-        "${Level}\";\n"
+        "        this.Name = $\"total {Total(other)} sub {shared + Thrice()} make {Make()} via {via} level "
+        "{Level}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -895,8 +895,8 @@ TEST(HotcTool, BareMemberNamesCompileAndRun)
         "        Move(Vec3(1, 2, 3));\n"
         "        var p = Position;\n"
         "        Position.x = p.x + 1;\n"
-        "        Name = \"hp ${k.hp} seen ${seen.size()} eff ${acc.Effective()} hist ${acc.history.size()} "
-        "y ${where.y} px ${Position.x} p ${p.x}\";\n"
+        "        Name = $\"hp {k.hp} seen {seen.size()} eff {acc.Effective()} hist {acc.history.size()} "
+        "y {where.y} px {Position.x} p {p.x}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -949,8 +949,8 @@ TEST(HotcTool, StructuredBindingsCompileAndRun)
         "        foreach (var x in enumerate(xs)) last = x.second;\n"
         "        var fn = () => a + b;\n"
         "        last += fn();\n"
-        "        this.Name = \"s ${sum} ${a}${b} ${t1}${t2}${t3} ${px}${py} ${this.pr.first} ${this.pr.second} "
-        "${e}${g} ${xs[0]}${xs[2]} ${last}\";\n"
+        "        this.Name = $\"s {sum} {a}{b} {t1}{t2}{t3} {px}{py} {this.pr.first} {this.pr.second} "
+        "{e}{g} {xs[0]}{xs[2]} {last}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -1051,7 +1051,7 @@ TEST(HotcTool, FormatOptionSelectsTheFormatFunction)
     std::string std_text, fmt_text, bad;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", script}, engine_args()}), std_text), 0) << std_text;
     EXPECT_NE(std_text.find("#include <format>"), std::string::npos) << std_text;
-    EXPECT_NE(std_text.find("std::format(\"hp = {}, name {}, r {:.2f} {{x}} ${{y}} {}\""), std::string::npos)
+    EXPECT_NE(std_text.find("std::format(\"hp = {}, name {}, r {:.2f} {{x}} {}\""), std::string::npos)
         << std_text;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=fmt", script}, engine_args()}), fmt_text), 0) << fmt_text;
     EXPECT_NE(fmt_text.find("#include <fmt/format.h>"), std::string::npos) << fmt_text;
@@ -1173,7 +1173,7 @@ TEST(HotcTool, CoalesceRunsTheRightSideOnlyWhenNeeded)
         "        int after_first = runs;\n"
         "        $Hero r2 = n ?? Make();\n"
         "        $Hero r3 = n ?? null;\n"
-        "        this.Name = \"first ${after_first} second ${runs} same ${r1 == a} made ${r2 != null} null ${r3 == "
+        "        this.Name = $\"first {after_first} second {runs} same {r1 == a} made {r2 != null} null {r3 == "
         "null}\";\n"
         "    }\n}\n",
         f);
@@ -1221,7 +1221,7 @@ TEST(HotcTool, CoalesceInVarKeepsTheOperandType)
         "        Actor* x = this; Actor* y = null;\n"
         "        var z = y ?? x;\n"
         "        if (z == null) return;\n"
-        "        z.Name = \"set ${r1} ${r3} ${r4}\";\n"
+        "        z.Name = $\"set {r1} {r3} {r4}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -1248,7 +1248,7 @@ TEST(HotcTool, InterpolationRunsWithStdFormat)
     test_support::Session s;
     ASSERT_NO_FATAL_FAILURE(s.start(test_support::library(so.c_str()), "Hero"));
     s.world.Tick(1.0f / 60);
-    EXPECT_EQ(s.actor->Name, "hp = 7, name L7, r 0.50 {x} ${y} hi");
+    EXPECT_EQ(s.actor->Name, "hp = 7, name L7, r 0.50 {x} hi");
 }
 #endif
 

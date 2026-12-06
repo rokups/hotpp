@@ -76,7 +76,7 @@ struct TranslateOptions
     // is an error. True: it is a warning (hotc --null-warnings). The analyzer runs on ".hot"
     // scripts only.
     bool null_warnings = false;
-    // The function for string interpolation "${expr}" (DECISIONS item 10): "std" lowers to
+    // The function for string interpolation $"{expr}" (DECISIONS item 10): "std" lowers to
     // std::format and adds <format>. "fmt" lowers to fmt::format and adds <fmt/format.h>. The
     // user supplies the fmt header. Any other value is an error.
     std::string format_lib = "std";

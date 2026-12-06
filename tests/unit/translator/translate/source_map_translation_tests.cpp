@@ -183,7 +183,7 @@ TEST(SourceMapTranslation, FormatIncludeInsertDoesNotBreakTheMap)
     const std::string script =
         "using \"w.h\";\nclass Foo : Widget {\n"
         "    override void Update(float dt) {\n"
-        "        string s = \"v=${dt}\";\n"
+        "        string s = $\"v={dt}\";\n"
         "        float zz = dt;\n"
         "    }\n"
         "}\n";

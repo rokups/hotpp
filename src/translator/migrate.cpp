@@ -4,6 +4,8 @@
 
 #include "migrate.h"
 
+#include "parser/expression.h"
+
 #include <algorithm>
 #include <cctype>
 #include <set>
@@ -42,11 +44,57 @@ void reserved_identifiers(const MigrateInput& in, MigrateOutput& out)
     }
 }
 
+// MIGRATION-TEMP: remove after migration (the old-form error finder)
+bool is_old_interpolation(const AnalyzeError& e)
+{
+    return e.message.find(kOldInterpolation) != std::string::npos;
+}
+
+// MIGRATION-TEMP: remove after migration (the interpolation rule)
+// Rule 2: "${x:spec}" becomes $"{x:spec}". The parser gives an error at the start of each old
+// string. Literal braces double, because "{" is now special.
+void interpolation(const MigrateInput& in, MigrateOutput& out)
+{
+    const char* const base = in.text.data();
+    const char* const end = base + in.text.size();
+    for (const AnalyzeError& e : in.errors)
+    {
+        if (!is_old_interpolation(e) || e.offset >= in.text.size() || base[e.offset] != '"')
+            continue;
+        std::string r = "$\"";
+        const char* p = base + e.offset + 1;
+        while (p < end && *p != '"')
+        {
+            const char* close = (*p == '$' && p + 1 < end && p[1] == '{') ? interp_end(p + 2, end) : nullptr;
+            if (*p == '\\' && p + 1 < end)
+            {
+                r.append(p, 2);
+                p += 2;
+            }
+            else if (close)
+            {
+                r += '{';
+                r.append(p + 2, close);
+                r += '}';
+                p = close + 1;
+            }
+            else
+            {
+                if (*p == '{' || *p == '}')
+                    r += *p;
+                r += *p++;
+            }
+        }
+        if (p < end)
+            out.edits.push_back({e.offset, static_cast<uint32_t>(p + 1 - (base + e.offset)), r + '"'});
+    }
+}
+
 } // namespace
 
 const std::vector<MigrateRule>& migrate_rules()
 {
-    static const std::vector<MigrateRule> rules{reserved_identifiers};
+    static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation};
     return rules;
 }
 
@@ -70,7 +118,11 @@ MigrateResult migrate(hotc::TranslateOptions options)
     const AnalyzeResult a = analyze(options.script_text, options);
     MigrateResult r;
     r.text = options.script_text;
-    if (!a.ok)
+    // MIGRATION-TEMP: remove after migration (the run goes on after the old-form error)
+    // The old interpolation is an error that the rule fixes: the run goes on.
+    const bool only_old = !a.errors.empty() && std::all_of(a.errors.begin(), a.errors.end(),
+        [](const AnalyzeError& e) { return e.note || is_old_interpolation(e); });
+    if (!a.ok && !only_old)
     {
         r.diagnostics = a.diagnostics;
         for (const AnalyzeError& e : a.errors)
@@ -78,7 +130,7 @@ MigrateResult migrate(hotc::TranslateOptions options)
         return r;
     }
     MigrateOutput out;
-    const MigrateInput in{options.script_text, a.refs};
+    const MigrateInput in{options.script_text, a.refs, a.errors};
     for (const MigrateRule& rule : migrate_rules())
         rule(in, out);
     r.text = apply_edits(r.text, std::move(out.edits));
