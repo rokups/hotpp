@@ -275,7 +275,8 @@ bool is_runtime_exception_name(const std::string& t)
 {
     static const std::set<std::string> kNew = {"Exception", "NullReferenceException", "InvalidCastException",
         "KeyNotFoundException", "DivideByZeroException", "TaskCanceledException", "TaskReloadCanceledException",
-        "IndexOutOfRangeException", "InvalidOperationException"};
+        "IndexOutOfRangeException", "InvalidOperationException", "OverflowException", "StackOverflowException",
+        "OutOfMemoryException"};
     return kNew.count(t) || new_exception_name(t);
 }
 
@@ -3404,6 +3405,14 @@ struct Lowerer
     void member(ExprP& e, MemberExpr& m)
     {
         const bool target = std::exchange(weak_target, false);
+        // "e.Message" of a catch variable of std::exception type is what() (design 08).
+        if (m.name == "Message")
+            if (const std::string* v = simple_name(*m.obj))
+                if (auto it = cx.local_type.find(*v); it != cx.local_type.end() && it->second == "std::exception")
+                {
+                    e = raw("hot::exception_message(" + *v + ")", m.pos);
+                    return;
+                }
         if (e && group_outside_call(*e, m.pos))
             return;
         if (m.name.find('<') != std::string::npos)
@@ -6035,6 +6044,13 @@ struct Lowerer
                     bare.erase(std::remove_if(bare.begin(), bare.end(), [](unsigned char ch) { return ch <= ' '; }), bare.end()); // drop spaces and marker bytes
                     if (bare.compare(0, 5, "hot::") == 0)
                         bare.erase(0, 5);
+                    // "Exception" is std::exception (design 08). "Message" of a catch variable is what().
+                    if (c.type == "const hot::Exception&" || c.type == "const hot::OutOfMemoryException&")
+                    {
+                        if (c.type == "const hot::Exception&")
+                            c.type = "const ::std::exception&";
+                        cx.local_type[c.name] = "std::exception";
+                    }
                 }
                 if (!taken_by.empty())
                     error(c.pos, "this catch clause cannot run: the clause for " + taken_by + " before it takes each exception");

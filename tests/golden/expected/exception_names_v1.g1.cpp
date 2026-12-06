@@ -337,15 +337,15 @@ static int32_t Names__run__thunk(Actor* __a, int32_t i, int32_t zero)
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 36 "exception_names_v1.hot"
+#line 43 "exception_names_v1.hot"
 static void Names__fail__thunk(Actor* __a)
-#line 36 "exception_names_v1.hot"
+#line 43 "exception_names_v1.hot"
 {
-#line 36 "exception_names_v1.hot"
+#line 43 "exception_names_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Names_Shell*>(__a);
-#line 36 "exception_names_v1.hot"
+#line 43 "exception_names_v1.hot"
     return hot::call<void(Actor*)>(__self, Names_SLOT_fail);
-#line 36 "exception_names_v1.hot"
+#line 43 "exception_names_v1.hot"
 }
 #line 351 "exception_names_v1.hot.cpp"
 
@@ -494,57 +494,79 @@ int32_t hot_state_Names::run(int32_t const i, int32_t const zero)
 #line 29 "exception_names_v1.hot"
         return -8;
 #line 30 "exception_names_v1.hot"
-    } catch (const hot::Exception& e) {
+    } catch (const hot::OverflowException& e) {
 #line 31 "exception_names_v1.hot"
         HOT_TRACE_LINE();
 #line 31 "exception_names_v1.hot"
-        __st->why = hot::deref(e).Message;
+        return -10;
 #line 32 "exception_names_v1.hot"
-        HOT_TRACE_LINE();
-#line 32 "exception_names_v1.hot"
-        return -9;
+    } catch (const hot::StackOverflowException& e) {
 #line 33 "exception_names_v1.hot"
-    }
+        HOT_TRACE_LINE();
+#line 33 "exception_names_v1.hot"
+        return -11;
 #line 34 "exception_names_v1.hot"
-}
-#line 511 "exception_names_v1.hot.cpp"
-
+    } catch (const hot::OutOfMemoryException& e) {
+#line 35 "exception_names_v1.hot"
+        HOT_TRACE_LINE();
+#line 35 "exception_names_v1.hot"
+        __st->why = hot::exception_message(e);
 #line 36 "exception_names_v1.hot"
-[[maybe_unused]] HOT_HIDDEN static void Names__fail(Names_Shell* __self)
+        HOT_TRACE_LINE();
 #line 36 "exception_names_v1.hot"
-{
-#line 36 "exception_names_v1.hot"
-    return state_of(__self)->fail();
-#line 36 "exception_names_v1.hot"
-}
-#line 521 "exception_names_v1.hot.cpp"
-#line 36 "exception_names_v1.hot"
-void hot_state_Names::fail()
-#line 36 "exception_names_v1.hot"
-{
-#line 36 "exception_names_v1.hot"
-    if (HOT_UNLIKELY(!hot_live)) {
-#line 36 "exception_names_v1.hot"
-        hot::stale_call("Names::fail");
-#line 36 "exception_names_v1.hot"
-        return;
-#line 36 "exception_names_v1.hot"
-    }
+        return -12;
 #line 37 "exception_names_v1.hot"
-    HOT_NODEBUG_LOCAL auto* __self = static_cast<Names_Shell*>(this->__hot_owner);
-#line 37 "exception_names_v1.hot"
-    HOT_NODEBUG_LOCAL auto* __st = this;
-#line 37 "exception_names_v1.hot"
-    HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 37 "exception_names_v1.hot"
-    HOT_TRACE_FRAME("Names.fail", "exception_names_v1.hot");
-#line 37 "exception_names_v1.hot"
-    HOT_TRACE_LINE();
-#line 37 "exception_names_v1.hot"
-    throw hot::Exception("failed");
+    } catch (const ::std::exception& e) {
 #line 38 "exception_names_v1.hot"
+        HOT_TRACE_LINE();
+#line 38 "exception_names_v1.hot"
+        __st->why = hot::exception_message(e);
+#line 39 "exception_names_v1.hot"
+        HOT_TRACE_LINE();
+#line 39 "exception_names_v1.hot"
+        return -9;
+#line 40 "exception_names_v1.hot"
+    }
+#line 41 "exception_names_v1.hot"
 }
-#line 548 "exception_names_v1.hot.cpp"
+#line 533 "exception_names_v1.hot.cpp"
+
+#line 43 "exception_names_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static void Names__fail(Names_Shell* __self)
+#line 43 "exception_names_v1.hot"
+{
+#line 43 "exception_names_v1.hot"
+    return state_of(__self)->fail();
+#line 43 "exception_names_v1.hot"
+}
+#line 543 "exception_names_v1.hot.cpp"
+#line 43 "exception_names_v1.hot"
+void hot_state_Names::fail()
+#line 43 "exception_names_v1.hot"
+{
+#line 43 "exception_names_v1.hot"
+    if (HOT_UNLIKELY(!hot_live)) {
+#line 43 "exception_names_v1.hot"
+        hot::stale_call("Names::fail");
+#line 43 "exception_names_v1.hot"
+        return;
+#line 43 "exception_names_v1.hot"
+    }
+#line 44 "exception_names_v1.hot"
+    HOT_NODEBUG_LOCAL auto* __self = static_cast<Names_Shell*>(this->__hot_owner);
+#line 44 "exception_names_v1.hot"
+    HOT_NODEBUG_LOCAL auto* __st = this;
+#line 44 "exception_names_v1.hot"
+    HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
+#line 44 "exception_names_v1.hot"
+    HOT_TRACE_FRAME("Names.fail", "exception_names_v1.hot");
+#line 44 "exception_names_v1.hot"
+    HOT_TRACE_LINE();
+#line 44 "exception_names_v1.hot"
+    throw hot::Exception("failed");
+#line 45 "exception_names_v1.hot"
+}
+#line 570 "exception_names_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

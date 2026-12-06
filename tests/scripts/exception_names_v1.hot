@@ -27,6 +27,13 @@ class Names : Actor {
             return -7;
         } catch (hot.TaskReloadCanceledException e) {
             return -8;
+        } catch (OverflowException e) {
+            return -10;
+        } catch (StackOverflowException e) {
+            return -11;
+        } catch (OutOfMemoryException e) {
+            this.why = e.Message;
+            return -12;
         } catch (Exception e) {
             this.why = e.Message;
             return -9;

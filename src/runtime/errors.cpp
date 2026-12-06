@@ -41,6 +41,8 @@ ArithmeticError::~ArithmeticError() = default;
 InvalidCast::~InvalidCast() = default;
 KeyNotFound::~KeyNotFound() = default;
 TaskCancelled::~TaskCancelled() = default;
+StackOverflow::~StackOverflow() = default;
+Overflow::~Overflow() = default;
 TaskReloadCancelled::~TaskReloadCancelled() = default;
 
 IndexOutOfRange::IndexOutOfRange(std::size_t index, std::size_t size)
@@ -118,7 +120,7 @@ void frame_overflow(uint32_t frames)
 {
     if (std::uncaught_exceptions() > 0 && frames < max_call_depth_value() + kUnwindHeadroom)
         return;
-    throw ScriptError("stack overflow");
+    throw StackOverflow("stack overflow");
 }
 
 void throw_null_reference(const char* what)

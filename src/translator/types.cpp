@@ -670,7 +670,8 @@ const char* new_exception_name(std::string name)
         {"NullReference", "NullReferenceException"}, {"InvalidCast", "InvalidCastException"},
         {"KeyNotFound", "KeyNotFoundException"}, {"ArithmeticError", "DivideByZeroException"},
         {"TaskCancelled", "TaskCanceledException"}, {"TaskReloadCancelled", "TaskReloadCanceledException"},
-        {"IndexOutOfRange", "IndexOutOfRangeException"}, {"ContainerChanged", "InvalidOperationException"}};
+        {"IndexOutOfRange", "IndexOutOfRangeException"}, {"ContainerChanged", "InvalidOperationException"},
+        {"Overflow", "OverflowException"}, {"StackOverflow", "StackOverflowException"}};
     const auto it = kNew.find(name);
     return it == kNew.end() ? nullptr : it->second;
 }

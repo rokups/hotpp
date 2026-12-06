@@ -592,7 +592,7 @@ int32_t hot_state_Checks::safe_load(int32_t* const p)
 #line 27 "checks_v1.hot"
         return -1;
 #line 28 "checks_v1.hot"
-    } catch (const hot::Exception& e) {
+    } catch (const ::std::exception& e) {
 #line 29 "checks_v1.hot"
         HOT_TRACE_LINE();
 #line 29 "checks_v1.hot"

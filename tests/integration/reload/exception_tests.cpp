@@ -225,6 +225,37 @@ TEST_P(BackendTests, InfiniteRecursionIsCaughtInScript)
     EXPECT_EQ(hot::detail::call_depth(), 0u);
 }
 
+// "Exception" catches a plain std exception from a C++ call, and "Message" is what().
+// OutOfMemoryException is std::bad_alloc. StackOverflowException is the depth check.
+TEST_P(BackendTests, ExceptionNamesCatchPlainStdExceptions)
+{
+    const hot::ScriptSource src = recursion_source("exc_names.hot", R"(
+        try {
+            std.stoi("abc");
+        } catch (Exception e) {
+            if (e.Message.size() > 0) { this.after = 1.0; }
+        }
+        try {
+            throw std.bad_alloc();
+        } catch (OutOfMemoryException e) {
+            if (e.Message.size() > 0) { this.result = 7; }
+        }
+        try {
+            this.Forever(0);
+        } catch (StackOverflowException e) {
+            this.caught = 1.0;
+        }
+)");
+    hot::LoadResult r = backend->load({src.name, "using <string>;\nusing <new>;\n" + src.text}, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("after"), 1.0f);
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "result"), 7);
+}
+
 // HOT-138: a recursion only through a lambda throws "stack overflow", and the script catches it.
 TEST_P(BackendTests, InfiniteRecursionThroughALambdaIsCaught)
 {
@@ -812,10 +843,11 @@ class Boss : Actor, IDamageable {
         try { var x = this.m.at("zz"); } catch (KeyNotFoundException e) {
             this.n_at = 1.0;
         }
-        // ScriptError does not take a native exception: the clause for the native type does.
+        // Exception is std::exception (design 08): it takes a native exception too. The clause of the
+        // native type comes first and takes this one.
         try { throw std.out_of_range("native"); }
-        catch (Exception e) { this.n_native = 5.0; }
         catch (std.out_of_range e) { this.n_native_type = 1.0; }
+        catch (Exception e) { this.n_native = 5.0; }
         try { throw std.out_of_range("native"); } catch (...) { this.n_native_sub = 1.0; }
         try {
             try { throw std.bad_optional_access(); } finally { this.n_finally = 1.0; }
@@ -853,7 +885,7 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
              "n_queue_pop", "n_stack_top", "n_stack_pop", "n_pq_top", "n_at", "n_native_type", "n_native_sub",
              "n_finally", "n_order", "n_std", "after"})
         EXPECT_EQ(*s.field(name), 1.0f) << name;
-    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches, and ScriptError took no native exception
+    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches
     EXPECT_EQ(*s.field("r_ok"), 45.0f);
     EXPECT_EQ(*s.field("r_at"), 1.0f);
     EXPECT_TRUE(types.empty());
