@@ -11,6 +11,7 @@
 // using declaration or class skips to the next "using" or "class".
 #include "expression.h"
 #include "lexy_common.hpp"
+#include "migrate_marks.h"
 #include "parser.h"
 #include "statement.h"
 #include "../operator_names.h"
@@ -1414,15 +1415,29 @@ struct using_member_p
 struct member_p
 {
     static constexpr auto rule = dsl::position + dsl::opt(dsl::peek(dsl::lit_c<'['>) >> dsl::p<attrs_p>)
-        + dsl::opt(dsl::peek(modifier_set) >> dsl::p<mods_p>)
+        + dsl::position + dsl::opt(dsl::peek(modifier_set) >> dsl::p<mods_p>)
         + (dsl::eof >> dsl::error<e_unexpected_eof> | dsl::peek(dsl::lit_c<'~'>) >> dsl::p<dtor_p>
             | dsl::peek(kw_using) >> dsl::p<using_member_p>
             | dsl::peek(kw_static_assert) >> dsl::p<static_assert_member_p> | dsl::peek(id) >> dsl::p<typed_member>
             | dsl::peek(dsl::lit_c<'$'>) >> dsl::p<typed_member>
             | dsl::peek(dsl::lit_c<'('>) >> dsl::error<e_tuple_type>(junk) | dsl::else_ >> dsl::error<e_member>(junk));
     static constexpr auto value = lexy::bind(
-        lexy::callback<Member>([](const ParseState& st, const char*, const auto& ann, const auto& mods, Member&& m)
-    { return finish_member(st, ann, mods, std::move(m)); }),
+        lexy::callback<Member>(
+            [](const ParseState& st, const char*, const char* decl_pos, const auto& ann, const auto& mods, Member&& m)
+    {
+        // MIGRATION-TEMP: remove after migration (rule "access_default")
+        // The value runs only when the member parsed, so a failed alternative adds no mark.
+        if (m.kind != Member::IsStaticAssert && m.kind != Member::IsAlias)
+        {
+            bool has_access = false;
+            if constexpr (!std::is_same_v<std::decay_t<decltype(mods)>, lexy::nullopt>)
+                for (const ModTok& t : mods)
+                    has_access = has_access || is_access_word(t.word);
+            if (!has_access)
+                add_migrate_mark(MigrateMarkKind::UnmarkedMember, st.offset(decl_pos), 0);
+        }
+        return finish_member(st, ann, mods, std::move(m));
+    }),
         lexy::parse_state, lexy::values);
 };
 

@@ -8,7 +8,12 @@
 namespace hotc
 {
 
-// Not done yet: a later step fills this rule from the marks.
-void migrate_access_default(const MigrateInput&, MigrateOutput&) {}
+// Each unmarked member gets "public ", so the later private default keeps its access.
+void migrate_access_default(const MigrateInput& in, MigrateOutput& out)
+{
+    for (const MigrateMark& m : in.marks)
+        if (m.kind == MigrateMarkKind::UnmarkedMember)
+            out.edits.push_back({static_cast<uint32_t>(m.offset), 0, "public "});
+}
 
 } // namespace hotc
