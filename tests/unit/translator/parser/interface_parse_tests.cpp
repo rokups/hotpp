@@ -64,7 +64,7 @@ TEST(InterfaceParse, EmptyInterface)
 
 TEST(InterfaceParse, InterfaceNextToClasses)
 {
-    ModParsed p("class A {\n    int n;\n}\ninterface I {\n    void F();\n}\nclass B : A {\n    void G() { }\n}\n"
+    ModParsed p("class A {\n    public int n;\n}\ninterface I {\n    void F();\n}\nclass B : A {\n    public void G() { }\n}\n"
                 "interface J { int H(int a, int b); }\n");
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.size(), 2u);
@@ -159,16 +159,16 @@ TEST(InterfaceParse, SameNameAsClassIsNotAParseError)
 
 TEST(InterfaceParse, InterfaceIsAReservedWord)
 {
-    ModParsed p("class A {\n    int interface;\n}\n");
+    ModParsed p("class A {\n    public int interface;\n}\n");
     EXPECT_TRUE(has_error(p, "'interface' is a reserved word"));
 }
 
 TEST(InterfaceParse, ModifierBeforeNameThatContainsInterface)
 {
-    for (const char* text : {"static int my_interface;\nclass B { int y; }\n", "static int interface_x;\nclass B { int y; }\n",
-             "static void my_interface() {}\nclass B { int y; }\n",
-             "static int x; // interface\nclass B { int y; }\n",
-             "static int x /* interface */;\nclass B { int y; }\n"})
+    for (const char* text : {"static int my_interface;\nclass B { public int y; }\n", "static int interface_x;\nclass B { public int y; }\n",
+             "static void my_interface() {}\nclass B { public int y; }\n",
+             "static int x; // interface\nclass B { public int y; }\n",
+             "static int x /* interface */;\nclass B { public int y; }\n"})
     {
         ModParsed p(text);
         EXPECT_FALSE(has_error(p, "expected 'interface'")) << text;
@@ -178,7 +178,7 @@ TEST(InterfaceParse, ModifierBeforeNameThatContainsInterface)
 
 TEST(InterfaceParse, ModifierErrorThenNextDeclarationParses)
 {
-    ModParsed p("static interface I {}\nclass B { int y; }\ninterface J { void F(); }\n");
+    ModParsed p("static interface I {}\nclass B { public int y; }\ninterface J { void F(); }\n");
     EXPECT_TRUE(has_error(p, "an interface cannot have the modifier 'static'"));
     EXPECT_EQ(p.errors().size(), 1u);
     ASSERT_EQ(p.script.interfaces.size(), 2u);
@@ -195,12 +195,12 @@ TEST(InterfaceParse, ModifierThenCommentThenInterface)
 
 TEST(InterfaceParse, ErrorInsideInterfaceThenClassParses)
 {
-    ModParsed p("interface I {\n    int n;\n    void F() { }\n}\nclass B { int y; }\n");
+    ModParsed p("interface I {\n    int n;\n    void F() { }\n}\nclass B { public int y; }\n");
     EXPECT_TRUE(has_error(p, "an interface cannot have a field"));
     EXPECT_TRUE(has_error(p, "an interface method cannot have a body"));
     ASSERT_EQ(p.script.classes.size(), 1u);
     EXPECT_EQ(p.script.classes[0].name, "B");
-    ModParsed q("interface I {\n    @@ junk;\n    void F();\n}\nclass B { int y; }\n");
+    ModParsed q("interface I {\n    @@ junk;\n    void F();\n}\nclass B { public int y; }\n");
     EXPECT_FALSE(q.errors().empty());
     ASSERT_EQ(q.script.classes.size(), 1u);
 }

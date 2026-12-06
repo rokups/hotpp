@@ -187,7 +187,7 @@ TEST(ModifierParse, StaticMethodGoesToStatics)
         EXPECT_FALSE(c.methods[0].is_static);
     }
     {
-        ModParsed p("struct S {\n    static int Make() { return 1; }\n}\n");
+        ModParsed p("struct S {\n    public static int Make() { return 1; }\n}\n");
         EXPECT_TRUE(p.errors().empty());
         EXPECT_EQ(p.script.classes.at(0).statics.size(), 1u);
     }

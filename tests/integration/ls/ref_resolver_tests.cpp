@@ -172,8 +172,8 @@ namespace
 // The table of a small script for rename_conflict.
 struct ConflictScript
 {
-    std::string text = "class A { int hp; int mp; void f(int x) { int y = x; return hp + G; } }\n"
-                       "class B : A { int zz; }\n"
+    std::string text = "class A { public int hp; public int mp; public void f(int x) { int y = x; return hp + G; } }\n"
+                       "class B : A { public int zz; }\n"
                        "int G;\n";
     FileRefs table;
 
@@ -357,9 +357,9 @@ TEST(ClassFactsHold, AcceptedEditsKeepTheClassFacts)
     const std::string base =
         "class Foo\n"
         "{\n"
-        "    int hits = 0;\n"
-        "    string name;\n"
-        "    void Update(float dt)\n"
+        "    public int hits = 0;\n"
+        "    public string name;\n"
+        "    public void Update(float dt)\n"
         "    {\n"
         "        var a = hits + 1;\n"
         "        if (a > 2) { hits = 0; }\n"
@@ -368,9 +368,9 @@ TEST(ClassFactsHold, AcceptedEditsKeepTheClassFacts)
         "        /* block { */\n"
         "        a.\n"
         "    }\n"
-        "    Foo() { hits = 1; }\n"
-        "    int Get() { return hits; }\n"
-        "    void Broken() { var q = (1 + ; }\n"
+        "    public Foo() { hits = 1; }\n"
+        "    public int Get() { return hits; }\n"
+        "    public void Broken() { var q = (1 + ; }\n"
         "}\n"
         "class Bar : Foo { void Go() { this.x(); } }\n";
     size_t total = 0;
@@ -384,7 +384,7 @@ TEST(ClassFactsHold, AcceptedEditsKeepTheClassFacts)
 
 TEST(ClassFactsHold, EditsOutsideABodyAreNotAccepted)
 {
-    const std::string base = "class Foo\n{\n    int hits = 0;\n    void Update() { hits = 1; }\n}\n";
+    const std::string base = "class Foo\n{\n    public int hits = 0;\n    public void Update() { hits = 1; }\n}\n";
     hotc::TranslateOptions o;
     o.script_name = "t.hot";
     o.generation = 1;
@@ -392,14 +392,14 @@ TEST(ClassFactsHold, EditsOutsideABodyAreNotAccepted)
     const hot::ls::Text analyzed(base);
     const auto hold = [&](const std::string& text) { return hot::ls::class_facts_hold(analyzed, text, facts); };
     EXPECT_TRUE(hold(base));
-    EXPECT_TRUE(hold("class Foo\n{\n    int hits = 0;\n    void Update() { hits = 1 + x; }\n}\n"));
-    EXPECT_FALSE(hold("class Foo\n{\n    int hits = 0;\n    int more;\n    void Update() { hits = 1; }\n}\n")); // a new line
-    EXPECT_FALSE(hold("class Foo\n{\n    int hitz = 0;\n    void Update() { hits = 1; }\n}\n")); // a field name
-    EXPECT_FALSE(hold("class Foo\n{\n    int hits = 0;\n    void Updat() { hits = 1; }\n}\n")); // a method name
-    EXPECT_FALSE(hold("class Fo\n{\n    int hits = 0;\n    void Update() { hits = 1; }\n}\n")); // a class name
-    EXPECT_FALSE(hold("class Foo\n{\n    int hits = 0;\n    void Update() { hits = 1; } }\n}\n")); // a brace
-    EXPECT_FALSE(hold("class Foo\n{\n    int hits = 0;\n    void Update() { hits = 1;; }\n}\n")); // a semicolon
-    EXPECT_FALSE(hold("class Foo\n{\n    int hits = 0;\n    void Update() { hits = 1; // }\n}\n")); // a comment sign
+    EXPECT_TRUE(hold("class Foo\n{\n    public int hits = 0;\n    public void Update() { hits = 1 + x; }\n}\n"));
+    EXPECT_FALSE(hold("class Foo\n{\n    public int hits = 0;\n    public int more;\n    public void Update() { hits = 1; }\n}\n")); // a new line
+    EXPECT_FALSE(hold("class Foo\n{\n    public int hitz = 0;\n    public void Update() { hits = 1; }\n}\n")); // a field name
+    EXPECT_FALSE(hold("class Foo\n{\n    public int hits = 0;\n    public void Updat() { hits = 1; }\n}\n")); // a method name
+    EXPECT_FALSE(hold("class Fo\n{\n    public int hits = 0;\n    public void Update() { hits = 1; }\n}\n")); // a class name
+    EXPECT_FALSE(hold("class Foo\n{\n    public int hits = 0;\n    public void Update() { hits = 1; } }\n}\n")); // a brace
+    EXPECT_FALSE(hold("class Foo\n{\n    public int hits = 0;\n    public void Update() { hits = 1;; }\n}\n")); // a semicolon
+    EXPECT_FALSE(hold("class Foo\n{\n    public int hits = 0;\n    public void Update() { hits = 1; // }\n}\n")); // a comment sign
 }
 
 // HOT-51: the analyzed text has a syntax error in a body (a call that is not closed) and a member after it. A plain

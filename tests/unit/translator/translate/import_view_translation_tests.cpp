@@ -21,15 +21,15 @@ const char* kImporter =
     "using \"w.h\";\n"
     "using \"lib.hot\";\n"
     "class Kid : Base {\n"
-    "    override int Power() { return Helper() + K + count + this.Twice(); }\n"
-    "    int Use() { Pt p; Num n = 1; Mode m = Mode.B; return p.Get() + n + Helper(2); }\n"
+    "    public override int Power() { return Helper() + K + count + this.Twice(); }\n"
+    "    public int Use() { Pt p; Num n = 1; Mode m = Mode.B; return p.Get() + n + Helper(2); }\n"
     "}\n";
 
 const char* kLib =
     "using \"w.h\";\n"
     "struct Pt {\n"
-    "    int v = 1;\n"
-    "    int Get() { return this.v; }\n"
+    "    public int v = 1;\n"
+    "    public int Get() { return this.v; }\n"
     "}\n"
     "enum Mode { A, B }\n"
     "const int K = 3;\n"
@@ -37,29 +37,29 @@ const char* kLib =
     "int count = 0;\n"
     "int First() { return 1; }\n"
     "class Base : Widget {\n"
-    "    int hp = 1;\n"
-    "    virtual int Power() { return 1; }\n"
-    "    int Twice() { return this.hp * 2; }\n"
-    "    static int Make(int a = 1) { return a; }\n"
+    "    public int hp = 1;\n"
+    "    public virtual int Power() { return 1; }\n"
+    "    public int Twice() { return this.hp * 2; }\n"
+    "    public static int Make(int a = 1) { return a; }\n"
     "}\n"
     "int Helper(int a = 1) { return a; }\n"
     "class Other : Widget {\n"
-    "    int z = K + 2;\n"
-    "    Other(int a = 2) { this.z = a; }\n"
-    "    void Run() { }\n"
-    "    int Get(int a = 1) { return this.z + a; }\n"
-    "    override void Update(float dt) { this.z = 3; }\n"
+    "    public int z = K + 2;\n"
+    "    public Other(int a = 2) { this.z = a; }\n"
+    "    public void Run() { }\n"
+    "    public int Get(int a = 1) { return this.z + a; }\n"
+    "    public override void Update(float dt) { this.z = 3; }\n"
     "}\n";
 
 // The importer derives from a class with a hook and a constructor with base arguments.
 const char* kHookImporter = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n"
-                            "    Kid() : base(5) { }\n    override int Power() { return 2; }\n}\n";
+                            "    public Kid() : base(5) { }\n    public override int Power() { return 2; }\n}\n";
 const char* kHookLib = "using \"w.h\";\nint F() { return 1; }\n"
-                       "class Root : Widget {\n    int r = 0;\n    Root(int v) { this.r = v; }\n}\n"
-                       "class Base : Root {\n    float level = 1.0;\n    int hp = 1;\n"
-                       "    Base(int v = 2) : base(v + 1) { this.hp = v; }\n"
-                       "    float convert_level(int old) { return old * 2.0; }\n"
-                       "    virtual int Power() { return 1; }\n}\n";
+                       "class Root : Widget {\n    public int r = 0;\n    public Root(int v) { this.r = v; }\n}\n"
+                       "class Base : Root {\n    public float level = 1.0;\n    public int hp = 1;\n"
+                       "    public Base(int v = 2) : base(v + 1) { this.hp = v; }\n"
+                       "    public float convert_level(int old) { return old * 2.0; }\n"
+                       "    public virtual int Power() { return 1; }\n}\n";
 
 std::string replaced(std::string text, const std::string& from, const std::string& to)
 {
@@ -177,17 +177,17 @@ TEST(ImportViewTranslation, StructMovedByAnEditAboveItChangesTheView)
     expect_other_view(kLib, replaced(kLib, "using \"w.h\";\n", "using \"w.h\";\n\n\n"));
     // A body edit above the struct moves it too.
     const std::string lib = "using \"w.h\";\nint First() { return 1; }\n"
-                            "struct Pt {\n    int v = 1;\n    int Get() { return this.v; }\n}\n"
-                            "class Base : Widget {\n    virtual int Power() { return 1; }\n    int Twice() { return 2; }\n}\n"
+                            "struct Pt {\n    public int v = 1;\n    public int Get() { return this.v; }\n}\n"
+                            "class Base : Widget {\n    public virtual int Power() { return 1; }\n    public int Twice() { return 2; }\n}\n"
                             "int Helper(int a = 1) { return a; }\n";
     const std::string importer = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n"
-                                 "    override int Power() { Pt p; return p.Get() + Helper(); }\n}\n";
+                                 "    public override int Power() { Pt p; return p.Get() + Helper(); }\n}\n";
     expect_other_view(lib, replaced(lib, "int First() { return 1; }", "int First()\n{\n    return 1;\n}"), importer);
 }
 
 TEST(ImportViewTranslation, NewGenericNameChangesTheView)
 {
-    expect_other_view(kLib, std::string(kLib) + "struct Box<T> {\n    T value;\n}\n");
+    expect_other_view(kLib, std::string(kLib) + "struct Box<T> {\n    public T value;\n}\n");
 }
 
 TEST(ImportViewTranslation, AttributeEditChangesTheView)
@@ -214,10 +214,10 @@ TEST(ImportViewTranslation, BadTextHasNoView)
 // does not give the warnings; the translate cache keeps no view for an entry with such a warning.
 TEST(ImportViewTranslation, WarningOfAnImportedFieldMovesWithAnEqualView)
 {
-    const std::string lib = "using \"w.h\";\nclass Base : Widget {\n    void f() { }\n"
-                            "    Item* p;\n    Item* Q { get; set; }\n}\n";
+    const std::string lib = "using \"w.h\";\nclass Base : Widget {\n    public void f() { }\n"
+                            "    public Item* p;\n    public Item* Q { get; set; }\n}\n";
     const std::string edited = replaced(lib, "void f() { }", "void f()\n    {\n    }");
-    const std::string imp = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n    int Use() { return 1; }\n}\n";
+    const std::string imp = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n    public int Use() { return 1; }\n}\n";
     auto run = [&](const std::string& text)
     {
         TempDir dir;

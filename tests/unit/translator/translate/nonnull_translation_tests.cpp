@@ -13,8 +13,8 @@
 using namespace check_translate_test;
 
 static const std::string kNode = std::string(kDefaultShared)
-    + "class Node { $Node next; int v; $Node Self() { return this.next; } int Add(int a) { return a; } void Ping() {}"
-      " std.vector<int> arr; }\n";
+    + "class Node { public $Node next; public int v; public $Node Self() { return this.next; } public int Add(int a) { return a; } public void Ping() {}"
+      " public std.vector<int> arr; }\n";
 
 static hotc::TranslateResult run(const std::string& body)
 {
@@ -126,7 +126,7 @@ TEST(NonNullTranslation, TypeCheckSeesThroughTheAssertion)
 TEST(NonNullTranslation, MessageHasNoDirectory)
 {
     TempDir dir;
-    hotc::TranslateOptions o = temp_options(dir, std::string(kNode) + "class Foo { void A($Node a) { a!.Ping(); } }\n");
+    hotc::TranslateOptions o = temp_options(dir, std::string(kNode) + "class Foo { public void A($Node a) { a!.Ping(); } }\n");
     o.script_name = (dir.path() / "sub" / "t.hot").string();
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;

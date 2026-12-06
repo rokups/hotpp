@@ -30,8 +30,8 @@ hotc::TranslateResult translate_with(const std::string& init, const std::string&
     TempDir dir;
     write_file(dir.path() / "u.h", kHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"u.h\";\nusing <string>;\nclass P : Unit {\n    int hp = 3;\n"
-        "    override void Update(float dt) { this.Name = "
+        "using \"u.h\";\nusing <string>;\nclass P : Unit {\n    public int hp = 3;\n"
+        "    public override void Update(float dt) { this.Name = "
             + init + "; }\n}\n");
     if (!lib.empty())
         o.format_lib = lib;
@@ -104,8 +104,8 @@ TEST(StringInterpolationTranslation, ScriptEnumPrintsTheUnderlyingInteger)
     write_file(dir.path() / "u.h", kHeader);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\nenum Small : uint8_t { A, B }\n"
-        "class P : Unit {\n    Mode m = Mode.Idle;\n    Small s = Small.B;\n"
-        "    override void Update(float dt) { this.Name = \"m=${m} s=${this.s} e=${Mode.Walk}\"; }\n}\n"));
+        "class P : Unit {\n    public Mode m = Mode.Idle;\n    public Small s = Small.B;\n"
+        "    public override void Update(float dt) { this.Name = \"m=${m} s=${this.s} e=${Mode.Walk}\"; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
     EXPECT_TRUE(has(r, "static_cast<uint8_t>(")) << r.cpp;
@@ -120,8 +120,8 @@ TEST(StringInterpolationTranslation, ImportedScriptEnumPrintsTheUnderlyingIntege
     write_file(dir.path() / "u.h", kHeader);
     hotc::TranslateOptions o = temp_options(dir,
         "using \"u.h\";\nusing <string>;\nusing \"other.hot\";\n"
-        "class P : Unit {\n    Mode m = Mode.Walk;\n    Small s = Small.B;\n"
-        "    override void Update(float dt) {\n        Mode k = Mode.Idle;\n"
+        "class P : Unit {\n    public Mode m = Mode.Walk;\n    public Small s = Small.B;\n"
+        "    public override void Update(float dt) {\n        Mode k = Mode.Idle;\n"
         "        this.Name = \"a=${Mode.Walk} b=${this.m} c=${k} d=${s} e=${Small.A}\";\n    }\n}\n");
     o.modules.emplace_back("other.hot", "enum Mode { Idle, Walk }\nenum Small : uint8_t { A, B }\n");
     const hotc::TranslateResult r = hotc::translate(o);
@@ -142,8 +142,8 @@ hotc::TranslateResult translate_enum_ternary(const std::string& interp)
     write_file(dir.path() / "u.h", kHeader);
     return hotc::translate(temp_options(dir,
         "using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\n"
-        "class P : Unit {\n    int hp = 3;\n    Mode m = Mode.Idle;\n    Mode n = Mode.Walk;\n"
-        "    override void Update(float dt) { this.Name = " + interp + "; }\n}\n"));
+        "class P : Unit {\n    public int hp = 3;\n    public Mode m = Mode.Idle;\n    public Mode n = Mode.Walk;\n"
+        "    public override void Update(float dt) { this.Name = " + interp + "; }\n}\n"));
 }
 
 } // namespace

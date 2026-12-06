@@ -121,7 +121,7 @@ TEST(NativePointerField, HotModuleVariableIsStoredAsCheckedPtr)
     TempDir dir;
     write_file(dir.path() / "c.h", kCheckHeader);
     const hotc::TranslateResult m = hotc::translate(
-        temp_options(dir, "using \"c.h\";\nShared* g_mesh;\nclass Foo : Widget { int n = 0; }\n"));
+        temp_options(dir, "using \"c.h\";\nShared* g_mesh;\nclass Foo : Widget { public int n = 0; }\n"));
     ASSERT_TRUE(m.ok) << m.diagnostics;
     EXPECT_TRUE(has(m.cpp, "hot::CheckedPtr<Shared> g_mesh")) << m.cpp;
 }
@@ -681,13 +681,13 @@ TEST(PointerFieldDestructor, ImportedClassIsCheckedInTheOwnerModuleOnly)
 {
     TempDir dir;
     write_file(dir.path() / "c.h", kCheckHeader);
-    const std::string parent = "using \"c.h\";\nclass Base : Widget {\n    Shared* m;\n    int hp = 1;\n}\n";
+    const std::string parent = "using \"c.h\";\nclass Base : Widget {\n    public Shared* m;\n    public int hp = 1;\n}\n";
     const hotc::TranslateResult owner = hotc::translate(temp_options(dir, parent));
     EXPECT_FALSE(owner.ok);
     EXPECT_TRUE(has(owner.diagnostics, "error: " + no_dtor_message("m", "Base"))) << owner.diagnostics;
 
     hotc::TranslateOptions o =
-        temp_options(dir, "using \"base.hot\";\nclass Kid : Base {\n    int n = 0;\n}\n");
+        temp_options(dir, "using \"base.hot\";\nclass Kid : Base {\n    public int n = 0;\n}\n");
     o.modules.emplace_back("base.hot", parent);
     const hotc::TranslateResult importer = hotc::translate(o);
     EXPECT_FALSE(has(importer.diagnostics, "raw pointer")) << importer.diagnostics;

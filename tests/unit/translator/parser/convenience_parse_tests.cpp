@@ -29,7 +29,7 @@ ast::Script parse(const std::string& text, Diagnostics& sd)
 TEST(ExpressionBodyParse, ValueMethodReturnsTheExpression)
 {
     Diagnostics sd;
-    const ast::Script s = parse("class W : B {\n    int Get() => count + 1;\n}\n", sd);
+    const ast::Script s = parse("class W : B {\n    public int Get() => count + 1;\n}\n", sd);
     ASSERT_EQ(sd.items.size(), 0u) << sd.format("t");
     ASSERT_EQ(s.classes[0].methods.size(), 1u);
     const ast::Method& m = s.classes[0].methods[0];
@@ -42,7 +42,7 @@ TEST(ExpressionBodyParse, ValueMethodReturnsTheExpression)
 TEST(ExpressionBodyParse, VoidMethodRunsTheExpression)
 {
     Diagnostics sd;
-    const ast::Script s = parse("class W : B {\n    override void Tick(float dt) => Move(dt);\n}\n", sd);
+    const ast::Script s = parse("class W : B {\n    public override void Tick(float dt) => Move(dt);\n}\n", sd);
     ASSERT_EQ(sd.items.size(), 0u) << sd.format("t");
     const ast::Method& m = s.classes[0].methods[0];
     EXPECT_TRUE(m.is_override);
@@ -53,7 +53,7 @@ TEST(ExpressionBodyParse, VoidMethodRunsTheExpression)
 TEST(ExpressionBodyParse, NextMemberStillParses)
 {
     Diagnostics sd;
-    EXPECT_EQ(members_of("class W : B {\n    int A() => 1;\n    int n;\n    void B() { }\n}\n", sd),
+    EXPECT_EQ(members_of("class W : B {\n    public int A() => 1;\n    public int n;\n    public void B() { }\n}\n", sd),
         (std::vector<std::string>{"field int32_t|n|-|", "method int32_t|A", "method |B"}));
     EXPECT_EQ(sd.items.size(), 0u) << sd.format("t");
 }
@@ -61,7 +61,7 @@ TEST(ExpressionBodyParse, NextMemberStillParses)
 TEST(ExpressionBodyParse, ReadOnlyProperty)
 {
     Diagnostics sd;
-    const ast::Script s = parse("class W : B {\n    int hits;\n    int Power => hits * 2;\n}\n", sd);
+    const ast::Script s = parse("class W : B {\n    public int hits;\n    public int Power => hits * 2;\n}\n", sd);
     ASSERT_EQ(sd.items.size(), 0u) << sd.format("t");
     ASSERT_EQ(s.classes[0].props.size(), 1u);
     const ast::Property& p = s.classes[0].props[0];
@@ -76,10 +76,10 @@ TEST(ExpressionBodyParse, ReadOnlyProperty)
 TEST(ExpressionBodyParse, Errors)
 {
     Diagnostics sd;
-    parse("class W : B {\n    int Get() => ;\n}\n", sd);
+    parse("class W : B {\n    public int Get() => ;\n}\n", sd);
     EXPECT_GE(sd.items.size(), 1u);
     Diagnostics sc;
-    parse("class W : B {\n    W() => 1;\n}\n", sc);
+    parse("class W : B {\n    public W() => 1;\n}\n", sc);
     ASSERT_GE(sc.items.size(), 1u);
     EXPECT_NE(sc.items[0].msg.find("constructor needs a block body"), std::string::npos) << sc.format("t");
 }
@@ -88,7 +88,7 @@ TEST(DefaultValueParse, ParametersKeepTheirDefaultExpressions)
 {
     Diagnostics sd;
     const ast::Script s =
-        parse("class W : B {\n    void Heal(float amount = 1.0, int n = f(1, 2), std.string s) { }\n}\n", sd);
+        parse("class W : B {\n    public void Heal(float amount = 1.0, int n = f(1, 2), std.string s) { }\n}\n", sd);
     ASSERT_EQ(sd.items.size(), 0u) << sd.format("t");
     const auto& ps = s.classes[0].methods[0].params;
     ASSERT_EQ(ps.size(), 3u);
@@ -106,7 +106,7 @@ TEST(DefaultValueParse, ParametersKeepTheirDefaultExpressions)
 TEST(DefaultValueParse, ConstructorAndNoDefault)
 {
     Diagnostics sd;
-    const ast::Script s = parse("class W : B {\n    W(int a = 3) { }\n    void F(int b) { }\n}\n", sd);
+    const ast::Script s = parse("class W : B {\n    public W(int a = 3) { }\n    public void F(int b) { }\n}\n", sd);
     ASSERT_EQ(sd.items.size(), 0u) << sd.format("t");
     ASSERT_EQ(s.classes[0].ctors.size(), 1u);
     EXPECT_TRUE(s.classes[0].ctors[0].params[0].def);
@@ -116,7 +116,7 @@ TEST(DefaultValueParse, ConstructorAndNoDefault)
 TEST(DefaultValueParse, EmptyDefaultIsAnError)
 {
     Diagnostics sd;
-    parse("class W : B {\n    void F(int a = ) { }\n}\n", sd);
+    parse("class W : B {\n    public void F(int a = ) { }\n}\n", sd);
     ASSERT_GE(sd.items.size(), 1u);
     EXPECT_NE(sd.items[0].msg.find("expected a default value"), std::string::npos) << sd.format("t");
 }

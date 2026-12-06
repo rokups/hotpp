@@ -107,11 +107,11 @@ TEST(DefaultValueTranslation, VirtualAndOverrideCannotHaveDefaults)
 TEST(DefaultValueTranslation, StructMethodAndConstructor)
 {
     const hotc::TranslateResult r = check_translate(
-        "struct V { int x; V(int q, int a = 5) { this.x = q + a; } void Add(int d = 2) { this.x += d; } }\n", "");
+        "struct V { public int x; public V(int q, int a = 5) { this.x = q + a; } public void Add(int d = 2) { this.x += d; } }\n", "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void Add(int32_t d = 2) {")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "V(int32_t q, int32_t a = 5)")) << r.cpp;
-    const hotc::TranslateResult bad = check_translate("struct V { int x; V(int a = 5) { this.x = a; } }\n", "");
+    const hotc::TranslateResult bad = check_translate("struct V { public int x; public V(int a = 5) { this.x = a; } }\n", "");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "default value for each parameter")) << bad.diagnostics;
 }
@@ -210,7 +210,7 @@ TEST(DefaultValueTranslation, NativeBaseMemberIsAnError)
     }
     // A literal and an own name stay allowed.
     const hotc::TranslateResult ok = hotc::translate(translator_test::temp_options(
-        dir, "using \"nb.h\";\nclass Foo : NBase {\n    int Add(int a, int b = 3) { return a + b + kMax; }\n}\n"));
+        dir, "using \"nb.h\";\nclass Foo : NBase {\n    public int Add(int a, int b = 3) { return a + b + kMax; }\n}\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
 

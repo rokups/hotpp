@@ -44,8 +44,8 @@ std::vector<uint64_t> changed(const hot::IfaceInfo& a, const hot::IfaceInfo& b)
 const char* kClassV1 =
     "using \"w.h\";\n"
     "class Clock : Widget {\n"
-    "    int ticks = 0;\n"
-    "    int Get() { return ticks; }\n"
+    "    public int ticks = 0;\n"
+    "    public int Get() { return ticks; }\n"
     "}\n";
 
 } // namespace
@@ -57,9 +57,9 @@ TEST(IfaceInfoTranslation, NewMethodChangesOneMemberEntryAndKeepsTheShape)
     const hot::IfaceInfo b = info(dir,
         "using \"w.h\";\n"
         "class Clock : Widget {\n"
-        "    int ticks = 0;\n"
-        "    int Get() { return ticks; }\n"
-        "    void Reset() { ticks = 0; }\n"
+        "    public int ticks = 0;\n"
+        "    public int Get() { return ticks; }\n"
+        "    public void Reset() { ticks = 0; }\n"
         "}\n");
     EXPECT_NE(a.hash, b.hash) << "the old hash stays as it was";
     EXPECT_EQ(a.shape, b.shape);
@@ -77,8 +77,8 @@ TEST(IfaceInfoTranslation, ChangedMethodSignatureChangesItsEntryOnly)
     const hot::IfaceInfo b = info(dir,
         "using \"w.h\";\n"
         "class Clock : Widget {\n"
-        "    int ticks = 0;\n"
-        "    int Get(int k) { return ticks + k; }\n"
+        "    public int ticks = 0;\n"
+        "    public int Get(int k) { return ticks + k; }\n"
         "}\n");
     EXPECT_EQ(a.shape, b.shape);
     const std::vector<uint64_t> d = changed(a, b);
@@ -93,9 +93,9 @@ TEST(IfaceInfoTranslation, NewClassFieldChangesOneMemberEntry)
     const hot::IfaceInfo b = info(dir,
         "using \"w.h\";\n"
         "class Clock : Widget {\n"
-        "    int ticks = 0;\n"
-        "    float rate = 1.0f;\n"
-        "    int Get() { return ticks; }\n"
+        "    public int ticks = 0;\n"
+        "    public float rate = 1.0f;\n"
+        "    public int Get() { return ticks; }\n"
         "}\n");
     EXPECT_EQ(a.shape, b.shape) << "a class field is late bound by name";
     const std::vector<uint64_t> d = changed(a, b);
@@ -106,8 +106,8 @@ TEST(IfaceInfoTranslation, NewClassFieldChangesOneMemberEntry)
 TEST(IfaceInfoTranslation, NewStructFieldChangesTheShape)
 {
     TempDir dir;
-    const hot::IfaceInfo a = info(dir, "struct Pt {\n    int x;\n}\n");
-    const hot::IfaceInfo b = info(dir, "struct Pt {\n    int x;\n    int y;\n}\n");
+    const hot::IfaceInfo a = info(dir, "struct Pt {\n    public int x;\n}\n");
+    const hot::IfaceInfo b = info(dir, "struct Pt {\n    public int x;\n    public int y;\n}\n");
     EXPECT_NE(a.shape, b.shape);
     EXPECT_TRUE(changed(a, b).empty()) << "a struct has no member entries";
 }
@@ -119,8 +119,8 @@ TEST(IfaceInfoTranslation, ClassBodyEditChangesNothing)
     const hot::IfaceInfo b = info(dir,
         "using \"w.h\";\n"
         "class Clock : Widget {\n"
-        "    int ticks = 0;\n"
-        "    int Get() { return ticks * 2 + 1; }\n"
+        "    public int ticks = 0;\n"
+        "    public int Get() { return ticks * 2 + 1; }\n"
         "}\n");
     EXPECT_TRUE(a == b);
 }
@@ -132,16 +132,16 @@ TEST(IfaceInfoTranslation, VirtualAndOverrideMembersAreInTheShape)
     const hot::IfaceInfo virt = info(dir,
         "using \"w.h\";\n"
         "class Clock : Widget {\n"
-        "    int ticks = 0;\n"
-        "    int Get() { return ticks; }\n"
-        "    virtual int Rate() { return 1; }\n"
+        "    public int ticks = 0;\n"
+        "    public int Get() { return ticks; }\n"
+        "    public virtual int Rate() { return 1; }\n"
         "}\n");
     const hot::IfaceInfo over = info(dir,
         "using \"w.h\";\n"
         "class Clock : Widget {\n"
-        "    int ticks = 0;\n"
-        "    int Get() { return ticks; }\n"
-        "    override void Update(float dt) { }\n"
+        "    public int ticks = 0;\n"
+        "    public int Get() { return ticks; }\n"
+        "    public override void Update(float dt) { }\n"
         "}\n");
     EXPECT_NE(a.shape, virt.shape) << "a script virtual sets the slot family";
     EXPECT_NE(a.shape, over.shape) << "a native override sets the shell";
@@ -175,7 +175,7 @@ TEST(IfaceInfoTranslation, UseNamesHaveEachIdentifierOfTheScript)
         "using \"w.h\";\n"
         "// Reset in a comment\n"
         "class Clock : Widget {\n"
-        "    string Note() { return \"Stop\"; }\n"
+        "    public string Note() { return \"Stop\"; }\n"
         "}\n");
     EXPECT_TRUE(r.use_info.known);
     EXPECT_TRUE(has_name(r.use_info.names, "Reset"));
@@ -194,10 +194,10 @@ TEST(IfaceInfoTranslation, ParentChainUnitsAreStrong)
     hotc::TranslateOptions o = temp_options(dir,
         "using \"mid.hot\";\n"
         "class Kid : Mid {\n"
-        "    override int Power() { return 3; }\n"
+        "    public override int Power() { return 3; }\n"
         "}\n");
     o.modules.emplace_back("base.hot",
-        "using \"w.h\";\nclass Base : Widget {\n    virtual int Power() { return 1; }\n}\n");
+        "using \"w.h\";\nclass Base : Widget {\n    public virtual int Power() { return 1; }\n}\n");
     o.modules.emplace_back("mid.hot", "using \"base.hot\";\nclass Mid : Base { }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -214,10 +214,10 @@ TEST(IfaceInfoTranslation, ValueUseOfAForeignClassIsNotStrong)
         "using \"w.h\";\n"
         "using \"plain.hot\";\n"
         "class User : Widget {\n"
-        "    Plain p;\n"
-        "    int Read() { return p.Get(); }\n"
+        "    public Plain p;\n"
+        "    public int Read() { return p.Get(); }\n"
         "}\n");
-    o.modules.emplace_back("plain.hot", "class Plain {\n    int v = 1;\n    int Get() { return v; }\n}\n");
+    o.modules.emplace_back("plain.hot", "class Plain {\n    public int v = 1;\n    public int Get() { return v; }\n}\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.use_info.strong.empty());
@@ -230,9 +230,9 @@ TEST(IfaceInfoTranslation, ValueUseOfAForeignClassIsNotStrong)
 TEST(IfaceInfoTranslation, StructBodyNamesAreCopiedNames)
 {
     TempDir dir;
-    const hot::IfaceInfo a = info(dir, "int g() { return 1; }\nstruct S {\n    int f() { return g(); }\n}\n");
+    const hot::IfaceInfo a = info(dir, "int g() { return 1; }\nstruct S {\n    public int f() { return g(); }\n}\n");
     const hot::IfaceInfo b = info(dir,
-        "int g() { return 1; }\nint g(int k) { return k; }\nstruct S {\n    int f() { return g(); }\n}\n");
+        "int g() { return 1; }\nint g(int k) { return k; }\nstruct S {\n    public int f() { return g(); }\n}\n");
     EXPECT_TRUE(has_name(a.copied_names, "g"));
     EXPECT_EQ(changed(a, b), std::vector<uint64_t>{hot::iface_name_hash("g")});
     hot::UseInfo importer;

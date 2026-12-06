@@ -30,20 +30,20 @@ hotc::TranslateResult translate_classes(const std::string& body)
 // The class Money has the operators. The class Box has the field "x" and no operator.
 const char* kClasses =
     "class Money {\n"
-    "    int cents = 0;\n"
-    "    Money(int c) { this.cents = c; }\n"
-    "    Money operator+(in Money o) { return new Money(this.cents + o.cents); }\n"
-    "    Money operator-() { return new Money(-this.cents); }\n"
-    "    bool operator==(in Money o) { return this.cents == o.cents; }\n"
-    "    bool operator<(in Money o) { return this.cents < o.cents; }\n"
-    "    bool operator>(in Money o) { return this.cents > o.cents; }\n"
+    "    public int cents = 0;\n"
+    "    public Money(int c) { this.cents = c; }\n"
+    "    public Money operator+(in Money o) { return new Money(this.cents + o.cents); }\n"
+    "    public Money operator-() { return new Money(-this.cents); }\n"
+    "    public bool operator==(in Money o) { return this.cents == o.cents; }\n"
+    "    public bool operator<(in Money o) { return this.cents < o.cents; }\n"
+    "    public bool operator>(in Money o) { return this.cents > o.cents; }\n"
     "}\n"
     "class Cell {\n"
-    "    int x = 0;\n"
+    "    public int x = 0;\n"
     "}\n"
     "class Row {\n"
-    "    int n = 0;\n"
-    "    Cell operator[](int i) { return new Cell(); }\n"
+    "    public int n = 0;\n"
+    "    public Cell operator[](int i) { return new Cell(); }\n"
     "}\n";
 
 hotc::TranslateResult translate_use(const std::string& body)
@@ -197,20 +197,20 @@ bool has_error(const hotc::TranslateResult& r, const std::string& text)
 
 const char* kInherit =
     "class Base {\n"
-    "    int n = 0;\n"
-    "    Base operator+(in Base o) { return new Base(); }\n"
+    "    public int n = 0;\n"
+    "    public Base operator+(in Base o) { return new Base(); }\n"
     "}\n"
     "class Derived : Base {\n"
     "}\n"
     "class Plain {\n"
-    "    int n = 0;\n"
+    "    public int n = 0;\n"
     "}\n";
 
 const char* kStruct =
     "struct Pt {\n"
-    "    int x;\n"
-    "    Pt operator+(in Pt o) { return this; }\n"
-    "    Pt operator-() { return this; }\n"
+    "    public int x;\n"
+    "    public Pt operator+(in Pt o) { return this; }\n"
+    "    public Pt operator-() { return this; }\n"
     "}\n";
 
 hotc::TranslateResult translate_with(const char* classes, const std::string& body)
@@ -284,7 +284,7 @@ TEST(OperatorLowering, CompoundWithoutTheBinaryOperatorIsAnError)
 TEST(OperatorLowering, CompoundNeedsTheBinaryOperatorToReturnTheClass)
 {
     const hotc::TranslateResult r = translate_with(
-        "class Dist {\n    int n = 0;\n    int operator-(in Dist o) { return 1; }\n}\n",
+        "class Dist {\n    public int n = 0;\n    public int operator-(in Dist o) { return 1; }\n}\n",
         "    void F(Dist a, Dist b) { a -= b; }\n");
     EXPECT_TRUE(has_error(r, "operator '-=' needs 'operator-' of 'Dist' to return 'Dist'")) << r.diagnostics;
 }
@@ -321,7 +321,7 @@ TEST(OperatorLowering, AssignToAnIndexThatReturnsAValueIsAnError)
 
 TEST(OperatorLowering, CompoundAndIncrementOfAnIndexThatReturnsAValueAreErrors)
 {
-    const char* seq = "class Seq {\n    int operator[](int i) { return i; }\n}\n";
+    const char* seq = "class Seq {\n    public int operator[](int i) { return i; }\n}\n";
     const hotc::TranslateResult a = translate_with(seq, "    void F(Seq s) { s[0] += 1; }\n");
     EXPECT_TRUE(has_error(a, "operator '[]' must return 'ref T' to be assigned")) << a.diagnostics;
     const hotc::TranslateResult b = translate_with(seq, "    void F(Seq s) { s[0]++; }\n");
@@ -334,11 +334,11 @@ TEST(OperatorLowering, AssignToARefIndexIsValid)
 {
     const hotc::TranslateResult r = translate_classes(
         "struct Pair {\n"
-        "    int[2] data;\n"
-        "    ref int operator[](int i) { return data[i]; }\n"
+        "    public int[2] data;\n"
+        "    public ref int operator[](int i) { return data[i]; }\n"
         "}\n"
         "class User {\n"
-        "    void F(Pair p) { p[0] = 1; p[1] += 2; }\n"
+        "    public void F(Pair p) { p[0] = 1; p[1] += 2; }\n"
         "}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -349,8 +349,8 @@ TEST(OperatorLowering, InParameterOfAnOperatorCannotBecomeAHandle)
 {
     const hotc::TranslateResult r = translate_classes(
         "class Node {\n"
-        "    int n = 0;\n"
-        "    Node operator+(in Node o) { $Node h = o; return new Node(); }\n"
+        "    public int n = 0;\n"
+        "    public Node operator+(in Node o) { $Node h = o; return new Node(); }\n"
         "}\n");
     EXPECT_TRUE(has_error(r, "a value cannot convert to a handle")) << r.diagnostics;
 }
@@ -359,8 +359,8 @@ TEST(OperatorLowering, InParameterOfAnOperatorCannotBecomeAWeakHandle)
 {
     const hotc::TranslateResult r = translate_classes(
         "class Node {\n"
-        "    int n = 0;\n"
-        "    Node operator+(in Node o) { [weak] $Node w = o; return new Node(); }\n"
+        "    public int n = 0;\n"
+        "    public Node operator+(in Node o) { [weak] $Node w = o; return new Node(); }\n"
         "}\n");
     EXPECT_FALSE(r.ok) << r.cpp;
 }

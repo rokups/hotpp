@@ -25,7 +25,7 @@ bool has(const std::string& text, const std::string& part)
 // A script class Weapon and a class Hero with the given members.
 std::string hero(const std::string& members)
 {
-    return "using <vector>;\nclass Weapon {\n    int dmg = 1;\n}\nclass Hero {\n    $Weapon wp;\n    int n = 0;\n"
+    return "using <vector>;\nclass Weapon {\n    public int dmg = 1;\n}\nclass Hero {\n    public $Weapon wp;\n    public int n = 0;\n"
         + members + "}\n";
 }
 
@@ -109,8 +109,8 @@ TEST(ConstInfer, ParameterThatIsNeverWrittenIsConstInTheBody)
 TEST(ConstInfer, VirtualMethodParameterKeepsTheBaseForm)
 {
     const hotc::TranslateResult r = translate_text(
-        "class Base {\n    virtual int F(int a) { return a; }\n}\n"
-        "class Derived : Base {\n    override int F(int a) { return a + 1; }\n}\n");
+        "class Base {\n    public virtual int F(int a) { return a; }\n}\n"
+        "class Derived : Base {\n    public override int F(int a) { return a + 1; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "int32_t const a")) << r.cpp;
 }
@@ -126,8 +126,8 @@ TEST(ConstInfer, MethodAndFieldAreNeverConst)
 TEST(ConstInfer, ForeachRefThatIsNotWrittenReadsTheGuard)
 {
     const hotc::TranslateResult r = translate_text(
-        "using <vector>;\nclass A {\n    std.vector<int> xs;\n    int n = 0;\n"
-        "    void Run() { foreach (ref x in this.xs) { this.n = x; } }\n}\n");
+        "using <vector>;\nclass A {\n    public std.vector<int> xs;\n    public int n = 0;\n"
+        "    public void Run() { foreach (ref x in this.xs) { this.n = x; } }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "__st->n = __it0.ref();")) << r.cpp;
 }
@@ -150,7 +150,7 @@ TEST(ConstInfer, WrittenConstOnAMethodOrAFieldIsAnError)
     const hotc::TranslateResult m = run("    int Get() const { return 1; }\n");
     EXPECT_FALSE(m.ok);
     EXPECT_TRUE(has(m.diagnostics, "const is inferred; remove it")) << m.diagnostics;
-    const hotc::TranslateResult f = translate_text("class A {\n    const int k = 1;\n}\n");
+    const hotc::TranslateResult f = translate_text("class A {\n    public const int k = 1;\n}\n");
     EXPECT_FALSE(f.ok);
     EXPECT_TRUE(has(f.diagnostics, "a class member cannot be 'const'")) << f.diagnostics;
 }
@@ -167,7 +167,7 @@ TEST(ConstInfer, StreamOperatorsMakeTheOperandsWritable)
 {
     const hotc::TranslateResult r = translate_text(
         "using <sstream>;\nclass Hero {\n"
-        "    int Run() { std.ostringstream ss; ss << 1; std.istringstream is; int v = 0; is >> v; return v; }\n}\n");
+        "    public int Run() { std.ostringstream ss; ss << 1; std.istringstream is; int v = 0; is >> v; return v; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "const std::ostringstream ss")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const std::istringstream is")) << r.cpp;
@@ -289,8 +289,8 @@ TEST(ConstInfer, WrittenLocalThatNoLambdaCapturesIsNoCell)
 // HOT-118: these locals stay snapshots, also when a lambda captures them and the function writes them.
 TEST(ConstInfer, LoopCatchBindingAndForInitLocalsStaySnapshots)
 {
-    const std::string head = "using <vector>;\nusing <utility>;\nusing <stdexcept>;\nclass A {\n    int n = 0;\n"
-                             "    std.pair<int, int> Mk() { return std.make_pair(1, 2); }\n";
+    const std::string head = "using <vector>;\nusing <utility>;\nusing <stdexcept>;\nclass A {\n    public int n = 0;\n"
+                             "    public std.pair<int, int> Mk() { return std.make_pair(1, 2); }\n";
     for (const char* body : {"void Run() { std.vector<int> v; foreach (int e in v) { var f = () => e; n = f(); } }",
              "void Run() { try { n = 1; } catch (std.runtime_error e) { var f = () => e.what(); n = 1; f(); } }",
              "void Run() { var (a, b) = Mk(); var f = () => a; a = 5; n = f() + b; }",
@@ -359,13 +359,13 @@ TEST(ConstInfer, AddressMarkerOfAMemberChainAndAnIndexWritesTheRoot)
 TEST(ConstInfer, AddressMarkerInBaseIsAnErrorAndInNewIsValid)
 {
     const hotc::TranslateResult a = translate_text(
-        "class P {\n    int n = 0;\n    P(int* p) { }\n}\n"
-        "class C : P {\n    C(int v) : base(&v) { }\n}\n");
+        "class P {\n    public int n = 0;\n    public P(int* p) { }\n}\n"
+        "class C : P {\n    public C(int v) : base(&v) { }\n}\n");
     EXPECT_FALSE(a.ok);
     EXPECT_TRUE(has(a.diagnostics, "'&' is not allowed in base(...)")) << a.diagnostics;
     const hotc::TranslateResult b = translate_text(
-        "class P {\n    int n = 0;\n    P(int* p) { }\n}\n"
-        "class D {\n    void Run() { int v = 1; var q = new $P(&v); }\n}\n");
+        "class P {\n    public int n = 0;\n    public P(int* p) { }\n}\n"
+        "class D {\n    public void Run() { int v = 1; var q = new $P(&v); }\n}\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_TRUE(has(b.cpp, "std::addressof(v)")) << b.cpp;
 }

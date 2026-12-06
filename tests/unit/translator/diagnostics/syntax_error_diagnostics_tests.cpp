@@ -29,27 +29,27 @@ TEST(SyntaxErrorDiagnostics, MethodNeedsAReturnType)
 
 TEST(SyntaxErrorDiagnostics, UnknownAttribute)
 {
-    EXPECT_EQ(diag_of("class A : B {\n    [foo(\"x\")] int n;\n}\n"), "t.hot:2:6: error: unknown attribute 'foo' on field 'A.n': declare it as '[attribute] class foo;'\n");
+    EXPECT_EQ(diag_of("class A : B {\n    [foo(\"x\")] public int n;\n}\n"), "t.hot:2:6: error: unknown attribute 'foo' on field 'A.n': declare it as '[attribute] class foo;'\n");
 }
 
 TEST(SyntaxErrorDiagnostics, AliasNeedsAString)
 {
-    const std::string d = diag_of("class A : B {\n    [alias(x)] int n;\n}\n");
+    const std::string d = diag_of("class A : B {\n    [alias(x)] public int n;\n}\n");
     EXPECT_EQ(d.rfind("t.hot:2:12: error: expected a string in [alias(...)]", 0), 0u) << d;
 }
 
 TEST(SyntaxErrorDiagnostics, AliasOnAMethod)
 {
-    EXPECT_EQ(diag_of("class A : B {\n    [alias(\"x\")] void f() { }\n}\n"),
+    EXPECT_EQ(diag_of("class A : B {\n    [alias(\"x\")] public void f() { }\n}\n"),
         "t.hot:2:5: error: [alias] applies to fields only\n");
 }
 
 TEST(SyntaxErrorDiagnostics, TwoAttributesInAList)
 {
     // The second attribute is checked like the first one.
-    EXPECT_EQ(diag_of("class A : B {\n    [alias(\"a\"), foo(\"b\")] int n;\n}\n"),
+    EXPECT_EQ(diag_of("class A : B {\n    [alias(\"a\"), foo(\"b\")] public int n;\n}\n"),
         "t.hot:2:18: error: unknown attribute 'foo' on field 'A.n': declare it as '[attribute] class foo;'\n");
-    EXPECT_EQ(diag_of("class A : B {\n    [alias(\"a\"), alias(\"b\")] int n;\n}\n"),
+    EXPECT_EQ(diag_of("class A : B {\n    [alias(\"a\"), alias(\"b\")] public int n;\n}\n"),
         "t.hot:2:18: error: duplicate attribute 'alias'\n");
 }
 
@@ -58,7 +58,7 @@ namespace
 {
 std::string body_diag(const std::string& body)
 {
-    return diag_of("class A {\n    int n;\n    int F(int v) {\n        " + body + "\n        return 0;\n    }\n}\n");
+    return diag_of("class A {\n    public int n;\n    public int F(int v) {\n        " + body + "\n        return 0;\n    }\n}\n");
 }
 } // namespace
 
@@ -146,12 +146,12 @@ TEST(SyntaxErrorDiagnostics, Nameof)
 // "get => e;" and "set => e;" are the expression form of an accessor body.
 TEST(SyntaxErrorDiagnostics, AccessorExpressionBody)
 {
-    const hotc::TranslateResult r = translate_text("class A {\n    int x;\n    int Twice { get => this.x * 2; }\n"
-                                                   "    int X { get => this.x; set => this.x = value; }\n}\n");
+    const hotc::TranslateResult r = translate_text("class A {\n    public int x;\n    public int Twice { get => this.x * 2; }\n"
+                                                   "    public int X { get => this.x; set => this.x = value; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("int32_t get_Twice()"), std::string::npos);
     EXPECT_NE(r.cpp.find("void set_X(int32_t value)"), std::string::npos);
     EXPECT_NE(r.cpp.find("* 2;"), std::string::npos);
-    const std::string d = diag_of("class A {\n    int x;\n    int X { get => ; }\n}\n");
+    const std::string d = diag_of("class A {\n    public int x;\n    public int X { get => ; }\n}\n");
     EXPECT_NE(d.find("error: expected an expression"), std::string::npos) << d;
 }

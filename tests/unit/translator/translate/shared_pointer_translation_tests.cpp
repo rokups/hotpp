@@ -98,8 +98,8 @@ TEST(SharedPointerRules, CastOfAnIntrusiveHandleHasNoNullTest)
     write_file(dir->path() / "s.h", kShapeHeader);
     const hotc::TranslateResult r = hotc::translate(temp_options(*dir,
         "using \"s.h\";\n[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Rc;\n"
-        "class Foo : Rc {\n    int a = 0;\n    void Fn() { }\n}\nclass Bar : Rc {\n    int b = 0;\n"
-        "    void Run($Foo h, $Rc r) {\n"
+        "class Foo : Rc {\n    public int a = 0;\n    public void Fn() { }\n}\nclass Bar : Rc {\n    public int b = 0;\n"
+        "    public void Run($Foo h, $Rc r) {\n"
         "        (($Foo)h!).Fn();\n        $Rc u = ($Rc)h;\n        $Foo d = ($Foo)r;\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::nonnull(h, ")) << r.cpp;

@@ -49,10 +49,10 @@ using "Actor.h";
 using "EngineMath.h";
 
 class Player : Actor {
-    float hp = 10.0;
-    float speed = 5.0;
+    public float hp = 10.0;
+    public float speed = 5.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Move(Vec3(this.speed * dt, 0, 0));
         this.hp = Math.Min(this.hp + 1.0, 100000.0);
     }
@@ -64,11 +64,11 @@ using "Actor.h";
 using "EngineMath.h";
 
 class Player : Actor {
-    [alias("hp")] float health = 10.0;
-    float speed = 5.0;
-    float shield = 25.0;
+    [alias("hp")] public float health = 10.0;
+    public float speed = 5.0;
+    public float shield = 25.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Move(Vec3(2.0 * this.speed * dt, 0, 0));
     }
 }

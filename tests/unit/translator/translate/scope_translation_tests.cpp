@@ -27,8 +27,8 @@ TEST(ScopeTranslation, FieldTypesAndBaseClassUseDoubleColons)
     TempDir dir;
     write_file(dir.path() / "w.h", kScopeHeader);
     const std::string script =
-        "using \"w.h\";\nclass P : Engine.Actor {\n    std.string title;\n"
-        "    std.vector<int> history;\n    override void Tick(float dt) { }\n}\n";
+        "using \"w.h\";\nclass P : Engine.Actor {\n    public std.string title;\n"
+        "    public std.vector<int> history;\n    public override void Tick(float dt) { }\n}\n";
     const hotc::TranslateResult r = hotc::translate(temp_options(dir, script));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("std::string title"), std::string::npos) << r.cpp;
@@ -42,8 +42,8 @@ TEST(ScopeTranslation, MemberAccessUsesDeref)
     TempDir dir;
     write_file(dir.path() / "w.h", kScopeHeader);
     const std::string script =
-        "using \"w.h\";\nclass P : Engine.Actor {\n    std.string title;\n"
-        "    override void Tick(float dt) { var n = this.title.size(); }\n}\n";
+        "using \"w.h\";\nclass P : Engine.Actor {\n    public std.string title;\n"
+        "    public override void Tick(float dt) { var n = this.title.size(); }\n}\n";
     const hotc::TranslateResult r = hotc::translate(temp_options(dir, script));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::deref(__st->title).size()"), std::string::npos) << r.cpp;
@@ -59,7 +59,7 @@ TEST(ScopeTranslation, DoubleColonInABaseClassIsAnError)
 
 TEST(ScopeTranslation, DoubleColonInAFieldTypeIsAnError)
 {
-    const hotc::TranslateResult r = translate_text("class P : B {\n    std::string title;\n}\n");
+    const hotc::TranslateResult r = translate_text("class P : B {\n    public std::string title;\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("use '.' instead of '::'"), std::string::npos) << r.diagnostics;
     EXPECT_NE(r.diagnostics.find("t.hot:2:"), std::string::npos) << r.diagnostics;

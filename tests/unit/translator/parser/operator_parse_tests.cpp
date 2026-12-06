@@ -173,7 +173,7 @@ TEST(OperatorParse, MissingSymbolIsAnError)
 
 TEST(OperatorParse, StructMember)
 {
-    ModParsed p("struct V {\n    float x;\n    V operator+(in V o) => this;\n}\n");
+    ModParsed p("struct V {\n    public float x;\n    public V operator+(in V o) => this;\n}\n");
     EXPECT_TRUE(p.errors().empty());
     EXPECT_EQ(p.method().name, "op_add");
     EXPECT_EQ(p.method().op, "+");

@@ -39,9 +39,9 @@ using "Actor.h";
 using <stdexcept>;
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw std.runtime_error("boom");
         } catch (std.exception e) {
@@ -63,8 +63,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -84,9 +84,9 @@ TEST_P(BackendTests, TryFinallyRun)
 using "Actor.h";
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             this.total = this.total + 1.0;
         } finally {
@@ -119,8 +119,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -144,29 +144,29 @@ const char* const kRecursionHead = R"(
 using "Actor.h";
 
 class Player : Actor {
-    int result = 0;
-    float caught = 0.0;
-    float after = 0.0;
+    public int result = 0;
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    int Down(int n) {
+    public int Down(int n) {
         if (n == 0) { return 0; }
         return this.Down(n - 1) + 1;
     }
 
-    int Forever(int n) {
+    public int Forever(int n) {
         return this.Forever(n + 1) + 1;
     }
 
-    virtual int VForever(int n) {
+    public virtual int VForever(int n) {
         return this.VForever(n + 1) + 1;
     }
 
-    int Probe(int n) {
+    public int Probe(int n) {
         this.result = n;
         return this.Probe(n + 1) + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
 )";
 const char* const kRecursionTail = R"(
     }
@@ -232,11 +232,11 @@ TEST_P(BackendTests, InfiniteRecursionThroughALambdaIsCaught)
 using "Actor.h";
 
 class Player : Actor {
-    int result = 0;
-    float caught = 0.0;
-    std.function<int(int)> fn;
+    public int result = 0;
+    public float caught = 0.0;
+    public std.function<int(int)> fn;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.fn = (int n) => this.fn(n + 1) + 1;
         try {
             this.result = this.fn(0);
@@ -245,8 +245,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -343,15 +343,15 @@ int FreeForever(int n) {
 }
 
 class Player : Actor {
-    float caught = 0.0;
-    float caught2 = 0.0;
-    float after = 0.0;
+    public float caught = 0.0;
+    public float caught2 = 0.0;
+    public float after = 0.0;
 
-    static int StaticForever(int n) {
+    public static int StaticForever(int n) {
         return Player.StaticForever(n + 1) + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             var a = FreeForever(0);
         } catch (ScriptError e) {
@@ -365,8 +365,8 @@ class Player : Actor {
         this.after = 1.0;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -389,20 +389,20 @@ TEST_P(BackendTests, DestructorDuringTheUnwindOfAStackOverflow)
 using "Actor.h";
 
 class Sentinel {
-    int Touch() { return 1; }
-    ~Sentinel() { var x = this.Touch(); }
+    public int Touch() { return 1; }
+    public ~Sentinel() { var x = this.Touch(); }
 }
 
 class Player : Actor {
-    float caught = 0.0;
-    float after = 0.0;
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    int Deep(int n) {
+    public int Deep(int n) {
         $Sentinel s = new $Sentinel();
         return this.Deep(n + 1) + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             var a = this.Deep(0);
         } catch (ScriptError e) {
@@ -411,8 +411,8 @@ class Player : Actor {
         this.after = 1.0;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -440,58 +440,58 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int zero = 0;
-    int three = 3;
-    int imin = -2147483647 - 1;
-    long lmin = -9223372036854775807 - 1;
-    int[2] arr = [7, 9];
-    int next_calls = 0;
-    float caught = 0.0;
-    float after = 0.0;
-    float r_div = 0.0;
-    float r_mod = 0.0;
-    float r_ldiv = 0.0;
-    float r_lmod = 0.0;
-    float r_short = 0.0;
-    float r_udiv = 0.0;
-    float r_assign = 0.0;
-    float r_amod = 0.0;
-    float r_elem = 0.0;
-    float r_inf = 0.0;
-    float r_lit = 0.0;
-    float r_prop = 0.0;
-    float r_ass_min = 0.0;
-    float r_unsigned = 0.0;
-    float n_div0 = 0.0;
-    float n_mod0 = 0.0;
-    float n_assign0 = 0.0;
-    float n_amod0 = 0.0;
-    float n_ldiv0 = 0.0;
-    float n_udiv0 = 0.0;
-    float n_byte0 = 0.0;
-    float n_lit0 = 0.0;
-    float n_elem0 = 0.0;
-    float n_prop0 = 0.0;
-    float msg_ok = 0.0;
-    int P { get; set; } = 8;
+    public int zero = 0;
+    public int three = 3;
+    public int imin = -2147483647 - 1;
+    public long lmin = -9223372036854775807 - 1;
+    public int[2] arr = [7, 9];
+    public int next_calls = 0;
+    public float caught = 0.0;
+    public float after = 0.0;
+    public float r_div = 0.0;
+    public float r_mod = 0.0;
+    public float r_ldiv = 0.0;
+    public float r_lmod = 0.0;
+    public float r_short = 0.0;
+    public float r_udiv = 0.0;
+    public float r_assign = 0.0;
+    public float r_amod = 0.0;
+    public float r_elem = 0.0;
+    public float r_inf = 0.0;
+    public float r_lit = 0.0;
+    public float r_prop = 0.0;
+    public float r_ass_min = 0.0;
+    public float r_unsigned = 0.0;
+    public float n_div0 = 0.0;
+    public float n_mod0 = 0.0;
+    public float n_assign0 = 0.0;
+    public float n_amod0 = 0.0;
+    public float n_ldiv0 = 0.0;
+    public float n_udiv0 = 0.0;
+    public float n_byte0 = 0.0;
+    public float n_lit0 = 0.0;
+    public float n_elem0 = 0.0;
+    public float n_prop0 = 0.0;
+    public float msg_ok = 0.0;
+    public int P { get; set; } = 8;
 
-    int Div(int a, int b) { return a / b; }
-    int Mod(int a, int b) { return a % b; }
-    long LDiv(long a, long b) { return a / b; }
-    long LMod(long a, long b) { return a % b; }
-    uint UDiv(uint a, uint b) { return a / b; }
-    int ShortDiv(short a, short b) { return a / b; }
-    int ByteDiv(sbyte a, sbyte b) { return a / b; }
-    int Assign(int a, int b) { a /= b; return a; }
-    int AssignMod(int a, int b) { a %= b; return a; }
-    int LitDiv(int a) { return a / 2; }
-    int LitZero(int a) { return a / 0; }
-    float FDiv(float a, float b) { return a / b; }
-    int Next() { this.next_calls = this.next_calls + 1; return 1; }
+    public int Div(int a, int b) { return a / b; }
+    public int Mod(int a, int b) { return a % b; }
+    public long LDiv(long a, long b) { return a / b; }
+    public long LMod(long a, long b) { return a % b; }
+    public uint UDiv(uint a, uint b) { return a / b; }
+    public int ShortDiv(short a, short b) { return a / b; }
+    public int ByteDiv(sbyte a, sbyte b) { return a / b; }
+    public int Assign(int a, int b) { a /= b; return a; }
+    public int AssignMod(int a, int b) { a %= b; return a; }
+    public int LitDiv(int a) { return a / 2; }
+    public int LitZero(int a) { return a / 0; }
+    public float FDiv(float a, float b) { return a / b; }
+    public int Next() { this.next_calls = this.next_calls + 1; return 1; }
 
-    override int Absorb(int amount) { return 100 / amount; }
+    public override int Absorb(int amount) { return 100 / amount; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.r_div = this.Div(this.imin, -1);
         this.r_mod = this.Mod(this.imin, -1);
         this.r_ldiv = this.LDiv(this.lmin, -1);
@@ -875,13 +875,13 @@ using <string>;
 using <vector>;
 
 class Boss : Actor {
-    std.map<int, int> mi = [];
-    std.map<std.string, int> ms = [];
-    std.vector<int> v = [];
-    float k_int = 0.0;
-    float k_str = 0.0;
-    float idx = 0.0;
-    override void Tick(float dt) {
+    public std.map<int, int> mi = [];
+    public std.map<std.string, int> ms = [];
+    public std.vector<int> v = [];
+    public float k_int = 0.0;
+    public float k_str = 0.0;
+    public float idx = 0.0;
+    public override void Tick(float dt) {
         try { var a = this.mi.at(5); } catch (KeyNotFound e) { this.k_int = 1.0; }
         try { var b = this.ms.at("x"); } catch (KeyNotFound e) { this.k_str = 1.0; }
         try { var c = this.v.at(2); } catch (IndexOutOfRange e) { this.idx = 1.0; }
@@ -905,19 +905,19 @@ TEST_P(BackendTests, MapIndexReadThrowsAndOnlyAssignmentInserts)
 using "Actor.h";
 using <map>;
 
-class Box { int n = 0; }
+class Box { public int n = 0; }
 
 class Boss : Actor {
-    std.map<int, int> m = [];
-    std.map<int, $Box> boxes = [];
-    float t_read = 0.0;
-    float t_inc = 0.0;
-    float t_add = 0.0;
-    float t_field = 0.0;
-    float t_ref = 0.0;
-    float inserted = 0.0;
-    float size_after = 0.0;
-    override void Tick(float dt) {
+    public std.map<int, int> m = [];
+    public std.map<int, $Box> boxes = [];
+    public float t_read = 0.0;
+    public float t_inc = 0.0;
+    public float t_add = 0.0;
+    public float t_field = 0.0;
+    public float t_ref = 0.0;
+    public float inserted = 0.0;
+    public float size_after = 0.0;
+    public override void Tick(float dt) {
         try { var x = this.m[1]; } catch (KeyNotFound e) { this.t_read = 1.0; }
         try { this.m[2]++; } catch (KeyNotFound e) { this.t_inc = 1.0; }
         try { this.m[3] += 4; } catch (KeyNotFound e) { this.t_add = 1.0; }
@@ -949,9 +949,9 @@ using <map>;
 using <string>;
 
 class Boss : Actor, IDamageable {
-    std.map<std.string, int> m = [];
-    override int Absorb(int amount) { return this.m.at("none"); }
-    override void Tick(float dt) { }
+    public std.map<std.string, int> m = [];
+    public override int Absorb(int amount) { return this.m.at("none"); }
+    public override void Tick(float dt) { }
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -986,12 +986,12 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor {
-    $Charm last;
-    float n_ref = 0.0;
-    float n_ptr = 0.0;
-    float after = 0.0;
+    public $Charm last;
+    public float n_ref = 0.0;
+    public float n_ptr = 0.0;
+    public float after = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Charm local = this.last;
         try { var x = Shine(*local!); } catch (NullReference e) { this.n_ref = 1.0; }
         try { var x = Shine(*this.last!); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
@@ -1026,9 +1026,9 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor, Vault {
-    float n = 0.0;
+    public float n = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try { Charm a = this.Held(); } catch (NullReference e) { this.n = 1.0; }
         Charm b;
         try { b = this.Held(); } catch (NullReference e) { this.n = this.n + 1.0; }
@@ -1052,17 +1052,17 @@ TEST_P(BackendTests, NarrowedFieldStillChecksAtRunTime)
 using "Actor.h";
 
 class Box {
-    int n = 3;
+    public int n = 3;
 }
 
 class Player : Actor {
-    $Box box = new $Box();
-    float caught = 0.0;
-    float after = 0.0;
+    public $Box box = new $Box();
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    void Clear() { this.box = null; }
+    public void Clear() { this.box = null; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.box != null) {
             Clear();
             try {
@@ -1074,8 +1074,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1097,15 +1097,15 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    $Weapon weapon = null;
-    int[4] vals;
-    float caught = 0.0;
-    float caught2 = 0.0;
-    float ticks = 0.0;
-    float after = 0.0;
-    float v = 0.0;
+    public $Weapon weapon = null;
+    public int[4] vals;
+    public float caught = 0.0;
+    public float caught2 = 0.0;
+    public float ticks = 0.0;
+    public float after = 0.0;
+    public float v = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
 )";
 const char* const kChecksTail = R"(
     }
@@ -1148,8 +1148,8 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 
 const char* const kBoxClass = R"(
 class Box {
-    int n = 3;
-    $Box next;
+    public int n = 3;
+    public $Box next;
 }
 )";
 
@@ -1195,8 +1195,8 @@ TEST_P(BackendTests, SafeChainArgumentsDoNotRunForANullReceiver)
         a.next = null; // the cycle keeps the object alive after the loader unloads the code
 )" + kChecksTail + R"(
 class Cnt {
-    $Cnt next;
-    float Bump(float x) { return x; }
+    public $Cnt next;
+    public float Bump(float x) { return x; }
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1244,17 +1244,17 @@ TEST_P(BackendTests, BadAsGivesNullAndBadCastThrows)
         return std::string(R"(
 using "Actor.h";
 
-class Base { int n = 3; }
-class Derived : Base { int m = 4; }
+class Base { public int n = 3; }
+class Derived : Base { public int m = 4; }
 
 class Player : Actor {
-    float asnull = 0.0;
-    float bad = 0.0;
-    float nul = 0.0;
-    float good = 0.0;
-    float ticks = 0.0;
+    public float asnull = 0.0;
+    public float bad = 0.0;
+    public float nul = 0.0;
+    public float good = 0.0;
+    public float ticks = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1.0;
         $Base b = new $Base();
         $Base none = null;
@@ -1362,25 +1362,25 @@ using "Actor.h";
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> list = [1, 2, 3];
-    int[3] fixed;
-    float sum = 0.0;
-    float caught = 0.0;
-    float after = 0.0;
+    public std.vector<int> list = [1, 2, 3];
+    public int[3] fixed;
+    public float sum = 0.0;
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    int Pick(int[] s, int i) { return s[i]; }
+    public int Pick(int[] s, int i) { return s[i]; }
 
-    int Sum(const int[] s) {
+    public int Sum(const int[] s) {
         int total = 0;
         foreach (var x in s) { total += x; }
         return total;
     }
 
-    void Bump(int[] s) {
+    public void Bump(int[] s) {
         foreach (ref x in s) { x += 1; }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.fixed[2] = 4;
         Bump(this.list);
         Bump(this.fixed);
@@ -1392,8 +1392,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::DefaultBackendOptions options; // the default view type hot::span works with the host standard
@@ -1492,24 +1492,24 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    $Weapon weapon = null;
-    float v = 0.0;
+    public $Weapon weapon = null;
+    public float v = 0.0;
 
-    void Inner() {
+    public void Inner() {
         this.v = this.weapon!.dmg;
     }
 
-    void Outer() {
+    public void Outer() {
         this.v = 1.0;
         this.Inner();
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Outer();
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )");
     const auto line_of = [&text](const std::string& needle)
@@ -1554,9 +1554,9 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int[2] a = [10, 20];
+    public int[2] a = [10, 20];
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         return this.a[amount];
     }
 }
@@ -1587,15 +1587,15 @@ TEST_P(BackendTests, ScriptErrorFromModuleIsCaughtInHost)
 using "Actor.h";
 
 class Player : Actor {
-    float ticks = 0.0;
+    public float ticks = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1.0;
         throw hot.ScriptError("module boom");
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1626,19 +1626,19 @@ TEST_P(BackendTests, ExceptionStructCaughtByParentType)
 using "Actor.h";
 
 struct GameError : ScriptError {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
+    public int code = 0;
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int code = 0;
-    std.string msg = "";
+    public int code = 0;
+    public std.string msg = "";
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw NetError(7);
         } catch (GameError e) {
@@ -1647,8 +1647,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1667,21 +1667,21 @@ TEST_P(BackendTests, ExceptionStructEscapesToTheHost)
 using "Actor.h";
 
 struct GameError : ScriptError {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
+    public int code = 0;
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         throw GameError(3);
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1711,18 +1711,18 @@ TEST_P(BackendTests, ExceptionStructSurvivesAReload)
 using "Actor.h";
 
 struct GameError : ScriptError {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
+    public int code = 0;
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int result = 0;
+    public int result = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw NetError(4);
         } catch (GameError e) {
@@ -1730,27 +1730,27 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     const hot::ScriptSource src2 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
 struct GameError : ScriptError {
-    int code = 0;
-    int extra = 5;
-    GameError(int c) : base("game error") { code = c; extra = 10; }
+    public int code = 0;
+    public int extra = 5;
+    public GameError(int c) : base("game error") { code = c; extra = 10; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int result = 0;
+    public int result = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw NetError(4);
         } catch (GameError e) {
@@ -1758,8 +1758,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult v1 = backend->load(src1, 1);
@@ -1786,11 +1786,11 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int[2] a = [10, 20];
-    float caught = 0.0;
-    float after = 0.0;
+    public int[2] a = [10, 20];
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             var x = HitThrough(*this, 5);
             this.after = 1.0;
@@ -1801,7 +1801,7 @@ class Boss : Actor, IDamageable {
         }
     }
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         return this.a[amount];
     }
 }
@@ -1834,11 +1834,11 @@ using "Actor.h";
 using "Guarded.h";
 
 class Boss : Actor, IGuarded {
-    int[2] a = [10, 20];
-    float result = -1.0;
-    float after = 0.0;
+    public int[2] a = [10, 20];
+    public float result = -1.0;
+    public float after = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             this.result = CallGuard(*this, 5);
         } catch (ScriptError e) {
@@ -1847,7 +1847,7 @@ class Boss : Actor, IGuarded {
         this.after = 1.0;
     }
 
-    override int Guard(int x) {
+    public override int Guard(int x) {
         return this.a[x];
     }
 }
@@ -1882,26 +1882,26 @@ using <string>;
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> v = [1, 2, 3];
-    std.vector<std.vector<int>> rows = [[1, 2], [3]];
-    std.map<std.string, int> m = ["a": 1, "b": 2];
-    float n_push = 0.0;
-    float n_ref_write = 0.0;
-    float n_map_same_size = 0.0;
-    float n_local_clear = 0.0;
-    float n_path = 0.0;
-    float n_enumerate = 0.0;
-    float n_base = 0.0;
-    float sum = 0.0;
+    public std.vector<int> v = [1, 2, 3];
+    public std.vector<std.vector<int>> rows = [[1, 2], [3]];
+    public std.map<std.string, int> m = ["a": 1, "b": 2];
+    public float n_push = 0.0;
+    public float n_ref_write = 0.0;
+    public float n_map_same_size = 0.0;
+    public float n_local_clear = 0.0;
+    public float n_path = 0.0;
+    public float n_enumerate = 0.0;
+    public float n_base = 0.0;
+    public float sum = 0.0;
 
-    void Reset() {
+    public void Reset() {
         this.v.clear();
         this.v.push_back(1);
         this.v.push_back(2);
         this.v.push_back(3);
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try { foreach (var x in this.v) { this.v.push_back(x); } } catch (ContainerChanged e) { this.n_push = 1.0; }
         this.Reset();
         try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (ContainerChanged e) { this.n_ref_write = 1.0; }
@@ -1926,8 +1926,8 @@ class Player : Actor {
         foreach (var x in this.v) { this.sum = this.sum + x; }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1956,21 +1956,21 @@ using <unordered_map>;
 using <vector>;
 
 class Q {
-    int hp = 0;
+    public int hp = 0;
 }
 
 class Player : Actor {
-    std.vector<int> v;
-    std.unordered_map<int, int> m;
-    float after_push = 0.0;
-    float n_clear = 0.0;
-    float n_null = 0.0;
-    float other_hp = 0.0;
-    float n_back = 0.0;
-    float after_rehash = 0.0;
-    float index_cached = 0.0;
+    public std.vector<int> v;
+    public std.unordered_map<int, int> m;
+    public float after_push = 0.0;
+    public float n_clear = 0.0;
+    public float n_null = 0.0;
+    public float other_hp = 0.0;
+    public float n_back = 0.0;
+    public float after_rehash = 0.0;
+    public float index_cached = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.v.push_back(1);
         this.v.push_back(2);
         ref r = this.v[0];
@@ -2005,8 +2005,8 @@ class Player : Actor {
         this.index_cached = c;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -2038,18 +2038,18 @@ using <string>;
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> xs;
-    std.string label = "ab";
-    float after_push = 0.0;
-    float n_clear = 0.0;
-    float label_size = 0.0;
-    float local_sum = 0.0;
+    public std.vector<int> xs;
+    public std.string label = "ab";
+    public float after_push = 0.0;
+    public float n_clear = 0.0;
+    public float label_size = 0.0;
+    public float local_sum = 0.0;
 
-    void Grow(ref std.vector<int> v) {
+    public void Grow(ref std.vector<int> v) {
         for (int k = 0; k < 100; k++) { v.push_back(k); }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.xs.push_back(1);
         int[] s = this.xs;
         for (int k = 0; k < 100; k++) { this.xs.push_back(k); }
@@ -2066,8 +2066,8 @@ class Player : Actor {
         this.local_sum = t[0] + t[102];
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -2098,28 +2098,28 @@ using "Actor.h";
 using <vector>;
 
 class Q {
-    int hp = 0;
-    std.vector<int> items;
-    Q() { this.items.push_back(1); this.items.push_back(2); }
+    public int hp = 0;
+    public std.vector<int> items;
+    public Q() { this.items.push_back(1); this.items.push_back(2); }
 }
 
 class Player : Actor {
-    std.vector<std.vector<int>> rows;
-    std.vector<int> xs;
-    std.vector<int> other;
-    Q p;
-    float res = 0.0;
-    float res2 = 0.0;
+    public std.vector<std.vector<int>> rows;
+    public std.vector<int> xs;
+    public std.vector<int> other;
+    public Q p;
+    public float res = 0.0;
+    public float res2 = 0.0;
 
-    void Fill(ref std.vector<int> v) {
+    public void Fill(ref std.vector<int> v) {
         for (int k = 0; k < 100; k++) { v.push_back(k); }
     }
 
-    void Grow() {
+    public void Grow() {
         for (int k = 0; k < 100; k++) { this.rows.push_back(this.xs); }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.xs.push_back(1);
         this.xs.push_back(2);
         this.rows.push_back(this.xs);

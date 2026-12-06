@@ -54,8 +54,8 @@ using "Actor.h";
 using "Util.h";
 
 class Player : Actor {
-    int calls = 0;
-    int hits = 0;
+    public int calls = 0;
+    public int hits = 0;
 )") + (even ? "    float shield = 25.0;\n" : "    int spare = 7;\n")
         + (creator ? "    Player() { Util.Probe(this, 1.0); }\n" : "") +
         R"(

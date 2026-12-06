@@ -22,8 +22,8 @@ const char* kImporter =
     "using \"w.h\";\n"
     "using \"lib.hot\";\n"
     "class Kid : Base {\n"
-    "    override int Power() { return Helper() + K + count + this.Twice(); }\n"
-    "    int Use() { Pt p; Num n = 1; Mode m = Mode.B; return p.Get() + n + Helper(2); }\n"
+    "    public override int Power() { return Helper() + K + count + this.Twice(); }\n"
+    "    public int Use() { Pt p; Num n = 1; Mode m = Mode.B; return p.Get() + n + Helper(2); }\n"
     "}\n";
 
 // The structs, the enum, the constant and the alias are above the edited bodies. The edits
@@ -31,8 +31,8 @@ const char* kImporter =
 const char* kLib =
     "using \"w.h\";\n"
     "struct Pt {\n"
-    "    int v = 1;\n"
-    "    int Get() { return this.v; }\n"
+    "    public int v = 1;\n"
+    "    public int Get() { return this.v; }\n"
     "}\n"
     "enum Mode { A, B }\n"
     "const int K = 3;\n"
@@ -40,18 +40,18 @@ const char* kLib =
     "int count = 0;\n"
     "int First() { return 1; }\n"
     "class Base : Widget {\n"
-    "    int hp = 1;\n"
-    "    virtual int Power() { return 1; }\n"
-    "    int Twice() { return this.hp * 2; }\n"
-    "    static int Make(int a = 1) { return a; }\n"
+    "    public int hp = 1;\n"
+    "    public virtual int Power() { return 1; }\n"
+    "    public int Twice() { return this.hp * 2; }\n"
+    "    public static int Make(int a = 1) { return a; }\n"
     "}\n"
     "int Helper(int a = 1) { return a; }\n"
     "class Other : Widget {\n"
-    "    int z = K + 2;\n"
-    "    Other(int a = 2) { this.z = a; }\n"
-    "    void Run() { }\n"
-    "    int Get(int a = 1) { return this.z + a; }\n"
-    "    override void Update(float dt) { this.z = 3; }\n"
+    "    public int z = K + 2;\n"
+    "    public Other(int a = 2) { this.z = a; }\n"
+    "    public void Run() { }\n"
+    "    public int Get(int a = 1) { return this.z + a; }\n"
+    "    public override void Update(float dt) { this.z = 3; }\n"
     "}\n";
 
 std::string replaced(std::string text, const std::string& from, const std::string& to)
@@ -120,11 +120,11 @@ TEST(ImportStableTextTranslation, ImporterTextIsStableForABodyEditAboveAFunction
 TEST(ImportStableTextTranslation, ImporterTextIsStableForABodyEditAboveTheUsingItemsOfAnImport)
 {
     const std::string lib = "int F() { return 1; }\nusing \"w.h\";\nusing \"ns.h\";\nusing foo;\n"
-                            "class Base : Widget {\n    int hp = 1;\n    virtual int Power() { return 1; }\n"
-                            "    int Twice() { return this.hp * 2; }\n}\n"
+                            "class Base : Widget {\n    public int hp = 1;\n    public virtual int Power() { return 1; }\n"
+                            "    public int Twice() { return this.hp * 2; }\n}\n"
                             "int Helper(int a = 1) { return a; }\n";
     const std::string importer = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n"
-                                 "    override int Power() { return Helper() + F(); }\n}\n";
+                                 "    public override int Power() { return Helper() + F(); }\n}\n";
     expect_same_text(lib, replaced(lib, "int F() { return 1; }", "int F()\n{\n    int t = 1;\n\n    return t;\n}"),
         importer);
 }
@@ -134,13 +134,13 @@ TEST(ImportStableTextTranslation, ImporterTextIsStableForABodyEditAboveTheUsingI
 TEST(ImportStableTextTranslation, ImporterTextIsStableForABodyEditAboveAHookAndAConstructor)
 {
     const std::string lib = "using \"w.h\";\nint F() { return 1; }\n"
-                            "class Root : Widget {\n    int r = 0;\n    Root(int v) { this.r = v; }\n}\n"
-                            "class Base : Root {\n    float level = 1.0;\n    int hp = 1;\n"
-                            "    Base(int v = 2) : base(v + 1) { this.hp = v; }\n"
-                            "    float convert_level(int old) { return old * 2.0; }\n"
-                            "    virtual int Power() { return 1; }\n}\n";
+                            "class Root : Widget {\n    public int r = 0;\n    public Root(int v) { this.r = v; }\n}\n"
+                            "class Base : Root {\n    public float level = 1.0;\n    public int hp = 1;\n"
+                            "    public Base(int v = 2) : base(v + 1) { this.hp = v; }\n"
+                            "    public float convert_level(int old) { return old * 2.0; }\n"
+                            "    public virtual int Power() { return 1; }\n}\n";
     const std::string importer = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n"
-                                 "    Kid() : base(5) { }\n    override int Power() { return 2; }\n}\n";
+                                 "    public Kid() : base(5) { }\n    public override int Power() { return 2; }\n}\n";
     expect_same_text(lib, replaced(lib, "int F() { return 1; }", "int F()\n{\n    int t = 1;\n\n    return t;\n}"),
         importer);
 }
@@ -151,13 +151,13 @@ TEST(ImportStableTextTranslation, ImporterTextIsStableForABodyEditAboveAnInterfa
 {
     // The constant keeps the line of the import, so it is above the edit.
     const std::string lib = "using \"w.h\";\nconst int K = 3;\nint F() { return 1; }\n"
-                            "class Root : Widget {\n    int r = 0;\n    Root(int v) { this.r = v; }\n}\n"
-                            "class Base : Root {\n    int hp = K + 1;\n"
-                            "    Base(int v = 2) : base(v + K) { this.hp = v; }\n"
-                            "    Base(float f, int v) : base(v) { }\n"
-                            "    virtual int Power() { return 1; }\n}\n";
+                            "class Root : Widget {\n    public int r = 0;\n    public Root(int v) { this.r = v; }\n}\n"
+                            "class Base : Root {\n    public int hp = K + 1;\n"
+                            "    public Base(int v = 2) : base(v + K) { this.hp = v; }\n"
+                            "    public Base(float f, int v) : base(v) { }\n"
+                            "    public virtual int Power() { return 1; }\n}\n";
     const std::string importer = "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Base {\n"
-                                 "    Kid() : base(5) { }\n    override int Power() { return 2; }\n}\n";
+                                 "    public Kid() : base(5) { }\n    public override int Power() { return 2; }\n}\n";
     expect_same_text(lib, replaced(lib, "int F() { return 1; }", "int F()\n{\n    int t = 1;\n\n    return t;\n}"),
         importer);
 }

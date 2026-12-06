@@ -24,9 +24,9 @@ namespace
 std::string script(const std::string& body, const std::string& members = "")
 {
     return "class Node {\n"
-           "    int count = 0;\n"
-           "    int calc(int a) { return a + 1; }\n"
-           "    void fill(out int r) { r = 5; }\n"
+           "    public int count = 0;\n"
+           "    public int calc(int a) { return a + 1; }\n"
+           "    public void fill(out int r) { r = 5; }\n"
            + members
            + "    void run(int p) {\n"
            + body + "\n    }\n}\n";

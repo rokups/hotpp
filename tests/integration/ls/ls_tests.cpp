@@ -74,14 +74,14 @@ const char* const kScript =
     "using \"Actor.h\";\n"
     "\n"
     "class Player : Actor {\n"
-    "    float hp = 100.0;\n"
+    "    public float hp = 100.0;\n"
     "\n"
-    "    override void Tick(float dt) {\n"
+    "    public override void Tick(float dt) {\n"
     "        this.Move(Vec3(dt, 0, 0));\n"
     "        this.heal(1.0);\n"
     "    }\n"
     "\n"
-    "    void heal(float amount) {\n"
+    "    public void heal(float amount) {\n"
     "        this.hp = this.hp + amount;\n"
     "    }\n"
     "}\n";
@@ -235,9 +235,9 @@ TEST(LanguageServer, ClangdIndentationChecksStaySilent)
         "using \"Actor.h\";\n"
         "\n"
         "class Player : Actor {\n"
-        "    float hp = 100.0;\n"
+        "    public float hp = 100.0;\n"
         "\n"
-        "    void heal(float amount) {\n"
+        "    public void heal(float amount) {\n"
         "        int x = \"abc\";\n"
         "        if (amount > 1.0)\n"
         "            this.hp = this.hp + amount;\n"
@@ -390,7 +390,7 @@ TEST(LanguageServer, HeaderErrorShowsOnTheUsingLine)
     REQUIRE_CLANGD();
     for (const bool missing : {false, true})
     {
-        const std::string script = "using \"bad.h\";\nclass A {\n    int x = 1;\n}\n";
+        const std::string script = "using \"bad.h\";\nclass A {\n    public int x = 1;\n}\n";
         Session s(true, script);
         const std::string header = (s.dir.path() / "bad.h").string();
         if (!missing)
@@ -437,7 +437,7 @@ std::vector<json> rename_warnings(Session& s, const std::string& text, int versi
     return out;
 }
 
-const char* const kRenameBase = "class A {\n    float hp = 1.0;\n    int mp = 2;\n}\n";
+const char* const kRenameBase = "class A {\n    public float hp = 1.0;\n    public int mp = 2;\n}\n";
 
 } // namespace
 
@@ -456,13 +456,13 @@ TEST(LanguageServer, RenamedFieldWithoutAliasGivesAWarning)
 TEST(LanguageServer, RenamedFieldWithAliasGivesNoWarning)
 {
     Session s(false, kRenameBase);
-    EXPECT_TRUE(rename_warnings(s, "class A {\n    [alias(\"hp\")] float health = 1.0;\n    int mp = 2;\n}\n", 2).empty());
+    EXPECT_TRUE(rename_warnings(s, "class A {\n    [alias(\"hp\")] public float health = 1.0;\n    public int mp = 2;\n}\n", 2).empty());
 }
 
 TEST(LanguageServer, NewFieldWithoutARemovedFieldGivesNoWarning)
 {
     Session s(false, kRenameBase);
-    EXPECT_TRUE(rename_warnings(s, "class A {\n    float hp = 1.0;\n    int mp = 2;\n    int xp = 3;\n}\n", 2).empty());
+    EXPECT_TRUE(rename_warnings(s, "class A {\n    public float hp = 1.0;\n    public int mp = 2;\n    public int xp = 3;\n}\n", 2).empty());
 }
 
 // S30 (a): the translation fails, so clangd keeps the last good C++. The positions go through
@@ -673,23 +673,23 @@ const char* const kNativeScript =
     "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
     "\n"
     "class Hero : Boss {\n"
-    "    Counter counter;\n"
-    "    Score score = 0;\n"
-    "    std.vector<Counter> counters;\n"
-    "    Mood mood = Mood.Calm;\n"
-    "    int limit = Clamp100(MAX_HP);\n"
-    "    int bumped = Counter().Bump(2);\n"
-    "    int seen = Counter().count;\n"
+    "    public Counter counter;\n"
+    "    public Score score = 0;\n"
+    "    public std.vector<Counter> counters;\n"
+    "    public Mood mood = Mood.Calm;\n"
+    "    public int limit = Clamp100(MAX_HP);\n"
+    "    public int bumped = Counter().Bump(2);\n"
+    "    public int seen = Counter().count;\n"
     "\n"
-    "    void Take(Counter Counter) {\n"
+    "    public void Take(Counter Counter) {\n"
     "    }\n"
     "\n"
-    "    int Pick(Counter c, int Bump, int count) {\n"
+    "    public int Pick(Counter c, int Bump, int count) {\n"
     "        c.count = count;\n"
     "        return c.Bump(Bump);\n"
     "    }\n"
     "\n"
-    "    override void Tick(float dt) {\n"
+    "    public override void Tick(float dt) {\n"
     "        Counter local;\n"
     "        Counter* ptr = null;\n"
     "        Weapon w = new Weapon(1, \"a\");\n"
@@ -1319,17 +1319,17 @@ const char* const kNativeCalls =
     "using \"natives.h\";\n"
     "\n"
     "class Caller {\n"
-    "    int Helper(int arg) {\n"
+    "    public int Helper(int arg) {\n"
     "        return Clamp100(arg);\n"
     "    }\n"
-    "    int Run(Counter c) {\n"
+    "    public int Run(Counter c) {\n"
     "        int a = Clamp100(7);\n"
     "        int b = c.Bump(a + 1);\n"
     "        int t = Tag(\"x\", Counter());\n"
     "        string note = \"Clamp100(1)\"; // Clamp100(2)\n"
     "        return a + b + t + Helper(2) + Clamp100(Helper(3));\n"
     "    }\n"
-    "    void Other() {\n"
+    "    public void Other() {\n"
     "        int z = Clamp100(1);\n"
     "        Run(Counter());\n"
     "    }\n"
@@ -1436,7 +1436,7 @@ TEST(LanguageServerNative, InlayHintOfANativeCallSkipsAnArgumentWithTheNameOfIts
         "using \"natives.h\";\n"
         "\n"
         "class K {\n"
-        "    int Run(int v, int by) {\n"
+        "    public int Run(int v, int by) {\n"
         "        return Clamp100(v) + Counter().Bump(by) + Tag(\"n\", Counter());\n"
         "    }\n"
         "}\n";
@@ -1529,7 +1529,7 @@ TEST(LanguageServerNative, IncomingCallsCrossTheOpenDocuments)
         "using \"natives.h\";\n"
         "\n"
         "class Second {\n"
-        "    int Go() {\n"
+        "    public int Go() {\n"
         "        return Clamp100(5);\n"
         "    }\n"
         "}\n";
@@ -1581,7 +1581,7 @@ TEST(LanguageServerNative, IncomingCallsSkipADocumentThatHasAScriptMethodWithThe
         "using \"natives.h\";\n"
         "\n"
         "class Second {\n"
-        "    int Go() {\n"
+        "    public int Go() {\n"
         "        return Run(5);\n"
         "    }\n"
         "}\n";
@@ -1682,10 +1682,10 @@ namespace
 // The 0-based lines: 1 Add, 2 the constructor, 4 Run, 6 and 7 the calls of Add, 8 the new Calc.
 const char* const kHintScript =
     "class Calc {\n"
-    "    int Add(int a, int b) { return a + b; }\n"
-    "    Calc(int start, int step = 1) { }\n"
+    "    public int Add(int a, int b) { return a + b; }\n"
+    "    public Calc(int start, int step = 1) { }\n"
     "\n"
-    "    void Run() {\n"
+    "    public void Run() {\n"
     "        int a = 5;\n"
     "        this.Add(1, 2);\n"
     "        this.Add(a, 3);\n"
@@ -1792,7 +1792,7 @@ bool has_hint(const std::vector<Hint>& hints, const Hint& h)
 // The method Add is on line 1. The body of Run is on line 3 and the following lines.
 std::string add_script(const std::string& body)
 {
-    return "class C {\n    int Add(int a, int b) { return a + b; }\n    void Run() {\n" + body + "    }\n}\n";
+    return "class C {\n    public int Add(int a, int b) { return a + b; }\n    public void Run() {\n" + body + "    }\n}\n";
 }
 
 } // namespace
@@ -1820,11 +1820,11 @@ TEST(LanguageServer, InlayHintsOfOverloadsNeedTheSameNameAndAFittingCount)
 {
     const std::string text =
         "class C {\n"
-        "    int Pick(int a, int b) { return a; }\n"
-        "    int Pick(float x, int b) { return b; }\n"
-        "    int Tag(int a, int b) { return a; }\n"
-        "    int Tag(int p, int q, int r) { return p; }\n"
-        "    void Run() {\n"
+        "    public int Pick(int a, int b) { return a; }\n"
+        "    public int Pick(float x, int b) { return b; }\n"
+        "    public int Tag(int a, int b) { return a; }\n"
+        "    public int Tag(int p, int q, int r) { return p; }\n"
+        "    public void Run() {\n"
         "        this.Pick(1, 2);\n"
         "        this.Tag(1, 2);\n"
         "    }\n"
@@ -2220,7 +2220,7 @@ TEST(LanguageServer, BindingsAreLocals)
     EXPECT_EQ(locals["c"], "Circle"); // "s is $Circle c"
     EXPECT_EQ(locals["a"], ""); // no type is written
 
-    const std::string ref = "class A { void F() { ref (x, y) = G(); if (o is std.vector<int> list) { @ } } }";
+    const std::string ref = "class A { public void F() { ref (x, y) = G(); if (o is std.vector<int> list) { @ } } }";
     const size_t p = ref.find('@');
     const hot::ls::ScriptScope s2 = hot::ls::scan_scope(ref, p, p);
     std::set<std::string> names;
@@ -3008,10 +3008,10 @@ TEST(SymbolIndex, DigestCoversTheImportedScripts)
     const auto digest = [&] { return hot::ls::SymbolIndex::digest(main, text, {inc}); };
     const std::string before = digest();
     EXPECT_EQ(before, digest());
-    write_file(deep, "class Deep { int x = 1; }\n"); // an import
+    write_file(deep, "class Deep { public int x = 1; }\n"); // an import
     const std::string after_deep = digest();
     EXPECT_NE(before, after_deep);
-    write_file(inc + "/far.hot", "class Far { int y = 1; }\n"); // an import of an import
+    write_file(inc + "/far.hot", "class Far { public int y = 1; }\n"); // an import of an import
     EXPECT_NE(after_deep, digest());
     // A script with no import has the digest of its text, plus nothing else.
     EXPECT_EQ(hot::ls::SymbolIndex::digest(main, "class A {}\n", {}), hot::ls::SymbolIndex::digest("class A {}\n"));
@@ -3047,7 +3047,7 @@ TEST(SymbolIndex, CachedDigestEqualsDigestAndInvalidatesOnImportChange)
     const long reads = hot::ls::SymbolIndex::digest_file_reads();
     EXPECT_EQ(d1, index.cached_digest(main, text, {}));
     EXPECT_EQ(hot::ls::SymbolIndex::digest_file_reads(), reads); // from the cache
-    write_file(dep, "class Dep { int x = 1; }\n");
+    write_file(dep, "class Dep { public int x = 1; }\n");
     const std::string d2 = index.cached_digest(main, text, {});
     EXPECT_NE(d1, d2);
     EXPECT_EQ(d2, hot::ls::SymbolIndex::digest(main, text, {}));
@@ -3068,7 +3068,7 @@ TEST(SymbolIndex, CachedDigestSeesAnImportThatAppears)
     write_file(inc + "/lib.hot", "class Lib {}\n"); // a missing import appears
     const std::string in_inc = index.cached_digest(main, text, {inc});
     EXPECT_NE(none, in_inc);
-    write_file((dir.path() / "lib.hot").string(), "class Near { int z; }\n"); // an earlier dir
+    write_file((dir.path() / "lib.hot").string(), "class Near { public int z; }\n"); // an earlier dir
     const std::string near = index.cached_digest(main, text, {inc});
     EXPECT_NE(in_inc, near);
     EXPECT_EQ(near, hot::ls::SymbolIndex::digest(main, text, {inc}));
@@ -3408,14 +3408,14 @@ TEST(SymbolIndex, AChangedImportChangesTheDigestAndTheShardIsNotReused)
     const std::string main = (dir.path() / "main.hot").string();
     const std::string text = "using \"dep.hot\";\nint f() { return Dep.k; }\n";
     write_file(main, text);
-    write_file((dir.path() / "dep.hot").string(), "class Dep { const int k = 1; }\n");
+    write_file((dir.path() / "dep.hot").string(), "class Dep { public const int k = 1; }\n");
     const std::string d1 = index.cached_digest(main, text, {});
     hot::ls::IndexShard shard;
     shard.table = sample_table();
     shard.has_table = true;
     ASSERT_TRUE(index.store(main, d1, shard));
     ASSERT_TRUE(index.load(main, d1));
-    write_file((dir.path() / "dep.hot").string(), "class Dep { const int kk = 1; }\n");
+    write_file((dir.path() / "dep.hot").string(), "class Dep { public const int kk = 1; }\n");
     const std::string d2 = index.cached_digest(main, text, {});
     EXPECT_NE(d1, d2);
     EXPECT_FALSE(index.load(main, d2));
@@ -3447,9 +3447,9 @@ TEST(LanguageServer, RenameOnAClosedFileAfterARestartUsesTheIndex)
 {
     Session s(false);
     const std::string other_path = (s.dir.path() / "player_v2.hot").string();
-    const std::string importer = "using \"Actor.h\";\nusing \"player.hot\";\nclass Kid : Player {\n    void Go() { this.hp = 1.0; }\n}\n";
+    const std::string importer = "using \"Actor.h\";\nusing \"player.hot\";\nclass Kid : Player {\n    public void Go() { this.hp = 1.0; }\n}\n";
     write_file(other_path, importer);
-    write_file(s.dir.path() / "unrelated.hot", "class Other {\n    float hp = 1.0;\n}\n");
+    write_file(s.dir.path() / "unrelated.hot", "class Other {\n    public float hp = 1.0;\n}\n");
     json p = doc_pos(s.uri, 2, 7);
     p["newName"] = "Hero";
     json r = s.client->request("textDocument/rename", p);
@@ -3927,7 +3927,7 @@ TEST(LanguageServer, CompletionWorksBeforeALineComment)
 {
     REQUIRE_CLANGD();
     // The word is followed by a comment: "mocklib.// c" in a method.
-    std::string text = "using \"MockLib.h\";\n\nclass T {\n    void F() {\n        mocklib.@// c\n    }\n}\n";
+    std::string text = "using \"MockLib.h\";\n\nclass T {\n    public void F() {\n        mocklib.@// c\n    }\n}\n";
     EXPECT_TRUE(complete_at(true, text).has("vector"));
 }
 
@@ -3961,7 +3961,7 @@ TEST(LanguageServer, CompletionKeepsRealNamesThatLookLikeGeneratedOrLibcNames)
              std::string("last_record")})
     {
         const std::string prefix = name.substr(0, name.size() - 1);
-        const std::string text = "using \"Names.h\";\n\nclass Hero {\n    void run() {\n        int div = 1;\n        " + prefix
+        const std::string text = "using \"Names.h\";\n\nclass Hero {\n    public void run() {\n        int div = 1;\n        " + prefix
             + "\n    }\n}\n";
         TempDir sd;
         hot::ls::ServerOptions o = options(sd, true);
@@ -4120,12 +4120,12 @@ const char* const kMembersScript =
     "using \"Actor.h\";\n"
     "\n"
     "class Hero : Actor {\n"
-    "    static const int StepSize = 2;\n"
-    "    static int shared = 0;\n"
-    "    int ticks = 0;\n"
-    "    void runAround() { }\n"
-    "    static int Twice(int v) { return v + v; }\n"
-    "    override void Tick(float dt) {\n"
+    "    public static const int StepSize = 2;\n"
+    "    public static int shared = 0;\n"
+    "    public int ticks = 0;\n"
+    "    public void runAround() { }\n"
+    "    public static int Twice(int v) { return v + v; }\n"
+    "    public override void Tick(float dt) {\n"
     "        @\n"
     "    }\n"
     "}\n";
@@ -4181,11 +4181,11 @@ TEST(LanguageServer, MemberCompletionOfAForeachVariableUsesItsType)
 {
     REQUIRE_CLANGD();
     const char* text = "class Hero {\n"
-                       "    int power = 1;\n"
-                       "    void boost() { }\n"
+                       "    public int power = 1;\n"
+                       "    public void boost() { }\n"
                        "}\n"
                        "class Team {\n"
-                       "    void run(std.vector<Hero> team) {\n"
+                       "    public void run(std.vector<Hero> team) {\n"
                        "        foreach (Hero h in team) {\n"
                        "            h.@\n"
                        "        }\n"
@@ -4201,8 +4201,8 @@ TEST(LanguageServer, LambdaBodyHasTheFieldsAndLocalsOfTheOuterScope)
 {
     REQUIRE_CLANGD();
     const char* text = "class Hero {\n"
-                       "    int ticks = 0;\n"
-                       "    void run() {\n"
+                       "    public int ticks = 0;\n"
+                       "    public void run() {\n"
                        "        int local_count = 1;\n"
                        "        var f = (int x) => {\n"
                        "            @\n"
@@ -4219,8 +4219,8 @@ TEST(LanguageServer, NativeForeachVariableAndLambdaFieldOfAClassWithABase)
     REQUIRE_CLANGD();
     const char* text = "using \"Actor.h\";\n"
                        "class Hero : Actor {\n"
-                       "    int ticks = 0;\n"
-                       "    void run(std.vector<Actor*> team) {\n"
+                       "    public int ticks = 0;\n"
+                       "    public void run(std.vector<Actor*> team) {\n"
                        "        foreach (var a in team) {\n"
                        "            a.@\n"
                        "        }\n"
@@ -4243,20 +4243,20 @@ const char* const kLibScript = "const int LibLimit = 3;\n"
                                "enum LibColor { Red, Green }\n"
                                "private class LibHidden { }\n"
                                "class LibBase {\n"
-                               "    int baseHp = 1;\n"
-                               "    void baseHeal() { }\n"
+                               "    public int baseHp = 1;\n"
+                               "    public void baseHeal() { }\n"
                                "}\n"
                                "class WeaponCatalog : LibBase {\n"
-                               "    static const int MaxAmmo = 9;\n"
-                               "    static int Made(int k) { return k; }\n"
-                               "    int ammo = 1;\n"
-                               "    void fire() { }\n"
+                               "    public static const int MaxAmmo = 9;\n"
+                               "    public static int Made(int k) { return k; }\n"
+                               "    public int ammo = 1;\n"
+                               "    public void fire() { }\n"
                                "}\n";
 
 TEST(LanguageServer, CompletionOffersTheStaticsAndConstsOfAnImportedClass)
 {
     REQUIRE_CLANGD();
-    const char* text = "using \"lib.hot\";\nclass Hero {\n    void run() {\n        WeaponCatalog.@\n    }\n}\n";
+    const char* text = "using \"lib.hot\";\nclass Hero {\n    public void run() {\n        WeaponCatalog.@\n    }\n}\n";
     const Completion c = complete_at(false, text, "", kLibScript);
     EXPECT_TRUE(c.has("MaxAmmo"));
     EXPECT_TRUE(c.has("Made"));
@@ -4266,7 +4266,7 @@ TEST(LanguageServer, CompletionOffersTheStaticsAndConstsOfAnImportedClass)
 TEST(LanguageServer, CompletionOffersTheMembersOfALocalOfAnImportedClass)
 {
     REQUIRE_CLANGD();
-    const char* text = "using \"lib.hot\";\nclass Hero {\n    void run() {\n        WeaponCatalog c = WeaponCatalog();\n        c.@\n    }\n}\n";
+    const char* text = "using \"lib.hot\";\nclass Hero {\n    public void run() {\n        WeaponCatalog c = WeaponCatalog();\n        c.@\n    }\n}\n";
     const Completion c = complete_at(false, text, "", kLibScript);
     EXPECT_TRUE(c.has("fire"));
     EXPECT_TRUE(c.has("ammo"));
@@ -4277,7 +4277,7 @@ TEST(LanguageServer, CompletionOffersTheMembersOfALocalOfAnImportedClass)
 TEST(LanguageServer, CompletionOffersTheNamesOfAnImportAndHidesAPrivateClass)
 {
     REQUIRE_CLANGD();
-    const char* text = "using \"lib.hot\";\nclass Hero {\n    void run() {\n        Lib@\n    }\n}\n";
+    const char* text = "using \"lib.hot\";\nclass Hero {\n    public void run() {\n        Lib@\n    }\n}\n";
     const Completion c = complete_at(false, text, "", kLibScript);
     EXPECT_TRUE(c.has("LibLimit"));
     EXPECT_TRUE(c.has("lib_counter") || complete_at(false, text, "lib_", kLibScript).has("lib_counter"));
@@ -4290,7 +4290,7 @@ TEST(LanguageServer, CompletionOffersTheNamesOfAnImportAndHidesAPrivateClass)
 TEST(LanguageServer, CompletionOffersTheEnumeratorsOfAnImportedEnum)
 {
     REQUIRE_CLANGD();
-    const char* text = "using \"lib.hot\";\nclass Hero {\n    void run() {\n        LibColor.@\n    }\n}\n";
+    const char* text = "using \"lib.hot\";\nclass Hero {\n    public void run() {\n        LibColor.@\n    }\n}\n";
     EXPECT_TRUE(complete_at(false, text, "", kLibScript).has("Green"));
 }
 
@@ -4299,11 +4299,11 @@ TEST(LanguageServer, OverrideCompletionOffersTheVirtualMethodsOfTheBases)
     REQUIRE_CLANGD();
     const char* text = "using \"Actor.h\";\n"
                        "class Mid : Actor {\n"
-                       "    virtual void Pulse(int n) { }\n"
+                       "    public virtual void Pulse(int n) { }\n"
                        "}\n"
                        "class Hero : Mid {\n"
-                       "    override Tick(float dt) { }\n"
-                       "    override @\n"
+                       "    public override Tick(float dt) { }\n"
+                       "    public override @\n"
                        "}\n";
     const Completion c = complete_at(true, text, "");
     EXPECT_TRUE(c.has("void TakeDamage(float amount) {\n\t$0\n}"));
@@ -4398,8 +4398,8 @@ TEST(LanguageServer, BareCompletionFollowsTheBaseChainAcrossImports)
     REQUIRE_CLANGD();
     const std::string text = main_with("using \"a.hot\";\n", "far", " : Mid");
     Session s(false, text);
-    write_file(s.dir.path() / "a.hot", "using \"b.hot\";\nclass Mid : Far { void midGo() { } }\n");
-    write_file(s.dir.path() / "b.hot", "class Far { int farHp = 1; void farGo() { } }\n");
+    write_file(s.dir.path() / "a.hot", "using \"b.hot\";\nclass Mid : Far { public void midGo() { } }\n");
+    write_file(s.dir.path() / "b.hot", "class Far { public int farHp = 1; public void farGo() { } }\n");
     const auto n = names_at(s, word_line(text), 11);
     EXPECT_TRUE(has_name(n, "farGo"));
     EXPECT_TRUE(has_name(n, "farHp"));
@@ -4425,14 +4425,14 @@ TEST(LanguageServer, OverrideCompletionIsEmptyOutsideAClassBody)
     REQUIRE_CLANGD();
     const std::string head = "using \"Actor.h\";\nclass A : Actor { }\n";
     EXPECT_TRUE(complete_at(false, head + "override @\n", "").names.empty());
-    EXPECT_TRUE(complete_at(false, head + "class B : Actor {\n    void f() {\n        override @\n    }\n}\n", "").names.empty());
-    EXPECT_FALSE(complete_at(false, head + "class B : Actor {\n    override @\n}\n", "").names.empty());
+    EXPECT_TRUE(complete_at(false, head + "class B : Actor {\n    public void f() {\n        override @\n    }\n}\n", "").names.empty());
+    EXPECT_FALSE(complete_at(false, head + "class B : Actor {\n    public override @\n}\n", "").names.empty());
 }
 
 // Type contexts: a partial word gives native types, and no statement keyword or local.
 std::string type_ctx(const std::string& body, const std::string& head = "")
 {
-    return "using \"Actor.h\";\n" + head + "class Hero : Actor {\n    int ticks = 0;\n" + body + "\n}\n";
+    return "using \"Actor.h\";\n" + head + "class Hero : Actor {\n    public int ticks = 0;\n" + body + "\n}\n";
 }
 
 TEST(LanguageServer, TypeContextsOfTheBodyGiveNativeTypes)
@@ -4495,7 +4495,7 @@ TEST(LanguageServer, EnumBodyAndAttributeGiveNoGenericList)
 {
     REQUIRE_CLANGD();
     EXPECT_TRUE(complete_at(false, "enum Color {\n    Red,\n    @\n}\n", "").names.empty());
-    EXPECT_TRUE(complete_at(false, "class A {\n    [Attr(@)]\n    int x = 0;\n}\n", "").names.empty());
+    EXPECT_TRUE(complete_at(false, "class A {\n    [Attr(@)]\n    public int x = 0;\n}\n", "").names.empty());
 }
 
 // The attribute names that the parser compares in its sources: "it.name == "x"" in the attribute
@@ -4534,14 +4534,14 @@ TEST(LanguageServer, AttributeNamesAreOfferedAfterABracket)
 {
     REQUIRE_CLANGD();
     // The prefix filters the names. The closing "]" is in the snippet when it is missing.
-    const auto c = complete_at(false, "class A {\n    [Refl@\n    int x = 0;\n}\n", "");
+    const auto c = complete_at(false, "class A {\n    public [Refl@\n    int x = 0;\n}\n", "");
     EXPECT_TRUE(c.names.empty()) << "no attribute starts with Refl";
-    const auto w = complete_at(false, "class A {\n    [we@\n    int x = 0;\n}\n", "");
+    const auto w = complete_at(false, "class A {\n    public [we@\n    int x = 0;\n}\n", "");
     ASSERT_EQ(w.names.size(), 3u) << w.result.dump();
     EXPECT_EQ(w.names[0], "weak]$0");
     EXPECT_EQ(w.names[1], "weak_handle(\"$1\")]$0");
     // The "]" exists: the snippet does not add a second one.
-    const auto closed = complete_at(false, "class A {\n    [we@]\n    int x = 0;\n}\n", "");
+    const auto closed = complete_at(false, "class A {\n    [we@]\n    public int x = 0;\n}\n", "");
     EXPECT_TRUE(closed.has("weak$0")) << closed.result.dump();
     EXPECT_FALSE(closed.has("weak]$0"));
 }
@@ -4549,10 +4549,10 @@ TEST(LanguageServer, AttributeNamesAreOfferedAfterABracket)
 TEST(LanguageServer, AttributeNamesOnAFieldAMethodAndAClass)
 {
     REQUIRE_CLANGD();
-    const auto field = complete_at(false, "class A {\n    [@]\n    int x = 0;\n}\n", "");
+    const auto field = complete_at(false, "class A {\n    [@]\n    public int x = 0;\n}\n", "");
     EXPECT_TRUE(field.has("weak$0")) << field.result.dump().substr(0, 300);
     EXPECT_TRUE(field.has("alias(\"$1\")$0"));
-    const auto method = complete_at(false, "class A {\n    [al@]\n    void f() { }\n}\n", "");
+    const auto method = complete_at(false, "class A {\n    [al@]\n    public void f() { }\n}\n", "");
     EXPECT_TRUE(method.has("alias(\"$1\")$0")) << method.result.dump();
     const auto cls = complete_at(false, "[attribute] class Tag;\n[@]\nclass A { }\n", "");
     EXPECT_TRUE(cls.has("Tag$0")) << cls.result.dump().substr(0, 300);
@@ -4577,16 +4577,16 @@ TEST(LanguageServer, AttributeClassInCommentOrStringIsNotOffered)
 TEST(LanguageServer, AttributeArgumentsOfferNothingForFreeFormValues)
 {
     REQUIRE_CLANGD();
-    EXPECT_TRUE(complete_at(false, "class A {\n    [ReflectedObject(@\n    int x = 0;\n}\n", "").names.empty());
-    EXPECT_TRUE(complete_at(false, "class A {\n    [alias(@)]\n    int x = 0;\n}\n", "").names.empty());
-    EXPECT_TRUE(complete_at(false, "class A {\n    [intrusive(\"a\", @)]\n    int x = 0;\n}\n", "").names.empty());
-    EXPECT_TRUE(complete_at(false, "class A {\n    [weak, alias(@)]\n    int x = 0;\n}\n", "").names.empty());
+    EXPECT_TRUE(complete_at(false, "class A {\n    public [ReflectedObject(@\n    int x = 0;\n}\n", "").names.empty());
+    EXPECT_TRUE(complete_at(false, "class A {\n    [alias(@)]\n    public int x = 0;\n}\n", "").names.empty());
+    EXPECT_TRUE(complete_at(false, "class A {\n    [intrusive(\"a\", @)]\n    public int x = 0;\n}\n", "").names.empty());
+    EXPECT_TRUE(complete_at(false, "class A {\n    [weak, alias(@)]\n    public int x = 0;\n}\n", "").names.empty());
 }
 
 TEST(LanguageServer, TypeContextHasNoStatementKeywords)
 {
     REQUIRE_CLANGD();
-    const auto c = complete_at(false, "class A {\n    @ f;\n}\n", "");
+    const auto c = complete_at(false, "class A {\n    public @ f;\n}\n", "");
     EXPECT_FALSE(c.has("return"));
     EXPECT_FALSE(c.has("while"));
     EXPECT_TRUE(c.has("int"));
@@ -4595,17 +4595,17 @@ TEST(LanguageServer, TypeContextHasNoStatementKeywords)
 TEST(LanguageServer, DeclarationStartKeepsDeclarationKeywords)
 {
     REQUIRE_CLANGD();
-    const auto in_class = complete_at(false, "class A {\n    pu@\n}\n", "");
+    const auto in_class = complete_at(false, "class A {\n    public pu@\n}\n", "");
     EXPECT_TRUE(in_class.has("public"));
     EXPECT_FALSE(in_class.has("return"));
     EXPECT_FALSE(in_class.has("while"));
     const auto top = complete_at(false, "cl@\n", "");
     EXPECT_TRUE(top.has("class"));
     EXPECT_FALSE(top.has("if"));
-    const auto param = complete_at(false, "class A {\n    void f(re@) {}\n}\n", "");
+    const auto param = complete_at(false, "class A {\n    public void f(re@) {}\n}\n", "");
     EXPECT_TRUE(param.has("ref"));
     EXPECT_FALSE(param.has("return"));
-    EXPECT_TRUE(complete_at(false, "class A {\n    void f(ou@) {}\n}\n", "").has("out"));
+    EXPECT_TRUE(complete_at(false, "class A {\n    public void f(ou@) {}\n}\n", "").has("out"));
 }
 
 TEST(LanguageServer, CompletionHidesTheGeneratedHelpers)
@@ -4733,10 +4733,10 @@ json sig_reply(const std::string& body, const std::string& open_body = "")
     const std::string head =
         "using \"Actor.h\";\n"
         "class P : Actor {\n"
-        "    void two(int a, float b) {}\n"
-        "    void vec(std.vector<std.pair<int, int>> a, float b) {}\n"
-        "    void init(Vec3 a, float b) {}\n"
-        "    void run() {\n";
+        "    public void two(int a, float b) {}\n"
+        "    public void vec(std.vector<std.pair<int, int>> a, float b) {}\n"
+        "    public void init(Vec3 a, float b) {}\n"
+        "    public void run() {\n";
     const std::string tail = "\n    }\n}\n";
     const size_t bar = body.find('|');
     std::string text = head + body + tail;
@@ -4823,8 +4823,8 @@ TEST(LanguageServer, FormattingFixesTheIndentAndKeepsStringsAndComments)
 {
     const std::string messy =
         "class A {\n"
-        "int x = 1;   \n"
-        "      void f(int a,\n"
+        "public int x = 1;   \n"
+        "      public void f(int a,\n"
         "int b) {\n"
         "  if (a) {\n"
         "        string s = \"{ not a brace\"; // } nor this\n"
@@ -4835,8 +4835,8 @@ TEST(LanguageServer, FormattingFixesTheIndentAndKeepsStringsAndComments)
         "}";
     const std::string good =
         "class A {\n"
-        "    int x = 1;\n"
-        "    void f(int a,\n"
+        "    public int x = 1;\n"
+        "    public void f(int a,\n"
         "        int b) {\n"
         "        if (a) {\n"
         "            string s = \"{ not a brace\"; // } nor this\n"
@@ -4994,15 +4994,15 @@ TEST(LanguageServer, RangeFormattingDoesNotChangeTheInsideOfAStringOrAComment)
 {
     bool edit = true;
     // Line 2 is the end of a string with "${...}" and its ";".
-    const std::string str = "class A {\nstring t = \"a${ f(\n   x ,y) }b\";\n  int  z =1;\n}\n";
+    const std::string str = "class A {\npublic string t = \"a${ f(\n   x ,y) }b\";\n  public int  z =1;\n}\n";
     range_format(str, 2, 0, 2, 5, &edit);
     EXPECT_FALSE(edit);
-    EXPECT_EQ(range_format(str, 3, 0, 3, 5), "class A {\nstring t = \"a${ f(\n   x ,y) }b\";\n    int z = 1;\n}\n");
+    EXPECT_EQ(range_format(str, 3, 0, 3, 5), "class A {\npublic string t = \"a${ f(\n   x ,y) }b\";\n    public int z = 1;\n}\n");
     // Lines 2 and 3 are inside a block comment. The comment keeps its inner lines.
-    const std::string com = "class A {\n/* a\n     b   \n  */\nint  z;\n}\n";
+    const std::string com = "class A {\n/* a\n     b   \n  */\npublic int  z;\n}\n";
     range_format(com, 2, 0, 2, 4, &edit);
     EXPECT_FALSE(edit);
-    EXPECT_EQ(range_format(com, 1, 0, 3, 4), "class A {\n    /* a\n     b   \n  */\nint  z;\n}\n");
+    EXPECT_EQ(range_format(com, 1, 0, 3, 4), "class A {\n    /* a\n     b   \n  */\npublic int  z;\n}\n");
 }
 
 namespace
@@ -5038,13 +5038,13 @@ std::string range_brace(const std::string& text, int l0, int l1, hot::ls::BraceS
 TEST(LanguageServer, RangeFormattingMovesABraceInsideTheRangeOnly)
 {
     using hot::ls::BraceStyle;
-    const std::string same = "class A {\n    void f() {\n        g();\n    }\n}\n";
-    const std::string next = "class A\n{\n    void f()\n    {\n        g();\n    }\n}\n";
+    const std::string same = "class A {\n    public void f() {\n        g();\n    }\n}\n";
+    const std::string next = "class A\n{\n    public void f()\n    {\n        g();\n    }\n}\n";
     // The head line only: the "{" moves to a new line. On the first line too.
     EXPECT_EQ(range_brace(same, 1, 1, BraceStyle::NextLine),
-        "class A {\n    void f()\n    {\n        g();\n    }\n}\n");
+        "class A {\n    public void f()\n    {\n        g();\n    }\n}\n");
     EXPECT_EQ(range_brace(same, 0, 0, BraceStyle::NextLine),
-        "class A\n{\n    void f() {\n        g();\n    }\n}\n");
+        "class A\n{\n    public void f() {\n        g();\n    }\n}\n");
     EXPECT_EQ(range_brace(same, 0, 4, BraceStyle::NextLine), next);
     // Lines without a head: nothing moves.
     EXPECT_EQ(range_brace(same, 2, 3, BraceStyle::NextLine), same);
@@ -5052,7 +5052,7 @@ TEST(LanguageServer, RangeFormattingMovesABraceInsideTheRangeOnly)
     EXPECT_EQ(range_brace(next, 2, 2, BraceStyle::SameLine), next);
     EXPECT_EQ(range_brace(next, 3, 3, BraceStyle::SameLine), next);
     EXPECT_EQ(range_brace(next, 2, 3, BraceStyle::SameLine),
-        "class A\n{\n    void f() {\n        g();\n    }\n}\n");
+        "class A\n{\n    public void f() {\n        g();\n    }\n}\n");
     EXPECT_EQ(range_brace(next, 0, 6, BraceStyle::SameLine), same);
     // "else" joins the "}" only when both lines are in the range.
     const std::string ifs = "if (a)\n{\n    g();\n}\nelse\n{\n    h();\n}\n";
@@ -5063,13 +5063,13 @@ TEST(LanguageServer, RangeFormattingMovesABraceInsideTheRangeOnly)
 TEST(LanguageServer, RangeFormattingAtTheEndOfTheText)
 {
     // No new line at the end: the edit adds none.
-    const std::string no_nl = "class A {\nint x=1;\n  }";
-    EXPECT_EQ(range_format(no_nl, 0, 0, 2, 3), "class A {\n    int x = 1;\n}");
-    EXPECT_EQ(range_format(no_nl, 2, 0, 2, 3), "class A {\nint x=1;\n}");
+    const std::string no_nl = "class A {\npublic int x=1;\n  }";
+    EXPECT_EQ(range_format(no_nl, 0, 0, 2, 3), "class A {\n    public int x = 1;\n}");
+    EXPECT_EQ(range_format(no_nl, 2, 0, 2, 3), "class A {\npublic int x=1;\n}");
     // A new line at the end. The range ends at the start of the line after the last line.
-    const std::string nl = "class A {\nint x=1;\n  }\n";
-    EXPECT_EQ(range_format(nl, 0, 0, 3, 0), "class A {\n    int x = 1;\n}\n");
-    EXPECT_EQ(range_format(nl, 2, 0, 2, 3), "class A {\nint x=1;\n}\n");
+    const std::string nl = "class A {\npublic int x=1;\n  }\n";
+    EXPECT_EQ(range_format(nl, 0, 0, 3, 0), "class A {\n    public int x = 1;\n}\n");
+    EXPECT_EQ(range_format(nl, 2, 0, 2, 3), "class A {\npublic int x=1;\n}\n");
     // A range of the empty last line has no edit.
     bool edit = true;
     range_format(nl, 3, 0, 3, 0, &edit);
@@ -5166,7 +5166,7 @@ std::vector<std::string> host_completion_labels(
         "#pragma once\n" + (defines_file.empty() ? body : "#ifdef HOST_NAME\n" + body + "#endif\n"));
     if (!defines_file.empty() && defines_file != "-")
         write_file((root / "hosts" / "h.defines").string(), defines_file);
-    const std::string text = "using \"thing.h\";\n\nclass A {\n    void f() {\n        Thing.\n    }\n}\n";
+    const std::string text = "using \"thing.h\";\n\nclass A {\n    public void f() {\n        Thing.\n    }\n}\n";
     const std::string path = (root / "scripts" / "a.hot").string();
     write_file(path, text);
     write_file((root / "build" / "CMakeCache.txt").string(), "# cache\n");
@@ -5251,7 +5251,7 @@ TEST(LanguageServerHosts, IncludeDirWithSpecialCharactersFromAnIncludesFileAppli
             + R"(","compiler":"/usr/bin/c++","std":"c++20","resourceDir":"","scriptDirs":["scripts"],)"
             + R"("scripts":[],"includeDirs":[")" + HOT_SOURCE_DIR + R"(/include"],"defines":[],)"
             + R"("includesFile":"h.includes","flags":[]})");
-    const std::string text = "using \"thing.h\";\n\nclass A {\n    void f() {\n        Thing.\n    }\n}\n";
+    const std::string text = "using \"thing.h\";\n\nclass A {\n    public void f() {\n        Thing.\n    }\n}\n";
     const std::string path = (root / "scripts" / "a.hot").generic_string();
     write_file(path, text);
     hot::ls::ServerOptions o;
@@ -5382,7 +5382,7 @@ TEST(LanguageServerHosts, DefineOfTheHostApplies_ToTheTranslatorParse)
     std::filesystem::create_directories(root / "inc");
     write_file((root / "inc" / "need.h").string(),
         "#pragma once\n#ifndef HOST_NEEDED\n#error \"host define missing\"\n#endif\nnamespace Thing { int Value(); }\n");
-    c.text = "using \"need.h\";\n\nclass A {\n    void f() {\n        Thing.Value();\n    }\n}\n";
+    c.text = "using \"need.h\";\n\nclass A {\n    public void f() {\n        Thing.Value();\n    }\n}\n";
     write_file(c.path, c.text);
     write_file((root / "hosts" / "h.json").string(),
         R"({"version":1,"name":"h","binaryDir":")" + (root / "build").generic_string()
@@ -5455,7 +5455,7 @@ struct NoMatchCase
         for (const char* d : {"inc", "scripts", "other", "build", "hosts"})
             std::filesystem::create_directories(root / d);
         write_file((root / "inc" / "thing.h").string(), "#pragma once\nstruct Thing\n{\n    int value = 0;\n};\n");
-        const std::string text = "using \"thing.h\";\n\nclass A {\n    void f() {\n        Thing t;\n    }\n}\n";
+        const std::string text = "using \"thing.h\";\n\nclass A {\n    public void f() {\n        Thing t;\n    }\n}\n";
         const std::string path = (root / "other" / "a.hot").string();
         write_file(path, text);
         write_file((root / "build" / "CMakeCache.txt").string(), "# cache\n");
@@ -5527,7 +5527,7 @@ TEST(LanguageServerHosts, DefinitionGivesNoNoHostMessageWhenTheNearestHostIsUsed
     c.client->notify("textDocument/didChange",
         {{"textDocument", {{"uri", c.uri}, {"version", 2}}},
             {"contentChanges", json::array({{{"text",
-                "using \"thing.h\";\n\nclass A {\n    void f() {\n        Nope();\n    }\n}\n"}}})}});
+                "using \"thing.h\";\n\nclass A {\n    public void f() {\n        Nope();\n    }\n}\n"}}})}});
     const json r = c.client->request("textDocument/definition", doc_pos(c.uri, 4, 9));
     ASSERT_TRUE(r.contains("result")) << r.dump();
     EXPECT_TRUE(r["result"].is_array() && r["result"].empty()) << r.dump();
@@ -5718,7 +5718,7 @@ TEST(LanguageServerCpp, ClosingAScriptClearsItsDiagnostics)
 // A script attribute that only a prelude declares. hot-ls knows it only with the prelude.
 TEST(LanguageServer, PreludeDeclaresAScriptAttribute)
 {
-    const std::string text = "[Tagged] class Marker { int n = 0; }\n";
+    const std::string text = "[Tagged] class Marker { public int n = 0; }\n";
     {
         Session s(false, text);
         const json n = s.diagnostics([](const json& d) { return has_source(d, "hot"); });
@@ -5742,7 +5742,7 @@ TEST(LanguageServer, PreludeDeclaresAScriptAttribute)
 TEST(LanguageServer, PreludeSuffixFindsUserPreludes)
 {
     TempDir dir;
-    const std::string text = "[Tagged] class Marker { int n = 0; }\n";
+    const std::string text = "[Tagged] class Marker { public int n = 0; }\n";
     const std::string script = (dir.path() / "player.hot").string();
     write_file(script, text);
     hot::ls::ServerOptions o = options(dir, false);
@@ -5762,7 +5762,7 @@ TEST(LanguageServer, PreludeSuffixFindsUserPreludes)
 TEST(LanguageServer, PreludeWalkIsCached)
 {
     TempDir dir;
-    const std::string text = "class Marker { int n = 0; }\n";
+    const std::string text = "class Marker { public int n = 0; }\n";
     const std::string a = (dir.path() / "a.hot").string();
     const std::string b = (dir.path() / "b.hot").string();
     write_file(a, text);
@@ -5795,7 +5795,7 @@ TEST(LanguageServer, PreludeWalkIsCached)
 TEST(LanguageServer, PreludeWalkSeesFileWithoutNotification)
 {
     TempDir dir;
-    const std::string text = "class Marker { int n = 0; }\n";
+    const std::string text = "class Marker { public int n = 0; }\n";
     const std::string a = (dir.path() / "a.hot").string();
     write_file(a, text);
     hot::ls::ServerOptions o = options(dir, false);
@@ -5850,9 +5850,9 @@ const char* const kInterfaceScript =
     "}\n" // 5
     "\n" // 6
     "class Square : Actor, IShape {\n" // 7
-    "    float Area() { return 1.0; }\n" // 8
-    "    int Scale(int k) { return k; }\n" // 9
-    "    void Use(IShape s) {\n" // 10
+    "    public float Area() { return 1.0; }\n" // 8
+    "    public int Scale(int k) { return k; }\n" // 9
+    "    public void Use(IShape s) {\n" // 10
     "        @\n" // 11
     "    }\n" // 12
     "}\n";
@@ -6215,14 +6215,14 @@ namespace
 // The 0-based lines: 1 Add, 2 Unused, 3 Run with two calls of Add on 4 and 5, 6 the new Calc, 8 Twice.
 const char* const kLensScript =
     "class Calc {\n"
-    "    int Add(int a, int b) { return a + b; }\n"
-    "    int Unused() { return 0; }\n"
-    "    void Run() {\n"
+    "    public int Add(int a, int b) { return a + b; }\n"
+    "    public int Unused() { return 0; }\n"
+    "    public void Run() {\n"
     "        this.Add(1, 2);\n"
     "        this.Add(3, 4);\n"
     "        var c = new Calc();\n"
     "    }\n"
-    "    void Twice() {\n"
+    "    public void Twice() {\n"
     "        this.Run();\n"
     "    }\n"
     "}\n";
@@ -6422,8 +6422,8 @@ TEST(LanguageServer, CallHierarchyColumnsAreUtf16)
     // On line 3 the string has an accented letter (2 bytes) and an emoji (4 bytes, 2 code units).
     Session s(false,
         "class U {\n"
-        "    int F() { return 1; }\n"
-        "    void Run() {\n"
+        "    public int F() { return 1; }\n"
+        "    public void Run() {\n"
         "        string u = \"\xC3\xA9\xF0\x9F\x98\x80\"; this.F();\n"
         "    }\n"
         "}\n");
@@ -6610,7 +6610,7 @@ TEST(LanguageServerNative, RenameOfAClassWithAConstructorChangesAllNamesInTheHea
 {
     REQUIRE_CLANGD();
     const char* const header = "#pragma once\nstruct Pnt { Pnt(int v = 0); ~Pnt(); int x; };\n";
-    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    int seen = Pnt().x;\n\n    void Tick(float dt) {\n"
+    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    public int seen = Pnt().x;\n\n    public void Tick(float dt) {\n"
                                "        Pnt local;\n    }\n}\n";
     for (const char* context : {"Pnt local;", "Pnt()"})
     {
@@ -6633,7 +6633,7 @@ TEST(LanguageServerNative, RenameOfAConstructorCallInAMethodBodyFindsTheClass)
 {
     REQUIRE_CLANGD();
     const char* const header = "#pragma once\nstruct Pnt { Pnt(int v = 0); ~Pnt(); int x; };\n";
-    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    void Tick(float dt) {\n"
+    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    public void Tick(float dt) {\n"
                                "        int k = Pnt().x;\n        k = k + 1;\n    }\n}\n";
     NativeSession s(script, 10000, true, "", 10000, header);
     const json r = native_rename_request(s, "Pnt()", "Pnt", "Pos3", script);
@@ -6652,7 +6652,7 @@ TEST(LanguageServerNative, RenameOfAClassWithAnExportMacroChangesConstructorAndD
     const char* const header = "#pragma once\n#define API_EXPORT\n"
                                "struct Base {};\nclass API_EXPORT Pnt : public Base\n{\npublic:\n    explicit Pnt(int v = 0);\n"
                                "    ~Pnt();\n    int x;\n};\n";
-    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    int seen = Pnt().x;\n}\n";
+    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    public int seen = Pnt().x;\n}\n";
     NativeSession s(script, 10000, true, "", 10000, header);
     const json r = native_rename_request(s, "Pnt()", "Pnt", "Pos3", script);
     SCOPED_TRACE(r.dump());
@@ -6674,7 +6674,7 @@ TEST(LanguageServerNative, RenameOfAClassWithOutOfClassDefinitions)
     REQUIRE_CLANGD();
     const char* const header = "#pragma once\nstruct Pnt { Pnt(int v = 0); ~Pnt(); int x; };\n"
                                "inline Pnt::Pnt(int v) : x(v) {}\ninline Pnt::~Pnt() {}\n";
-    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    int seen = Pnt().x;\n}\n";
+    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    public int seen = Pnt().x;\n}\n";
     const char* const source = "#include \"natives.h\"\nPnt::Pnt(int v) : x(v) {}\nPnt::~Pnt() {}\n";
     NativeSession s(script, 10000, true, "", 10000, header);
     const std::string cpp = (s.dir.path() / "pnt.cpp").string();
@@ -6702,7 +6702,7 @@ TEST(LanguageServerNative, RenameOfAClassDoesNotChangeTheClassOfAnotherNamespace
                                "namespace B { struct Pnt { Pnt(int v = 0); }; }\n"
                                "namespace C { struct Item : public A::Pnt { Item(); }; }\n"
                                "inline B::Pnt::Pnt(int) {}\n";
-    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    int seen = A.Pnt().x;\n}\n";
+    const char* const script = "using \"natives.h\";\n\nclass Hero {\n    public int seen = A.Pnt().x;\n}\n";
     NativeSession s(script, 10000, true, "", 10000, header);
     const json r = native_rename_request(s, "Pnt()", "Pnt", "Pos3", script);
     SCOPED_TRACE(r.dump());
@@ -6974,7 +6974,7 @@ TEST(LanguageServerNative, RenameSkipsAScriptThatHasOnlyALocalWithTheName)
     REQUIRE_CLANGD();
     NativeSession s;
     const std::string local = (s.dir.path() / "local.hot").string();
-    write_file(local, "class Loc {\n    int f() {\n        int Clamp100 = 1;\n        return Clamp100;\n    }\n}\n");
+    write_file(local, "class Loc {\n    public int f() {\n        int Clamp100 = 1;\n        return Clamp100;\n    }\n}\n");
     const json r = native_rename_request(s, "Clamp100(MAX_HP)", "Clamp100", "ClampHp");
     SCOPED_TRACE(r.dump());
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
@@ -6987,7 +6987,7 @@ TEST(LanguageServerNative, RenameIsRefusedForAClosedScriptThatDoesNotTranslate)
 {
     REQUIRE_CLANGD();
     NativeSession s;
-    write_file((s.dir.path() / "bad.hot").string(), "using \"natives.h\";\n\nclass Bad {\n    int cap = Clamp100(7;\n}}}\n");
+    write_file((s.dir.path() / "bad.hot").string(), "using \"natives.h\";\n\nclass Bad {\n    public int cap = Clamp100(7;\n}}}\n");
     expect_rename_refusal(s, "bad.hot does not translate (facts.cpp empty: yes; owned by an open document: no;");
     expect_rename_refusal(s, "first diagnostic:");
 }
@@ -6999,7 +6999,7 @@ TEST(LanguageServerNative, RenameIsRefusedForAnOpenScriptThatDoesNotTranslate)
     NativeSession s;
     const std::string pet = (s.dir.path() / "pet.hot").string();
     write_file(pet, kPetScript);
-    s.client->open(uri_of(pet), "using \"natives.h\";\n\nclass Pet {\n    int cap = Clamp100(7;\n}}}\n");
+    s.client->open(uri_of(pet), "using \"natives.h\";\n\nclass Pet {\n    public int cap = Clamp100(7;\n}}}\n");
     expect_rename_refusal(s, "pet.hot does not translate");
 }
 
@@ -7614,7 +7614,7 @@ struct HostHeaderCase
         }
         path = (root / (near_script ? "near/hero.hot" : "hero.hot")).string();
         uri = uri_of(path);
-        write_file(path, "using \"outside.h\";\n\nclass Hero {\n    int x = OutsideFn(1);\n}\n");
+        write_file(path, "using \"outside.h\";\n\nclass Hero {\n    public int x = OutsideFn(1);\n}\n");
         o = options(dir, true);
         o.hosts_dir = (root / "hosts").string();
     }
@@ -8057,13 +8057,13 @@ const char* const kRenameTraps =
     "using \"natives.h\";\n"
     "\n"
     "class Hero {\n"
-    "    Counter counter;\n"
+    "    public Counter counter;\n"
     "\n"
-    "    int Nested(int v) {\n"
+    "    public int Nested(int v) {\n"
     "        return Clamp100(Clamp100(v));\n"
     "    }\n"
     "\n"
-    "    int Shadow() {\n"
+    "    public int Shadow() {\n"
     "        int count = counter.count;\n"
     "        return count;\n"
     "    }\n"
@@ -8260,11 +8260,11 @@ const char* const kDeclScript =
     "using \"Actor.h\";\n"
     "\n"
     "class Player : Actor {\n"
-    "    static const int MaxHp = 100;\n"
-    "    static int Count = 0;\n"
-    "    float hp = 100.0;\n"
-    "    static int Twice(int v) { return v * 2; }\n"
-    "    override void Tick(float dt) {\n"
+    "    public static const int MaxHp = 100;\n"
+    "    public static int Count = 0;\n"
+    "    public float hp = 100.0;\n"
+    "    public static int Twice(int v) { return v * 2; }\n"
+    "    public override void Tick(float dt) {\n"
     "        base.Tick(dt);\n"
     "        this.hp = Player.MaxHp;\n"
     "        Player.Count = Player.Twice(3);\n"
@@ -8370,8 +8370,8 @@ namespace
 const char* const kOverrideMain = R"(using "Actor.h";
 using "lib.hot";
 class Player : Actor {
-    override void Tick(float dt) { }
-%s}
+    public override void Tick(float dt) { }
+public %s}
 )";
 
 void expect_override_in_header(const std::string& lib, const std::string& extra)
@@ -8448,9 +8448,9 @@ const char* const kOverloadScript =
     "float Pick(float f) { return f; }\n"
     "int Pick(int a, int b) { return a + b; }\n"
     "class Box : Actor {\n"
-    "    int Put(int v) { return v; }\n"
-    "    float Put(float f) { return f; }\n"
-    "    void Run() {\n"
+    "    public int Put(int v) { return v; }\n"
+    "    public float Put(float f) { return f; }\n"
+    "    public void Run() {\n"
     "        int a = Pick(1);\n"
     "        float b = Pick(2.5f);\n"
     "        int c = Pick(1, 2);\n"
@@ -8622,9 +8622,9 @@ namespace
 const char* const kShadowScript =
     "using \"Actor.h\";\n"
     "class A : Actor {\n"
-    "    static int count = 0;\n"
-    "    void f(int count) { count = 1; }\n"
-    "    void g() {\n"
+    "    public static int count = 0;\n"
+    "    public void f(int count) { count = 1; }\n"
+    "    public void g() {\n"
     "        // count in a comment\n"
     "        string s = \"count\";\n"
     "        count = 2;\n"
@@ -8729,7 +8729,7 @@ TEST(LanguageServerScope, RenameOfAStaticChangesAnImporterThatUsesTheWord)
     REQUIRE_CLANGD();
     Session s(true, kDeclScript);
     write_file(s.dir.path() / "other.hot",
-        "using \"player.hot\";\nclass Kid : Player {\n    void Go() { int x = Player.MaxHp; }\n}\n");
+        "using \"player.hot\";\nclass Kid : Player {\n    public void Go() { int x = Player.MaxHp; }\n}\n");
     const json p = decl_pos("= Player.MaxHp", "MaxHp");
     json params = doc_pos(s.uri, p["line"], p["character"]);
     params["newName"] = "Renamed";
@@ -8747,9 +8747,9 @@ const char* const kOriginScript =
     "enum Team { Red, Blue }\n"
     "\n"
     "class Spawn : Actor {\n"
-    "    static const int MaxHp = 100;\n"
-    "    Team GetTeam() { return Team.Red; }\n"
-    "    override void Tick(float dt) {\n"
+    "    public static const int MaxHp = 100;\n"
+    "    public Team GetTeam() { return Team.Red; }\n"
+    "    public override void Tick(float dt) {\n"
     "        int k = MaxHp;\n"
     "        float a = 2;\n"
     "        float r = a * MaxHp + 1;\n"
@@ -8805,7 +8805,7 @@ void expect_importer_rename(
 TEST(LanguageServerRename, ClassRefusedWhenAnImporterHasASyntaxError)
 {
     expect_importer_rename("class Spawn", "Spawn",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { Spawn@ s; }\n}\n", Want::Refused,
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { Spawn@ s; }\n}\n", Want::Refused,
         "other.hot has a syntax error at line 3");
 }
 
@@ -8824,7 +8824,7 @@ TEST(LanguageServerRename, ClassInTemplateArgumentAndCastIsRenamed)
         "#pragma once\n#include \"Actor.h\"\nstruct Holder : Actor { template <class T> T* Find() { return nullptr; } };\n");
     const std::string other = "using \"Holder.h\";\nusing \"player.hot\";\n"
                               "class Kid : Actor {\n"
-                              "    int Go(Holder* h) {\n"
+                              "    public int Go(Holder* h) {\n"
                               "        if (h == null) return 1;\n"
                               "        $Spawn a = h.Find<$Spawn>();\n"
                               "        Team t = (($Spawn)a)!.GetTeam();\n"
@@ -8896,31 +8896,31 @@ TEST(LanguageServerRename, SyntaxErrorInAnIndirectImporterRefusesTheRename)
 TEST(LanguageServerRename, ClassRenamedWhenNoImporterUsesTheName)
 {
     expect_importer_rename("class Spawn", "Spawn",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { int x = 1; }\n}\n", Want::Origin);
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { int x = 1; }\n}\n", Want::Origin);
 }
 
 TEST(LanguageServerRename, EnumValueRenamedInAnImporterThatUsesTheName)
 {
     expect_importer_rename("{ Red", "Red",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { Team t = Team.Red; }\n}\n", Want::Edits);
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { Team t = Team.Red; }\n}\n", Want::Edits);
 }
 
 TEST(LanguageServerRename, EnumValueRenamedWhenNoImporterUsesTheName)
 {
     expect_importer_rename("{ Red", "Red",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { int x = 1; }\n}\n", Want::Origin);
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { int x = 1; }\n}\n", Want::Origin);
 }
 
 TEST(LanguageServerRename, MethodRenamedInAnImporterThatUsesTheName)
 {
     expect_importer_rename("Team GetTeam", "GetTeam",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go(Spawn@ s) { s.GetTeam(); }\n}\n", Want::Edits);
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go(Spawn@ s) { s.GetTeam(); }\n}\n", Want::Edits);
 }
 
 TEST(LanguageServerRename, MethodRenamedWhenNoImporterUsesTheName)
 {
     expect_importer_rename("Team GetTeam", "GetTeam",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { int x = 1; }\n}\n", Want::Origin);
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { int x = 1; }\n}\n", Want::Origin);
 }
 
 TEST(LanguageServerRename, ImporterWordInACommentGetsNoEdit)
@@ -8934,28 +8934,28 @@ TEST(LanguageServerRename, ImporterWordInACommentGetsNoEdit)
 TEST(LanguageServerRename, StaticRefusedWhenImporterUsesAnUnknownWordOfAnotherClass)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Other : Actor {\n}\nclass Kid : Actor {\n    void Go() { int x = Other.MaxHp; }\n}\n",
+        "using \"player.hot\";\nclass Other : Actor {\n}\nclass Kid : Actor {\n    public void Go() { int x = Other.MaxHp; }\n}\n",
         Want::Refused, "cannot resolve MaxHp at");
 }
 
 TEST(LanguageServerRename, StaticRefusedWhenAnExpressionQualifiesTheWord)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { int x = GetOwner().MaxHp; }\n}\n", Want::Refused,
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { int x = GetOwner().MaxHp; }\n}\n", Want::Refused,
         "cannot resolve MaxHp at");
 }
 
 TEST(LanguageServerRename, StaticRefusedWhenAGenericQualifiesTheWord)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { int x = Spawn<int>.MaxHp; }\n}\n", Want::Refused,
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { int x = Spawn<int>.MaxHp; }\n}\n", Want::Refused,
         "cannot resolve MaxHp at");
 }
 
 TEST(LanguageServerRename, StaticRefusedWhenAnInstanceQualifiesTheWord)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go(Spawn@ s) { int x = s.MaxHp; }\n}\n", Want::Refused,
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go(Spawn@ s) { int x = s.MaxHp; }\n}\n", Want::Refused,
         "cannot resolve MaxHp at");
 }
 
@@ -8963,7 +8963,7 @@ TEST(LanguageServerRename, StaticRefusedWhenAnInstanceQualifiesTheWord)
 TEST(LanguageServerRename, StaticRefusedWhenAClassHasTheOwnerAsASecondBase)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Kid : IFoo, Spawn {\n    void Go() { int x = MaxHp; }\n}\n", Want::Refused,
+        "using \"player.hot\";\nclass Kid : IFoo, Spawn {\n    public void Go() { int x = MaxHp; }\n}\n", Want::Refused,
         "other.hot");
 }
 
@@ -8972,7 +8972,7 @@ TEST(LanguageServerRename, StaticRefusedWhenTwoScriptsDeclareTheSameClassName)
     REQUIRE_CLANGD();
     Session s(true, kOriginScript);
     write_file(s.dir.path() / "other.hot",
-        "using \"player.hot\";\nclass Kid : Actor {\n    void Go() { int x = MaxHp; }\n}\n");
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go() { int x = MaxHp; }\n}\n");
     write_file(s.dir.path() / "third.hot", "using \"player.hot\";\nclass Kid : Spawn {\n}\n");
     const json r = origin_rename(s, kOriginScript, "= MaxHp;", "MaxHp");
     EXPECT_TRUE(r.contains("error")) << r.dump();
@@ -8989,7 +8989,7 @@ TEST(LanguageServerRename, ImporterInAnIncludeDirOutsideTheRootsIsFound)
     const std::string path = (dir.path() / "player.hot").string();
     write_file(path, kOriginScript);
     write_file(dir.path() / "x.hot", "using \"player.hot\";\nclass Mid : Actor {\n}\n");
-    write_file(extra.path() / "b.hot", "using \"x.hot\";\nclass Kid : Actor {\n    void Go() { Spawn@ s; }\n}\n");
+    write_file(extra.path() / "b.hot", "using \"x.hot\";\nclass Kid : Actor {\n    public void Go() { Spawn@ s; }\n}\n");
     LsClient client(o);
     client.initialize(uri_of(dir.path().string()));
     client.open(uri_of(path), kOriginScript);
@@ -9022,7 +9022,7 @@ namespace
 json static_rename_with(const std::string& stmt)
 {
     const std::string text =
-        "using \"Actor.h\";\nclass A : Actor {\n    static int count = 0;\n    void f(int x) {\n        " + stmt
+        "using \"Actor.h\";\nclass A : Actor {\n    public static int count = 0;\n    public void f(int x) {\n        " + stmt
         + "\n    }\n}\n";
     Session s(true, text);
     json params = doc_pos(s.uri, 2, 16);
@@ -9212,7 +9212,7 @@ TEST(LanguageServerScope, ProductStillRenamesTheStatic)
 TEST(LanguageServerRename, StaticRenamedWhenADerivedImporterUsesTheBareWord)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Kid : Spawn {\n    void Go() { int x = MaxHp; }\n}\n", Want::Edits);
+        "using \"player.hot\";\nclass Kid : Spawn {\n    public void Go() { int x = MaxHp; }\n}\n", Want::Edits);
 }
 
 TEST(LanguageServerScope, StaticRenameFromABareUseInAProduct)
@@ -9233,13 +9233,13 @@ TEST(LanguageServerScope, StaticRenameRefusesForARealPointerLocal)
     const char* const script =
         "using \"Actor.h\";\n"
         "class A : Actor {\n"
-        "    static int count = 0;\n"
-        "    void f() {\n"
+        "    public static int count = 0;\n"
+        "    public void f() {\n"
         "        Foo@ q = null;\n"
         "        Foo* count = null;\n"
         "        count = count;\n"
         "    }\n"
-        "    void g() { int x = count; }\n"
+        "    public void g() { int x = count; }\n"
         "}\n";
     Session s(true, script);
     const json r = origin_rename(s, script, "int x = count", "count");
@@ -9280,7 +9280,7 @@ json text_request(Session& s, const std::string& text, const char* method, const
 
 std::string statics_script(const std::string& body)
 {
-    return "using \"Actor.h\";\nclass A : Actor {\n    static int count = 0;\n    void f(int x) {\n" + body
+    return "using \"Actor.h\";\nclass A : Actor {\n    public static int count = 0;\n    public void f(int x) {\n" + body
         + "    }\n}\n";
 }
 
@@ -9349,12 +9349,12 @@ TEST(LanguageServerUncertain, ImportersInFoldersAndChainsGetTheRename)
         std::filesystem::create_directories(s.dir.path() / "sub");
         if (std::string(kind) == "sub")
             write_file(s.dir.path() / "sub" / "other.hot",
-                "using \"../player.hot\";\nclass Kid : Player {\n    void Go() { int x = Player.MaxHp; }\n}\n");
+                "using \"../player.hot\";\nclass Kid : Player {\n    public void Go() { int x = Player.MaxHp; }\n}\n");
         else
         {
             write_file(s.dir.path() / "mid.hot", "using \"player.hot\";\nclass Mid : Player {\n}\n");
             write_file(s.dir.path() / "sub" / "far.hot",
-                "using \"../mid.hot\";\nclass Far : Mid {\n    void Go() { int x = Player.MaxHp; }\n}\n");
+                "using \"../mid.hot\";\nclass Far : Mid {\n    public void Go() { int x = Player.MaxHp; }\n}\n");
         }
         const json p = decl_pos("= Player.MaxHp", "MaxHp");
         json params = doc_pos(s.uri, p["line"], p["character"]);
@@ -9451,7 +9451,7 @@ TEST(LanguageServerRename, TaggedClassGivesEditsAndOneWarning)
 {
     REQUIRE_CLANGD();
     const auto [edits, notes] = rename_with_notes(
-        "[attribute] class Tag;\n[Tag]\nclass Unit {\n    int hp;\n}\nclass Other : Unit { }\n", "Unit", "class Unit");
+        "[attribute] class Tag;\n[Tag]\nclass Unit {\n    public int hp;\n}\nclass Other : Unit { }\n", "Unit", "class Unit");
     EXPECT_EQ(edits, 2u);
     EXPECT_EQ(notes, 1);
 }
@@ -9459,7 +9459,7 @@ TEST(LanguageServerRename, TaggedClassGivesEditsAndOneWarning)
 TEST(LanguageServerRename, PlainClassGivesNoWarning)
 {
     REQUIRE_CLANGD();
-    const auto [edits, notes] = rename_with_notes("class Unit {\n    int hp;\n}\nclass Other : Unit { }\n", "Unit", "class Unit");
+    const auto [edits, notes] = rename_with_notes("class Unit {\n    public int hp;\n}\nclass Other : Unit { }\n", "Unit", "class Unit");
     EXPECT_EQ(edits, 2u);
     EXPECT_EQ(notes, 0);
 }
@@ -9468,7 +9468,7 @@ TEST(LanguageServerRename, TaggedFieldGivesOneWarning)
 {
     REQUIRE_CLANGD();
     const auto [edits, notes] = rename_with_notes(
-        "[attribute] class Tag;\nclass Unit {\n    [Tag] int hp;\n    void f() { hp = 1; }\n}\n", "hp", "int hp;");
+        "[attribute] class Tag;\nclass Unit {\n    [Tag] public int hp;\n    public void f() { hp = 1; }\n}\n", "hp", "int hp;");
     EXPECT_EQ(edits, 2u);
     EXPECT_EQ(notes, 1);
 }
@@ -9477,7 +9477,7 @@ TEST(LanguageServerRename, AliasFieldGivesNoWarning)
 {
     REQUIRE_CLANGD();
     const auto [edits, notes] = rename_with_notes(
-        "class Unit {\n    [alias(\"old\")] int hp;\n    void f() { hp = 1; }\n}\n", "hp", "int hp;");
+        "class Unit {\n    [alias(\"old\")] public int hp;\n    public void f() { hp = 1; }\n}\n", "hp", "int hp;");
     EXPECT_EQ(edits, 2u);
     EXPECT_EQ(notes, 0);
 }
@@ -9769,7 +9769,7 @@ TEST(WorkspaceIndexEvents, WatchedPreludeEditMakesTheIndexAnalyzeTheScriptAgain)
     const std::string prelude = (pre.path() / "game.prelude.hot").string();
     write_file(prelude, "[attribute] class Tagged;\n");
     TempDir dir;
-    write_file((dir.path() / "a.hot").string(), "[Tagged] class Marker { int n = 0; }\n");
+    write_file((dir.path() / "a.hot").string(), "[Tagged] class Marker { public int n = 0; }\n");
     auto opt = options(dir, false);
     opt.background_index = true;
     opt.preludes = {prelude};
@@ -9790,7 +9790,7 @@ TEST(WorkspaceIndexEvents, WatchedPreludeEditMakesTheIndexAnalyzeTheScriptAgain)
 TEST(WorkspaceIndexEvents, WatchedNewUserPreludeMakesTheIndexAnalyzeTheScriptAgain)
 {
     TempDir dir;
-    write_file((dir.path() / "a.hot").string(), "[Tagged] class Marker { int n = 0; }\n");
+    write_file((dir.path() / "a.hot").string(), "[Tagged] class Marker { public int n = 0; }\n");
     auto opt = options(dir, false);
     opt.background_index = true;
     opt.prelude_suffix = ".prelude.hot";
@@ -9813,8 +9813,8 @@ TEST(WorkspaceIndexEvents, WatchedNewUserPreludeMakesTheIndexAnalyzeTheScriptAga
 TEST(WorkspaceIndexEvents, WatchedFilesWithoutThePreludeSuffixQueueNothing)
 {
     TempDir dir;
-    write_file((dir.path() / "a.hot").string(), "[Tagged] class Marker { int n = 0; }\n");
-    write_file((dir.path() / "b.hot").string(), "class Other { int n = 0; }\n");
+    write_file((dir.path() / "a.hot").string(), "[Tagged] class Marker { public int n = 0; }\n");
+    write_file((dir.path() / "b.hot").string(), "class Other { public int n = 0; }\n");
     auto opt = options(dir, false);
     opt.background_index = true;
     opt.prelude_suffix = ".prelude.hot";
@@ -9846,7 +9846,7 @@ TEST(WorkspaceIndexEvents, ServerLoadsTheShardOfTheWorkerForAScriptWithAPrelude)
     write_file(prelude, "[attribute] class Tagged;\n");
     TempDir dir;
     const std::string script = (dir.path() / "a.hot").string();
-    write_file(script, "[Tagged] class Marker { int n = 0; }\n");
+    write_file(script, "[Tagged] class Marker { public int n = 0; }\n");
     auto opt = options(dir, false);
     opt.background_index = true;
     opt.preludes = {prelude};
@@ -10085,8 +10085,8 @@ json native_reference_run(bool background_index, json* stats_before, json* stats
     write_file(hero, kNativeScript);
     const std::vector<std::pair<std::string, std::string>> closed = {
         {"use.hot", kPetScript},
-        {"own.hot", "class Own {\n    int Clamp100(int v) {\n        return v;\n    }\n    int x = Clamp100(2);\n}\n"},
-        {"none.hot", "class None {\n    int y = 1;\n}\n"}};
+        {"own.hot", "class Own {\n    public int Clamp100(int v) {\n        return v;\n    }\n    public int x = Clamp100(2);\n}\n"},
+        {"none.hot", "class None {\n    public int y = 1;\n}\n"}};
     LsClient client(o);
     client.initialize(uri_of(dir.path().string()));
     client.open(uri_of(hero), kNativeScript);
@@ -10165,14 +10165,14 @@ TEST(WorkspaceIndexReferences, NativeReferencesGiveTheSameResultWithAndWithoutTh
 
 namespace
 {
-const char* const kRefLib = "class Lib {\n    int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
-const char* const kRefUseA = "using \"lib.hot\";\nclass UserA {\n    Lib l;\n    int fx() { return Twice(1); }\n    int fy() { return l.Calc(2); }\n}\n";
-const char* const kRefUseB = "using \"lib.hot\";\nclass UserB {\n    int fx() { return Twice(3); }\n}\n";
-const char* const kRefUseC = "using \"lib.hot\";\nclass UserC {\n    int z = 1;\n}\n";
+const char* const kRefLib = "class Lib {\n    public int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
+const char* const kRefUseA = "using \"lib.hot\";\nclass UserA {\n    public Lib l;\n    public int fx() { return Twice(1); }\n    public int fy() { return l.Calc(2); }\n}\n";
+const char* const kRefUseB = "using \"lib.hot\";\nclass UserB {\n    public int fx() { return Twice(3); }\n}\n";
+const char* const kRefUseC = "using \"lib.hot\";\nclass UserC {\n    public int z = 1;\n}\n";
 // The disk text of the open importer has one use. The editor text has one more.
-const char* const kRefOpenDisk = "using \"lib.hot\";\nclass UserD {\n    Lib l;\n    int fx() { return Twice(4); }\n}\n";
+const char* const kRefOpenDisk = "using \"lib.hot\";\nclass UserD {\n    public Lib l;\n    public int fx() { return Twice(4); }\n}\n";
 const char* const kRefOpenText =
-    "using \"lib.hot\";\nclass UserD {\n    Lib l;\n    int fx() { return Twice(4); }\n    int fw() { return Twice(5); }\n    int fv() { return l.Calc(6); }\n}\n";
+    "using \"lib.hot\";\nclass UserD {\n    public Lib l;\n    public int fx() { return Twice(4); }\n    public int fw() { return Twice(5); }\n    public int fv() { return l.Calc(6); }\n}\n";
 
 // The position of the "n"-th word "word" in "text" (a position of the request).
 json ref_pos_of(const std::string& text, const std::string& word, int n)
@@ -10246,7 +10246,7 @@ json script_reference_run(bool background_index, int which, int disk_change, jso
     }
     if (disk_change == 1)
     {
-        const std::string b_text = std::string(kRefUseB) + "class Extra {\n    int fe() { return Twice(7); }\n}\n";
+        const std::string b_text = std::string(kRefUseB) + "class Extra {\n    public int fe() { return Twice(7); }\n}\n";
         write_file((dir.path() / "b.hot").string(), b_text); // no watched-files event
     }
     else if (disk_change == 2)
@@ -10397,11 +10397,11 @@ TEST(WorkspaceIndexReferences, RenameUsesTheIndexEntries)
 namespace
 {
 const char* const kRnLib =
-    "class Lib {\n    public int fld;\n    int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
-const char* const kRnUseA = "using \"lib.hot\";\nclass UserA {\n    Lib l;\n    int fx() { return Twice(1); }\n"
-                            "    int fy() { return l.Calc(2) + l.fld; }\n}\n";
-const char* const kRnUseB = "using \"lib.hot\";\nclass UserB {\n    int fx() { return Twice(3); }\n}\n";
-const char* const kRnUseBBad = "using \"lib.hot\";\nclass UserB {\n    int fx() { return Twice(3) }\n}\n";
+    "class Lib {\n    public int fld;\n    public int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
+const char* const kRnUseA = "using \"lib.hot\";\nclass UserA {\n    public Lib l;\n    public int fx() { return Twice(1); }\n"
+                            "    public int fy() { return l.Calc(2) + l.fld; }\n}\n";
+const char* const kRnUseB = "using \"lib.hot\";\nclass UserB {\n    public int fx() { return Twice(3); }\n}\n";
+const char* const kRnUseBBad = "using \"lib.hot\";\nclass UserB {\n    public int fx() { return Twice(3) }\n}\n";
 
 enum class RnMode
 {
@@ -10502,7 +10502,7 @@ json script_rename_run(bool background_index, int which, bool prepare, const std
     }
     if (mode == RnMode::DiskAppend)
         write_file((dir.path() / "b.hot").string(),
-            std::string(kRnUseB) + "class Extra {\n    int fe() { return Twice(7); }\n}\n"); // no event
+            std::string(kRnUseB) + "class Extra {\n    public int fe() { return Twice(7); }\n}\n"); // no event
     else if (mode == RnMode::DiskSameSize)
     {
         const std::string b_path = (dir.path() / "b.hot").string();
@@ -10736,19 +10736,19 @@ struct EnvGuard
 const char* const kSplitBase =
     "using \"Actor.h\";\n"
     "class Base : Actor {\n"
-    "    float hp = 2.0;\n"
-    "    float Heal(float a) { return this.hp + a; }\n"
+    "    public float hp = 2.0;\n"
+    "    public float Heal(float a) { return this.hp + a; }\n"
     "}\n";
 
 //   line 2: an own field, line 3: uses an own field and an imported method, line 7: a type error.
 const char* const kSplitImporter =
     "using \"base.hot\";\n"
     "class Kid : Base {\n"
-    "    float own = 1.0;\n"
-    "    float Go(float a) { return this.Heal(a) + this.own; }\n"
+    "    public float own = 1.0;\n"
+    "    public float Go(float a) { return this.Heal(a) + this.own; }\n"
     "}\n"
     "class Other : Actor {\n"
-    "    void Bad() {\n"
+    "    public void Bad() {\n"
     "        int x = \"text\";\n"
     "    }\n"
     "}\n";
@@ -11231,12 +11231,12 @@ namespace
 const char* const kLiteCalls =
     "using \"base.hot\";\n"
     "class Kid : Base {\n"
-    "    float own = 1.0;\n"
-    "    float Go(float a) { return this.Heal(a) + this.own; }\n"
-    "    float Twice(float a) { return this.Go(a) + this.Go(a); }\n"
+    "    public float own = 1.0;\n"
+    "    public float Go(float a) { return this.Heal(a) + this.own; }\n"
+    "    public float Twice(float a) { return this.Go(a) + this.Go(a); }\n"
     "}\n"
     "class Other : Actor {\n"
-    "    void Bad() {\n"
+    "    public void Bad() {\n"
     "        int x = \"text\";\n"
     "    }\n"
     "}\n";
@@ -11391,8 +11391,8 @@ TEST(LanguageServer, ErrorInAnImportedBodyGivesTheSameDiagnosticsWithTheSplit)
     const std::string bad_base =
         "using \"Actor.h\";\n"
         "class Base : Actor {\n"
-        "    float hp = 2.0;\n"
-        "    float Heal(float a) { int y = \"text\"; return this.hp + a; }\n"
+        "    public float hp = 2.0;\n"
+        "    public float Heal(float a) { int y = \"text\"; return this.hp + a; }\n"
         "}\n";
     auto run = [&](bool split)
     {
@@ -11431,12 +11431,12 @@ TEST(LanguageServer, LiteDocKeepsABodyWithADeducedReturnType)
     const char* const text =
         "using \"base.hot\";\n"
         "class Kid : Base {\n"
-        "    float own = 1.0;\n"
-        "    auto Dedu() { return this.own + 1.0; }\n"
-        "    float Use(float a) { auto v = this.Dedu(); return v + this.own + a; }\n"
+        "    public float own = 1.0;\n"
+        "    public auto Dedu() { return this.own + 1.0; }\n"
+        "    public float Use(float a) { auto v = this.Dedu(); return v + this.own + a; }\n"
         "}\n"
         "class Other : Actor {\n"
-        "    void Bad() {\n"
+        "    public void Bad() {\n"
         "        int x = \"text\";\n"
         "    }\n"
         "}\n";
@@ -12002,11 +12002,11 @@ TEST(LanguageServer, FirstFinalReplyAfterTheHoldHasTheNewMembers)
     const char* runs_env = std::getenv("HOT_LS_STALE_RUNS");
     const int runs = runs_env ? std::max(1, std::atoi(runs_env)) : 1;
     auto script = [](int n) {
-        return "using \"base.hot\";\nclass Kid : Base {\n    void run() {\n        this.\n    }\n}\n// " + std::to_string(n)
+        return "using \"base.hot\";\nclass Kid : Base {\n    public void run() {\n        this.\n    }\n}\n// " + std::to_string(n)
             + "\n";
     };
     auto base = [](const char* member) {
-        return std::string("using \"Actor.h\";\nclass Base : Actor {\n    float ") + member + " = 1.0;\n}\n";
+        return std::string("using \"Actor.h\";\nclass Base : Actor {\n    public float ") + member + " = 1.0;\n}\n";
     };
     int stale = 0;
     for (int run = 0; run < runs; ++run)
@@ -12089,7 +12089,7 @@ TEST(LanguageServer, ThisCacheSeesAChangeOfANativeHeaderWithoutAnEvent)
     };
     write_file(headers.path() / "GadgetBase.h", base_header("    void Ping();\n"));
     write_file(headers.path() / "Gadget.h", "#pragma once\n#include \"GadgetBase.h\"\nclass Gadget : public GadgetBase {};\n");
-    const std::string script = "using \"Gadget.h\";\nclass Hero : Gadget {\n    void run() {\n        int n = 1;\n        Po\n    }\n}\n";
+    const std::string script = "using \"Gadget.h\";\nclass Hero : Gadget {\n    public void run() {\n        int n = 1;\n        Po\n    }\n}\n";
     Session s(true, script, &o);
     const auto ask = [&](int version, int n, const std::string& word)
     {
@@ -12406,11 +12406,11 @@ const char* const kBangScript =
     "using \"Actor.h\";\n" // 0
     "\n" // 1
     "class Hero : Actor {\n" // 2
-    "    int hp = 0;\n" // 3
-    "    $Hero other;\n" // 4
-    "    $Hero Find() { return this.other; }\n" // 5
-    "    void Heal() { this.hp = 1; }\n" // 6
-    "    void Run() {\n" // 7
+    "    public int hp = 0;\n" // 3
+    "    public $Hero other;\n" // 4
+    "    public $Hero Find() { return this.other; }\n" // 5
+    "    public void Heal() { this.hp = 1; }\n" // 6
+    "    public void Run() {\n" // 7
     "        var o = this.other;\n" // 8
     "        o!.Heal();\n" // 9
     "        this.Find()!.Heal();\n" // 10
@@ -12609,7 +12609,7 @@ TEST(LanguageServerHosts, UnversionedPublishAfterAHostChangeKeepsTheReadyWait)
     for (const char* sub : {"inc", "scripts", "build", "hosts"})
         std::filesystem::create_directories(root / sub);
     write_file((root / "inc" / "thing.h").string(), "#pragma once\nstruct Thing { int value; };\n");
-    const std::string text = "using \"thing.h\";\n\nclass A {\n    int x;\n}\n";
+    const std::string text = "using \"thing.h\";\n\nclass A {\n    public int x;\n}\n";
     const std::string path = (root / "scripts" / "a.hot").string();
     write_file(path, text);
     write_file((root / "build" / "CMakeCache.txt").string(), "# cache\n");
@@ -12640,7 +12640,7 @@ TEST(LanguageServerHosts, UnversionedPublishAfterAHostChangeKeepsTheReadyWait)
         {{"changes", json::array({{{"uri", uri_of((root / "hosts" / "h.json").string())}, {"type", 1}}})}});
     ASSERT_TRUE(wait_for("unversionedDiags", 1)); // the publish of the didClose
     const int before = stat("readyWaits");
-    client.change(uri, 2, "using \"thing.h\";\n\nclass A {\n    Thi\n    int x;\n}\n");
+    client.change(uri, 2, "using \"thing.h\";\n\nclass A {\n    public Thi\n    int x;\n}\n");
     const json r = client.request("textDocument/completion", doc_pos(uri, 3, 7));
     EXPECT_EQ(stat("readyWaits"), before + 1);
 }
@@ -12665,7 +12665,7 @@ TEST(LanguageServer, NativeLookingNameWithAGeneratedPartIsNotHidden)
 {
     REQUIRE_CLANGD();
     const std::string text =
-        "using \"NativeSlots.h\";\nclass Hero : NativeSlots {\n    void run() {\n        this.ma;\n    }\n}\n";
+        "using \"NativeSlots.h\";\nclass Hero : NativeSlots {\n    public void run() {\n        this.ma;\n    }\n}\n";
     Session s(true, text);
     json r;
     for (int k = 0; k < 100; ++k) // under load the first answers are "isIncomplete"
@@ -12709,7 +12709,7 @@ TEST(LanguageServer, ANonAsciiRootAndScriptNameGetAShardAndResolveTheImport)
     const std::string dep = hot::ls::path_utf8(root / hot::ls::utf8_path("\xC3\xB1" "and\xC3\xBA.hot"));
     const std::string user = hot::ls::path_utf8(root / "user.hot");
     const std::string dep_text = "int k() { return 1; }\n";
-    const std::string user_text = "using \"\xC3\xB1" "and\xC3\xBA.hot\";\nclass C\n{\n    int f() { return k(); }\n}\n"; // a class: a closed script with no class gets no shard
+    const std::string user_text = "using \"\xC3\xB1" "and\xC3\xBA.hot\";\nclass C\n{\n    public int f() { return k(); }\n}\n"; // a class: a closed script with no class gets no shard
     write_file(hot::ls::utf8_path(dep), dep_text);
     write_file(hot::ls::utf8_path(user), user_text);
     hot::ls::ServerOptions o = options(aux, false);

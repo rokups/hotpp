@@ -23,7 +23,7 @@ bool has(const hotc::TranslateResult& r, const std::string& text)
 // The members go into "struct V { ... }".
 hotc::TranslateResult in_struct(const std::string& members)
 {
-    return translate_text("struct V {\n    int x;\n" + members + "}\n");
+    return translate_text("struct V {\n    public int x;\n" + members + "}\n");
 }
 
 } // namespace
@@ -50,7 +50,7 @@ TEST(OperatorDiagnostics, ValidOperatorsHaveNoError)
 TEST(OperatorDiagnostics, ValidOperatorInClass)
 {
     const hotc::TranslateResult r = translate_text(
-        "class C {\n    int x;\n    int operator+(in int o) { return o; }\n}\n");
+        "class C {\n    public int x;\n    public int operator+(in int o) { return o; }\n}\n");
     EXPECT_EQ(count_errors(r.diagnostics), 0) << r.diagnostics;
 }
 
@@ -161,11 +161,11 @@ TEST(OperatorDiagnostics, CallByIdentifier)
 {
     const hotc::TranslateResult r = translate_text(
         "struct V {\n"
-        "    int x;\n"
-        "    V operator+(in V o) { return this; }\n"
+        "    public int x;\n"
+        "    public V operator+(in V o) { return this; }\n"
         "}\n"
         "class C {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        V a;\n"
         "        V b;\n"
         "        var c = a.op_add(b);\n"
@@ -202,7 +202,7 @@ TEST(OperatorDiagnostics, OperatorIdentifierIsReservedForAMethod)
 
 TEST(OperatorDiagnostics, OperatorIdentifierIsReservedInAClass)
 {
-    const hotc::TranslateResult r = translate_text("class C {\n    int op_index(int i) { return i; }\n}\n");
+    const hotc::TranslateResult r = translate_text("class C {\n    public int op_index(int i) { return i; }\n}\n");
     EXPECT_TRUE(has(r, "'op_index' is reserved for an operator; write 'operator[]'")) << r.diagnostics;
 }
 
@@ -210,12 +210,12 @@ TEST(OperatorDiagnostics, CallByIdentifierInAFieldInitializer)
 {
     const hotc::TranslateResult r = translate_text(
         "struct V {\n"
-        "    int x;\n"
-        "    V operator+(in V o) { return this; }\n"
+        "    public int x;\n"
+        "    public V operator+(in V o) { return this; }\n"
         "}\n"
         "class C {\n"
-        "    V a;\n"
-        "    int y = a.op_add(a).x;\n"
+        "    public V a;\n"
+        "    public int y = a.op_add(a).x;\n"
         "}\n");
     EXPECT_TRUE(has(r, "'op_add' is an operator; write 'a + b'")) << r.diagnostics;
 }
@@ -224,8 +224,8 @@ TEST(OperatorDiagnostics, CallByIdentifierInAModuleVariable)
 {
     const hotc::TranslateResult r = translate_text(
         "struct V {\n"
-        "    int x;\n"
-        "    V operator+(in V o) { return this; }\n"
+        "    public int x;\n"
+        "    public V operator+(in V o) { return this; }\n"
         "}\n"
         "V g;\n"
         "int y = g.op_add(g).x;\n");

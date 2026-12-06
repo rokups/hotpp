@@ -433,8 +433,8 @@ TEST(GoldenTranslation, NativeStubWithAHeaderTypeNameIsNotAClash)
     hotc::TranslateOptions o = engine_options("player_v1.hot", 1);
     o.script_name = "stub_item.hot";
     o.script_text =
-        "using \"Actor.h\";\nusing \"Object.h\";\n\n[native] class Item;\n\nclass Bag : Actor {\n    int count = 0;\n\n"
-        "    override void Tick(float dt) { this.count = this.count + 1; }\n}\n";
+        "using \"Actor.h\";\nusing \"Object.h\";\n\n[native] class Item;\n\nclass Bag : Actor {\n    public int count = 0;\n\n"
+        "    public override void Tick(float dt) { this.count = this.count + 1; }\n}\n";
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.diagnostics.find("has the same name"), std::string::npos) << r.diagnostics;
@@ -512,7 +512,7 @@ TEST(GoldenTranslation, CrossModuleRefCall)
     hotc::TranslateOptions bad = o;
     bad.script_text = "using \"xmod_ref_lib.hot\";\n"
                              "class Reader {\n"
-                             "    void Touch() {\n"
+                             "    public void Touch() {\n"
                              "        $Shelf shelf = new $Shelf();\n"
                              "        ref s = shelf.At(0);\n"
                              "        shelf = new $Shelf();\n"

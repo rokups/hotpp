@@ -72,11 +72,11 @@ TEST(TolerantParse, TwoBrokenMembersAreBothReported)
 {
     Parsed p(
         "class A : B {\n"
-        "    int a;\n"
-        "    123 junk;\n"
-        "    int b;\n"
-        "    456 more;\n"
-        "    void f() { }\n"
+        "    public int a;\n"
+        "    public 123 junk;\n"
+        "    public int b;\n"
+        "    public 456 more;\n"
+        "    public void f() { }\n"
         "}\n");
     ASSERT_EQ(p.diag.items.size(), 2u);
     EXPECT_EQ(p.diag.items[0].line, 3);
@@ -90,7 +90,7 @@ TEST(TolerantParse, TrailingDotGivesAnEmptyMemberNode)
 {
     Parsed p(
         "class A : B {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        player.\n"
         "    }\n"
         "}\n");
@@ -127,8 +127,8 @@ TEST(TolerantParse, MissingClassBraceAtTheEndKeepsTheMembers)
 {
     Parsed p(
         "class A : B {\n"
-        "    int n;\n"
-        "    void f() { x = 1; }\n");
+        "    public int n;\n"
+        "    public void f() { x = 1; }\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"4:1: expected '}'"}));
     ASSERT_EQ(p.script.classes.size(), 1u);
     const ast::ClassDef& c = p.script.classes[0];
@@ -143,8 +143,8 @@ TEST(TolerantParse, MissingMethodBraceAtTheEndGivesOneError)
 {
     Parsed p(
         "class A : B {\n"
-        "    int n;\n"
-        "    void f() { x = 1;\n");
+        "    public int n;\n"
+        "    public void f() { x = 1;\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"4:1: unexpected end of file"}));
     ASSERT_EQ(p.script.classes.size(), 1u);
     EXPECT_EQ(p.script.classes[0].fields.size(), 1u);
@@ -154,11 +154,11 @@ TEST(TolerantParse, MissingSemicolonKeepsTheOtherStatements)
 {
     Parsed p(
         "class A : B {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        x = 1;\n"
         "        y = 2\n"
         "    }\n"
-        "    void g() { z = 3; }\n"
+        "    public void g() { z = 3; }\n"
         "}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"5:5: expected ';'"}));
     ASSERT_EQ(p.script.classes.at(0).methods.size(), 2u);
@@ -170,9 +170,9 @@ TEST(TolerantParse, ErrorsComeInSourceOrder)
 {
     Parsed p(
         "class A : B {\n"
-        "    void f() { y = ; }\n"
-        "    123 junk;\n"
-        "    void g() { z = ; }\n"
+        "    public void f() { y = ; }\n"
+        "    public 123 junk;\n"
+        "    public void g() { z = ; }\n"
         "}\n");
     ASSERT_GE(p.diag.items.size(), 3u);
     for (size_t i = 1; i < p.diag.items.size(); ++i)

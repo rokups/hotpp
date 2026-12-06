@@ -18,7 +18,7 @@ TEST(MethodParameterParse, TypeFirstParameters)
 {
     Diagnostics sd;
     EXPECT_EQ(method_params("class W : B {\n"
-                            "    void f(Actor* a, std.string s, in T r,\n"
+                            "    public void f(Actor* a, std.string s, in T r,\n"
                             "               std.map<int, std.vector<float>> m) { }\n"
                             "}\n",
                   sd),
@@ -31,7 +31,7 @@ TEST(MethodParameterParse, ReferenceParameters)
 {
     const std::string text =
         "class W : B {\n"
-        "    void f(ref Vec3 a, ref Actor b, int c) { ref Vec3 r = a; Fill(b); }\n"
+        "    public void f(ref Vec3 a, ref Actor b, int c) { ref Vec3 r = a; Fill(b); }\n"
         "}\n";
     Diagnostics sd;
     const LineMap map(text);
@@ -53,7 +53,7 @@ TEST(MethodParameterParse, ParameterErrors)
     {
         // A method parameter needs a type.
         Diagnostics sd;
-        method_params("class W : B {\n    void f(dt) { }\n}\n", sd);
+        method_params("class W : B {\n    public void f(dt) { }\n}\n", sd);
         EXPECT_NE(sd.format("t").find("a parameter needs a type; write 'Type name'"), std::string::npos)
             << sd.format("t");
     }
@@ -62,7 +62,7 @@ TEST(MethodParameterParse, ParameterErrors)
 TEST(MethodParameterParse, ModifierSetsTheModeAndTheCppType)
 {
     const std::string text = "class W : B {\n"
-                             "    void f(in T a, ref T b, out T c, [byval] T d, T e) { }\n"
+                             "    public void f(in T a, ref T b, out T c, [byval] T d, T e) { }\n"
                              "}\n";
     Diagnostics sd;
     const LineMap map(text);
@@ -83,6 +83,6 @@ TEST(MethodParameterParse, ModifierSetsTheModeAndTheCppType)
 TEST(MethodParameterParse, AmpersandInATypeIsAnError)
 {
     Diagnostics sd;
-    method_params("class W : B {\n    void f(Vec3& a) { }\n}\n", sd);
+    method_params("class W : B {\n    public void f(Vec3& a) { }\n}\n", sd);
     EXPECT_NE(sd.format("t").find("\"&\" is not a type suffix; write ref T x"), std::string::npos) << sd.format("t");
 }

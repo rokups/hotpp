@@ -20,7 +20,7 @@ using namespace hotc;
 TEST(WeakAttributeParse, Field)
 {
     // The field style: the attribute is on its own line.
-    script_test::StubParsed p("class A {\n    [weak]\n    Weapon w;\n    Weapon s;\n}\n");
+    script_test::StubParsed p("class A {\n    [weak]\n    public Weapon w;\n    public Weapon s;\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.classes.size(), 1u);
     ASSERT_EQ(p.script.classes[0].fields.size(), 2u);
@@ -30,7 +30,7 @@ TEST(WeakAttributeParse, Field)
 
 TEST(WeakAttributeParse, FieldWithAlias)
 {
-    script_test::StubParsed p("class A {\n    [weak, alias(\"old\")]\n    Weapon w;\n}\n");
+    script_test::StubParsed p("class A {\n    [weak, alias(\"old\")]\n    public Weapon w;\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.classes[0].fields.size(), 1u);
     EXPECT_TRUE(p.script.classes[0].fields[0].weak);
@@ -39,7 +39,7 @@ TEST(WeakAttributeParse, FieldWithAlias)
 
 TEST(WeakAttributeParse, Parameter)
 {
-    script_test::StubParsed p("class A {\n    void F([weak] Weapon w, Weapon s) { }\n    A([weak] Weapon w) { }\n}\n");
+    script_test::StubParsed p("class A {\n    public void F([weak] Weapon w, Weapon s) { }\n    public A([weak] Weapon w) { }\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     const ast::ClassDef& c = p.script.classes[0];
     ASSERT_EQ(c.methods.size(), 1u);
@@ -56,12 +56,12 @@ TEST(WeakAttributeParse, Parameter)
 TEST(WeakAttributeParse, NotOnOtherMembers)
 {
     {
-        script_test::StubParsed p("class A {\n    [weak]\n    void F() { }\n}\n");
+        script_test::StubParsed p("class A {\n    [weak]\n    public void F() { }\n}\n");
         ASSERT_EQ(p.diag.items.size(), 1u) << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, "[weak] applies to fields, parameters and local variables only");
     }
     {
-        script_test::StubParsed p("class A {\n    [weak(\"x\")]\n    Weapon w;\n}\n");
+        script_test::StubParsed p("class A {\n    [weak(\"x\")]\n    public Weapon w;\n}\n");
         ASSERT_EQ(p.diag.items.size(), 1u) << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, "attribute 'weak' takes 0 arguments");
     }

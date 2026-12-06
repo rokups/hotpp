@@ -266,9 +266,9 @@ TEST(NullCheck, CoalesceOfANonNullLeftSideIsNonNull)
 // "($C)h" keeps the null state of "h". A cast to a derived class can give null.
 std::string cast_script(const std::string& body)
 {
-    return "class Node {\n    int hp = 0;\n}\n"
-           "class Sub : Node {\n    int extra = 0;\n}\n"
-           "class Tester {\n    void run($Node b, $Sub s) {\n"
+    return "class Node {\n    public int hp = 0;\n}\n"
+           "class Sub : Node {\n    public int extra = 0;\n}\n"
+           "class Tester {\n    public void run($Node b, $Sub s) {\n"
         + body + "\n    }\n}\n";
 }
 
@@ -316,7 +316,7 @@ TEST(NullCheck, CastDoesNotNarrowTheName)
 TEST(NullCheck, CastOfAPointerKeepsTheNullState)
 {
     auto count = [](const char* body)
-    { return null_warnings(translate_real(std::string("class Tester {\n    void run(int* a, const int* c) {\n") + body + "\n    }\n}\n")); };
+    { return null_warnings(translate_real(std::string("class Tester {\n    public void run(int* a, const int* c) {\n") + body + "\n    }\n}\n")); };
     EXPECT_EQ(count("var b = (int*)a; b[0] = 1;"), 1);
     EXPECT_EQ(count("var b = (int*)a!; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = a; b[0] = 1;"), 1);
@@ -529,8 +529,8 @@ TEST(NullCheck, PointerParameterIsNullable)
 {
     const hotc::TranslateResult r = translate_real(
         "class Tester {\n"
-        "    void run(int* a) { a[0] = 1; }\n"
-        "    void run2(int* a) { if (a == null) return; a[0] = 1; }\n"
+        "    public void run(int* a) { a[0] = 1; }\n"
+        "    public void run2(int* a) { if (a == null) return; a[0] = 1; }\n"
         "}\n");
     EXPECT_EQ(null_warnings(r), 1) << r.diagnostics;
 }
@@ -572,7 +572,7 @@ hotc::TranslateResult native_translate(const std::string& stubs, const std::stri
         dir = new TempDir();
         write_file(dir->path() / "n.h", kNativeHeader);
     }
-    const std::string text = "using \"n.h\";\n" + stubs + "class Tester : Factory {\n    void run() {\n" + body + "\n    }\n}\n";
+    const std::string text = "using \"n.h\";\n" + stubs + "class Tester : Factory {\n    public void run() {\n" + body + "\n    }\n}\n";
     return hotc::translate(temp_options(*dir, text));
 }
 

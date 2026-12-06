@@ -84,14 +84,14 @@ TEST(PreludeTranslation, LaterStubsAddTheirTextAndKeepTheStorage)
             {"user.prelude", "[native, cpp_prelude(\"user_object;\")] class Object;\n"
                              "[cpp_prelude(\"user_text;\")] class : Object;\n"}},
         "[cpp_prelude(\"script_text;\")] class : Object;\n"
-        "class Hero : Object { Object other; }\n");
+        "class Hero : Object { public Object other; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "hot::ShellBase {\n    user_object;\n    lib_text;\n    user_text;\n    script_text;\n"))
         << r.cpp;
     // The intrusive storage of the library stub stays.
     const hotc::TranslateResult base = layered_translate(
-        {{"lib.prelude", kObject}}, "class Hero : Object { Object other; }\n");
+        {{"lib.prelude", kObject}}, "class Hero : Object { public Object other; }\n");
     ASSERT_TRUE(base.ok) << base.diagnostics;
     const size_t at = base.cpp.find(" other;");
     ASSERT_NE(at, std::string::npos) << base.cpp;
@@ -153,7 +153,7 @@ TEST(PreludeTranslation, ScriptOverrideOfHostVirtualIsAnError)
 {
     const hotc::TranslateResult r = script_translate(
         "[cpp_prelude(\"void Update(float) override {}\"), cpp_overrides(\"Update\")] class : Widget;\n"
-        "class Hero : Widget { override void Update(float dt) { } }\n");
+        "class Hero : Widget { public override void Update(float dt) { } }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "is in a 'cpp_overrides' rule")) << r.diagnostics;
 }
@@ -191,7 +191,7 @@ TEST(PreludeTranslation, StructStarTextGoesToTheStruct)
 {
     const hotc::TranslateResult r = script_translate(
         "[cpp_prelude(\"// of $T\")] struct *;\n"
-        "struct Pt { int x; }\n"
+        "struct Pt { public int x; }\n"
         "class Hero : Widget { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct Pt {\n    // of Pt\n    int32_t x;\n")) << r.cpp;

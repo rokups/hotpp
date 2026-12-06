@@ -210,7 +210,7 @@ TEST(ModuleAttrsTranslation, TheSourceMapStaysExactWithAnotherNamespace)
 TEST(ModuleAttrsTranslation, AnOverrideMatchesAParameterWithAnotherNamespace)
 {
     const hotc::TranslateResult r = check_translate(
-        "class Snk : SinkBase {\n    override void Take(std.vector<int> v) { }\n}\n", "    int x;\n",
+        "class Snk : SinkBase {\n    public override void Take(std.vector<int> v) { }\n}\n", "    int x;\n",
         {{"host.prelude", kMystd}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::vector<int32_t>")) << r.cpp;
@@ -404,8 +404,8 @@ hotc::TranslateResult translate_lib2(const std::string& script, const std::vecto
 TEST(ModuleAttrsTranslation, LibNamespaceGetsTheBoundsCheckOfStd)
 {
     const hotc::TranslateResult r = translate_lib2("[lib(\"lib2\")];\nclass Foo {\n"
-        "    std.vector<int> a;\n    lib2.vector<int> b;\n    lib2.array<int, 2> c;\n"
-        "    int F() { return this.b[0] + this.a[0] + this.c[1]; }\n}\n");
+        "    public std.vector<int> a;\n    public lib2.vector<int> b;\n    public lib2.array<int, 2> c;\n"
+        "    public int F() { return this.b[0] + this.a[0] + this.c[1]; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::vector<int32_t> a;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "lib2::vector<int32_t> b;")) << r.cpp;
@@ -415,21 +415,21 @@ TEST(ModuleAttrsTranslation, LibNamespaceGetsTheBoundsCheckOfStd)
 
 TEST(ModuleAttrsTranslation, LibWithoutTheDeclarationsWritesNoSpec)
 {
-    const hotc::TranslateResult r = translate_lib2("[lib(\"nolib\")];\nclass Foo {\n    int n;\n}\n");
+    const hotc::TranslateResult r = translate_lib2("[lib(\"nolib\")];\nclass Foo {\n    public int n;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "nolib")) << r.cpp;
 }
 
 TEST(ModuleAttrsTranslation, WithoutLibAnOtherVectorHasNoSpec)
 {
-    const hotc::TranslateResult r = translate_lib2("class Foo {\n    lib2.vector<int> b;\n}\n");
+    const hotc::TranslateResult r = translate_lib2("class Foo {\n    public lib2.vector<int> b;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "checked_index< ::lib2")) << r.cpp;
 }
 
 TEST(ModuleAttrsTranslation, LibIsRepeatableInThePreludesAndTheScript)
 {
-    const hotc::TranslateResult r = translate_lib2("[lib(\"lib2\"), lib(\"lib3\")];\nclass Foo {\n    int n;\n}\n",
+    const hotc::TranslateResult r = translate_lib2("[lib(\"lib2\"), lib(\"lib3\")];\nclass Foo {\n    public int n;\n}\n",
         {{"a.prelude", "[lib(\"lib3\")];\n"}, {"b.prelude", "[lib(\"lib2\")];\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << r.cpp;
@@ -486,7 +486,7 @@ namespace
 
 const char* kFake = "[optional(\"fake\")];\n";
 const char* kOptShared = "[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
-const char* kOptNode = "class Node { $Node next; int v; }\n";
+const char* kOptNode = "class Node { public $Node next; public int v; }\n";
 const char* kOptBody =
     "    int? o;\n    void F(int? p) { int? l = p; this.o = null; }\n    void G($Node n) { var x = n?.v; }\n";
 
@@ -603,6 +603,6 @@ TEST(ModuleAttrsTranslation, ANameOptionalStaysAVariableAndAType)
         "    int optional = 3;\n    void F() { int? o = null; this.optional = 4; }\n}\nclass optional2 {\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "fake::optional<int32_t> o")) << r.cpp;
-    const hotc::TranslateResult t = check_translate("struct optional { int x; }\n", "    optional v;\n    optional? w;\n");
+    const hotc::TranslateResult t = check_translate("struct optional { public int x; }\n", "    optional v;\n    optional? w;\n");
     ASSERT_TRUE(t.ok) << t.diagnostics;
 }

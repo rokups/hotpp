@@ -19,7 +19,7 @@ namespace
 // A plain parent A with a virtual f and a child B. "members" is the body of B.
 std::string family(const std::string& members, const std::string& parent = "")
 {
-    return "class A {\n    int hp = 1;\n    virtual int f() { return 1; }\n    int g() { return f() + 1; }\n" + parent
+    return "class A {\n    public int hp = 1;\n    public virtual int f() { return 1; }\n    public int g() { return f() + 1; }\n" + parent
         + "}\nclass B : A {\n" + members + "\n}\n";
 }
 
@@ -100,18 +100,18 @@ TEST(InheritanceTranslation, Errors)
     EXPECT_TRUE(has(diag_of(family("    B() : base(1, 2) { }", "    A(int v) { this.hp = v; }\n")),
         "'base(...)' has 2 arguments; the constructor of 'A' takes 1"));
     EXPECT_TRUE(
-        has(diag_of("struct V { int x = 0; }\nclass W : V { }\n"), "class 'W' cannot derive from the struct 'V'"));
+        has(diag_of("struct V { public int x = 0; }\nclass W : V { }\n"), "class 'W' cannot derive from the struct 'V'"));
 }
 
 TEST(InheritanceTranslation, IsAndAsUseTheClassRecords)
 {
     const hotc::TranslateResult r = translate_text(
-        family("") + "class C {\n    $A a = null;\n    int run() {\n        var b = this.a as $B;\n"
+        family("") + "class C {\n    public $A a = null;\n    public int run() {\n        var b = this.a as $B;\n"
                      "        return b != null && this.a is $B ? b.hp : 0;\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto b = hot::as_script<B_Shell>(__st->a, \"B\");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::is_script(__st->a, \"B\")")) << r.cpp;
-    EXPECT_TRUE(has(diag_of("struct V { int x = 0; }\nclass C {\n    bool t(V v) { return v is V; }\n}\n"),
+    EXPECT_TRUE(has(diag_of("struct V { public int x = 0; }\nclass C {\n    public bool t(V v) { return v is V; }\n}\n"),
         "'is' needs a class with a handle: 'V' is a struct"));
 }
 
@@ -120,7 +120,7 @@ TEST(InheritanceTranslation, IsAndAsOnANativeTypeUseRtti)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "using \"w.h\";\nclass Foo : Widget {\n    bool t(Widget* w) { var p = w as Panel; return w is Panel; }\n}\n"));
+        "using \"w.h\";\nclass Foo : Widget {\n    public bool t(Widget* w) { var p = w as Panel; return w is Panel; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto p = hot::as_native<Panel>(w);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return hot::is_native<Panel>(w);")) << r.cpp;
