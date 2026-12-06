@@ -4765,7 +4765,11 @@ struct Lowerer
             {
                 std::vector<ExprP> one;
                 one.push_back(std::move(a));
-                const bool num = n.specs[i] == "d";
+                // The name path takes an empty spec or "[[fill]align][width]". A type letter, a sign, "#",
+                // a leading "0" or a precision is a number format: the integer path keeps it.
+                const std::string& sp = n.specs[i];
+                size_t k = sp.size() > 1 && std::strchr("<>^", sp[1]) ? 2 : !sp.empty() && std::strchr("<>^", sp[0]) ? 1 : 0;
+                const bool num = k < sp.size() && (sp[k] == '0' || !std::all_of(sp.begin() + k, sp.end(), [](unsigned char c) { return std::isdigit(c); }));
                 a = call_of(num ? "static_cast<" + cx.script_enums.at(en) + ">" : std::string("hot_enum_str"),
                     std::move(one), pos);
             }

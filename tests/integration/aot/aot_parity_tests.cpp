@@ -137,7 +137,7 @@ TEST(AotParity, OptimizedCoverProgramBehavesLikeTheAotProgram)
     // throwing "new" made are destroyed: the constructor body ran for Fussy and Hurt, not for Broken.
     EXPECT_NE(opt.find("Boss same=1 caught=111 tally_n=7 hurt_n=1 hurt_name=hurt hp=43\n"), std::string::npos) << opt;
     // "new" with null for a "[weak]" parameter, and a script enum in "${}" (the member name).
-    EXPECT_NE(opt.find("[aot_cover] Boss watcher=0 phase=Run a=R | W b=W has=true\n"), std::string::npos) << opt;
+    EXPECT_NE(opt.find("[aot_cover] Boss watcher=0 phase=Run a=R | W b=W has=true x=3\n"), std::string::npos) << opt;
     EXPECT_NE(opt.find("[aot_cover] Fussy 1 gone\n"), std::string::npos) << opt;
     EXPECT_NE(opt.find("[aot_cover] Hurt 2 gone\n"), std::string::npos) << opt;
     EXPECT_NE(opt.find("[aot_cover] Tally 7 gone\n"), std::string::npos) << opt;

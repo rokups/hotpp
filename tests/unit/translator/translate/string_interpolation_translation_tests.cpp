@@ -125,6 +125,35 @@ TEST(StringInterpolationTranslation, ScriptEnumWithSpecDPrintsTheInteger)
     EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
 }
 
+// A type letter, a sign, "#", a leading "0" or a precision keeps the integer. A fill, an align
+// and a width keep the name.
+TEST(StringInterpolationTranslation, ScriptEnumSpecChoosesNameOrInteger)
+{
+    for (const char* spec : {"x", "X", "b", "o", "d", "04", "#x", "+", ".2", ">04"})
+    {
+        TempDir dir;
+        write_file(dir.path() / "u.h", kHeader);
+        const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+            std::string("using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\n"
+                        "class P : Unit {\n    Mode m = Mode.Idle;\n"
+                        "    override void Update(float dt) { this.Name = $\"{m:") + spec + "}\"; }\n}\n"));
+        ASSERT_TRUE(r.ok) << spec << r.diagnostics;
+        EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << spec << r.cpp;
+        EXPECT_FALSE(has(r, "\", hot_enum_str(")) << spec << r.cpp;
+    }
+    for (const char* spec : {">8", "<8", "^8", "*>8", "8", ""})
+    {
+        TempDir dir;
+        write_file(dir.path() / "u.h", kHeader);
+        const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+            std::string("using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\n"
+                        "class P : Unit {\n    Mode m = Mode.Idle;\n"
+                        "    override void Update(float dt) { this.Name = $\"{m:") + spec + "}\"; }\n}\n"));
+        ASSERT_TRUE(r.ok) << spec << r.diagnostics;
+        EXPECT_TRUE(has(r, "\", hot_enum_str(")) << spec << r.cpp;
+    }
+}
+
 // An enum from an imported script module prints the member name too: a literal, a field
 // and a local.
 TEST(StringInterpolationTranslation, ImportedScriptEnumPrintsTheName)
