@@ -1,0 +1,14 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A sealed override: no derived class replaces it.
+using "Actor.h";
+
+class Base : Actor {
+    virtual int Id() { return 1; }
+}
+
+class Mid : Base {
+    sealed override int Id() { return 2; }
+}

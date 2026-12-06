@@ -677,6 +677,9 @@ struct Method
     std::string native_key;
     // The modifiers as written. The parser stores them. Nothing checks them yet.
     bool is_override = false, is_virtual = false, is_new = false;
+    // "sealed": no derived class overrides the method. "readonly": the body never changes the
+    // object. "internal": the method is not in the interface of the unit for the host.
+    bool is_sealed = false, is_readonly = false, is_internal = false;
     // True for a const method of a ".cpp" script class.
     bool is_const = false;
     // True for a plain method of a script struct that never changes the object (const_infer.h). The

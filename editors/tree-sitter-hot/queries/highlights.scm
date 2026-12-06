@@ -28,7 +28,7 @@
 ] @keyword
 
 [
-  "public" "private" "protected" "override" "virtual" "abstract" "async" "const"
+  "public" "private" "protected" "override" "virtual" "abstract" "sealed" "readonly" "internal" "async" "const"
   "get" "set" "ref" "out" "var" "void"
 ] @keyword.modifier
 

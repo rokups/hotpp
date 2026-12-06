@@ -1,0 +1,1 @@
+modifier_sealed_bad.hot:17:14: error: 'Id' of Mid is sealed and cannot be overridden

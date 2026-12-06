@@ -5141,6 +5141,9 @@ void translate_impl(
                     {
                         c.foreign_unit = unit;
                         c.foreign_iface = std::filesystem::path(file).stem().string();
+                        for (Method& m : c.methods) // an internal method is private for the importer
+                            if (m.is_internal)
+                                m.access = hotc::ast::Access::Private;
                     }
                     classes.push_back(std::move(c));
                 }
@@ -8765,6 +8768,8 @@ void translate_impl(
                     {
                         if (!am || am->vslot_owner.empty())
                             fail_at(map, m.pos, "'override' has no virtual method to override");
+                        if (am->is_sealed)
+                            fail_at(map, m.pos, "'" + m.name + "' of " + aowner->name + " is sealed and cannot be overridden");
                         // "$C" is the handle and "C" is the value: the two spellings are two types.
                         auto ptext = [&](const Param& p) { return key_norm(p.script_type.empty() ? p.type : p.script_type); };
                         bool same = am->params.size() == m.params.size();
@@ -12964,7 +12969,7 @@ ImportFacts analyze_imports(const std::string& text, const std::string& array_tp
             if (p.access == ast::Access::Public)
                 ic.members.push_back({"property", p.name, ty(p.script_type, p.type), "", true, false});
         for (const ast::Method& m : c.methods)
-            if (m.access == ast::Access::Public)
+            if (m.access == ast::Access::Public && !m.is_internal) // an internal method stays in its unit
                 ic.members.push_back({"method", m.written_name(), ty(m.script_ret, m.ret), sig(m.params), false, false});
         for (const ast::Method& m : c.statics)
             if (m.access == ast::Access::Public && m.name.compare(0, 4, "get_") != 0 && m.name.compare(0, 4, "set_") != 0)
