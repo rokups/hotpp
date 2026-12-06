@@ -14,6 +14,7 @@ add_executable(unit_translator_diagnostics_tests
     nullcheck_tests.cpp
     lint_tests.cpp
     migrate_tests.cpp
+    migrate_bang_tests.cpp
     operator_diagnostics_tests.cpp
     generics_diagnostics_tests.cpp)
 target_link_libraries(unit_translator_diagnostics_tests PRIVATE hotc_lib GTest::gtest_main)

@@ -39,6 +39,7 @@
 // thread-local counter limits the nesting of parse_block calls (lambda in lambda).
 #include "expression.h"
 #include "lexy_common.hpp"
+#include "migrate_marks.h"
 #include "statement.h"
 
 #include <cctype>
@@ -920,13 +921,16 @@ struct attr_decl_stmt
 // ---------------------------------------------------------------- simple statements
 struct expr_stmt
 {
-    static constexpr auto rule = dsl::position + dsl::p<scan_until<expr_cfg>> + semi;
+    static constexpr auto rule = dsl::position + dsl::p<scan_until<expr_cfg>> + dsl::position + semi;
     static constexpr auto value = lexy::bind(lexy::callback<StmtP>(
-                                                 [](const ParseState& st, const char* pos, Span sp) -> StmtP
+                                                 [](const ParseState& st, const char* pos, Span sp, const char* semi_pos) -> StmtP
     {
         ExprP e = expr_of(st, sp);
         if (!e)
             return nullptr;
+        // MIGRATION-TEMP: remove after migration (rule "bang")
+        if (const auto* u = std::get_if<ast::UnaryExpr>(&e->v); u && u->postfix && u->op == "!" && *semi_pos == ';')
+            add_migrate_mark(MigrateMarkKind::BangStatement, st.offset(pos), st.offset(semi_pos) + 1 - st.offset(pos));
         return ast::make_stmt(ast::ExprStmt{std::move(e), st.offset(pos)});
     }),
         lexy::parse_state, lexy::values);
