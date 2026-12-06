@@ -63,9 +63,21 @@ TEST(StringInterpolationLowering, NameHoleStaysNamedWithFmt)
     f.cx.format_lib = "fmt";
     f.param("x");
     f.param("y");
-    // A name-only hole stays in the text. An expression hole is positional and goes first.
+    // A name-only hole stays in the text. fmt rejects named and automatic holes in one string, so
+    // the expression hole gets a generated name.
     EXPECT_EQ(f.expr("$\"{x} {x:>8} {y:.2f} {this.n}\""),
-        "fmt::format(\"{x} {x:>8} {y:.2f} {}\", __st->n, fmt::arg(\"x\", x), fmt::arg(\"y\", y))");
+        "fmt::format(\"{x} {x:>8} {y:.2f} {_h0}\", fmt::arg(\"x\", x), fmt::arg(\"y\", y), fmt::arg(\"_h0\", __st->n))");
+    EXPECT_EQ(f.expr("$\"{x + 1} {y}\""), "fmt::format(\"{_h0} {y}\", fmt::arg(\"_h0\", x + 1), fmt::arg(\"y\", y))");
+    EXPECT_EQ(f.expr("$\"{x}\""), "fmt::format(\"{x}\", fmt::arg(\"x\", x))");
+    EXPECT_EQ(f.expr("$\"{x + 1}\""), "fmt::format(\"{}\", x + 1)");
+}
+
+TEST(StringInterpolationLowering, GeneratedHoleNameAvoidsUserName)
+{
+    Fixture f;
+    f.cx.format_lib = "fmt";
+    f.param("_h0");
+    EXPECT_EQ(f.expr("$\"{_h0} {_h0 + 1}\""), "fmt::format(\"{_h0} {_h1}\", fmt::arg(\"_h0\", _h0), fmt::arg(\"_h1\", _h0 + 1))");
 }
 
 TEST(StringInterpolationLowering, NameHoleIsPositionalWithStd)

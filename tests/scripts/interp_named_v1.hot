@@ -8,4 +8,8 @@ class Meter {
     std.string Text(int limit) {
         return $"level={level:.2f} count={count:>4} limit={limit} again={limit} sum={count + limit}";
     }
+
+    std.string Mixed(int limit) {
+        return $"{limit * 2} then {count}";
+    }
 }

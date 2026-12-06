@@ -4778,6 +4778,19 @@ struct Lowerer
             if (named_ok && !name.empty() && print(*n.args[i]) == name)
                 hole[i] = name;
         }
+        // fmt rejects a named hole together with an automatic "{}" hole. When a string has both
+        // kinds, each expression hole gets a generated name that no hole of the string uses.
+        const bool any_named = std::any_of(hole.begin(), hole.end(), [](const std::string& h) { return !h.empty(); });
+        const bool any_positional = std::any_of(hole.begin(), hole.end(), [](const std::string& h) { return h.empty(); });
+        if (any_named && any_positional)
+        {
+            const std::set<std::string> used(hole.begin(), hole.end());
+            size_t next = 0;
+            for (std::string& h : hole)
+                while (h.empty())
+                    if (std::string g = "_h" + std::to_string(next++); !used.count(g))
+                        h = std::move(g);
+        }
         const bool has_args = !n.args.empty();
         std::string f = "\"";
         for (size_t i = 0; i < n.lits.size(); ++i)
