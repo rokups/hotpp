@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -2011,6 +2012,20 @@ TEST(LanguageServer, SemanticTokensMarkBaseIsAsAndTheAccessWordsAsKeywords)
     EXPECT_TRUE(has(26, "as", "keyword"));
     EXPECT_TRUE(has(22, "enumerate", "method"));
     EXPECT_TRUE(has(23, "range", "method"));
+}
+
+TEST(LanguageServer, SemanticTokensColourTheHolesOfAnInterpolatedString)
+{
+    const std::string text =
+        "var s = $\"a{{b {n + 1} c\" + 2;\n"
+        "var t = $\"{f(\"}\")}!\" + 4;\n";
+    std::vector<std::array<int, 4>> got;
+    for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, hotc::AnalyzeResult{}))
+        got.push_back({t.line, t.col, t.len, t.type});
+    // Types: keyword 0, number 5, string 6. "{{" is text. "}" in a quoted string of a hole is text.
+    const std::vector<std::array<int, 4>> want = {{0, 0, 3, 0}, {0, 8, 8, 6}, {0, 20, 1, 5}, {0, 21, 4, 6},
+        {0, 28, 1, 5}, {1, 0, 3, 0}, {1, 8, 3, 6}, {1, 13, 3, 6}, {1, 17, 3, 6}, {1, 23, 1, 5}};
+    EXPECT_EQ(got, want);
 }
 
 TEST(LanguageServer, TheRemovedWordsAreNotKeywords)

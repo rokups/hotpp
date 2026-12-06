@@ -166,11 +166,53 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
         if (e > s)
             out.push_back({line, static_cast<int>(s - line_begin), static_cast<int>(e - s), type});
     };
+    // The text of a $"..." string from byte j. The String token starts at byte b. A "{" that opens a
+    // hole ends the token and pushes the hole. The result is the byte after the token.
+    std::vector<int> holes; // the brace depth inside each open hole
+    auto interp_text = [&](size_t b, size_t j)
+    {
+        while (j < text.size() && text[j] != '\n')
+        {
+            if (text[j] == '\\' || (text[j] == '{' && j + 1 < text.size() && text[j + 1] == '{'))
+                j += 2;
+            else if (text[j] == '"')
+            {
+                add(b, j + 1, String);
+                return j + 1;
+            }
+            else if (text[j++] == '{')
+            {
+                holes.push_back(0);
+                break;
+            }
+        }
+        j = std::min(j, text.size());
+        add(b, j, String);
+        return j;
+    };
     size_t i = 0;
     while (i < text.size())
     {
         const char c = text[i];
-        if (c == '\n')
+        if (!holes.empty() && (c == '{' || c == '}'))
+        {
+            if (c == '{')
+                ++holes.back();
+            else if (holes.back() > 0)
+                --holes.back();
+            else
+            {
+                holes.pop_back();
+                i = interp_text(i, i + 1);
+                continue;
+            }
+            ++i;
+        }
+        else if (c == '"' && i > 0 && text[i - 1] == '$')
+        {
+            i = interp_text(i - 1, i + 1);
+        }
+        else if (c == '\n')
         {
             ++line;
             line_begin = ++i;
