@@ -14,6 +14,7 @@
 #include "hot/runtime/container_ops.h"
 #include "hot/runtime/coalesce.h"
 #include "hot/runtime/deref.h"
+#include "hot/runtime/enum_name.h"
 #include "hot/runtime/enumerate.h"
 #include "hot/runtime/errors.h"
 #include "hot/runtime/foreach.h"

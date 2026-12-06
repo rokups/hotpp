@@ -81,6 +81,12 @@ TEST(GoldenTranslation, InterpolationSpec)
     golden_one("interp_spec_v1");
 }
 
+// A script enum prints its name. A [Flags] enum has bit operators, HasFlag and a joined ToString.
+TEST(GoldenTranslation, EnumNames)
+{
+    golden_one("enum_names_v1");
+}
+
 // The non-null assertion "x!" becomes hot::nonnull with the place and the text.
 TEST(GoldenTranslation, NonNullBasic)
 {

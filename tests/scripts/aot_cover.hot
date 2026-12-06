@@ -95,12 +95,19 @@ class Watcher {
     int Alive() { return this.p != null ? 1 : 0; }
 }
 
-// A script enum in $"{}" prints as its underlying integer.
+// A script enum in $"{}" prints as its member name. A [Flags] enum joins the names of the set bits.
 enum Phase { Idle, Walk, Run }
+
+[Flags]
+enum Acc { R = 1, W = 2 }
 
 class Describe {
     Phase m = Phase.Run;
-    std.string Text() { return $"phase={m == Phase.Run ? m : Phase.Idle}"; }
+    std.string Text() {
+        Acc a = Acc.R | Acc.W;
+        Acc b = a & ~Acc.R;
+        return $"phase={m == Phase.Run ? m : Phase.Idle} a={a} b={b} has={a.HasFlag(Acc.R)}";
+    }
 }
 
 // Script exception types: a child struct is caught by the parent type.

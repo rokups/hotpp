@@ -963,6 +963,7 @@ struct EnumDef
     std::string name, underlying; // underlying: C++ type text, or empty
     std::vector<Enumerator> items;
     bool is_private = false; // "private enum E { }": importers do not see the enum
+    bool is_flags = false; // "[Flags] enum E { }"
     int line = 0;
     uint32_t pos = 0, underlying_pos = 0;
 };

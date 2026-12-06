@@ -1039,7 +1039,7 @@ std::string module_interface(
     {
         if (e.is_private)
             continue;
-        std::string line = "enum " + e.name + " : " + e.underlying + " {";
+        std::string line = std::string(e.is_flags ? "[Flags] " : "") + "enum " + e.name + " : " + e.underlying + " {";
         for (const hotc::ast::Enumerator& it : e.items)
         {
             line += " " + it.name + (it.has_value ? " = " + span(it.value_span) : std::string()) + ",";
@@ -7131,6 +7131,14 @@ void translate_impl(
                 o.w(",\n");
             }
             o.w("};\n");
+            // The name table of the enum: ToString and $"{e}" read it.
+            o.w("[[maybe_unused]] static std::string hot_enum_str(" + e.name + " v)\n{\n    static constexpr hot::EnumName names[] = {");
+            for (const hotc::ast::Enumerator& m : e.items)
+                o.w("{static_cast<int64_t>(" + e.name + "::" + m.name + "), \"" + m.name + "\"}, ");
+            o.w("{0, nullptr}};\n    return hot::enum_string(static_cast<int64_t>(v), names, "
+                + std::string(e.is_flags ? "true" : "false") + ");\n}\n");
+            if (e.is_flags)
+                o.w("HOT_FLAGS_ENUM(" + e.name + ")\n");
             reset();
         }
     }

@@ -2374,6 +2374,19 @@ struct enum_p
             lexy::parse_state, lexy::values);
 };
 
+// "[Flags]" before "enum".
+constexpr auto flags_attr = dsl::lit_c<'['> + LEXY_LIT("Flags") + dsl::lit_c<']'>;
+
+struct flags_enum_p
+{
+    static constexpr auto rule = flags_attr + dsl::p<enum_p>;
+    static constexpr auto value = lexy::callback<TopItem>([](TopItem&& t)
+    {
+        t.en.is_flags = true;
+        return std::move(t);
+    });
+};
+
 // "private" before "class", "struct", "abstract" or "enum" at file level. Importers do not see
 // the name. A variable, a constant and a free function read "private" as their access word.
 constexpr auto private_then_type = kw_private + dsl::whitespace(ws_rule)
@@ -2393,6 +2406,7 @@ struct private_type_p
 struct decl
 {
     static constexpr auto rule = dsl::peek(kw_using) >> dsl::p<import_p> | dsl::peek(kw_enum) >> dsl::p<enum_p>
+        | dsl::peek(flags_attr + kw_enum) >> dsl::p<flags_enum_p>
         | dsl::peek(dsl::literal_set(dsl::lit_c<'['>, dsl::lit_c<';'>, kw_class, kw_struct, kw_interface))
             >> dsl::p<class_p>
         | dsl::peek(private_then_type) >> dsl::p<private_type_p>

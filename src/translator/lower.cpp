@@ -2860,6 +2860,26 @@ struct Lowerer
         e = make_expr(std::move(c));
     }
 
+    // "e.ToString()" and "e.HasFlag(f)" on a script enum.
+    bool enum_member_call(CallExpr& c)
+    {
+        const auto* m = std::get_if<MemberExpr>(&c.callee->v);
+        if (!m || !m->obj || (m->name != "ToString" && m->name != "HasFlag") || enum_type(*m->obj).empty())
+            return false;
+        const bool str = m->name == "ToString";
+        if (c.args.size() != (str ? 0u : 1u))
+            return false;
+        std::vector<ExprP> args;
+        args.push_back(std::move(m->obj));
+        for (ExprP& a : c.args)
+            args.push_back(std::move(a));
+        for (ExprP& a : args)
+            expr(a);
+        c.callee = raw(str ? "hot_enum_str" : "hot::has_flag", c.pos);
+        c.args = std::move(args);
+        return true;
+    }
+
     void call(CallExpr& c)
     {
         callees.insert(c.callee.get());
@@ -2872,6 +2892,8 @@ struct Lowerer
         amp_args(c.args);
         method_groups(c);
         check_reset(c);
+        if (enum_member_call(c))
+            return;
         if (const std::string* n = simple_name(*c.callee))
         {
             if (builtin_call(c, *n))
@@ -4686,26 +4708,25 @@ struct Lowerer
             typed_collections.insert(a.get());
     }
 
-    // The underlying type of the script enum that "x" has, or an empty text.
-    std::string enum_underlying(const Expr& x) const
+    // The name of the script enum that "x" has, or an empty text.
+    std::string enum_type(const Expr& x) const
     {
         // A conditional or parentheses: both branches must have the same enum underlying type.
         if (auto* p = std::get_if<ParenExpr>(&x.v))
-            return p->inner ? enum_underlying(*p->inner) : std::string();
+            return p->inner ? enum_type(*p->inner) : std::string();
         if (auto* tn = std::get_if<TernaryExpr>(&x.v))
         {
             if (!tn->a || !tn->b)
                 return {};
-            const std::string ua = enum_underlying(*tn->a);
-            return ua == enum_underlying(*tn->b) ? ua : std::string();
+            const std::string ua = enum_type(*tn->a);
+            return ua == enum_type(*tn->b) ? ua : std::string();
         }
         std::string t = type_of(x);
         if (t.empty())
             if (auto* nm = std::get_if<NameExpr>(&x.v))
                 if (nm->parts.size() == 2 && !cx.locals.count(nm->parts[0]) && !cx.field_type.count(nm->parts[0]))
                     t = nm->parts[0]; // Mode.Walk
-        auto it = cx.script_enums.find(t);
-        return it == cx.script_enums.end() ? std::string() : it->second;
+        return cx.script_enums.count(t) ? t : std::string();
     }
 
     // A string with $"{...}" (design 7.3, DECISIONS item 10) becomes a call of std::format or
@@ -4714,17 +4735,20 @@ struct Lowerer
     void interp(ExprP& e, InterpExpr& n)
     {
         const uint32_t pos = n.pos;
-        for (ExprP& a : n.args)
+        for (size_t i = 0; i < n.args.size(); ++i)
         {
             // A script enum is an "enum class": the format library has no formatter for it. The
-            // text shows the underlying integer, so the argument is cast to the underlying type.
-            const std::string under = enum_underlying(*a);
+            // text shows the member name. The spec "d" shows the underlying integer.
+            ExprP& a = n.args[i];
+            const std::string en = enum_type(*a);
             expr(a);
-            if (!under.empty())
+            if (!en.empty())
             {
                 std::vector<ExprP> one;
                 one.push_back(std::move(a));
-                a = call_of("static_cast<" + under + ">", std::move(one), pos);
+                const bool num = n.specs[i] == "d";
+                a = call_of(num ? "static_cast<" + cx.script_enums.at(en) + ">" : std::string("hot_enum_str"),
+                    std::move(one), pos);
             }
         }
         const bool has_args = !n.args.empty();

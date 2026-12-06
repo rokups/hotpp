@@ -97,8 +97,8 @@ TEST(StringInterpolationTranslation, SyntaxErrorInExpressionHasAScriptPosition)
 }
 
 // A script enum is an "enum class": std::format has no formatter for it. "${m}" prints the
-// underlying integer.
-TEST(StringInterpolationTranslation, ScriptEnumPrintsTheUnderlyingInteger)
+// member name.
+TEST(StringInterpolationTranslation, ScriptEnumPrintsTheName)
 {
     TempDir dir;
     write_file(dir.path() / "u.h", kHeader);
@@ -107,14 +107,27 @@ TEST(StringInterpolationTranslation, ScriptEnumPrintsTheUnderlyingInteger)
         "class P : Unit {\n    Mode m = Mode.Idle;\n    Small s = Small.B;\n"
         "    override void Update(float dt) { this.Name = $\"m={m} s={this.s} e={Mode.Walk}\"; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
-    EXPECT_TRUE(has(r, "static_cast<uint8_t>(")) << r.cpp;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(Mode::Walk)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(Mode::Walk)")) << r.cpp;
 }
 
-// An enum from an imported script module prints the underlying integer too: a literal, a field
+// The spec "d" prints the underlying integer of an enum.
+TEST(StringInterpolationTranslation, ScriptEnumWithSpecDPrintsTheInteger)
+{
+    TempDir dir;
+    write_file(dir.path() / "u.h", kHeader);
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\n"
+        "class P : Unit {\n    Mode m = Mode.Idle;\n"
+        "    override void Update(float dt) { this.Name = $\"{m:d}\"; }\n}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
+}
+
+// An enum from an imported script module prints the member name too: a literal, a field
 // and a local.
-TEST(StringInterpolationTranslation, ImportedScriptEnumPrintsTheUnderlyingInteger)
+TEST(StringInterpolationTranslation, ImportedScriptEnumPrintsTheName)
 {
     TempDir dir;
     write_file(dir.path() / "u.h", kHeader);
@@ -126,11 +139,11 @@ TEST(StringInterpolationTranslation, ImportedScriptEnumPrintsTheUnderlyingIntege
     o.modules.emplace_back("other.hot", "enum Mode { Idle, Walk }\nenum Small : uint8_t { A, B }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(Mode::Walk)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(__st->m)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(k)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static_cast<uint8_t>(s)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static_cast<uint8_t>(Small::A)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(Mode::Walk)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(__st->m)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(k)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(s)")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(Small::A)")) << r.cpp;
 }
 
 namespace
@@ -148,12 +161,12 @@ hotc::TranslateResult translate_enum_ternary(const std::string& interp)
 
 } // namespace
 
-// A conditional with enum branches prints the underlying integer.
+// A conditional with enum branches prints the member name.
 TEST(StringInterpolationTranslation, ConditionalWithEnumLiteralBranchesIsCast)
 {
     const hotc::TranslateResult r = translate_enum_ternary("$\"{this.hp > 1 ? Mode.Walk : Mode.Idle}\"");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(")) << r.cpp;
     EXPECT_TRUE(has(r, "? Mode::Walk : Mode::Idle")) << r.cpp;
 }
 
@@ -161,7 +174,7 @@ TEST(StringInterpolationTranslation, ConditionalWithEnumFieldBranchesIsCast)
 {
     const hotc::TranslateResult r = translate_enum_ternary("$\"{this.hp > 1 ? this.m : this.n}\"");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(")) << r.cpp;
 }
 
 TEST(StringInterpolationTranslation, ConditionalWithParenthesesAndNestingIsCast)
@@ -169,7 +182,7 @@ TEST(StringInterpolationTranslation, ConditionalWithParenthesesAndNestingIsCast)
     const hotc::TranslateResult r =
         translate_enum_ternary("$\"{(this.hp > 1 ? (Mode.Walk) : (this.hp > 2 ? this.m : Mode.Idle))}\"");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static_cast<int32_t>(")) << r.cpp;
+    EXPECT_TRUE(has(r, "hot_enum_str(")) << r.cpp;
 }
 
 // A branch of unknown type: no cast, because the translator cannot prove the enum type.
@@ -177,5 +190,5 @@ TEST(StringInterpolationTranslation, ConditionalWithAnUnknownBranchHasNoCast)
 {
     const hotc::TranslateResult r = translate_enum_ternary("$\"{this.hp > 1 ? Mode.Walk : this.hp}\"");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_FALSE(has(r, "static_cast<int32_t>(")) << r.cpp;
+    EXPECT_FALSE(has(r, "hot_enum_str(")) << r.cpp;
 }
