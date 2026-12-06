@@ -61,12 +61,14 @@ void golden_pair(const std::string& base, const std::string& ext = ".hot")
 }
 
 // Translates one script as generation 1. The script has no second generation.
-void golden_one(const std::string& base, const std::string& ext = ".hot", const std::string& std_version = "")
+void golden_one(const std::string& base, const std::string& ext = ".hot", const std::string& std_version = "", const std::string& format_lib = "")
 {
     const std::string file = base + ext;
     hotc::TranslateOptions o = engine_options(file.c_str(), 1);
     o.script_name = file;
     o.std_version = std_version;
+    if (!format_lib.empty())
+        o.format_lib = format_lib;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden(base + ".g1.cpp", r.cpp);
@@ -79,6 +81,12 @@ void golden_one(const std::string& base, const std::string& ext = ".hot", const 
 TEST(GoldenTranslation, InterpolationSpec)
 {
     golden_one("interp_spec_v1");
+}
+
+// With fmt, a hole that holds only a name stays in the text and gets a named argument.
+TEST(GoldenTranslation, InterpolationNamedFmt)
+{
+    golden_one("interp_named_v1", ".hot", "", "fmt");
 }
 
 // A script enum prints its name. A [Flags] enum has bit operators, HasFlag and a joined ToString.

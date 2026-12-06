@@ -4763,8 +4763,21 @@ struct Lowerer
     void interp(ExprP& e, InterpExpr& n)
     {
         const uint32_t pos = n.pos;
-        for (ExprP& a : n.args)
-            expr(a);
+        // A name-only hole ({x}, {x:.2f}) of a local, a parameter or a field stays in the text with
+        // fmt: the argument is fmt::arg("x", x). A name that the lowering changes (a conversion, a
+        // prefix) is an expression hole. known limit: std::format has no named arguments.
+        const bool named_ok = cx.format_lib == "fmt";
+        std::vector<std::string> hole(n.args.size()); // the name of a named hole, else empty
+        for (size_t i = 0; i < n.args.size(); ++i)
+        {
+            std::string name;
+            if (auto* nm = std::get_if<NameExpr>(&n.args[i]->v))
+                if (nm->parts.size() == 1 && nm->template_args.empty() && (cx.locals.count(nm->parts[0]) || cx.field_type.count(nm->parts[0])))
+                    name = nm->parts[0];
+            expr(n.args[i]);
+            if (named_ok && !name.empty() && print(*n.args[i]) == name)
+                hole[i] = name;
+        }
         const bool has_args = !n.args.empty();
         std::string f = "\"";
         for (size_t i = 0; i < n.lits.size(); ++i)
@@ -4790,7 +4803,7 @@ struct Lowerer
                 }
             }
             if (i < n.args.size())
-                f += n.specs[i].empty() ? "{}" : "{:" + n.specs[i] + "}";
+                f += "{" + hole[i] + (n.specs[i].empty() ? "" : ":" + n.specs[i]) + "}";
         }
         f += "\"";
         if (!has_args)
@@ -4804,8 +4817,15 @@ struct Lowerer
         c.pos = pos;
         c.callee = raw(cx.format_lib == "fmt" ? "fmt::format" : "std::format", pos);
         c.args.push_back(raw(std::move(f), pos));
-        for (ExprP& a : n.args)
-            c.args.push_back(std::move(a));
+        // The positional arguments come first: "{}" counts the named arguments too. fmt takes one
+        // named argument for each name.
+        for (size_t i = 0; i < n.args.size(); ++i)
+            if (hole[i].empty())
+                c.args.push_back(std::move(n.args[i]));
+        std::set<std::string> sent;
+        for (size_t i = 0; i < n.args.size(); ++i)
+            if (!hole[i].empty() && sent.insert(hole[i]).second)
+                c.args.push_back(call_of("fmt::arg", args_of(raw("\"" + hole[i] + "\"", pos), std::move(n.args[i])), pos));
         e = make_expr(std::move(c));
     }
 
