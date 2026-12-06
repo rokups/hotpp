@@ -12,17 +12,17 @@ class Holder : Actor {
     int n = 0;
 
     int First() {
-        return head!.v;
+        return head.v;
     }
 
     int Second() {
-        $Node x = head!.Next()!;
-        return x!.v;
+        $Node x = head.Next();
+        return x.v;
     }
 
     void arm(ref World w, float delay) {
         w.AddTimer(delay, () => {
-            this.n = head!.v;
+            this.n = head.v;
         });
     }
 }

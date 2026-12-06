@@ -99,16 +99,15 @@ class Node {
     int x = 0;
 
     int First($Node n) {
-        n!;                      // n is not null from here
         return n.x;
     }
 
     int Second($Node n) {
-        return n!.next!.x;       // checks n and n.next
+        return n.next.x;
     }
 
     void Third() {
-        $Node v = next!;         // v is not null
+        $Node v = next;
         v.x = 1;
     }
 }

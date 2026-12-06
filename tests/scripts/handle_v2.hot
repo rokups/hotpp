@@ -15,6 +15,6 @@ class Knight : Actor {
 
     override void Tick(float dt) {
         this.swings = this.swings + 1;
-        this.weapon!.dmg = this.weapon!.dmg + 1;
+        this.weapon.dmg = this.weapon.dmg + 1;
     }
 }
