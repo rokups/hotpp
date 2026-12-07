@@ -7,18 +7,35 @@ group: Hot script
 
 ## Types with operator->
 
-`.` works on a value, a pointer, a reference and a `std.shared_ptr`. It does not work on an iterator, a `std.optional` or a `std.unique_ptr`. Write `(*p).x` for these types.
+`.` works on a value, a pointer, a reference, a `std.shared_ptr` and a `std.unique_ptr`. It does not work on an iterator or a `std.optional`. Write `(*p).x` for these types.
+
+`std.unique_ptr<T>`, `std.shared_ptr<T>` and a stub with `handle` or `raw_pointer` are contract types. `operator->` and `operator*` of a contract type are safe. A null pointer throws `NullReferenceException`. These operators of any other type need an `unsafe` block.
 
 ```hot
 using "Actor.h";
 
 class Holder : Actor {
     public void Run(ref std.unique_ptr<Actor> p) {
-        // p.Position.x does not compile
-        float x = (*p).Position.x;
+        float x = p.Position.x;
+    }
+    public void Walk(ref MyIter it) {
+        unsafe {
+            float x = (*it).Position.x;
+        }
     }
 }
 ```
+
+## The unsafe block
+
+`unsafe { ... }` is a block statement. It emits a C++ block. These operations are valid only in an `unsafe` block:
+
+- Pointer arithmetic and a pointer index.
+- A pointer cast, also from `void*`.
+- A union field.
+- `operator->` and `operator*` of a type that is not a contract type.
+
+A `T*` class field stays safe and needs no `unsafe`.
 
 ## Checks on a stub
 

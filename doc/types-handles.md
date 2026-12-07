@@ -96,6 +96,8 @@ parent = n;
 
 The check sees only a direct `new`. A `new` inside a longer expression, for example `c ? new Node() : n`, is not checked. A function returns a strong handle, so no function returns a weak handle. The `.cpp` frontend does not check this: it keeps its minimal rewriting.
 
+`SharedPtr<T>` is the same type as plain `T`, and it stays valid. `WeakPtr<T>` is `Weak<T>`.
+
 A `Weak<T>` parameter does not match a native virtual method with a strong handle parameter. The override then gives the usual "hides" error.
 
 ### Custom handles
@@ -233,7 +235,7 @@ These uses are errors. The text in quotes is the message of the translator.
 
 To compare two values, write `operator==` in the class (see [Operators](classes.html#operators)), or compare their fields. A struct has a generated field-wise `==` and `!=`. A written `operator==` replaces it. An operator other than `==` and `!=` is an error on a handle. To pass the object to a handle, declare the target as a value.
 
-An `override` must have the same parameter types as the virtual method. `Pt` and `Value<Pt>` are two types. Else the translator reports: `'F' has other parameter types than the virtual method of Base; write 'new' to hide it`.
+An `override` must have the same parameter types as the virtual method. `Pt` and `Value<Pt>` are two types. An override of a native virtual method must write the exact C++ signature form. A mismatch is an error that names the rule `override_sig` and shows the form to write. Else the translator reports: `'F' has other parameter types than the virtual method of Base; write 'new' to hide it`.
 
 ### Reload
 
@@ -242,6 +244,12 @@ A reload migrates the object inside the box as a live object. The loader moves i
 ## References and pointers
 
 A parameter `ref T x` or `out T x` is a reference. A parameter `in T x` is a const reference. The call has no marker: write `f(x)`. A reference is borrowed: use it in the method, but do not store it in a field.
+
+A C++ `const T*` is `readonly T*` in a script. The old spelling is an error (rule `const_ptr`). A return type `out T` means a C++ `const T&` result. A return type `ref T` stays a `T&` result.
+
+A `T*` or `ref T` local or parameter of a counted class with a weak source keeps a raw C++ pointer. The translator adds an alive check at a read that follows an operation that can free the object. A freed object gives `NullReferenceException`. A class without a weak source gets no check: Urho3D objects have none yet.
+
+A `T*` or `ref T` converts to plain `T` with a count: the result is null when no owner exists or the object is dead. Plain `T` converts to `T*` without a cast. Plain `T` converts to `ref T` or `in T` with a null check. `Value<T>` of a native counted class is an error.
 
 An `out T x` parameter must have a value on every path. The body assigns it before each `return` and before the end of the body. A loop can run zero times, so an assignment in a loop does not count after the loop. The error is `out parameter "x" is not assigned on every path`. A read before the first assignment gives `out parameter "x" is read before it is assigned`. A parameter `[byval] T x` is a copy. `T& x` is an error: write `ref T x`.
 
