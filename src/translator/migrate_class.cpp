@@ -440,14 +440,10 @@ void migrate_box_struct(const MigrateInput& in, MigrateOutput& out)
 // Rule "handle_mark": "$T" becomes "T", a class name is the handle. The parser gives the "$" and the
 // name of each handle type tree. "$S" of a script struct becomes "Box<S>": the same edit as the rule
 // "box_struct" gives, so the tool applies only one of the two. The type after "[weak]" goes to the
-// rule "weak_attr". The cast "($T)x" of a class has no new form yet: the rule reports it.
+// rule "weak_attr". The cast "($T)x" becomes "(T)x".
 void migrate_handle_mark(const MigrateInput& in, MigrateOutput& out)
 {
     const std::set<std::string> structs = names_of(in, MigrateMarkKind::BoxStruct);
-    std::set<size_t> casts;
-    for (const MigrateMark& mk : in.marks)
-        if (mk.kind == MigrateMarkKind::HandleCast)
-            casts.insert(mk.offset);
     const std::string m = masked(in.text);
     std::vector<std::pair<size_t, size_t>> weak;
     for (const MigrateMark& mk : in.marks)
@@ -462,8 +458,6 @@ void migrate_handle_mark(const MigrateInput& in, MigrateOutput& out)
         const auto at = static_cast<uint32_t>(mk.offset);
         if (structs.count(mk.name))
             out.edits.push_back({at, static_cast<uint32_t>(mk.length), "Box<" + in.text.substr(mk.offset + 1, mk.length - 1) + ">"});
-        else if (casts.count(mk.offset))
-            out.findings.push_back({pos_at(in.text, mk.offset), "the cast to the handle '($" + mk.name + ")' has no new form yet: keep it"});
         else
             out.edits.push_back({at, 1, ""});
     }

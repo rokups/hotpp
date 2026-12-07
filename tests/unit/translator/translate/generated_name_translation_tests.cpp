@@ -117,11 +117,10 @@ TEST(GeneratedNameTranslation, CStyleCastOfABuiltinType)
     EXPECT_NE(r.cpp.find("auto s = (v * 2.0f) + (w);"), std::string::npos) << r.cpp;
 }
 
-TEST(GeneratedNameTranslation, CastToANameWithoutAMarkIsAnError)
+// A name in parentheses before an operand is a cast (the C# rule). A cast to a class is the handle cast.
+TEST(GeneratedNameTranslation, CastToANameWithoutAMarkIsACast)
 {
     const hotc::TranslateResult r = translate_widget("    public void f(float v) { var i = (Foo)v; }\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("a C style cast is only for a builtin type or 'T*'; use T(e)"),
-        std::string::npos)
-        << r.diagnostics;
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("hot::cast_script<Foo_Shell>(v, \"Foo\")"), std::string::npos) << r.cpp;
 }

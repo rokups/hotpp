@@ -195,8 +195,8 @@ struct SurfaceUse
     std::string inner;
     uint32_t pos = 0;
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
-    // An old handle mark "$inner": "pos" is the "$". "in_new": the mark of "new $T(". "in_cast": of "($T)x".
-    bool handle_mark = false, in_new = false, in_cast = false;
+    // An old handle mark "$inner": "pos" is the "$". "in_new": the mark of "new $T(".
+    bool handle_mark = false, in_new = false;
 };
 
 struct Param

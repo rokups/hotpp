@@ -1206,6 +1206,15 @@ constexpr auto cast_s = dsl::lit_c<'('> + cast_ws + cast_const + (LEXY_LIT("Box"
     + cast_ws + dsl::lit_c<'<'> + cast_ws + cast_qname + cast_ws + dsl::lit_c<'>'> + cast_ws + cast_marks
     + dsl::lit_c<')'>;
 
+// A cast to a plain type name, for example "(Foo)x", "(ns.Foo)x" or "(List<int>)x" (the C# rule): the
+// ")" is followed by a token that starts an operand and cannot start a binary operator. "(a) + b",
+// "(a)[i]", "(a).b" and "(a) is T" are no casts. "(f)(x)" is a cast.
+constexpr auto cast_operand = dsl::token(id_b) | kw_this | kw_base | kw_null | kw_new | dsl::ascii::digit
+    | dsl::lit_c<'"'> | dsl::lit_c<'\''> | LEXY_LIT("$\"") | dsl::lit_c<'('>;
+constexpr auto cast_e = dsl::lit_c<'('> + cast_ws + cast_const + dsl::token(id_r)
+    + dsl::while_(dsl::lit_c<'.'> >> dsl::token(id)) + dsl::if_(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<targs_tok>) + cast_ws + cast_marks
+    + dsl::lit_c<')'> + cast_ws + cast_operand;
+
 // A cast to an array type, for example "(int[3])x" or "(Foo[2])x". It is an error. A name needs
 // an operand after the ")": "(a[3])" is an index expression.
 constexpr auto cast_dims = dsl::lit_c<'['> + dsl::until(dsl::lit_c<']'>)
@@ -1232,14 +1241,6 @@ struct cast_atom_p
         lexy::bind(lexy::callback<ExprP>([](const ParseState& st, const char* pos, Span type, ExprP&& e)
     {
         ast::TypeRef t = type_of(st, type);
-        // MIGRATION-TEMP: remove after migration (rule "handle_mark": "($T)x" has no new form yet)
-        if (t.handle && t.handle_end)
-        {
-            add_migrate_mark(MigrateMarkKind::HandleCast, t.handle_pos, 0);
-            if (std::vector<ast::SurfaceUse>* sink = surface_use_sink())
-                for (ast::SurfaceUse& use : *sink)
-                    use.in_cast = use.in_cast || (use.handle_mark && use.pos == t.handle_pos);
-        }
         ast::UnaryExpr u{"(" + ast::render(t) + ")", std::move(e), false, st.offset(pos)};
         u.type_tree = std::move(t);
         return ast::make_expr(std::move(u));
@@ -1277,7 +1278,8 @@ template <bool Full> struct expr_g : lexy::expression_production
         | dsl::peek(dsl::lit_c<'`'>) >> dsl::error<e_interpolation> | dsl::peek(cast_c) >> dsl::p<cast_array_p>
         | dsl::peek(cast_d) >> dsl::p<cast_array_p> | dsl::peek(cast_a) >> dsl::p<cast_atom_p>
         | dsl::peek(cast_b) >> dsl::p<cast_atom_p>
-        | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(cast_s) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
+        | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(cast_s) >> dsl::p<cast_atom_p>
+        | dsl::peek(cast_e) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
         | dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_brace_init> | dsl::peek(dsl::p<lambda_attr_skip>) >> dsl::p<attr_lambda_p>
         | dsl::peek(dsl::lit_c<'['>) >> dsl::p<coll_p>
         | dsl::peek(kw_this) >> dsl::p<kw_p<ast::ThisExpr, std::remove_cv_t<decltype(kw_this)>>>
@@ -1457,35 +1459,6 @@ std::string end_of_expr_message(std::string_view text, uint32_t at)
         const std::string_view prefix = text.substr(b, at - b);
         if (prefix == "R" || prefix == "LR" || prefix == "uR" || prefix == "UR" || prefix == "u8R")
             return "a raw string literal is not supported; use a string with escapes";
-    }
-    // "(Type)e" with a type that is not a builtin type: the parse reads "(Type)" as an expression.
-    std::size_t c = at;
-    while (c > 0 && std::isspace(static_cast<unsigned char>(text[c - 1])) != 0)
-        --c;
-    const bool operand_next = at < n && (id_char(text[at]) || text[at] == '(' || text[at] == '"');
-    if (operand_next && c > 0 && text[c - 1] == ')')
-    {
-        std::size_t o = c - 1;
-        bool type_like = true;
-        while (o > 0 && text[o - 1] != '(')
-        {
-            const char ch = text[o - 1];
-            if (!(id_char(ch) || ch == '.' || ch == '<' || ch == '>' || ch == ',' || ch == '*' || ch == ' '))
-                type_like = false;
-            --o;
-        }
-        // The "(" must not end a call: no name, ")" or "]" before it.
-        std::size_t q = o > 0 ? o - 1 : 0;
-        while (q > 0 && std::isspace(static_cast<unsigned char>(text[q - 1])) != 0)
-            --q;
-        std::size_t wb = q;
-        while (wb > 0 && id_char(text[wb - 1]))
-            --wb;
-        const std::string_view word = text.substr(wb, q - wb);
-        const bool keyword = word == "return" || word == "await" || word == "throw" || word == "case" || word == "in";
-        const bool call = q > 0 && !keyword && (id_char(text[q - 1]) || text[q - 1] == ')' || text[q - 1] == ']');
-        if (o > 0 && type_like && !call && o + 1 < c)
-            return "a C style cast is only for a builtin type or 'T*'; use T(e)";
     }
     return e_end_of_expr::name;
 }

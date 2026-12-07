@@ -71,7 +71,6 @@ This list shows what version 1 does not support.
 - Two classes whose field initializers build each other with `new`. No order of the classes works, so `hotc` reports `class '<name>' must come before the class that builds it with 'new'`. Use a constructor or a method for one of the two. A field initializer can use a class that comes later in the file when there is no such cycle.
 - Brace initializers. Write `T(args)`.
 - `::` and `->`. Write `.`.
-- A C style cast to a type other than a builtin type or `T*`. Use `T(e)`. The error is `a C style cast is only for a builtin type or 'T*'`.
 - A named cast (`static_cast`, `dynamic_cast`, `const_cast`, `reinterpret_cast`) is not supported in a `.hot` script. Use `(T)e`, `T(e)`, `as` or `is`.
 - Member access with `.` on an iterator or a `std.unique_ptr`. Write `(*p).x`. A `.` on a `std.optional` works: an empty optional throws `NullReferenceException`.
 - A constructor field initializer list (`A(int v) : x(v)`). Only `: base(...)` can follow the parameters. Set the field in the body: `this.x = v;`.

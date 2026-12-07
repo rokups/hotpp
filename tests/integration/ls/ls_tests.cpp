@@ -2421,6 +2421,51 @@ TEST(LanguageServer, ReferencesAndRenameOfANameInsideTheBuiltInGenericsKeepTheCo
     }
 }
 
+// A class name in a cast "(T)x" is a use of the class: the semantic token, the hover, the
+// references and the rename find it.
+TEST(LanguageServer, ClassNameInAPlainCastIsAUseOfTheClass)
+{
+    const std::string text =
+        "class Base {\n"
+        "    public int hp = 1;\n"
+        "}\n"
+        "class Thing : Base {\n"
+        "    public int Get(Base b) { Thing t = (Thing)b; return ((Thing)b).hp + t.hp; }\n"
+        "}\n";
+    REQUIRE_CLANGD();
+    Session s(true, text);
+    const auto want = word_places(text, "Thing");
+    ASSERT_EQ(want.size(), 4u);
+    const auto [line, col] = want[2]; // the first cast
+    const json h = s.client->request_answered("textDocument/hover", doc_pos(s.uri, line, col));
+    ASSERT_TRUE(h.contains("result") && h["result"].is_object()) << h.dump();
+    // The hover in the cast is the hover of the type of the local "t".
+    const json hl = s.client->request_answered("textDocument/hover", doc_pos(s.uri, want[1].first, want[1].second));
+    ASSERT_TRUE(hl.contains("result") && hl["result"].is_object()) << hl.dump();
+    EXPECT_EQ(h["result"]["contents"], hl["result"]["contents"]) << h.dump() << hl.dump();
+
+    const json st = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
+    ASSERT_TRUE(st.contains("result")) << st.dump();
+    std::map<std::pair<int, int>, std::string> types;
+    for (const auto& [l, c, n, t] : decode_tokens(st["result"]["data"]))
+        if (n == 5)
+            types[{l, c}] = t;
+    ASSERT_TRUE(types.count(want[1])) << st.dump();
+    EXPECT_EQ(types[want[2]], types[want[1]]) << st.dump();
+    EXPECT_EQ(types[want[3]], types[want[1]]) << st.dump();
+
+    json p = doc_pos(s.uri, line, col);
+    p["context"] = {{"includeDeclaration", true}};
+    const json refs = s.client->request_answered("textDocument/references", p);
+    ASSERT_TRUE(refs.contains("result") && refs["result"].is_array()) << refs.dump();
+    EXPECT_EQ(starts_of(refs["result"]), want) << refs.dump();
+    json rn = doc_pos(s.uri, line, col);
+    rn["newName"] = "Item";
+    const json r = s.client->request("textDocument/rename", rn);
+    ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    EXPECT_EQ(starts_of(r["result"]["changes"][s.uri]), want) << r.dump();
+}
+
 // A hover on a field, a local or a parameter adds how the declared type holds the value: a plain
 // class name is a handle that can be null, Value<C> is a box, Weak<T> is a weak handle.
 TEST(LanguageServer, HoverOnAVariableOfAClassTypeSaysWhatTheHandleMeans)

@@ -39,8 +39,7 @@ enum class MigrateMarkKind
     BoxClass, // the name of a script class with no native base (the old box)
     BoxStruct, // the name of a script struct
     HandleValueInit, // a field or local of a handle value type with no initializer
-    HandleMark, // the "$" of a handle type
-    HandleCast // the "$" of the type of a cast "($T)x"
+    HandleMark // the "$" of a handle type
 };
 
 // MIGRATION-TEMP: remove after migration (the marks for the migrate rules)
@@ -53,7 +52,6 @@ enum class MigrateMarkKind
 // HandleValueInit: "name" is the declared name, offset is at or before the name, length is 0.
 // HandleMark: offset is the byte of the "$", length goes to the end of the name and its arguments,
 // "name" is the type name with "::" (TypeRef of the parse).
-// HandleCast: offset is the byte of the "$" of a cast type, length is 0.
 struct MigrateMark
 {
     MigrateMarkKind kind;
