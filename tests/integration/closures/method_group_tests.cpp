@@ -46,7 +46,7 @@ std::string script(int v)
     s += two ? "    public int Twice(int x) { return x * 2 + " + V + "00; }\n" : "    public int Twice(int x) { return x * 2; }\n";
     if (!two)
         s += "    public int Gone(int x) { return x + 1; }\n";
-    s += two ? "    long Sig(long x) { return x + 2; }\n" : "    public int Sig(int x) { return x + 1; }\n";
+    s += two ? "    public long Sig(long x) { return x + 2; }\n" : "    public int Sig(int x) { return x + 1; }\n";
     s += "    public void OnHit(int n) { got = got + n * " + V + "; }\n";
     s += "    public void OnEvt(int t, float v) { got = got + t * " + V + "; }\n";
     s += "    public void Keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n"
