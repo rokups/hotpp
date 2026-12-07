@@ -46,6 +46,7 @@
 #include "parser/generics.h"
 #include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (marks for the migrate rules)
 #include "std_ns.h"
+#include "surface_types.h"
 #include "hot/command_line.h"
 #include "hot/config.h"
 #include "types.h"
@@ -6714,6 +6715,7 @@ void translate_impl(
     hotc::check_value_uses(sc.classes, types, map, g_diag);
     if (!sc.is_cpp)
     {
+        hotc::check_surface_uses(sc, types, map, g_diag);
         hotc::check_operator_vars(sc.vars, map, g_diag);
         hotc::check_named_casts_outside_bodies(sc, map, g_diag);
     }

@@ -16,6 +16,7 @@
 #include "statement.h"
 #include "../operator_names.h"
 #include "../std_ns.h"
+#include "../surface_types.h"
 
 #include <algorithm>
 #include <cctype>
@@ -2754,11 +2755,22 @@ ast::Script parse_script(
 {
     ast::Script script;
     const size_t first_item = diag.items.size();
+    // The uses of Value<C> and Box<S> go to the script (surface_types.h).
+    struct SurfaceSink
+    {
+        std::vector<ast::SurfaceUse>*& cur = surface_use_sink();
+        std::vector<ast::SurfaceUse>* prev = cur;
+        const GenericContext*& gens = surface_generics();
+        const GenericContext* prev_gens = gens;
+        SurfaceSink(std::vector<ast::SurfaceUse>* s, const GenericContext* g) { cur = s; gens = g; }
+        ~SurfaceSink() { cur = prev; gens = prev_gens; }
+    };
     // Generics (generics.h): the scan blanks the parameter list of each generic declaration. The
     // offsets stay, so each position of the parse is a position of the script.
     GenericContext gen;
     gen.diag = &diag;
     gen.map = &map;
+    const SurfaceSink surface_sink(&script.surface_uses, &gen);
     std::string generic_text;
     std::string_view text = text_in;
     if (text_in.find('<') != std::string_view::npos)
@@ -3112,6 +3124,7 @@ ast::Script parse_script(
         return false;
     }),
         diag.items.end());
+    surface_types(script, map, diag);
     // The errors of the structure come before the errors of the bodies. Sort them.
     std::stable_sort(diag.items.begin() + static_cast<std::ptrdiff_t>(first_item), diag.items.end(),
         [](const Diag& a, const Diag& b) { return a.pos < b.pos; });

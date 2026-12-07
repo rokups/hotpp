@@ -132,6 +132,14 @@ enum class ParamMode
     ByVal
 };
 
+// One use of the surface type "Value<inner>" or "Box<inner>". "pos" is the script offset.
+struct SurfaceUse
+{
+    bool is_box = false; // false: Value<inner>
+    std::string inner;
+    uint32_t pos = 0;
+};
+
 struct Param
 {
     // The parser keeps the modifier in "mode" and writes the C++ form of it into "type": "const T&"
@@ -1011,6 +1019,9 @@ struct Script
     std::vector<std::string> generic_names;
     // Each instantiation: the generated name and the name for messages ("Box_G_int", "Box<int>").
     std::vector<std::pair<std::string, std::string>> generic_display;
+    // The uses of "Value<C>" and "Box<S>" in the types of the script (surface_types.h). The parser
+    // writes the internal form in the type text. The check of the uses needs the type model.
+    std::vector<SurfaceUse> surface_uses;
     // True when the script is a ".cpp" file. The bodies are then raw C++ text.
     bool is_cpp = false;
     // One part of the output of a ".cpp" script. The translator writes the chunks in source order.

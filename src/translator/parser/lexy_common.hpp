@@ -34,6 +34,12 @@
 #include <type_traits>
 #include <vector>
 
+namespace hotc
+{
+// Defined in surface_types.cpp.
+std::string rewrite_surface_types(const std::string& type, uint32_t pos, std::string* error);
+} // namespace hotc
+
 namespace hotc::parser
 {
 
@@ -573,6 +579,11 @@ inline std::string canonical_type_at(const ParseState& st, const char* pos, cons
         gen->at = st.offset(pos);
     if (st.aliases)
         r = apply_aliases(*st.aliases, r);
+    // Value<C>, Box<S> and Weak<T> (surface_types.h): the internal forms.
+    std::string surface_error;
+    r = hotc::rewrite_surface_types(r, st.offset(pos), &surface_error);
+    if (!surface_error.empty())
+        st.error(pos, surface_error);
     return r;
 }
 

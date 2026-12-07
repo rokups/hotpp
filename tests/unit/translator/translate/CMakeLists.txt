@@ -27,6 +27,7 @@ add_executable(unit_translator_translate_tests
     handle_translation_tests.cpp
     handle_override_translation_tests.cpp
     weak_handle_translation_tests.cpp
+    surface_types_translation_tests.cpp
     shared_pointer_translation_tests.cpp
     value_use_translation_tests.cpp
     operator_struct_translation_tests.cpp
