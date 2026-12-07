@@ -440,7 +440,7 @@ TEST(ModuleAttrsTranslation, LibSharedPtrHandleHasTheWeakPtrAndMakeShared)
 {
     const hotc::TranslateResult r = check_translate(
         "[lib(\"mystd\")];\n[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n",
-        "    [weak] public $Mesh w;\n    public $Mesh m;\n    public void Make() { this.m = new Mesh(); this.w = this.m; }\n");
+        "    public Weak<Mesh> w;\n    public $Mesh m;\n    public void Make() { this.m = new Mesh(); this.w = this.m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::weak_ptr<Mesh> w;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "mystd::make_shared<Mesh>()")) << r.cpp;
@@ -449,7 +449,7 @@ TEST(ModuleAttrsTranslation, LibSharedPtrHandleHasTheWeakPtrAndMakeShared)
 TEST(ModuleAttrsTranslation, WithoutLibAnOtherSharedPtrHasNoWeakHandle)
 {
     const hotc::TranslateResult r = check_translate(
-        "[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n", "    [weak] public $Mesh w;\n");
+        "[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n", "    public Weak<Mesh> w;\n");
     EXPECT_FALSE(r.ok) << r.cpp;
 }
 

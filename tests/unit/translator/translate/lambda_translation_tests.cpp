@@ -70,7 +70,7 @@ TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
 {
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Pt {\n    public int x = 0;\n    public Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n}\n"));
+        dir, "class Pt {\n    public int x = 0;\n    public Value<Pt> Clone() { Value<Pt> p = new Pt(); p.x = x; return p; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("clone_hook(const hot::ShellBase* s)"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("Pt_record.clone = &"), std::string::npos) << r.cpp;
@@ -80,8 +80,8 @@ TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
 TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
 {
     TempDir dir;
-    const std::string text = "class Pt {\n    public int x = 0;\n    public Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n"
-                             "    public void run() { Pt a = new Pt(); Pt b = a.Clone(); b.x = 2; }\n}\n";
+    const std::string text = "class Pt {\n    public int x = 0;\n    public Value<Pt> Clone() { Value<Pt> p = new Pt(); p.x = x; return p; }\n"
+                             "    public void run() { Value<Pt> a = new Pt(); Value<Pt> b = a.Clone(); b.x = 2; }\n}\n";
     hotc::TranslateOptions o = temp_options(dir, text);
     o.aot = true;
     o.aot_optimized = true;
@@ -213,10 +213,10 @@ TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
 {
     TempDir dir;
     const hotc::TranslateResult ok = hotc::translate(temp_options(
-        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n"));
+        dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult bad = hotc::translate(temp_options(
-        dir, "class Base {\n    public virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n"));
+        dir, "class Base {\n    public virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
     EXPECT_FALSE(bad.ok);
     EXPECT_NE(bad.diagnostics.find("hides the virtual function of Base"), std::string::npos) << bad.diagnostics;
 }
@@ -226,7 +226,7 @@ TEST(CloneTranslation, OptimizedAotRejectsACloneInAHierarchy)
 {
     TempDir dir;
     hotc::TranslateOptions o = temp_options(
-        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n");
+        dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);

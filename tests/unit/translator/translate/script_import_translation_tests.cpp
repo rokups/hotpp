@@ -768,7 +768,7 @@ TEST(ScriptImportTranslation, OptimizedAotWeakStaticForwarderMapsTheStorageOnce)
         "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
     hotc::TranslateOptions o = temp_options(
         dir, "using \"w.h\";\n" + stub
-                 + "class D : Widget { public int z = 1; }\nclass B {\n    [weak] public static $D g_ = null;\n    public bool has_ = g_ != null;\n}\n");
+                 + "class D : Widget { public int z = 1; }\nclass B {\n    public static Weak<D> g_ = null;\n    public bool has_ = g_ != null;\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);
@@ -786,7 +786,7 @@ TEST(ScriptImportTranslation, OptimizedAotWeakFieldAccessorMapsTheStorageOnce)
     const std::string stub =
         "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
     hotc::TranslateOptions o = temp_options(dir, "using \"w.h\";\n" + stub + "using \"lib.hot\";\nclass K { public int q = 1; }\n");
-    o.modules.emplace_back("lib.hot", "using \"w.h\";\n" + stub + "class D : Widget { public int z = 1; }\nclass B {\n    [weak] public $D w_ = null;\n}\n");
+    o.modules.emplace_back("lib.hot", "using \"w.h\";\n" + stub + "class D : Widget { public int z = 1; }\nclass B {\n    public Weak<D> w_ = null;\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);

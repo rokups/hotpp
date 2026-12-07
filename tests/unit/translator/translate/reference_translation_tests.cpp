@@ -427,7 +427,7 @@ TEST(ReferenceTranslation, RefLiveAcrossAwaitIsAnError)
 TEST(ReferenceTranslation, ShapeChangeAfterTheRefBlockIsAllowed)
 {
     const char* const prelude = "using <vector>;\nclass P {\n    public int hp = 0;\n    public P* next = null;\n}\n"
-                                "class A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n    public P p;\n";
+                                "class A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n    public Value<P> p;\n";
     for (const char* body : {"{ ref r = xs[0]; r = 1; } xs.push_back(1);", "ref r = xs[0]; ys.push_back(r);",
              "ref r = this.p.hp; p.hp = 2;", "foreach (ref x in xs) { x = x + 1; }", "foreach (ref x in xs) { ys.push_back(x); }",
              "foreach (ref x in xs) { x = 1; } xs.clear();"})
@@ -442,7 +442,7 @@ TEST(ReferenceTranslation, ShapeChangeAfterTheRefBlockIsAllowed)
 TEST(ReferenceTranslation, ForeachVarElementWriteAndOtherContainerAreAllowed)
 {
     const char* const prelude = "using <vector>;\nclass P {\n    public int hp = 0;\n}\n"
-                                "class A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n    public std.vector<P> ps;\n";
+                                "class A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n    public std.vector<Value<P>> ps;\n";
     for (const char* body : {"foreach (var x in xs) { ys.push_back(x); ys.clear(); }", "foreach (var x in xs) { xs[0] = x; }",
              "foreach (var p in ps) { p.hp = 1; ps[0].hp = 2; }", "foreach (ref x in xs) { x = 1; }",
              "foreach (var x in xs) { xs[0] += 1; } xs.push_back(1);",
@@ -576,10 +576,10 @@ TEST(ReferenceTranslation, NonConstOwnerCallAndMemberChainEndARef)
 // B3 and B4: a "ref" behind an owner is a checked path. The lowering writes the path at each use.
 TEST(ReferenceTranslation, ReplacingTheOwnerOfARefGivesACheckedPath)
 {
-    const char* const prelude = "class P {\n    public int hp = 0;\n}\nclass A {\n    public P p;\n    public $P hp;\n    public int? o;\n";
+    const char* const prelude = "class P {\n    public int hp = 0;\n}\nclass A {\n    public Value<P> p;\n    public $P hp;\n    public int? o;\n";
     for (const char* body : {"ref r = this.p.hp; this.p = new P(); r = 1;", "ref r = this.hp.hp; this.hp = new $P(); r = 1;",
              "$P h = new $P(); ref v = h.hp; h = null; v = 1;", "int? h = 1; ref v = *h; h = null; v = 1;",
-             "ref v = *this.o; this.o = null; v = 1;", "var u = new P(); ref h = u.hp; u = new P(); h = 1;",
+             "ref v = *this.o; this.o = null; v = 1;", "Value<P> u = new P(); ref h = u.hp; u = new P(); h = 1;",
              "var u = this.o; ref v = *u; u = null; v = 1;", "ref u = this.p; ref h = u.hp; this.p = new P(); h = 1;"})
     {
         const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");

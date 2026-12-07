@@ -217,7 +217,7 @@ TEST(ConstructorTranslation, NullForAWeakParameterIsTheEmptyWeakHandle)
 {
     const hotc::TranslateResult r = translate_script(
         "class N {\n    public int v = 1;\n}\n"
-        "class C {\n    [weak]\n    public $N p = null;\n    public C([weak] $N q) { p = q; }\n}\n"
+        "class C {\n    public Weak<N> p = null;\n    public C(Weak<N> q) { p = q; }\n}\n"
         "class K : Unit {\n    public override void Update(float dt) { $C c = new $C(null); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "C__new_shared(std::weak_ptr<N>())")) << r.cpp;

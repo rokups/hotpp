@@ -332,7 +332,7 @@ TEST(NullCheck, ConditionalExpressionNarrows)
 TEST(NullCheck, NewAndThisAreNonNull)
 {
     EXPECT_EQ(warns("var n = new $Node(); n.hp = 1; n.val();"), 0);
-    EXPECT_EQ(warns("var n = new Node(); n.hp = 1; n.val();"), 0);
+    EXPECT_EQ(warns("Value<Node> n = new Node(); n.hp = 1; n.val();"), 0);
     EXPECT_EQ(warns("this.val2(); var n = new $Node(); n.hp = 1;", "    public int val2() { return 1; }\n"), 0);
 }
 
@@ -345,7 +345,7 @@ TEST(NullCheck, NewIsNonNullOnlyUntilAnAssignment)
 
 TEST(NullCheck, ValueLocalAndParameterAreNotPointers)
 {
-    EXPECT_EQ(warns("Node v; v.hp = 1; v.val();"), 0);
+    EXPECT_EQ(warns("Value<Node> v; v.hp = 1; v.val();"), 0);
 }
 
 TEST(NullCheck, DeclarationWithoutInitializerStartsNullable)
@@ -403,7 +403,7 @@ TEST(NullCheck, FieldDoesNotNarrowInALambdaFromATestOutside)
 TEST(NullCheck, WeakFieldAndFieldOfAnotherObjectDoNotNarrow)
 {
     // A weak field has no null finding at all: it has no narrowing id.
-    EXPECT_EQ(warns("w.hp = 1;", "    [weak] public $Node w;\n"), 0);
+    EXPECT_EQ(warns("w.hp = 1;", "    public Weak<Node> w;\n"), 0);
     EXPECT_EQ(warns("if (p == null) return; if (p.next != null) { p.next.hp = 1; }"), 0);
 }
 

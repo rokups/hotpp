@@ -198,7 +198,7 @@ TEST(ImportTranslation, BareHandleUsesTheNamespacedStub)
 // "[weak]" works with a bare name.
 TEST(ImportTranslation, BareWeakHandle)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    [weak]\n    public $NAME w;\n    public void f([weak] $NAME p) { w = p; }\n}\n",
+    expect_same_as_qualified("class Foo : Widget {\n    public Weak<NAME> w;\n    public void f(Weak<NAME> p) { w = p; }\n}\n",
         "Node", "eng.Node", "std::weak_ptr<eng::Node>");
 }
 

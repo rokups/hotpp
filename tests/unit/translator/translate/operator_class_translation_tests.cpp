@@ -30,12 +30,12 @@ const char* kMoney =
     "class Money {\n"
     "    public int cents = 0;\n"
     "    public Money(int c) { this.cents = c; }\n"
-    "    public Money operator+(in Money o) { return new Money(this.cents + o.cents); }\n"
-    "    public Money operator*(int f) { return new Money(this.cents * f); }\n"
-    "    public int operator-(in Money o) { return this.cents - o.cents; }\n"
-    "    public bool operator==(in Money o) { return this.cents == o.cents; }\n"
-    "    public bool operator<(in Money o) { return this.cents < o.cents; }\n"
-    "    public bool operator>(in Money o) { return this.cents > o.cents; }\n"
+    "    public Value<Money> operator+(in Value<Money> o) { return new Money(this.cents + o.cents); }\n"
+    "    public Value<Money> operator*(int f) { return new Money(this.cents * f); }\n"
+    "    public int operator-(in Value<Money> o) { return this.cents - o.cents; }\n"
+    "    public bool operator==(in Value<Money> o) { return this.cents == o.cents; }\n"
+    "    public bool operator<(in Value<Money> o) { return this.cents < o.cents; }\n"
+    "    public bool operator>(in Value<Money> o) { return this.cents > o.cents; }\n"
     "}\n";
 
 } // namespace
@@ -51,7 +51,7 @@ TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedAsABox)
 TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedInAnOrdinaryMethod)
 {
     const hotc::TranslateResult r = translate_classes(
-        "class Pt {\n    public int x = 1;\n    public int Diff(in Pt o) { return this.x - o.x; }\n}\n");
+        "class Pt {\n    public int x = 1;\n    public int Diff(in Value<Pt> o) { return this.x - o.x; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t Diff(hot::In<hot::Value<Pt>> o);")) << r.cpp;
 }
@@ -107,8 +107,8 @@ TEST(OperatorClassTranslation, GeneratesNotEqualFromAWrittenEqual)
 TEST(OperatorClassTranslation, NoNotEqualAndNoEqualWithoutAWrittenEqual)
 {
     const hotc::TranslateResult r = translate_classes(
-        "class Id {\n    public int n = 0;\n    public bool operator<(in Id o) { return this.n < o.n; }\n"
-        "    public bool operator>(in Id o) { return this.n > o.n; }\n}\n");
+        "class Id {\n    public int n = 0;\n    public bool operator<(in Value<Id> o) { return this.n < o.n; }\n"
+        "    public bool operator>(in Value<Id> o) { return this.n > o.n; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "operator!=")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "operator==")) << r.cpp;

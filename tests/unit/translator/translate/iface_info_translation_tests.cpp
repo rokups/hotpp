@@ -214,7 +214,7 @@ TEST(IfaceInfoTranslation, ValueUseOfAForeignClassIsNotStrong)
         "using \"w.h\";\n"
         "using \"plain.hot\";\n"
         "class User : Widget {\n"
-        "    public Plain p;\n"
+        "    public Value<Plain> p;\n"
         "    public int Read() { return p.Get(); }\n"
         "}\n");
     o.modules.emplace_back("plain.hot", "class Plain {\n    public int v = 1;\n    public int Get() { return v; }\n}\n");

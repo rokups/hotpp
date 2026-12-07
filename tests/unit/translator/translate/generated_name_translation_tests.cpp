@@ -58,7 +58,7 @@ TEST(GeneratedNameTranslation, StateStructNameNeverIsAScriptClassName)
 {
     static TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "class GameState {\n    public int score = 1;\n}\nclass Game {\n    public GameState state;\n    public int Get() { return 1; }\n}\n"));
+        "class GameState {\n    public int score = 1;\n}\nclass Game {\n    public Value<GameState> state;\n    public int Get() { return 1; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("struct hot_state_Game {"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("struct hot_state_GameState {"), std::string::npos) << r.cpp;

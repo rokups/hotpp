@@ -312,7 +312,7 @@ hotc::TranslateResult get_stub_translate(const std::string& members, const std::
 TEST(HandleTranslation, RawPointerCastOfAWeakHandleUsesTheAccessor)
 {
     const hotc::TranslateResult r =
-        get_stub_translate("    public void Take(Weapon* q) { }\n    [weak] public $Weapon w;\n    public void Run() { this.Take((Weapon*)this.w); }\n");
+        get_stub_translate("    public void Take(Weapon* q) { }\n    public Weak<Weapon> w;\n    public void Run() { this.Take((Weapon*)this.w); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::lock(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, ").Get())")) << r.cpp;

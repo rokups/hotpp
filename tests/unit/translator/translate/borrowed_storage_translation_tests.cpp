@@ -81,7 +81,7 @@ TEST(BorrowedStorage, HandleIsAllowed)
 
 TEST(BorrowedStorage, DefaultHandleClassHandleIsAllowedButPointersAreNot)
 {
-    const hotc::TranslateResult ok = check_translate("", "    public Mesh m;\n", {{"engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult ok = check_translate("", "    public Mesh m = new Mesh();\n", {{"engine.prelude", kDefaultShared}});
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult ptr = check_translate("", "    public Mesh** m;\n", {{"engine.prelude", kDefaultShared}});
     EXPECT_FALSE(ptr.ok);

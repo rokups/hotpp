@@ -641,7 +641,7 @@ TEST(PointerFieldDestructor, HotDestructorThatUsesTheVectorPasses)
 TEST(PointerFieldDestructor, HotFieldsThatAreNotRawPointersNeedNoDestructor)
 {
     const hotc::TranslateResult r = hot_field(kSharedStub,
-        "$Foo self;\n    Shared sh;\n    std.shared_ptr<Weapon> w;\n"
+        "$Foo self;\n    Shared sh = new Shared();\n    std.shared_ptr<Weapon> w;\n"
         "    public std.vector<$Foo> kids;\n    public int n;\n    public float f;\n    public std.string s;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "raw pointer")) << r.diagnostics;

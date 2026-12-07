@@ -222,10 +222,10 @@ TEST(SessionCache, SecondTranslateIsFast)
 TEST(SessionCache, SessionKeepsTheHierarchy)
 {
     hotc::TranslatorSession session;
-    const hotc::TranslateResult a = hier_translate(kIntrusiveStub, "    public Item item;\n", false, &session);
+    const hotc::TranslateResult a = hier_translate(kIntrusiveStub, "    public Item item = new Item();\n", false, &session);
     ASSERT_TRUE(a.ok) << a.diagnostics;
     EXPECT_EQ(session.parse_count(), 1);
-    const hotc::TranslateResult b = hier_translate(kIntrusiveStub, "    public Item item;\n", false, &session);
+    const hotc::TranslateResult b = hier_translate(kIntrusiveStub, "    public Item item = new Item();\n", false, &session);
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_EQ(session.parse_count(), 1);
     EXPECT_EQ(a.cpp, b.cpp);

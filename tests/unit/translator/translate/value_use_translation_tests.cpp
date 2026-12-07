@@ -50,12 +50,12 @@ TEST(ValueUseTranslation, ValidUsesAreAccepted)
 {
     const hotc::TranslateResult r = translate_value(
         "class Holder {\n"
-        "    public Pt a;\n"
-        "    public Pt b = new $Pt();\n"
-        "    public Opt c;\n"
-        "    public void F(Pt p) { }\n"
-        "    public Pt G() { return new $Pt(); }\n"
-        "    public void H() { Pt l; Pt m = new $Pt(); Opt o; }\n"
+        "    public Value<Pt> a;\n"
+        "    public Value<Pt> b = new $Pt();\n"
+        "    public Value<Opt> c;\n"
+        "    public void F(Value<Pt> p) { }\n"
+        "    public Value<Pt> G() { return new $Pt(); }\n"
+        "    public void H() { Value<Pt> l; Value<Pt> m = new $Pt(); Value<Opt> o; }\n"
         "}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -64,8 +64,8 @@ TEST(ValueUseTranslation, NativeBaseIsAHandleValue)
 {
     // A bare script class with a native base is a value too: the object lives in the handle of the base.
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    public Boss b = new $Boss();\n    public Elite e;\n    public void F(Boss b) { }\n"
-        "    public void G() { Boss b = new Boss(); Boss c; }\n}\n");
+        "class H {\n    public Boss b = new $Boss();\n    public Elite e = new Elite();\n    public void F(Boss b) { }\n"
+        "    public void G() { Boss b = new Boss(); Boss c = new Boss(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     expect_error("class H {\n    public Boss b = null;\n}\n", "a value cannot be null");
     expect_error("class H {\n    public void F(Boss a) { Boss c = a; }\n}\n", "an implicit copy of a class value");
@@ -73,7 +73,7 @@ TEST(ValueUseTranslation, NativeBaseIsAHandleValue)
     const hotc::TranslateResult h = translate_value("class H {\n    public $Boss b = new $Boss();\n}\n");
     EXPECT_TRUE(h.ok) << h.diagnostics;    expect_error("class H {\n    public Boss p;\n    public void F() { Boss a = this.p; }\n}\n", "an implicit copy of a class value");
     // A script class has a Clone, also as a handle value: the copy is a new object.
-    const hotc::TranslateResult c = translate_value("class H {\n    public void F() { Boss c; Boss d = c.Clone(); }\n}\n");
+    const hotc::TranslateResult c = translate_value("class H {\n    public void F() { Boss c = new Boss(); Boss d = c.Clone(); }\n}\n");
     EXPECT_TRUE(c.ok) << c.diagnostics;
     EXPECT_TRUE(has(c.cpp, "Clone")) << c.cpp;
 }
@@ -111,7 +111,7 @@ TEST(ValueUseTranslation, NeedsAConstructorWithNoParameters)
     expect_error("class H {\n    public void F() { Cfg c; }\n}\n", "a value of the class 'Cfg' in local 'c'" + tail);
     // An initializer or a parameter needs no default constructor.
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    public Cfg c = new Cfg(1);\n    public void F(Cfg p) { Cfg d = new Cfg(2); }\n}\n");
+        "class H {\n    public Value<Cfg> c = new Cfg(1);\n    public void F(Value<Cfg> p) { Value<Cfg> d = new Cfg(2); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -128,7 +128,7 @@ TEST(ValueUseTranslation, FieldOfAStructIsNotSupported)
 
 TEST(ValueUseTranslation, LambdaParameterIsAccepted)
 {
-    const hotc::TranslateResult r = translate_value("class H {\n    public void F() { var f = (Pt x) => 0; }\n}\n");
+    const hotc::TranslateResult r = translate_value("class H {\n    public void F() { var f = (Value<Pt> x) => 0; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -142,14 +142,14 @@ TEST(ValueUseTranslation, ReferenceIsAnError)
 // An "in" parameter of a script class is the plain box form: a const reference to the value.
 TEST(ValueUseTranslation, InParameterIsTheBoxForm)
 {
-    const hotc::TranslateResult r = translate_value("class H {\n    public void F(in Pt p) { }\n}\n");
+    const hotc::TranslateResult r = translate_value("class H {\n    public void F(in Value<Pt> p) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ValueUseTranslation, ConstByValueIsJudgedAsTheClass)
 {
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    public void F(const Pt p) { Pt c = p.Clone(); }\n}\n");
+        "class H {\n    public void F(const Value<Pt> p) { Value<Pt> c = p.Clone(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The class rules still apply to the const form.
     expect_error("class H {\n    public void F(const Pt p) { Pt c = p; }\n}\n", "an implicit copy of a class value");
@@ -158,13 +158,13 @@ TEST(ValueUseTranslation, ConstByValueIsJudgedAsTheClass)
 TEST(ValueUseTranslation, OverrideMustMatchTheSpelling)
 {
     const std::string base = "class Base {\n    public virtual void F($Pt p) { }\n    public virtual $Pt G() { return new $Pt(); }\n}\n";
-    expect_error(base + "class Kid : Base {\n    public override void F(Pt p) { }\n}\n",
+    expect_error(base + "class Kid : Base {\n    public override void F(Value<Pt> p) { }\n}\n",
         "'F' has other parameter types than the virtual method of Base; write 'new' to hide it");
     expect_error(base + "class Kid : Base {\n    public override Pt G() { return new Pt(); }\n}\n",
         "return type 'Pt' differs from '$Pt'");
     const hotc::TranslateResult r = translate_value(
-        "class Base {\n    public virtual void F(Pt p) { }\n}\n"
-        "class Kid : Base {\n    public override void F(Pt p) { }\n}\n");
+        "class Base {\n    public virtual void F(Value<Pt> p) { }\n}\n"
+        "class Kid : Base {\n    public override void F(Value<Pt> p) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -183,10 +183,10 @@ TEST(ValueUseLowering, FieldsParametersAndReturnsHaveTheBoxType)
 {
     const hotc::TranslateResult r = translate_value(
         "class H {\n"
-        "    public Pt a;\n"
-        "    public Pt b = new $Pt();\n"
-        "    public int Sum(Pt p) { return p.x; }\n"
-        "    public Pt Make() { return new $Pt(); }\n"
+        "    public Value<Pt> a;\n"
+        "    public Value<Pt> b = new $Pt();\n"
+        "    public int Sum(Value<Pt> p) { return p.x; }\n"
+        "    public Value<Pt> Make() { return new $Pt(); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "hot::Value<Pt> a;")) << r.cpp;
@@ -201,9 +201,9 @@ TEST(ValueUseLowering, NewGoesIntoTheBoxAndAHandleIsCopied)
 {
     const hotc::TranslateResult r = translate_value(
         "class H {\n"
-        "    public Pt a;\n"
+        "    public Value<Pt> a;\n"
         "    public $Pt h = new $Pt();\n"
-        "    public Pt Dup() { return h.Clone(); }\n"
+        "    public Value<Pt> Dup() { return h.Clone(); }\n"
         "    public void F() { a = new $Pt(); a = h.Clone(); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -219,10 +219,10 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
 {
     const hotc::TranslateResult r = translate_value(
         "class H {\n"
-        "    public Pt a;\n"
+        "    public Value<Pt> a;\n"
         "    public int F() {\n"
-        "        Pt z;\n"
-        "        Pt l = new $Pt();\n"
+        "        Value<Pt> z;\n"
+        "        Value<Pt> l = new $Pt();\n"
         "        var m = a.Clone();\n"
         "        $Pt hl = new $Pt();\n"
         "        var f = () => hl.x;\n"
@@ -238,7 +238,7 @@ TEST(ValueUseLowering, LocalsAreBoxesAndVarCopies)
 
 TEST(ValueUseLowering, ModuleSetsTheCallerRecordOnlyWhenItUsesValue)
 {
-    const hotc::TranslateResult with = translate_value("class H {\n    public Pt a;\n}\n");
+    const hotc::TranslateResult with = translate_value("class H {\n    public Value<Pt> a;\n}\n");
     ASSERT_TRUE(with.ok) << with.diagnostics;
     // The copies of the box note the generation of this module (V7).
     EXPECT_TRUE(emits(with, "hot::set_value_generation(GEN);")) << with.cpp;
@@ -269,7 +269,7 @@ TEST(ValueUseLowering, FreeFunctionModuleSetsTheValueGeneration)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kWeaponHeader);
-    hotc::TranslateOptions o = temp_options(dir, "using \"base.hot\";\nint F(Pt a) { var b = a.Clone(); return b.x; }\n");
+    hotc::TranslateOptions o = temp_options(dir, "using \"base.hot\";\nint F(Value<Pt> a) { var b = a.Clone(); return b.x; }\n");
     o.modules.emplace_back("base.hot", "class Pt { public int x = 1; }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -299,7 +299,7 @@ TEST(ValueUseTranslation, ForeachOverHandlesNeedsAHandleElement)
 
 TEST(ValueUseLowering, LambdaParameterIsABox)
 {
-    const hotc::TranslateResult r = translate_value("class H {\n    public void F() { var f = (Pt x) => x.x; }\n}\n");
+    const hotc::TranslateResult r = translate_value("class H {\n    public void F() { var f = (Value<Pt> x) => x.x; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "hot::Value<Pt> x")) << r.cpp;
 }
@@ -307,7 +307,7 @@ TEST(ValueUseLowering, LambdaParameterIsABox)
 TEST(ValueUseLowering, StructHandleParameterThatIsAssignedIsByValue)
 {
     const hotc::TranslateResult r =
-        translate_value("class H {\n    public void F($Stats p) { p = new $Stats(); }\n}\n");
+        translate_value("class H {\n    public void F(Box<Stats> p) { p = new $Stats(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The body takes a copy of the handle, so the assignment does not write a const reference.
     EXPECT_TRUE(emits(r, "std::shared_ptr<Stats> p = std::forward<const std::shared_ptr<Stats>&>(__p)")) << r.cpp;
@@ -325,7 +325,7 @@ TEST(ValueUseLowering, ByValHandleParameterIsCopied)
 
 TEST(ValueUseTranslation, BareScriptClassInATemplateArgumentIsABox)
 {
-    const hotc::TranslateResult r = translate_value("class H {\n    public std.vector<Pt> v;\n}\n");
+    const hotc::TranslateResult r = translate_value("class H {\n    public std.vector<Value<Pt>> v;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "std::vector<hot::Value<Pt>> v")) << r.cpp;
     // A class with a native base has no value form in a template argument: write "$Boss".
@@ -393,12 +393,12 @@ TEST(ValueUseTranslation, ImplicitCopyIsAnError)
 TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
 {
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    public Pt a;\n    public $Pt h = new $Pt();\n    public Pt Make() { return new $Pt(); }\n"
-        "    public void G(Pt p) { }\n    public Pt R() { Pt t = new $Pt(); return t; }\n"
-        "    public int F() {\n        Pt b = a.Clone();\n        Pt c = h.Clone();\n        Pt d = Make();\n"
-        "        Pt e = new Pt();\n        var f = a.Clone();\n        $Pt s = h;\n        G(a.Clone());\n"
-        "        foreach (ref p in new std.vector<Pt>()) { }\n"
-        "        std.vector<Pt> v;\n        v.push_back(a.Clone());\n"
+        "class H {\n    public Value<Pt> a;\n    public $Pt h = new $Pt();\n    public Value<Pt> Make() { return new $Pt(); }\n"
+        "    public void G(Value<Pt> p) { }\n    public Value<Pt> R() { Value<Pt> t = new $Pt(); return t; }\n"
+        "    public int F() {\n        Value<Pt> b = a.Clone();\n        Value<Pt> c = h.Clone();\n        Value<Pt> d = Make();\n"
+        "        Value<Pt> e = new Pt();\n        var f = a.Clone();\n        $Pt s = h;\n        G(a.Clone());\n"
+        "        foreach (ref p in new std.vector<Value<Pt>>()) { }\n"
+        "        std.vector<Value<Pt>> v;\n        v.push_back(a.Clone());\n"
         "        return b.x + c.x + d.x + e.x + f.x;\n    }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "hot::as_value<Pt>(")) << r.cpp;
@@ -419,21 +419,21 @@ TEST(ValueUseTranslation, CloneForms)
 {
     // A move: a parameter or a local that ends with the function.
     const hotc::TranslateResult mv =
-        translate_value("class H {\n    public Pt F(Pt p) { return p; }\n    public Pt G() { Pt l = new $Pt(); return l; }\n}\n");
+        translate_value("class H {\n    public Value<Pt> F(Value<Pt> p) { return p; }\n    public Value<Pt> G() { Value<Pt> l = new $Pt(); return l; }\n}\n");
     EXPECT_TRUE(mv.ok) << mv.diagnostics;
     // A derived class has the built-in Clone of its base. A class that writes Clone uses its own.
     const hotc::TranslateResult r = translate_value(
-        "class UC { public int x = 1; public UC Clone() { return new $UC(); } }\n"
-        "class Q { public int x = 1; public Q Dup() { return this.Clone(); } }\n"
-        "class H {\n    public Pt a;\n    public UC u;\n    public void F() { Pt b = a.Clone(); UC c = u.Clone(); }\n"
+        "class UC { public int x = 1; public Value<UC> Clone() { return new $UC(); } }\n"
+        "class Q { public int x = 1; public Value<Q> Dup() { return this.Clone(); } }\n"
+        "class H {\n    public Value<Pt> a;\n    public Value<UC> u;\n    public void F() { Value<Pt> b = a.Clone(); Value<UC> c = u.Clone(); }\n"
         "    public $Elite2 e;\n}\n"
         "class Elite2 : Pt { public int rank; }\n"
-        "class K {\n    public Elite2 s;\n    public void F() { Pt b = s.Clone(); }\n}\n");
+        "class K {\n    public Value<Elite2> s;\n    public void F() { Value<Pt> b = s.Clone(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The null findings are off: a nullable handle gives no finding.
-    EXPECT_TRUE(translate_value("class H {\n    public $Pt h = new $Pt();\n    public void F() { Pt b = h.Clone(); }\n}\n").ok);
+    EXPECT_TRUE(translate_value("class H {\n    public $Pt h = new $Pt();\n    public void F() { Value<Pt> b = h.Clone(); }\n}\n").ok);
     const hotc::TranslateResult nn =
-        translate_value("class H {\n    public $Pt h = new $Pt();\n    public void F() { Pt b = h.Clone(); }\n}\n");
+        translate_value("class H {\n    public $Pt h = new $Pt();\n    public void F() { Value<Pt> b = h.Clone(); }\n}\n");
     EXPECT_TRUE(nn.ok) << nn.diagnostics;
 }
 
@@ -441,7 +441,7 @@ TEST(ValueUseTranslation, CloneForms)
 TEST(ValueUseTranslation, CloneOfFieldThroughHandleField)
 {
     const hotc::TranslateResult r = translate_value(
-        "class Plain { public int x = 0; }\nclass Holder { public Plain src2; public Plain kept2; }\n"
+        "class Plain { public int x = 0; }\nclass Holder { public Value<Plain> src2; public Value<Plain> kept2; }\n"
         "class Outer { public $Holder h; public void go() { h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, ".Clone(")) << r.cpp;
@@ -450,17 +450,17 @@ TEST(ValueUseTranslation, CloneOfFieldThroughHandleField)
 // HOT-141: more heads of a name chain. Each script must translate and lower the Clone().
 TEST(ValueUseTranslation, CloneThroughOtherChainHeads)
 {
-    const char* kDefs = "class Plain { public int x = 0; }\nclass Mid { public Plain p; }\n"
-                        "class Holder { public Plain src2; public Plain kept2; public Mid m; public Plain Pick() { return src2.Clone(); } }\n";
+    const char* kDefs = "class Plain { public int x = 0; }\nclass Mid { public Value<Plain> p; }\n"
+                        "class Holder { public Value<Plain> src2; public Value<Plain> kept2; public Value<Mid> m; public Value<Plain> Pick() { return src2.Clone(); } }\n";
     const std::string bodies[] = {
         // a module variable head
         "$Holder g = null;\nclass A { public void go() { g.kept2 = g.src2.Clone(); } }\n",
         // a local head hides a field of the same name
-        "class A { public Plain h; public void go() { $Holder h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n",
+        "class A { public Value<Plain> h; public void go() { $Holder h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n",
         // a static method has no field head
         "class A { public $Holder h; public static void go() { $Holder h = new $Holder(); h.kept2 = h.src2.Clone(); } }\n",
         // a three-level chain
-        "class A { public $Holder h; public void go() { h = new $Holder(); Plain c = h.m.p.Clone(); } }\n",
+        "class A { public $Holder h; public void go() { h = new $Holder(); Value<Plain> c = h.m.p.Clone(); } }\n",
     };
     for (const std::string& b : bodies)
     {
@@ -474,7 +474,7 @@ TEST(ValueUseTranslation, CloneThroughOtherChainHeads)
 TEST(ValueUseTranslation, ChainWithFieldHeadKeepsOtherForms)
 {
     const hotc::TranslateResult r = translate_value(
-        "enum Mode { A, B }\nclass Inner { public int Get() { return 1; } }\nclass Holder { public Inner a; }\n"
+        "enum Mode { A, B }\nclass Inner { public int Get() { return 1; } }\nclass Holder { public Value<Inner> a; }\n"
         "class A { public $Holder h; public int go() { h = new $Holder(); Mode m = Mode.A; return h.a.Get(); } }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
