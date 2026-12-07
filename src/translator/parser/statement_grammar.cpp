@@ -111,10 +111,10 @@ bool blank(const ParseState& st, Span sp)
     return only_blank(span_text(st, sp));
 }
 
-// The type text of a span. A "." is a scope and becomes "::". A "::" is an error.
-std::string type_of(const ParseState& st, Span sp)
+// The type tree of a span (type_grammar.cpp). A "::" is an error.
+ast::TypeRef type_of(const ParseState& st, Span sp)
 {
-    return type_of_span(st, sp);
+    return type_tree_of_span(st, sp);
 }
 
 ParseInput input_of(const ParseState& st)
@@ -145,6 +145,7 @@ struct VarHead
     uint32_t name_pos = 0; // the byte offset of the name
     bool is_ref = false; // "ref name"
     std::string name, type;
+    ast::TypeRef type_tree;
     std::vector<std::string> names; // "var (a, b)": a structured binding, "name" is empty
     std::vector<uint32_t> name_poss;
 };
@@ -216,6 +217,7 @@ StmtP make_decl(const ParseState& st, DeclParts&& d)
     v.is_ref = d.head.is_ref;
     v.name = std::move(d.head.name);
     v.type = std::move(d.head.type);
+    v.type_tree = std::move(d.head.type_tree);
     v.names = std::move(d.head.names);
     v.name_poss = std::move(d.head.name_poss);
     v.pos = d.head.pos;
@@ -749,7 +751,7 @@ VarHead make_typed_head(
     const ParseState& st, const char* pos, const char* type_begin, const char* type_end, std::string name)
 {
     VarHead h = make_head(st, pos, std::move(name));
-    h.type = type_of(st, Span{st.offset(type_begin), st.offset(type_end)});
+    set_type(h.type, h.type_tree, type_of(st, Span{st.offset(type_begin), st.offset(type_end)}));
     return h;
 }
 
@@ -1162,7 +1164,7 @@ struct catch_named
         else
         {
             c.name = std::move(name);
-            c.type = type_of(st, type);
+            set_type(c.type, c.type_tree, type_of(st, type));
         }
         return c;
     }),
@@ -1263,6 +1265,7 @@ struct foreach_stmt
         n.name_poss = std::move(h.name_poss);
         n.name_pos = h.name_pos;
         n.type = std::move(h.type);
+        n.type_tree = std::move(h.type_tree);
         if (!n.names.empty() && !binding_ok(st, n.pos, n.names.size()))
             return nullptr;
         n.range = expr_of(st, range);

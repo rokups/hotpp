@@ -17,9 +17,14 @@ namespace hotc
 
 struct LineMap; // diag.h
 
-// The type aliases that are in scope: the name and the C++ type text of the target. The target
-// is already free of other aliases. The parser replaces each alias name in a type by the target.
-using AliasMap = std::map<std::string, std::string>;
+namespace ast
+{
+struct TypeRef; // ast.h
+}
+
+// The type aliases that are in scope: the name and the type tree of the target. The target is
+// already free of other aliases. The parser replaces each alias name in a type by the target.
+using AliasMap = std::map<std::string, ast::TypeRef>;
 
 // The begin and end are byte offsets in the script text. The end is not in the range.
 struct Span

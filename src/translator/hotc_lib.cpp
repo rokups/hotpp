@@ -2324,6 +2324,7 @@ void desugar_props(ClassDef& cd, const hotc::LineMap& map)
             Field f;
             f.name = hidden;
             f.type = p.type;
+            f.type_tree = p.type_tree;
             f.init = std::move(p.init);
             f.init_span = p.init_span;
             f.has_init = p.has_init;
@@ -2338,8 +2339,13 @@ void desugar_props(ClassDef& cd, const hotc::LineMap& map)
             m.access = is_get ? p.get_access : p.set_access;
             m.name = (is_get ? "get_" : "set_") + p.name;
             m.ret = is_get ? p.type : std::string();
+            if (is_get)
+                m.ret_tree = p.type_tree;
             if (!is_get)
+            {
                 m.params.push_back({"value", p.type});
+                m.params.back().type_tree = p.type_tree;
+            }
             m.pos = is_get ? p.get_pos : p.set_pos;
             m.line = m.end_line = map.line(m.pos);
             m.end_pos = m.pos;
@@ -5783,10 +5789,16 @@ void translate_impl(
         // MIGRATION-TEMP: remove after migration (the migrate run reads the old meaning of a plain class)
         const bool old_meaning = hotc::g_old_class_meaning;
         hotc::flip_counted_types(sc, types, old_meaning, {&foreign_fns, &mod_hooks});
-        for (auto& [name, type] : module_vars)
-            type = hotc::flip_counted_type(type, types, old_meaning);
         for (ForeignVar& v : foreign_vars)
-            v.field.type = hotc::flip_counted_type(v.field.type, types, old_meaning);
+        {
+            hotc::flip_counted_field(v.field, types, old_meaning);
+            module_vars[v.field.name] = v.field.type;
+        }
+        for (const ClassDef& cd : sc.classes)
+            if (cd.name == kModuleName)
+                for (const Field& f : cd.fields)
+                    if (module_vars.count(f.name))
+                        module_vars[f.name] = f.type;
         for (ClassDef& cd : sc.classes)
             hotc::resolve_value_uses(cd, types);
         for (hotc::ast::InterfaceDef& d : sc.interfaces)

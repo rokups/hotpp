@@ -307,35 +307,6 @@ std::string display_type(const std::string& t)
     return out;
 }
 
-std::vector<std::string> split_type_args(const std::string& inner)
-{
-    std::vector<std::string> out;
-    int depth = 0;
-    std::string cur;
-    auto push = [&]
-    {
-        const size_t b = cur.find_first_not_of(' ');
-        const size_t e = cur.find_last_not_of(' ');
-        out.push_back(b == std::string::npos ? std::string() : cur.substr(b, e - b + 1));
-        cur.clear();
-    };
-    for (char c : inner)
-    {
-        if (c == '<' || c == '(' || c == '[')
-            ++depth;
-        else if (c == '>' || c == ')' || c == ']')
-            --depth;
-        if (c == ',' && depth == 0)
-        {
-            push();
-            continue;
-        }
-        cur += c;
-    }
-    push();
-    return out;
-}
-
 void GenericContext::bare(const std::string& name, uint32_t pos)
 {
     const GenericDecl* d = find(name);
@@ -347,13 +318,17 @@ void GenericContext::bare(const std::string& name, uint32_t pos)
         error(pos, "the generic type '" + name + "' needs type arguments: write '" + name + "<...>'");
 }
 
-std::string GenericContext::use(const std::string& name, const std::string& inner, uint32_t pos)
+std::string GenericContext::use(const std::string& name, const std::vector<ast::TypeRef>& trees, uint32_t pos, bool raw_arrays)
 {
     const GenericDecl* d = find(name);
-    const std::string text = name + "<" + inner + ">";
+    const std::string text;
     if (!d)
         return text;
-    std::vector<std::string> args = split_type_args(inner);
+    std::vector<std::string> args;
+    for (const ast::TypeRef& t : trees)
+        args.push_back(ast::render(t, raw_arrays));
+    if (args.empty())
+        args.emplace_back(); // "name<>": one empty argument
     if (args.size() != d->params.size())
     {
         error(pos, "the generic '" + name + "' has " + std::to_string(d->params.size()) + " type parameter"
@@ -420,6 +395,7 @@ std::string GenericContext::use(const std::string& name, const std::string& inne
     GenericInst g;
     g.decl = static_cast<size_t>(d - decls.data());
     g.args = std::move(args);
+    g.arg_trees = trees;
     g.mangled = mangled;
     g.display = std::move(display);
     g.pos = pos;

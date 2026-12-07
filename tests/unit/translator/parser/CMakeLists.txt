@@ -36,7 +36,8 @@ add_executable(unit_translator_parser_tests
     string_interpolation_parse_tests.cpp
     tolerant_parse_tests.cpp
     try_catch_finally_parse_tests.cpp
-    type_syntax_parse_tests.cpp)
+    type_syntax_parse_tests.cpp
+    type_tree_parse_tests.cpp)
 target_link_libraries(unit_translator_parser_tests PRIVATE hotc_lib GTest::gtest_main)
 target_include_directories(unit_translator_parser_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/translator ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(unit_translator_parser_tests PRIVATE HOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

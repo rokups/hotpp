@@ -7,7 +7,6 @@
 #include "ast_walk.h"
 #include "parser/generics.h"
 
-#include <cctype>
 #include <set>
 #include <tuple>
 
@@ -33,113 +32,86 @@ namespace
 
 constexpr const char* kWeakPlace = "Weak<T> is valid only as the full type of a field, a parameter or a local";
 
-bool id_char(char c)
-{
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-}
+using ast::TypeRef;
 
-// The index of the ">" that closes the "<" at "open". The text size when there is none.
-size_t close_angle(const std::string& t, size_t open)
+// True when a name of the trees is a type parameter of a generic declaration. The use is then not
+// known yet: the instantiation reads the declaration again with the real type.
+bool has_type_param(const GenericContext& gen, const std::vector<TypeRef>& list)
 {
-    int depth = 0;
-    for (size_t i = open; i < t.size(); ++i)
+    auto param = [&](const std::string& w)
     {
-        if (t[i] == '<')
-            ++depth;
-        else if (t[i] == '>' && --depth == 0)
-            return i;
-    }
-    return t.size();
-}
-
-// True when the text names a type parameter of a generic declaration. The use is then not known
-// yet: the instantiation reads the declaration again with the real type.
-bool has_type_param(const GenericContext& gen, const std::string& t)
-{
-    for (size_t i = 0; i < t.size();)
-    {
-        if (!id_char(t[i]))
-        {
-            ++i;
-            continue;
-        }
-        size_t e = i;
-        while (e < t.size() && id_char(t[e]))
-            ++e;
-        const std::string word = t.substr(i, e - i);
         for (const GenericDecl& d : gen.decls)
             for (const std::string& p : d.params)
-                if (p == word)
+                if (p == w)
                     return true;
-        i = e;
+        return false;
+    };
+    for (const TypeRef& t : list)
+    {
+        if (has_type_param(gen, t.args))
+            return true;
+        if (t.kind != TypeRef::Kind::Name)
+            continue;
+        for (const std::vector<std::string>* names : {&t.words, &t.path})
+            for (const std::string& w : *names)
+                if (param(w))
+                    return true;
     }
     return false;
 }
 
-std::string rewrite(const std::string& t, uint32_t pos, bool whole, std::string* error)
+// Puts the outer parts of "outer" ("const", the marks, the mode) on the tree "inner" and makes
+// it the tree of "outer".
+void unwrap(TypeRef& outer, TypeRef&& inner)
 {
-    std::string out;
-    size_t i = 0;
-    while (i < t.size())
-    {
-        const char c = t[i];
-        const bool start = std::isalpha(static_cast<unsigned char>(c)) || c == '_';
-        const bool bound = i == 0 || !(id_char(t[i - 1]) || t[i - 1] == ':' || t[i - 1] == '$' || t[i - 1] == '.');
-        if (!start || !bound)
-        {
-            out += c;
-            ++i;
-            continue;
-        }
-        size_t e = i;
-        while (e < t.size() && id_char(t[e]))
-            ++e;
-        const std::string word = t.substr(i, e - i);
-        size_t open = e;
-        while (open < t.size() && t[open] == ' ')
-            ++open;
-        const GenericContext* gen = surface_generics();
-        const bool known = word == "Value" || word == "Weak" || word == "Box";
-        if (!known || open >= t.size() || t[open] != '<' || (gen && gen->find(word)))
-        {
-            out += word;
-            i = e;
-            continue;
-        }
-        const size_t close = close_angle(t, open);
-        if (close >= t.size())
-        {
-            out += word;
-            i = e;
-            continue;
-        }
-        const std::string inner = rewrite(t.substr(open + 1, close - open - 1), pos, false, error);
-        if (word == "Weak")
-        {
-            if (!(whole && i == 0 && close + 1 == t.size()) && error && error->empty())
-                *error = kWeakPlace;
-            out += "Weak<" + inner + ">";
-        }
-        else
-        {
-            std::vector<SurfaceUse>* sink = surface_use_sink();
-            if (sink && (!gen || (gen->record && !has_type_param(*gen, inner))))
-                sink->push_back({word == "Box", inner, pos});
-            // Value<C> stays: flip_counted_types() needs the type model to tell it from a plain "C".
-            out += word == "Box" ? "$" + inner : "Value<" + inner + ">";
-        }
-        i = close + 1;
-    }
-    return out;
+    inner.words.insert(inner.words.begin(), outer.words.begin(), outer.words.end());
+    inner.marks.insert(inner.marks.end(), outer.marks.begin(), outer.marks.end());
+    if (!outer.array_tpl.empty())
+        inner.array_tpl = outer.array_tpl;
+    inner.mode = outer.mode;
+    outer = std::move(inner);
 }
 
-// The index of a "Weak<" word in the text, or npos.
-size_t find_weak(const std::string& t)
+void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
 {
-    for (size_t i = t.find("Weak<"); i != std::string::npos; i = t.find("Weak<", i + 1))
-        if (i == 0 || !(id_char(t[i - 1]) || t[i - 1] == ':' || t[i - 1] == '$' || t[i - 1] == '.'))
-            return i;
-    return std::string::npos;
+    for (TypeRef& a : t.args)
+        map_tree(a, pos, false, error);
+    const GenericContext* gen = surface_generics();
+    if (t.handle || !(t.is("Value") || t.is("Weak") || t.is("Box")) || (gen && gen->find(t.path[0])))
+        return;
+    if (t.path[0] == "Weak")
+    {
+        if (!(whole && t.words.empty() && t.marks.empty()) && error && error->empty())
+            *error = kWeakPlace;
+        return;
+    }
+    const bool box = t.path[0] == "Box";
+    std::vector<SurfaceUse>* sink = surface_use_sink();
+    if (sink && (!gen || (gen->record && !has_type_param(*gen, t.args))))
+    {
+        std::string inner;
+        for (size_t i = 0; i < t.args.size(); ++i)
+            inner += (i ? ", " : "") + render(t.args[i], true);
+        sink->push_back({box, std::move(inner), pos});
+    }
+    // Value<C> stays: flip_counted_types() needs the type model to tell it from a plain "C".
+    if (box && t.args.size() == 1)
+    {
+        TypeRef inner = std::move(t.args[0]);
+        inner.handle = true;
+        unwrap(t, std::move(inner));
+    }
+}
+
+// True when the tree has a "Weak<T>".
+bool has_weak(const TypeRef& t)
+{
+    if (!t.handle && t.is("Weak"))
+        return true;
+    for (const TypeRef& a : t.args)
+        if (has_weak(a))
+            return true;
+    return false;
 }
 
 struct WeakPass
@@ -150,28 +122,31 @@ struct WeakPass
     void bad(uint32_t pos) { diag.add(pos, map, kWeakPlace); }
 
     // A declaration that can hold a weak handle: "Weak<T>" becomes "$T" and the flag.
-    void slot(std::string& type, bool& weak, uint32_t pos, bool plain = true)
+    void slot(std::string& type, TypeRef& tree, bool& weak, uint32_t pos, bool plain = true)
     {
-        const size_t w = find_weak(type);
-        if (w == std::string::npos)
+        if (!has_weak(tree))
             return;
-        if (!plain || w != 0 || type.back() != '>' || close_angle(type, 4) + 1 != type.size())
+        if (!plain || tree.handle || !tree.is("Weak") || tree.args.size() != 1 || !tree.words.empty()
+            || !tree.marks.empty() || tree.mode != ParamMode::Plain)
             return bad(pos);
-        std::string inner = type.substr(5, type.size() - 6);
-        type = (!inner.empty() && inner[0] == '$' ? "" : "$") + inner;
+        TypeRef inner = std::move(tree.args[0]);
+        inner.handle = true;
+        unwrap(tree, std::move(inner));
+        type = render(tree);
         weak = true;
     }
 
     // A place that cannot hold a weak handle.
-    void none(const std::string& type, uint32_t pos)
+    void none(const TypeRef& tree, uint32_t pos)
     {
-        if (find_weak(type) != std::string::npos)
+        if (has_weak(tree))
             bad(pos);
     }
 
     void param(Param& p)
     {
-        slot(p.type, p.weak, p.type_pos ? p.type_pos : p.pos, p.mode == ParamMode::Plain || p.mode == ParamMode::ByVal);
+        slot(p.type, p.type_tree, p.weak, p.type_pos ? p.type_pos : p.pos,
+            p.mode == ParamMode::Plain || p.mode == ParamMode::ByVal);
     }
 
     void body(BlockStmt& b)
@@ -180,39 +155,39 @@ struct WeakPass
         auto fe = [&](const Expr& x)
         {
             if (const auto* l = std::get_if<LambdaExpr>(&x.v))
-                for (Param& p : const_cast<LambdaExpr*>(l)->params)
-                    none(p.type, p.type_pos ? p.type_pos : l->pos);
+                for (const Param& p : l->params)
+                    none(p.type_tree, p.type_pos ? p.type_pos : l->pos);
             else if (const auto* n = std::get_if<NewExpr>(&x.v))
-                none(n->type, n->pos);
+                none(n->type_tree, n->pos);
             else if (const auto* t = std::get_if<TypeTestExpr>(&x.v))
-                none(t->type, t->pos);
+                none(t->type_tree, t->pos);
         };
         auto fs = [&](const Stmt& s)
         {
             if (auto* d = std::get_if<VarDeclStmt>(&const_cast<Stmt&>(s).v))
-                slot(d->type, d->weak, d->pos, !d->is_ref);
+                slot(d->type, d->type_tree, d->weak, d->pos, !d->is_ref);
             else if (const auto* f = std::get_if<ForOfStmt>(&s.v))
-                none(f->type, f->pos);
+                none(f->type_tree, f->pos);
         };
         walk::make_walker(fe, fs).block(b);
     }
 
     void fn(Method& m)
     {
-        none(m.ret, m.pos);
+        none(m.ret_tree, m.pos);
         for (Param& p : m.params)
             param(p);
         body(m.body);
     }
 
-    void field(Field& f) { slot(f.type, f.weak, f.pos); }
+    void field(Field& f) { slot(f.type, f.type_tree, f.weak, f.pos); }
 
     void run(ClassDef& cd)
     {
         for (Field& f : cd.fields)
             field(f);
         for (Property& p : cd.props)
-            none(p.type, p.pos);
+            none(p.type_tree, p.pos);
         for (std::vector<Method>* list : {&cd.methods, &cd.statics})
             for (Method& m : *list)
                 fn(m);
@@ -227,54 +202,42 @@ struct WeakPass
     }
 };
 
-// The flip of one type text. "Value<C>" becomes the internal box "C". A plain counted class becomes
-// the handle "$T": at the top of the text ("top") each counted class, inside a template argument
+// The flip of one tree. "Value<C>" becomes the internal box "C". A plain counted class becomes
+// the handle "$T": at the top of the type ("top") each counted class, inside a template argument
 // only a script class (a native template reads the name of a native class as the class).
-std::string flip(const std::string& t, const TypeModel& types, bool top, bool old_meaning)
+void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int depth)
 {
-    std::string out;
-    int depth = 0;
-    size_t i = 0;
-    while (i < t.size())
+    if (t.kind == TypeRef::Kind::Func)
     {
-        const char c = t[i];
-        const bool start = std::isalpha(static_cast<unsigned char>(c)) || c == '_';
-        const bool bound = i == 0 || !(id_char(t[i - 1]) || t[i - 1] == ':' || t[i - 1] == '$' || t[i - 1] == '.');
-        if (!start || !bound)
-        {
-            depth += c == '<' ? 1 : c == '>' ? -1 : 0;
-            out += c;
-            ++i;
-            continue;
-        }
-        size_t e = i;
-        while (e < t.size() && (id_char(t[e]) || (t[e] == ':' && e + 1 < t.size() && t[e + 1] == ':')))
-            e += t[e] == ':' ? 2 : 1;
-        const std::string word = t.substr(i, e - i);
-        size_t open = e;
-        while (open < t.size() && t[open] == ' ')
-            ++open;
-        if (open < t.size() && t[open] == '<')
-        {
-            const size_t close = close_angle(t, open);
-            if (word == "Value" && close < t.size())
-            {
-                out += t.substr(open + 1, close - open - 1);
-                i = close + 1;
-                continue;
-            }
-            out += word; // a template: the arguments follow
-            i = e;
-            continue;
-        }
-        // "T*" points to the object, "T?" of a class is an error that check reports: both stay.
-        const bool pointer = open < t.size() && (t[open] == '*' || t[open] == '?');
-        const bool object = !old_meaning && !pointer && (types.is_handle_value(word) || !types.value_storage(word).empty());
-        const bool counted = object && ((depth == 0 && top) || types.is_script_class(word));
-        out += (counted ? "$" : "") + word;
-        i = e;
+        for (TypeRef& a : t.args)
+            flip(a, types, top, old_meaning, depth);
+        return;
     }
-    return out;
+    if (t.kind != TypeRef::Kind::Name)
+        return;
+    // Each fixed size "[N]" is a template around the type ("std::array<T, N>").
+    for (const TypeRef::Mark& m : t.marks)
+        depth += m.fixed();
+    if (t.has_args)
+    {
+        if (!t.handle && t.is("Value") && t.args.size() == 1)
+        {
+            TypeRef inner = std::move(t.args[0]);
+            unwrap(t, std::move(inner));
+        }
+        else
+            for (TypeRef& a : t.args)
+                flip(a, types, top, old_meaning, depth + 1);
+        return;
+    }
+    if (t.handle)
+        return;
+    // "T*" points to the object, "T?" of a class is an error that check reports: both stay.
+    const bool pointer = !t.marks.empty()
+        && (t.marks[0].kind == TypeRef::Mark::Kind::Pointer || t.marks[0].kind == TypeRef::Mark::Kind::Optional);
+    const std::string word = type_name(t);
+    const bool object = !old_meaning && !pointer && (types.is_handle_value(word) || !types.value_storage(word).empty());
+    t.handle = object && ((depth == 0 && top) || types.is_script_class(word));
 }
 
 struct FlipPass
@@ -282,18 +245,19 @@ struct FlipPass
     const TypeModel& types;
     bool old_meaning;
 
-    void slot(std::string& type, bool top = true)
+    void slot(std::string& type, TypeRef& tree, bool top = true)
     {
-        if (!type.empty())
-            type = flip(type, types, top, old_meaning);
+        if (tree.empty())
+            return;
+        flip(tree, types, top, old_meaning, 0);
+        type = render(tree);
     }
 
     void params(std::vector<Param>& ps)
     {
         for (Param& p : ps)
         {
-            slot(p.type);
-            slot(p.script_type);
+            slot(p.type, p.type_tree);
             if (p.def && p.def->expr)
                 exprs(*p.def->expr);
         }
@@ -312,24 +276,24 @@ struct FlipPass
         if (const auto* l = std::get_if<LambdaExpr>(&x.v))
             params(const_cast<LambdaExpr*>(l)->params);
         else if (const auto* n = std::get_if<NewExpr>(&x.v))
-            slot(const_cast<NewExpr*>(n)->type, false);
+            slot(const_cast<NewExpr*>(n)->type, const_cast<NewExpr*>(n)->type_tree, false);
         else if (const auto* t = std::get_if<TypeTestExpr>(&x.v))
-            slot(const_cast<TypeTestExpr*>(t)->type);
-        else if (const auto* u = std::get_if<UnaryExpr>(&x.v);
-                 u && !u->postfix && u->op.size() > 2 && u->op[0] == '(' && u->op.back() == ')')
+            slot(const_cast<TypeTestExpr*>(t)->type, const_cast<TypeTestExpr*>(t)->type_tree);
+        else if (const auto* u = std::get_if<UnaryExpr>(&x.v); u && !u->type_tree.empty())
         { // a cast "(T)x": the parser makes the op "(T)"
-            std::string inner = u->op.substr(1, u->op.size() - 2);
-            slot(inner);
-            const_cast<UnaryExpr*>(u)->op = "(" + inner + ")";
+            auto* c = const_cast<UnaryExpr*>(u);
+            std::string inner;
+            slot(inner, c->type_tree);
+            c->op = "(" + inner + ")";
         }
     }
 
     void on_stmt(const Stmt& s)
     {
         if (auto* d = std::get_if<VarDeclStmt>(&const_cast<Stmt&>(s).v))
-            slot(d->type);
+            slot(d->type, d->type_tree);
         else if (auto* f = std::get_if<ForOfStmt>(&const_cast<Stmt&>(s).v))
-            slot(f->type);
+            slot(f->type, f->type_tree);
     }
 
     void body(BlockStmt& b)
@@ -341,16 +305,14 @@ struct FlipPass
 
     void fn(Method& m)
     {
-        slot(m.ret);
-        slot(m.script_ret);
+        slot(m.ret, m.ret_tree);
         params(m.params);
         body(m.body);
     }
 
     void field(Field& f)
     {
-        slot(f.type);
-        slot(f.script_type);
+        slot(f.type, f.type_tree);
         if (f.init)
             exprs(*f.init);
     }
@@ -361,7 +323,7 @@ struct FlipPass
             field(f);
         for (Property& p : cd.props)
         {
-            slot(p.type);
+            slot(p.type, p.type_tree);
             for (std::optional<BlockStmt>* b : {&p.get_body, &p.set_body})
                 if (*b)
                     body(**b);
@@ -386,9 +348,9 @@ struct FlipPass
 
 } // namespace
 
-std::string flip_counted_type(const std::string& type, const TypeModel& types, bool old_meaning)
+void flip_counted_field(Field& f, const TypeModel& types, bool old_meaning)
 {
-    return flip(type, types, true, old_meaning);
+    FlipPass{types, old_meaning}.field(f);
 }
 
 void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, const std::vector<std::vector<Method>*>& extra_fns)
@@ -410,14 +372,14 @@ void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, co
         pass.field(f);
     for (TypeAlias& a : sc.aliases)
     {
-        pass.slot(a.type);
-        pass.slot(a.resolved);
+        pass.slot(a.type, a.type_tree);
+        pass.slot(a.resolved, a.resolved_tree);
     }
 }
 
-std::string rewrite_surface_types(const std::string& type, uint32_t pos, std::string* error)
+void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error)
 {
-    return rewrite(type, pos, true, error);
+    map_tree(t, pos, true, error);
 }
 
 void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)
@@ -428,7 +390,7 @@ void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)
     for (InterfaceDef& d : sc.interfaces)
         for (Method& m : d.methods)
         {
-            pass.none(m.ret, m.pos);
+            pass.none(m.ret_tree, m.pos);
             for (Param& p : m.params)
                 pass.param(p);
         }
@@ -437,7 +399,7 @@ void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)
     for (Field& f : sc.vars)
         pass.field(f);
     for (Field& f : sc.consts)
-        pass.none(f.type, f.pos);
+        pass.none(f.type_tree, f.pos);
 }
 
 void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap& map, Diagnostics& diag)

@@ -95,10 +95,40 @@ std::string_view span_text(const ParseState& st, Span sp)
     return std::string_view(st.at(sp.begin), sp.end - sp.begin);
 }
 
-// The type text of a span. A "." is a scope and becomes "::". A "::" is an error.
-std::string type_of(const ParseState& st, Span sp)
+// The type tree of a span (type_grammar.cpp). A "::" is an error.
+ast::TypeRef type_of(const ParseState& st, Span sp)
 {
-    return type_of_span(st, sp);
+    return type_tree_of_span(st, sp);
+}
+
+// The C++ text "<...>" of the template arguments in a span "<...>": the canonical trees
+// (canonical_tree) go to "trees". The arrays are not checked.
+std::string template_args_of(const ParseState& st, Span sp, std::vector<ast::TypeRef>& trees)
+{
+    const char* at = st.at(sp.begin);
+    Diagnostics quiet;
+    ParseState q = st;
+    q.diag = &quiet;
+    ast::TypeRef list; // a tree with no name: render() gives "<args>"
+    list.kind = ast::TypeRef::Kind::Name;
+    list.has_args = true;
+    if (parse_type_args(q, sp, list.args))
+    {
+        for (Diag& d : quiet.items)
+            st.diag->items.push_back(std::move(d));
+        canonical_tree(st, at, list);
+        std::string text = ast::render(list);
+        trees = std::move(list.args);
+        return text;
+    }
+    // shortcut: arguments that are not types ("N + 1") keep the old text form with the builtin
+    // names and no aliases; upgrade when the grammar reads the expression arguments.
+    trees.clear();
+    std::string error;
+    std::string text = canonical_type(scope_text(st, at, span_text(st, sp)), &error);
+    if (!error.empty())
+        st.error(at, error);
+    return text;
 }
 
 // Splits the raw text of a qualified name. The text is part ("." part)*. A part can have
@@ -107,6 +137,33 @@ std::string type_of(const ParseState& st, Span sp)
 // between two names becomes "::" (see scope_text). A "::" in the arguments is an error.
 // The arguments of the last part are also parsed as a list of expressions, when that works.
 // The try is quiet: a failed try records no error. The text stays in template_args.
+// The canonical tree of the qualified name of "new T" or "x is T". A "$" before the span (the
+// "$" is in the span of "x is $T") is the handle mark.
+ast::TypeRef name_type(const ParseState& st, Span name, bool handle)
+{
+    const uint32_t skip = handle && *st.at(name.begin) == '$' ? 1 : 0;
+    const char* at = st.at(name.begin + skip);
+    ast::TypeRef t = parse_type_tree(st, Span{name.begin + skip, name.end});
+    if (t.empty())
+        return t;
+    if (handle)
+    {
+        t.handle = true;
+        check_type_marks(st, at, t);
+        t.handle = false;
+    }
+    canonical_tree(st, at, t);
+    t.handle = t.handle || handle;
+    return t;
+}
+
+// True when an alias target is a plain name with optional template arguments ("ns.Color").
+bool plain_name(const ast::TypeRef& t)
+{
+    return t.kind == ast::TypeRef::Kind::Name && !t.handle && t.words.empty() && t.marks.empty()
+        && t.mode == ast::ParamMode::Plain;
+}
+
 ast::NameExpr split_name(const ParseState& st, std::string_view t, uint32_t pos)
 {
     ast::NameExpr n;
@@ -132,15 +189,17 @@ ast::NameExpr split_name(const ParseState& st, std::string_view t, uint32_t pos)
                     break;
             }
             const std::size_t e = j < t.size() ? j + 1 : t.size();
-            const std::string targs = array_types(st, st.at(pos + i),
-                canonical_type_at(st, st.at(pos + i), scope_text(st, st.at(pos + i), t.substr(i, e - i))), false);
+            std::vector<ast::TypeRef> trees;
+            const std::string targs =
+                template_args_of(st, Span{pos + static_cast<uint32_t>(i), pos + static_cast<uint32_t>(e)}, trees);
             const std::size_t targs_at = i;
             i = e;
             // "Box<int>" or "first<int>" at the start of a name: the generated name (generics.h).
             GenericContext* gen = generic_context();
-            if (gen && n.parts.empty() && gen->find(part) && targs.size() >= 2 && targs.front() == '<' && targs.back() == '>')
+            if (gen && n.parts.empty() && gen->find(part) && !trees.empty())
             {
-                part = gen->use(part, targs.substr(1, targs.size() - 2), pos + static_cast<uint32_t>(b));
+                const std::string name = gen->use(part, trees, pos + static_cast<uint32_t>(b), false);
+                part = name.empty() ? part + targs : name;
                 n.parts.push_back(std::move(part));
                 if (i >= t.size() || t[i] != '.')
                     break;
@@ -150,6 +209,7 @@ ast::NameExpr split_name(const ParseState& st, std::string_view t, uint32_t pos)
             if (i >= t.size())
             {
                 n.template_args = targs;
+                n.targ_trees = std::move(trees);
                 if (targs.size() > 2)
                 {
                     // The offsets of the raw text. The scope text can be longer than the raw text.
@@ -181,19 +241,9 @@ ast::NameExpr split_name(const ParseState& st, std::string_view t, uint32_t pos)
     if (st.aliases && n.parts.size() >= 2)
     {
         const auto it = st.aliases->find(n.parts[0]);
-        if (it != st.aliases->end() && it->second.find_first_of("<>(),*& ") == std::string::npos)
+        if (it != st.aliases->end() && plain_name(it->second) && !it->second.has_args)
         {
-            std::vector<std::string> head;
-            std::string target = it->second;
-            for (std::size_t b = 0; b <= target.size();)
-            {
-                const std::size_t e = std::min(target.find("::", b), target.size());
-                std::string seg = target.substr(b, e - b);
-                if (!seg.empty() && seg.front() == '\x01')
-                    seg.erase(0, 1);
-                head.push_back(std::move(seg));
-                b = e + 2;
-            }
+            const std::vector<std::string> head = it->second.path;
             const std::size_t extra = head.size() - 1;
             n.parts.erase(n.parts.begin());
             n.parts.insert(n.parts.begin(), head.begin(), head.end());
@@ -217,33 +267,23 @@ void expand_alias_callee(const ParseState& st, ast::Expr& callee)
     const auto it = st.aliases->find(n->parts[0]);
     if (it == st.aliases->end())
         return;
-    std::string target = it->second;
-    std::string targs;
-    const std::size_t lt = target.find('<');
-    if (lt != std::string::npos)
-    {
-        if (target.back() != '>')
-            return;
-        targs = target.substr(lt);
-        target.erase(lt);
-    }
-    const auto plain = [](char ch) { return is_id(ch) || ch == ':' || ch == '\x01'; };
-    if (target.empty() || !std::all_of(target.begin(), target.end(), plain))
+    const ast::TypeRef& target = it->second;
+    if (!plain_name(target))
         return;
-    std::vector<std::string> head;
-    for (std::size_t b = 0; b <= target.size();)
-    {
-        const std::size_t e = std::min(target.find("::", b), target.size());
-        std::string seg = target.substr(b, e - b);
-        if (!seg.empty() && seg.front() == '\x01')
-            seg.erase(0, 1);
-        head.push_back(std::move(seg));
-        b = e + 2;
-    }
     const uint32_t at = n->part_pos.empty() ? n->pos : n->part_pos[0];
-    n->parts = std::move(head);
+    n->parts = target.path;
     n->part_pos.assign(n->parts.size(), at);
-    n->template_args = std::move(targs);
+    n->template_args.clear();
+    n->targ_trees.clear();
+    if (target.has_args)
+    {
+        ast::TypeRef list; // a tree with no name: render() gives "<args>"
+        list.kind = ast::TypeRef::Kind::Name;
+        list.has_args = true;
+        list.args = target.args;
+        n->template_args = ast::render(list);
+        n->targ_trees = std::move(list.args);
+    }
 }
 
 // ---------------------------------------------------------------- operator tags
@@ -421,12 +461,10 @@ struct Builder
     {
         const uint32_t pos = ast::pos_of(*o);
         const bool handle = *st.at(name.begin) == '$';
-        const char* at = st.at(name.begin + (handle ? 1 : 0));
-        std::string type = scope_text(st, at, std::string(span_text(st, name)).substr(handle ? 1 : 0));
-        if (handle)
-            check_type_marks(st, at, "$" + type);
-        type = (handle ? "$" : "") + canonical_type_at(st, at, type);
-        return ast::make_expr(ast::TypeTestExpr{std::move(o), std::move(type), is_as, pos});
+        ast::TypeRef type = name_type(st, name, handle);
+        ast::TypeTestExpr t{std::move(o), ast::render(type), is_as, pos};
+        t.type_tree = std::move(type);
+        return ast::make_expr(std::move(t));
     }
     // "a->b": the parse reported the error and read the name. The result is not used.
     ExprP operator()(const ParseState&, ExprP o, ArrowTag, std::string) const { return o; }
@@ -721,8 +759,8 @@ struct member_name_p
         const std::size_t lt = t.find('<');
         if (lt == std::string_view::npos)
             return MemberName{std::string(t), sp.begin};
-        const char* at = st.at(sp.begin + lt);
-        std::string targs = array_types(st, at, canonical_type_at(st, at, scope_text(st, at, t.substr(lt))), false);
+        std::vector<ast::TypeRef> trees;
+        const std::string targs = template_args_of(st, Span{sp.begin + static_cast<uint32_t>(lt), sp.end}, trees);
         return MemberName{std::string(t.substr(0, lt)) + targs, sp.begin};
     },
                        [](const ParseState& st, const char* pos)
@@ -813,12 +851,10 @@ struct new_p
             | dsl::else_ >> (dsl::lit_c<'('> + dsl::p<elems_p<')'>>));
     static ExprP make(const ParseState& st, const char* pos, bool handle, Span name, std::vector<ExprP>&& args)
     {
-        const char* at = st.at(name.begin);
-        std::string type = scope_text(st, at, span_text(st, name));
-        if (handle)
-            check_type_marks(st, at, "$" + type);
-        type = canonical_type_at(st, at, type);
-        return ast::make_expr(ast::NewExpr{(handle ? "$" : "") + type, std::move(args), st.offset(pos)});
+        ast::TypeRef type = name_type(st, name, handle);
+        ast::NewExpr n{ast::render(type), std::move(args), st.offset(pos)};
+        n.type_tree = std::move(type);
+        return ast::make_expr(std::move(n));
     }
     static constexpr auto value = lexy::bind(
         lexy::callback<ExprP>(
@@ -919,7 +955,8 @@ struct param_p
             p.pos = st.offset(name_at);
             return p;
         }
-        ast::Param p{std::move(name), type_of(st, type)};
+        ast::Param p{std::move(name), ""};
+        set_type(p.type, p.type_tree, type_of(st, type));
         p.type_pos = st.offset(type_at);
         p.pos = st.offset(name_at);
         apply_param_mode(p, param_mode_of(word));
@@ -1184,7 +1221,12 @@ struct cast_atom_p
         dsl::position + dsl::lit_c<'('> + dsl::p<cast_scan> + dsl::lit_c<')'> + dsl::recurse<unary_expr>;
     static constexpr auto value =
         lexy::bind(lexy::callback<ExprP>([](const ParseState& st, const char* pos, Span type, ExprP&& e)
-    { return ast::make_expr(ast::UnaryExpr{"(" + type_of(st, type) + ")", std::move(e), false, st.offset(pos)}); }),
+    {
+        ast::TypeRef t = type_of(st, type);
+        ast::UnaryExpr u{"(" + ast::render(t) + ")", std::move(e), false, st.offset(pos)};
+        u.type_tree = std::move(t);
+        return ast::make_expr(std::move(u));
+    }),
             lexy::parse_state, lexy::values);
 };
 
