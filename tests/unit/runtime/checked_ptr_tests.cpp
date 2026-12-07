@@ -406,4 +406,98 @@ TEST(CheckedPtr, ConversionToTheRawPointerIsBorrowed)
     EXPECT_EQ(raw, strong.get());
 }
 
+// A pointer of a function local with a guard: no CheckedPtr, no lock at a use.
+TEST(AliveGuard, AliveObjectKeepsThePointer)
+{
+    auto strong = std::make_shared<Charm>();
+    Charm* p = strong.get();
+    hot::AliveGuard<Charm> g(p);
+    EXPECT_FALSE(g.expired());
+    EXPECT_EQ(hot::alive(p, g), strong.get());
+    EXPECT_EQ(p, strong.get());
+}
+
+TEST(AliveGuard, FreedObjectNullsThePointer)
+{
+    auto strong = std::make_shared<Charm>();
+    Charm* p = strong.get();
+    hot::AliveGuard<Charm> g(p);
+    strong.reset();
+    EXPECT_TRUE(g.expired());
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+    EXPECT_EQ(p, nullptr);
+    EXPECT_THROW(hot::deref(p), hot::NullReference);
+}
+
+// A derived class has no weak_ptr of its own type: the guard uses from_raw.
+TEST(AliveGuard, DerivedClass)
+{
+    auto strong = std::make_shared<Blade>();
+    Blade* p = strong.get();
+    hot::AliveGuard<Blade> g(p);
+    EXPECT_EQ(hot::alive(p, g), strong.get());
+    strong.reset();
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+}
+
+TEST(AliveGuard, ConstObject)
+{
+    auto strong = std::make_shared<Charm>();
+    const Charm* p = strong.get();
+    hot::AliveGuard<const Charm> g(p);
+    EXPECT_EQ(hot::alive(p, g), strong.get());
+    strong.reset();
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+}
+
+// An object with no owner (a stack object, "this" in a constructor): nothing to check.
+TEST(AliveGuard, ObjectWithNoOwnerNeverThrows)
+{
+    Charm stack;
+    Charm* p = &stack;
+    hot::AliveGuard<Charm> g(p);
+    EXPECT_FALSE(g.expired());
+    EXPECT_EQ(hot::alive(p, g), &stack);
+    EXPECT_NO_THROW(hot::alive_ref(stack, g));
+    Blade stack_blade;
+    Blade* b = &stack_blade;
+    hot::AliveGuard<Blade> gb(b);
+    EXPECT_EQ(hot::alive(b, gb), &stack_blade);
+}
+
+TEST(AliveGuard, NullPointerIsNotChecked)
+{
+    Charm* p = nullptr;
+    hot::AliveGuard<Charm> g(p);
+    EXPECT_FALSE(g.expired());
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+    hot::AliveGuard<Charm> d;
+    EXPECT_FALSE(d.expired());
+}
+
+TEST(AliveGuard, AssignmentArmsTheGuardAgain)
+{
+    auto a = std::make_shared<Charm>();
+    auto b = std::make_shared<Charm>();
+    Charm* p = a.get();
+    hot::AliveGuard<Charm> g(p);
+    p = b.get();
+    g = hot::AliveGuard<Charm>(p);
+    a.reset();
+    EXPECT_EQ(hot::alive(p, g), b.get());
+    b.reset();
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+}
+
+TEST(AliveGuard, AliveRefThrowsWhenGone)
+{
+    auto strong = std::make_shared<Charm>();
+    strong->power = 4;
+    Charm& r = *strong;
+    hot::AliveGuard<Charm> g(&r);
+    EXPECT_EQ(hot::alive_ref(r, g).power, 4);
+    strong.reset();
+    EXPECT_THROW(hot::alive_ref(r, g), hot::NullReference);
+}
+
 } // namespace

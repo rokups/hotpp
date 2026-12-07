@@ -4,11 +4,13 @@
 
 // Case: member calls through a T* parameter and a T* local in a hot loop (T is a counted native class).
 // The .cpp twin of raw_ptr_calls.hot. It has two classes. BenchRawPtrCpp uses raw pointers.
-// BenchRawPtrCheckedCpp is the cost model of the weak local: it makes one hot::CheckedPtr for each
-// local and each parameter, and each use checks that the object is alive. The host runs both classes
-// in turn.
+// BenchRawPtrCheckedCpp is the model of the translator output for a weak local: one hot::AliveGuard
+// for each pointer that has a use after a call, and one hot::alive at each such use. In Run each call
+// can free the object, so each use checks. In Step no call comes before the uses: no guard.
+// The host runs both classes in turn.
 #include "BenchEngine.h"
 #include "hot/runtime/checked_ptr.h"
+#include "hot/runtime/deref.h"
 
 #include <cstdint>
 
@@ -40,25 +42,24 @@ public:
 class BenchRawPtrCheckedCpp : public BenchBase
 {
 public:
-    int Step(BenchCounted* raw, int x)
+    int Step(BenchCounted* p, int x)
     {
-        if (raw == nullptr)
+        if (p == nullptr)
             return 0;
-        hot::CheckedPtr<BenchCounted> p = raw;
-        return p->Add(x);
+        return hot::deref(p).Add(x);
     }
 
     int64_t Run(int n) override
     {
-        BenchCounted* raw = CountedRaw();
-        if (raw == nullptr)
+        BenchCounted* p = CountedRaw();
+        hot::AliveGuard<BenchCounted> p__g(p);
+        if (p == nullptr)
             return 0;
-        hot::CheckedPtr<BenchCounted> p = raw;
         int64_t s = 0;
         for (int i = 0; i < n; i++)
         {
-            s += p->Add(i ^ static_cast<int>(s & 7));
-            s += Step(raw, i);
+            s += hot::deref(hot::alive(p, p__g)).Add(i ^ static_cast<int>(s & 7));
+            s += Step(hot::alive(p, p__g), i);
         }
         return s;
     }

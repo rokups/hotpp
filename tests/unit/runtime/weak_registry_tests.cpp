@@ -81,4 +81,17 @@ TEST(WeakRegistry, NullAndDoubleCallsAreSafe)
     EXPECT_EQ(hot::weak_registry<Font>::find(&f), nullptr);
 }
 
+TEST(WeakRegistry, AliveGuardSeesRemove)
+{
+    Font f;
+    Font* p = &f;
+    hot::AliveGuard<Font> untracked(p); // no owner: nothing to check
+    EXPECT_EQ(hot::alive(p, untracked), &f);
+    hot::weak_registry<Font>::add(&f);
+    hot::AliveGuard<Font> g(p);
+    EXPECT_EQ(hot::alive(p, g), &f);
+    hot::weak_registry<Font>::remove(&f);
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+}
+
 } // namespace

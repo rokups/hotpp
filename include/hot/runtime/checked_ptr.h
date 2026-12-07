@@ -14,6 +14,7 @@
 // Note: "operator T*()" lets "delete p" compile for a CheckedPtr. The delete frees an object that
 // a handle owns. Do not write it. A native call that takes ownership of a raw pointer is not valid.
 #pragma once
+#include "hot/runtime/compat.h"
 #include "hot/runtime/errors.h"
 #include "hot/runtime/handles.h"
 #include "hot/runtime/hidden.h"
@@ -32,6 +33,10 @@ namespace hot
 //   weak_type                     the weak handle of T (default constructible)
 //   to_weak(const strong_type&)   makes the weak handle
 //   lock(const weak_type&)        gives the strong handle, or a null handle when the object is gone
+// A specialization can also have "expired(const weak_type&)". It tells that the object is gone,
+// and it must be cheaper than lock(). AliveGuard uses lock() when "expired" is missing.
+// A specialization can also have "weak_from_raw(T*)". It gives the weak handle of a raw pointer
+// without a strong handle. AliveGuard uses from_raw() and to_weak() when it is missing.
 // A specialization can also have "from_raw(T*)". It gives the strong handle of a raw pointer, or a
 // null handle when no handle owns the object. Without "from_raw", CheckedPtr accepts no raw pointer.
 template <class T, class = void> struct weak_ref_traits;
@@ -55,6 +60,11 @@ template <class T, class Strong, class Weak> struct custom_weak_ref
 // A helper base for std::shared_ptr and std::weak_ptr. The program can assign a handle only.
 template <class T> struct shared_weak_ref : custom_weak_ref<T, std::shared_ptr<T>, std::weak_ptr<T>>
 {
+    // One load, no lock.
+    static bool expired(const std::weak_ptr<T>& w)
+    {
+        return w.expired();
+    }
 };
 
 namespace detail
@@ -82,6 +92,12 @@ struct weak_ref_traits<T, std::void_t<decltype(std::declval<T&>().weak_from_this
             return std::shared_ptr<T>();
         return std::shared_ptr<T>(std::move(owner), p);
     }
+    // Only when the base of T has the same type: a derived class has no weak_ptr of its own type.
+    template <class P = T>
+    static auto weak_from_raw(P* p) -> decltype(std::weak_ptr<T>(p->weak_from_this()))
+    {
+        return p->weak_from_this();
+    }
 };
 
 namespace detail
@@ -90,6 +106,20 @@ template <class T, class = void> struct has_weak_ref : std::false_type
 {
 };
 template <class T> struct has_weak_ref<T, std::void_t<typename weak_ref_traits<T>::weak_type>> : std::true_type
+{
+};
+template <class Traits, class T, class = void> struct has_weak_from_raw : std::false_type
+{
+};
+template <class Traits, class T>
+struct has_weak_from_raw<Traits, T, std::void_t<decltype(Traits::weak_from_raw(std::declval<T*>()))>> : std::true_type
+{
+};
+template <class Traits, class W, class = void> struct has_expired : std::false_type
+{
+};
+template <class Traits, class W>
+struct has_expired<Traits, W, std::void_t<decltype(Traits::expired(std::declval<const W&>()))>> : std::true_type
 {
 };
 template <class Traits, class T, class = void> struct has_from_raw : std::false_type
@@ -295,5 +325,76 @@ public:
 private:
     Weak weak_{};
 };
+
+// A guard for a raw pointer "T*" of a function: it keeps a weak reference to the object.
+// The guard checks "is the object gone" without a lock. Make it at the entry of the function and
+// again (assignment) when the pointer changes. A null pointer, or an object that no handle owns,
+// gives a guard that never reports a gone object: there is nothing to check.
+template <class T> class AliveGuard
+{
+    static_assert(has_weak_ref_v<T>,
+        "AliveGuard<T> needs a weak source: a std::enable_shared_from_this base or a weak_ref_traits specialization");
+
+    using U = std::remove_const_t<T>;
+    using Traits = weak_ref_traits<U>;
+    using Weak = typename Traits::weak_type;
+
+    HOT_HIDDEN static Weak weak_of(T* p)
+    {
+        if (!p)
+            return Weak();
+        if constexpr (detail::has_weak_from_raw<Traits, U>::value)
+            return Traits::weak_from_raw(const_cast<U*>(p));
+        else if constexpr (detail::has_from_raw<Traits, U>::value)
+        {
+            auto s = Traits::from_raw(const_cast<U*>(p));
+            return s ? Traits::to_weak(s) : Weak();
+        }
+        else
+        {
+            static_assert(detail::always_false_v<T>, "AliveGuard<T> needs from_raw or weak_from_raw in the traits");
+            return Weak();
+        }
+    }
+
+    HOT_HIDDEN static bool is_gone(const Weak& w)
+    {
+        if constexpr (detail::has_expired<Traits, Weak>::value)
+            return Traits::expired(w);
+        else
+            return !Traits::lock(w);
+    }
+
+public:
+    HOT_HIDDEN AliveGuard() = default;
+    HOT_HIDDEN explicit AliveGuard(T* p) : weak_(weak_of(p)), checked_(!is_gone(weak_)) {}
+
+    // True when the object had an owner and the owner released it.
+    HOT_HIDDEN bool expired() const
+    {
+        return checked_ && is_gone(weak_);
+    }
+
+private:
+    Weak weak_{};
+    bool checked_ = false;
+};
+
+// The pointer of a function local after an operation that can free the object: a gone object sets
+// the pointer to null (the next use throws hot::NullReference). Gives the pointer.
+template <class T> HOT_HIDDEN T* alive(T*& p, const AliveGuard<T>& g)
+{
+    if (HOT_UNLIKELY(g.expired()))
+        p = nullptr;
+    return p;
+}
+
+// The same for a reference: a gone object throws hot::NullReference.
+template <class T> HOT_HIDDEN T& alive_ref(T& r, const AliveGuard<T>& g)
+{
+    if (HOT_UNLIKELY(g.expired()))
+        detail::throw_null_reference("null pointer dereference");
+    return r;
+}
 
 } // namespace hot
