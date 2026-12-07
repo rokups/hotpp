@@ -294,6 +294,32 @@ struct FlipPass
         walk::make_walker(fe, fs).expr(x);
     }
 
+    // "(C)(x)" parses as a call of the group "(C)". When "C" names a class (a handle type), it is
+    // the cast "(C)x". A local or a field with a callable value stays a call: no class has its name.
+    void class_call_to_cast(Expr& x, CallExpr& c)
+    {
+        const auto* p = c.callee ? std::get_if<ParenExpr>(&c.callee->v) : nullptr;
+        const auto* n = p && p->inner ? std::get_if<NameExpr>(&p->inner->v) : nullptr;
+        if (!n || c.args.size() != 1 || !c.args[0])
+            return;
+        TypeRef t;
+        t.kind = TypeRef::Kind::Name;
+        t.path = n->parts;
+        t.has_args = !n->targ_trees.empty();
+        t.args = n->targ_trees;
+        const std::string word = type_name(t);
+        if (!types.is_script_class(word) && !types.is_handle_value(word) && !(native && (*native)(word)))
+            return;
+        // The operand keeps its group: "($C)(x)" reads "(x)" as a group too.
+        const uint32_t arg_pos = c.pos;
+        UnaryExpr u{"", make_expr(ParenExpr{std::move(c.args[0]), arg_pos}), false, p->pos};
+        u.type_tree = std::move(t);
+        std::string inner;
+        slot(inner, u.type_tree);
+        u.op = "(" + (inner.empty() ? render(u.type_tree) : inner) + ")";
+        x.v = std::move(u);
+    }
+
     // The walker reads the tree as const. This pass owns the tree.
     void on_expr(const Expr& x)
     {
@@ -301,6 +327,25 @@ struct FlipPass
             params(const_cast<LambdaExpr*>(l)->params);
         else if (const auto* n = std::get_if<NewExpr>(&x.v))
             slot(const_cast<NewExpr*>(n)->type, const_cast<NewExpr*>(n)->type_tree, false);
+        else if (const auto* call = std::get_if<CallExpr>(&x.v))
+            class_call_to_cast(const_cast<Expr&>(x), *const_cast<CallExpr*>(call));
+        else if (const auto* nm = std::get_if<NameExpr>(&x.v); nm && !nm->targ_trees.empty() && !native)
+        { // "std.vector<C>()", "Make<C>()": a script class in the arguments is the handle, as in a declaration.
+            // A native class stays: a native function template ("GetComponent<T>") reads the class.
+            auto* n = const_cast<NameExpr*>(nm);
+            TypeRef list;
+            list.kind = TypeRef::Kind::Name;
+            list.has_args = true;
+            list.args = n->targ_trees;
+            const std::string before = render(list);
+            for (TypeRef& a : list.args)
+                flip(a, types, true, old_meaning, 1, true);
+            if (std::string after = render(list); after != before)
+            {
+                n->template_args = std::move(after);
+                n->targ_trees = std::move(list.args);
+            }
+        }
         else if (const auto* t = std::get_if<TypeTestExpr>(&x.v))
             slot(const_cast<TypeTestExpr*>(t)->type, const_cast<TypeTestExpr*>(t)->type_tree);
         else if (const auto* u = std::get_if<UnaryExpr>(&x.v); u && !u->type_tree.empty())

@@ -140,6 +140,41 @@ TEST(SurfaceTypes, PlainClassCastIsTheHandleCast)
     expect_ok("class Cell<T> { public T v; }\nclass H { public int F(Cell<int> c) { Cell<int> d = (Cell<int>)c; return d.v; } }\n");
 }
 
+// A class in the template arguments of an expression is the handle, as in a declaration.
+TEST(SurfaceTypes, PlainClassInExpressionTemplateArguments)
+{
+    const auto body = [](const std::string& m)
+    {
+        return "class H {\n    public std.vector<" + m + "Pt> F() {\n        std.vector<" + m + "Pt> v = std.vector<" + m
+            + "Pt>();\n        var w = new std.vector<" + m + "Pt>();\n        v.push_back(new " + m + "Pt());\n"
+            + "        return v;\n    }\n}\n";
+    };
+    expect_same(body("$"), body(""));
+}
+
+// shortcut: "Cell<$Pt>" and "Cell<Pt>" have the same members but two instance names (the parser
+// names the instance before the flip); upgrade when the generic key reads the flipped tree.
+TEST(SurfaceTypes, PlainClassInAGenericArgument)
+{
+    const auto body = [](const std::string& m)
+    {
+        return "class Cell<T> { public T v; }\nclass H {\n    public Cell<" + m + "Pt> c = new Cell<" + m + "Pt>();\n}\n";
+    };
+    expect_ok(body("$"));
+    expect_ok(body(""));
+}
+
+// "(f)(x)" with a callable value "f" (a lambda local, a std.function field) is a call, not a cast.
+TEST(SurfaceTypes, CallOfAParenthesizedCallableValueIsACall)
+{
+    const hotc::TranslateResult r = run("class H {\n    public std.function<int(int)> fcb;\n    public int F() {\n"
+                                        "        var cb = (int a) => a * 2;\n        int r = (cb)(2) + (cb)(2 + 1);\n"
+                                        "        return r + (fcb)(3) + (this.fcb)(4);\n    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.cpp.find("cast_script"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("(cb)(2)"), std::string::npos) << r.cpp;
+}
+
 TEST(SurfaceTypes, PlainCastOfOtherTypes)
 {
     expect_ok("class H { public void F(Stats s) { Stats a = (Stats)s; std.string t = (std.string)\"x\"; } }\n");
