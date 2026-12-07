@@ -31,6 +31,7 @@
 #include "builtin_types.h"
 #include "check.h"
 #include "const_infer.h"
+#include "cpp_form.h"
 #include "await_ptr.h"
 #include "nullcheck.h"
 #include "lambda_key.h"
@@ -1478,6 +1479,14 @@ struct NativeVirtual
     // The canonical (fully qualified) parameter types. They match an override in a derived native
     // class that spells a type in another way, for example "Urho3D::StringHash" and "StringHash".
     std::vector<std::string> canon;
+    // The Hot++ forms of the parameters and the result (cpp_form.h). Nothing reads them yet.
+    // shortcut: the parse has no stubs (the bases cache has no stubs in its key), so the forms use an
+    // empty type model and a counted class reads as a plain class; upgrade: map with the script model
+    struct
+    {
+        std::vector<hotc::ast::TypeRef> params;
+        hotc::ast::TypeRef result;
+    } forms;
     bool is_const = false, pure = false, final_ = false, no_except = false;
     bool host = false; // a cpp_prelude text of the host overrides it in the shell (cpp_overrides)
     bool prot = false; // a protected member: only the shell can call the native implementation
@@ -1815,6 +1824,8 @@ CXCursor choose_pattern(CXCursor tmpl, const std::vector<std::string>& args, Sub
     return tmpl;
 }
 
+const hotc::TypeModel kEmptyTypes;
+
 void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int depth = 0)
 {
     if (depth > 32)
@@ -1864,6 +1875,7 @@ void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int d
             v.name = cxs(clang_getCursorSpelling(c));
             v.owner = owner;
             v.ret = subst_text(tidy(qualified_spelling(clang_getResultType(clang_getCursorType(c)), c)), sub);
+            v.forms.result = hotc::hot_form(clang_getResultType(clang_getCursorType(c)), hotc::FormPos::Result, kEmptyTypes);
             int n = clang_Cursor_getNumArguments(c);
             for (int i = 0; i < n; ++i)
             {
@@ -1872,6 +1884,7 @@ void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int d
                 v.param_names.push_back(pn.empty() ? "arg" + std::to_string(i) : pn);
                 v.ptypes.push_back(subst_text(tidy(qualified_spelling(at, c)), sub));
                 v.canon.push_back(cxs(clang_getTypeSpelling(clang_getCanonicalType(at))));
+                v.forms.params.push_back(hotc::hot_form(at, hotc::FormPos::Param, kEmptyTypes));
             }
             v.is_const = clang_CXXMethod_isConst(c);
             v.pure = clang_CXXMethod_isPureVirtual(c);

@@ -1191,6 +1191,19 @@ bool TypeModel::is_handle_template(const std::string& head_word) const
         || std::any_of(patterns_.begin(), patterns_.end(), [&](const auto& e) { return weak(e.second); });
 }
 
+char TypeModel::handle_role(const std::string& head_word, const std::string& type) const
+{
+    if (!is_handle(type))
+        return 0;
+    const TypeRule r = lookup(type);
+    const auto head = [](const std::string& tpl) { return template_head_word(stub_template_head(tpl)); };
+    if (head(r.handle_tpl) == head_word)
+        return 's';
+    if (!r.weak_tpl.empty())
+        return head(r.weak_tpl) == head_word ? 'w' : 0;
+    return head_word == "weak_ptr" && !shared_prefix(r.handle_tpl).empty() ? 'w' : 0;
+}
+
 namespace
 {
 // The module header writes the traits inside "namespace hot". A template name of a stub that

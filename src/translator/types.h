@@ -280,6 +280,10 @@ public:
     // "weak_ptr", "unique_ptr" and the handle and weak_handle templates of the stubs.
     bool is_handle_template(const std::string& head_word) const;
 
+    // How the template with the last word "head_word" holds the class "type": 's' for its strong
+    // handle template, 'w' for its weak handle template, else 0. "type" has no handle: 0.
+    char handle_role(const std::string& head_word, const std::string& type) const;
+
     // A stub class is a weak source when its exact stub has a "handle" (not intrusive) with a weak
     // type: the "weak_handle" template, or the weak_ptr of a shared_ptr handle. A stub with the
     // attribute "weak_source" is a weak source too: it has no handle, and the attribute gives the traits base.
