@@ -59,7 +59,7 @@
 (type (identifier) @type)
 ; The library types Value, Weak and Box are builtin types.
 ((type (identifier) @type.builtin)
-  (#any-of? @type.builtin "Value" "Weak" "Box"))
+  (#match? @type.builtin "^(Value|Weak|Box)$"))
 (attribute name: (identifier) @attribute)
 (parameter name: (identifier) @variable.parameter)
 
