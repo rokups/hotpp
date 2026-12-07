@@ -27,10 +27,10 @@ class Spawner : Actor {
     public int spawned = 0;
     public std.string last = "";
     public float seen_x = 0.0;
-    public $Squad kid;
+    public Squad kid;
 
     public override void Tick(float dt) {
-        $Squad kid = new $Squad(std.string("unit"), 2);
+        Squad kid = new Squad(std.string("unit"), 2);
         this.kid = kid;
         this.last = kid.Name;
         this.seen_x = kid.Position.x;

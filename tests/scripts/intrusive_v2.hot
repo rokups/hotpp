@@ -9,8 +9,8 @@ using "Object.h";
 [native, handle("$T*"), intrusive("AddRef", "Release")] class Object;
 
 class Smith : Actor {
-    public $Item item;
-    public $Item spare;
+    public Item item;
+    public Item spare;
     public int ticks;
 
     public override void Tick(float dt) {

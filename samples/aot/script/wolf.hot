@@ -11,10 +11,10 @@ using "den.hot";
 
 class Wolf : Creature {
     public int bites = 0;
-    public $Den den;
+    public Den den;
 
     public Wolf() : base(std.string("wolf")) {
-        $Den d = new $Den();
+        Den d = new Den();
         d.Enter();
         this.den = d;
     }

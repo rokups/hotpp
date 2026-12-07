@@ -13,16 +13,16 @@ class Child {
     public int age = 3;
 
     public int ParentHp() {
-        $Parent p = parent;
+        Parent p = parent;
         return p != null ? p.hp + (p.kid?.age ?? 0) : -1;
     }
 }
 
 class Parent {
-    public $Child kid = null;
+    public Child kid = null;
     public int hp = 9;
 
-    public void Adopt($Child c) {
+    public void Adopt(Child c) {
         if (c == null) return;
         kid = c;
         c.parent = this;
@@ -34,8 +34,8 @@ class Parent {
 }
 
 class Keeper : Actor {
-    public $Parent dad = null;
-    public $Child kid = null;
+    public Parent dad = null;
+    public Child kid = null;
     public int frames = 0;
     public int parent_hp = -1;
     public int parent_alive = 0;
@@ -45,8 +45,8 @@ class Keeper : Actor {
     public override void Tick(float dt) {
         frames = frames + 1;
         if (frames == 1) {
-            $Parent newDad = new $Parent();
-            $Child newKid = new $Child();
+            Parent newDad = new Parent();
+            Child newKid = new Child();
             dad = newDad;
             kid = newKid;
             newDad.Adopt(newKid);
@@ -54,7 +54,7 @@ class Keeper : Actor {
         }
         if (frames == 4)
             dad = null; // the only strong handle of the parent
-        $Child k = kid;
+        Child k = kid;
         if (k == null) return;
         parent_hp = k.ParentHp();
         parent_alive = k.parent != null ? 1 : 0;

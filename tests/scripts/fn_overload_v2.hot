@@ -97,9 +97,9 @@ class FnOv : FnOvBase {
         p.x = 1;
         this.strct = p.Add(2) + p.Add(f) + p.Add(1, 1);
         this.based = this.Pick(1) + this.Pick("a");
-        $FnOvMade a = new $FnOvMade(4);
-        $FnOvMade b = new $FnOvMade("b");
-        $FnOvMade c = new $FnOvMade(2, 3);
+        FnOvMade a = new FnOvMade(4);
+        FnOvMade b = new FnOvMade("b");
+        FnOvMade c = new FnOvMade(2, 3);
         this.made = a.seed + b.seed + c.seed;
     }
 }

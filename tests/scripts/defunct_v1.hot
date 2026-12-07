@@ -22,8 +22,8 @@ class Oracle : Actor {
         return 7;
     }
 
-    public $Peer Friend() {
-        return new $Peer();
+    public Peer Friend() {
+        return new Peer();
     }
 
     public void Touch() {

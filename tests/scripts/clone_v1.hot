@@ -25,13 +25,13 @@ class Derived : Base {
 }
 
 class Holder : Actor {
-    public $Base plain;
-    public $Base derived;
+    public Base plain;
+    public Base derived;
 
     public override void Tick(float dt) {
         if (this.plain == null) {
-            this.plain = new $Base();
-            this.derived = new $Derived();
+            this.plain = new Base();
+            this.derived = new Derived();
         }
     }
 }

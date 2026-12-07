@@ -8,7 +8,7 @@ class Player : Actor {
         this.health = this.health + amount;
     }
 
-    public void Foo($Player other) {
+    public void Foo(Player other) {
         if (other == null) return;
         other.Heall(1.0);
     }

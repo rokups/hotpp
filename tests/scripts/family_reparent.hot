@@ -51,9 +51,9 @@ class G : S {
 }
 
 class Driver : Actor {
-    public $A top = null;
-    public $S sib = null;
-    public $G leaf = null;
+    public A top = null;
+    public S sib = null;
+    public G leaf = null;
     public int top_score = 0;
     public int leaf_score = 0;
     public int sib_score = 0;
@@ -65,8 +65,8 @@ class Driver : Actor {
 
     public override void Tick(float dt) {
         if (this.top == null) {
-            $G g = new $G();
-            $S s = new $S();
+            G g = new G();
+            S s = new S();
             this.leaf = g;
             this.top = g;
             this.sib = s;
@@ -75,9 +75,9 @@ class Driver : Actor {
             s.Score = 7;
         }
         this.ticks = this.ticks + 1;
-        $A top = this.top;
-        $G leaf = this.leaf;
-        $S sib = this.sib;
+        A top = this.top;
+        G leaf = this.leaf;
+        S sib = this.sib;
         if (top == null || leaf == null || sib == null) return;
         this.top_score = top.Score;
         this.leaf_score = leaf.Score;

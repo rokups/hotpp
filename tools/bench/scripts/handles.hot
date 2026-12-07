@@ -7,30 +7,30 @@ using "BenchEngine.h";
 
 class BenchNode {
     public int v = 0;
-    public $BenchNode next = null;
+    public BenchNode next = null;
 }
 
 class BenchHandles : BenchBase {
-    public $BenchNode head = null;
+    public BenchNode head = null;
 
     public override long Run(int n) {
         if (head == null) {
-            $BenchNode first = new $BenchNode();
+            BenchNode first = new BenchNode();
             first.v = 1;
             head = first;
-            $BenchNode cur = first;
+            BenchNode cur = first;
             for (int j = 1; j < 4; j++) {
                 if (cur == null) break;
-                $BenchNode node = new $BenchNode();
+                BenchNode node = new BenchNode();
                 node.v = j + 1;
                 cur.next = node;
                 cur = node;
             }
         }
         long s = 0;
-        $BenchNode start = head;
+        BenchNode start = head;
         if (start == null) return 0;
-        $BenchNode p = start;
+        BenchNode p = start;
         for (int i = 0; i < n; i++) {
             if (p == null) p = start;
             s += p.v;

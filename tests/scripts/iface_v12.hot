@@ -18,7 +18,7 @@ class Pet : Thing {
 }
 
 class Keeper : Actor {
-    public $Pet pet = null;
+    public Pet pet = null;
     public Weak<Thing> seen = null;
     public int step = 0;
     public int ticks = 0;
@@ -28,7 +28,7 @@ class Keeper : Actor {
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.pet == null && this.ticks == 1) {
-            this.pet = new $Pet();
+            this.pet = new Pet();
             this.seen = this.pet;
         }
         if (this.step == 2) this.pet = null;

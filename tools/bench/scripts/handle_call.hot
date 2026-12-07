@@ -14,11 +14,11 @@ class BenchAdder {
 }
 
 class BenchHandleCall : BenchBase {
-    public $BenchAdder a = null;
+    public BenchAdder a = null;
 
     public override long Run(int n) {
-        if (a == null) a = new $BenchAdder();
-        $BenchAdder adder = a;
+        if (a == null) a = new BenchAdder();
+        BenchAdder adder = a;
         if (adder == null) return 0;
         long s = 0;
         for (int i = 0; i < n; i++) {

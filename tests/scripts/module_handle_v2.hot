@@ -13,7 +13,7 @@ class Score {
     public int bonus = 7;
 }
 
-std.vector<$Score> scores;
+std.vector<Score> scores;
 int seen = 0;
 int left = 0;
 

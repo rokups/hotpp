@@ -11,12 +11,12 @@ struct Rack {
 }
 
 class Node {
-    public $Node child = null;
+    public Node child = null;
     public Weak<Node> parent = null;
     public Weak<Weapon> seen = null;
     public int hp = 5;
 
-    public void Adopt($Node kid) {
+    public void Adopt(Node kid) {
         if (kid == null) return;
         this.child = kid;
         kid.parent = this;
@@ -25,7 +25,7 @@ class Node {
     // "this" for a "[weak]" parameter is the strong handle of the object.
     public void SetParent(Weak<Node> p) { parent = p; }
 
-    public void AdoptBySet($Node kid) {
+    public void AdoptBySet(Node kid) {
         if (kid == null) return;
         this.child = kid;
         kid.SetParent(this);
@@ -40,7 +40,7 @@ class Node {
     public void See(Weak<Weapon> w) {
         seen = w;
         Weak<Weapon> local = w;
-        $Weapon strong = local;
+        Weapon strong = local;
         if (strong != null)
             hp = hp + strong.dmg;
         local = null;
@@ -57,7 +57,7 @@ class Node {
     public int Racks(Weapon w) {
         Rack r;
         r.held = w;
-        $Weapon h = r.held;
+        Weapon h = r.held;
         int n = r.held != null ? r.held.dmg : 0;
         r.held = null;
         return n + Try(null) + Try() + Try(h);

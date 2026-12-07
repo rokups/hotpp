@@ -9,9 +9,9 @@ using "Equip.h";
 [native, handle("$T*"), intrusive("AddRef", "Release")] class Item;
 
 class Holder : Actor, Wearer {
-    public $Charm last;
-    public $Item kept;
-    public $Blade blade;
+    public Charm last;
+    public Item kept;
+    public Blade blade;
     public int worn;
 
     public override int WearRaw(Charm c) {
@@ -41,7 +41,7 @@ class Holder : Actor, Wearer {
     }
 
     public override Charm Make(int power) {
-        $Charm c = new Charm();
+        Charm c = new Charm();
         c.power = power;
         return c;
     }

@@ -7,11 +7,11 @@ class A {
 }
 
 class B : Actor {
-    public $A a = null;
+    public A a = null;
     public int n = 0;
 
     public int ReadA() {
-        $A x = a;
+        A x = a;
         if (x == null) return 0;
         return x.v;
     }

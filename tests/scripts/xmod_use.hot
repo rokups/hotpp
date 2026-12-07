@@ -3,14 +3,14 @@
 using "xmod_lib.hot";
 
 class User {
-    public $Box box;
+    public Box box;
 
     public User() {
-        this.box = new $Box(3);
+        this.box = new Box(3);
     }
 
     public int run() {
-        $Box b = new $Box(3);
+        Box b = new Box(3);
         b.grow(twice(1));
         int a = b.area();
         b.size = b.size + kLimit;

@@ -81,8 +81,8 @@ class FnOv : FnOvBase {
         p.x = 1;
         this.strct = p.Add(2) + p.Add(f);
         this.based = this.Pick(1) + this.Pick("a");
-        $FnOvMade a = new $FnOvMade(4);
-        $FnOvMade b = new $FnOvMade("b");
+        FnOvMade a = new FnOvMade(4);
+        FnOvMade b = new FnOvMade("b");
         this.made = a.seed + b.seed;
     }
 }

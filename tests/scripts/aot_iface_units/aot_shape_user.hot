@@ -15,8 +15,8 @@ class ShapeProbe : Actor {
     public int b = 0;
     public int Total(IShape s) { return s.Area(); }
     public override void Tick(float dt) {
-        $UserDisc d = new $UserDisc();
-        $LibSquare q = new $LibSquare();
+        UserDisc d = new UserDisc();
+        LibSquare q = new LibSquare();
         this.a = this.Total(d);
         this.b = this.Total(q);
     }

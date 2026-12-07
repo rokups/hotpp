@@ -3,12 +3,12 @@ using "Actor.h";
 
 class Node {
     public int v = 5;
-    public $Node next = null;
-    public $Node Next() { return next; }
+    public Node next = null;
+    public Node Next() { return next; }
 }
 
 class Holder : Actor {
-    public $Node head = null;
+    public Node head = null;
     public int n = 0;
 
     public int First() {
@@ -16,7 +16,7 @@ class Holder : Actor {
     }
 
     public int Second() {
-        $Node x = head.Next();
+        Node x = head.Next();
         return x.v;
     }
 

@@ -21,6 +21,6 @@ class MyGame : Game {
 
 void main() {
     // The object must die before the engine loop returns, so that the full restart works.
-    $MyGame g = new $MyGame();
+    MyGame g = new MyGame();
     run_engine(*g);
 }

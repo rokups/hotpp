@@ -17,7 +17,7 @@ class Holder : Actor {
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks == 1) {
-            Value<Pt> src = new $Pt();
+            Value<Pt> src = new Pt();
             src.x = 5;
             this.keep = src.Clone();
         }

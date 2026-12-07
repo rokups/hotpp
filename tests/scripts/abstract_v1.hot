@@ -37,13 +37,13 @@ class Knight : Guard {
 }
 
 class Probe : Actor {
-    public $Shape seen = null;
+    public Shape seen = null;
     public int area = 0;
     public int twice = 0;
 
     public override void Tick(float dt) {
-        if (this.seen == null) this.seen = new $Square();
-        $Shape shape = this.seen;
+        if (this.seen == null) this.seen = new Square();
+        Shape shape = this.seen;
         if (shape == null) return;
         this.area = shape.Area();
         this.twice = shape.Twice();

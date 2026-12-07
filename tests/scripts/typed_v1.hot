@@ -21,18 +21,18 @@ class Link : Actor {
         this.hits = this.hits + n;
     }
 
-    public $Link Self() {
+    public Link Self() {
         return this;
     }
 }
 
 class Chain : Actor {
-    public $Link first;
+    public Link first;
     public int power = 0;
     public int seen = 0;
 
     public override void Tick(float dt) {
-        $Link first = new $Link(std.string("link"));
+        Link first = new Link(std.string("link"));
         this.first = first;
         first.Hit(3);
         first.hits = first.hits + 1;

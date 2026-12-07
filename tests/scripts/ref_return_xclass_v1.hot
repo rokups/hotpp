@@ -31,7 +31,7 @@ class User {
         r.x = 1;
     }
 
-    public void Param(ref $Catalog c) {
+    public void Param(ref Catalog c) {
         if (c == null) return;
         ref r = c.Find(0);
         r.x = 2;

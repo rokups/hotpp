@@ -58,7 +58,7 @@ class Grunt : Unit {
 }
 
 class Spotter : Actor {
-    public $Unit seen = null;
+    public Unit seen = null;
     public int seen_power = 0;
     public int attack = 0;
     public bool saw_grunt = false;
@@ -66,14 +66,14 @@ class Spotter : Actor {
     public int grunt_rage = 0;
 
     public override void Tick(float dt) {
-        if (this.seen == null) this.seen = new $Grunt(5, 7);
-        $Unit unit = this.seen;
+        if (this.seen == null) this.seen = new Grunt(5, 7);
+        Unit unit = this.seen;
         if (unit == null) return;
         this.seen_power = unit.Power();
         this.attack = unit.Attack();
-        this.saw_grunt = this.seen is $Grunt;
-        this.saw_unit = this.seen is $Unit;
-        var g = this.seen as $Grunt;
+        this.saw_grunt = this.seen is Grunt;
+        this.saw_unit = this.seen is Unit;
+        var g = this.seen as Grunt;
         if (g != null) this.grunt_rage = g.rage;
     }
 }
