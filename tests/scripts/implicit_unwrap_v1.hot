@@ -31,5 +31,11 @@ class Holder : Actor {
         bool none = o == null;
         int? k = o;
         n = n + d;
+        int t = n > 0 ? o : 1;
+        int u = (o);
+        string text = $"v {o}";
+        std.function<void(int)> sink = (int a) => { n = a; };
+        sink(o);
+        int? same = n > 0 ? o : 1;
     }
 }

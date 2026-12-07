@@ -6475,6 +6475,32 @@ void translate_impl(
                 return "x:" + core; // refused: the lowering reports it for a matching argument
             return "v:" + core;
         };
+        // The parameter spellings of each overload of the native function "key" that can take "argc"
+        // arguments. A last field "+" marks an overload that takes more arguments (a pack).
+        cx.native_overloads = [&query_answers](const std::string& key, size_t argc)
+        {
+            std::vector<std::vector<std::string>> out;
+            auto it = query_answers.find(kFnParamQuery + key);
+            if (it == query_answers.end())
+                return out;
+            std::stringstream ss(it->second);
+            for (std::string overload; std::getline(ss, overload, ';');)
+            {
+                std::vector<std::string> ps;
+                std::stringstream ps_stream(overload);
+                for (std::string p; std::getline(ps_stream, p, '\t');)
+                {
+                    while (!p.empty() && static_cast<unsigned char>(p[0]) < 0x20)
+                        p.erase(0, 1); // a mark byte of the answer
+                    ps.push_back(p);
+                }
+                const bool pack = !ps.empty() && ps.back() == "+";
+                if (argc > ps.size() - (pack ? 1 : 0) && !pack)
+                    continue; // too many arguments: not this overload
+                out.push_back(std::move(ps));
+            }
+            return out;
+        };
         cx.native_carrier = [&query_answers, &types, value_pointee](const std::string& key, size_t arg, size_t argc) -> std::string
         {
             auto it = query_answers.find(kFnParamQuery + key);

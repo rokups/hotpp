@@ -520,6 +520,15 @@ struct Lowerer
     {
         if (!e || is_optional(type))
             return;
+        // Both branches of "c ? a : b" and the inside of parentheses get the same target.
+        if (auto* p = std::get_if<ParenExpr>(&e->v))
+            return implicit_unwrap(p->inner, type);
+        if (auto* t = std::get_if<TernaryExpr>(&e->v))
+        {
+            implicit_unwrap(t->a, type);
+            implicit_unwrap(t->b, type);
+            return;
+        }
         std::string from = type_of(*e);
         if (!is_value_optional(from))
             return;
@@ -3420,6 +3429,7 @@ struct Lowerer
                 else
                     c.args[i] = std::move(m->operand);
             }
+        unwrap_native_args(c);
         expr(c.callee);
         exprs(c.args);
         for (size_t i = 0; i < forms.size(); ++i)
@@ -3436,6 +3446,184 @@ struct Lowerer
                 pos);
             w.args.push_back(std::move(c.args[i]));
             c.args[i] = make_expr(std::move(w));
+        }
+    }
+
+    // True when "shorter" is the end of "longer" after a "::".
+    static bool scope_suffix(const std::string& longer, const std::string& shorter)
+    {
+        return longer.size() > shorter.size() + 2
+            && longer.compare(longer.size() - shorter.size(), shorter.size(), shorter) == 0
+            && longer.compare(longer.size() - shorter.size() - 2, 2, "::") == 0;
+    }
+
+    // The type text of the script side or of a native parameter without "const", "&" and space, in
+    // the canonical C++ spelling. "T?" loses the "?".
+    std::string bare_type(std::string t, bool native) const
+    {
+        const auto trim = [&t]
+        {
+            while (!t.empty() && (t.back() == '&' || t.back() == ' ' || t.back() == '\t'))
+                t.pop_back();
+        };
+        trim();
+        if (!native && !t.empty() && t.back() == '?')
+            t.pop_back();
+        trim();
+        if (t.compare(0, 6, "const ") == 0)
+            t.erase(0, 6);
+        std::string out;
+        for (char ch : t)
+            out += ch == '.' ? std::string("::") : std::string(1, ch);
+        std::string r;
+        for (char ch : canonical_type(out, nullptr, native))
+            if (ch != ' ' && ch != '\t')
+                r += ch;
+        return r;
+    }
+
+    // True when a native parameter of the spelling "p" takes a "T" ("from" is the bare type of the
+    // argument) without a change: the same type, a number for a number, a string for a string view.
+    // A non-const "T&" does not take it: the call needs an lvalue. The scope of a name can differ
+    // ("Vector3" and "Urho3D::Vector3").
+    bool native_takes(const std::string& p, const std::string& from) const
+    {
+        std::string t = p;
+        while (!t.empty() && (t.back() == ' ' || t.back() == '\t'))
+            t.pop_back();
+        const bool ref = !t.empty() && t.back() == '&' && !(t.size() > 1 && t[t.size() - 2] == '&');
+        if (ref && t.compare(0, 6, "const ") != 0)
+            return false;
+        const std::string to = bare_type(t, true);
+        if (to.empty() || from.empty())
+            return false;
+        if (to == from || scope_suffix(to, from) || scope_suffix(from, to))
+            return true;
+        if (!number_target(from).empty() && !number_target(to).empty())
+            return true;
+        const auto tail = [](const std::string& n) { return n.substr(n.rfind("::") == std::string::npos ? 0 : n.rfind("::") + 2); };
+        return tail(from) == "string" && tail(to) == "string_view";
+    }
+
+    // The parameter types "A..." of a function object type "ns.function<R(A...)>" (std, ea or eastl),
+    // else empty. A name after a type, as in "ea.string address", is dropped.
+    static std::vector<std::string> function_params(const std::string& type)
+    {
+        std::vector<std::string> out;
+        std::string t;
+        for (size_t i = type.compare(0, 6, "const ") == 0 ? 6 : 0; i < type.size(); ++i)
+            t += type[i];
+        while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+            t.pop_back();
+        const size_t lt = t.find('<');
+        if (lt == std::string::npos || t.back() != '>')
+            return out;
+        const std::string head = t.substr(0, lt);
+        if (head.size() < 8 || head.compare(head.size() - 8, 8, "function") != 0
+            || (head.size() > 8 && head[head.size() - 9] != '.' && head[head.size() - 9] != ':'))
+            return out;
+        int angle = 0;
+        size_t open = std::string::npos;
+        for (size_t i = lt + 1; i < t.size() && open == std::string::npos; ++i)
+            if (t[i] == '<')
+                ++angle;
+            else if (t[i] == '>')
+                --angle;
+            else if (t[i] == '(' && angle == 0)
+                open = i;
+        if (open == std::string::npos)
+            return out;
+        int depth = 0;
+        std::string cur;
+        const auto flush = [&]
+        {
+            while (!cur.empty() && cur.back() == ' ')
+                cur.pop_back();
+            // A last word that is a plain name after a type: the parameter name.
+            const size_t sp = cur.rfind(' ');
+            if (sp != std::string::npos && sp + 1 < cur.size())
+            {
+                const std::string last = cur.substr(sp + 1), first = cur.substr(0, sp);
+                const bool word = std::all_of(last.begin(), last.end(), [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_'; });
+                if (word && first != "const" && first != "ref" && first != "in" && first != "out")
+                    cur = first;
+            }
+            if (!cur.empty())
+                out.push_back(cur);
+            cur.clear();
+        };
+        for (size_t i = open + 1; i < t.size(); ++i)
+        {
+            const char ch = t[i];
+            if (depth == 0 && (ch == ')' || ch == ','))
+            {
+                flush();
+                if (ch == ')')
+                    break;
+                continue;
+            }
+            depth += ch == '<' || ch == '(' ? 1 : ch == '>' || ch == ')' ? -1 : 0;
+            if (ch != ' ' || !cur.empty())
+                cur += ch;
+        }
+        return out;
+    }
+
+    // The implicit unwrap (07-null-safety) of the arguments of a call that has no script
+    // parameters. A "std.function<R(A...)>" callee converts each argument to its "A". For a native
+    // callee, an argument of the known type "T?" unwraps when an overload takes a "T" at this place
+    // and no overload takes an optional there. A pack place counts only after a string parameter.
+    void unwrap_native_args(CallExpr& c)
+    {
+        if (!c.callee)
+            return;
+        if (const std::vector<std::string> ps = function_params(type_of(*c.callee)); !ps.empty())
+        {
+            for (size_t i = 0; i < c.args.size() && i < ps.size(); ++i)
+                coerce(c.args[i], ps[i]);
+            return;
+        }
+        if (!cx.native_key || !cx.native_overloads
+            || std::none_of(c.args.begin(), c.args.end(),
+                [&](const ExprP& a) { return a && !amp_marker(*a) && is_value_optional(type_of(*a)); }))
+            return;
+        const std::string key = cx.native_key(c);
+        if (key.empty())
+            return;
+        const std::vector<std::vector<std::string>> overloads = cx.native_overloads(key, c.args.size());
+        const auto string_like = [](const std::string& p)
+        {
+            std::string l;
+            for (char ch : p)
+                l += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            return l.find("string") != std::string::npos || l.find("char *") != std::string::npos
+                || l.find("char*") != std::string::npos;
+        };
+        for (size_t i = 0; i < c.args.size(); ++i)
+        {
+            if (!c.args[i] || amp_marker(*c.args[i]) || !is_value_optional(type_of(*c.args[i])))
+                continue;
+            const std::string from = bare_type(type_of(*c.args[i]), false);
+            bool takes = false, keeps = false;
+            for (std::vector<std::string> ps : overloads)
+            {
+                const bool pack = !ps.empty() && ps.back() == "+";
+                if (pack)
+                    ps.pop_back();
+                if (i < ps.size() && ps[i].find("...") == std::string::npos)
+                {
+                    if (ps[i].find("optional<") != std::string::npos)
+                        keeps = true;
+                    else if (native_takes(ps[i], from))
+                        takes = true;
+                }
+                else if (pack && std::any_of(ps.begin(), ps.begin() + std::min(i, ps.size()), string_like))
+                {
+                    takes = true;
+                }
+            }
+            if (takes && !keeps)
+                implicit_unwrap(c.args[i]);
         }
     }
 
@@ -3471,12 +3659,6 @@ struct Lowerer
             if (t.empty())
                 continue;
             const std::string r = cx.native_carrier(key, i, c.args.size());
-            auto scope_suffix = [](const std::string& longer, const std::string& shorter)
-              {
-                  return longer.size() > shorter.size() + 2
-                      && longer.compare(longer.size() - shorter.size(), shorter.size(), shorter) == 0
-                      && longer.compare(longer.size() - shorter.size() - 2, 2, "::") == 0;
-              };
             // A value lvalue to a native "T*" or "const T*" parameter of the same type: "hot::as_ptr(x)".
             if (r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
             {
@@ -5154,6 +5336,7 @@ struct Lowerer
             if (auto* nm = std::get_if<NameExpr>(&n.args[i]->v))
                 if (nm->parts.size() == 1 && nm->template_args.empty() && (cx.locals.count(nm->parts[0]) || cx.field_type.count(nm->parts[0])))
                     name = nm->parts[0];
+            implicit_unwrap(n.args[i]); // fmt cannot format a "T?"
             expr(n.args[i]);
             if (named_ok && !name.empty() && print(*n.args[i]) == name)
                 hole[i] = name;

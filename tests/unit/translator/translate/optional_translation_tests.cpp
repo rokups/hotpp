@@ -316,3 +316,34 @@ TEST(OptionalTranslation, ImplicitUnwrapNotForOptionalForms)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot::nonnull")) << r.cpp;
 }
+
+// A ternary and parentheses pass the target type to their branches.
+TEST(OptionalTranslation, ImplicitUnwrapTernaryAndParentheses)
+{
+    const hotc::TranslateResult r = script("    public int? o;\n"
+                                           "    public void F(bool c) {\n"
+                                           "        int a = c ? o : 1;\n"
+                                           "        int b = (o);\n"
+                                           "        int d = c ? 1 : (o);\n"
+                                           "        int? e = c ? o : 1;\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "a = c ? hot::nonnull(o, \"t.hot:5: 'o' is null\") : 1;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "b = (hot::nonnull(o, \"t.hot:6: 'o' is null\"));")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "d = c ? 1 : (hot::nonnull(o, \"t.hot:7: 'o' is null\"));")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("hot::nonnull(o, \"t.hot:8:"), std::string::npos) << r.cpp;
+}
+
+// A hole of a "T?" in a string with "$" and a call of a std.function with a "T?" argument.
+TEST(OptionalTranslation, ImplicitUnwrapInterpolationAndFunctionObject)
+{
+    const hotc::TranslateResult r = script("    public int? o;\n"
+                                           "    public std.function<void(int)> cb;\n"
+                                           "    public void F() {\n"
+                                           "        string s = $\"v {o}\";\n"
+                                           "        cb(o);\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(o, \"t.hot:6: 'o' is null\")")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(o, \"t.hot:7: 'o' is null\")")) << r.cpp;
+}

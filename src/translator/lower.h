@@ -209,6 +209,10 @@ struct RCtx
     //    handle itself) or an empty string (no overload, or the overloads do not agree).
     std::function<std::string(const ast::CallExpr&)> native_key;
     std::function<std::string(const std::string& key, size_t arg, size_t argc)> native_carrier;
+    //  - "native_overloads" gives the parameter spellings of each overload of the function "key" that
+    //    can take "argc" arguments. A last field "+" marks an overload with a pack or a C variadic.
+    //    The lowering unwraps a "T?" argument for a native parameter "T" with it.
+    std::function<std::vector<std::vector<std::string>>(const std::string& key, size_t argc)> native_overloads;
 };
 
 // The context of a class: the fields and the script fns. A body or an initializer
