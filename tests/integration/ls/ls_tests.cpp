@@ -2088,6 +2088,26 @@ TEST(LanguageServer, UnsafeBlockGivesNoErrorAndAKeyword)
     expect_interop_form("    public void Run() { unsafe { var a = 1; } }\n", "unsafe");
 }
 
+// The hover of a parameter that is a "readonly T*" and of a call of an "out T" method shows the form.
+TEST(LanguageServer, HoverShowsTheReadonlyPointerAndTheOutResultForms)
+{
+    REQUIRE_CLANGD();
+    const std::string text =
+        "using \"Actor.h\";\n\nclass Player : Actor {\n"
+        "    public float hp = 1.0;\n"
+        "    public out float Hp() => this.hp;\n"
+        "    public void Look(readonly Actor* a) { float h = Hp(); Look(a); }\n"
+        "}\n";
+    Session s(true, text);
+    const std::string line = "    public void Look(readonly Actor* a) { float h = Hp(); Look(a); }";
+    const json p = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 5, static_cast<int>(line.find("Look(a)")) + 5));
+    ASSERT_TRUE(p.contains("result") && p["result"].is_object()) << p.dump();
+    EXPECT_NE(p["result"]["contents"].value("value", "").find("`readonly Actor*`"), std::string::npos) << p.dump();
+    const json r = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 5, static_cast<int>(line.find("Hp()")) + 1));
+    ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    EXPECT_NE(r["result"]["contents"].value("value", "").find("`out float`"), std::string::npos) << r.dump();
+}
+
 // Value, Weak and Box are type names of the built-in generics, when "<" follows. A field with the
 // name Value is not a type. A script class with such a name keeps its class token.
 TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)

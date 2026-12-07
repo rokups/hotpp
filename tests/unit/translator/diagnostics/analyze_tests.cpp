@@ -572,13 +572,34 @@ TEST(VirtualMethods, ScriptParentVirtualIsListedAndOverriddenIsHidden)
     EXPECT_FALSE(find_virtual(v, "Draw")); // Leaf overrides it already
 }
 
+// The types of a native virtual have the Hot++ form of design 04: a const pointee is "readonly",
+// "const T&" is "in T", "T&" is "ref T", and a "const T&" result is "out T".
+TEST(VirtualMethods, NativeVirtualTypesHaveTheHotForms)
+{
+    TempDir dir;
+    write_file(dir.path() / "f.h",
+        "class Node {};\n"
+        "class Holder { public: virtual ~Holder() {}\n"
+        "  virtual void Hit(Node* a, const Node* b, const Node& c, Node& d, int e) {}\n"
+        "  virtual const Node& Pick(int i) { static Node n; return n; } };\n");
+    hotc::TranslatorSession session;
+    const auto v = hotc::virtual_methods(
+        "using \"f.h\";\nclass A : Holder {\n    public override \n}\n", temp_options(dir, ""), session, "A");
+    const hotc::VirtualMethod* h = find_virtual(v, "Hit");
+    ASSERT_TRUE(h);
+    EXPECT_EQ(h->param_types, (std::vector<std::string>{"Node*", "readonly Node*", "in Node", "ref Node", "int"}));
+    const hotc::VirtualMethod* p = find_virtual(v, "Pick");
+    ASSERT_TRUE(p);
+    EXPECT_EQ(p->ret_script, "out Node");
+}
+
 TEST(VirtualMethods, TemplateBaseAndPartlyWrittenOverrideGiveTheList)
 {
     TempDir dir;
-    write_file(dir.path() / "t.h", "template <class T> class Box { public: virtual ~Box() {} virtual T Get(T fallback) { return fallback; } };\n");
+    write_file(dir.path() / "t.h", "template <class T> class Crate { public: virtual ~Crate() {} virtual T Get(T fallback) { return fallback; } };\n");
     hotc::TranslatorSession session;
     const auto v = hotc::virtual_methods(
-        "using \"t.h\";\nclass A : Box<int> {\n    public override \n}\n", temp_options(dir, ""), session, "A");
+        "using \"t.h\";\nclass A : Crate<int> {\n    public override \n}\n", temp_options(dir, ""), session, "A");
     const hotc::VirtualMethod* g = find_virtual(v, "Get");
     ASSERT_TRUE(g);
     EXPECT_EQ(g->signature, "(int fallback)");

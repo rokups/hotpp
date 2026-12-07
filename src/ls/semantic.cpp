@@ -939,6 +939,9 @@ std::string declared_type_note(const std::string& text, size_t name_off, const s
     if (at == toks.size() || at == 0)
         return std::string();
     const Tok& last = toks[at - 1];
+    // "readonly T* name": the pointee cannot change.
+    if (last.s == "*" && at >= 3 && toks[at - 2].id && toks[at - 3].s == "readonly")
+        return "`readonly " + toks[at - 2].s + "*` (pointer, the object is read only)";
     if (last.id)
         return classes.count(last.s) ? "`" + last.s + "` (handle, can be null)" : std::string();
     if (last.s != ">")
@@ -958,6 +961,24 @@ std::string declared_type_note(const std::string& text, size_t name_off, const s
         type += toks[k].s;
     const std::string& head = toks[lt - 1].s;
     return "`" + type + "` (" + (head == "Value" ? "box, never null" : head == "Weak" ? "weak handle, can be null" : "boxed struct") + ")";
+}
+
+// "out T Name(": the result is a read only borrow. The tokens before the name give the type.
+std::string declared_result_note(const std::string& text, size_t name_off)
+{
+    const std::vector<Tok> toks = tokenize(text);
+    const size_t at = token_index(toks, name_off);
+    if (at == toks.size())
+        return std::string();
+    size_t b = at;
+    while (b > 0 && toks[b - 1].s != "out" && (toks[b - 1].id || toks[b - 1].s == "." || toks[b - 1].s == "*"))
+        --b;
+    if (b == 0 || b == at || toks[b - 1].s != "out")
+        return std::string();
+    std::string type;
+    for (size_t k = b; k < at; ++k)
+        type += (k > b && toks[k].id && toks[k - 1].id ? " " : "") + toks[k].s;
+    return "`out " + type + "` (read only borrow of the result)";
 }
 
 } // namespace hot::ls
