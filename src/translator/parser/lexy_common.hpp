@@ -17,6 +17,7 @@
 #include "../builtin_types.h"
 #include "../diag.h"
 #include "generics.h"
+#include "parser.h"
 #include "span.h"
 
 #include <cstdint>
@@ -129,6 +130,18 @@ constexpr auto kw_void = LEXY_KEYWORD("void", id);
 constexpr auto kw_extern = LEXY_KEYWORD("extern", id);
 constexpr auto kw_ref = LEXY_KEYWORD("ref", id);
 constexpr auto kw_out = LEXY_KEYWORD("out", id);
+
+// These words are reserved for later use (g_accept_new_reserved in parser.h).
+// MIGRATION-TEMP: remove after migration (the new reserved words)
+inline constexpr std::string_view kNewReservedWords[] = {
+    "unsafe", "checked", "readonly", "internal", "sealed", "string", "object", "typeof", "where"};
+
+inline void check_new_reserved(const ParseState& st, const char* pos, std::string_view name)
+{
+    if (!g_accept_new_reserved
+        && std::find(std::begin(kNewReservedWords), std::end(kNewReservedWords), name) != std::end(kNewReservedWords))
+        st.error(pos, "'" + std::string(name) + "' is a reserved word: run hotc --migrate --check to find the names");
+}
 
 // The modifier word of a parameter: "in", "ref" or "out". The rule gives a lexeme, or nothing.
 constexpr auto param_mode_rule =

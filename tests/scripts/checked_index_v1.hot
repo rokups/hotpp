@@ -9,11 +9,11 @@ using "CheckedTypes.h";
 [native, checked_index] class hostns2.Missing<*>;
 
 class Grid : Actor {
-    int[4] cells;
-    hostns2.Ring<int> ring;
-    hostns2.Plain plain;
+    public int[4] cells;
+    public hostns2.Ring<int> ring;
+    public hostns2.Plain plain;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.cells[1] = 7;
         this.ring[2] = 3;
         this.plain[0] = 1;

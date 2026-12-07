@@ -11,18 +11,18 @@ using "RefPtr.h";
 [native, handle("RefPtr<$T>"), weak_handle("WeakRef<$T>"), raw_pointer("Get")] class RefBase;
 
 class Pet : Thing {
-    Pet() : base(9) {
+    public Pet() : base(9) {
     }
 
-    int Value() { return value + 1; }
+    public int Value() { return value + 1; }
 }
 
 // The constructor body takes a strong handle of this and drops it. The handle that owns the
 // object before the body runs keeps the object alive.
 class Spy : Thing {
-    int ok;
+    public int ok;
 
-    Spy() : base(1) {
+    public Spy() : base(1) {
         $Spy me = this;
         me = null;
         ok = 1;
@@ -31,54 +31,54 @@ class Spy : Thing {
 
 // The base(...) argument builds another script object before the body runs.
 class Nest : Thing {
-    Nest() : base(new $Spy().ok + 40) {
+    public Nest() : base(new $Spy().ok + 40) {
     }
 }
 
 class NestBoom : Thing {
-    NestBoom() : base(new $Spy().ok) {
-        throw hot.ScriptError("boom after base");
+    public NestBoom() : base(new $Spy().ok) {
+        throw hot.Exception("boom after base");
     }
 }
 
 // No constructor: the field initializer makes a value Plain with a plain "new" (Spy__new, build).
 // It must not take the hook of the construct_owned call of Quiet.
 class Plain {
-    int x = 1;
+    public int x = 1;
 
-    Plain() {
+    public Plain() {
         x = 2;
     }
 }
 
 class Quiet : Actor {
-    Plain inner = new Plain();
+    public Plain inner = new Plain();
 }
 
 // The body throws. The handle owns the object, so it destroys the object one time.
 class Boom : Thing {
-    Boom() : base(2) {
-        throw hot.ScriptError("boom in constructor");
+    public Boom() : base(2) {
+        throw hot.Exception("boom in constructor");
     }
 }
 
 class Keeper : Actor {
-    int boomCaught;
-    $Spy spy = null;
-    int spyOk;
-    $Thing held = null;
+    public int boomCaught;
+    public $Spy spy = null;
+    public int spyOk;
+    public $Thing held = null;
     [weak]
-    $Thing seen = null;
-    $Pet pet = null;
+    public $Thing seen = null;
+    public $Pet pet = null;
     [weak]
-    $Pet seenPet = null;
-    int ticks;
-    int alive;
-    int petValue;
+    public $Pet seenPet = null;
+    public int ticks;
+    public int alive;
+    public int petValue;
 
-    void Watch([weak] $Pet p) { seenPet = p; }
+    public void Watch([weak] $Pet p) { seenPet = p; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         ticks = ticks + 1;
         if (ticks == 1) {
             held = new Thing(4);
@@ -87,7 +87,7 @@ class Keeper : Actor {
             Watch(pet);
             try {
                 $Boom b = new $Boom();
-            } catch (hot.ScriptError e) {
+            } catch (hot.Exception e) {
                 boomCaught = 1;
             }
             $Spy made = new $Spy();

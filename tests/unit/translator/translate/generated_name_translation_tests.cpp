@@ -25,7 +25,7 @@ hotc::TranslateResult translate_widget(const std::string& members)
         header = true;
     }
     return hotc::translate(
-        temp_options(dir, "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n" + members + "}\n"));
+        temp_options(dir, "using \"w.h\";\nclass Foo : Widget {\n    public int n = 0;\n" + members + "}\n"));
 }
 
 } // namespace
@@ -58,11 +58,11 @@ TEST(GeneratedNameTranslation, StateStructNameNeverIsAScriptClassName)
 {
     static TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "class GameState {\n    int score = 1;\n}\nclass Game {\n    GameState state;\n    int Get() { return 1; }\n}\n"));
+        "class GameState {\n    public int score = 1;\n}\nclass Game {\n    public GameState state;\n    public int Get() { return 1; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("struct hot_state_Game {"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("struct hot_state_GameState {"), std::string::npos) << r.cpp;
-    const hotc::TranslateResult bad = hotc::translate(temp_options(dir, "class hot_state_Game {\n    int n = 0;\n}\n"));
+    const hotc::TranslateResult bad = hotc::translate(temp_options(dir, "class hot_state_Game {\n    public int n = 0;\n}\n"));
     EXPECT_FALSE(bad.ok);
     EXPECT_NE(bad.diagnostics.find("the class name 'hot_state_Game' is reserved"), std::string::npos) << bad.diagnostics;
 }

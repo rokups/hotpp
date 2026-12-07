@@ -29,7 +29,7 @@ TEST(StringInterpolationParse, PlainStringStaysALiteral)
 
 TEST(StringInterpolationParse, ExpressionParts)
 {
-    Parsed p("\"hp = ${hp}, name ${p.Name()}!\"");
+    Parsed p("$\"hp = {hp}, name {p.Name()}!\"");
     ASSERT_TRUE(p.expr != nullptr) << p.diag.format("t");
     auto* ip = std::get_if<ast::InterpExpr>(&p.expr->v);
     ASSERT_NE(ip, nullptr);
@@ -40,13 +40,13 @@ TEST(StringInterpolationParse, ExpressionParts)
     EXPECT_EQ(ip->lits[2], "!");
     EXPECT_TRUE(std::holds_alternative<ast::NameExpr>(ip->args[0]->v));
     EXPECT_TRUE(std::holds_alternative<ast::CallExpr>(ip->args[1]->v));
-    EXPECT_EQ(round_trip("\"hp = ${hp}, name ${p.Name()}!\""),
-        "\"hp = ${hp}, name ${p::Name()}!\""); // the printer writes C++ scope
+    EXPECT_EQ(round_trip("$\"hp = {hp}, name {p.Name()}!\""),
+        "$\"hp = {hp}, name {p::Name()}!\""); // the printer writes C++ scope
 }
 
 TEST(StringInterpolationParse, FormatSpec)
 {
-    Parsed p("\"${x:.2f}|${y:>8}|${z}\"");
+    Parsed p("$\"{x:.2f}|{y:>8}|{z}\"");
     ASSERT_TRUE(p.expr != nullptr) << p.diag.format("t");
     auto* ip = std::get_if<ast::InterpExpr>(&p.expr->v);
     ASSERT_NE(ip, nullptr);
@@ -59,7 +59,7 @@ TEST(StringInterpolationParse, FormatSpec)
 TEST(StringInterpolationParse, ColonThatIsNotASpec)
 {
     // The colon of "?:", of "::" and of a nested string is part of the expression.
-    Parsed p("\"${a ? b : c}|${A.B}|${f(\"x:y\")}|${a ? b : c:>3}\"");
+    Parsed p("$\"{a ? b : c}|{A.B}|{f(\"x:y\")}|{a ? b : c:>3}\"");
     ASSERT_TRUE(p.expr != nullptr) << p.diag.format("t");
     auto* ip = std::get_if<ast::InterpExpr>(&p.expr->v);
     ASSERT_NE(ip, nullptr);
@@ -73,32 +73,38 @@ TEST(StringInterpolationParse, ColonThatIsNotASpec)
 
 TEST(StringInterpolationParse, NestedStringAndBraceInExpression)
 {
-    EXPECT_EQ(round_trip("\"a ${f(\"}\", '}')} b\""), "\"a ${f(\"}\", '}')} b\"");
-    EXPECT_EQ(round_trip("\"${f(\"${x}\")}\""), "\"${f(\"${x}\")}\"");
+    EXPECT_EQ(round_trip("$\"a {f(\"}\", '}')} b\""), "$\"a {f(\"}\", '}')} b\"");
 }
 
-TEST(StringInterpolationParse, EscapedDollarIsNotAnInterpolation)
+TEST(StringInterpolationParse, DoubleBracesAreLiteral)
 {
-    Parsed p("\"cost \\${x}\"");
+    Parsed p("$\"cost {{x}} {y}\"");
     ASSERT_TRUE(p.expr != nullptr) << p.diag.format("t");
     auto* ip = std::get_if<ast::InterpExpr>(&p.expr->v);
     ASSERT_NE(ip, nullptr);
-    EXPECT_TRUE(ip->args.empty());
-    ASSERT_EQ(ip->lits.size(), 1u);
-    EXPECT_EQ(ip->lits[0], "cost \\${x}");
+    ASSERT_EQ(ip->args.size(), 1u);
+    EXPECT_EQ(ip->lits[0], "cost {x} ");
+    EXPECT_EQ(round_trip("$\"cost {{x}} {y}\""), "$\"cost {{x}} {y}\"");
+}
+
+TEST(StringInterpolationParse, OldFormIsAnError)
+{
+    Parsed p("\"a ${x}\"");
+    ASSERT_FALSE(p.diag.items.empty());
+    EXPECT_NE(p.diag.format("t").find("hotc --migrate"), std::string::npos);
 }
 
 TEST(StringInterpolationParse, InterpolationIsAnOperand)
 {
-    EXPECT_EQ(round_trip("f(\"a${b}\", 1) + \"c${d}\""), "f(\"a${b}\", 1) + \"c${d}\"");
+    EXPECT_EQ(round_trip("f($\"a{b}\", 1) + $\"c{d}\""), "f($\"a{b}\", 1) + $\"c{d}\"");
 }
 
 TEST(StringInterpolationParse, Errors)
 {
-    Parsed empty("\"a ${} b\"");
+    Parsed empty("$\"a {} b\"");
     EXPECT_FALSE(empty.diag.items.empty());
-    Parsed bad("\"a ${1 +} b\"");
+    Parsed bad("$\"a {1 +} b\"");
     EXPECT_FALSE(bad.diag.items.empty());
-    Parsed open("\"a ${x\"");
+    Parsed open("$\"a {x\"");
     EXPECT_FALSE(open.diag.items.empty());
 }

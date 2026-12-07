@@ -8,16 +8,16 @@ using <functional>;
 using <variant>;
 
 class Recruit {
-    int hp = 3;
+    public int hp = 3;
 }
 
 class Camp : Actor {
-    std.function<int($Recruit)> score;
-    std.variant<$Recruit, int> slot;
-    int fnres = 0;
-    int varres = 0;
+    public std.function<int($Recruit)> score;
+    public std.variant<$Recruit, int> slot;
+    public int fnres = 0;
+    public int varres = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Recruit r = new $Recruit();
         this.score = ($Recruit x) => {
             if (x == null) return 0;

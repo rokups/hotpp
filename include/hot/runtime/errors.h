@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <new>
 #include <stdexcept>
 #include <string>
 
@@ -34,6 +35,9 @@ public:
     // The script call stack of the throw point, one frame in each line, innermost first.
     // It is empty when the traceback is off.
     const std::string& traceback() const noexcept { return traceback_; }
+
+    // The text of what(). A script reads it as "e.Message".
+    std::string Message;
 
 private:
     std::string traceback_;
@@ -106,6 +110,22 @@ private:
     std::size_t size_;
 };
 
+// The check of the call depth failed: a script function was called too deep (see frame_overflow).
+class HOT_EXPORT StackOverflow : public ScriptError
+{
+public:
+    using ScriptError::ScriptError;
+    ~StackOverflow() override;
+};
+
+// An integer operation in a "checked" block overflowed.
+class HOT_EXPORT Overflow : public ScriptError
+{
+public:
+    using ScriptError::ScriptError;
+    ~Overflow() override;
+};
+
 // A "foreach" loop saw a change of the shape of its container (foreach.h). The text is
 // "container changed during foreach".
 class HOT_EXPORT ContainerChanged : public ScriptError
@@ -114,6 +134,27 @@ public:
     ContainerChanged();
     ~ContainerChanged() override;
 };
+
+// The names of the exceptions in a script. They are the same types as the names above.
+using Exception = ScriptError;
+using NullReferenceException = NullReference;
+using InvalidCastException = InvalidCast;
+using KeyNotFoundException = KeyNotFound;
+using DivideByZeroException = ArithmeticError;
+using TaskCanceledException = TaskCancelled;
+using TaskReloadCanceledException = TaskReloadCancelled;
+using IndexOutOfRangeException = IndexOutOfRange;
+using InvalidOperationException = ContainerChanged;
+using OverflowException = Overflow;
+using StackOverflowException = StackOverflow;
+// A failed memory allocation is the C++ exception itself.
+using OutOfMemoryException = std::bad_alloc;
+
+// The text of what() of any caught exception. A script reads it as "e.Message".
+inline std::string exception_message(const std::exception& e)
+{
+    return e.what();
+}
 
 // The data of an unhandled exception. The pointers are valid only during the handler call.
 struct ScriptErrorReport

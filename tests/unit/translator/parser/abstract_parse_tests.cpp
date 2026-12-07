@@ -27,7 +27,7 @@ std::string abstract_class(const std::string& member)
 
 TEST(AbstractParse, AbstractClassWithAbstractMethod)
 {
-    ModParsed p("abstract class Shape {\n    abstract float Area();\n}\n");
+    ModParsed p("abstract class Shape {\n    public abstract float Area();\n}\n");
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.size(), 1u);
     const ast::ClassDef& c = p.script.classes[0];
@@ -43,7 +43,7 @@ TEST(AbstractParse, AbstractClassWithAbstractMethod)
 
 TEST(AbstractParse, ClassIsNotAbstractByDefault)
 {
-    ModParsed p("class A {\n    virtual void F() { }\n}\n");
+    ModParsed p("class A {\n    public virtual void F() { }\n}\n");
     EXPECT_TRUE(p.errors().empty());
     EXPECT_FALSE(p.script.classes[0].is_abstract);
     EXPECT_FALSE(p.method().is_abstract);
@@ -51,8 +51,8 @@ TEST(AbstractParse, ClassIsNotAbstractByDefault)
 
 TEST(AbstractParse, AbstractClassWithBaseAndOtherMembers)
 {
-    ModParsed p("abstract class Shape : Base {\n    int n;\n    abstract void Draw(int x, float y);\n"
-                "    virtual int Id() { return 1; }\n    void Plain() { }\n}\n");
+    ModParsed p("abstract class Shape : Base {\n    public int n;\n    public abstract void Draw(int x, float y);\n"
+                "    public virtual int Id() { return 1; }\n    public void Plain() { }\n}\n");
     EXPECT_TRUE(p.errors().empty());
     const ast::ClassDef& c = p.script.classes.at(0);
     EXPECT_TRUE(c.is_abstract);
@@ -68,7 +68,7 @@ TEST(AbstractParse, AbstractClassWithBaseAndOtherMembers)
 
 TEST(AbstractParse, AbstractClassWithNoAbstractMethod)
 {
-    ModParsed p("abstract class Shape {\n    int n;\n}\n");
+    ModParsed p("abstract class Shape {\n    public int n;\n}\n");
     EXPECT_TRUE(p.errors().empty());
     EXPECT_TRUE(p.script.classes.at(0).is_abstract);
 }
@@ -108,7 +108,7 @@ TEST(AbstractParse, AccessAsyncAndConstWithAbstract)
 
 TEST(AbstractParse, AttributesBeforeAbstractClass)
 {
-    ModParsed p("[attribute] class Tag;\n[Tag] abstract class Shape {\n    abstract void F();\n}\n");
+    ModParsed p("[attribute] class Tag;\n[Tag] abstract class Shape {\n    public abstract void F();\n}\n");
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.size(), 1u);
     EXPECT_TRUE(p.script.classes[0].is_abstract);
@@ -178,7 +178,7 @@ TEST(AbstractParse, AbstractMethodOutsideAbstractClassIsAnError)
 
 TEST(AbstractParse, AbstractStructIsAnError)
 {
-    ModParsed p("abstract struct S {\n    int n;\n}\n");
+    ModParsed p("abstract struct S {\n    public int n;\n}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"1:1: a struct cannot be 'abstract'; only a class can be"}));
 }
 
@@ -266,12 +266,12 @@ TEST(AbstractParse, DuplicateAbstractIsAnError)
 TEST(AbstractParse, AbstractStaysAnIdentifierElsewhere)
 {
     {
-        ModParsed p("class A {\n    int abstract;\n}\n");
+        ModParsed p("class A {\n    public int abstract;\n}\n");
         EXPECT_TRUE(p.errors().empty());
         EXPECT_EQ(p.field().name, "abstract");
     }
     {
-        ModParsed p("class A {\n    void abstract_called() { }\n    int abstractly;\n}\n");
+        ModParsed p("class A {\n    public void abstract_called() { }\n    public int abstractly;\n}\n");
         EXPECT_TRUE(p.errors().empty());
         EXPECT_EQ(p.method().name, "abstract_called");
         EXPECT_FALSE(p.method().is_abstract);

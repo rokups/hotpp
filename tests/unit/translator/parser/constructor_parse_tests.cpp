@@ -108,7 +108,7 @@ TEST(ConstructorParse, Errors)
 // ---- a class without a base and a struct (design 7.10.1)
 TEST(ClassKindParse, ClassWithoutBase)
 {
-    const std::string text = "class Counter {\n    int count = 0;\n}\n";
+    const std::string text = "class Counter {\n    public int count = 0;\n}\n";
     const LineMap map(text);
     Diagnostics diag;
     const ast::Script script = parse_script(text, map, diag);
@@ -120,7 +120,7 @@ TEST(ClassKindParse, ClassWithoutBase)
 
 TEST(ClassKindParse, ValueClassWithoutBase)
 {
-    const std::string text = "struct Stats {\n    float hp = 1.0;\n}\n";
+    const std::string text = "struct Stats {\n    public float hp = 1.0;\n}\n";
     const LineMap map(text);
     Diagnostics diag;
     const ast::Script script = parse_script(text, map, diag);
@@ -143,7 +143,7 @@ TEST(ClassKindParse, ClassWithBaseStillParses)
 // ---- native interface bases (S8b, design 4.4): "class Boss : Actor, IDamageable"
 TEST(ClassKindParse, InterfaceBasesFollowThePrimaryBase)
 {
-    const std::string text = "class Boss : Actor, IDamageable, game.ITagged {\n    int hp = 1;\n}\n";
+    const std::string text = "class Boss : Actor, IDamageable, game.ITagged {\n    public int hp = 1;\n}\n";
     const LineMap map(text);
     Diagnostics diag;
     const ast::Script script = parse_script(text, map, diag);

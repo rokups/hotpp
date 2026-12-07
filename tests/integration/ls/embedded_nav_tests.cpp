@@ -106,7 +106,7 @@ void expect_hover(const json& r, int line, int col, int len)
             GTEST_SKIP() << "clangd is not installed"; \
     } while (0)
 
-const std::string kBody = "class Foo { int count; void f() { this.count = this.count + 1; } }";
+const std::string kBody = "class Foo { public int count; public void f() { this.count = this.count + 1; } }";
 
 } // namespace
 
@@ -185,7 +185,7 @@ TEST(EmbeddedNav, MarkupAnswersNull)
 TEST(EmbeddedNav, DefinitionIntoThePrefixAnswersNull)
 {
     Nav n("class Pre { int v; };\n");
-    const std::string body = "class Foo { void f() { Pre p; } }";
+    const std::string body = "class Foo { public void f() { Pre p; } }";
     n.open("<rml>\n<script>\n" + body + "\n</script>\n</rml>\n");
     const json r = n.ask("textDocument/definition", 2, col_of(body, "Pre") + 1);
     EXPECT_TRUE(r.is_null()) << r.dump();
@@ -194,10 +194,10 @@ TEST(EmbeddedNav, DefinitionIntoThePrefixAnswersNull)
 TEST(EmbeddedNav, DefinitionIntoAHotFile)
 {
     Nav n;
-    write_bytes(n.dir.path() / "y.hot", "class Y\n{\n    int v;\n}\n");
-    const std::string body = "using \"y.hot\";\nclass Foo { void f() { Y y; } }";
+    write_bytes(n.dir.path() / "y.hot", "class Y\n{\n    public int v;\n}\n");
+    const std::string body = "using \"y.hot\";\nclass Foo { public void f() { Y y; } }";
     n.open("<rml>\n<script>\n" + body + "\n</script>\n</rml>\n");
-    const std::string line = "class Foo { void f() { Y y; } }";
+    const std::string line = "class Foo { public void f() { Y y; } }";
     const json r = n.ask("textDocument/definition", 3, col_of(line, "Y y") + 0);
     ASSERT_FALSE(r.is_null());
     const json& l = r.is_array() ? r[0] : r;
@@ -211,7 +211,7 @@ TEST(EmbeddedNav, TimingOn300Lines)
 {
     REQUIRE_CLANGD();
     Nav n;
-    std::string text = "<rml>\n<head>\n<script>\nclass Foo {\n    int count;\n";
+    std::string text = "<rml>\n<head>\n<script>\nclass Foo {\n    public int count;\n";
     std::vector<std::string> rows;
     for (int i = 0; i < 280; ++i)
     {
@@ -249,7 +249,7 @@ TEST(EmbeddedNav, SameBlockMethodDefinitionAndHover)
 {
     Nav n;
     const std::string head = "<p>\xC3\xA4</p>"; // 3 + 1 + 4 UTF-16 units
-    const std::string body = "class Foo { void g() {} void f() { g(); } }";
+    const std::string body = "class Foo { public void g() {} public void f() { g(); } }";
     const int base = 3 + 1 + 4 + 8;
     n.open("<rml>\n<script>\nclass Pad { }\n</script>\n" + head + "<script>" + body + "</script>\n</rml>\n");
     const json d = n.ask("textDocument/definition", 4, base + col_of(body, "g();") + 0);
@@ -286,9 +286,9 @@ TEST(EmbeddedNav, SameBlockStaticMethodHover)
 TEST(EmbeddedNav, SameBlockAnswerFollowsAnUnsavedEdit)
 {
     Nav n;
-    const std::string body = "class Foo { void g() {} void f() { g(); } }";
+    const std::string body = "class Foo { public void g() {} public void f() { g(); } }";
     n.open("<rml>\n<script>\n" + body + "\n</script>\n</rml>\n");
-    const std::string edited = "class Foo { int pad; void g() {} void f() { g(); } }";
+    const std::string edited = "class Foo { public int pad; public void g() {} public void f() { g(); } }";
     n.client->change(n.uri, 2, "<rml>\n<script>\n" + edited + "\n</script>\n</rml>\n");
     n.client->wait_notification("textDocument/publishDiagnostics", [&](const json& p) { return p.value("uri", std::string()) == n.uri; }, 120000);
     const json d = n.ask("textDocument/definition", 2, col_of(edited, "g();"));

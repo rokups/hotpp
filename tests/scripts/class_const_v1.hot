@@ -6,15 +6,15 @@
 using "Actor.h";
 
 struct Rule {
-    static const int Bonus = 1;
+    public static const int Bonus = 1;
 }
 
 class Hero : Actor {
-    static const int Step = 2;
-    int ticks = 0;
-    int last = 0;
+    public static const int Step = 2;
+    public int ticks = 0;
+    public int last = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         switch (this.ticks) {
             case Step: this.last = Rule.Bonus; break;
             default: break;

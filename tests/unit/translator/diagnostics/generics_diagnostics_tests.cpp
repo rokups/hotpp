@@ -27,8 +27,8 @@ void expect_error(const std::string& script, const std::string& what, const std:
 TEST(GenericsTranslation, EachUseGivesOnePlainDeclaration)
 {
     const hotc::TranslateResult r = translate_text(
-        "struct Box<T> { T value; T Get() => value; }\n"
-        "class Stack<T> { std.vector<T> items = std.vector<T>(); void Push(T v) { items.push_back(v); } }\n"
+        "struct Box<T> { public T value; public T Get() => value; }\n"
+        "class Stack<T> { public std.vector<T> items = std.vector<T>(); public void Push(T v) { items.push_back(v); } }\n"
         "T First<T>(T a, T b) => a;\n"
         "int Use() {\n"
         "    Box<int> a; Box<int> b; Box<std.string> s;\n"
@@ -50,8 +50,8 @@ TEST(GenericsTranslation, EachUseGivesOnePlainDeclaration)
 TEST(GenericsTranslation, NestedUsesAndAliasesInstantiate)
 {
     const hotc::TranslateResult r = translate_text(
-        "struct Pair<A, B> { A a; B b; }\n"
-        "struct Box<T> { T value; Pair<T, T> twice; }\n"
+        "struct Pair<A, B> { public A a; public B b; }\n"
+        "struct Box<T> { public T value; public Pair<T, T> twice; }\n"
         "using IntBox = Box<int>;\n"
         "int Use() { IntBox b; Box<Box<float>> n; return b.twice.a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -70,7 +70,7 @@ TEST(GenericsTranslation, UnusedGenericGivesNoCodeButItsSyntaxIsChecked)
 
 TEST(GenericsDiagnostics, BareGenericTypeNeedsTypeArguments)
 {
-    expect_error("struct Box<T> { T value; }\nint F() { Box b; return 0; }\n",
+    expect_error("struct Box<T> { public T value; }\nint F() { Box b; return 0; }\n",
         "the generic type 'Box' needs type arguments: write 'Box<...>'", "t.hot:2:11");
 }
 
@@ -82,7 +82,7 @@ TEST(GenericsDiagnostics, GenericFunctionNeedsExplicitTypeArguments)
 
 TEST(GenericsDiagnostics, WrongCountOfTypeArguments)
 {
-    expect_error("struct Box<T> { T value; }\nint F() { Box<int, float> b; return 0; }\n",
+    expect_error("struct Box<T> { public T value; }\nint F() { Box<int, float> b; return 0; }\n",
         "the generic 'Box' has 1 type parameter, not 2", "t.hot:2:11");
 }
 
@@ -102,10 +102,10 @@ TEST(GenericsDiagnostics, GenericInterfaceAndEnumAreErrors)
 
 TEST(GenericsDiagnostics, TypeParameterIsAPlainName)
 {
-    expect_error("struct Arr<int N> { int x; }\n", "a type parameter of a generic is a plain name: 'struct Box<T>'", "t.hot:1:11");
-    expect_error("struct Box<int> { int x; }\n",
+    expect_error("struct Arr<int N> { public int x; }\n", "a type parameter of a generic is a plain name: 'struct Box<T>'", "t.hot:1:11");
+    expect_error("struct Box<int> { public int x; }\n",
         "the type parameter 'int' of 'Box' is a type of the language. Use another name", "t.hot:1:8");
-    expect_error("struct Box<T, T> { T x; }\n", "the type parameter 'T' of 'Box' is a duplicate", "t.hot:1:8");
+    expect_error("struct Box<T, T> { public T x; }\n", "the type parameter 'T' of 'Box' is a duplicate", "t.hot:1:8");
 }
 
 TEST(GenericsDiagnostics, MainCannotBeGeneric)
@@ -115,21 +115,21 @@ TEST(GenericsDiagnostics, MainCannotBeGeneric)
 
 TEST(GenericsDiagnostics, GenericNameMustBeUnique)
 {
-    expect_error("struct Box<T> { T x; }\nstruct Box<U> { U y; }\n", "duplicate generic 'Box'", "t.hot:2:8");
-    expect_error("class Box { int x; }\nstruct Box<T> { T x; }\n",
+    expect_error("struct Box<T> { public T x; }\nstruct Box<U> { public U y; }\n", "duplicate generic 'Box'", "t.hot:2:8");
+    expect_error("class Box { public int x; }\nstruct Box<T> { public T x; }\n",
         "the generic 'Box' has the name of another declaration of the module", "t.hot:2:8");
 }
 
 TEST(GenericsDiagnostics, GeneratedNameMustNotHitADeclaration)
 {
-    expect_error("struct Box<T> { T x; }\nstruct Box_G_int { int y; }\nint F() { Box<int> b; return 0; }\n",
+    expect_error("struct Box<T> { public T x; }\nstruct Box_G_int { public int y; }\nint F() { Box<int> b; return 0; }\n",
         "the instantiation 'Box<int>' gets the C++ name 'Box_G_int', and a declaration of the module has this name",
         "t.hot:3:11");
 }
 
 TEST(GenericsDiagnostics, EndlessInstantiationStops)
 {
-    const std::string script = "struct Rec<T> { std.vector<Rec<Rec<T>>> r; }\nint F() { Rec<int> r; return 0; }\n";
+    const std::string script = "struct Rec<T> { public std.vector<Rec<Rec<T>>> r; }\nint F() { Rec<int> r; return 0; }\n";
     expect_error(script, "the instantiation 'Rec<Rec<Rec<", "t.hot:1:1");
     EXPECT_NE(translate_text(script).diagnostics.find("is too deep (more than 16 levels). A generic uses itself with a larger type argument"),
         std::string::npos);
@@ -159,8 +159,8 @@ TEST(GenericsDiagnostics, ConstraintsAreErrors)
         const char* script;
         const char* where;
     } cases[] = {
-        {"struct Box<T> where T : Shape { T v; }\nint F() { Box<int> b; return 0; }\n", "t.hot:1:15"},
-        {"class Bag<T : Shape> { T v; }\nint F() => 1;\n", "t.hot:1:10"},
+        {"struct Box<T> where T : Shape { public T v; }\nint F() { Box<int> b; return 0; }\n", "t.hot:1:15"},
+        {"class Bag<T : Shape> { public T v; }\nint F() => 1;\n", "t.hot:1:10"},
         {"T Pick<T : Shape>(T x) => x;\nint F() => Pick<int>(1);\n", "t.hot:1:7"},
         {"T Pick<T>(T x) where T : Shape => x;\nint F() => Pick<int>(1);\n", "t.hot:1:16"},
     };
@@ -172,15 +172,15 @@ TEST(GenericsDiagnostics, ConstraintsAreErrors)
         EXPECT_EQ(error_count(translate_text(c.script).diagnostics), 1u);
     }
     // A generic method gives one error. A constraint after it gives one more error, and no parse error.
-    const std::string method = "class C { int Get<T>() where T : Shape => 1; }\nint F() => 1;\n";
+    const std::string method = "class C { public int Get<T>() where T : Shape => 1; }\nint F() => 1;\n";
     EXPECT_EQ(error_count(translate_text(method).diagnostics), 2u) << translate_text(method).diagnostics;
-    EXPECT_EQ(error_count(translate_text("class C { int Get<T>() => 1; }\nint F() => 1;\n").diagnostics), 1u);
+    EXPECT_EQ(error_count(translate_text("class C { public int Get<T>() => 1; }\nint F() => 1;\n").diagnostics), 1u);
 }
 
 TEST(GenericsNames, RunTimeFramesShowTheScriptName)
 {
     const hotc::TranslateResult r = translate_text(
-        "class Node<T> { T v; T Get() => v; }\n"
+        "class Node<T> { public T v; public T Get() => v; }\n"
         "T First<T>(T x) => x;\n"
         "int Use() { var n = new $Node<int>(); return First<int>(n.Get()); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -194,7 +194,7 @@ TEST(GenericsNames, RunTimeFramesShowTheScriptName)
 
 TEST(GenericsNames, CompilerMessagesShowTheScriptName)
 {
-    const hotc::TranslateResult r = translate_text("struct Box<T> { T value; }\nint Use() { Box<int> b; return b.value; }\n");
+    const hotc::TranslateResult r = translate_text("struct Box<T> { public T value; }\nint Use() { Box<int> b; return b.value; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const hotc::SourceMap::GenericNames& names = r.source_map.generic_names();
     ASSERT_EQ(names.size(), 1u);

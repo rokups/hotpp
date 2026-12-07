@@ -6,13 +6,13 @@ using "MockLib.h";
 [lib("mocklib")];
 
 class LibUser : Actor {
-    std.vector<int> a = std.vector<int>();
-    mocklib.vector<int> b = mocklib.vector<int>();
-    mocklib.array<int, 2> c = mocklib.array<int, 2>();
-    mocklib.string label = "lib";
-    mocklib.map<int, mocklib.string> names = mocklib.map<int, mocklib.string>();
+    public std.vector<int> a = std.vector<int>();
+    public mocklib.vector<int> b = mocklib.vector<int>();
+    public mocklib.array<int, 2> c = mocklib.array<int, 2>();
+    public mocklib.string label = "lib";
+    public mocklib.map<int, mocklib.string> names = mocklib.map<int, mocklib.string>();
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         a.push_back(1);
         b.push_back(2);
         b.push_back(3);
@@ -22,12 +22,12 @@ class LibUser : Actor {
         }
         try {
             sum = sum + b[5];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             sum = sum + 100;
         }
         try {
             sum = sum + c[2];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             sum = sum + 1000;
         }
         sum = sum + a[0];

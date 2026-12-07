@@ -162,11 +162,11 @@ TEST(HandleTranslation, LocalAndReturn)
     const hotc::TranslateResult r = weapon_translate(
         "    $Weapon w = null;\n"
         "    Weapon Get() { $Weapon x = this.w; return x; }\n"
-        "    int Dmg() { return this.w!.dmg; }\n");
+        "    int Dmg() { return this.w.dmg; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "static std::shared_ptr<Weapon> Foo__Get(Foo_Shell* __self);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Weapon> x = __st->w;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::deref(hot::nonnull(__st->w, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::deref(__st->w)")) << r.cpp;
 }
 
 TEST(HandleTranslation, PreludeStub)
@@ -199,9 +199,9 @@ TEST(HandleTranslation, PreludeWithClassIsAnError)
 // "h.get()" on a handle calls "get" of the pointee, so the member must exist there.
 TEST(HandleTranslation, GetOnAHandleIsAMemberOfThePointee)
 {
-    const hotc::TranslateResult r = weapon_translate("    void Run() { $Weapon h = null; h!.get(); }\n");
+    const hotc::TranslateResult r = weapon_translate("    void Run() { $Weapon h = null; h.get(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::deref(hot::nonnull(h, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::deref(h)")) << r.cpp;
 }
 
 // "this" is a handle where a script handle parameter is expected.

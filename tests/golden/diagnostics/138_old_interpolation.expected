@@ -1,0 +1,3 @@
+138_old_interpolation.hot:7:16: error: the interpolation "${x}" is removed: write $"{x}" ("hotc --migrate" rewrites it)
+    7 |         return "count: ${count}";
+1 error generated.

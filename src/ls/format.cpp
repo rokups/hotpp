@@ -145,9 +145,14 @@ size_t skip_quoted(sv s, size_t i)
         {
             return j + 1;
         }
-        else if (q == '"' && c == '$' && j + 1 < s.size() && s[j + 1] == '{')
+        else if (q == '"' && c == '{' && i > 0 && s[i - 1] == '$' && j + 1 < s.size() && s[j + 1] == '{')
         {
-            const size_t k = g_interp_dead ? npos : skip_interp(s, j + 2);
+            j += 2; // $"{{": a literal brace
+        }
+        // MIGRATION-TEMP: remove after migration (the "${" half of this test)
+        else if (q == '"' && ((c == '{' && i > 0 && s[i - 1] == '$') || (c == '$' && j + 1 < s.size() && s[j + 1] == '{')))
+        {
+            const size_t k = g_interp_dead ? npos : skip_interp(s, j + (c == '{' ? 1 : 2));
             if (k == npos)
                 g_interp_dead = true;
             j = k == npos ? j + 1 : k;

@@ -112,7 +112,7 @@ TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
 
 TEST(TypeSyntaxParse, HandleFieldAndModuleMember)
 {
-    script_test::StubParsed p("class A : B {\n    $Foo next;\n    $Foo Get() { return this.next; }\n}\n");
+    script_test::StubParsed p("class A : B {\n    public $Foo next;\n    public $Foo Get() { return this.next; }\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     EXPECT_EQ(p.script.classes[0].fields[0].type, "$Foo");
     EXPECT_EQ(p.script.classes[0].methods[0].ret, "$Foo");
@@ -120,7 +120,7 @@ TEST(TypeSyntaxParse, HandleFieldAndModuleMember)
 
 TEST(TypeSyntaxParse, ArrayViewOnFieldStaysAnError)
 {
-    EXPECT_NE(errors_of_script("class A : B { int[] v; }\n").find("T[] is a view; a field needs std.vector<T> or T[N]"), std::string::npos);
+    EXPECT_NE(errors_of_script("class A : B { public int[] v; }\n").find("T[] is a view; a field needs std.vector<T> or T[N]"), std::string::npos);
 }
 
 TEST(TypeSyntaxParse, CastAndNew)
@@ -145,10 +145,10 @@ TEST(TypeSyntaxParse, DollarNeedsAClassType)
     }
     EXPECT_EQ(stmt_test::errors_of(stmt_test::Parsed("$int x;")),
         (std::vector<std::string>{"1:1: \"$\" needs a class type"}));
-    script_test::StubParsed f("class A : B { $int v; }\n");
+    script_test::StubParsed f("class A : B { public $int v; }\n");
     ASSERT_EQ(f.diag.items.size(), 1u) << f.diag.format("t");
     EXPECT_EQ(f.diag.items[0].msg, "\"$\" needs a class type");
-    script_test::StubParsed m("class A : B { void F($float p) { } }\n");
+    script_test::StubParsed m("class A : B { public void F($float p) { } }\n");
     ASSERT_EQ(m.diag.items.size(), 1u) << m.diag.format("t");
     EXPECT_EQ(m.diag.items[0].msg, "\"$\" needs a class type");
     for (const char* text : {"new $int()", "($int)x", "($float*)x"})
@@ -168,10 +168,10 @@ TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
         ASSERT_EQ(p.diag.items.size(), 1u) << t << "\n" << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, msg) << t;
     }
-    script_test::StubParsed f("class A : B { $Foo? v; }\n");
+    script_test::StubParsed f("class A : B { public $Foo? v; }\n");
     ASSERT_EQ(f.diag.items.size(), 1u) << f.diag.format("t");
     EXPECT_EQ(f.diag.items[0].msg, msg);
-    script_test::StubParsed m("class A : B { Foo*? F() { } }\n");
+    script_test::StubParsed m("class A : B { public Foo*? F() { } }\n");
     ASSERT_EQ(m.diag.items.size(), 1u) << m.diag.format("t");
     EXPECT_EQ(m.diag.items[0].msg, msg);
     // The check is for the top level of the type only.
@@ -301,6 +301,6 @@ TEST(TypeSyntaxParse, ExpressionsKeepTheirMeaning)
 // An attribute string with "$T" is a string, not a type.
 TEST(TypeSyntaxParse, DollarInAttributeStringIsText)
 {
-    script_test::StubParsed p("class A : B { [alias(\"$T\")] int y; }\n");
+    script_test::StubParsed p("class A : B { [alias(\"$T\")] public int y; }\n");
     EXPECT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
 }

@@ -13,7 +13,7 @@ group: Hot script
 using "Actor.h";
 
 class Holder : Actor {
-    void Run(ref std.unique_ptr<Actor> p) {
+    public void Run(ref std.unique_ptr<Actor> p) {
         // p.Position.x does not compile
         float x = (*p).Position.x;
     }
@@ -52,8 +52,8 @@ using "Ring.h";
 [native, checked_index] class my.Buffer;    // my::Buffer only
 
 class Wave {
-    my.Ring<float> samples;
-    float Last() { return this.samples[this.samples.size() - 1]; }
+    public my.Ring<float> samples;
+    public float Last() { return this.samples[this.samples.size() - 1]; }
 }
 ```
 

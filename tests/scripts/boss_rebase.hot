@@ -9,17 +9,17 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int hp = 50;
-    int ticks = 0;
-    int base_armor = 0;
-    int absorbed = 0;
+    public int hp = 50;
+    public int ticks = 0;
+    public int base_armor = 0;
+    public int absorbed = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         this.base_armor = base.Armor();
     }
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         this.hp = this.hp - amount;
         this.absorbed = this.absorbed + 1;
         return this.hp;

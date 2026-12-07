@@ -86,7 +86,7 @@ TEST(Analyze, HalfTypedMemberAccessGivesACompletionPoint)
     const hotc::AnalyzeResult r = analyze_text(
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    override void Update(float dt) {\n"
+        "    public override void Update(float dt) {\n"
         "        player.\n"
         "    }\n"
         "}\n");
@@ -105,8 +105,8 @@ TEST(Analyze, MissingClassBraceKeepsTheClassAndTheMembers)
     const hotc::AnalyzeResult r = analyze_text(
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    override void Update(float dt) { n = 1; }\n");
+        "    public int n = 0;\n"
+        "    public override void Update(float dt) { n = 1; }\n");
     EXPECT_FALSE(r.ok);
     ASSERT_EQ(r.errors.size(), 1u);
     EXPECT_EQ(r.errors[0].pos, (SourcePos{5, 1}));
@@ -120,10 +120,10 @@ TEST(Analyze, MissingSemicolonIsOneErrorAndTheOtherMembersStay)
     const hotc::AnalyzeResult r = analyze_text(
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    void a() {\n"
+        "    public void a() {\n"
         "        x = 1\n"
         "    }\n"
-        "    override void Update(float dt) { }\n"
+        "    public override void Update(float dt) { }\n"
         "}\n");
     ASSERT_EQ(r.errors.size(), 1u);
     EXPECT_EQ(r.errors[0].pos, (SourcePos{5, 5}));
@@ -175,9 +175,9 @@ TEST(Analyze, BadOverrideWithoutScriptNameKeepsTheMapOfTheOtherMethod)
     const hotc::AnalyzeResult r = hotc::analyze(
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    override void Missing(float dt) { n = 1; }\n"
-        "    void b() { n = n + 2; }\n"
+        "    public int n = 0;\n"
+        "    public override void Missing(float dt) { n = 1; }\n"
+        "    public void b() { n = n + 2; }\n"
         "}\n",
         o);
     EXPECT_FALSE(r.ok);
@@ -192,10 +192,10 @@ TEST(Analyze, TwoBadOverridesKeepTheMethodBetweenThem)
     const std::string text =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    override void Missing(float dt) { n = 1; }\n"
-        "    void b() { n = n + 3; }\n"
-        "    override void Other(int k) { n = 4; }\n"
+        "    public int n = 0;\n"
+        "    public override void Missing(float dt) { n = 1; }\n"
+        "    public void b() { n = n + 3; }\n"
+        "    public override void Other(int k) { n = 4; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.ok);
@@ -230,11 +230,11 @@ TEST(Analyze, HeaderErrorBlanksTheWholeClassNotTheBaseList)
     const std::string text =
         "using \"w.h\";\n"
         "class A : NoSuchBase {\n"
-        "    override void Missing(float dt) { }\n"
+        "    public override void Missing(float dt) { }\n"
         "}\n"
         "class B : Widget {\n"
-        "    int n = 0;\n"
-        "    void b() { n = n + 5; }\n"
+        "    public int n = 0;\n"
+        "    public void b() { n = n + 5; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.ok);
@@ -248,10 +248,10 @@ TEST(Analyze, UnknownFieldTypeKeepsTheGoodMethod)
     const std::string text =
         "using \"w.h\";\n"
         "class A : Widget {\n"
-        "    Zork z;\n"
-        "    int n = 0;\n"
-        "    override void Missing(float dt) { }\n"
-        "    void b() { n = n + 9; }\n"
+        "    public Zork z;\n"
+        "    public int n = 0;\n"
+        "    public override void Missing(float dt) { }\n"
+        "    public void b() { n = n + 9; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.ok);
@@ -285,8 +285,8 @@ TEST(Analyze, ParseErrorKeepsTheStatementsBeforeIt)
     const std::string text =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    void b() {\n"
+        "    public int n = 0;\n"
+        "    public void b() {\n"
         "        n = n + 1;\n"
         "        if (n > 0) {\n"
         "            n = foo(;\n"
@@ -309,8 +309,8 @@ TEST(Analyze, ParseErrorInAPropertySetterKeepsTheLaterMethod)
     const std::string text =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    int X { get { return n; } set { foo(; } }\n"
+        "    public int n = 0;\n"
+        "    public int X { get { return n; } set { foo(; } }\n"
         "    void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
@@ -325,8 +325,8 @@ TEST(Analyze, ParseErrorInAPropertySetterWithOpenBraceStringKeepsTheLaterMethod)
     const std::string text =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    int X { get { return n; } set { string s = \"{\"; foo(; } }\n"
+        "    public int n = 0;\n"
+        "    public int X { get { return n; } set { string s = \"{\"; foo(; } }\n"
         "    void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
@@ -341,8 +341,8 @@ TEST(Analyze, ParseErrorInAPropertySetterWithCloseBraceStringKeepsTheLaterMethod
     const std::string text =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    int X { get { return n; } set { string s = \"}\"; foo(; } }\n"
+        "    public int n = 0;\n"
+        "    public int X { get { return n; } set { string s = \"}\"; foo(; } }\n"
         "    void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
@@ -409,7 +409,7 @@ TEST(Analyze, ArrayTemplateAfterTheFirstUseApplies)
     EXPECT_EQ(r.classes[0].base, "Wrap<my::Fixed<int32_t, 3>>");
     // A syntax error before the attribute is reported once.
     const hotc::AnalyzeResult e =
-        analyze_text("using \"w.h\";\nclass Foo : Widget {\n    void a() { x = ; }\n}\n[array(\"my::Fixed<$T, $N>\")];\n");
+        analyze_text("using \"w.h\";\nclass Foo : Widget {\n    public void a() { x = ; }\n}\n[array(\"my::Fixed<$T, $N>\")];\n");
     EXPECT_EQ(e.errors.size(), 1u) << e.diagnostics;
 }
 
@@ -417,7 +417,7 @@ TEST(Analyze, ArrayTemplateAfterTheFirstUseApplies)
 // language server must not hold it: the module attribute gives the namespace.
 TEST(Analyze, BaseTextHasNoPlaceholderByte)
 {
-    const std::string text = "using \"w.h\";\n[std(\"mystd\")];\nclass Foo : Wrap<std.string> {\n    int hits = 0;\n}\n";
+    const std::string text = "using \"w.h\";\n[std(\"mystd\")];\nclass Foo : Wrap<std.string> {\n    public int hits = 0;\n}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     ASSERT_EQ(r.classes.size(), 1u);
     EXPECT_EQ(r.classes[0].base, "Wrap<mystd::string>");
@@ -438,11 +438,11 @@ TEST(AnalyzeImports, ReadsClassesStaticsFunctionsConstsVarsAndEnums)
         "enum Color { Red, Green }\n"
         "private enum Secret { A }\n"
         "class Weapon : Base {\n"
-        "    static const int MaxAmmo = 9;\n"
-        "    static int made = 0;\n"
-        "    int ammo = 1;\n"
-        "    void fire(int n) { }\n"
-        "    static Weapon Make(int k) { return Weapon(); }\n"
+        "    public static const int MaxAmmo = 9;\n"
+        "    public static int made = 0;\n"
+        "    public int ammo = 1;\n"
+        "    public void fire(int n) { }\n"
+        "    public static Weapon Make(int k) { return Weapon(); }\n"
         "}\n"
         "private class Hid { }\n",
         "");
@@ -481,7 +481,7 @@ TEST(AnalyzeImports, ReadsClassesStaticsFunctionsConstsVarsAndEnums)
 
 TEST(AnalyzeImports, ToleratesASyntaxError)
 {
-    const hotc::ImportFacts f = hotc::analyze_imports("class A { int x = ; void f() { } }\nclass B { }\n", "");
+    const hotc::ImportFacts f = hotc::analyze_imports("class A { public int x = ; public void f() { } }\nclass B { }\n", "");
     ASSERT_GE(f.classes.size(), 1u);
     const hotc::ImportClass* b = nullptr;
     for (const hotc::ImportClass& c : f.classes)
@@ -526,7 +526,7 @@ const hotc::VirtualMethod* find_virtual(const std::vector<hotc::VirtualMethod>& 
 
 TEST(VirtualMethods, NativeBaseVirtualsAreListedWithParameterNames)
 {
-    const auto v = virtuals_of("using \"w.h\";\nclass Foo : Widget {\n    override \n}\n", "Foo");
+    const auto v = virtuals_of("using \"w.h\";\nclass Foo : Widget {\n    public override \n}\n", "Foo");
     const hotc::VirtualMethod* u = find_virtual(v, "Update");
     ASSERT_TRUE(u);
     EXPECT_TRUE(u->native);
@@ -553,13 +553,13 @@ TEST(VirtualMethods, ScriptParentVirtualIsListedAndOverriddenIsHidden)
     const auto v = virtuals_of(
         "using \"w.h\";\n"
         "class Mid : Widget {\n"
-        "    virtual void Pulse(int n) { }\n"
-        "    void Quiet() { }\n"
-        "    override void Update(float dt) { }\n"
+        "    public virtual void Pulse(int n) { }\n"
+        "    public void Quiet() { }\n"
+        "    public override void Update(float dt) { }\n"
         "}\n"
         "class Leaf : Mid {\n"
-        "    override void Draw() { }\n"
-        "    override \n"
+        "    public override void Draw() { }\n"
+        "    public override \n"
         "}\n",
         "Leaf");
     const hotc::VirtualMethod* p = find_virtual(v, "Pulse");
@@ -578,7 +578,7 @@ TEST(VirtualMethods, TemplateBaseAndPartlyWrittenOverrideGiveTheList)
     write_file(dir.path() / "t.h", "template <class T> class Box { public: virtual ~Box() {} virtual T Get(T fallback) { return fallback; } };\n");
     hotc::TranslatorSession session;
     const auto v = hotc::virtual_methods(
-        "using \"t.h\";\nclass A : Box<int> {\n    override \n}\n", temp_options(dir, ""), session, "A");
+        "using \"t.h\";\nclass A : Box<int> {\n    public override \n}\n", temp_options(dir, ""), session, "A");
     const hotc::VirtualMethod* g = find_virtual(v, "Get");
     ASSERT_TRUE(g);
     EXPECT_EQ(g->signature, "(int fallback)");

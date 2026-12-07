@@ -6,14 +6,14 @@
 using "Actor.h";
 
  class Gate : Actor {
-    int ticks = 0;
-    int last = 0;
+    public int ticks = 0;
+    public int last = 0;
 
-    Gate() { this.last = 1; }
+    public Gate() { this.last = 1; }
 
-    virtual int Power() { return 7; }
+    public virtual int Power() { return 7; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         this.last = Power();
     }

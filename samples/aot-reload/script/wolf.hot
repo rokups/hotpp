@@ -8,12 +8,12 @@ using "Creature.h";
 using <string>;
 
 class Wolf : Creature {
-    int bites = 0;
+    public int bites = 0;
 
-    Wolf() : base(std.string("wolf")) {
+    public Wolf() : base(std.string("wolf")) {
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         bites = bites + 1;
         Hp = Hp - 1;
         std.printf("[aot] %s: bites=%d hp=%d\n", Name.c_str(), bites, Hp);

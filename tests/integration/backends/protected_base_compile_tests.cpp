@@ -25,10 +25,10 @@ const char* kProtectedHeader =
     "}\n";
 
 const char* kScript = "using \"protected_node.h\";\n"
-                      "class Mover : eng.Node {\n    int steps = 0;\n"
-                      "    override void Tick(float dt) { steps = steps + 1; }\n}\n"
-                      "class Parent : eng.Node {\n    int a = 0;\n}\n"
-                      "class Child : Parent {\n    int b = 0;\n}\n";
+                      "class Mover : eng.Node {\n    public int steps = 0;\n"
+                      "    public override void Tick(float dt) { steps = steps + 1; }\n}\n"
+                      "class Parent : eng.Node {\n    public int a = 0;\n}\n"
+                      "class Child : Parent {\n    public int b = 0;\n}\n";
 
 hotc::TranslateResult translate_with(const TempDir& dir, bool aot)
 {

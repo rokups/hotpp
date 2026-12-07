@@ -13,7 +13,7 @@
 (escape_sequence) @string.escape
 
 (interpolation
-  "${" @punctuation.special
+  "{" @punctuation.special
   "}" @punctuation.special)
 
 (number) @number
@@ -28,7 +28,7 @@
 ] @keyword
 
 [
-  "public" "private" "protected" "override" "virtual" "abstract" "async" "const"
+  "public" "private" "protected" "override" "virtual" "abstract" "sealed" "readonly" "internal" "async" "const"
   "get" "set" "ref" "out" "var" "void"
 ] @keyword.modifier
 
@@ -47,6 +47,7 @@
   "bool" "sbyte" "int8" "byte" "uint8" "short" "int16" "ushort" "uint16" "int" "int32"
   "uint" "uint32" "long" "int64" "ulong" "uint64" "nint" "intptr" "nuint" "uintptr"
   "float" "double" "char" "wchar" "char16"
+  "c_long" "c_ulong" "c_longlong" "c_ulonglong" "c_longdouble" "char32" "wchar_t" "char8_t" "char16_t" "char32_t"
 ] @type.builtin
 
 ; Declarations

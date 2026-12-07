@@ -13,13 +13,13 @@ float level = 1.0;
 int bonus = doubled + 100;
 
 float convert_level(int old) {
-    return old * 1.5;
+    return old * 1.5f;
 }
 
 class Probe : Actor {
-    int seen = 0;
+    public int seen = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.seen = doubled;
     }
 }

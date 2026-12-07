@@ -15,10 +15,10 @@ A method replaces a native virtual method only with `override`. Without it the t
 using "Actor.h";
 
 class Player : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Move(Vec3(dt, 0, 0));
     }
-    override void TakeDamage(float amount) { }
+    public override void TakeDamage(float amount) { }
 }
 ```
 
@@ -31,13 +31,13 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int hp = 50;
+    public int hp = 50;
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         hp = hp - amount;
         return hp;
     }
-    int BaseArmor() { return base.Armor(); }
+    public int BaseArmor() { return base.Armor(); }
 }
 ```
 
@@ -63,7 +63,7 @@ Two native bases can have `F()` and `F() const` as virtual methods. A script met
 ```hot
 class Foo : Widget, IConst {
     // Widget has `Size()` and IConst has `Size() const`.
-    override int Size() => 2; // overrides the non-const method of Widget
+    public override int Size() => 2; // overrides the non-const method of Widget
 }
 ```
 
@@ -82,7 +82,7 @@ A native virtual method can take a handle type in several forms. Write the plain
 ```hot
 class Foo : Gun {
     // Gun has `virtual void Hit(Weapon* w)`.
-    override void Hit(Weapon w) { w.dmg = 1; }
+    public override void Hit(Weapon w) { w.dmg = 1; }
 }
 ```
 
@@ -93,7 +93,7 @@ class Foo : Gun {
 - A `std::shared_ptr` stub needs `std::enable_shared_from_this` in the native class to take a `T*` or a `T&`. Without it, the C++ compile stops with a message. Write the exact type instead.
 - A `const Weapon*` or `const Weapon&` binds a normal handle. A script handle has no `const`: the translator infers it. The handle gives write access even when the native method passes `const`. Do not write to it.
 - An intrusive stub (`intrusive("AddRef", "Release")`) adds a reference for a `T*`.
-- A `T*` of an object that no `std::shared_ptr` owns throws `NullReference` in the override. A null `T*` gives a null handle.
+- A `T*` of an object that no `std::shared_ptr` owns throws `NullReferenceException` in the override. A null `T*` gives a null handle.
 - A `.cpp` script does not use this rule. It writes the exact native type.
 - A native method that returns `std::shared_ptr<Weapon>` by value can be overridden with the return type `Weapon`. The slot keeps the native return type.
 - A native return type `Weapon*`, `Weapon&` or an intrusive `Weapon*` is not relaxed: the lifetime of the result is not clear. Write the exact native type.
@@ -107,19 +107,19 @@ A script class can derive from a script class. `virtual` opens a method for over
 using "Actor.h";
 
 class Unit : Actor {
-    int hp = 100;
+    public int hp = 100;
 
-    Unit(int start) : base(std.string("unit")) { hp = start; }
-    virtual int Power() { return 1; }
-    int Attack() { return Power() * 10; }
+    public Unit(int start) : base(std.string("unit")) { hp = start; }
+    public virtual int Power() { return 1; }
+    public int Attack() { return Power() * 10; }
 }
 
 class Grunt : Unit {
-    int rage = 3;
+    public int rage = 3;
 
-    Grunt(int start, int r) : base(start + 1) { rage = r; }
-    override int Power() { return rage * 2; }
-    new int Attack() { return base.Attack() + 1; }
+    public Grunt(int start, int r) : base(start + 1) { rage = r; }
+    public override int Power() { return rage * 2; }
+    public new int Attack() { return base.Attack() + 1; }
 }
 ```
 
@@ -133,8 +133,8 @@ abstract class Shape {
 }
 
 class Square : Shape {
-    int side = 3;
-    override int Area() { return side * side; }
+    public int side = 3;
+    public override int Area() { return side * side; }
 }
 ```
 
@@ -142,7 +142,7 @@ A reload can make a live class abstract and back again. A live object keeps its 
 
 ## Abstract methods
 
-An abstract method has no body and the word `abstract`. It is virtual, so a child class implements it with `override`. A call of an abstract method that has no implementation throws `ScriptError` with the text `abstract method 'C.F' called`. The call `base.F()` of an abstract method is an error.
+An abstract method has no body and the word `abstract`. It is virtual, so a child class implements it with `override`. A call of an abstract method that has no implementation throws `Exception` with the text `abstract method 'C.F' called`. The call `base.F()` of an abstract method is an error.
 
 ```hot
 abstract class Shape {
@@ -153,6 +153,16 @@ abstract class Shape {
 
 A `.hot` class must override each pure virtual method of a native base, or it must be `abstract`. A pure virtual method with `noexcept` cannot throw. The call reports the error and does not end the program. If the result type has no default value (a reference), the host gives a `hot::noexcept_result<R>` specialization (see [Embedding rules](embedding-rules.html)).
 
+## Sealed methods
+
+`sealed override` ends the chain of overrides. A child class cannot override the method again. `sealed` needs `override`: the error is `'sealed' needs 'override'`.
+
+```hot
+class Mid : Base {
+    public sealed override int Id() { return 2; }
+}
+```
+
 ## Parent in another file
 
 `using "parent.hot";` makes the classes of another script visible. The script joins the generation of the child. A class name in two scripts is an error. A native stub in the main script wins over a stub with the same name in the imported script.
@@ -162,7 +172,7 @@ using "parent.hot";
 using "Actor.h";
 
 class Grunt : Unit {
-    Grunt(int r) : base(r + 1) { }
+    public Grunt(int r) : base(r + 1) { }
 }
 ```
 
@@ -183,14 +193,14 @@ A class lists the interfaces in its base list. The parent class comes first. The
 
 ```hot
 class Square : Actor, IShape {
-    float side = 2.0;
-    float Area() { return side * side; }
-    std.string Name() { return "square"; }
+    public float side = 2.0;
+    public float Area() { return side * side; }
+    public std.string Name() { return "square"; }
 }
 
 class Disc : IShape {
-    float Area() { return 3.0; }
-    std.string Name() { return "disc"; }
+    public float Area() { return 3.0; }
+    public std.string Name() { return "disc"; }
 }
 ```
 
@@ -219,13 +229,13 @@ A class handle converts to the interface without a cast. An interface value work
 
 ```hot
 class Scene {
-    std.vector<IShape> shapes;
-    float Total() {
+    public std.vector<IShape> shapes;
+    public float Total() {
         float sum = 0.0;
         foreach (var s in shapes) sum += s.Area();
         return sum;
     }
-    void Add() {
+    public void Add() {
         IShape s = new $Disc();     // implicit conversion
         shapes.push_back(s);
         if (s is $Disc) { $Disc d = s as $Disc; }
@@ -236,7 +246,7 @@ class Scene {
 
 `is I` and `as I` test a value for an interface. `i is C` and `i as C` test an interface value for a class. The operators `==` and `!=` compare the identity of the objects. An interface value and a class handle can be compared. `null` is a valid interface value.
 
-A call of a method on a `null` interface value throws `ScriptError` with the text `null interface handle 'IShape'`.
+A call of a method on a `null` interface value throws `Exception` with the text `null interface handle 'IShape'`.
 
 The compiler gives an error for these uses:
 
@@ -253,7 +263,7 @@ The compiler gives an error for these uses:
 
 An interface value is a handle to the object. It survives a reload. The call finds the method by name in the class of the object. So the call always uses the code of the current generation. The loader rebuilds the interface tables at each reload.
 
-- A class can drop an interface. Stored values keep the object. Then `s is IShape` is false. A call on such a value throws `ScriptError` with the text `class 'C' does not implement 'IShape.Area'`.
+- A class can drop an interface. Stored values keep the object. Then `s is IShape` is false. A call on such a value throws `Exception` with the text `class 'C' does not implement 'IShape.Area'`.
 - A class can be removed. A call on its objects is ignored, and the loader counts the call.
 - A reload can change the signature of an interface method. It works when the interface and the implementing classes change together.
 - A reload that changes the signature on one side only is a translate error. The old generation stays active.

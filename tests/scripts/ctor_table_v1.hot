@@ -10,27 +10,27 @@ using <string>;
 
 // A class without a constructor: the table has one entry "()".
 class Plain : Actor {
-    int n = 3;
+    public int n = 3;
 }
 
 class Made : Actor {
-    int how = 0;
-    int value = 0;
-    std.string text = std.string();
+    public int how = 0;
+    public int value = 0;
+    public std.string text = std.string();
 
-    Made() : base(std.string("made")) { this.how = 1; }
+    public Made() : base(std.string("made")) { this.how = 1; }
     // A value parameter.
-    Made(int v) : base(std.string("made")) { this.value = v; this.how = 2; }
+    public Made(int v) : base(std.string("made")) { this.value = v; this.how = 2; }
     // A pointer parameter.
-    Made(Actor* other) : base(std.string("made")) {
+    public Made(Actor* other) : base(std.string("made")) {
         if (other == null) return;
         this.text = other.Name;
         this.how = 3;
     }
     // A reference parameter: the constructor writes to the argument of the host.
-    Made(ref int result, int v) : base(std.string("made")) { result = v * 2; this.value = v; this.how = 4; }
+    public Made(ref int result, int v) : base(std.string("made")) { result = v * 2; this.value = v; this.how = 4; }
     // A by-value string parameter.
-    Made(std.string s) : base(std.string("made")) { this.text = s; this.how = 5; }
+    public Made(std.string s) : base(std.string("made")) { this.text = s; this.how = 5; }
     // A parameter of a native alias type: IntFn is "int (*)(int)".
-    Made(IntFn f, float scale) : base(std.string("made")) { this.value = f(3); this.how = 6; }
+    public Made(IntFn f, float scale) : base(std.string("made")) { this.value = f(3); this.how = 6; }
 }

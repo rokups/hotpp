@@ -14,17 +14,17 @@ using <functional>;
 Charm* g_other = null;
 
 class Prober : Actor, Vault {
-    Charm* other = null;
-    int phase = 0;
-    int is_null = -1;
-    int via_call = -1;
-    int via_pass = -1;
-    int via_lambda = -1;
-    int via_module = -1;
+    public Charm* other = null;
+    public int phase = 0;
+    public int is_null = -1;
+    public int via_call = -1;
+    public int via_pass = -1;
+    public int via_lambda = -1;
+    public int via_module = -1;
 
-    ~Prober() { other = null; }
+    public ~Prober() { other = null; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.phase == 1) {
             this.other = this.Best();
         }

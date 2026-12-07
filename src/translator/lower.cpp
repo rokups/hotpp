@@ -15,6 +15,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <cstring>
 #include <optional>
@@ -75,13 +78,26 @@ std::string sized_literal(const std::string& n, const std::string& core, const s
 } // namespace
 
 std::string rewrite_number(
-    const std::string& n, std::string* error, const std::string& target, bool negative, bool direct)
+    const std::string& text, std::string* error, const std::string& target, bool negative, bool direct,
+    std::string* changed_type)
 {
+    std::string n = text;
+    n.erase(std::remove(n.begin(), n.end(), '_'), n.end()); // the digit separators
     if (n.size() > 1 && n[0] == '0' && (n[1] == 'x' || n[1] == 'X' || n[1] == 'b' || n[1] == 'B'))
     {
         unsigned __int128 v = 0;
         const bool int_ctx = target.compare(0, 3, "int") == 0 || target.compare(0, 4, "uint") == 0;
-        if (!int_ctx || !decimal_value(n, v))
+        if (!decimal_value(n, v))
+            return n;
+        // Rule 4 of the design: "var" gives an integer literal the type int, or long if it does not fit. C++ gives
+        // unsigned to a hex literal from 0x80000000 to 0xFFFFFFFF.
+        if (target == "var" && v > INT32_MAX && v <= UINT32_MAX)
+        {
+            if (changed_type)
+                *changed_type = "long"; // MIGRATION-TEMP: remove after migration (the warning of a new literal type)
+            return "int64_t{" + n + "}";
+        }
+        if (!int_ctx)
             return n;
         return sized_literal(n, n, target, v, false); // a hex literal keeps its value: the range is not checked
     }
@@ -115,15 +131,20 @@ std::string rewrite_number(
     {
         if (suffix.empty())
         {
-            if (target == "double")
+            const bool var_ctx = target == "var"; // "var x = 1.5;": rule 4 of the design gives double
+            if (target == "double" || var_ctx || (int_target && !direct))
+            { // a real literal is double next to an integer value too (as in C#)
+                if (changed_type && target != "double")
+                    *changed_type = "double"; // MIGRATION-TEMP: remove after migration (the warning of a new literal type)
                 return n;
-            if (int_target && direct)
+            }
+            if (int_target)
             {
                 if (error)
                     *error = "'" + n + "' has a fraction: it does not fit the type " + target;
                 return n;
             }
-            return n + "f";
+            return n + "f"; // a float context, or no context that the translator can see
         }
         if (is_f)
             return n;
@@ -171,12 +192,13 @@ std::string rewrite_number(
             return core + ".0f";
         if (is_d)
             return core + ".0";
+        if (suffix == "l" || suffix == "L")
+            return "int64_t{" + core + "}";
+        if (suffix == "ul" || suffix == "UL" || suffix == "Ul" || suffix == "uL" || suffix == "lu" || suffix == "LU"
+            || suffix == "Lu" || suffix == "lU")
+            return "uint64_t{" + core + "u}";
         if (suffix.find_first_not_of("uUlL") == std::string::npos)
-        {
-            if (suffix == "L")
-                return "int64_t{" + core + "}";
             return n;
-        }
     }
     if (error)
         *error = "'" + n + "' is not a valid number: a floating literal ends in 'f' or 'd' or has no suffix";
@@ -270,6 +292,29 @@ const std::string* simple_name(const Expr& e)
     return &n->parts[0];
 }
 
+// True for the name of an exception type of the runtime, new or old (an old name is an error elsewhere).
+bool is_runtime_exception_name(const std::string& t)
+{
+    static const std::set<std::string> kNew = {"Exception", "NullReferenceException", "InvalidCastException",
+        "KeyNotFoundException", "DivideByZeroException", "TaskCanceledException", "TaskReloadCanceledException",
+        "IndexOutOfRangeException", "InvalidOperationException", "OverflowException", "StackOverflowException",
+        "OutOfMemoryException"};
+    return kNew.count(t) || new_exception_name(t);
+}
+
+bool is_script_error_name(const std::string& t)
+{
+    return t == "Exception" || t == "ScriptError";
+}
+
+// MIGRATION-TEMP: remove after migration (the old exception names)
+// The text of the error for an old exception name, or empty. "name" has no "hot." in front.
+std::string old_exception_error(const std::string& name)
+{
+    const char* now = g_accept_old_exceptions ? nullptr : new_exception_name(name);
+    return now ? "the exception name '" + name + "' is old: write '" + now + "' (run 'hotc --migrate')" : std::string();
+}
+
 // A catch clause for an exception type of the runtime (include/hot/runtime/errors.h): the type
 // text "NullReference", "hot.IndexOutOfRange" or "const hot::ScriptError &" becomes
 // "const hot::X&". Another type text becomes a const reference too, so the handler never slices an
@@ -303,8 +348,7 @@ void normalize_runtime_catch_type(std::string& type)
             break;
         }
     }
-    if (t == "NullReference" || t == "IndexOutOfRange" || t == "ScriptError" || t == "TaskCancelled"
-        || t == "TaskReloadCancelled" || t == "ArithmeticError" || t == "InvalidCast" || t == "KeyNotFound" || t == "ContainerChanged")
+    if (is_runtime_exception_name(t))
         type = "const hot::" + t + "&";
     else if (!type.empty() && type.find_first_of("&*") == std::string::npos)
         type = "const " + type + "&";
@@ -337,6 +381,9 @@ struct Lowerer
 
     // The collection literals that have a declared type. Only these are allowed.
     std::set<const Expr*> typed_collections = {};
+    // The nesting of "checked { }" blocks: "+", "-", "*" and unary "-" call hot::checked_*.
+    int checked_depth = 0;
+
     // The number of the next string switch. It makes the name of the local that holds the value.
     int string_switches = 0;
 
@@ -407,6 +454,90 @@ struct Lowerer
         // The base name only: the output must not hold the path of the build machine.
         file = std::filesystem::path(file).filename().string();
         return cpp_string(file + ":" + std::to_string(line) + ": '" + text + "' is null");
+    }
+
+    // The script text of an expression before the lowering, for the message of an implicit unwrap.
+    // The parser keeps the source text only for "x!". The usual forms give the same text.
+    static std::string script_text(const Expr& e)
+    {
+        const auto t = [](const ExprP& p) { return p ? script_text(*p) : std::string(); };
+        if (std::holds_alternative<ThisExpr>(e.v))
+            return "this";
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+        {
+            std::string s;
+            for (const std::string& p : n->parts)
+                s += (s.empty() ? "" : ".") + p;
+            return s + n->template_args;
+        }
+        if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            return t(m->obj) + (m->safe ? "?." : ".") + m->name;
+        if (const auto* c = std::get_if<CallExpr>(&e.v))
+        {
+            std::string s = t(c->callee) + "(";
+            for (size_t i = 0; i < c->args.size(); ++i)
+                s += (i ? ", " : "") + t(c->args[i]);
+            return s + ")";
+        }
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+            return t(ix->obj) + "[" + t(ix->index) + "]";
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return "(" + t(p->inner) + ")";
+        if (const auto* num = std::get_if<NumberExpr>(&e.v))
+            return num->text;
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return u->postfix ? t(u->operand) + u->op : u->op + t(u->operand);
+        if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+            return t(b->lhs) + " " + b->op + " " + t(b->rhs);
+        return "value";
+    }
+
+    // A value "T?" (a C++ optional), not a handle and not a pointer.
+    bool is_value_optional(const std::string& t) const
+    {
+        return is_optional(t) && t.compare(0, 1, "$") != 0 && !is_class_handle_text(t) && t.find('*') == std::string::npos;
+    }
+
+    // A value "T?" where a "T" is needed (07-null-safety: the conversion does the check). The node
+    // is the postfix "!" at the place of the value, so the lowering writes the same hot::nonnull.
+    void implicit_unwrap(ExprP& e)
+    {
+        if (!e || !is_value_optional(type_of(*e)))
+            return;
+        UnaryExpr u{"!", nullptr, true, pos_of(*e)};
+        u.op_pos = u.pos;
+        u.text = script_text(*e);
+        u.operand = std::move(e);
+        e = make_expr(std::move(u));
+    }
+
+    // The unwrap for a target of the type "type": only a target that cannot hold the optional,
+    // the base type itself or a number type for a number base.
+    void implicit_unwrap(ExprP& e, std::string type)
+    {
+        if (!e || is_optional(type))
+            return;
+        std::string from = type_of(*e);
+        if (!is_value_optional(from))
+            return;
+        while (!from.empty() && (from.back() == '&' || from.back() == ' ' || from.back() == '?'))
+            from.pop_back();
+        if (type.compare(0, 6, "const ") == 0)
+            type.erase(0, 6);
+        while (!type.empty() && (type.back() == '&' || type.back() == ' '))
+            type.pop_back();
+        if (type.empty())
+            return;
+        const bool numbers = !number_target(from).empty() && !number_target(type).empty();
+        if (numbers || canonical_type(from) == canonical_type(type))
+            implicit_unwrap(e);
+    }
+
+    // The operators that a C++ optional does not have: their operands need the value.
+    static bool unwrap_operator(const std::string& op)
+    {
+        static const std::set<std::string> ops = {"+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"};
+        return ops.count(op) != 0;
     }
     // Raw text "prefix + name" where the name comes from the script name at name_pos.
     ExprP raw_named(const std::string& prefix, const std::string& name, uint32_t pos, uint32_t name_pos)
@@ -1050,10 +1181,164 @@ struct Lowerer
         return false;
     }
 
+    // ---- literal arithmetic (rule 3 of the design): an expression of only literals has an exact value without a size
+    struct ConstVal
+    {
+        bool real = false;
+        bool u = false; // a literal had the suffix "u"
+        __int128 i = 0;
+        double d = 0;
+        double as_real() const { return real ? d : static_cast<double>(i); }
+    };
+
+    static bool literal_const(const std::string& text, ConstVal& v)
+    {
+        std::string t;
+        for (char c : text)
+            if (c != '_')
+                t += c;
+        const bool prefixed = t.size() > 2 && t[0] == '0' && std::strchr("xXbB", t[1]);
+        size_t end = t.size();
+        while (end > 0 && std::strchr("uUlL", t[end - 1]))
+            v.u = v.u || t[end - 1] == 'u' || t[end - 1] == 'U', --end;
+        if (!prefixed && end > 0 && std::strchr("fFdD", t[end - 1]))
+        { // "1.5f", "1d": a real number
+            --end;
+            v.real = true;
+        }
+        const std::string core = t.substr(0, end);
+        if (core.empty())
+            return false;
+        if (!prefixed && (v.real || core.find_first_of(".eE") != std::string::npos))
+        {
+            v.real = true;
+            v.d = std::strtod(core.c_str(), nullptr);
+            return std::isfinite(v.d);
+        }
+        unsigned __int128 x = 0;
+        if (!decimal_value(core, x))
+            return false;
+        v.i = static_cast<__int128>(x);
+        return true;
+    }
+
+    // The exact value of "e" (only literals, signs and the operators of constant_tree). False: no value (a
+    // zero divisor, a value that is too large).
+    static bool const_value(const Expr& e, ConstVal& out)
+    {
+        const __int128 limit = static_cast<__int128>(1) << 63; // the product of two operands fits __int128
+        const auto small = [&](const ConstVal& v) { return v.real || (v.i < limit && v.i > -limit); };
+        if (const auto* n = std::get_if<NumberExpr>(&e.v))
+            return literal_const(n->text, out);
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && const_value(*p->inner, out);
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+        {
+            if (!u->operand || !const_value(*u->operand, out))
+                return false;
+            if (u->op == "-")
+                out.i = -out.i, out.d = -out.d;
+            return true;
+        }
+        const auto* b = std::get_if<BinaryExpr>(&e.v);
+        ConstVal l, r;
+        if (!b || !b->lhs || !b->rhs || !const_value(*b->lhs, l) || !const_value(*b->rhs, r) || !small(l) || !small(r))
+            return false;
+        out = ConstVal{};
+        out.u = l.u || r.u;
+        const std::string& op = b->op;
+        if (l.real || r.real)
+        {
+            const double x = l.as_real(), y = r.as_real();
+            out.real = true;
+            if (op == "+")
+                out.d = x + y;
+            else if (op == "-")
+                out.d = x - y;
+            else if (op == "*")
+                out.d = x * y;
+            else if (op == "/" && y != 0)
+                out.d = x / y;
+            else
+                return false;
+            return std::isfinite(out.d);
+        }
+        if (op == "+")
+            out.i = l.i + r.i;
+        else if (op == "-")
+            out.i = l.i - r.i;
+        else if (op == "*")
+            out.i = l.i * r.i;
+        else if ((op == "/" || op == "%") && r.i != 0)
+            out.i = op == "/" ? l.i / r.i : l.i % r.i;
+        else if (op == "<<" && r.i >= 0 && r.i < 62 && l.i >= 0)
+            out.i = l.i << static_cast<int>(r.i);
+        else if (op == ">>" && r.i >= 0 && r.i < 100)
+            out.i = l.i >> static_cast<int>(r.i);
+        else if (op == "&")
+            out.i = l.i & r.i;
+        else if (op == "|")
+            out.i = l.i | r.i;
+        else if (op == "^")
+            out.i = l.i ^ r.i;
+        else
+            return false;
+        return true;
+    }
+
+    // Replaces the operation "e" of only literals with its exact value: "1 << 40" becomes "1099511627776".
+    static void fold_literals(Expr& e)
+    {
+        if (!std::holds_alternative<BinaryExpr>(e.v) || !constant_tree(e))
+            return;
+        ConstVal v;
+        if (!const_value(e, v))
+            return;
+        const uint32_t pos = pos_of(e);
+        if (!v.real && v.i == -(static_cast<__int128>(1) << 63))
+        { // C++ has no literal for the smallest long
+            e.v = RawExpr{"INT64_MIN", pos};
+            return;
+        }
+        bool negative = false;
+        std::string text;
+        if (v.real)
+        {
+            negative = std::signbit(v.d) && v.d != 0;
+            const double a = std::fabs(v.d);
+            char buf[40];
+            for (int prec = 15; prec <= 17; ++prec)
+            {
+                std::snprintf(buf, sizeof buf, "%.*g", prec, a);
+                if (std::strtod(buf, nullptr) == a)
+                    break;
+            }
+            text = buf;
+            if (text.find_first_of(".e") == std::string::npos)
+                text += ".0";
+        }
+        else
+        {
+            negative = v.i < 0;
+            unsigned __int128 a = static_cast<unsigned __int128>(negative ? -v.i : v.i);
+            do
+                text.insert(text.begin(), static_cast<char>('0' + static_cast<int>(a % 10)));
+            while (a /= 10);
+            if (v.u)
+                text += "u";
+        }
+        ExprP num = make_expr(NumberExpr{text, pos});
+        if (negative)
+            e.v = UnaryExpr{"-", std::move(num), false, pos};
+        else
+            e.v = NumberExpr{text, pos};
+    }
+
     // The literals of "e" take the numeric type "type" of the context (call it before the lowering).
     // "direct": the type is the declared type of the whole value, so a literal that does not fit is an error.
     void lit_target(Expr& e, const std::string& type, bool direct = true, bool negative = false)
     {
+        fold_literals(e);
         if (auto* col = std::get_if<CollectionExpr>(&e.v))
         { // "std.vector<double> v = [0.1];": the element type is the context of each element
             if (!col->is_map)
@@ -1082,6 +1367,20 @@ struct Lowerer
             if (b->op != "<<" && b->op != ">>")
                 lit_target(*b->rhs, type, false);
         }
+    }
+
+    // "var x = <literals>;": no context. The literals get the default types of rule 4 of the design.
+    void lit_var(Expr& e)
+    {
+        if (!constant_tree(e))
+            return;
+        fold_literals(e);
+        if (auto* n = std::get_if<NumberExpr>(&e.v))
+            n->target = "var";
+        else if (auto* p = std::get_if<ParenExpr>(&e.v); p && p->inner)
+            lit_var(*p->inner);
+        else if (auto* u = std::get_if<UnaryExpr>(&e.v); u && u->operand)
+            lit_var(*u->operand);
     }
 
     // A literal next to an operand of a known numeric type takes that type ("x * 0.1" with a double "x").
@@ -1198,74 +1497,9 @@ struct Lowerer
         return type_kind(operand_type(x));
     }
 
-    // The bit width of an integer type after the promotion, or 0 when the width is not sure.
-    // A type with a width that depends on the target (long, size_t) gives its smallest width.
-    static unsigned promoted_width(std::string t)
-    {
-        if (t.compare(0, 6, "const ") == 0)
-            t.erase(0, 6);
-        while (!t.empty() && (t.back() == '&' || t.back() == ' '))
-            t.pop_back();
-        if (const char* cpp = builtin_cpp_name(t))
-            t = cpp;
-        static const std::map<std::string, unsigned> widths = {{"bool", 32}, {"char", 32}, {"signed char", 32},
-            {"unsigned char", 32}, {"short", 32}, {"unsigned short", 32}, {"int", 32}, {"unsigned", 32},
-            {"unsigned int", 32}, {"long", 32}, {"unsigned long", 32}, {"long long", 64},
-            {"unsigned long long", 64}, {"char16_t", 32}, {"wchar_t", 32}};
-        if (auto it = widths.find(t); it != widths.end())
-            return it->second;
-        const bool u = t.compare(0, 4, "uint") == 0;
-        if ((u || t.compare(0, 3, "int") == 0) && t.size() > 5 && t.compare(t.size() - 2, 2, "_t") == 0)
-        { // int8_t, uint32_t, int64_t. The names intptr_t and uintptr_t give 0.
-            const std::string digits = t.substr(u ? 4 : 3, t.size() - (u ? 6 : 5));
-            if (digits == "8" || digits == "16" || digits == "32")
-                return 32;
-            if (digits == "64")
-                return 64;
-        }
-        return 0;
-    }
-
-    // The value of an integer literal without a sign. False when the text is not exact.
-    static bool literal_value(const std::string& text, uint64_t& value)
-    {
-        size_t i = 0;
-        unsigned base = 10;
-        if (text.size() > 2 && text[0] == '0' && (text[1] == 'x' || text[1] == 'X'))
-            base = 16, i = 2;
-        else if (text.size() > 2 && text[0] == '0' && (text[1] == 'b' || text[1] == 'B'))
-            base = 2, i = 2;
-        else if (text.size() > 1 && text[0] == '0')
-            base = 8, i = 1;
-        value = 0;
-        bool any = false;
-        for (; i < text.size(); ++i)
-        {
-            const char c = text[i];
-            if (c == '\'')
-                continue;
-            unsigned d;
-            if (c >= '0' && c <= '9')
-                d = static_cast<unsigned>(c - '0');
-            else if (base == 16 && c >= 'a' && c <= 'f')
-                d = static_cast<unsigned>(c - 'a' + 10);
-            else if (base == 16 && c >= 'A' && c <= 'F')
-                d = static_cast<unsigned>(c - 'A' + 10);
-            else if (c == 'u' || c == 'U' || c == 'l' || c == 'L')
-                continue; // the suffix
-            else
-                return false;
-            if (d >= base || value > (UINT64_MAX - d) / base)
-                return false;
-            value = value * base + d;
-            any = true;
-        }
-        return any;
-    }
-
-    // True when the shift "l op r" needs hot::shl or hot::shr. "lk" is the kind of the left operand
-    // and "lw" its promoted width (0: not known). A literal count from 0 to lw - 1 is safe.
-    bool shift_checked(NumKind lk, unsigned lw, const Expr& r) const
+    // True when the shift "l op r" is an integer shift: it calls hot::shl or hot::shr. "lk" is the kind of
+    // the left operand. A count wraps to the width, so each integer shift needs the helper.
+    bool is_int_shift(NumKind lk, const Expr& r) const
     {
         const NumKind rk = num_kind(r);
         if (lk == NumKind::Float || lk == NumKind::Other || rk == NumKind::Float || rk == NumKind::Other)
@@ -1284,25 +1518,59 @@ struct Lowerer
             if (const std::string* rn = root ? simple_name(*root) : nullptr; rn && *rn == "std")
                 return false;
         }
-        if (lw != 0)
-        {
-            bool negative = false;
-            uint64_t n = 0;
-            const Expr& c = strip_sign(r, negative);
-            if (!negative && literal_value(int_literal(c), n) && n < lw)
-                return false;
-        }
         return true;
     }
 
-    // The promoted width of the left operand "l" of a shift.
-    unsigned shift_width(const Expr& l) const
+    // The name of the helper (hot::checked_<name>) of the operator "op" in a checked block. Null: no helper.
+    static const char* checked_helper(const std::string& op)
     {
-        bool negative = false;
-        const Expr& x = strip_sign(l, negative);
-        if (std::holds_alternative<NumberExpr>(x.v))
-            return int_literal(x).empty() ? 0 : 32; // a literal: the compiler gives it a wide type when needed
-        return promoted_width(operand_type(x));
+        static const std::map<std::string, const char*> names = {{"+", "add"}, {"-", "sub"}, {"*", "mul"},
+            {"+=", "add_assign"}, {"-=", "sub_assign"}, {"*=", "mul_assign"}};
+        const auto it = names.find(op);
+        return it == names.end() ? nullptr : it->second;
+    }
+
+    // MIGRATION-TEMP: remove after migration (the int with uint rule and its warning)
+    // The operands of "int op uint" give long (as in C#). C++ gives unsigned. Returns 1 when the left
+    // operand must be widened to long, 2 for the right operand, else 0. Only operands of a known type count.
+    int mixed_sign_operand(const BinaryExpr& b) const
+    {
+        static const std::set<std::string> ops = {"+", "-", "*", "/", "%", "&", "|", "^", "<", ">", "<=", ">=", "==", "!="};
+        if (!b.lhs || !b.rhs || !ops.count(b.op))
+            return 0;
+        const auto type_of_side = [&](const Expr& side) -> std::string
+        {
+            bool negative = false;
+            const Expr& c = strip_sign(side, negative);
+            if (const auto* n = std::get_if<NumberExpr>(&c.v))
+            { // the suffix "u" is a uint
+                const bool u = n->text.find_first_of("uU") != std::string::npos
+                    && n->text.find_first_of("lL") == std::string::npos && int_literal(c) == n->text;
+                return u ? "uint32_t" : "";
+            }
+            return number_target(operand_type(side));
+        };
+        const auto small_signed = [](const std::string& t) { return t == "int8_t" || t == "int16_t" || t == "int32_t"; };
+        const std::string l = type_of_side(*b.lhs), r = type_of_side(*b.rhs);
+        if (small_signed(l) && r == "uint32_t")
+            return 1;
+        return l == "uint32_t" && small_signed(r) ? 2 : 0;
+    }
+
+    // MIGRATION-TEMP: remove after migration (the int with uint rule and its warning)
+    // Widens the lowered operand "side" to long and warns about the new type of the expression "text".
+    void widen_operand(ExprP& side, const std::string& text)
+    {
+        const uint32_t pos = pos_of(*side);
+        side = call_of("static_cast<int64_t>", args_of(std::move(side)), pos);
+        warn_new_type(pos, text, "long", "int with uint gives long");
+    }
+
+    // MIGRATION-TEMP: remove after migration (the warning of a new result type)
+    void warn_new_type(uint32_t pos, const std::string& text, const char* type, const char* why)
+    {
+        if (cx.map)
+            diag.warn(pos, *cx.map, "the type of '" + text + "' is " + type + " now: " + why);
     }
 
     // True when "l op r" needs hot::div or hot::mod. "r" is the right operand.
@@ -1355,7 +1623,18 @@ struct Lowerer
         if (auto* u = std::get_if<UnaryExpr>(&e.v))
         {
             if (u->postfix)
-                return u->op == "!" && u->operand ? type_of(*u->operand) : std::string();
+            {
+                if (u->op != "!" || !u->operand)
+                    return {};
+                std::string t = type_of(*u->operand);
+                if (is_value_optional(t))
+                { // the unwrap of a value "T?" gives "T"
+                    while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+                        t.pop_back();
+                    t.pop_back();
+                }
+                return t;
+            }
             // "($C)h" has the class "C" when "C" is a script class: a member call on it is a script call.
             if (u->op.size() > 3 && u->op[0] == '(' && u->op[1] == '$' && u->op.back() == ')')
                 if (const std::string to = u->op.substr(2, u->op.size() - 3); class_named(to))
@@ -2293,8 +2572,11 @@ struct Lowerer
         return float_to_integer;
     }
 
-    void coerce(ExprP& e, const std::string& type)
+    // "unwrap" false: the type is not a declared target ("var"), so a "T?" stays a "T?".
+    void coerce(ExprP& e, const std::string& type, bool unwrap = true)
     {
+        if (unwrap)
+            implicit_unwrap(e, type);
         if (e)
             lit_target(*e, type);
         narrow_implicit(e, type);
@@ -2588,9 +2870,12 @@ struct Lowerer
                 const NumKind lk = pr ? type_kind(pr->script_type.empty() ? pr->type : pr->script_type) : NumKind::Unknown;
                 if ((op == "/" || op == "%") && div_checked(lk, *bin.rhs))
                     value = call_of(op == "/" ? "hot::div" : "hot::mod", args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
-                else if ((op == "<<" || op == ">>")
-                    && shift_checked(lk, pr ? promoted_width(pr->script_type.empty() ? pr->type : pr->script_type) : 0, *bin.rhs))
+                else if ((op == "<<" || op == ">>") && is_int_shift(lk, *bin.rhs))
                     value = call_of(op == "<<" ? "hot::shl" : "hot::shr", args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
+                else if (checked_depth > 0 && checked_helper(op) && lk != NumKind::Float && lk != NumKind::Other
+                    && !is_inc)
+                    value = call_of(std::string("hot::checked_") + checked_helper(op),
+                        args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else
                     value = make_expr(std::move(bin));
             }
@@ -2839,6 +3124,45 @@ struct Lowerer
         e = make_expr(std::move(c));
     }
 
+    // "e.ToString()" and "e.HasFlag(f)" on a script enum.
+    bool enum_member_call(CallExpr& c)
+    {
+        ExprP obj;
+        std::string name;
+        if (const auto* m = std::get_if<MemberExpr>(&c.callee->v))
+        {
+            if (!m->obj || enum_type(*m->obj).empty())
+                return false;
+            name = m->name;
+            obj = std::move(std::get<MemberExpr>(c.callee->v).obj);
+        }
+        else if (const auto* nm = std::get_if<NameExpr>(&c.callee->v); nm && nm->parts.size() == 2)
+        { // "access.HasFlag": the parser keeps a dotted name as one NameExpr
+            NameExpr first;
+            first.parts = {nm->parts[0]};
+            first.pos = nm->pos;
+            ExprP probe = make_expr(std::move(first));
+            if (enum_type(*probe).empty())
+                return false;
+            name = nm->parts[1];
+            obj = std::move(probe);
+        }
+        else
+            return false;
+        const bool str = name == "ToString";
+        if ((!str && name != "HasFlag") || c.args.size() != (str ? 0u : 1u))
+            return false; // shortcut: an enum has no other member call; the later passes report it
+        std::vector<ExprP> args;
+        args.push_back(std::move(obj));
+        for (ExprP& a : c.args)
+            args.push_back(std::move(a));
+        for (ExprP& a : args)
+            expr(a);
+        c.callee = raw(str ? "hot_enum_str" : "hot::has_flag", c.pos);
+        c.args = std::move(args);
+        return true;
+    }
+
     void call(CallExpr& c)
     {
         callees.insert(c.callee.get());
@@ -2851,6 +3175,8 @@ struct Lowerer
         amp_args(c.args);
         method_groups(c);
         check_reset(c);
+        if (enum_member_call(c))
+            return;
         if (const std::string* n = simple_name(*c.callee))
         {
             if (builtin_call(c, *n))
@@ -3342,6 +3668,14 @@ struct Lowerer
     void member(ExprP& e, MemberExpr& m)
     {
         const bool target = std::exchange(weak_target, false);
+        // "e.Message" of a catch variable of std::exception type is what() (design 08).
+        if (m.name == "Message")
+            if (const std::string* v = simple_name(*m.obj))
+                if (auto it = cx.local_type.find(*v); it != cx.local_type.end() && it->second == "std::exception")
+                {
+                    e = raw("hot::exception_message(" + *v + ")", m.pos);
+                    return;
+                }
         if (e && group_outside_call(*e, m.pos))
             return;
         if (m.name.find('<') != std::string::npos)
@@ -4109,6 +4443,12 @@ struct Lowerer
         }
         if (e && group_outside_call(*e, n.pos))
             return;
+        if (n.parts.size() == 1 || (n.parts.size() == 2 && n.parts[0] == "hot"))
+            if (const std::string msg = old_exception_error(n.parts.back()); !msg.empty())
+            {
+                error(n.pos, msg);
+                return;
+            }
         targs(n);
         // A bare member template of the native base ("GetSubsystem<C>()") takes the plain class C,
         // as the form "this.GetSubsystem<C>()" does.
@@ -4226,6 +4566,7 @@ struct Lowerer
             return;
         if (safe_expr(e))
             return;
+        fold_literals(*e);
         Expr& x = *e;
         if (auto* n = std::get_if<ThisExpr>(&x.v))
         {
@@ -4250,9 +4591,13 @@ struct Lowerer
         else if (auto* num = std::get_if<NumberExpr>(&x.v))
         {
             std::string bad;
-            num->text = rewrite_number(num->text, &bad, num->target, num->negative, num->direct);
+            std::string changed; // MIGRATION-TEMP: remove after migration (the warning of a new literal type)
+            const std::string before = num->text;
+            num->text = rewrite_number(num->text, &bad, num->target, num->negative, num->direct, &changed);
             if (!bad.empty())
                 error(num->pos, bad);
+            else if (!changed.empty())
+                warn_new_type(num->pos, before, changed.c_str(), "a literal gets its type from the context (rule 4)");
         }
         else if (auto* m = std::get_if<MemberExpr>(&x.v))
         {
@@ -4288,6 +4633,8 @@ struct Lowerer
         {
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
+            if (ix->obj && !container_element_type(type_of(*ix->obj), true).empty())
+                implicit_unwrap(ix->index); // the index of a sequence is a number
             // HOT-125: a floating index of a sequence (vector, array, deque) is the cast to an integer.
             if (ix->obj && ix->index && !container_element_type(type_of(*ix->obj), true).empty())
                 narrow_implicit(ix->index, "int64_t");
@@ -4301,6 +4648,8 @@ struct Lowerer
                 amp_expr(e, *u);
                 return;
             }
+            if (!u->postfix && (u->op == "-" || u->op == "+" || u->op == "~"))
+                implicit_unwrap(u->operand);
             if (!u->postfix && u->op != "!" && u->operand
                 && op_on_handle(*u->operand, u->op, 0, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
@@ -4452,6 +4801,16 @@ struct Lowerer
                     return;
                 }
             }
+            if (checked_depth > 0 && !u->postfix && u->op == "-" && u->operand
+                && !std::holds_alternative<NumberExpr>(u->operand->v))
+            { // in a checked block "-x" throws OverflowException for the smallest value
+                member_chain(u->operand);
+                const NumKind k = num_kind(*u->operand);
+                expr(u->operand);
+                if (k != NumKind::Float && k != NumKind::Other)
+                    e = call_of("hot::checked_neg", args_of(std::move(u->operand)), u->pos);
+                return;
+            }
             expr(u->operand);
         }
         else if (auto* b = std::get_if<BinaryExpr>(&x.v))
@@ -4461,6 +4820,11 @@ struct Lowerer
                     if (auto it = cx.path_exprs.find(n->parts[0]); it != cx.path_exprs.end() && !it->second.second.empty())
                         error(b->pos != 0 ? b->pos : n->pos, "the view '" + n->parts[0]
                                 + "' of a named owner cannot take a new value; declare a new view");
+            if (b->lhs && b->rhs && unwrap_operator(b->op))
+            {
+                implicit_unwrap(b->lhs);
+                implicit_unwrap(b->rhs);
+            }
             if (b->op == "=" && b->lhs && b->rhs)
             {
                 if (is_value_ref(*b->lhs))
@@ -4541,20 +4905,27 @@ struct Lowerer
                 method_group(b->rhs, false);
             if (b->op == "=" && b->lhs)
                 member_chain(b->lhs);
+            // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
+            const int widen = mixed_sign_operand(*b);
+            const std::string widen_text = widen != 0 ? print(x) : std::string();
             if (b->lhs && b->rhs && b->op != "<<" && b->op != ">>" && b->op != "<<=" && b->op != ">>=" && b->op != "=")
             { // a literal takes the type of the other operand
                 lit_neighbor(b->lhs.get(), b->rhs.get());
                 lit_neighbor(b->rhs.get(), b->lhs.get());
             }
+            const char* checked_name = checked_depth > 0 && b->lhs && b->rhs ? checked_helper(b->op) : nullptr;
             const bool div_op = (b->op == "/" || b->op == "%" || b->op == "/=" || b->op == "%=") && b->lhs && b->rhs;
             const bool shift_op = (b->op == "<<" || b->op == ">>" || b->op == "<<=" || b->op == ">>=") && b->lhs && b->rhs;
-            if (div_op || shift_op)
+            if (div_op || shift_op || checked_name)
             { // the kinds need the form that the lowering of the name chain gives
                 member_chain(b->lhs);
                 member_chain(b->rhs);
             }
+            const bool use_checked = checked_name && num_kind(*b->lhs) != NumKind::Float
+                && num_kind(*b->lhs) != NumKind::Other && num_kind(*b->rhs) != NumKind::Float
+                && num_kind(*b->rhs) != NumKind::Other;
             const bool use_div = div_op && div_checked(num_kind(*b->lhs), *b->rhs);
-            const bool use_shift = shift_op && shift_checked(num_kind(*b->lhs), shift_width(*b->lhs), *b->rhs);
+            const bool use_shift = shift_op && is_int_shift(num_kind(*b->lhs), *b->rhs);
             const bool weak_lhs = b->op == "=" && b->lhs && is_weak_handle(*b->lhs);
             const bool reset = weak_lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v);
             if (weak_lhs)
@@ -4575,6 +4946,17 @@ struct Lowerer
             expr(b->rhs);
             if (b->op == "??")
                 --lazy_depth;
+            // MIGRATION-TEMP: remove after migration (the int with uint rule: the type is long now)
+            if (widen != 0)
+                widen_operand(widen == 1 ? b->lhs : b->rhs, widen_text);
+            // In a checked block "+", "-" and "*" call hot::checked_add, hot::checked_sub and hot::checked_mul. A
+            // compound form passes the target by reference.
+            if (use_checked)
+            {
+                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+                e = call_of(std::string("hot::checked_") + checked_name, args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+                return;
+            }
             // An integer "/" and "%" call the checked helper. A compound form passes the target by
             // reference, so the helper evaluates it one time.
             if (use_div)
@@ -4659,46 +5041,60 @@ struct Lowerer
             typed_collections.insert(a.get());
     }
 
-    // The underlying type of the script enum that "x" has, or an empty text.
-    std::string enum_underlying(const Expr& x) const
+    // The name of the script enum that "x" has, or an empty text.
+    std::string enum_type(const Expr& x) const
     {
         // A conditional or parentheses: both branches must have the same enum underlying type.
         if (auto* p = std::get_if<ParenExpr>(&x.v))
-            return p->inner ? enum_underlying(*p->inner) : std::string();
+            return p->inner ? enum_type(*p->inner) : std::string();
         if (auto* tn = std::get_if<TernaryExpr>(&x.v))
         {
             if (!tn->a || !tn->b)
                 return {};
-            const std::string ua = enum_underlying(*tn->a);
-            return ua == enum_underlying(*tn->b) ? ua : std::string();
+            const std::string ua = enum_type(*tn->a);
+            return ua == enum_type(*tn->b) ? ua : std::string();
         }
         std::string t = type_of(x);
         if (t.empty())
             if (auto* nm = std::get_if<NameExpr>(&x.v))
                 if (nm->parts.size() == 2 && !cx.locals.count(nm->parts[0]) && !cx.field_type.count(nm->parts[0]))
                     t = nm->parts[0]; // Mode.Walk
-        auto it = cx.script_enums.find(t);
-        return it == cx.script_enums.end() ? std::string() : it->second;
+        return cx.script_enums.count(t) ? t : std::string();
     }
 
-    // A string with "${...}" (design 7.3, DECISIONS item 10) becomes a call of std::format or
+    // A string with $"{...}" (design 7.3, DECISIONS item 10) becomes a call of std::format or
     // fmt::format. The literal parts become the format string: "{" and "}" are doubled and the
     // escape "\$" gives "$". A string with no argument stays a plain literal.
     void interp(ExprP& e, InterpExpr& n)
     {
         const uint32_t pos = n.pos;
-        for (ExprP& a : n.args)
+        // A name-only hole ({x}, {x:.2f}) of a local, a parameter or a field stays in the text with
+        // fmt: the argument is fmt::arg("x", x). A name that the lowering changes (a conversion, a
+        // prefix) is an expression hole. known limit: std::format has no named arguments.
+        const bool named_ok = cx.format_lib == "fmt";
+        std::vector<std::string> hole(n.args.size()); // the name of a named hole, else empty
+        for (size_t i = 0; i < n.args.size(); ++i)
         {
-            // A script enum is an "enum class": the format library has no formatter for it. The
-            // text shows the underlying integer, so the argument is cast to the underlying type.
-            const std::string under = enum_underlying(*a);
-            expr(a);
-            if (!under.empty())
-            {
-                std::vector<ExprP> one;
-                one.push_back(std::move(a));
-                a = call_of("static_cast<" + under + ">", std::move(one), pos);
-            }
+            std::string name;
+            if (auto* nm = std::get_if<NameExpr>(&n.args[i]->v))
+                if (nm->parts.size() == 1 && nm->template_args.empty() && (cx.locals.count(nm->parts[0]) || cx.field_type.count(nm->parts[0])))
+                    name = nm->parts[0];
+            expr(n.args[i]);
+            if (named_ok && !name.empty() && print(*n.args[i]) == name)
+                hole[i] = name;
+        }
+        // fmt rejects a named hole together with an automatic "{}" hole. When a string has both
+        // kinds, each expression hole gets a generated name that no hole of the string uses.
+        const bool any_named = std::any_of(hole.begin(), hole.end(), [](const std::string& h) { return !h.empty(); });
+        const bool any_positional = std::any_of(hole.begin(), hole.end(), [](const std::string& h) { return h.empty(); });
+        if (any_named && any_positional)
+        {
+            const std::set<std::string> used(hole.begin(), hole.end());
+            size_t next = 0;
+            for (std::string& h : hole)
+                while (h.empty())
+                    if (std::string g = "_h" + std::to_string(next++); !used.count(g))
+                        h = std::move(g);
         }
         const bool has_args = !n.args.empty();
         std::string f = "\"";
@@ -4725,7 +5121,7 @@ struct Lowerer
                 }
             }
             if (i < n.args.size())
-                f += n.specs[i].empty() ? "{}" : "{:" + n.specs[i] + "}";
+                f += "{" + hole[i] + (n.specs[i].empty() ? "" : ":" + n.specs[i]) + "}";
         }
         f += "\"";
         if (!has_args)
@@ -4739,8 +5135,15 @@ struct Lowerer
         c.pos = pos;
         c.callee = raw(cx.format_lib == "fmt" ? "fmt::format" : "std::format", pos);
         c.args.push_back(raw(std::move(f), pos));
-        for (ExprP& a : n.args)
-            c.args.push_back(std::move(a));
+        // The positional arguments come first: "{}" counts the named arguments too. fmt takes one
+        // named argument for each name.
+        for (size_t i = 0; i < n.args.size(); ++i)
+            if (hole[i].empty())
+                c.args.push_back(std::move(n.args[i]));
+        std::set<std::string> sent;
+        for (size_t i = 0; i < n.args.size(); ++i)
+            if (!hole[i].empty() && sent.insert(hole[i]).second)
+                c.args.push_back(call_of("fmt::arg", args_of(raw("\"" + hole[i] + "\"", pos), std::move(n.args[i])), pos));
         e = make_expr(std::move(c));
     }
 
@@ -5612,7 +6015,9 @@ struct Lowerer
     {
         const ScopeSave scope(cx);
         const size_t mark = bindings.size();
+        checked_depth += b.checked ? 1 : 0;
         stmts(b.stmts);
+        checked_depth -= b.checked ? 1 : 0;
         bindings.resize(mark);
     }
 
@@ -5765,8 +6170,10 @@ struct Lowerer
             // A collection literal needs the declared type: it is the C++ type of the braces.
             if (d->init && !d->type.empty())
                 nested_collection(d->init);
+            if (d->type.empty() && d->init)
+                lit_var(*d->init);
             // "var me = this;" holds a handle of the current class.
-            coerce(d->init, d->type.empty() && cx.cls ? cx.cls->name : d->type);
+            coerce(d->init, d->type.empty() && cx.cls ? cx.cls->name : d->type, !d->type.empty());
             // "ref r = w.f" or "ref r = w" of a weak handle: the lock is a temporary.
             if (d->is_ref && d->init)
                 if (const std::string w = weak_root(*d->init); !w.empty())
@@ -5937,7 +6344,7 @@ struct Lowerer
                 if (thrown && !thrown->is_value)
                     error(th->pos,
                         "cannot throw the script class '" + thrown->name + "': declare 'struct " + thrown->name
-                            + " : ScriptError' for an exception");
+                            + " : Exception' for an exception");
             }
             expr(th->expr);
         }
@@ -5948,10 +6355,8 @@ struct Lowerer
             std::string taken_by; // the text of the earlier clause that takes the exception, or empty
             const auto is_script_error_subclass = [&](std::string bare)
             {
-                for (const char* b : {"NullReference", "IndexOutOfRange", "KeyNotFound", "InvalidCast", "ArithmeticError",
-                         "ContainerChanged", "TaskCancelled", "TaskReloadCancelled"})
-                    if (bare == b)
-                        return true;
+                if (is_runtime_exception_name(bare) && !is_script_error_name(bare))
+                    return true;
                 int depth = 0; // a cycle of bases ends at the limit
                 for (const ClassDef* cd = class_named(bare); cd && depth < 64; cd = class_named(cd->base), ++depth)
                     if (is_exception_base(cd->base))
@@ -5966,6 +6371,12 @@ struct Lowerer
                 if (!c.is_all)
                 {
                     declare(c.name, std::string());
+                    std::string old_type = c.type;
+                    old_type.erase(std::remove_if(old_type.begin(), old_type.end(), [](unsigned char ch) { return ch <= ' ' || ch == '&'; }), old_type.end());
+                    if (old_type.compare(0, 5, "const") == 0)
+                        old_type.erase(0, 5);
+                    if (const std::string msg = old_exception_error(old_type.compare(0, 4, "hot.") == 0 ? old_type.substr(4) : old_type); !msg.empty())
+                        error(c.pos, msg);
                     normalize_runtime_catch_type(c.type);
                     bare = c.type;
                     if (bare.compare(0, 6, "const ") == 0)
@@ -5975,16 +6386,23 @@ struct Lowerer
                     bare.erase(std::remove_if(bare.begin(), bare.end(), [](unsigned char ch) { return ch <= ' '; }), bare.end()); // drop spaces and marker bytes
                     if (bare.compare(0, 5, "hot::") == 0)
                         bare.erase(0, 5);
+                    // "Exception" is std::exception (design 08). "Message" of a catch variable is what().
+                    if (c.type == "const hot::Exception&" || c.type == "const hot::OutOfMemoryException&")
+                    {
+                        if (c.type == "const hot::Exception&")
+                            c.type = "const ::std::exception&";
+                        cx.local_type[c.name] = "std::exception";
+                    }
                 }
                 if (!taken_by.empty())
                     error(c.pos, "this catch clause cannot run: the clause for " + taken_by + " before it takes each exception");
                 else if (seen_script_error && is_script_error_subclass(bare))
-                    error(c.pos, "this catch clause cannot run: the clause for ScriptError before it takes '" + bare + "'");
+                    error(c.pos, "this catch clause cannot run: the clause for Exception before it takes '" + bare + "'");
                 if (c.is_all)
                     taken_by = "'...'";
                 else if (bare == "std.exception" || bare == "std::exception")
                     taken_by = "'std.exception'";
-                else if (bare == "ScriptError")
+                else if (is_script_error_name(bare))
                     seen_script_error = true;
                 ++catch_depth;
                 block(c.block);

@@ -44,7 +44,7 @@ void expect_error(const std::string& script, const std::string& msg)
     EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << r.diagnostics;
 }
 
-const std::string kFoo = "class Foo : Widget {\n    int n = 0;\n    void Hit(int x) { n = n + x; }\n";
+const std::string kFoo = "class Foo : Widget {\n    public int n = 0;\n    public void Hit(int x) { n = n + x; }\n";
 
 } // namespace
 
@@ -137,7 +137,7 @@ TEST(MethodGroupTranslation, ObjectOfABoundGroupIsThisOrALocal)
 
 TEST(MethodGroupTranslation, UnboundGroupNeedsAMethodOfTheClass)
 {
-    expect_error("class Bar : Widget {\n    void Go(int x) { }\n}\n" + kFoo
+    expect_error("class Bar : Widget {\n    public void Go(int x) { }\n}\n" + kFoo
             + "    void run(ref Sig<int> s) { s.Subscribe(this, Bar.Go); }\n}\n",
         "the unbound method group 'Bar.Go' needs a method of the class 'Foo'");
 }

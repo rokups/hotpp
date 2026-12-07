@@ -161,10 +161,10 @@ TEST(WorkspaceIndex, DepMapFollowsSetReplaceErase)
 TEST(WorkspaceIndex, BuiltEntriesFeedTheMaps)
 {
     TempDir tmp;
-    const std::string path = tmp.write("a.hot", "class A\n{\n    int count = 0;\n    void bump() { count = count + 1; }\n}\n");
+    const std::string path = tmp.write("a.hot", "class A\n{\n    public int count = 0;\n    public void bump() { count = count + 1; }\n}\n");
     SymbolIndex index; // switched off: no directory
     hotc::TranslatorSession session;
-    const auto e = build_here(path, stamp_now(path), "class A\n{\n    int count = 0;\n    void bump() { count = count + 1; }\n}\n",
+    const auto e = build_here(path, stamp_now(path), "class A\n{\n    public int count = 0;\n    public void bump() { count = count + 1; }\n}\n",
         options_for(path), "d1", index, session);
     ASSERT_TRUE(e);
     EXPECT_EQ(e->classes.size(), 1u);
@@ -181,11 +181,11 @@ TEST(WorkspaceIndex, UnclaimedWordsAgreeWithTableLacksWord)
 {
     const std::vector<std::string> scripts = {
         // a plain class: every member name is a resolved ref
-        "class A\n{\n    int count = 0;\n    void bump() { count = count + 1; }\n}\n",
+        "class A\n{\n    public int count = 0;\n    public void bump() { count = count + 1; }\n}\n",
         // a native type, words in a comment and in a string
-        "// bump the counter\nclass B\n{\n    std::string name = \"count\";\n    int size() { return (int)name.size(); }\n}\n",
+        "// bump the counter\nclass B\n{\n    public std::string name = \"count\";\n    public int size() { return (int)name.size(); }\n}\n",
         // an unresolved name
-        "class C\n{\n    int f() { return missing_name + 1; }\n    int missing_name2 = 0;\n}\n",
+        "class C\n{\n    public int f() { return missing_name + 1; }\n    public int missing_name2 = 0;\n}\n",
     };
     TempDir tmp;
     SymbolIndex index;
@@ -212,7 +212,7 @@ TEST(WorkspaceIndex, FreshFollowsTheStampsOfTheScriptAndOfItsImports)
 {
     TempDir tmp;
     const std::string lib = tmp.write("lib.hot", "int helper() { return 1; }\n", -100);
-    const std::string text = "using \"lib.hot\";\nclass M\n{\n    int f() { return helper(); }\n}\n";
+    const std::string text = "using \"lib.hot\";\nclass M\n{\n    public int f() { return helper(); }\n}\n";
     const std::string path = tmp.write("main.hot", text, -100);
     SymbolIndex index;
     hotc::TranslatorSession session;
@@ -239,7 +239,7 @@ TEST(WorkspaceIndex, FreshFollowsTheStampsOfTheScriptAndOfItsImports)
 TEST(WorkspaceIndex, BuildEntryKeepsTheStampTakenBeforeTheRead)
 {
     TempDir tmp;
-    const std::string text = "class A\n{\n    int f() { return 1; }\n}\n";
+    const std::string text = "class A\n{\n    public int f() { return 1; }\n}\n";
     const std::string path = tmp.write("a.hot", text, -100);
     SymbolIndex index;
     hotc::TranslatorSession session;
@@ -256,7 +256,7 @@ TEST(WorkspaceIndex, FreshSeesAnImportThatAppearsEarlierInTheSearch)
     TempDir tmp;
     fs::create_directories(tmp.dir / "inc");
     const std::string lib = tmp.write("inc/lib.hot", "int helper() { return 1; }\n", -100);
-    const std::string text = "using \"lib.hot\";\nclass M\n{\n    int f() { return helper(); }\n}\n";
+    const std::string text = "using \"lib.hot\";\nclass M\n{\n    public int f() { return helper(); }\n}\n";
     const std::string path = tmp.write("main.hot", text, -100);
     hotc::TranslateOptions options = options_for(path);
     options.include_dirs = {(tmp.dir / "inc").string()};
@@ -358,8 +358,8 @@ TEST(WorkspaceIndex, ForgetRemovesTheEntryTheSlotAndTheJob)
 
 namespace
 {
-const char* const kTextOne = "class M\n{\n    int f() { return 1; }\n}\n";
-const char* const kTextTwo = "class M\n{\n    int g() { return 2; }\n}\n";
+const char* const kTextOne = "class M\n{\n    public int f() { return 1; }\n}\n";
+const char* const kTextTwo = "class M\n{\n    public int g() { return 2; }\n}\n";
 
 JobConfig config_for(const std::string& path)
 {
@@ -402,7 +402,7 @@ TEST(WorkspaceIndex, WaitForReplacesTheEntryOfAnImporterAfterAnImportChange)
 {
     TempDir tmp;
     const std::string lib = tmp.write("lib.hot", "int helper() { return 1; }\n", -100);
-    const std::string path = tmp.write("main.hot", "using \"lib.hot\";\nclass M\n{\n    int f() { return helper(); }\n}\n", -100);
+    const std::string path = tmp.write("main.hot", "using \"lib.hot\";\nclass M\n{\n    public int f() { return helper(); }\n}\n", -100);
     SymbolIndex symbols;
     hotc::TranslatorSession session;
     WorkspaceIndex idx;
@@ -691,7 +691,7 @@ TEST(WorkspaceIndex, WaitForRejectsAnEntryPublishedWithAnOldStamp)
 TEST(WorkspaceIndex, BuildEntryUsesTheGivenDepStamps)
 {
     TempDir tmp;
-    const std::string text = "class A\n{\n    int f() { return 1; }\n}\n";
+    const std::string text = "class A\n{\n    public int f() { return 1; }\n}\n";
     const std::string path = tmp.write("a.hot", text, -100);
     SymbolIndex index;
     hotc::TranslatorSession session;
@@ -709,7 +709,7 @@ TEST(WorkspaceIndex, DepPathsHaveTheNormalForm)
     TempDir tmp;
     fs::create_directories(tmp.dir / "sub");
     const std::string lib = tmp.write("lib.hot", "int helper() { return 1; }\n", -100);
-    const std::string text = "using \"sub/../lib.hot\";\nclass M\n{\n    int f() { return helper(); }\n}\n";
+    const std::string text = "using \"sub/../lib.hot\";\nclass M\n{\n    public int f() { return helper(); }\n}\n";
     const std::string path = tmp.write("main.hot", text, -100);
     SymbolIndex index;
     hotc::TranslatorSession session;
@@ -734,7 +734,7 @@ TEST(WorkspaceIndex, IncludeDirWithDotDotKeepsTheSpelling)
     fs::create_directories(tmp.dir / "a");
     fs::create_directories(tmp.dir / "x");
     const std::string lib = tmp.write("x/lib.hot", "int helper() { return 1; }\n", -100);
-    const std::string text = "using \"lib.hot\";\nclass M\n{\n    int f() { return helper(); }\n}\n";
+    const std::string text = "using \"lib.hot\";\nclass M\n{\n    public int f() { return helper(); }\n}\n";
     const std::string path = tmp.write("main.hot", text, -100);
     SymbolIndex index;
     hotc::TranslatorSession session;
@@ -768,7 +768,7 @@ TEST(WorkspaceIndex, SymlinkInADepPathStaysFresh)
     if (ec)
         GTEST_SKIP() << "no symlink";
     tmp.write("real/lib.hot", "int helper() { return 1; }\n", -100);
-    const std::string text = "using \"link/../lib.hot\";\nclass M\n{\n    int f() { return helper(); }\n}\n";
+    const std::string text = "using \"link/../lib.hot\";\nclass M\n{\n    public int f() { return helper(); }\n}\n";
     const std::string path = tmp.write("main.hot", text, -100);
     SymbolIndex index;
     hotc::TranslatorSession session;
@@ -787,7 +787,7 @@ namespace
 {
 const char* const kPreludeOne = "int helper() { return 1; }\n";
 const char* const kPreludeTwo = "int helper() { return 2; }\n";
-const char* const kPreludeScript = "class M\n{\n    int f() { return helper(); }\n}\n";
+const char* const kPreludeScript = "class M\n{\n    public int f() { return helper(); }\n}\n";
 
 std::string prelude_key(const std::string& p) { return fs::path(p).lexically_normal().string(); }
 
@@ -856,7 +856,7 @@ TEST(WorkspaceIndex, MissingPreludeHasAMissingStampAndCreatingItMakesTheEntryOld
 {
     TempDir tmp;
     const std::string prelude = (tmp.dir / "p.hot").string();
-    const std::string path = tmp.write("main.hot", "class M\n{\n    int f() { return 1; }\n}\n", -100);
+    const std::string path = tmp.write("main.hot", "class M\n{\n    public int f() { return 1; }\n}\n", -100);
     SymbolIndex symbols;
     const auto e = index_once(config_with_prelude(path, prelude), path, symbols);
     ASSERT_TRUE(e);
@@ -927,7 +927,7 @@ TEST(WorkspaceIndex, NonAsciiRootKeepsTheShardAndResolvesRelativeImports)
         }
     } cleanup{root};
     const std::string lib_text = "int helper() { return 1; }\n";
-    const std::string main_text = "using \"" + name + "\";\nclass M\n{\n    int f() { return helper(); }\n}\n";
+    const std::string main_text = "using \"" + name + "\";\nclass M\n{\n    public int f() { return helper(); }\n}\n";
     const std::string lib = path_utf8(root / utf8_path(name));
     const std::string main_path = path_utf8(root / "main.hot");
     std::ofstream(utf8_path(lib), std::ios::binary) << lib_text;

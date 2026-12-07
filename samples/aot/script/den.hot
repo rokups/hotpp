@@ -13,6 +13,6 @@ int Bite(int bites) {
 }
 
 class Den {
-    int wolves = 0;
-    void Enter() { this.wolves = this.wolves + 1; }
+    public int wolves = 0;
+    public void Enter() { this.wolves = this.wolves + 1; }
 }

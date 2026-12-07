@@ -1,0 +1,14 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Error: a readonly method assigns a member and calls a method that changes the object.
+using "Actor.h";
+
+class Counter : Actor {
+    public int n = 4;
+
+    public void Bump() { this.n = this.n + 1; }
+    public readonly void A() { this.n = 1; }
+    public readonly void B() { Bump(); }
+}

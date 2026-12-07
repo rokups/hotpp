@@ -12,9 +12,9 @@ using <string>;
 enum Mode { Idle, Walk, Run, Jump }
 
 struct Point {
-    float z = 5.0;
-    float x = 0.0;
-    float y = 0.0;
+    public float z = 5.0;
+    public float x = 0.0;
+    public float y = 0.0;
 }
 
 [alias("total")] int sum = 0;
@@ -23,11 +23,11 @@ Point last;
 int bonus = 7;
 
 class Hero : Actor {
-    Mode state = Mode.Walk;
-    int ticks = 0;
-    int score = 0;
+    public Mode state = Mode.Walk;
+    public int ticks = 0;
+    public int score = 0;
 
-    int Weight(Mode m) {
+    public int Weight(Mode m) {
         switch (m) {
             case Mode.Idle: return 0;
             case Mode.Walk: return 1;
@@ -36,7 +36,7 @@ class Hero : Actor {
         }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         sum = sum + this.Weight(this.state) + bonus;
         this.score = this.Weight(mode);
@@ -45,9 +45,9 @@ class Hero : Actor {
 }
 
 class Helper : Actor {
-    int seen = 0;
+    public int seen = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         sum = sum + 100;
         this.seen = sum;
     }

@@ -85,7 +85,7 @@ TEST(ParamFormTranslation, ArrayIsSpanByValue)
 {
     hotc::TranslateOptions o; // the default view type is hot::span
     o.script_name = "t.hot";
-    o.script_text = "class Foo {\n    void F(int[] xs) { }\n}\n";
+    o.script_text = "class Foo {\n    public void F(int[] xs) { }\n}\n";
     o.generation = 1;
     o.std_version = "c++20";
     const hotc::TranslateResult r = hotc::translate(o);

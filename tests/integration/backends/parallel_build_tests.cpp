@@ -545,8 +545,8 @@ TEST(BeginLoadMany, ImportInTheSameWaveGivesTheSerialHeads)
     SKIP_ON_WINDOWS();
     CleanEnv env;
     ScopedEnv jobs("HOT_JOBS", "4");
-    const std::string b_text = "using \"Actor.h\";\nclass Base1 : Actor {\n    int n = 1;\n}\n";
-    const std::string a_text = "using \"Actor.h\";\nusing \"b.hot\";\nclass Kid1 : Base1 {\n    int m = 2;\n}\n";
+    const std::string b_text = "using \"Actor.h\";\nclass Base1 : Actor {\n    public int n = 1;\n}\n";
+    const std::string a_text = "using \"Actor.h\";\nusing \"b.hot\";\nclass Kid1 : Base1 {\n    public int m = 2;\n}\n";
     const hot::ScriptSource b{"b.hot", b_text, {}, "b"};
     const hot::ScriptSource a{"a.hot", a_text, {{"b.hot", b_text}}, "a"};
     TestScratch scratch;
@@ -621,7 +621,7 @@ TEST(BeginLoadMany, ErrorFailsOnlyItsEntry)
     TestScratch scratch;
     auto backend = make_many_backend(scratch, "work");
     std::vector<hot::ScriptSource> sources = many_sources(0, 5);
-    sources[2].text = "using \"Actor.h\";\nclass Broken : Actor {\n    int = ;\n}\n";
+    sources[2].text = "using \"Actor.h\";\nclass Broken : Actor {\n    public int = ;\n}\n";
     auto pending = backend->begin_load_many(sources, 1);
     ASSERT_EQ(pending.size(), 5u);
     for (size_t i = 0; i < 5; ++i)
@@ -1395,7 +1395,7 @@ TEST(BeginLoadMany, PartialBatchWritesTheCompileDatabaseOnce)
     const std::string db = scratch.file("db");
     auto backend = make_db_backend(scratch, "work", db);
     std::vector<hot::ScriptSource> sources = many_sources(0, 5);
-    sources[1].text = "using \"Actor.h\";\nclass Broken : Actor {\n    int = ;\n}\n";
+    sources[1].text = "using \"Actor.h\";\nclass Broken : Actor {\n    public int = ;\n}\n";
     auto pending = backend->begin_load_many(sources, 1);
     std::vector<hot::PendingLoad*> raw;
     for (auto& p : pending)

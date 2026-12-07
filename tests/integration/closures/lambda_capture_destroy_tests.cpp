@@ -36,7 +36,7 @@ std::string script(int v)
     std::string s = "using \"Actor.h\";\n"
                     "using \"Util.h\";\n"
                     "class Helper {\n"
-                    "    int id = 0;\n";
+                    "    public int id = 0;\n";
     if (two)
         s += "    int extra = 5;\n";
     s += "    Helper(int i) { this.id = i; }\n"

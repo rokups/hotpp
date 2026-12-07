@@ -119,7 +119,7 @@ inline std::string diag_of(const std::string& script)
 
 inline std::string lambda_script(const std::string& body)
 {
-    return "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n    void run(int* p) {\n" + body + "\n    }\n}\n";
+    return "using \"w.h\";\nclass Foo : Widget {\n    public int n = 0;\n    public void run(int* p) {\n" + body + "\n    }\n}\n";
 }
 
 } // namespace translator_test

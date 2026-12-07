@@ -168,7 +168,7 @@ TEST(SessionCache, OtherBaseClassWorksInTheSameSession)
     const hotc::TranslateResult a =
         hotc::translate(temp_options(dir, widget_script("Update(float dt)", "override ")), session);
     ASSERT_TRUE(a.ok) << a.diagnostics;
-    const std::string panel_script = "using \"w.h\";\nclass Bar : Panel {\n    override void Layout(int w) { }\n}\n";
+    const std::string panel_script = "using \"w.h\";\nclass Bar : Panel {\n    public override void Layout(int w) { }\n}\n";
     const hotc::TranslateResult b = hotc::translate(temp_options(dir, panel_script), session);
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_NE(b.cpp.find("Layout"), std::string::npos);
@@ -182,7 +182,7 @@ TEST(SessionCache, OtherBaseClassWorksInTheSameSession)
     EXPECT_EQ(b2.cpp, b.cpp);
     // A method of one base is a plain script function for the other base.
     const hotc::TranslateResult c = hotc::translate(
-        temp_options(dir, "using \"w.h\";\nclass Baz : Panel {\n    void Update(float dt) { }\n}\n"), session);
+        temp_options(dir, "using \"w.h\";\nclass Baz : Panel {\n    public void Update(float dt) { }\n}\n"), session);
     EXPECT_TRUE(c.ok) << c.diagnostics;
     EXPECT_NE(c.slots_out.find("Baz::Update"), std::string::npos) << c.slots_out;
 }
@@ -193,11 +193,11 @@ TEST(SessionCache, UnknownBaseAndBadImportsFail)
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslatorSession session;
     hotc::TranslateResult r =
-        hotc::translate(temp_options(dir, "using \"w.h\";\nclass Foo : Nothing {\n    void f() { }\n}\n"), session);
+        hotc::translate(temp_options(dir, "using \"w.h\";\nclass Foo : Nothing {\n    public void f() { }\n}\n"), session);
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("not found"), std::string::npos) << r.diagnostics;
     r = hotc::translate(
-        temp_options(dir, "using \"missing.h\";\nclass Foo : Widget {\n    void f() { }\n}\n"), session);
+        temp_options(dir, "using \"missing.h\";\nclass Foo : Widget {\n    public void f() { }\n}\n"), session);
     EXPECT_FALSE(r.ok);
     // A good call still works after the failures.
     EXPECT_TRUE(hotc::translate(temp_options(dir, widget_script("Update(float dt)", "override ")), session).ok);
@@ -936,8 +936,8 @@ TEST(SessionCache, ProbeReparseIsFastAndGivesTheSameResultAsAFreshParse)
     // A file that changed just before the parse makes the unit not kept: make it older.
     for (const char* f : {"w.h", "a_inner.h"})
         fs::last_write_time(dir.path() / f, fs::last_write_time(dir.path() / f) - std::chrono::seconds(5));
-    const std::string panel = "using \"w.h\";\nclass Bar : Panel {\n    override void Layout(int w) { }\n}\n";
-    const std::string panel_draw = "using \"w.h\";\nclass Bar : Panel {\n    override void Draw() { }\n}\n";
+    const std::string panel = "using \"w.h\";\nclass Bar : Panel {\n    public override void Layout(int w) { }\n}\n";
+    const std::string panel_draw = "using \"w.h\";\nclass Bar : Panel {\n    public override void Draw() { }\n}\n";
     hotc::TranslatorSession session;
 
     const hotc::TranslateOptions oa = unit_options(dir, widget_script("Update(float dt)", "override "));
@@ -984,7 +984,7 @@ TEST(SessionCache, ProbeUnitsOfOtherFlagsAreNotShared)
         "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {}\n"
         "#ifdef EXTRA\n virtual void Draw() {}\n#endif\n};\n"
         "class Panel { public: virtual ~Panel() {} virtual void Layout(int w) {} };\n");
-    const std::string panel = "using \"w.h\";\nclass Bar : Panel {\n    override void Layout(int w) { }\n}\n";
+    const std::string panel = "using \"w.h\";\nclass Bar : Panel {\n    public override void Layout(int w) { }\n}\n";
     hotc::TranslatorSession session;
     hotc::TranslateOptions plain = unit_options(dir, panel);
     hotc::TranslateOptions extra = plain;
@@ -1064,9 +1064,9 @@ TEST(SessionCache, DeltaProbeGivesTheSameResultAsANewSession)
     // A file that changed just before the parse makes the unit not kept: make it older.
     fs::last_write_time(dir.path() / "w.h", fs::last_write_time(dir.path() / "w.h") - std::chrono::seconds(5));
     const std::string head = "using \"w.h\";\nusing eng;\n"
-                             "class Foo : Tmpl<int> {\n    override void Step(int v) { }\n"
-                             "    void A(Blob b) { ReadBlob(b); }\n}\n";
-    const std::string bar = "class Bar : Widget {\n    override void Update(float dt) { }\n";
+                             "class Foo : Tmpl<int> {\n    public override void Step(int v) { }\n"
+                             "    public void A(Blob b) { ReadBlob(b); }\n}\n";
+    const std::string bar = "class Bar : Widget {\n    public override void Update(float dt) { }\n";
     hotc::TranslatorSession session;
     const auto step = [&](const std::string& text, const char* what)
     {
@@ -1087,9 +1087,9 @@ TEST(SessionCache, DeltaProbeGivesTheSameResultAsANewSession)
     EXPECT_EQ(b.timing.root_walks, 0); // the trailers and the index answer the type miss
 
     // A bare type (@decl), a new call (@fn), a new base name and a new template instance base.
-    const std::string more = "class Qux : Tmpl<float> {\n    override void Step(float v) { }\n"
-                             "    void T(Blob b) { TakeBlob(b); }\n}\n"
-                             "class Baz : Panel {\n    override void Layout(int w) { }\n}\n";
+    const std::string more = "class Qux : Tmpl<float> {\n    public override void Step(float v) { }\n"
+                             "    public void T(Blob b) { TakeBlob(b); }\n}\n"
+                             "class Baz : Panel {\n    public override void Layout(int w) { }\n}\n";
     step(head + more + bar + "    eng.Extra e;\n    Other o;\n}\n", "new queries and bases");
 
     // A header edit between two texts: a full parse with new facts (Widget gets "Draw").
@@ -1106,7 +1106,7 @@ TEST(SessionCache, ProbeUnitModeZeroKeepsNoUnitAndOneKeepsIt)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     fs::last_write_time(dir.path() / "w.h", fs::last_write_time(dir.path() / "w.h") - std::chrono::seconds(5));
-    const std::string panel = "using \"w.h\";\nclass Bar : Panel {\n    override void Layout(int w) { }\n}\n";
+    const std::string panel = "using \"w.h\";\nclass Bar : Panel {\n    public override void Layout(int w) { }\n}\n";
     for (const int mode : {0, 1})
     {
         hotc::TranslatorSession session;
@@ -1141,8 +1141,8 @@ TEST(SessionCache, ScriptsWithTheSameImportsShareOneProbeUnit)
     const hotc::TranslateResult a = run("a.hot", widget_script("Update(float dt)", "override "));
     ASSERT_TRUE(a.ok);
     const hotc::TranslateResult b =
-        run("b.hot", "\n\nusing \"w.h\";\nclass Bar : Panel {\n    override void Layout(int w) { }\n}\n");
-    const hotc::TranslateResult c = run("a.hot", "using \"w.h\";\nclass Baz : Frame {\n    override void Paint() { }\n}\n");
+        run("b.hot", "\n\nusing \"w.h\";\nclass Bar : Panel {\n    public override void Layout(int w) { }\n}\n");
+    const hotc::TranslateResult c = run("a.hot", "using \"w.h\";\nclass Baz : Frame {\n    public override void Paint() { }\n}\n");
     EXPECT_EQ(b.timing.parses, 1);
     EXPECT_EQ(b.timing.unit_reused, 1);
     EXPECT_EQ(c.timing.parses, 1);

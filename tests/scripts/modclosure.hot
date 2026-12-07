@@ -9,11 +9,11 @@ using "Actor.h";
 std.function<int(int)> callback;
 
 class Holder : Actor {
-    void Store() {
+    public void Store() {
         callback = (int x) => { return x + 1; };
     }
 
-    void Clear() {
+    public void Clear() {
         std.function<int(int)> none;
         callback = none;
     }

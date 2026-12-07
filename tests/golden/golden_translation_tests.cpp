@@ -61,12 +61,14 @@ void golden_pair(const std::string& base, const std::string& ext = ".hot")
 }
 
 // Translates one script as generation 1. The script has no second generation.
-void golden_one(const std::string& base, const std::string& ext = ".hot", const std::string& std_version = "")
+void golden_one(const std::string& base, const std::string& ext = ".hot", const std::string& std_version = "", const std::string& format_lib = "")
 {
     const std::string file = base + ext;
     hotc::TranslateOptions o = engine_options(file.c_str(), 1);
     o.script_name = file;
     o.std_version = std_version;
+    if (!format_lib.empty())
+        o.format_lib = format_lib;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden(base + ".g1.cpp", r.cpp);
@@ -75,10 +77,34 @@ void golden_one(const std::string& base, const std::string& ext = ".hot", const 
 
 } // namespace
 
+// A string $"{x:spec}" becomes std::format with the spec, and "{{" stays a brace.
+TEST(GoldenTranslation, InterpolationSpec)
+{
+    golden_one("interp_spec_v1");
+}
+
+// With fmt, a hole that holds only a name stays in the text and gets a named argument.
+TEST(GoldenTranslation, InterpolationNamedFmt)
+{
+    golden_one("interp_named_v1", ".hot", "", "fmt");
+}
+
+// A script enum prints its name. A [Flags] enum has bit operators, HasFlag and a joined ToString.
+TEST(GoldenTranslation, EnumNames)
+{
+    golden_one("enum_names_v1");
+}
+
 // The non-null assertion "x!" becomes hot::nonnull with the place and the text.
 TEST(GoldenTranslation, NonNullBasic)
 {
     golden_one("nonnull_basic");
+}
+
+// A value "T?" where a "T" is needed becomes the hot::nonnull of "x!" with the place and the text.
+TEST(GoldenTranslation, ImplicitUnwrap)
+{
+    golden_one("implicit_unwrap_v1");
 }
 
 // An async method is a coroutine that returns a hot::Task. The script needs C++20.
@@ -155,6 +181,18 @@ TEST(GoldenTranslation, SharedCell)
 TEST(GoldenTranslation, Exceptions)
 {
     golden_one("exceptions_v1");
+}
+
+// Each exception name and the Message of an exception.
+TEST(GoldenTranslation, ExceptionNames)
+{
+    golden_one("exception_names_v1");
+}
+
+// The built-in names of the C++ types that have no fixed-width name.
+TEST(GoldenTranslation, BuiltinAliases)
+{
+    golden_one("builtin_aliases_v1");
 }
 
 // The scoped stub rules and cpp_prelude: "self", "class : Base" and the text in the shell.
@@ -433,8 +471,8 @@ TEST(GoldenTranslation, NativeStubWithAHeaderTypeNameIsNotAClash)
     hotc::TranslateOptions o = engine_options("player_v1.hot", 1);
     o.script_name = "stub_item.hot";
     o.script_text =
-        "using \"Actor.h\";\nusing \"Object.h\";\n\n[native] class Item;\n\nclass Bag : Actor {\n    int count = 0;\n\n"
-        "    override void Tick(float dt) { this.count = this.count + 1; }\n}\n";
+        "using \"Actor.h\";\nusing \"Object.h\";\n\n[native] class Item;\n\nclass Bag : Actor {\n    public int count = 0;\n\n"
+        "    public override void Tick(float dt) { this.count = this.count + 1; }\n}\n";
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.diagnostics.find("has the same name"), std::string::npos) << r.diagnostics;
@@ -512,7 +550,7 @@ TEST(GoldenTranslation, CrossModuleRefCall)
     hotc::TranslateOptions bad = o;
     bad.script_text = "using \"xmod_ref_lib.hot\";\n"
                              "class Reader {\n"
-                             "    void Touch() {\n"
+                             "    public void Touch() {\n"
                              "        $Shelf shelf = new $Shelf();\n"
                              "        ref s = shelf.At(0);\n"
                              "        shelf = new $Shelf();\n"
@@ -548,4 +586,73 @@ TEST(GoldenTranslation, CrossModuleImporter)
     EXPECT_EQ(r.cpp.find("reg.add(&Box_record"), std::string::npos);
     EXPECT_EQ(r.cpp.find("BoxState_g1"), std::string::npos);
     EXPECT_EQ(r.cpp.find("reg.add_fn(\"Box::unit\""), std::string::npos);
+}
+
+// The method modifiers "sealed", "readonly" and "internal".
+TEST(GoldenTranslation, ModifierSealed)
+{
+    golden_one("modifier_sealed_v1");
+}
+
+// "sealed class" gives a final shell.
+TEST(GoldenTranslation, SealedClass)
+{
+    golden_one("class_sealed_v1");
+}
+
+TEST(GoldenTranslation, ModifierReadonly)
+{
+    golden_one("modifier_readonly_v1");
+}
+
+TEST(GoldenTranslation, ModifierInternal)
+{
+    golden_one("modifier_internal_v1");
+}
+
+// A derived class cannot override a sealed method. A readonly method cannot change the object.
+TEST(GoldenTranslation, ModifierDiagnostics)
+{
+    for (const char* base : {"modifier_sealed_bad", "modifier_readonly_bad"})
+    {
+        const std::string file = std::string(base) + ".hot";
+        hotc::TranslateOptions o = engine_options(file.c_str(), 1);
+        o.script_name = file;
+        const hotc::TranslateResult r = hotc::translate(o);
+        EXPECT_FALSE(r.ok);
+        check_golden(std::string(base) + ".diag", r.diagnostics);
+    }
+}
+
+// An importer calls get_Level and set_Level of a property. It cannot see an internal method.
+TEST(GoldenTranslation, ModifierInternalImporter)
+{
+    for (const char* base : {"modifier_internal_user", "modifier_internal_bad"})
+    {
+        const std::string file = std::string(base) + ".hot";
+        hotc::TranslateOptions o = engine_options(file.c_str(), 1);
+        o.script_name = file;
+        o.modules = {{"modifier_internal_v1.hot", read_file(std::string(HOT_SOURCE_DIR) + "/tests/scripts/modifier_internal_v1.hot")}};
+        const hotc::TranslateResult r = hotc::translate(o);
+        if (std::string(base) == "modifier_internal_bad")
+        {
+            EXPECT_FALSE(r.ok);
+            check_golden("modifier_internal_bad.diag", r.diagnostics);
+            continue;
+        }
+        ASSERT_TRUE(r.ok) << r.diagnostics;
+        EXPECT_NE(r.cpp.find("Gauge_SLOT_get_Level"), std::string::npos) << r.cpp;
+        EXPECT_NE(r.cpp.find("Gauge_SLOT_set_Level"), std::string::npos) << r.cpp;
+    }
+}
+
+// A readonly method cannot write through a handle or a pointer field, a "ref" return or a "ref" argument.
+// A write through a parameter and a read are legal.
+TEST(GoldenTranslation, ModifierReadonlyIndirect)
+{
+    const std::string file = "modifier_readonly_indirect.hot";
+    hotc::TranslateOptions o = engine_options(file.c_str(), 1);
+    o.script_name = file;
+    const hotc::TranslateResult r = hotc::translate(o);
+    check_golden("modifier_readonly_indirect.diag", r.diagnostics);
 }

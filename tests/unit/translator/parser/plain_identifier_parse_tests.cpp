@@ -28,11 +28,11 @@ std::string errors_of_script(const std::string& text)
 TEST(PlainIdentifierParse, OldWordsAreFieldNames)
 {
     EXPECT_EQ(errors_of_script("class A {\n"
-                               "    int let;\n"
-                               "    int function = 1;\n"
-                               "    std.string import;\n"
-                               "    float super = 2.0;\n"
-                               "    int of;\n"
+                               "    public int let;\n"
+                               "    public int function = 1;\n"
+                               "    public std.string import;\n"
+                               "    public float super = 2.0;\n"
+                               "    public int of;\n"
                                "}\n"),
         "");
 }
@@ -40,8 +40,8 @@ TEST(PlainIdentifierParse, OldWordsAreFieldNames)
 TEST(PlainIdentifierParse, OldWordsAreMethodsAndParameters)
 {
     EXPECT_EQ(errors_of_script("class A {\n"
-                               "    void import(int let, int function) { }\n"
-                               "    int super(int of) { return of; }\n"
+                               "    public void import(int let, int function) { }\n"
+                               "    public int super(int of) { return of; }\n"
                                "}\n"),
         "");
 }
@@ -49,7 +49,7 @@ TEST(PlainIdentifierParse, OldWordsAreMethodsAndParameters)
 TEST(PlainIdentifierParse, OldWordsAreLocalsAndExpressions)
 {
     EXPECT_EQ(errors_of_script("class A {\n"
-                               "    int Run() {\n"
+                               "    public int Run() {\n"
                                "        int let = 1;\n"
                                "        var function = let + 1;\n"
                                "        int import = function * 2;\n"
@@ -58,14 +58,14 @@ TEST(PlainIdentifierParse, OldWordsAreLocalsAndExpressions)
                                "        foreach (int import2 in this.items) { of = import2; }\n"
                                "        return of;\n"
                                "    }\n"
-                               "    std.vector<int> items;\n"
+                               "    public std.vector<int> items;\n"
                                "}\n"),
         "");
 }
 
 TEST(PlainIdentifierParse, OldWordsAreClassNames)
 {
-    EXPECT_EQ(errors_of_script("class import { }\nstruct let { int function; }\n"), "");
+    EXPECT_EQ(errors_of_script("class import { }\nstruct let { public int function; }\n"), "");
 }
 
 TEST(PlainIdentifierParse, ValueAttributeOnAScriptClassIsAnError)
@@ -75,5 +75,5 @@ TEST(PlainIdentifierParse, ValueAttributeOnAScriptClassIsAnError)
     // A native stub still takes the attribute.
     EXPECT_EQ(errors_of_script("[native, value] class std.string;\n"), "");
     // A struct is the way to make a value type.
-    EXPECT_EQ(errors_of_script("struct Foo { int a; }\n"), "");
+    EXPECT_EQ(errors_of_script("struct Foo { public int a; }\n"), "");
 }

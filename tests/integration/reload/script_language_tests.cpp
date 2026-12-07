@@ -51,9 +51,9 @@ using <utility>;
 using <vector>;
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    std.pair<std.vector<int>, int> mk() {
+    public std.pair<std.vector<int>, int> mk() {
         var p = std.pair<std.vector<int>, int>();
         p.first.push_back(1);
         p.first.push_back(2);
@@ -61,14 +61,14 @@ class Player : Actor {
         return p;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         foreach (var a in this.mk().first) {
             this.total = this.total + a;
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -89,23 +89,23 @@ using "Actor.h";
 using <vector>;
 
 class Player : Actor {
-    int hp = 5;
-    int seen = 0;
-    std.vector<int> xs;
+    public int hp = 5;
+    public int seen = 0;
+    public std.vector<int> xs;
 
-    virtual ref int Hp() {
+    public virtual ref int Hp() {
         return this.hp;
     }
 
-    ref int Item(int i) {
+    public ref int Item(int i) {
         return this.xs[i];
     }
 
-    static ref int Pick(ref int a, ref int b) {
+    public static ref int Pick(ref int a, ref int b) {
         return a > 0 ? a : b;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         {
             ref h = this.Hp();
             h = h + 2;
@@ -121,8 +121,8 @@ class Player : Actor {
         this.seen = a + b;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);

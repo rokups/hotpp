@@ -70,7 +70,7 @@ TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
 {
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Pt {\n    int x = 0;\n    Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n}\n"));
+        dir, "class Pt {\n    public int x = 0;\n    public Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("clone_hook(const hot::ShellBase* s)"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("Pt_record.clone = &"), std::string::npos) << r.cpp;
@@ -80,8 +80,8 @@ TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
 TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
 {
     TempDir dir;
-    const std::string text = "class Pt {\n    int x = 0;\n    Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n"
-                             "    void run() { Pt a = new Pt(); Pt b = a.Clone(); b.x = 2; }\n}\n";
+    const std::string text = "class Pt {\n    public int x = 0;\n    public Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n"
+                             "    public void run() { Pt a = new Pt(); Pt b = a.Clone(); b.x = 2; }\n}\n";
     hotc::TranslateOptions o = temp_options(dir, text);
     o.aot = true;
     o.aot_optimized = true;
@@ -96,7 +96,7 @@ TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
 TEST(AsyncTranslation, AnAsyncMethodOfAStructIsAnError)
 {
     TempDir dir;
-    hotc::TranslateOptions o = temp_options(dir, "struct S {\n    int x = 0;\n    async void Run() { await hot.yield(); }\n}\n");
+    hotc::TranslateOptions o = temp_options(dir, "struct S {\n    public int x = 0;\n    public async void Run() { await hot.yield(); }\n}\n");
     o.std_version = "c++20";
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
@@ -110,7 +110,7 @@ std::string await_ptr_diag(const std::string& body, bool* ok = nullptr)
 {
     TempDir dir;
     hotc::TranslateOptions o = temp_options(
-        dir, "class Cell {\n    int x = 0;\n}\nclass Runner {\n    int q = 0;\n    async void Run() {\n        int v = 0;\n"
+        dir, "class Cell {\n    public int x = 0;\n}\nclass Runner {\n    public int q = 0;\n    public async void Run() {\n        int v = 0;\n"
             + body + "    }\n}\n");
     o.std_version = "c++20";
     const hotc::TranslateResult r = hotc::translate(o);
@@ -182,7 +182,7 @@ TEST(AsyncTranslation, OptimizedAotTaskHoldsItsObject)
 {
     TempDir dir;
     hotc::TranslateOptions o = temp_options(
-        dir, "class Runner {\n    int n = 0;\n    async void Run() { await hot.yield(); this.n = 1; }\n}\n");
+        dir, "class Runner {\n    public int n = 0;\n    public async void Run() { await hot.yield(); this.n = 1; }\n}\n");
     o.std_version = "c++20";
     o.aot = true;
     o.aot_optimized = true;
@@ -198,8 +198,8 @@ TEST(LambdaTranslation, LambdaInADestructorHasNoFrameGuard)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n    ~Foo() { var f = (int x) => x + 1; n = f(1); }\n"
-        "    void run() { var g = (int x) => x + 2; n = g(1); }\n}\n"));
+        "using \"w.h\";\nclass Foo : Widget {\n    public int n = 0;\n    public ~Foo() { var f = (int x) => x + 1; n = f(1); }\n"
+        "    public void run() { var g = (int x) => x + 2; n = g(1); }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     size_t count = 0;
     for (size_t at = r.cpp.find("FrameGuard __hot_frame;"); at != std::string::npos; at = r.cpp.find("FrameGuard __hot_frame;", at + 1))
@@ -213,10 +213,10 @@ TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
 {
     TempDir dir;
     const hotc::TranslateResult ok = hotc::translate(temp_options(
-        dir, "class Base {\n    Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    Sub Clone() { return new Sub(); }\n}\n"));
+        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult bad = hotc::translate(temp_options(
-        dir, "class Base {\n    virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    Sub Clone() { return new Sub(); }\n}\n"));
+        dir, "class Base {\n    public virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n"));
     EXPECT_FALSE(bad.ok);
     EXPECT_NE(bad.diagnostics.find("hides the virtual function of Base"), std::string::npos) << bad.diagnostics;
 }
@@ -226,7 +226,7 @@ TEST(CloneTranslation, OptimizedAotRejectsACloneInAHierarchy)
 {
     TempDir dir;
     hotc::TranslateOptions o = temp_options(
-        dir, "class Base {\n    Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    Sub Clone() { return new Sub(); }\n}\n");
+        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);
@@ -239,7 +239,7 @@ TEST(CloneTranslation, ACloneThatReturnsAnotherClassIsAnError)
 {
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Pt {\n    int x = 0;\n    int Clone() { return x; }\n}\n"));
+        dir, "class Pt {\n    public int x = 0;\n    public int Clone() { return x; }\n}\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("Clone() of class 'Pt' must return 'Pt'"), std::string::npos) << r.diagnostics;
 }
@@ -248,7 +248,7 @@ TEST(CloneTranslation, AChildWithoutCloneOfABaseWithCloneIsAnError)
 {
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Base {\n    Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    int y = 0;\n}\n"));
+        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public int y = 0;\n}\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("class 'Sub' must define Clone(): its base 'Base' defines Clone()"), std::string::npos)
         << r.diagnostics;
@@ -285,8 +285,8 @@ TEST(LambdaTranslation, LambdaInAStaticMethodHasNoSelf)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n"
-        "    static int run(int k) {\n        var f = () => { return k + 1; };\n        return f();\n    }\n}\n"));
+        "using \"w.h\";\nclass Foo : Widget {\n    public int n = 0;\n"
+        "    public static int run(int k) {\n        var f = () => { return k + 1; };\n        return f();\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("Foo.run lambda"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("state_of(__self)"), std::string::npos) << r.cpp;
@@ -352,8 +352,8 @@ TEST(LambdaTranslation, LambdaWithoutCapturesHasAnEmptyTuple)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n"
-        "    static int run(int k) {\n        var f = (int x) => { return x + 1; };\n        return f(k);\n    }\n}\n"));
+        "using \"w.h\";\nclass Foo : Widget {\n    public int n = 0;\n"
+        "    public static int run(int k) {\n        var f = (int x) => { return x + 1; };\n        return f(k);\n    }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(), []([[maybe_unused]] auto& __c, int32_t x) { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; return x + 1; })"),
         std::string::npos)

@@ -83,14 +83,14 @@ std::string header(float value)
 
 std::string module_text(float scale)
 {
-    return "using \"Actor.h\";\nclass Base : Actor {\n    float scale = 1.0;\n"
-           "    virtual float Scale() { return " + std::to_string(scale) + "; }\n}\n";
+    return "using \"Actor.h\";\nclass Base : Actor {\n    public float scale = 1.0;\n"
+           "    public virtual float Scale() { return " + std::to_string(scale) + "; }\n}\n";
 }
 
 const char* kMain =
     "using \"Actor.h\";\nusing \"v.h\";\nusing \"m.hot\";\n"
-    "class Kid : Base {\n    float result = 0.0;\n"
-    "    override void Tick(float dt) { this.result = vfs_value() * this.Scale(); }\n}\n";
+    "class Kid : Base {\n    public float result = 0.0;\n"
+    "    public override void Tick(float dt) { this.result = vfs_value() * this.Scale(); }\n}\n";
 
 // The directory of the virtual files: it does not exist on the disk.
 const std::string kDir = "/hot_vfs_backend_test";
@@ -144,7 +144,7 @@ void start_family(Session& s, std::vector<hot::Module> batch)
 TEST(VfsBackend, SetPreludesChangesTheNextLoad)
 {
     auto backend = hot::make_default_backend(hot::DefaultBackendOptions{});
-    const hot::ScriptSource src{"tagged.hot", "[Tagged] class Marker { int n = 0; }\n", {}};
+    const hot::ScriptSource src{"tagged.hot", "[Tagged] class Marker { public int n = 0; }\n", {}};
     hot::LoadResult r = backend->load(src, 1);
     EXPECT_FALSE(r);
     EXPECT_NE(r.error.find("Tagged"), std::string::npos) << r.error;

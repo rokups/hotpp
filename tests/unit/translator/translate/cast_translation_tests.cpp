@@ -89,30 +89,30 @@ TEST(CastTranslation, ANamedCastInAModuleFunctionIsAnError)
 
 TEST(CastTranslation, ANamedCastInALambdaIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    void F() {\n        var g = (float f) => static_cast<int>(f);\n"
+    expect_cast_error("class Foo : Widget {\n    public void F() {\n        var g = (float f) => static_cast<int>(f);\n"
                       "        int x = g(1.5);\n    }\n}\n",
         "4:30", "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAnInterpolatedStringIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    float f = 1.5;\n    void F() { std.string s = \"v ${static_cast<int>(this.f)}\"; }\n}\n",
+    expect_cast_error("class Foo : Widget {\n    float f = 1.5;\n    void F() { std.string s = $\"v {static_cast<int>(this.f)}\"; }\n}\n",
         "4:36", "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAMethodDefaultArgumentIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    void F(int x = static_cast<int>(2.5)) { }\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public void F(int x = static_cast<int>(2.5)) { }\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAStaticMethodDefaultArgumentIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    static void F(int x = static_cast<int>(2.5)) { }\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public static void F(int x = static_cast<int>(2.5)) { }\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAConstructorDefaultArgumentIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    Foo(int x = static_cast<int>(2.5)) { }\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public Foo(int x = static_cast<int>(2.5)) { }\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAModuleFunctionDefaultArgumentIsAnError)
@@ -122,7 +122,7 @@ TEST(CastTranslation, ANamedCastInAModuleFunctionDefaultArgumentIsAnError)
 
 TEST(CastTranslation, ANamedCastInABaseCallIsAnError)
 {
-    expect_static_cast_error("class A { A(int a) { } }\nclass B : A {\n    B(float f) : base(static_cast<int>(f)) { }\n}\n");
+    expect_static_cast_error("class A { public A(int a) { } }\nclass B : A {\n    public B(float f) : base(static_cast<int>(f)) { }\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAModuleVariableIsAnError)
@@ -137,12 +137,12 @@ TEST(CastTranslation, ANamedCastInAModuleConstIsAnError)
 
 TEST(CastTranslation, ANamedCastInAClassConstIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    static const int K = static_cast<int>(2.5);\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public static const int K = static_cast<int>(2.5);\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAStaticFieldIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    static int s = static_cast<int>(2.5);\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public static int s = static_cast<int>(2.5);\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAPropertyInitializerIsAnError)
@@ -152,7 +152,7 @@ TEST(CastTranslation, ANamedCastInAPropertyInitializerIsAnError)
 
 TEST(CastTranslation, ANamedCastInAPropertyAccessorIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    int P { get { return static_cast<int>(2.5); } }\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public int P { get { return static_cast<int>(2.5); } }\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAnEnumValueIsAnError)
@@ -169,8 +169,8 @@ TEST(CastTranslation, CStyleAndFunctionalCastsStayValid)
 {
     expect_ok("enum Mode { Idle, Walk }\n"
               "class Foo : Widget {\n"
-              "    float f = 1.5;\n"
-              "    void F(Widget* p, $Foo h, Widget* w, int i) {\n"
+              "    public float f = 1.5;\n"
+              "    public void F(Widget* p, $Foo h, Widget* w, int i) {\n"
               "        int a = (int)this.f;\n"
               "        int b = int(this.f);\n"
               "        Nat* c = (Nat*)p;\n"
@@ -188,15 +188,15 @@ TEST(CastTranslation, AnEnumInAnInterpolatedStringStaysValid)
     // The generated C++ of the enum text has a "static_cast". The check must not see it.
     expect_ok("enum Mode { Idle, Walk }\n"
               "class Foo : Widget {\n"
-              "    Mode m = Mode.Walk;\n"
-              "    void F() { std.string s = \"m ${this.m}\"; }\n"
+              "    public Mode m = Mode.Walk;\n"
+              "    public void F() { std.string s = $\"m {this.m}\"; }\n"
               "}\n");
 }
 
 TEST(CastTranslation, ANativeEnumClassValueInAnInterpolatedStringNeedsACStyleCast)
 {
     expect_ok("class Foo : Widget {\n"
-              "    void F(NativeMode m) { std.string s = \"m ${(int)m}\"; }\n"
+              "    public void F(NativeMode m) { std.string s = $\"m {(int)m}\"; }\n"
               "}\n");
 }
 

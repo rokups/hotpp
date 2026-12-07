@@ -8,13 +8,13 @@ using "Actor.h";
 using <string>;
 
 class Peer : Actor {
-    int mark = 1;
+    public int mark = 1;
 }
 
 class Oracle : Actor {
-    int hp = 10;
+    public int hp = 10;
 
-    void Touch() {
+    public void Touch() {
         this.hp = this.hp + 1;
     }
 }

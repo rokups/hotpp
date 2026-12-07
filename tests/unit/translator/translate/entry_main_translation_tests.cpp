@@ -120,7 +120,7 @@ TEST(EntryMainTranslation, TwoMainOverloadsAreAnError)
 
 TEST(EntryMainTranslation, StaticMethodMainIsNotAnEntryPoint)
 {
-    const hotc::TranslateResult r = translate_script("class A { static void main() { } }\n");
+    const hotc::TranslateResult r = translate_script("class A { public static void main() { } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot_main")) << r.cpp;
 }

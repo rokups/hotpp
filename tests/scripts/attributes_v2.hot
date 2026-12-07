@@ -10,7 +10,7 @@ using "Actor.h";
 
 [Editor]
 class Player : Actor {
-    [Editor] int hp = 1;
+    [Editor] public int hp = 1;
 }
 
 [Spawnable]

@@ -9,6 +9,8 @@
 #include "std_ns.h"
 
 #include <cctype>
+#include <cstring>
+#include <map>
 #include <algorithm>
 #include <deque>
 #include <functional>
@@ -658,9 +660,26 @@ std::string TypeModel::script_native_base(const std::string& type) const
     return {};
 }
 
+// MIGRATION-TEMP: remove after migration (the old exception names)
+const char* new_exception_name(std::string name)
+{
+    for (const char* prefix : {"hot::", "hot."})
+        if (starts_with(name, prefix))
+            name.erase(0, std::strlen(prefix));
+    static const std::map<std::string, const char*> kNew = {{"ScriptError", "Exception"},
+        {"NullReference", "NullReferenceException"}, {"InvalidCast", "InvalidCastException"},
+        {"KeyNotFound", "KeyNotFoundException"}, {"ArithmeticError", "DivideByZeroException"},
+        {"TaskCancelled", "TaskCanceledException"}, {"TaskReloadCancelled", "TaskReloadCanceledException"},
+        {"IndexOutOfRange", "IndexOutOfRangeException"}, {"ContainerChanged", "InvalidOperationException"},
+        {"Overflow", "OverflowException"}, {"StackOverflow", "StackOverflowException"}};
+    const auto it = kNew.find(name);
+    return it == kNew.end() ? nullptr : it->second;
+}
+
 bool is_exception_base(const std::string& name)
 {
-    return name == "ScriptError" || name == "hot.ScriptError" || name == "hot::ScriptError";
+    const bool old = name == "ScriptError" || name == "hot.ScriptError" || name == "hot::ScriptError";
+    return name == "Exception" || name == "hot.Exception" || name == "hot::Exception" || (old && g_accept_old_exceptions);
 }
 
 bool TypeModel::is_exception_struct(const std::string& type) const

@@ -153,7 +153,7 @@
         },
         {
           "name": "storage.modifier.hot",
-          "match": "\\b(?:public|private|protected|override|virtual|abstract|async|const|get|set|ref|out)\\b"
+          "match": "\\b(?:public|private|protected|override|virtual|abstract|sealed|readonly|internal|async|const|get|set|ref|out)\\b"
         },
         {
           "name": "storage.type.hot",
@@ -179,7 +179,7 @@
     },
     "types": {
       "name": "storage.type.builtin.hot",
-      "match": "\\b(?:bool|sbyte|int8|byte|uint8|short|int16|ushort|uint16|int|int32|uint|uint32|long|int64|ulong|uint64|nint|intptr|nuint|uintptr|float|double|char|wchar|char16)\\b"
+      "match": "\\b(?:bool|sbyte|int8|byte|uint8|short|int16|ushort|uint16|int|int32|uint|uint32|long|int64|ulong|uint64|nint|intptr|nuint|uintptr|float|double|char|wchar|char16|c_long|c_ulong|c_longlong|c_ulonglong|c_longdouble|char32|wchar_t|char8_t|char16_t|char32_t)\\b"
     },
     "function-call": {
       "match": "\\b([A-Za-z_]\\w*)\\s*(?=\\()",
@@ -224,17 +224,31 @@
       ]
     },
     "string": {
+      "patterns": [
+        { "include": "#interpolated-string" },
+        { "include": "#plain-string" }
+      ]
+    },
+    "plain-string": {
       "name": "string.quoted.double.hot",
       "begin": "\"",
       "end": "\"|$|(?=(?i:</script\\s*>))",
       "patterns": [
-        { "name": "constant.character.escape.hot", "match": "\\\\." },
+        { "name": "constant.character.escape.hot", "match": "\\\\." }
+      ]
+    },
+    "interpolated-string": {
+      "name": "string.quoted.double.hot",
+      "begin": "\\$\"",
+      "end": "\"|$|(?=(?i:</script\\s*>))",
+      "patterns": [
+        { "name": "constant.character.escape.hot", "match": "\\\\.|\\{\\{|\\}\\}" },
         { "include": "#interpolation" }
       ]
     },
     "interpolation": {
       "name": "meta.interpolation.hot",
-      "begin": "\\$\\{",
+      "begin": "\\{",
       "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.hot" } },
       "end": "\\}",
       "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.hot" } },

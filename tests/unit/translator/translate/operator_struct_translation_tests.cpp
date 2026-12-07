@@ -28,15 +28,15 @@ hotc::TranslateResult translate_structs(const std::string& body)
 
 const char* kVec =
     "struct Vec2 {\n"
-    "    float x = 0.0;\n"
-    "    float y = 0.0;\n"
-    "    float[2] data;\n"
-    "    Vec2 operator+(in Vec2 o) { var r = Vec2(); r.x = this.x + o.x; return r; }\n"
-    "    Vec2 operator*(float f) { var r = Vec2(); r.x = this.x * f; return r; }\n"
-    "    Vec2 operator-() { var r = Vec2(); r.x = -this.x; return r; }\n"
-    "    bool operator<(in Vec2 o) { return this.x < o.x; }\n"
-    "    bool operator>(in Vec2 o) { return this.x > o.x; }\n"
-    "    ref float operator[](int i) { return this.data[i]; }\n"
+    "    public float x = 0.0;\n"
+    "    public float y = 0.0;\n"
+    "    public float[2] data;\n"
+    "    public Vec2 operator+(in Vec2 o) { var r = Vec2(); r.x = this.x + o.x; return r; }\n"
+    "    public Vec2 operator*(float f) { var r = Vec2(); r.x = this.x * f; return r; }\n"
+    "    public Vec2 operator-() { var r = Vec2(); r.x = -this.x; return r; }\n"
+    "    public bool operator<(in Vec2 o) { return this.x < o.x; }\n"
+    "    public bool operator>(in Vec2 o) { return this.x > o.x; }\n"
+    "    public ref float operator[](int i) { return this.data[i]; }\n"
     "}\n";
 
 } // namespace
@@ -72,7 +72,7 @@ TEST(OperatorStructTranslation, RefIndexGivesAConstAndANonConstMember)
 TEST(OperatorStructTranslation, ValueIndexIsConst)
 {
     const hotc::TranslateResult r = translate_structs(
-        "struct Row {\n    int[2] d;\n    int operator[](int i) { return this.d[i]; }\n}\n");
+        "struct Row {\n    public int[2] d;\n    public int operator[](int i) { return this.d[i]; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t operator[](int32_t i) const {")) << r.cpp;
 }
@@ -100,7 +100,7 @@ TEST(OperatorStructTranslation, StructWithoutFieldsComparesEqual)
 
 TEST(OperatorStructTranslation, NestedStructFieldUsesItsEqual)
 {
-    const hotc::TranslateResult r = translate_structs(std::string(kVec) + "struct Pair {\n    Vec2 v;\n    int n;\n}\n");
+    const hotc::TranslateResult r = translate_structs(std::string(kVec) + "struct Pair {\n    public Vec2 v;\n    public int n;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return this->v == __o.v && this->n == __o.n; }")) << r.cpp;
 }
@@ -108,7 +108,7 @@ TEST(OperatorStructTranslation, NestedStructFieldUsesItsEqual)
 TEST(OperatorStructTranslation, WrittenEqualIsNotGenerated)
 {
     const hotc::TranslateResult r = translate_structs(
-        "struct Id {\n    int n;\n    bool operator==(in Id o) { return this.n == o.n; }\n}\n");
+        "struct Id {\n    public int n;\n    public bool operator==(in Id o) { return this.n == o.n; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "bool operator==(const Id& o) const { return Id__op_eq(")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "__o.n")) << r.cpp;
@@ -128,7 +128,7 @@ TEST(OperatorStructTranslation, GeneratesCompoundOperatorsForTheWrittenOnes)
 TEST(OperatorStructTranslation, GeneratedEqualIsATemplate)
 {
     // The generated "==" is a member template: C++ checks the body only when the code compares.
-    const hotc::TranslateResult r = translate_structs("struct Id {\n    int n;\n}\n");
+    const hotc::TranslateResult r = translate_structs("struct Id {\n    public int n;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "template <class S_ = Id> bool operator==(")) << r.cpp;
 }
@@ -136,7 +136,7 @@ TEST(OperatorStructTranslation, GeneratedEqualIsATemplate)
 TEST(OperatorStructTranslation, NoCompoundOperatorWhenTheResultIsNotTheStruct)
 {
     const hotc::TranslateResult r = translate_structs(
-        "struct Len {\n    float x;\n    float operator*(in Len o) { return this.x * o.x; }\n}\n");
+        "struct Len {\n    public float x;\n    public float operator*(in Len o) { return this.x * o.x; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "operator*=")) << r.cpp;
 }
@@ -145,13 +145,13 @@ TEST(OperatorStructTranslation, NoCompoundOperatorWhenTheResultIsNotTheStruct)
 TEST(OperatorStructTranslation, ReadOnlyMethodIsConst)
 {
     const hotc::TranslateResult r = translate_structs("struct Team {\n"
-                                                      "    int slot;\n"
-                                                      "    int[4] cells;\n"
-                                                      "    bool IsT() { return slot % 2 == 0; }\n"
-                                                      "    bool IsCt() { return !IsT(); }\n"
-                                                      "    bool Same(in Team o) { return this.IsT() == o.IsT(); }\n"
-                                                      "    int Get() { int s = slot; return s; }\n"
-                                                      "    Team Copy() { Team t; t.slot = this.slot; return t; }\n"
+                                                      "    public int slot;\n"
+                                                      "    public int[4] cells;\n"
+                                                      "    public bool IsT() { return slot % 2 == 0; }\n"
+                                                      "    public bool IsCt() { return !IsT(); }\n"
+                                                      "    public bool Same(in Team o) { return this.IsT() == o.IsT(); }\n"
+                                                      "    public int Get() { int s = slot; return s; }\n"
+                                                      "    public Team Copy() { Team t; t.slot = this.slot; return t; }\n"
                                                       "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "bool IsT() const { return Team__IsT(const_cast<Team*>(this)); }")) << r.cpp;
@@ -165,19 +165,19 @@ TEST(OperatorStructTranslation, ReadOnlyMethodIsConst)
 TEST(OperatorStructTranslation, WritingMethodIsNotConst)
 {
     const hotc::TranslateResult r = translate_structs("struct Box {\n"
-                                                      "    int n;\n"
-                                                      "    int[4] cells;\n"
-                                                      "    std.vector<int> v;\n"
-                                                      "    void Set(int x) { n = x; }\n"
-                                                      "    void Bump() { this.n++; }\n"
-                                                      "    void Cell(int i) { this.cells[i] += 1; }\n"
-                                                      "    void Push() { v.push_back(1); }\n"
-                                                      "    void Twice() { Set(1); }\n"
-                                                      "    void Twice2() { this.Bump(); }\n"
-                                                      "    void Inc(ref int x) { x += 1; }\n"
-                                                      "    void Pass() { Inc(n); }\n"
-                                                      "    void Alias() { ref int a = n; a = 2; }\n"
-                                                      "    ref int Slot() { return n; }\n"
+                                                      "    public int n;\n"
+                                                      "    public int[4] cells;\n"
+                                                      "    public std.vector<int> v;\n"
+                                                      "    public void Set(int x) { n = x; }\n"
+                                                      "    public void Bump() { this.n++; }\n"
+                                                      "    public void Cell(int i) { this.cells[i] += 1; }\n"
+                                                      "    public void Push() { v.push_back(1); }\n"
+                                                      "    public void Twice() { Set(1); }\n"
+                                                      "    public void Twice2() { this.Bump(); }\n"
+                                                      "    public void Inc(ref int x) { x += 1; }\n"
+                                                      "    public void Pass() { Inc(n); }\n"
+                                                      "    public void Alias() { ref int a = n; a = 2; }\n"
+                                                      "    public ref int Slot() { return n; }\n"
                                                       "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     for (const char* m : {"void Set(int32_t x) {", "void Bump() {", "void Cell(int32_t i) {", "void Push() {",
@@ -191,9 +191,9 @@ TEST(OperatorStructTranslation, BareThisIsTheStructValue)
 {
     const hotc::TranslateResult r = translate_structs(
         "struct Pose {\n"
-        "    int a = 0;\n"
-        "    Pose WithA(int v) { Pose p = this; p.a = v; return p; }\n"
-        "    Pose Copy() { var p = this; return p; }\n"
+        "    public int a = 0;\n"
+        "    public Pose WithA(int v) { Pose p = this; p.a = v; return p; }\n"
+        "    public Pose Copy() { var p = this; return p; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "(*__self)")) << r.cpp;

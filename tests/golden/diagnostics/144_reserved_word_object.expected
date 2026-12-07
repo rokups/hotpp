@@ -1,0 +1,3 @@
+144_reserved_word_object.hot:5:13: error: 'object' is a reserved word: run hotc --migrate --check to find the names
+    5 |         int object = 1;
+1 error generated.

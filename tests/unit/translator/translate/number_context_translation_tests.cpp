@@ -50,7 +50,7 @@ TEST(NumberContext, DirectContextsGiveTheType)
         "        this.Use(0.8);\n"                                         // an argument
         "        long y = 1 << 40;\n"                                      // the size from the context
         "        long z = 5;\n"
-        "        var v = 1.5;\n"                                           // no context: float
+        "        var v = 1.5;\n"                                           // no context: double (rule 4)
         "    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "T(0.1)")) << r.cpp;
@@ -62,9 +62,10 @@ TEST(NumberContext, DirectContextsGiveTheType)
     EXPECT_FALSE(has(r.cpp, "0.6f")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "0.7f")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "0.8f")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::shl(int64_t{1}, 40)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int64_t{1099511627776}")) << r.cpp; // the literals are exact
     EXPECT_TRUE(has(r.cpp, "int64_t{5}")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "1.5f")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "v = 1.5;")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "1.5f")) << r.cpp;
 }
 
 TEST(NumberContext, NeighborOperandGivesTheType)
@@ -73,19 +74,19 @@ TEST(NumberContext, NeighborOperandGivesTheType)
         "    double d = 1.0;\n    int n = 2;\n"
         "    double F() {\n"
         "        double a = d * 0.1;\n"          // double next to a double
-        "        double b = n * 0.5;\n"          // next to an integer: the default float
+        "        double b = n * 0.5;\n"          // next to an integer: double, as in C#
         "        bool c = d < 0.3;\n"            // a compare
         "        double e = c ? d : 0.9;\n"      // a conditional
-        "        double g = 1 / 3;\n"            // literals between themselves keep their kind
+        "        double g = 1 / 3;\n"            // literals between themselves have an exact value: 0
         "        return a + b + e + g;\n"
         "    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "* 0.1;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "* 0.5f")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "* 0.5;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "< 0.3")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "0.3f")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "0.9f")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "1 / 3")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "g = 0;")) << r.cpp;
 }
 
 TEST(NumberContext, LiteralThatDoesNotFitIsAnError)
@@ -119,7 +120,7 @@ TEST(NumberContext, SixtyFourBitLiteralsAndHex)
     EXPECT_TRUE(has(r.cpp, "uint64_t{18446744073709551615u}")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "uint64_t{5u}")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "c = 5u;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "int64_t{0x1}")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int64_t{1099511627776}")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int64_t{9223372036854775807}")) << r.cpp;
 }
 
@@ -129,13 +130,13 @@ TEST(NumberContext, NeighborsOfUnsignedAndLongOperands)
         "    uint u = 3;\n    long l = 4;\n"
         "    void F(bool c) {\n"
         "        bool a = u < 5;\n"
-        "        double b = u * 0.5;\n"                // an integer operand keeps the default float
+        "        double b = u * 0.5;\n"                // an integer operand: the literal is double
         "        long d = c ? l : 5;\n"                // a conditional with a long operand
         "        long e = l + 1 << 3;\n"
         "    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "< 5")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "* 0.5f")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "* 0.5;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int64_t{5}")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int64_t{1}")) << r.cpp;
 }

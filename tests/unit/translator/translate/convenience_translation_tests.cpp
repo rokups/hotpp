@@ -59,7 +59,7 @@ TEST(DefaultValueTranslation, DefaultIsOnTheFirstDeclarationOnly)
         "    void Heal(float amount = 1.0, int times = 2 * 3) { n += 1; }\n"
         "    void Run() { Heal(); Heal(2.0); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "static void Foo__Heal(Foo_Shell* __self, float amount = 1.0f, int32_t times = 2 * 3);"))
+    EXPECT_TRUE(has(r.cpp, "static void Foo__Heal(Foo_Shell* __self, float amount = 1.0f, int32_t times = 6);"))
         << r.cpp;
     // The slot, the thunk and the definition have no default text.
     EXPECT_TRUE(has(r.cpp, "static void Foo__Heal(Foo_Shell* __self, float amount, int32_t times)\n")) << r.cpp;
@@ -107,11 +107,11 @@ TEST(DefaultValueTranslation, VirtualAndOverrideCannotHaveDefaults)
 TEST(DefaultValueTranslation, StructMethodAndConstructor)
 {
     const hotc::TranslateResult r = check_translate(
-        "struct V { int x; V(int q, int a = 5) { this.x = q + a; } void Add(int d = 2) { this.x += d; } }\n", "");
+        "struct V { public int x; public V(int q, int a = 5) { this.x = q + a; } public void Add(int d = 2) { this.x += d; } }\n", "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void Add(int32_t d = 2) {")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "V(int32_t q, int32_t a = 5)")) << r.cpp;
-    const hotc::TranslateResult bad = check_translate("struct V { int x; V(int a = 5) { this.x = a; } }\n", "");
+    const hotc::TranslateResult bad = check_translate("struct V { public int x; public V(int a = 5) { this.x = a; } }\n", "");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "default value for each parameter")) << bad.diagnostics;
 }
@@ -210,7 +210,7 @@ TEST(DefaultValueTranslation, NativeBaseMemberIsAnError)
     }
     // A literal and an own name stay allowed.
     const hotc::TranslateResult ok = hotc::translate(translator_test::temp_options(
-        dir, "using \"nb.h\";\nclass Foo : NBase {\n    int Add(int a, int b = 3) { return a + b + kMax; }\n}\n"));
+        dir, "using \"nb.h\";\nclass Foo : NBase {\n    public int Add(int a, int b = 3) { return a + b + kMax; }\n}\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
 
@@ -220,7 +220,7 @@ TEST(DefaultValueTranslation, LiteralsOperatorsAndNativeNamesStayAllowed)
         "    int Add(int a, int b = 2 * 3 + 1, float f = 1.5, int m = std.numeric_limits<int>.max()) { return a + b; "
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "int32_t b = 2 * 3 + 1")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int32_t b = 7")) << r.cpp;
 }
 
 TEST(DefaultValueTranslation, CoalesceInADefaultHasNoCapture)

@@ -1,0 +1,3 @@
+143_reserved_word_string.hot:5:13: error: 'string' is a reserved word: run hotc --migrate --check to find the names
+    5 |         int string = 1;
+1 error generated.

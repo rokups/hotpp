@@ -44,7 +44,7 @@ The prefix is relocatable. You can copy or move it to another folder or machine.
 
 ### The format library of the SDK
 
-The SDK fixes the format library of `${...}` (see [The format library](cmake-options.html#the-format-library)). The runtime in the SDK was built with it, so the scripts of your project must use it too.
+The SDK fixes the format library of `$"{...}"` (see [The format library](cmake-options.html#the-format-library)). The runtime in the SDK was built with it, so the scripts of your project must use it too.
 
 - An SDK that uses fmt (built with C++17, or with `HOT_USE_FMT=ON`) makes your project use fmt at any C++ standard. The project gets fmt like a normal build (`HOT_FMT_PROVIDER`).
 - An SDK that uses `std::format` needs C++20 in your project. With a lower `CMAKE_CXX_STANDARD`, the configure step stops with an error. Build the SDK with C++17 for such projects.

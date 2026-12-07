@@ -9,13 +9,13 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Knight : Actor {
-    int n;
-    float f;
-    bool b;
-    $Weapon weapon;
-    int seen = 5;
+    public int n;
+    public float f;
+    public bool b;
+    public $Weapon weapon;
+    public int seen = 5;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         int k;
         this.seen = k;
     }

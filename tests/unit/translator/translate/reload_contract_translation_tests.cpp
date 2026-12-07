@@ -36,7 +36,7 @@ hotc::TranslateResult gen(const std::string& script, int generation, const std::
 
 std::string counter(const std::string& params, const std::string& body)
 {
-    return "class Counter {\n    int n = 0;\n    void add(" + params + ") { " + body + " }\n}\n";
+    return "class Counter {\n    public int n = 0;\n    public void add(" + params + ") { " + body + " }\n}\n";
 }
 
 // Each script function gets a signature line. The slot lines do not change.
@@ -114,7 +114,7 @@ TEST(SharesThisFlag, SetOnlyWhenTheShellSharesThis)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
-    const std::string head = "using \"w.h\";\nclass Foo : Widget {\n    int n = 0;\n";
+    const std::string head = "using \"w.h\";\nclass Foo : Widget {\n    public int n = 0;\n";
     hotc::TranslateResult plain = hotc::translate(temp_options(dir, head + "}\n"));
     ASSERT_TRUE(plain.ok) << plain.diagnostics;
     EXPECT_FALSE(has(plain.cpp, "shares_this")) << plain.cpp;
@@ -189,13 +189,13 @@ TEST(NativeHoldsCode, CppMarkComesAfterTheIncludeOfTheStruct)
 // The slot text has a line "field Cls::name type" for each field. The slot numbers do not change.
 TEST(FieldRename, SlotTextHasFieldLines)
 {
-    hotc::TranslateResult r = gen("class A { int hp = 0; float[4] xs; void f() { } }\n", 1, "");
+    hotc::TranslateResult r = gen("class A { public int hp = 0; public float[4] xs; public void f() { } }\n", 1, "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.slots_out, "A::f 1\n");
     EXPECT_TRUE(has(r.sigs_out, "field A::hp int32_t\n")) << r.sigs_out;
     EXPECT_TRUE(has(r.sigs_out, "field A::xs ")) << r.sigs_out;
     // The next generation keeps the slot numbers, and the field lines stay the same.
-    hotc::TranslateResult r2 = gen("class A { int hp = 0; float[4] xs; void f() { } void g() { } }\n", 2,
+    hotc::TranslateResult r2 = gen("class A { public int hp = 0; public float[4] xs; public void f() { } public void g() { } }\n", 2,
         r.slots_out + r.sigs_out);
     ASSERT_TRUE(r2.ok) << r2.diagnostics;
     EXPECT_EQ(r2.slots_out, "A::f 1\nA::g 2\n");
@@ -205,9 +205,9 @@ TEST(FieldRename, SlotTextHasFieldLines)
 // A removed field and an added field in the same class give a warning that says "rename".
 TEST(FieldRename, RemovedAndAddedFieldWarn)
 {
-    hotc::TranslateResult g1 = gen("class A { int hp = 0; int mp = 0; }\n", 1, "");
+    hotc::TranslateResult g1 = gen("class A { public int hp = 0; public int mp = 0; }\n", 1, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
-    hotc::TranslateResult g2 = gen("class A { int health = 0; int mp = 0; }\n", 2, g1.slots_out + g1.sigs_out);
+    hotc::TranslateResult g2 = gen("class A { public int health = 0; public int mp = 0; }\n", 2, g1.slots_out + g1.sigs_out);
     ASSERT_TRUE(g2.ok) << g2.diagnostics;
     EXPECT_EQ(std::count(g2.warnings.begin(), g2.warnings.end(), '\n'), 1) << g2.warnings;
     EXPECT_TRUE(has(g2.warnings, "looks like a rename")) << g2.warnings;
@@ -219,9 +219,9 @@ TEST(FieldRename, RemovedAndAddedFieldWarn)
 // An [alias] that names the old field gives no warning.
 TEST(FieldRename, AliasGivesNoWarning)
 {
-    hotc::TranslateResult g1 = gen("class A { int hp = 0; }\n", 1, "");
+    hotc::TranslateResult g1 = gen("class A { public int hp = 0; }\n", 1, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
-    hotc::TranslateResult g2 = gen("class A { [alias(\"hp\")] int health = 0; }\n", 2, g1.slots_out + g1.sigs_out);
+    hotc::TranslateResult g2 = gen("class A { [alias(\"hp\")] public int health = 0; }\n", 2, g1.slots_out + g1.sigs_out);
     ASSERT_TRUE(g2.ok) << g2.diagnostics;
     EXPECT_TRUE(g2.warnings.empty()) << g2.warnings;
 }
@@ -229,16 +229,16 @@ TEST(FieldRename, AliasGivesNoWarning)
 // A new field with no removed field gives no warning. A slot text with no field line gives none.
 TEST(FieldRename, AddedFieldAndOldSlotTextGiveNoWarning)
 {
-    hotc::TranslateResult g1 = gen("class A { int hp = 0; void f() { } }\n", 1, "");
+    hotc::TranslateResult g1 = gen("class A { public int hp = 0; public void f() { } }\n", 1, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
-    hotc::TranslateResult g2 = gen("class A { int hp = 0; int mp = 0; void f() { } }\n", 2, g1.slots_out + g1.sigs_out);
+    hotc::TranslateResult g2 = gen("class A { public int hp = 0; public int mp = 0; public void f() { } }\n", 2, g1.slots_out + g1.sigs_out);
     ASSERT_TRUE(g2.ok) << g2.diagnostics;
     EXPECT_TRUE(g2.warnings.empty()) << g2.warnings;
 
     const size_t at = g1.sigs_out.find("field ");
     ASSERT_NE(at, std::string::npos);
     const std::string old_text = g1.slots_out + g1.sigs_out.substr(0, at); // no field line
-    hotc::TranslateResult g3 = gen("class A { int health = 0; void f() { } }\n", 2, old_text);
+    hotc::TranslateResult g3 = gen("class A { public int health = 0; public void f() { } }\n", 2, old_text);
     ASSERT_TRUE(g3.ok) << g3.diagnostics;
     EXPECT_TRUE(g3.warnings.empty()) << g3.warnings;
 }
@@ -269,8 +269,8 @@ TEST(FieldRename, CppScriptWarns)
 // A removed function keeps its slot as a defunct entry. The reload applies live.
 std::string two_functions(const std::string& sub_params)
 {
-    return "class Counter {\n    int n = 0;\n    void add(int x1) { this.n = this.n + x1; }\n"
-           "    void sub(" + sub_params + ") { this.n = this.n - x1; }\n}\n";
+    return "class Counter {\n    public int n = 0;\n    public void add(int x1) { this.n = this.n + x1; }\n"
+           "    public void sub(" + sub_params + ") { this.n = this.n - x1; }\n}\n";
 }
 
 TEST(DefunctSlots, RemovedFunctionKeepsItsSlot)
@@ -314,10 +314,10 @@ TEST(DefunctSlots, ReturnedFunctionWithANewSignatureEmitsAKeyedThunk)
 
 TEST(DefunctSlots, RemovedFamilyFunctionKeepsItsNumber)
 {
-    const std::string with_b = "class Base {\n    virtual void a() {}\n    void b() {}\n}\n"
-                               "class Child : Base {\n    void c() {}\n}\n";
-    const std::string no_b = "class Base {\n    virtual void a() {}\n}\n"
-                             "class Child : Base {\n    void c() {}\n}\n";
+    const std::string with_b = "class Base {\n    public virtual void a() {}\n    public void b() {}\n}\n"
+                               "class Child : Base {\n    public void c() {}\n}\n";
+    const std::string no_b = "class Base {\n    public virtual void a() {}\n}\n"
+                             "class Child : Base {\n    public void c() {}\n}\n";
     const hotc::TranslateResult g1 = gen(with_b, 1, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
     const hotc::TranslateResult g2 = gen(no_b, 2, g1.slots_out + g1.sigs_out);
@@ -330,8 +330,8 @@ TEST(DefunctSlots, RemovedFamilyFunctionKeepsItsNumber)
 // slot input give byte-equal text at two generations. So a later generation hits the object cache.
 TEST(GenerationFreeText, TextIsTheSameForTwoGenerations)
 {
-    const std::string script = "class Counter {\n    int n = 0;\n    int Get() { return this.n; }\n"
-                               "    void add(int x1) { var f = () => this.n + x1; this.n = f(); }\n}\n";
+    const std::string script = "class Counter {\n    public int n = 0;\n    public int Get() { return this.n; }\n"
+                               "    public void add(int x1) { var f = () => this.n + x1; this.n = f(); }\n}\n";
     hotc::TranslateResult g1 = gen(script, 1, "");
     hotc::TranslateResult g5 = gen(script, 5, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
@@ -359,8 +359,8 @@ TEST(LayoutKey, SelfRecursiveStructWithTwoVectorsIsFast)
 {
     const auto t0 = std::chrono::steady_clock::now();
     const hotc::TranslateResult r = gen(
-        "using <vector>;\nstruct Node {\n    int v;\n    std.vector<Node> a;\n    std.vector<Node> b;\n}\n"
-        "class Holder {\n    Node n;\n}\n",
+        "using <vector>;\nstruct Node {\n    public int v;\n    public std.vector<Node> a;\n    public std.vector<Node> b;\n}\n"
+        "class Holder {\n    public Node n;\n}\n",
         1, "");
     const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     EXPECT_LT(sec, 10.0);
@@ -374,10 +374,10 @@ TEST(LayoutKey, SelfRecursiveStructWithTwoVectorsIsFast)
 TEST(ConvertHookKey, EnumAndContainerParameterUseTheFieldKey)
 {
     hotc::TranslateResult r = translate_text(
-        "using <vector>;\nenum Mode { Idle, Run }\nstruct Item {\n    int weight = 0;\n}\n"
-        "class Bag {\n    Mode mode;\n    std.vector<Item> items;\n"
-        "    Mode convert_mode(Mode old) { return old; }\n"
-        "    std.vector<Item> convert_items(std.vector<Item> old) { return old; }\n}\n");
+        "using <vector>;\nenum Mode { Idle, Run }\nstruct Item {\n    public int weight = 0;\n}\n"
+        "class Bag {\n    public Mode mode;\n    public std.vector<Item> items;\n"
+        "    public Mode convert_mode(Mode old) { return old; }\n"
+        "    public std.vector<Item> convert_items(std.vector<Item> old) { return old; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "typeid(hot::typekey_t<std::underlying_type_t<Mode>>).name(), Bag__convert_mode_hook")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "), \"" + key_of(r.cpp) + "\"), Bag__convert_items_hook")) << r.cpp;

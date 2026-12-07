@@ -1,0 +1,18 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Error: a derived class overrides a sealed method.
+using "Actor.h";
+
+class Base : Actor {
+    public virtual int Id() { return 1; }
+}
+
+class Mid : Base {
+    public sealed override int Id() { return 2; }
+}
+
+class Leaf : Mid {
+    public override int Id() { return 3; }
+}

@@ -38,13 +38,13 @@ TEST(AsyncDiagnostics, ValidScriptHasNoErrors)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int h() { return 2; }\n"
-        "    async int f(int a) {\n"
+        "    public async int h() { return 2; }\n"
+        "    public async int f(int a) {\n"
         "        var t = this.h();\n"
         "        var x = await t;\n"
         "        return x + a;\n"
         "    }\n"
-        "    async void g() { await this.f(1); }\n"
+        "    public async void g() { await this.f(1); }\n"
         "}\n",
         "c++20");
     EXPECT_EQ(count_errors(r.diagnostics), 0) << r.diagnostics;
@@ -54,8 +54,8 @@ TEST(AsyncDiagnostics, AsyncNeedsCpp20)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int f() { return 1; }\n"
-        "    async int g() { return 2; }\n"
+        "    public async int f() { return 1; }\n"
+        "    public async int g() { return 2; }\n"
         "}\n",
         "c++17");
     EXPECT_FALSE(r.ok);
@@ -67,8 +67,8 @@ TEST(AsyncDiagnostics, AwaitOutsideAsyncMethodIsAnError)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int t() { return 1; }\n"
-        "    int f() { return await this.t(); }\n"
+        "    public async int t() { return 1; }\n"
+        "    public int f() { return await this.t(); }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -79,8 +79,8 @@ TEST(AsyncDiagnostics, AwaitInLambdaIsAnError)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int t() { return 1; }\n"
-        "    async int f() {\n"
+        "    public async int t() { return 1; }\n"
+        "    public async int f() {\n"
         "        var g = () => await this.t();\n"
         "        return 1;\n"
         "    }\n"
@@ -94,9 +94,9 @@ TEST(AsyncDiagnostics, AsyncMethodCannotTakeReferenceOrPointer)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int f(ref int a) { return a; }\n"
-        "    async int g(int* b) { return 1; }\n"
-        "    async int h(int c) { return c; }\n"
+        "    public async int f(ref int a) { return a; }\n"
+        "    public async int g(int* b) { return 1; }\n"
+        "    public async int h(int c) { return c; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -111,7 +111,7 @@ TEST(AsyncDiagnostics, AsyncMethodDoesNotReturnATask)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async Task<int> f() { return 1; }\n"
+        "    public async Task<int> f() { return 1; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -122,7 +122,7 @@ TEST(AsyncDiagnostics, AsyncVoidMethodCannotReturnAValue)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async void f() { return 1; }\n"
+        "    public async void f() { return 1; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -133,12 +133,12 @@ TEST(AsyncDiagnostics, AsyncOverrideMustMatchTheBaseMethod)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    virtual int f() { return 1; }\n"
-        "    virtual async int g() { return 1; }\n"
+        "    public virtual int f() { return 1; }\n"
+        "    public virtual async int g() { return 1; }\n"
         "}\n"
         "class B : A {\n"
-        "    override async int f() { return 2; }\n"
-        "    override int g() { return 2; }\n"
+        "    public override async int f() { return 2; }\n"
+        "    public override int g() { return 2; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -149,7 +149,7 @@ TEST(AsyncDiagnostics, AsyncOnAStructMethodIsAnError)
 {
     const hotc::TranslateResult r = translate_std(
         "struct S {\n"
-        "    async int f() { return 1; }\n"
+        "    public async int f() { return 1; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -160,10 +160,10 @@ TEST(AsyncDiagnostics, NonAsyncOverrideOfAnAsyncBaseIsAnError)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    virtual async int g() { return 1; }\n"
+        "    public virtual async int g() { return 1; }\n"
         "}\n"
         "class B : A {\n"
-        "    override int g() { return 2; }\n"
+        "    public override int g() { return 2; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);
@@ -176,8 +176,8 @@ TEST(AsyncDiagnostics, TaskFieldIsAnError)
     const char* msg = "a 'Task' field is not supported: hold the task in a local variable or in a host object";
     const hotc::TranslateResult c = translate_std(
         "class A {\n"
-        "    Task<int> t;\n"
-        "    async int f() { return 1; }\n"
+        "    public Task<int> t;\n"
+        "    public async int f() { return 1; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(c.ok);
@@ -186,11 +186,11 @@ TEST(AsyncDiagnostics, TaskFieldIsAnError)
 
     const hotc::TranslateResult v = translate_std(
         "struct S {\n"
-        "    int a = 0;\n"
-        "    hot.Task<void> t;\n"
+        "    public int a = 0;\n"
+        "    public hot.Task<void> t;\n"
         "}\n"
         "class A {\n"
-        "    int f() { return 1; }\n"
+        "    public int f() { return 1; }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(v.ok);
@@ -198,7 +198,7 @@ TEST(AsyncDiagnostics, TaskFieldIsAnError)
 
     const hotc::TranslateResult n = translate_std(
         "class A {\n"
-        "    List<Task<int>> ts;\n"
+        "    public List<Task<int>> ts;\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(n.ok);
@@ -212,7 +212,7 @@ TEST(AsyncTranslation, BodyThatOnlyThrowsBecomesACoroutine)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int f() {\n"
+        "    public async int f() {\n"
         "        throw std.runtime_error(\"co_await co_return\");\n"
         "    }\n"
         "}\n",
@@ -226,8 +226,8 @@ TEST(AsyncTranslation, BodyWithAwaitGetsNoExtraCoAwait)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    async int g() { return 1; }\n"
-        "    async int f() {\n"
+        "    public async int g() { return 1; }\n"
+        "    public async int f() {\n"
         "        var x = await this.g();\n"
         "        throw std.runtime_error(\"x\");\n"
         "    }\n"
@@ -242,16 +242,16 @@ TEST(AsyncTranslation, FinallyInAsyncBodyChecksTheGeneration)
 {
     const hotc::TranslateResult r = translate_std(
         "class A {\n"
-        "    int n = 0;\n"
-        "    async int g() { return 1; }\n"
-        "    async int f() {\n"
+        "    public int n = 0;\n"
+        "    public async int g() { return 1; }\n"
+        "    public async int f() {\n"
         "        try {\n"
         "            return await this.g();\n"
         "        } finally {\n"
         "            this.n = this.n + 1;\n"
         "        }\n"
         "    }\n"
-        "    int h() {\n"
+        "    public int h() {\n"
         "        try { return 1; } finally { this.n = 2; }\n"
         "    }\n"
         "}\n",
@@ -268,10 +268,10 @@ TEST(AsyncDiagnostics, AwaitInTheTailOfASafeChainIsAnError)
 {
     const hotc::TranslateResult r = translate_std(
         "class N {\n"
-        "    $N next;\n"
-        "    int Add(int a) { return a; }\n"
-        "    async int Get() { return 1; }\n"
-        "    async void Run($N n) { var x = n?.next.Add(await this.Get()); }\n"
+        "    public $N next;\n"
+        "    public int Add(int a) { return a; }\n"
+        "    public async int Get() { return 1; }\n"
+        "    public async void Run($N n) { var x = n?.next.Add(await this.Get()); }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);

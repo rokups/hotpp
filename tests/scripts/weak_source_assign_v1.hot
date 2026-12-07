@@ -11,13 +11,13 @@ using "Equip.h";
 [native, weak_source("hot::registered_weak_ref<$T>")] class Rune;
 
 class Holder : Actor, Vault {
-    Rune* target = null;
-    int ticks = 0;
+    public Rune* target = null;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         this.target = this.BestRune();
     }
 
-    ~Holder() { target = null; }
+    public ~Holder() { target = null; }
 }

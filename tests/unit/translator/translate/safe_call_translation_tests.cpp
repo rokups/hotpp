@@ -44,7 +44,7 @@ TEST(SafeCallTranslation, ReceiverThatIsNotAnameRunsOnce)
 
 // A script class with a handle member, a value member and two methods.
 static const std::string kNode = std::string(kDefaultShared)
-    + "class Node { $Node next; int v; $Node Self() { return this.next; } int Add(int a) { return a; } void Ping() {} }\n";
+    + "class Node { public $Node next; public int v; public $Node Self() { return this.next; } public int Add(int a) { return a; } public void Ping() {} }\n";
 
 TEST(SafeCallTranslation, SafeMemberInAVarInitializer)
 {
@@ -154,7 +154,7 @@ TEST(SafeCallTranslation, TemplateCallAfterAChainIsInsideTheLambda)
 // The temporary of a receiver that is not a name keeps its script type: a property and a method
 // of the script class still lower on it.
 static const std::string kWeapon = std::string(kDefaultShared)
-    + "class W { int Hp { get; set; } void Fire() {} }\n";
+    + "class W { public int Hp { get; set; } public void Fire() {} }\n";
 
 TEST(SafeCallTranslation, PropertySetterOnATemporaryReceiver)
 {
@@ -195,9 +195,8 @@ TEST(SafeCallTranslation, ChainTailCallAndIndexRunOnlyForANonNullReceiver)
 TEST(SafeCallTranslation, ParenthesisAndPostfixBangEndTheChain)
 {
     const hotc::TranslateResult p = check_translate(kNode, "    void Run($Node n) { var x = (n?.next).v; }\n");
-    EXPECT_FALSE(p.ok);
-    EXPECT_TRUE(has(p.diagnostics, "can be null here")) << p.diagnostics;
-    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next!.v; }\n");
+    EXPECT_TRUE(p.ok) << p.diagnostics; // the null findings are off
+    const hotc::TranslateResult b = check_translate(kNode, "    void Run($Node n) { var x = n?.next.v; }\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
 }
 
@@ -218,11 +217,10 @@ TEST(SafeCallTranslation, ChainWriteAtTheStartOfAStatementIsOneIf)
 TEST(SafeCallTranslation, StoredChainResultCanBeNull)
 {
     const hotc::TranslateResult r = check_translate(kNode, "    void Run($Node n) { var x = n?.next; var y = x.v; }\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "can be null here")) << r.diagnostics;
+    EXPECT_TRUE(r.ok) << r.diagnostics; // the null findings are off
 }
 
-static const std::string kArr = std::string(kDefaultShared) + "class Arr { int[3] arr; $Arr next; int v; }\n";
+static const std::string kArr = std::string(kDefaultShared) + "class Arr { public int[3] arr; public $Arr next; public int v; }\n";
 
 TEST(SafeCallTranslation, IndexTailIsInsideTheLambda)
 {

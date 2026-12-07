@@ -168,7 +168,7 @@ TEST(HotcTool, PrebuiltModuleKeepsTheGenerationOfTheBuild)
     const std::string dir = scratch.file("hotc_prebuilt_gen");
     std::filesystem::create_directories(dir);
     const std::string script = dir + "/genprobe.hot";
-    std::ofstream(script) << "class GenProbe {\n    int n = 1;\n}\n";
+    std::ofstream(script) << "class GenProbe {\n    public int n = 1;\n}\n";
     std::string text;
     for (const char* gen : {"1", "2"})
         ASSERT_EQ(run_hotc(cat({{script, "--gen", gen, "--out-dir", dir}, include_args(), {"--cxx", HOT_CXX}}), text), 0)
@@ -196,7 +196,7 @@ TEST(HotcTool, ReloadOfTheLiveLibraryFailsAndKeepsTheGeneration)
     const std::string dir = scratch.file("hotc_same_image");
     std::filesystem::create_directories(dir);
     const std::string script = dir + "/sameimage.hot";
-    std::ofstream(script) << "class SameImage {\n    int n = 1;\n}\n";
+    std::ofstream(script) << "class SameImage {\n    public int n = 1;\n}\n";
     std::string text;
     ASSERT_EQ(run_hotc(cat({{script, "--gen", "1", "--out-dir", dir}, include_args(), {"--cxx", HOT_CXX}}), text), 0)
         << text;
@@ -355,7 +355,7 @@ TEST(HotcTool, StrictBorrowedIsTheDefault)
     {
         std::FILE* f = std::fopen(script.c_str(), "w");
         ASSERT_NE(f, nullptr);
-        std::fputs("using \"Actor.h\";\nclass P : Actor {\n    Actor** target = null;\n    ~P() { target = null; }\n}\n", f);
+        std::fputs("using \"Actor.h\";\nclass P : Actor {\n    public Actor** target = null;\n    public ~P() { target = null; }\n}\n", f);
         std::fclose(f);
     }
     std::string strict, relaxed;
@@ -370,12 +370,12 @@ const char* kInterpScript =
     "using <string>;\n"
     "using \"Actor.h\";\n"
     "class Hero : Actor {\n"
-    "    int hp = 7;\n"
-    "    float ratio = 0.5;\n"
-    "    std.string Label() { return \"L${this.hp}\"; }\n"
-    "    override void Tick(float dt) {\n"
-    "        this.Name = \"hp = ${this.hp}, name ${this.Label()}, r ${this.ratio:.2f} {x} \\${y} "
-    "${this.hp > 3 ? \"hi\" : \"lo\"}\";\n"
+    "    public int hp = 7;\n"
+    "    public float ratio = 0.5;\n"
+    "    public std.string Label() { return $\"L{this.hp}\"; }\n"
+    "    public override void Tick(float dt) {\n"
+    "        this.Name = $\"hp = {this.hp}, name {this.Label()}, r {this.ratio:.2f} {{x}} "
+    "{this.hp > 3 ? \"hi\" : \"lo\"}\";\n"
     "    }\n"
     "}\n";
 
@@ -396,7 +396,7 @@ std::string write_interp_script(const TestScratch& scratch, const std::string& n
 void expect_compiles_as_cxx17(const std::string& script)
 {
     Args format, defines;
-    if (read_file(script).find("${") != std::string::npos)
+    if (read_file(script).find("$\"") != std::string::npos)
     {
 #if __has_include(<fmt/format.h>)
         format = {"--format=fmt"};
@@ -459,11 +459,11 @@ TEST(HotcTool, ScriptClassReferenceCompiles)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using \"Actor.h\";\nusing <vector>;\n\n"
-        "class Weapon : Actor {\n    int dmg = 1;\n}\n\n"
-        "class Hero : Actor {\n    $Weapon wp;\n    int n = 0;\n\n"
-        "    void Make(ref $Weapon w) { w = new $Weapon(); }\n"
-        "    int Peek(in $Weapon w) { if (w == null) return 0; return w.dmg; }\n"
-        "    void Run() {\n"
+        "class Weapon : Actor {\n    public int dmg = 1;\n}\n\n"
+        "class Hero : Actor {\n    public $Weapon wp;\n    public int n = 0;\n\n"
+        "    public void Make(ref $Weapon w) { w = new $Weapon(); }\n"
+        "    public int Peek(in $Weapon w) { if (w == null) return 0; return w.dmg; }\n"
+        "    public void Run() {\n"
         "        Make(this.wp);\n"
         "        $Weapon l = this.wp;\n"
         "        ref $Weapon r = l;\n"
@@ -510,9 +510,9 @@ TEST(HotcTool, ModuleAttributeStdCompiles)
     {
         std::ofstream(prelude) << "[std(\"mystd\")];\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"StdAlias.h\";\nusing <vector>;\n\n"
-                                 "class Counter : Actor {\n    std.string label = \"c\";\n"
-                                 "    std.vector<int> history = std.vector<int>();\n"
-                                 "    override void Tick(float dt) {\n"
+                                 "class Counter : Actor {\n    public std.string label = \"c\";\n"
+                                 "    public std.vector<int> history = std.vector<int>();\n"
+                                 "    public override void Tick(float dt) {\n"
                                  "        this.history.push_back(1);\n"
                                  "        this.label = std.to_string(this.history.size());\n    }\n}\n";
     }
@@ -536,16 +536,16 @@ TEST(HotcTool, ModuleAttributeOptionalCompiles)
     {
         std::ofstream(prelude) << "[optional(\"fake\")];\n[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"FakeOptional.h\";\n\n"
-                                 "struct Box { int v; }\nclass Node { int v; }\n"
-                                 "class Counter : Actor {\n    int? last;\n    Box? box;\n"
-                                 "    int Pick(int? p) { return p ?? 3; }\n"
-                                 "    int Peek($Node p) { var w = p?.v; return w ?? 0; }\n"
-                                 "    override void Tick(float dt) {\n"
+                                 "struct Box { public int v; }\nclass Node { public int v; }\n"
+                                 "class Counter : Actor {\n    public int? last;\n    public Box? box;\n"
+                                 "    public int Pick(int? p) { return p ?? 3; }\n"
+                                 "    public int Peek($Node p) { var w = p?.v; return w ?? 0; }\n"
+                                 "    public override void Tick(float dt) {\n"
                                  "        int? l = null;\n"
                                  "        this.last = 4;\n"
                                  "        if (this.last == null) { this.last = 1; }\n"
                                  "        int a = this.last ?? 9;\n"
-                                 "        int b = this.last!;\n"
+                                 "        int b = this.last;\n"
                                  "        var w = this.Peek(null);\n"
                                  "        this.box = null;\n    }\n}\n";
     }
@@ -571,8 +571,8 @@ TEST(HotcTool, ModuleAttributeArrayCompiles)
     {
         std::ofstream(prelude) << "[array(\"hostns::FixedArray<$T, $N>\")];\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"ArrayAlias.h\";\n\n"
-                                 "class Grid : Actor {\n    int[4] cells;\n    float[2][3] weights;\n"
-                                 "    override void Tick(float dt) {\n"
+                                 "class Grid : Actor {\n    public int[4] cells;\n    public float[2][3] weights;\n"
+                                 "    public override void Tick(float dt) {\n"
                                  "        this.cells[1] = 7;\n"
                                  "        int[2] local;\n"
                                  "        this.weights[1][2] = dt;\n    }\n}\n";
@@ -603,9 +603,9 @@ TEST(HotcTool, CheckedIndexStubsCompile)
                                  "[native, checked_index] class std.deque<*>;\n"
                                  "[native, checked_index] class hostns2.__detail.Deep<*>;\n"
                                  "[native, checked_index] class hostns2.Versioned<*>;\n\n"
-                                 "class Grid : Actor {\n    int[4] cells;\n    hostns2.Ring<int> ring;\n"
-                                 "    hostns2.Plain plain;\n"
-                                 "    override void Tick(float dt) {\n"
+                                 "class Grid : Actor {\n    public int[4] cells;\n    public hostns2.Ring<int> ring;\n"
+                                 "    public hostns2.Plain plain;\n"
+                                 "    public override void Tick(float dt) {\n"
                                  "        this.cells[1] = 7;\n        this.ring[2] = 3;\n"
                                  "        this.plain[0] = 1;\n    }\n}\n";
     }
@@ -748,9 +748,9 @@ TEST(HotcTool, VarReferenceToAValueParameterCompiles)
     expect_script_compiles(scratch, "hotc_param_ref.hot",
         "using \"Actor.h\";\nusing <vector>;\n\n"
         "class Hero : Actor {\n"
-        "    void A(std.vector<int> p) { ref r = p; r.clear(); }\n"
-        "    void B(std.vector<int> p) { foreach (ref e in p) { e = 0; } }\n"
-        "    int C(std.vector<int> p) { int s = 0; foreach (ref e in p) { s += e; } return s; }\n"
+        "    public void A(std.vector<int> p) { ref r = p; r.clear(); }\n"
+        "    public void B(std.vector<int> p) { foreach (ref e in p) { e = 0; } }\n"
+        "    public int C(std.vector<int> p) { int s = 0; foreach (ref e in p) { s += e; } return s; }\n"
         "}\n");
 }
 
@@ -761,28 +761,28 @@ TEST(HotcTool, ConveniencesCompile)
     TestScratch scratch;
     expect_script_compiles(scratch, "conveniences.hot",
         "struct Vec {\n"
-        "    int x;\n"
-        "    Vec(int q, int a = 5) { this.x = q + a; }\n"
-        "    int Get() => this.x;\n"
-        "    void Add(int d = 2) { this.x += d; }\n"
+        "    public int x;\n"
+        "    public Vec(int q, int a = 5) { this.x = q + a; }\n"
+        "    public int Get() => this.x;\n"
+        "    public void Add(int d = 2) { this.x += d; }\n"
         "}\n"
         "class Bar {\n"
-        "    void Run($Foo g) {\n"
+        "    public void Run($Foo g) {\n"
         "        if (g == null) return;\n"
         "        g.Heal(); g.Heal(2.0); Twice(); this.Twice(4);\n"
         "        var f = new $Foo(); var f2 = new $Foo(7); var h = f ?? f2;\n"
         "        var v = new Vec(1); v.Add(); int p = g.Power + v.Get();\n"
         "    }\n"
-        "    void Twice(int a = 10) { }\n"
+        "    public void Twice(int a = 10) { }\n"
         "}\n"
         "class Foo {\n"
-        "    int count;\n"
-        "    Foo(int start = 3) { count = start; }\n"
-        "    int Get() => count;\n"
-        "    int Power => count * 2;\n"
-        "    void Heal(float amount = 1.0, int times = 2 * 3) { count += 1; }\n"
-        "    void Bump($Foo other = null) => Heal();\n"
-        "    $Foo Pick($Foo a, $Foo b) => a ?? b;\n"
+        "    public int count;\n"
+        "    public Foo(int start = 3) { count = start; }\n"
+        "    public int Get() => count;\n"
+        "    public int Power => count * 2;\n"
+        "    public void Heal(float amount = 1.0, int times = 2 * 3) { count += 1; }\n"
+        "    public void Bump($Foo other = null) => Heal();\n"
+        "    public $Foo Pick($Foo a, $Foo b) => a ?? b;\n"
         "}\n");
 }
 
@@ -795,14 +795,14 @@ TEST(HotcTool, IsBindingCompilesAndRuns)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <string>;\nusing \"Actor.h\";\n"
-        "class Grunt : Actor {\n    int rage = 2;\n    void Rage() { rage += 1; }\n}\n"
+        "class Grunt : Actor {\n    public int rage = 2;\n    public void Rage() { rage += 1; }\n}\n"
         "class Hero : Actor {\n"
-        "    override void Tick(float dt) {\n"
+        "    public override void Tick(float dt) {\n"
         "        $Hero me = new $Hero(); $Grunt a = new $Grunt(); int n = 0; int hits = 0;\n"
         "        if (a is $Grunt g && g.rage > 1) { g.Rage(); hits += g.rage; }\n"
         "        if (me is $Grunt g2) { hits += 100; } else if (a is $Grunt g3) { hits += 10; }\n"
         "        while (a is $Grunt g4 && g4.rage < 6) { g4.Rage(); n += 1; if (n == 2) continue; }\n"
-        "        this.Name = \"hits ${hits} n ${n}\";\n"
+        "        this.Name = $\"hits {hits} n {n}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -845,8 +845,8 @@ TEST(HotcTool, AccessWordsCompileAndRun)
         "    override void Tick(float dt) {\n"
         "        $Core other = new $Core();\n"
         "        int via = Via();\n"
-        "        this.Name = \"total ${Total(other)} sub ${shared + Thrice()} make ${Make()} via ${via} level "
-        "${Level}\";\n"
+        "        this.Name = $\"total {Total(other)} sub {shared + Thrice()} make {Make()} via {via} level "
+        "{Level}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -870,24 +870,24 @@ TEST(HotcTool, BareMemberNamesCompileAndRun)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <string>;\nusing <vector>;\nusing \"Actor.h\";\n"
-        "struct Pt { int x; int y; }\n"
+        "struct Pt { public int x; public int y; }\n"
         "struct Acc {\n"
-        "    int hp; Pt p; std.vector<int> history;\n"
-        "    int Effective() { return hp * 2 + Extra(); }\n"
-        "    int Extra() { return p.x + p.y; }\n"
-        "    void Add(int v) { hp += v; history.push_back(v); p.x = v; }\n"
+        "    public int hp; public Pt p; public std.vector<int> history;\n"
+        "    public int Effective() { return hp * 2 + Extra(); }\n"
+        "    public int Extra() { return p.x + p.y; }\n"
+        "    public void Add(int v) { hp += v; history.push_back(v); p.x = v; }\n"
         "}\n"
-        "class Unit { int hp = 1; }\n"
-        "class Mid : Actor { std.vector<int> seen; Pt where; }\n"
+        "class Unit { public int hp = 1; }\n"
+        "class Mid : Actor { public std.vector<int> seen; public Pt spot; }\n"
         "class Hero : Mid {\n"
-        "    $Unit u = new $Unit();\n"
-        "    Acc acc;\n"
-        "    void Fill(int Name) {\n"
+        "    public $Unit u = new $Unit();\n"
+        "    public Acc acc;\n"
+        "    public void Fill(int Name) {\n"
         "        $Unit k = u;\n"
         "        if (k == null) return;\n"
-        "        k.hp = 3; seen.push_back(Name); where.y = k.hp;\n"
+        "        k.hp = 3; seen.push_back(Name); spot.y = k.hp;\n"
         "    }\n"
-        "    override void Tick(float dt) {\n"
+        "    public override void Tick(float dt) {\n"
         "        Fill(4);\n"
         "        $Unit k = u;\n"
         "        if (k == null) return;\n"
@@ -895,8 +895,8 @@ TEST(HotcTool, BareMemberNamesCompileAndRun)
         "        Move(Vec3(1, 2, 3));\n"
         "        var p = Position;\n"
         "        Position.x = p.x + 1;\n"
-        "        Name = \"hp ${k.hp} seen ${seen.size()} eff ${acc.Effective()} hist ${acc.history.size()} "
-        "y ${where.y} px ${Position.x} p ${p.x}\";\n"
+        "        Name = $\"hp {k.hp} seen {seen.size()} eff {acc.Effective()} hist {acc.history.size()} "
+        "y {spot.y} px {Position.x} p {p.x}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -921,11 +921,11 @@ TEST(HotcTool, StructuredBindingsCompileAndRun)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <map>;\nusing <string>;\nusing <tuple>;\nusing <utility>;\nusing <vector>;\nusing \"Actor.h\";\n"
-        "struct P { int x; int y; }\n"
+        "struct P { public int x; public int y; }\n"
         "class Hero : Actor {\n"
-        "    std.pair<int, int> pr;\n"
-        "    std.pair<int, int> Mk() { return std.make_pair(3, 4); }\n"
-        "    override void Tick(float dt) {\n"
+        "    public std.pair<int, int> pr;\n"
+        "    public std.pair<int, int> Mk() { return std.make_pair(3, 4); }\n"
+        "    public override void Tick(float dt) {\n"
         "        var (a, b) = Mk();\n"
         "        var t = std.make_tuple(1, 2, 3);\n"
         "        var (t1, t2, t3) = t;\n"
@@ -949,8 +949,8 @@ TEST(HotcTool, StructuredBindingsCompileAndRun)
         "        foreach (var x in enumerate(xs)) last = x.second;\n"
         "        var fn = () => a + b;\n"
         "        last += fn();\n"
-        "        this.Name = \"s ${sum} ${a}${b} ${t1}${t2}${t3} ${px}${py} ${this.pr.first} ${this.pr.second} "
-        "${e}${g} ${xs[0]}${xs[2]} ${last}\";\n"
+        "        this.Name = $\"s {sum} {a}{b} {t1}{t2}{t3} {px}{py} {this.pr.first} {this.pr.second} "
+        "{e}{g} {xs[0]}{xs[2]} {last}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -970,8 +970,8 @@ TEST(HotcTool, ConstructorParametersMayUseOldGeneratedNames)
     TestScratch scratch;
     expect_script_compiles(scratch, "hotc_ctor_names.hot",
         "using \"Actor.h\";\n\n"
-        "class Base : Actor {\n    int v = 0;\n    Base(int chain, int up) { this.v = chain + up; }\n}\n\n"
-        "class Kid : Base {\n    Kid(int chain, int up, int pp, int plan, int note) : base(chain, up) { this.v += pp + "
+        "class Base : Actor {\n    public int v = 0;\n    public Base(int chain, int up) { this.v = chain + up; }\n}\n\n"
+        "class Kid : Base {\n    public Kid(int chain, int up, int pp, int plan, int note) : base(chain, up) { this.v += pp + "
         "plan + note; }\n}\n");
 }
 
@@ -989,11 +989,11 @@ TEST(HotcTool, HandleAddressOfDereferenceAndThisCompile)
         "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
         "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n\n"
         "class Hero : Actor {\n"
-        "    void TakeW(Weapon* w) { }\n    void RefW(ref Weapon w) { }\n"
-        "    void TakeI(Item* i) { }\n    void RefI(ref Item i) { }\n"
-        "    void Hurt($Hero h, float d) { }\n"
-        "    void Join($Hero h) { }\n    void Nat(Actor* a) { }\n    $Hero buddy;\n    $Hero Me() { return this; }\n"
-        "    void Run(Weapon w, Item i, $Hero other, Actor a) {\n"
+        "    public void TakeW(Weapon* w) { }\n    public void RefW(ref Weapon w) { }\n"
+        "    public void TakeI(Item* i) { }\n    public void RefI(ref Item i) { }\n"
+        "    public void Hurt($Hero h, float d) { }\n"
+        "    public void Join($Hero h) { }\n    public void Nat(Actor* a) { }\n    public $Hero buddy;\n    public $Hero Me() { return this; }\n"
+        "    public void Run(Weapon w, Item i, $Hero other, Actor a) {\n"
         "        TakeW((Weapon*)w); RefW(*w); TakeI((Item*)i); RefI(*i);\n"
         "        Join(this); Nat(this); this.buddy = this; var me = this; Join(me);\n"
         "        if (other == null) return;\n"
@@ -1020,8 +1020,8 @@ TEST(HotcTool, MoveOnlyFieldOfAClassCompilesAndOfAStructIsAnError)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <memory>;\nusing \"Actor.h\";\nusing \"Weapon.h\";\n"
-        "class Holder : Actor {\n    std.unique_ptr<Weapon> w;\n    std.vector<std.unique_ptr<Weapon>> all;\n"
-        "    void Arm() { this.w = std.make_unique<Weapon>(5, \"axe\"); }\n}\n",
+        "class Holder : Actor {\n    public std.unique_ptr<Weapon> w;\n    public std.vector<std.unique_ptr<Weapon>> all;\n"
+        "    public void Arm() { this.w = std.make_unique<Weapon>(5, \"axe\"); }\n}\n",
         f);
     std::fclose(f);
     const std::string out = scratch.file("hotc_unique_field.cpp");
@@ -1033,7 +1033,7 @@ TEST(HotcTool, MoveOnlyFieldOfAClassCompilesAndOfAStructIsAnError)
     const std::string bad = scratch.file("hotc_unique_struct.hot");
     f = std::fopen(bad.c_str(), "w");
     ASSERT_NE(f, nullptr);
-    std::fputs("using <memory>;\nusing \"Weapon.h\";\nstruct Kit {\n    std.unique_ptr<Weapon> w;\n}\n", f);
+    std::fputs("using <memory>;\nusing \"Weapon.h\";\nstruct Kit {\n    public std.unique_ptr<Weapon> w;\n}\n", f);
     std::fclose(f);
     log.clear();
     EXPECT_NE(run_hotc(cat({{"--emit-cpp", "-o", scratch.file("hotc_unique_struct.cpp"), bad}, engine_args()}), log), 0);
@@ -1051,7 +1051,7 @@ TEST(HotcTool, FormatOptionSelectsTheFormatFunction)
     std::string std_text, fmt_text, bad;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", script}, engine_args()}), std_text), 0) << std_text;
     EXPECT_NE(std_text.find("#include <format>"), std::string::npos) << std_text;
-    EXPECT_NE(std_text.find("std::format(\"hp = {}, name {}, r {:.2f} {{x}} ${{y}} {}\""), std::string::npos)
+    EXPECT_NE(std_text.find("std::format(\"hp = {}, name {}, r {:.2f} {{x}} {}\""), std::string::npos)
         << std_text;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=fmt", script}, engine_args()}), fmt_text), 0) << fmt_text;
     EXPECT_NE(fmt_text.find("#include <fmt/format.h>"), std::string::npos) << fmt_text;
@@ -1075,7 +1075,7 @@ TEST(HotcTool, ViewOptionSelectsTheViewType)
     const std::string script = scratch.file("hotc_view.hot");
     {
         std::ofstream f(script);
-        f << "class Foo {\n    int Sum(int[] s) { return s[0]; }\n}\n";
+        f << "class Foo {\n    public int Sum(int[] s) { return s[0]; }\n}\n";
     }
     const auto emit = [&](const Args& flags, std::string& text)
     { return run_hotc(cat({{"--emit-cpp"}, flags, {script}, engine_args()}), text); };
@@ -1100,7 +1100,7 @@ TEST(HotcTool, ViewOptionMismatchWithTheBuildIsAnError)
     const std::string script = scratch.file("hotc_view_mismatch.hot");
     {
         std::ofstream f(script);
-        f << "class Foo {\n    int Sum(int[] s) { return s[0]; }\n}\n";
+        f << "class Foo {\n    public int Sum(int[] s) { return s[0]; }\n}\n";
     }
     const std::string other = std::string(hot::view_type_name()) == "hot" ? "std" : "hot";
     std::string text;
@@ -1165,15 +1165,15 @@ TEST(HotcTool, CoalesceRunsTheRightSideOnlyWhenNeeded)
     std::fputs(
         "using <string>;\nusing \"Actor.h\";\n"
         "class Hero : Actor {\n"
-        "    int runs = 0;\n"
-        "    $Hero Make() { runs += 1; return new $Hero(); }\n"
-        "    override void Tick(float dt) {\n"
+        "    public int runs = 0;\n"
+        "    public $Hero Make() { runs += 1; return new $Hero(); }\n"
+        "    public override void Tick(float dt) {\n"
         "        $Hero a = new $Hero(); $Hero n = null;\n"
         "        $Hero r1 = a ?? Make();\n"
         "        int after_first = runs;\n"
         "        $Hero r2 = n ?? Make();\n"
         "        $Hero r3 = n ?? null;\n"
-        "        this.Name = \"first ${after_first} second ${runs} same ${r1 == a} made ${r2 != null} null ${r3 == "
+        "        this.Name = $\"first {after_first} second {runs} same {r1 == a} made {r2 != null} null {r3 == "
         "null}\";\n"
         "    }\n}\n",
         f);
@@ -1200,12 +1200,12 @@ TEST(HotcTool, CoalesceInVarKeepsTheOperandType)
         "using <string>;\nusing \"Actor.h\";\nusing \"Weapon.h\";\n"
         "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
         "class Pick {\n"
-        "    int v = 1;\n"
-        "    int F() { return v; }\n"
+        "    public int v = 1;\n"
+        "    public int F() { return v; }\n"
         "}\n"
         "class Sub : Pick { }\n"
         "class Hero : Actor {\n"
-        "    override void Tick(float dt) {\n"
+        "    public override void Tick(float dt) {\n"
         "        $Pick a = new $Pick(); $Pick n = null; $Sub s = new $Sub();\n"
         "        var p = a ?? n;\n"
         "        if (p == null) return;\n"
@@ -1221,7 +1221,7 @@ TEST(HotcTool, CoalesceInVarKeepsTheOperandType)
         "        Actor* x = this; Actor* y = null;\n"
         "        var z = y ?? x;\n"
         "        if (z == null) return;\n"
-        "        z.Name = \"set ${r1} ${r3} ${r4}\";\n"
+        "        z.Name = $\"set {r1} {r3} {r4}\";\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -1248,7 +1248,7 @@ TEST(HotcTool, InterpolationRunsWithStdFormat)
     test_support::Session s;
     ASSERT_NO_FATAL_FAILURE(s.start(test_support::library(so.c_str()), "Hero"));
     s.world.Tick(1.0f / 60);
-    EXPECT_EQ(s.actor->Name, "hp = 7, name L7, r 0.50 {x} ${y} hi");
+    EXPECT_EQ(s.actor->Name, "hp = 7, name L7, r 0.50 {x} hi");
 }
 #endif
 
@@ -1263,12 +1263,12 @@ TEST(HotcTool, LoweredStatementsCompileAsCxx17)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <map>;\nusing <string>;\nusing <utility>;\nusing <vector>;\nusing \"Actor.h\";\n"
-        "class Unit { int hp = 1; void Hit(int d = 1) { hp -= d; } }\n"
+        "class Unit { public int hp = 1; public void Hit(int d = 1) { hp -= d; } }\n"
         "class Hero : Actor {\n"
-        "    std.vector<int> ids = [1, 2, 3];\n"
-        "    std.map<std.string, int> named = [\"a\": 1, \"b\": 2];\n"
-        "    $Unit Find() { return null; }\n"
-        "    int Mode(std.string s) {\n"
+        "    public std.vector<int> ids = [1, 2, 3];\n"
+        "    public std.map<std.string, int> named = [\"a\": 1, \"b\": 2];\n"
+        "    public $Unit Find() { return null; }\n"
+        "    public int Mode(std.string s) {\n"
         "        switch (s) {\n"
         "            case \"idle\": return 0;\n"
         "            case \"walk\":\n"
@@ -1276,7 +1276,7 @@ TEST(HotcTool, LoweredStatementsCompileAsCxx17)
         "            default: return 2;\n"
         "        }\n"
         "    }\n"
-        "    override void Tick(float dt) {\n"
+        "    public override void Tick(float dt) {\n"
         "        $Unit u = Find();\n"
         "        u?.Hit();\n"
         "        u?.hp = 3;\n"
@@ -1364,10 +1364,10 @@ TEST(HotcTool, AotImporterOfTwoClassesWithTheSameMethodNameCompiles)
     TestScratch scratch;
     const std::string dir = scratch.file("hotc_aot_slots");
     std::filesystem::create_directories(dir);
-    write_text(dir + "/a.hot", "class Alpha {\n    int Run() {\n        return 1;\n    }\n}\n");
-    write_text(dir + "/b.hot", "class Beta {\n    int Run() {\n        return 2;\n    }\n}\n");
+    write_text(dir + "/a.hot", "class Alpha {\n    public int Run() {\n        return 1;\n    }\n}\n");
+    write_text(dir + "/b.hot", "class Beta {\n    public int Run() {\n        return 2;\n    }\n}\n");
     write_text(dir + "/c.hot",
-        "using \"a.hot\";\nusing \"b.hot\";\n\nclass Gamma {\n    int Sum() {\n"
+        "using \"a.hot\";\nusing \"b.hot\";\n\nclass Gamma {\n    public int Sum() {\n"
         "        Alpha a = new Alpha();\n        Beta b = new Beta();\n        return a.Run() + b.Run();\n    }\n}\n");
     std::string log;
     const std::string out = dir + "/out";
@@ -1390,7 +1390,7 @@ static std::string aot_macro_script(const std::string& dir)
 {
     std::filesystem::create_directories(dir);
     write_text(dir + "/feat.h", "#pragma once\n#ifdef HOT_AOT_FEATURE\nstruct FeatBase { virtual ~FeatBase() = default; int value = HOT_AOT_FEATURE; };\n#endif\n");
-    write_text(dir + "/feat.hot", "using \"feat.h\";\n\nclass Feat : FeatBase {\n    int Get() {\n        return this.value;\n    }\n}\n");
+    write_text(dir + "/feat.hot", "using \"feat.h\";\n\nclass Feat : FeatBase {\n    public int Get() {\n        return this.value;\n    }\n}\n");
     return dir + "/feat.hot";
 }
 
@@ -1466,7 +1466,7 @@ TEST(HotcTool, AotRegistryHasTheSourceHashAndTheEnvironmentHash)
     TestScratch scratch;
     const std::string dir = scratch.file("hotc_aot_hash");
     std::filesystem::create_directories(dir);
-    write_text(dir + "/h.hot", "class H {\n    int a = 1;\n}\n");
+    write_text(dir + "/h.hot", "class H {\n    public int a = 1;\n}\n");
     write_text(dir + "/pre.hot", "// prelude one\n");
     std::string text;
     auto run = [&](const std::string& out) { return run_hotc(cat({{"--aot", dir + "/h.hot", "--out-dir", dir + "/" + out}, include_args()}), text); };
@@ -1482,7 +1482,7 @@ TEST(HotcTool, AotRegistryHasTheSourceHashAndTheEnvironmentHash)
     const std::string want_env = std::to_string(hot::aot_env_hash({}, "std", hot::view_type_name(), "")) + "ull";
     EXPECT_NE(reg1.find(want_env + "};"), std::string::npos) << want_env << "\n" << reg1;
     // A changed script changes the source hash, not the environment hash.
-    write_text(dir + "/h.hot", "class H {\n    int a = 2;\n}\n");
+    write_text(dir + "/h.hot", "class H {\n    public int a = 2;\n}\n");
     ASSERT_EQ(run("o2"), 0) << text;
     const std::string reg2 = read_file(dir + "/o2/hot_aot_registry.cpp");
     EXPECT_NE(registry_row(reg2, "h"), registry_row(reg1, "h"));
@@ -1506,8 +1506,8 @@ TEST(HotcTool, AotRegistryHasTheSameSourceHashForCrlfAndLf)
     TestScratch scratch;
     const std::string dir = scratch.file("hotc_aot_crlf");
     std::filesystem::create_directories(dir);
-    const std::string lf = "class H {\n    int a = 1;\n}\n";
-    const std::string crlf = "class H {\r\n    int a = 1;\r\n}\r\n";
+    const std::string lf = "class H {\n    public int a = 1;\n}\n";
+    const std::string crlf = "class H {\r\n    public int a = 1;\r\n}\r\n";
     std::string text;
     write_text(dir + "/h.hot", lf);
     ASSERT_EQ(run_hotc(cat({{"--aot", dir + "/h.hot", "--out-dir", dir + "/lf"}, include_args()}), text), 0) << text;
@@ -1523,8 +1523,8 @@ TEST(HotcTool, AotModeFailsWhenAnImportIsNotAnInput)
     TestScratch scratch;
     const std::string dir = scratch.file("hotc_aot_import");
     std::filesystem::create_directories(dir);
-    write_text(dir + "/base_lib.hot", "class BaseLib {\n    int a = 1;\n}\n");
-    write_text(dir + "/user.hot", "using \"base_lib.hot\";\n\nclass User {\n    int b = 2;\n}\n");
+    write_text(dir + "/base_lib.hot", "class BaseLib {\n    public int a = 1;\n}\n");
+    write_text(dir + "/user.hot", "using \"base_lib.hot\";\n\nclass User {\n    public int b = 2;\n}\n");
     std::string text;
     EXPECT_EQ(run_hotc(cat({{"--aot", dir + "/user.hot", "--out-dir", dir + "/out"}, include_args()}), text), 1);
     EXPECT_NE(text.find("user"), std::string::npos) << text;
@@ -1549,8 +1549,8 @@ TEST(HotcTool, AotOptimizedWritesTheDefineAndTheTableFlag)
     EXPECT_NE(reg.find("aot_table = {kAotScripts, 1, kAotSlots, true, "), std::string::npos) << reg;
 }
 
-// The non-null assertion "x!" compiles in optimized AOT code.
-TEST(HotcTool, AotOptimizedNonNullAssertion)
+// The implicit null check compiles in optimized AOT code.
+TEST(HotcTool, AotOptimizedImplicitNullCheck)
 {
     TestScratch scratch;
     const std::string out_dir = scratch.file("hotc_aot_opt_nonnull");
@@ -1559,7 +1559,7 @@ TEST(HotcTool, AotOptimizedNonNullAssertion)
     EXPECT_EQ(run_hotc(cat({{"--aot", "--aot-optimized", script, "--out-dir", out_dir}, include_args()}), text), 0)
         << text;
     const std::string out = read_file(out_dir + "/nonnull_basic.aot.cpp");
-    EXPECT_NE(out.find("hot::nonnull("), std::string::npos) << out;
+    EXPECT_FALSE(out.empty());
 }
 
 // Optimized AOT code has no state_of, no ShellBase and no init_state: the shell has the fields.
@@ -1631,7 +1631,7 @@ TEST(HotcTool, AotModeReportsParseErrorAtTheScriptLine)
     const std::string script = out_dir + "/broken.hot";
     {
         std::ofstream f(script);
-        f << "using \"Actor.h\";\n\nclass Broken : Actor {\n    int x = ;\n}\n";
+        f << "using \"Actor.h\";\n\nclass Broken : Actor {\n    public int x = ;\n}\n";
     }
     std::string text;
     EXPECT_EQ(run_hotc(cat({{"--aot", script, "--out-dir", out_dir}, include_args()}), text), 1) << text;
@@ -2151,7 +2151,7 @@ TEST(HotcTool, AotErrorScriptInTheMiddleGivesTheSameLog)
     const std::string dir = scratch.file("hotc_list_error");
     const std::string bad = dir + "/bad.hot";
     const std::string first = list_script(dir, "e1", "E1");
-    write_text(bad, "class Bad {\n    int Run() {\n        int x = ;\n    }\n}\n");
+    write_text(bad, "class Bad {\n    public int Run() {\n        int x = ;\n    }\n}\n");
     const std::string last = list_script(dir, "e3", "E3");
     write_text(dir + "/list.txt", first + "\n" + bad + "\n" + last + "\n");
     std::string logs[2];

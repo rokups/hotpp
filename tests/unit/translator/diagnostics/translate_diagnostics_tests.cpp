@@ -22,9 +22,9 @@ TEST(TranslateDiagnostics, TwoBrokenMembersGiveTwoErrors)
 {
     const hotc::TranslateResult r = translate_text(
         "class A : B {\n"
-        "    x : ;\n"
-        "    void ok() { }\n"
-        "    [alias(1)] int y;\n"
+        "    public x : ;\n"
+        "    public void ok() { }\n"
+        "    [alias(1)] public int y;\n"
         "}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_EQ(count_errors(r.diagnostics), 2) << r.diagnostics;
@@ -65,11 +65,11 @@ TEST(TranslateDiagnostics, BodyErrorsAndAnnotationErrorsComeInSourceOrder)
 TEST(TranslateDiagnostics, OneFaultGivesOneError)
 {
     const char* const scripts[] = {
-        "class A : B {\n    void f() { var s = \"abc; }\n}\n",
-        "class A : B {\n    void f() { var s = 1; /* open }\n}\n",
+        "class A : B {\n    public void f() { var s = \"abc; }\n}\n",
+        "class A : B {\n    public void f() { var s = 1; /* open }\n}\n",
         "class A : B { }\n/* open\n",
         "foo bar baz\n",
-        "class A : B {\n    string x = \"abc;\n}\n",
+        "class A : B {\n    public string x = \"abc;\n}\n",
     };
     for (const char* text : scripts)
     {
@@ -91,7 +91,7 @@ TEST(TranslateDiagnostics, DeepNestingGivesOneError)
 {
     const std::string deep(300, '{');
     const hotc::TranslateResult r =
-        translate_text("class A : B {\n    void f() " + deep + std::string(300, '}') + "\n}\n");
+        translate_text("class A : B {\n    public void f() " + deep + std::string(300, '}') + "\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_EQ(count_errors(r.diagnostics), 1) << r.diagnostics;
     EXPECT_NE(r.diagnostics.find("maximum recursion depth exceeded"), std::string::npos) << r.diagnostics;
@@ -107,7 +107,7 @@ TEST(TranslateDiagnostics, BadImportKeepsItsText)
 
 TEST(TranslateDiagnostics, UnterminatedBraceEndsWithAnError)
 {
-    const hotc::TranslateResult r = translate_text("class A : B {\n    void f() {\n");
+    const hotc::TranslateResult r = translate_text("class A : B {\n    public void f() {\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("unexpected end of file"), std::string::npos) << r.diagnostics;
 }
@@ -117,7 +117,7 @@ TEST(TranslateDiagnostics, UnterminatedCommentEndsWithAnError)
     const hotc::TranslateResult r = translate_text("class A : B { }\n/* open\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("unterminated comment"), std::string::npos) << r.diagnostics;
-    const hotc::TranslateResult r2 = translate_text("class A : B { void f() { /* open }\n");
+    const hotc::TranslateResult r2 = translate_text("class A : B { public void f() { /* open }\n");
     EXPECT_FALSE(r2.ok);
     EXPECT_FALSE(r2.diagnostics.empty());
 }
@@ -128,8 +128,8 @@ TEST(TranslateDiagnostics, AnyByteIsAccepted)
     write_file(dir.path() / "w.h", kHeaderV1);
     // The byte 0xE9 is not valid UTF-8 here. It is in a comment, a string and a body comment.
     const std::string script =
-        "using \"w.h\";\n// caf\xE9\nclass Foo : Widget {\n    int n = 3;  // caf\xE9\n"
-        "    override void Update(float dt) { /* \xE9 */ var t = \"na\xE9\"; t; }\n}\n";
+        "using \"w.h\";\n// caf\xE9\nclass Foo : Widget {\n    public int n = 3;  // caf\xE9\n"
+        "    public override void Update(float dt) { /* \xE9 */ var t = \"na\xE9\"; t; }\n}\n";
     const hotc::TranslateResult r = hotc::translate(temp_options(dir, script));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("\"na\xE9\""), std::string::npos) << r.cpp;
@@ -144,7 +144,7 @@ TEST(TranslateDiagnostics, DoubleColonIsNotAField)
 
 TEST(TranslateDiagnostics, BacktickInATypeIsAnError)
 {
-    const hotc::TranslateResult r = translate_text("class A : B {\n    Foo`a` x;\n}\n");
+    const hotc::TranslateResult r = translate_text("class A : B {\n    public Foo`a` x;\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("string interpolation is not supported"), std::string::npos) << r.diagnostics;
 }
@@ -226,7 +226,7 @@ TEST(TranslateDiagnostics, NonStringStubAttributeArgumentGivesOneError)
              "[native, handle(\"std::shared_ptr<$T>\"), intrusive(x, \"R\")] class Weapon;\n",
              "[native, intrusive(\"A\", 2)] class Weapon;\n"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(stub) + "class A : B {\n    void f() { }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(stub) + "class A : B {\n    public void f() { }\n}\n");
         EXPECT_FALSE(r.ok);
         EXPECT_EQ(count_errors(r.diagnostics), 1) << stub << r.diagnostics;
     }

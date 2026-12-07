@@ -7,23 +7,25 @@ group: Hot script
 
 ## String interpolation
 
-`${expr}` puts a value in a string. Add `:` and a format spec after the expression.
+`$"..."` is an interpolated string. `{expr}` puts a value in it. Add `:` and a format spec after the expression.
 
 ```hot
 using "Actor.h";
 
 class Hud : Actor {
-    float hp = 12.3456;
+    public float hp = 12.3456;
 
-    override void Tick(float dt) {
-        Name = "hp = ${hp}";
-        Name = "hp = ${hp:.2f}";
-        Name = "${hp:>8.1f} at ${dt * 2}";
+    public override void Tick(float dt) {
+        Name = $"hp = {hp}";
+        Name = $"hp = {hp:.2f}";
+        Name = $"{hp:>8.1f} at {dt * 2}";
     }
 }
 ```
 
-The string must use double quotes. A backtick string is an error. Write `\${` to get a literal `${`. A `{` or `}` in the text of an interpolated string prints as one brace: the compiler doubles it for you. A string with no `${` stays a plain literal. A script enum prints as its underlying integer. A native `enum class` has no formatter. It is an error at the `${` string: cast the value to its integer type, for example `${(int)value}`.
+Write `{{` and `}}` to get a literal brace. A string with no `$` stays a plain literal. A plain string `"${x}"` is an error: run `hotc --migrate` to rewrite it. A native `enum class` has no formatter. It is an error at the `$"` string: cast the value to its integer type, for example `{(int)value}`.
+
+A script enum prints as the name of its member. `{mode:d}` prints the integer. A `[Flags]` enum prints the names of the set bits, joined with `, `. See [Enums and structs](module-level.html#enums-and-structs).
 
 ## Casts
 
@@ -31,7 +33,7 @@ There are two forms of cast: `(T)e` and `T(e)`. A C style cast `(T)e` works for 
 
 ```hot
 class Caster {
-    void Run(float f) {
+    public void Run(float f) {
         int i = (int)(f * 100.0);
         float g = (float)i;              // C style cast
         var k = int(f);                  // function style
@@ -52,17 +54,17 @@ For a checked cast to a script class, use `as` (see "is and as").
 - A pointer or a handle member stays that pointer or handle. It is null when `a` is null.
 - A value member (`int`, a struct, a string) gives `T?` (`std::optional<T>`, or the optional of the module attribute `optional`). It is empty when `a` is null.
 - A call of a function that returns `void` is a statement only: `h?.F();` does nothing when `h` is null.
-- A `?.` stops the rest of its chain, as in C#. `a?.b.c` and `a?.b.F(x)` give null (or an empty `T?`) when `a` is null. The tail does not run, and its arguments are not evaluated. A parenthesis ends the chain: `(a?.b).c` takes the value of `a?.b` first.
+- A `?.` stops the rest of its chain, as in C#. `a?.b.c` and `a?.b.F(x)` give null (or an empty `T?`) when `a` is null. The tail does not run, and its arguments are not evaluated. A parenthesis and a postfix `!` end the chain: `(a?.b).c` and `a?.b!.c` take the value of `a?.b` first.
 
 At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if`. Inside an expression, the translator writes `hot::safe_access(a, [&](auto&& __safe0) { return ...; })`. The whole tail of the chain is in the lambda, so it cannot hold an `await`: `a?.b.F(await x)` is an error. A `?.` cannot be the target of an assignment inside an expression. A call with template arguments works after `?.`: `a?.F<T>(x)` and `node?.GetComponent<T>()`.
 
 ```hot
 class Pick {
-    $Pick next = null;
-    int x = 0;
-    void F() { }
+    public $Pick next = null;
+    public int x = 0;
+    public void F() { }
 
-    $Pick Choose($Pick a, $Pick b, $Pick c) {
+    public $Pick Choose($Pick a, $Pick b, $Pick c) {
         var p = a ?? b ?? c;                  // a ?? (b ?? c)
         p?.F();
         p?.x = 1;
@@ -73,7 +75,7 @@ class Pick {
 }
 ```
 
-## Casts and null checks
+## Casts and the postfix `!`
 
 A cast changes the type. It never tests for null. A cast to a handle type of a script class throws `InvalidCast` for a wrong class (see below). The casts `(T*)p`, an up-cast and a cast to the same type never throw. A cast to the same type has no effect, and the lint warns about it.
 
@@ -83,20 +85,30 @@ A cast changes the type. It never tests for null. A cast to a handle type of a s
 - `(const T*)p` keeps the null state of `p`.
 - `(T)x` for `x` of type `T?` is not a cast.
 
-A null check happens at first use. The postfix `x!` does not exist.
+The postfix `x!` asserts that `x` is not null. It throws `hot::NullReference` when `x` is null. The message is `<file>:<line>: '<operand text>' is null`. The file is the base name. The text has at most 60 bytes. `x!` complements `?.`.
 
-- A `?.` handles a value that can be null: `a?.b`.
-- A check with `if (x != null)` narrows `x` (see [Type design](type-design.html)).
-- A use of a null pointer or handle throws `hot::NullReference`.
+- `x!` works in chains: `foo!.bar()`, `a!.m`, `f()!.m` and `a![i]`.
+- `x!` always checks. `HOT_RUNTIME_CHECKS` does not turn it off.
+- `x!` does not parse before `=`: `a != b` stays `!=`.
+- The prefix `!x` is not changed.
+- The result of `x!` is not null. After the statement `x!;`, a local name or a parameter `x` is not null. `x!;` does not narrow a field (see [Type design](type-design.html)).
 
 ```hot
 class Node {
-    $Node next = null;
-    int x = 0;
+    public $Node next = null;
+    public int x = 0;
 
-    int First($Node n) {
-        if (n == null) { return 0; }
-        return n.x;              // n is not null here
+    public int First($Node n) {
+        return n.x;
+    }
+
+    public int Second($Node n) {
+        return n.next.x;
+    }
+
+    public void Third() {
+        $Node v = next;
+        v.x = 1;
     }
 }
 ```
@@ -107,19 +119,19 @@ class Node {
 
 ```hot
 class Unit {
-    int hp = 100;
-    virtual int Power() { return 1; }
+    public int hp = 100;
+    public virtual int Power() { return 1; }
 }
 
 class Grunt : Unit {
-    int rage = 3;
-    override int Power() { return rage; }
+    public int rage = 3;
+    public override int Power() { return rage; }
 }
 
 class Spotter {
-    $Unit seen = null;
+    public $Unit seen = null;
 
-    void Look() {
+    public void Look() {
         if (seen == null) seen = new $Grunt();
         $Unit s = seen;
         if (s == null) return;

@@ -30,19 +30,19 @@ void expect_removed(const std::string& src)
 
 TEST(ValueAttributeParse, FieldIsAnError)
 {
-    expect_removed("class A {\n    [value]\n    Pt a;\n}\n");
-    expect_removed("class A {\n    [value, alias(\"old\")]\n    Pt c;\n}\n");
+    expect_removed("class A {\n    [value]\n    public Pt a;\n}\n");
+    expect_removed("class A {\n    [value, alias(\"old\")]\n    public Pt c;\n}\n");
 }
 
 TEST(ValueAttributeParse, ParameterIsAnError)
 {
-    expect_removed("class A {\n    void F([value] Pt a) { }\n}\n");
-    expect_removed("class A {\n    A([value] Pt a) { }\n}\n");
+    expect_removed("class A {\n    public void F([value] Pt a) { }\n}\n");
+    expect_removed("class A {\n    public A([value] Pt a) { }\n}\n");
 }
 
 TEST(ValueAttributeParse, MethodReturnTypeIsAnError)
 {
-    expect_removed("class A {\n    [value]\n    Pt F() { }\n}\n");
+    expect_removed("class A {\n    [value]\n    public Pt F() { }\n}\n");
 }
 
 TEST(ValueAttributeParse, ModuleVariableIsAnError)
@@ -52,7 +52,7 @@ TEST(ValueAttributeParse, ModuleVariableIsAnError)
 
 TEST(ValueAttributeParse, ClassDefinitionIsAnError)
 {
-    expect_removed("[value] class V { int a; }\n");
+    expect_removed("[value] class V { public int a; }\n");
 }
 
 TEST(ValueAttributeParse, LocalIsAnError)
@@ -65,7 +65,7 @@ TEST(ValueAttributeParse, LocalIsAnError)
 
 TEST(ValueAttributeParse, NoFlagIsSetByTheParser)
 {
-    script_test::StubParsed p("class A {\n    Pt a;\n    Pt F(Pt b) { Pt c = b; return c; }\n}\n");
+    script_test::StubParsed p("class A {\n    public Pt a;\n    public Pt F(Pt b) { Pt c = b; return c; }\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     const ast::ClassDef& c = p.script.classes[0];
     EXPECT_FALSE(c.fields[0].value);

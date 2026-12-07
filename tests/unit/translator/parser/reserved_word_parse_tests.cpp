@@ -62,11 +62,11 @@ TEST(ReservedWordParse, ReservedMemberNamesAreErrors)
     for (const char* name : {"ref", "out", "extern"})
     {
         const std::string w = name;
-        EXPECT_NE(errors_of_script("class A {\n    int " + w + ";\n}\n").find("'" + w + "' is a reserved word"),
+        EXPECT_NE(errors_of_script("class A {\n    public int " + w + ";\n}\n").find("'" + w + "' is a reserved word"),
             std::string::npos)
             << w;
-        EXPECT_FALSE(errors_of_script("class A {\n    void " + w + "() { }\n}\n").empty()) << w;
-        EXPECT_FALSE(errors_of_script("class A {\n    void f(int " + w + ") { }\n}\n").empty()) << w;
+        EXPECT_FALSE(errors_of_script("class A {\n    public void " + w + "() { }\n}\n").empty()) << w;
+        EXPECT_FALSE(errors_of_script("class A {\n    public void f(int " + w + ") { }\n}\n").empty()) << w;
         EXPECT_FALSE(errors_of_script("class " + w + " {\n}\n").empty()) << w;
     }
 }
@@ -74,9 +74,9 @@ TEST(ReservedWordParse, ReservedMemberNamesAreErrors)
 TEST(ReservedWordParse, SimilarMemberNamesAreValid)
 {
     EXPECT_EQ(errors_of_script("class refx {\n"
-                               "    int outer;\n"
-                               "    int external = 1;\n"
-                               "    void refx(int outer, int external) { var ref_a = outer; }\n"
+                               "    public int outer;\n"
+                               "    public int external = 1;\n"
+                               "    public void refx(int outer, int external) { var ref_a = outer; }\n"
                                "}\n"),
         "");
 }

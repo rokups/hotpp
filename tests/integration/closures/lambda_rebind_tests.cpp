@@ -41,7 +41,7 @@ std::string script(int v)
     const bool two = v >= 2;
     std::string s = "using \"Actor.h\";\n"
                     "class Rb : Actor {\n"
-                    "    int base = 0;\n";
+                    "    public int base = 0;\n";
     // The new body runs. The value capture "k" keeps its value.
     s += two ? "    void body(ref std.function<int(int)> dst) { int k = 3; dst = (int x) => x + k * " + V + "00; }\n"
              : "    void body(ref std.function<int(int)> dst) { int k = 3; dst = (int x) => x + k; }\n";
@@ -105,8 +105,8 @@ std::string script(int v)
     // A native delegate holds a lambda that uses "this".
     s += "    void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
     s += "}\n";
-    s += "class Cell {\n    int v = 0;\n    $Cell me() { return this; }\n"
-         "    void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
+    s += "class Cell {\n    public int v = 0;\n    public $Cell me() { return this; }\n"
+         "    public void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
     return s;
 }
 
@@ -124,18 +124,18 @@ std::string clone_script()
     s += "    void bag(ref int r) { Bag b = new Bag(); Pt p = new Pt(); p.x = 1; b.items.push_back(p.Clone()); Bag c = b.Clone(); r = c.items[0].x; }\n";
     s += "    void thrown() { Thrw a = new Thrw(); Thrw b = a.Clone(); }\n";
     s += "}\n";
-    s += "class Pt {\n    int x = 0;\n    std.function<int(int)> cb;\n    Pt() { cb = (int a) => a + x; }\n"
-         "    Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n}\n";
-    s += "class Plain {\n    int x = 0;\n    std.function<int(int)> cb;\n    Plain() { cb = (int a) => a + x; }\n}\n";
-    s += "class Holder {\n    Pt src; Pt kept; Plain src2; Plain kept2;\n"
-         "    void runUser(ref std.function<int(int)> dst) { src = new Pt(); src.x = 1; kept = src.Clone(); kept.x = 7; dst = kept.cb; }\n"
-         "    void runPlain(ref std.function<int(int)> dst) { src2 = new Plain(); src2.x = 1; kept2 = src2.Clone(); kept2.x = 7; dst = kept2.cb; }\n}\n";
-    s += "class Base {\n    int x = 0;\n    Base Clone() { Base p = new Base(); p.x = x + 100; return p; }\n}\n";
-    s += "class Sub : Base {\n    Sub Clone() { Sub p = new Sub(); p.x = x + 200; return p; }\n}\n";
-    s += "struct CloneFail : ScriptError {\n    CloneFail(std.string m) : base(m) { }\n}\n";
-    s += "class Thrw {\n    int x = 0;\n    Thrw Clone() { throw CloneFail(\"no copy\"); }\n}\n";
-    s += "class Nest {\n    Pt inner;\n}\n";
-    s += "class Bag {\n    std.vector<Pt> items;\n}\n";
+    s += "class Pt {\n    public int x = 0;\n    public std.function<int(int)> cb;\n    public Pt() { cb = (int a) => a + x; }\n"
+         "    public Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n}\n";
+    s += "class Plain {\n    public int x = 0;\n    public std.function<int(int)> cb;\n    public Plain() { cb = (int a) => a + x; }\n}\n";
+    s += "class Holder {\n    public Pt src; public Pt kept; public Plain src2; public Plain kept2;\n"
+         "    public void runUser(ref std.function<int(int)> dst) { src = new Pt(); src.x = 1; kept = src.Clone(); kept.x = 7; dst = kept.cb; }\n"
+         "    public void runPlain(ref std.function<int(int)> dst) { src2 = new Plain(); src2.x = 1; kept2 = src2.Clone(); kept2.x = 7; dst = kept2.cb; }\n}\n";
+    s += "class Base {\n    public int x = 0;\n    public Base Clone() { Base p = new Base(); p.x = x + 100; return p; }\n}\n";
+    s += "class Sub : Base {\n    public Sub Clone() { Sub p = new Sub(); p.x = x + 200; return p; }\n}\n";
+    s += "struct CloneFail : Exception {\n    public CloneFail(std.string m) : base(m) { }\n}\n";
+    s += "class Thrw {\n    public int x = 0;\n    public Thrw Clone() { throw CloneFail(\"no copy\"); }\n}\n";
+    s += "class Nest {\n    public Pt inner;\n}\n";
+    s += "class Bag {\n    public std.vector<Pt> items;\n}\n";
     return s;
 }
 
@@ -405,7 +405,7 @@ TEST_P(LambdaRebindScript, NativeMemberTemplateCallInALambdaBody)
     const std::string text =
         "using \"TemplateHost.h\";\n"
         "class Th : TemplateHost {\n"
-        "    void make(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
+        "    public void make(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
         "        a = (int x) => { return x + Size<double>(); };\n"
         "        b = (int x) => { return x + this.Size<char>(); };\n"
         "    }\n"

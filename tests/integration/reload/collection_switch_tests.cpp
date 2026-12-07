@@ -29,9 +29,9 @@ using <string>;
 using <vector>;
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    int pick(std.string s) {
+    public int pick(std.string s) {
         switch (s) {
             case "a":
                 return 1;
@@ -43,7 +43,7 @@ class Player : Actor {
         }
     }
 
-    int nested(std.string s, int n) {
+    public int nested(std.string s, int n) {
         int r = 0;
         switch (s) {
             case "x":
@@ -60,7 +60,7 @@ class Player : Actor {
         return r + 1;
     }
 
-    int skip(std.vector<std.string> v) {
+    public int skip(std.vector<std.string> v) {
         int r = 0;
         foreach (var s in v) {
             switch (s) {
@@ -78,7 +78,7 @@ class Player : Actor {
         return r;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.total = this.pick("a") * 1 + this.pick("c") * 10 + this.pick("zz") * 100;
         this.total += this.nested("x", 5) * 1000 + this.nested("x", 0) * 100000;
         this.total += this.nested("q", 0) + this.nested("y", 0);
@@ -86,8 +86,8 @@ class Player : Actor {
         this.total += this.skip(v);
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -111,10 +111,10 @@ using <string>;
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> base = [4, 5, 6];
-    float total = 0.0;
+    public std.vector<int> base = [4, 5, 6];
+    public float total = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         std.vector<int> xs = [1, 2, 3];
         std.map<std.string, int> m = ["a": 10, "b": xs.size() > 2 ? 20 : 30];
         std.vector<int> none = [];
@@ -122,8 +122,8 @@ class Player : Actor {
         this.total = xs[0] + xs[2] + m["a"] + m["b"] + none.size() + this.base[1] + nest[1][1];
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -144,9 +144,9 @@ using "Actor.h";
 using <string>;
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    int pick(const char* c) {
+    public int pick(const char* c) {
         switch (c) {
             case "a":
                 return 1;
@@ -157,14 +157,14 @@ class Player : Actor {
         }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         std.string a = "a";
         std.string bc = "bc";
         this.total = this.pick(a.c_str()) + this.pick(bc.c_str()) * 10 + this.pick("zz") * 100 + this.pick(null) * 1000;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -182,13 +182,13 @@ TEST_P(BackendTests, SafeAssignOnOptionalMemberWritesTheMember)
     const hot::ScriptSource src = {"safe_w.hot", R"(
 using "Actor.h";
 
-struct P { int x = 0; }
+struct P { public int x = 0; }
 
 class Player : Actor {
-    P? p;
-    float total = 0.0;
+    public P? p;
+    public float total = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.p = P();
         this.p?.x = 5;
         var q = this.p;
@@ -196,8 +196,8 @@ class Player : Actor {
             this.total = q.x;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);

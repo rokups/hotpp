@@ -152,7 +152,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
 struct hot_state_Counter {
     hot::ShellBase* __hot_owner;
     fake::optional<int32_t> last;
-    fake::optional<Point> where;
+    fake::optional<Point> place;
 
     void Set(hot::In<fake::optional<int32_t>> v);
     // Not overridden: call the implementation of Actor.
@@ -191,7 +191,7 @@ struct hot_state_Counter {
 static void Counter__init_last(void*, void* f) { using T = fake::optional<int32_t>; new (f) T(); }
 #line 193 "optional_attr_v1.hot.cpp"
 #line 13 "optional_attr_v1.hot"
-static void Counter__init_where(void*, void* f) { using T = fake::optional<Point>; new (f) T(); }
+static void Counter__init_place(void*, void* f) { using T = fake::optional<Point>; new (f) T(); }
 #line 196 "optional_attr_v1.hot.cpp"
 
 #if defined(__clang__)
@@ -205,8 +205,8 @@ static_assert(offsetof(hot_state_Counter, __hot_owner) == 0, "the owner pointer 
 static const hot::FieldInfo Counter_fields[] = {
     {"last", nullptr, typeid(hot::typekey_t<fake::optional<int32_t>>).name(), offsetof(hot_state_Counter, last), sizeof(fake::optional<int32_t>),
      alignof(fake::optional<int32_t>), hot::field_flags<fake::optional<int32_t>>(), Counter__init_last, hot::move_field<fake::optional<int32_t>>, hot::field_destroyer<fake::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<int32_t>>(), nullptr, 1469598103934665603ull},
-    {"where", nullptr, hot::layout_keyed(typeid(hot::typekey_t<fake::optional<Point>>).name(), "f407c03a1a145a13"), offsetof(hot_state_Counter, where), sizeof(fake::optional<Point>),
-     alignof(fake::optional<Point>), hot::field_flags<fake::optional<Point>>(), Counter__init_where, hot::move_field<fake::optional<Point>>, hot::field_destroyer<fake::optional<Point>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<Point>>(), nullptr, 1469598103934665603ull},
+    {"place", nullptr, hot::layout_keyed(typeid(hot::typekey_t<fake::optional<Point>>).name(), "f407c03a1a145a13"), offsetof(hot_state_Counter, place), sizeof(fake::optional<Point>),
+     alignof(fake::optional<Point>), hot::field_flags<fake::optional<Point>>(), Counter__init_place, hot::move_field<fake::optional<Point>>, hot::field_destroyer<fake::optional<Point>>(), nullptr, nullptr, nullptr, hot::field_copy<fake::optional<Point>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -442,7 +442,7 @@ void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
 #line 18 "optional_attr_v1.hot"
     HOT_TRACE_LINE();
 #line 18 "optional_attr_v1.hot"
-    __st->where = fake::nullopt;
+    __st->place = fake::nullopt;
 #line 19 "optional_attr_v1.hot"
 }
 #line 449 "optional_attr_v1.hot.cpp"

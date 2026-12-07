@@ -5,5 +5,5 @@ using "Actor.h";
 [optional("a"), optional("b")];
 
 class Bad : Actor {
-    int? x;
+    public int? x;
 }

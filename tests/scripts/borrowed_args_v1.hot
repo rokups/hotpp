@@ -5,19 +5,19 @@ using "Actor.h";
 using "Util.h";
 
 class Probe {
-    float last = 0;
-    Probe() { }
-    Probe(Vec3* p) {
+    public float last = 0;
+    public Probe() { }
+    public Probe(Vec3* p) {
         if (p == null) return;
         last = p.x;
     }
-    void Look(ref Vec3 v) { last = v.x; }
-    void Take(Vec3* p) {
+    public void Look(ref Vec3 v) { last = v.x; }
+    public void Take(Vec3* p) {
         if (p == null) return;
         last = p.y;
     }
     // Passes the borrowed values on to native calls and to other methods.
-    float Pass(ref Vec3 v, Vec3* p) {
+    public float Pass(ref Vec3 v, Vec3* p) {
         if (p == null) return 0;
         Look(v);
         Take(p);
@@ -26,10 +26,10 @@ class Probe {
 }
 
 class Caller : Actor {
-    $Probe probe = null;
-    Vec3 spot;
+    public $Probe probe = null;
+    public Vec3 spot;
 
-    float Run(ref Vec3 v, Vec3* p, bool c) {
+    public float Run(ref Vec3 v, Vec3* p, bool c) {
         if (p == null) return 0;
         Vec3 a;
         Vec3 b;

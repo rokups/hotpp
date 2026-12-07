@@ -110,7 +110,7 @@ Rules:
   - An element is `c[i]`, `c.front()`, `c.back()` or `c.at(k)`. A replaceable owner is a handle `$T`, a pointer `T*`, a `T?` or a script class value.
   - The translator writes the path again at each use of the `ref`. It evaluates each index one time, at the `ref` statement. Thus `ref r = xs[i]; i = 1;` keeps the element 0.
   - A shape change of `c` or a new owner is safe. A later use reads the element of the new buffer or the field of the new owner.
-  - A removed element gives `IndexOutOfRange`, or `std::out_of_range` from `at`. A `null` owner gives `NullReference`. The index check needs `HOT_RUNTIME_CHECKS`.
+  - A removed element gives `IndexOutOfRangeException`, or `std::out_of_range` from `at`. A `null` owner gives `NullReferenceException`. The index check needs `HOT_RUNTIME_CHECKS`.
   - `ref (a, b) = c[0];` is an error. Copy with `var`, or take `ref p = c[0];` first.
   - `foreach (ref x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html).
   - A `ref` that takes the result of a `ref` call (rule R5) is a C++ reference. For it, a shape change of a root while the `ref` lives is an error. The list of shape changes is in rule R5.
@@ -130,7 +130,7 @@ Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`$T`
 
 Views. A view local with the declared type `T[]` or `std.string_view` and an initializer with a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path.
 
-- V1 Path. Each use of the view takes the view of the owner again. A shape change of the owner is safe. A removed element gives `IndexOutOfRange`. The view cannot take a new value: declare a new view. A view from a call or of a view parameter is a plain view.
+- V1 Path. Each use of the view takes the view of the owner again. A shape change of the owner is safe. A removed element gives `IndexOutOfRangeException`. The view cannot take a new value: declare a new view. A view from a call or of a view parameter is a plain view.
 - V2 Return. A method that returns a view cannot return a local owner, a view local over a local owner, or a temporary vector. Rule R4 covers a `ref` return only.
 - V3 Storage. A field cannot have the type `std.string_view` or `T[]`, also not inside a container type. A string literal as initializer is the exception.
 
@@ -195,7 +195,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
   - `p?.m`.
   - `p ?? d`.
 - An assignment clears the narrowing.
-- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing.
+- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
 - A lambda body starts with no narrowing.
 - A lambda that writes a local or a plain parameter makes it a shared cell (`hot::make_cell`, G06). The const inference finds the writes. The function reads the cell through a `T&` local, so the type of the name does not change.
 - A `ref` to a nullable name disables the narrowing of both names.
@@ -206,15 +206,15 @@ Note: the check sees direct mutation only. See doc/limits.md.
 - `x as T` gives a nullable result.
 - A cast `($C)h`, `(T*)p`, an up-cast and a cast to the same type change the type only. They never test for null and never throw. The translator writes `hot::cast_ptr<T*>(p)` for `(T*)p`. For a handle `h` of a derived class, `(Base*)h` gives the raw pointer of the object, converted to `Base*`.
 - A down-cast `($Derived)h` keeps `hot::as_script`. The result can be null.
-- A cast keeps the null state of its operand. `(T)x` for a `T?` is not a cast. So `($C)h.m()` with a possibly null `h` is an error: check `h` first.
-- A value `T?` as an operand of an arithmetic or bitwise operator converts with an implicit check. `==` and `!=` keep the optional.
+- A cast keeps the null state of its operand. `(T)x` for a `T?` is not a cast. So `($C)h.m()` with a possibly null `h` is an error: write `($C)h!.m()` or check `h` first.
+- `x!` makes the result not null. It throws `hot::NullReference` on null, in each build. After `x!;` the local name or parameter `x` is not null. `x!;` does not narrow a field. `$C v = f()!;` makes the local `v` not null.
 - The error text is `"p" can be null here; check it with "if (p != null)" or use "p?.m"`.
 - A comparison with `null` is never a warning.
 - Imports from libclang are nullable.
 - A stub declares `[nonnull]` on a class. The returns of that class are not null. A stub has no members, so a member form is not possible. The members come from the C++ header. A member contract needs a header mark that libclang reads (see `doc/native-interop-attributes.md`). This is not done yet.
 - `[nonnull] class *;` sets a library default.
 - No script annotation exists.
-- The analyzer uses the existing Diagnostics (add, warn). Each finding is an error. A null check happens at first use.
+- The analyzer uses the existing Diagnostics (add, warn). Each finding is an error.
 - Null access never crashes. It is an analyzer error at compile time, or `hot::NullReference` at run time.
 
 ## Native declarations
@@ -259,6 +259,6 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `new T(args)` as a handle on a script class | `new $T(args)` | `new T(args)` gives a value. `new $T(args)` gives a handle. |
 | Old owning `T[]` | `std.vector<T>` | `T[]` is now a view (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). The default works with C++17. |
 | A checked pointer in script text | `T*`. It is borrowed and the analyzer treats it as nullable. | The null analysis checks each access at compile time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
-| `--null-errors` | None. A null finding is an error. | The default is the strict form. |
+| `--null-errors` | None. A null finding is an error by default.. | The default is the strict form. |
 | An `extern` block | A `[native]` stub or a header import (`using "x.h";`) | `extern` is a reserved word only. It has no syntax. |
 | `[native]` stubs | They stay. | A stub gives the handle rule and the attributes. |

@@ -21,9 +21,9 @@ A value (`Vec3`) is a copy. A handle (a script class, or a native class with a s
 using "Actor.h";
 
 class Hero : Actor {
-    Vec3 home;                      // value: a copy in the state block
-    $Hero buddy = null;              // handle: safe to store
-    void Move(ref Vec3 to) { }         // borrowed: valid during the call
+    public Vec3 home;                      // value: a copy in the state block
+    public $Hero buddy = null;              // handle: safe to store
+    public void Move(ref Vec3 to) { }         // borrowed: valid during the call
 }
 ```
 
@@ -42,9 +42,9 @@ class Hero : Actor {
 ```hot
 using "Actor.h";
 class Hero {
-    Hero(int* n) { }
-    void Show(ref Vec3 p) { }
-    void Run(ref Vec3 pos, int total) {                   // parameter
+    public Hero(int* n) { }
+    public void Show(ref Vec3 p) { }
+    public void Run(ref Vec3 pos, int total) {                   // parameter
         try { Show(pos); }
         catch (std.exception e) { Show(pos); }   // catch
         var f = (ref Vec3 v) => { Show(v); };        // lambda parameter
@@ -64,15 +64,15 @@ A field, a return value, a collection element and a lambda capture are errors. T
 // error
 using "Actor.h";
 class Bad {
-    Vec3 last;
-    Vec3* ptr;                          // pointer to a value type
-    std.vector<Vec3*> all;              // collection element
-    void Run(ref Vec3 v) {
+    public Vec3 last;
+    public Vec3* ptr;                          // pointer to a value type
+    public std.vector<Vec3*> all;              // collection element
+    public void Run(ref Vec3 v) {
         var f = () => { v.x = 1; };     // capture
     }
 }
 struct Kit {
-    std.unique_ptr<Vec3> own;           // move-only struct field
+    public std.unique_ptr<Vec3> own;           // move-only struct field
 }
 ```
 
@@ -93,11 +93,11 @@ using "Actor.h"; using "Weapon.h"; using "Armory.h"; using "Object.h";
 [native, handle("$T*"), intrusive("AddRef", "Release")] class Object;
 
 class Hero : Actor {
-    $Hero buddy = null;
-    Object* rc = null;                           // intrusive: the pointer is the handle
-    void Pair(ref $Hero dst) { dst = buddy; }   // dst is the handle itself
-    void Join(ref $Hero other) { }
-    void Run(ref Armory a, Weapon h) {
+    public $Hero buddy = null;
+    public Object* rc = null;                           // intrusive: the pointer is the handle
+    public void Pair(ref $Hero dst) { dst = buddy; }   // dst is the handle itself
+    public void Join(ref $Hero other) { }
+    public void Run(ref Armory a, Weapon h) {
         a.Use(h); a.Hit(h);              // native T* parameter, native T& parameter: the plain handle
         a.Use((Weapon*)h); a.Hit(*h);    // the same, written out
         $Hero me = this; Join(me);        // this is not a variable: pass a copy
@@ -118,10 +118,10 @@ using "Actor.h"; using "Mesh.h"; using "Armory.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Hero : Actor {
-    Mesh* last;
-    Hero* buddy;
-    void Join(ref $Hero other) { }
-    void Run(ref Armory a, Weapon h) {
+    public Mesh* last;
+    public Hero* buddy;
+    public void Join(ref $Hero other) { }
+    public void Run(ref Armory a, Weapon h) {
         Join(this);
     }
 }
@@ -141,8 +141,8 @@ A class with a raw pointer field needs a destructor that uses the field. A field
 
 ```
 class Tool : Widget {
-    Mesh* mesh;
-    ~Tool() { mesh = null; }
+    public Mesh* mesh;
+    public ~Tool() { mesh = null; }
 }
 ```
 
@@ -157,11 +157,11 @@ A weak source is one of these:
 using "Actor.h"; using "Equip.h";
 
 class Hero : Actor {
-    Charm* target = null;                  // a checked pointer
-    override void Tick(float dt) {
+    public Charm* target = null;                  // a checked pointer
+    public override void Tick(float dt) {
         target?.Bump(1);   // a dead target reads as null: the call does nothing
     }
-    ~Hero() { target = null; }
+    public ~Hero() { target = null; }
 }
 ```
 

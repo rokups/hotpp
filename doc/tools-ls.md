@@ -291,7 +291,7 @@ A `{` moves when all of these are true:
 
 This covers the blocks of `class`, `struct`, `enum`, `namespace`, functions, properties, `get`, `set`, `if`, `else`, `for`, `foreach`, `while`, `do`, `switch`, `try`, `catch`, `finally`, `lock` and `using`. An initializer `new Pt {` also moves. An `else`, `catch` or `finally` right after the `}` of a moved block moves with it: `} else {` in `same-line`, `else` on its own line in `next-line`. A comment between the `}` and the word keeps the word in its place. The `while` of a `do` block stays.
 
-A `{` stays in these cases: a block on one line (`{ }`), a `{` after `=>` (all lambdas), a `{` after `=`, `,`, `(`, `[`, `:`, `;`, `{` or `}` (an initializer, a free block, `case 1: {`), a `{` inside `(` or `[`, a `{` without a matching `}` and a brace in `${...}` of a string. The class of a brace does not depend on the line breaks, so a second format moves nothing. A range format moves a brace only when all the lines of the move are in the range: the head line and the line of the `{`, or the `}` and the `else`. The edit never changes a line outside the range.
+A `{` stays in these cases: a block on one line (`{ }`), a `{` after `=>` (all lambdas), a `{` after `=`, `,`, `(`, `[`, `:`, `;`, `{` or `}` (an initializer, a free block, `case 1: {`), a `{` inside `(` or `[`, a `{` without a matching `}` and a brace in `{...}` of a `$"` string. The class of a brace does not depend on the line breaks, so a second format moves nothing. A range format moves a brace only when all the lines of the move are in the range: the head line and the line of the `{`, or the `}` and the `else`. The edit never changes a line outside the range.
 
 ## Formatter rules
 
@@ -303,7 +303,7 @@ The formatter of `hot-ls` works on a token stream. It keeps the comments and the
 - No space before `,` and `;`. One space after them. No space inside `( )` and `[ ]`. No space before the `(` of a call. One space between `if`, `for`, `foreach`, `while`, `switch`, `catch`, `using`, `lock`, `return` and the `(`. No space around `.`, `?.` and `::`. No space in `operator+(`.
 - One space before `{` and inside `{ }` on one line.
 - A run of blank lines becomes one blank line. The text has no leading blank line, no trailing white space and one new line at the end. A file with CRLF keeps CRLF.
-- The text of a string, of a char, of a `${...}` and of a block comment is byte exact, also the inner lines and their trailing white space. A line comment loses its trailing white space only. All comments keep their place. A line comment keeps the white space before it.
+- The text of a string, of a char, of a `$"` string and of a block comment is byte exact, also the inner lines and their trailing white space. A line comment loses its trailing white space only. All comments keep their place. A line comment keeps the white space before it.
 - A token sequence that the rules do not know keeps the spacing of the author (one space for a run of spaces).
 
 Range formatting runs the formatter on the whole text. The edit holds the new text of the lines in the range only. A line inside a string or a block comment does not change.

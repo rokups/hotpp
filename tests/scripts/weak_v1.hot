@@ -10,26 +10,26 @@ using "Actor.h";
 int dead = 0;
 
 class Node {
-    $Node child = null;
+    public $Node child = null;
     [weak]
-    $Node parent = null;
-    int hp = 0;
+    public $Node parent = null;
+    public int hp = 0;
 
-    ~Node() {
+    public ~Node() {
         dead = dead + 1;
     }
 }
 
 class Keeper : Actor {
-    $Node kid = null;
-    $Node held = null;
-    int frames = 0;
-    int parent_hp = -1;
-    int parent_alive = 0;
-    int deaths = 0;
-    int held_alive = 0;
+    public $Node kid = null;
+    public $Node held = null;
+    public int frames = 0;
+    public int parent_hp = -1;
+    public int parent_alive = 0;
+    public int deaths = 0;
+    public int held_alive = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         frames = frames + 1;
         if (frames == 1) {
             $Node p = new $Node();

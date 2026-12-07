@@ -7,4 +7,5 @@
 add_executable(hotc hotc.cpp)
 add_executable(hot::hotc ALIAS hotc)
 target_link_libraries(hotc PRIVATE hot_clang_backend)
+target_include_directories(hotc PRIVATE ${PROJECT_SOURCE_DIR}/src/translator)
 hot_utf8_manifest(hotc)

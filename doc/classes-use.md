@@ -11,18 +11,18 @@ Two classes can hold handles to each other. A class can also hold a handle to it
 
 ```hot
 class Team {
-    $Player captain = null;
+    public $Player captain = null;
 
-    int CaptainScore() => captain?.score ?? 0;
+    public int CaptainScore() => captain?.score ?? 0;
 }
 
 class Player {
-    [weak]
-    $Team team = null;
-    $Player rival = null;
-    int score = 0;
+    public [weak]
+    public $Team team = null;
+    public $Player rival = null;
+    public int score = 0;
 
-    void Join($Team t) {
+    public void Join($Team t) {
         team = t;
         if (t == null) return;
         t.captain = this;
@@ -50,13 +50,13 @@ the structs use each other in a cycle: Wheel -> Axle -> Wheel. A struct holds th
 
 ```hot
 class Squad {
-    $Squad leader = null;
+    public $Squad leader = null;
 
-    void Join($Squad s) {
+    public void Join($Squad s) {
         if (s == null) return;
         s.leader = this;
     }
-    void Group() {
+    public void Group() {
         Join(this);
         var me = this;               // a Squad handle
         leader = me;
@@ -76,7 +76,7 @@ class Account {
 }
 
 class Vip : Account {
-    int Cheap() => Fee() - 1;
+    public int Cheap() => Fee() - 1;
 }
 ```
 
@@ -85,7 +85,7 @@ class Vip : Account {
 class Account { private int balance = 0; }
 
 class Spy {
-    void Peek(ref $Account a) {
+    public void Peek(ref $Account a) {
         if (a == null) return;
         var b = a.balance;             // 'balance' is private in 'Account'
     }
@@ -102,7 +102,7 @@ Limits: `hotc` checks only known script types. It does not check native members.
 using "Actor.h";
 
 class Player : Actor {
-    [alias("hp")]
-    float health = 100.0;
+    public [alias("hp")]
+    public float health = 100.0;
 }
 ```

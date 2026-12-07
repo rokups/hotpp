@@ -8,11 +8,11 @@ using "Actor.h";
 [attribute] class Attribute;
 
 class Holder : Actor {
-    int hp = 40;
-    [Attribute("Max Health", "AM_DEFAULT")] int Health { get { return hp; } set { hp = value * 2; } }
-    [Attribute] float Speed { get; set; } = 1.5f;
-    int Plain { get; set; }
+    public int hp = 40;
+    [Attribute("Max Health", "AM_DEFAULT")] public int Health { get { return hp; } set { hp = value * 2; } }
+    [Attribute] public float Speed { get; set; } = 1.5f;
+    public int Plain { get; set; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
     }
 }

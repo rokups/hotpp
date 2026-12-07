@@ -921,6 +921,8 @@ TEST(ObjectCacheBackend, StaleWorkDirectoriesGoAndLiveOnesStay)
 #ifdef _WIN32
     GTEST_SKIP() << "no cleanup on Windows";
 #else
+    if (!hot::backend_available(hot::BackendKind::ClangFiles))
+        GTEST_SKIP();
     CleanEnv env;
     EnvGuard keep("HOT_KEEP_TEMP", "");
     TestScratch scratch;
@@ -1250,7 +1252,7 @@ TEST(ObjectCacheBackend, InterpolatedTextIsRightWithTheHostFmtFlags)
     const hot::ScriptSource src = {"calc.hot",
         "using <string>;\nusing \"Actor.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
         "    override void Tick(float dt) {\n"
-        "        std.string s = \"n=${42} x=${1.5:.2f} i=${-7}\";\n"
+        "        std.string s = $\"n={42} x={1.5:.2f} i={-7}\";\n"
         "        this.result = s == \"n=42 x=1.50 i=-7\" ? 1.0 : 0.0;\n    }\n}\n",
         {}, "Calc"};
     EXPECT_EQ(load_and_run(backend, src), 1.0f);

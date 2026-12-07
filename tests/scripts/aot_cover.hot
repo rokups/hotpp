@@ -14,125 +14,132 @@ using <stdexcept>;
 using <string>;
 
 class Unit {
-    int base_power = 1;
+    public int base_power = 1;
 
-    virtual int Power() { return this.base_power; }
-    virtual int Mix(int a, int b) { return a * 10 + b; }
-    int Attack() { return Power() * 10; }
+    public virtual int Power() { return this.base_power; }
+    public virtual int Mix(int a, int b) { return a * 10 + b; }
+    public int Attack() { return Power() * 10; }
 }
 
 class Grunt : Unit {
-    int rage = 3;
+    public int rage = 3;
 
-    override int Power() { return this.rage; }
+    public override int Power() { return this.rage; }
 }
 
 class Elite : Grunt {
-    override int Power() { return base.Power() + 100; }
-    override int Mix(int a, int b) { return a + b; }
+    public override int Power() { return base.Power() + 100; }
+    public override int Mix(int a, int b) { return a + b; }
 }
 
 // No native base: the handle is a std::shared_ptr. "this" as a handle needs shared_from_this.
 class Tally {
-    int n = 0;
+    public int n = 0;
 
-    Tally(int start) { this.n = start; }
-    ~Tally() { std.printf("[aot_cover] Tally %d gone\n", this.n); }
-    $Tally Me() { return this; }
+    public Tally(int start) { this.n = start; }
+    public ~Tally() { std.printf("[aot_cover] Tally %d gone\n", this.n); }
+    public $Tally Me() { return this; }
 }
 
 // The hooks onReload and convert_level never run in AOT code. The class must still build.
 class Hooked {
-    float level = 3.0;
-    int reloads = 0;
+    public float level = 3.0;
+    public int reloads = 0;
 
-    float convert_level(int old) { return old * 10.0; }
-    void onReload(OldState old) { this.reloads = this.reloads + 1; }
-    ~Hooked() { std.printf("[aot_cover] Hooked level=%.1f reloads=%d\n", this.level, this.reloads); }
+    public float convert_level(int old) { return old * 10.0f; }
+    public void onReload(OldState old) { this.reloads = this.reloads + 1; }
+    public ~Hooked() { std.printf("[aot_cover] Hooked level=%.1f reloads=%d\n", this.level, this.reloads); }
 }
 
 // The constructor throws when the argument is positive.
 class Fussy {
-    int n = 0;
+    public int n = 0;
 
-    Fussy(int v) {
+    public Fussy(int v) {
         this.n = v;
         if (v > 0) {
             throw std.runtime_error("ctor failed");
         }
     }
-    ~Fussy() { std.printf("[aot_cover] Fussy %d gone\n", this.n); }
+    public ~Fussy() { std.printf("[aot_cover] Fussy %d gone\n", this.n); }
 }
 
 // The field initializer throws.
 class Broken {
-    int n = std.stoi(std.string("zz"));
+    public int n = std.stoi(std.string("zz"));
 
-    ~Broken() { std.printf("[aot_cover] Broken gone\n"); }
+    public ~Broken() { std.printf("[aot_cover] Broken gone\n"); }
 }
 
 // A native base with a constructor argument, and a constructor that throws.
 class Hurt : Actor {
-    int n = 0;
+    public int n = 0;
 
-    Hurt(int v) : base(std.string("hurt")) {
+    public Hurt(int v) : base(std.string("hurt")) {
         this.n = v;
         if (v > 1) {
             throw std.runtime_error("hurt failed");
         }
     }
-    ~Hurt() { std.printf("[aot_cover] Hurt %d gone\n", this.n); }
+    public ~Hurt() { std.printf("[aot_cover] Hurt %d gone\n", this.n); }
 }
 
 // "null" for a "[weak]" parameter of a constructor is the empty weak handle.
-class Pin { int v = 7; }
+class Pin { public int v = 7; }
 
 class Watcher {
     [weak]
-    $Pin p = null;
+    public $Pin p = null;
 
-    Watcher([weak] $Pin q) { this.p = q; }
-    int Alive() { return this.p != null ? 1 : 0; }
+    public Watcher([weak] $Pin q) { this.p = q; }
+    public int Alive() { return this.p != null ? 1 : 0; }
 }
 
-// A script enum in "${}" prints as its underlying integer.
+// A script enum in $"{}" prints as its member name. A [Flags] enum joins the names of the set bits.
 enum Phase { Idle, Walk, Run }
 
+[Flags]
+enum Acc { R = 1, W = 2 }
+
 class Describe {
-    Phase m = Phase.Run;
-    std.string Text() { return "phase=${m == Phase.Run ? m : Phase.Idle}"; }
+    public Phase m = Phase.Run;
+    public std.string Text() {
+        Acc a = Acc.R | Acc.W;
+        Acc b = a & ~Acc.R;
+        return $"phase={m == Phase.Run ? m : Phase.Idle} a={a} b={b} has={a.HasFlag(Acc.R)} x={a:x} n={m:04} p={m:>8} q={a:>8}|";
+    }
 }
 
 // Script exception types: a child struct is caught by the parent type.
-struct ProbeError : ScriptError {
-    int code = 0;
-    ProbeError(int c) : base("probe error") { code = c; }
+struct ProbeError : Exception {
+    public int code = 0;
+    public ProbeError(int c) : base("probe error") { code = c; }
 }
 
 struct ProbeChild : ProbeError {
-    ProbeChild(int c) : base(c) { }
+    public ProbeChild(int c) : base(c) { }
 }
 
 class Boss : Actor, IDamageable, IGuarded {
-    int hp = 50;
-    int[2] table = [10, 20];
-    $Unit seen = null;
-    int seen_power = 0;
-    int seen_attack = 0;
-    int seen_mix = 0;
-    int probed = 0;
-    int same = 0;
-    int caught = 0;
+    public int hp = 50;
+    public int[2] table = [10, 20];
+    public $Unit seen = null;
+    public int seen_power = 0;
+    public int seen_attack = 0;
+    public int seen_mix = 0;
+    public int probed = 0;
+    public int same = 0;
+    public int caught = 0;
     // The text of the last caught exception. The catch blocks use their variable (MSVC C4101).
-    std.string why = "";
-    int tally_n = 0;
-    int hurt_n = 0;
-    std.string hurt_name = "";
-    $Hurt keep;
-    $Watcher watcher = null;
-    std.string extras = "";
+    public std.string why = "";
+    public int tally_n = 0;
+    public int hurt_n = 0;
+    public std.string hurt_name = "";
+    public $Hurt keep;
+    public $Watcher watcher = null;
+    public std.string extras = "";
 
-    void Probe() {
+    public void Probe() {
         this.probed = 1;
         $Tally t = new $Tally(7);
         $Tally again = t.Me();
@@ -172,10 +179,10 @@ class Boss : Actor, IDamageable, IGuarded {
         $Watcher watcher = new $Watcher(null);
         this.watcher = watcher;
         $Describe describe = new $Describe();
-        this.extras = "watcher=${watcher.Alive()} ${describe.Text()}";
+        this.extras = $"watcher={watcher.Alive()} {describe.Text()}";
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.seen == null) this.seen = new $Elite();
         $Unit unit = this.seen;
         if (unit == null) return;
@@ -187,13 +194,13 @@ class Boss : Actor, IDamageable, IGuarded {
         }
     }
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         this.hp = this.hp - amount;
         return this.hp;
     }
 
     // The facts of the run. The native test code cannot read the fields of an optimized object.
-    ~Boss() {
+    public ~Boss() {
         std.printf("[aot_cover] Boss seen_power=%d seen_attack=%d seen_mix=%d\n",
             this.seen_power, this.seen_attack, this.seen_mix);
         std.printf("[aot_cover] Boss same=%d caught=%d tally_n=%d hurt_n=%d hurt_name=%s hp=%d\n", this.same,
@@ -201,7 +208,7 @@ class Boss : Actor, IDamageable, IGuarded {
         std.printf("[aot_cover] Boss %s\n", this.extras.c_str());
     }
 
-    override int Guard(int x) {
+    public override int Guard(int x) {
         return this.table[x];
     }
 }

@@ -38,7 +38,7 @@ std::string script(int v)
     std::string s = "using \"Actor.h\";\n"
                     "using \"Signal.h\";\n"
                     "class Helper {\n"
-                    "    int k = 5;\n";
+                    "    public int k = 5;\n";
     s += two ? "    int Add(int x) { return x + k * 100; }\n" : "    int Add(int x) { return x + k; }\n";
     s += "}\n"
          "class Mg : Actor {\n"

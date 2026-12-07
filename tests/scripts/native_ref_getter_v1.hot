@@ -8,10 +8,10 @@ using "Motion.h";
 [native, handle("std::shared_ptr<$T>")] class Animator;
 
 class Rig {
-    $Animator anim = null;
-    int frames = 0;
+    public $Animator anim = null;
+    public int frames = 0;
 
-    void Step() {
+    public void Step() {
         if (this.anim == null) this.anim = new Animator(1);
         ref m = this.anim.GetMotion();
         m.x = m.x + 1;
@@ -19,7 +19,7 @@ class Rig {
         k.frame = this.frames;
     }
 
-    void Local(Animator a) {
+    public void Local(Animator a) {
         ref m = a.GetMotion();
         m.frame = 2;
         ref s = Animator.Shared();
