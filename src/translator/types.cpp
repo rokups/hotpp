@@ -763,13 +763,8 @@ std::string TypeModel::targ_storage(const std::string& type) const
     }
     if (close == std::string::npos)
         return type;
-    const std::string head_word = template_head_word(type.substr(0, open));
     // A smart pointer or a custom handle template of the class is already the handle type.
-    bool smart = head_word == "shared_ptr" || head_word == "weak_ptr" || head_word == "unique_ptr";
-    if (!smart)
-        for (const std::string& h : custom_handle_templates())
-            if (template_head_word(h) == head_word)
-                smart = true;
+    const bool smart = is_handle_template(template_head_word(type.substr(0, open)));
     std::string out = type.substr(0, open + 1);
     std::string cur;
     depth = 0;
@@ -1174,6 +1169,20 @@ std::vector<std::string> TypeModel::custom_handle_templates() const
         add(e.second.handle_tpl);
     add(default_handle_);
     return {out.begin(), out.end()};
+}
+
+bool TypeModel::is_handle_template(const std::string& head_word) const
+{
+    if (head_word == "shared_ptr" || head_word == "weak_ptr" || head_word == "unique_ptr")
+        return true;
+    for (const std::string& h : custom_handle_templates())
+        if (template_head_word(h) == head_word)
+            return true;
+    const auto weak = [&](const TypeRule& r)
+    { return !r.weak_tpl.empty() && template_head_word(r.weak_tpl.substr(0, r.weak_tpl.find('<'))) == head_word; };
+    return std::any_of(exact_.begin(), exact_.end(), [&](const auto& e) { return weak(e.second); })
+        || std::any_of(derived_.begin(), derived_.end(), [&](const auto& e) { return weak(e.second); })
+        || std::any_of(patterns_.begin(), patterns_.end(), [&](const auto& e) { return weak(e.second); });
 }
 
 namespace

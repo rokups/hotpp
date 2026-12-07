@@ -5310,6 +5310,27 @@ void translate_impl(
                     fail_at(map, a.pos,
                         "the type alias '" + a.name + "' has the name of a class, an enum or a stub of another script");
             };
+            // MIGRATION-TEMP: remove after migration (a migrate run sees "$C" in one script and "C" in another)
+            // "$C" and "C" of a script class are the same handle after the flip.
+            std::set<std::string> class_names;
+            for (const ClassDef& c : sc.classes)
+                if (!c.is_value)
+                    class_names.insert(c.name);
+            std::function<void(hotc::ast::TypeRef&)> plain = [&](hotc::ast::TypeRef& t)
+            {
+                for (hotc::ast::TypeRef& x : t.args)
+                    plain(x);
+                if (t.handle && class_names.count(hotc::ast::type_name(t)))
+                    t.handle = false;
+            };
+            auto alias_key = [&](const hotc::ast::TypeAlias& a)
+            {
+                if (a.resolved_tree.empty())
+                    return a.resolved;
+                hotc::ast::TypeRef t = a.resolved_tree;
+                plain(t);
+                return hotc::ast::render(t);
+            };
             std::map<std::string, std::string> alias_type;
             std::vector<hotc::ast::TypeAlias> kept_aliases;
             for (hotc::ast::TypeAlias& a : sc.aliases)
@@ -5317,8 +5338,8 @@ void translate_impl(
                 check_alias_name(a);
                 if (a.resolved.empty())
                     continue;
-                const auto [it, added] = alias_type.emplace(a.name, a.resolved);
-                if (!added && it->second != a.resolved)
+                const auto [it, added] = alias_type.emplace(a.name, alias_key(a));
+                if (!added && it->second != alias_key(a))
                     fail_at(map, a.pos, "the type alias '" + a.name + "' is declared in two scripts with other types");
                 if (added)
                     kept_aliases.push_back(std::move(a));
@@ -6353,9 +6374,9 @@ void translate_impl(
     fstep(12);
     phases.next(&res.timing.lower_ns);
     // The rewrite of the bare names (see bare_cands). A name that two namespaces declare is an error.
+    std::map<std::string, std::string> bare_map;
     if (!bare_cands.empty())
     {
-        std::map<std::string, std::string> bare_map;
         for (const auto& [n, quals] : bare_cands)
         {
             auto declared = [&](const std::string& q)
@@ -6376,6 +6397,36 @@ void translate_impl(
                     "the type name '" + n + "' is in the namespaces '" + hits[0] + "' and '" + hits[1]
                         + "'. Write the namespace prefix");
         }
+    }
+    // The second flip: the native bases are known now, so a native class with a handle from its base
+    // is the handle too. A bare name gets its namespace from bare_map.
+    if (!sc.is_cpp && !hotc::g_old_class_meaning)
+    {
+        hotc::TypeModel based = types;
+        based.set_bases([&hier](const std::string& name)
+        {
+            auto it = hier.find(name);
+            return it == hier.end() ? std::vector<std::string>{} : it->second;
+        });
+        const hotc::NativeHandleFn native = [&](const std::string& word)
+        {
+            const auto it = bare_map.find(word);
+            return based.is_handle_value(it == bare_map.end() ? word : it->second);
+        };
+        hotc::flip_counted_types(sc, types, false, {&foreign_fns, &mod_hooks}, &native);
+        for (ForeignVar& v : foreign_vars)
+        {
+            hotc::flip_counted_field(v.field, types, false, &native);
+            module_vars[v.field.name] = v.field.type;
+        }
+        for (const ClassDef& cd : sc.classes)
+            if (cd.name == kModuleName)
+                for (const Field& f : cd.fields)
+                    if (module_vars.count(f.name))
+                        module_vars[f.name] = f.type;
+    }
+    if (!bare_map.empty())
+    {
         auto fix = [&](std::string& t)
         {
             std::string out;

@@ -275,6 +275,10 @@ public:
     // done). The module header specializes hot::is_handle for each one.
     std::vector<std::string> custom_handle_templates() const;
 
+    // True for the last word of a template that holds a class as its handle: "shared_ptr",
+    // "weak_ptr", "unique_ptr" and the handle and weak_handle templates of the stubs.
+    bool is_handle_template(const std::string& head_word) const;
+
     // A stub class is a weak source when its exact stub has a "handle" (not intrusive) with a weak
     // type: the "weak_handle" template, or the weak_ptr of a shared_ptr handle. A stub with the
     // attribute "weak_source" is a weak source too: it has no handle, and the attribute gives the traits base.

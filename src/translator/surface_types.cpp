@@ -204,14 +204,16 @@ struct WeakPass
 };
 
 // The flip of one tree. "Value<C>" becomes the internal box "C". A plain counted class becomes
-// the handle "$T": at the top of the type ("top") each counted class, inside a template argument
-// only a script class (a native template reads the name of a native class as the class).
-void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int depth)
+// the handle "$T": at the top of the type ("top") and in a template argument. A handle template
+// ("SharedPtr<T>", "std.weak_ptr<T>") reads a native class as the class ("in_handle").
+// "native": the second pass. It flips only a native class that the predicate names a handle class.
+void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int depth, bool in_handle = false,
+    const NativeHandleFn* native = nullptr)
 {
     if (t.kind == TypeRef::Kind::Func)
     {
         for (TypeRef& a : t.args)
-            flip(a, types, top, old_meaning, depth);
+            flip(a, types, top, old_meaning, depth, in_handle, native);
         return;
     }
     if (t.kind != TypeRef::Kind::Name)
@@ -221,14 +223,17 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         depth += m.fixed();
     if (t.has_args)
     {
-        if (!t.handle && t.is("Value") && t.args.size() == 1)
+        if (!native && !t.handle && t.is("Value") && t.args.size() == 1)
         {
             TypeRef inner = std::move(t.args[0]);
             unwrap(t, std::move(inner));
         }
         else
+        {
+            const bool handle_tpl = !t.path.empty() && types.is_handle_template(t.path.back());
             for (TypeRef& a : t.args)
-                flip(a, types, top, old_meaning, depth + 1);
+                flip(a, types, top, old_meaning, depth + 1, handle_tpl, native);
+        }
         return;
     }
     if (t.handle)
@@ -237,28 +242,39 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
     const bool pointer = !t.marks.empty()
         && (t.marks[0].kind == TypeRef::Mark::Kind::Pointer || t.marks[0].kind == TypeRef::Mark::Kind::Optional);
     const std::string word = type_name(t);
+    if (native)
+    {
+        t.handle = !old_meaning && !pointer && !types.is_script_class(word) && (*native)(word) && (depth == 0 ? top : !in_handle);
+        return;
+    }
     const bool object = !old_meaning && !pointer && (types.is_handle_value(word) || !types.value_storage(word).empty());
-    t.handle = object && ((depth == 0 && top) || types.is_script_class(word));
+    t.handle = object && ((depth == 0 && top) || types.is_script_class(word) || (depth > 0 && !in_handle));
 }
 
 struct FlipPass
 {
     const TypeModel& types;
     bool old_meaning;
+    const NativeHandleFn* native = nullptr;
 
-    void slot(std::string& type, TypeRef& tree, bool top = true)
+    // "script": the copy of the type text that the translator keeps (snapshot_types). It follows
+    // the new text while it is the same as the old one.
+    void slot(std::string& type, TypeRef& tree, bool top = true, std::string* script = nullptr)
     {
         if (tree.empty())
             return;
-        flip(tree, types, top, old_meaning, 0);
+        flip(tree, types, top, old_meaning, 0, false, native);
+        const std::string old = std::move(type);
         type = render(tree);
+        if (script && *script == old)
+            *script = type;
     }
 
     void params(std::vector<Param>& ps)
     {
         for (Param& p : ps)
         {
-            slot(p.type, p.type_tree);
+            slot(p.type, p.type_tree, true, &p.script_type);
             if (p.def && p.def->expr)
                 exprs(*p.def->expr);
         }
@@ -306,14 +322,14 @@ struct FlipPass
 
     void fn(Method& m)
     {
-        slot(m.ret, m.ret_tree);
+        slot(m.ret, m.ret_tree, true, &m.script_ret);
         params(m.params);
         body(m.body);
     }
 
     void field(Field& f)
     {
-        slot(f.type, f.type_tree);
+        slot(f.type, f.type_tree, true, &f.script_type);
         if (f.init)
             exprs(*f.init);
     }
@@ -324,7 +340,7 @@ struct FlipPass
             field(f);
         for (Property& p : cd.props)
         {
-            slot(p.type, p.type_tree);
+            slot(p.type, p.type_tree, true, &p.script_type);
             for (std::optional<BlockStmt>* b : {&p.get_body, &p.set_body})
                 if (*b)
                     body(**b);
@@ -349,14 +365,15 @@ struct FlipPass
 
 } // namespace
 
-void flip_counted_field(Field& f, const TypeModel& types, bool old_meaning)
+void flip_counted_field(Field& f, const TypeModel& types, bool old_meaning, const NativeHandleFn* native)
 {
-    FlipPass{types, old_meaning}.field(f);
+    FlipPass{types, old_meaning, native}.field(f);
 }
 
-void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, const std::vector<std::vector<Method>*>& extra_fns)
+void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, const std::vector<std::vector<Method>*>& extra_fns,
+    const NativeHandleFn* native)
 {
-    FlipPass pass{types, old_meaning};
+    FlipPass pass{types, old_meaning, native};
     for (std::vector<Method>* list : extra_fns)
         for (Method& m : *list)
             pass.fn(m);

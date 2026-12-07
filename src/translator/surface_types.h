@@ -17,6 +17,7 @@
 #include "parser/generics.h"
 #include "types.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -51,11 +52,14 @@ void surface_types(ast::Script& sc, const LineMap& map, Diagnostics& diag);
 // The pass works on the type trees and renders the type texts again.
 // "old_meaning": only "Value<C>" changes, a plain name keeps the meaning of the old language.
 // "extra_fns" are the function lists that the translator holds apart from the script.
+// "native" is the second pass: the first pass does not know the native bases yet, so a native class
+// with a handle from its base ("class : RefCounted") stays. The predicate names such a class.
+using NativeHandleFn = std::function<bool(const std::string&)>;
 void flip_counted_types(ast::Script& sc, const TypeModel& types, bool old_meaning,
-    const std::vector<std::vector<ast::Method>*>& extra_fns = {});
+    const std::vector<std::vector<ast::Method>*>& extra_fns = {}, const NativeHandleFn* native = nullptr);
 
 // The flip of one module variable of another unit.
-void flip_counted_field(ast::Field& f, const TypeModel& types, bool old_meaning);
+void flip_counted_field(ast::Field& f, const TypeModel& types, bool old_meaning, const NativeHandleFn* native = nullptr);
 
 // Checks the uses of Value<C> and Box<S> of the script against the type model.
 void check_surface_uses(const ast::Script& sc, const TypeModel& types, const LineMap& map, Diagnostics& diag);

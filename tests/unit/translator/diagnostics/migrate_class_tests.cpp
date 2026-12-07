@@ -285,6 +285,31 @@ TEST(MigrateHandleMark, CastForms)
     EXPECT_TRUE(r.findings.empty());
 }
 
+// A local of a lambda, a parameter of a lambda and a captured variable keep the handle meaning.
+TEST(MigrateHandleMark, LambdaLocalParameterAndCapture)
+{
+    const auto body = [](const std::string& m)
+    {
+        return "class H {\n    public " + m + "Weapon w = null;\n    public void F(" + m + "Weapon c, " + m + "Pt cp) {\n"
+            "        var f = (" + m + "Weapon a, " + m + "Pt ap) => { " + m + "Weapon l = a; " + m + "Weapon d = c; " + m
+            + "Pt lp = cp; return l != null && d != null && lp != null && ap != null; };\n        f(c, cp);\n    }\n}\n"
+            "void G(" + m + "Weapon c) {\n    var g = () => { " + m + "Weapon l = c; if (l != null) { } };\n    g();\n}\n";
+    };
+    EXPECT_EQ(migrated(body("$")).text, body(""));
+}
+
+// A native handle class in a template argument and in a function type keeps the handle meaning.
+TEST(MigrateHandleMark, NativeClassInTemplateArgument)
+{
+    const auto body = [](const std::string& m)
+    {
+        return "class H {\n    public std.vector<" + m + "Weapon> v;\n    public std.function<" + m + "Weapon(int)> f;\n"
+            "    public std.shared_ptr<Weapon> s;\n    public void F() { " + m + "Weapon a = f(1); v.push_back(a); "
+            + m + "Weapon b = v[0]; if (a != null && b != null) { } }\n}\n";
+    };
+    EXPECT_EQ(migrated(body("$")).text, body(""));
+}
+
 TEST(MigrateHandleMark, NativeClassAndCommentsAndStrings)
 {
     EXPECT_EQ(migrated("class H {\n    public $Weapon w = new $Weapon(); // $Weapon\n    public $Boss b; /* $Boss */\n"
