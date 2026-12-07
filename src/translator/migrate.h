@@ -29,8 +29,10 @@ struct MigrateFinding
     std::string message;
 };
 
+// MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
 enum class MigrateMarkKind { PostfixBang, BangStatement, UnmarkedMember };
 
+// MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
 // A position that the parser found. The rules "bang" and "access_default" read it.
 // PostfixBang: offset is the byte of the "!" token, length is 1.
 // BangStatement: offset and length cover the whole "x!;" statement with the ";".
@@ -47,6 +49,7 @@ struct MigrateInput
     const std::string& text;
     const std::vector<ResolvedRef>& refs;
     const std::vector<AnalyzeError>& errors;
+    // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
     const std::vector<MigrateMark>& marks; // sorted by offset, no duplicate
 };
 
@@ -58,7 +61,9 @@ struct MigrateOutput
 
 using MigrateRule = std::function<void(const MigrateInput&, MigrateOutput&)>;
 
+// MIGRATION-TEMP: remove after migration (rule "bang")
 void migrate_bang(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "access_default")
 void migrate_access_default(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.

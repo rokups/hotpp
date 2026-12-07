@@ -142,7 +142,9 @@ void exception_names(const MigrateInput& in, MigrateOutput& out)
 
 const std::vector<MigrateRule>& migrate_rules()
 {
-    static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation, exception_names, migrate_bang, migrate_access_default};
+    static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation, exception_names,
+        migrate_bang, // MIGRATION-TEMP: remove after migration (rule "bang")
+        migrate_access_default}; // MIGRATION-TEMP: remove after migration (rule "access_default")
     return rules;
 }
 
@@ -167,11 +169,13 @@ MigrateResult migrate(hotc::TranslateOptions options)
     g_accept_new_reserved = true;
     g_accept_old_exceptions = true;
     const struct Reset { ~Reset() { g_accept_new_reserved = false; g_accept_old_exceptions = false; } } reset;
+    // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
     std::vector<MigrateMark> marks;
     g_migrate_marks = &marks;
     const struct ResetMarks { ~ResetMarks() { g_migrate_marks = nullptr; } } reset_marks;
     // The parse is fresh (no cache), so the grammars fill "marks".
     const AnalyzeResult a = analyze(options.script_text, options);
+    // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
     const auto key = [](const MigrateMark& m) { return std::tie(m.offset, m.kind, m.length); };
     std::sort(marks.begin(), marks.end(), [&](const MigrateMark& x, const MigrateMark& y) { return key(x) < key(y); });
     marks.erase(std::unique(marks.begin(), marks.end(), [&](const MigrateMark& x, const MigrateMark& y) { return key(x) == key(y); }), marks.end());
@@ -189,7 +193,7 @@ MigrateResult migrate(hotc::TranslateOptions options)
         return r;
     }
     MigrateOutput out;
-    const MigrateInput in{options.script_text, a.refs, a.errors, marks};
+    const MigrateInput in{options.script_text, a.refs, a.errors, marks}; // MIGRATION-TEMP: remove after migration (the marks)
     for (const MigrateRule& rule : migrate_rules())
         rule(in, out);
     r.text = apply_edits(r.text, std::move(out.edits));

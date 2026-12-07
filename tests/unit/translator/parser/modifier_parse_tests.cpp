@@ -273,3 +273,14 @@ TEST(ModifierParse, UnmarkedMemberIsAnError)
     EXPECT_TRUE(ok.errors().empty());
     EXPECT_EQ(ok.field().access, ast::Access::Private);
 }
+
+// A destructor has no access word in C#: an unmarked one is not an error and is public.
+TEST(ModifierParse, DestructorNeedsNoAccessWord)
+{
+    ModParsed bare("class A : B {\n    ~A() { }\n}\n");
+    EXPECT_TRUE(bare.errors().empty()) << (bare.errors().empty() ? "" : bare.errors()[0]);
+    ASSERT_EQ(bare.script.classes.at(0).dtors.size(), 1u);
+    EXPECT_EQ(bare.script.classes[0].dtors[0].access, ast::Access::Public);
+    ModParsed marked("class A : B {\n    public ~A() { }\n}\n");
+    EXPECT_TRUE(marked.errors().empty());
+}

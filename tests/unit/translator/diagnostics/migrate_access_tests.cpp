@@ -89,3 +89,10 @@ TEST(MigrateAccess, MigratedTextHasNoAccessError)
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
+
+// A destructor has no access word in C#: the rule leaves it as it is.
+TEST(MigrateAccess, DestructorGivesNoEdit)
+{
+    EXPECT_EQ(migrated("class A {\n    int x;\n    ~A() { }\n}\n"), "class A {\n    public int x;\n    ~A() { }\n}\n");
+    EXPECT_EQ(migrated("class A {\n    public ~A() { }\n}\n"), "class A {\n    public ~A() { }\n}\n");
+}

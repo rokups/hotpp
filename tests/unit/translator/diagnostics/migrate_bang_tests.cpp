@@ -78,6 +78,46 @@ TEST(MigrateBang, StatementAfterCodeOnTheLine)
     expect_migrates("        x!; F(1);\n", "         F(1);\n");
 }
 
+TEST(MigrateBang, ControlBodyKeepsTheFlow)
+{
+    expect_migrates("        if (i > 0)\n            x!;\n        F(1);\n", "        if (i > 0)\n            ;\n        F(1);\n");
+    expect_migrates("        if (i > 0)\n            F(1);\n        else\n            x!;\n        F(2);\n",
+        "        if (i > 0)\n            F(1);\n        else\n            ;\n        F(2);\n");
+    expect_migrates("        while (i > 0)\n            x!;\n", "        while (i > 0)\n            ;\n");
+    expect_migrates("        for (int k = 0; k < 2; k++)\n            p!.x!;\n", "        for (int k = 0; k < 2; k++)\n            ;\n");
+    expect_migrates("        foreach (int? v in arr)\n            x!;\n", "        foreach (int? v in arr)\n            ;\n");
+    expect_migrates("        if (i > 0) /* a ) */ x!; // c;\n        F(1);\n", "        if (i > 0) /* a ) */ ; // c;\n        F(1);\n");
+}
+
+TEST(MigrateBang, ControlBodyWithBlockDeletes)
+{
+    expect_migrates("        if (i > 0)\n        {\n            x!;\n        }\n", "        if (i > 0)\n        {\n        }\n");
+    expect_migrates("        if (i > 0)\n            F(1);\n        x!;\n        F(2);\n", "        if (i > 0)\n            F(1);\n        F(2);\n");
+}
+
+TEST(MigrateBang, EffectOperandKeepsTheStatement)
+{
+    expect_migrates("        F(a!)!;\n        F(1);\n", "        F(a);\n        F(1);\n");
+    expect_migrates("        p!.arr.size()!;\n", "        p.arr.size();\n");
+    expect_migrates("        (i++)!;\n", "        (i++);\n");
+    expect_migrates("        if (i > 0)\n            F(a!)!;\n", "        if (i > 0)\n            F(a);\n");
+    expect_migrates("        while (i > 0)\n            arr[i++]!;\n", "        while (i > 0)\n            arr[i++];\n");
+}
+
+TEST(MigrateBang, NestedForms)
+{
+    expect_migrates("        x!!;\n        F(1);\n", "        F(1);\n");
+    expect_migrates("        p!.p!.x!;\n        F(1);\n", "        F(1);\n");
+    expect_migrates("        arr[F(a!)]!;\n", "        arr[F(a)];\n");
+    expect_migrates("        int y = F(p!.x!)!;\n", "        int y = F(p.x);\n");
+}
+
+TEST(MigrateBang, InterpolationHole)
+{
+    expect_migrates("        string s = $\"{p!.x}\";\n", "        string s = $\"{p.x}\";\n");
+    expect_migrates("        string s = $\"a {x!:d} b {F(a!)}\";\n", "        string s = $\"a {x:d} b {F(a)}\";\n");
+}
+
 TEST(MigrateBang, NestedInLambda)
 {
     expect_migrates("        var f = () => {\n            x!;\n            F(a!);\n        };\n",

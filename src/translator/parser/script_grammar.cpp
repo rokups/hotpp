@@ -457,7 +457,8 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
     }
     if (m.kind == Member::IsDtor)
     {
-        m.method.access = mods.access;
+        // A finalizer has no access word in C#: an unmarked destructor stays public.
+        m.method.access = mods.has_access ? mods.access : ast::Access::Public;
         for (const ModTok& t : mods.kind_toks)
             st.error(t.pos, "'" + t.word + "' is not valid on a destructor");
         if (m.no_body_pos)
@@ -1431,7 +1432,8 @@ struct member_p
     {
         // MIGRATION-TEMP: remove after migration (rule "access_default")
         // The value runs only when the member parsed, so a failed alternative adds no mark.
-        if (m.kind != Member::IsStaticAssert && m.kind != Member::IsAlias)
+        // A destructor has no access word, as in C#.
+        if (m.kind != Member::IsStaticAssert && m.kind != Member::IsAlias && m.kind != Member::IsDtor)
         {
             bool has_access = false;
             if constexpr (!std::is_same_v<std::decay_t<decltype(mods)>, lexy::nullopt>)
