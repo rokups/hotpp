@@ -71,29 +71,20 @@ A script class has one method for each name. The body can write the fields of `t
 
 ### Parameter forms of an override
 
-A native virtual method can take a handle type in several forms. Write the plain handle type in the override. The translator finds the native method and keeps its signature. The body gets a handle.
-
-| Native parameter | The body gets |
-|---|---|
-| `Weapon*`, `const Weapon*` | `Weapon` through `shared_from_this()`, or an intrusive reference |
-| `Weapon&`, `const Weapon&` | the same |
-| `std::shared_ptr<Weapon>`, `const std::shared_ptr<Weapon>&`, `std::shared_ptr<Weapon>&&` | the handle itself |
+An override of a native virtual method writes the exact C++ signature form. Write `Node*` for a `Node*` parameter. The body gets a borrowed pointer.
 
 ```hot
 class Foo : Gun {
     // Gun has `virtual void Hit(Weapon* w)`.
-    public override void Hit(Weapon w) { w.dmg = 1; }
+    public override void Hit(Weapon* w) { w.dmg = 1; }
 }
 ```
 
-- An override copies the native parameter text. A plain parameter matches `T`. An `in T` parameter matches `const T&`. A `ref T` parameter matches `T&`. The default rule for plain parameters is for new methods only.
-- The exact native spelling always works and wins. `override void Hit(Weapon* w)` is the exact form.
-- If two native methods carry the same handle type, the override is ambiguous. The error lists each method. Write the exact parameter type.
-- If no native method matches, the error `hides the virtual method` lists the candidates. A `.cpp` script also gets a hint with the native parameter type.
-- A `std::shared_ptr` stub needs `std::enable_shared_from_this` in the native class to take a `T*` or a `T&`. Without it, the C++ compile stops with a message. Write the exact type instead.
-- A `const Weapon*` or `const Weapon&` binds a normal handle. A script handle has no `const`: the translator infers it. The handle gives write access even when the native method passes `const`. Do not write to it.
-- An intrusive stub (`intrusive("AddRef", "Release")`) adds a reference for a `T*`.
-- A `T*` of an object that no `std::shared_ptr` owns throws `NullReferenceException` in the override. A null `T*` gives a null handle.
+- A mismatch is an error. It names the rule `override_sig` and shows the form to write. `hotc --migrate` fixes it.
+- A `const Weapon*` parameter is written `readonly Weapon*`. A `Weapon&` parameter is `ref Weapon`. A `const Weapon&` parameter is `in Weapon`.
+- A parameter `std::shared_ptr<Weapon>` is the handle `Weapon`.
+- If no native method matches, the error `hides the virtual method` lists the candidates.
+- A `T*` of a class with a weak source keeps its alive check (see "Borrowed pointers of a counted class" in `borrowing.md`).
 - A `.cpp` script does not use this rule. It writes the exact native type.
 - A native method that returns `std::shared_ptr<Weapon>` by value can be overridden with the return type `Weapon`. The slot keeps the native return type.
 - A native return type `Weapon*`, `Weapon&` or an intrusive `Weapon*` is not relaxed: the lifetime of the result is not clear. Write the exact native type.
