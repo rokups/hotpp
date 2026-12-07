@@ -31,6 +31,8 @@ const GenericContext*& surface_generics()
 namespace
 {
 
+// An inline object that handles can reach cannot be destroyed by "= null".
+constexpr const char* kValueOptional = "Value<C>? is not a valid type: write 'C?' for a class handle that can be null";
 constexpr const char* kWeakPlace = "Weak<T> is valid only as the full type of a field, a parameter or a local";
 
 using ast::TypeRef;
@@ -87,6 +89,8 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
         return;
     }
     const bool box = t.path[0] == "Box";
+    if (!box && !t.marks.empty() && t.marks[0].kind == TypeRef::Mark::Kind::Optional && error && error->empty())
+        *error = kValueOptional;
     std::vector<SurfaceUse>* sink = surface_use_sink();
     if (sink && (!gen || (gen->record && !has_type_param(*gen, t.args))))
     {
@@ -207,17 +211,19 @@ struct WeakPass
 // the handle "$T": at the top of the type ("top") and in a template argument. A handle template
 // ("SharedPtr<T>", "std.weak_ptr<T>") reads a native class as the class ("in_handle").
 // "native": the second pass. It flips only a native class that the predicate names a handle class.
+// "fn_targs": "t" is a template argument of a function template call. A script class flips there.
 void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int depth, bool in_handle = false,
-    const NativeHandleFn* native = nullptr, bool* changed = nullptr)
+    const NativeHandleFn* native = nullptr, bool* changed = nullptr, bool fn_targs = false)
 {
     if (t.kind == TypeRef::Kind::Func)
     {
         for (TypeRef& a : t.args)
-            flip(a, types, top, old_meaning, depth, in_handle, native, changed);
+            flip(a, types, top, old_meaning, depth, in_handle, native, changed, fn_targs);
         return;
     }
     if (t.kind != TypeRef::Kind::Name)
         return;
+    const bool optional = !t.marks.empty() && t.marks[0].kind == TypeRef::Mark::Kind::Optional;
     // Each fixed size "[N]" is a template around the type ("std::array<T, N>").
     for (const TypeRef::Mark& m : t.marks)
         depth += m.fixed();
@@ -233,14 +239,36 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
             const bool handle_tpl = !t.path.empty() && types.is_handle_template(t.path.back());
             for (TypeRef& a : t.args)
                 flip(a, types, top, old_meaning, depth + 1, handle_tpl, native, changed);
+            // "SharedPtr<C>?" is "C?" when "SharedPtr<C>" is the handle of C: the optional of a handle.
+            if (handle_tpl && !old_meaning && optional && t.args.size() == 1 && t.args[0].kind == TypeRef::Kind::Name
+                && !t.args[0].has_args && t.args[0].marks.empty() && t.args[0].words.empty())
+            {
+                TypeRef whole = t, handle = t.args[0];
+                whole.marks.clear();
+                whole.args[0].handle = false;
+                handle.handle = true;
+                if (types.cpp_storage(render(whole), TypeModel::StorageUse::Local)
+                    == types.cpp_storage(render(handle), TypeModel::StorageUse::Local))
+                {
+                    unwrap(t, std::move(handle));
+                    if (changed)
+                        *changed = true;
+                }
+            }
         }
         return;
     }
     if (t.handle)
         return;
+    const std::string word = type_name(t);
+    // "I?" of an interface is the optional of the handle ("$I?"), as "T?" of a class.
+    if (optional && !native && !old_meaning && types.is_script_interface(word))
+    {
+        t.handle = true;
+        return;
+    }
     // "T*" points to the object and stays. "T?" of a class is the optional of the handle ("$T?").
     const bool pointer = !t.marks.empty() && t.marks[0].kind == TypeRef::Mark::Kind::Pointer;
-    const std::string word = type_name(t);
     if (native)
     {
         t.handle = !old_meaning && !pointer && !types.is_script_class(word) && (*native)(word) && (depth == 0 ? top : !in_handle);
@@ -249,7 +277,9 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         return;
     }
     const bool object = !old_meaning && !pointer && (types.is_handle_value(word) || !types.value_storage(word).empty());
-    t.handle = object && ((depth == 0 && top) || types.is_script_class(word) || (depth > 0 && !in_handle));
+    // A handle template ("std.shared_ptr<C>") holds the class C, also a script class.
+    t.handle = object
+        && ((depth == 0 && top) || (types.is_script_class(word) && (fn_targs || !in_handle)) || (depth > 0 && !in_handle));
 }
 
 struct FlipPass
@@ -257,6 +287,9 @@ struct FlipPass
     const TypeModel& types;
     bool old_meaning;
     const NativeHandleFn* native = nullptr;
+    const TypeCalleeFn* type_callee = nullptr;
+    std::set<std::vector<std::string>>* callees = nullptr;
+    std::set<std::string> script_types{}; // the structs, enums, aliases and interfaces of the script
 
     // "script": the copy of the type text that the translator keeps (snapshot_types). It follows
     // the new text while it is the same as the old one.
@@ -293,8 +326,9 @@ struct FlipPass
         walk::make_walker(fe, fs).expr(x);
     }
 
-    // "(C)(x)" parses as a call of the group "(C)". When "C" names a class (a handle type), it is
-    // the cast "(C)x". A local or a field with a callable value stays a call: no class has its name.
+    // "(T)(x)" parses as a call of the group "(T)". When "T" names a type (a class, a struct, an enum,
+    // an alias, a stub type or a native type of the probe), it is the cast "(T)x". A local or a field
+    // with a callable value stays a call: no type has its name.
     void class_call_to_cast(Expr& x, CallExpr& c)
     {
         const auto* p = c.callee ? std::get_if<ParenExpr>(&c.callee->v) : nullptr;
@@ -306,8 +340,12 @@ struct FlipPass
         t.path = n->parts;
         t.has_args = !n->targ_trees.empty();
         t.args = n->targ_trees;
+        if (callees)
+            callees->insert(n->parts);
         const std::string word = type_name(t);
-        if (!types.is_script_class(word) && !types.is_handle_value(word) && !(native && (*native)(word)))
+        const bool type = types.is_script_class(word) || types.is_handle_value(word) || (native && (*native)(word))
+            || script_types.count(word) || !types.lookup(word).owner.empty() || (type_callee && (*type_callee)(n->parts));
+        if (!type)
             return;
         // The operand keeps its group: "($C)(x)" reads "(x)" as a group too.
         const uint32_t arg_pos = c.pos;
@@ -328,17 +366,23 @@ struct FlipPass
             slot(const_cast<NewExpr*>(n)->type, const_cast<NewExpr*>(n)->type_tree, false);
         else if (const auto* call = std::get_if<CallExpr>(&x.v))
             class_call_to_cast(const_cast<Expr&>(x), *const_cast<CallExpr*>(call));
-        else if (const auto* nm = std::get_if<NameExpr>(&x.v); nm && !nm->targ_trees.empty() && !native)
+        else if (const auto* nm = std::get_if<NameExpr>(&x.v); nm && !nm->targ_trees.empty())
         { // "std.vector<C>()", "Make<C>()": a script class in the arguments is the handle, as in a declaration.
-            // A native class stays: a native function template ("GetComponent<T>") reads the class.
+            // A native class flips in the second pass when the callee is a type: a native function
+            // template ("GetComponent<T>") reads the class.
             auto* n = const_cast<NameExpr*>(nm);
+            if (callees)
+                callees->insert(n->parts);
+            if (native && !(type_callee && (*type_callee)(n->parts)))
+                return;
             TypeRef list;
             list.kind = TypeRef::Kind::Name;
             list.has_args = true;
             list.args = n->targ_trees;
+            const bool handle_tpl = native && !n->parts.empty() && types.is_handle_template(n->parts.back());
             const std::string before = render(list);
             for (TypeRef& a : list.args)
-                flip(a, types, true, old_meaning, 1, true);
+                flip(a, types, true, old_meaning, 1, native ? handle_tpl : true, native, nullptr, !native);
             if (std::string after = render(list); after != before)
             {
                 n->template_args = std::move(after);
@@ -431,9 +475,17 @@ void flip_counted_field(Field& f, const TypeModel& types, bool old_meaning, cons
 }
 
 void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, const std::vector<std::vector<Method>*>& extra_fns,
-    const NativeHandleFn* native)
+    const NativeHandleFn* native, const TypeCalleeFn* type_callee, std::set<std::vector<std::string>>* callees)
 {
-    FlipPass pass{types, old_meaning, native};
+    FlipPass pass{types, old_meaning, native, type_callee, callees};
+    for (const ClassDef& cd : sc.classes)
+        pass.script_types.insert(cd.name);
+    for (const EnumDef& en : sc.enums)
+        pass.script_types.insert(en.name);
+    for (const TypeAlias& a : sc.aliases)
+        pass.script_types.insert(a.name);
+    for (const InterfaceDef& d : sc.interfaces)
+        pass.script_types.insert(d.name);
     for (std::vector<Method>* list : extra_fns)
         for (Method& m : *list)
             pass.fn(m);

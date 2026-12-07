@@ -48,6 +48,9 @@ inline bool has(const std::string& text, const std::string& part)
 
 inline const char* kHierHeader =
     "#include <memory>\n"
+    "#include <vector>\n"
+    "template <class T> T* Make(int);\n"
+    "template <class T> struct Holder { T v; };\n"
     "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n"
     "struct Object { void AddRef(); void Release(); virtual ~Object(); };\n"
     "struct Item : Object { int v = 0; Item(int); };\n"

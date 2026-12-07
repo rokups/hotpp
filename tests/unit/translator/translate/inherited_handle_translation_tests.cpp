@@ -101,3 +101,25 @@ TEST(InheritedHandleTranslation, PlainNativeClassFromTheBaseIsTheHandle)
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_EQ(a.cpp, b.cpp);
 }
+
+// A type callee ("std.vector<Item>()", "new std.vector<Item>()") flips a native counted class as the
+// declaration does: a direct stub class and a class with the handle of its base. A native function
+// template ("Make<Item>") keeps the class.
+TEST(InheritedHandleTranslation, TypeCalleeFlipsTheNativeClass)
+{
+    const hotc::TranslateResult r = hier_translate(kSharedStub,
+        "    public std.vector<Item> v = std.vector<Item>();\n    public std.vector<Object> o = std.vector<Object>();\n"
+        "    public Holder<Item> h = Holder<Item>();\n"
+        "    public void F() { var w = new std.vector<Item>(); var x = new Holder<Item>(); Item* p = Make<Item>(1); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<Item>> v;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<Item>>()")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("std::vector<Item>"), std::string::npos) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<Object>>()")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("std::vector<Object>"), std::string::npos) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Holder<std::shared_ptr<Item>> h;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "T(Holder<std::shared_ptr<Item>>())")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "x = Holder<std::shared_ptr<Item>>()")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("Holder<Item>"), std::string::npos) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Make<Item>(1)")) << r.cpp;
+}

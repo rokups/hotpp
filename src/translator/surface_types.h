@@ -18,6 +18,7 @@
 #include "types.h"
 
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -54,9 +55,14 @@ void surface_types(ast::Script& sc, const LineMap& map, Diagnostics& diag);
 // "extra_fns" are the function lists that the translator holds apart from the script.
 // "native" is the second pass: the first pass does not know the native bases yet, so a native class
 // with a handle from its base ("class : RefCounted") stays. The predicate names such a class.
+// "type_callee" (second pass) tells if the callee "parts" of "X<A>(...)" names a type. A type
+// callee ("std.vector<C>()") flips a native class as a declaration does. A function template keeps it.
+// "callees" (first pass) gets the callee names that have template arguments, for the probe.
 using NativeHandleFn = std::function<bool(const std::string&)>;
+using TypeCalleeFn = std::function<bool(const std::vector<std::string>&)>;
 void flip_counted_types(ast::Script& sc, const TypeModel& types, bool old_meaning,
-    const std::vector<std::vector<ast::Method>*>& extra_fns = {}, const NativeHandleFn* native = nullptr);
+    const std::vector<std::vector<ast::Method>*>& extra_fns = {}, const NativeHandleFn* native = nullptr,
+    const TypeCalleeFn* type_callee = nullptr, std::set<std::vector<std::string>>* callees = nullptr);
 
 // The flip of one module variable of another unit.
 void flip_counted_field(ast::Field& f, const TypeModel& types, bool old_meaning, const NativeHandleFn* native = nullptr);

@@ -127,6 +127,42 @@ TEST(OptionalTranslation, OptionalOfAClassIsTheOptionalOfTheHandle)
     EXPECT_TRUE(has(r.cpp, "f = std::nullopt;")) << r.cpp;
 }
 
+// The targets of a handle "T?": a class, an interface or a pointer takes the handle with the check of
+// the outer level, "in" checks the handle too. "bool" is the presence. "string" and "var" stay.
+TEST(OptionalTranslation, HandleOptionalTargets)
+{
+    const hotc::TranslateResult r = script(
+        "    public Foo? f = null;\n    public void TakeIn(in Foo a) { }\n"
+        "    public void Run() {\n        bool b = f;\n        var v = f;\n        Foo h = f;\n        TakeIn(f);\n"
+        "        if (b && v != null) { Foo k = h; }\n    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "const bool b = static_cast<bool>(f);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "const auto v = f;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Foo> h = hot::nonnull(f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Foo__TakeIn(__self, hot::nonnull(hot::nonnull(f, ")) << r.cpp;
+}
+
+// "I?" of an interface, "std.shared_ptr<C>?" of a class with that handle and "Box<S>?" are optionals
+// of a handle: "." unwraps the outer level. "std.unique_ptr<C>?" is a value optional. "Value<C>?" is an error.
+TEST(OptionalTranslation, OptionalOfOtherHandleForms)
+{
+    const hotc::TranslateResult r = translate_text(
+        "interface IShape { int Area(); }\nstruct Pt { public int x; }\nclass Sq : IShape { public int Area() { return 4; } }\n"
+        "class Foo {\n    public int n = 0;\n    public IShape? s = null;\n    public std.shared_ptr<Foo>? p = null;\n"
+        "    public Foo? q = null;\n    public Box<Pt>? b = null;\n    public std.unique_ptr<Foo>? u;\n"
+        "    public void Run() { n = s.Area() + p.n + b.x; }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(__st->s, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(__st->p, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(__st->b, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::optional<std::shared_ptr<Foo>> p;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::optional<std::shared_ptr<Foo>> q;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::optional<std::unique_ptr<Foo>> u;")) << r.cpp;
+    const hotc::TranslateResult v = translate_text("class Pt { public int x; }\nclass Foo { public Value<Pt>? v; }\n");
+    EXPECT_FALSE(v.ok);
+    EXPECT_TRUE(has(v.diagnostics, "Value<C>? is not a valid type")) << v.diagnostics;
+}
+
 TEST(OptionalTranslation, OptionalOfAPointerOrHandleMarkIsAnError)
 {
     const std::string pointer = check_translate("", "    public void F(Weapon*? w) { }\n").diagnostics;

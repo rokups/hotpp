@@ -268,6 +268,8 @@ public:
     // base, and a script class with a handle that is not a std::shared_ptr. "T a;" builds the object.
     // shortcut: a copy the translator does not see shares the object, upgrade to a move-only box if a defect shows
     bool is_handle_value(const std::string& type) const;
+    // True when "?" cannot follow the type (a template argument, no "&"): a pointer.
+    bool is_nullable(const std::string& type) const;
 
     // The handle templates of the stubs that have the plain form "Name<$T>" and are not
     // "std::shared_ptr". The result is the qualified "Name" (the std placeholder expanded is not
@@ -352,8 +354,6 @@ private:
     std::set<std::string> declared_weak_;
     // The error of the marks "?" in a type text, else an empty string.
     std::string marks_error(const std::string& type) const;
-    // True when "?" cannot follow the type (a template argument, no "&"): a pointer.
-    bool is_nullable(const std::string& type) const;
     std::string map_marked(const std::string& type, StorageUse use) const;
     std::string map_plain(const std::string& type, StorageUse use) const;
     std::string param_form(const std::string& type, bool in) const;

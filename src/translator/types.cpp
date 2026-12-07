@@ -897,7 +897,8 @@ bool TypeModel::is_nullable(const std::string& type_in) const
     std::string t = trim_blank(type_in);
     if (starts_with(t, "const "))
         t = trim_blank(t.substr(6));
-    // A "T?" of a class is the optional of the handle (07-null-safety: two null levels).
+    // Only a pointer "T*" makes "T*?" an error. A "T?" of a class, an interface or a handle template
+    // is the optional of the handle (07-null-safety: two null levels). "Value<C>?" is a surface type error.
     return !t.empty() && t.back() == '*';
 }
 
@@ -1139,24 +1140,31 @@ bool TypeModel::is_handle_value(const std::string& type_in) const
     return is_handle(type);
 }
 
+// The template of a stub text "Head<$T>": "Head". Empty for another form.
+static std::string stub_template_head(const std::string& tpl)
+{
+    std::string t;
+    for (char ch : tpl)
+        if (ch != ' ')
+            t += ch;
+    const size_t lt = t.find('<');
+    if (lt == std::string::npos || lt == 0 || t.compare(lt, std::string::npos, "<$T>") != 0)
+        return {};
+    const std::string head = t.substr(0, lt);
+    for (char ch : head)
+        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_' && ch != ':' && ch != '\x01')
+            return {};
+    return head;
+}
+
 std::vector<std::string> TypeModel::custom_handle_templates() const
 {
     std::set<std::string> out;
     auto add = [&](const std::string& tpl)
     {
-        std::string t;
-        for (char ch : tpl)
-            if (ch != ' ')
-                t += ch;
-        const size_t lt = t.find('<');
-        if (lt == std::string::npos || lt == 0 || t.compare(lt, std::string::npos, "<$T>") != 0)
+        const std::string head = stub_template_head(tpl);
+        if (head.empty() || head == "\x01std::shared_ptr" || head == "std::shared_ptr")
             return;
-        const std::string head = t.substr(0, lt);
-        if (head == "\x01std::shared_ptr" || head == "std::shared_ptr")
-            return;
-        for (char ch : head)
-            if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_' && ch != ':' && ch != '\x01')
-                return;
         out.insert(head);
     };
     for (const auto& e : exact_)
@@ -1177,7 +1185,7 @@ bool TypeModel::is_handle_template(const std::string& head_word) const
         if (template_head_word(h) == head_word)
             return true;
     const auto weak = [&](const TypeRule& r)
-    { return !r.weak_tpl.empty() && template_head_word(r.weak_tpl.substr(0, r.weak_tpl.find('<'))) == head_word; };
+    { return !r.weak_tpl.empty() && template_head_word(stub_template_head(r.weak_tpl)) == head_word; };
     return std::any_of(exact_.begin(), exact_.end(), [&](const auto& e) { return weak(e.second); })
         || std::any_of(derived_.begin(), derived_.end(), [&](const auto& e) { return weak(e.second); })
         || std::any_of(patterns_.begin(), patterns_.end(), [&](const auto& e) { return weak(e.second); });

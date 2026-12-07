@@ -1210,12 +1210,16 @@ constexpr auto cast_s = dsl::lit_c<'('> + cast_ws + cast_const + (LEXY_LIT("Box"
 // A cast to a plain type name, for example "(Foo)x", "(ns.Foo)x" or "(List<int>)x" (the C# rule): the
 // ")" is followed by a token that starts an operand and cannot start a binary operator. "(a) + b",
 // "(a)[i]", "(a).b" and "(a) is T" are no casts. "(f)(x)" is a call: the flip pass makes it a cast
-// when "f" names a class (surface_types.cpp).
+// when "f" names a type and not a value (surface_types.cpp).
 constexpr auto cast_operand = dsl::token(id_b) | kw_this | kw_base | kw_null | kw_new | dsl::ascii::digit
     | dsl::lit_c<'"'> | dsl::lit_c<'\''> | LEXY_LIT("$\"");
 constexpr auto cast_e = dsl::lit_c<'('> + cast_ws + cast_const + dsl::token(id_r)
     + dsl::while_(dsl::lit_c<'.'> >> dsl::token(id)) + dsl::if_(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<targs_tok>) + cast_ws + cast_marks
     + dsl::lit_c<')'> + cast_ws + cast_operand;
+// A "const" makes the text a type for sure: "(const Foo)(x)" is a cast with the operand "(x)".
+constexpr auto cast_k = dsl::lit_c<'('> + cast_ws + kw_const + cast_ws + dsl::token(id_r)
+    + dsl::while_(dsl::lit_c<'.'> >> dsl::token(id)) + dsl::if_(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<targs_tok>) + cast_ws + cast_marks
+    + dsl::lit_c<')'> + cast_ws + dsl::lit_c<'('>;
 
 // A cast to an array type, for example "(int[3])x" or "(Foo[2])x". It is an error. A name needs
 // an operand after the ")": "(a[3])" is an index expression.
@@ -1281,7 +1285,7 @@ template <bool Full> struct expr_g : lexy::expression_production
         | dsl::peek(cast_d) >> dsl::p<cast_array_p> | dsl::peek(cast_a) >> dsl::p<cast_atom_p>
         | dsl::peek(cast_b) >> dsl::p<cast_atom_p>
         | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(cast_s) >> dsl::p<cast_atom_p>
-        | dsl::peek(cast_e) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
+        | dsl::peek(cast_e) >> dsl::p<cast_atom_p> | dsl::peek(cast_k) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
         | dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_brace_init> | dsl::peek(dsl::p<lambda_attr_skip>) >> dsl::p<attr_lambda_p>
         | dsl::peek(dsl::lit_c<'['>) >> dsl::p<coll_p>
         | dsl::peek(kw_this) >> dsl::p<kw_p<ast::ThisExpr, std::remove_cv_t<decltype(kw_this)>>>

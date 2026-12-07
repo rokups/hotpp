@@ -5805,11 +5805,12 @@ void translate_impl(
         types.add_script_interfaces(iface_names);
     }
     types.set_raw_script_refs(sc.is_cpp);
+    std::set<std::vector<std::string>> targ_callees; // "X" of each "X<A>" in an expression
     if (!sc.is_cpp)
     {
         // MIGRATION-TEMP: remove after migration (the migrate run reads the old meaning of a plain class)
         const bool old_meaning = hotc::g_old_class_meaning;
-        hotc::flip_counted_types(sc, types, old_meaning, {&foreign_fns, &mod_hooks});
+        hotc::flip_counted_types(sc, types, old_meaning, {&foreign_fns, &mod_hooks}, nullptr, nullptr, &targ_callees);
         for (ForeignVar& v : foreign_vars)
         {
             hotc::flip_counted_field(v.field, types, old_meaning);
@@ -6135,6 +6136,22 @@ void translate_impl(
             }
         }
     }
+    // The probe tells if the callee of "X<A>(...)" is a native type or a function template (the second flip).
+    // A bare name can also be a name of each "using ns;".
+    const auto callee_names = [&](const std::vector<std::string>& parts)
+    {
+        std::string joined;
+        for (const std::string& p : parts)
+            joined += (joined.empty() ? "" : "::") + p;
+        std::vector<std::string> out{hotc::expand_std(joined, std_ns)};
+        if (parts.size() == 1)
+            for (const auto& u : sc.using_ns)
+                out.push_back(hotc::expand_std(u.name + "::" + joined, std_ns));
+        return out;
+    };
+    for (const std::vector<std::string>& parts : targ_callees)
+        for (const std::string& q : callee_names(parts))
+            query_texts.push_back(kDeclQuery + q);
     // S26: the native structs that the script uses. A cursor walk checks them for a code pointer.
     {
         std::set<std::string> script_class_names;
@@ -6413,7 +6430,16 @@ void translate_impl(
             const auto it = bare_map.find(word);
             return based.is_handle_value(it == bare_map.end() ? word : it->second);
         };
-        hotc::flip_counted_types(sc, types, false, {&foreign_fns, &mod_hooks}, &native);
+        const hotc::TypeCalleeFn type_callee = [&](const std::vector<std::string>& parts)
+        {
+            if (parts.size() == 1 && (types.is_script_class(parts[0]) || std::find(sc.generic_names.begin(), sc.generic_names.end(), parts[0]) != sc.generic_names.end()))
+                return true;
+            for (const std::string& q : callee_names(parts))
+                if (const std::string& k = query_answers[kDeclQuery + q]; !k.empty() && k != "0")
+                    return true;
+            return false;
+        };
+        hotc::flip_counted_types(sc, types, false, {&foreign_fns, &mod_hooks}, &native, &type_callee);
         for (ForeignVar& v : foreign_vars)
         {
             hotc::flip_counted_field(v.field, types, false, &native);

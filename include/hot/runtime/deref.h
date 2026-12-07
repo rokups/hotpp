@@ -205,7 +205,7 @@ HOT_HIDDEN bool case_eq(const S& s, const L& label)
 
 // The script writes "a?.b" and "a?.f(x)" in an expression. The translator writes
 // "hot::safe_access(a, [&](auto&& s) { return hot::deref(s).b; })". The helper reads "a" one
-// time. When "a" is null (or an empty optional), the result is empty. Else the result is "f(a)":
+// time. When "a" is null (or an empty optional, or an optional with a null handle), the result is empty. Else the result is "f(a)":
 // a function that gives a pointer, a handle or an optional keeps its type (null when "a" is null).
 // Any other result type "R" becomes "Opt<R>". "Opt" is std::optional by default. The translator
 // writes "hot::safe_access<ns::optional>(a, f)" for the optional of a host. A function that gives void runs only
@@ -219,6 +219,9 @@ HOT_HIDDEN auto safe_access(P&& p, F&& f)
     bool present = true;
     if constexpr (detail::holds_null<D>::value)
         present = static_cast<bool>(p);
+    if constexpr (is_optional_like<D>::value) // a "T?" of a handle: the handle in it can be null too
+        if constexpr (detail::holds_null<detail::remove_cvref_t<decltype(*p)>>::value)
+            present = present && static_cast<bool>(*p);
     if constexpr (std::is_void_v<R>)
     {
         if (present)

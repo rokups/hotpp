@@ -237,3 +237,29 @@ TEST(SurfaceTypes, GenericDeclarationWithTheSameNameWins)
         "struct Box<T> { public T value; }\nint F() { Box<int> b; b.value = 3; return b.value; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
+
+// "(T)(x)" is a cast when "T" names a type: an enum, a struct, std.string and "(const T)(x)". The
+// operand keeps its group. A local lambda "(cb)(2)" stays a call.
+TEST(SurfaceTypes, CallOfAParenthesizedTypeIsACast)
+{
+    const hotc::TranslateResult r = run("enum E { A, B }\nclass H {\n    public E F(int i, Stats s, std.string t) {\n"
+                                        "        E e = (E)(i + 1);\n        Stats c = (Stats)(s);\n"
+                                        "        std.string u = (std.string)(t);\n        Stats d = (const Stats)(s);\n"
+                                        "        var cb = (int a) => a * 2;\n        int k = (cb)(2);\n        return e;\n    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("E e = (E)(i + 1);"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("const Stats c = (Stats)(s);"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("const std::string u = (std::string)(t);"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("const Stats d = (const Stats)(s);"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("const int32_t k = (cb)(2);"), std::string::npos) << r.cpp;
+}
+
+// The template arguments of a type callee are the C++ of the declaration's type, for a script class.
+TEST(SurfaceTypes, TypeCalleeOfAScriptClassMatchesTheDeclaration)
+{
+    const hotc::TranslateResult r = run("class Gen<T> { public T v; }\nclass H {\n"
+                                        "    public std.vector<Pt> v = std.vector<Pt>();\n    public Gen<Pt> g = new Gen<Pt>();\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("std::vector<std::shared_ptr<Pt>> v;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("std::vector<std::shared_ptr<Pt>>()"), std::string::npos) << r.cpp;
+}

@@ -533,21 +533,49 @@ struct Lowerer
             return;
         }
         std::string from = type_of(*e);
-        if (is_handle_optional(from))
-            return implicit_unwrap(e); // a target that is not an optional cannot hold the optional of a handle
-        if (!is_value_optional(from))
+        const bool handle_opt = is_handle_optional(from);
+        if (!handle_opt && !is_value_optional(from))
             return;
         while (!from.empty() && (from.back() == '&' || from.back() == ' ' || from.back() == '?'))
             from.pop_back();
         if (type.compare(0, 6, "const ") == 0)
             type.erase(0, 6);
+        bool by_ref = false;
         while (!type.empty() && (type.back() == '&' || type.back() == ' '))
-            type.pop_back();
+            by_ref |= type.back() == '&', type.pop_back();
         if (type.empty())
             return;
+        if (handle_opt)
+            return handle_optional_to(e, type, by_ref);
         const bool numbers = !number_target(from).empty() && !number_target(type).empty();
         if (numbers || canonical_type(from) == canonical_type(type))
             implicit_unwrap(e);
+    }
+
+    // A handle "T?" for the target "type" (no "const", no "&"). A class, interface or native handle
+    // target, or a pointer, takes the handle: the outer level is checked. A "ref" or "in" target
+    // checks the handle too. A "bool" target is the presence, as in "if (f)". Other targets stay.
+    void handle_optional_to(ExprP& e, const std::string& type, bool by_ref)
+    {
+        if (type == "bool")
+        {
+            const uint32_t pos = pos_of(*e);
+            e = call_of("static_cast<bool>", args_of(std::move(e)), pos);
+            return;
+        }
+        std::string native = type;
+        drop_handle_mark(native);
+        const ClassDef* d = class_named(type);
+        if (!((d && !d->is_value) || iface_named(type) || native != type || (cx.types && cx.types->is_nullable(type))))
+            return;
+        implicit_unwrap(e);
+        if (!by_ref)
+            return;
+        UnaryExpr u{"!", nullptr, true, pos_of(*e)};
+        u.op_pos = u.pos;
+        u.text = script_text(*e);
+        u.operand = std::move(e);
+        e = make_expr(std::move(u));
     }
 
     // The operators that take the value of a "T?": each operator but "==" and "!=" (07-null-safety). Hot++ has
@@ -3857,6 +3885,9 @@ struct Lowerer
         c.pos = pos;
         if (!callee.wrap_new)
         {
+            // A template type ("std.vector<$C>") maps its arguments as a declaration does.
+            if (callee.text == n.type && n.type_tree.has_args && cx.types)
+                callee.text = cpp_type(n.type, TypeModel::StorageUse::Local, pos);
             c.callee = raw(callee.text, pos);
             c.args = std::move(n.args);
         }

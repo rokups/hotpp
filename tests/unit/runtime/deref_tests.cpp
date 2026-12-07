@@ -453,6 +453,19 @@ TEST(SafeAccess, ValueMemberBecomesAnOptional)
     EXPECT_FALSE(hot::safe_access(null, [&](auto&& s) { return hot::deref(s).v; }));
 }
 
+// "a?.b" on the optional of a handle tests both levels: an empty optional and a null handle give null.
+TEST(SafeAccess, OptionalOfAHandleTestsBothLevels)
+{
+    const auto get = [](auto&& s) { return hot::deref(hot::nonnull(s)).v; };
+    std::optional<std::shared_ptr<Node>> o = std::make_shared<Node>();
+    ASSERT_TRUE(hot::safe_access(o, get));
+    EXPECT_EQ(*hot::safe_access(o, get), 3);
+    o = std::shared_ptr<Node>();
+    EXPECT_FALSE(hot::safe_access(o, get));
+    o.reset();
+    EXPECT_FALSE(hot::safe_access(o, get));
+}
+
 TEST(SafeAccess, PointerMemberKeepsItsType)
 {
     Node a, b;
