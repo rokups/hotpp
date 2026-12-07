@@ -64,9 +64,9 @@ TEST(Analyze, ErrorsInTwoMethodsKeepTheValidMethod)
         "}\n");
     EXPECT_FALSE(r.ok);
     ASSERT_EQ(r.errors.size(), 2u);
-    EXPECT_EQ(r.errors[0].pos, (SourcePos{4, 20}));
+    EXPECT_EQ(r.errors[0].pos, (SourcePos{4, 27}));
     EXPECT_EQ(r.errors[0].message, "expected an expression");
-    EXPECT_EQ(r.errors[1].pos, (SourcePos{6, 23}));
+    EXPECT_EQ(r.errors[1].pos, (SourcePos{6, 30}));
     ASSERT_EQ(r.classes.size(), 1u);
     ASSERT_EQ(r.classes[0].members.size(), 4u);
     EXPECT_EQ(r.classes[0].members[0].name, "n");
@@ -553,7 +553,7 @@ TEST(VirtualMethods, ScriptParentVirtualIsListedAndOverriddenIsHidden)
     const auto v = virtuals_of(
         "using \"w.h\";\n"
         "class Mid : Widget {\n"
-        "    virtual void Pulse(int n) { }\n"
+        "    public virtual void Pulse(int n) { }\n"
         "    public void Quiet() { }\n"
         "    public override void Update(float dt) { }\n"
         "}\n"

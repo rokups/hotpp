@@ -599,16 +599,16 @@ TEST(SessionCache, CppReparseGivesTheSameResultAsAFreshParse)
     TempDir dir;
     write_file(dir.path() / "w.h", kCppHeaderV1);
     const std::string inc = "#include \"w.h\"\n";
-    const std::string upd = "    public int Update(float dt) override { return 1; }\n";
+    const std::string upd = "    int Update(float dt) override { return 1; }\n";
     const std::vector<CppStep> steps = {
         {nullptr, cpp_script(inc, upd), true},
-        {nullptr, cpp_script(inc, "    public int Update(float dt) override { return 2; }\n"), true},
-        {nullptr, cpp_script(inc, "    public int hp = 3;\n    public int Update(float dt) override { return hp; }\n"), true},
-        {kCppHeaderV2, cpp_script(inc, "    public int Extra() override { return 5; }\n"), true},
-        {nullptr, cpp_script(inc, "    public int Update(float dt) override { return missing; }\n"), false},
+        {nullptr, cpp_script(inc, "    int Update(float dt) override { return 2; }\n"), true},
+        {nullptr, cpp_script(inc, "    int hp = 3;\n    int Update(float dt) override { return hp; }\n"), true},
+        {kCppHeaderV2, cpp_script(inc, "    int Extra() override { return 5; }\n"), true},
+        {nullptr, cpp_script(inc, "    int Update(float dt) override { return missing; }\n"), false},
         {nullptr, cpp_script(inc + "#include <string>\n", "    int Update(float dt) override { return 4; }\n"), true},
         {kCppHeaderBroken, cpp_script(inc, upd), false}, // a syntax error in an inline body of a header
-        {nullptr, cpp_script(inc, upd + "    public int Twice() { return 2; }\n"), false}, // the header stays broken
+        {nullptr, cpp_script(inc, upd + "    int Twice() { return 2; }\n"), false}, // the header stays broken
         {kCppHeaderV1, cpp_script(inc, upd), true}, // the header is fixed
         {nullptr, "#include \"nothere.h\"\n" + inc + "class Foo : public Widget {};\n", false},
         {nullptr, cpp_script("#include \"nothere.h\"\n", upd), false},
@@ -644,7 +644,7 @@ TEST(SessionCache, CppUnitWithAnErrorIsNotKept)
     const std::string inc = "#include \"w.h\"\n";
     EXPECT_TRUE(hotc::translate(cpp_options(dir, cpp_script(inc, "")), s).ok);
     EXPECT_EQ(s.tu_cache_size(), 1u);
-    EXPECT_FALSE(hotc::translate(cpp_options(dir, cpp_script(inc, "    public int x = missing;\n")), s).ok);
+    EXPECT_FALSE(hotc::translate(cpp_options(dir, cpp_script(inc, "    int x = missing;\n")), s).ok);
     EXPECT_EQ(s.tu_cache_size(), 0u);
     EXPECT_TRUE(hotc::translate(cpp_options(dir, cpp_script(inc, "")), s).ok);
     EXPECT_EQ(s.tu_cache_size(), 1u);
@@ -660,11 +660,11 @@ TEST(SessionCache, CppSelfIncludeAndSymlinkedIncludeEqualAPlainParse)
     std::error_code ec;
     std::filesystem::create_symlink(dir.path() / "w.h", dir.path() / "link.h", ec);
     ASSERT_FALSE(ec) << ec.message();
-    const std::string body = "    public int Update(float dt) override { return 1; }\n";
+    const std::string body = "    int Update(float dt) override { return 1; }\n";
     const std::string scripts[] = {
         cpp_script("#include \"self.h\"\n", body),
         cpp_script("#include \"link.h\"\n#include \"w.h\"\n", body),
-        cpp_script("#include \"w.h\"\n#include \"link.h\"\n", body + "    public int g() { return 3; }\n"),
+        cpp_script("#include \"w.h\"\n#include \"link.h\"\n", body + "    int g() { return 3; }\n"),
     };
     hotc::TranslatorSession shared;
     for (int round = 0; round < 2; ++round)
@@ -683,7 +683,7 @@ TEST(SessionCache, CppChangedDefineGivesAnotherUnit)
         "class Widget { public: virtual ~Widget() {} virtual int Update(float dt) { return BASE_VALUE; } };\n");
     settle();
     hotc::TranslatorSession s;
-    const std::string script = cpp_script("#include \"w.h\"\n", "    public int Update(float dt) override { return BASE_VALUE; }\n");
+    const std::string script = cpp_script("#include \"w.h\"\n", "    int Update(float dt) override { return BASE_VALUE; }\n");
     hotc::TranslateOptions a = cpp_options(dir, script);
     hotc::TranslateOptions b = a;
     b.defines.push_back("-DEXTRA=1");
@@ -724,7 +724,7 @@ TEST(SessionCache, CppHeaderEditWithTheSameSizeIsSeenByTheTime)
     TempDir dir;
     write_file(dir.path() / "w.h", "#pragma once\nclass Widget { public: virtual ~Widget() {} virtual int Update(float dt) { return 1; } };\n");
     hotc::TranslatorSession s;
-    const std::string script = cpp_script("#include \"w.h\"\n", "    public int Update(float dt) override { return 1; }\n");
+    const std::string script = cpp_script("#include \"w.h\"\n", "    int Update(float dt) override { return 1; }\n");
     EXPECT_TRUE(hotc::translate(cpp_options(dir, script), s).ok);
     // The same size; the method name differs in one letter. The nanosecond time changes.
     write_file(dir.path() / "w.h", "#pragma once\nclass Widget { public: virtual ~Widget() {} virtual int Update(float dx) { return 1; } };\n");
@@ -742,7 +742,7 @@ TEST(SessionParallel, CppThreadsShareOneSession)
     const int kThreads = 6, kRounds = 3;
     std::vector<std::string> scripts;
     for (int i = 0; i < kThreads; ++i)
-        scripts.push_back(cpp_script(inc, "    public int Update(float dt) override { return " + std::to_string(i) + "; }\n"));
+        scripts.push_back(cpp_script(inc, "    int Update(float dt) override { return " + std::to_string(i) + "; }\n"));
     std::vector<hotc::TranslateResult> want;
     for (int i = 0; i < kThreads; ++i)
         want.push_back(plain_translate(cpp_options(dir, scripts[i], ("th" + std::to_string(i) + ".cpp").c_str())));
@@ -804,7 +804,7 @@ TEST(SessionCache, CppEditWithTheSameSizeAndTheOldMtimeIsSeenByTheCtime)
     const auto old_time = std::filesystem::last_write_time(dir.path() / "w.h");
     settle();
     hotc::TranslatorSession s;
-    const std::string script = cpp_script("#include \"w.h\"\n", "    public int Update(float dt) override { return 1; }\n");
+    const std::string script = cpp_script("#include \"w.h\"\n", "    int Update(float dt) override { return 1; }\n");
     EXPECT_TRUE(hotc::translate(cpp_options(dir, script), s).ok);
     EXPECT_EQ(s.tu_cache_size(), 1u);
     write_file(dir.path() / "w.h", v2);
@@ -830,7 +830,7 @@ TEST(SessionCache, CppShadowingHeaderInAnEarlierIncludeDirectoryIsSeen)
         o.include_dirs = {first.path().string(), second.path().string()};
         return o;
     };
-    const std::string body = "    public int Update(float dt) override { return 1; }\n";
+    const std::string body = "    int Update(float dt) override { return 1; }\n";
     const std::string plain = cpp_script("#include \"w.h\"\n", body);
     const std::string sub = cpp_script("#include \"sub/y.h\"\n", body);
     EXPECT_TRUE(hotc::translate(options(plain), s).ok);
@@ -879,8 +879,8 @@ TEST(SessionCache, CppTemplateInstantiationErrorsEqualAParseWithoutEarlyInstance
         "template struct Chk<char>;\n";
     TempDir dir;
     const std::string inc = "#include \"w.h\"\n";
-    const std::string upd = "    public int Update(float dt) override { return 1; }\n";
-    const std::string bad_in_script = "    public int Update(float dt) override { Chk<short> s; return s.v; }\n";
+    const std::string upd = "    int Update(float dt) override { return 1; }\n";
+    const std::string bad_in_script = "    int Update(float dt) override { Chk<short> s; return s.v; }\n";
     struct Step
     {
         const std::string* header;
@@ -890,7 +890,7 @@ TEST(SessionCache, CppTemplateInstantiationErrorsEqualAParseWithoutEarlyInstance
     const std::vector<Step> steps = {
         {&good, cpp_script(inc, upd), nullptr},
         {&bad_in_header, cpp_script(inc, upd), nullptr},
-        {&bad_in_header, cpp_script(inc, "    public int Update(float dt) override { return 2; }\n"), "other.cpp"},
+        {&bad_in_header, cpp_script(inc, "    int Update(float dt) override { return 2; }\n"), "other.cpp"},
         {&good, cpp_script(inc, upd), "other.cpp"}, // fixed
         {&good, cpp_script(inc, bad_in_script), nullptr},
         {&good, cpp_script(inc, upd), nullptr}, // fixed
@@ -913,7 +913,7 @@ TEST(SessionCache, CppTemplateInstantiationErrorsEqualAParseWithoutEarlyInstance
         expect_same(hotc::translate(o, shared), want, "shared, step " + std::to_string(i));
         if (steps[i].other_script_name)
         {
-            const hotc::TranslateOptions other = cpp_options(dir, cpp_script("", "    public int v = 1;\n"), steps[i].other_script_name);
+            const hotc::TranslateOptions other = cpp_options(dir, cpp_script("", "    int v = 1;\n"), steps[i].other_script_name);
             set_pch_env(true);
             const hotc::TranslateResult want_other = plain_translate(other);
             set_pch_env(false);

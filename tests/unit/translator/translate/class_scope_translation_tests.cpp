@@ -29,8 +29,8 @@ const char* kHeader =
     "class Component : public RefCounted { public: virtual void Start() {} };\n"
     "class Node : public RefCounted { public:\n"
     "    template <class T> T* GetComponent() const { return nullptr; }\n"
-    "    public template <class T> T* CreateComponent() { return nullptr; }\n"
-    "    public int GetId() const { return 0; } };\n"
+    "    template <class T> T* CreateComponent() { return nullptr; }\n"
+    "    int GetId() const { return 0; } };\n"
     "template <class T> class Signal;\n"
     "template <class... A> class Signal<void(A...)> { public: void operator()(A... a) const {} };\n";
 

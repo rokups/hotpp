@@ -279,7 +279,7 @@ TEST(AbstractTranslation, CppPureVirtualMethodGetsATrapBody)
         "#include \"w.h\"\n"
         "class Shape : public Widget\n{\npublic:\n    virtual int Area() = 0;\n"
         "    int Twice() { return Area() * 2; }\n};\n"
-        "class Sq : public Shape\n{\npublic:\n    int Area() override { return 9; }\n};\n");
+        "class Sq : Shape\n{\npublic:\n    int Area() override { return 9; }\n};\n");
     o.script_name = "t.cpp";
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;

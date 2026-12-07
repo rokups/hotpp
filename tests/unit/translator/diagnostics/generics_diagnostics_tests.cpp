@@ -65,7 +65,7 @@ TEST(GenericsTranslation, UnusedGenericGivesNoCodeButItsSyntaxIsChecked)
     const hotc::TranslateResult ok = translate_text("struct Box<T> { public T value; }\nint F() => 1;\n");
     ASSERT_TRUE(ok.ok) << ok.diagnostics;
     EXPECT_EQ(ok.cpp.find("Box"), std::string::npos);
-    expect_error("struct Box<T> { public T value; public void F() { var x = ; } }\n", "expected an expression", "t.hot:1:45");
+    expect_error("struct Box<T> { public T value; public void F() { var x = ; } }\n", "expected an expression", "t.hot:1:59");
 }
 
 TEST(GenericsDiagnostics, BareGenericTypeNeedsTypeArguments)
@@ -89,7 +89,7 @@ TEST(GenericsDiagnostics, WrongCountOfTypeArguments)
 TEST(GenericsDiagnostics, GenericMethodIsAnError)
 {
     expect_error("class C { public int F<T>(T a) { return 1; } }\n",
-        "a generic method is not supported. Use a generic free function or a generic class", "t.hot:1:15");
+        "a generic method is not supported. Use a generic free function or a generic class", "t.hot:1:22");
 }
 
 TEST(GenericsDiagnostics, GenericInterfaceAndEnumAreErrors)

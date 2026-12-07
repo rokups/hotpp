@@ -59,7 +59,7 @@ hotc::TranslateResult cpp_script(const std::string& body, const std::string& stu
 
 hotc::TranslateResult cpp_field(const std::string& line, const std::string& stubs = "")
 {
-    return cpp_script("class A : public Widget { public:\n    " + line + "\n};\n", stubs);
+    return cpp_script("class A : Widget { public:\n    " + line + "\n};\n", stubs);
 }
 
 const char* kRefMessage =
@@ -128,7 +128,7 @@ TEST(NativePointerField, CppConstPointerIsStoredAsCheckedPtrOfConst)
 
 TEST(NativePointerField, CppModuleVariableIsStoredAsCheckedPtr)
 {
-    const hotc::TranslateResult r = cpp_script("Shared* g_mesh = nullptr;\nclass A : public Widget { public: int n = 0; };\n");
+    const hotc::TranslateResult r = cpp_script("Shared* g_mesh = nullptr;\nclass A : Widget { public: int n = 0; };\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Shared> g_mesh")) << r.cpp;
 }
@@ -219,7 +219,7 @@ TEST(NativePointerField, CppPointerToBuiltinIsAnError)
 
 TEST(NativePointerField, CppPointerToEnumIsAnError)
 {
-    const hotc::TranslateResult r = cpp_script("class A : public Widget { public:\n    NativeMode* p = nullptr;\n};\n");
+    const hotc::TranslateResult r = cpp_script("class A : Widget { public:\n    NativeMode* p = nullptr;\n};\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a field cannot hold a pointer to the value type 'NativeMode'")) << r.diagnostics;
 }
@@ -460,7 +460,7 @@ TEST(NativePointerField, CppBorrowedReturnMessageSpeaksCpp)
 {
     for (const char* ret : {"Mesh*", "Mesh&"})
     {
-        const hotc::TranslateResult r = cpp_script(std::string("Mesh m;\nclass A : public Widget { public:\n    ") + ret +
+        const hotc::TranslateResult r = cpp_script(std::string("Mesh m;\nclass A : Widget { public:\n    ") + ret +
             " Find() { return " + (ret[4] == '&' ? "m" : "&m") + "; }\n};\n");
         EXPECT_FALSE(r.ok) << ret;
         EXPECT_TRUE(has(r.diagnostics,

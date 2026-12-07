@@ -94,7 +94,7 @@ TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
         // A "T[]" field is an error. The golden test "30_array_without_size" keeps that rule.
         if (!view)
         {
-            script_test::StubParsed f("class A : B { " + t + " public v; }\n");
+            script_test::StubParsed f("class A : B { public " + t + " v; }\n");
             ASSERT_EQ(f.diag.items.size(), 0u) << t << "\n" << f.diag.format("t");
             ASSERT_EQ(f.script.classes[0].fields.size(), 1u) << t;
             EXPECT_EQ(f.script.classes[0].fields[0].type, r.text) << t;
