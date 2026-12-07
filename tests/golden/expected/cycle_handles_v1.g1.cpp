@@ -78,10 +78,10 @@ struct hot_state_Child {
     int32_t ParentHp();
 };
 
-#line 24 "cycle_handles_v1.hot"
+#line 23 "cycle_handles_v1.hot"
 static void Child__init_parent(void*, void* f) { using T = std::weak_ptr<Parent>; new (f) T(); }
 #line 84 "cycle_handles_v1.hot.cpp"
-#line 25 "cycle_handles_v1.hot"
+#line 24 "cycle_handles_v1.hot"
 static void Child__init_age(void*, void* f) { using T = int32_t; new (f) T(3); }
 #line 87 "cycle_handles_v1.hot.cpp"
 
@@ -229,15 +229,15 @@ template <int = 0>
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 static int32_t Child__ParentHp__thunk(hot::PlainObject* __a)
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 {
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Child_Shell*>(__a);
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
     return hot::call<int32_t(hot::PlainObject*)>(__self, Child_SLOT_ParentHp);
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 }
 #line 243 "cycle_handles_v1.hot.cpp"
 
@@ -590,26 +590,26 @@ extern hot::ClassRecord Pong_record;
 // The shell overrides every virtual of hot::PlainObject. Each stub reads one slot.
 struct Pong_Shell final : hot::PlainObject, hot::ShellBase {
     friend struct hot_state_Pong;
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     template <class... A>
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     explicit Pong_Shell(hot::Construct, A&&... a) : hot::PlainObject(std::forward<A>(a)...)
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         hot::init_state(this, &Pong_record);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     }
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     ~Pong_Shell() override { hot::destroy_state(this); }
 #line 606 "cycle_handles_v1.hot.cpp"
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     explicit Pong_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         hot::clone_state(this, &Pong_record, src);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     }
 #line 615 "cycle_handles_v1.hot.cpp"
 };
@@ -624,10 +624,10 @@ struct hot_state_Pong {
     void Unlink();
 };
 
-#line 41 "cycle_handles_v1.hot"
+#line 40 "cycle_handles_v1.hot"
 static void Pong__init_other(void*, void* f) { using T = std::shared_ptr<Ping>; new (f) T(nullptr); }
 #line 630 "cycle_handles_v1.hot.cpp"
-#line 42 "cycle_handles_v1.hot"
+#line 41 "cycle_handles_v1.hot"
 static void Pong__init_n(void*, void* f) { using T = int32_t; new (f) T(2); }
 #line 633 "cycle_handles_v1.hot.cpp"
 
@@ -664,141 +664,141 @@ HOT_HIDDEN hot_state_Pong* state_of(Pong_Shell* __self)
 [[maybe_unused]] HOT_HIDDEN static void Pong__Link(Pong_Shell* __self, std::shared_ptr<Ping> p);
 [[maybe_unused]] HOT_HIDDEN static void Pong__Unlink(Pong_Shell* __self);
 
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static auto Pong__super_args()
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return std::make_tuple();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 HOT_HIDDEN static auto Pong__plan()
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return std::make_pair(Pong__super_args(), std::tuple<>());
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 684 "cycle_handles_v1.hot.cpp"
 using Pong_SuperArgs = decltype(Pong__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
 // gives a shell from "new". Else the shell is made in "mem".
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::ShellBase* Pong__construct(void* mem, const char* key, const void* args)
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     if (key == typeid(Pong_SuperArgs).name() || std::strcmp(key, typeid(Pong_SuperArgs).name()) == 0) {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         const auto& t = *static_cast<const Pong_SuperArgs*>(args);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         return std::apply([mem](auto&... x) -> hot::ShellBase* {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
             return mem ? ::new (mem) Pong_Shell(hot::Construct{}, x...) : new Pong_Shell(hot::Construct{}, x...);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         }, t);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     }
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
         return mem ? ::new (mem) Pong_Shell(hot::CloneFrom{}, src) : new Pong_Shell(hot::CloneFrom{}, src);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     }
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return nullptr;
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 717 "cycle_handles_v1.hot.cpp"
 
 static const char* const Pong__construct_keys[] = {typeid(Pong_SuperArgs).name(), hot::kCloneKey, nullptr};
 
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 HOT_HIDDEN static Pong_Shell* Pong__build([[maybe_unused]] bool __note)
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto __plan = Pong__plan();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto* __self = static_cast<Pong_Shell*>(hot::construct_shell(&Pong_record, typeid(Pong_SuperArgs).name(), &__plan.first, __note));
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return __self;
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 735 "cycle_handles_v1.hot.cpp"
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Pong_Shell* Pong__new()
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return Pong__build(true);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 744 "cycle_handles_v1.hot.cpp"
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 template <class __H>
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static __H Pong__new_as()
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto __plan = Pong__plan();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto* __self = static_cast<Pong_Shell*>(hot::construct_shell(&Pong_record, typeid(Pong_SuperArgs).name(), &__plan.first, true));
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     __H __h(__self);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return __h;
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 761 "cycle_handles_v1.hot.cpp"
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 template <int = 0>
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Pong_Shell> Pong__new_shared()
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto __plan = Pong__plan();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto __h = hot::make_shared_shell<Pong_Shell>(&Pong_record, typeid(Pong_SuperArgs).name(), &__plan.first);
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return __h;
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 776 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 static void Pong__Link__thunk(hot::PlainObject* __a, const std::shared_ptr<Ping>& p)
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 {
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Pong_Shell*>(__a);
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
     return hot::call<void(hot::PlainObject*, const std::shared_ptr<Ping>&)>(__self, Pong_SLOT_Link, p);
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 }
 #line 790 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 static void Pong__Unlink__thunk(hot::PlainObject* __a)
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 {
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Pong_Shell*>(__a);
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     return hot::call<void(hot::PlainObject*)>(__self, Pong_SLOT_Unlink);
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 }
 #line 804 "cycle_handles_v1.hot.cpp"
 
@@ -827,29 +827,29 @@ hot::ClassRecord Pong_record = {
     &Pong__construct, typeid(Pong_SuperArgs).name(), nullptr, nullptr, nullptr,
 };
 
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Pong_create()
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     (void)hot::claim_owner();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     auto* p = new Pong_Shell(hot::Construct{});
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 845 "cycle_handles_v1.hot.cpp"
 
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Pong__make_0([[maybe_unused]] void** __a)
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 {
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
     return Pong_create();
-#line 40 "cycle_handles_v1.hot"
+#line 39 "cycle_handles_v1.hot"
 }
 #line 855 "cycle_handles_v1.hot.cpp"
 
@@ -870,26 +870,26 @@ extern hot::ClassRecord Ping_record;
 // The shell overrides every virtual of hot::PlainObject. Each stub reads one slot.
 struct Ping_Shell final : hot::PlainObject, hot::ShellBase {
     friend struct hot_state_Ping;
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     template <class... A>
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     explicit Ping_Shell(hot::Construct, A&&... a) : hot::PlainObject(std::forward<A>(a)...)
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         hot::init_state(this, &Ping_record);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     }
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     ~Ping_Shell() override { hot::destroy_state(this); }
 #line 886 "cycle_handles_v1.hot.cpp"
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     explicit Ping_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         hot::clone_state(this, &Ping_record, src);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     }
 #line 895 "cycle_handles_v1.hot.cpp"
 };
@@ -902,7 +902,7 @@ struct hot_state_Ping {
     int32_t Count();
 };
 
-#line 35 "cycle_handles_v1.hot"
+#line 34 "cycle_handles_v1.hot"
 static void Ping__init_other(void*, void* f) { using T = std::shared_ptr<Pong>; new (f) T(nullptr); }
 #line 908 "cycle_handles_v1.hot.cpp"
 
@@ -936,127 +936,127 @@ HOT_HIDDEN hot_state_Ping* state_of(Ping_Shell* __self)
 
 [[maybe_unused]] HOT_HIDDEN static int32_t Ping__Count(Ping_Shell* __self);
 
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static auto Ping__super_args()
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return std::make_tuple();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 HOT_HIDDEN static auto Ping__plan()
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return std::make_pair(Ping__super_args(), std::tuple<>());
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 956 "cycle_handles_v1.hot.cpp"
 using Ping_SuperArgs = decltype(Ping__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
 // gives a shell from "new". Else the shell is made in "mem".
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::ShellBase* Ping__construct(void* mem, const char* key, const void* args)
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     if (key == typeid(Ping_SuperArgs).name() || std::strcmp(key, typeid(Ping_SuperArgs).name()) == 0) {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         const auto& t = *static_cast<const Ping_SuperArgs*>(args);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         return std::apply([mem](auto&... x) -> hot::ShellBase* {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
             return mem ? ::new (mem) Ping_Shell(hot::Construct{}, x...) : new Ping_Shell(hot::Construct{}, x...);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         }, t);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     }
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
         return mem ? ::new (mem) Ping_Shell(hot::CloneFrom{}, src) : new Ping_Shell(hot::CloneFrom{}, src);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     }
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return nullptr;
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 989 "cycle_handles_v1.hot.cpp"
 
 static const char* const Ping__construct_keys[] = {typeid(Ping_SuperArgs).name(), hot::kCloneKey, nullptr};
 
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 HOT_HIDDEN static Ping_Shell* Ping__build([[maybe_unused]] bool __note)
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto __plan = Ping__plan();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto* __self = static_cast<Ping_Shell*>(hot::construct_shell(&Ping_record, typeid(Ping_SuperArgs).name(), &__plan.first, __note));
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return __self;
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 1007 "cycle_handles_v1.hot.cpp"
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Ping_Shell* Ping__new()
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return Ping__build(true);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 1016 "cycle_handles_v1.hot.cpp"
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 template <class __H>
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static __H Ping__new_as()
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto __plan = Ping__plan();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto* __self = static_cast<Ping_Shell*>(hot::construct_shell(&Ping_record, typeid(Ping_SuperArgs).name(), &__plan.first, true));
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     __H __h(__self);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return __h;
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 1033 "cycle_handles_v1.hot.cpp"
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 template <int = 0>
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Ping_Shell> Ping__new_shared()
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto __plan = Ping__plan();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto __h = hot::make_shared_shell<Ping_Shell>(&Ping_record, typeid(Ping_SuperArgs).name(), &__plan.first);
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return __h;
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 1048 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 static int32_t Ping__Count__thunk(hot::PlainObject* __a)
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 {
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Ping_Shell*>(__a);
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     return hot::call<int32_t(hot::PlainObject*)>(__self, Ping_SLOT_Count);
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 }
 #line 1062 "cycle_handles_v1.hot.cpp"
 
@@ -1084,29 +1084,29 @@ hot::ClassRecord Ping_record = {
     &Ping__construct, typeid(Ping_SuperArgs).name(), nullptr, nullptr, nullptr,
 };
 
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Ping_create()
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     (void)hot::claim_owner();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     auto* p = new Ping_Shell(hot::Construct{});
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 1102 "cycle_handles_v1.hot.cpp"
 
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Ping__make_0([[maybe_unused]] void** __a)
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 {
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
     return Ping_create();
-#line 34 "cycle_handles_v1.hot"
+#line 33 "cycle_handles_v1.hot"
 }
 #line 1112 "cycle_handles_v1.hot.cpp"
 
@@ -1127,26 +1127,26 @@ extern hot::ClassRecord Node_record;
 // The shell overrides every virtual of hot::PlainObject. Each stub reads one slot.
 struct Node_Shell final : hot::PlainObject, hot::ShellBase {
     friend struct hot_state_Node;
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     template <class... A>
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     explicit Node_Shell(hot::Construct, A&&... a) : hot::PlainObject(std::forward<A>(a)...)
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         hot::init_state(this, &Node_record);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     }
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     ~Node_Shell() override { hot::destroy_state(this); }
 #line 1143 "cycle_handles_v1.hot.cpp"
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     explicit Node_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         hot::clone_state(this, &Node_record, src);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     }
 #line 1152 "cycle_handles_v1.hot.cpp"
 };
@@ -1159,7 +1159,7 @@ struct hot_state_Node {
     int32_t Length();
 };
 
-#line 55 "cycle_handles_v1.hot"
+#line 54 "cycle_handles_v1.hot"
 static void Node__init_next(void*, void* f) { using T = std::shared_ptr<Node>; new (f) T(nullptr); }
 #line 1165 "cycle_handles_v1.hot.cpp"
 
@@ -1193,127 +1193,127 @@ HOT_HIDDEN hot_state_Node* state_of(Node_Shell* __self)
 
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__Length(Node_Shell* __self);
 
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static auto Node__super_args()
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return std::make_tuple();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 HOT_HIDDEN static auto Node__plan()
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return std::make_pair(Node__super_args(), std::tuple<>());
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1213 "cycle_handles_v1.hot.cpp"
 using Node_SuperArgs = decltype(Node__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
 // gives a shell from "new". Else the shell is made in "mem".
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::ShellBase* Node__construct(void* mem, const char* key, const void* args)
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     if (key == typeid(Node_SuperArgs).name() || std::strcmp(key, typeid(Node_SuperArgs).name()) == 0) {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         const auto& t = *static_cast<const Node_SuperArgs*>(args);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         return std::apply([mem](auto&... x) -> hot::ShellBase* {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
             return mem ? ::new (mem) Node_Shell(hot::Construct{}, x...) : new Node_Shell(hot::Construct{}, x...);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         }, t);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     }
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
         return mem ? ::new (mem) Node_Shell(hot::CloneFrom{}, src) : new Node_Shell(hot::CloneFrom{}, src);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     }
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return nullptr;
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1246 "cycle_handles_v1.hot.cpp"
 
 static const char* const Node__construct_keys[] = {typeid(Node_SuperArgs).name(), hot::kCloneKey, nullptr};
 
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto __plan = Node__plan();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto* __self = static_cast<Node_Shell*>(hot::construct_shell(&Node_record, typeid(Node_SuperArgs).name(), &__plan.first, __note));
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return __self;
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1264 "cycle_handles_v1.hot.cpp"
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Node_Shell* Node__new()
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return Node__build(true);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1273 "cycle_handles_v1.hot.cpp"
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 template <class __H>
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static __H Node__new_as()
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto __plan = Node__plan();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto* __self = static_cast<Node_Shell*>(hot::construct_shell(&Node_record, typeid(Node_SuperArgs).name(), &__plan.first, true));
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     __H __h(__self);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return __h;
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1290 "cycle_handles_v1.hot.cpp"
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 template <int = 0>
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Node_Shell> Node__new_shared()
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto __plan = Node__plan();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto __h = hot::make_shared_shell<Node_Shell>(&Node_record, typeid(Node_SuperArgs).name(), &__plan.first);
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return __h;
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1305 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 static int32_t Node__Length__thunk(hot::PlainObject* __a)
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 {
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Node_Shell*>(__a);
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     return hot::call<int32_t(hot::PlainObject*)>(__self, Node_SLOT_Length);
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 }
 #line 1319 "cycle_handles_v1.hot.cpp"
 
@@ -1341,29 +1341,29 @@ hot::ClassRecord Node_record = {
     &Node__construct, typeid(Node_SuperArgs).name(), nullptr, nullptr, nullptr,
 };
 
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Node_create()
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     (void)hot::claim_owner();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     auto* p = new Node_Shell(hot::Construct{});
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return {static_cast<hot::PlainObject*>(p), p};
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1359 "cycle_handles_v1.hot.cpp"
 
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Node__make_0([[maybe_unused]] void** __a)
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 {
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
     return Node_create();
-#line 54 "cycle_handles_v1.hot"
+#line 53 "cycle_handles_v1.hot"
 }
 #line 1369 "cycle_handles_v1.hot.cpp"
 
@@ -1384,17 +1384,17 @@ extern hot::ClassRecord Part_record;
 // The shell overrides every virtual of Object. Each stub reads one slot.
 struct Part_Shell final : Object, hot::ShellBase {
     friend struct hot_state_Part;
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     template <class... A>
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     explicit Part_Shell(hot::Construct, A&&... a) : Object(std::forward<A>(a)...)
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
         hot::init_state(this, &Part_record);
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     }
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     ~Part_Shell() override { hot::destroy_state(this); }
 #line 1400 "cycle_handles_v1.hot.cpp"
 };
@@ -1408,10 +1408,10 @@ struct hot_state_Part {
     int32_t OwnerBack();
 };
 
-#line 68 "cycle_handles_v1.hot"
+#line 67 "cycle_handles_v1.hot"
 static void Part__init_owner(void*, void* f) { using T = hot::Intrusive<Owner, &Object::AddRef, &Object::Release>; new (f) T(); }
 #line 1414 "cycle_handles_v1.hot.cpp"
-#line 69 "cycle_handles_v1.hot"
+#line 68 "cycle_handles_v1.hot"
 static void Part__init_v(void*, void* f) { using T = int32_t; new (f) T(4); }
 #line 1417 "cycle_handles_v1.hot.cpp"
 
@@ -1447,104 +1447,104 @@ HOT_HIDDEN hot_state_Part* state_of(Part_Shell* __self)
 
 [[maybe_unused]] HOT_HIDDEN static int32_t Part__OwnerBack(Part_Shell* __self);
 
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static auto Part__super_args()
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return std::make_tuple();
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 HOT_HIDDEN static auto Part__plan()
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return std::make_pair(Part__super_args(), std::tuple<>());
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1467 "cycle_handles_v1.hot.cpp"
 using Part_SuperArgs = decltype(Part__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
 // gives a shell from "new". Else the shell is made in "mem".
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::ShellBase* Part__construct(void* mem, const char* key, const void* args)
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     if (key == typeid(Part_SuperArgs).name() || std::strcmp(key, typeid(Part_SuperArgs).name()) == 0) {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
         const auto& t = *static_cast<const Part_SuperArgs*>(args);
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
         return std::apply([mem](auto&... x) -> hot::ShellBase* {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
             return mem ? ::new (mem) Part_Shell(hot::Construct{}, x...) : new Part_Shell(hot::Construct{}, x...);
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
         }, t);
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     }
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return nullptr;
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1492 "cycle_handles_v1.hot.cpp"
 
 static const char* const Part__construct_keys[] = {typeid(Part_SuperArgs).name(), nullptr};
 
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 HOT_HIDDEN static Part_Shell* Part__build([[maybe_unused]] bool __note)
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     auto __plan = Part__plan();
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     auto* __self = static_cast<Part_Shell*>(hot::construct_shell(&Part_record, typeid(Part_SuperArgs).name(), &__plan.first, __note));
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return __self;
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1510 "cycle_handles_v1.hot.cpp"
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Part_Shell* Part__new()
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return Part__build(true);
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1519 "cycle_handles_v1.hot.cpp"
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 template <class __H>
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static __H Part__new_as()
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     auto __plan = Part__plan();
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     auto* __self = static_cast<Part_Shell*>(hot::construct_shell(&Part_record, typeid(Part_SuperArgs).name(), &__plan.first, true));
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     __H __h(__self);
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return __h;
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1536 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 static int32_t Part__OwnerBack__thunk(Object* __a)
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 {
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Part_Shell*>(__a);
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     return hot::call<int32_t(Object*)>(__self, Part_SLOT_OwnerBack);
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 }
 #line 1550 "cycle_handles_v1.hot.cpp"
 
@@ -1572,29 +1572,29 @@ hot::ClassRecord Part_record = {
     &Part__construct, typeid(Part_SuperArgs).name(), nullptr, nullptr, nullptr,
 };
 
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Part_create()
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     (void)hot::claim_owner();
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     auto* p = new Part_Shell(hot::Construct{});
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return {static_cast<Object*>(p), p};
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1590 "cycle_handles_v1.hot.cpp"
 
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Part__make_0([[maybe_unused]] void** __a)
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 {
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
     return Part_create();
-#line 67 "cycle_handles_v1.hot"
+#line 66 "cycle_handles_v1.hot"
 }
 #line 1600 "cycle_handles_v1.hot.cpp"
 
@@ -1615,17 +1615,17 @@ extern hot::ClassRecord Owner_record;
 // The shell overrides every virtual of Object. Each stub reads one slot.
 struct Owner_Shell final : Object, hot::ShellBase {
     friend struct hot_state_Owner;
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     template <class... A>
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     explicit Owner_Shell(hot::Construct, A&&... a) : Object(std::forward<A>(a)...)
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
         hot::init_state(this, &Owner_record);
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     }
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     ~Owner_Shell() override { hot::destroy_state(this); }
 #line 1631 "cycle_handles_v1.hot.cpp"
 };
@@ -1638,7 +1638,7 @@ struct hot_state_Owner {
     int32_t Value();
 };
 
-#line 62 "cycle_handles_v1.hot"
+#line 61 "cycle_handles_v1.hot"
 static void Owner__init_part(void*, void* f) { using T = hot::Intrusive<Part, &Object::AddRef, &Object::Release>; new (f) T(); }
 #line 1644 "cycle_handles_v1.hot.cpp"
 
@@ -1672,104 +1672,104 @@ HOT_HIDDEN hot_state_Owner* state_of(Owner_Shell* __self)
 
 [[maybe_unused]] HOT_HIDDEN static int32_t Owner__Value(Owner_Shell* __self);
 
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static auto Owner__super_args()
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return std::make_tuple();
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 HOT_HIDDEN static auto Owner__plan()
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return std::make_pair(Owner__super_args(), std::tuple<>());
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1692 "cycle_handles_v1.hot.cpp"
 using Owner_SuperArgs = decltype(Owner__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
 // gives a shell from "new". Else the shell is made in "mem".
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::ShellBase* Owner__construct(void* mem, const char* key, const void* args)
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     if (key == typeid(Owner_SuperArgs).name() || std::strcmp(key, typeid(Owner_SuperArgs).name()) == 0) {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
         const auto& t = *static_cast<const Owner_SuperArgs*>(args);
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
         return std::apply([mem](auto&... x) -> hot::ShellBase* {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
             return mem ? ::new (mem) Owner_Shell(hot::Construct{}, x...) : new Owner_Shell(hot::Construct{}, x...);
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
         }, t);
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     }
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return nullptr;
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1717 "cycle_handles_v1.hot.cpp"
 
 static const char* const Owner__construct_keys[] = {typeid(Owner_SuperArgs).name(), nullptr};
 
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 HOT_HIDDEN static Owner_Shell* Owner__build([[maybe_unused]] bool __note)
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     [[maybe_unused]] hot::OwnerHook* __owner = hot::claim_owner();
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     auto __plan = Owner__plan();
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     auto* __self = static_cast<Owner_Shell*>(hot::construct_shell(&Owner_record, typeid(Owner_SuperArgs).name(), &__plan.first, __note));
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return __self;
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1735 "cycle_handles_v1.hot.cpp"
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Owner_Shell* Owner__new()
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return Owner__build(true);
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1744 "cycle_handles_v1.hot.cpp"
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 template <class __H>
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static __H Owner__new_as()
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     auto __plan = Owner__plan();
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     auto* __self = static_cast<Owner_Shell*>(hot::construct_shell(&Owner_record, typeid(Owner_SuperArgs).name(), &__plan.first, true));
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     __H __h(__self);
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return __h;
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1761 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 static int32_t Owner__Value__thunk(Object* __a)
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 {
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Owner_Shell*>(__a);
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     return hot::call<int32_t(Object*)>(__self, Owner_SLOT_Value);
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 }
 #line 1775 "cycle_handles_v1.hot.cpp"
 
@@ -1797,29 +1797,29 @@ hot::ClassRecord Owner_record = {
     &Owner__construct, typeid(Owner_SuperArgs).name(), nullptr, nullptr, nullptr,
 };
 
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Owner_create()
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     hot::ScriptEntry entry;  // the creation is an entry (S27)
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     (void)hot::claim_owner();
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     auto* p = new Owner_Shell(hot::Construct{});
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return {static_cast<Object*>(p), p};
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1815 "cycle_handles_v1.hot.cpp"
 
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Owner__make_0([[maybe_unused]] void** __a)
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 {
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
     return Owner_create();
-#line 61 "cycle_handles_v1.hot"
+#line 60 "cycle_handles_v1.hot"
 }
 #line 1825 "cycle_handles_v1.hot.cpp"
 
@@ -1828,44 +1828,44 @@ static const hot::CtorEntry Owner__constructors[] = {
     {nullptr, nullptr, 0}};
 
 // ---------------------------------------------------------------- function bodies
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Child__ParentHp(Child_Shell* __self)
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 {
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
     return state_of(__self)->ParentHp();
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 }
 #line 1840 "cycle_handles_v1.hot.cpp"
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 int32_t hot_state_Child::ParentHp()
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
 {
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
         hot::stale_call("Child::ParentHp");
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
         return int32_t();
-#line 27 "cycle_handles_v1.hot"
+#line 26 "cycle_handles_v1.hot"
     }
-#line 28 "cycle_handles_v1.hot"
+#line 27 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Child_Shell*>(this->__hot_owner);
-#line 28 "cycle_handles_v1.hot"
+#line 27 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 28 "cycle_handles_v1.hot"
+#line 27 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 28 "cycle_handles_v1.hot"
+#line 27 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Child.ParentHp", "cycle_handles_v1.hot");
-#line 28 "cycle_handles_v1.hot"
+#line 27 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 28 "cycle_handles_v1.hot"
+#line 27 "cycle_handles_v1.hot"
     const std::shared_ptr<Parent> p = hot::lock(parent);
-#line 29 "cycle_handles_v1.hot"
+#line 28 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 29 "cycle_handles_v1.hot"
+#line 28 "cycle_handles_v1.hot"
     return p != nullptr ? state_of(hot::shell_of<Parent_Shell>(p, "Parent"))->hp + Parent__KidAge(hot::shell_of<Parent_Shell>(p, "Parent")) : -1;
-#line 30 "cycle_handles_v1.hot"
+#line 29 "cycle_handles_v1.hot"
 }
 #line 1871 "cycle_handles_v1.hot.cpp"
 
@@ -1951,235 +1951,235 @@ int32_t hot_state_Parent::KidAge()
 }
 #line 1953 "cycle_handles_v1.hot.cpp"
 
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Pong__Link(Pong_Shell* __self, std::shared_ptr<Ping> p)
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 {
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
     return state_of(__self)->Link(std::forward<std::shared_ptr<Ping>>(p));
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 }
 #line 1963 "cycle_handles_v1.hot.cpp"
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 void hot_state_Pong::Link(const std::shared_ptr<Ping>& __p)
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
 {
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
         hot::stale_call("Pong::Link");
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
         return;
-#line 44 "cycle_handles_v1.hot"
+#line 43 "cycle_handles_v1.hot"
     }
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Pong_Shell*>(this->__hot_owner);
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Pong.Link", "cycle_handles_v1.hot");
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     std::shared_ptr<Ping> const p = std::forward<const std::shared_ptr<Ping>&>(__p);
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 45 "cycle_handles_v1.hot"
+#line 44 "cycle_handles_v1.hot"
     other = p;
-#line 46 "cycle_handles_v1.hot"
+#line 45 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 46 "cycle_handles_v1.hot"
+#line 45 "cycle_handles_v1.hot"
     if (p == nullptr) return;
-#line 47 "cycle_handles_v1.hot"
+#line 46 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 47 "cycle_handles_v1.hot"
+#line 46 "cycle_handles_v1.hot"
     state_of(hot::shell_of<Ping_Shell>(p, "Ping"))->other = hot::handle_from_this<std::shared_ptr<Pong>>(__self);
-#line 48 "cycle_handles_v1.hot"
+#line 47 "cycle_handles_v1.hot"
 }
 #line 2000 "cycle_handles_v1.hot.cpp"
 
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Pong__Unlink(Pong_Shell* __self)
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 {
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     return state_of(__self)->Unlink();
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 }
 #line 2010 "cycle_handles_v1.hot.cpp"
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 void hot_state_Pong::Unlink()
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 {
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
         hot::stale_call("Pong::Unlink");
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
         return;
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     }
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Pong_Shell*>(this->__hot_owner);
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Pong.Unlink", "cycle_handles_v1.hot");
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
     other = nullptr;
-#line 50 "cycle_handles_v1.hot"
+#line 49 "cycle_handles_v1.hot"
 }
 #line 2037 "cycle_handles_v1.hot.cpp"
 
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Ping__Count(Ping_Shell* __self)
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 {
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     return state_of(__self)->Count();
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 }
 #line 2047 "cycle_handles_v1.hot.cpp"
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 int32_t hot_state_Ping::Count()
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 {
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
         hot::stale_call("Ping::Count");
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
         return int32_t();
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     }
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Ping_Shell*>(this->__hot_owner);
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Ping.Count", "cycle_handles_v1.hot");
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
     return hot::coalesce(hot::safe_access(other, [&](auto&& __safe0) { return (state_of(hot::shell_of<Pong_Shell>(__safe0, "Pong"))->n); }), [&]() -> auto { return (0); });
-#line 37 "cycle_handles_v1.hot"
+#line 36 "cycle_handles_v1.hot"
 }
 #line 2074 "cycle_handles_v1.hot.cpp"
 
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__Length(Node_Shell* __self)
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 {
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     return state_of(__self)->Length();
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 }
 #line 2084 "cycle_handles_v1.hot.cpp"
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 int32_t hot_state_Node::Length()
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 {
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
         hot::stale_call("Node::Length");
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
         return int32_t();
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     }
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Node_Shell*>(this->__hot_owner);
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Node.Length", "cycle_handles_v1.hot");
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
     return 1 + (hot::coalesce(hot::safe_access(next, [&](auto&& __safe0) { return (Node__Length(hot::shell_of<Node_Shell>(__safe0, "Node"))); }), [&]() -> auto { return (0); }));
-#line 57 "cycle_handles_v1.hot"
+#line 56 "cycle_handles_v1.hot"
 }
 #line 2111 "cycle_handles_v1.hot.cpp"
 
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Part__OwnerBack(Part_Shell* __self)
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 {
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     return state_of(__self)->OwnerBack();
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 }
 #line 2121 "cycle_handles_v1.hot.cpp"
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 int32_t hot_state_Part::OwnerBack()
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 {
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
         hot::stale_call("Part::OwnerBack");
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
         return int32_t();
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     }
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Part_Shell*>(this->__hot_owner);
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Part.OwnerBack", "cycle_handles_v1.hot");
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
     return owner != nullptr ? 1 : 0;
-#line 71 "cycle_handles_v1.hot"
+#line 70 "cycle_handles_v1.hot"
 }
 #line 2148 "cycle_handles_v1.hot.cpp"
 
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Owner__Value(Owner_Shell* __self)
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 {
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     return state_of(__self)->Value();
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 }
 #line 2158 "cycle_handles_v1.hot.cpp"
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 int32_t hot_state_Owner::Value()
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 {
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     if (HOT_UNLIKELY(!hot_live)) {
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
         hot::stale_call("Owner::Value");
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
         return int32_t();
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     }
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __self = static_cast<Owner_Shell*>(this->__hot_owner);
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL auto* __st = this;
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     HOT_TRACE_FRAME("Owner.Value", "cycle_handles_v1.hot");
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     HOT_TRACE_LINE();
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
     return (hot::coalesce(hot::safe_access(part, [&](auto&& __safe0) { return (state_of(hot::shell_of<Part_Shell>(__safe0, "Part"))->v); }), [&]() -> auto { return (0); })) + (hot::coalesce(hot::safe_access(part, [&](auto&& __safe1) { return (Part__OwnerBack(hot::shell_of<Part_Shell>(__safe1, "Part"))); }), [&]() -> auto { return (0); }));
-#line 64 "cycle_handles_v1.hot"
+#line 63 "cycle_handles_v1.hot"
 }
 #line 2185 "cycle_handles_v1.hot.cpp"
 

@@ -6,17 +6,14 @@ using "Weapon.h";
 
 // A script struct with a weak field. A read through the struct locks the handle too.
 struct Rack {
-    [weak]
-    public $Weapon held = null;
+    public Weak<Weapon> held = null;
     public int Dmg() { return held != null ? held.dmg : 0; }
 }
 
 class Node {
     public $Node child = null;
-    [weak]
-    public $Node parent = null;
-    [weak]
-    public $Weapon seen = null;
+    public Weak<Node> parent = null;
+    public Weak<Weapon> seen = null;
     public int hp = 5;
 
     public void Adopt($Node kid) {
@@ -26,7 +23,7 @@ class Node {
     }
 
     // "this" for a "[weak]" parameter is the strong handle of the object.
-    public void SetParent([weak] $Node p) { parent = p; }
+    public void SetParent(Weak<Node> p) { parent = p; }
 
     public void AdoptBySet($Node kid) {
         if (kid == null) return;
@@ -40,9 +37,9 @@ class Node {
         return parent.hp;
     }
 
-    public void See([weak] $Weapon w) {
+    public void See(Weak<Weapon> w) {
         seen = w;
-        [weak] $Weapon local = w;
+        Weak<Weapon> local = w;
         $Weapon strong = local;
         if (strong != null)
             hp = hp + strong.dmg;
@@ -55,7 +52,7 @@ class Node {
     }
 
     // A "[weak]" parameter with the default "null": the empty weak_ptr.
-    public int Try([weak] $Weapon w = null) { return w != null ? w.dmg : 0; }
+    public int Try(Weak<Weapon> w = null) { return w != null ? w.dmg : 0; }
 
     public int Racks(Weapon w) {
         Rack r;

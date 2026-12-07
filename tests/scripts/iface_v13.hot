@@ -25,8 +25,7 @@ class Pet : Thing, IVal {
 class Keeper : Actor {
     public $Pet pet = null;
     public IVal iv = null;
-    [weak]
-    public $Thing seen = null;
+    public Weak<Thing> seen = null;
     public int step = 0;
     public int ticks = 0;
     public int refs = -1;

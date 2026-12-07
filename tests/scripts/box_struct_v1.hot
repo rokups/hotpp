@@ -6,15 +6,15 @@
 using "Actor.h";
 
 struct Stats {
-    int hits = 0;
+    public int hits = 0;
 }
 
 class Keeper : Actor {
-    Box<Stats> stats = null;
-    int frames = 0;
-    int hits = -1;
+    public Box<Stats> stats = null;
+    public int frames = 0;
+    public int hits = -1;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         frames = frames + 1;
         if (stats == null) {
             stats = new $Stats();

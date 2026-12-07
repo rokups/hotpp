@@ -88,10 +88,9 @@ class Hurt : Actor {
 class Pin { public int v = 7; }
 
 class Watcher {
-    [weak]
-    public $Pin p = null;
+    public Weak<Pin> p = null;
 
-    public Watcher([weak] $Pin q) { this.p = q; }
+    public Watcher(Weak<Pin> q) { this.p = q; }
     public int Alive() { return this.p != null ? 1 : 0; }
 }
 
