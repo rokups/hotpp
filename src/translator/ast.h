@@ -164,6 +164,8 @@ struct TypeRef
     };
     Kind kind = Kind::None;
     bool handle = false; // "$T"
+    // "readonly T*": the words start with "const", so the C++ text is the same as for "const T*".
+    bool readonly = false;
     ParamMode mode = ParamMode::Plain; // In gives "const T&", Ref and Out give "T&"
     std::vector<std::string> words; // the words before the name: "unsigned" of "unsigned int"
     std::vector<std::string> path;  // the scopes and the name: "std", "vector"
@@ -408,6 +410,7 @@ struct BlockStmt
     std::vector<StmtP> stmts;
     uint32_t pos = 0, end_pos = 0;
     bool checked = false; // "checked { ... }": the lowering uses the checked arithmetic helpers
+    bool is_unsafe = false; // "unsafe { ... }": the lowering emits a plain C++ block
 };
 
 // "obj is T" or "obj as T" (design 7.7). The type is C++ text, as in NewExpr. The pos is
@@ -796,6 +799,9 @@ struct Method
     // True when the script writes "ref T" as the return type. The lowering maps "ret" to "T&". The
     // checker applies the return rule of doc/type-design.md ("Lifetime of a ref", R4).
     bool ret_ref = false;
+    // True when the script writes "out T" as the return type: the readonly borrow "const T&". The
+    // parser writes the word "ref" into "ret", so the rules of a "ref T" return apply too.
+    bool ret_out = false;
     BlockStmt body; // the statements; the parser fills them from body_span
     // The unit of the module that owns a free function of an import. The function has no body
     // here: the call goes through the function table of that unit (hot::call_fn). Empty: own function.

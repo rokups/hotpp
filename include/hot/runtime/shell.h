@@ -523,8 +523,9 @@ template <class H, class S> HOT_HIDDEN H hold_this(S* self)
 
 // A handle "H" of an object that a raw pointer of a native call gives, for example
 // "$C h = node.GetComponent<C>()" or "p as $C". A value that converts to "H" passes through.
-// A null pointer gives a null handle. A raw pointer uses handle_from_this: shared_from_this for a
-// std::shared_ptr handle, else "H(p)" (an intrusive handle takes a new reference).
+// A null pointer gives a null handle. A raw pointer uses hold_this: the weak source for a
+// std::shared_ptr handle, else "H(p)" (an intrusive handle takes a new reference). A dead object
+// or an object without an owner gives a null handle.
 template <class H, class P> HOT_HIDDEN H handle_from_raw(P&& p)
 {
     using D = std::decay_t<P>;
@@ -534,7 +535,7 @@ template <class H, class P> HOT_HIDDEN H handle_from_raw(P&& p)
     {
         if (!p)
             return H();
-        return handle_from_this<H>(p);
+        return hold_this<H>(p);
     }
     else
     {

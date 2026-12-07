@@ -150,7 +150,7 @@
         },
         {
           "name": "keyword.control.exception.hot",
-          "match": "\\b(?:try|catch|finally|throw|checked)\\b"
+          "match": "\\b(?:try|catch|finally|throw|checked|unsafe)\\b"
         },
         {
           "name": "storage.modifier.hot",

@@ -2046,6 +2046,48 @@ TEST(LanguageServer, SemanticTokensMarkBaseIsAsAndTheAccessWordsAsKeywords)
     EXPECT_TRUE(has(23, "range", "method"));
 }
 
+namespace
+{
+
+// The members go into a script class. The script gives no error. When "word" is not empty, its first
+// place on line 3 (the first member line) is a keyword token.
+void expect_interop_form(const std::string& members, const std::string& word)
+{
+    const std::string text = "using \"Actor.h\";\n\nclass Player : Actor {\n" + members + "}\n";
+    Session s(false, text);
+    const json n = s.diagnostics([](const json&) { return true; });
+    ASSERT_FALSE(n.is_null());
+    for (const json& d : n["params"]["diagnostics"])
+        EXPECT_NE(d.value("severity", 0), 1) << d.dump();
+    if (word.empty())
+        return;
+    const json r = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
+    ASSERT_TRUE(r.contains("result")) << r.dump();
+    const auto tokens = decode_tokens(r["result"]["data"]);
+    const int col = static_cast<int>(members.find(word));
+    EXPECT_NE(std::find(tokens.begin(), tokens.end(),
+                  std::make_tuple(3, col, static_cast<int>(word.size()), std::string("keyword"))),
+        tokens.end())
+        << r.dump();
+}
+
+} // namespace
+
+TEST(LanguageServer, ReadonlyPtrGivesNoErrorAndAKeyword)
+{
+    expect_interop_form("    public void Look(readonly Actor* a) { readonly Actor* b = a; }\n", "readonly");
+}
+
+TEST(LanguageServer, OutReturnGivesNoError)
+{
+    expect_interop_form("    public float hp = 1.0;\n    public out float Hp() => this.hp;\n", "");
+}
+
+TEST(LanguageServer, UnsafeBlockGivesNoErrorAndAKeyword)
+{
+    expect_interop_form("    public void Run() { unsafe { var a = 1; } }\n", "unsafe");
+}
+
 // Value, Weak and Box are type names of the built-in generics, when "<" follows. A field with the
 // name Value is not a type. A script class with such a name keeps its class token.
 TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)

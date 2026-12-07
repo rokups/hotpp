@@ -291,3 +291,28 @@ TEST(HandleLowering, OptionalToFunctionObjectParameterUnwraps)
     const std::string named = h.body("ea.function<bool(ea.string address, int n)> cb; ea.string? s = null; cb(s, 1);");
     EXPECT_NE(named.find("cb(hot::nonnull(s, "), std::string::npos) << named;
 }
+
+// A plain counted "T" to a "T*" or "readonly T*" is implicit (phase 4): "hot::as_ptr(x)". An
+// intrusive handle converts in C++, so its text does not change.
+TEST(BorrowToOwner, PlainToPointerIsImplicit)
+{
+    const TypeModel types = stub_model("Weapon", "std::shared_ptr<$T>");
+    Fixture f;
+    f.cx.types = &types;
+    EXPECT_EQ(f.body("Weapon w = null; Weapon* p = w; readonly Weapon* c = w; Weapon* n = null;"),
+        "std::shared_ptr<Weapon> w = nullptr; Weapon* p = hot::as_ptr(w); const Weapon* c = hot::as_ptr(w); "
+        "Weapon* n = nullptr;");
+    EXPECT_TRUE(f.errors().empty());
+
+    const TypeModel intrusive = stub_model("Texture", "TexPtr<$T>");
+    Fixture g;
+    g.cx.types = &intrusive;
+    EXPECT_EQ(g.body("Texture t = null; Texture* p = t;"), "TexPtr<Texture> t = nullptr; Texture* p = t;");
+}
+
+// "unsafe { ... }" emits a plain C++ block.
+TEST(UnsafeBlock, EmitsAPlainBlock)
+{
+    Fixture f;
+    EXPECT_EQ(f.body("unsafe { var a = 1; }"), "{ auto a = 1; }");
+}

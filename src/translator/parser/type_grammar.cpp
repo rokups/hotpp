@@ -8,6 +8,7 @@
 //   type   = base [params]           with params: a function type "int(int)"
 //   base   = words [targs] marks
 //   words  = word {word}             the last one is the name: "unsigned int", "ref $Weapon"
+//                                    a first word "readonly" is the C++ "const": "readonly T*"
 //   word   = ["$"] qname
 //   qname  = id {"." id}             a "::" is an error and reads as "."
 //   targs  = "<" [targ {"," targ}] ">"
@@ -325,7 +326,12 @@ TypeRef tree_of(Base&& b)
         t.handle = t.handle || b.words[i].handle;
         TypeRef part;
         part.path = std::move(b.words[i].parts);
-        if (i + 1 < b.words.size())
+        if (i == 0 && i + 1 < b.words.size() && !b.words[i].handle && part.path == std::vector<std::string>{"readonly"})
+        {
+            t.readonly = true;
+            t.words.push_back("const");
+        }
+        else if (i + 1 < b.words.size())
             t.words.push_back(ast::type_name(part));
         else
             t.path = std::move(part.path);

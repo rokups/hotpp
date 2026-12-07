@@ -2656,6 +2656,21 @@ struct Lowerer
         return float_to_integer;
     }
 
+    // A plain counted "C" to a "T*" or "readonly T*" is implicit: "hot::as_ptr(x)" gives the pointer, or
+    // nullptr for a null handle. Only a std::shared_ptr handle needs it: an intrusive handle converts in C++.
+    // A local and a script call argument use it. A field does not: a CheckedPtr takes the handle.
+    void handle_to_pointer(ExprP& e, const std::string& type)
+    {
+        bool is_const = false;
+        if (!e || !cx.types || std::holds_alternative<NullExpr>(e->v) || single_pointee(type, is_const).empty())
+            return;
+        const std::string cls = handle_class(type_of(*e));
+        if (cls.empty() || cx.types->weak_storage("$" + cls).empty())
+            return;
+        const uint32_t pos = pos_of(*e);
+        e = call_of("hot::as_ptr", args_of(std::move(e)), pos);
+    }
+
     // "unwrap" false: the type is not a declared target ("var"), so a "T?" stays a "T?".
     void coerce(ExprP& e, const std::string& type, bool unwrap = true)
     {
@@ -2741,6 +2756,7 @@ struct Lowerer
             if (!is_ref_type(t))
             {
                 coerce(c.args[i], t);
+                handle_to_pointer(c.args[i], t);
             }
             else if (c.args[i] && std::holds_alternative<ThisExpr>(c.args[i]->v) && class_named(object_type(t)))
             {
@@ -6476,6 +6492,7 @@ struct Lowerer
                 lit_var(*d->init);
             // "var me = this;" holds a handle of the current class.
             coerce(d->init, d->type.empty() && cx.cls ? cx.cls->name : d->type, !d->type.empty());
+            handle_to_pointer(d->init, d->type);
             // "ref r = w.f" or "ref r = w" of a weak handle: the lock is a temporary.
             if (d->is_ref && d->init)
                 if (const std::string w = weak_root(*d->init); !w.empty())

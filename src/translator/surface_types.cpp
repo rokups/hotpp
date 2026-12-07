@@ -68,6 +68,7 @@ bool has_type_param(const GenericContext& gen, const std::vector<TypeRef>& list)
 void unwrap(TypeRef& outer, TypeRef&& inner)
 {
     inner.words.insert(inner.words.begin(), outer.words.begin(), outer.words.end());
+    inner.readonly = inner.readonly || outer.readonly;
     inner.marks.insert(inner.marks.end(), outer.marks.begin(), outer.marks.end());
     if (!outer.array_tpl.empty())
         inner.array_tpl = outer.array_tpl;

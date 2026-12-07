@@ -1300,6 +1300,12 @@ struct typed_member
         {
             me.name = std::move(name);
         }
+        // "out T" is the readonly borrow "const T&": the word "ref" gives the rules of a "ref T" return.
+        if (ret_tree.kind == ast::TypeRef::Kind::Name && !ret_tree.words.empty() && ret_tree.words[0] == "out")
+        {
+            ret_tree.words[0] = "ref";
+            me.ret_out = true;
+        }
         if (ret != "void")
             set_type(me.ret, me.ret_tree, std::move(ret_tree));
         me.body_span = rest.body;
