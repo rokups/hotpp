@@ -377,7 +377,7 @@ static int (*add_tls_script(hot_jit_engine* engine, const char* name, int what, 
 {
     const std::string path = std::string("/hot-jit-object-test/") + name + ".cpp";
     const std::string source = "extern \"C\" void hot_s1_note(int what);\n"
-                               "struct T { public int v = 1; public ~T() { hot_s1_note(" +
+                               "struct T { int v = 1; ~T() { hot_s1_note(" +
                                std::to_string(what) +
                                "); } };\n"
                                "extern \"C\" int tls_touch() { thread_local T t; return t.v; }\n";

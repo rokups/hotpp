@@ -10615,10 +10615,10 @@ TEST(WorkspaceIndexRename, RenameSeesADiskChangeWithNoEvent)
         EXPECT_EQ(off, on) << tag;
         ASSERT_TRUE(on.contains("changes")) << on.dump();
         ASSERT_TRUE(on["changes"].contains("ROOT/b.hot")) << on.dump();
-        // The disk text of b.hot: the use "Twice(3)" is at line 2, column 22.
+        // The disk text of b.hot: the use "Twice(3)" is at line 2, column 29.
         const json& edits = on["changes"]["ROOT/b.hot"];
         EXPECT_EQ(edits[0]["range"]["start"]["line"].get<int>(), 2) << on.dump();
-        EXPECT_EQ(edits[0]["range"]["start"]["character"].get<int>(), 22) << on.dump();
+        EXPECT_EQ(edits[0]["range"]["start"]["character"].get<int>(), 29) << on.dump();
         if (mode == RnMode::DiskAppend)
             EXPECT_EQ(edits.size(), 2u) << on.dump();
         // An append changes the stamp: the index makes a new entry. The same-size edit keeps the stamp.

@@ -96,7 +96,7 @@ int semi_col(const std::string& line)
 TEST(EmbeddedDiagnostics, ErrorHasRawRange)
 {
     Embedded e;
-    const std::string code = "    void f() { int x = ; }";
+    const std::string code = "    public void f() { int x = ; }";
     e.open("<rml>\n<head>\n<title>t</title>\n<script>\nclass Foo {\n" + code + "\n}\n</script>\n</head>\n");
     const json n = e.errors();
     ASSERT_FALSE(n.is_null());
@@ -168,7 +168,7 @@ TEST(EmbeddedDiagnostics, FixThroughDidChangeClearsTheList)
 TEST(EmbeddedDiagnostics, MarkupPartsGiveNoDiagnostics)
 {
     Embedded e;
-    e.open("<rml>\n<head><title>int x = ; { class</title>\n<script>\nclass Foo { void f() { } }\n</script>\n"
+    e.open("<rml>\n<head><title>int x = ; { class</title>\n<script>\nclass Foo { public void f() { } }\n</script>\n"
            "</head>\n<body>void g( { ;; </body>\n</rml>\n");
     const json n = e.any();
     ASSERT_FALSE(n.is_null());

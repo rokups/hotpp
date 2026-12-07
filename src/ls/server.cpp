@@ -4153,7 +4153,7 @@ json Server::on_completion(const Doc& d, const json& p)
                     const size_t brace = t.find('{', e);
                     texts.insert(texts.begin(),
                         brace != std::string::npos
-                            ? t.substr(0, colon - 1) + " " + t.substr(e, brace + 1 - e) + "\n" + prefix + "public " + kHole
+                            ? t.substr(0, colon - 1) + " " + t.substr(e, brace + 1 - e) + "\npublic " + prefix + kHole
                                 + " hot_hole_;" + t.substr(brace + 1)
                             : t.substr(0, colon - 1) + " " + t.substr(e) + "\n" + prefix + kHole + " hot_hole_;\n");
                     probe_index = 0;

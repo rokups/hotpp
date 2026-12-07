@@ -114,7 +114,7 @@ TEST(EmbeddedNav, HoverGivesRawRange)
 {
     REQUIRE_CLANGD();
     Nav n;
-    const std::string line = "    int count; void f() { this.count = this.count + 1; }";
+    const std::string line = "    public int count; public void f() { this.count = this.count + 1; }";
     n.open("<rml>\n<head>\n<script>\nclass Foo {\n" + line + "\n}\n</script>\n</head>\n");
     const int c = col_of(line, "count", 1);
     expect_hover(n.ask("textDocument/hover", 4, c + 2), 4, c, 5);
@@ -215,7 +215,7 @@ TEST(EmbeddedNav, TimingOn300Lines)
     std::vector<std::string> rows;
     for (int i = 0; i < 280; ++i)
     {
-        rows.push_back("    int m" + std::to_string(i) + "(int a) { return this.count + a + " + std::to_string(i) + "; }");
+        rows.push_back("    public int m" + std::to_string(i) + "(int a) { return this.count + a + " + std::to_string(i) + "; }");
         text += rows.back() + "\n";
     }
     text += "}\n</script>\n</head>\n<body>\n</body>\n";
@@ -274,11 +274,11 @@ TEST(EmbeddedNav, SameBlockMethodDefinitionAndHover)
 TEST(EmbeddedNav, SameBlockStaticMethodHover)
 {
     Nav n;
-    const std::string line = "    void f() { Foo.F(1); }";
-    n.open("<rml>\n<script>\nclass Foo {\n    static int F(int v) { return v; }\n" + line + "\n}\n</script>\n</rml>\n");
+    const std::string line = "    public void f() { Foo.F(1); }";
+    n.open("<rml>\n<script>\nclass Foo {\n    public static int F(int v) { return v; }\n" + line + "\n}\n</script>\n</rml>\n");
     const json h = n.ask("textDocument/hover", 4, col_of(line, "F(1)"));
     ASSERT_FALSE(h.is_null());
-    EXPECT_EQ(h["contents"]["value"], "```hot\nstatic int F(int v)\n```") << h.dump();
+    EXPECT_EQ(h["contents"]["value"], "```hot\npublic static int F(int v)\n```") << h.dump();
     EXPECT_EQ(h["range"]["start"]["character"], col_of(line, "F(1)")) << h.dump();
 }
 
