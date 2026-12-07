@@ -3502,34 +3502,59 @@ struct Lowerer
         return tail(from) == "string" && tail(to) == "string_view";
     }
 
-    // The parameters "A..." of a type "std.function<R(A...)>", else empty.
+    // The parameter types "A..." of a function object type "ns.function<R(A...)>" (std, ea or eastl),
+    // else empty. A name after a type, as in "ea.string address", is dropped.
     static std::vector<std::string> function_params(const std::string& type)
     {
         std::vector<std::string> out;
-        const size_t lt = type.find('<');
-        if (!is_function_type(type) || lt == std::string::npos)
+        std::string t;
+        for (size_t i = type.compare(0, 6, "const ") == 0 ? 6 : 0; i < type.size(); ++i)
+            t += type[i];
+        while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+            t.pop_back();
+        const size_t lt = t.find('<');
+        if (lt == std::string::npos || t.back() != '>')
+            return out;
+        const std::string head = t.substr(0, lt);
+        if (head.size() < 8 || head.compare(head.size() - 8, 8, "function") != 0
+            || (head.size() > 8 && head[head.size() - 9] != '.' && head[head.size() - 9] != ':'))
             return out;
         int angle = 0;
         size_t open = std::string::npos;
-        for (size_t i = lt + 1; i < type.size() && open == std::string::npos; ++i)
-            if (type[i] == '<')
+        for (size_t i = lt + 1; i < t.size() && open == std::string::npos; ++i)
+            if (t[i] == '<')
                 ++angle;
-            else if (type[i] == '>')
+            else if (t[i] == '>')
                 --angle;
-            else if (type[i] == '(' && angle == 0)
+            else if (t[i] == '(' && angle == 0)
                 open = i;
         if (open == std::string::npos)
             return out;
         int depth = 0;
         std::string cur;
-        for (size_t i = open + 1; i < type.size(); ++i)
+        const auto flush = [&]
         {
-            const char ch = type[i];
+            while (!cur.empty() && cur.back() == ' ')
+                cur.pop_back();
+            // A last word that is a plain name after a type: the parameter name.
+            const size_t sp = cur.rfind(' ');
+            if (sp != std::string::npos && sp + 1 < cur.size())
+            {
+                const std::string last = cur.substr(sp + 1), first = cur.substr(0, sp);
+                const bool word = std::all_of(last.begin(), last.end(), [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_'; });
+                if (word && first != "const" && first != "ref" && first != "in" && first != "out")
+                    cur = first;
+            }
+            if (!cur.empty())
+                out.push_back(cur);
+            cur.clear();
+        };
+        for (size_t i = open + 1; i < t.size(); ++i)
+        {
+            const char ch = t[i];
             if (depth == 0 && (ch == ')' || ch == ','))
             {
-                if (!cur.empty())
-                    out.push_back(cur);
-                cur.clear();
+                flush();
                 if (ch == ')')
                     break;
                 continue;
@@ -3549,9 +3574,8 @@ struct Lowerer
     {
         if (!c.callee)
             return;
-        if (const std::string ct = type_of(*c.callee); is_function_type(ct))
+        if (const std::vector<std::string> ps = function_params(type_of(*c.callee)); !ps.empty())
         {
-            const std::vector<std::string> ps = function_params(ct);
             for (size_t i = 0; i < c.args.size() && i < ps.size(); ++i)
                 coerce(c.args[i], ps[i]);
             return;

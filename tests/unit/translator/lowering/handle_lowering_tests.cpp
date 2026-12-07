@@ -286,4 +286,8 @@ TEST(HandleLowering, OptionalToFunctionObjectParameterUnwraps)
     Fixture g;
     const std::string keep = g.body("std.function<void(string?)> cb; string? s = null; cb(s);");
     EXPECT_NE(keep.find("cb(s)"), std::string::npos) << keep;
+    // Another namespace and a parameter name in the signature.
+    Fixture h;
+    const std::string named = h.body("ea.function<bool(ea.string address, int n)> cb; ea.string? s = null; cb(s, 1);");
+    EXPECT_NE(named.find("cb(hot::nonnull(s, "), std::string::npos) << named;
 }
