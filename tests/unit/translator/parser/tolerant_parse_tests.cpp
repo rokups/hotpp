@@ -58,7 +58,7 @@ TEST(TolerantParse, TwoErrorsInTwoMethodsAreBothReported)
         "    public void g() { z = 2 +; w = 3; }\n"
         "    public void h() { v = 4; }\n"
         "}\n");
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:27: expected an expression", "3:23: expected an expression"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:34: expected an expression", "3:30: expected an expression"}));
     ASSERT_EQ(p.script.classes.size(), 1u);
     const ast::ClassDef& c = p.script.classes[0];
     ASSERT_EQ(c.methods.size(), 3u);
@@ -118,7 +118,7 @@ TEST(TolerantParse, TrailingDotBeforeSemicolonKeepsTheStatements)
         "class A : B {\n"
         "    public void f() { a = 1; x = player.; b = 2; }\n"
         "}\n");
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:34: expected a member name after '.'"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:41: expected a member name after '.'"}));
     ASSERT_EQ(p.diag.member_holes.size(), 1u);
     EXPECT_EQ(Parsed::body(p.script.classes.at(0).methods.at(0)), "a = 1; x = player.; b = 2;");
 }

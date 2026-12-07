@@ -73,11 +73,11 @@ TEST(AsyncParse, Errors)
 {
     {
         ModParsed p(member_class("async async void f() { }"));
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:11: duplicate modifier 'async'"}));
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:18: duplicate modifier 'async'"}));
     }
     {
         ModParsed p(member_class("async int x;"));
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: 'async' is only valid on a method"}));
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: 'async' is only valid on a method"}));
     }
     {
         ModParsed p(member_class("public async int x = 1;"));
@@ -85,15 +85,15 @@ TEST(AsyncParse, Errors)
     }
     {
         ModParsed p(member_class("async int P { get; set; }"));
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: 'async' is only valid on a method"}));
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: 'async' is only valid on a method"}));
     }
     {
         ModParsed p(member_class("async A() { }"));
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: 'async' is not valid on a constructor"}));
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: 'async' is not valid on a constructor"}));
     }
     {
         ModParsed p(member_class("async ~A() { }"));
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: 'async' is not valid on a destructor"}));
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: 'async' is not valid on a destructor"}));
     }
 }
 

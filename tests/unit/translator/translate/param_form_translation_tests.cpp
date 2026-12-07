@@ -135,9 +135,9 @@ const char* kVirtualHeader =
     "class Base {\n"
     "public:\n"
     "    virtual ~Base() {}\n"
-    "    public virtual void ByConstRef(const Vec3& v) {}\n"
-    "    public virtual void ByValue(Vec3 v) {}\n"
-    "    public virtual void ByRef(Vec3& v) {}\n"
+    "    virtual void ByConstRef(const Vec3& v) {}\n"
+    "    virtual void ByValue(Vec3 v) {}\n"
+    "    virtual void ByRef(Vec3& v) {}\n"
     "};\n";
 
 hotc::TranslateResult override_translate(const std::string& members)

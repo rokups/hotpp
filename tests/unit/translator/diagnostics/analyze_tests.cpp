@@ -49,7 +49,7 @@ TEST(Analyze, ValidScriptHasNoErrorAndAMap)
     EXPECT_EQ(r.classes[0].members[1].begin, (SourcePos{4, 26}));
     EXPECT_EQ(r.classes[0].members[1].end, (SourcePos{4, 63}));
     EXPECT_FALSE(r.source_map.empty());
-    EXPECT_TRUE(r.source_map.map_to_generated(4, 38)); // the first "hits" in the body
+    EXPECT_TRUE(r.source_map.map_to_generated(4, 45)); // the first "hits" in the body
 }
 
 TEST(Analyze, ErrorsInTwoMethodsKeepTheValidMethod)
@@ -75,7 +75,7 @@ TEST(Analyze, ErrorsInTwoMethodsKeepTheValidMethod)
     EXPECT_EQ(r.classes[0].members[3].name, "b");
     // The map has the valid method "Update". The text is at the original position.
     ASSERT_FALSE(r.source_map.empty());
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 38)); // the first "n" in the body
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 45)); // the first "n" in the body
     // The broken methods are not in the map.
     EXPECT_FALSE(r.source_map.map_to_generated(4, 16));
     EXPECT_FALSE(r.source_map.map_to_generated(6, 16));
@@ -141,7 +141,7 @@ TEST(Analyze, TranslateStillFailsForTheSameText)
     const hotc::TranslateResult t = hotc::translate(o);
     EXPECT_FALSE(t.ok);
     EXPECT_TRUE(t.cpp.empty());
-    EXPECT_EQ(t.diagnostics, "t.hot:3:20: error: expected an expression\n");
+    EXPECT_EQ(t.diagnostics, "t.hot:3:27: error: expected an expression\n");
 }
 
 // A semantic error (not a syntax error) in one method must not remove the generated text of the
@@ -160,7 +160,7 @@ TEST(Analyze, BadOverrideInOneMethodKeepsTheMapOfTheOtherMethod)
     EXPECT_NE(r.diagnostics.find("error"), std::string::npos) << r.diagnostics;
     EXPECT_FALSE(r.cpp.empty());
     EXPECT_FALSE(r.source_map.empty());
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16)); // the first "n" in the body of "b"
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23)); // the first "n" in the body of "b"
     EXPECT_NE(r.cpp.find("n + 2"), std::string::npos);
     EXPECT_EQ(r.cpp.find("n = 1"), std::string::npos); // the bad method is left out
 }
@@ -220,7 +220,7 @@ TEST(Analyze, BraceInStringDoesNotExtendTheClassRegion)
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.cpp.find("n + 7"), std::string::npos) << r.diagnostics;
-    EXPECT_TRUE(r.source_map.map_to_generated(8, 16));
+    EXPECT_TRUE(r.source_map.map_to_generated(8, 23));
 }
 
 // An error at the class header (position before the colon) must not blank only the base list.
@@ -275,7 +275,7 @@ TEST(Analyze, BrokenImportIsBlankedAndTheMethodsKeepTheirMap)
     const hotc::AnalyzeResult r = hotc::analyze(text, temp_options(dir, ""));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.cpp.find("n + 6"), std::string::npos) << r.diagnostics;
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16));
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23));
 }
 
 // A syntax error in a method blanks only the statements from the error statement to the end of the
@@ -297,7 +297,7 @@ TEST(Analyze, ParseErrorKeepsTheStatementsBeforeIt)
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
     EXPECT_TRUE(r.source_map.map_to_generated(5, 9)) << r.diagnostics; // "n" on line 5
-    EXPECT_TRUE(r.source_map.map_to_generated(10, 16));
+    EXPECT_TRUE(r.source_map.map_to_generated(10, 23));
     EXPECT_NE(r.cpp.find("n + 1"), std::string::npos);
     EXPECT_EQ(r.cpp.find("foo("), std::string::npos);
 }
@@ -315,7 +315,7 @@ TEST(Analyze, ParseErrorInAPropertySetterKeepsTheLaterMethod)
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16)) << r.diagnostics;
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23)) << r.diagnostics;
     EXPECT_NE(r.cpp.find("n + 8"), std::string::npos);
 }
 
@@ -331,7 +331,7 @@ TEST(Analyze, ParseErrorInAPropertySetterWithOpenBraceStringKeepsTheLaterMethod)
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16)) << r.diagnostics;
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23)) << r.diagnostics;
     EXPECT_NE(r.cpp.find("n + 8"), std::string::npos);
 }
 
@@ -347,7 +347,7 @@ TEST(Analyze, ParseErrorInAPropertySetterWithCloseBraceStringKeepsTheLaterMethod
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16)) << r.diagnostics;
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23)) << r.diagnostics;
     EXPECT_NE(r.cpp.find("n + 8"), std::string::npos);
 }
 
@@ -366,7 +366,7 @@ TEST(Analyze, BrokenImportMatchesOnAPathBoundary)
         "}\n";
     const hotc::AnalyzeResult r = hotc::analyze(text, temp_options(dir, ""));
     EXPECT_NE(r.cpp.find("n + 6"), std::string::npos) << r.diagnostics;
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16));
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23));
 }
 
 // The import path has "." and ".." segments. They go before the compare.
@@ -385,7 +385,7 @@ TEST(Analyze, BrokenImportMatchesAfterNormalizingTheImportPath)
         "}\n";
     const hotc::AnalyzeResult r = hotc::analyze(text, temp_options(dir, ""));
     EXPECT_NE(r.cpp.find("n + 6"), std::string::npos) << r.diagnostics;
-    EXPECT_TRUE(r.source_map.map_to_generated(5, 16));
+    EXPECT_TRUE(r.source_map.map_to_generated(5, 23));
 }
 
 // The module attribute array gives the type of "T[N]". The type text of the analysis uses it.
@@ -553,7 +553,7 @@ TEST(VirtualMethods, ScriptParentVirtualIsListedAndOverriddenIsHidden)
     const auto v = virtuals_of(
         "using \"w.h\";\n"
         "class Mid : Widget {\n"
-        "    public virtual void Pulse(int n) { }\n"
+        "    virtual void Pulse(int n) { }\n"
         "    public void Quiet() { }\n"
         "    public override void Update(float dt) { }\n"
         "}\n"
@@ -750,7 +750,7 @@ DerivedRefs derived_refs(const std::string& gun_members)
                             "    public int Ping() { return 1; }\n"
                             "}\n"
                             "class Weapon : Widget {\n"
-                            "    public virtual int Fire(int b) { return b; }\n"
+                            "    virtual int Fire(int b) { return b; }\n"
                             "}\n"
                             "class Gun : Weapon {\n" + gun_members + "}\n";
     const std::string main = "using \"w.h\";\n"

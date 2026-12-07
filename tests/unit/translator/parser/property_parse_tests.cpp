@@ -19,8 +19,8 @@ TEST(PropertyParse, Properties)
     Diagnostics sd;
     EXPECT_EQ(props_of("class A : B {\n"
                        "    public int A1 { get; set; }\n"
-                       "    public std.string A2 { get; } public = \"x\";\n"
-                       "    private float A3 { get; protected set; } public = 1.0;\n"
+                       "    public std.string A2 { get; } = \"x\";\n"
+                       "    private float A3 { get; protected set; } = 1.0;\n"
                        "    public int A4 {\n"
                        "        get { return this.v; }\n"
                        "        private set { this.v = value; f(value); }\n"

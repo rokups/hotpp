@@ -61,7 +61,7 @@ TEST(BuiltinTypeTranslation, FieldsEmitTheFixedWidthName)
     {
         for (const char* name : {r.script, r.alias})
         {
-            const hotc::TranslateResult t = wide_translate(std::string("    ") + name + " f;\n");
+            const hotc::TranslateResult t = wide_translate(std::string("    public ") + name + " f;\n");
             ASSERT_TRUE(t.ok) << name << ": " << t.diagnostics;
             EXPECT_TRUE(has(t.cpp, std::string("    ") + r.cpp + " f;")) << name << "\n" << t.cpp;
             EXPECT_TRUE(has(t.cpp, std::string("typeid(hot::typekey_t<") + r.cpp + ">).name()")) << name;

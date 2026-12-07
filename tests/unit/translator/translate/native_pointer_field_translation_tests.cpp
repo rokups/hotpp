@@ -23,7 +23,24 @@ const char* kIntrusiveStub = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"
 // The ".hot" frontend: one field line in the class Foo.
 hotc::TranslateResult hot_field(const std::string& stubs, const std::string& line)
 {
-    return check_translate(stubs, "    public " + line + "\n");
+    // Each member of "line" gets "public" after its attributes.
+    std::string text;
+    size_t pos = 0;
+    while (pos <= line.size())
+    {
+        size_t end = line.find("\n    ", pos);
+        std::string part = line.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+        size_t at = 0;
+        while (at < part.size() && part[at] == '[')
+            at = part.find(']', at) + 2;
+        if (part.compare(at, 6, "public") != 0)
+            part.insert(at, "public ");
+        text += "    " + part + "\n";
+        if (end == std::string::npos)
+            break;
+        pos = end + 5;
+    }
+    return check_translate(stubs, text);
 }
 
 // The ".cpp" frontend: one field line in the class A. "stubs" are the C++ stubs of the script.

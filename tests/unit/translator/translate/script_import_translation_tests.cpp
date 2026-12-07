@@ -93,7 +93,7 @@ TEST(ScriptImportTranslation, LocateGivesTheImportedFileLineAndColumn)
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(options(dir, kParent));
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    // kParent line 4: "    public virtual int Power() { return 1; }". The name "Power" is at column 24.
+    // kParent line 4: "    virtual int Power() { return 1; }". The name "Power" is at column 24.
     const auto gen = r.source_map.map_to_generated(1, 4, 24);
     ASSERT_TRUE(gen.has_value());
     const auto loc = r.source_map.locate(gen->line, gen->col);
@@ -123,7 +123,7 @@ TEST(ScriptImportTranslation, TranslatorErrorHasRealFileLineColumnAndSnippet)
     ASSERT_EQ(r.imports.size(), 1u) << "the imports are there also when the translation fails";
     const std::string out = hotc::rewrite_translator_diagnostic(r.diagnostics, hotc::script_texts("t.hot", kChild, r));
     EXPECT_NE(out.find("base.hot:4:16: error:"), std::string::npos) << out;
-    EXPECT_NE(out.find("    4 |     public int hp = 2;\n"), std::string::npos) << out;
+    EXPECT_NE(out.find("    public 4 |     public int hp = 2;\n"), std::string::npos) << out;
 }
 
 // An error in the imported script names the file and the line of that script.

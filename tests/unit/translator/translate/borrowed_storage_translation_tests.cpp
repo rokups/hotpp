@@ -22,7 +22,7 @@ TEST(BorrowedStorage, RawPointerFieldIsAnErrorInStrictMode)
     const hotc::TranslateResult r = check_translate("", "    public Weapon** w;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(
-        has(r.diagnostics, "t.hot:3:14: error: a field cannot hold a borrowed pointer or reference to 'Weapon'"))
+        has(r.diagnostics, "t.hot:3:21: error: a field cannot hold a borrowed pointer or reference to 'Weapon'"))
         << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "Declare a stub with 'handle' or 'intrusive'")) << r.diagnostics;
 }
@@ -32,7 +32,7 @@ TEST(BorrowedStorage, RawPointerFieldIsAWarningByDefault)
     const hotc::TranslateResult r = check_translate("", "    public Weapon** w;\n    public ~Foo() { w = null; }\n", {}, false);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.diagnostics.empty()) << r.diagnostics;
-    EXPECT_TRUE(has(r.warnings, "t.hot:3:14: warning: a field cannot hold a borrowed pointer")) << r.warnings;
+    EXPECT_TRUE(has(r.warnings, "t.hot:3:21: warning: a field cannot hold a borrowed pointer")) << r.warnings;
 }
 
 TEST(BorrowedStorage, StrictModeIsTheDefault)

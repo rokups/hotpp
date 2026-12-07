@@ -55,7 +55,7 @@ TEST(TranslateDiagnostics, BodyErrorsAndAnnotationErrorsComeInSourceOrder)
         ASSERT_NE(e, std::string::npos) << r.diagnostics;
         prefixes.push_back(line.substr(0, e));
     }
-    EXPECT_EQ(prefixes, (std::vector<std::string>{"t.hot:2:24", "t.hot:3:28", "t.hot:6:6", "t.hot:7:24"}))
+    EXPECT_EQ(prefixes, (std::vector<std::string>{"t.hot:2:31", "t.hot:3:35", "t.hot:6:6", "t.hot:7:31"}))
         << r.diagnostics;
     EXPECT_NE(r.diagnostics.find("attribute 'weak' takes 0 arguments"), std::string::npos) << r.diagnostics;
 }
@@ -139,7 +139,7 @@ TEST(TranslateDiagnostics, DoubleColonIsNotAField)
 {
     const hotc::TranslateResult r = translate_text("class A : B {\n    public x::y : int;\n}\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("t.hot:2:6: error: use '.' instead of '::'"), std::string::npos) << r.diagnostics;
+    EXPECT_NE(r.diagnostics.find("t.hot:2:13: error: use '.' instead of '::'"), std::string::npos) << r.diagnostics;
 }
 
 TEST(TranslateDiagnostics, BacktickInATypeIsAnError)

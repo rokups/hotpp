@@ -32,7 +32,7 @@ const char* kLib =
     "int count = 0;\n"
     "class Base : Widget {\n"
     "    public int hp = 1;\n"
-    "    public virtual int Power() { return 1; }\n"
+    "    virtual int Power() { return 1; }\n"
     "    public static int Make(int a = 1) { return a; }\n"
     "}\n"
     "int Helper(int a = 1) { return a; }\n";

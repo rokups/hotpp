@@ -264,7 +264,7 @@ TEST(ModifierParse, UnmarkedMemberIsAnError)
 {
     for (const char* member : {"int x;", "void F() { }", "A() { }", "int P { get; set; }", "static int s;", "internal void F() { }"})
     {
-        ModParsed p(member_class(member));
+        ModParsed p(std::string("class A : B {\n    ") + member + "\n}\n");
         ASSERT_EQ(p.errors().size(), 1u) << member;
         EXPECT_NE(p.errors()[0].find("(rule 'access_default'): run hotc --migrate"), std::string::npos) << p.errors()[0];
         EXPECT_EQ(p.errors()[0].substr(0, 4), "2:5:") << p.errors()[0];

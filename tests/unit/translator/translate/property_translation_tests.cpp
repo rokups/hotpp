@@ -39,7 +39,7 @@ void expect_prop_error(const std::string& members, const std::string& msg)
 TEST(PropertyTranslation, AutoPropertyLowersToAccessorCalls)
 {
     const hotc::TranslateResult r = translate_props(
-        "    public int N { get; set; } public = 3;\n"
+        "    public int N { get; set; } = 3;\n"
         "    public void run() { N = 1; this.N += 2; N++; int k = this.N + N; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("    int32_t __p_N;\n"), std::string::npos) << r.cpp;
@@ -132,7 +132,7 @@ TEST(PropertyTranslation, Errors)
     expect_prop_error("    public int N { }", "a property needs a 'get' or a 'set' accessor");
     expect_prop_error("    public int N { get; get; }", "duplicate 'get' accessor");
     expect_prop_error("    public int N { get; set { } }", "a property cannot mix auto and custom accessors");
-    expect_prop_error("    public int N { get { return 1; } } public = 2;", "only an auto property can have an initializer");
+    expect_prop_error("    public int N { get { return 1; } } = 2;", "only an auto property can have an initializer");
     expect_prop_error("    public int N { get; fetch; }", "expected 'get' or 'set'");
     expect_prop_error("    public int N;\n    public int N { get; }", "'N' is a field and a property");
     expect_prop_error("    public int N { get; }\n    public void N() { }", "'N' is a method and a property");

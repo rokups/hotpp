@@ -147,7 +147,7 @@ TEST(CastTranslation, ANamedCastInAStaticFieldIsAnError)
 
 TEST(CastTranslation, ANamedCastInAPropertyInitializerIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    public int P { get; set; } public = static_cast<int>(2.5);\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public int P { get; set; } = static_cast<int>(2.5);\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAPropertyAccessorIsAnError)
