@@ -2869,11 +2869,11 @@ struct Lowerer
                 const Property* pr = find_prop(*r->cls, r->name);
                 const NumKind lk = pr ? type_kind(pr->script_type.empty() ? pr->type : pr->script_type) : NumKind::Unknown;
                 if ((op == "/" || op == "%") && div_checked(lk, *bin.rhs))
-                    value = call_of(op == "/" ? "hot::div" : "hot::mod", args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
+                    value = call_of(std::string("hot::") + (checked_depth > 0 ? "checked_" : "") + (op == "/" ? "div" : "mod"),
+                        args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else if ((op == "<<" || op == ">>") && is_int_shift(lk, *bin.rhs))
                     value = call_of(op == "<<" ? "hot::shl" : "hot::shr", args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
-                else if (checked_depth > 0 && checked_helper(op) && lk != NumKind::Float && lk != NumKind::Other
-                    && !is_inc)
+                else if (checked_depth > 0 && checked_helper(op) && lk != NumKind::Float && lk != NumKind::Other)
                     value = call_of(std::string("hot::checked_") + checked_helper(op),
                         args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else
@@ -4811,6 +4811,19 @@ struct Lowerer
                     e = call_of("hot::checked_neg", args_of(std::move(u->operand)), u->pos);
                 return;
             }
+            if (checked_depth > 0 && (u->op == "++" || u->op == "--") && u->operand)
+            { // in a checked block "i++" is "i += 1": the helper throws OverflowException. A used "i++" gives the old value.
+                member_chain(u->operand);
+                const NumKind k = num_kind(*u->operand);
+                expr(u->operand);
+                if (k != NumKind::Float && k != NumKind::Other)
+                {
+                    const std::string name = std::string("hot::checked_") + (u->op == "++" ? "add" : "sub")
+                        + (u->postfix && !discard ? "_post_assign" : "_assign");
+                    e = call_of(name, args_of(std::move(u->operand), make_expr(NumberExpr{"1", u->pos})), u->pos);
+                }
+                return;
+            }
             expr(u->operand);
         }
         else if (auto* b = std::get_if<BinaryExpr>(&x.v))
@@ -4962,7 +4975,8 @@ struct Lowerer
             if (use_div)
             {
                 const bool assign = b->op.back() == '=';
-                const std::string name = std::string(b->op[0] == '/' ? "div" : "mod") + (assign ? "_assign" : "");
+                const std::string name = std::string(checked_depth > 0 ? "checked_" : "") + (b->op[0] == '/' ? "div" : "mod")
+                    + (assign ? "_assign" : "");
                 const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
                 e = call_of("hot::" + name, args_of(std::move(b->lhs), std::move(b->rhs)), pos);
                 return;

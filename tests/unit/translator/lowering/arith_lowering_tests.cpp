@@ -450,7 +450,10 @@ TEST(CheckedBlock, ArithmeticUsesTheCheckedHelpers)
     EXPECT_EQ(f.body("checked { i = -j; }"), "{ i = hot::checked_neg(j); }");
     EXPECT_EQ(f.body("checked { i += j; i -= 1; i *= j; }"),
         "{ hot::checked_add_assign(i, j); hot::checked_sub_assign(i, 1); hot::checked_mul_assign(i, j); }");
-    EXPECT_EQ(f.body("checked { var q = i / j; }"), "{ auto q = hot::div(i, j); }"); // a division has its own check
+    EXPECT_EQ(f.body("checked { var q = i / j; }"), "{ auto q = hot::checked_div(i, j); }");
+    EXPECT_EQ(f.body("checked { i = i % j; i /= j; i %= j; }"),
+        "{ i = hot::checked_mod(i, j); hot::checked_div_assign(i, j); hot::checked_mod_assign(i, j); }");
+    EXPECT_EQ(f.body("var q = i / j;"), "auto q = hot::div(i, j);"); // outside the block the case wraps
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 
@@ -469,5 +472,28 @@ TEST(CheckedBlock, TheBlockEndsTheScope)
     add_numbers(f);
     EXPECT_EQ(f.body("checked { i = i + j; } i = i + j;"), "{ i = hot::checked_add(i, j); } i = i + j;");
     EXPECT_EQ(f.body("checked { { i = i + j; } }"), "{ { i = hot::checked_add(i, j); } }");
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}
+
+TEST(CheckedBlock, IncrementAndDecrementUseTheHelpers)
+{
+    Fixture f;
+    add_numbers(f);
+    EXPECT_EQ(f.body("checked { i++; --j; }"), "{ hot::checked_add_assign(i, 1); hot::checked_sub_assign(j, 1); }");
+    EXPECT_EQ(f.body("checked { var a = i++; var b = ++i; var c = j--; }"),
+        "{ auto a = hot::checked_add_post_assign(i, 1); auto b = hot::checked_add_assign(i, 1);"
+        " auto c = hot::checked_sub_post_assign(j, 1); }");
+    EXPECT_EQ(f.body("checked { f++; }"), "{ f++; }"); // a float does not overflow
+    EXPECT_EQ(f.body("i++;"), "i++;");
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}
+
+TEST(CheckedBlock, LambdaBodyKeepsTheContext)
+{
+    Fixture f;
+    add_numbers(f);
+    const std::string out = f.body("checked { var g = () => { i++; return i + j; }; }");
+    EXPECT_NE(out.find("hot::checked_add_assign(i, 1)"), std::string::npos) << out;
+    EXPECT_NE(out.find("hot::checked_add(i, j)"), std::string::npos) << out;
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }

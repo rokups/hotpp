@@ -1196,6 +1196,7 @@ struct finally_p
 };
 
 // "checked { ... }": a block whose arithmetic throws OverflowException. Only the block form exists.
+// The statement rule takes it only when "{" follows the word, so "checked = 1;" is a plain expression.
 struct checked_stmt
 {
     static constexpr auto rule = kw_checked + dsl::p<block_p>;
@@ -1481,7 +1482,7 @@ struct stmt
         | dsl::peek(kw_return) >> dsl::p<return_stmt> | dsl::peek(kw_break) >> dsl::p<break_stmt>
         | dsl::peek(kw_continue) >> dsl::p<continue_stmt> | dsl::peek(kw_switch) >> dsl::p<switch_stmt>
         | dsl::peek(kw_throw) >> dsl::p<throw_stmt> | dsl::peek(kw_try) >> dsl::p<try_stmt>
-        | dsl::peek(kw_checked) >> dsl::p<checked_stmt>
+        | dsl::peek(kw_checked + dsl::whitespace(ws_rule) + dsl::lit_c<'{'>) >> dsl::p<checked_stmt>
         | dsl::peek(dsl::lit_c<';'>) >> dsl::p<empty_stmt> | dsl::peek(dsl::eof | dsl::lit_c<'}'>) >> dsl::error<e_stmt>
         | dsl::peek(kw_extern) >> dsl::error<e_extern_reserved> | dsl::peek(kw_ref) >> dsl::p<decl_stmt>
         | dsl::peek(kw_goto) >> dsl::error<e_goto> | dsl::peek(kw_void) >> dsl::error<e_local_fn>
