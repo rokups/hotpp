@@ -232,4 +232,30 @@ TEST(TypeTree, ErrorPositions)
     EXPECT_EQ(dot.msg, "unexpected trailing separator, found '.'");
 }
 
+// "readonly T*" is the C++ "const T*": the tree has the readonly mark and the text of "const T*".
+TEST(TypeTree, ReadonlyPtr)
+{
+    const TypeRef t = tree_of("readonly Foo* p = q;");
+    EXPECT_TRUE(t.readonly);
+    EXPECT_EQ(t.words, path({"const"}));
+    EXPECT_EQ(t.path, path({"Foo"}));
+    EXPECT_EQ(ast::render(t), "const Foo*");
+    const TypeRef arg = tree_of("std.vector<readonly Foo*> v;");
+    ASSERT_EQ(arg.args.size(), 1u);
+    EXPECT_TRUE(arg.args[0].readonly);
+    EXPECT_EQ(ast::render(arg.args[0]), "const Foo*");
+}
+
+// "unsafe { ... }" is a block with the unsafe mark.
+TEST(TypeTree, UnsafeBlock)
+{
+    stmt_test::Parsed p("unsafe { var a = 1; }");
+    EXPECT_TRUE(p.diag.items.empty()) << p.diag.format("t");
+    ASSERT_EQ(p.block.stmts.size(), 1u);
+    const auto* b = std::get_if<ast::BlockStmt>(&p.block.stmts[0]->v);
+    ASSERT_NE(b, nullptr);
+    EXPECT_TRUE(b->is_unsafe);
+    EXPECT_EQ(b->stmts.size(), 1u);
+}
+
 } // namespace

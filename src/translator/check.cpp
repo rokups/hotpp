@@ -1517,7 +1517,7 @@ struct Checker
         if ((types.is_script_class(base) && !types.is_script_value(base)) || types.is_handle(base))
         {
             const std::string t = !base.empty() && base[0] == '$' ? base.substr(1) : base;
-            error(m.pos, "'ref " + base + "' return is not allowed for a class type: return the handle '$" + t + "'");
+            error(m.pos, (m.ret_out ? "'out " : "'ref ") + base + "' return is not allowed for a class type: return the handle '$" + t + "'");
         }
     }
 

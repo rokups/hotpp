@@ -62,6 +62,20 @@ TEST(HandleFromThis, ObjectWithoutAnOwnerThrows)
     EXPECT_THROW(hot::handle_from_this<std::shared_ptr<Cell_Shell>>(&cell), std::runtime_error);
 }
 
+// A raw pointer to a plain counted "T" takes a count through the weak source. An object without
+// an owner (or a dead object) gives null.
+TEST(BorrowToOwner, RawPointerTakesACountOrGivesNull)
+{
+    auto cell = std::make_shared<Cell_Shell>();
+    const auto h = hot::handle_from_raw<std::shared_ptr<Base>>(cell.get());
+    EXPECT_EQ(h.get(), static_cast<Base*>(cell.get()));
+    EXPECT_EQ(cell.use_count(), 2);
+    Cell_Shell unowned;
+    EXPECT_EQ(hot::handle_from_raw<std::shared_ptr<Cell_Shell>>(&unowned), nullptr);
+    Cell_Shell* none = nullptr;
+    EXPECT_EQ(hot::handle_from_raw<std::shared_ptr<Cell_Shell>>(none), nullptr);
+}
+
 // A child record names its parent in "super" (design 4.5). "is" and "as" walk the chain (design 7.7).
 struct Parent_Shell
     : Base

@@ -7361,7 +7361,7 @@ void translate_impl(
                 }
                 std::string r = im.script_ret.empty() ? im.ret : im.script_ret;
                 if (hotc::ast::is_ref_return_text(r))
-                    r = ret_type_or_fail(types, map, im.pos, hotc::ast::strip_ref_return_word(r), im.ret_value) + "&";
+                    r = (im.ret_out ? "const " : "") + ret_type_or_fail(types, map, im.pos, hotc::ast::strip_ref_return_word(r), im.ret_value) + "&";
                 else if (!r.empty())
                     r = ret_type_or_fail(types, map, im.pos, r, im.ret_value);
                 if (r.empty())
@@ -7434,7 +7434,7 @@ void translate_impl(
                 p.type = param_type_or_fail(types, map, m.pos, p.type, p.weak, p.value, p.mode == hotc::ast::ParamMode::ByVal);
             if (hotc::ast::is_ref_return_text(m.ret))
             {
-                m.ret = ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
+                m.ret = (m.ret_out ? "const " : "") + ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
                 m.ret_ref = true;
             }
             else if (!m.ret.empty())
@@ -7624,10 +7624,10 @@ void translate_impl(
                 p.type = param_type_or_fail(types, map, m.pos, p.type, p.weak, p.value, p.mode == hotc::ast::ParamMode::ByVal);
                 own_struct_in_to_ref(p, cd.name, types);
             }
-            // A method can return "ref T": the C++ return type is "T&".
+            // A method can return "ref T" or "out T": the C++ return type is "T&" or "const T&".
             if (hotc::ast::is_ref_return_text(m.ret))
             {
-                m.ret = ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
+                m.ret = (m.ret_out ? "const " : "") + ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
                 m.ret_ref = true;
             }
             else if (!m.ret.empty())
@@ -9393,7 +9393,7 @@ void translate_impl(
                 own_struct_in_to_ref(p, cd.name, types);
             if (hotc::ast::is_ref_return_text(m.ret))
             {
-                m.ret = ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
+                m.ret = (m.ret_out ? "const " : "") + ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
                 m.ret_ref = true;
             }
             else if (!m.ret.empty())
