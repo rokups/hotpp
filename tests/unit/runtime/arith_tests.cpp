@@ -378,12 +378,9 @@ TEST(ArithChecked, ThrowsAtTheLimits)
     EXPECT_THROW(hot::checked_add(UINT32_MAX, 1u), hot::OverflowException);
     EXPECT_THROW(hot::checked_sub(0u, 1u), hot::OverflowException);
     EXPECT_THROW(hot::checked_mul(UINT64_MAX, uint64_t(2)), hot::OverflowException);
-    EXPECT_THROW(hot::checked_neg(1u), hot::OverflowException);
-    EXPECT_THROW(hot::checked_add(int8_t(127), int8_t(1)), hot::OverflowException);
-    EXPECT_THROW(hot::checked_sub(int16_t(-32768), int16_t(1)), hot::OverflowException);
-    EXPECT_THROW(hot::checked_mul(uint16_t(65535), uint16_t(65535)), hot::OverflowException);
-    EXPECT_THROW(hot::checked_add(uint8_t(255), uint8_t(1)), hot::OverflowException);
-    EXPECT_THROW(hot::checked_neg(int8_t(-128)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_neg(uint64_t(1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_neg(INT64_MIN), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul(uint16_t(65535), uint16_t(65535)), hot::OverflowException); // 32-bit int overflows
     EXPECT_THROW(hot::checked_add(INT32_MAX, 1), hot::ScriptError);
     try
     {
@@ -406,11 +403,97 @@ TEST(ArithChecked, OrdinaryValuesPass)
     EXPECT_EQ(hot::checked_mul(INT32_MIN, 1), INT32_MIN);
     EXPECT_EQ(hot::checked_mul(uint64_t(1) << 32, uint64_t(1) << 31), uint64_t(1) << 63);
     EXPECT_EQ(hot::checked_neg(5), -5);
-    EXPECT_EQ(hot::checked_neg(0u), 0u);
+    EXPECT_EQ(hot::checked_neg(0u), 0);
     EXPECT_EQ(hot::checked_add(uint8_t(250), uint8_t(5)), 255);
     EXPECT_EQ(hot::checked_mul(int16_t(-181), int16_t(181)), -32761);
     static_assert(hot::checked_add(2, 3) == 5, "constexpr");
     static_assert(hot::checked_sub(INT64_MIN + 1, int64_t(1)) == INT64_MIN, "constexpr");
     static_assert(hot::checked_mul(uint8_t(15), uint8_t(17)) == 255, "constexpr");
     static_assert(hot::checked_neg(int8_t(-127)) == 127, "constexpr");
+}
+
+// The operands promote first, as in C#. The check is at the promoted type, not at the small type.
+TEST(ArithChecked, SmallTypesPromoteFirst)
+{
+    const uint8_t a = 200, b = 100;
+    EXPECT_EQ(hot::checked_add(a, b), 300);
+    EXPECT_EQ(hot::checked_add(int8_t(127), int8_t(1)), 128);
+    EXPECT_EQ(hot::checked_sub(int16_t(-32768), int16_t(1)), -32769);
+    EXPECT_EQ(hot::checked_sub(uint8_t(0), uint8_t(1)), -1);
+    EXPECT_EQ(hot::checked_mul(uint8_t(255), uint8_t(255)), 65025);
+    EXPECT_EQ(hot::checked_neg(int8_t(-128)), 128);
+    EXPECT_EQ(hot::checked_neg(int16_t(-32768)), 32768);
+    EXPECT_EQ(hot::checked_neg(uint8_t(5)), -5);
+    static_assert(std::is_same<decltype(hot::checked_add(a, b)), int>::value, "int");
+    static_assert(hot::checked_add(uint8_t(200), uint8_t(100)) == 300, "constexpr");
+}
+
+TEST(ArithChecked, NegatedUintIsLong)
+{
+    static_assert(std::is_same<decltype(hot::checked_neg(1u)), int64_t>::value, "long");
+    EXPECT_EQ(hot::checked_neg(5u), int64_t(-5));
+    EXPECT_EQ(hot::checked_neg(UINT32_MAX), -int64_t(UINT32_MAX));
+    EXPECT_EQ(hot::checked_neg(uint64_t(0)), uint64_t(0));
+}
+
+// The "_assign" forms check that the result fits the type of the target, also for two types.
+TEST(ArithChecked, AssignChecksTheTargetType)
+{
+    int16_t s = 1;
+    int32_t x = 2000000000;
+    EXPECT_THROW(hot::checked_add_assign(s, x), hot::OverflowException);
+    EXPECT_EQ(s, 1);
+    uint8_t u = 250;
+    hot::checked_add_assign(u, 5);
+    EXPECT_EQ(u, 255);
+    EXPECT_THROW(hot::checked_add_assign(u, 1), hot::OverflowException);
+    EXPECT_THROW(hot::checked_sub_assign(u, 300), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mul_assign(u, int16_t(2)), hot::OverflowException);
+    int32_t i = INT32_MAX;
+    EXPECT_THROW(hot::checked_add_assign(i, 1), hot::OverflowException);
+    int32_t j = 5;
+    EXPECT_EQ(hot::checked_add_assign(j, int8_t(3)), 8);
+    uint32_t k = 0;
+    EXPECT_THROW(hot::checked_sub_assign(k, 1), hot::OverflowException); // 0u - 1u wraps at uint
+    int64_t big = 1;
+    hot::checked_add_assign(big, INT32_MAX);
+    EXPECT_EQ(big, int64_t(INT32_MAX) + 1);
+}
+
+TEST(ArithChecked, IncrementForms)
+{
+    int8_t b = 127;
+    EXPECT_THROW(hot::checked_add_assign(b, 1), hot::OverflowException);
+    int32_t i = INT32_MAX - 1;
+    EXPECT_EQ(hot::checked_add_post_assign(i, 1), INT32_MAX - 1);
+    EXPECT_EQ(i, INT32_MAX);
+    EXPECT_THROW(hot::checked_add_post_assign(i, 1), hot::OverflowException);
+    EXPECT_EQ(i, INT32_MAX);
+    double d = 1.5;
+    EXPECT_EQ(hot::checked_add_post_assign(d, 1), 1.5);
+    EXPECT_EQ(d, 2.5);
+}
+
+TEST(ArithChecked, DivisionThrowsAtMinOverMinusOne)
+{
+    EXPECT_THROW(hot::checked_div(INT32_MIN, -1), hot::OverflowException);
+    EXPECT_THROW(hot::checked_mod(INT32_MIN, -1), hot::OverflowException);
+    EXPECT_THROW(hot::checked_div(INT64_MIN, int64_t(-1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_div(INT64_MIN, int32_t(-1)), hot::OverflowException);
+    EXPECT_THROW(hot::checked_div(1, 0), hot::ArithmeticError);
+    EXPECT_THROW(hot::checked_mod(1, 0), hot::ArithmeticError);
+    EXPECT_EQ(hot::checked_div(int16_t(-32768), int16_t(-1)), 32768); // promotes to int
+    EXPECT_EQ(hot::checked_div(7, -1), -7);
+    EXPECT_EQ(hot::checked_mod(7, -1), 0);
+    EXPECT_EQ(hot::checked_div(INT32_MIN, 2), INT32_MIN / 2);
+    EXPECT_EQ(hot::checked_div(UINT32_MAX, UINT32_MAX), 1u);
+    EXPECT_EQ(hot::checked_div(1.0, 4), 0.25);
+    int16_t s = -32768;
+    EXPECT_THROW(hot::checked_div_assign(s, -1), hot::OverflowException);
+    int32_t i = 9;
+    hot::checked_mod_assign(i, 4);
+    EXPECT_EQ(i, 1);
+    // outside the `checked` block the case wraps
+    EXPECT_EQ(hot::div(INT32_MIN, -1), INT32_MIN);
+    EXPECT_EQ(hot::mod(INT32_MIN, -1), 0);
 }
