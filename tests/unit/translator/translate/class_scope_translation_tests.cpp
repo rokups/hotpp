@@ -441,9 +441,11 @@ TEST(ClassScopeTranslation, ModuleVariableScriptClassErrors)
         EXPECT_FALSE(r.ok) << script;
         return r.diagnostics;
     };
-    EXPECT_TRUE(has(diag("PlayerScore one;\n"), "a module variable cannot hold a value of a script class"));
+    EXPECT_TRUE(has(diag("Value<PlayerScore> one;\n"), "a module variable cannot hold a value of a script class"));
     EXPECT_TRUE(has(diag("using <vector>;\nstd.vector<PlayerScore*> raw;\n"),
-        "a module variable can hold a script class only as a handle: write '$PlayerScore'"));
+        "a module variable can hold a script class only as a handle: write 'PlayerScore'"));
+    EXPECT_TRUE(has(diag("PlayerScore best = new PlayerScore();\n"),
+        "a module variable initializer cannot create the script object 'PlayerScore'"));
     EXPECT_TRUE(has(diag("$PlayerScore best = new $PlayerScore();\n"),
         "a module variable initializer cannot create the script object 'PlayerScore'"));
 }

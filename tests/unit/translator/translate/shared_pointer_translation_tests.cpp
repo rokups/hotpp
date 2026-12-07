@@ -129,7 +129,7 @@ TEST(SharedPointerRules, BaseToDerivedNeedsACast)
 {
     const hotc::TranslateResult r = shape_translate("    public void Run($Shape s) { $Circle c = s; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "cannot convert the base handle '$Shape' to the derived handle '$Circle' without a cast"))
+    EXPECT_TRUE(has(r.diagnostics, "cannot convert the base handle 'Shape' to the derived handle 'Circle' without a cast; write (Circle)x"))
         << r.diagnostics;
 }
 

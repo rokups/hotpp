@@ -54,12 +54,13 @@ TEST(HandleTranslation, StoredParamTakesACopyInTheBody)
     EXPECT_TRUE(has(r.cpp, "__st->w = src;")) << r.cpp;
 }
 
-TEST(HandleTranslation, ReferenceParamIsNotRewritten)
+// "ref Weapon" is the reference to a handle variable, the same as "ref $Weapon".
+TEST(HandleTranslation, ReferenceParamIsAReferenceToTheHandle)
 {
     const hotc::TranslateResult r =
         weapon_translate("    public $Weapon w = null;\n    public void Swap(ref Weapon wp, ref Vec3 v) { this.w = wp; ref Vec3 r = v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const std::string p = "Weapon& wp, Vec3& v";
+    const std::string p = "std::shared_ptr<Weapon>& wp, Vec3& v";
     EXPECT_TRUE(has(r.cpp, "static void Foo__Swap(Foo_Shell* __self, " + p + ");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "reinterpret_cast<hot::SlotFn>(&hot_state_Foo::Swap)")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const std::shared_ptr<Weapon>& wp")) << r.cpp;
@@ -345,7 +346,7 @@ TEST(HandleTranslation, RefPointerLocalOfAnInnerScopeDoesNotHideTheField)
     EXPECT_TRUE(has(r.cpp, ".Get())")) << r.cpp;
 }
 
-TEST(HandleTranslation, BareHandleTypeIsAValueLikeTheMarkedOne)
+TEST(HandleTranslation, PlainHandleTypeIsTheMarkedOne)
 {
     const std::string body = "    public %s w = new Weapon();\n    public void Hit() { %s a = new Weapon(); }\n";
     auto text = [&](const char* t)
@@ -359,19 +360,18 @@ TEST(HandleTranslation, BareHandleTypeIsAValueLikeTheMarkedOne)
     const hotc::TranslateResult marked = text("$Weapon");
     ASSERT_TRUE(bare.ok) << bare.diagnostics;
     ASSERT_TRUE(marked.ok) << marked.diagnostics;
-    // Only the flag kNeverNull of the field row differs.
-    std::string flagged = bare.cpp;
-    const std::string flag = " | hot::kNeverNull";
-    EXPECT_NE(flagged.find(flag), std::string::npos);
-    flagged.erase(flagged.find(flag), flag.size());
-    EXPECT_EQ(flagged, marked.cpp);
+    // The field row has no flag kNeverNull: the plain handle can be null.
+    EXPECT_FALSE(has(bare.cpp, "kNeverNull")) << bare.cpp;
+    EXPECT_EQ(bare.cpp, marked.cpp);
 }
 
-TEST(HandleTranslation, BareHandleValueIsNeverNull)
+TEST(HandleTranslation, PlainHandleCanBeNull)
 {
-    const hotc::TranslateResult r = weapon_translate("    public Weapon w = null;\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "a value cannot be null")) << r.diagnostics;
-    const hotc::TranslateResult w = weapon_translate("    [weak] public Weapon w;\n");
-    EXPECT_TRUE(has(w.diagnostics, "write [weak] $Weapon")) << w.diagnostics;
+    const hotc::TranslateResult r = weapon_translate(
+        "    public Weapon w = null;\n    public Weapon z;\n    public Weapon Get() { Weapon l; return null; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "hot::nonnull")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "kNeverNull")) << r.cpp;
+    const hotc::TranslateResult w = weapon_translate("    [weak] public Weapon w;\n    public Weak<Weapon> v;\n");
+    EXPECT_TRUE(w.ok) << w.diagnostics;
 }

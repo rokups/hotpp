@@ -1324,6 +1324,13 @@ std::string interface_attribute_error(const std::string& attribute, const std::s
         + "': an interface handle is not a class handle. Remove '[" + attribute + "]'";
 }
 
+// "$T" gives "T". Any other text stays.
+static std::string unmark_handle(const std::string& type)
+{
+    const size_t b = type.find_first_not_of(" \t");
+    return b != std::string::npos && type[b] == '$' ? type.substr(b + 1) : type;
+}
+
 std::string override_key_norm(const std::string& type)
 {
     std::string r;
@@ -1477,16 +1484,20 @@ bool override_return_ok(
     if (!relaxed)
         return false;
     const std::string t = model.return_carrier_of(native_ret);
-    return !t.empty() && override_key_norm(t) == s;
+    return !t.empty() && override_key_norm(t) == override_key_norm(unmark_handle(script_ret));
 }
 
 OverrideMatch match_native_virtual(const std::string& name, const std::vector<std::string>& script_ptypes,
     const std::vector<VirtualSig>& virtuals, const TypeModel& model, bool relaxed)
 {
     OverrideMatch result;
-    std::string key;
+    // A carrier gives the class "T": the script writes the handle as "T" or "$T".
+    std::string key, loose_key;
     for (const std::string& p : script_ptypes)
+    {
         key += override_key_norm(p) + ",";
+        loose_key += override_key_norm(unmark_handle(p)) + ",";
+    }
     auto native_key = [&](const VirtualSig& v, bool use_carriers)
     {
         std::string k;
@@ -1501,7 +1512,7 @@ OverrideMatch match_native_virtual(const std::string& name, const std::vector<st
     {
         std::vector<size_t> matches;
         for (size_t i = 0; i < virtuals.size(); ++i)
-            if (virtuals[i].name == name && native_key(virtuals[i], use_carriers) == key)
+            if (virtuals[i].name == name && native_key(virtuals[i], use_carriers) == (use_carriers ? loose_key : key))
                 matches.push_back(i);
         return matches;
     };

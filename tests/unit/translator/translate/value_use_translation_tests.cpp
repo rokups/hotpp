@@ -60,22 +60,23 @@ TEST(ValueUseTranslation, ValidUsesAreAccepted)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-TEST(ValueUseTranslation, NativeBaseIsAHandleValue)
+TEST(ValueUseTranslation, NativeBaseIsANullableHandle)
 {
-    // A bare script class with a native base is a value too: the object lives in the handle of the base.
+    // A plain script class with a native base is the handle, the same as "$Boss": it can be null and a
+    // copy shares the object.
     const hotc::TranslateResult r = translate_value(
         "class H {\n    public Boss b = new $Boss();\n    public Elite e = new Elite();\n    public void F(Boss b) { }\n"
-        "    public void G() { Boss b = new Boss(); Boss c = new Boss(); }\n}\n");
+        "    public void G() { Boss b = new Boss(); Boss c = b; }\n    public Boss n = null;\n    public Boss z;\n"
+        "    public Weak<Boss> w;\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
-    expect_error("class H {\n    public Boss b = null;\n}\n", "a value cannot be null");
-    expect_error("class H {\n    public void F(Boss a) { Boss c = a; }\n}\n", "an implicit copy of a class value");
-    expect_error("class H {\n    [weak] public Boss w;\n}\n", "write [weak] $Boss");
-    const hotc::TranslateResult h = translate_value("class H {\n    public $Boss b = new $Boss();\n}\n");
-    EXPECT_TRUE(h.ok) << h.diagnostics;    expect_error("class H {\n    public Boss p;\n    public void F() { Boss a = this.p; }\n}\n", "an implicit copy of a class value");
-    // A script class has a Clone, also as a handle value: the copy is a new object.
-    const hotc::TranslateResult c = translate_value("class H {\n    public void F() { Boss c = new Boss(); Boss d = c.Clone(); }\n}\n");
-    EXPECT_TRUE(c.ok) << c.diagnostics;
-    EXPECT_TRUE(has(c.cpp, "Clone")) << c.cpp;
+    const hotc::TranslateResult h = translate_value(
+        "class H {\n    public $Boss b = new $Boss();\n    public Elite e = new Elite();\n    public void F($Boss b) { }\n"
+        "    public void G() { $Boss b = new Boss(); $Boss c = b; }\n    public $Boss n = null;\n    public $Boss z;\n"
+        "    public Weak<Boss> w;\n}\n");
+    ASSERT_TRUE(h.ok) << h.diagnostics;
+    EXPECT_EQ(r.cpp, h.cpp);
+    EXPECT_FALSE(has(r.cpp, "kNeverNull")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "hot::nonnull")) << r.cpp;
 }
 
 
@@ -89,12 +90,14 @@ TEST(ValueUseTranslation, NativeAndStructTypesAreAccepted)
 
 TEST(ValueUseTranslation, ValueCannotBeNull)
 {
-    const std::string msg = "a value cannot be null; write $C w";
-    expect_error("class H {\n    public void F() { Pt p = null; }\n}\n", msg);
-    expect_error("class H {\n    public Pt p;\n    public void F() { p = null; }\n}\n", msg);
-    expect_error("class H {\n    public Pt F() { return null; }\n}\n", msg);
+    const std::string msg = "a value cannot be null; write C w for a handle that can be null";
+    expect_error("class H {\n    public void F() { Value<Pt> p = null; }\n}\n", msg);
+    expect_error("class H {\n    public Value<Pt> p;\n    public void F() { p = null; }\n}\n", msg);
+    expect_error("class H {\n    public Value<Pt> F() { return null; }\n}\n", msg);
     expect_error("class H {\n    public void F() { Stats s = null; }\n}\n", msg);
-    const hotc::TranslateResult r = translate_value("class H {\n    public void F() { $Pt p = null; }\n}\n");
+    // The plain class name is the handle: it can be null.
+    const hotc::TranslateResult r = translate_value(
+        "class H {\n    public Pt f = null;\n    public Pt F() { Pt p = null; $Pt q = null; f = null; return null; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -107,8 +110,10 @@ TEST(ValueUseTranslation, NeedsAConstructorWithNoParameters)
 {
     const std::string tail = " has no initializer, so the class needs a constructor with no parameters. Add one, "
                              "or write an initializer";
-    expect_error("class H {\n    public Cfg c;\n}\n", "a value of the class 'Cfg' in field 'c'" + tail);
-    expect_error("class H {\n    public void F() { Cfg c; }\n}\n", "a value of the class 'Cfg' in local 'c'" + tail);
+    expect_error("class H {\n    public Value<Cfg> c;\n}\n", "a value of the class 'Cfg' in field 'c'" + tail);
+    expect_error("class H {\n    public void F() { Value<Cfg> c; }\n}\n", "a value of the class 'Cfg' in local 'c'" + tail);
+    // A plain class name is the handle: without an initializer it is null.
+    EXPECT_TRUE(translate_value("class H {\n    public Cfg c;\n    public void F() { Cfg d; }\n}\n").ok);
     // An initializer or a parameter needs no default constructor.
     const hotc::TranslateResult r = translate_value(
         "class H {\n    public Value<Cfg> c = new Cfg(1);\n    public void F(Value<Cfg> p) { Value<Cfg> d = new Cfg(2); }\n}\n");
@@ -117,13 +122,15 @@ TEST(ValueUseTranslation, NeedsAConstructorWithNoParameters)
 
 TEST(ValueUseTranslation, ModuleVariableIsNotSupported)
 {
-    expect_error("Pt g = new Pt();\n", "a module variable cannot hold a value of a script class; write $Pt g");
+    expect_error("Value<Pt> g = new Pt();\n", "a module variable cannot hold a value of a script class; write Pt g");
+    const hotc::TranslateResult r = translate_value("Pt g;\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ValueUseTranslation, FieldOfAStructIsNotSupported)
 {
-    expect_error("struct Wrap {\n    public Pt p = new Pt();\n}\n",
-        "the field 'p' of the struct 'Wrap' cannot hold a value of a script class; write $Pt p");
+    expect_error("struct Wrap {\n    public Value<Pt> p = new Pt();\n}\n",
+        "the field 'p' of the struct 'Wrap' cannot hold a value of a script class; write Pt p");
 }
 
 TEST(ValueUseTranslation, LambdaParameterIsAccepted)
@@ -134,9 +141,12 @@ TEST(ValueUseTranslation, LambdaParameterIsAccepted)
 
 TEST(ValueUseTranslation, ReferenceIsAnError)
 {
-    const std::string msg = "a reference to a value of a script class is not supported; write $Pt";
-    expect_error("class H {\n    public void F(ref Pt p) { }\n}\n", msg);
-    expect_error("class H {\n    public void F(out Pt p) { }\n}\n", msg);
+    const std::string msg = "a reference to a value of a script class is not supported; write Pt";
+    expect_error("class H {\n    public void F(ref Value<Pt> p) { }\n}\n", msg);
+    expect_error("class H {\n    public void F(out Value<Pt> p) { }\n}\n", msg);
+    // "ref Pt" is the reference to a handle variable, the same as "ref $Pt".
+    const hotc::TranslateResult r = translate_value("class H {\n    public void F(ref Pt p, out Pt q) { q = p; }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 // An "in" parameter of a script class is the plain box form: a const reference to the value.
@@ -152,7 +162,7 @@ TEST(ValueUseTranslation, ConstByValueIsJudgedAsTheClass)
         "class H {\n    public void F(const Value<Pt> p) { Value<Pt> c = p.Clone(); }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The class rules still apply to the const form.
-    expect_error("class H {\n    public void F(const Pt p) { Pt c = p; }\n}\n", "an implicit copy of a class value");
+    expect_error("class H {\n    public void F(const Value<Pt> p) { Value<Pt> c = p; }\n}\n", "an implicit copy of a class value");
 }
 
 TEST(ValueUseTranslation, OverrideMustMatchTheSpelling)
@@ -160,8 +170,11 @@ TEST(ValueUseTranslation, OverrideMustMatchTheSpelling)
     const std::string base = "class Base {\n    public virtual void F($Pt p) { }\n    public virtual $Pt G() { return new $Pt(); }\n}\n";
     expect_error(base + "class Kid : Base {\n    public override void F(Value<Pt> p) { }\n}\n",
         "'F' has other parameter types than the virtual method of Base; write 'new' to hide it");
-    expect_error(base + "class Kid : Base {\n    public override Pt G() { return new Pt(); }\n}\n",
+    expect_error(base + "class Kid : Base {\n    public override Value<Pt> G() { return new Pt(); }\n}\n",
         "return type 'Pt' differs from '$Pt'");
+    // The plain name is the handle: it matches "$Pt".
+    const hotc::TranslateResult p = translate_value(base + "class Kid : Base {\n    public override Pt G() { return new Pt(); }\n}\n");
+    EXPECT_TRUE(p.ok) << p.diagnostics;
     const hotc::TranslateResult r = translate_value(
         "class Base {\n    public virtual void F(Value<Pt> p) { }\n}\n"
         "class Kid : Base {\n    public override void F(Value<Pt> p) { }\n}\n");
@@ -250,7 +263,7 @@ TEST(ValueUseLowering, ModuleSetsTheCallerRecordOnlyWhenItUsesValue)
 // A free function has no class: a call of it still gives a box (the rules of the type pass).
 TEST(ValueUseTranslation, BoxFromAFreeFunctionHasNoIdentity)
 {
-    expect_error("Pt Make() { return new $Pt(); }\n"
+    expect_error("Value<Pt> Make() { return new $Pt(); }\n"
                  "bool Same() { var x = Make(); var y = Make(); return x == y; }\n",
         "'==' is not valid for a value of a script class");
 }
@@ -258,7 +271,7 @@ TEST(ValueUseTranslation, BoxFromAFreeFunctionHasNoIdentity)
 // A static method call gives a box too.
 TEST(ValueUseTranslation, BoxFromAStaticMethodHasNoIdentity)
 {
-    expect_error("class H {\n    public static Pt Make() { return new $Pt(); }\n}\n"
+    expect_error("class H {\n    public static Value<Pt> Make() { return new $Pt(); }\n}\n"
                  "bool Same() { var x = H.Make(); var y = H.Make(); return x == y; }\n",
         "'==' is not valid for a value of a script class");
 }
@@ -278,22 +291,22 @@ TEST(ValueUseLowering, FreeFunctionModuleSetsTheValueGeneration)
 
 TEST(ValueUseLowering, BoxToHandleIsAnError)
 {
-    expect_error("class H {\n    public Pt a;\n    public void F() { $Pt h = a; }\n}\n",
-        "a value cannot convert to a handle: the box owns the object. Declare the target without '$' to copy it");
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F() { Pt h = a; }\n}\n",
+        "a value cannot convert to a handle: the box owns the object. Declare the target as 'Value<C>' to copy it");
 }
 
 TEST(ValueUseLowering, ForeachWithABareElementIsACopyError)
 {
-    expect_error("class H {\n    public int F(std.vector<Pt> v) { int s = 0; foreach (Pt p in v) { s += p.x; } return s; }\n}\n",
+    expect_error("class H {\n    public int F(std.vector<Value<Pt>> v) { int s = 0; foreach (Value<Pt> p in v) { s += p.x; } return s; }\n}\n",
         "an implicit copy of a class value is not valid: write 'ref p'");
 }
 
 TEST(ValueUseTranslation, ForeachOverHandlesNeedsAHandleElement)
 {
-    expect_error("class H {\n    public void F(std.vector<$Pt> v) { foreach (Pt p in v) { } }\n}\n",
-        "foreach element type Pt does not match $Pt; write $Pt p");
+    expect_error("class H {\n    public void F(std.vector<Pt> v) { foreach (Value<Pt> p in v) { } }\n}\n",
+        "foreach element type Value<Pt> does not match Pt; write Pt p");
     const hotc::TranslateResult r =
-        translate_value("class H {\n    public void F(std.vector<$Pt> v) { foreach ($Pt p in v) { } }\n}\n");
+        translate_value("class H {\n    public void F(std.vector<Pt> v) { foreach (Pt p in v) { } foreach ($Pt q in v) { } }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -323,26 +336,29 @@ TEST(ValueUseLowering, ByValHandleParameterIsCopied)
     EXPECT_TRUE(emits(r, "void K(Vec3 v)")) << r.cpp;
 }
 
-TEST(ValueUseTranslation, BareScriptClassInATemplateArgumentIsABox)
+TEST(ValueUseTranslation, PlainScriptClassInATemplateArgumentIsAHandle)
 {
-    const hotc::TranslateResult r = translate_value("class H {\n    public std.vector<Value<Pt>> v;\n}\n");
+    const hotc::TranslateResult r = translate_value("class H {\n    public std.vector<Value<Pt>> v;\n    public std.vector<Pt> h;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(emits(r, "std::vector<hot::Value<Pt>> v")) << r.cpp;
-    // A class with a native base has no value form in a template argument: write "$Boss".
-    const std::string msg = "a script class with a native base cannot be a value in a template argument; use $Boss";
-    expect_error("class H {\n    public std.vector<Boss> v;\n}\n", msg);
-    expect_error("class H {\n    public void F(std.map<int, Boss> v) { }\n}\n", msg);
-    expect_error("class H {\n    public void F() { std.vector<Boss> v; }\n}\n", msg);
-    const hotc::TranslateResult ok = translate_value("class H {\n    public std.vector<$Boss> v;\n}\n");
-    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+    EXPECT_TRUE(emits(r, "std::vector<std::shared_ptr<Pt>> h")) << r.cpp;
+    // A class with a native base is a handle in a template argument too.
+    const std::string plain = "class H {\n    public std.vector<Boss> v;\n    public void F(std.map<int, Boss> m) { std.vector<Boss> l; }\n}\n";
+    const std::string marked = "class H {\n    public std.vector<$Boss> v;\n    public void F(std.map<int, $Boss> m) { std.vector<$Boss> l; }\n}\n";
+    const hotc::TranslateResult a = translate_value(plain), b = translate_value(marked);
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    ASSERT_TRUE(b.ok) << b.diagnostics;
+    EXPECT_EQ(a.cpp, b.cpp);
 }
 
-TEST(ValueUseTranslation, AsAndIsNeedTheHandleSpelling)
+TEST(ValueUseTranslation, AsAndIsOfAValueAreErrors)
 {
-    expect_error("class H {\n    public $Pt h;\n    public bool F() { return h is Pt; }\n}\n", "'is Pt' names a value; write 'is $Pt'");
-    expect_error("class H {\n    public $Pt h;\n    public $Pt F() { return h as Pt; }\n}\n", "'as Pt' names a value; write 'as $Pt'");
+    // A type test names the class: "Value<Pt>" is not a type of a test.
+    EXPECT_FALSE(translate_value("class H {\n    public Pt h;\n    public bool F() { return h is Value<Pt>; }\n}\n").ok);
+    EXPECT_FALSE(translate_value("class H {\n    public Pt h;\n    public Pt F() { return h as Value<Pt>; }\n}\n").ok);
     const hotc::TranslateResult r = translate_value(
-        "class H {\n    public $Pt h;\n    public bool F() { return h is $Pt; }\n    public $Pt G() { return h as $Pt; }\n}\n");
+        "class H {\n    public Pt h;\n    public bool F() { return h is Pt; }\n    public Pt G() { return h as Pt; }\n"
+        "    public bool F2() { return h is $Pt; }\n    public $Pt G2() { return h as $Pt; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -353,11 +369,13 @@ TEST(ValueUseTranslation, BareScriptClassIsNotACast)
     EXPECT_FALSE(r.ok) << r.cpp;
 }
 
-TEST(ValueUseLowering, UsingAliasOfABareScriptClassIsTheBox)
+TEST(ValueUseLowering, UsingAliasOfAPlainScriptClassIsTheHandle)
 {
-    const hotc::TranslateResult r = translate_value("using P2 = Pt;\nclass H {\n    public P2 a;\n}\n");
+    const hotc::TranslateResult r =
+        translate_value("using P2 = Pt;\nusing P3 = Value<Pt>;\nclass H {\n    public P2 a;\n    public P3 b;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(emits(r, "using P2 = hot::Value<Pt>;")) << r.cpp;
+    EXPECT_TRUE(emits(r, "using P2 = std::shared_ptr<Pt>;")) << r.cpp;
+    EXPECT_TRUE(emits(r, "using P3 = hot::Value<Pt>;")) << r.cpp;
 }
 
 // hot::In<T> needs sizeof(T). A struct is incomplete in its own member declarations, so a struct
@@ -378,15 +396,15 @@ TEST(ValueUseTranslation, StructParameterOfItsOwnTypeIsAConstReference)
 TEST(ValueUseTranslation, ImplicitCopyIsAnError)
 {
     const std::string msg = "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it";
-    expect_error("class H {\n    public Pt a;\n    public void F() { Pt b = a; }\n}\n", msg);       // declaration
-    expect_error("class H {\n    public Pt a;\n    public void F() { var b = a; }\n}\n", msg);      // var
-    expect_error("class H {\n    public Pt a;\n    public Pt b;\n    public void F() { b = a; }\n}\n", msg); // assignment
-    expect_error("class H {\n    public Pt a;\n    public void G(Pt p) { }\n    public void F() { G(a); }\n}\n", msg); // argument
-    expect_error("class H {\n    public Pt a;\n    public Pt F() { return a; }\n}\n", msg);        // return of a field
-    expect_error("class H {\n    public Pt a;\n    public void F(std.vector<Pt> v) { v.push_back(a); }\n}\n", msg); // container insert
-    expect_error("class H {\n    public void F() { Pt l = new $Pt(); var f = () => l.x; }\n}\n",
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F() { Value<Pt> b = a; }\n}\n", msg);       // declaration
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F() { var b = a; }\n}\n", msg);      // var
+    expect_error("class H {\n    public Value<Pt> a;\n    public Value<Pt> b;\n    public void F() { b = a; }\n}\n", msg); // assignment
+    expect_error("class H {\n    public Value<Pt> a;\n    public void G(Value<Pt> p) { }\n    public void F() { G(a); }\n}\n", msg); // argument
+    expect_error("class H {\n    public Value<Pt> a;\n    public Value<Pt> F() { return a; }\n}\n", msg);        // return of a field
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F(std.vector<Value<Pt>> v) { v.push_back(a); }\n}\n", msg); // container insert
+    expect_error("class H {\n    public void F() { Value<Pt> l = new $Pt(); var f = () => l.x; }\n}\n",
         "the lambda captures 'l' by copy");
-    expect_error("class H {\n    public int F(std.vector<Pt> v) { foreach (var p in v) { } return 0; }\n}\n",
+    expect_error("class H {\n    public int F(std.vector<Value<Pt>> v) { foreach (var p in v) { } return 0; }\n}\n",
         "an implicit copy of a class value is not valid: write 'ref p'");
 }
 
@@ -408,11 +426,11 @@ TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
 TEST(ValueUseTranslation, MoreImplicitCopySitesAreErrors)
 {
     const std::string msg = "an implicit copy of a class value is not valid";
-    expect_error("class H {\n    public Pt a;\n    public void F(std.vector<Pt> v) { v.emplace_back(a); }\n}\n", msg);
-    expect_error("class H {\n    public Pt a;\n    public void F(std.vector<Pt> v) { v.insert(v.begin(), a); }\n}\n", msg);
-    expect_error("class H {\n    public Pt a;\n    public void F(bool c) { Pt b = c ? a : a; }\n}\n", msg);
-    expect_error("class H {\n    public Pt a;\n    public void F($H o) { o.a = a; }\n}\n", msg);
-    expect_error("class H {\n    public Pt F(Pt p) { ref r = p; return r; }\n}\n", msg); // a ref local is a copy
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F(std.vector<Value<Pt>> v) { v.emplace_back(a); }\n}\n", msg);
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F(std.vector<Value<Pt>> v) { v.insert(v.begin(), a); }\n}\n", msg);
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F(bool c) { Value<Pt> b = c ? a : a; }\n}\n", msg);
+    expect_error("class H {\n    public Value<Pt> a;\n    public void F($H o) { o.a = a; }\n}\n", msg);
+    expect_error("class H {\n    public Value<Pt> F(Value<Pt> p) { ref r = p; return r; }\n}\n", msg); // a ref local is a copy
 }
 
 TEST(ValueUseTranslation, CloneForms)

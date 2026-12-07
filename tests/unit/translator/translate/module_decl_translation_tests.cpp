@@ -127,7 +127,7 @@ TEST(ModuleDeclTranslation, ErrorEnumUnderlyingType)
 // A module variable can hold a handle of a script class (G11), but not a value of it.
 TEST(ModuleDeclTranslation, ErrorModuleVariableOfAScriptHandleClass)
 {
-    expect_error("class H { public int n; }\nH h;\nclass C : Unit { }\n",
+    expect_error("class H { public int n; }\nValue<H> h;\nclass C : Unit { }\n",
         "a module variable cannot hold a value of a script class");
 }
 

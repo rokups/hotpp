@@ -5780,6 +5780,13 @@ void translate_impl(
     types.set_raw_script_refs(sc.is_cpp);
     if (!sc.is_cpp)
     {
+        // MIGRATION-TEMP: remove after migration (the migrate run reads the old meaning of a plain class)
+        const bool old_meaning = hotc::g_old_class_meaning;
+        hotc::flip_counted_types(sc, types, old_meaning, {&foreign_fns, &mod_hooks});
+        for (auto& [name, type] : module_vars)
+            type = hotc::flip_counted_type(type, types, old_meaning);
+        for (ForeignVar& v : foreign_vars)
+            v.field.type = hotc::flip_counted_type(v.field.type, types, old_meaning);
         for (ClassDef& cd : sc.classes)
             hotc::resolve_value_uses(cd, types);
         for (hotc::ast::InterfaceDef& d : sc.interfaces)
@@ -8029,7 +8036,7 @@ void translate_impl(
                             "a module variable can use only native types, enums and structs: '" + u + "' is not");
                     if (!handle_only)
                         fail_at(map, cd.pos,
-                            "a module variable can hold a script class only as a handle: write '$" + u + "'");
+                            "a module variable can hold a script class only as a handle: write '" + u + "'");
                 }
                 if (cd.is_value && cd.name != kModuleName && !types.is_script_value(u))
                     fail_at(map, cd.pos, "a struct can use only native types and structs: '" + u + "' is not");
@@ -9015,7 +9022,7 @@ void translate_impl(
                 if (opt.aot_optimized && script_parent(cd))
                     fail_at(map, m->pos, "user Clone() in a class hierarchy is not supported in optimized AOT");
                 if (m->script_ret != cd.name && m->ret != cd.name)
-                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return '" + cn + "'");
+                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return 'Value<" + cn + ">'");
             }
             else
                 for (const ClassDef* p = script_parent(cd); p; p = script_parent(*p))

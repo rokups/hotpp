@@ -15,6 +15,9 @@ namespace hotc
 {
 
 inline thread_local std::vector<MigrateMark>* g_migrate_marks = nullptr;
+// MIGRATION-TEMP: remove after migration (the old meaning of a plain class name)
+// True while "hotc --migrate" reads a script: a plain class keeps the meaning of the old language.
+inline thread_local bool g_old_class_meaning = false;
 // True only while the parser reads the main text. A prelude or an import has other offsets.
 inline thread_local bool g_migrate_marks_main = false;
 

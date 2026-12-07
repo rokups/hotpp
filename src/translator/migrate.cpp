@@ -177,7 +177,8 @@ MigrateResult migrate(hotc::TranslateOptions options)
     // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
     std::vector<MigrateMark> marks;
     g_migrate_marks = &marks;
-    const struct ResetMarks { ~ResetMarks() { g_migrate_marks = nullptr; } } reset_marks;
+    g_old_class_meaning = true;
+    const struct ResetMarks { ~ResetMarks() { g_migrate_marks = nullptr; g_old_class_meaning = false; } } reset_marks;
     // The parse is fresh (no cache), so the grammars fill "marks".
     const AnalyzeResult a = analyze(options.script_text, options);
     // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")

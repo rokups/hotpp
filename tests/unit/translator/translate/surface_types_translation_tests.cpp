@@ -3,8 +3,10 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the surface type names Value<C>, Weak<T> and Box<S>. Each new form gives the same C++
-// as the old form: the test translates both texts and compares the results.
+// as the old form: the test translates both texts and compares the results. A plain class name is
+// the handle: a test reads an old text with a plain class name in the meaning of the old language.
 #include "hot/hotc_lib.h"
+#include "parser/migrate_marks.h"
 #include "support/translator_test_support.h"
 
 #include <gtest/gtest.h>
@@ -22,15 +24,19 @@ const char* kDecls =
     "class Node { public int hp = 0; }\n"
     "struct Stats { public int a = 0; }\n";
 
-hotc::TranslateResult run(const std::string& body)
+// "old_meaning": a plain class name has the meaning of the old language (the box of a script class).
+hotc::TranslateResult run(const std::string& body, bool old_meaning = false)
 {
-    return translate_text(std::string(kDecls) + body);
+    hotc::g_old_class_meaning = old_meaning; // MIGRATION-TEMP: remove after migration (the old meaning)
+    hotc::TranslateResult r = translate_text(std::string(kDecls) + body);
+    hotc::g_old_class_meaning = false;
+    return r;
 }
 
 // Both texts must translate and give the same C++.
-void expect_same(const std::string& old_body, const std::string& new_body)
+void expect_same(const std::string& old_body, const std::string& new_body, bool old_meaning = false)
 {
-    const hotc::TranslateResult a = run(old_body);
+    const hotc::TranslateResult a = run(old_body, old_meaning);
     const hotc::TranslateResult b = run(new_body);
     ASSERT_TRUE(a.ok) << a.diagnostics;
     ASSERT_TRUE(b.ok) << b.diagnostics;
@@ -59,18 +65,36 @@ TEST(SurfaceTypes, ValueOnFieldParameterLocalAndReturn)
         "    public Value<Pt> a;\n"
         "    public void F(Value<Pt> p) { Value<Pt> l; }\n"
         "    public Value<Pt> G() { return new $Pt(); }\n"
+        "}\n",
+        true);
+}
+
+TEST(SurfaceTypes, PlainClassIsTheHandle)
+{
+    expect_same(
+        "class H {\n"
+        "    public $Pt a;\n"
+        "    public std.vector<$Pt> v;\n"
+        "    public void F($Pt p) { $Pt l = p; if (l is $Pt) { } }\n"
+        "    public $Pt G() { return new $Pt(); }\n"
+        "}\n",
+        "class H {\n"
+        "    public Pt a;\n"
+        "    public std.vector<Pt> v;\n"
+        "    public void F(Pt p) { Pt l = p; if (l is Pt) { } }\n"
+        "    public Pt G() { return new Pt(); }\n"
         "}\n");
 }
 
 TEST(SurfaceTypes, ValueInTemplateArgument)
 {
-    expect_same("class H { public std.vector<Pt> v; }\n", "class H { public std.vector<Value<Pt>> v; }\n");
+    expect_same("class H { public std.vector<Pt> v; }\n", "class H { public std.vector<Value<Pt>> v; }\n", true);
 }
 
 TEST(SurfaceTypes, ValueForeachGivesTheDiagnosticOfTheOldForm)
 {
     // A foreach variable of a class value copies the element: both forms give the same error.
-    const hotc::TranslateResult a = run("class H { public std.vector<Pt> v; public void F() { foreach (Pt q in v) { } } }\n");
+    const hotc::TranslateResult a = run("class H { public std.vector<Pt> v; public void F() { foreach (Pt q in v) { } } }\n", true);
     const hotc::TranslateResult b =
         run("class H { public std.vector<Value<Pt>> v; public void F() { foreach (Value<Pt> q in v) { } } }\n");
     EXPECT_FALSE(a.ok);
@@ -81,7 +105,7 @@ TEST(SurfaceTypes, ValueForeachGivesTheDiagnosticOfTheOldForm)
 
 TEST(SurfaceTypes, ValueWithSpacesInsideTheBrackets)
 {
-    expect_same("class H { public Pt a; }\n", "class H { public Value< Pt > a; }\n");
+    expect_same("class H { public Value<Pt> a; }\n", "class H { public Value< Pt > a; }\n");
 }
 
 TEST(SurfaceTypes, WeakOnFieldParameterAndLocal)

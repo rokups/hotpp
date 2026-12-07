@@ -216,7 +216,7 @@ TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
         dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult bad = hotc::translate(temp_options(
-        dir, "class Base {\n    public virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
+        dir, "class Base {\n    public virtual Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
     EXPECT_FALSE(bad.ok);
     EXPECT_NE(bad.diagnostics.find("hides the virtual function of Base"), std::string::npos) << bad.diagnostics;
 }
@@ -241,14 +241,19 @@ TEST(CloneTranslation, ACloneThatReturnsAnotherClassIsAnError)
     const hotc::TranslateResult r = hotc::translate(temp_options(
         dir, "class Pt {\n    public int x = 0;\n    public int Clone() { return x; }\n}\n"));
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("Clone() of class 'Pt' must return 'Pt'"), std::string::npos) << r.diagnostics;
+    EXPECT_NE(r.diagnostics.find("Clone() of class 'Pt' must return 'Value<Pt>'"), std::string::npos) << r.diagnostics;
+    // The plain name is the handle: a Clone() gives a value.
+    const hotc::TranslateResult h = hotc::translate(temp_options(
+        dir, "class Pt {\n    public int x = 0;\n    public Pt Clone() { return new Pt(); }\n}\n"));
+    EXPECT_FALSE(h.ok);
+    EXPECT_NE(h.diagnostics.find("Clone() of class 'Pt' must return 'Value<Pt>'"), std::string::npos) << h.diagnostics;
 }
 
 TEST(CloneTranslation, AChildWithoutCloneOfABaseWithCloneIsAnError)
 {
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public int y = 0;\n}\n"));
+        dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public int y = 0;\n}\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("class 'Sub' must define Clone(): its base 'Base' defines Clone()"), std::string::npos)
         << r.diagnostics;

@@ -144,7 +144,7 @@ TEST(OptionalTranslation, HandleMarkOnAStruct)
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> c = std::make_shared<Pt>();")) << r.cpp;
 }
 
-TEST(OptionalTranslation, HandleMarkIsTheHandleAndTheBareNameIsTheBox)
+TEST(OptionalTranslation, HandleMarkAndThePlainNameAreTheHandle)
 {
     const std::string body = "    public $Foo h;\n    public void F() { $Foo c = new $Foo(); if (c is $Foo) { $Foo d = c as $Foo; } }\n";
     std::string bare = body;
@@ -155,8 +155,8 @@ TEST(OptionalTranslation, HandleMarkIsTheHandleAndTheBareNameIsTheBox)
     ASSERT_TRUE(marked.ok) << marked.diagnostics;
     EXPECT_TRUE(has(marked.cpp, "std::shared_ptr<Foo> c = std::shared_ptr<Foo>(Foo__new_shared());")) << marked.cpp;
     EXPECT_FALSE(has(marked.cpp, "hot::Value<Foo>")) << marked.cpp;
-    if (plain.ok)
-        EXPECT_TRUE(has(plain.cpp, "hot::Value<Foo>")) << plain.cpp;
+    ASSERT_TRUE(plain.ok) << plain.diagnostics;
+    EXPECT_EQ(plain.cpp, marked.cpp);
 }
 
 TEST(OptionalTranslation, SimpleHandleDeclarationMatchesTheBareDeclaration)

@@ -7,6 +7,7 @@
 // Weak<T> and Box<S>. Each test checks three things: the new text, a second run that changes nothing,
 // and the same C++ before and after.
 #include "migrate.h"
+#include "parser/migrate_marks.h"
 #include "support/stub_translate_test_support.h"
 #include "support/translator_test_support.h"
 
@@ -100,7 +101,10 @@ Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same)
     EXPECT_TRUE(second.findings.empty() || !r.findings.empty());
     if (cpp != Cpp::Skip)
     {
+        // MIGRATION-TEMP: remove after migration (the rules work in the old language: both texts have its meaning)
+        hotc::g_old_class_meaning = true;
         const std::string before = cpp_of(o, o.script_text), after = cpp_of(o, r.text);
+        hotc::g_old_class_meaning = false;
         EXPECT_EQ(cpp == Cpp::SameButInit ? normalized(before) : before, cpp == Cpp::SameButInit ? normalized(after) : after);
     }
     return {r.text.substr(options("").script_text.size()), r.findings};

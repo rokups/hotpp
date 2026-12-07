@@ -353,7 +353,7 @@ TEST(OperatorLowering, InParameterOfAnOperatorCannotBecomeAHandle)
     const hotc::TranslateResult r = translate_classes(
         "class Node {\n"
         "    public int n = 0;\n"
-        "    public Node operator+(in Node o) { $Node h = o; return new Node(); }\n"
+        "    public Value<Node> operator+(in Value<Node> o) { Node h = o; return new Node(); }\n"
         "}\n");
     EXPECT_TRUE(has_error(r, "a value cannot convert to a handle")) << r.diagnostics;
 }

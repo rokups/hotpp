@@ -487,7 +487,7 @@ bool has_view_word(const std::string& type)
 
 constexpr const char* kRefStorageError =
     "'ref' cannot be stored in a field, a collection, a 'T?', a tuple or a handle. A 'ref' lives only in a local, "
-    "a 'foreach' variable, a parameter or a 'ref' return. Use a value or '$T'";
+    "a 'foreach' variable, a parameter or a 'ref' return. Use a value or a handle 'T'";
 
 // The place that a "ref" names (doc/type-design.md, "Lifetime of a ref"). "roots" are the names at the
 // start of the place. A field of "this" has the root "this.name": it cannot collide with a local. "element"
@@ -1962,7 +1962,7 @@ struct Checker
             if (!declared.count(n) && !is_cpp && (refs.count(n) || ref_params.count(n)))
                 error(l.pos, "the lambda captures the 'ref' '" + n
                                  + "'. The closure can outlive the target. Copy the value before the lambda, or "
-                                   "capture a handle '$T'");
+                                   "capture a handle 'T'");
             else if (!declared.count(n) && borrowed.count(n))
                 borrowed_finding(l.pos, "the lambda captures '" + n + "', a borrowed pointer or reference. "
                              "A closure cannot keep it. Copy the value or use a handle");
@@ -2341,7 +2341,7 @@ struct ValueUseChecker
             const bool marked = i > 0 && type[i - 1] == '$';
             if (depth > 0 && !marked && !types.script_native_base(name).empty())
             {
-                diag.add(pos, map, "a script class with a native base cannot be a value in a template argument; use $" + name);
+                diag.add(pos, map, "a script class with a native base cannot be a value in a template argument; use " + name);
                 return;
             }
             i = e;
@@ -2393,7 +2393,7 @@ struct ValueUseChecker
             else if (p.mode != ParamMode::Plain && p.mode != ParamMode::ByVal && p.mode != ParamMode::In && !p.weak
                 && is_box_type(types, referent_type(p.type)))
                 diag.add(pos, map,
-                    "a reference to a value of a script class is not supported; write $" + referent_type(p.type));
+                    "a reference to a value of a script class is not supported; write " + referent_type(p.type));
         }
     }
 
@@ -2419,10 +2419,10 @@ struct ValueUseChecker
                 if (cd.is_value)
                     diag.add(f.pos, map,
                         cd.name == kModuleClassName
-                            ? "a module variable cannot hold a value of a script class; write $" + trim(f.type) + " "
+                            ? "a module variable cannot hold a value of a script class; write " + trim(f.type) + " "
                                 + f.name
                             : "the field '" + f.name + "' of the struct '" + cd.name
-                                + "' cannot hold a value of a script class; write $" + trim(f.type) + " " + f.name);
+                                + "' cannot hold a value of a script class; write " + trim(f.type) + " " + f.name);
                 else
                     use(f.type, f.pos, "field '" + f.name + "'", !f.has_init);
             }

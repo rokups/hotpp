@@ -2173,7 +2173,7 @@ struct Lowerer
     void value_to_handle_error(uint32_t pos)
     {
         error(pos,
-            "a value cannot convert to a handle: the box owns the object. Declare the target without '$' to copy "
+            "a value cannot convert to a handle: the box owns the object. Declare the target as 'Value<C>' to copy "
             "it");
     }
 
@@ -2227,7 +2227,7 @@ struct Lowerer
         }
         if (!moved && copies_implicitly(*e))
             error(pos,
-                "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or '$"
+                "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or '"
                     + (handle_value ? object_type(type) : elem) + "' to share the object");
         if (handle_value)
         { // a handle value is the handle: a new object and a call result go in, a call result must not be null
@@ -2505,8 +2505,8 @@ struct Lowerer
         if (source.empty() || source == target || !cx.types->derives_from(target, source))
             return;
         error(pos_of(*e),
-            "cannot convert the base handle '$" + source + "' to the derived handle '$" + target
-                + "' without a cast; write ($" + target + ")x");
+            "cannot convert the base handle '" + source + "' to the derived handle '" + target
+                + "' without a cast; write (" + target + ")x");
     }
 
     // "h.reset(p)" on a "$C" or a "std::shared_ptr<C>" with a raw pointer "p" is an error.
@@ -2714,7 +2714,7 @@ struct Lowerer
                 // "T&" of a script class is a reference to a handle. "this" is not a variable.
                 error(std::get<ThisExpr>(c.args[i]->v).pos,
                     "'this' cannot bind to the reference parameter '" + p.name + "' of the script class '"
-                        + object_type(t) + "'. Copy it to a local first: '$" + object_type(t) + " me = this;'");
+                        + object_type(t) + "'. Copy it to a local first: '" + object_type(t) + " me = this;'");
             }
         }
     }
@@ -3398,7 +3398,7 @@ struct Lowerer
                     if (arg && is_value_ref(*arg) && copies_implicitly(*arg))
                         error(pos_of(*arg),
                             "an implicit copy of a class value is not valid: write 'x.Clone()' to copy it, or "
-                            "'new $T(...)' for a new element");
+                            "'new T(...)' for a new element");
         // "xs.push_back(c)" of a container of interface values: the class handle converts.
         if (auto* pm = std::get_if<MemberExpr>(&c.callee->v);
             pm && c.args.size() == 1 && (pm->name == "push_back" || pm->name == "push_front")
@@ -4212,7 +4212,7 @@ struct Lowerer
             if (cx.value_locals.count(n))
                 error(c.pos,
                     "an implicit copy of a class value is not valid: the lambda captures '" + n
-                        + "' by copy. Capture a handle ('$T') or write 'x.Clone()' into a new local");
+                        + "' by copy. Capture a handle ('T') or write 'x.Clone()' into a new local");
         if (!names.empty())
         {
             BlockStmt inner = std::move(l.body);
@@ -5427,7 +5427,7 @@ struct Lowerer
         if (d && bare)
         { // a bare script class is a box: the test needs the handle
             const std::string kw = t.is_as ? "as" : "is";
-            error(pos, "'" + kw + " " + type + "' names a value; write '" + kw + " $" + type + "'");
+            error(pos, "'" + kw + " Value<" + type + ">' names a value; write '" + kw + " " + type + "'");
             return;
         }
         const std::string obj_type = object_type(type_of(*t.obj)); // before the lowering of the object
@@ -6539,8 +6539,8 @@ struct Lowerer
                 cx.value_locals.insert(fo->name);
                 const std::string held = fo->range ? container_element_type(type_of(*fo->range), true) : std::string();
                 if (!held.empty() && held[0] == '$')
-                    error(fo->pos, "foreach element type " + script_type_text(fo->type) + " does not match " + held
-                            + "; write " + held + " " + fo->name);
+                    error(fo->pos, "foreach element type Value<" + script_type_text(fo->type) + "> does not match "
+                            + held.substr(1) + "; write " + held.substr(1) + " " + fo->name);
             }
             for (const std::string& n : fo->names)
                 declare(n, std::string());
