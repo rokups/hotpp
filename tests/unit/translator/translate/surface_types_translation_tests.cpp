@@ -18,9 +18,9 @@ namespace
 
 // The declarations that the bodies use: a script class, a struct and a class with a handle.
 const char* kDecls =
-    "class Pt { int x = 1; }\n"
-    "class Node { int hp = 0; }\n"
-    "struct Stats { int a = 0; }\n";
+    "class Pt { public int x = 1; }\n"
+    "class Node { public int hp = 0; }\n"
+    "struct Stats { public int a = 0; }\n";
 
 hotc::TranslateResult run(const std::string& body)
 {
@@ -51,28 +51,28 @@ TEST(SurfaceTypes, ValueOnFieldParameterLocalAndReturn)
 {
     expect_same(
         "class H {\n"
-        "    Pt a;\n"
-        "    void F(Pt p) { Pt l; }\n"
-        "    Pt G() { return new $Pt(); }\n"
+        "    public Pt a;\n"
+        "    public void F(Pt p) { Pt l; }\n"
+        "    public Pt G() { return new $Pt(); }\n"
         "}\n",
         "class H {\n"
-        "    Value<Pt> a;\n"
-        "    void F(Value<Pt> p) { Value<Pt> l; }\n"
-        "    Value<Pt> G() { return new $Pt(); }\n"
+        "    public Value<Pt> a;\n"
+        "    public void F(Value<Pt> p) { Value<Pt> l; }\n"
+        "    public Value<Pt> G() { return new $Pt(); }\n"
         "}\n");
 }
 
 TEST(SurfaceTypes, ValueInTemplateArgument)
 {
-    expect_same("class H { std.vector<Pt> v; }\n", "class H { std.vector<Value<Pt>> v; }\n");
+    expect_same("class H { public std.vector<Pt> v; }\n", "class H { public std.vector<Value<Pt>> v; }\n");
 }
 
 TEST(SurfaceTypes, ValueForeachGivesTheDiagnosticOfTheOldForm)
 {
     // A foreach variable of a class value copies the element: both forms give the same error.
-    const hotc::TranslateResult a = run("class H { std.vector<Pt> v; void F() { foreach (Pt q in v) { } } }\n");
+    const hotc::TranslateResult a = run("class H { public std.vector<Pt> v; public void F() { foreach (Pt q in v) { } } }\n");
     const hotc::TranslateResult b =
-        run("class H { std.vector<Value<Pt>> v; void F() { foreach (Value<Pt> q in v) { } } }\n");
+        run("class H { public std.vector<Value<Pt>> v; public void F() { foreach (Value<Pt> q in v) { } } }\n");
     EXPECT_FALSE(a.ok);
     EXPECT_FALSE(b.ok);
     // The columns differ: the new text is longer.
@@ -81,7 +81,7 @@ TEST(SurfaceTypes, ValueForeachGivesTheDiagnosticOfTheOldForm)
 
 TEST(SurfaceTypes, ValueWithSpacesInsideTheBrackets)
 {
-    expect_same("class H { Pt a; }\n", "class H { Value< Pt > a; }\n");
+    expect_same("class H { public Pt a; }\n", "class H { public Value< Pt > a; }\n");
 }
 
 TEST(SurfaceTypes, WeakOnFieldParameterAndLocal)
@@ -89,13 +89,13 @@ TEST(SurfaceTypes, WeakOnFieldParameterAndLocal)
     expect_same(
         "class H {\n"
         "    [weak]\n"
-        "    $Node w = null;\n"
-        "    void F([weak] $Node p) { [weak] $Node l = null; }\n"
+        "    public $Node w = null;\n"
+        "    public void F([weak] $Node p) { [weak] $Node l = null; }\n"
         "}\n",
         "class H {\n"
         "    \n"
-        "    Weak<Node> w = null;\n"
-        "    void F(Weak<Node> p) { Weak<Node> l = null; }\n"
+        "    public Weak<Node> w = null;\n"
+        "    public void F(Weak<Node> p) { Weak<Node> l = null; }\n"
         "}\n");
 }
 
@@ -103,14 +103,14 @@ TEST(SurfaceTypes, BoxOnFieldParameterLocalAndReturn)
 {
     expect_same(
         "class H {\n"
-        "    $Stats s = null;\n"
-        "    void F($Stats p) { $Stats l = new $Stats(); }\n"
-        "    $Stats G() { return new $Stats(); }\n"
+        "    public $Stats s = null;\n"
+        "    public void F($Stats p) { $Stats l = new $Stats(); }\n"
+        "    public $Stats G() { return new $Stats(); }\n"
         "}\n",
         "class H {\n"
-        "    Box<Stats> s = null;\n"
-        "    void F(Box<Stats> p) { Box<Stats> l = new $Stats(); }\n"
-        "    Box<Stats> G() { return new $Stats(); }\n"
+        "    public Box<Stats> s = null;\n"
+        "    public void F(Box<Stats> p) { Box<Stats> l = new $Stats(); }\n"
+        "    public Box<Stats> G() { return new $Stats(); }\n"
         "}\n");
 }
 
@@ -118,50 +118,50 @@ TEST(SurfaceTypes, BoxInTemplateArgument)
 {
     expect_same(
         "class H {\n"
-        "    std.vector<$Stats> v;\n"
-        "    void F() { foreach ($Stats q in v) { } }\n"
+        "    public std.vector<$Stats> v;\n"
+        "    public void F() { foreach ($Stats q in v) { } }\n"
         "}\n",
         "class H {\n"
-        "    std.vector<Box<Stats>> v;\n"
-        "    void F() { foreach (Box<Stats> q in v) { } }\n"
+        "    public std.vector<Box<Stats>> v;\n"
+        "    public void F() { foreach (Box<Stats> q in v) { } }\n"
         "}\n");
 }
 
 TEST(SurfaceTypes, BoxInACast)
 {
     expect_same(
-        "class H { void F($Stats s) { $Stats m = ($Stats)s; } }\n",
-        "class H { void F(Box<Stats> s) { Box<Stats> m = (Box<Stats>)s; } }\n");
+        "class H { public void F($Stats s) { $Stats m = ($Stats)s; } }\n",
+        "class H { public void F(Box<Stats> s) { Box<Stats> m = (Box<Stats>)s; } }\n");
 }
 
 TEST(SurfaceTypes, NewForms)
 {
     // The new forms are types. "new" keeps the old spelling.
-    const hotc::TranslateResult r = run("class H { Box<Stats> s = new $Stats(); Value<Pt> p = new $Pt(); }\n");
+    const hotc::TranslateResult r = run("class H { public Box<Stats> s = new $Stats(); public Value<Pt> p = new $Pt(); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SurfaceTypes, WeakNeedsTheTopLevel)
 {
     const std::string msg = "Weak<T> is valid only as the full type of a field, a parameter or a local";
-    expect_error("class H { std.vector<Weak<Node>> v; }\n", msg);
-    expect_error("class H { Weak<Node> F() { return null; } }\n", msg);
-    expect_error("class H { void F(in Weak<Node> p) { } }\n", msg);
-    expect_error("class H { Weak<Node> p { get; set; } }\n", msg);
-    expect_error("class H { void F() { var x = new std.vector<Weak<Node>>(); } }\n", msg);
+    expect_error("class H { public std.vector<Weak<Node>> v; }\n", msg);
+    expect_error("class H { public Weak<Node> F() { return null; } }\n", msg);
+    expect_error("class H { public void F(in Weak<Node> p) { } }\n", msg);
+    expect_error("class H { public Weak<Node> p { get; set; } }\n", msg);
+    expect_error("class H { public void F() { var x = new std.vector<Weak<Node>>(); } }\n", msg);
 }
 
 TEST(SurfaceTypes, ValueNeedsAScriptClass)
 {
-    expect_error("class H { Value<Stats> s; }\n", "Value<C> needs a script class: 'Stats' is a struct");
-    expect_error("class H { Value<int> s; }\n", "Value<C> needs a script class with no native base: 'int32_t' is not one");
-    expect_error("class H { void F() { Value<Stats> s; } }\n", "Value<C> needs a script class: 'Stats' is a struct");
+    expect_error("class H { public Value<Stats> s; }\n", "Value<C> needs a script class: 'Stats' is a struct");
+    expect_error("class H { public Value<int> s; }\n", "Value<C> needs a script class with no native base: 'int32_t' is not one");
+    expect_error("class H { public void F() { Value<Stats> s; } }\n", "Value<C> needs a script class: 'Stats' is a struct");
 }
 
 TEST(SurfaceTypes, BoxNeedsAStruct)
 {
-    expect_error("class H { Box<Pt> s; }\n", "Box<S> needs a struct of the script: 'Pt' is not one");
-    expect_error("class H { Box<int> s; }\n", "Box<S> needs a struct of the script: 'int32_t' is not one");
+    expect_error("class H { public Box<Pt> s; }\n", "Box<S> needs a struct of the script: 'Pt' is not one");
+    expect_error("class H { public Box<int> s; }\n", "Box<S> needs a struct of the script: 'int32_t' is not one");
 }
 
 TEST(SurfaceTypes, AnalyzeGivesTheSameErrors)
@@ -170,11 +170,11 @@ TEST(SurfaceTypes, AnalyzeGivesTheSameErrors)
     hotc::TranslateOptions o;
     o.script_name = "t.hot";
     o.generation = 1;
-    o.script_text = std::string(kDecls) + "class H { std.vector<Weak<Node>> v; }\n";
+    o.script_text = std::string(kDecls) + "class H { public std.vector<Weak<Node>> v; }\n";
     const hotc::AnalyzeResult weak = hotc::analyze(o.script_text, o);
     ASSERT_FALSE(weak.errors.empty());
     EXPECT_NE(weak.errors[0].message.find("Weak<T> is valid only as the full type"), std::string::npos);
-    o.script_text = std::string(kDecls) + "class H { Value<Stats> s; }\n";
+    o.script_text = std::string(kDecls) + "class H { public Value<Stats> s; }\n";
     const hotc::AnalyzeResult value = hotc::analyze(o.script_text, o);
     EXPECT_NE(value.diagnostics.find("Value<C> needs a script class: 'Stats' is a struct"), std::string::npos)
         << value.diagnostics;
@@ -184,6 +184,6 @@ TEST(SurfaceTypes, GenericDeclarationWithTheSameNameWins)
 {
     // A generic of the script is not a surface type.
     const hotc::TranslateResult r = translate_text(
-        "struct Box<T> { T value; }\nint F() { Box<int> b; b.value = 3; return b.value; }\n");
+        "struct Box<T> { public T value; }\nint F() { Box<int> b; b.value = 3; return b.value; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
