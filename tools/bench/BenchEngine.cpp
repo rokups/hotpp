@@ -26,3 +26,9 @@ int BenchBase::NativeAdd(int a, int b)
 {
     return a + b;
 }
+
+BenchCounted* CountedRaw()
+{
+    static std::shared_ptr<BenchCounted> owner = std::make_shared<BenchCounted>();
+    return owner.get();
+}

@@ -712,6 +712,24 @@ struct NHandleCall : BenchBase
     }
 };
 
+struct NRawPtr : BenchBase
+{
+    static int Step(BenchCounted* p, int x) { return p == nullptr ? 0 : p->Add(x); }
+    int64_t Run(int n) override
+    {
+        BenchCounted* p = CountedRaw();
+        if (p == nullptr)
+            return 0;
+        int64_t s = 0;
+        for (int i = 0; i < n; i++)
+        {
+            s += p->Add(i ^ static_cast<int>(s & 7));
+            s += Step(p, i);
+        }
+        return s;
+    }
+};
+
 int g_counter = 0;
 int g_step = 3;
 
@@ -771,6 +789,9 @@ struct Case
     int64_t iters;
     bool per_call; // true: the host calls Run(0) iters times. false: one call with n = iters.
     double ops_per_iter; // the operations in one iteration (the divisor of the time)
+    // A second class of the .cpp twin. The tool times it in turn with the first class and prints it in
+    // the row "<name>+alt" (the .hot columns are n/a).
+    const char* alt_cls = nullptr;
 };
 
 const Case kCases[] = {
@@ -820,6 +841,9 @@ const Case kCases[] = {
         false, 1},
     {"module_fn", "module function + static method call", nullptr, nullptr, make_native<NModFn>, 5000000,
         false, 1},
+    // T* local and parameter: raw pointers, and (alt) the cost model of a weak local, a hot::CheckedPtr<T>.
+    {"raw_ptr_calls", "member calls through a T* local and parameter", "raw_ptr_calls.hot", "BenchRawPtr",
+        make_native<NRawPtr>, 5000000, false, 2, "BenchRawPtrCheckedCpp"},
 };
 
 // The .cpp twin of a case: a plain C++ file that hotc translates (the libclang frontend). It does the same
@@ -854,6 +878,7 @@ const CppTwin kCppTwins[] = {
     {"handle_call", "cpp_handle_call.cpp", "BenchHandleCallCpp"},
     {"module_var", "cpp_module_var.cpp", "BenchModVarCpp"},
     {"module_fn", "module_fn.cpp", "BenchModFn"},
+    {"raw_ptr_calls", "cpp_raw_ptr_calls.cpp", "BenchRawPtrCpp"},
 };
 
 // The script of a case in one language: the .hot script (cpp = false) or the .cpp twin (cpp = true).
@@ -923,6 +948,22 @@ double measure(BenchBase& b, const Case& c, const Options& o)
     return median(v);
 }
 
+// The same as measure for two objects. The timed runs alternate, so a change of the machine load hits both.
+void measure_pair(BenchBase& a, BenchBase& b, const Case& c, const Options& o, double& ra, double& rb)
+{
+    const int64_t iters = o.iters > 0 ? o.iters : c.iters;
+    for (BenchBase* x : {&a, &b, &a, &b})
+        time_run(*x, c, std::max<int64_t>(iters / 4, 1));
+    std::vector<double> va, vb;
+    for (int i = 0; i < o.reps; ++i)
+    {
+        va.push_back(time_run(a, c, iters));
+        vb.push_back(time_run(b, c, iters));
+    }
+    ra = median(va);
+    rb = median(vb);
+}
+
 // ---- The backends ----
 
 enum class Kind
@@ -968,6 +1009,7 @@ std::unique_ptr<hot::Backend> make_backend(Kind k, const Options& o)
 struct Row
 {
     double ns = -1; // -1: not measured
+    double alt_ns = -1; // the second class of the case (Case::alt_cls)
     bool mismatch = false;
 };
 
@@ -992,7 +1034,7 @@ struct BackendResult
 
 // Make an object of a script class and run the case on it.
 bool run_instance(const hot::ClassEntry* entry, const Case& c, const char* cls, const Options& o,
-    int64_t native_check, Row& row, std::string& note)
+    int64_t native_check, Row& row, std::string& note, const hot::ClassEntry* alt = nullptr)
 {
     if (!entry)
     {
@@ -1003,7 +1045,14 @@ bool run_instance(const hot::ClassEntry* entry, const Case& c, const char* cls, 
     row.mismatch = one_result(*check) != native_check;
     check.reset();
     std::unique_ptr<BenchBase> obj(static_cast<BenchBase*>(entry->create().native));
-    row.ns = measure(*obj, c, o);
+    if (!alt)
+    {
+        row.ns = measure(*obj, c, o);
+        return true;
+    }
+    std::unique_ptr<BenchBase> obj2(static_cast<BenchBase*>(alt->create().native));
+    row.mismatch |= one_result(*obj2) != native_check;
+    measure_pair(*obj, *obj2, c, o, row.ns, row.alt_ns);
     return true;
 }
 
@@ -1037,7 +1086,8 @@ void run_cases_compiled(Kind k, const Options& o, const std::vector<int64_t>& ch
             }
             std::string note;
             Row& row = cpp ? out.rows_cpp[idx] : out.rows[idx];
-            if (!run_instance(loader.find(sc.cls), c, sc.cls, o, checks[idx], row, note))
+            if (!run_instance(loader.find(sc.cls), c, sc.cls, o, checks[idx], row, note,
+                    cpp && c.alt_cls ? loader.find(c.alt_cls) : nullptr))
                 out.note += tag + ": " + note + "\n";
         }
     }
@@ -1064,7 +1114,8 @@ void run_cases_aot(const Options& o, const std::vector<int64_t>& checks, const s
                 continue; // a native-only row, or no script in this language
             std::string note;
             Row& row = cpp ? out.rows_cpp[idx] : out.rows[idx];
-            if (!run_instance(loader.find(sc.cls), c, sc.cls, o, checks[idx], row, note))
+            if (!run_instance(loader.find(sc.cls), c, sc.cls, o, checks[idx], row, note,
+                    cpp && c.alt_cls ? loader.find(c.alt_cls) : nullptr))
                 out.note += std::string(c.name) + (cpp ? " (.cpp): " : " (.hot): ") + note + "\n";
         }
     }
@@ -1655,6 +1706,21 @@ int main(int argc, char** argv)
                 cells.push_back(c);
             }
         emit_row(kCases[idx].name, native[idx], cells);
+        if (kCases[idx].alt_cls)
+        {
+            cells.clear();
+            for (const BackendResult& r : results)
+            {
+                Cell h;
+                h.na = "n/a";
+                cells.push_back(h);
+                Cell c;
+                c.ns = r.rows_cpp[idx].alt_ns;
+                c.mismatch = r.rows_cpp[idx].mismatch;
+                cells.push_back(c);
+            }
+            emit_row(std::string(kCases[idx].name) + "+alt", native[idx], cells);
+        }
     }
     const bool show_reload = o.filter.empty() || std::string("reload").find(o.filter) != std::string::npos;
     if (show_reload)

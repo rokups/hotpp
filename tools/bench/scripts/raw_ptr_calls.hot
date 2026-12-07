@@ -1,0 +1,26 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Case: member calls through a T* parameter and a T* local in a hot loop (T is a counted native class).
+using "BenchEngine.h";
+
+[native, handle("std::shared_ptr<$T>")] class BenchCounted;
+
+class BenchRawPtr : BenchBase {
+    int Step(BenchCounted* p, int x) {
+        if (p == null) return 0;
+        return p.Add(x);
+    }
+
+    override long Run(int n) {
+        BenchCounted* p = CountedRaw();
+        if (p == null) return 0;
+        long s = 0;
+        for (int i = 0; i < n; i++) {
+            s += p.Add(i ^ (int)(s & 7));
+            s += Step(p, i);
+        }
+        return s;
+    }
+}
