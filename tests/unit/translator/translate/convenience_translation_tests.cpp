@@ -96,7 +96,7 @@ TEST(DefaultValueTranslation, ConstructorMayHaveDefaults)
 
 TEST(DefaultValueTranslation, VirtualAndOverrideCannotHaveDefaults)
 {
-    const hotc::TranslateResult v = check_translate("", "    virtual void F(int a = 1) { }\n");
+    const hotc::TranslateResult v = check_translate("", "    public virtual void F(int a = 1) { }\n");
     EXPECT_FALSE(v.ok);
     EXPECT_TRUE(has(v.diagnostics, "default values are not allowed on virtual or override methods")) << v.diagnostics;
     const hotc::TranslateResult o = check_translate("", "    public override void Update(float dt = 1.0) { }\n");

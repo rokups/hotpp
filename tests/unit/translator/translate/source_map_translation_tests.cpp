@@ -161,9 +161,9 @@ TEST(SourceMapTranslation, LocalNameInASecondMethodMapsToItsText)
         "}\n";
     const hotc::TranslateResult r = translate_script(script);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    // "yy" in the declaration: script line 4, col 42. "yy" in the assignment: col 50.
-    const auto d = r.source_map.map_to_generated(4, 42);
-    const auto u = r.source_map.map_to_generated(4, 50);
+    // "yy" in the declaration: script line 4, col 49. "yy" in the assignment: col 57.
+    const auto d = r.source_map.map_to_generated(4, 49);
+    const auto u = r.source_map.map_to_generated(4, 57);
     ASSERT_TRUE(d);
     ASSERT_TRUE(u);
     EXPECT_EQ(text_at(r.cpp, *d, 5), "yy = ");
@@ -239,18 +239,18 @@ TEST(SourceMapTranslation, FunctionHeadAndStateFieldNamesMapToTheScript)
     // The field "hits" (script line 3, col 9) is a field of the state struct.
     const int f = line_of(r.cpp, "    int32_t hits;");
     ASSERT_GT(f, 0) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_script(f, 13), (SourcePos{3, 9}));
-    EXPECT_EQ(r.source_map.map_to_generated(3, 10), (SourcePos{f, 14}));
+    EXPECT_EQ(r.source_map.map_to_script(f, 13), (SourcePos{3, 16}));
+    EXPECT_EQ(r.source_map.map_to_generated(3, 17), (SourcePos{f, 14}));
     // The head of the member "Update" (script line 4: name col 19, "dt" col 32).
     const int h = line_of(r.cpp, "void hot_state_Foo::Update(");
     ASSERT_GT(h, 0) << r.cpp;
     const std::string head = r.cpp.substr(r.cpp.find("void hot_state_Foo::Update("));
     const int name_col = 1 + static_cast<int>(head.find("Update("));
-    EXPECT_EQ(r.source_map.map_to_script(h, name_col), (SourcePos{4, 19}));
-    EXPECT_EQ(r.source_map.map_to_script(h, name_col + 3), (SourcePos{4, 22}));
+    EXPECT_EQ(r.source_map.map_to_script(h, name_col), (SourcePos{4, 26}));
+    EXPECT_EQ(r.source_map.map_to_script(h, name_col + 3), (SourcePos{4, 29}));
     const int dt_col = 1 + static_cast<int>(head.find(" dt)") + 1);
-    EXPECT_EQ(r.source_map.map_to_script(h, dt_col), (SourcePos{4, 32}));
-    EXPECT_EQ(r.source_map.map_to_script(h, dt_col + 1), (SourcePos{4, 33}));
+    EXPECT_EQ(r.source_map.map_to_script(h, dt_col), (SourcePos{4, 39}));
+    EXPECT_EQ(r.source_map.map_to_script(h, dt_col + 1), (SourcePos{4, 40}));
 }
 
 // "this.hits" lowers to "__st->hits". The member name has its own segment, so a request on "hits"

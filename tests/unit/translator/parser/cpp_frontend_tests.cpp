@@ -536,7 +536,7 @@ TEST(CppFrontend, OutOfClassErrors)
     expect_error("class S : public Actor { S& operator=(const S&) = default; };",
         "a defaulted or deleted method is not supported");
     expect_error("class S : public Actor { ~S() = default; };", "a defaulted or deleted method is not supported");
-    expect_error("class S : Actor { void Tick(float dt) override = 0; };",
+    expect_error("class S : public Actor { void Tick(float dt) override = 0; };",
         "a pure virtual method cannot be 'override' in a .cpp script class");
     expect_error("class S : public Actor { virtual void F() = 0; };\nvoid S::F() {}",
         "a pure virtual method cannot have a definition in a .cpp script class");
@@ -1608,7 +1608,7 @@ hotc::TranslateOptions analyze_options()
 TEST(AnalyzeCpp, ValidScriptHasNoError)
 {
     const hotc::AnalyzeResult r = hotc::analyze_cpp(
-        "#include \"Actor.h\"\nclass S : Actor\n{\npublic:\n    void Tick(float dt) override {}\n};\n",
+        "#include \"Actor.h\"\nclass S : public Actor\n{\npublic:\n    void Tick(float dt) override {}\n};\n",
         "/w/t.cpp", analyze_options());
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.errors.empty());
@@ -1660,8 +1660,8 @@ TEST(CppFrontend, ChildOfAbstractClass)
     const std::string base =
         "#include \"Actor.h\"\nclass Shape : public Actor\n{\npublic:\n    virtual int Area() = 0;\n};\n";
     {
-        Parsed p(base + "class Sq : Shape\n{\npublic:\n    int Area() override { return 9; }\n};\n"
-                        "class Sq2 : Sq\n{\npublic:\n    int Area() override { return 4; }\n};\n");
+        Parsed p(base + "class Sq : public Shape\n{\npublic:\n    int Area() override { return 9; }\n};\n"
+                        "class Sq2 : public Sq\n{\npublic:\n    int Area() override { return 4; }\n};\n");
         ASSERT_TRUE(p.diag.items.empty()) << p.errors();
         ASSERT_EQ(p.script.classes.size(), 3u);
         EXPECT_TRUE(p.script.classes[0].is_abstract);
@@ -1672,7 +1672,7 @@ TEST(CppFrontend, ChildOfAbstractClass)
     }
     {
         Parsed p(base + "class Mid : public Shape\n{\npublic:\n    int Other() { return 1; }\n};\n"
-                        "class Leaf : Mid\n{\npublic:\n    int Area() override { return 3; }\n};\n");
+                        "class Leaf : public Mid\n{\npublic:\n    int Area() override { return 3; }\n};\n");
         ASSERT_TRUE(p.diag.items.empty()) << p.errors();
         ASSERT_EQ(p.script.classes.size(), 3u);
         EXPECT_TRUE(p.script.classes[1].is_abstract); // Mid does not override Area
@@ -1715,7 +1715,7 @@ TEST(CppFrontend, NewOfAbstractClassIsAnError)
         "cannot create an instance of the abstract class 'Mid'");
     // A child that overrides the method is concrete.
     Parsed p("#include \"Actor.h\"\n" + base +
-             "class Sq : Shape { public: int Area() override { return 1; } };\n"
+             "class Sq : public Shape { public: int Area() override { return 1; } };\n"
              "static void make() { Sq* s = new Sq(); (void)s; }");
     EXPECT_TRUE(p.diag.items.empty()) << p.errors();
 }
@@ -1724,7 +1724,7 @@ TEST(CppFrontend, NewOfAbstractClassIsAnError)
 TEST(AnalyzeCpp, TranslationErrorIsReported)
 {
     const hotc::AnalyzeResult r = hotc::analyze_cpp(
-        "#include \"Actor.h\"\nclass S : Actor\n{\npublic:\n    void TakeDamage(float a = 1.0f) override {}\n};\n",
+        "#include \"Actor.h\"\nclass S : public Actor\n{\npublic:\n    void TakeDamage(float a = 1.0f) override {}\n};\n",
         "/w/t.cpp", analyze_options());
     EXPECT_FALSE(r.ok);
     ASSERT_FALSE(r.errors.empty()) << r.diagnostics;

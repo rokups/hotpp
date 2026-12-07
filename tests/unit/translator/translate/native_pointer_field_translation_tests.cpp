@@ -21,7 +21,7 @@ const char* kSharedStub = "[native, handle(\"std::shared_ptr<$T>\")] class Share
 const char* kIntrusiveStub = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n";
 
 // The ".hot" frontend: one field line in the class Foo.
-hotc::TranslateResult hot_field(const std::string& stubs, const std::string& line)
+std::string members_with_public(const std::string& line)
 {
     // Each member of "line" gets "public" after its attributes.
     std::string text;
@@ -40,7 +40,12 @@ hotc::TranslateResult hot_field(const std::string& stubs, const std::string& lin
             break;
         pos = end + 5;
     }
-    return check_translate(stubs, text);
+    return text;
+}
+
+hotc::TranslateResult hot_field(const std::string& stubs, const std::string& line)
+{
+    return check_translate(stubs, members_with_public(line));
 }
 
 // The ".cpp" frontend: one field line in the class A. "stubs" are the C++ stubs of the script.
@@ -388,7 +393,7 @@ hotc::TranslateResult ns_field(const std::string& stub_name, const std::string& 
     }
     hotc::TranslateOptions o = temp_options(*dir,
         "using \"n.h\";\nusing gfx;\n[native, handle(\"std::shared_ptr<$T>\")] class " + stub_name
-            + ";\nclass Foo : Widget {\n    " + line + "\n}\n");
+            + ";\nclass Foo : Widget {\n" + members_with_public(line) + "}\n");
     return hotc::translate(o);
 }
 

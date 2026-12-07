@@ -217,8 +217,8 @@ TEST(ScriptAttributeTranslation, ClassWithoutPropertyTagHasNoPropertyTable)
 
 TEST(ScriptAttributeTranslation, PropertyTagNeedsBothAccessors)
 {
-    const char* bodies[] = {"[Attribute] int P { get; }\n", "[Attribute] int P { set; }\n",
-        "[Attribute] int P => 3;\n"};
+    const char* bodies[] = {"[Attribute] public int P { get; }\n", "[Attribute] public int P { set; }\n",
+        "[Attribute] public int P => 3;\n"};
     for (const char* body : bodies)
     {
         const hotc::TranslateResult r = attr_translate(

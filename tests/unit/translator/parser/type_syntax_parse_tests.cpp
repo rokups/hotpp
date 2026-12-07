@@ -99,7 +99,7 @@ TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
             ASSERT_EQ(f.script.classes[0].fields.size(), 1u) << t;
             EXPECT_EQ(f.script.classes[0].fields[0].type, r.text) << t;
         }
-        script_test::StubParsed m("class A : B { " + t + " public F(" + t + " p, int n) { return p; } }\n");
+        script_test::StubParsed m("class A : B { public " + t + " F(" + t + " p, int n) { return p; } }\n");
         ASSERT_EQ(m.diag.items.size(), 0u) << t << "\n" << m.diag.format("t");
         ASSERT_EQ(m.script.classes[0].methods.size(), 1u) << t;
         const ast::Method& me = m.script.classes[0].methods[0];

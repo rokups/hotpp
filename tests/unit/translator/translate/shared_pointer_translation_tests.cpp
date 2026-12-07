@@ -136,7 +136,7 @@ TEST(SharedPointerRules, BaseToDerivedNeedsACast)
 TEST(SharedPointerRules, WeakReadGivesAStrongHandle)
 {
     const hotc::TranslateResult r = shape_translate(
-        "    [weak]public \n    $Shape w = null;\n    public $Shape Get() { return w; }\n"
+        "    [weak]\n    public $Shape w = null;\n    public $Shape Get() { return w; }\n"
         "    public void Set($Shape s) { w = s; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return hot::lock(__st->w);") || has(r.cpp, "return hot::lock(w);")) << r.cpp;

@@ -683,7 +683,7 @@ TEST(ReferenceTranslation, RefInALambdaOfAFieldInitializerIsChecked)
 {
     const hotc::TranslateResult r = translate_text(
         "using <vector>;\nclass A {\n    public std.vector<int> xs;\n"
-        "    public std.function<void()> f = () => { ref r = xs[0]; xs.push_back(1); r = 1; }public ;\n}\n");
+        "    public std.function<void()> f = () => { ref r = xs[0]; xs.push_back(1); r = 1; };\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a lambda is not allowed in a field initializer")) << r.diagnostics;
 }

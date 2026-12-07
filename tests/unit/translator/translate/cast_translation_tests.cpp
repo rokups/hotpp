@@ -63,23 +63,23 @@ void expect_ok(const std::string& script)
 
 TEST(CastTranslation, StaticCastInAMethodIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    public int F(float f) { return static_cast<int>(f); }\n}\n", "3:29",
+    expect_cast_error("class Foo : Widget {\n    public int F(float f) { return static_cast<int>(f); }\n}\n", "3:36",
         "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, EachNamedCastIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = dynamic_cast<Nat*>(p); }\n}\n", "3:33",
+    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = dynamic_cast<Nat*>(p); }\n}\n", "3:40",
         "dynamic_cast", "is not supported: use 'as' or 'is'");
-    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = const_cast<Nat*>(p); }\n}\n", "3:33",
+    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = const_cast<Nat*>(p); }\n}\n", "3:40",
         "const_cast", kStaticHint);
-    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = reinterpret_cast<Nat*>(p); }\n}\n", "3:33",
+    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = reinterpret_cast<Nat*>(p); }\n}\n", "3:40",
         "reinterpret_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAFieldInitializerIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    public int n = static_cast<int>(2.5);\n}\n", "3:13", "static_cast", kStaticHint);
+    expect_cast_error("class Foo : Widget {\n    public int n = static_cast<int>(2.5);\n}\n", "3:20", "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAModuleFunctionIsAnError)
@@ -97,7 +97,7 @@ TEST(CastTranslation, ANamedCastInALambdaIsAnError)
 TEST(CastTranslation, ANamedCastInAnInterpolatedStringIsAnError)
 {
     expect_cast_error("class Foo : Widget {\n    public float f = 1.5;\n    public void F() { std.string s = $\"v {static_cast<int>(this.f)}\"; }\n}\n",
-        "4:36", "static_cast", kStaticHint);
+        "4:43", "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAMethodDefaultArgumentIsAnError)

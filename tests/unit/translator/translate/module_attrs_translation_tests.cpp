@@ -158,11 +158,11 @@ void expect_literal_is_kept(const std::vector<std::pair<std::string, std::string
         "    public int n = 0;\n    public void F() { std.string s = \"cost $std::x\"; this.n = 9; }\n", preludes);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "\"cost $std::x\"")) << r.cpp;
-    // Script line 4: the "9" is at column 56, after the literal and the name "std.string".
+    // Script line 4: the "9" is at column 63, after the literal and the name "std.string".
     const SourcePos g = pos_of(r.cpp, "9;");
     ASSERT_GT(g.line, 0) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_script(g.line, g.col), (SourcePos{4, 56})) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_generated(4, 56), g) << r.cpp;
+    EXPECT_EQ(r.source_map.map_to_script(g.line, g.col), (SourcePos{4, 63})) << r.cpp;
+    EXPECT_EQ(r.source_map.map_to_generated(4, 63), g) << r.cpp;
 }
 
 } // namespace
@@ -203,8 +203,8 @@ TEST(ModuleAttrsTranslation, TheSourceMapStaysExactWithAnotherNamespace)
     // "this.n = 9" starts at column 55. The names before it grow in the generated text.
     const SourcePos g = pos_of(r.cpp, "9;");
     ASSERT_GT(g.line, 0) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_generated(5, 63), g) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_script(g.line, g.col), (SourcePos{5, 63})) << r.cpp;
+    EXPECT_EQ(r.source_map.map_to_generated(5, 70), g) << r.cpp;
+    EXPECT_EQ(r.source_map.map_to_script(g.line, g.col), (SourcePos{5, 70})) << r.cpp;
 }
 
 TEST(ModuleAttrsTranslation, AnOverrideMatchesAParameterWithAnotherNamespace)

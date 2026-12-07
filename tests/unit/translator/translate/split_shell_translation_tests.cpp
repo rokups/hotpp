@@ -32,7 +32,7 @@ const char* kLib =
     "int count = 0;\n"
     "class Base : Widget {\n"
     "    public int hp = 1;\n"
-    "    virtual int Power() { return 1; }\n"
+    "    public virtual int Power() { return 1; }\n"
     "    public static int Make(int a = 1) { return a; }\n"
     "}\n"
     "int Helper(int a = 1) { return a; }\n";
@@ -110,7 +110,7 @@ TEST(SplitShellTranslation, ImportEditChangesTheShellText)
 {
     const auto a = translate_split(kLib, kImporter, true);
     ASSERT_TRUE(a.ok) << a.diagnostics;
-    const auto b = translate_split(replaced(kLib, "int hp = 1;", "int hp = 1;\n    int mana = 2;"), kImporter, true);
+    const auto b = translate_split(replaced(kLib, "int hp = 1;", "int hp = 1;\n    public int mana = 2;"), kImporter, true);
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_NE(shell_of(a), shell_of(b));
 }

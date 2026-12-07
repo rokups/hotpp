@@ -152,7 +152,7 @@ TEST(DefaultHandleTranslation, ALaterPreludeOverridesAnEarlierOneWithoutAWarning
     const hotc::TranslateResult r = check_translate("", "    public $Weapon w;\n    public $Mesh m;\n",
         {{"a.prelude", std::string(kDefaultShared) + "[native, value] class Weapon;\n"},
             {"b.prelude",
-                "[native, default_handle(\"Arrow<$T>\")] class *;\npublic [native, handle(\"Arrow<$T>\")] class Weapon;\n"}});
+                "[native, default_handle(\"Arrow<$T>\")] class *;\n[native, handle(\"Arrow<$T>\")] class Weapon;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Weapon> w;\n")) << r.cpp;
