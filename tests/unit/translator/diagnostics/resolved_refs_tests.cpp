@@ -216,10 +216,10 @@ TEST(ResolvedRefs, MethodCallOnATypedVariable)
                              "    public int Fire(int n) { ammo = ammo - n; return ammo; }\n"
                              "}\n"
                              "class Foo : Widget {\n"
-                             "    public $Gun g;\n"
+                             "    public Gun g;\n"
                              "    public int Run() {\n"
-                             "        $Gun local = new $Gun();\n"
-                             "        var v = new $Gun();\n"
+                             "        Gun local = new Gun();\n"
+                             "        var v = new Gun();\n"
                              "        return local.Fire(1) + v.Fire(2) + g.Fire(3) + this.g.ammo + Twice();\n"
                              "    }\n"
                              "    public int Twice() { return 2; }\n"
@@ -239,7 +239,7 @@ TEST(ResolvedRefs, ImportedClassUse)
     const std::string text = "using \"w.h\";\n"
                              "using \"enemy.hot\";\n"
                              "class Foo : Widget {\n"
-                             "    public void Run($Enemy e) { e.Hit(1); int h = e.hp; $Enemy o = new $Enemy(); o.Hit(h); }\n"
+                             "    public void Run(Enemy e) { e.Hit(1); int h = e.hp; Enemy o = new Enemy(); o.Hit(h); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text,
         {{"enemy.hot", "using \"w.h\";\nclass Enemy : Widget { public int hp = 0; public void Hit(int d) { hp = hp - d; } }\n"}});
@@ -280,11 +280,11 @@ TEST(ResolvedRefs, ClassNameInTypePositions)
                              "    public int n = 0;\n"
                              "}\n"
                              "class Rifle : Gun {\n"
-                             "    public $Gun spare;\n"
-                             "    public $Gun Make($Gun g) { return new $Gun(); }\n"
+                             "    public Gun spare;\n"
+                             "    public Gun Make(Gun g) { return new Gun(); }\n"
                              "    public int Test(Widget w) {\n"
-                             "        if (w is $Gun x) { return x.n; }\n"
-                             "        $Gun y = w as $Gun;\n"
+                             "        if (w is Gun x) { return x.n; }\n"
+                             "        Gun y = w as Gun;\n"
                              "        return 0;\n"
                              "    }\n"
                              "}\n";
@@ -330,7 +330,7 @@ TEST(ResolvedRefs, IdsAreEqualOverTwoUnits)
     const std::string b = "using \"w.h\";\n"
                           "using \"a.hot\";\n"
                           "class User : Widget {\n"
-                          "    public int Run($Gun g) { Mode m = Mode.Fast; return g.Fire(Gun.Max); }\n"
+                          "    public int Run(Gun g) { Mode m = Mode.Fast; return g.Fire(Gun.Max); }\n"
                           "}\n";
     write_file(dir.path() / "a.hot", a);
     write_file(dir.path() / "b.hot", b);
@@ -381,7 +381,7 @@ TEST(ResolvedRefs, OverrideHasTheIdOfTheRoot)
                              "    public override int Foo() { return 2; }\n"
                              "}\n"
                              "class User : Widget {\n"
-                             "    public int Run($Base b, $Derived d) { return b.Foo() + d.Foo(); }\n"
+                             "    public int Run(Base b, Derived d) { return b.Foo() + d.Foo(); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -399,7 +399,7 @@ TEST(ResolvedRefs, ImplementationHasTheIdOfTheInterfaceMethod)
                              "}\n"
                              "class Sq : Widget, IShape {\n"
                              "    public int Area() { return 4; }\n"
-                             "    public int Go(IShape s, $Sq q) { return s.Area() + q.Area() + Area(); }\n"
+                             "    public int Go(IShape s, Sq q) { return s.Area() + q.Area() + Area(); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -422,7 +422,7 @@ TEST(ResolvedRefs, RootIdsAreEqualOverTwoUnits)
                           "using \"a.hot\";\n"
                           "class Derived : Base {\n"
                           "    public override int Foo() { return 2; }\n"
-                          "    public int Go($Base p) { return p.Foo(); }\n"
+                          "    public int Go(Base p) { return p.Foo(); }\n"
                           "}\n";
     write_file(dir.path() / "a.hot", a);
     write_file(dir.path() / "b.hot", b);
@@ -480,7 +480,7 @@ TEST(ResolvedRefs, MemberOfATypedReceiverIsResolved)
                              "    public int ammo = 0;\n"
                              "}\n"
                              "class Foo : Widget {\n"
-                             "    public int Get($Gun g) { return g.ammo; }\n"
+                             "    public int Get(Gun g) { return g.ammo; }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -537,7 +537,7 @@ TEST(ResolvedRefs, SameClassNameInTwoImports)
     write_file(dir.path() / "a.hot", "using \"w.h\";\nclass Gun : Widget { public int ammo = 0; }\n");
     write_file(dir.path() / "c.hot", "using \"w.h\";\nclass Gun : Widget { public int ammo = 1; }\n");
     const std::string b = "using \"w.h\";\nusing \"a.hot\";\nusing \"c.hot\";\n"
-                          "class User : Widget {\n    public int Run($Gun g) { return g.ammo; }\n}\n";
+                          "class User : Widget {\n    public int Run(Gun g) { return g.ammo; }\n}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
     o.script_name = (dir.path() / "b.hot").string();
@@ -657,7 +657,7 @@ TEST(ResolvedRefs, NearDeclIsTheClosestOverride)
                              "class Rifle : Gun {\n"
                              "    public override int Fire() { return 2; }\n"
                              "    public int Shoot() { return this.Fire(); }\n"
-                             "    public int Base($Gun g) { return g.Fire(); }\n"
+                             "    public int Base(Gun g) { return g.Fire(); }\n"
                              "}\n"
                              "class Carbine : Rifle {\n"
                              "    public int Go() { return this.Fire(); }\n"
@@ -774,10 +774,10 @@ TEST(ResolvedRefs, ClassInTemplateArgumentAndCast)
                              "}\n"
                              "class Foo : Widget {\n"
                              "    public int Run(Widget* w) {\n"
-                             "        $Gun a = w.Get<$Gun>();\n"
-                             "        int b = (($Gun)a).Fire(1);\n"
-                             "        int c = (($Gun)w.Get<$Gun>()).ammo;\n"
-                             "        $Gun d = ((Widget*)w).Get<$Gun>();\n"
+                             "        Gun a = w.Get<Gun>();\n"
+                             "        int b = ((Gun)a).Fire(1);\n"
+                             "        int c = ((Gun)w.Get<Gun>()).ammo;\n"
+                             "        Gun d = ((Widget*)w).Get<Gun>();\n"
                              "        return b + c;\n"
                              "    }\n"
                              "}\n";
@@ -795,8 +795,8 @@ TEST(ResolvedRefs, ClassInNestedTemplateArgument)
                              "class Gun : Widget { public int ammo = 0; }\n"
                              "class Foo : Widget {\n"
                              "    public void Run(Widget* w) {\n"
-                             "        var a = w.Get<std.vector<$Gun>>();\n"
-                             "        var b = w.Get<std.pair<int, $Gun>>();\n"
+                             "        var a = w.Get<std.vector<Gun>>();\n"
+                             "        var b = w.Get<std.pair<int, Gun>>();\n"
                              "    }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);

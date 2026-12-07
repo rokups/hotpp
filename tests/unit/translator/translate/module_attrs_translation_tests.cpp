@@ -54,7 +54,7 @@ TEST(ModuleAttrsTranslation, ANestedNamespaceIsValid)
 
 TEST(ModuleAttrsTranslation, TheHandleStubUsesTheNamespace)
 {
-    const hotc::TranslateResult r = check_translate("", "    public $Mesh m;\n    public void Make() { this.m = new Mesh(); }\n",
+    const hotc::TranslateResult r = check_translate("", "    public Mesh m;\n    public void Make() { this.m = new Mesh(); }\n",
         {{"host.prelude", std::string(kMystd) + kDefaultHandle}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::shared_ptr<Mesh> m;")) << r.cpp;
@@ -63,7 +63,7 @@ TEST(ModuleAttrsTranslation, TheHandleStubUsesTheNamespace)
 
 TEST(ModuleAttrsTranslation, PlainStdInAStubStaysLiteral)
 {
-    const hotc::TranslateResult r = check_translate("", "    public $Mesh m;\n",
+    const hotc::TranslateResult r = check_translate("", "    public Mesh m;\n",
         {{"host.prelude", std::string(kMystd) + "[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Mesh> m;")) << r.cpp;
@@ -151,7 +151,7 @@ SourcePos pos_of(const std::string& text, const std::string& needle)
     return {line, static_cast<int>(at - (text.rfind('\n', at) + 1)) + 1};
 }
 
-// A string literal with "$std::" is user text. It stays as it is, and the source map stays 1:1.
+// A string literal with "std::" is user text. It stays as it is, and the source map stays 1:1.
 void expect_literal_is_kept(const std::vector<std::pair<std::string, std::string>>& preludes)
 {
     const hotc::TranslateResult r = check_translate("",
@@ -353,7 +353,7 @@ TEST(ModuleAttrsTranslation, AnArrayTemplateNeedsTheElementTypeAndTheSize)
     EXPECT_TRUE(has(no_n.diagnostics, "the array template needs '$N' (the size)")) << no_n.diagnostics;
     const hotc::TranslateResult no_t = check_translate("[array(\"my::Fixed<int, $N>\")];\n", "    public int x;\n");
     EXPECT_FALSE(no_t.ok);
-    EXPECT_TRUE(has(no_t.diagnostics, "the array template needs '$T' (the element type)")) << no_t.diagnostics;
+    EXPECT_TRUE(has(no_t.diagnostics, "the array template needs 'T' (the element type)")) << no_t.diagnostics;
     const hotc::TranslateResult none = check_translate("[array(\"my::Fixed\")];\n", "    public int x;\n");
     EXPECT_FALSE(none.ok);
     EXPECT_TRUE(has(none.diagnostics, "the array template needs '$T' (the element type) and '$N' (the size)"))
@@ -440,7 +440,7 @@ TEST(ModuleAttrsTranslation, LibSharedPtrHandleHasTheWeakPtrAndMakeShared)
 {
     const hotc::TranslateResult r = check_translate(
         "[lib(\"mystd\")];\n[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n",
-        "    public Weak<Mesh> w;\n    public $Mesh m;\n    public void Make() { this.m = new Mesh(); this.w = this.m; }\n");
+        "    public Weak<Mesh> w;\n    public Mesh m;\n    public void Make() { this.m = new Mesh(); this.w = this.m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::weak_ptr<Mesh> w;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "mystd::make_shared<Mesh>()")) << r.cpp;
@@ -486,9 +486,9 @@ namespace
 
 const char* kFake = "[optional(\"fake\")];\n";
 const char* kOptShared = "[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
-const char* kOptNode = "class Node { public $Node next; public int v; }\n";
+const char* kOptNode = "class Node { public Node next; public int v; }\n";
 const char* kOptBody =
-    "    public int? o;\n    public void F(int? p) { int? l = p; this.o = null; }\n    public void G($Node n) { var x = n?.v; }\n";
+    "    public int? o;\n    public void F(int? p) { int? l = p; this.o = null; }\n    public void G(Node n) { var x = n?.v; }\n";
 
 std::string opt_head(const char* attrs)
 {

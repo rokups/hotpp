@@ -231,8 +231,8 @@ TEST(LintUnused, UseInAStringInterpolationDoesNotWarn)
 
 TEST(LintUnused, UnusedBindingDoesNotWarn)
 {
-    const std::string w = warnings_of("        var o = new $Node();\n"
-                                      "        if (o is $Node n) { this.count = 1; }");
+    const std::string w = warnings_of("        var o = new Node();\n"
+                                      "        if (o is Node n) { this.count = 1; }");
     EXPECT_TRUE(w.empty()) << w;
 }
 
@@ -300,36 +300,36 @@ TEST(LintShadow, SameNameInTwoLambdasDoesNotWarn)
 
 TEST(LintShadow, SameNameInTwoBindingsDoesNotWarn)
 {
-    const std::string w = warnings_of("        var o = new $Node();\n"
-                                      "        if (o is $Node n) { this.count = n.count; }\n"
-                                      "        if (o is $Node n) { this.count = n.count + 1; }");
+    const std::string w = warnings_of("        var o = new Node();\n"
+                                      "        if (o is Node n) { this.count = n.count; }\n"
+                                      "        if (o is Node n) { this.count = n.count + 1; }");
     EXPECT_TRUE(w.empty()) << w;
 }
 
 TEST(LintShadow, ElseIfWithTheSameBindingDoesNotWarn)
 {
-    const std::string w = warnings_of("        var o = new $Node();\n"
-                                      "        if (o is $Node n) { this.count = n.count; }\n"
-                                      "        else if (o is $Node n) { this.count = n.count + 1; }\n"
+    const std::string w = warnings_of("        var o = new Node();\n"
+                                      "        if (o is Node n) { this.count = n.count; }\n"
+                                      "        else if (o is Node n) { this.count = n.count + 1; }\n"
                                       "        else { this.count = 3; }");
     EXPECT_TRUE(w.empty()) << w;
 }
 
 TEST(LintShadow, LocalHidesBindingSaysPatternBinding)
 {
-    const std::string w = warnings_of("        var o = new $Node();\n"
-                                      "        if (o is $Node n) { int n = 2; this.count = n; }");
+    const std::string w = warnings_of("        var o = new Node();\n"
+                                      "        if (o is Node n) { int n = 2; this.count = n; }");
     EXPECT_TRUE(has(w, "'n' hides the pattern binding 'n' that is declared at line 7")) << w;
     EXPECT_FALSE(has(w, "local variable 'n'")) << w;
 }
 
 TEST(LintShadow, WhileBindingScopeIsTheLoop)
 {
-    const std::string w = warnings_of("        var o = new $Node();\n"
-                                      "        while (o is $Node n) { int n = 1; this.count = n; o = null; }");
+    const std::string w = warnings_of("        var o = new Node();\n"
+                                      "        while (o is Node n) { int n = 1; this.count = n; o = null; }");
     EXPECT_TRUE(has(w, "'n' hides the pattern binding 'n'")) << w;
-    const std::string ok = warnings_of("        var o = new $Node();\n"
-                                       "        while (o is $Node n) { this.count = n.count; o = null; }\n"
+    const std::string ok = warnings_of("        var o = new Node();\n"
+                                       "        while (o is Node n) { this.count = n.count; o = null; }\n"
                                        "        int n = 4;\n"
                                        "        this.count = n;");
     EXPECT_TRUE(ok.empty()) << ok;
@@ -398,15 +398,15 @@ TEST(LintUnused, FieldInitializerDoesNotWarn)
 
 TEST(LintUnused, MemberWriteCountsAsUse)
 {
-    const std::string w = warnings_of("        $Node o = new $Node();\n        o.count = 3;");
+    const std::string w = warnings_of("        Node o = new Node();\n        o.count = 3;");
     EXPECT_TRUE(w.empty()) << w;
 }
 
 TEST(LintUnused, RaiiLocalWarnsAndUnderscoreNameIsExempt)
 {
-    const std::string w = warnings_of("        $Node w = new $Node();");
+    const std::string w = warnings_of("        Node w = new Node();");
     EXPECT_TRUE(has(w, "local variable 'w' is never used")) << w;
-    const std::string ok = warnings_of("        $Node _w = new $Node();");
+    const std::string ok = warnings_of("        Node _w = new Node();");
     EXPECT_TRUE(ok.empty()) << ok;
 }
 
@@ -489,7 +489,7 @@ TEST(LintUnused, BodyWithRawCppTextGivesNoUnusedWarning)
 TEST(LintNonNull, AssertionUsesTheLocalAndGivesNoWarning)
 {
     // A use of "n" is a use of "n": no unused warning. The assertion is not dead code.
-    const std::string w = warnings_of("        $Node n = new $Node();\n        n.count = 1;", "    public int v = 0;\n");
+    const std::string w = warnings_of("        Node n = new Node();\n        n.count = 1;", "    public int v = 0;\n");
     EXPECT_FALSE(has(w, "unused")) << w;
     EXPECT_FALSE(has(w, "unreachable")) << w;
 }

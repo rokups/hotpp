@@ -16,7 +16,7 @@ using namespace stub_translate_test;
 
 TEST(InheritedHandleTranslation, IntrusiveField)
 {
-    const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    public $Item item;\n");
+    const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    public Item item;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    " + kIntr + " item;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "using T = " + kIntr + "; new (f) T();")) << r.cpp;
@@ -34,9 +34,9 @@ TEST(InheritedHandleTranslation, OwnerIsTheStubClass)
 TEST(InheritedHandleTranslation, ParamReturnLocalAndNew)
 {
     const hotc::TranslateResult r = hier_translate(kIntrusiveStub,
-        "    public $Item item;\n"
+        "    public Item item;\n"
         "    public void Put(Item i) { this.item = i; }\n"
-        "    public Item Get() { $Item x = this.item; return x; }\n"
+        "    public Item Get() { Item x = this.item; return x; }\n"
         "    public void Make() { this.item = new Item(3); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const " + kIntr + "& i")) << r.cpp;
@@ -47,7 +47,7 @@ TEST(InheritedHandleTranslation, ParamReturnLocalAndNew)
 
 TEST(InheritedHandleTranslation, SharedPtrBase)
 {
-    const hotc::TranslateResult r = hier_translate(kSharedStub, "    public $Item item;\n");
+    const hotc::TranslateResult r = hier_translate(kSharedStub, "    public Item item;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> item;\n")) << r.cpp;
 }
@@ -55,7 +55,7 @@ TEST(InheritedHandleTranslation, SharedPtrBase)
 TEST(InheritedHandleTranslation, ExactStubWins)
 {
     const std::string stubs = std::string(kIntrusiveStub) + "[native, handle(\"std::shared_ptr<$T>\")] class Item;\n";
-    const hotc::TranslateResult r = hier_translate(stubs, "    public $Item item;\n    public Gadget g = new Gadget();\n    public Object o = new Object();\n");
+    const hotc::TranslateResult r = hier_translate(stubs, "    public Item item;\n    public Gadget g = new Gadget();\n    public Object o = new Object();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> item;\n")) << r.cpp;
     // Gadget has no stub: the nearest base with a stub is Item.
@@ -71,7 +71,7 @@ TEST(InheritedHandleTranslation, ValueBaseIsNotInherited)
 
 TEST(InheritedHandleTranslation, PreludeGivesTheSameOutput)
 {
-    const std::string members = "    public $Item item;\n    public eng.Thing t = new eng.Thing();\n    public void Put(Item i) { this.item = i; }\n";
+    const std::string members = "    public Item item;\n    public eng.Thing t = new eng.Thing();\n    public void Put(Item i) { this.item = i; }\n";
     const hotc::TranslateResult a = hier_translate(kIntrusiveStub, members);
     const hotc::TranslateResult b = hier_translate(kIntrusiveStub, members, true);
     ASSERT_TRUE(a.ok) << a.diagnostics;
@@ -81,7 +81,7 @@ TEST(InheritedHandleTranslation, PreludeGivesTheSameOutput)
     EXPECT_TRUE(has(b.cpp, "const " + kIntr + "& i")) << b.cpp;
 }
 
-// A plain native class with a handle from its base ("Item : Object") is the handle "$Item": in a
+// A plain native class with a handle from its base ("Item : Object") is the handle "Item": in a
 // field, a parameter, a local, a lambda parameter, a lambda local, a template argument and a
 // function type. "ref Item" names the object, as in the old language.
 TEST(InheritedHandleTranslation, PlainNativeClassFromTheBaseIsTheHandle)

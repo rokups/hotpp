@@ -23,14 +23,14 @@ std::string script(const std::string& body, const std::string& extra_members = "
 {
     return "class Node {\n"
            "    public int hp = 0;\n"
-           "    public $Node next;\n"
+           "    public Node next;\n"
            "    public int val() { return 1; }\n"
-           "    public $Node find() { return null; }\n"
+           "    public Node find() { return null; }\n"
            "}\n"
            "class Tester {\n"
-           "    public $Node f;\n"
+           "    public Node f;\n"
            + extra_members
-           + "    public void run($Node p, $Node q) {\n" + body + "\n    }\n}\n";
+           + "    public void run(Node p, Node q) {\n" + body + "\n    }\n}\n";
 }
 
 int count_of(const std::string& text, const std::string& needle)
@@ -147,14 +147,14 @@ TEST(NullCheck, LoopBodyDropsTheNarrowingOfAssignedNames)
 {
     EXPECT_EQ(warns("if (p == null) return; for (var i = 0; i < 3; i++) { p.hp = i; p = q; }"), 0);
     // The condition and the body read "c" with no narrowing: the loop assigns "c".
-    EXPECT_EQ(warns("var c = new $Node(); while (c.hp < 3) { c.hp = 1; c = c.find(); }"), 0);
-    EXPECT_EQ(warns("var c = new $Node(); var d = new $Node(); while (c.hp < 3) { d.hp = 1; c = q; }"), 0);
+    EXPECT_EQ(warns("var c = new Node(); while (c.hp < 3) { c.hp = 1; c = c.find(); }"), 0);
+    EXPECT_EQ(warns("var c = new Node(); var d = new Node(); while (c.hp < 3) { d.hp = 1; c = q; }"), 0);
 }
 
 // A call with a "ref" argument can store null in the name. The next iteration sees the null name.
 TEST(NullCheck, LoopBackEdgeDropsTheNarrowingOfRefArguments)
 {
-    const std::string members = "    public void reset(ref $Node r) { r = null; }\n";
+    const std::string members = "    public void reset(ref Node r) { r = null; }\n";
     EXPECT_EQ(warns("if (p == null) return; while (q.hp < 3) { p.hp = 1; reset(p); }", members), 0); // "q" and "p"
     EXPECT_EQ(warns("if (p == null) return; if (q == null) return; while (q.hp < 3) { p.hp = 1; reset(p); }", members), 0);
     EXPECT_EQ(warns("if (p == null) return; if (q == null) return; for (var i = 0; i < 3; i++) { p.hp = 1; reset(p); }", members), 0);
@@ -170,7 +170,7 @@ TEST(NullCheck, LoopBackEdgeDropsTheNarrowingOfRefArguments)
 // A call of a static method of the class knows the modes of its parameters.
 TEST(NullCheck, StaticCallKeepsTheNarrowingOfAPlainArgument)
 {
-    const std::string members = "    public static void touch($Node r) { }\n    public static void reset(ref $Node r) { r = null; }\n";
+    const std::string members = "    public static void touch(Node r) { }\n    public static void reset(ref Node r) { r = null; }\n";
     EXPECT_EQ(warns("if (p == null) return; touch(p); p.hp = 1;", members), 0);
     EXPECT_EQ(warns("if (p == null) return; reset(p); p.hp = 1;", members), 0);
 }
@@ -209,9 +209,9 @@ TEST(NullCheck, AndAsAValueNarrowsTheRightSide)
 // ---- is, ?., ??, ?:
 TEST(NullCheck, IsBindsANonNullName)
 {
-    EXPECT_EQ(warns("if (p is $Node n) { n.hp = 1; }"), 0);
-    EXPECT_EQ(warns("if (p is $Node n) { p.hp = 1; }"), 0);
-    EXPECT_EQ(warns("if (p is $Node n) { } p.hp = 1;"), 0);
+    EXPECT_EQ(warns("if (p is Node n) { n.hp = 1; }"), 0);
+    EXPECT_EQ(warns("if (p is Node n) { p.hp = 1; }"), 0);
+    EXPECT_EQ(warns("if (p is Node n) { } p.hp = 1;"), 0);
 }
 
 TEST(NullCheck, SafeMemberIsTheNullCheck)
@@ -222,9 +222,9 @@ TEST(NullCheck, SafeMemberIsTheNullCheck)
 
 TEST(NullCheck, NullCoalescingGivesTheRightSide)
 {
-    EXPECT_EQ(warns("var r = p ?? new $Node(); r.hp = 1;"), 0);
+    EXPECT_EQ(warns("var r = p ?? new Node(); r.hp = 1;"), 0);
     EXPECT_EQ(warns("var r = p ?? q; r.hp = 1;"), 0);
-    EXPECT_EQ(warns("(p ?? new $Node()).hp = 1;"), 0);
+    EXPECT_EQ(warns("(p ?? new Node()).hp = 1;"), 0);
 }
 
 TEST(NullCheck, SafeMemberResultCanBeNull)
@@ -236,13 +236,13 @@ TEST(NullCheck, SafeMemberResultCanBeNull)
     EXPECT_EQ(warns("var n = p?.find(); n.hp = 1;"), 0);
     EXPECT_EQ(warns("var n = p?.next?.next; n.hp = 1;"), 0);
     EXPECT_EQ(warns("var n = p?.val(); var m = n ?? 0;"), 0);
-    EXPECT_EQ(warns("var n = p?.next ?? new $Node(); n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = p?.next ?? new Node(); n.hp = 1;"), 0);
 }
 
 TEST(NullCheck, CoalesceWithANonNullRightSideIsNonNull)
 {
-    EXPECT_EQ(warns("var n = p.next ?? new $Node(); n.hp = 1;", ""), 0); // "p" can be null
-    EXPECT_EQ(warns("if (p == null) return; var n = p.next ?? new $Node(); n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = p.next ?? new Node(); n.hp = 1;", ""), 0); // "p" can be null
+    EXPECT_EQ(warns("if (p == null) return; var n = p.next ?? new Node(); n.hp = 1;"), 0);
     EXPECT_EQ(warns("var n = p?.next ?? q; n.hp = 1;"), 0);
 }
 
@@ -251,19 +251,19 @@ TEST(NullCheck, CoalesceOfANonNullLeftSideIsNonNull)
     // The left side is not null: the result is not null, and nothing is reported for it.
     EXPECT_EQ(warns("if (p == null) return; var n = p ?? q; n.hp = 1;"), 0);
     EXPECT_EQ(warns("if (p == null) return; var n = p ?? q; n.hp = 1; q.hp = 2;"), 0); // only "q"
-    EXPECT_EQ(warns("var n = new $Node() ?? q; n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = new Node() ?? q; n.hp = 1;"), 0);
     // The left side can be null and the right side can be null: the result can be null.
     EXPECT_EQ(warns("var n = p ?? q; n.hp = 1;"), 0);
     // The left side can be null and the right side is not null: the result is not null.
-    EXPECT_EQ(warns("var n = p ?? new $Node(); n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = p ?? new Node(); n.hp = 1;"), 0);
 }
 
-// "($C)h" keeps the null state of "h". A cast to a derived class can give null.
+// "(C)h" keeps the null state of "h". A cast to a derived class can give null.
 std::string cast_script(const std::string& body)
 {
     return "class Node {\n    public int hp = 0;\n}\n"
            "class Sub : Node {\n    public int extra = 0;\n}\n"
-           "class Tester {\n    public void run($Node b, $Sub s) {\n"
+           "class Tester {\n    public void run(Node b, Sub s) {\n"
         + body + "\n    }\n}\n";
 }
 
@@ -277,32 +277,32 @@ int cast_warns(const std::string& body)
 // A cast changes the type and never tests for null.
 TEST(NullCheck, CastToTheSameHandleTypeKeepsTheNullState)
 {
-    EXPECT_EQ(cast_warns("var a = ($Node)b; a.hp = 1;"), 0); // the cast does not narrow
+    EXPECT_EQ(cast_warns("var a = (Node)b; a.hp = 1;"), 0); // the cast does not narrow
     EXPECT_EQ(cast_warns("var a = b; a.hp = 1;"), 0);
 }
 
 TEST(NullCheck, CastOfAMemberCall)
 {
-    EXPECT_EQ(cast_warns("(($Node)b).hp = 1;"), 0);
-    EXPECT_EQ(cast_warns("($Node)b.hp = 1;"), 0);
+    EXPECT_EQ(cast_warns("((Node)b).hp = 1;"), 0);
+    EXPECT_EQ(cast_warns("(Node)b.hp = 1;"), 0);
 }
 
 TEST(NullCheck, CastToABaseHandleTypeKeepsTheNullState)
 {
-    EXPECT_EQ(cast_warns("var a = ($Node)s; a.hp = 1;"), 0);
-    EXPECT_EQ(cast_warns("if (s == null) return; var a = ($Node)s; a.hp = 1;"), 0);
+    EXPECT_EQ(cast_warns("var a = (Node)s; a.hp = 1;"), 0);
+    EXPECT_EQ(cast_warns("if (s == null) return; var a = (Node)s; a.hp = 1;"), 0);
 }
 
 TEST(NullCheck, CastToADerivedHandleTypeCanBeNull)
 {
-    EXPECT_EQ(cast_warns("var a = ($Sub)b; a.extra = 1;"), 0);
-    EXPECT_EQ(cast_warns("var a = ($Sub)b; if (a != null) a.extra = 1;"), 0);
+    EXPECT_EQ(cast_warns("var a = (Sub)b; a.extra = 1;"), 0);
+    EXPECT_EQ(cast_warns("var a = (Sub)b; if (a != null) a.extra = 1;"), 0);
 }
 
 TEST(NullCheck, CastDoesNotNarrowTheName)
 {
-    EXPECT_EQ(cast_warns("var a = ($Node)b; b.hp = 1;"), 0);
-    EXPECT_EQ(cast_warns("var a = ($Sub)b; b.hp = 1;"), 0);
+    EXPECT_EQ(cast_warns("var a = (Node)b; b.hp = 1;"), 0);
+    EXPECT_EQ(cast_warns("var a = (Sub)b; b.hp = 1;"), 0);
 }
 
 TEST(NullCheck, CastOfAPointerKeepsTheNullState)
@@ -331,16 +331,16 @@ TEST(NullCheck, ConditionalExpressionNarrows)
 // ---- known non null values
 TEST(NullCheck, NewAndThisAreNonNull)
 {
-    EXPECT_EQ(warns("var n = new $Node(); n.hp = 1; n.val();"), 0);
+    EXPECT_EQ(warns("var n = new Node(); n.hp = 1; n.val();"), 0);
     EXPECT_EQ(warns("Value<Node> n = new Node(); n.hp = 1; n.val();"), 0);
-    EXPECT_EQ(warns("this.val2(); var n = new $Node(); n.hp = 1;", "    public int val2() { return 1; }\n"), 0);
+    EXPECT_EQ(warns("this.val2(); var n = new Node(); n.hp = 1;", "    public int val2() { return 1; }\n"), 0);
 }
 
 TEST(NullCheck, NewIsNonNullOnlyUntilAnAssignment)
 {
-    EXPECT_EQ(warns("var n = new $Node(); n = q; n.hp = 1;"), 0);
-    EXPECT_EQ(warns("var n = new $Node(); n = null; n.hp = 1;"), 0);
-    EXPECT_EQ(warns("var n = new $Node(); n = new $Node(); n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = new Node(); n = q; n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = new Node(); n = null; n.hp = 1;"), 0);
+    EXPECT_EQ(warns("var n = new Node(); n = new Node(); n.hp = 1;"), 0);
 }
 
 TEST(NullCheck, ValueLocalAndParameterAreNotPointers)
@@ -350,8 +350,8 @@ TEST(NullCheck, ValueLocalAndParameterAreNotPointers)
 
 TEST(NullCheck, DeclarationWithoutInitializerStartsNullable)
 {
-    EXPECT_EQ(warns("$Node n; n.hp = 1;"), 0);
-    EXPECT_EQ(warns("$Node n = p; n.hp = 1;"), 0);
+    EXPECT_EQ(warns("Node n; n.hp = 1;"), 0);
+    EXPECT_EQ(warns("Node n = p; n.hp = 1;"), 0);
     EXPECT_EQ(warns("var n = p; n.hp = 1;"), 0);
     EXPECT_EQ(warns("var n = p; if (n == null) return; n.hp = 1;"), 0);
 }
@@ -360,8 +360,8 @@ TEST(NullCheck, DeclarationWithoutInitializerStartsNullable)
 TEST(NullCheck, AssignmentClearsTheNarrowing)
 {
     EXPECT_EQ(warns("if (p == null) return; p.hp = 1; p = q; p.hp = 2;"), 0);
-    EXPECT_EQ(warns("if (p == null) return; p = new $Node(); p.hp = 2;"), 0);
-    EXPECT_EQ(warns("p = new $Node(); p.hp = 2;"), 0);
+    EXPECT_EQ(warns("if (p == null) return; p = new Node(); p.hp = 2;"), 0);
+    EXPECT_EQ(warns("p = new Node(); p.hp = 2;"), 0);
 }
 
 // ---- fields
@@ -374,7 +374,7 @@ TEST(NullCheck, FieldNarrowsAfterANullTestUntilAWrite)
     EXPECT_EQ(warns("if (this.f == null) return; this.f.hp = 1;"), 0);
     EXPECT_EQ(warns("if (f == null) return; f.hp = 1; f = p; f.hp = 2;"), 0);
     EXPECT_EQ(warns("if (f == null) return; f.hp = 1; this.f = null; f.hp = 2;"), 0);
-    EXPECT_EQ(warns("if (f == null) return; f = new $Node(); f.hp = 2;"), 0);
+    EXPECT_EQ(warns("if (f == null) return; f = new Node(); f.hp = 2;"), 0);
     EXPECT_EQ(warns("if (f != null) { } f.hp = 1;"), 0);
     EXPECT_EQ(warns("var l = f; if (l != null) { l.hp = 1; }"), 0);
 }
@@ -477,12 +477,12 @@ TEST(NullCheck, BreakThroughAFinallyThatAssignsClearsTheNarrowing)
     EXPECT_EQ(warns("switch (1) { default: try { if (p == null) return; break; } finally { q = null; } } p.val();"), 0);
 }
 
-// ---- the cast "(T*)p" of a pointer and the cast "($C)h" of a handle
+// ---- the cast "(T*)p" of a pointer and the cast "(C)h" of a handle
 // A call through a callee that is not a script method can take a name by reference.
 TEST(NullCheck, UnknownCalleeCanStoreThroughANameArgument)
 {
-    EXPECT_EQ(warns("var g = (ref $Node x) => { x = null; }; if (p == null) return; g(p); p.hp = 1;"), 0);
-    EXPECT_EQ(warns("var g = (ref $Node x) => { x = null; }; if (p == null) return; p.hp = 1; g(q);"), 0);
+    EXPECT_EQ(warns("var g = (ref Node x) => { x = null; }; if (p == null) return; g(p); p.hp = 1;"), 0);
+    EXPECT_EQ(warns("var g = (ref Node x) => { x = null; }; if (p == null) return; p.hp = 1; g(q);"), 0);
 }
 
 // ---- ref
@@ -528,7 +528,7 @@ TEST(NullCheck, PointerParameterIsNullable)
 
 TEST(NullCheck, CallToBareMethodUsesTheReturnType)
 {
-    const std::string members = "    public $Node make() { return null; }\n";
+    const std::string members = "    public Node make() { return null; }\n";
     EXPECT_EQ(warns("var n = make(); n.hp = 1;", members), 0);
     EXPECT_EQ(warns("var n = make(); if (n == null) return; n.hp = 1;", members), 0);
 }
@@ -592,15 +592,15 @@ int same_cast_warns(const std::string& params, const std::string& body)
 
 TEST(NullCheck, SameTypeCastWarns)
 {
-    EXPECT_EQ(same_cast_warns("$Node b", "var a = ($Node)b;"), 1);
+    EXPECT_EQ(same_cast_warns("Node b", "var a = (Node)b;"), 1);
     EXPECT_EQ(same_cast_warns("int* p", "var a = (int*)p;"), 1);
     EXPECT_EQ(same_cast_warns("float f", "float g = (float)f;"), 1);
 }
 
 TEST(NullCheck, ChangingCastDoesNotWarnAsSameType)
 {
-    EXPECT_EQ(same_cast_warns("$Sub s", "var a = ($Node)s;"), 0);
-    EXPECT_EQ(same_cast_warns("$Node b", "var a = ($Sub)b;"), 0);
+    EXPECT_EQ(same_cast_warns("Sub s", "var a = (Node)s;"), 0);
+    EXPECT_EQ(same_cast_warns("Node b", "var a = (Sub)b;"), 0);
     EXPECT_EQ(same_cast_warns("const int* p", "var a = (int*)p;"), 0);
     EXPECT_EQ(same_cast_warns("int* p", "var a = (const int*)p;"), 0);
     EXPECT_EQ(same_cast_warns("int i", "float g = (float)i;"), 0);

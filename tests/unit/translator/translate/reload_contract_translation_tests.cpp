@@ -118,7 +118,7 @@ TEST(SharesThisFlag, SetOnlyWhenTheShellSharesThis)
     hotc::TranslateResult plain = hotc::translate(temp_options(dir, head + "}\n"));
     ASSERT_TRUE(plain.ok) << plain.diagnostics;
     EXPECT_FALSE(has(plain.cpp, "shares_this")) << plain.cpp;
-    hotc::TranslateResult shared = hotc::translate(temp_options(dir, head + "    public $Foo Self() { return this; }\n}\n"));
+    hotc::TranslateResult shared = hotc::translate(temp_options(dir, head + "    public Foo Self() { return this; }\n}\n"));
     ASSERT_TRUE(shared.ok) << shared.diagnostics;
     EXPECT_TRUE(has(shared.cpp, "std::enable_shared_from_this<Foo_Shell>")) << shared.cpp;
     EXPECT_TRUE(has(shared.cpp, "    Foo_record.shares_this = true;\n")) << shared.cpp;

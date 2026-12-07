@@ -44,11 +44,11 @@ TEST(SafeCallTranslation, ReceiverThatIsNotAnameRunsOnce)
 
 // A script class with a handle member, a value member and two methods.
 static const std::string kNode = std::string(kDefaultShared)
-    + "class Node { public $Node next; public int v; public $Node Self() { return this.next; } public int Add(int a) { return a; } public void Ping() {} }\n";
+    + "class Node { public Node next; public int v; public Node Self() { return this.next; } public int Add(int a) { return a; } public void Ping() {} }\n";
 
 TEST(SafeCallTranslation, SafeMemberInAVarInitializer)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var x = n?.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var x = n?.v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::safe_access(n, [&](auto&& __safe0) { return (")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "); })")) << r.cpp;
@@ -57,7 +57,7 @@ TEST(SafeCallTranslation, SafeMemberInAVarInitializer)
 TEST(SafeCallTranslation, SafeCallAsAnArgument)
 {
     const hotc::TranslateResult r =
-        check_translate(kNode, "    public void Run($Node n) { Show(n?.Add(2)); }\n    public void Show(int? v) {}\n");
+        check_translate(kNode, "    public void Run(Node n) { Show(n?.Add(2)); }\n    public void Show(int? v) {}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::safe_access(n, [&](auto&& __safe0) { return (")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "2)); })")) << r.cpp;
@@ -65,7 +65,7 @@ TEST(SafeCallTranslation, SafeCallAsAnArgument)
 
 TEST(SafeCallTranslation, SafeMemberInAReturnAndInAnOperator)
 {
-    for (const char* body : {"    public int? Run($Node n) { return n?.v; }\n", "    public int Run($Node n) { return (n?.v) ?? 1; }\n"})
+    for (const char* body : {"    public int? Run(Node n) { return n?.v; }\n", "    public int Run(Node n) { return (n?.v) ?? 1; }\n"})
     {
         const hotc::TranslateResult r = check_translate(kNode, body);
         ASSERT_TRUE(r.ok) << body << r.diagnostics;
@@ -75,7 +75,7 @@ TEST(SafeCallTranslation, SafeMemberInAReturnAndInAnOperator)
 
 TEST(SafeCallTranslation, ChainOfSafeMembers)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var x = n?.next?.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var x = n?.next?.v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::safe_access(hot::safe_access(n, [&](auto&& __safe0) { return (")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "[&](auto&& __safe1) { return (")) << r.cpp;
@@ -83,7 +83,7 @@ TEST(SafeCallTranslation, ChainOfSafeMembers)
 
 TEST(SafeCallTranslation, ReceiverIsAnArgumentOfTheHelper)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { if (n == null) return; var x = n.Self()?.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { if (n == null) return; var x = n.Self()?.v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::safe_access(")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "auto&& __safe0 = ")) << r.cpp;
@@ -91,14 +91,14 @@ TEST(SafeCallTranslation, ReceiverIsAnArgumentOfTheHelper)
 
 TEST(SafeCallTranslation, VoidCallInsideAnExpressionContext)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { n?.Ping(); }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { n?.Ping(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "if (n)")) << r.cpp; // the statement form stays an "if"
 }
 
 TEST(SafeCallTranslation, SafeMemberAsAnAssignmentTargetInAnExpressionIsAnError)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var x = (n?.v = 3); }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var x = (n?.v = 3); }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'?.' cannot be the target of an assignment inside an expression")) << r.diagnostics;
 }
@@ -138,7 +138,7 @@ TEST(SafeCallTranslation, TemplateCallOnANativePointer)
 TEST(SafeCallTranslation, TemplateCallOnAScriptHandle)
 {
     const hotc::TranslateResult r = check_translate(std::string(kHost) + kDefaultShared + "class Sh : TplHost {}\n",
-        "    public void Run($Sh x) { var y = x?.Size<Item>(); }\n");
+        "    public void Run(Sh x) { var y = x?.Size<Item>(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, ".template Size<")) << r.cpp;
 }
@@ -158,7 +158,7 @@ static const std::string kWeapon = std::string(kDefaultShared)
 
 TEST(SafeCallTranslation, PropertySetterOnATemporaryReceiver)
 {
-    const hotc::TranslateResult r = check_translate(kWeapon, "    public $W w;\n    public void Run() { this.w?.Hp = 5; }\n");
+    const hotc::TranslateResult r = check_translate(kWeapon, "    public W w;\n    public void Run() { this.w?.Hp = 5; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto&& __safe0 = ")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "W__set_Hp(hot::shell_of<W_Shell>(__safe0, \"W\"), 5)")) << r.cpp;
@@ -166,7 +166,7 @@ TEST(SafeCallTranslation, PropertySetterOnATemporaryReceiver)
 
 TEST(SafeCallTranslation, MethodCallOnATemporaryReceiver)
 {
-    const hotc::TranslateResult r = check_translate(kWeapon, "    public $W w;\n    public void Run() { this.w?.Fire(); }\n");
+    const hotc::TranslateResult r = check_translate(kWeapon, "    public W w;\n    public void Run() { this.w?.Fire(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto&& __safe0 = ")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Fire(")) << r.cpp;
@@ -175,7 +175,7 @@ TEST(SafeCallTranslation, MethodCallOnATemporaryReceiver)
 // HOT-128: a "?." stops the rest of its chain (C# rule). The lambda of hot::safe_access holds the tail.
 TEST(SafeCallTranslation, ChainTailIsInsideTheSafeLambda)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var x = n?.next.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var x = n?.next.v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("hot::safe_access"), r.cpp.rfind("hot::safe_access")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::safe_access(n, [&](auto&& __safe0) { return (")) << r.cpp;
@@ -185,7 +185,7 @@ TEST(SafeCallTranslation, ChainTailIsInsideTheSafeLambda)
 TEST(SafeCallTranslation, ChainTailCallAndIndexRunOnlyForANonNullReceiver)
 {
     const hotc::TranslateResult c = check_translate(kNode, "    public int Next() { return 1; }\n"
-                                                           "    public void Run($Node n) { var x = n?.Self().Add(Next()); }\n");
+                                                           "    public void Run(Node n) { var x = n?.Self().Add(Next()); }\n");
     ASSERT_TRUE(c.ok) << c.diagnostics;
     EXPECT_TRUE(has(c.cpp, "hot::safe_access(n, [&](auto&& __safe0) { return (")) << c.cpp;
     EXPECT_TRUE(has(c.cpp, "Node__Add(")) << c.cpp;
@@ -194,21 +194,21 @@ TEST(SafeCallTranslation, ChainTailCallAndIndexRunOnlyForANonNullReceiver)
 
 TEST(SafeCallTranslation, ParenthesisAndPostfixBangEndTheChain)
 {
-    const hotc::TranslateResult p = check_translate(kNode, "    public void Run($Node n) { var x = (n?.next).v; }\n");
+    const hotc::TranslateResult p = check_translate(kNode, "    public void Run(Node n) { var x = (n?.next).v; }\n");
     EXPECT_TRUE(p.ok) << p.diagnostics; // the null findings are off
-    const hotc::TranslateResult b = check_translate(kNode, "    public void Run($Node n) { var x = n?.next.v; }\n");
+    const hotc::TranslateResult b = check_translate(kNode, "    public void Run(Node n) { var x = n?.next.v; }\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
 }
 
 TEST(SafeCallTranslation, ChainTailNeedsNoNullCheckAfterTheSafeStep)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var a = n?.next.next; var b = n?.next.Self(); }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var a = n?.next.next; var b = n?.next.Self(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SafeCallTranslation, ChainWriteAtTheStartOfAStatementIsOneIf)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { n?.next.v = 3; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { n?.next.v = 3; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "if (n)")) << r.cpp;
 }
@@ -216,37 +216,37 @@ TEST(SafeCallTranslation, ChainWriteAtTheStartOfAStatementIsOneIf)
 // The result of a "?." chain that a variable holds is a plain nullable value: it is no part of the chain.
 TEST(SafeCallTranslation, StoredChainResultCanBeNull)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var x = n?.next; var y = x.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var x = n?.next; var y = x.v; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics; // the null findings are off
 }
 
-static const std::string kArr = std::string(kDefaultShared) + "class Arr { public int[3] arr; public $Arr next; public int v; }\n";
+static const std::string kArr = std::string(kDefaultShared) + "class Arr { public int[3] arr; public Arr next; public int v; }\n";
 
 TEST(SafeCallTranslation, IndexTailIsInsideTheLambda)
 {
-    const hotc::TranslateResult r = check_translate(kArr, "    public int Idx() { return 1; }\n    public void Run($Arr a) { var x = a?.arr[Idx()]; }\n");
+    const hotc::TranslateResult r = check_translate(kArr, "    public int Idx() { return 1; }\n    public void Run(Arr a) { var x = a?.arr[Idx()]; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::safe_access(a, [&](auto&& __safe0) { return (")) << r.cpp;
 }
 
 TEST(SafeCallTranslation, ValueTailGivesAnOptionalAndMeetsCoalesce)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { int x = n?.next.v ?? 0; var o = n?.next.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { int x = n?.next.v ?? 0; var o = n?.next.v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SafeCallTranslation, TwoSafeStepsInOneChain)
 {
-    const hotc::TranslateResult r = check_translate(kNode, "    public void Run($Node n) { var x = n?.next.Self()?.v; }\n");
+    const hotc::TranslateResult r = check_translate(kNode, "    public void Run(Node n) { var x = n?.next.Self()?.v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SafeCallTranslation, IncrementAndAssignmentThroughAChainInAnExpression)
 {
-    const hotc::TranslateResult i = check_translate(kNode, "    public void Run($Node n) { var x = n?.v++; }\n");
+    const hotc::TranslateResult i = check_translate(kNode, "    public void Run(Node n) { var x = n?.v++; }\n");
     EXPECT_FALSE(i.ok) << i.cpp;
     EXPECT_TRUE(has(i.diagnostics, "cannot be the target of an assignment")) << i.diagnostics;
-    const hotc::TranslateResult a = check_translate(kNode, "    public void Run($Node n) { var x = (n?.next.v = 3); }\n");
+    const hotc::TranslateResult a = check_translate(kNode, "    public void Run(Node n) { var x = (n?.next.v = 3); }\n");
     EXPECT_FALSE(a.ok) << a.cpp;
     EXPECT_TRUE(has(a.diagnostics, "cannot be the target of an assignment")) << a.diagnostics;
 }

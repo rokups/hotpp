@@ -27,14 +27,14 @@ bool has(const std::string& text, const std::string& part)
 // A script class Weapon and a class Hero with the given members.
 std::string hero(const std::string& members)
 {
-    return "class Weapon {\n    public int dmg = 1;\n}\nclass Hero {\n    public $Weapon wp;\n    public int n = 0;\n" + members + "}\n";
+    return "class Weapon {\n    public int dmg = 1;\n}\nclass Hero {\n    public Weapon wp;\n    public int n = 0;\n" + members + "}\n";
 }
 
 } // namespace
 
 TEST(ReferenceTranslation, ScriptClassRefParameterIsAReferenceToTheHandle)
 {
-    const hotc::TranslateResult r = translate_text(hero("    public void Make(ref $Weapon w) { w = new $Weapon(); }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Make(ref Weapon w) { w = new Weapon(); }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "static void Hero__Make(Hero_Shell* __self, std::shared_ptr<Weapon>& w);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Hero::Make(std::shared_ptr<Weapon>& w)")) << r.cpp;
@@ -45,23 +45,23 @@ TEST(ReferenceTranslation, ScriptClassRefParameterIsAReferenceToTheHandle)
 TEST(ReferenceTranslation, ScriptClassRefParameterTakesAFieldAsTheArgument)
 {
     const hotc::TranslateResult r =
-        translate_text(hero("    public void Make(ref $Weapon w) { w = new $Weapon(); }\n    public void Run() { Make(this.wp); }\n"));
+        translate_text(hero("    public void Make(ref Weapon w) { w = new Weapon(); }\n    public void Run() { Make(this.wp); }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Hero__Make(__self, __st->wp);")) << r.cpp;
 }
 
 TEST(ReferenceTranslation, ConstScriptClassRefParameterIsAConstHandleReference)
 {
-    const hotc::TranslateResult r = translate_text(hero("    public void Look(in $Weapon w) { }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Look(in Weapon w) { }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Hero::Look(const std::shared_ptr<Weapon>& w)")) << r.cpp;
 }
 
 TEST(ReferenceTranslation, MemberAccessThroughAScriptClassReferenceUsesTheClass)
 {
-    const std::string field = "    public int A($Weapon w) { if (w == null) return 0; return w.dmg; }\n";
-    const std::string ref = "    public int B(ref $Weapon w) { if (w == null) return 0; return w.dmg; }\n";
-    const std::string cref = "    public int C(in $Weapon w) { if (w == null) return 0; return w.dmg; }\n";
+    const std::string field = "    public int A(Weapon w) { if (w == null) return 0; return w.dmg; }\n";
+    const std::string ref = "    public int B(ref Weapon w) { if (w == null) return 0; return w.dmg; }\n";
+    const std::string cref = "    public int C(in Weapon w) { if (w == null) return 0; return w.dmg; }\n";
     const hotc::TranslateResult r = translate_text(hero(field + ref + cref));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The three forms lower the access in the same way.
@@ -72,7 +72,7 @@ TEST(ReferenceTranslation, MemberAccessThroughAScriptClassReferenceUsesTheClass)
 
 TEST(ReferenceTranslation, ScriptClassRefLocalIsAReferenceToTheHandle)
 {
-    const hotc::TranslateResult r = translate_text(hero("    public void Run() { $Weapon l = this.wp; ref $Weapon w = l; }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Run() { Weapon l = this.wp; ref Weapon w = l; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // A "ref" to a nullable field is an error (nullcheck.h): the reference binds to a local.
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Weapon>& w = l;")) << r.cpp;
@@ -86,7 +86,7 @@ TEST(ReferenceTranslation, PointerToAScriptClassIsAnError)
         const hotc::TranslateResult r = translate_text(hero(members));
         EXPECT_FALSE(r.ok) << members;
         EXPECT_TRUE(
-            has(r.diagnostics, "a pointer to the script class 'Weapon' is not allowed: use '$Weapon' (a handle)"))
+            has(r.diagnostics, "a pointer to the script class 'Weapon' is not allowed: use 'Weapon' (a handle)"))
             << members << r.diagnostics;
     }
 }
@@ -576,9 +576,9 @@ TEST(ReferenceTranslation, NonConstOwnerCallAndMemberChainEndARef)
 // B3 and B4: a "ref" behind an owner is a checked path. The lowering writes the path at each use.
 TEST(ReferenceTranslation, ReplacingTheOwnerOfARefGivesACheckedPath)
 {
-    const char* const prelude = "class P {\n    public int hp = 0;\n}\nclass A {\n    public Value<P> p;\n    public $P hp;\n    public int? o;\n";
-    for (const char* body : {"ref r = this.p.hp; this.p = new P(); r = 1;", "ref r = this.hp.hp; this.hp = new $P(); r = 1;",
-             "$P h = new $P(); ref v = h.hp; h = null; v = 1;", "int? h = 1; ref v = *h; h = null; v = 1;",
+    const char* const prelude = "class P {\n    public int hp = 0;\n}\nclass A {\n    public Value<P> p;\n    public P hp;\n    public int? o;\n";
+    for (const char* body : {"ref r = this.p.hp; this.p = new P(); r = 1;", "ref r = this.hp.hp; this.hp = new P(); r = 1;",
+             "P h = new P(); ref v = h.hp; h = null; v = 1;", "int? h = 1; ref v = *h; h = null; v = 1;",
              "ref v = *this.o; this.o = null; v = 1;", "Value<P> u = new P(); ref h = u.hp; u = new P(); h = 1;",
              "var u = this.o; ref v = *u; u = null; v = 1;", "ref u = this.p; ref h = u.hp; this.p = new P(); h = 1;"})
     {

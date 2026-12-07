@@ -2,7 +2,7 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Tests for hotc::translate with the types "T?", "T*" and "$T" (design: one mapper, cpp_storage).
+// Tests for hotc::translate with the types "T?", "T*" and "T" (design: one mapper, cpp_storage).
 #include "hot/hotc_lib.h"
 #include "parser/migrate_marks.h"
 #include "support/check_translate_test_support.h"
@@ -115,7 +115,7 @@ TEST(OptionalTranslation, OptionalOfAPointerOrHandleMarkIsAnError)
 {
     const std::string pointer = check_translate("", "    public void F(Weapon*? w) { }\n").diagnostics;
     EXPECT_TRUE(has(pointer, "already nullable")) << pointer;
-    const std::string handle = script("    public void F($Foo? h) { }\n").diagnostics;
+    const std::string handle = script("    public void F(Foo? h) { }\n").diagnostics;
     EXPECT_TRUE(has(handle, "already nullable")) << handle;
 }
 
@@ -129,7 +129,7 @@ TEST(OptionalTranslation, PointerStaysAPointer)
 
 TEST(OptionalTranslation, HandleMarkGivesTheSharedPointer)
 {
-    const hotc::TranslateResult r = script("    public $Foo h;\n    public void F($Foo a) { $Foo c = a; }\n    public $Foo G() { return null; }\n");
+    const hotc::TranslateResult r = script("    public Foo h;\n    public void F(Foo a) { Foo c = a; }\n    public Foo G() { return null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Foo> h;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Foo>& a")) << r.cpp;
@@ -139,7 +139,7 @@ TEST(OptionalTranslation, HandleMarkGivesTheSharedPointer)
 
 TEST(OptionalTranslation, HandleMarkOnAStruct)
 {
-    const hotc::TranslateResult r = script("    public Box<Pt> h;\n    public void F() { Box<Pt> c = new $Pt(); }\n");
+    const hotc::TranslateResult r = script("    public Box<Pt> h;\n    public void F() { Box<Pt> c = new Box<Pt>(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Pt> h;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> c = std::make_shared<Pt>();")) << r.cpp;
@@ -151,7 +151,7 @@ TEST(OptionalTranslation, HandleMarkAndThePlainNameAreTheHandle)
     const bool was = hotc::g_old_handle_mark_is_error;
     hotc::g_old_handle_mark_is_error = false;
     const struct Reset { bool was; ~Reset() { hotc::g_old_handle_mark_is_error = was; } } reset{was};
-    const std::string body = "    public $Foo h;\n    public void F() { $Foo c = new $Foo(); if (c is $Foo) { $Foo d = c as $Foo; } }\n";
+    const std::string body = "    public Foo h;\n    public void F() { Foo c = new Foo(); if (c is Foo) { Foo d = c as Foo; } }\n";
     std::string bare = body;
     for (size_t p; (p = bare.find('$')) != std::string::npos;)
         bare.erase(p, 1);
@@ -166,8 +166,8 @@ TEST(OptionalTranslation, HandleMarkAndThePlainNameAreTheHandle)
 
 TEST(OptionalTranslation, SimpleHandleDeclarationMatchesTheBareDeclaration)
 {
-    const hotc::TranslateResult marked = script("    public void F() { $Foo h = new $Foo(); }\n");
-    const hotc::TranslateResult plain = script("    public void F() { $Foo h = new $Foo(); }\n");
+    const hotc::TranslateResult marked = script("    public void F() { Foo h = new Foo(); }\n");
+    const hotc::TranslateResult plain = script("    public void F() { Foo h = new Foo(); }\n");
     ASSERT_TRUE(marked.ok) << marked.diagnostics;
     ASSERT_TRUE(plain.ok) << plain.diagnostics;
     EXPECT_EQ(marked.cpp, plain.cpp);
@@ -175,7 +175,7 @@ TEST(OptionalTranslation, SimpleHandleDeclarationMatchesTheBareDeclaration)
 
 TEST(OptionalTranslation, HandleMarkInTemplateArgumentsAndForeach)
 {
-    const hotc::TranslateResult r = script("    public void F(std.vector<$Foo> v) { std.vector<$Foo> w; foreach ($Foo e in v) { w.push_back(e); } }\n");
+    const hotc::TranslateResult r = script("    public void F(std.vector<Foo> v) { std.vector<Foo> w; foreach (Foo e in v) { w.push_back(e); } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<Foo>> w")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<Foo>>")) << r.cpp;

@@ -229,7 +229,7 @@ TEST_F(IntrusiveFixture, AddressOfTheDereferenceIsTheRawPointer)
 
 } // namespace
 
-// "$C h = node.GetComponent<C>()": a raw pointer of a native call becomes a handle (hot::handle_from_raw).
+// "C h = node.GetComponent<C>()": a raw pointer of a native call becomes a handle (hot::handle_from_raw).
 // An intrusive handle takes a new reference. A null pointer gives a null handle. A handle passes through.
 TEST(HandleFromRaw, IntrusiveHandleFromARawPointer)
 {

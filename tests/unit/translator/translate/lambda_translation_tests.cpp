@@ -140,7 +140,7 @@ TEST(AwaitPtrTranslation, AssignAfterAwaitMakesItValid)
 TEST(AwaitPtrTranslation, ReadBeforeAwaitAndHandleStayValid)
 {
     const std::string d = await_ptr_diag(
-        "        int* p = &v;\n        if (p != null) { *p = 1; }\n        $Cell h = new $Cell();\n"
+        "        int* p = &v;\n        if (p != null) { *p = 1; }\n        Cell h = new Cell();\n"
         "        await hot.yield();\n        h.x = 2;\n");
     EXPECT_EQ(d.find(kAwaitPtrMsg), std::string::npos) << d;
 }

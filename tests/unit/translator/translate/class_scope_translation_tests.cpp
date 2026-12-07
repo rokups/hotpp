@@ -353,21 +353,21 @@ TEST(ClassScopeTranslation, ImportedStructStaticField)
 }
 
 // G09: a script class as the template argument of a native template. "GetComponent<C>()" gives a
-// raw "C*". The raw pointer becomes the handle "$C" (the intrusive handle takes a reference).
-// "MakeShared<C>()" gives the handle type of C. "$C" as the argument is the same as "C".
+// raw "C*". The raw pointer becomes the handle "C" (the intrusive handle takes a reference).
+// "MakeShared<C>()" gives the handle type of C. "C" as the argument is the same as "C".
 TEST(ClassScopeTranslation, ScriptClassAsNativeTemplateArgument)
 {
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir, std::string(kStubs) +
         "class PlayerStance : Component { public int hp = 1; }\n"
         "class User : Component {\n"
-        "    public $PlayerStance kept;\n"
+        "    public PlayerStance kept;\n"
         "    public int Run(Node* n) {\n"
         "        if (n == null) return 0;\n"
-        "        $PlayerStance a = n.GetComponent<PlayerStance>();\n"
-        "        $PlayerStance b = n.CreateComponent<PlayerStance>();\n"
-        "        $PlayerStance c = MakeShared<PlayerStance>();\n"
-        "        $PlayerStance d = n.GetComponent<$PlayerStance>();\n"
+        "        PlayerStance a = n.GetComponent<PlayerStance>();\n"
+        "        PlayerStance b = n.CreateComponent<PlayerStance>();\n"
+        "        PlayerStance c = MakeShared<PlayerStance>();\n"
+        "        PlayerStance d = n.GetComponent<PlayerStance>();\n"
         "        this.kept = n.GetComponent<PlayerStance>();\n"
         "        var e = n.GetComponent<PlayerStance>();\n"
         "        if (a == null || b == null || c == null || d == null) return 0;\n"
@@ -385,7 +385,7 @@ TEST(ClassScopeTranslation, ScriptClassAsNativeTemplateArgument)
         << r.cpp;
     EXPECT_TRUE(has(r.cpp, ("__st->kept = hot::handle_from_raw<" + h + ">(").c_str())) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "const auto e = hot::deref(n).GetComponent<PlayerStance>();")) << "a raw pointer local" << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "$PlayerStance")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "PlayerStance")) << r.cpp;
 }
 
 // G09: a native template call that gives another script class cannot become the handle.
@@ -398,32 +398,32 @@ TEST(ClassScopeTranslation, ScriptClassTemplateArgumentOfAnotherClassIsAnError)
         "class User : Component {\n"
         "    public void Run(Node* n) {\n"
         "        if (n == null) return;\n"
-        "        $PlayerStance ok = n.GetComponent<Fast>();\n"
-        "        $PlayerStance bad = n.GetComponent<User>();\n"
+        "        PlayerStance ok = n.GetComponent<Fast>();\n"
+        "        PlayerStance bad = n.GetComponent<User>();\n"
         "    }\n"
         "}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics,
         "'GetComponent<User>' gives a 'User', and 'User' is not 'PlayerStance' or a script child of it: the value "
-        "cannot become '$PlayerStance'"))
+        "cannot become 'PlayerStance'"))
         << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "Fast")) << r.diagnostics;
 }
 
-// G11: a module variable can hold handles of script classes: "$C", "std.vector<$C>" and a native
-// signal with a "$C" parameter. "$C" in the native template is the handle type of C.
+// G11: a module variable can hold handles of script classes: "C", "std.vector<C>" and a native
+// signal with a "C" parameter. "C" in the native template is the handle type of C.
 TEST(ClassScopeTranslation, ModuleVariableHoldsScriptClassHandles)
 {
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
         "using <vector>;\n"
         "class PlayerScore { public int points = 0; }\n"
-        "std.vector<$PlayerScore> scores;\n"
-        "$PlayerScore best;\n"
-        "Signal<void($PlayerScore)> changed;\n"
+        "std.vector<PlayerScore> scores;\n"
+        "PlayerScore best;\n"
+        "Signal<void(PlayerScore)> changed;\n"
         "Signal<void(PlayerScore*)> seen;\n"
         "class Board : Widget {\n"
-        "    public void Add() { var s = new $PlayerScore(); scores.push_back(s); best = s; changed(s); }\n"
+        "    public void Add() { var s = new PlayerScore(); scores.push_back(s); best = s; changed(s); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<PlayerScore>> scores")) << r.cpp;
@@ -446,7 +446,7 @@ TEST(ClassScopeTranslation, ModuleVariableScriptClassErrors)
         "a module variable can hold a script class only as a handle: write 'PlayerScore'"));
     EXPECT_TRUE(has(diag("PlayerScore best = new PlayerScore();\n"),
         "a module variable initializer cannot create the script object 'PlayerScore'"));
-    EXPECT_TRUE(has(diag("$PlayerScore best = new $PlayerScore();\n"),
+    EXPECT_TRUE(has(diag("PlayerScore best = new PlayerScore();\n"),
         "a module variable initializer cannot create the script object 'PlayerScore'"));
 }
 

@@ -151,14 +151,14 @@ TEST(OperatorLowering, IndexResultUsesTheReturnTypeOfTheOperator)
 TEST(OperatorLowering, HandleIdentityCompareStays)
 {
     const hotc::TranslateResult r = translate_use(
-        "    public bool F($Money a, $Money b) { return a == b; }\n");
+        "    public bool F(Money a, Money b) { return a == b; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(OperatorLowering, BinaryOperatorOnAHandleIsAnError)
 {
     const hotc::TranslateResult r = translate_use(
-        "    public Value<Money> F($Money h, Value<Money> x) { return h + x; }\n");
+        "    public Value<Money> F(Money h, Value<Money> x) { return h + x; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("operator '+' needs a value, not a handle"), std::string::npos) << r.diagnostics;
 }
@@ -166,7 +166,7 @@ TEST(OperatorLowering, BinaryOperatorOnAHandleIsAnError)
 TEST(OperatorLowering, CompareOperatorOnAHandleIsAnError)
 {
     const hotc::TranslateResult r = translate_use(
-        "    public bool F($Money h, Value<Money> x) { return h < x; }\n");
+        "    public bool F(Money h, Value<Money> x) { return h < x; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("operator '<' needs a value, not a handle"), std::string::npos) << r.diagnostics;
 }
@@ -174,7 +174,7 @@ TEST(OperatorLowering, CompareOperatorOnAHandleIsAnError)
 TEST(OperatorLowering, UnaryOperatorOnAHandleIsAnError)
 {
     const hotc::TranslateResult r = translate_use(
-        "    public Value<Money> F($Money h) { return -h; }\n");
+        "    public Value<Money> F(Money h) { return -h; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("operator '-' needs a value, not a handle"), std::string::npos) << r.diagnostics;
 }
@@ -182,7 +182,7 @@ TEST(OperatorLowering, UnaryOperatorOnAHandleIsAnError)
 TEST(OperatorLowering, IndexOnAHandleIsAnError)
 {
     const hotc::TranslateResult r = translate_use(
-        "    public Value<Cell> F($Row h) { if (h != null) { return h[0]; } return new Cell(); }\n");
+        "    public Value<Cell> F(Row h) { if (h != null) { return h[0]; } return new Cell(); }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("operator '[]' needs a value, not a handle"), std::string::npos) << r.diagnostics;
 }
@@ -228,7 +228,7 @@ TEST(OperatorLowering, BoxEqualToNullKeepsTheScriptError)
 
 TEST(OperatorLowering, BoxEqualToAHandleKeepsTheScriptError)
 {
-    const hotc::TranslateResult r = translate_use("    public bool F(Value<Money> a, $Money h) { return a == h; }\n");
+    const hotc::TranslateResult r = translate_use("    public bool F(Value<Money> a, Money h) { return a == h; }\n");
     EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a script class")) << r.diagnostics;
 }
 
@@ -246,7 +246,7 @@ TEST(OperatorLowering, BoxEqualToAnOtherClassKeepsTheScriptError)
 
 TEST(OperatorLowering, BoxCompareToAHandleIsAnError)
 {
-    const hotc::TranslateResult r = translate_use("    public bool F(Value<Money> a, $Money h) { return a < h; }\n");
+    const hotc::TranslateResult r = translate_use("    public bool F(Value<Money> a, Money h) { return a < h; }\n");
     EXPECT_TRUE(has_error(r, "operator '<' needs a value, not a handle")) << r.diagnostics;
 }
 
@@ -291,7 +291,7 @@ TEST(OperatorLowering, CompoundNeedsTheBinaryOperatorToReturnTheClass)
 
 TEST(OperatorLowering, CompoundOnAHandleIsAnError)
 {
-    const hotc::TranslateResult r = translate_use("    public void F($Money h, Value<Money> b) { h += b; }\n");
+    const hotc::TranslateResult r = translate_use("    public void F(Money h, Value<Money> b) { h += b; }\n");
     EXPECT_TRUE(has_error(r, "operator '+=' needs a value, not a handle")) << r.diagnostics;
 }
 

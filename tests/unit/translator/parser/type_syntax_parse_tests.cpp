@@ -47,9 +47,9 @@ struct Row
 };
 
 const Row kTypes[] = {
-    {"$Foo", "$Foo"},
-    {"$ Foo", "$Foo"},
-    {"$std.string", "$\x01std::string"},
+    {"Foo", "Foo"},
+    {"$ Foo", "Foo"},
+    {"std.string", "$\x01std::string"},
     {"Foo*", "Foo*"},
     {"Foo**", "Foo**"},
     {"int*", "int32_t*"},
@@ -60,8 +60,8 @@ const Row kTypes[] = {
     {"int*[]", "int32_t*[]"},
     {"int?[]", "int32_t?[]"},
     {"int[]?", "int32_t[]?"},
-    {"$Foo[]", "$Foo[]"},
-    {"$Foo*", "$Foo*"},
+    {"Foo[]", "Foo[]"},
+    {"Foo*", "Foo*"},
     {"std.vector<int?>", "\x01std::vector<int32_t?>"},
 };
 
@@ -81,7 +81,7 @@ TEST(TypeSyntaxParse, LocalTypeText)
         EXPECT_EQ(local_type(std::string(r.script) + " x;"), r.text) << r.script;
     EXPECT_EQ(local_type("int[3] x;"), "\x01std::array<int32_t, 3>");
     EXPECT_EQ(local_type("Foo x = null;"), "Foo");
-    EXPECT_EQ(local_type("$Foo x = null;"), "$Foo");
+    EXPECT_EQ(local_type("Foo x = null;"), "Foo");
     EXPECT_EQ(local_type("int? x = null;"), "int32_t?");
 }
 
@@ -112,10 +112,10 @@ TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
 
 TEST(TypeSyntaxParse, HandleFieldAndModuleMember)
 {
-    script_test::StubParsed p("class A : B {\n    public $Foo next;\n    public $Foo Get() { return this.next; }\n}\n");
+    script_test::StubParsed p("class A : B {\n    public Foo next;\n    public Foo Get() { return this.next; }\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
-    EXPECT_EQ(p.script.classes[0].fields[0].type, "$Foo");
-    EXPECT_EQ(p.script.classes[0].methods[0].ret, "$Foo");
+    EXPECT_EQ(p.script.classes[0].fields[0].type, "Foo");
+    EXPECT_EQ(p.script.classes[0].methods[0].ret, "Foo");
 }
 
 TEST(TypeSyntaxParse, ArrayViewOnFieldStaysAnError)
@@ -125,33 +125,33 @@ TEST(TypeSyntaxParse, ArrayViewOnFieldStaysAnError)
 
 TEST(TypeSyntaxParse, CastAndNew)
 {
-    EXPECT_EQ(expr_test::round_trip("($Foo)h"), "($Foo)h");
+    EXPECT_EQ(expr_test::round_trip("(Foo)h"), "(Foo)h");
     EXPECT_EQ(expr_test::round_trip("(Foo*)p"), "(Foo*)p");
     EXPECT_EQ(expr_test::round_trip("(int?)x"), "(int32_t?)x");
     EXPECT_EQ(expr_test::round_trip("(Foo?)x"), "(Foo?)x");
     EXPECT_EQ(expr_test::round_trip("(int)x"), "(int32_t)x");
-    EXPECT_EQ(expr_test::round_trip("new $Foo(1, 2)"), "new $Foo(1, 2)");
+    EXPECT_EQ(expr_test::round_trip("new Foo(1, 2)"), "new Foo(1, 2)");
     EXPECT_EQ(expr_test::round_trip("new Foo(1)"), "new Foo(1)");
-    EXPECT_EQ(expr_test::round_trip("new $std.vector<int>()"), "new $\x01std::vector<int32_t>()");
+    EXPECT_EQ(expr_test::round_trip("new std.vector<int>()"), "new $\x01std::vector<int32_t>()");
 }
 
 TEST(TypeSyntaxParse, DollarNeedsAClassType)
 {
-    for (const char* t : {"$int", "$float", "$bool", "$ulong", "$int*"})
+    for (const char* t : {"int", "float", "bool", "ulong", "int*"})
     {
         stmt_test::Parsed p(std::string(t) + " x;");
         ASSERT_EQ(p.diag.items.size(), 1u) << t << "\n" << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, "\"$\" needs a class type") << t;
     }
-    EXPECT_EQ(stmt_test::errors_of(stmt_test::Parsed("$int x;")),
+    EXPECT_EQ(stmt_test::errors_of(stmt_test::Parsed("int x;")),
         (std::vector<std::string>{"1:1: \"$\" needs a class type"}));
-    script_test::StubParsed f("class A : B { public $int v; }\n");
+    script_test::StubParsed f("class A : B { public int v; }\n");
     ASSERT_EQ(f.diag.items.size(), 1u) << f.diag.format("t");
     EXPECT_EQ(f.diag.items[0].msg, "\"$\" needs a class type");
-    script_test::StubParsed m("class A : B { public void F($float p) { } }\n");
+    script_test::StubParsed m("class A : B { public void F(float p) { } }\n");
     ASSERT_EQ(m.diag.items.size(), 1u) << m.diag.format("t");
     EXPECT_EQ(m.diag.items[0].msg, "\"$\" needs a class type");
-    for (const char* text : {"new $int()", "($int)x", "($float*)x"})
+    for (const char* text : {"new int()", "(int)x", "(float*)x"})
     {
         expr_test::Parsed e(text);
         ASSERT_EQ(e.diag.items.size(), 1u) << text << "\n" << e.diag.format("t");
@@ -162,13 +162,13 @@ TEST(TypeSyntaxParse, DollarNeedsAClassType)
 TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
 {
     const std::string msg = "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable";
-    for (const char* t : {"$Foo?", "Foo*?", "Foo**?", "$Foo*?"})
+    for (const char* t : {"Foo?", "Foo*?", "Foo**?", "Foo*?"})
     {
         stmt_test::Parsed p(std::string(t) + " x;");
         ASSERT_EQ(p.diag.items.size(), 1u) << t << "\n" << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, msg) << t;
     }
-    script_test::StubParsed f("class A : B { public $Foo? v; }\n");
+    script_test::StubParsed f("class A : B { public Foo? v; }\n");
     ASSERT_EQ(f.diag.items.size(), 1u) << f.diag.format("t");
     EXPECT_EQ(f.diag.items[0].msg, msg);
     script_test::StubParsed m("class A : B { public Foo*? F() { } }\n");
@@ -248,19 +248,19 @@ TEST(TypeSyntaxParse, ForeachRef)
         EXPECT_FALSE(f->is_ref);
     }
     {
-        stmt_test::Parsed p("foreach ($Foo x in c) f(x);");
+        stmt_test::Parsed p("foreach (Foo x in c) f(x);");
         ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
         const auto* f = std::get_if<ast::ForOfStmt>(&p.block.stmts[0]->v);
         ASSERT_NE(f, nullptr);
-        EXPECT_EQ(f->type, "$Foo");
+        EXPECT_EQ(f->type, "Foo");
     }
 }
 
 // A declaration and an expression start alike. The look-ahead decides.
 TEST(TypeSyntaxParse, StatementStartIsADeclaration)
 {
-    for (const char* text : {"Foo? x;", "int? x;", "$Foo x;", "int[] x;", "Foo*[] x;", "Foo? x = null;",
-             "$Foo x = null;", "int[] x = f();", "std.vector<int>? x;"})
+    for (const char* text : {"Foo? x;", "int? x;", "Foo x;", "int[] x;", "Foo*[] x;", "Foo? x = null;",
+             "Foo x = null;", "int[] x = f();", "std.vector<int>? x;"})
     {
         stmt_test::Parsed p(text);
         EXPECT_EQ(p.diag.items.size(), 0u) << text << "\n" << p.diag.format("t");
@@ -298,9 +298,9 @@ TEST(TypeSyntaxParse, ExpressionsKeepTheirMeaning)
     EXPECT_EQ(expr_test::round_trip("a ? (b) : (c)"), "a ? (b) : (c)");
 }
 
-// An attribute string with "$T" is a string, not a type.
+// An attribute string with "T" is a string, not a type.
 TEST(TypeSyntaxParse, DollarInAttributeStringIsText)
 {
-    script_test::StubParsed p("class A : B { [alias(\"$T\")] public int y; }\n");
+    script_test::StubParsed p("class A : B { [alias(\"T\")] public int y; }\n");
     EXPECT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
 }

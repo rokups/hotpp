@@ -62,7 +62,7 @@ const char* kTwoClasses =
 TEST(TypedAccess, FieldOfAScriptHandleUsesTheState)
 {
     const hotc::TranslateResult r = translate_script(
-        std::string(kTwoClasses) + "class Boss : Unit {\n    public $Squad s;\n    public int Run() { $Squad t = this.s; if (t == null) return 0; return t.size; }\n}\n");
+        std::string(kTwoClasses) + "class Boss : Unit {\n    public Squad s;\n    public int Run() { Squad t = this.s; if (t == null) return 0; return t.size; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "state_of(hot::shell_of<Squad_Shell>(t, \"Squad\"))->size")) << r.cpp;
 }
@@ -70,7 +70,7 @@ TEST(TypedAccess, FieldOfAScriptHandleUsesTheState)
 TEST(TypedAccess, MethodOfAScriptHandleIsADirectCall)
 {
     const hotc::TranslateResult r = translate_script(std::string(kTwoClasses)
-        + "class Boss : Unit {\n    public $Squad s;\n    public int Run($Squad other) { $Squad t = this.s; if (other == null || t == null) return 0; other.Grow(2); return t.Count(); }\n}\n");
+        + "class Boss : Unit {\n    public Squad s;\n    public int Run(Squad other) { Squad t = this.s; if (other == null || t == null) return 0; other.Grow(2); return t.Count(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__Grow(hot::shell_of<Squad_Shell>(other, \"Squad\"), 2)")) << r.cpp;
     EXPECT_TRUE(has(r, "Squad__Count(hot::shell_of<Squad_Shell>(t, \"Squad\"))")) << r.cpp;
@@ -79,7 +79,7 @@ TEST(TypedAccess, MethodOfAScriptHandleIsADirectCall)
 TEST(TypedAccess, PropertyOfAScriptHandleUsesItsAccessors)
 {
     const hotc::TranslateResult r = translate_script(std::string(kTwoClasses)
-        + "class Boss : Unit {\n    public $Squad s;\n    public int Run() { $Squad t = this.s; if (t == null) return 0; t.Power = 4; return t.Power; }\n}\n");
+        + "class Boss : Unit {\n    public Squad s;\n    public int Run() { Squad t = this.s; if (t == null) return 0; t.Power = 4; return t.Power; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__set_Power(hot::shell_of<Squad_Shell>(t, \"Squad\"), 4)")) << r.cpp;
     EXPECT_TRUE(has(r, "Squad__get_Power(hot::shell_of<Squad_Shell>(t, \"Squad\"))")) << r.cpp;
@@ -88,7 +88,7 @@ TEST(TypedAccess, PropertyOfAScriptHandleUsesItsAccessors)
 TEST(TypedAccess, LocalFromNewHasTheTypeOfTheClass)
 {
     const hotc::TranslateResult r = translate_script(
-        std::string(kTwoClasses) + "class Boss : Unit {\n    public int Run() { var q = new $Squad(); return q.size; }\n}\n");
+        std::string(kTwoClasses) + "class Boss : Unit {\n    public int Run() { var q = new Squad(); return q.size; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "state_of(hot::shell_of<Squad_Shell>(q, \"Squad\"))->size")) << r.cpp;
 }
@@ -96,7 +96,7 @@ TEST(TypedAccess, LocalFromNewHasTheTypeOfTheClass)
 TEST(TypedAccess, ScriptFunctionUsedAsAValueIsAnError)
 {
     const hotc::TranslateResult r = translate_script(std::string(kTwoClasses)
-        + "class Boss : Unit {\n    public $Squad s;\n    public int Run() { $Squad t = this.s; if (t == null) return 0; var f = t.Count + 1; return 0; }\n}\n");
+        + "class Boss : Unit {\n    public Squad s;\n    public int Run() { Squad t = this.s; if (t == null) return 0; var f = t.Count + 1; return 0; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("'Count' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value"), std::string::npos) << r.diagnostics;
 }
@@ -104,8 +104,8 @@ TEST(TypedAccess, ScriptFunctionUsedAsAValueIsAnError)
 TEST(TypedAccess, ReturnThisAsAHandleUsesSharedFromThis)
 {
     const hotc::TranslateResult r = translate_script(
-        "class Node : Unit {\n    public $Node Self() { return this; }\n}\n"
-        "class Plain {\n    public $Plain Me() { return this; }\n}\n");
+        "class Node : Unit {\n    public Node Self() { return this; }\n}\n"
+        "class Plain {\n    public Plain Me() { return this; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "return hot::handle_from_this<std::shared_ptr<Node>>(__self);")) << r.cpp;
     EXPECT_TRUE(has(r, "return hot::handle_from_this<std::shared_ptr<Plain>>(__self);")) << r.cpp;
@@ -212,8 +212,8 @@ TEST(ParamAnalysis, ParamThatCanAliasAWrittenFieldIsACopy)
 TEST(ParamAnalysis, HandleParamThatCanAliasAWrittenFieldIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
-        "class Squad : Unit {\n    public int size = 3;\n}\nclass Box : Unit {\n    public $Squad lead;\n"
-        "    public int Set($Squad s) { if (s == null) return 0; this.lead = new $Squad(); return s.size; }\n    public int Get($Squad s) { if (s == null) return 0; return s.size; "
+        "class Squad : Unit {\n    public int size = 3;\n}\nclass Box : Unit {\n    public Squad lead;\n"
+        "    public int Set(Squad s) { if (s == null) return 0; this.lead = new Squad(); return s.size; }\n    public int Get(Squad s) { if (s == null) return 0; return s.size; "
         "}\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static int32_t Box__Set(Box_Shell* __self, std::shared_ptr<Squad> s)")) << r.cpp;
@@ -226,10 +226,10 @@ TEST(ParamAnalysis, HandleParamThatCanAliasAWrittenFieldIsACopy)
 TEST(ParamAnalysis, HandleParamThatCanAliasAFieldOfAnotherObjectIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
-        "class Squad : Unit {\n    public int size = 3;\n}\nclass Slot : Unit {\n    public $Squad lead;\n    public int n = 0;\n}\n"
+        "class Squad : Unit {\n    public int size = 3;\n}\nclass Slot : Unit {\n    public Squad lead;\n    public int n = 0;\n}\n"
         "class Box : Unit {\n"
-        "    public int Clear($Slot slot, $Squad s) { if (slot == null || s == null) return 0; slot.lead = null; return s.size; }\n"
-        "    public int Count($Slot slot, $Squad s) { if (slot == null || s == null) return 0; slot.n = 2; return s.size; }\n}\n");
+        "    public int Clear(Slot slot, Squad s) { if (slot == null || s == null) return 0; slot.lead = null; return s.size; }\n"
+        "    public int Count(Slot slot, Squad s) { if (slot == null || s == null) return 0; slot.n = 2; return s.size; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "std::shared_ptr<Squad> s)")) << r.cpp;
     EXPECT_TRUE(has(r, "static int32_t Box__Count(Box_Shell* __self, const std::shared_ptr<Slot>& slot, const std::shared_ptr<Squad>& s)"))
@@ -243,9 +243,9 @@ TEST(ParamAnalysis, HandleParamThatCanAliasAFieldOfAnotherObjectIsACopy)
 TEST(ParamAnalysis, HandleParamThatCanAliasAFieldChangedByAMemberCallIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
-        "class Unit2 : Unit {\n    public int size = 3;\n}\nclass Squad : Unit {\n    public array<$Unit2> units;\n}\n"
+        "class Unit2 : Unit {\n    public int size = 3;\n}\nclass Squad : Unit {\n    public array<Unit2> units;\n}\n"
         "class Box : Unit {\n"
-        "    public int Clear($Squad squad, $Unit2 u) { if (squad == null || u == null) return 0; squad.units.Clear(); return u.size; }\n}\n");
+        "    public int Clear(Squad squad, Unit2 u) { if (squad == null || u == null) return 0; squad.units.Clear(); return u.size; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "std::shared_ptr<Unit2> u)")) << r.cpp;
 }
@@ -255,10 +255,10 @@ TEST(ParamAnalysis, HandleParamThatCanAliasAFieldChangedByAMemberCallIsACopy)
 TEST(ParamAnalysis, HandleParamThatCanAliasAFieldWrittenByAScriptCallIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
-        "class Squad : Unit {\n    public int size = 3;\n}\nclass Slot : Unit {\n    public $Squad lead;\n"
+        "class Squad : Unit {\n    public int size = 3;\n}\nclass Slot : Unit {\n    public Squad lead;\n"
         "    public void ClearLead() { lead = null; }\n}\n"
         "class Box : Unit {\n"
-        "    public int Clear($Slot slot, $Squad s) { if (slot == null || s == null) return 0; slot.ClearLead(); return s.size; }\n}\n");
+        "    public int Clear(Slot slot, Squad s) { if (slot == null || s == null) return 0; slot.ClearLead(); return s.size; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "std::shared_ptr<Squad> s)")) << r.cpp;
 }
@@ -320,15 +320,15 @@ TEST(ParamAnalysis, ParamPassedToAMethodOfAScriptHandleFollowsTheMethod)
 {
     const hotc::TranslateResult r = translate_script(
         "[native, value] class Blob;\n"
-        "class Squad : Unit {\n    public Blob kept;\n    public $Squad mate;\n"
+        "class Squad : Unit {\n    public Blob kept;\n    public Squad mate;\n"
         "    public void Take(Blob b) { this.kept = b; }\n    public int Look(Blob b) { return b.Get(); }\n"
         "    public void Change(Blob b) { b.Add(1); }\n    public virtual void Over(Blob b) { }\n"
-        "    public void Link($Squad s) { this.mate = s; }\n    public int Count($Squad s) { return 1; }\n}\n"
-        "class Box : Unit {\n    public $Squad lead;\n"
-        "    public int A($Squad s, Blob b) { if (s == null) return 0; return s.Look(b); }\n    public void B($Squad s, Blob b) { if (s == null) return; s.Take(b); }\n"
-        "    public void C($Squad s, Blob b) { if (s == null) return; s.Change(b); }\n    public void D($Squad s, Blob b) { if (s == null) return; s.Over(b); }\n"
-        "    public int E(Blob b) { $Squad t = this.lead; if (t == null) return 0; return t.Look(b); }\n    public void F(Blob b) { $Squad t = this.lead; if (t == null) return; t.Take(b); }\n"
-        "    public int G($Squad s, $Squad t) { if (s == null) return 0; return s.Count(t); }\n    public void H($Squad s, $Squad t) { if (s == null) return; s.Link(t); }\n}\n");
+        "    public void Link(Squad s) { this.mate = s; }\n    public int Count(Squad s) { return 1; }\n}\n"
+        "class Box : Unit {\n    public Squad lead;\n"
+        "    public int A(Squad s, Blob b) { if (s == null) return 0; return s.Look(b); }\n    public void B(Squad s, Blob b) { if (s == null) return; s.Take(b); }\n"
+        "    public void C(Squad s, Blob b) { if (s == null) return; s.Change(b); }\n    public void D(Squad s, Blob b) { if (s == null) return; s.Over(b); }\n"
+        "    public int E(Blob b) { Squad t = this.lead; if (t == null) return 0; return t.Look(b); }\n    public void F(Blob b) { Squad t = this.lead; if (t == null) return; t.Take(b); }\n"
+        "    public int G(Squad s, Squad t) { if (s == null) return 0; return s.Count(t); }\n    public void H(Squad s, Squad t) { if (s == null) return; s.Link(t); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static int32_t Box__A(Box_Shell* __self, const std::shared_ptr<Squad>& s, hot::In<Blob> b)"))
         << r.cpp;

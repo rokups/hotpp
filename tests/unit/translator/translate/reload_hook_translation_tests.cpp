@@ -167,7 +167,7 @@ TEST(ReloadHookTranslation, AotBuildHasNoHashes)
 // The hash does not depend on the generation. A field initializer cannot hold a lambda, so a "new" stands for a generated name.
 TEST(ReloadHookTranslation, NewInitializerHashIsEqualInTwoGenerations)
 {
-    const std::string members = "    public $Foo other = new $Foo();\n    public float hp = 1.0;";
+    const std::string members = "    public Foo other = new Foo();\n    public float hp = 1.0;";
     const auto hashes_of = [&](int generation)
     {
         TempDir dir;

@@ -271,7 +271,7 @@ TEST(ModuleDeclTranslation, AliasOfAScriptClassIsAHandle)
 {
     const auto r = translate_alias(
         "class Unit2 : Unit { public int hp = 1; }\n"
-        "using Soldier = $Unit2;\n"
+        "using Soldier = Unit2;\n"
         "class A : Unit {\n"
         "    public Soldier lead;\n"
         "    public std.vector<Soldier> squad;\n"

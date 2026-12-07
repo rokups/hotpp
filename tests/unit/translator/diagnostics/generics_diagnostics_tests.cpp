@@ -32,7 +32,7 @@ TEST(GenericsTranslation, EachUseGivesOnePlainDeclaration)
         "T First<T>(T a, T b) => a;\n"
         "int Use() {\n"
         "    Box<int> a; Box<int> b; Box<std.string> s;\n"
-        "    var st = new $Stack<float>();\n"
+        "    var st = new Stack<float>();\n"
         "    st.Push(1.5);\n"
         "    return First<int>(a.Get(), b.value);\n"
         "}\n");
@@ -182,7 +182,7 @@ TEST(GenericsNames, RunTimeFramesShowTheScriptName)
     const hotc::TranslateResult r = translate_text(
         "class Node<T> { public T v; public T Get() => v; }\n"
         "T First<T>(T x) => x;\n"
-        "int Use() { var n = new $Node<int>(); return First<int>(n.Get()); }\n");
+        "int Use() { var n = new Node<int>(); return First<int>(n.Get()); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The traceback frames and the stale call text have the script name.
     EXPECT_NE(r.cpp.find("HOT_TRACE_FRAME(\"Node<int>.Get\""), std::string::npos) << r.cpp;
