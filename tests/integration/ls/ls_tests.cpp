@@ -674,23 +674,23 @@ const char* const kNativeScript =
     "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
     "\n"
     "class Hero : Boss {\n"
-    "    Counter counter;\n"
-    "    Score score = 0;\n"
-    "    std.vector<Counter> counters;\n"
-    "    Mood mood = Mood.Calm;\n"
-    "    int limit = Clamp100(MAX_HP);\n"
-    "    int bumped = Counter().Bump(2);\n"
-    "    int seen = Counter().count;\n"
+    "    public Counter counter;\n"
+    "    public Score score = 0;\n"
+    "    public std.vector<Counter> counters;\n"
+    "    public Mood mood = Mood.Calm;\n"
+    "    public int limit = Clamp100(MAX_HP);\n"
+    "    public int bumped = Counter().Bump(2);\n"
+    "    public int seen = Counter().count;\n"
     "\n"
-    "    void Take(Counter Counter) {\n"
+    "    public void Take(Counter Counter) {\n"
     "    }\n"
     "\n"
-    "    int Pick(Counter c, int Bump, int count) {\n"
+    "    public int Pick(Counter c, int Bump, int count) {\n"
     "        c.count = count;\n"
     "        return c.Bump(Bump);\n"
     "    }\n"
     "\n"
-    "    override void Tick(float dt) {\n"
+    "    public override void Tick(float dt) {\n"
     "        Counter local;\n"
     "        Counter* ptr = null;\n"
     "        Weapon w = new Weapon(1, \"a\");\n"
@@ -6385,10 +6385,10 @@ TEST(LanguageServer, CodeLensOfAConstructorCountsTheUsesOfTheClassName)
 TEST(LanguageServer, IncomingCallsOfAConstructorHaveNoDestructorName)
 {
     Session s(false, kToolScript);
-    const json item = prepare_item(s, 1, 19);
+    const json item = prepare_item(s, 1, 12);
     ASSERT_FALSE(item.is_null());
     EXPECT_EQ(item["kind"], 9);
-    EXPECT_EQ(item["selectionRange"]["start"], pos(1, 18));
+    EXPECT_EQ(item["selectionRange"]["start"], pos(1, 11));
     const json in = calls_of(s, "callHierarchy/incomingCalls", item);
     ASSERT_TRUE(in.is_array() && in.size() == 1) << in.dump();
     EXPECT_EQ(in[0]["from"]["name"], "Run");
@@ -6798,7 +6798,7 @@ TEST(LanguageServerNative, RenameInAClassWithoutNativeBaseIgnoresNativeMembers)
     REQUIRE_CLANGD();
     const std::string script = "using \"natives.h\";\n\nclass Solo {\n    public int a = 1;\n}\n";
     NativeSession s(script.c_str());
-    json p = {{"textDocument", {{"uri", s.uri}}}, {"position", pos(3, 8)}, {"newName", "rage"}};
+    json p = {{"textDocument", {{"uri", s.uri}}}, {"position", pos(3, 15)}, {"newName", "rage"}};
     const json r = s.client->request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
 }
@@ -6819,7 +6819,7 @@ TEST(LanguageServerNative, RenameIsRefusedForASymbolOutsideTheWorkspace)
     LsClient client(o);
     client.initialize(uri_of(dir.path().string()));
     client.open(uri_of(path), script);
-    json p = doc_pos(uri_of(path), 3, 12);
+    json p = doc_pos(uri_of(path), 3, 19);
     p["newName"] = "OutsideFn2";
     const json r = client.request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("error")) << r.dump();
@@ -6909,7 +6909,7 @@ TEST(LanguageServerNative, RenameChangesAClosedScriptOfTheWorkspace)
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
     const json& changes = r["result"]["changes"];
     EXPECT_EQ(changes.size(), 3u) << r.dump(); // hero.hot, pet.hot and natives.h
-    EXPECT_EQ(edit_places(r["result"], uri_of(pet), "ClampHp"), std::set<std::string>({"3:14-3:22"})) << r.dump();
+    EXPECT_EQ(edit_places(r["result"], uri_of(pet), "ClampHp"), std::set<std::string>({"3:21-3:29"})) << r.dump();
     EXPECT_EQ(edit_places(r["result"], s.uri, "ClampHp"), word_places(kNativeScript, "Clamp100", {})) << r.dump();
     for (const auto& [uri, edits] : changes.items())
         EXPECT_NE(uri.find(".hot.cpp"), uri.size() - 8) << uri;
@@ -6952,7 +6952,7 @@ TEST(LanguageServerNative, RenameChangesAnOpenSecondScriptAtItsEditorText)
     SCOPED_TRACE(r.dump());
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
     EXPECT_EQ(r["result"]["changes"].size(), 3u) << r.dump();
-    EXPECT_EQ(edit_places(r["result"], uri_of(pet), "ClampHp"), std::set<std::string>({"4:14-4:22"})) << r.dump();
+    EXPECT_EQ(edit_places(r["result"], uri_of(pet), "ClampHp"), std::set<std::string>({"4:21-4:29"})) << r.dump();
     expect_no_script_cpp_uri(r["result"]["changes"]);
 }
 
@@ -6966,7 +6966,7 @@ TEST(LanguageServerNative, RenameFromTheSecondScriptGivesTheSameEdit)
     const json first = native_rename_request(s, "Clamp100(MAX_HP)", "Clamp100", "ClampHp");
     ASSERT_TRUE(first.contains("result") && first["result"].is_object()) << first.dump();
     s.client->open(uri_of(pet), kPetScript);
-    json p = {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", pos(3, 14)}, {"newName", "ClampHp"}};
+    json p = {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", pos(3, 21)}, {"newName", "ClampHp"}};
     json second;
     for (int i = 0; i < 20; ++i)
     {
@@ -7043,7 +7043,7 @@ TEST(LanguageServerNative, RenameIsRefusedForAHotcOutputFile)
     LsClient client(o);
     client.initialize(uri_of(dir.path().string()));
     client.open(uri_of(path), script);
-    const json p = {{"textDocument", {{"uri", uri_of(path)}}}, {"position", pos(3, 12)}, {"newName", "ClampHp"}};
+    const json p = {{"textDocument", {{"uri", uri_of(path)}}}, {"position", pos(3, 19)}, {"newName", "ClampHp"}};
     json r;
     for (int i = 0; i < 60; ++i)
     {
@@ -7645,7 +7645,7 @@ TEST(LanguageServerNative, RenameOfAHostHeaderOutsideTheWorkspaceIsAnEdit)
     client.initialize(uri_of(c.dir.path().string()));
     client.open(c.uri, "using \"outside.h\";\n\nclass Hero {\n    public int x = OutsideFn(1);\n}\n");
     const std::string header_uri = uri_of((c.outside.path() / "outside.h").string());
-    json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 12)}, {"newName", "OutsideFn2"}};
+    json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "OutsideFn2"}};
     json r;
     for (int i = 0; i < 20; ++i)
     {
@@ -7674,7 +7674,7 @@ TEST(LanguageServerNative, RenameOfAHostHeaderIsRefusedWithTheSwitchOff)
                                      {"initializationOptions", {{"renameHostHeaders", false}}}});
     client.notify("initialized", json::object());
     client.open(c.uri, "using \"outside.h\";\n\nclass Hero {\n    public int x = OutsideFn(1);\n}\n");
-    json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 12)}, {"newName", "OutsideFn2"}};
+    json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "OutsideFn2"}};
     const json r = client.request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_NE(r["error"]["message"].get<std::string>().find("renameHostHeaders is off"), std::string::npos) << r.dump();
@@ -7696,7 +7696,7 @@ json rename_host_header(HostHeaderCase& c, const std::string& workspace_uri, jso
                                      {"initializationOptions", options}});
     client.notify("initialized", json::object());
     client.open(c.uri, "using \"outside.h\";\n\nclass Hero {\n    public int x = OutsideFn(1);\n}\n");
-    const json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 12)}, {"newName", "OutsideFn2"}};
+    const json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "OutsideFn2"}};
     json r;
     for (int i = 0; i < 20; ++i)
     {
@@ -7766,7 +7766,7 @@ TEST(LanguageServerNative, RenameOfAWorkspaceHeaderWorksWithAnInSourceBuildDir)
     LsClient client(c.o);
     client.initialize(uri_of(c.dir.path().string()));
     client.open(c.uri, text);
-    const json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 12)}, {"newName", "WsFn2"}};
+    const json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "WsFn2"}};
     json r;
     for (int i = 0; i < 20; ++i)
     {
@@ -12421,11 +12421,11 @@ const char* const kHeroScript =
     "using \"Actor.h\";\n" // 0
     "\n" // 1
     "class Hero : Actor {\n" // 2
-    "    int hp = 0;\n" // 3
-    "    $Hero other;\n" // 4
-    "    $Hero Find() { return this.other; }\n" // 5
-    "    void Heal() { this.hp = 1; }\n" // 6
-    "    void Run() {\n" // 7
+    "    public int hp = 0;\n" // 3
+    "    public $Hero other;\n" // 4
+    "    public $Hero Find() { return this.other; }\n" // 5
+    "    public void Heal() { this.hp = 1; }\n" // 6
+    "    public void Run() {\n" // 7
     "        var o = this.other;\n" // 8
     "        o.Heal();\n" // 9
     "        this.Find().Heal();\n" // 10
@@ -12557,7 +12557,7 @@ TEST(LanguageServer, FirstCompletionAfterTheClangdDiagnosticsMakesNoReadyWait)
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     ASSERT_GE(this_stat(s, "clangdDiagDocs"), 1);
     std::string t = kScript;
-    t.replace(t.find("\n\n    override"), 2, "\n    Ve\n");
+    t.replace(t.find("\n\n    public override"), 2, "\n    Ve\n");
     s.client->change(s.uri, 2, t);
     const std::vector<std::string> labels = completion_labels(s, 4, 6);
     EXPECT_TRUE(contains_name(labels, "Vec3"));
