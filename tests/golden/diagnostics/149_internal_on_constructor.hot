@@ -1,6 +1,6 @@
 using "Actor.h";
 
 class Player : Actor {
-    internal Player() {
+    public internal Player() {
     }
 }

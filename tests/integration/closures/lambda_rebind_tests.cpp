@@ -43,67 +43,67 @@ std::string script(int v)
                     "class Rb : Actor {\n"
                     "    public int base = 0;\n";
     // The new body runs. The value capture "k" keeps its value.
-    s += two ? "    void body(ref std.function<int(int)> dst) { int k = 3; dst = (int x) => x + k * " + V + "00; }\n"
-             : "    void body(ref std.function<int(int)> dst) { int k = 3; dst = (int x) => x + k; }\n";
+    s += two ? "    public void body(ref std.function<int(int)> dst) { int k = 3; dst = (int x) => x + k * " + V + "00; }\n"
+             : "    public void body(ref std.function<int(int)> dst) { int k = 3; dst = (int x) => x + k; }\n";
     // A shared cell.
-    s += two ? "    void cell(ref std.function<int(int)> inc) { int n = 0; inc = (int d) => { n += d * 10; return n; }; }\n"
-             : "    void cell(ref std.function<int(int)> inc) { int n = 0; inc = (int d) => { n += d; return n; }; }\n";
+    s += two ? "    public void cell(ref std.function<int(int)> inc) { int n = 0; inc = (int d) => { n += d * 10; return n; }; }\n"
+             : "    public void cell(ref std.function<int(int)> inc) { int n = 0; inc = (int d) => { n += d; return n; }; }\n";
     // A removed capture.
-    s += two ? "    void removed(ref std.function<int(int)> dst) { int a = 1; dst = (int x) => x + a * 1000; }\n"
-             : "    void removed(ref std.function<int(int)> dst) { int a = 1; int b = 2; dst = (int x) => x + a + b; }\n";
+    s += two ? "    public void removed(ref std.function<int(int)> dst) { int a = 1; dst = (int x) => x + a * 1000; }\n"
+             : "    public void removed(ref std.function<int(int)> dst) { int a = 1; int b = 2; dst = (int x) => x + a + b; }\n";
     // An added capture.
-    s += two ? "    void added(ref std.function<int(int)> dst) { int a = 1; int b = 2; dst = (int x) => x + a + b; }\n"
-             : "    void added(ref std.function<int(int)> dst) { int a = 1; dst = (int x) => x + a; }\n";
+    s += two ? "    public void added(ref std.function<int(int)> dst) { int a = 1; int b = 2; dst = (int x) => x + a + b; }\n"
+             : "    public void added(ref std.function<int(int)> dst) { int a = 1; dst = (int x) => x + a; }\n";
     // A capture with a new type.
-    s += two ? "    void retype(ref std.function<int(int)> dst) { double a = 1.0; dst = (int x) => { if (a > 0.5) { return x + 1; } return x; }; }\n"
-             : "    void retype(ref std.function<int(int)> dst) { int a = 1; dst = (int x) => x + a; }\n";
+    s += two ? "    public void retype(ref std.function<int(int)> dst) { double a = 1.0; dst = (int x) => { if (a > 0.5) { return x + 1; } return x; }; }\n"
+             : "    public void retype(ref std.function<int(int)> dst) { int a = 1; dst = (int x) => x + a; }\n";
     // A new signature.
-    s += two ? "    void sig(ref std.function<int(int)> dst) { dst = (long x) => x + 1; }\n"
-             : "    void sig(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
+    s += two ? "    public void sig(ref std.function<int(int)> dst) { dst = (long x) => x + 1; }\n"
+             : "    public void sig(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
     // A removed lambda.
-    s += two ? "    void gone(ref std.function<int(int)> dst) { }\n"
-             : "    void gone(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
+    s += two ? "    public void gone(ref std.function<int(int)> dst) { }\n"
+             : "    public void gone(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
     // Named lambdas in a new order.
-    s += two ? "    void named(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
+    s += two ? "    public void named(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
                "        b = [name(\"q\")] (int x) => x + 20;\n"
                "        a = [name(\"p\")] (int x) => x + 10;\n"
                "    }\n"
-             : "    void named(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
+             : "    public void named(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
                "        a = [name(\"p\")] (int x) => x + 1;\n"
                "        b = [name(\"q\")] (int x) => x + 2;\n"
                "    }\n";
     // Lambdas in variables in a new order.
-    s += two ? "    void vars(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
+    s += two ? "    public void vars(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
                "        var g = (int x) => x + 20;\n"
                "        var f = (int x) => x + 10;\n"
                "        a = f;\n"
                "        b = g;\n"
                "    }\n"
-             : "    void vars(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
+             : "    public void vars(ref std.function<int(int)> a, ref std.function<int(int)> b) {\n"
                "        var f = (int x) => x + 1;\n"
                "        var g = (int x) => x + 2;\n"
                "        a = f;\n"
                "        b = g;\n"
                "    }\n";
     // A rename with an alias.
-    s += two ? "    void alias(ref std.function<int(int)> dst) { dst = [name(\"fresh\"), alias(\"old\")] (int x) => x + 10; }\n"
-             : "    void alias(ref std.function<int(int)> dst) { dst = [name(\"old\")] (int x) => x + 1; }\n";
+    s += two ? "    public void alias(ref std.function<int(int)> dst) { dst = [name(\"fresh\"), alias(\"old\")] (int x) => x + 10; }\n"
+             : "    public void alias(ref std.function<int(int)> dst) { dst = [name(\"old\")] (int x) => x + 1; }\n";
     // A nested lambda: the outer box holds the closure "add".
-    s += two ? "    void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a * 10; dst = (int y) => add(add(y)) + 1000; }\n"
-             : "    void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a; dst = (int y) => add(add(y)); }\n";
+    s += two ? "    public void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a * 10; dst = (int y) => add(add(y)) + 1000; }\n"
+             : "    public void nested(ref std.function<int(int)> dst) { int a = 1; var add = (int x) => x + a; dst = (int y) => add(add(y)); }\n";
     // A first use of a member, and the end of a use of a member.
-    s += two ? "    void first(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 100; }\n"
-             : "    void first(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
-    s += two ? "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + 200; }\n"
-             : "    void last(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 2; }\n";
+    s += two ? "    public void first(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 100; }\n"
+             : "    public void first(ref std.function<int(int)> dst) { dst = (int x) => x + 1; }\n";
+    s += two ? "    public void last(ref std.function<int(int)> dst) { dst = (int x) => x + 200; }\n"
+             : "    public void last(ref std.function<int(int)> dst) { dst = (int x) => x + this.base + 2; }\n";
     // A method group handler with an edited body.
-    s += two ? "    int hit(int x) { return x + 300; }\n" : "    int hit(int x) { return x + 3; }\n";
-    s += "    void keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n";
-    s += "    void group(ref std.function<int(int)> dst) { keep(dst, hit); }\n";
+    s += two ? "    public int hit(int x) { return x + 300; }\n" : "    public int hit(int x) { return x + 3; }\n";
+    s += "    public void keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n";
+    s += "    public void group(ref std.function<int(int)> dst) { keep(dst, hit); }\n";
     // An object that dies at the end of the method: its lambda does not use the object, so the call stays silent.
-    s += "    void spawn(ref std.function<int(int)> dst) { $Cell c = new $Cell(); if (c != null) { c.fill(dst); } }\n";
+    s += "    public void spawn(ref std.function<int(int)> dst) { $Cell c = new $Cell(); if (c != null) { c.fill(dst); } }\n";
     // A native delegate holds a lambda that uses "this".
-    s += "    void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
+    s += "    public void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
     s += "}\n";
     s += "class Cell {\n    public int v = 0;\n    public $Cell me() { return this; }\n"
          "    public void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
@@ -115,14 +115,14 @@ std::string clone_script()
 {
     std::string s = "using \"Actor.h\";\nclass Ck : Actor {\n";
     // HOT-117: the default copy shares the lambda of the source. A user Clone() makes its own lambda.
-    s += "    $Holder h; $Holder h2;\n";
-    s += "    void userClone(ref std.function<int(int)> dst) { h = new $Holder(); h.runUser(dst); }\n";
-    s += "    void defaultClone(ref std.function<int(int)> dst) { h2 = new $Holder(); h2.runPlain(dst); }\n";
+    s += "    public $Holder h; public $Holder h2;\n";
+    s += "    public void userClone(ref std.function<int(int)> dst) { h = new $Holder(); h.runUser(dst); }\n";
+    s += "    public void defaultClone(ref std.function<int(int)> dst) { h2 = new $Holder(); h2.runPlain(dst); }\n";
     // A derived object in a box of its base class: the Clone() of the real class runs.
-    s += "    void subClone(ref int r) { Base b = new Sub(); b.x = 1; Base c = b.Clone(); r = c.x; }\n";
-    s += "    void nested(ref int r) { Nest n = new Nest(); n.inner.x = 1; Nest m = n.Clone(); r = m.inner.x; }\n";
-    s += "    void bag(ref int r) { Bag b = new Bag(); Pt p = new Pt(); p.x = 1; b.items.push_back(p.Clone()); Bag c = b.Clone(); r = c.items[0].x; }\n";
-    s += "    void thrown() { Thrw a = new Thrw(); Thrw b = a.Clone(); }\n";
+    s += "    public void subClone(ref int r) { Base b = new Sub(); b.x = 1; Base c = b.Clone(); r = c.x; }\n";
+    s += "    public void nested(ref int r) { Nest n = new Nest(); n.inner.x = 1; Nest m = n.Clone(); r = m.inner.x; }\n";
+    s += "    public void bag(ref int r) { Bag b = new Bag(); Pt p = new Pt(); p.x = 1; b.items.push_back(p.Clone()); Bag c = b.Clone(); r = c.items[0].x; }\n";
+    s += "    public void thrown() { Thrw a = new Thrw(); Thrw b = a.Clone(); }\n";
     s += "}\n";
     s += "class Pt {\n    public int x = 0;\n    public std.function<int(int)> cb;\n    public Pt() { cb = (int a) => a + x; }\n"
          "    public Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n}\n";
@@ -302,10 +302,10 @@ TEST_P(LambdaRebindScript, CloneAddedAndRemovedByAReloadChangesTheCopyPath)
 {
     auto text = [](int v)
     {
-        std::string t = "using \"Actor.h\";\nclass Pt {\n    int x = 0;\n";
+        std::string t = "using \"Actor.h\";\nclass Pt {\n    public int x = 0;\n";
         if (v == 2)
-            t += "    Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n";
-        t += "}\nclass Ck2 : Actor {\n    void run(ref int r) { Pt a = new Pt(); a.x = 1; Pt b = a.Clone(); r = b.x; }\n}\n";
+            t += "    public Pt Clone() { Pt p = new Pt(); p.x = x + 100; return p; }\n";
+        t += "}\nclass Ck2 : Actor {\n    public void run(ref int r) { Pt a = new Pt(); a.x = 1; Pt b = a.Clone(); r = b.x; }\n}\n";
         return t;
     };
     auto load = [&](int v)

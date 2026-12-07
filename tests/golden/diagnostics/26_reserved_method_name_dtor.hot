@@ -1,8 +1,8 @@
 using "Actor.h";
 
 class Player : Actor {
-    float speed = 5.0;
+    public float speed = 5.0;
 
-    void dtor() { }
-    override void Tick(float dt) { this.speed = dt; }
+    public void dtor() { }
+    public override void Tick(float dt) { this.speed = dt; }
 }

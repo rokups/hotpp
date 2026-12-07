@@ -1,5 +1,5 @@
 class Holder {
-    std.vector<ref int> F() {
+    public std.vector<ref int> F() {
         return null;
     }
 }

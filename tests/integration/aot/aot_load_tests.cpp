@@ -41,11 +41,11 @@ namespace
 hot::ScriptSource module_with_extra_method()
 {
     hot::ScriptSource src = test_support::source("module_v1.hot");
-    const std::string anchor = "    int Weight(Mode m) {";
+    const std::string anchor = "    public int Weight(Mode m) {";
     const size_t at = src.text.find(anchor);
     EXPECT_NE(at, std::string::npos);
     if (at != std::string::npos)
-        src.text.insert(at, "    int Extra() { return 7; }\n\n");
+        src.text.insert(at, "    public int Extra() { return 7; }\n\n");
     return src;
 }
 

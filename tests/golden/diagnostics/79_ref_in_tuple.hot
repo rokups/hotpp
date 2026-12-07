@@ -1,5 +1,5 @@
 class Holder {
-    void F() {
+    public void F() {
         std.tuple<ref int, int> t;
     }
 }

@@ -1,17 +1,17 @@
 class Calc {
-    static int Twice(int v) {
+    public static int Twice(int v) {
         return v * 2;
     }
 
-    static int Twice(float v) {
+    public static int Twice(float v) {
         return 0;
     }
 }
 
 class User {
-    int n = 0;
+    public int n = 0;
 
-    void Use() {
+    public void Use() {
         uint64_t big = 7;
         this.n = Calc.Twice(big);
     }

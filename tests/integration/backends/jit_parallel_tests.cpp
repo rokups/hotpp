@@ -62,8 +62,8 @@ std::string class_name(int i)
 hot::ScriptSource unit_source(int i)
 {
     const std::string cls = class_name(i);
-    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n"
-                             "    override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
+    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n"
+                             "    public override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
                              ".0; }\n}\n";
     return {"calc" + std::to_string(i) + ".hot", text, {}, cls};
 }

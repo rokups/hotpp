@@ -1,7 +1,7 @@
 using "Actor.h";
 
 class Player : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         int unsafe = 1;
     }
 }

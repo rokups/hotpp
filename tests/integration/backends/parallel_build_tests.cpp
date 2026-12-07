@@ -78,8 +78,8 @@ float expected_result(int i)
 hot::ScriptSource unit_source(int i)
 {
     const std::string cls = class_name(i);
-    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n"
-                             "    override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
+    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n"
+                             "    public override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
                              ".0; }\n}\n";
     return {"calc" + std::to_string(i) + ".hot", text, {}, cls};
 }
@@ -290,8 +290,8 @@ hot::ScriptSource vfs_unit_source(int i)
 {
     const std::string cls = class_name(i);
     const std::string text = "using \"Actor.h\";\nusing \"v.h\";\nclass " + cls +
-                             " : Actor {\n    float result = 0.0;\n"
-                             "    override void Tick(float dt) { this.result = vfs_value(); }\n}\n";
+                             " : Actor {\n    public float result = 0.0;\n"
+                             "    public override void Tick(float dt) { this.result = vfs_value(); }\n}\n";
     return {vfs_dir(i) + "/calc" + std::to_string(i) + ".hot", text, {}, cls};
 }
 
@@ -657,11 +657,11 @@ hot::ScriptSource method_source(int i, bool swapped)
 {
     const std::string cls = class_name(i);
     const std::string n = std::to_string(i);
-    const std::string poke = "    void poke" + n + "(int amount) { this.result = amount; }\n";
-    const std::string peek = "    void peek" + n + "(int amount) { this.result = amount + 1; }\n";
-    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n" +
+    const std::string poke = "    public void poke" + n + "(int amount) { this.result = amount; }\n";
+    const std::string peek = "    public void peek" + n + "(int amount) { this.result = amount + 1; }\n";
+    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n" +
                              (swapped ? peek + poke : poke + peek) +
-                             "    override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
+                             "    public override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
                              ".0; }\n}\n";
     return {"calc" + n + ".hot", text, {}, cls};
 }

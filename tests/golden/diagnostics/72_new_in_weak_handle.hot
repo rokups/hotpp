@@ -2,10 +2,10 @@ using "Actor.h";
 
 class Node {
     [weak]
-    $Node parent = null;
-    int hp = 0;
+    public $Node parent = null;
+    public int hp = 0;
 
-    void Link($Node other) {
+    public void Link($Node other) {
         if (other == null) return;
         $Node ok = new $Node();
         parent = ok;
@@ -14,5 +14,5 @@ class Node {
         Take(new $Node());
     }
 
-    void Take([weak] $Node p) { }
+    public void Take([weak] $Node p) { }
 }

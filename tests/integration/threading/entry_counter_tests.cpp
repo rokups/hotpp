@@ -56,15 +56,15 @@ using "Util.h";
 class Player : Actor {
     public int calls = 0;
     public int hits = 0;
-)") + (even ? "    float shield = 25.0;\n" : "    int spare = 7;\n")
-        + (creator ? "    Player() { Util.Probe(this, 1.0); }\n" : "") +
+)") + (even ? "    public float shield = 25.0;\n" : "    public int spare = 7;\n")
+        + (creator ? "    public Player() { Util.Probe(this, 1.0); }\n" : "") +
         R"(
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.calls = this.calls + 1;
         Util.Probe(this, 1.0);
     }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         this.hits = this.hits + 1;
     }
 }

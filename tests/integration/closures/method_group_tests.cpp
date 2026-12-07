@@ -39,30 +39,30 @@ std::string script(int v)
                     "using \"Signal.h\";\n"
                     "class Helper {\n"
                     "    public int k = 5;\n";
-    s += two ? "    int Add(int x) { return x + k * 100; }\n" : "    int Add(int x) { return x + k; }\n";
+    s += two ? "    public int Add(int x) { return x + k * 100; }\n" : "    public int Add(int x) { return x + k; }\n";
     s += "}\n"
          "class Mg : Actor {\n"
-         "    int got = 0;\n";
-    s += two ? "    int Twice(int x) { return x * 2 + " + V + "00; }\n" : "    int Twice(int x) { return x * 2; }\n";
+         "    public int got = 0;\n";
+    s += two ? "    public int Twice(int x) { return x * 2 + " + V + "00; }\n" : "    public int Twice(int x) { return x * 2; }\n";
     if (!two)
-        s += "    int Gone(int x) { return x + 1; }\n";
-    s += two ? "    long Sig(long x) { return x + 2; }\n" : "    int Sig(int x) { return x + 1; }\n";
-    s += "    void OnHit(int n) { got = got + n * " + V + "; }\n";
-    s += "    void OnEvt(int t, float v) { got = got + t * " + V + "; }\n";
-    s += "    void Keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n"
-         "    void bound(ref std.function<int(int)> dst) { Keep(dst, Twice); }\n"
-         "    void selfref(ref std.function<int(int)> dst) { Keep(dst, this.Twice); }\n";
-    s += two ? "    void gone(ref std.function<int(int)> dst) { }\n"
-             : "    void gone(ref std.function<int(int)> dst) { Keep(dst, Gone); }\n";
-    s += "    void sig(ref std.function<int(int)> dst) { Keep(dst, Sig); }\n"
-         "    void other(ref std.function<int(int)> dst) { var h = new $Helper(); Keep(dst, h.Add); }\n"
-         "    std.function<int(int)> mkret() { return Twice; }\n"
-         "    void viainit(ref std.function<int(int)> dst) { std.function<int(int)> f = this.Twice; dst = f; }\n"
-         "    void viaassign(ref std.function<int(int)> dst) { std.function<int(int)> f; f = Twice; dst = f; }\n"
-         "    void viaret(ref std.function<int(int)> dst) { dst = mkret(); }\n"
-         "    void sigsub(ref Signal<int> sg) { sg.Subscribe(this, OnHit); sg.Subscribe(this, Mg.OnHit); }\n"
-         "    void evt(ref EventHub hub) { hub.SubscribeToEvent(7, OnEvt); }\n"
-         "    void read(ref int dst) { dst = got; }\n"
+        s += "    public int Gone(int x) { return x + 1; }\n";
+    s += two ? "    public long Sig(long x) { return x + 2; }\n" : "    public int Sig(int x) { return x + 1; }\n";
+    s += "    public void OnHit(int n) { got = got + n * " + V + "; }\n";
+    s += "    public void OnEvt(int t, float v) { got = got + t * " + V + "; }\n";
+    s += "    public void Keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n"
+         "    public void bound(ref std.function<int(int)> dst) { Keep(dst, Twice); }\n"
+         "    public void selfref(ref std.function<int(int)> dst) { Keep(dst, this.Twice); }\n";
+    s += two ? "    public void gone(ref std.function<int(int)> dst) { }\n"
+             : "    public void gone(ref std.function<int(int)> dst) { Keep(dst, Gone); }\n";
+    s += "    public void sig(ref std.function<int(int)> dst) { Keep(dst, Sig); }\n"
+         "    public void other(ref std.function<int(int)> dst) { var h = new $Helper(); Keep(dst, h.Add); }\n"
+         "    public std.function<int(int)> mkret() { return Twice; }\n"
+         "    public void viainit(ref std.function<int(int)> dst) { std.function<int(int)> f = this.Twice; dst = f; }\n"
+         "    public void viaassign(ref std.function<int(int)> dst) { std.function<int(int)> f; f = Twice; dst = f; }\n"
+         "    public void viaret(ref std.function<int(int)> dst) { dst = mkret(); }\n"
+         "    public void sigsub(ref Signal<int> sg) { sg.Subscribe(this, OnHit); sg.Subscribe(this, Mg.OnHit); }\n"
+         "    public void evt(ref EventHub hub) { hub.SubscribeToEvent(7, OnEvt); }\n"
+         "    public void read(ref int dst) { dst = got; }\n"
          "}\n";
     return s;
 }

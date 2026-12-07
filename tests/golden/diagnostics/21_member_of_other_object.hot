@@ -1,14 +1,14 @@
 using "Actor.h";
 
 class Player : Actor {
-    float speed = 5.0;
-    float health = 100.0;
+    public float speed = 5.0;
+    public float health = 100.0;
 
-    void heal(float amount)  {
+    public void heal(float amount)  {
         this.health = this.health + amount;
     }
 
-    void Foo($Player other) {
+    public void Foo($Player other) {
         if (other == null) return;
         other.Heall(1.0);
     }

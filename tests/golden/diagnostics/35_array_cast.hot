@@ -1,7 +1,7 @@
 using "Actor.h";
 
 class Player : Actor {
-    int F(int x) { return (int[3])x; }
+    public int F(int x) { return (int[3])x; }
 
-    override void Tick(float dt) { }
+    public override void Tick(float dt) { }
 }

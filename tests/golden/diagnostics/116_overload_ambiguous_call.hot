@@ -1,15 +1,15 @@
 class Scorer {
-    int n = 0;
+    public int n = 0;
 
-    int Score(int x) {
+    public int Score(int x) {
         return x;
     }
 
-    int Score(float x) {
+    public int Score(float x) {
         return 0;
     }
 
-    void Use() {
+    public void Use() {
         uint64_t big = 7;
         this.n = this.Score(big);
     }

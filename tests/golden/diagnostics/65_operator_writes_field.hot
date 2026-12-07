@@ -1,6 +1,6 @@
 struct Counter {
-    int n;
-    Counter operator+(in Counter o) {
+    public int n;
+    public Counter operator+(in Counter o) {
         n = n + o.n;
         return this;
     }
