@@ -2088,6 +2088,26 @@ TEST(LanguageServer, UnsafeBlockGivesNoErrorAndAKeyword)
     expect_interop_form("    public void Run() { unsafe { var a = 1; } }\n", "unsafe");
 }
 
+// The hover of a parameter that is a "readonly T*" and of a call of an "out T" method shows the form.
+TEST(LanguageServer, HoverShowsTheReadonlyPointerAndTheOutResultForms)
+{
+    REQUIRE_CLANGD();
+    const std::string text =
+        "using \"Actor.h\";\n\nclass Player : Actor {\n"
+        "    public float hp = 1.0;\n"
+        "    public out float Hp() => this.hp;\n"
+        "    public void Look(readonly Actor* a) { float h = Hp(); Look(a); }\n"
+        "}\n";
+    Session s(true, text);
+    const std::string line = "    public void Look(readonly Actor* a) { float h = Hp(); Look(a); }";
+    const json p = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 5, static_cast<int>(line.find("Look(a)")) + 5));
+    ASSERT_TRUE(p.contains("result") && p["result"].is_object()) << p.dump();
+    EXPECT_NE(p["result"]["contents"].value("value", "").find("`readonly Actor*`"), std::string::npos) << p.dump();
+    const json r = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 5, static_cast<int>(line.find("Hp()")) + 1));
+    ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    EXPECT_NE(r["result"]["contents"].value("value", "").find("`out float`"), std::string::npos) << r.dump();
+}
+
 // Value, Weak and Box are type names of the built-in generics, when "<" follows. A field with the
 // name Value is not a type. A script class with such a name keeps its class token.
 TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)
@@ -2584,6 +2604,37 @@ TEST(LanguageServer, HoverOnAVariableOfAClassTypeSaysWhatTheHandleMeans)
     EXPECT_EQ(note(14, 12), "no note"); // local n: an int
     // A use of a name has the note of its declaration.
     EXPECT_EQ(note(14, 16), "`Thing` (handle, can be null)"); // l in "l.hp"
+}
+
+// A plain class name in a template argument has the hover of a plain class name and a class token.
+// The field shows the C++ form of the element: the handle.
+TEST(LanguageServer, PlainClassInATemplateArgumentKeepsHoverAndToken)
+{
+    REQUIRE_CLANGD();
+    const std::string text = "class Thing {\n"
+                             "    public int hp = 1;\n"
+                             "}\n"
+                             "class Holder {\n"
+                             "    public std.vector<Thing> all;\n"
+                             "    public Thing one;\n"
+                             "}\n";
+    Session s(true, text);
+    auto hover = [&](int line, int col)
+    {
+        const json r = s.client->request_answered("textDocument/hover", doc_pos(s.uri, line, col));
+        EXPECT_TRUE(r.contains("result") && r["result"].is_object()) << line << ":" << col << " " << r.dump();
+        return r.contains("result") && r["result"].is_object() ? r["result"]["contents"].value("value", "") : "";
+    };
+    const std::string field = hover(4, 30);
+    EXPECT_NE(field.find("std.vector<std.shared_ptr<Thing>> all"), std::string::npos) << field;
+    const std::string arg = hover(4, 24);
+    EXPECT_FALSE(arg.empty());
+    EXPECT_EQ(arg, hover(5, 13));
+    const json r = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
+    ASSERT_TRUE(r.contains("result")) << r.dump();
+    const auto tokens = decode_tokens(r["result"]["data"]);
+    EXPECT_NE(std::find(tokens.begin(), tokens.end(), std::make_tuple(4, 22, 5, std::string("class"))), tokens.end())
+        << r.dump();
 }
 
 TEST(LanguageServer, RenameOfANativeSymbolIsAnError)

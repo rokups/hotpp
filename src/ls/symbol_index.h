@@ -14,7 +14,7 @@
 // load() gives a shard only when the format version and the content digest match. A shard
 // with another version is deleted. prune() deletes the shard of a missing file.
 // The body (version 5) has the classes ("c") and the table of the resolved names ("t"). The
-// table keeps offset, length, kind, is_decl, decl, decl_file, near_decl and near_file of each
+// table keeps offset, length, kind, is_decl, decl, decl_file, near_decl, near_file and form of each
 // ref, the syntax errors and the base of each class. The strings are in a
 // string table. load() computes ResolvedRef::id and the line and the column of each name.
 // A shard with a table has the marker "tp" (IndexShard::has_table). load() deletes a shard
@@ -105,7 +105,7 @@ struct IndexShard
 class SymbolIndex
 {
 public:
-    static constexpr int kFormatVersion = 6;
+    static constexpr int kFormatVersion = 7;
 
     SymbolIndex();
     ~SymbolIndex();

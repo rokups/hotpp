@@ -4761,12 +4761,18 @@ json Server::on_hover(const Doc& d, const json& p)
     auto type_note = [&](const auto& r) -> std::string
     {
         const hotc::RefKind k = r.ref.kind;
-        if (k != hotc::RefKind::Field && k != hotc::RefKind::Local && k != hotc::RefKind::Param)
+        const bool is_method = k == hotc::RefKind::Method;
+        if (k != hotc::RefKind::Field && k != hotc::RefKind::Local && k != hotc::RefKind::Param && !is_method)
             return std::string();
         Text decl_text;
         const auto table = file_refs(r.ref.decl_file, nullptr, &decl_text);
         const hotc::ResolvedRef* decl = table ? decl_of(*table, r.ref.id) : nullptr;
         if (!decl)
+            return std::string();
+        // The form comes from the parse tree of the declaration (ResolvedRef::form).
+        if (!decl->form.empty())
+            return "`" + decl->form + "`" + (is_method ? " (read only borrow of the result)" : " (pointer, the object is read only)");
+        if (is_method)
             return std::string();
         std::set<std::string> classes;
         for (const Text* t : {static_cast<const Text*>(&decl_text), &d.text})

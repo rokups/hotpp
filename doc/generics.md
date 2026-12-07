@@ -74,6 +74,8 @@ Each item gives an error:
 - An instantiation in an instantiation deeper than 16 levels (a generic that uses itself with a larger type argument).
 - A generated name that is also the name of a declaration of the module.
 
+The instances `MyGen<Node>`, `MyGen<Node*>` and `MyGen<Node?>` are distinct types.
+
 A `.cpp` script uses C++ templates.
 
 ## Design

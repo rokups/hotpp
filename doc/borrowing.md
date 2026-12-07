@@ -133,6 +133,31 @@ a pointer to the script class 'Hero' is not allowed: use 'Hero' (a handle)
 'this' cannot bind to the reference parameter 'other' of the script class 'Hero'. Copy it to a local first: 'Hero me = this;'
 ```
 
+## Borrowed pointers of a counted class
+
+A `T*` or `ref T` local or parameter of a counted class with a weak source keeps a raw C++ pointer. The translator adds an alive check at a read that follows an operation that can free the object: a call, `new`, or a write to a non-local. A freed object gives `NullReferenceException`. A class with no weak source gets no check. Urho3D objects have no weak source yet.
+
+Limits: `p.Foo(Kill())` is not protected. A pointer that a `for` init or a `case` declares is not tracked. A lambda is not tracked.
+
+Conversions:
+
+- `T*` or `ref T` to plain `T` takes a count. The result is null when the object has no owner or is dead.
+- Plain `T` to `T*` is implicit.
+- Plain `T` to `ref T` or `in T` has a null check.
+- `Value<T>` of a native counted class is an error.
+
+A script writes `SharedPtr<T>` as plain `T` (the same type) and `WeakPtr<T>` as `Weak<T>`. A script writes `readonly T*` for a C++ `const T*`. The old `const T*` is an error (rule `const_ptr`). A return type `out T` is a C++ `const T&` result. A return type `ref T` stays.
+
+## The unsafe block
+
+An `unsafe { ... }` block statement allows these operations:
+
+- pointer arithmetic, a pointer index, and a pointer cast (also from `void*`)
+- a union field
+- `operator->` or `operator*` of a type that is not a contract type
+
+The contract types are `std::unique_ptr`, `std::shared_ptr` and a stub with `handle` or `raw_pointer`. A `T*` class field stays safe. A use of a null `std.unique_ptr<T>` throws `NullReferenceException`.
+
 ## Pointer fields
 
 A field or a module variable of type `T*` is allowed when `T` is a native class with a weak source. The translator stores it as `hot::CheckedPtr<T>`. The pointer is weak: it does not keep the object alive. It reads null after the object dies. It keeps its target across a reload.

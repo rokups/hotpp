@@ -192,6 +192,9 @@ const std::vector<Case> kCases = {
     {"UsingString", "inside a using string", Wrap::Top, "using \"@", {"Cm.h", "lib.hot"}, {"main.hot"}},
     {"UsingStringPartial", "inside a using string with a prefix", Wrap::Top, "using \"li@", {"lib.hot"}, {"Cm.h"}},
     {"Override", "after override", Wrap::Member, "override @", {"Tick"}, {"Move"}},
+    {"UnsafeStatement", "unsafe at a statement start", Wrap::Body, "uns@", {"unsafe"}, {}},
+    {"ReadonlyParamType", "readonly before a parameter type", Wrap::Member, "void F(read@", {"readonly"}, {}},
+    {"ReadonlyLocalType", "readonly before a local type", Wrap::Body, "readon@", {"readonly"}, {}},
     {"OverridePrefix", "after override with a prefix", Wrap::Member, "override Ti@", {"Tick"}, {}},
 };
 

@@ -8,6 +8,8 @@
 
 #include "refs.h"
 
+#include "cpp_form.h"
+
 #include <algorithm>
 #include <map>
 
@@ -483,7 +485,14 @@ private:
         {
             if (p.type_pos && p.pos > p.type_pos)
                 types_in(p.type_pos, p.pos);
+            const size_t before = refs_.size();
             declare(p.name, p.pos, RefKind::Param, type_of(p));
+            if (p.type_tree.readonly && refs_.size() > before)
+            {
+                ast::TypeRef plain = p.type_tree;
+                plain.words.clear(); // the C++ word "const" of "readonly"
+                refs_.back().form = "readonly " + form_text(plain);
+            }
             if (p.def)
                 eval(p.def->expr);
         }
@@ -621,10 +630,17 @@ private:
         const uint32_t at = m.op.empty() ? find_word(m.pos, name, 64) : 0;
         // An operator has no name word: the return type stands before the word "operator".
         type_before(at ? at : (m.op.empty() ? 0 : find_word(m.pos, "operator", 64)));
+        const size_t before = refs_.size();
         if (c && kind == RefKind::Method)
             add_method(at, name, *c, decl, file, true);
         else
             add(at, name, kind, decl, file, true);
+        if (m.ret_out && refs_.size() > before)
+        {
+            ast::TypeRef plain = m.ret_tree;
+            plain.words.erase(plain.words.begin()); // the word "ref" that the parser writes for "out"
+            refs_.back().form = "out " + form_text(plain);
+        }
         if (!m.raw)
         {
             begin_body();
