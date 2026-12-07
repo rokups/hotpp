@@ -99,7 +99,12 @@ std::string_view span_text(const ParseState& st, Span sp)
 // The type tree of a span (type_grammar.cpp). A "::" is an error.
 ast::TypeRef type_of(const ParseState& st, Span sp)
 {
-    return type_tree_of_span(st, sp);
+    // MIGRATION-TEMP: remove after migration (rule "const_ptr")
+    const bool was = g_no_const_ptr_marks;
+    g_no_const_ptr_marks = true;
+    ast::TypeRef t = type_tree_of_span(st, sp);
+    g_no_const_ptr_marks = was;
+    return t;
 }
 
 // The C++ text "<...>" of the template arguments in a span "<...>": the canonical trees

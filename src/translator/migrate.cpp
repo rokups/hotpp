@@ -149,7 +149,10 @@ const std::vector<MigrateRule>& migrate_rules()
         migrate_handle_value_init, // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
         migrate_weak_attr, // MIGRATION-TEMP: remove after migration (rule "weak_attr")
         migrate_box_struct, // MIGRATION-TEMP: remove after migration (rule "box_struct")
-        migrate_handle_mark}; // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+        migrate_handle_mark, // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+        migrate_const_ptr, // MIGRATION-TEMP: remove after migration (rule "const_ptr")
+        migrate_counted_ptr_type, // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
+        migrate_override_sig}; // MIGRATION-TEMP: remove after migration (rule "override_sig")
     return rules;
 }
 
