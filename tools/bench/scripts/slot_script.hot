@@ -6,23 +6,23 @@
 using "BenchEngine.h";
 
 class BenchShape {
-    int w = 2;
+    public int w = 2;
 
-    virtual int Area(int x) {
+    public virtual int Area(int x) {
         return x;
     }
 }
 
 class BenchSquare : BenchShape {
-    override int Area(int x) {
+    public override int Area(int x) {
         return x * w + 1;
     }
 }
 
 class BenchSlotScript : BenchBase {
-    $BenchShape s = null;
+    public $BenchShape s = null;
 
-    override long Run(int n) {
+    public override long Run(int n) {
         if (s == null) s = new $BenchSquare();
         $BenchShape shape = s;
         if (shape == null) return 0;

@@ -6,14 +6,14 @@
 using "BenchEngine.h";
 
 class BenchNode {
-    int v = 0;
-    $BenchNode next = null;
+    public int v = 0;
+    public $BenchNode next = null;
 }
 
 class BenchHandles : BenchBase {
-    $BenchNode head = null;
+    public $BenchNode head = null;
 
-    override long Run(int n) {
+    public override long Run(int n) {
         if (head == null) {
             $BenchNode first = new $BenchNode();
             first.v = 1;

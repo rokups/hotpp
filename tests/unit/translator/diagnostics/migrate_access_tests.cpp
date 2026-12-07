@@ -76,3 +76,16 @@ TEST(MigrateAccess, PreludeMembersGiveNoEdit)
 {
     EXPECT_EQ(migrated("class A {\n    int x;\n}\n", "[array(\"my::Fixed<$T, $N>\")];\n"), "class A {\n    public int x;\n}\n");
 }
+
+// The migrated text compiles. The old text is an error outside the migration.
+TEST(MigrateAccess, MigratedTextHasNoAccessError)
+{
+    hotc::TranslateOptions o;
+    o.script_name = "t.hot";
+    o.script_text = "class A {\n    int x;\n    void F() { x = 1; }\n}\n";
+    o.generation = 1;
+    EXPECT_FALSE(hotc::translate(o).ok);
+    o.script_text = migrated(o.script_text);
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}

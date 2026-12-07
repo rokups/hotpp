@@ -244,12 +244,12 @@ TEST_P(FamilyTests, ScriptInterfaceOfAnImportedUnit)
 {
     const std::string lib = "using \"Actor.h\";\n"
                             "interface IShape {\n    int Area();\n}\n"
-                            "class Sq : Actor, IShape {\n    int Area() { return 9; }\n}\n";
+                            "class Sq : Actor, IShape {\n    public int Area() { return 9; }\n}\n";
     const std::string user = "using \"Actor.h\";\nusing \"shape.hot\";\n"
-                             "class Disc : Actor, IShape {\n    int Area() { return 31; }\n}\n"
-                             "class Probe : Actor {\n    int a = 0;\n    int b = 0;\n"
-                             "    int Total(IShape s) { return s.Area(); }\n"
-                             "    override void Tick(float dt) {\n"
+                             "class Disc : Actor, IShape {\n    public int Area() { return 31; }\n}\n"
+                             "class Probe : Actor {\n    public int a = 0;\n    public int b = 0;\n"
+                             "    public int Total(IShape s) { return s.Area(); }\n"
+                             "    public override void Tick(float dt) {\n"
                              "        $Disc d = new $Disc();\n        $Sq q = new $Sq();\n"
                              "        this.a = this.Total(d);\n        this.b = this.Total(q);\n    }\n}\n";
     Session s;
@@ -818,7 +818,7 @@ TEST_P(FamilyTests, ParentLayoutChangeWithTheSameHashNeedsTheChildInTheBatch)
 // the interface: a reload of the owner unit alone is rejected.
 TEST_P(FamilyTests, StructBodyChangeNeedsTheImporterInTheBatch)
 {
-    const std::string pt1 = "struct Pt {\n    int v = 1;\n    int Get() { return this.v + 1; }\n}\n";
+    const std::string pt1 = "struct Pt {\n    public int v = 1;\n    public int Get() { return this.v + 1; }\n}\n";
     const std::string user = R"(
 using "Actor.h";
 using "pt.hot";
@@ -839,7 +839,7 @@ class User : Actor {
 
 // A struct of an import of an import. "num_user.hot" imports "num_fn.hot", which imports "num.hot"
 // with the struct. Each importer copies the struct, so "num_user" depends on "num.hot" too.
-const char* const kNumPt = "struct Pt {\n    int v = 3;\n}\n";
+const char* const kNumPt = "struct Pt {\n    public int v = 3;\n}\n";
 const char* const kNumFn = "using \"num.hot\";\nint Twice(Pt p) { return p.v * 2; }\n";
 const char* const kNumUser = R"(
 using "Actor.h";
@@ -909,8 +909,8 @@ class User : Actor {
 }
 )";
 
-const char* const kRuleK = "using \"Actor.h\";\nusing \"u.hot\";\nclass Kid : Base { int k = 5; }\n";
-const char* const kRuleK2 = "using \"Actor.h\";\nusing \"u.hot\";\nclass Kid2 : Base { int k2 = 6; }\n";
+const char* const kRuleK = "using \"Actor.h\";\nusing \"u.hot\";\nclass Kid : Base { public int k = 5; }\n";
+const char* const kRuleK2 = "using \"Actor.h\";\nusing \"u.hot\";\nclass Kid2 : Base { public int k2 = 6; }\n";
 
 // "u.hot" with a new non-virtual method and a new free function: a pure addition.
 std::string rule_u_with(const char* in_class, const char* free_fn)
@@ -1033,9 +1033,9 @@ TEST_P(FamilyTests, NewMethodNamedLikeANativeBaseMethodStalesTheImporter)
 TEST_P(FamilyTests, StructChangeOfTheUnitStalesTheImporterByTheShape)
 {
     StrictEnv env(false);
-    const std::string pt1 = "struct Pt {\n    int v = 1;\n    int Get() { return this.v + 1; }\n}\n";
-    const std::string user = "using \"Actor.h\";\nusing \"pt.hot\";\nclass User : Actor {\n    Pt p;\n    int g = 0;\n"
-                             "    override void Tick(float dt) { this.g = this.p.Get(); }\n}\n";
+    const std::string pt1 = "struct Pt {\n    public int v = 1;\n    public int Get() { return this.v + 1; }\n}\n";
+    const std::string user = "using \"Actor.h\";\nusing \"pt.hot\";\nclass User : Actor {\n    public Pt p;\n    public int g = 0;\n"
+                             "    public override void Tick(float dt) { this.g = this.p.Get(); }\n}\n";
     Session s;
     ASSERT_NO_FATAL_FAILURE(
         start(s, batch_of(build("user.hot", user, {{"pt.hot", pt1}}, 1), build("pt.hot", pt1, {}, 1)), "User"));
@@ -1051,9 +1051,9 @@ TEST_P(FamilyTests, StructBodyOfAnImportThatCallsTheUnitStalesTheImporter)
     StrictEnv env(false);
     const std::string u1 = "int a(int v) { return v + 1; }\n";
     const std::string u2 = u1 + "int a(int v, int w) { return v + w; }\n";
-    const std::string m = "using \"u.hot\";\nstruct S {\n    int v = 1;\n    int G() { return a(this.v); }\n}\n";
-    const std::string i = "using \"Actor.h\";\nusing \"m.hot\";\nusing \"u.hot\";\nclass User : Actor {\n    S s;\n    int g = 0;\n"
-                          "    override void Tick(float dt) { this.g = this.s.G(); }\n}\n";
+    const std::string m = "using \"u.hot\";\nstruct S {\n    public int v = 1;\n    public int G() { return a(this.v); }\n}\n";
+    const std::string i = "using \"Actor.h\";\nusing \"m.hot\";\nusing \"u.hot\";\nclass User : Actor {\n    public S s;\n    public int g = 0;\n"
+                          "    public override void Tick(float dt) { this.g = this.s.G(); }\n}\n";
     Session s;
     std::vector<hot::LoadResult> first;
     first.push_back(build("i.hot", i, {{"m.hot", m}, {"u.hot", u1}}, 1));
@@ -1074,8 +1074,8 @@ void check_two_changed_imports(FamilyTests& t, Session& s, bool use_x, bool use_
     const std::string y1 = "int ty(int v) { return v + 2; }\n";
     const std::string x2 = x1 + "int tx(int v, int w) { return v + w; }\n";
     const std::string y2 = y1 + "int ty(int v, int w) { return v + w; }\n";
-    const std::string a = std::string("using \"Actor.h\";\nusing \"x.hot\";\nusing \"y.hot\";\nclass User : Actor {\n    int g = 0;\n"
-                                      "    override void Tick(float dt) { this.g = ")
+    const std::string a = std::string("using \"Actor.h\";\nusing \"x.hot\";\nusing \"y.hot\";\nclass User : Actor {\n    public int g = 0;\n"
+                                      "    public override void Tick(float dt) { this.g = ")
         + (use_x ? "tx(1)" : "0") + " + " + (use_y ? "ty(1)" : "0") + "; }\n}\n";
     std::vector<hot::LoadResult> first;
     first.push_back(t.build("a.hot", a, {{"x.hot", x1}, {"y.hot", y1}}, 1));
