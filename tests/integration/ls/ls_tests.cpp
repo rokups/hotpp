@@ -7373,7 +7373,7 @@ TEST(LanguageServerNative, OpenOfAScriptDuringTheReferencesScanKeepsItsDocumentI
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_EQ(r["error"]["code"], -32801);
     const json hover = s.client->request("textDocument/hover",
-        {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", {{"line", 3}, {"character", 14}}}}, 30000);
+        {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", {{"line", 3}, {"character", 21}}}}, 30000);
     ASSERT_TRUE(hover.contains("result")) << hover.dump();
     EXPECT_TRUE(hover["result"].is_object()) << hover.dump();
     EXPECT_NE(hover["result"].dump().find("Clamp100"), std::string::npos) << hover.dump();
@@ -7476,7 +7476,7 @@ TEST(LanguageServerNative, ReferencesSkipClosedScriptsWithTheirOwnSymbolOfTheNam
         NativeSession s(kNativeScript, 10000, true, "", 10000, kNativeHeader, 120000);
         for (int i = 0; i < 5; ++i)
         {
-            const std::string decoy = "class Decoy" + std::to_string(i) + " {\n    // Clamp100 in a comment\n    int Clamp100(int v) {\n        return v;\n    }\n    int x = Clamp100(2);\n}\n";
+            const std::string decoy = "class Decoy" + std::to_string(i) + " {\n    // Clamp100 in a comment\n    public int Clamp100(int v) {\n        return v;\n    }\n    public int x = Clamp100(2);\n}\n";
             const std::string path = (s.dir.path() / ("decoy" + std::to_string(i) + ".hot")).string();
             write_file(path, decoy);
             if (warm) // a close of an open document stores the shard
@@ -7531,7 +7531,7 @@ TEST(LanguageServerNative, ReferencesKeepAStoredScriptWithAScriptRefAndANativeUs
     s.client->open(uri_of(path), mix);
     s.client->notify("textDocument/didClose", {{"textDocument", {{"uri", uri_of(path)}}}}); // stores the table
     const std::vector<std::string> places = script_places(s);
-    EXPECT_NE(std::find(places.begin(), places.end(), "mix.hot:10:12"), places.end()) << "places " << places.size();
+    EXPECT_NE(std::find(places.begin(), places.end(), "mix.hot:10:19"), places.end()) << "places " << places.size();
 }
 
 // HOT-32: when the time budget stops the scan, the server tells the user (log and showMessage)
@@ -7657,7 +7657,7 @@ TEST(LanguageServerNative, RenameOfAHostHeaderOutsideTheWorkspaceIsAnEdit)
     SCOPED_TRACE(r.dump());
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
     EXPECT_EQ(r["result"]["changes"].size(), 2u) << r.dump();
-    EXPECT_EQ(edit_places(r["result"], c.uri, "OutsideFn2"), std::set<std::string>({"3:12-3:21"})) << r.dump();
+    EXPECT_EQ(edit_places(r["result"], c.uri, "OutsideFn2"), std::set<std::string>({"3:19-3:28"})) << r.dump();
     EXPECT_EQ(edit_places(r["result"], header_uri, "OutsideFn2"), std::set<std::string>({"1:4-1:13"})) << r.dump();
     p.erase("newName");
     const json prep = client.request("textDocument/prepareRename", p);
@@ -7876,7 +7876,7 @@ struct ProbeCase
     std::unique_ptr<LsClient> client;
     static std::string script(const std::string& cls, const std::string& type, const std::string& call)
     {
-        return "using \"probe.h\";\n\nclass " + cls + " {\n    void f() {\n        " + type + " v;\n        v." + call
+        return "using \"probe.h\";\n\nclass " + cls + " {\n    public void f() {\n        " + type + " v;\n        v." + call
             + ";\n    }\n}\n";
     }
     ProbeCase(const std::string& header, const std::string& hero, const std::string& pet, int budget_ms = 10000)
@@ -9120,7 +9120,7 @@ TEST(LanguageServerRename, MemberRenameRefusesWhenAParameterHidesTheNewName)
     REQUIRE_CLANGD();
     const json r = rename_in_files(
         {{"player.hot", "using \"Actor.h\";\nclass A : Actor {\n    public int hp = 0;\n    public void SetHp(int v) { hp = v; }\n}\n"}}, 2,
-        8, "v");
+        15, "v");
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_NE(r.dump().find("would hide"), std::string::npos) << r.dump();
 }
@@ -9145,7 +9145,7 @@ TEST(LanguageServerRename, MemberRenameRefusesAMemberOfAnImportedBase)
     const json r = rename_in_files({{"b.hot", "using \"Actor.h\";\nclass Base : Actor {\n    public int bar = 0;\n}\n"},
                                        {"player.hot",
                                            "using \"Actor.h\";\nusing \"b.hot\";\nclass Derived : Base {\n    public int foo = 0;\n}\n"}},
-        3, 8, "bar");
+        3, 15, "bar");
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_NE(r.dump().find("b.hot"), std::string::npos) << r.dump();
 }
@@ -9159,7 +9159,7 @@ TEST(LanguageServerRename, MemberRenameRefusesAMemberOfAnIndirectBase)
                                        {"m.hot", "using \"Actor.h\";\nusing \"b.hot\";\nclass Mid : Base {\n}\n"},
                                        {"player.hot",
                                            "using \"Actor.h\";\nusing \"m.hot\";\nclass Derived : Mid {\n    public int foo = 0;\n}\n"}},
-        3, 8, "bar");
+        3, 15, "bar");
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_NE(r.dump().find("b.hot"), std::string::npos) << r.dump();
 }
@@ -9172,7 +9172,7 @@ TEST(LanguageServerRename, MemberRenameRefusesAMemberOfAnIndirectDerivedClass)
                                        {"m.hot", "using \"Actor.h\";\nusing \"player.hot\";\nclass Mid : Base {\n}\n"},
                                        {"leaf.hot",
                                            "using \"Actor.h\";\nusing \"m.hot\";\nclass Leaf : Mid {\n    public int bar = 0;\n}\n"}},
-        2, 8, "bar");
+        2, 15, "bar");
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_NE(r.dump().find("leaf.hot"), std::string::npos) << r.dump();
 }
