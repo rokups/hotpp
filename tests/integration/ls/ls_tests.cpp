@@ -8386,7 +8386,7 @@ const char* const kOverrideMain = R"(using "Actor.h";
 using "lib.hot";
 class Player : Actor {
     public override void Tick(float dt) { }
-public %s}
+%s}
 )";
 
 void expect_override_in_header(const std::string& lib, const std::string& extra)
@@ -8400,7 +8400,7 @@ void expect_override_in_header(const std::string& lib, const std::string& extra)
     json r;
     for (int i = 0; i < 40; ++i)
     {
-        r = s.ask("textDocument/definition", 3, 19, true);
+        r = s.ask("textDocument/definition", 3, 26, true);
         if (r.dump().find("Actor.h") != std::string::npos)
             break;
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
@@ -9040,7 +9040,7 @@ json static_rename_with(const std::string& stmt)
         "using \"Actor.h\";\nclass A : Actor {\n    public static int count = 0;\n    public void f(int x) {\n        " + stmt
         + "\n    }\n}\n";
     Session s(true, text);
-    json params = doc_pos(s.uri, 2, 16);
+    json params = doc_pos(s.uri, 2, 23);
     params["newName"] = "Renamed";
     return s.client->request("textDocument/rename", params);
 }
