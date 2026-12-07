@@ -763,8 +763,13 @@ std::string TypeModel::targ_storage(const std::string& type) const
     }
     if (close == std::string::npos)
         return type;
+    const std::string head_word = template_head_word(type.substr(0, open));
     // A smart pointer or a custom handle template of the class is already the handle type.
-    const bool smart = is_handle_template(template_head_word(type.substr(0, open)));
+    bool smart = head_word == "shared_ptr" || head_word == "weak_ptr" || head_word == "unique_ptr";
+    if (!smart)
+        for (const std::string& h : custom_handle_templates())
+            if (template_head_word(h) == head_word)
+                smart = true;
     std::string out = type.substr(0, open + 1);
     std::string cur;
     depth = 0;

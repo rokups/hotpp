@@ -208,12 +208,12 @@ struct WeakPass
 // ("SharedPtr<T>", "std.weak_ptr<T>") reads a native class as the class ("in_handle").
 // "native": the second pass. It flips only a native class that the predicate names a handle class.
 void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int depth, bool in_handle = false,
-    const NativeHandleFn* native = nullptr)
+    const NativeHandleFn* native = nullptr, bool* changed = nullptr)
 {
     if (t.kind == TypeRef::Kind::Func)
     {
         for (TypeRef& a : t.args)
-            flip(a, types, top, old_meaning, depth, in_handle, native);
+            flip(a, types, top, old_meaning, depth, in_handle, native, changed);
         return;
     }
     if (t.kind != TypeRef::Kind::Name)
@@ -232,7 +232,7 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         {
             const bool handle_tpl = !t.path.empty() && types.is_handle_template(t.path.back());
             for (TypeRef& a : t.args)
-                flip(a, types, top, old_meaning, depth + 1, handle_tpl, native);
+                flip(a, types, top, old_meaning, depth + 1, handle_tpl, native, changed);
         }
         return;
     }
@@ -245,6 +245,8 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
     if (native)
     {
         t.handle = !old_meaning && !pointer && !types.is_script_class(word) && (*native)(word) && (depth == 0 ? top : !in_handle);
+        if (t.handle && changed)
+            *changed = true;
         return;
     }
     const bool object = !old_meaning && !pointer && (types.is_handle_value(word) || !types.value_storage(word).empty());
@@ -263,7 +265,10 @@ struct FlipPass
     {
         if (tree.empty())
             return;
-        flip(tree, types, top, old_meaning, 0, false, native);
+        bool changed = false;
+        flip(tree, types, top, old_meaning, 0, false, native, &changed);
+        if (native && !changed)
+            return; // the second pass keeps the text edits of the passes between the two
         const std::string old = std::move(type);
         type = render(tree);
         if (script && *script == old)
@@ -274,7 +279,9 @@ struct FlipPass
     {
         for (Param& p : ps)
         {
-            slot(p.type, p.type_tree, true, &p.script_type);
+            // "ref T", "in T" and "out T" of a native class name the object in the old language: the
+            // second pass keeps them.
+            slot(p.type, p.type_tree, !native || p.mode == ParamMode::Plain, &p.script_type);
             if (p.def && p.def->expr)
                 exprs(*p.def->expr);
         }
@@ -301,7 +308,8 @@ struct FlipPass
             auto* c = const_cast<UnaryExpr*>(u);
             std::string inner;
             slot(inner, c->type_tree);
-            c->op = "(" + inner + ")";
+            if (!inner.empty()) // the second pass leaves "inner" empty when the tree stays
+                c->op = "(" + inner + ")";
         }
     }
 
@@ -334,8 +342,16 @@ struct FlipPass
             exprs(*f.init);
     }
 
+    void alias(TypeAlias& a)
+    {
+        slot(a.type, a.type_tree);
+        slot(a.resolved, a.resolved_tree);
+    }
+
     void run(ClassDef& cd)
     {
+        for (TypeAlias& a : cd.aliases)
+            alias(a);
         for (Field& f : cd.fields)
             field(f);
         for (Property& p : cd.props)
@@ -389,10 +405,7 @@ void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, co
     for (Field& f : sc.consts)
         pass.field(f);
     for (TypeAlias& a : sc.aliases)
-    {
-        pass.slot(a.type, a.type_tree);
-        pass.slot(a.resolved, a.resolved_tree);
-    }
+        pass.alias(a);
 }
 
 void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error)
