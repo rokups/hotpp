@@ -4,6 +4,7 @@
 #include "../builtin_types.h"
 
 #include <cctype>
+#include <utility>
 
 namespace hotc
 {
@@ -318,6 +319,23 @@ void GenericContext::bare(const std::string& name, uint32_t pos)
         error(pos, "the generic type '" + name + "' needs type arguments: write '" + name + "<...>'");
 }
 
+// The "*" and "?" marks of the tree that the instance name keeps: the pre-order index of each node
+// with a mark, then "P" for "*" and "O" for "?". "MyGen<Node*>" and "MyGen<Node>" thus get two names.
+static void mark_tags(const ast::TypeRef& t, size_t& index, std::string& out)
+{
+    const size_t at = index++;
+    bool first = true;
+    for (const ast::TypeRef::Mark& m : t.marks)
+        if (m.kind == ast::TypeRef::Mark::Kind::Pointer || m.kind == ast::TypeRef::Mark::Kind::Optional)
+        {
+            if (std::exchange(first, false))
+                out += std::to_string(at);
+            out += m.kind == ast::TypeRef::Mark::Kind::Pointer ? 'P' : 'O';
+        }
+    for (const ast::TypeRef& a : t.args)
+        mark_tags(a, index, out);
+}
+
 std::string GenericContext::use(const std::string& name, const std::vector<ast::TypeRef>& trees, uint32_t pos, bool raw_arrays)
 {
     const GenericDecl* d = find(name);
@@ -365,6 +383,12 @@ std::string GenericContext::use(const std::string& name, const std::vector<ast::
         }
         while (!mangled.empty() && mangled.back() == '_')
             mangled.pop_back();
+        std::string tags;
+        size_t index = 0;
+        if (i < trees.size())
+            mark_tags(trees[i], index, tags);
+        if (!tags.empty())
+            mangled += "_M" + tags;
     }
     display += ">";
     for (const GenericInst& g : insts)
