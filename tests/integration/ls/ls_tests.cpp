@@ -351,7 +351,7 @@ TEST(LanguageServer, DefinitionOfAScriptMethodIsInTheScript)
     const json& loc = r["result"][0];
     EXPECT_EQ(loc["uri"], s.uri);
     EXPECT_EQ(loc["range"]["start"]["line"], 10) << r.dump();
-    EXPECT_EQ(loc["range"]["start"]["character"], 9) << r.dump();
+    EXPECT_EQ(loc["range"]["start"]["character"], 16) << r.dump();
 }
 
 // A C++ header is not a script. hot-ls ignores it: no diagnostics, and an empty answer to each
@@ -451,7 +451,7 @@ TEST(LanguageServer, RenamedFieldWithoutAliasGivesAWarning)
     EXPECT_EQ(w[0]["message"],
         "field 'hp' is renamed to 'health' without [alias]; the value is lost at hot reload");
     EXPECT_EQ(w[0]["range"]["start"]["line"], 1);
-    EXPECT_EQ(w[0]["range"]["start"]["character"], 10);
+    EXPECT_EQ(w[0]["range"]["start"]["character"], 17);
 }
 
 TEST(LanguageServer, RenamedFieldWithAliasGivesNoWarning)
@@ -483,7 +483,7 @@ TEST(LanguageServer, DefinitionAfterATranslationErrorUsesTheShiftedPositions)
     ASSERT_TRUE(r.contains("result") && r["result"].is_array() && !r["result"].empty()) << r.dump();
     EXPECT_EQ(r["result"][0]["uri"], s.uri);
     EXPECT_EQ(r["result"][0]["range"]["start"]["line"], 12) << r.dump();
-    EXPECT_EQ(r["result"][0]["range"]["start"]["character"], 9) << r.dump();
+    EXPECT_EQ(r["result"][0]["range"]["start"]["character"], 16) << r.dump();
     // A place inside the edit has no mapping.
     const json e = s.client->request("textDocument/hover", doc_pos(s.uri, 2, 8));
     EXPECT_TRUE(e["result"].is_null()) << e.dump();
@@ -507,8 +507,8 @@ TEST(LanguageServer, DiagnosticWithoutASegmentGetsTheColumnOfTheWord)
     {
         if (d.value("message", "").find("not viable") == std::string::npos)
             continue;
-        EXPECT_EQ(d["range"]["start"], pos(10, 9)) << d.dump(); // the name "heal" in the definition line
-        EXPECT_EQ(d["range"]["end"], pos(10, 13)) << d.dump();
+        EXPECT_EQ(d["range"]["start"], pos(10, 16)) << d.dump(); // the name "heal" in the definition line
+        EXPECT_EQ(d["range"]["end"], pos(10, 20)) << d.dump();
     }
 }
 
@@ -541,7 +541,7 @@ TEST(LanguageServer, TranslatorErrorInAnImportedScriptIsPublishedForThatScript)
     ASSERT_FALSE(n.is_null()) << "no diagnostics for the imported script";
     const json& d = n["params"]["diagnostics"][0];
     EXPECT_EQ(d["range"]["start"]["line"], 3) << n.dump();
-    EXPECT_EQ(d["range"]["start"]["character"], 10) << n.dump();
+    EXPECT_EQ(d["range"]["start"]["character"], 17) << n.dump();
     EXPECT_EQ(d["source"], "hot");
 }
 
@@ -554,12 +554,12 @@ TEST(LanguageServer, DefinitionInAnImportedScriptIsInThatScript)
     Session s(true, kImporter);
     write_file(s.dir.path() / "base.hot", imported);
     s.client->change(s.uri, 2, kImporter);
-    const json r = s.client->request("textDocument/definition", doc_pos(s.uri, 2, 21));
+    const json r = s.client->request("textDocument/definition", doc_pos(s.uri, 2, 28));
     ASSERT_TRUE(r.contains("result") && r["result"].is_array() && !r["result"].empty()) << r.dump();
     const json& loc = r["result"][0];
     EXPECT_EQ(loc["uri"], uri_of((s.dir.path() / "base.hot").lexically_normal().string())) << r.dump();
     EXPECT_EQ(loc["range"]["start"]["line"], 4) << r.dump();
-    EXPECT_EQ(loc["range"]["start"]["character"], 9) << r.dump();
+    EXPECT_EQ(loc["range"]["start"]["character"], 16) << r.dump();
 }
 
 // A script with a class that has a static method. Another script calls it as "Unit.F(...)".
@@ -596,7 +596,7 @@ TEST(LanguageServer, DefinitionOfAStaticMethodOfAnImportedClassIsInThatScript)
     const json& loc = r["result"][0];
     EXPECT_EQ(loc["uri"], uri_of((s.dir.path() / "unit.hot").lexically_normal().string())) << r.dump();
     EXPECT_EQ(loc["range"]["start"]["line"], 2) << r.dump();
-    EXPECT_EQ(loc["range"]["start"]["character"], 15) << r.dump();
+    EXPECT_EQ(loc["range"]["start"]["character"], 22) << r.dump();
 }
 
 // Hover on the member of a qualified static call gives the declaration line from the table.
@@ -610,7 +610,7 @@ TEST(LanguageServer, HoverOfAStaticMethodOfAnImportedClassIsTheDeclarationLine)
     const int col = static_cast<int>(line.find("Unit.F")) + 5;
     const json r = s.client->request("textDocument/hover", doc_pos(s.uri, 2, col));
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
-    EXPECT_EQ(r["result"]["contents"]["value"], "```hot\nstatic int F(int v)\n```") << r.dump();
+    EXPECT_EQ(r["result"]["contents"]["value"], "```hot\npublic static int F(int v)\n```") << r.dump();
 }
 
 // F12 on the class of a qualified static call goes to the class, not to the static method.
@@ -1653,7 +1653,7 @@ TEST(LanguageServer, ReferencesOfAScriptFieldAreInTheScript)
         at.emplace_back(l["range"]["start"]["line"], l["range"]["start"]["character"]);
     }
     std::sort(at.begin(), at.end());
-    const std::vector<std::pair<int, int>> want = {{3, 10}, {11, 13}, {11, 23}};
+    const std::vector<std::pair<int, int>> want = {{3, 17}, {11, 13}, {11, 23}};
     EXPECT_EQ(at, want) << r.dump();
 }
 
@@ -1895,9 +1895,9 @@ TEST(LanguageServer, SemanticTokensMarkKeywordsTypesAndMembers)
     EXPECT_TRUE(has(0, 6, 9, "string")); // "Actor.h"
     EXPECT_TRUE(has(2, 6, 6, "class")); // Player
     EXPECT_TRUE(has(2, 15, 5, "class")); // Actor
-    EXPECT_TRUE(has(3, 4, 5, "type")); // float
-    EXPECT_TRUE(has(3, 10, 2, "property")); // hp
-    EXPECT_TRUE(has(3, 15, 5, "number")); // 100.0
+    EXPECT_TRUE(has(3, 11, 5, "type")); // float
+    EXPECT_TRUE(has(3, 17, 2, "property")); // hp
+    EXPECT_TRUE(has(3, 22, 5, "number")); // 100.0
     EXPECT_TRUE(has(7, 13, 4, "method")); // heal
 }
 
@@ -1925,7 +1925,7 @@ const char* const kNewSyntaxScript =
     "    private int Twice(int a = 1) => a * 2;\n" // 14
     "    public std.vector<int> xs = [1, 2, 3];\n" // 15
     "    public std.map<std.string, int> table = [\"a\": 1, \"b\": 2];\n" // 16
-    "    public $Hero other; override void Tick(float dt) { base.Tick(dt); }\n" // 17
+    "    public $Hero other; public override void Tick(float dt) { base.Tick(dt); }\n" // 17
     "    public void Run($Shape s) {\n" // 18
     "        var f = (int x) => x * 2;\n" // 19
     "        var (a, b) = std.make_pair(1, 2);\n" // 20
@@ -2282,7 +2282,7 @@ TEST(LanguageServer, RenameOfAScriptFieldChangesEveryUse)
 {
     REQUIRE_CLANGD();
     Session s(true);
-    json p = doc_pos(s.uri, 3, 11);
+    json p = doc_pos(s.uri, 3, 18);
     p["newName"] = "health";
     const json r = s.client->request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("result")) << r.dump();
@@ -2295,7 +2295,7 @@ TEST(LanguageServer, RenameOfAScriptFieldChangesEveryUse)
         at.emplace_back(e["range"]["start"]["line"], e["range"]["start"]["character"]);
     }
     std::sort(at.begin(), at.end());
-    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{3, 10}, {11, 13}, {11, 23}})) << r.dump();
+    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{3, 17}, {11, 13}, {11, 23}})) << r.dump();
 }
 
 TEST(LanguageServer, RenameOfANativeSymbolIsAnError)
@@ -2322,7 +2322,7 @@ TEST(LanguageServer, RenameLeavesOutAnUnrelatedScriptWithTheSameNames)
     std::filesystem::create_directories(std::filesystem::path(other_path).parent_path());
     write_file(other_path, v2);
     write_file(s.dir.path() / "unrelated.hot", "class Other {\n    public float hp = 1.0;\n}\n");
-    json p = doc_pos(s.uri, 3, 11);
+    json p = doc_pos(s.uri, 3, 18);
     p["newName"] = "health";
     const json r = s.client->request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("result")) << r.dump();
@@ -2337,7 +2337,7 @@ TEST(LanguageServer, RenameLeavesOutAnUnrelatedScriptWithTheSameNames)
         at.emplace_back(e["range"]["start"]["line"], e["range"]["start"]["character"]);
     }
     std::sort(at.begin(), at.end());
-    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{3, 10}, {11, 13}, {11, 23}})) << r.dump();
+    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{3, 17}, {11, 13}, {11, 23}})) << r.dump();
 }
 
 // The other script is open in the editor too. clangd can answer a definition with the symbol
@@ -2352,7 +2352,7 @@ TEST(LanguageServer, RenameWorksWhenTheOtherScriptIsOpenToo)
     s.client->open(uri_of(other_path), kScript);
     for (const std::string& uri : {uri_of(other_path), s.uri})
     {
-        json p = doc_pos(uri, 3, 11);
+        json p = doc_pos(uri, 3, 18);
         p["newName"] = "health";
         const json r = s.client->request("textDocument/rename", p);
         ASSERT_TRUE(r.contains("result")) << r.dump();
@@ -2935,7 +2935,7 @@ TEST(LanguageServer, CppClangdAndTheServerRunOnOneProjectWithoutDisturbingEachOt
     const json sym2 = cpp2.request("workspace/symbol", {{"query", "cpp_changed"}}, 30000);
     ASSERT_TRUE(sym2.contains("result")) << sym2.dump();
     EXPECT_FALSE(sym2["result"].empty()) << "the C++ clangd does not know the new function: " << sym2.dump();
-    const json hover = client.request("textDocument/hover", doc_pos(uri_of(script), 3, 11));
+    const json hover = client.request("textDocument/hover", doc_pos(uri_of(script), 3, 18));
     ASSERT_TRUE(hover.contains("result") && hover["result"].is_object()) << hover.dump();
     EXPECT_NE(hover["result"].dump().find("hp"), std::string::npos) << hover.dump();
     cpp2.stop();
@@ -3610,7 +3610,7 @@ TEST(LanguageServer, MemberRenameOnAClosedFileAfterARestartUsesTheIndex)
     // The other script imports the script: its use of the member is a place of the rename.
     const std::string other_path = (s.dir.path() / "player_v2.hot").string();
     write_file(other_path, "using \"Actor.h\";\nusing \"player.hot\";\nclass Kid : Player {\n    public void Go() { this.hp = 1.0; }\n}\n");
-    json p = doc_pos(s.uri, 3, 11);
+    json p = doc_pos(s.uri, 3, 18);
     p["newName"] = "health";
     json r = s.client->request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("result")) << r.dump();
@@ -3892,28 +3892,28 @@ TEST(LanguageServer, CompletionAfterANamespaceInAFieldType)
     REQUIRE_CLANGD();
     const Completion c = complete_in_class("    private static @");
     EXPECT_TRUE(c.has("vector")) << c.result.dump();
-    EXPECT_TRUE(complete_in_class("    int a = 0;\n    @").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public int a = 0;\n    @").has("vector"));
 }
 
 TEST(LanguageServer, CompletionAfterANamespaceInAParameterAndAReturnType)
 {
     REQUIRE_CLANGD();
-    EXPECT_TRUE(complete_in_class("    void F(@").has("vector"));
-    EXPECT_TRUE(complete_in_class("    void G(int a, @").has("vector"));
-    EXPECT_TRUE(complete_in_class("    @ F() { }").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public void F(@").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public void G(int a, @").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public @ F() { }").has("vector"));
 }
 
 TEST(LanguageServer, CompletionAfterANamespaceInATemplateArgument)
 {
     REQUIRE_CLANGD();
-    EXPECT_TRUE(complete_in_class("    mocklib.vector<@").has("vector"));
-    EXPECT_TRUE(complete_in_class("    void F() {\n        mocklib.vector<@\n    }").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public mocklib.vector<@").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public void F() {\n        mocklib.vector<@\n    }").has("vector"));
 }
 
 TEST(LanguageServer, CompletionAfterANamespaceInALocalTypeAndAnAlias)
 {
     REQUIRE_CLANGD();
-    EXPECT_TRUE(complete_in_class("    void F() {\n        @\n    }").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public void F() {\n        @\n    }").has("vector"));
     const Completion a = complete_at(true, "using \"MockLib.h\";\nusing P = @\nclass T {\n}\n", "mocklib.");
     EXPECT_TRUE(a.has("vector")) << a.result.dump();
 }
@@ -4890,14 +4890,14 @@ TEST(LanguageServer, RangeFormattingChangesTheLinesOfTheRangeOnly)
     json r = s.client->request("textDocument/rangeFormatting",
         {{"textDocument", {{"uri", s.uri}}}, {"options", o}, {"range", {{"start", pos(2, 0)}, {"end", pos(2, 5)}}}});
     ASSERT_TRUE(r.contains("result") && r["result"].is_array() && r["result"].size() == 1) << r.dump();
-    EXPECT_EQ(r["result"][0]["newText"], "    int y = 2;\n");
+    EXPECT_EQ(r["result"][0]["newText"], "    public int y = 2;\n");
     EXPECT_EQ(r["result"][0]["range"]["start"], pos(2, 0));
     EXPECT_EQ(r["result"][0]["range"]["end"], pos(3, 0));
     // The range holds lines 2 to 5: the second blank line goes away.
     r = s.client->request("textDocument/rangeFormatting",
         {{"textDocument", {{"uri", s.uri}}}, {"options", o}, {"range", {{"start", pos(2, 0)}, {"end", pos(5, 3)}}}});
     ASSERT_TRUE(r.contains("result") && r["result"].is_array() && r["result"].size() == 1) << r.dump();
-    EXPECT_EQ(r["result"][0]["newText"], "    int y = 2;\n\n    int z = 3;\n");
+    EXPECT_EQ(r["result"][0]["newText"], "    public int y = 2;\n\n    public int z = 3;\n");
     EXPECT_EQ(r["result"][0]["range"]["end"], pos(6, 0));
     // A range of lines that are right has no edit.
     r = s.client->request("textDocument/rangeFormatting",
@@ -5915,7 +5915,7 @@ TEST(LanguageServer, SemanticTokensMarkTheInterfaceKeywordAndNames)
     EXPECT_TRUE(has(2, 0, 9, "keyword")); // interface
     EXPECT_TRUE(has(2, 10, 6, "class")); // IShape
     EXPECT_TRUE(has(7, 22, 6, "class")); // IShape in the base list
-    EXPECT_TRUE(has(10, 13, 6, "class")); // IShape as a parameter type
+    EXPECT_TRUE(has(10, 20, 6, "class")); // IShape as a parameter type
     EXPECT_TRUE(has(3, 10, 4, "method")); // Area
 }
 
@@ -5940,7 +5940,7 @@ TEST(LanguageServer, ReferencesOfAnInterfaceAreTheDeclarationAndTheUses)
     for (const json& l : r["result"])
         at.emplace_back(l["range"]["start"]["line"].get<int>(), l["range"]["start"]["character"].get<int>());
     std::sort(at.begin(), at.end());
-    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{2, 10}, {7, 22}, {10, 13}})) << r.dump();
+    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{2, 10}, {7, 22}, {10, 20}})) << r.dump();
 }
 
 TEST(LanguageServer, CompletionListsAnInterfaceAsAType)
@@ -5971,7 +5971,7 @@ TEST(LanguageServer, RenameOfAnImplementingMethodWorksWithAnInterfaceOfTheSameNa
     const std::string other_path = (s.dir.path() / "sub" / "shapes_v2.hot").string();
     std::filesystem::create_directories(std::filesystem::path(other_path).parent_path());
     write_file(other_path, text);
-    json p = doc_pos(s.uri, 8, 11);
+    json p = doc_pos(s.uri, 8, 18);
     p["newName"] = "Size";
     const json r = s.client->request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("result") && r["result"].contains("changes")) << r.dump();
@@ -6308,7 +6308,7 @@ TEST(LanguageServerCpp, ScriptGetsNoCodeLensOrCallHierarchy)
 TEST(LanguageServer, PrepareCallHierarchyGivesTheMethod)
 {
     Session s(false, kLensScript);
-    for (const auto& [line, ch] : {std::pair{1, 9}, std::pair{4, 14}})
+    for (const auto& [line, ch] : {std::pair{1, 16}, std::pair{4, 14}})
     {
         const json item = prepare_item(s, line, ch);
         ASSERT_FALSE(item.is_null()) << line;
@@ -6316,7 +6316,7 @@ TEST(LanguageServer, PrepareCallHierarchyGivesTheMethod)
         EXPECT_EQ(item["kind"], 6);
         EXPECT_EQ(item["detail"], "Calc");
         EXPECT_EQ(item["uri"], s.uri);
-        EXPECT_EQ(item["selectionRange"]["start"], pos(1, 8));
+        EXPECT_EQ(item["selectionRange"]["start"], pos(1, 15));
     }
     EXPECT_TRUE(prepare_item(s, 0, 1).is_null()); // "class" is not a method
 }
@@ -6324,29 +6324,29 @@ TEST(LanguageServer, PrepareCallHierarchyGivesTheMethod)
 TEST(LanguageServer, IncomingCallsListTheCallerAndTheCallRanges)
 {
     Session s(false, kLensScript);
-    const json in = calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 1, 9));
+    const json in = calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 1, 16));
     ASSERT_TRUE(in.is_array() && in.size() == 1) << in.dump();
     EXPECT_EQ(in[0]["from"]["name"], "Run");
     ASSERT_EQ(in[0]["fromRanges"].size(), 2u);
     EXPECT_EQ(in[0]["fromRanges"][0], json({{"start", pos(4, 13)}, {"end", pos(4, 16)}}));
     EXPECT_EQ(in[0]["fromRanges"][1]["start"], pos(5, 13));
     // Run is called by Twice. Twice has no caller.
-    const json run = calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 3, 10));
+    const json run = calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 3, 17));
     ASSERT_TRUE(run.is_array() && run.size() == 1) << run.dump();
     EXPECT_EQ(run[0]["from"]["name"], "Twice");
-    EXPECT_TRUE(calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 8, 10)).empty());
+    EXPECT_TRUE(calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 8, 17)).empty());
 }
 
 TEST(LanguageServer, OutgoingCallsListTheCallee)
 {
     Session s(false, kLensScript);
-    const json out = calls_of(s, "callHierarchy/outgoingCalls", prepare_item(s, 3, 10));
+    const json out = calls_of(s, "callHierarchy/outgoingCalls", prepare_item(s, 3, 17));
     ASSERT_TRUE(out.is_array() && out.size() == 1) << out.dump();
     EXPECT_EQ(out[0]["to"]["name"], "Add");
     ASSERT_EQ(out[0]["fromRanges"].size(), 2u);
     EXPECT_EQ(out[0]["fromRanges"][1]["start"], pos(5, 13));
     // Unused calls nothing.
-    EXPECT_TRUE(calls_of(s, "callHierarchy/outgoingCalls", prepare_item(s, 2, 9)).empty());
+    EXPECT_TRUE(calls_of(s, "callHierarchy/outgoingCalls", prepare_item(s, 2, 16)).empty());
 }
 
 namespace
@@ -6385,10 +6385,10 @@ TEST(LanguageServer, CodeLensOfAConstructorCountsTheUsesOfTheClassName)
 TEST(LanguageServer, IncomingCallsOfAConstructorHaveNoDestructorName)
 {
     Session s(false, kToolScript);
-    const json item = prepare_item(s, 1, 12);
+    const json item = prepare_item(s, 1, 19);
     ASSERT_FALSE(item.is_null());
     EXPECT_EQ(item["kind"], 9);
-    EXPECT_EQ(item["selectionRange"]["start"], pos(1, 11));
+    EXPECT_EQ(item["selectionRange"]["start"], pos(1, 18));
     const json in = calls_of(s, "callHierarchy/incomingCalls", item);
     ASSERT_TRUE(in.is_array() && in.size() == 1) << in.dump();
     EXPECT_EQ(in[0]["from"]["name"], "Run");
@@ -6401,7 +6401,7 @@ TEST(LanguageServer, IncomingCallsOfAConstructorHaveNoDestructorName)
 TEST(LanguageServer, CallsInACommentOrAStringAreNotCounted)
 {
     Session s(false, kToolScript);
-    const json in = calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 3, 9));
+    const json in = calls_of(s, "callHierarchy/incomingCalls", prepare_item(s, 3, 16));
     ASSERT_TRUE(in.is_array() && in.size() == 1) << in.dump();
     ASSERT_EQ(in[0]["fromRanges"].size(), 1u);
     EXPECT_EQ(in[0]["fromRanges"][0]["start"], pos(10, 13));
@@ -6410,7 +6410,7 @@ TEST(LanguageServer, CallsInACommentOrAStringAreNotCounted)
 TEST(LanguageServer, OverloadsShareTheIncomingCalls)
 {
     Session s(false, kToolScript);
-    const json first = prepare_item(s, 3, 9), second = prepare_item(s, 4, 9);
+    const json first = prepare_item(s, 3, 16), second = prepare_item(s, 4, 16);
     ASSERT_FALSE(first.is_null());
     ASSERT_FALSE(second.is_null());
     EXPECT_NE(first["selectionRange"], second["selectionRange"]);
@@ -6420,7 +6420,7 @@ TEST(LanguageServer, OverloadsShareTheIncomingCalls)
 TEST(LanguageServer, ARecursiveMethodIsItsOwnCallerAndCallee)
 {
     Session s(false, kToolScript);
-    const json item = prepare_item(s, 5, 9);
+    const json item = prepare_item(s, 5, 16);
     ASSERT_FALSE(item.is_null());
     for (const char* method : {"callHierarchy/incomingCalls", "callHierarchy/outgoingCalls"})
     {
@@ -6428,7 +6428,7 @@ TEST(LanguageServer, ARecursiveMethodIsItsOwnCallerAndCallee)
         ASSERT_TRUE(r.is_array() && r.size() == 1) << method << ": " << r.dump();
         EXPECT_EQ(r[0][std::string(method).find("incoming") != std::string::npos ? "from" : "to"]["name"], "Fact");
         ASSERT_EQ(r[0]["fromRanges"].size(), 1u);
-        EXPECT_EQ(r[0]["fromRanges"][0]["start"], pos(5, 51));
+        EXPECT_EQ(r[0]["fromRanges"][0]["start"], pos(5, 58));
     }
 }
 
@@ -6453,7 +6453,7 @@ TEST(LanguageServer, CallHierarchyColumnsAreUtf16)
 TEST(LanguageServer, MalformedCallHierarchyRequestsKeepTheServerAlive)
 {
     Session s(false, kToolScript);
-    const json item = prepare_item(s, 3, 9);
+    const json item = prepare_item(s, 3, 16);
     const std::vector<json> items = {json::object(), 5, "text", nullptr, {{"uri", 5}},
         {{"uri", s.uri}}, {{"uri", s.uri}, {"data", 7}}, {{"uri", s.uri}, {"data", {{"cls", 3}, {"name", json::array()}}}},
         {{"uri", "file:///nowhere.hot"}, {"data", item["data"]}}};

@@ -231,11 +231,11 @@ std::string build_text(const Case& c)
     case Wrap::Body:
         return std::string(kUsings) + kDecls + kRun + "        " + snip + "\n    }\n}\n";
     case Wrap::Member:
-        return std::string(kUsings) + kDecls + "    " + snip + "\n    void run() { }\n}\n";
+        return std::string(kUsings) + kDecls + "    " + snip + "\n    public void run() { }\n}\n";
     case Wrap::Module:
-        return std::string(kUsings) + kDecls + "    void run() { }\n}\n" + snip + "\n";
+        return std::string(kUsings) + kDecls + "    public void run() { }\n}\n" + snip + "\n";
     case Wrap::Top:
-        return snip + "\n" + kUsings + kDecls + "    void run() { }\n}\n";
+        return snip + "\n" + kUsings + kDecls + "    public void run() { }\n}\n";
     }
     return {};
 }
