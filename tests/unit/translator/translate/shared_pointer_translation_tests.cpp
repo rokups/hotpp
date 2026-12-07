@@ -24,10 +24,10 @@ const char* kShapeHeader =
     "struct Shape { virtual ~Shape() {} int sides = 0; };\n"
     "struct Circle : Shape { int r = 0; };\n"
     "struct Pt { int x = 0; };\n"
-    "struct Rc { public void AddRef(); public void Release(); public virtual ~Rc() {} };\n"
-    "struct Owned : std::enable_shared_from_this<Owned> { public virtual ~Owned() {} };\n"
+    "struct Rc { void AddRef(); void Release(); virtual ~Rc() {} };\n"
+    "struct Owned : std::enable_shared_from_this<Owned> { virtual ~Owned() {} };\n"
     "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n"
-    "struct Host { public template <class T> T* Get() const { return nullptr; } public Widget* Any() const { return nullptr; } };\n";
+    "struct Host { template <class T> T* Get() const { return nullptr; } Widget* Any() const { return nullptr; } };\n";
 
 const char* kShapeStubs = "[native, handle(\"std::shared_ptr<$T>\")] class Shape;\n"
                           "[native, handle(\"std::shared_ptr<$T>\")] class Owned;\n"

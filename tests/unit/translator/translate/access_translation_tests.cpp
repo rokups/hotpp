@@ -40,9 +40,9 @@ void expect_error(const std::string& classes, const std::string& msg)
 std::string base_class(const std::string& access)
 {
     return "class Base : Widget {\n"
-           "    " + access + " public int secret = 1;\n"
-           "    " + access + " public int Twice() { return this.secret * 2; }\n"
-           "    " + access + " public int Level { get; set; } public = 3;\n"
+           "    " + access + " int secret = 1;\n"
+           "    " + access + " int Twice() { return this.secret * 2; }\n"
+           "    " + access + " int Level { get; set; } = 3;\n"
            "}\n";
 }
 

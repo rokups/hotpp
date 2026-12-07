@@ -43,11 +43,11 @@ TEST(Analyze, ValidScriptHasNoErrorAndAMap)
     ASSERT_EQ(r.classes[0].members.size(), 2u);
     EXPECT_EQ(r.classes[0].members[0].kind, "field");
     EXPECT_EQ(r.classes[0].members[0].name, "hits");
-    EXPECT_EQ(r.classes[0].members[0].begin, (SourcePos{3, 9}));
+    EXPECT_EQ(r.classes[0].members[0].begin, (SourcePos{3, 16}));
     EXPECT_EQ(r.classes[0].members[1].kind, "method");
     EXPECT_EQ(r.classes[0].members[1].name, "Update");
-    EXPECT_EQ(r.classes[0].members[1].begin, (SourcePos{4, 19}));
-    EXPECT_EQ(r.classes[0].members[1].end, (SourcePos{4, 56}));
+    EXPECT_EQ(r.classes[0].members[1].begin, (SourcePos{4, 26}));
+    EXPECT_EQ(r.classes[0].members[1].end, (SourcePos{4, 63}));
     EXPECT_FALSE(r.source_map.empty());
     EXPECT_TRUE(r.source_map.map_to_generated(4, 38)); // the first "hits" in the body
 }
