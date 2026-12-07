@@ -146,7 +146,7 @@ using <string>;
 class Player : Actor {
     public float total = 0.0;
 
-    public int pick(const char* c) {
+    public int pick(readonly char* c) {
         switch (c) {
             case "a":
                 return 1;

@@ -308,7 +308,7 @@ TEST(NullCheck, CastDoesNotNarrowTheName)
 TEST(NullCheck, CastOfAPointerKeepsTheNullState)
 {
     auto count = [](const char* body)
-    { return null_warnings(translate_real(std::string("class Tester {\n    public void run(int* a, const int* c) {\n") + body + "\n    }\n}\n")); };
+    { return null_warnings(translate_real(std::string("class Tester {\n    public void run(int* a, readonly int* c) {\n") + body + "\n    }\n}\n")); };
     EXPECT_EQ(count("var b = (int*)a; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = a; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = (int*)a; a[0] = 1;"), 0);
@@ -601,7 +601,7 @@ TEST(NullCheck, ChangingCastDoesNotWarnAsSameType)
 {
     EXPECT_EQ(same_cast_warns("Sub s", "var a = (Node)s;"), 0);
     EXPECT_EQ(same_cast_warns("Node b", "var a = (Sub)b;"), 0);
-    EXPECT_EQ(same_cast_warns("const int* p", "var a = (int*)p;"), 0);
+    EXPECT_EQ(same_cast_warns("readonly int* p", "var a = (int*)p;"), 0);
     EXPECT_EQ(same_cast_warns("int* p", "var a = (const int*)p;"), 0);
     EXPECT_EQ(same_cast_warns("int i", "float g = (float)i;"), 0);
     EXPECT_EQ(same_cast_warns("float f", "int g = (int)f;"), 0);
