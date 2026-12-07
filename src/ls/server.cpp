@@ -4695,7 +4695,7 @@ json Server::on_completion(const Doc& d, const json& p)
         // A type place has no keyword. A declaration start has the declaration keywords, not the
         // statement keywords: no statement starts in a file, a namespace, a class or a parameter list.
         static const std::set<std::string> statement_keywords = {"if", "else", "while", "do", "for", "foreach",
-            "return", "break", "continue", "switch", "case", "default", "try", "catch", "finally", "throw", "await",
+            "return", "break", "continue", "switch", "case", "default", "try", "catch", "finally", "throw", "await", "checked",
             "delete", "static_assert"};
         const bool decl_start = type_only && ctx.declStart;
         for (const std::string& k : script_keywords())
