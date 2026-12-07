@@ -985,7 +985,7 @@ std::string module_interface(
         return o;
     };
     auto access = [](hotc::ast::Access a)
-    { return a == hotc::ast::Access::Private ? "private " : a == hotc::ast::Access::Protected ? "protected " : ""; };
+    { return a == hotc::ast::Access::Private ? "private " : a == hotc::ast::Access::Protected ? "protected " : "public "; };
     // An importer copies a struct with the bodies of its members (see the import of a struct), so
     // the interface of a struct has the bodies. A class keeps them in its own module.
     auto body = [&](bool copied, Span sp) { return copied ? " { " + span(sp) + " }" : std::string(); };
@@ -1077,7 +1077,7 @@ std::string module_interface(
                 + (span(f.init_span).empty() ? std::string() : " = " + span(f.init_span)) + "\n");
         }
         for (const hotc::ast::Property& pr : c.props)
-            member(pr.name, "  prop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n");
+            member(pr.name, std::string("  ") + access(pr.access) + "prop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n");
         for (const hotc::ast::Ctor& k : c.ctors)
         {
             // The "base(...)" arguments are part of the interface: a child in another module runs them.

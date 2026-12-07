@@ -6,9 +6,9 @@
 using "BenchEngine.h";
 
 class BenchArray : BenchBase {
-    int[256] arr;
+    public int[256] arr;
 
-    override long Run(int n) {
+    public override long Run(int n) {
         long s = 0;
         for (int i = 0; i < n; i++) {
             int k = i & 255;

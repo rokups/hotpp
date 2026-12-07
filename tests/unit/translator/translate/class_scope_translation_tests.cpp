@@ -261,11 +261,11 @@ TEST(ClassScopeTranslation, StaticProperty)
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
         "class Foo : Widget {\n"
-        "    static int count_ = 0;\n"
-        "    static int Count { get { return count_; } set { count_ = value; } }\n"
-        "    static int Auto { get; private set; } = 4;\n"
-        "    static int Twice => count_ * 2;\n"
-        "    override void Update(float dt) {\n"
+        "    public static int count_ = 0;\n"
+        "    public static int Count { get { return count_; } set { count_ = value; } }\n"
+        "    public static int Auto { get; private set; } = 4;\n"
+        "    public static int Twice => count_ * 2;\n"
+        "    public override void Update(float dt) {\n"
         "        Count = 3;\n"
         "        Count += 2;\n"
         "        Foo.Count++;\n"

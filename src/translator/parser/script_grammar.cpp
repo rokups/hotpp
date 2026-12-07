@@ -259,7 +259,7 @@ struct Mods
     bool is_static = false;
     const char* static_pos = nullptr; // the "static" word, or null
     const char* const_pos = nullptr; // the "const" word, or null. Only a variable at file level can have it.
-    ast::Access access = ast::Access::Public;
+    ast::Access access = ast::Access::Private; // the default of a member of a class or a struct
     std::vector<ModTok> kind_toks; // the "override", "virtual", "new" and "async" words
     std::vector<ModTok> flag_toks; // the "sealed", "readonly" and "internal" words: a method only
     bool is_sealed = false, is_readonly = false, is_internal = false;
@@ -395,8 +395,9 @@ Mods mods_of(const ParseState& st, const std::vector<ModTok>& v, bool is_op = fa
 }
 
 // Applies the attributes and modifiers before a member to the member.
+// "file_level": the member is not in a class. A function or a variable at file level has no access word.
 template <typename Ann, typename ModsT>
-Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in, Member&& m)
+Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in, Member&& m, bool file_level = false)
 {
     if (m.kind == Member::IsStaticAssert)
         return std::move(m);
@@ -428,7 +429,10 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
         }
     }
     const bool is_op = m.kind == Member::IsMethod && !m.method.op.empty();
-    const Mods mods = mods_of(st, mods_in, is_op);
+    Mods mods = mods_of(st, mods_in, is_op);
+    // MIGRATION-TEMP: remove after migration (an unmarked member parses as public in "hotc --migrate")
+    if (!mods.has_access && (file_level || g_migrate_marks))
+        mods.access = ast::Access::Public;
     if (m.kind != Member::IsMethod)
         for (const ModTok& t : mods.flag_toks)
             // MIGRATION-TEMP: remove after migration (internal on all members)
@@ -1434,7 +1438,12 @@ struct member_p
                 for (const ModTok& t : mods)
                     has_access = has_access || is_access_word(t.word);
             if (!has_access)
+            {
                 add_migrate_mark(MigrateMarkKind::UnmarkedMember, st.offset(decl_pos), 0);
+                // MIGRATION-TEMP: remove after migration (the old default is an error outside "hotc --migrate")
+                if (!g_migrate_marks)
+                    st.error(decl_pos, "a member needs an access word: 'public', 'protected' or 'private' (rule 'access_default'): run hotc --migrate");
+            }
         }
         return finish_member(st, ann, mods, std::move(m));
     }),
@@ -2275,7 +2284,7 @@ struct class_p
         // A body that is missing has its own error here, not the error of a class method.
         const char* no_body = member.no_body_pos;
         member.no_body_pos = nullptr;
-        Member m = finish_member(st, lexy::nullopt{}, mods, std::move(member));
+        Member m = finish_member(st, lexy::nullopt{}, mods, std::move(member), true);
         m.no_body_pos = no_body;
         if (m.no_body_pos && m.kind == Member::IsMethod && m.method.name.rfind("convert_", 0) == 0)
             st.error(m.no_body_pos,

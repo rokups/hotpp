@@ -122,7 +122,7 @@ TEST(ImportCache, InterfaceEditMissesAndChangesTheHash)
     TempDir dir;
     hotc::TranslatorSession s;
     const auto first = run(s, dir, kA, kB, kImporter, true);
-    const std::string edited = replaced(kA, "int hp = 1;", "int hp = 1;\n    int more = 2;");
+    const std::string edited = replaced(kA, "int hp = 1;", "int hp = 1;\n    public int more = 2;");
     const auto r = run(s, dir, edited, kB, kImporter, true);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_GE(r.timing.import_cache_misses, 1);

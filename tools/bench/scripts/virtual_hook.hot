@@ -6,11 +6,11 @@
 using "BenchEngine.h";
 
 class BenchHook : BenchBase {
-    override int Hook(int x) {
+    public override int Hook(int x) {
         return x + 1;
     }
 
-    override long Run(int n) {
+    public override long Run(int n) {
         return DriveHook(n);
     }
 }
