@@ -169,10 +169,10 @@ TEST(SourceMapTranslation, LocalNameInASecondMethodMapsToItsText)
     EXPECT_EQ(text_at(r.cpp, *d, 5), "yy = ");
     EXPECT_EQ(text_at(r.cpp, *u, 5), "yy = ");
     EXPECT_NE(d->line, 0);
-    EXPECT_EQ(r.source_map.map_to_script(d->line, d->col), (SourcePos{4, 42}));
-    EXPECT_EQ(r.source_map.map_to_script(u->line, u->col), (SourcePos{4, 50}));
-    // The first method: "x" at line 3, col 20.
-    const auto x = r.source_map.map_to_generated(3, 20);
+    EXPECT_EQ(r.source_map.map_to_script(d->line, d->col), (SourcePos{4, 49}));
+    EXPECT_EQ(r.source_map.map_to_script(u->line, u->col), (SourcePos{4, 57}));
+    // The first method: "x" at line 3, col 27.
+    const auto x = r.source_map.map_to_generated(3, 27);
     ASSERT_TRUE(x);
     EXPECT_EQ(text_at(r.cpp, *x, 5), "x = 1");
 }
