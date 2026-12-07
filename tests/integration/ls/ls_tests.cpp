@@ -3846,7 +3846,7 @@ TEST(LanguageServer, CompletionAfterADotOnALocalAndOnAFieldListsTheMembers)
 {
     REQUIRE_CLANGD();
     std::string text = kCompleteScript;
-    text.replace(text.find("    int ticks = 0;\n"), 19, "    int ticks = 0;\n    Point origin;\n");
+    text.replace(text.find("    public int ticks = 0;\n"), 26, "    public int ticks = 0;\n    public Point origin;\n");
     text.replace(text.find("        int counter = 1;\n"), 25, "        int counter = 1;\n        Point pt;\n        $Base bs = new $Base();\n        Vec3 vec;\n");
     // A local.
     const Completion l = complete_at(true, text, "pt.");
@@ -3892,7 +3892,7 @@ TEST(LanguageServer, CompletionAfterANamespaceInAFieldType)
     REQUIRE_CLANGD();
     const Completion c = complete_in_class("    private static @");
     EXPECT_TRUE(c.has("vector")) << c.result.dump();
-    EXPECT_TRUE(complete_in_class("    public int a = 0;\n    @").has("vector"));
+    EXPECT_TRUE(complete_in_class("    public int a = 0;\n    public @").has("vector"));
 }
 
 TEST(LanguageServer, CompletionAfterANamespaceInAParameterAndAReturnType)
@@ -6081,7 +6081,7 @@ TEST(LanguageServer, OnlyAnOpenDocumentKeepsAProbeUnit)
     EXPECT_EQ(stats().value("probeUnits", -1), 0) << stats().dump();
     const std::string uri = uri_of((dir.path() / "a.hot").string());
     std::string open_text = text; // a new name: the facts miss it, so the open document makes a probe
-    open_text.replace(open_text.find("    Thing t;"), 12, "    Thing t;\n    Other o;");
+    open_text.replace(open_text.find("    public Thing t;"), 19, "    public Thing t;\n    public Other o;");
     client.open(uri, open_text);
     const json r = client.request("textDocument/completion", doc_pos(uri, 5, 17));
     ASSERT_TRUE(r.contains("result")) << r.dump();
@@ -10806,19 +10806,19 @@ json split_features(bool split, size_t* shell_count = nullptr, bool lite = true)
                 if (d.value("message", "").rfind("Cannot initialize a variable", 0) == 0)
                     diags.push_back({{"range", d["range"]}, {"message", d.value("message", "")}, {"source", d.value("source", "")}});
         out["diagnostics"] = diags;
-        const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+        const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
         out["hover_own"] = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7)).value("result", json());
         out["hover_heal"] = s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("Heal")) + 1)).value("result", json());
         // A second method after the first (the lite document switches the body), and a place outside a body.
         out["hover_bad"] = s.client->request("textDocument/hover", doc_pos(s.uri, 7, 13)).value("result", json());
-        out["hover_field"] = s.client->request("textDocument/hover", doc_pos(s.uri, 2, 12)).value("result", json());
+        out["hover_field"] = s.client->request("textDocument/hover", doc_pos(s.uri, 2, 19)).value("result", json());
         out["hover_go_again"] = s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7)).value("result", json());
         out["definition_own"] = s.client->request("textDocument/definition", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7)).value("result", json());
         out["definition_heal"] = s.client->request("textDocument/definition", doc_pos(s.uri, 3, static_cast<int>(go.find("Heal")) + 1)).value("result", json());
         std::string text = kSplitImporter;
         text.replace(text.find("return this.Heal(a) + this.own;"), 31, "this.");
         s.client->change(s.uri, 3, text);
-        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, 29));
+        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, 36));
         std::vector<std::string> labels;
         if (r.contains("result") && r["result"].contains("items"))
             for (const json& i : r["result"]["items"])
@@ -10915,7 +10915,7 @@ json import_cache_features(bool cache)
             if (d.value("message", "").rfind("Cannot initialize a variable", 0) == 0)
                 diags.push_back({{"range", d["range"]}, {"message", d.value("message", "")}});
     out["diagnostics"] = diags;
-    const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+    const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     out["hover_own"] = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7)).value("result", json());
     out["hover_heal"] = s.client->request_answered("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("Heal")) + 1)).value("result", json());
     // A body edit of the import: the text hash changes, so the import must miss.
@@ -10963,7 +10963,7 @@ TEST(LanguageServer, SplitShellHeaderFollowsAnEditOfAnImport)
     Session s(true, kSplitImporter);
     write_file(s.dir.path() / "base.hot", kSplitBase);
     s.client->change(s.uri, 2, kSplitImporter);
-    ASSERT_NE(s.client->request("textDocument/hover", doc_pos(s.uri, 3, 30)), nullptr);
+    ASSERT_NE(s.client->request("textDocument/hover", doc_pos(s.uri, 3, 37)), nullptr);
     const auto files = shell_files(shells.path());
     ASSERT_EQ(files.size(), 1u);
     const std::string before = translator_test::read_file(files[0].string());
@@ -10972,7 +10972,7 @@ TEST(LanguageServer, SplitShellHeaderFollowsAnEditOfAnImport)
     std::string own = kSplitImporter;
     own.replace(own.find("float own = 1.0;"), 16, "float own = 1.0;\n    float extra = 3.0;");
     s.client->change(s.uri, 3, own);
-    ASSERT_NE(s.client->request("textDocument/hover", doc_pos(s.uri, 3, 10)), nullptr);
+    ASSERT_NE(s.client->request("textDocument/hover", doc_pos(s.uri, 3, 17)), nullptr);
     EXPECT_EQ(translator_test::read_file(files[0].string()), before);
     // The edit of the import changes it.
     std::string base = kSplitBase;
@@ -10981,7 +10981,7 @@ TEST(LanguageServer, SplitShellHeaderFollowsAnEditOfAnImport)
     std::string user = kSplitImporter;
     user.replace(user.find("this.Heal(a)"), 12, "this.mana");
     s.client->change(s.uri, 4, user);
-    const std::string go = "    float Go(float a) { return this.mana + this.own; }";
+    const std::string go = "    public float Go(float a) { return this.mana + this.own; }";
     // The header changed: clangd builds a new preamble first. The hover waits for it, so the test tries again.
     json r;
     for (int i = 0; i < 40; ++i)
@@ -11014,7 +11014,7 @@ TEST(LanguageServer, CompletionAfterAShellChangeAnswersAtOnceAndThenHasTheNewNam
     s.client->change(s.uri, 2, kSplitImporter);
     // A hover on "own" goes to clangd and waits for the first preamble. Without it, the completion below waits for
     // the first preamble and there is no old preamble to answer from.
-    const std::string line3 = "    float Go(float a) { return this.Heal(a) + this.own; }";
+    const std::string line3 = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     json h;
     for (int i = 0; i < 120; ++i) // a hover gives null until the preamble is ready (HOT-94)
     {
@@ -11032,7 +11032,7 @@ TEST(LanguageServer, CompletionAfterAShellChangeAnswersAtOnceAndThenHasTheNewNam
     user.replace(user.find("this.Heal(a)"), 12, "this.");
     user += "class ExtraThing { }\n";
     s.client->change(s.uri, 3, user);
-    const std::string go = "    float Go(float a) { return this.";
+    const std::string go = "    public float Go(float a) { return this.";
     const int col = static_cast<int>(go.size());
     auto labels = [](const json& r)
     {
@@ -11063,7 +11063,7 @@ TEST(LanguageServer, CompletionAfterAShellChangeAnswersAtOnceAndThenHasTheNewNam
     std::string plain = user;
     plain.replace(plain.find("this."), 5, "ExtraTh");
     s.client->change(s.uri, 4, plain);
-    const int col2 = static_cast<int>(std::string("    float Go(float a) { return ExtraTh").size());
+    const int col2 = static_cast<int>(std::string("    public float Go(float a) { return ExtraTh").size());
     bool found = false;
     for (int i = 0; i < 40 && !found; ++i)
     {
@@ -11104,7 +11104,7 @@ TEST(LanguageServer, CompletionStaysIncompleteWhenTheNewPreambleIsLateAfterTheHo
     std::string plain = kSplitImporter;
     plain.replace(plain.find("this.Heal(a)"), 12, "ExtraTh");
     plain += "class ExtraThing { }\n";
-    const int col = static_cast<int>(std::string("    float Go(float a) { return ExtraTh").size());
+    const int col = static_cast<int>(std::string("    public float Go(float a) { return ExtraTh").size());
     auto ask = [&] { return s.client->request("textDocument/completion", doc_pos(s.uri, 3, col), 20000); };
     // Warm: a first completion with the gate open.
     s.client->change(s.uri, 3, kSplitImporter);
@@ -11222,7 +11222,7 @@ TEST(LanguageServer, LiteDocDiagnosticsNeverReplaceTheFullDiagnostics)
     write_file(s.dir.path() / "base.hot", kSplitBase);
     s.client->change(s.uri, 2, kSplitImporter);
     ASSERT_FALSE(s.diagnostics([](const json& d) { return has_message(d, kOwnError); }).is_null());
-    const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+    const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     bool lite_used = false;
     collect_diagnostics(s, 1500); // the list is final
     // A hover in Go, then a hover in Bad: the lite document changes the body each time, so its version runs through
@@ -11320,7 +11320,7 @@ json lite_open_requests(bool lite, std::string* lite_seen)
     Session& s = ls.s;
     json out;
     json refs_ctx = {{"includeDeclaration", true}};
-    json at_go = doc_pos(s.uri, 3, 11), at_own = doc_pos(s.uri, 2, 12), at_kid = doc_pos(s.uri, 1, 8);
+    json at_go = doc_pos(s.uri, 3, 18), at_own = doc_pos(s.uri, 2, 19), at_kid = doc_pos(s.uri, 1, 8);
     at_go["context"] = refs_ctx;
     at_own["context"] = refs_ctx;
     out["refs_go"] = s.client->request("textDocument/references", at_go);
@@ -11458,7 +11458,7 @@ TEST(LanguageServer, LiteDocKeepsABodyWithADeducedReturnType)
     auto hover = [&](bool lite)
     {
         LiteSession ls(lite, text);
-        const std::string use = "    float Use(float a) { auto v = this.Dedu(); return v + this.own + a; }";
+        const std::string use = "    public float Use(float a) { auto v = this.Dedu(); return v + this.own + a; }";
         json r;
         for (int i = 0; i < 40; ++i)
         {
@@ -11484,7 +11484,7 @@ TEST(LanguageServer, LiteDocDefinitionFollowsLinesAddedAboveAFunction)
     text.insert(text.find("class Kid"), std::string(30, '\n'));
     s.client->change(s.uri, 3, text);
     s.diagnostics([](const json& d) { return has_message(d, kOwnError); });
-    const std::string twice = "    float Twice(float a) { return this.Go(a) + this.Go(a); }";
+    const std::string twice = "    public float Twice(float a) { return this.Go(a) + this.Go(a); }";
     json r;
     for (int i = 0; i < 40; ++i)
     {
@@ -11519,7 +11519,7 @@ TEST(LanguageServer, HeaderDirectoryWithASymlinkAndASpaceGivesNoInternalUri)
     ASSERT_FALSE(s.diagnostics([](const json& d) { return has_message(d, kOwnError); }).is_null());
     collect_diagnostics(s, 1500); // the old lists of the first texts
     json all = json::array();
-    const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+    const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     for (int i = 0; i < 4; ++i)
     {
         all.push_back(s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7)));
@@ -11568,7 +11568,7 @@ TEST(LanguageServer, TwoServersOnOneScriptAndPruneOfDeadHeaderDirectories)
         second.initialize(uri_of(s.dir.path().string()));
         second.open(s.uri, kLiteCalls);
         second.change(s.uri, 2, kLiteCalls);
-        const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+        const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
         json r;
         for (int i = 0; i < 40; ++i)
         {
@@ -11581,7 +11581,7 @@ TEST(LanguageServer, TwoServersOnOneScriptAndPruneOfDeadHeaderDirectories)
         second.notify("textDocument/didClose", {{"textDocument", {{"uri", s.uri}}}});
         second.stop();
     }
-    const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+    const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     json r;
     for (int i = 0; i < 40; ++i)
     {
@@ -11641,7 +11641,7 @@ TEST(LanguageServer, SlowOpenOfTheLiteDocumentFallsBackToTheFullDocument)
     write_file(s.dir.path() / "base.hot", kSplitBase);
     s.client->change(s.uri, 2, kLiteCalls);
     ASSERT_FALSE(s.diagnostics([](const json& d) { return has_message(d, kOwnError); }).is_null());
-    const std::string go = "    float Go(float a) { return this.Heal(a) + this.own; }";
+    const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     for (int i = 0; i < 4; ++i)
     {
         const auto t0 = std::chrono::steady_clock::now();
@@ -12245,7 +12245,7 @@ json deferred_features(const char* defer)
         EXPECT_EQ(defer_stats(s)["dirtyDocs"], 0) << "a ; in the edit flushes";
     // The same, with the edits of a class member: the new field shows after "this.".
     std::string field = with_line7("        this.");
-    field.replace(field.find("    float hp = 100.0;"), 21, "    float hp = 100.0;\n    float mana = 1.0;");
+    field.replace(field.find("    public float hp = 100.0;"), 28, "    public float hp = 100.0;\n    public float mana = 1.0;");
     edit(field);
     out["new_field"] = completion_labels(s, 8, 13);
     // Hover, definition, references and rename right after an edit.
@@ -12587,7 +12587,7 @@ TEST(LanguageServer, NewShellNameAfterThePublishMakesAReadyWait)
     user += "class ExtraThing { }\n"; // a new class changes the shell
     s.client->change(s.uri, 3, user);
     const json r = s.client->request(
-        "textDocument/completion", doc_pos(s.uri, 3, static_cast<int>(std::string("    float Go(float a) { return this.").size())));
+        "textDocument/completion", doc_pos(s.uri, 3, static_cast<int>(std::string("    public float Go(float a) { return this.").size())));
     ASSERT_TRUE(r.contains("result")) << r.dump();
     EXPECT_EQ(this_stat(s, "readyWaits"), waits + 1);
 }
