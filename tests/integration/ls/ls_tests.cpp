@@ -550,7 +550,7 @@ TEST(LanguageServer, DefinitionInAnImportedScriptIsInThatScript)
 {
     REQUIRE_CLANGD();
     std::string imported = kImported;
-    imported.replace(imported.find("    float hp = 2.0;\n"), 20, "");
+    imported.replace(imported.find("    public float hp = 2.0;\n"), 27, "");
     Session s(true, kImporter);
     write_file(s.dir.path() / "base.hot", imported);
     s.client->change(s.uri, 2, kImporter);
@@ -581,7 +581,7 @@ static json static_definition(Session& s, const std::string& imported, const cha
 {
     write_file(s.dir.path() / "unit.hot", imported);
     s.client->change(s.uri, 2, importer);
-    const std::string line = "    void Go() { int n = Unit.F(1); }";
+    const std::string line = "    public void Go() { int n = Unit.F(1); }";
     const int col = static_cast<int>(line.find(word)) + shift;
     return s.client->request("textDocument/definition", doc_pos(s.uri, 2, col));
 }
@@ -606,7 +606,7 @@ TEST(LanguageServer, HoverOfAStaticMethodOfAnImportedClassIsTheDeclarationLine)
     Session s(true, kStaticImporter);
     write_file(s.dir.path() / "unit.hot", kStaticImported);
     s.client->change(s.uri, 2, kStaticImporter);
-    const std::string line = "    void Go() { int n = Unit.F(1); }";
+    const std::string line = "    public void Go() { int n = Unit.F(1); }";
     const int col = static_cast<int>(line.find("Unit.F")) + 5;
     const json r = s.client->request("textDocument/hover", doc_pos(s.uri, 2, col));
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
@@ -1914,19 +1914,19 @@ const char* const kNewSyntaxScript =
     "using <string>;\n" // 3
     "\n" // 4
     "class Shape {\n" // 5
-    "    int Area => 1;\n" // 6
+    "    public int Area => 1;\n" // 6
     "}\n" // 7
     "class Circle : Shape {\n" // 8
     "    protected int r = 2;\n" // 9
     "    public int Both => this.r;\n" // 10
     "}\n" // 11
     "class Hero : Actor {\n" // 12
-    "    int sum = 0;\n" // 13
+    "    public int sum = 0;\n" // 13
     "    private int Twice(int a = 1) => a * 2;\n" // 14
-    "    std.vector<int> xs = [1, 2, 3];\n" // 15
-    "    std.map<std.string, int> table = [\"a\": 1, \"b\": 2];\n" // 16
-    "    $Hero other; override void Tick(float dt) { base.Tick(dt); }\n" // 17
-    "    void Run($Shape s) {\n" // 18
+    "    public std.vector<int> xs = [1, 2, 3];\n" // 15
+    "    public std.map<std.string, int> table = [\"a\": 1, \"b\": 2];\n" // 16
+    "    public $Hero other; override void Tick(float dt) { base.Tick(dt); }\n" // 17
+    "    public void Run($Shape s) {\n" // 18
     "        var f = (int x) => x * 2;\n" // 19
     "        var (a, b) = std.make_pair(1, 2);\n" // 20
     "        foreach (var (k, v) in this.table) { this.sum = this.sum + v; }\n" // 21
@@ -5865,9 +5865,9 @@ const char* const kInterfaceScript =
     "}\n" // 5
     "\n" // 6
     "class Square : Actor, IShape {\n" // 7
-    "    float Area() { return 1.0; }\n" // 8
-    "    int Scale(int k) { return k; }\n" // 9
-    "    void Use(IShape s) {\n" // 10
+    "    public float Area() { return 1.0; }\n" // 8
+    "    public int Scale(int k) { return k; }\n" // 9
+    "    public void Use(IShape s) {\n" // 10
     "        @\n" // 11
     "    }\n" // 12
     "}\n";

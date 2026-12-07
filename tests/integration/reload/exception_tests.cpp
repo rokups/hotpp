@@ -171,8 +171,8 @@ class Player : Actor {
 const char* const kRecursionTail = R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
 
@@ -608,53 +608,53 @@ using "Actor.h";
 using "Util.h";
 
 class Boss : Actor {
-    int imax = 2147483647;
-    int imin = -2147483647 - 1;
-    float fz = 0.0;
-    float caught = 0.0;
-    float after = 0.0;
-    float ok = 0.0;
-    float bad = 0.0;
-    int P { get; set; } = 1;
+    public int imax = 2147483647;
+    public int imin = -2147483647 - 1;
+    public float fz = 0.0;
+    public float caught = 0.0;
+    public float after = 0.0;
+    public float ok = 0.0;
+    public float bad = 0.0;
+    public int P { get; set; } = 1;
 
-    int Shl(int a, int n) { return a << n; }
-    int Shr(int a, int n) { return a >> n; }
-    uint UShl(uint a, int n) { return a << n; }
-    uint UShr(uint a, int n) { return a >> n; }
-    long LShl(long a, int n) { return a << n; }
-    long LShr(long a, long n) { return a >> n; }
-    int ByteShl(byte a, int n) { return a << n; }
-    int SByteShl(sbyte a, int n) { return a << n; }
-    int ShortShr(short a, int n) { return a >> n; }
-    int ShlAssign(int a, int n) { a <<= n; return a; }
-    int ShrAssign(int a, int n) { a >>= n; return a; }
-    byte ByteAssign(byte a, int n) { a <<= n; return a; }
-    int LitShl(int a) { return a << 3; }
-    int LitBad(int a) { return a << 32; }
-    int LitNeg(int a) { return a >> -1; }
-    int Add(int a, int b) { return a + b; }
-    int Sub(int a, int b) { return a - b; }
-    int Mul(int a, int b) { return a * b; }
-    int Neg(int a) { return -a; }
-    int Inc(int a) { a++; return a; }
-    int PlusOneIsGreater(int a) { if (a + 1 > a) { return 1; } return 0; }
-    int AbsIsNegative(int a) { if (a < 0) { a = -a; } if (a < 0) { return 1; } return 0; }
-    int F2I(float f) { return (int)f; }
-    int D2I(double d) { return (int)d; }
-    int Fn2I(double d) { return int(d); }
-    int Sc2I(double d) { return (int)(d); }
-    long D2L(double d) { return (long)d; }
-    uint D2U(double d) { return (uint)d; }
+    public int Shl(int a, int n) { return a << n; }
+    public int Shr(int a, int n) { return a >> n; }
+    public uint UShl(uint a, int n) { return a << n; }
+    public uint UShr(uint a, int n) { return a >> n; }
+    public long LShl(long a, int n) { return a << n; }
+    public long LShr(long a, long n) { return a >> n; }
+    public int ByteShl(byte a, int n) { return a << n; }
+    public int SByteShl(sbyte a, int n) { return a << n; }
+    public int ShortShr(short a, int n) { return a >> n; }
+    public int ShlAssign(int a, int n) { a <<= n; return a; }
+    public int ShrAssign(int a, int n) { a >>= n; return a; }
+    public byte ByteAssign(byte a, int n) { a <<= n; return a; }
+    public int LitShl(int a) { return a << 3; }
+    public int LitBad(int a) { return a << 32; }
+    public int LitNeg(int a) { return a >> -1; }
+    public int Add(int a, int b) { return a + b; }
+    public int Sub(int a, int b) { return a - b; }
+    public int Mul(int a, int b) { return a * b; }
+    public int Neg(int a) { return -a; }
+    public int Inc(int a) { a++; return a; }
+    public int PlusOneIsGreater(int a) { if (a + 1 > a) { return 1; } return 0; }
+    public int AbsIsNegative(int a) { if (a < 0) { a = -a; } if (a < 0) { return 1; } return 0; }
+    public int F2I(float f) { return (int)f; }
+    public int D2I(double d) { return (int)d; }
+    public int Fn2I(double d) { return int(d); }
+    public int Sc2I(double d) { return (int)(d); }
+    public long D2L(double d) { return (long)d; }
+    public uint D2U(double d) { return (uint)d; }
     // A local goes to a native "int*" out-parameter as a real address: Bump writes through it.
-    int BumpLocal() { int n = 5; Bump(n, 2); Bump(n, 3); return n; }
+    public int BumpLocal() { int n = 5; Bump(n, 2); Bump(n, 3); return n; }
     // A local "char*" goes to a native "char**" out-parameter. Consumed counts the parsed characters.
-    int OutPointer() { char* end = null; float v = ParseFloat("12.5xyz", end); return Consumed("12.5xyz", end) * 100 + (int)v; }
-    byte D2B(double d) { return (byte)d; }
-    sbyte D2SB(double d) { return (sbyte)d; }
+    public int OutPointer() { char* end = null; float v = ParseFloat("12.5xyz", end); return Consumed("12.5xyz", end) * 100 + (int)v; }
+    public byte D2B(double d) { return (byte)d; }
+    public sbyte D2SB(double d) { return (sbyte)d; }
 
-    void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
+    public void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Check(this.Shl(1, 31) == this.imin);
         this.Check(this.Shl(1, 0) == 1);
         this.Check(this.Shl(3, 4) == 48);
@@ -770,23 +770,23 @@ const char* const kCheckedSource = R"(
 using "Actor.h";
 
 class Boss : Actor {
-    int imax = 2147483647;
-    int imin = -2147483647 - 1;
-    float ok = 0.0;
-    float bad = 0.0;
-    float after = 0.0;
+    public int imax = 2147483647;
+    public int imin = -2147483647 - 1;
+    public float ok = 0.0;
+    public float bad = 0.0;
+    public float after = 0.0;
 
-    int AddChecked(int a, int b) { checked { return a + b; } }
-    int SubChecked(int a, int b) { checked { return a - b; } }
-    int MulChecked(int a, int b) { checked { return a * b; } }
-    int NegChecked(int a) { checked { return -a; } }
-    int AddAssign(int a, int b) { checked { a += b; } return a; }
-    long MixedChecked(int a, long b) { checked { return a + b; } }
-    int AddWrap(int a, int b) { return a + b; }
+    public int AddChecked(int a, int b) { checked { return a + b; } }
+    public int SubChecked(int a, int b) { checked { return a - b; } }
+    public int MulChecked(int a, int b) { checked { return a * b; } }
+    public int NegChecked(int a) { checked { return -a; } }
+    public int AddAssign(int a, int b) { checked { a += b; } return a; }
+    public long MixedChecked(int a, long b) { checked { return a + b; } }
+    public int AddWrap(int a, int b) { return a + b; }
 
-    void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
+    public void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Check(this.AddChecked(1, 2) == 3);
         this.Check(this.SubChecked(5, 7) == -2);
         this.Check(this.MulChecked(-3, 4) == -12);
@@ -849,37 +849,37 @@ using <optional>;
 using <stdexcept>;
 
 class Boss : Actor, IDamageable {
-    std.vector<int> v = [];
-    std.deque<int> d = [];
-    std.list<int> l = [];
-    std.queue<int> q;
-    std.stack<int> st;
-    std.priority_queue<int> pq;
-    std.map<std.string, int> m = ["a": 1];
-    float n_front = 0.0;
-    float n_back = 0.0;
-    float n_pop_back = 0.0;
-    float n_pop_front = 0.0;
-    float n_dq_front = 0.0;
-    float n_list_back = 0.0;
-    float n_queue_pop = 0.0;
-    float n_stack_top = 0.0;
-    float n_stack_pop = 0.0;
-    float n_pq_top = 0.0;
-    float n_at = 0.0;
-    float n_native = 0.0;
-    float n_native_type = 0.0;
-    float n_native_sub = 0.0;
-    float n_finally = 0.0;
-    float n_order = 0.0;
-    float n_std = 0.0;
-    float r_ok = 0.0;
-    float r_at = 0.0;
-    float after = 0.0;
+    public std.vector<int> v = [];
+    public std.deque<int> d = [];
+    public std.list<int> l = [];
+    public std.queue<int> q;
+    public std.stack<int> st;
+    public std.priority_queue<int> pq;
+    public std.map<std.string, int> m = ["a": 1];
+    public float n_front = 0.0;
+    public float n_back = 0.0;
+    public float n_pop_back = 0.0;
+    public float n_pop_front = 0.0;
+    public float n_dq_front = 0.0;
+    public float n_list_back = 0.0;
+    public float n_queue_pop = 0.0;
+    public float n_stack_top = 0.0;
+    public float n_stack_pop = 0.0;
+    public float n_pq_top = 0.0;
+    public float n_at = 0.0;
+    public float n_native = 0.0;
+    public float n_native_type = 0.0;
+    public float n_native_sub = 0.0;
+    public float n_finally = 0.0;
+    public float n_order = 0.0;
+    public float n_std = 0.0;
+    public float r_ok = 0.0;
+    public float r_at = 0.0;
+    public float after = 0.0;
 
-    override int Absorb(int amount) { return this.v.back(); }
+    public override int Absorb(int amount) { return this.v.back(); }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try { var x = this.v.front(); } catch (IndexOutOfRangeException e) { this.n_front = 1.0; }
         try { var x = this.v.back(); } catch (Exception e) { this.n_back = 1.0; }
         try { this.v.pop_back(); } catch (IndexOutOfRangeException e) { this.n_pop_back = 1.0; }
@@ -1197,8 +1197,8 @@ class Player : Actor {
 const char* const kChecksTail = R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
 
@@ -1354,8 +1354,8 @@ class Player : Actor {
 )") + extra + R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
     };
@@ -2239,8 +2239,8 @@ class Player : Actor {
 )" + tick + R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
 }

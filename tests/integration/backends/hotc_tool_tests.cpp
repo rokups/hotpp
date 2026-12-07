@@ -315,7 +315,7 @@ TEST(HotcTool, TranslatorErrorHasTheFinalForm)
     const std::string script = scratch.file("hotc_final_form.hot");
     {
         std::ofstream f(script);
-        f << "class Foo {\n    void Run() { int x = ; }\n}\n";
+        f << "class Foo {\n    public void Run() { int x = ; }\n}\n";
     }
     std::string text, raw;
     EXPECT_EQ(run_hotc({"--emit-cpp", script, "--gen", "1"}, text), 1);
@@ -324,7 +324,7 @@ TEST(HotcTool, TranslatorErrorHasTheFinalForm)
     ASSERT_NE(at, std::string::npos) << text;
     EXPECT_EQ(text.compare(0, script.size(), script), 0) << text;
     EXPECT_EQ(text.compare(at, 3, ":2:"), 0);
-    EXPECT_NE(text.find("\n    2 |     void Run() { int x = ; }\n"), std::string::npos) << text;
+    EXPECT_NE(text.find("\n    2 |     public void Run() { int x = ; }\n"), std::string::npos) << text;
     EXPECT_NE(text.find("1 error generated."), std::string::npos) << text;
     // The column is the real one, not 1.
     EXPECT_EQ(text.find(":2:1:"), std::string::npos) << text;
@@ -831,18 +831,18 @@ TEST(HotcTool, AccessWordsCompileAndRun)
         "    protected int shared = 3;\n"
         "    private int Twice() { return secret * 2; }\n"
         "    protected int Thrice() { return shared * 3; }\n"
-        "    int Level { get; private set; } = 5;\n"
-        "    Core() {}\n"
+        "    public int Level { get; private set; } = 5;\n"
+        "    public Core() {}\n"
         "    private Core(int n) { secret = n; }\n"
-        "    int Total($Core other) {\n"
+        "    public int Total($Core other) {\n"
         "        if (other == null) return 0;\n"
         "        return other.secret + other.Twice() + Twice();\n"
         "    }\n"
-        "    int Make() { $Core c = new $Core(10); return c.secret; }\n"
-        "    int Via() { var f = () => { Level = 7; return secret + this.Twice(); }; return f(); }\n"
+        "    public int Make() { $Core c = new $Core(10); return c.secret; }\n"
+        "    public int Via() { var f = () => { Level = 7; return secret + this.Twice(); }; return f(); }\n"
         "}\n"
         "class Hero : Core {\n"
-        "    override void Tick(float dt) {\n"
+        "    public override void Tick(float dt) {\n"
         "        $Core other = new $Core();\n"
         "        int via = Via();\n"
         "        this.Name = $\"total {Total(other)} sub {shared + Thrice()} make {Make()} via {via} level "
@@ -2057,7 +2057,7 @@ std::string list_script(const std::string& dir, const char* name, const char* cl
 {
     std::filesystem::create_directories(dir);
     const std::string path = dir + "/" + name + ".hot";
-    write_text(path, std::string("class ") + cls + " {\n    int Run() {\n        return 1;\n    }\n}\n");
+    write_text(path, std::string("class ") + cls + " {\n    public int Run() {\n        return 1;\n    }\n}\n");
     return path;
 }
 

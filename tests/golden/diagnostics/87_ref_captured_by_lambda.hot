@@ -1,7 +1,7 @@
 class Holder {
-    int n = 0;
+    public int n = 0;
 
-    void F(ref int v) {
+    public void F(ref int v) {
         ref r = this.n;
         var a = () => {
             r = 1;

@@ -1,11 +1,11 @@
 class Scorer {
-    int n = 0;
+    public int n = 0;
 
-    int Score(int x) {
+    public int Score(int x) {
         return x;
     }
 
-    int Score(ref int y) {
+    public int Score(ref int y) {
         return y;
     }
 }

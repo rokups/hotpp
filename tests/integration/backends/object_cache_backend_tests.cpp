@@ -102,8 +102,8 @@ std::string json_path(const fs::path& path)
 
 std::string script_text(const char* value)
 {
-    return std::string("using \"Actor.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-                       "    override void Tick(float dt) { this.result = ") +
+    return std::string("using \"Actor.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+                       "    public override void Tick(float dt) { this.result = ") +
            value + "; }\n}\n";
 }
 
@@ -706,8 +706,8 @@ std::unique_ptr<hot::ClangFilesBackend> make_layout_backend(
 }
 
 const hot::ScriptSource kLayout = {"calc.hot",
-    "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-    "    override void Tick(float dt) { this.result = layout_size(); }\n}\n",
+    "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+    "    public override void Tick(float dt) { this.result = layout_size(); }\n}\n",
     {}, "Calc"};
 
 // The link cache is on. A changed struct in a header is a miss of the object and of the module:
@@ -1250,8 +1250,8 @@ TEST(ObjectCacheBackend, InterpolatedTextIsRightWithTheHostFmtFlags)
     hot::ClangFilesOptions o = fmt_options(scratch, "i", {"-DFMT_SHARED", "-DFMT_HEADER_ONLY"});
     hot::ClangFilesBackend backend(o);
     const hot::ScriptSource src = {"calc.hot",
-        "using <string>;\nusing \"Actor.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-        "    override void Tick(float dt) {\n"
+        "using <string>;\nusing \"Actor.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+        "    public override void Tick(float dt) {\n"
         "        std.string s = $\"n={42} x={1.5:.2f} i={-7}\";\n"
         "        this.result = s == \"n=42 x=1.50 i=-7\" ? 1.0 : 0.0;\n    }\n}\n",
         {}, "Calc"};
@@ -2132,8 +2132,8 @@ hot::ClangFilesOptions header_options(TestScratch& scratch, const std::string& n
 
 float run_counter_script(hot::ClangFilesBackend& backend, int edit)
 {
-    const std::string text = "using \"Actor.h\";\nusing \"counter.h\";\nclass Calc : Actor {\n    int first = next_id();\n"
-                             "    float result = 0.0;\n    override void Tick(float dt) {\n        int edit = "
+    const std::string text = "using \"Actor.h\";\nusing \"counter.h\";\nclass Calc : Actor {\n    public int first = next_id();\n"
+                             "    public float result = 0.0;\n    public override void Tick(float dt) {\n        int edit = "
         + std::to_string(edit) + ";\n        this.result = (float)(next_id() - this.first + 100);\n    }\n}\n";
     return load_and_run(backend, {"calc.hot", text, {}, "Calc"});
 }
@@ -2186,7 +2186,7 @@ TEST(ObjectCacheBackend, ClassWithoutFieldsStillSplits)
         hot::ClangFilesBackend backend(o);
         for (int i = 1; i <= 9; ++i)
         {
-            const std::string text = "using \"Actor.h\";\nclass Plain : Actor {\n    override void Tick(float dt) {\n"
+            const std::string text = "using \"Actor.h\";\nclass Plain : Actor {\n    public override void Tick(float dt) {\n"
                                      "        int edit = " + std::to_string(i) + ";\n    }\n}\n";
             const hot::LoadResult r = backend.load({"plain.hot", text, {}, "Plain"}, 1);
             EXPECT_TRUE(static_cast<bool>(r)) << r.error;

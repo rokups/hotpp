@@ -1,26 +1,26 @@
 using <vector>;
 
 class Holder {
-    std.vector<int> xs;
-    std.vector<int> ys;
+    public std.vector<int> xs;
+    public std.vector<int> ys;
 
-    ref int Item(int i) {
+    public ref int Item(int i) {
         return this.xs[i];
     }
 
-    void PushOther() {
+    public void PushOther() {
         ref r = this.Item(0);
         this.ys.push_back(2);
         r = 1;
     }
 
-    void Assign(std.vector<int> other) {
+    public void Assign(std.vector<int> other) {
         ref r = this.Item(0);
         this.xs = other;
         r = 1;
     }
 
-    void Clear() {
+    public void Clear() {
         ref r = Item(0);
         xs.clear();
         r = 1;

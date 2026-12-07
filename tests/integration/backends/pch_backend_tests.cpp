@@ -161,8 +161,8 @@ void write_layout_header(const fs::path& path, int pad, std::chrono::minutes age
 hot::ScriptSource layout_script(int add, const std::string& name = "calc.hot")
 {
     return {name,
-        "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-        "    override void Tick(float dt) { this.result = layout_size() + " +
+        "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+        "    public override void Tick(float dt) { this.result = layout_size() + " +
             std::to_string(add) + ".0; }\n}\n",
         {}, "Calc"};
 }
@@ -401,8 +401,8 @@ TEST(PchBackend, ScriptErrorKeepsItsLineWithThePch)
     {
         auto backend = make_backend(f.scratch, "bad", f.cache, f.cxx, f.incs());
         const hot::ScriptSource bad = {"calc.hot",
-            "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-            "    override void Tick(float dt) { this.result = \"fast\"; }\n}\n",
+            "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+            "    public override void Tick(float dt) { this.result = \"fast\"; }\n}\n",
             {}, "Calc"};
         hot::LoadResult r = backend->load(bad, 1);
         ASSERT_FALSE(r);
@@ -665,8 +665,8 @@ hot::ScriptSource two_header_script(int add, const std::string& name, bool swap 
     const std::string b = "using \"other.h\";\n";
     return {name,
         "using \"Actor.h\";\n" + (swap ? b + a : a + b) +
-            "class Calc : Actor {\n    float result = 0.0;\n"
-            "    override void Tick(float dt) { this.result = layout_size() + other_value() + " +
+            "class Calc : Actor {\n    public float result = 0.0;\n"
+            "    public override void Tick(float dt) { this.result = layout_size() + other_value() + " +
             std::to_string(add) + ".0; }\n}\n",
         {}, "Calc"};
 }
@@ -918,7 +918,7 @@ TEST(PchBackend, SharedExtraNotAddedForFailingUnit)
     {
         auto backend = make_backend(f.scratch, "work_ex2", f.cache, cxx, f.incs());
         hot::ScriptSource s{"x.hot",
-            "using \"Actor.h\";\nusing \"other.h\";\nclass Calc : Actor {\n    float failmark_field = 0.0;\n}\n", {}, "Calc"};
+            "using \"Actor.h\";\nusing \"other.h\";\nclass Calc : Actor {\n    public float failmark_field = 0.0;\n}\n", {}, "Calc"};
         s.unit.clear();
         hot::LoadResult r = backend->load(s, 1);
         EXPECT_FALSE(static_cast<bool>(r));
@@ -954,8 +954,8 @@ TEST(PchBackend, FailingUnitDoesNotDisableSharedPch)
     }
     auto backend = make_backend(f.scratch, "work_fu2", f.cache, path, f.incs());
     hot::ScriptSource u1{"u1.hot",
-        "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    float badmark_field = 0.0;\n"
-        "    float result = 0.0;\n    override void Tick(float dt) { this.result = layout_size(); }\n}\n",
+        "using \"Actor.h\";\nusing \"layout.h\";\nclass Calc : Actor {\n    public float badmark_field = 0.0;\n"
+        "    public float result = 0.0;\n    public override void Tick(float dt) { this.result = layout_size(); }\n}\n",
         {}, "Calc"};
     EXPECT_EQ(load_batch(*backend, {u1}), 1u);
     EXPECT_EQ(bad_markers(f.cache), 0u);
@@ -996,7 +996,7 @@ TEST(PchBackend, EditBatchesOfAWarmCacheStartNoSharedBuild)
     EXPECT_EQ(load_batch(*backend, {layout_script(2, "a.hot")}), 1u);
     // An interface edit: a new field, the same includes.
     hot::ScriptSource iface = layout_script(3, "a.hot");
-    iface.text.insert(iface.text.find("float result"), "int extra = 0;\n    ");
+    iface.text.insert(iface.text.find("public float result"), "public int extra = 0;\n    ");
     EXPECT_EQ(load_batch(*backend, {iface}), 1u);
     // A new probe path: the file does not exist at the first parse, then it appears. The shared
     // PCH is reset and built again (the file can hide behind the old PCH).
@@ -1268,8 +1268,8 @@ TEST(PchBackend, LineResolvedOnlyInOneScriptDirectoryStaysOutOfTheUnion)
     fs::create_directories(dir_a);
     fs::copy_file(local / "local.h", fs::path(dir_a) / "local.h");
     const hot::ScriptSource a = {dir_a + "/a.hot",
-        "using \"Actor.h\";\nusing \"layout.h\";\nusing \"local.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-        "    override void Tick(float dt) { this.result = layout_size() + local_value(); }\n}\n",
+        "using \"Actor.h\";\nusing \"layout.h\";\nusing \"local.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+        "    public override void Tick(float dt) { this.result = layout_size() + local_value(); }\n}\n",
         {}, "Calc"};
     {
         auto backend = make_backend(f.scratch, "work_lk1", f.cache, f.cxx, f.incs(), std::string(), f.fs);

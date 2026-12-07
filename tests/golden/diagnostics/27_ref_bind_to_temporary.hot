@@ -1,9 +1,9 @@
 using "Actor.h";
 
 class Player : Actor {
-    int hp = 10;
+    public int hp = 10;
 
-    void Heal() {
+    public void Heal() {
         ref int r = 5;
     }
 }

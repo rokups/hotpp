@@ -102,7 +102,7 @@ class Hero : Base {
     public Point origin;
 )";
 
-const char* const kRun = R"(    void run(float speed, $Base pb) {
+const char* const kRun = R"(    public void run(float speed, $Base pb) {
         int counter = 1;
         Mode current = Mode.Idle;
         Point pt;

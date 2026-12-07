@@ -1,5 +1,5 @@
 class Game {
-    void Start() {
+    public void Start() {
         var x = null;
     }
 }

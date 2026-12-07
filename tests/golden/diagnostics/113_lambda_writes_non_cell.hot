@@ -1,5 +1,5 @@
 class Holder {
-    void F(std.vector<int> xs) {
+    public void F(std.vector<int> xs) {
         foreach (var x in xs) {
             var f = () => {
                 x = 1;

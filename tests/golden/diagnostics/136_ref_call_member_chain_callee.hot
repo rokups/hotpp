@@ -1,15 +1,15 @@
 using <vector>;
 
 struct Box {
-    std.vector<int> items;
+    public std.vector<int> items;
 
-    ref int Item(int i) {
+    public ref int Item(int i) {
         return this.items[i];
     }
 }
 
 class Holder {
-    void Bad() {
+    public void Bad() {
         Box c;
         ref r = c.Item(0);
         c.items.push_back(1);

@@ -3,10 +3,10 @@ using "Actor.h";
 int Twice(int x) { return x * 2; }
 
 class Util : Actor {
-    int hp;
-    int Hp { get; set; }
-    static int Make(int x) { return x + 1; }
-    static int Ok($Util other)
+    public int hp;
+    public int Hp { get; set; }
+    public static int Make(int x) { return x + 1; }
+    public static int Ok($Util other)
     {
         if (other == null)
             return 0;
@@ -15,8 +15,8 @@ class Util : Actor {
 }
 
 class User : Actor {
-    static int Own(int x) { return x; }
-    void Run() {
+    public static int Own(int x) { return x; }
+    public void Run() {
         var u = new $Util();
         int a = Util.Make(2) + Twice(1);
         int b = u.Make(3);

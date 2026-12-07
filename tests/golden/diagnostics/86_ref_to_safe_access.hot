@@ -1,9 +1,9 @@
 class Pos {
-    int x = 0;
+    public int x = 0;
 }
 
 class Holder {
-    void F($Pos p) {
+    public void F($Pos p) {
         ref r = p?.x;
     }
 }

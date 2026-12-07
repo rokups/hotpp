@@ -7,9 +7,9 @@ int Half(float v) {
 }
 
 class User {
-    int n = 0;
+    public int n = 0;
 
-    void Use() {
+    public void Use() {
         uint64_t big = 7;
         this.n = Half(big);
     }

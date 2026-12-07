@@ -1,12 +1,12 @@
 class Holder {
-    int n = 0;
+    public int n = 0;
 
-    ref int Local() {
+    public ref int Local() {
         int x = 1;
         return x;
     }
 
-    ref int Block() {
+    public ref int Block() {
         var v = 2;
         if (this.n > 0) {
             return v;
@@ -14,7 +14,7 @@ class Holder {
         return this.n;
     }
 
-    ref int Field() {
+    public ref int Field() {
         return this.n;
     }
 }

@@ -267,7 +267,7 @@ std::string game_script(const std::string& step_body, const std::string& imports
            "class Game : TestHost {\n"
            "    public int count = 0;\n"
            "    " + members + "\n"
-           "    override int Step() { " + step_body + " }\n"
+           "    public override int Step() { " + step_body + " }\n"
            "}\n"
            "int main() { $Game g = new $Game(); return g.Run(); }\n";
 }
@@ -1063,7 +1063,7 @@ struct ParallelEnv
 // The text of an import: the class "name" with the static function V that returns "value".
 std::string import_text(const std::string& name, int value, const std::string& uses = "")
 {
-    return uses + "class " + name + " { static int V() { return " + std::to_string(value) + "; } }\n";
+    return uses + "class " + name + " { public static int V() { return " + std::to_string(value) + "; } }\n";
 }
 
 // The imports imp_a, imp_b and imp_c.

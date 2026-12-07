@@ -1,16 +1,16 @@
 class Weapon {
-    int dmg = 1;
+    public int dmg = 1;
 }
 
 class Hero {
-    $Weapon wp;
-    Weapon w;
+    public $Weapon wp;
+    public Weapon w;
 
-    ref Weapon ByClass() {
+    public ref Weapon ByClass() {
         return this.w;
     }
 
-    ref $Weapon ByHandle() {
+    public ref $Weapon ByHandle() {
         return this.wp;
     }
 }

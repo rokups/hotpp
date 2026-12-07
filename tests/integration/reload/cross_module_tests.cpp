@@ -49,9 +49,9 @@ void reload(Session& s, hot::LoadResult& r, uint32_t gen)
 const char* const kC1 = R"(
 using "Actor.h";
 class Root : Actor {
-    int r = 1;
-    virtual int Val() { return 1; }
-    override void Tick(float dt) { this.r = this.r + 1; }
+    public int r = 1;
+    public virtual int Val() { return 1; }
+    public override void Tick(float dt) { this.r = this.r + 1; }
 }
 )";
 
@@ -59,9 +59,9 @@ class Root : Actor {
 const char* const kC2 = R"(
 using "Actor.h";
 class Root : Actor {
-    int r = 1;
-    virtual int Val() { return 5; }
-    override void Tick(float dt) { this.r = this.r + 2; }
+    public int r = 1;
+    public virtual int Val() { return 5; }
+    public override void Tick(float dt) { this.r = this.r + 2; }
 }
 )";
 
@@ -70,8 +70,8 @@ const char* const kB = R"(
 using "Actor.h";
 using "c.hot";
 class Mid : Root {
-    int m = 10;
-    override int Val() { return base.Val() + this.m + this.r * 0; }
+    public int m = 10;
+    public override int Val() { return base.Val() + this.m + this.r * 0; }
 }
 )";
 
@@ -80,9 +80,9 @@ const char* const kA = R"(
 using "Actor.h";
 using "b.hot";
 class Leaf : Mid {
-    int total = 0;
-    override int Val() { return base.Val() + 100; }
-    override void Tick(float dt) {
+    public int total = 0;
+    public override int Val() { return base.Val() + 100; }
+    public override void Tick(float dt) {
         base.Tick(dt);
         this.total = Val() + this.r * 1000 + this.m;
     }
@@ -292,22 +292,22 @@ TEST_P(FamilyTests, ChainOverThreeUnitsAndBodyReloadOfTheRoot)
 // G23: the owner unit "lib.hot" holds the static fields of "Counter" in its module block.
 const char* kStaticLib1 = R"(
 class Counter {
-    static int count_ = 0;
+    public static int count_ = 0;
     private static int mark_ = 7;
-    static int Count { get { return count_; } set { count_ = value; } }
-    static int Bump(int by) { count_ += by; return count_; }
-    static int Mark() { mark_ += 1; return mark_; }
+    public static int Count { get { return count_; } set { count_ = value; } }
+    public static int Bump(int by) { count_ += by; return count_; }
+    public static int Mark() { mark_ += 1; return mark_; }
 }
 )";
 
 // Generation 2: a new body of "Bump". The interface stays.
 const char* kStaticLib2 = R"(
 class Counter {
-    static int count_ = 0;
+    public static int count_ = 0;
     private static int mark_ = 7;
-    static int Count { get { return count_; } set { count_ = value; } }
-    static int Bump(int by) { count_ += by * 2; return count_; }
-    static int Mark() { mark_ += 1; return mark_; }
+    public static int Count { get { return count_; } set { count_ = value; } }
+    public static int Bump(int by) { count_ += by * 2; return count_; }
+    public static int Mark() { mark_ += 1; return mark_; }
 }
 )";
 
@@ -315,11 +315,11 @@ class Counter {
 // initializer. The interface stays, because a private static field is not in it.
 const char* kStaticLib3 = R"(
 class Counter {
-    static int count_ = 0;
+    public static int count_ = 0;
     private static float mark_ = 2.5f;
-    static int Count { get { return count_; } set { count_ = value; } }
-    static int Bump(int by) { count_ += by * 2; return count_; }
-    static int Mark() { mark_ += 1.0f; return mark_ < 4.0f ? 1 : 0; }
+    public static int Count { get { return count_; } set { count_ = value; } }
+    public static int Bump(int by) { count_ += by * 2; return count_; }
+    public static int Mark() { mark_ += 1.0f; return mark_ < 4.0f ? 1 : 0; }
 }
 )";
 
@@ -330,16 +330,16 @@ using "Actor.h";
 using "lib.hot";
 
 class Hero : Actor {
-    static int Ticks { get; set; } = 0;
-    int seen = 0;
-    int got = 0;
-    int mark = 0;
-    int twice = 0;
-    int ticks = 0;
+    public static int Ticks { get; set; } = 0;
+    public int seen = 0;
+    public int got = 0;
+    public int mark = 0;
+    public int twice = 0;
+    public int ticks = 0;
 
-    static int Twice(int v) => v * 2;
+    public static int Twice(int v) => v * 2;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Counter.count_ += 1;
         Counter.Count = Counter.Count + 10;
         std.function<int()> f = () => Counter.Bump(100);
@@ -362,24 +362,24 @@ class Hero : Actor {
 const char* const kShareRoot1 = R"(
 using "Actor.h";
 class SRoot : Actor {
-    int r = 1;
-    virtual int Val() { return 1; }
+    public int r = 1;
+    public virtual int Val() { return 1; }
 }
 class SSolo : Actor {
-    int r = 3;
-    int Probe() { $SSolo me = this; if (me != null) { return me.r; } return 0; }
+    public int r = 3;
+    public int Probe() { $SSolo me = this; if (me != null) { return me.r; } return 0; }
 }
 )";
 
 const char* const kShareRoot2 = R"(
 using "Actor.h";
 class SRoot : Actor {
-    int r = 1;
-    virtual int Val() { return 5; }
+    public int r = 1;
+    public virtual int Val() { return 5; }
 }
 class SSolo : Actor {
-    int r = 3;
-    int Probe() { $SSolo me = this; if (me != null) { return me.r; } return 0; }
+    public int r = 3;
+    public int Probe() { $SSolo me = this; if (me != null) { return me.r; } return 0; }
 }
 )";
 
@@ -387,16 +387,16 @@ const char* const kShareKids1 = R"(
 using "Actor.h";
 using "sroot.hot";
 class SMid : SRoot {
-    int m = 10;
-    int seen = 0;
-    void Poke() { $SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
+    public int m = 10;
+    public int seen = 0;
+    public void Poke() { $SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
 }
 class SLeaf : SMid {
-    override int Val() { return base.Val() + 100; }
+    public override int Val() { return base.Val() + 100; }
 }
 class SHost : Actor {
-    int got = 0;
-    override void Tick(float dt) {
+    public int got = 0;
+    public override void Tick(float dt) {
         $SLeaf k = new $SLeaf();
         k.Poke();
         $SMid mid = new $SMid();
@@ -411,16 +411,16 @@ const char* const kShareKids2 = R"(
 using "Actor.h";
 using "sroot.hot";
 class SMid : SRoot {
-    int m = 10;
-    int seen = 0;
-    void Poke() { $SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
+    public int m = 10;
+    public int seen = 0;
+    public void Poke() { $SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
 }
 class SLeaf : SMid {
-    override int Val() { return base.Val() + 200; }
+    public override int Val() { return base.Val() + 200; }
 }
 class SHost : Actor {
-    int got = 0;
-    override void Tick(float dt) {
+    public int got = 0;
+    public override void Tick(float dt) {
         $SLeaf k = new $SLeaf();
         k.Poke();
         $SMid mid = new $SMid();
@@ -501,13 +501,13 @@ int Half(int v) { return v / 2; }
 int Half(std.string s) { return 70; }
 
 class Calc {
-    static int Twice(int v) { return v * 2; }
-    static int Twice(float v) { return 500; }
+    public static int Twice(int v) { return v * 2; }
+    public static int Twice(float v) { return 500; }
 }
 
 class OvParent : Actor {
-    virtual int Pick(int x) { return 1; }
-    virtual int Pick(std.string s) { return 2; }
+    public virtual int Pick(int x) { return 1; }
+    public virtual int Pick(std.string s) { return 2; }
 }
 )";
 
@@ -519,13 +519,13 @@ int Half(int v) { return v / 2 + 1; }
 int Half(std.string s) { return 80; }
 
 class Calc {
-    static int Twice(int v) { return v * 3; }
-    static int Twice(float v) { return 600; }
+    public static int Twice(int v) { return v * 3; }
+    public static int Twice(float v) { return 600; }
 }
 
 class OvParent : Actor {
-    virtual int Pick(int x) { return 3; }
-    virtual int Pick(std.string s) { return 4; }
+    public virtual int Pick(int x) { return 3; }
+    public virtual int Pick(std.string s) { return 4; }
 }
 )";
 
@@ -534,15 +534,15 @@ using "Actor.h";
 using "ovlib.hot";
 
 class OvUser : OvParent {
-    int free = 0;
-    int stat = 0;
-    int based = 0;
-    int ticks = 0;
+    public int free = 0;
+    public int stat = 0;
+    public int based = 0;
+    public int ticks = 0;
 
-    override int Pick(int x) { return base.Pick(x) + 10; }
-    override int Pick(std.string s) { return base.Pick(s) + 20; }
+    public override int Pick(int x) { return base.Pick(x) + 10; }
+    public override int Pick(std.string s) { return base.Pick(s) + 20; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         float f = 0.5;
         this.free = Half(8) + Half("ab");
@@ -753,10 +753,10 @@ TEST_P(BackendTests, ConstructorOverloadWithANewKeyTypeInALaterGeneration)
 const char* const kPriv1 = R"(
 using "Actor.h";
 private class Hidden : Actor {
-    int a = 1;
+    public int a = 1;
 }
 class Shown : Hidden {
-    int b = 2;
+    public int b = 2;
 }
 )";
 
@@ -765,7 +765,7 @@ const char* const kPrivKid = R"(
 using "Actor.h";
 using "priv.hot";
 class Kid : Shown {
-    int z = 7;
+    public int z = 7;
 }
 )";
 
@@ -790,7 +790,7 @@ TEST_P(FamilyTests, PrivateParentChangeNeedsTheChildInTheBatch)
     ASSERT_NO_FATAL_FAILURE(start(s,
         batch_of(build("kid.hot", kPrivKid, {{"priv.hot", kPriv1}}, 1), build("priv.hot", kPriv1, {}, 1)), "Kid"));
     std::string p2 = kPriv1;
-    p2.replace(p2.find("int a = 1;"), 10, "int a = 1;\n    int c = 3;");
+    p2.replace(p2.find("int a = 1;"), 10, "int a = 1;\n    public int c = 3;");
     ASSERT_NO_FATAL_FAILURE(expect_stale(s, build("priv.hot", p2, {}, 2), "kid"));
     EXPECT_EQ(*fld<int>(s, "z"), 7);
 }
@@ -805,7 +805,7 @@ TEST_P(FamilyTests, ParentLayoutChangeWithTheSameHashNeedsTheChildInTheBatch)
     const uint64_t hash = p1.iface_hash;
     ASSERT_NO_FATAL_FAILURE(start(s, batch_of(build("kid.hot", kPrivKid, {{"priv.hot", kPriv1}}, 1), std::move(p1)), "Kid"));
     std::string text = kPriv1;
-    text.replace(text.find("int b = 2;"), 10, "int b = 2;\n    int d = 4;");
+    text.replace(text.find("int b = 2;"), 10, "int b = 2;\n    public int d = 4;");
     hot::LoadResult p2 = build("priv.hot", text, {}, 2);
     ASSERT_TRUE(p2) << p2.error;
     p2.iface_hash = hash;
@@ -823,9 +823,9 @@ TEST_P(FamilyTests, StructBodyChangeNeedsTheImporterInTheBatch)
 using "Actor.h";
 using "pt.hot";
 class User : Actor {
-    Pt p;
-    int g = 0;
-    override void Tick(float dt) { this.g = this.p.Get(); }
+    public Pt p;
+    public int g = 0;
+    public override void Tick(float dt) { this.g = this.p.Get(); }
 }
 )";
     Session s;
@@ -845,9 +845,9 @@ const char* const kNumUser = R"(
 using "Actor.h";
 using "num_fn.hot";
 class NumUser : Actor {
-    Pt p;
-    int g = 0;
-    override void Tick(float dt) { this.g = Twice(this.p); }
+    public Pt p;
+    public int g = 0;
+    public override void Tick(float dt) { this.g = Twice(this.p); }
 }
 )";
 
@@ -864,7 +864,7 @@ TEST_P(FamilyTests, StructChangeOfAnImportOfAnImportNeedsTheImporterInTheBatch)
     s.world.Tick(kDt);
     EXPECT_EQ(*fld<int>(s, "g"), 6);
     std::string pt2 = kNumPt;
-    pt2.replace(pt2.find("int v"), 5, "int w = 0;\n    int v");
+    pt2.replace(pt2.find("int v"), 5, "int w = 0;\n    public int v");
     std::vector<hot::LoadResult> batch;
     batch.push_back(build("num.hot", pt2, {}, 2));
     batch.push_back(build("num_fn.hot", kNumFn, {{"num.hot", pt2}}, 2));
@@ -885,9 +885,9 @@ const char* const kRuleU = R"(
 using "Actor.h";
 int twice(int v) { return v * 2; }
 class Base : Actor {
-    int x = 1;
-    Base() { }
-    int Get() { return this.x; }
+    public int x = 1;
+    public Base() { }
+    public int Get() { return this.x; }
 }
 )";
 
@@ -895,9 +895,9 @@ const char* const kRuleI = R"(
 using "Actor.h";
 using "u.hot";
 class User : Actor {
-    int g = 0;
-    $Base h;
-    override void Tick(float dt) {
+    public int g = 0;
+    public $Base h;
+    public override void Tick(float dt) {
         $Base b = this.h;
         if (b == null) {
             b = new $Base();
@@ -916,7 +916,7 @@ const char* const kRuleK2 = "using \"Actor.h\";\nusing \"u.hot\";\nclass Kid2 : 
 std::string rule_u_with(const char* in_class, const char* free_fn)
 {
     std::string t = kRuleU;
-    t.replace(t.find("    int Get()"), 0, std::string("    ") + in_class + "\n");
+    t.replace(t.find("    public int Get()"), 0, std::string("    ") + in_class + "\n");
     t += std::string(free_fn) + "\n";
     return t;
 }
@@ -952,7 +952,7 @@ void expect_alone_stale(Session& s, hot::LoadResult r, std::vector<std::string> 
 TEST_P(FamilyTests, NewMethodKeepsTheImporterAndStalesEachChild)
 {
     StrictEnv env(false);
-    const std::string u2 = rule_u_with("int Extra() { return this.x + 40; }", "");
+    const std::string u2 = rule_u_with("public int Extra() { return this.x + 40; }", "");
     Session s;
     std::vector<hot::LoadResult> first;
     first.push_back(build("i.hot", kRuleI, {{"u.hot", kRuleU}}, 1));
@@ -992,7 +992,7 @@ TEST_P(FamilyTests, NewMethodKeepsTheImporterAndStalesEachChild)
 TEST_P(FamilyTests, StrictSwitchKeepsTheWholeHashRuleForANewMethod)
 {
     StrictEnv env(true);
-    const std::string u2 = rule_u_with("int Extra() { return this.x + 40; }", "");
+    const std::string u2 = rule_u_with("public int Extra() { return this.x + 40; }", "");
     Session s;
     std::vector<hot::LoadResult> first;
     first.push_back(build("i.hot", kRuleI, {{"u.hot", kRuleU}}, 1));
@@ -1020,7 +1020,7 @@ TEST_P(FamilyTests, NewOverloadOfACalledFunctionStalesTheImporter)
 TEST_P(FamilyTests, NewMethodNamedLikeANativeBaseMethodStalesTheImporter)
 {
     StrictEnv env(false);
-    const std::string u2 = rule_u_with("void Move(int n) { this.x = n; }", "");
+    const std::string u2 = rule_u_with("public void Move(int n) { this.x = n; }", "");
     Session s;
     std::vector<hot::LoadResult> first;
     first.push_back(build("i.hot", kRuleI, {{"u.hot", kRuleU}}, 1));
