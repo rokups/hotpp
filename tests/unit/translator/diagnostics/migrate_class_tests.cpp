@@ -1,4 +1,4 @@
-// MIGRATION-TEMP: remove after migration (tests of the rules "class_value", "handle_value_init", "weak_attr" and "box_struct")
+// MIGRATION-TEMP: remove after migration (tests of the rules "class_value", "handle_value_init", "weak_attr", "box_struct" and "handle_mark")
 // Copyright (c) 2026 the Hot++ project.
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
@@ -56,8 +56,12 @@ std::string cpp_of(const hotc::TranslateOptions& o, const std::string& text)
 
 // The known differences of "T a;" and "T a = new T();" that change no behavior: "const" on a local that the
 // body never writes, the default constructor check of a native class, and the hash of the field signature.
+// The flag kNeverNull: the old meaning reads a handle value as never null, the new meaning as a nullable handle.
 std::string normalized(std::string cpp)
 {
+    static const std::string kNeverNull = " | hot::kNeverNull";
+    for (size_t p = cpp.find(kNeverNull); p != std::string::npos; p = cpp.find(kNeverNull, p))
+        cpp.erase(p, kNeverNull.size());
     for (size_t p = cpp.find("const "); p != std::string::npos; p = cpp.find("const ", p))
         cpp.erase(p, 6);
     static const std::string kOpen = "([] { static_assert(std::is_default_constructible_v<";
@@ -88,11 +92,21 @@ struct Migrated
     std::vector<hotc::MigrateFinding> findings;
 };
 
+// MIGRATION-TEMP: remove after migration (the old meaning of a plain class name)
+// Sets the old meaning for the life of the object.
+struct OldMeaning
+{
+    explicit OldMeaning(bool on) { hotc::g_old_class_meaning = on; }
+    ~OldMeaning() { hotc::g_old_class_meaning = false; }
+};
+
 // Migrates the body. The old text and the new text must give the same C++. A second run must change nothing.
-Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same)
+// "old": the body has the old meaning of a plain class name (the rules "class_value" and "handle_value_init").
+// The new text and the second run have the new meaning: a plain class name is the handle.
+Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same, bool old = false)
 {
     const hotc::TranslateOptions o = options(body);
-    const hotc::MigrateResult r = hotc::migrate(o);
+    const hotc::MigrateResult r = [&] { const OldMeaning m(old); return hotc::migrate(o); }();
     EXPECT_TRUE(r.ok) << r.diagnostics;
     hotc::TranslateOptions again = o;
     again.script_text = r.text;
@@ -101,40 +115,44 @@ Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same)
     EXPECT_TRUE(second.findings.empty() || !r.findings.empty());
     if (cpp != Cpp::Skip)
     {
-        // MIGRATION-TEMP: remove after migration (the rules work in the old language: both texts have its meaning)
-        hotc::g_old_class_meaning = true;
-        const std::string before = cpp_of(o, o.script_text), after = cpp_of(o, r.text);
-        hotc::g_old_class_meaning = false;
+        const std::string before = [&] { const OldMeaning m(old); return cpp_of(o, o.script_text); }();
+        const std::string after = cpp_of(o, r.text);
         EXPECT_EQ(cpp == Cpp::SameButInit ? normalized(before) : before, cpp == Cpp::SameButInit ? normalized(after) : after);
     }
     return {r.text.substr(options("").script_text.size()), r.findings};
+}
+
+// The old meaning: the tests of the rules "class_value" and "handle_value_init".
+Migrated migrated_old(const std::string& body, Cpp cpp = Cpp::Same)
+{
+    return migrated(body, cpp, true);
 }
 
 } // namespace
 
 TEST(MigrateClassValue, FieldParameterLocalAndReturn)
 {
-    EXPECT_EQ(migrated("class H {\n    public Pt a;\n    public void F(Pt p) { Pt l; }\n    public Pt G() { return new $Pt(); }\n}\n").text,
+    EXPECT_EQ(migrated_old("class H {\n    public Pt a;\n    public void F(Pt p) { Pt l; }\n    public Pt G() { return new $Pt(); }\n}\n").text,
         "class H {\n    public Value<Pt> a;\n    public void F(Value<Pt> p) { Value<Pt> l; }\n"
-        "    public Value<Pt> G() { return new $Pt(); }\n}\n");
+        "    public Value<Pt> G() { return new Pt(); }\n}\n");
 }
 
 TEST(MigrateClassValue, ContainerArgumentAndClone)
 {
-    EXPECT_EQ(migrated("class H {\n    public std.vector<Pt> v;\n    public void F(Pt p) { Pt q = p.Clone(); }\n}\n").text,
+    EXPECT_EQ(migrated_old("class H {\n    public std.vector<Pt> v;\n    public void F(Pt p) { Pt q = p.Clone(); }\n}\n").text,
         "class H {\n    public std.vector<Value<Pt>> v;\n    public void F(Value<Pt> p) { Value<Pt> q = p.Clone(); }\n}\n");
 }
 
 TEST(MigrateClassValue, NewAndVarWithNew)
 {
     // "new C(" stays. A "var" local with "new C(...)" gets the type: the C++ has the type for "auto".
-    EXPECT_EQ(migrated("class H {\n    public void F() { Pt a = new Pt(); var b = new Pt(); var c = new Pt().x; Pt d = new $Pt(); }\n}\n", Cpp::Skip).text,
-        "class H {\n    public void F() { Value<Pt> a = new Pt(); Value<Pt> b = new Pt(); var c = new Pt().x; Value<Pt> d = new $Pt(); }\n}\n");
+    EXPECT_EQ(migrated_old("class H {\n    public void F() { Pt a = new Pt(); var b = new Pt(); var c = new Pt().x; Pt d = new $Pt(); }\n}\n", Cpp::Skip).text,
+        "class H {\n    public void F() { Value<Pt> a = new Pt(); Value<Pt> b = new Pt(); var c = new Pt().x; Value<Pt> d = new Pt(); }\n}\n");
 }
 
 TEST(MigrateClassValue, InParameter)
 {
-    EXPECT_EQ(migrated("class H {\n    public void F(in Pt p) { }\n    public void G() { }\n}\n").text,
+    EXPECT_EQ(migrated_old("class H {\n    public void F(in Pt p) { }\n    public void G() { }\n}\n").text,
         "class H {\n    public void F(in Value<Pt> p) { }\n    public void G() { }\n}\n");
 }
 
@@ -142,33 +160,33 @@ TEST(MigrateClassValue, StaticAccessHandleAndTypeTestStay)
 {
     const std::string s = "class K {\n    public static int n = 3;\n    public int x = 0;\n    public K() { }\n    public static K Make() { return new K(); }\n}\n"
                           "class H {\n    public $Pt h;\n    public void F($Pt p) { int a = K.n; K k = K.Make(); bool t = p is $Pt; }\n}\n";
-    EXPECT_EQ(migrated(s).text,
+    EXPECT_EQ(migrated_old(s).text,
         "class K {\n    public static int n = 3;\n    public int x = 0;\n    public K() { }\n    public static Value<K> Make() { return new K(); }\n}\n"
-        "class H {\n    public $Pt h;\n    public void F($Pt p) { int a = K.n; Value<K> k = K.Make(); bool t = p is $Pt; }\n}\n");
+        "class H {\n    public Pt h;\n    public void F(Pt p) { int a = K.n; Value<K> k = K.Make(); bool t = p is Pt; }\n}\n");
 }
 
 TEST(MigrateClassValue, SubclassAndCommentsAndStrings)
 {
-    EXPECT_EQ(migrated("class D : Pt { public Pt a; /* Pt */ public void F() { string s = \"Pt x\"; } // Pt\n}\n").text,
+    EXPECT_EQ(migrated_old("class D : Pt { public Pt a; /* Pt */ public void F() { string s = \"Pt x\"; } // Pt\n}\n").text,
         "class D : Pt { public Value<Pt> a; /* Pt */ public void F() { string s = \"Pt x\"; } // Pt\n}\n");
 }
 
 TEST(MigrateClassValue, NativeBaseAndStructStay)
 {
     const std::string s = "class H {\n    public Boss b = new $Boss();\n    public Stats s;\n    public $Pt h;\n}\n";
-    EXPECT_EQ(migrated(s).text, "class H {\n    public Boss b = new $Boss();\n    public Stats s;\n    public $Pt h;\n}\n");
+    EXPECT_EQ(migrated_old(s, Cpp::SameButInit).text, "class H {\n    public Boss b = new Boss();\n    public Stats s;\n    public Pt h;\n}\n");
 }
 
 TEST(MigrateClassValue, MethodAndOperator)
 {
-    EXPECT_EQ(migrated("class H {\n    public Pt Dup(Pt o) { return o.Clone(); }\n    public Pt operator+(Pt b) { return b.Clone(); }\n}\n").text,
+    EXPECT_EQ(migrated_old("class H {\n    public Pt Dup(Pt o) { return o.Clone(); }\n    public Pt operator+(Pt b) { return b.Clone(); }\n}\n").text,
         "class H {\n    public Value<Pt> Dup(Value<Pt> o) { return o.Clone(); }\n"
         "    public Value<Pt> operator+(Value<Pt> b) { return b.Clone(); }\n}\n");
 }
 
 TEST(MigrateHandleValueInit, FieldAndLocal)
 {
-    EXPECT_EQ(migrated("class H {\n    public Boss b;\n    public Weapon w;\n    public void F() { Boss c; Weapon d; }\n}\n", Cpp::SameButInit).text,
+    EXPECT_EQ(migrated_old("class H {\n    public Boss b;\n    public Weapon w;\n    public void F() { Boss c; Weapon d; }\n}\n", Cpp::SameButInit).text,
         "class H {\n    public Boss b = new Boss();\n    public Weapon w = new Weapon();\n"
         "    public void F() { Boss c = new Boss(); Weapon d = new Weapon(); }\n}\n");
 }
@@ -177,12 +195,13 @@ TEST(MigrateHandleValueInit, InitializerStays)
 {
     const std::string s = "class H {\n    public Boss b = new $Boss();\n    public $Boss h;\n    public $Weapon w;\n"
                           "    public void F() { Boss c = new Boss(); $Boss d; Weapon e = new Weapon(); }\n}\n";
-    EXPECT_EQ(migrated(s, Cpp::SameButInit).text, s);
+    EXPECT_EQ(migrated_old(s, Cpp::SameButInit).text, "class H {\n    public Boss b = new Boss();\n    public Boss h;\n    public Weapon w;\n"
+                                                      "    public void F() { Boss c = new Boss(); Boss d; Weapon e = new Weapon(); }\n}\n");
 }
 
 TEST(MigrateHandleValueInit, ModifiersAndComments)
 {
-    EXPECT_EQ(migrated("class H {\n    protected Boss s;\n    private Boss /* x */ q; // Boss z;\n}\n", Cpp::SameButInit).text,
+    EXPECT_EQ(migrated_old("class H {\n    protected Boss s;\n    private Boss /* x */ q; // Boss z;\n}\n", Cpp::SameButInit).text,
         "class H {\n    protected Boss s = new Boss();\n    private Boss /* x */ q = new Boss(); // Boss z;\n}\n");
 }
 
@@ -214,16 +233,16 @@ TEST(MigrateWeakAttr, NativeAndStructHandles)
 
 TEST(MigrateWeakAttr, NoWeakNoEdit)
 {
-    const std::string s = "class H {\n    [alias(\"x\")] public $Pt a = null;\n    public Weak<Pt> b = null;\n}\n";
-    EXPECT_EQ(migrated(s).text, s);
+    EXPECT_EQ(migrated("class H {\n    [alias(\"x\")] public $Pt a = null;\n    public Weak<Pt> b = null;\n}\n").text,
+        "class H {\n    [alias(\"x\")] public Pt a = null;\n    public Weak<Pt> b = null;\n}\n");
 }
 
 TEST(MigrateBoxStruct, FieldParameterLocalReturnAndCast)
 {
     EXPECT_EQ(migrated("class H {\n    public $Stats s = null;\n    public void F($Stats p) { $Stats l = new $Stats(); $Stats m = ($Stats)p; }\n"
                        "    public $Stats G() { return new $Stats(); }\n}\n").text,
-        "class H {\n    public Box<Stats> s = null;\n    public void F(Box<Stats> p) { Box<Stats> l = new $Stats(); Box<Stats> m = (Box<Stats>)p; }\n"
-        "    public Box<Stats> G() { return new $Stats(); }\n}\n");
+        "class H {\n    public Box<Stats> s = null;\n    public void F(Box<Stats> p) { Box<Stats> l = new Box<Stats>(); Box<Stats> m = (Box<Stats>)p; }\n"
+        "    public Box<Stats> G() { return new Box<Stats>(); }\n}\n");
 }
 
 TEST(MigrateBoxStruct, ContainerArgumentAndValueStruct)
@@ -232,16 +251,107 @@ TEST(MigrateBoxStruct, ContainerArgumentAndValueStruct)
         "class H {\n    public std.vector<Box<Stats>> v;\n    public Stats s;\n    public void F() { foreach (Box<Stats> q in v) { } }\n}\n");
 }
 
-TEST(MigrateBoxStruct, ClassHandleStays)
+TEST(MigrateBoxStruct, ClassHandleGoesToHandleMark)
 {
-    const std::string s = "class H {\n    public $Pt h;\n    public $Boss b;\n}\n";
-    EXPECT_EQ(migrated(s).text, s);
+    EXPECT_EQ(migrated("class H {\n    public $Pt h;\n    public $Boss b;\n}\n").text, "class H {\n    public Pt h;\n    public Boss b;\n}\n");
 }
 
 TEST(MigrateClassValue, MemberWithoutAccessWord)
 {
     // The rule "access_default" inserts at the start of the type: both edits stay.
+    const OldMeaning old(true);
     const hotc::MigrateResult r = hotc::migrate(options("class H {\n    Pt a;\n    Pt F(Pt p) { return p.Clone(); }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.text.find("class H {\n    public Value<Pt> a;\n    public Value<Pt> F(Value<Pt> p)"), std::string::npos) << r.text;
+}
+
+TEST(MigrateHandleMark, EachTypePosition)
+{
+    const Migrated r = migrated("using P = $Pt;\nclass H {\n    public $Pt a;\n    public std.vector<std.vector<$Pt>> v;\n"
+                       "    public $Pt F($Pt p, ref $Pt r) { $Pt l = p; foreach ($Pt q in v[0]) { } bool t = p is $Pt; $Pt c = p as $Pt;"
+                       " $Pt d = ($Pt)p; P e = l; return new $Pt(); }\n}\n");
+    // The cast of a class has no new form yet: a finding.
+    EXPECT_EQ(r.text, "using P = Pt;\nclass H {\n    public Pt a;\n    public std.vector<std.vector<Pt>> v;\n"
+        "    public Pt F(Pt p, ref Pt r) { Pt l = p; foreach (Pt q in v[0]) { } bool t = p is Pt; Pt c = p as Pt;"
+        " Pt d = ($Pt)p; P e = l; return new Pt(); }\n}\n");
+    ASSERT_EQ(r.findings.size(), 1u);
+    EXPECT_EQ(r.findings[0].message, "the cast to the handle '($Pt)' has no new form yet: keep it");
+}
+
+TEST(MigrateHandleMark, NativeClassAndCommentsAndStrings)
+{
+    EXPECT_EQ(migrated("class H {\n    public $Weapon w = new $Weapon(); // $Weapon\n    public $Boss b; /* $Boss */\n"
+                       "    public string s = \"$Weapon x\";\n}\n").text,
+        "class H {\n    public Weapon w = new Weapon(); // $Weapon\n    public Boss b; /* $Boss */\n"
+        "    public string s = \"$Weapon x\";\n}\n");
+}
+
+TEST(MigrateHandleMark, PointerToAHandle)
+{
+    EXPECT_EQ(migrated("class H {\n    public void F($Weapon* p) { }\n}\n").text, "class H {\n    public void F(Weapon* p) { }\n}\n");
+}
+
+TEST(MigrateHandleMark, WithWeakAttr)
+{
+    EXPECT_EQ(migrated("class H {\n    [weak] public $Pt w = null;\n    public std.vector<$Pt> v;\n"
+                       "    public void F() { [weak] $Weapon l = null; }\n}\n").text,
+        "class H {\n    public Weak<Pt> w = null;\n    public std.vector<Pt> v;\n    public void F() { Weak<Weapon> l = null; }\n}\n");
+}
+
+TEST(MigrateHandleMark, WithBoxStruct)
+{
+    // "box_struct" and "handle_mark" give the same edit for "$S": the text gets one Box<S>. Only
+    // "handle_mark" edits "new $S(".
+    EXPECT_EQ(migrated("class H {\n    public $Stats s = new $Stats();\n    public std.vector<$Stats> v;\n    public $Pt h;\n"
+                       "    public void F($Stats p) { }\n}\n").text,
+        "class H {\n    public Box<Stats> s = new Box<Stats>();\n    public std.vector<Box<Stats>> v;\n    public Pt h;\n"
+        "    public void F(Box<Stats> p) { }\n}\n");
+}
+
+TEST(MigrateHandleMark, WithClassValue)
+{
+    // The old meaning: a plain class name is the box. The second run reads the new meaning.
+    EXPECT_EQ(migrated_old("class H {\n    public Pt a;\n    public $Pt h = new $Pt();\n    public void F(Pt p, $Pt q) { }\n}\n").text,
+        "class H {\n    public Value<Pt> a;\n    public Pt h = new Pt();\n    public void F(Value<Pt> p, Pt q) { }\n}\n");
+}
+
+// MIGRATION-TEMP: remove after migration (the old forms are errors)
+TEST(MigrateHandleMark, OldFormsAreErrorsWithTheSwitch)
+{
+    struct On
+    {
+        On() { hotc::g_old_handle_mark_is_error = true; }
+        ~On() { hotc::g_old_handle_mark_is_error = false; }
+    } on;
+    const auto diagnostics = [](const std::string& body)
+    {
+        const hotc::TranslateResult r = hotc::translate(options(body));
+        EXPECT_FALSE(r.ok) << body;
+        return r.diagnostics;
+    };
+    const auto expect_has = [](const std::string& text, const std::string& part)
+    { EXPECT_NE(text.find(part), std::string::npos) << text; };
+    expect_has(diagnostics("class E1 {\n    public $Pt h;\n}\n"),
+        "write 'Pt' for '$Pt': a class name is the handle (rule 'handle_mark'): run hotc --migrate");
+    expect_has(diagnostics("class E2 {\n    public Pt h = new $Pt();\n}\n"),
+        "write 'new Pt(' for 'new $Pt(': a class name is the handle (rule 'handle_mark'): run hotc --migrate");
+    expect_has(diagnostics("class E3 {\n    public std.vector<$Weapon> v;\n}\n"), "write 'Weapon' for '$Weapon'");
+    expect_has(diagnostics("class E4 {\n    [weak] public Pt w = null;\n}\n"),
+        "write 'Weak<T>' for '[weak] $T' (rule 'weak_attr'): run hotc --migrate");
+    expect_has(diagnostics("class E5 {\n    public void F() { [weak] Pt l = null; }\n}\n"), "(rule 'weak_attr')");
+    expect_has(diagnostics("class E6 {\n    public $Stats s = null;\n}\n"),
+        "write 'Box<Stats>' for '$Stats': a box of a struct is Box<S> (rule 'box_struct'): run hotc --migrate");
+    const hotc::TranslateResult cast = hotc::translate(options("class E10 {\n    public Pt F(Pt p) { return ($Pt)p; }\n}\n"));
+    EXPECT_TRUE(cast.ok) << "the cast of a class has no new form yet\n" << cast.diagnostics;
+    expect_has(diagnostics("class E7 {\n    public Box<Stats> s = new $Stats();\n}\n"), "write 'new Box<Stats>(' for 'new $Stats('");
+    // The migrate run reads the old forms.
+    const hotc::MigrateResult m =
+        hotc::migrate(options("class E8 {\n    [weak] public $Pt w = null;\n    public $Stats s = new $Stats();\n}\n"));
+    ASSERT_TRUE(m.ok) << m.diagnostics;
+    EXPECT_NE(m.text.find("class E8 {\n    public Weak<Pt> w = null;\n    public Box<Stats> s = new Box<Stats>();\n}\n"),
+        std::string::npos) << m.text;
+    // The new forms are no error.
+    const hotc::TranslateResult ok = hotc::translate(
+        options("class E9 {\n    public Pt h = new Pt();\n    public Weak<Pt> w = null;\n    public Box<Stats> s = new Box<Stats>();\n}\n"));
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }

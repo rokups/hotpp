@@ -36,6 +36,12 @@ const GenericContext*& surface_generics();
 // Value<C> and Box<S> goes to the sink, with "pos" as its place.
 void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
 
+// MIGRATION-TEMP: remove after migration (rule "handle_mark")
+// The node of a "$" token goes to the migrate marks and to the surface uses. "in_new": "new $T(".
+void record_handle_mark(const ast::TypeRef& t, bool in_new);
+// Each node of the tree with a "$" token.
+void record_handle_marks(const ast::TypeRef& t);
+
 // The pass on the parsed script. It moves a Weak<T> of a field, a parameter or a local to the
 // weak flag and "$T". A Weak<T> at any other place is an error.
 void surface_types(ast::Script& sc, const LineMap& map, Diagnostics& diag);

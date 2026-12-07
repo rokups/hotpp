@@ -267,6 +267,9 @@ StmtP make_attr_decl(const ParseState& st, std::vector<StmtAttr>&& attrs, DeclPa
         {
             weak_pos = a.second;
             add_migrate_mark(MigrateMarkKind::WeakAttr, a.second, 4); // MIGRATION-TEMP: remove after migration (rule "weak_attr")
+            // MIGRATION-TEMP: remove after migration (the old "[weak]" is an error outside "hotc --migrate")
+            if (g_old_handle_mark_is_error && !g_migrate_marks)
+                st.error(st.at(a.second), "write 'Weak<T>' for '[weak] $T' (rule 'weak_attr'): run hotc --migrate");
         }
     }
     const bool untyped = d.head.type.empty();

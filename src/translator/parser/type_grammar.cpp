@@ -152,23 +152,46 @@ struct tg_colons
         lexy::parse_state, lexy::values);
 };
 
+// A part of a name and the end of its text: the end of a token is before the blanks after it.
+struct Part
+{
+    std::string text;
+    const char* end = nullptr;
+};
+
+struct tg_part : lexy::token_production
+{
+    static constexpr auto rule = id >> dsl::position; // a branch: the list sees a trailing "."
+    static constexpr auto value =
+        lexy::callback<Part>([](auto lexeme, const char* e) { return Part{std::string(lexeme.begin(), lexeme.end()), e}; });
+};
+
 struct tg_qname
 {
     static constexpr auto rule = dsl::list(
-        dsl::p<tg_ident>, dsl::sep(dsl::lit_c<'.'> | dsl::peek(LEXY_LIT("::")) >> dsl::p<tg_colons>));
-    static constexpr auto value = lexy::as_list<std::vector<std::string>>;
+        dsl::p<tg_part>, dsl::sep(dsl::lit_c<'.'> | dsl::peek(LEXY_LIT("::")) >> dsl::p<tg_colons>));
+    static constexpr auto value = lexy::as_list<std::vector<Part>>;
 };
 
 struct Word
 {
     bool handle = false;
     std::vector<std::string> parts;
+    uint32_t pos = 0, end = 0; // the script offsets of the "$" or the first part, and after the last part
 };
 
 struct tg_word
 {
-    static constexpr auto rule = dsl::flag(dsl::lit_c<'$'>) + dsl::p<tg_qname>;
-    static constexpr auto value = lexy::construct<Word>;
+    static constexpr auto rule = dsl::position + dsl::flag(dsl::lit_c<'$'>) + dsl::p<tg_qname>;
+    static constexpr auto value = lexy::bind(lexy::callback<Word>([](const ParseState& st, const char* p, bool handle,
+                                                 std::vector<Part>&& parts)
+    {
+        Word w{handle, {}, st.offset(p), st.offset(parts.back().end)};
+        for (Part& part : parts)
+            w.parts.push_back(std::move(part.text));
+        return w;
+    }),
+        lexy::parse_state, lexy::values);
 };
 
 struct tg_words
@@ -278,6 +301,7 @@ struct tg_marks
 struct Base
 {
     uint32_t pos = 0;
+    uint32_t name_end = 0; // the offset after the name and its arguments
     std::vector<Word> words;
     bool has_args = false;
     std::vector<TypeRef> args;
@@ -292,6 +316,12 @@ TypeRef tree_of(Base&& b)
     t.pos = b.pos;
     for (size_t i = 0; i < b.words.size(); ++i)
     {
+        if (b.words[i].handle && !t.handle)
+        { // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+            t.handle_pos = b.words[i].pos;
+            // shortcut: with "<args>" the end is after the blanks behind ">"; upgrade when a generic struct box needs it.
+            t.handle_end = b.has_args ? b.name_end : b.words[i].end;
+        }
         t.handle = t.handle || b.words[i].handle;
         TypeRef part;
         part.path = std::move(b.words[i].parts);
@@ -311,12 +341,13 @@ struct tg_base
 {
     static constexpr auto rule = dsl::position
         + (dsl::peek(dsl::ascii::alpha_underscore / dsl::lit_c<'$'>) >> dsl::p<tg_words> | dsl::error<e_expected_type>)
-        + dsl::opt(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<tg_targs>) + dsl::p<tg_marks>;
+        + dsl::opt(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<tg_targs>) + dsl::position + dsl::p<tg_marks>;
     static constexpr auto value = lexy::bind(lexy::callback<Base>([](const ParseState& st, const char* p,
-                                                 std::vector<Word>&& words, auto&& targs, std::vector<Mark>&& marks)
+                                                 std::vector<Word>&& words, auto&& targs, const char* e, std::vector<Mark>&& marks)
     {
         Base b;
         b.pos = st.offset(p);
+        b.name_end = st.offset(e);
         b.words = std::move(words);
         if constexpr (!std::is_same_v<std::decay_t<decltype(targs)>, lexy::nullopt>)
         {
@@ -584,6 +615,10 @@ void canonical_tree(const ParseState& st, const char* pos, ast::TypeRef& t)
         st.error(pos, error);
     if (GenericContext* gen = generic_context())
         gen->at = st.offset(pos);
+    // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+    // Before the aliases: an alias target has the offsets of its own declaration.
+    // shortcut: "$A" of an alias or a generic of a struct gets "A", not Box<A>; upgrade when a script has one.
+    record_handle_marks(t);
     if (st.aliases)
         apply_alias_tree(*st.aliases, t, generic_context());
     // Value<C>, Box<S> and Weak<T> (surface_types.h): the internal forms.

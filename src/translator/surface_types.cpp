@@ -6,6 +6,7 @@
 
 #include "ast_walk.h"
 #include "parser/generics.h"
+#include "parser/migrate_marks.h"
 
 #include <set>
 #include <tuple>
@@ -382,6 +383,27 @@ void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error)
     map_tree(t, pos, true, error);
 }
 
+// MIGRATION-TEMP: remove after migration (rule "handle_mark")
+void record_handle_mark(const TypeRef& t, bool in_new)
+{
+    if (!t.handle || !t.handle_end)
+        return;
+    const std::string name = type_name(t);
+    add_migrate_mark(MigrateMarkKind::HandleMark, t.handle_pos, t.handle_end - t.handle_pos, name);
+    std::vector<SurfaceUse>* sink = surface_use_sink();
+    const GenericContext* gen = surface_generics();
+    if (sink && (!gen || gen->record))
+        sink->push_back({false, name, t.handle_pos, true, in_new});
+}
+
+// MIGRATION-TEMP: remove after migration (rule "handle_mark")
+void record_handle_marks(const TypeRef& t)
+{
+    for (const TypeRef& a : t.args)
+        record_handle_marks(a);
+    record_handle_mark(t, false);
+}
+
 void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)
 {
     WeakPass pass{map, diag};
@@ -409,6 +431,22 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
     {
         if (!seen.emplace(u.pos, u.is_box, u.inner).second)
             continue;
+        if (u.handle_mark)
+        {
+            // MIGRATION-TEMP: remove after migration (the old handle mark is an error outside "hotc --migrate")
+            if (!g_old_handle_mark_is_error || g_migrate_marks)
+                continue;
+            const bool box = types.is_script_value(u.inner);
+            if (u.in_cast && !box)
+                continue; // "($T)x" of a class has no new form yet
+            const std::string now = box ? "Box<" + u.inner + ">" : u.inner;
+            const std::string written = u.in_new ? "new $" + u.inner + "(" : "$" + u.inner;
+            const std::string fix = u.in_new ? "new " + now + "(" : now;
+            diag.add(u.pos, map, "write '" + fix + "' for '" + written + "': "
+                + (box ? "a box of a struct is Box<S> (rule 'box_struct')" : "a class name is the handle (rule 'handle_mark')")
+                + ": run hotc --migrate");
+            continue;
+        }
         if (u.is_box)
         {
             if (!types.is_script_value(u.inner))

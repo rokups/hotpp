@@ -5809,7 +5809,7 @@ void translate_impl(
             {
                 if (cd.is_value)
                     hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxStruct, 0, cd.name);
-                else if (!types.value_storage(cd.name).empty())
+                else if (old_meaning && !types.value_storage(cd.name).empty()) // a plain name is a box only in the old meaning
                     hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxClass, 0, cd.name);
             }
     }

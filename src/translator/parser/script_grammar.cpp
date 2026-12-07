@@ -780,6 +780,9 @@ struct attrs_p
                 {
                     a.weak_pos = it.pos;
                     add_migrate_mark(MigrateMarkKind::WeakAttr, st.offset(it.pos), 4); // MIGRATION-TEMP: remove after migration (rule "weak_attr")
+                    // MIGRATION-TEMP: remove after migration (the old "[weak]" is an error outside "hotc --migrate")
+                    if (g_old_handle_mark_is_error && !g_migrate_marks)
+                        st.error(it.pos, "write 'Weak<T>' for '[weak] $T' (rule 'weak_attr'): run hotc --migrate");
                 }
             }
             else if (it.name == "byval")

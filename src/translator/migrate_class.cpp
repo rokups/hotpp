@@ -1,4 +1,4 @@
-// MIGRATION-TEMP: remove after migration (rules "class_value", "handle_value_init", "weak_attr" and "box_struct")
+// MIGRATION-TEMP: remove after migration (rules "class_value", "handle_value_init", "weak_attr", "box_struct" and "handle_mark")
 // Copyright (c) 2026 the Hot++ project.
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
@@ -213,6 +213,18 @@ WeakUse read_weak(const std::string& m, size_t w)
     return u;
 }
 
+// The line and the column of a byte offset.
+SourcePos pos_at(const std::string& text, size_t offset)
+{
+    SourcePos pos{1, 1};
+    for (size_t i = 0; i < offset; ++i)
+        if (text[i] == '\n')
+            pos = {pos.line + 1, 1};
+        else
+            ++pos.col;
+    return pos;
+}
+
 // The names that the marks of one kind give.
 std::set<std::string> names_of(const MigrateInput& in, MigrateMarkKind kind)
 {
@@ -392,13 +404,7 @@ void migrate_weak_attr(const MigrateInput& in, MigrateOutput& out)
         const WeakUse u = read_weak(m, mk.offset);
         if (!u.ok)
         {
-            SourcePos pos{1, 1};
-            for (size_t i = 0; i < mk.offset; ++i)
-                if (in.text[i] == '\n')
-                    pos = {pos.line + 1, 1};
-                else
-                    ++pos.col;
-            out.findings.push_back({pos, "[weak] needs the handle form '$T': write it by hand"});
+            out.findings.push_back({pos_at(in.text, mk.offset), "[weak] needs the handle form '$T': write it by hand"});
             continue;
         }
         out.edits.push_back({static_cast<uint32_t>(u.list_begin), static_cast<uint32_t>(u.list_remove), ""});
@@ -428,6 +434,38 @@ void migrate_box_struct(const MigrateInput& in, MigrateOutput& out)
         if (before >= 3 && word_before(m, before) == "new")
             continue;
         out.edits.push_back({r.offset - 1, r.length + 1, "Box<" + name + ">"});
+    }
+}
+
+// Rule "handle_mark": "$T" becomes "T", a class name is the handle. The parser gives the "$" and the
+// name of each handle type tree. "$S" of a script struct becomes "Box<S>": the same edit as the rule
+// "box_struct" gives, so the tool applies only one of the two. The type after "[weak]" goes to the
+// rule "weak_attr". The cast "($T)x" of a class has no new form yet: the rule reports it.
+void migrate_handle_mark(const MigrateInput& in, MigrateOutput& out)
+{
+    const std::set<std::string> structs = names_of(in, MigrateMarkKind::BoxStruct);
+    std::set<size_t> casts;
+    for (const MigrateMark& mk : in.marks)
+        if (mk.kind == MigrateMarkKind::HandleCast)
+            casts.insert(mk.offset);
+    const std::string m = masked(in.text);
+    std::vector<std::pair<size_t, size_t>> weak;
+    for (const MigrateMark& mk : in.marks)
+        if (mk.kind == MigrateMarkKind::WeakAttr && mk.offset < m.size())
+            if (const WeakUse u = read_weak(m, mk.offset); u.ok)
+                weak.emplace_back(u.type_begin, u.type_end);
+    for (const MigrateMark& mk : in.marks)
+    {
+        if (mk.kind != MigrateMarkKind::HandleMark || mk.length == 0 || mk.offset + mk.length > in.text.size()
+            || std::any_of(weak.begin(), weak.end(), [&](const auto& w) { return w.first <= mk.offset && mk.offset < w.second; }))
+            continue;
+        const auto at = static_cast<uint32_t>(mk.offset);
+        if (structs.count(mk.name))
+            out.edits.push_back({at, static_cast<uint32_t>(mk.length), "Box<" + in.text.substr(mk.offset + 1, mk.length - 1) + ">"});
+        else if (casts.count(mk.offset))
+            out.findings.push_back({pos_at(in.text, mk.offset), "the cast to the handle '($" + mk.name + ")' has no new form yet: keep it"});
+        else
+            out.edits.push_back({at, 1, ""});
     }
 }
 

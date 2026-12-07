@@ -4,6 +4,7 @@
 
 // Tests for hotc::translate with the types "T?", "T*" and "$T" (design: one mapper, cpp_storage).
 #include "hot/hotc_lib.h"
+#include "parser/migrate_marks.h"
 #include "support/check_translate_test_support.h"
 #include "support/translator_test_support.h"
 
@@ -146,6 +147,10 @@ TEST(OptionalTranslation, HandleMarkOnAStruct)
 
 TEST(OptionalTranslation, HandleMarkAndThePlainNameAreTheHandle)
 {
+    // MIGRATION-TEMP: remove after migration (the test reads the old "$T" on purpose)
+    const bool was = hotc::g_old_handle_mark_is_error;
+    hotc::g_old_handle_mark_is_error = false;
+    const struct Reset { bool was; ~Reset() { hotc::g_old_handle_mark_is_error = was; } } reset{was};
     const std::string body = "    public $Foo h;\n    public void F() { $Foo c = new $Foo(); if (c is $Foo) { $Foo d = c as $Foo; } }\n";
     std::string bare = body;
     for (size_t p; (p = bare.find('$')) != std::string::npos;)

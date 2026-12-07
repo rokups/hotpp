@@ -18,6 +18,7 @@
 //    at ";" and at each char that a type cannot have. After a "." or a "?." on any receiver
 //    expression, the scan must end before a "(" (gap G24).
 #include "expression.h"
+#include "../surface_types.h"
 #include "lexy_common.hpp"
 #include "migrate_marks.h"
 #include "statement.h"
@@ -139,7 +140,8 @@ std::string template_args_of(const ParseState& st, Span sp, std::vector<ast::Typ
 // The try is quiet: a failed try records no error. The text stays in template_args.
 // The canonical tree of the qualified name of "new T" or "x is T". A "$" before the span (the
 // "$" is in the span of "x is $T") is the handle mark.
-ast::TypeRef name_type(const ParseState& st, Span name, bool handle)
+// "handle_pos" is the offset of the "$". "in_new": the type of "new $T(".
+ast::TypeRef name_type(const ParseState& st, Span name, bool handle, uint32_t handle_pos, bool in_new)
 {
     const uint32_t skip = handle && *st.at(name.begin) == '$' ? 1 : 0;
     const char* at = st.at(name.begin + skip);
@@ -153,6 +155,13 @@ ast::TypeRef name_type(const ParseState& st, Span name, bool handle)
         t.handle = false;
     }
     canonical_tree(st, at, t);
+    if (handle && !t.handle)
+    { // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+        t.handle = true;
+        t.handle_pos = handle_pos;
+        t.handle_end = name.end;
+        record_handle_mark(t, in_new);
+    }
     t.handle = t.handle || handle;
     return t;
 }
@@ -461,7 +470,7 @@ struct Builder
     {
         const uint32_t pos = ast::pos_of(*o);
         const bool handle = *st.at(name.begin) == '$';
-        ast::TypeRef type = name_type(st, name, handle);
+        ast::TypeRef type = name_type(st, name, handle, name.begin, false);
         ast::TypeTestExpr t{std::move(o), ast::render(type), is_as, pos};
         t.type_tree = std::move(type);
         return ast::make_expr(std::move(t));
@@ -849,9 +858,9 @@ struct new_p
         + dsl::opt(dsl::capture(dsl::lit_c<'$'>)) + dsl::p<qname_tok>
         + (dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_new_paren>
             | dsl::else_ >> (dsl::lit_c<'('> + dsl::p<elems_p<')'>>));
-    static ExprP make(const ParseState& st, const char* pos, bool handle, Span name, std::vector<ExprP>&& args)
+    static ExprP make(const ParseState& st, const char* pos, const char* mark, Span name, std::vector<ExprP>&& args)
     {
-        ast::TypeRef type = name_type(st, name, handle);
+        ast::TypeRef type = name_type(st, name, mark != nullptr, mark ? st.offset(mark) : 0, true);
         ast::NewExpr n{ast::render(type), std::move(args), st.offset(pos)};
         n.type_tree = std::move(type);
         return ast::make_expr(std::move(n));
@@ -859,9 +868,9 @@ struct new_p
     static constexpr auto value = lexy::bind(
         lexy::callback<ExprP>(
             [](const ParseState& st, const char* pos, lexy::nullopt, Span name, std::vector<ExprP>&& args)
-    { return make(st, pos, false, name, std::move(args)); },
-            [](const ParseState& st, const char* pos, auto&&, Span name, std::vector<ExprP>&& args)
-    { return make(st, pos, true, name, std::move(args)); }),
+    { return make(st, pos, nullptr, name, std::move(args)); },
+            [](const ParseState& st, const char* pos, auto&& mark, Span name, std::vector<ExprP>&& args)
+    { return make(st, pos, mark.begin(), name, std::move(args)); }),
         lexy::parse_state, lexy::values);
 };
 
@@ -1223,6 +1232,14 @@ struct cast_atom_p
         lexy::bind(lexy::callback<ExprP>([](const ParseState& st, const char* pos, Span type, ExprP&& e)
     {
         ast::TypeRef t = type_of(st, type);
+        // MIGRATION-TEMP: remove after migration (rule "handle_mark": "($T)x" has no new form yet)
+        if (t.handle && t.handle_end)
+        {
+            add_migrate_mark(MigrateMarkKind::HandleCast, t.handle_pos, 0);
+            if (std::vector<ast::SurfaceUse>* sink = surface_use_sink())
+                for (ast::SurfaceUse& use : *sink)
+                    use.in_cast = use.in_cast || (use.handle_mark && use.pos == t.handle_pos);
+        }
         ast::UnaryExpr u{"(" + ast::render(t) + ")", std::move(e), false, st.offset(pos)};
         u.type_tree = std::move(t);
         return ast::make_expr(std::move(u));

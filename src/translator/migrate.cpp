@@ -148,7 +148,8 @@ const std::vector<MigrateRule>& migrate_rules()
         migrate_class_value, // MIGRATION-TEMP: remove after migration (rule "class_value")
         migrate_handle_value_init, // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
         migrate_weak_attr, // MIGRATION-TEMP: remove after migration (rule "weak_attr")
-        migrate_box_struct}; // MIGRATION-TEMP: remove after migration (rule "box_struct")
+        migrate_box_struct, // MIGRATION-TEMP: remove after migration (rule "box_struct")
+        migrate_handle_mark}; // MIGRATION-TEMP: remove after migration (rule "handle_mark")
     return rules;
 }
 
@@ -176,9 +177,10 @@ MigrateResult migrate(hotc::TranslateOptions options)
     const struct Reset { ~Reset() { g_accept_new_reserved = false; g_accept_old_exceptions = false; } } reset;
     // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
     std::vector<MigrateMark> marks;
+    // A plain class name is the handle: the run reads the script in the new meaning, so a second
+    // run after "handle_mark" changes nothing.
     g_migrate_marks = &marks;
-    g_old_class_meaning = true;
-    const struct ResetMarks { ~ResetMarks() { g_migrate_marks = nullptr; g_old_class_meaning = false; } } reset_marks;
+    const struct ResetMarks { ~ResetMarks() { g_migrate_marks = nullptr; } } reset_marks;
     // The parse is fresh (no cache), so the grammars fill "marks".
     const AnalyzeResult a = analyze(options.script_text, options);
     // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")

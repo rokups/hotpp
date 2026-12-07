@@ -16,8 +16,12 @@ namespace hotc
 
 inline thread_local std::vector<MigrateMark>* g_migrate_marks = nullptr;
 // MIGRATION-TEMP: remove after migration (the old meaning of a plain class name)
-// True while "hotc --migrate" reads a script: a plain class keeps the meaning of the old language.
+// True: a plain class keeps the meaning of the old language. Only the tests of the rules "class_value"
+// and "handle_value_init" set it: "hotc --migrate" reads the new meaning.
 inline thread_local bool g_old_class_meaning = false;
+// MIGRATION-TEMP: remove after migration (the old forms "$T", "new $T(", "[weak]" and "$S" are errors)
+// True: a normal compile reports each old form with its migrate rule. The script conversion turns it on.
+inline thread_local bool g_old_handle_mark_is_error = false;
 // True only while the parser reads the main text. A prelude or an import has other offsets.
 inline thread_local bool g_migrate_marks_main = false;
 
@@ -28,10 +32,10 @@ struct MigrateMarksMainScope
     ~MigrateMarksMainScope() { g_migrate_marks_main = false; }
 };
 
-inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length)
+inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length, std::string name = {})
 {
     if (g_migrate_marks && g_migrate_marks_main)
-        g_migrate_marks->push_back({kind, offset, length});
+        g_migrate_marks->push_back({kind, offset, length, std::move(name)});
 }
 
 // A mark of the resolver: the pass runs after the parse, so the main-text flag is off. A position

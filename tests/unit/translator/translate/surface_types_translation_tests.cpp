@@ -2,11 +2,8 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Tests for the surface type names Value<C>, Weak<T> and Box<S>. Each new form gives the same C++
-// as the old form: the test translates both texts and compares the results. A plain class name is
-// the handle: a test reads an old text with a plain class name in the meaning of the old language.
+// Tests for the surface type names Value<C>, Weak<T> and Box<S>. A plain class name is the handle.
 #include "hot/hotc_lib.h"
-#include "parser/migrate_marks.h"
 #include "support/translator_test_support.h"
 
 #include <gtest/gtest.h>
@@ -24,24 +21,27 @@ const char* kDecls =
     "class Node { public int hp = 0; }\n"
     "struct Stats { public int a = 0; }\n";
 
-// "old_meaning": a plain class name has the meaning of the old language (the box of a script class).
-hotc::TranslateResult run(const std::string& body, bool old_meaning = false)
+hotc::TranslateResult run(const std::string& body)
 {
-    hotc::g_old_class_meaning = old_meaning; // MIGRATION-TEMP: remove after migration (the old meaning)
-    hotc::TranslateResult r = translate_text(std::string(kDecls) + body);
-    hotc::g_old_class_meaning = false;
-    return r;
+    return translate_text(std::string(kDecls) + body);
 }
 
 // Both texts must translate and give the same C++.
-void expect_same(const std::string& old_body, const std::string& new_body, bool old_meaning = false)
+void expect_same(const std::string& a_body, const std::string& b_body)
 {
-    const hotc::TranslateResult a = run(old_body, old_meaning);
-    const hotc::TranslateResult b = run(new_body);
+    const hotc::TranslateResult a = run(a_body);
+    const hotc::TranslateResult b = run(b_body);
     ASSERT_TRUE(a.ok) << a.diagnostics;
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_FALSE(a.cpp.empty());
     EXPECT_EQ(a.cpp, b.cpp);
+}
+
+void expect_ok(const std::string& body)
+{
+    const hotc::TranslateResult r = run(body);
+    EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;
+    EXPECT_FALSE(r.cpp.empty());
 }
 
 void expect_error(const std::string& body, const std::string& message)
@@ -55,29 +55,17 @@ void expect_error(const std::string& body, const std::string& message)
 
 TEST(SurfaceTypes, ValueOnFieldParameterLocalAndReturn)
 {
-    expect_same(
-        "class H {\n"
-        "    public Pt a;\n"
-        "    public void F(Pt p) { Pt l; }\n"
-        "    public Pt G() { return new $Pt(); }\n"
-        "}\n",
+    expect_ok(
         "class H {\n"
         "    public Value<Pt> a;\n"
         "    public void F(Value<Pt> p) { Value<Pt> l; }\n"
-        "    public Value<Pt> G() { return new $Pt(); }\n"
-        "}\n",
-        true);
+        "    public Value<Pt> G() { return new Pt(); }\n"
+        "}\n");
 }
 
 TEST(SurfaceTypes, PlainClassIsTheHandle)
 {
-    expect_same(
-        "class H {\n"
-        "    public $Pt a;\n"
-        "    public std.vector<$Pt> v;\n"
-        "    public void F($Pt p) { $Pt l = p; if (l is $Pt) { } }\n"
-        "    public $Pt G() { return new $Pt(); }\n"
-        "}\n",
+    expect_ok(
         "class H {\n"
         "    public Pt a;\n"
         "    public std.vector<Pt> v;\n"
@@ -88,19 +76,16 @@ TEST(SurfaceTypes, PlainClassIsTheHandle)
 
 TEST(SurfaceTypes, ValueInTemplateArgument)
 {
-    expect_same("class H { public std.vector<Pt> v; }\n", "class H { public std.vector<Value<Pt>> v; }\n", true);
+    expect_ok("class H { public std.vector<Value<Pt>> v; }\n");
 }
 
-TEST(SurfaceTypes, ValueForeachGivesTheDiagnosticOfTheOldForm)
+TEST(SurfaceTypes, ValueForeachIsAnError)
 {
-    // A foreach variable of a class value copies the element: both forms give the same error.
-    const hotc::TranslateResult a = run("class H { public std.vector<Pt> v; public void F() { foreach (Pt q in v) { } } }\n", true);
+    // A foreach variable of a class value copies the element.
     const hotc::TranslateResult b =
         run("class H { public std.vector<Value<Pt>> v; public void F() { foreach (Value<Pt> q in v) { } } }\n");
-    EXPECT_FALSE(a.ok);
     EXPECT_FALSE(b.ok);
-    // The columns differ: the new text is longer.
-    EXPECT_EQ(a.diagnostics.substr(a.diagnostics.find("error:")), b.diagnostics.substr(b.diagnostics.find("error:")));
+    EXPECT_NE(b.diagnostics.find("error:"), std::string::npos) << b.diagnostics;
 }
 
 TEST(SurfaceTypes, ValueWithSpacesInsideTheBrackets)
@@ -110,14 +95,8 @@ TEST(SurfaceTypes, ValueWithSpacesInsideTheBrackets)
 
 TEST(SurfaceTypes, WeakOnFieldParameterAndLocal)
 {
-    expect_same(
+    expect_ok(
         "class H {\n"
-        "    [weak]\n"
-        "    public $Node w = null;\n"
-        "    public void F([weak] $Node p) { [weak] $Node l = null; }\n"
-        "}\n",
-        "class H {\n"
-        "    \n"
         "    public Weak<Node> w = null;\n"
         "    public void F(Weak<Node> p) { Weak<Node> l = null; }\n"
         "}\n");
@@ -125,26 +104,17 @@ TEST(SurfaceTypes, WeakOnFieldParameterAndLocal)
 
 TEST(SurfaceTypes, BoxOnFieldParameterLocalAndReturn)
 {
-    expect_same(
-        "class H {\n"
-        "    public $Stats s = null;\n"
-        "    public void F($Stats p) { $Stats l = new $Stats(); }\n"
-        "    public $Stats G() { return new $Stats(); }\n"
-        "}\n",
+    expect_ok(
         "class H {\n"
         "    public Box<Stats> s = null;\n"
-        "    public void F(Box<Stats> p) { Box<Stats> l = new $Stats(); }\n"
-        "    public Box<Stats> G() { return new $Stats(); }\n"
+        "    public void F(Box<Stats> p) { Box<Stats> l = new Box<Stats>(); }\n"
+        "    public Box<Stats> G() { return new Box<Stats>(); }\n"
         "}\n");
 }
 
 TEST(SurfaceTypes, BoxInTemplateArgument)
 {
-    expect_same(
-        "class H {\n"
-        "    public std.vector<$Stats> v;\n"
-        "    public void F() { foreach ($Stats q in v) { } }\n"
-        "}\n",
+    expect_ok(
         "class H {\n"
         "    public std.vector<Box<Stats>> v;\n"
         "    public void F() { foreach (Box<Stats> q in v) { } }\n"
@@ -153,15 +123,13 @@ TEST(SurfaceTypes, BoxInTemplateArgument)
 
 TEST(SurfaceTypes, BoxInACast)
 {
-    expect_same(
-        "class H { public void F($Stats s) { $Stats m = ($Stats)s; } }\n",
-        "class H { public void F(Box<Stats> s) { Box<Stats> m = (Box<Stats>)s; } }\n");
+    expect_ok("class H { public void F(Box<Stats> s) { Box<Stats> m = (Box<Stats>)s; } }\n");
 }
 
 TEST(SurfaceTypes, NewForms)
 {
-    // The new forms are types. "new" keeps the old spelling.
-    const hotc::TranslateResult r = run("class H { public Box<Stats> s = new $Stats(); public Value<Pt> p = new $Pt(); }\n");
+    // The new forms are types, also after "new".
+    const hotc::TranslateResult r = run("class H { public Box<Stats> s = new Box<Stats>(); public Value<Pt> p = new Pt(); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 

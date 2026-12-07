@@ -38,6 +38,10 @@ namespace hotc
 {
 // Defined in surface_types.cpp.
 void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
+// MIGRATION-TEMP: remove after migration (rule "handle_mark")
+// The "$" tokens of a tree (TypeRef::handle_end set) go to the migrate marks and to the surface uses.
+void record_handle_mark(const ast::TypeRef& t, bool in_new);
+void record_handle_marks(const ast::TypeRef& t);
 } // namespace hotc
 
 namespace hotc::parser

@@ -173,6 +173,10 @@ struct TypeRef
     std::string array_tpl{}; // the array template of an Array mark (std_ns.h)
     std::string name{};      // a parameter of a Func: the name after the type ("int count"), or empty
     uint32_t pos = 0;        // the script offset of the first token
+    // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+    // A "$" token of the parse: the offset of the "$" and the offset after the name and its arguments.
+    // A "handle" from another source (Box<S>, Weak<T>, an alias, the flip) has no token: both stay 0.
+    uint32_t handle_pos = 0, handle_end = 0;
 
     bool empty() const { return kind == Kind::None; }
     // True for "name<...>" with a name of one part, for example the wrapper "Value", "Weak" or "Box".
@@ -190,6 +194,9 @@ struct SurfaceUse
     bool is_box = false; // false: Value<inner>
     std::string inner;
     uint32_t pos = 0;
+    // MIGRATION-TEMP: remove after migration (rule "handle_mark")
+    // An old handle mark "$inner": "pos" is the "$". "in_new": the mark of "new $T(". "in_cast": of "($T)x".
+    bool handle_mark = false, in_new = false, in_cast = false;
 };
 
 struct Param

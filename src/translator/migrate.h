@@ -38,7 +38,9 @@ enum class MigrateMarkKind
     WeakAttr, // the word "weak" of an attribute list
     BoxClass, // the name of a script class with no native base (the old box)
     BoxStruct, // the name of a script struct
-    HandleValueInit // a field or local of a handle value type with no initializer
+    HandleValueInit, // a field or local of a handle value type with no initializer
+    HandleMark, // the "$" of a handle type
+    HandleCast // the "$" of the type of a cast "($T)x"
 };
 
 // MIGRATION-TEMP: remove after migration (the marks for the migrate rules)
@@ -49,6 +51,9 @@ enum class MigrateMarkKind
 // WeakAttr: offset is the byte of the word "weak", length is 4.
 // BoxClass and BoxStruct: "name" is the class name, offset and length are 0.
 // HandleValueInit: "name" is the declared name, offset is at or before the name, length is 0.
+// HandleMark: offset is the byte of the "$", length goes to the end of the name and its arguments,
+// "name" is the type name with "::" (TypeRef of the parse).
+// HandleCast: offset is the byte of the "$" of a cast type, length is 0.
 struct MigrateMark
 {
     MigrateMarkKind kind;
@@ -86,6 +91,8 @@ void migrate_handle_value_init(const MigrateInput&, MigrateOutput&);
 void migrate_weak_attr(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "box_struct")
 void migrate_box_struct(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "handle_mark")
+void migrate_handle_mark(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();
