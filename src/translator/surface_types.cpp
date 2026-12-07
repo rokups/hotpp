@@ -238,9 +238,8 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
     }
     if (t.handle)
         return;
-    // "T*" points to the object, "T?" of a class is an error that check reports: both stay.
-    const bool pointer = !t.marks.empty()
-        && (t.marks[0].kind == TypeRef::Mark::Kind::Pointer || t.marks[0].kind == TypeRef::Mark::Kind::Optional);
+    // "T*" points to the object and stays. "T?" of a class is the optional of the handle ("$T?").
+    const bool pointer = !t.marks.empty() && t.marks[0].kind == TypeRef::Mark::Kind::Pointer;
     const std::string word = type_name(t);
     if (native)
     {

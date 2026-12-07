@@ -1,9 +1,15 @@
 // A test script for the implicit checked unwrap of a value "T?" where a "T" is needed: an
 // initializer, an assignment, an argument, a return, the operands of operators and an index.
+// A "T?" of a class is the optional of a handle: the unwrap and "." check the outer level.
 using "Actor.h";
 
 struct Pt {
     public int x = 1;
+}
+
+class Item {
+    public int count = 0;
+    public void Bump() { count = count + 1; }
 }
 
 class Holder : Actor {
@@ -11,8 +17,10 @@ class Holder : Actor {
     public Pt? p = null;
     public std.vector<int> arr;
     public int n = 0;
+    public Item? it = null;
 
     public void Take(int a) { n = a; }
+    public void TakeItem(Item a) { n = a.count; }
 
     public int Get() {
         return o;
@@ -37,5 +45,14 @@ class Holder : Actor {
         std.function<void(int)> sink = (int a) => { n = a; };
         sink(o);
         int? same = n > 0 ? o : 1;
+        Item h = it;
+        TakeItem(it);
+        it.Bump();
+        n = it.count;
+        int? c = it?.count;
+        Item f = it ?? new Item();
+        bool gone = it == null;
+        it = h;
+        it = null;
     }
 }

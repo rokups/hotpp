@@ -498,14 +498,17 @@ struct Lowerer
     // A value "T?" (a C++ optional), not a handle and not a pointer.
     bool is_value_optional(const std::string& t) const
     {
-        return is_optional(t) && t.compare(0, 1, "$") != 0 && !is_class_handle_text(t) && t.find('*') == std::string::npos;
+        return is_optional(t) && !is_handle_optional(t) && !is_class_handle_text(t) && t.find('*') == std::string::npos;
     }
+    // A "T?" of a class: the optional of the handle "$T". It has two null levels (07-null-safety).
+    static bool is_handle_optional(const std::string& t) { return is_optional(t) && t.compare(0, 1, "$") == 0; }
 
-    // A value "T?" where a "T" is needed (07-null-safety: the conversion does the check). The node
+    // A "T?" where a "T" is needed (07-null-safety: the conversion does the check). The node
     // is the postfix "!" at the place of the value, so the lowering writes the same hot::nonnull.
+    // The unwrap of a handle "T?" checks the outer level only: the handle in it can be null.
     void implicit_unwrap(ExprP& e)
     {
-        if (!e || !is_value_optional(type_of(*e)))
+        if (!e || !(is_value_optional(type_of(*e)) || is_handle_optional(type_of(*e))))
             return;
         UnaryExpr u{"!", nullptr, true, pos_of(*e)};
         u.op_pos = u.pos;
@@ -530,6 +533,8 @@ struct Lowerer
             return;
         }
         std::string from = type_of(*e);
+        if (is_handle_optional(from))
+            return implicit_unwrap(e); // a target that is not an optional cannot hold the optional of a handle
         if (!is_value_optional(from))
             return;
         while (!from.empty() && (from.back() == '&' || from.back() == ' ' || from.back() == '?'))
@@ -1678,8 +1683,8 @@ struct Lowerer
                 if (u->op != "!" || !u->operand)
                     return {};
                 std::string t = type_of(*u->operand);
-                if (is_value_optional(t))
-                { // the unwrap of a value "T?" gives "T"
+                if (is_value_optional(t) || is_handle_optional(t))
+                { // the unwrap of a "T?" gives "T"
                     while (!t.empty() && (t.back() == '&' || t.back() == ' '))
                         t.pop_back();
                     t.pop_back();
@@ -3352,6 +3357,8 @@ struct Lowerer
         {
             if (!std::holds_alternative<ThisExpr>(mm->obj->v) && !std::holds_alternative<BaseExpr>(mm->obj->v))
             {
+                if (is_handle_optional(type_of(*mm->obj)))
+                    implicit_unwrap(mm->obj); // "h.M()" on a handle "T?": the receiver is the handle
                 if (const InterfaceDef* idef = iface_named(type_of(*mm->obj)))
                 {
                     iface_call(c, *mm, *idef);
@@ -4002,7 +4009,9 @@ struct Lowerer
             return;
         }
         // "obj.P", "obj.f": the type of obj decides. Without a type, P is a property of the
-        // current class (the old rule).
+        // current class (the old rule). "." on a handle "T?" checks the outer level, then the handle.
+        if (is_handle_optional(type_of(*m.obj)))
+            implicit_unwrap(m.obj);
         const std::string t = type_of(*m.obj);
         const ClassDef* td = class_named(t);
         const ClassDef* d = td ? td : prop_class(t); // nullptr for a known native type
@@ -6163,7 +6172,9 @@ struct Lowerer
             return false;
         const uint32_t pos = m->pos;
         std::string recv_type = type_of(*m->obj);
-        if (!recv_type.empty() && recv_type.back() == '?')
+        // "?." on a handle "T?" tests the outer level. The handle in it gets the check of ".".
+        const bool handle_opt = is_handle_optional(recv_type);
+        if (!handle_opt && !recv_type.empty() && recv_type.back() == '?')
             recv_type.pop_back();
         ExprP recv = std::move(m->obj);
         expr(recv);
@@ -6176,6 +6187,8 @@ struct Lowerer
         {
             const ScopeSave scope(cx);
             declare(tmp, recv_type);
+            if (handle_opt)
+                implicit_unwrap(m->obj);
             ++lazy_depth; // the code is in a lambda: it cannot hold an "await"
             const bool outer_safe = std::exchange(in_safe_lambda, true);
             expr(e);

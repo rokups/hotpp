@@ -1,0 +1,28 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 1: "kept" is a "T?" of a class in both generations. "changed" is a plain "T" here
+// and a "T?" in generation 2. Each frame adds 1 to the counter of each item.
+using "Actor.h";
+
+class Item {
+    public int count = 0;
+}
+
+class Keeper : Actor {
+    public Item? kept = null;
+    public Item changed = new Item();
+    public int kept_count = -1;
+    public int changed_count = -1;
+
+    public override void Tick(float dt) {
+        if (kept == null) {
+            kept = new Item();
+        }
+        kept.count = kept.count + 1;
+        changed.count = changed.count + 1;
+        kept_count = kept.count;
+        changed_count = changed.count;
+    }
+}

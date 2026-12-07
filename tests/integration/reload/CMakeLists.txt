@@ -12,6 +12,7 @@ add_executable(integration_reload_tests
     handle_reload_tests.cpp
     weak_handle_tests.cpp
     box_struct_tests.cpp
+    nullable_class_tests.cpp
     cycle_handle_tests.cpp
     hook_tests.cpp
     constructor_tests.cpp

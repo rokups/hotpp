@@ -103,20 +103,34 @@ TEST(OptionalTranslation, ReturnNullIsTheEmptyOptional)
     EXPECT_TRUE(has(r.cpp, "return std::nullopt;")) << r.cpp;
 }
 
-TEST(OptionalTranslation, OptionalOfAHandleIsAnError)
+// A "T?" of a class is the optional of the handle (07-null-safety: two null levels). "null", "==" and
+// "??" act on the outer level. A "T" target and "." unwrap the outer level with the check.
+TEST(OptionalTranslation, OptionalOfAClassIsTheOptionalOfTheHandle)
 {
-    EXPECT_TRUE(has(script("    public Foo? f;\n").diagnostics, "\"?\" needs a value type")) << script("    Foo? f;\n").diagnostics;
-    EXPECT_TRUE(has(script("    public void F() { Foo? f; }\n").diagnostics, "\"?\" needs a value type"));
-    EXPECT_TRUE(has(script("    public void F(Foo? f) { }\n").diagnostics, "\"?\" needs a value type"));
-    EXPECT_TRUE(has(script("    public void F() { std.vector<Foo?> v; }\n").diagnostics, "\"?\" needs a value type"));
+    const hotc::TranslateResult r = script(
+        "    public int n = 0;\n    public Foo? f = null;\n    public void Take(Foo a) { }\n"
+        "    public void Bump() { n = n + 1; }\n    public Foo? Get(Foo? p) { return p; }\n"
+        "    public void Run() {\n        Foo h = f;\n        Take(f);\n        n = f.n;\n        f.Bump();\n"
+        "        int? c = f?.n;\n        Foo g = f ?? h;\n        bool e = f == null;\n        f = h;\n        f = null;\n"
+        "        std.vector<Foo?> v;\n        n = c ?? 0;\n        if (e) { Take(g); }\n    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::optional<std::shared_ptr<Foo>> f;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::optional<std::shared_ptr<Foo>>> p")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::vector<std::optional<std::shared_ptr<Foo>>> v")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Foo> h = hot::nonnull(f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Foo__Take(__self, hot::nonnull(f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::shell_of<Foo_Shell>(hot::nonnull(__st->f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Foo__Bump(hot::shell_of<Foo_Shell>(hot::nonnull(__st->f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::safe_access(f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::coalesce(f, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "f == std::nullopt")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "f = std::nullopt;")) << r.cpp;
 }
 
 TEST(OptionalTranslation, OptionalOfAPointerOrHandleMarkIsAnError)
 {
     const std::string pointer = check_translate("", "    public void F(Weapon*? w) { }\n").diagnostics;
     EXPECT_TRUE(has(pointer, "already nullable")) << pointer;
-    const std::string handle = script("    public void F(Foo? h) { }\n").diagnostics;
-    EXPECT_TRUE(has(handle, "already nullable")) << handle;
 }
 
 TEST(OptionalTranslation, PointerStaysAPointer)

@@ -897,15 +897,8 @@ bool TypeModel::is_nullable(const std::string& type_in) const
     std::string t = trim_blank(type_in);
     if (starts_with(t, "const "))
         t = trim_blank(t.substr(6));
-    if (t.empty())
-        return false;
-    if (t[0] == '$' || t.back() == '*')
-        return true;
-    if (is_script_interface(t))
-        return true;
-    if (is_script_class(t))
-        return !is_script_value(t);
-    return t.find('&') == std::string::npos && !is_builtin(t) && is_handle(t);
+    // A "T?" of a class is the optional of the handle (07-null-safety: two null levels).
+    return !t.empty() && t.back() == '*';
 }
 
 std::string TypeModel::marks_error(const std::string& type) const
