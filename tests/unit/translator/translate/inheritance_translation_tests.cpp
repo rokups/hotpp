@@ -32,7 +32,7 @@ bool has(const std::string& text, const std::string& part)
 
 TEST(InheritanceTranslation, ChildShellAndStateDeriveFromTheParent)
 {
-    const hotc::TranslateResult r = translate_text(family("    int rage = 2;"));
+    const hotc::TranslateResult r = translate_text(family("    public int rage = 2;"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct A_Shell : hot::PlainObject, hot::ShellBase {")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "struct B_Shell final : A_Shell {")) << r.cpp;
@@ -44,7 +44,7 @@ TEST(InheritanceTranslation, ChildShellAndStateDeriveFromTheParent)
 
 TEST(InheritanceTranslation, VirtualCallUsesTheSlotOfTheObject)
 {
-    const hotc::TranslateResult r = translate_text(family("    override int f() { return 2; }"));
+    const hotc::TranslateResult r = translate_text(family("    public override int f() { return 2; }"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return A__f_virt(__self) + 1;")) << r.cpp;
     // The override fills the slot of A.f in the table of B. It adds no manifest entry.
@@ -56,14 +56,14 @@ TEST(InheritanceTranslation, VirtualCallUsesTheSlotOfTheObject)
 
 TEST(InheritanceTranslation, SuperCallsTheParentImplementation)
 {
-    const hotc::TranslateResult r = translate_text(family("    override int f() { return base.f() + base.g(); }"));
+    const hotc::TranslateResult r = translate_text(family("    public override int f() { return base.f() + base.g(); }"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return A__f(__self) + A__g(__self);")) << r.cpp;
 }
 
 TEST(InheritanceTranslation, NewHidesAParentFunction)
 {
-    const hotc::TranslateResult r = translate_text(family("    new int g() { return 5; }"));
+    const hotc::TranslateResult r = translate_text(family("    public new int g() { return 5; }"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.slots_out, "B::g 1")) << r.slots_out;
 }
@@ -71,7 +71,7 @@ TEST(InheritanceTranslation, NewHidesAParentFunction)
 TEST(InheritanceTranslation, ParentConstructorRunsFirst)
 {
     const hotc::TranslateResult r = translate_text(
-        family("    B(int x) : base(x + 1) { this.hp = this.hp + x; }", "    A(int v) { this.hp = v; }\n"));
+        family("    public B(int x) : base(x + 1) { this.hp = this.hp + x; }", "    public A(int v) { this.hp = v; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The plan evaluates "x + 1" one time. The chain gives the value to the constructor of A.
     EXPECT_TRUE(has(r.cpp, "auto __up = std::make_tuple(x + 1);")) << r.cpp;
@@ -80,25 +80,25 @@ TEST(InheritanceTranslation, ParentConstructorRunsFirst)
     const size_t parent_first = r.cpp.find(
         "A__ctor_chain(__self, __chain.second, std::forward<decltype(x)>(x)...); }, std::move(__chain.first));\n");
     ASSERT_NE(parent_first, std::string::npos) << r.cpp;
-    EXPECT_LT(parent_first, r.cpp.find("    B__ctor(__self, x);\n", parent_first)) << r.cpp;
+    EXPECT_LT(parent_first, r.cpp.find("    public B__ctor(__self, x);\n", parent_first)) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "B__ctor_chain(__self, __plan.second, x);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "&B__new_default")) << r.cpp;
 }
 
 TEST(InheritanceTranslation, Errors)
 {
-    EXPECT_TRUE(has(diag_of(family("    int g() { return 5; }")), "function 'g' hides the function of A; write 'new'"));
-    EXPECT_TRUE(has(diag_of(family("    int f() { return 5; }")),
-        "function 'f' hides the virtual function of A; write 'override' or 'new'"));
+    EXPECT_TRUE(has(diag_of(family("    public int g() { return 5; }")), "public function 'g' hides the function of A; public write 'new'"));
+    EXPECT_TRUE(has(diag_of(family("    public int f() { return 5; }")),
+        "public function 'f' hides the virtual function of A; public write 'override' or 'new'"));
     EXPECT_TRUE(
-        has(diag_of(family("    override int g() { return 5; }")), "'override' has no virtual method to override"));
-    EXPECT_TRUE(has(diag_of(family("    override int f(int k) { return k; }")), "has other parameter types"));
-    EXPECT_TRUE(has(diag_of(family("    override float f() { return 1.0; }")), "return type 'float' differs from"));
-    EXPECT_TRUE(has(diag_of(family("    int hp = 3;")), "field 'hp' hides a field of the script parent 'A'"));
-    EXPECT_TRUE(has(diag_of(family("    B() { }", "    A(int v) { this.hp = v; }\n")),
-        "class 'B' must call 'base(...)': the constructor of 'A' has parameters"));
-    EXPECT_TRUE(has(diag_of(family("    B() : base(1, 2) { }", "    A(int v) { this.hp = v; }\n")),
-        "'base(...)' has 2 arguments; the constructor of 'A' takes 1"));
+        has(diag_of(family("    public override int g() { return 5; }")), "public 'override' has no virtual method to override"));
+    EXPECT_TRUE(has(diag_of(family("    public override int f(int k) { return k; }")), "public has other parameter types"));
+    EXPECT_TRUE(has(diag_of(family("    public override float f() { return 1.0; }")), "public return type 'float' differs from"));
+    EXPECT_TRUE(has(diag_of(family("    public int hp = 3;")), "public field 'hp' hides a field of the script parent 'A'"));
+    EXPECT_TRUE(has(diag_of(family("    public B() { }", "    public A(int v) { this.hp = v; }\n")),
+        "public class 'B' must call 'base(...)': the constructor of 'A' has parameters"));
+    EXPECT_TRUE(has(diag_of(family("    public B() : base(1, 2) { }", "    public A(int v) { this.hp = v; }\n")),
+        "public 'base(...)' has 2 arguments; public the constructor of 'A' takes 1"));
     EXPECT_TRUE(
         has(diag_of("struct V { public int x = 0; }\nclass W : V { }\n"), "class 'W' cannot derive from the struct 'V'"));
 }

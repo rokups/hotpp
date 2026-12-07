@@ -50,7 +50,7 @@ TEST(PreludeTranslation, ShellBodyStartsWithTheText)
         + "[cpp_prelude(\"int pre = 1;\")] class : Object;\n"
           "class Hero : Object { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "struct Hero_Shell final : Object, hot::ShellBase {\n    int pre = 1;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct Hero_Shell final : Object, hot::ShellBase {\n    public int pre = 1;\n")) << r.cpp;
 }
 
 TEST(PreludeTranslation, ChildShellGetsTheRuleOfItsBase)
@@ -61,8 +61,8 @@ TEST(PreludeTranslation, ChildShellGetsTheRuleOfItsBase)
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "struct Hero_Shell : Object, hot::ShellBase {\n    below_object;\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "struct Smith_Shell final : Hero_Shell {\n    below_object;\n    below_hero;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct Hero_Shell : Object, hot::ShellBase {\n    public below_object;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct Smith_Shell final : Hero_Shell {\n    public below_object;\n    public below_hero;\n")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "below_hero;\n    template <class... A>\n    explicit Hero_Shell")) << r.cpp;
 }
 
@@ -117,8 +117,8 @@ TEST(PreludeTranslation, ThisAndBaseAreReplaced)
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    HOT(Hero_Shell, Object); SECOND(Hero_Shell);\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "    HOT(Smith_Shell, Hero_Shell); SECOND(Smith_Shell);\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public HOT(Hero_Shell, Object); public SECOND(Hero_Shell);\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public HOT(Smith_Shell, Hero_Shell); public SECOND(Smith_Shell);\n")) << r.cpp;
 }
 
 // "$N" is the script class name. The alias makes it a C++ type name, also without a constructor.
@@ -129,8 +129,8 @@ TEST(PreludeTranslation, NameIsReplacedAndNamesAType)
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    TYPED(Hero, Object);\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "    TYPED(Smith, Hero_Shell);\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public TYPED(Hero, Object);\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public TYPED(Smith, Hero_Shell);\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "using Hero = Hero_Shell;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "using Smith = Smith_Shell;")) << r.cpp;
 }
@@ -143,7 +143,7 @@ TEST(PreludeTranslation, OverriddenVirtualHasNoSlot)
         "class Hero : Widget { }\n"
         "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    void Update(float) override {}\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public void Update(float) override {}\n")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "Hero_SLOT_Update")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "Smith_SLOT_Update")) << r.cpp;
 }
@@ -194,36 +194,36 @@ TEST(PreludeTranslation, StructStarTextGoesToTheStruct)
         "struct Pt { public int x; }\n"
         "class Hero : Widget { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "struct Pt {\n    // of Pt\n    int32_t x;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct Pt {\n    // of Pt\n    public int32_t x;\n")) << r.cpp;
 }
 
 TEST(PreludeHandle, SelfStopsTheHandleAtTheNamedType)
 {
     const hotc::TranslateResult r = hier_translate(
         "[native, self, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n",
-        "    Object o;\n    Item i;\n");
+        "    public Object o;\n    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "    Item i;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public Item i;\n")) << r.cpp;
 }
 
 TEST(PreludeHandle, DerivedRuleGivesTheHandleToSubclassesOnly)
 {
     const hotc::TranslateResult r = hier_translate(
-        "[handle(\"std::shared_ptr<$T>\")] class : Object;\n", "    Object o;\n    Item i;\n");
+        "[handle(\"std::shared_ptr<$T>\")] class : Object;\n", "    public Object o;\n    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    Object o;\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> i;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public Object o;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Item> i;\n")) << r.cpp;
 }
 
 TEST(PreludeHandle, DerivedRuleBeatsTheExactStubOfTheBase)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub)
             + "[handle(\"std::shared_ptr<$T>\")] class : Object;\n",
-        "    Object o;\n    Item i;\n");
+        "    public Object o;\n    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> i;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Item> i;\n")) << r.cpp;
 }
 
 // A rule "class : Base;" with only a cpp_prelude is not a storage rule. The handle of Base stays.
@@ -231,14 +231,14 @@ TEST(PreludeHandle, PreludeOnlyDerivedRuleKeepsTheIntrusiveHandle)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub)
             + "[cpp_prelude(\"x;\")] class : Object;\n",
-        "    Object o;\n    Item i;\n");
+        "    public Object o;\n    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    " + kIntr + " i;\n")) << r.cpp;
     const hotc::TranslateResult s = script_translate(std::string(kObject)
         + "[cpp_prelude(\"x;\")] class : Object;\n"
           "class Hero : Object { }\n");
     ASSERT_TRUE(s.ok) << s.diagnostics;
-    EXPECT_TRUE(has(s.cpp, "struct Hero_Shell final : Object, hot::ShellBase {\n    x;\n")) << s.cpp;
+    EXPECT_TRUE(has(s.cpp, "struct Hero_Shell final : Object, hot::ShellBase {\n    public x;\n")) << s.cpp;
     EXPECT_FALSE(has(s.cpp, "enable_shared_from_this")) << s.cpp;
 }
 
@@ -249,7 +249,7 @@ TEST(PreludeHandle, PreludeOnlyDerivedRuleOnAScriptClassKeepsTheHandle)
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "struct Smith_Shell final : Hero_Shell {\n    x;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct Smith_Shell final : Hero_Shell {\n    public x;\n")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "enable_shared_from_this")) << r.cpp;
 }
 
@@ -257,7 +257,7 @@ TEST(PreludeHandle, PreludeOnlyDerivedRuleOnAScriptClassKeepsTheHandle)
 TEST(PreludeHandle, NativeDerivedRuleIsAStorageRule)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub) + "[native] class : Object;\n",
-        "    Item i;\n");
+        "    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    Item i;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    public Item i;\n")) << r.cpp;
 }

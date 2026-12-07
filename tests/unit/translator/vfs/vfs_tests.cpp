@@ -416,7 +416,7 @@ TEST(VfsCache, OtherClassNamesDoNotParseAgain)
     CacheFixture f;
     f.mem->set(f.d + "/w.h", kWithUpdate, 1);
     const auto script = [](const std::string& name)
-    { return "using \"w.h\";\nclass " + name + " : Widget {\n    override void Update(float dt) { }\n}\n"; };
+    { return "using \"w.h\";\nclass " + name + " : Widget {\n    public override void Update(float dt) { }\n}\n"; };
     for (const char* name : {"Kid0", "Kid1", "Kid2"})
     {
         hotc::TranslateOptions o = temp_options(f.dir, script(name));
@@ -437,7 +437,7 @@ TEST(VfsCache, WarmSessionGivesTheSameResultAsANewSession)
     const auto script = [](const std::string& name)
     {
         return "using \"w.h\";\nusing Ns;\nclass " + name
-            + " : Widget {\n    override void Update(float dt) { }\n}\n";
+            + " : Widget {\n    public override void Update(float dt) { }\n}\n";
     };
     const auto run = [&](CacheFixture& f, const std::string& name)
     {

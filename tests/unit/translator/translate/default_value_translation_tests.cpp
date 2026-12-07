@@ -18,7 +18,7 @@ using namespace stub_translate_test;
 TEST(DefaultValueTranslation, FieldsAreValueInitialized)
 {
     const hotc::TranslateResult r =
-        weapon_translate("    int a;\n    $Weapon w;\n    Vec3 v;\n    float f { get; set; }\n");
+        weapon_translate("    public int a;\n    public $Weapon w;\n    public Vec3 v;\n    public float f { get; set; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "using T = int32_t; new (f) T();")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "using T = std::shared_ptr<Weapon>; new (f) T();")) << r.cpp;
@@ -29,8 +29,8 @@ TEST(DefaultValueTranslation, FieldsAreValueInitialized)
 TEST(DefaultValueTranslation, LocalsAreValueInitialized)
 {
     const hotc::TranslateResult r = weapon_translate(
-        "    int K() { int x; Vec3 v; $Weapon w; Weapon* p; return x; }\n"
-        "    void L() { for (int i; i < 3; i++) { } }\n");
+        "    public int K() { int x; Vec3 v; $Weapon w; Weapon* p; return x; }\n"
+        "    public void L() { for (int i; i < 3; i++) { } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t x = int32_t();")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Vec3 v = Vec3();")) << r.cpp;
@@ -40,7 +40,7 @@ TEST(DefaultValueTranslation, LocalsAreValueInitialized)
 
 TEST(DefaultValueTranslation, VarNeedsAnInitializer)
 {
-    const hotc::TranslateResult a = weapon_translate("    void F() { var x; }\n");
+    const hotc::TranslateResult a = weapon_translate("    public void F() { var x; }\n");
     EXPECT_FALSE(a.ok);
     EXPECT_TRUE(has(a.diagnostics, "var needs an initializer")) << a.diagnostics;
 }

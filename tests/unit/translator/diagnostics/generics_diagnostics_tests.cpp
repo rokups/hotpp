@@ -42,7 +42,7 @@ TEST(GenericsTranslation, EachUseGivesOnePlainDeclaration)
     EXPECT_NE(r.cpp.find("Stack_G_float_Shell"), std::string::npos);
     EXPECT_NE(r.cpp.find("hot_fn_First_G_int("), std::string::npos);
     // One instantiation for each set of type arguments. The generic itself gives no code.
-    EXPECT_EQ(r.cpp.find("struct Box_G_int {", r.cpp.find("struct Box_G_int {") + 1), std::string::npos);
+    EXPECT_EQ(r.cpp.find("struct Box_G_int {", r.cpp.find("public struct Box_G_int {") + 1), std::string::npos);
     EXPECT_EQ(r.cpp.find("struct Box {"), std::string::npos);
     EXPECT_EQ(r.cpp.find("hot_fn_First("), std::string::npos);
 }
@@ -62,10 +62,10 @@ TEST(GenericsTranslation, NestedUsesAndAliasesInstantiate)
 
 TEST(GenericsTranslation, UnusedGenericGivesNoCodeButItsSyntaxIsChecked)
 {
-    const hotc::TranslateResult ok = translate_text("struct Box<T> { T value; }\nint F() => 1;\n");
+    const hotc::TranslateResult ok = translate_text("struct Box<T> { public T value; }\nint F() => 1;\n");
     ASSERT_TRUE(ok.ok) << ok.diagnostics;
     EXPECT_EQ(ok.cpp.find("Box"), std::string::npos);
-    expect_error("struct Box<T> { T value; void F() { var x = ; } }\n", "expected an expression", "t.hot:1:45");
+    expect_error("struct Box<T> { public T value; public void F() { var x = ; } }\n", "expected an expression", "t.hot:1:45");
 }
 
 TEST(GenericsDiagnostics, BareGenericTypeNeedsTypeArguments)
@@ -88,7 +88,7 @@ TEST(GenericsDiagnostics, WrongCountOfTypeArguments)
 
 TEST(GenericsDiagnostics, GenericMethodIsAnError)
 {
-    expect_error("class C { int F<T>(T a) { return 1; } }\n",
+    expect_error("class C { public int F<T>(T a) { return 1; } }\n",
         "a generic method is not supported. Use a generic free function or a generic class", "t.hot:1:15");
 }
 

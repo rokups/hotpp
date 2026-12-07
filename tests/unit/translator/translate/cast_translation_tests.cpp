@@ -63,23 +63,23 @@ void expect_ok(const std::string& script)
 
 TEST(CastTranslation, StaticCastInAMethodIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    int F(float f) { return static_cast<int>(f); }\n}\n", "3:29",
+    expect_cast_error("class Foo : Widget {\n    public int F(float f) { return static_cast<int>(f); }\n}\n", "3:29",
         "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, EachNamedCastIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    void F(Widget* p) { var q = dynamic_cast<Nat*>(p); }\n}\n", "3:33",
+    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = dynamic_cast<Nat*>(p); }\n}\n", "3:33",
         "dynamic_cast", "is not supported: use 'as' or 'is'");
-    expect_cast_error("class Foo : Widget {\n    void F(Widget* p) { var q = const_cast<Nat*>(p); }\n}\n", "3:33",
+    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = const_cast<Nat*>(p); }\n}\n", "3:33",
         "const_cast", kStaticHint);
-    expect_cast_error("class Foo : Widget {\n    void F(Widget* p) { var q = reinterpret_cast<Nat*>(p); }\n}\n", "3:33",
+    expect_cast_error("class Foo : Widget {\n    public void F(Widget* p) { var q = reinterpret_cast<Nat*>(p); }\n}\n", "3:33",
         "reinterpret_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAFieldInitializerIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    int n = static_cast<int>(2.5);\n}\n", "3:13", "static_cast", kStaticHint);
+    expect_cast_error("class Foo : Widget {\n    public int n = static_cast<int>(2.5);\n}\n", "3:13", "static_cast", kStaticHint);
 }
 
 TEST(CastTranslation, ANamedCastInAModuleFunctionIsAnError)
@@ -96,7 +96,7 @@ TEST(CastTranslation, ANamedCastInALambdaIsAnError)
 
 TEST(CastTranslation, ANamedCastInAnInterpolatedStringIsAnError)
 {
-    expect_cast_error("class Foo : Widget {\n    float f = 1.5;\n    void F() { std.string s = $\"v {static_cast<int>(this.f)}\"; }\n}\n",
+    expect_cast_error("class Foo : Widget {\n    public float f = 1.5;\n    public void F() { std.string s = $\"v {static_cast<int>(this.f)}\"; }\n}\n",
         "4:36", "static_cast", kStaticHint);
 }
 
@@ -147,7 +147,7 @@ TEST(CastTranslation, ANamedCastInAStaticFieldIsAnError)
 
 TEST(CastTranslation, ANamedCastInAPropertyInitializerIsAnError)
 {
-    expect_static_cast_error("class Foo : Widget {\n    int P { get; set; } = static_cast<int>(2.5);\n}\n");
+    expect_static_cast_error("class Foo : Widget {\n    public int P { get; set; } public = static_cast<int>(2.5);\n}\n");
 }
 
 TEST(CastTranslation, ANamedCastInAPropertyAccessorIsAnError)

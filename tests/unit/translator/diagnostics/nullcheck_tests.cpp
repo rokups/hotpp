@@ -22,15 +22,15 @@ namespace
 std::string script(const std::string& body, const std::string& extra_members = "")
 {
     return "class Node {\n"
-           "    int hp = 0;\n"
-           "    $Node next;\n"
-           "    int val() { return 1; }\n"
-           "    $Node find() { return null; }\n"
+           "    public int hp = 0;\n"
+           "    public $Node next;\n"
+           "    public int val() { return 1; }\n"
+           "    public $Node find() { return null; }\n"
            "}\n"
            "class Tester {\n"
-           "    $Node f;\n"
+           "    public $Node f;\n"
            + extra_members
-           + "    void run($Node p, $Node q) {\n" + body + "\n    }\n}\n";
+           + "    public void run($Node p, $Node q) {\n" + body + "\n    }\n}\n";
 }
 
 int count_of(const std::string& text, const std::string& needle)
@@ -154,7 +154,7 @@ TEST(NullCheck, LoopBodyDropsTheNarrowingOfAssignedNames)
 // A call with a "ref" argument can store null in the name. The next iteration sees the null name.
 TEST(NullCheck, LoopBackEdgeDropsTheNarrowingOfRefArguments)
 {
-    const std::string members = "    void reset(ref $Node r) { r = null; }\n";
+    const std::string members = "    public void reset(ref $Node r) { r = null; }\n";
     EXPECT_EQ(warns("if (p == null) return; while (q.hp < 3) { p.hp = 1; reset(p); }", members), 0); // "q" and "p"
     EXPECT_EQ(warns("if (p == null) return; if (q == null) return; while (q.hp < 3) { p.hp = 1; reset(p); }", members), 0);
     EXPECT_EQ(warns("if (p == null) return; if (q == null) return; for (var i = 0; i < 3; i++) { p.hp = 1; reset(p); }", members), 0);
@@ -170,7 +170,7 @@ TEST(NullCheck, LoopBackEdgeDropsTheNarrowingOfRefArguments)
 // A call of a static method of the class knows the modes of its parameters.
 TEST(NullCheck, StaticCallKeepsTheNarrowingOfAPlainArgument)
 {
-    const std::string members = "    static void touch($Node r) { }\n    static void reset(ref $Node r) { r = null; }\n";
+    const std::string members = "    public static void touch($Node r) { }\n    public static void reset(ref $Node r) { r = null; }\n";
     EXPECT_EQ(warns("if (p == null) return; touch(p); p.hp = 1;", members), 0);
     EXPECT_EQ(warns("if (p == null) return; reset(p); p.hp = 1;", members), 0);
 }
@@ -333,7 +333,7 @@ TEST(NullCheck, NewAndThisAreNonNull)
 {
     EXPECT_EQ(warns("var n = new $Node(); n.hp = 1; n.val();"), 0);
     EXPECT_EQ(warns("var n = new Node(); n.hp = 1; n.val();"), 0);
-    EXPECT_EQ(warns("this.val2(); var n = new $Node(); n.hp = 1;", "    int val2() { return 1; }\n"), 0);
+    EXPECT_EQ(warns("this.val2(); var n = new $Node(); n.hp = 1;", "    public int val2() { return 1; }\n"), 0);
 }
 
 TEST(NullCheck, NewIsNonNullOnlyUntilAnAssignment)
@@ -382,13 +382,13 @@ TEST(NullCheck, FieldNarrowsAfterANullTestUntilAWrite)
 TEST(NullCheck, FieldNarrowingSurvivesACall)
 {
     // A call does not end the narrowing: the run-time check stays at the access.
-    EXPECT_EQ(warns("if (f == null) return; Reset(); f.hp = 1;", "    void Reset() { f = null; }\n"), 0);
+    EXPECT_EQ(warns("if (f == null) return; Reset(); f.hp = 1;", "    public void Reset() { f = null; }\n"), 0);
 }
 
 TEST(NullCheck, RefAliasOfAFieldIsAnErrorAndLeavesOtherBodiesAlone)
 {
     const hotc::TranslateResult r = translate_real(script("if (f == null) return; ref r = f; f.hp = 1;",
-        "    void other() { if (f != null) { f.hp = 2; } }\n"));
+        "    public void other() { if (f != null) { f.hp = 2; } }\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("a ref cannot bind to a nullable field"), std::string::npos) << r.diagnostics;
     EXPECT_EQ(null_warnings(r), 0) << r.diagnostics; // only the body with the alias: the other body keeps its narrowing
@@ -403,7 +403,7 @@ TEST(NullCheck, FieldDoesNotNarrowInALambdaFromATestOutside)
 TEST(NullCheck, WeakFieldAndFieldOfAnotherObjectDoNotNarrow)
 {
     // A weak field has no null finding at all: it has no narrowing id.
-    EXPECT_EQ(warns("w.hp = 1;", "    [weak] $Node w;\n"), 0);
+    EXPECT_EQ(warns("w.hp = 1;", "    public [weak] $Node w;\n"), 0);
     EXPECT_EQ(warns("if (p == null) return; if (p.next != null) { p.next.hp = 1; }"), 0);
 }
 
@@ -528,7 +528,7 @@ TEST(NullCheck, PointerParameterIsNullable)
 
 TEST(NullCheck, CallToBareMethodUsesTheReturnType)
 {
-    const std::string members = "    $Node make() { return null; }\n";
+    const std::string members = "    public $Node make() { return null; }\n";
     EXPECT_EQ(warns("var n = make(); n.hp = 1;", members), 0);
     EXPECT_EQ(warns("var n = make(); if (n == null) return; n.hp = 1;", members), 0);
 }
@@ -584,8 +584,8 @@ namespace
 int same_cast_warns(const std::string& params, const std::string& body)
 {
     const hotc::TranslateResult r = translate_real(
-        "class Node {\n    int hp = 0;\n}\nclass Sub : Node {\n    int extra = 0;\n}\n"
-        "class Tester {\n    void run(" + params + ") {\n" + body + "\n    }\n}\n");
+        "class Node {\n    public int hp = 0;\n}\nclass Sub : Node {\n    public int extra = 0;\n}\n"
+        "class Tester {\n    public void run(" + params + ") {\n" + body + "\n    }\n}\n");
     return count_of(r.warnings, "a cast to the same type has no effect");
 }
 } // namespace

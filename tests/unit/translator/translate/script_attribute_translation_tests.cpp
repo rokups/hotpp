@@ -134,8 +134,8 @@ TEST(ScriptAttributeTranslation, FieldTagsGoToTheFieldRow)
 {
     const hotc::TranslateResult r = attr_translate("[attribute] class Saved;\n"
                                                    "class Foo : Widget {\n"
-                                                   "    [Saved(\"Hit \\\"points\\\"\", \"net\")] public int hp = 1;\n"
-                                                   "    [Saved, alias(\"old\")] public float speed = 2.0f;\n"
+                                                   "    public [Saved(\"Hit \\\"points\\\"\", \"net\")] public int hp = 1;\n"
+                                                   "    public [Saved, alias(\"old\")] public float speed = 2.0f;\n"
                                                    "    public int plain = 0;\n"
                                                    "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -148,10 +148,10 @@ TEST(ScriptAttributeTranslation, FieldTagsGoToTheFieldRow)
 TEST(ScriptAttributeTranslation, FieldTagMisuseIsAnError)
 {
     const std::pair<const char*, const char*> cases[] = {
-        {"class Foo : Widget { [Saved] public int hp = 1; }\n",
+        {"class Foo : Widget { public [Saved] public int hp = 1; }\n",
             "unknown attribute 'Saved' on field 'Foo.hp': declare it as '[attribute] class Saved;'"},
-        {"[attribute] class Saved;\nclass Foo : Widget { [Saved] public void Run() { } }\n", "unknown attribute 'Saved'"},
-        {"[attribute] class Saved;\nclass Foo : Widget { [Saved, Saved] public int hp = 1; }\n", "duplicate attribute 'Saved'"},
+        {"[attribute] class Saved;\nclass Foo : Widget { public [Saved] public void Run() { } }\n", "unknown attribute 'Saved'"},
+        {"[attribute] class Saved;\nclass Foo : Widget { public [Saved, Saved] public int hp = 1; }\n", "duplicate attribute 'Saved'"},
     };
     for (const auto& [script, error] : cases)
     {
@@ -169,8 +169,8 @@ TEST(ScriptAttributeTranslation, PropertyTagGoesToThePropertyTable)
         "[attribute] class Attribute;\n"
         "class Foo : Widget {\n"
         "    public int hp = 5;\n"
-        "    [Attribute(\"Max Health\", \"AM_DEFAULT\")] public int Health { get { return hp; } set { hp = value; } }\n"
-        "    [Attribute] public float Speed { get; set; }\n"
+        "    public [Attribute(\"Max Health\", \"AM_DEFAULT\")] public int Health { get { return hp; } set { hp = value; } }\n"
+        "    public [Attribute] public float Speed { get; set; }\n"
         "    public int Plain { get; set; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -189,7 +189,7 @@ TEST(ScriptAttributeTranslation, PropertyThunksUseNoSalMacroName)
     const hotc::TranslateResult r = attr_translate(
         "[attribute] class Attribute;\n"
         "class Foo : Widget {\n"
-        "    [Attribute] public float Speed { get; set; }\n"
+        "    public [Attribute] public float Speed { get; set; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Foo__pget_Speed(")) << r.cpp;
@@ -210,7 +210,7 @@ TEST(ScriptAttributeTranslation, PropertyThunksUseNoSalMacroName)
 TEST(ScriptAttributeTranslation, ClassWithoutPropertyTagHasNoPropertyTable)
 {
     const hotc::TranslateResult r = attr_translate(
-        "[attribute] class Attribute;\nclass Foo : Widget { [Attribute] public int n = 1;\n public int P { get; set; } }\n");
+        "[attribute] class Attribute;\nclass Foo : Widget { public [Attribute] public int n = 1;\n public int P { get; set; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot::PropertyInfo")) << r.cpp;
 }
@@ -230,11 +230,11 @@ TEST(ScriptAttributeTranslation, PropertyTagNeedsBothAccessors)
 
 TEST(ScriptAttributeTranslation, PropertyTagMisuseIsAnError)
 {
-    const hotc::TranslateResult undeclared = attr_translate("class Foo : Widget { [Spawn] public int P { get; set; } }\n");
+    const hotc::TranslateResult undeclared = attr_translate("class Foo : Widget { public [Spawn] public int P { get; set; } }\n");
     EXPECT_FALSE(undeclared.ok);
     EXPECT_TRUE(has(undeclared.diagnostics, "unknown attribute 'Spawn' on property 'Foo.P'")) << undeclared.diagnostics;
     const hotc::TranslateResult stat =
-        attr_translate("[attribute] class Attribute;\nclass Foo : Widget { [Attribute] public static int P { get; set; } }\n");
+        attr_translate("[attribute] class Attribute;\nclass Foo : Widget { public [Attribute] public static int P { get; set; } }\n");
     EXPECT_FALSE(stat.ok);
     EXPECT_TRUE(has(stat.diagnostics, "not allowed on the static property 'Foo.P'")) << stat.diagnostics;
 }

@@ -54,9 +54,9 @@ TEST(TolerantParse, TwoErrorsInTwoMethodsAreBothReported)
 {
     Parsed p(
         "class A : B {\n"
-        "    void f() { x = 1; y = ; }\n"
-        "    void g() { z = 2 +; w = 3; }\n"
-        "    void h() { v = 4; }\n"
+        "    public void f() { x = 1; y = ; }\n"
+        "    public void g() { z = 2 +; w = 3; }\n"
+        "    public void h() { v = 4; }\n"
         "}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:27: expected an expression", "3:23: expected an expression"}));
     ASSERT_EQ(p.script.classes.size(), 1u);
@@ -116,7 +116,7 @@ TEST(TolerantParse, TrailingDotBeforeSemicolonKeepsTheStatements)
 {
     Parsed p(
         "class A : B {\n"
-        "    void f() { a = 1; x = player.; b = 2; }\n"
+        "    public void f() { a = 1; x = player.; b = 2; }\n"
         "}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:34: expected a member name after '.'"}));
     ASSERT_EQ(p.diag.member_holes.size(), 1u);

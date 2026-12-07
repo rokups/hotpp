@@ -31,8 +31,8 @@ TEST(Analyze, ValidScriptHasNoErrorAndAMap)
     const hotc::AnalyzeResult r = analyze_text(
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int hits = 0;\n"
-        "    override void Update(float dt) { hits = hits + 1; }\n"
+        "    public int hits = 0;\n"
+        "    public override void Update(float dt) { hits = hits + 1; }\n"
         "}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.errors.empty());
@@ -57,10 +57,10 @@ TEST(Analyze, ErrorsInTwoMethodsKeepTheValidMethod)
     const hotc::AnalyzeResult r = analyze_text(
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    void a() { x = ; }\n"
-        "    override void Update(float dt) { n = n + 1; }\n"
-        "    void b() { y = 1 +; }\n"
+        "    public int n = 0;\n"
+        "    public void a() { x = ; }\n"
+        "    public override void Update(float dt) { n = n + 1; }\n"
+        "    public void b() { y = 1 +; }\n"
         "}\n");
     EXPECT_FALSE(r.ok);
     ASSERT_EQ(r.errors.size(), 2u);
@@ -134,7 +134,7 @@ TEST(Analyze, MissingSemicolonIsOneErrorAndTheOtherMembersStay)
 
 TEST(Analyze, TranslateStillFailsForTheSameText)
 {
-    const std::string text = "using \"w.h\";\nclass Foo : Widget {\n    void a() { x = ; }\n}\n";
+    const std::string text = "using \"w.h\";\nclass Foo : Widget {\n    public void a() { x = ; }\n}\n";
     TempDir dir;
     write_file(dir.path() / "w.h", "class Widget { public: virtual ~Widget() {} };\n");
     hotc::TranslateOptions o = temp_options(dir, text);
@@ -151,9 +151,9 @@ TEST(Analyze, BadOverrideInOneMethodKeepsTheMapOfTheOtherMethod)
     const std::string text =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    override void Missing(float dt) { n = 1; }\n"
-        "    void b() { n = n + 2; }\n"
+        "    public int n = 0;\n"
+        "    public override void Missing(float dt) { n = 1; }\n"
+        "    public void b() { n = n + 2; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.ok);
@@ -210,12 +210,12 @@ TEST(Analyze, BraceInStringDoesNotExtendTheClassRegion)
     const std::string text =
         "using \"w.h\";\n"
         "class A : Widget {\n"
-        "    string s() { return \"{\"; } // {\n"
-        "    override void Missing(float dt) { }\n"
+        "    public string s() { return \"{\"; } // {\n"
+        "    public override void Missing(float dt) { }\n"
         "}\n"
         "class B : Widget {\n"
-        "    int n = 0;\n"
-        "    void b() { n = n + 7; }\n"
+        "    public int n = 0;\n"
+        "    public void b() { n = n + 7; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.ok);
@@ -269,8 +269,8 @@ TEST(Analyze, BrokenImportIsBlankedAndTheMethodsKeepTheirMap)
         "using \"w.h\";\n"
         "using \"bad.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    void b() { n = n + 6; }\n"
+        "    public int n = 0;\n"
+        "    public void b() { n = n + 6; }\n"
         "}\n";
     const hotc::AnalyzeResult r = hotc::analyze(text, temp_options(dir, ""));
     EXPECT_FALSE(r.ok);
@@ -292,7 +292,7 @@ TEST(Analyze, ParseErrorKeepsTheStatementsBeforeIt)
         "            n = foo(;\n"
         "        }\n"
         "    }\n"
-        "    void c() { n = n + 8; }\n"
+        "    public void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
@@ -311,7 +311,7 @@ TEST(Analyze, ParseErrorInAPropertySetterKeepsTheLaterMethod)
         "class Foo : Widget {\n"
         "    public int n = 0;\n"
         "    public int X { get { return n; } set { foo(; } }\n"
-        "    void c() { n = n + 8; }\n"
+        "    public void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
@@ -327,7 +327,7 @@ TEST(Analyze, ParseErrorInAPropertySetterWithOpenBraceStringKeepsTheLaterMethod)
         "class Foo : Widget {\n"
         "    public int n = 0;\n"
         "    public int X { get { return n; } set { string s = \"{\"; foo(; } }\n"
-        "    void c() { n = n + 8; }\n"
+        "    public void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
@@ -343,7 +343,7 @@ TEST(Analyze, ParseErrorInAPropertySetterWithCloseBraceStringKeepsTheLaterMethod
         "class Foo : Widget {\n"
         "    public int n = 0;\n"
         "    public int X { get { return n; } set { string s = \"}\"; foo(; } }\n"
-        "    void c() { n = n + 8; }\n"
+        "    public void c() { n = n + 8; }\n"
         "}\n";
     const hotc::AnalyzeResult r = analyze_text(text);
     EXPECT_FALSE(r.errors.empty());
@@ -361,8 +361,8 @@ TEST(Analyze, BrokenImportMatchesOnAPathBoundary)
         "using \"w.h\";\n"
         "using \"neww.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    void b() { n = n + 6; }\n"
+        "    public int n = 0;\n"
+        "    public void b() { n = n + 6; }\n"
         "}\n";
     const hotc::AnalyzeResult r = hotc::analyze(text, temp_options(dir, ""));
     EXPECT_NE(r.cpp.find("n + 6"), std::string::npos) << r.diagnostics;
@@ -380,8 +380,8 @@ TEST(Analyze, BrokenImportMatchesAfterNormalizingTheImportPath)
         "using \"w.h\";\n"
         "using \"sub/../sub/./bad.h\";\n"
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
-        "    void b() { n = n + 6; }\n"
+        "    public int n = 0;\n"
+        "    public void b() { n = n + 6; }\n"
         "}\n";
     const hotc::AnalyzeResult r = hotc::analyze(text, temp_options(dir, ""));
     EXPECT_NE(r.cpp.find("n + 6"), std::string::npos) << r.diagnostics;
@@ -705,10 +705,10 @@ const char* const kFireInt = "    public int Fire(int b) { return b * 2; }\n";
 TEST(Analyze, BrokenImportStatementInAMethodBodyLosesNoMember)
 {
     // (a) a statement error in an overload: the overload stays.
-    EXPECT_TRUE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b) { return b +; }\n", "", "1"));
+    EXPECT_TRUE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b) { return b +; }\n", "", "public 1"));
     // (b) a statement error after an inner ";" in another method: the members of the class stay.
     EXPECT_TRUE(fire_ref_present(
-        std::string(kFireInt) + "    public int Reload() { int a = 0; return a +; }\n", "", "1"));
+        std::string(kFireInt) + "    public int Reload() { int a = 0; return a +; }\n", "", "public 1"));
 }
 
 TEST(Analyze, BrokenImportHeaderOfTheNextClassLosesNoMember)
@@ -718,8 +718,8 @@ TEST(Analyze, BrokenImportHeaderOfTheNextClassLosesNoMember)
 
 TEST(Analyze, BrokenImportOverloadHeaderGivesNoRef)
 {
-    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b +) { return 1; }\n", "", "1.5"));
-    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b { return 1; }\n", "", "1.5"));
+    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b +) { return 1; }\n", "", "public 1.5"));
+    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b { return 1; }\n", "", "public 1.5"));
 }
 
 TEST(Analyze, BrokenImportLostOverloadGivesNoRefWhateverTheHeaderLooksLike)
@@ -729,7 +729,7 @@ TEST(Analyze, BrokenImportLostOverloadGivesNoRefWhateverTheHeaderLooksLike)
         std::string(kFireInt) + "    public int Fire(float b) {\n        int a = 0;\n        Log(b)\n", "", "1.5"));
     // B2: an attribute with parentheses stands before the broken header.
     EXPECT_FALSE(fire_ref_present(
-        std::string(kFireInt) + "    [alias(\"Shoot\")] public int Fire(float b +) { return 1; }\n", "", "1.5"));
+        std::string(kFireInt) + "    public [alias(\"Shoot\")] public int Fire(float b +) { return 1; }\n", "", "public 1.5"));
 }
 
 // The owner and the bases of a class with a lost member lose their refs too.
@@ -784,7 +784,7 @@ TEST(Analyze, BrokenImportOverrideOfALostOverloadGivesNoRefThroughTheOwner)
     // C1: Gun has Fire(char) and loses Fire(float). The call of the lost overload can resolve to
     // Weapon.Fire(int): "decl" is in Weapon, "near_decl" is the owner Gun.
     const DerivedRefs r = derived_refs(
-        "    new public int Fire(char c) { return 2; }\n    new public int Fire(float b +) { return 1; }\n");
+        "    public new public int Fire(char c) { return 2; }\n    public new public int Fire(float b +) { return 1; }\n");
     EXPECT_FALSE(r.fire_through_gun);
     EXPECT_TRUE(r.other_class);
 }
@@ -792,7 +792,7 @@ TEST(Analyze, BrokenImportOverrideOfALostOverloadGivesNoRefThroughTheOwner)
 TEST(Analyze, BrokenImportLostMemberOfAClassDropsTheRefsOfItsBase)
 {
     // C2: Gun loses Fire(float), which hid the inherited Fire(int) of Weapon.
-    const DerivedRefs r = derived_refs("    new public int Fire(float b +) { return 1; }\n");
+    const DerivedRefs r = derived_refs("    public new public int Fire(float b +) { return 1; }\n");
     EXPECT_FALSE(r.fire_through_gun);
     EXPECT_TRUE(r.other_class);
 }

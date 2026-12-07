@@ -31,19 +31,19 @@ hotc::TranslateResult in_struct(const std::string& members)
 TEST(OperatorDiagnostics, ValidOperatorsHaveNoError)
 {
     const hotc::TranslateResult r = in_struct(
-        "    V operator+(in V o) { return this; }\n"
-        "    V operator+() { return this; }\n"
-        "    V operator-() { return this; }\n"
-        "    V operator-(in V o) { return this; }\n"
-        "    V operator<<(in int n) { return this; }\n"
-        "    bool operator==(in V o) { return true; }\n"
-        "    bool operator<(in V o) { return true; }\n"
-        "    bool operator>(in V o) { return true; }\n"
-        "    bool operator<=(in V o) { return true; }\n"
-        "    bool operator>=(in V o) { return true; }\n"
-        "    int operator[](in int i) { return i; }\n"
-        "    bool operator!() { return true; }\n"
-        "    V operator~() { return this; }\n");
+        "    public V operator+(in V o) { return this; }\n"
+        "    public V operator+() { return this; }\n"
+        "    public V operator-() { return this; }\n"
+        "    public V operator-(in V o) { return this; }\n"
+        "    public V operator<<(in int n) { return this; }\n"
+        "    public bool operator==(in V o) { return true; }\n"
+        "    public bool operator<(in V o) { return true; }\n"
+        "    public bool operator>(in V o) { return true; }\n"
+        "    public bool operator<=(in V o) { return true; }\n"
+        "    public bool operator>=(in V o) { return true; }\n"
+        "    public int operator[](in int i) { return i; }\n"
+        "    public bool operator!() { return true; }\n"
+        "    public V operator~() { return this; }\n");
     EXPECT_EQ(count_errors(r.diagnostics), 0) << r.diagnostics;
 }
 
@@ -58,14 +58,14 @@ TEST(OperatorDiagnostics, SymbolNotAllowed)
 {
     for (const char* sym : {"&&", "||", "++", "--", "->", "()", "<=>", "="})
     {
-        const hotc::TranslateResult r = in_struct(std::string("    V operator") + sym + "(in V o) { return this; }\n");
+        const hotc::TranslateResult r = in_struct(std::string("    public V operator") + sym + "(in V o) { return this; }\n");
         EXPECT_TRUE(has(r, std::string("operator '") + sym + "' cannot be declared in a script")) << sym << r.diagnostics;
     }
 }
 
 TEST(OperatorDiagnostics, NotEqualIsGenerated)
 {
-    const hotc::TranslateResult r = in_struct("    bool operator!=(in V o) { return true; }\n");
+    const hotc::TranslateResult r = in_struct("    public bool operator!=(in V o) { return true; }\n");
     EXPECT_TRUE(has(r, "operator '!=' is generated from 'operator=='; remove it")) << r.diagnostics;
 }
 
@@ -75,7 +75,7 @@ TEST(OperatorDiagnostics, CompoundAssignmentIsGenerated)
     for (const char* sym : syms)
     {
         const std::string s = sym;
-        const hotc::TranslateResult r = in_struct("    V operator" + s + "(in V o) { return this; }\n");
+        const hotc::TranslateResult r = in_struct("    public V operator" + s + "(in V o) { return this; }\n");
         EXPECT_TRUE(has(r, "operator '" + s + "' is generated from 'operator" + s.substr(0, s.size() - 1) + "'; remove it"))
             << s << r.diagnostics;
     }
@@ -84,9 +84,9 @@ TEST(OperatorDiagnostics, CompoundAssignmentIsGenerated)
 TEST(OperatorDiagnostics, BinaryTakesOneParameter)
 {
     const hotc::TranslateResult r = in_struct(
-        "    V operator*() { return this; }\n"
-        "    V operator/(in V a, in V b) { return this; }\n"
-        "    int operator[]() { return 1; }\n");
+        "    public V operator*() { return this; }\n"
+        "    public V operator/(in V a, in V b) { return this; }\n"
+        "    public int operator[]() { return 1; }\n");
     EXPECT_TRUE(has(r, "operator '*' takes one parameter")) << r.diagnostics;
     EXPECT_TRUE(has(r, "operator '/' takes one parameter")) << r.diagnostics;
     EXPECT_TRUE(has(r, "operator '[]' takes one parameter")) << r.diagnostics;
@@ -95,33 +95,33 @@ TEST(OperatorDiagnostics, BinaryTakesOneParameter)
 TEST(OperatorDiagnostics, UnaryTakesNoParameter)
 {
     const hotc::TranslateResult r = in_struct(
-        "    bool operator!(in V o) { return true; }\n"
-        "    V operator~(in V o) { return this; }\n");
+        "    public bool operator!(in V o) { return true; }\n"
+        "    public V operator~(in V o) { return this; }\n");
     EXPECT_TRUE(has(r, "operator '!' takes no parameter")) << r.diagnostics;
     EXPECT_TRUE(has(r, "operator '~' takes no parameter")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, PlusAndMinusTakeAtMostOneParameter)
 {
-    const hotc::TranslateResult r = in_struct("    V operator-(in V a, in V b) { return this; }\n");
+    const hotc::TranslateResult r = in_struct("    public V operator-(in V a, in V b) { return this; }\n");
     EXPECT_TRUE(has(r, "operator '-' takes no parameter or one parameter")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, CompareMustReturnBool)
 {
     const hotc::TranslateResult r = in_struct(
-        "    int operator==(in V o) { return 1; }\n"
-        "    void operator<(in V o) { }\n"
-        "    int operator>(in V o) { return 1; }\n"
-        "    int operator<=(in V o) { return 1; }\n"
-        "    int operator>=(in V o) { return 1; }\n");
+        "    public int operator==(in V o) { return 1; }\n"
+        "    public void operator<(in V o) { }\n"
+        "    public int operator>(in V o) { return 1; }\n"
+        "    public int operator<=(in V o) { return 1; }\n"
+        "    public int operator>=(in V o) { return 1; }\n");
     for (const char* sym : {"==", "<", ">", "<=", ">="})
         EXPECT_TRUE(has(r, std::string("operator '") + sym + "' must return bool")) << sym << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, IndexCannotReturnVoid)
 {
-    const hotc::TranslateResult r = in_struct("    void operator[](in int i) { }\n");
+    const hotc::TranslateResult r = in_struct("    public void operator[](in int i) { }\n");
     EXPECT_TRUE(has(r, "operator '[]' cannot return void")) << r.diagnostics;
 }
 
@@ -130,7 +130,7 @@ TEST(OperatorDiagnostics, OrderingPair)
     const char* sides[][2] = {{"<", ">"}, {">", "<"}, {"<=", ">="}, {">=", "<="}};
     for (const auto& p : sides)
     {
-        const hotc::TranslateResult r = in_struct(std::string("    bool operator") + p[0] + "(in V o) { return true; }\n");
+        const hotc::TranslateResult r = in_struct(std::string("    public bool operator") + p[0] + "(in V o) { return true; }\n");
         EXPECT_TRUE(has(r, std::string("operator '") + p[0] + "' needs 'operator" + p[1] + "'")) << r.diagnostics;
     }
 }
@@ -177,26 +177,26 @@ TEST(OperatorDiagnostics, CallByIdentifier)
 TEST(OperatorDiagnostics, DuplicateOperator)
 {
     const hotc::TranslateResult r = in_struct(
-        "    V operator+(in V o) { return this; }\n"
-        "    V operator+(in V o) { return o; }\n");
+        "    public V operator+(in V o) { return this; }\n"
+        "    public V operator+(in V o) { return o; }\n");
     EXPECT_TRUE(has(r, "operator '+' is declared twice (overloads are not supported)")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, BinaryOperatorCannotReturnVoid)
 {
-    const hotc::TranslateResult r = in_struct("    void operator+(in V o) { }\n");
+    const hotc::TranslateResult r = in_struct("    public void operator+(in V o) { }\n");
     EXPECT_TRUE(has(r, "operator '+' cannot return void")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, UnaryOperatorCannotReturnVoid)
 {
-    const hotc::TranslateResult r = in_struct("    void operator-() { }\n");
+    const hotc::TranslateResult r = in_struct("    public void operator-() { }\n");
     EXPECT_TRUE(has(r, "operator '-' cannot return void")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, OperatorIdentifierIsReservedForAMethod)
 {
-    const hotc::TranslateResult r = in_struct("    V op_add(in V o) { return this; }\n");
+    const hotc::TranslateResult r = in_struct("    public V op_add(in V o) { return this; }\n");
     EXPECT_TRUE(has(r, "'op_add' is reserved for an operator; write 'operator+'")) << r.diagnostics;
 }
 
@@ -234,43 +234,43 @@ TEST(OperatorDiagnostics, CallByIdentifierInAModuleVariable)
 
 TEST(OperatorDiagnostics, ConstOperatorCannotWriteAField)
 {
-    const hotc::TranslateResult r = in_struct("    V operator+(in V o) { x = o.x; return this; }\n");
+    const hotc::TranslateResult r = in_struct("    public V operator+(in V o) { x = o.x; return this; }\n");
     EXPECT_TRUE(has(r, "operator '+' cannot change the object; return a new value instead")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, ConstOperatorCannotChangeAFieldWithACompoundOrIncrement)
 {
     const hotc::TranslateResult r = in_struct(
-        "    V operator-(in V o) { this.x += o.x; return this; }\n"
-        "    V operator*(in V o) { x++; return this; }\n");
+        "    public V operator-(in V o) { this.x += o.x; return this; }\n"
+        "    public V operator*(in V o) { x++; return this; }\n");
     EXPECT_TRUE(has(r, "operator '-' cannot change the object; return a new value instead")) << r.diagnostics;
     EXPECT_TRUE(has(r, "operator '*' cannot change the object; return a new value instead")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, CompareCannotWriteAField)
 {
-    const hotc::TranslateResult r = in_struct("    bool operator==(in V o) { x = 0; return true; }\n");
+    const hotc::TranslateResult r = in_struct("    public bool operator==(in V o) { x = 0; return true; }\n");
     EXPECT_TRUE(has(r, "operator '==' cannot change the object; return a new value instead")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, ConstOperatorCannotCallAFunctionThatWritesAField)
 {
     const hotc::TranslateResult r = in_struct(
-        "    void reset() { x = 0; }\n"
-        "    V operator!() { reset(); return this; }\n");
+        "    public void reset() { x = 0; }\n"
+        "    public V operator!() { reset(); return this; }\n");
     EXPECT_TRUE(has(r, "operator '!' cannot change the object; return a new value instead")) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, OperatorMayWriteALocalAndCallAReadingFunction)
 {
     const hotc::TranslateResult r = in_struct(
-        "    int peek() { return x; }\n"
-        "    int operator[](in int i) { int t = x; t += i; return t + peek(); }\n");
+        "    public int peek() { return x; }\n"
+        "    public int operator[](in int i) { int t = x; t += i; return t + peek(); }\n");
     EXPECT_EQ(count_errors(r.diagnostics), 0) << r.diagnostics;
 }
 
 TEST(OperatorDiagnostics, RefIndexOperatorMayWrite)
 {
-    const hotc::TranslateResult r = in_struct("    ref int operator[](in int i) { x = i; return x; }\n");
+    const hotc::TranslateResult r = in_struct("    public ref int operator[](in int i) { x = i; return x; }\n");
     EXPECT_EQ(count_errors(r.diagnostics), 0) << r.diagnostics;
 }

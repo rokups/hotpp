@@ -127,7 +127,7 @@ hotc::TranslateResult derive_with_tick(const std::string& header, const std::str
     TempDir dir;
     write_file(dir.path() / "nb.h", header);
     return hotc::translate(
-        temp_options(dir, "using \"nb.h\";\nclass S : " + base + " {\n    override void tick() { }\n}\n"));
+        temp_options(dir, "using \"nb.h\";\nclass S : " + base + " {\n    public override void tick() { }\n}\n"));
 }
 
 } // namespace

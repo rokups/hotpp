@@ -94,12 +94,12 @@ TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
         // A "T[]" field is an error. The golden test "30_array_without_size" keeps that rule.
         if (!view)
         {
-            script_test::StubParsed f("class A : B { " + t + " v; }\n");
+            script_test::StubParsed f("class A : B { " + t + " public v; }\n");
             ASSERT_EQ(f.diag.items.size(), 0u) << t << "\n" << f.diag.format("t");
             ASSERT_EQ(f.script.classes[0].fields.size(), 1u) << t;
             EXPECT_EQ(f.script.classes[0].fields[0].type, r.text) << t;
         }
-        script_test::StubParsed m("class A : B { " + t + " F(" + t + " p, int n) { return p; } }\n");
+        script_test::StubParsed m("class A : B { " + t + " public F(" + t + " p, int n) { return p; } }\n");
         ASSERT_EQ(m.diag.items.size(), 0u) << t << "\n" << m.diag.format("t");
         ASSERT_EQ(m.script.classes[0].methods.size(), 1u) << t;
         const ast::Method& me = m.script.classes[0].methods[0];
@@ -301,6 +301,6 @@ TEST(TypeSyntaxParse, ExpressionsKeepTheirMeaning)
 // An attribute string with "$T" is a string, not a type.
 TEST(TypeSyntaxParse, DollarInAttributeStringIsText)
 {
-    script_test::StubParsed p("class A : B { [alias(\"$T\")] public int y; }\n");
+    script_test::StubParsed p("class A : B { public [alias(\"$T\")] public int y; }\n");
     EXPECT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
 }

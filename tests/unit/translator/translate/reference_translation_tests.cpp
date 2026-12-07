@@ -34,7 +34,7 @@ std::string hero(const std::string& members)
 
 TEST(ReferenceTranslation, ScriptClassRefParameterIsAReferenceToTheHandle)
 {
-    const hotc::TranslateResult r = translate_text(hero("    void Make(ref $Weapon w) { w = new $Weapon(); }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Make(ref $Weapon w) { w = new $Weapon(); }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "static void Hero__Make(Hero_Shell* __self, std::shared_ptr<Weapon>& w);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Hero::Make(std::shared_ptr<Weapon>& w)")) << r.cpp;
@@ -45,23 +45,23 @@ TEST(ReferenceTranslation, ScriptClassRefParameterIsAReferenceToTheHandle)
 TEST(ReferenceTranslation, ScriptClassRefParameterTakesAFieldAsTheArgument)
 {
     const hotc::TranslateResult r =
-        translate_text(hero("    void Make(ref $Weapon w) { w = new $Weapon(); }\n    void Run() { Make(this.wp); }\n"));
+        translate_text(hero("    public void Make(ref $Weapon w) { w = new $Weapon(); }\n    public void Run() { Make(this.wp); }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Hero__Make(__self, __st->wp);")) << r.cpp;
 }
 
 TEST(ReferenceTranslation, ConstScriptClassRefParameterIsAConstHandleReference)
 {
-    const hotc::TranslateResult r = translate_text(hero("    void Look(in $Weapon w) { }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Look(in $Weapon w) { }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Hero::Look(const std::shared_ptr<Weapon>& w)")) << r.cpp;
 }
 
 TEST(ReferenceTranslation, MemberAccessThroughAScriptClassReferenceUsesTheClass)
 {
-    const std::string field = "    int A($Weapon w) { if (w == null) return 0; return w.dmg; }\n";
-    const std::string ref = "    int B(ref $Weapon w) { if (w == null) return 0; return w.dmg; }\n";
-    const std::string cref = "    int C(in $Weapon w) { if (w == null) return 0; return w.dmg; }\n";
+    const std::string field = "    public int A($Weapon w) { if (w == null) return 0; return w.dmg; }\n";
+    const std::string ref = "    public int B(ref $Weapon w) { if (w == null) return 0; return w.dmg; }\n";
+    const std::string cref = "    public int C(in $Weapon w) { if (w == null) return 0; return w.dmg; }\n";
     const hotc::TranslateResult r = translate_text(hero(field + ref + cref));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The three forms lower the access in the same way.
@@ -72,7 +72,7 @@ TEST(ReferenceTranslation, MemberAccessThroughAScriptClassReferenceUsesTheClass)
 
 TEST(ReferenceTranslation, ScriptClassRefLocalIsAReferenceToTheHandle)
 {
-    const hotc::TranslateResult r = translate_text(hero("    void Run() { $Weapon l = this.wp; ref $Weapon w = l; }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Run() { $Weapon l = this.wp; ref $Weapon w = l; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // A "ref" to a nullable field is an error (nullcheck.h): the reference binds to a local.
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Weapon>& w = l;")) << r.cpp;
@@ -80,8 +80,8 @@ TEST(ReferenceTranslation, ScriptClassRefLocalIsAReferenceToTheHandle)
 
 TEST(ReferenceTranslation, PointerToAScriptClassIsAnError)
 {
-    for (const char* members : {"    Weapon* p;\n", "    void Run(Weapon* p) { }\n",
-             "    void Run() { Weapon* p = null; }\n", "    Weapon* Get() { return null; }\n"})
+    for (const char* members : {"    public Weapon* p;\n", "    public void Run(Weapon* p) { }\n",
+             "    public void Run() { Weapon* p = null; }\n", "    public Weapon* Get() { return null; }\n"})
     {
         const hotc::TranslateResult r = translate_text(hero(members));
         EXPECT_FALSE(r.ok) << members;
@@ -94,7 +94,7 @@ TEST(ReferenceTranslation, PointerToAScriptClassIsAnError)
 // "ref" is for locals, foreach and parameters. A field, a property and a nested type argument cannot use it.
 TEST(ReferenceTranslation, RefIsNotAStorageType)
 {
-    for (const char* members : {"    ref Weapon last;\n", "    ref int P { get; set; }\n", "    List<ref int> items;\n"})
+    for (const char* members : {"    public ref Weapon last;\n", "    public ref int P { get; set; }\n", "    public List<ref int> items;\n"})
     {
         const hotc::TranslateResult r = translate_text(hero(members));
         EXPECT_FALSE(r.ok) << members;
@@ -108,14 +108,14 @@ TEST(ReferenceTranslation, RefIsNotAStorageType)
 
 TEST(ReferenceTranslation, VarRefLocalEmitsAutoRef)
 {
-    const hotc::TranslateResult r = translate_text(hero("    void Run() { ref r = this.n; r = 2; }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Run() { ref r = this.n; r = 2; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto& r = ")) << r.cpp;
 }
 
 TEST(ReferenceTranslation, ReadOnlyRefLocalStaysNonConst)
 {
-    const hotc::TranslateResult r = translate_text(hero("    int Run() { ref r = this.n; return r; }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public int Run() { ref r = this.n; return r; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto& r = ")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const auto& r = ")) << r.cpp;
@@ -123,7 +123,7 @@ TEST(ReferenceTranslation, ReadOnlyRefLocalStaysNonConst)
 
 TEST(ReferenceTranslation, PlainVarStillCopies)
 {
-    const hotc::TranslateResult r = translate_text(hero("    void Run() { var r = this.n; }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Run() { var r = this.n; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto r = ")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "auto& r")) << r.cpp;
@@ -176,7 +176,7 @@ TEST(ReferenceTranslation, ForeachVarRefIsABorrowedLocalForALambda)
 // The messages speak script names.
 TEST(ReferenceMessages, BorrowedFieldNamesIntNotInt32)
 {
-    const hotc::TranslateResult r = check_translate_test::check_translate("", "    int** p;\n");
+    const hotc::TranslateResult r = check_translate_test::check_translate("", "    public int** p;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a field cannot hold a borrowed pointer or reference to 'int'")) << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "Declare a stub with 'handle' or 'intrusive' for 'int'")) << r.diagnostics;
@@ -185,7 +185,7 @@ TEST(ReferenceMessages, BorrowedFieldNamesIntNotInt32)
 
 TEST(ReferenceMessages, BorrowedReturnValueNamesUlongNotUint64)
 {
-    const hotc::TranslateResult r = check_translate_test::check_translate("", "    ulong* Get() { return null; }\n");
+    const hotc::TranslateResult r = check_translate_test::check_translate("", "    public ulong* Get() { return null; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a return value cannot hold a borrowed pointer or reference to 'ulong'"))
         << r.diagnostics;
@@ -205,7 +205,7 @@ TEST(ReferenceMessages, TypeTextUsesScriptNames)
 TEST(ReferenceHole, RawPointerOfANativeHandleFieldIsAFinding)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    Weapon** wp2;\n    ~Foo() { wp2 = null; }\n");
+        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    public Weapon** wp2;\n    public ~Foo() { wp2 = null; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a field cannot hold a borrowed pointer or reference to 'Weapon'")) << r.diagnostics;
 }
@@ -213,7 +213,7 @@ TEST(ReferenceHole, RawPointerOfANativeHandleFieldIsAFinding)
 TEST(ReferenceHole, RawPointerOfANativeHandleIsAWarningByDefault)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    Weapon** wp2;\n    ~Foo() { wp2 = null; }\n", {}, false);
+        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    public Weapon** wp2;\n    public ~Foo() { wp2 = null; }\n", {}, false);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.warnings, "warning: a field cannot hold a borrowed pointer")) << r.warnings;
 }
@@ -221,7 +221,7 @@ TEST(ReferenceHole, RawPointerOfANativeHandleIsAWarningByDefault)
 TEST(ReferenceHole, ReferenceFieldOfANativeHandleIsAFinding)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    Weapon& w;\n");
+        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    public Weapon& w;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "\"&\" is not a type suffix; write ref T x")) << r.diagnostics;
 }
@@ -229,7 +229,7 @@ TEST(ReferenceHole, ReferenceFieldOfANativeHandleIsAFinding)
 TEST(ReferenceHole, IntrusivePointerFieldIsTheHandle)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    Counted* c;\n");
+        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    public Counted* c;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }
@@ -360,7 +360,7 @@ TEST(ReferenceTranslation, RefLocalOfAPlaceIsAllowed)
              "ref r = *p;", "ref r = c ? a : b;", "ref r = a; ref s = r;", "ref r = unknownGlobal;", "ref r = (a);"})
     {
         const hotc::TranslateResult r = translate_text(
-            std::string(prelude) + "    void Run(int i, int* p, bool c, int a, int b) { " + body + " }\n}\n");
+            std::string(prelude) + "    public void Run(int i, int* p, bool c, int a, int b) { " + body + " }\n}\n");
         EXPECT_FALSE(has(r.diagnostics, "binds to a temporary value")) << body << r.diagnostics;
     }
 }
@@ -409,16 +409,16 @@ static hotc::TranslateResult translate_cpp20(const std::string& script)
 TEST(ReferenceTranslation, RefInABlockThatEndsBeforeAwaitIsAllowed)
 {
     const hotc::TranslateResult r = translate_cpp20(hero(
-        "    async int Get() { return 1; }\n"
-        "    async void Run() { { ref r = this.n; r = 2; } var v = await this.Get(); }\n"));
+        "    public async int Get() { return 1; }\n"
+        "    public async void Run() { { ref r = this.n; r = 2; } var v = await this.Get(); }\n"));
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ReferenceTranslation, RefLiveAcrossAwaitIsAnError)
 {
     const hotc::TranslateResult r = translate_cpp20(hero(
-        "    async int Get() { return 1; }\n"
-        "    async void Run() { ref r = this.n; var v = await this.Get(); r = 2; }\n"));
+        "    public async int Get() { return 1; }\n"
+        "    public async void Run() { ref r = this.n; var v = await this.Get(); r = 2; }\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the 'ref' 'r' is live across 'await'")) << r.diagnostics;
 }
@@ -432,7 +432,7 @@ TEST(ReferenceTranslation, ShapeChangeAfterTheRefBlockIsAllowed)
              "ref r = this.p.hp; p.hp = 2;", "foreach (ref x in xs) { x = x + 1; }", "foreach (ref x in xs) { ys.push_back(x); }",
              "foreach (ref x in xs) { x = 1; } xs.clear();"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void Run() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void Run() { " + body + " }\n}\n");
         EXPECT_FALSE(has(r.diagnostics, "can move or remove")) << body << r.diagnostics;
         EXPECT_FALSE(has(r.diagnostics, "the loop variable can dangle")) << body << r.diagnostics;
     }
@@ -450,7 +450,7 @@ TEST(ReferenceTranslation, ForeachVarElementWriteAndOtherContainerAreAllowed)
              "foreach (var x in xs) { } xs = ys; xs.clear();",
              "foreach (var x in xs) { var xs = ys; xs.clear(); }"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void Run() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void Run() { " + body + " }\n}\n");
         EXPECT_FALSE(has(r.diagnostics, "inside the 'foreach' over")) << body << r.diagnostics;
     }
 }
@@ -459,8 +459,8 @@ TEST(ReferenceTranslation, ForeachVarElementWriteAndOtherContainerAreAllowed)
 TEST(ReferenceTranslation, RefReturnOfAFieldEmitsAReferenceReturn)
 {
     const hotc::TranslateResult r = translate_text(hero(
-        "    ref int N() { return this.n; }\n    virtual ref int V() => this.n;\n"
-        "    void Run() { ref a = this.N(); a = 1; ref b = this.V(); b = 2; }\n"));
+        "    public ref int N() { return this.n; }\n    public virtual ref int V() => this.n;\n"
+        "    public void Run() { ref a = this.N(); a = 1; ref b = this.V(); b = 2; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t& hot_state_Hero::N()")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int32_t& hot_state_Hero::V()")) << r.cpp;
@@ -480,7 +480,7 @@ TEST(ReferenceTranslation, RefReturnOfAStructElementKeepsTheReference)
 TEST(ReferenceTranslation, RefReturnOfAStaticAndAFreeFunctionEmitsAReference)
 {
     const hotc::TranslateResult r = translate_text(hero(
-        "    static ref int Pick(ref int a, ref int b) { return a > 0 ? a : b; }\n"));
+        "    public static ref int Pick(ref int a, ref int b) { return a > 0 ? a : b; }\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t& Hero__s_Pick(int32_t& a, int32_t& b)")) << r.cpp;
     const hotc::TranslateResult f = translate_text("ref int First(ref int a, ref int b) { return a; }\n");
@@ -491,18 +491,18 @@ TEST(ReferenceTranslation, RefReturnOfAStaticAndAFreeFunctionEmitsAReference)
 // R5: the roots of a call result are the object and the arguments at "ref" parameters.
 TEST(ReferenceTranslation, RefReturnThroughACallOfARefMethodFollowsTheRoots)
 {
-    const char* const id = "    ref int Id(ref int a) { return a; }\n";
+    const char* const id = "    public ref int Id(ref int a) { return a; }\n";
     const hotc::TranslateResult ok = translate_text(
-        hero(std::string(id) + "    ref int G(ref int k) { return this.Id(k); }\n"
-                               "    ref int H() { return this.Id(this.n); }\n"
-                               "    void Run() { int x = 0; ref r = this.Id(x); r = 1; }\n"));
+        hero(std::string(id) + "    public ref int G(ref int k) { return this.Id(k); }\n"
+                               "    public ref int H() { return this.Id(this.n); }\n"
+                               "    public void Run() { int x = 0; ref r = this.Id(x); r = 1; }\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult local = translate_text(
-        hero(std::string(id) + "    ref int F() { int x = 0; return this.Id(x); }\n"));
+        hero(std::string(id) + "    public ref int F() { int x = 0; return this.Id(x); }\n"));
     EXPECT_FALSE(local.ok);
     EXPECT_TRUE(has(local.diagnostics, "'return' of a 'ref' to the local 'x'")) << local.diagnostics;
     const hotc::TranslateResult param = translate_text(
-        hero(std::string(id) + "    ref int F(int p) { return this.Id(p); }\n"));
+        hero(std::string(id) + "    public ref int F(int p) { return this.Id(p); }\n"));
     EXPECT_FALSE(param.ok);
     EXPECT_TRUE(has(param.diagnostics, "'return' of a 'ref' to the parameter 'p'")) << param.diagnostics;
 }
@@ -510,9 +510,9 @@ TEST(ReferenceTranslation, RefReturnThroughACallOfARefMethodFollowsTheRoots)
 TEST(ReferenceTranslation, RefReturnOfARefLocalFollowsItsRoot)
 {
     const hotc::TranslateResult ok = translate_text(
-        hero("    ref int A(ref int k) { ref r = k; return r; }\n    ref int B() { ref r = this.n; return r; }\n"));
+        hero("    public ref int A(ref int k) { ref r = k; return r; }\n    public ref int B() { ref r = this.n; return r; }\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
-    const hotc::TranslateResult bad = translate_text(hero("    ref int A() { int x = 0; ref r = x; return r; }\n"));
+    const hotc::TranslateResult bad = translate_text(hero("    public ref int A() { int x = 0; ref r = x; return r; }\n"));
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "'return' of a 'ref' to the local 'x'")) << bad.diagnostics;
 }
@@ -535,7 +535,7 @@ TEST(ReferenceTranslation, ShapeChangeAfterARefCallIsAnError)
              "ref r = Item(0); ys.push_back(1); r = 9;"})
     {
         const hotc::TranslateResult r = translate_text(
-            std::string(prelude) + "    void T(std.vector<int> o) { " + body + " }\n}\n");
+            std::string(prelude) + "    public void T(std.vector<int> o) { " + body + " }\n}\n");
         EXPECT_FALSE(r.ok) << body;
         EXPECT_TRUE(has(r.diagnostics, "can move or remove the elements of")) << body << r.diagnostics;
     }
@@ -547,7 +547,7 @@ TEST(ReferenceTranslation, ARefCallIsValidWhileNoFieldChangesItsShape)
                                 "    public ref int Item(int i) { return this.xs[i]; }\n";
     for (const char* body : {"ref r = this.Item(0); this.n = 3; r = 9;", "{ ref r = this.Item(0); r = 9; } this.xs.push_back(2);"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         EXPECT_TRUE(r.ok) << body << r.diagnostics;
     }
 }
@@ -562,13 +562,13 @@ TEST(ReferenceTranslation, NonConstOwnerCallAndMemberChainEndARef)
     for (const char* body : {"ref r = this.Item(0); Grow(); r = 9;", "ref r = this.Item(0); this.Grow(); r = 9;",
              "Box c; ref r = c.Item(0); c.items.push_back(1); r = 9;", "Box c; ref r = c.Item(0); c.Grow(); r = 9;"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         EXPECT_FALSE(r.ok) << body;
         EXPECT_TRUE(has(r.diagnostics, "can move or remove the elements of")) << body << r.diagnostics;
     }
     for (const char* body : {"ref r = this.Item(0); Count(); r = 9;", "ref r = this.Item(0); ref q = this.Item(1); r = 9;"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         EXPECT_TRUE(r.ok) << body << r.diagnostics;
     }
 }
@@ -582,7 +582,7 @@ TEST(ReferenceTranslation, ReplacingTheOwnerOfARefGivesACheckedPath)
              "ref v = *this.o; this.o = null; v = 1;", "var u = new P(); ref h = u.hp; u = new P(); h = 1;",
              "var u = this.o; ref v = *u; u = null; v = 1;", "ref u = this.p; ref h = u.hp; this.p = new P(); h = 1;"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         // A use after "= null" is a null error of the static null check, also a defined failure.
         if (has(r.diagnostics, "can be null here"))
             continue;
@@ -633,7 +633,7 @@ TEST(ReferenceTranslation, RefArgumentOfAMemberOrStaticCallChangesTheShape)
                                 "    public static void SFill(ref std.vector<int> v) { v.push_back(1); }\n";
     for (const char* body : {"ref r = xs[0]; this.Fill(xs); r = 1;", "ref r = xs[0]; A.SFill(this.xs); r = 1;"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         EXPECT_TRUE(r.ok) << body << r.diagnostics; // a checked path
     }
 }
@@ -674,7 +674,7 @@ TEST(ReferenceTranslation, RefArgumentOfARefCallKeepsItsOwnFlags)
     const char* const prelude = "class A {\n    public int n = 0;\n    public ref int Id(ref int a) { return a; }\n";
     for (const char* body : {"int x = 0; ref r = this.Id(x); x = 5; r = 1;", "ref r = this.Id(this.n); this.n = 3; r = 1;"})
     {
-        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    void T() { " + body + " }\n}\n");
+        const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         EXPECT_TRUE(r.ok) << body << r.diagnostics;
     }
 }

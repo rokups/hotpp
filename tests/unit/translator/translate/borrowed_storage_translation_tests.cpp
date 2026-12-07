@@ -19,7 +19,7 @@ const char* kHandleStubs = "[native, handle(\"Arrow<$T>\")] class Handled;\n";
 
 TEST(BorrowedStorage, RawPointerFieldIsAnErrorInStrictMode)
 {
-    const hotc::TranslateResult r = check_translate("", "    Weapon** w;\n");
+    const hotc::TranslateResult r = check_translate("", "    public Weapon** w;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(
         has(r.diagnostics, "t.hot:3:14: error: a field cannot hold a borrowed pointer or reference to 'Weapon'"))
@@ -29,7 +29,7 @@ TEST(BorrowedStorage, RawPointerFieldIsAnErrorInStrictMode)
 
 TEST(BorrowedStorage, RawPointerFieldIsAWarningByDefault)
 {
-    const hotc::TranslateResult r = check_translate("", "    Weapon** w;\n    ~Foo() { w = null; }\n", {}, false);
+    const hotc::TranslateResult r = check_translate("", "    public Weapon** w;\n    public ~Foo() { w = null; }\n", {}, false);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.diagnostics.empty()) << r.diagnostics;
     EXPECT_TRUE(has(r.warnings, "t.hot:3:14: warning: a field cannot hold a borrowed pointer")) << r.warnings;
@@ -42,21 +42,21 @@ TEST(BorrowedStorage, StrictModeIsTheDefault)
 
 TEST(BorrowedStorage, ReferenceFieldIsAnError)
 {
-    const hotc::TranslateResult r = check_translate("", "    Weapon& w;\n");
+    const hotc::TranslateResult r = check_translate("", "    public Weapon& w;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "\"&\" is not a type suffix; write ref T x")) << r.diagnostics;
 }
 
 TEST(BorrowedStorage, RefFieldIsAnError)
 {
-    const hotc::TranslateResult r = check_translate("", "    Vec3& v;\n");
+    const hotc::TranslateResult r = check_translate("", "    public Vec3& v;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "\"&\" is not a type suffix; write ref T x")) << r.diagnostics;
 }
 
 TEST(BorrowedStorage, CollectionElementIsAnError)
 {
-    const hotc::TranslateResult r = check_translate("", "    std.vector<Weapon*> list;\n");
+    const hotc::TranslateResult r = check_translate("", "    public std.vector<Weapon*> list;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a collection element cannot hold a borrowed pointer or reference to 'Weapon'"))
         << r.diagnostics;
@@ -65,7 +65,7 @@ TEST(BorrowedStorage, CollectionElementIsAnError)
 // A "T*" return of a value struct is valid (rule R4p). A "T**" return stays an error.
 TEST(BorrowedStorage, ReturnValueIsAnError)
 {
-    const hotc::TranslateResult r = check_translate("", "    Weapon** Find() { return null; }\n");
+    const hotc::TranslateResult r = check_translate("", "    public Weapon** Find() { return null; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a return value cannot hold a borrowed pointer or reference to 'Weapon'"))
         << r.diagnostics;
@@ -74,19 +74,19 @@ TEST(BorrowedStorage, ReturnValueIsAnError)
 TEST(BorrowedStorage, HandleIsAllowed)
 {
     const hotc::TranslateResult r =
-        check_translate(kHandleStubs, "    $Handled h;\n    $Handled Get() { return null; }\n");
+        check_translate(kHandleStubs, "    public $Handled h;\n    public $Handled Get() { return null; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }
 
 TEST(BorrowedStorage, DefaultHandleClassHandleIsAllowedButPointersAreNot)
 {
-    const hotc::TranslateResult ok = check_translate("", "    Mesh m;\n", {{"engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult ok = check_translate("", "    public Mesh m;\n", {{"public engine.prelude", kDefaultShared}});
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
-    const hotc::TranslateResult ptr = check_translate("", "    Mesh** m;\n", {{"engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult ptr = check_translate("", "    public Mesh** m;\n", {{"public engine.prelude", kDefaultShared}});
     EXPECT_FALSE(ptr.ok);
     EXPECT_TRUE(has(ptr.diagnostics, "reference to 'Mesh'")) << ptr.diagnostics;
-    const hotc::TranslateResult bad = check_translate("", "    Vec3** v;\n", {{"engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult bad = check_translate("", "    public Vec3** v;\n", {{"public engine.prelude", kDefaultShared}});
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "reference to 'Vec3'")) << bad.diagnostics;
 }
@@ -94,7 +94,7 @@ TEST(BorrowedStorage, DefaultHandleClassHandleIsAllowedButPointersAreNot)
 TEST(BorrowedStorage, ValueAndStdTypesAreAllowed)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, value] class Plain;\n", "    Plain p;\n    std.vector<Plain> list;\n    int n;\n");
+        check_translate("[native, value] class Plain;\n", "    public Plain p;\n    public std.vector<Plain> list;\n    public int n;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }
@@ -125,7 +125,7 @@ TEST(BorrowedStorage, LambdaMayUseItsOwnParameterAndAValue)
 
 TEST(BorrowedStorage, RefParameterWithoutALambdaIsAllowed)
 {
-    const hotc::TranslateResult r = check_translate("", "    void Run(ref Vec3 q1, ref int b) { b = 1; }\n");
+    const hotc::TranslateResult r = check_translate("", "    public void Run(ref Vec3 q1, ref int b) { b = 1; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }
@@ -133,7 +133,7 @@ TEST(BorrowedStorage, RefParameterWithoutALambdaIsAllowed)
 TEST(BorrowedStorage, RefLocalOfAFieldIsALocalReference)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    Vec3 pos;\n    void Move() { ref Vec3 r = this.pos; r.x = 1; }\n");
+        check_translate("", "    public Vec3 pos;\n    public void Move() { ref Vec3 r = this.pos; r.x = 1; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Vec3& r = __st->pos;")) << r.cpp;
 }
@@ -141,20 +141,20 @@ TEST(BorrowedStorage, RefLocalOfAFieldIsALocalReference)
 TEST(BorrowedStorage, RefInACallArgumentIsAllowed)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    Vec3 pos;\n    void Take(ref Vec3 q1) { }\n    void Move() { this.Take(this.pos); }\n");
+        check_translate("", "    public Vec3 pos;\n    public void Take(ref Vec3 q1) { }\n    public void Move() { this.Take(this.pos); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ErrorRows, AddressOfAScriptFunctionIsAnError)
 {
-    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { var f = G + 1; }\n");
+    const hotc::TranslateResult r = check_translate("", "    public void G() { }\n    public void Run() { var f = G + 1; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "error: 'G' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value")) << r.diagnostics;
 }
 
 TEST(ErrorRows, AddressOfAScriptFunctionIsAnErrorEvenWithoutStrictMode)
 {
-    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { var f = G + 1; }\n", {}, false);
+    const hotc::TranslateResult r = check_translate("", "    public void G() { }\n    public void Run() { var f = G + 1; }\n", {}, false);
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'G' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value")) << r.diagnostics;
 }
@@ -164,20 +164,20 @@ TEST(ErrorRows, AddressOfAScriptFunctionIsAnErrorEvenWithoutStrictMode)
 TEST(ErrorRows, AScriptMethodPassedAsAnArgumentIsAMethodGroup)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    void G() { }\n    void Use(int q1) { }\n    void Run() { this.Use(G); }\n");
+        check_translate("", "    public void G() { }\n    public void Use(int q1) { }\n    public void Run() { this.Use(G); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "/m:this.G\"")) << r.cpp;
 }
 
 TEST(ErrorRows, CallingAScriptFunctionIsAllowed)
 {
-    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    void Run() { G(); this.G(); }\n");
+    const hotc::TranslateResult r = check_translate("", "    public void G() { }\n    public void Run() { G(); this.G(); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ErrorRows, ALocalWithTheNameOfAFunctionIsNotAnAddress)
 {
-    const hotc::TranslateResult r = check_translate("", "    void G() { }\n    int Run() { int G = 1; return G; }\n");
+    const hotc::TranslateResult r = check_translate("", "    public void G() { }\n    public int Run() { int G = 1; return G; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -201,14 +201,14 @@ TEST(RefLocal, ALaterRefLocalDoesNotHideAnEarlierCapture)
 TEST(RefLocal, AssigningAVarRefLocalToAValueFieldCopiesTheValue)
 {
     const hotc::TranslateResult r = check_translate(
-        "", "    Vec3 pos;\n    Vec3 saved;\n    void Move() { ref Vec3 r = this.pos; this.saved = r; }\n");
+        "", "    public Vec3 pos;\n    public Vec3 saved;\n    public void Move() { ref Vec3 r = this.pos; this.saved = r; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(RefLocal, ARefLocalCannotBeStoredInAPointerField)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    Vec3 pos;\n    Vec3** p;\n    void Move() { ref Vec3 r = this.pos; this.p = r; }\n");
+        check_translate("", "    public Vec3 pos;\n    public Vec3** p;\n    public void Move() { ref Vec3 r = this.pos; this.p = r; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a field cannot hold a borrowed pointer")) << r.diagnostics;
 }
@@ -248,7 +248,7 @@ TEST(BorrowedStorage, VarFromANativeMethodIsBorrowed)
 TEST(BorrowedStorage, VarFromANativeFieldOrFunctionIsBorrowed)
 {
     const hotc::TranslateResult r = check_translate("",
-        "    void Run(Owner* o) { var a = o.weapon; var b = FindWeapon(); var c = Owner.Get().weapon;\n"
+        "    public void Run(Owner* o) { var a = o.weapon; var b = FindWeapon(); var c = Owner.Get().weapon;\n"
         "        var f = () => { int d = a.dmg + b.dmg + c.dmg; }; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures 'a'")) << r.diagnostics;
@@ -281,24 +281,24 @@ TEST(BorrowedStorage, VarFromAChainOfLocalsIsTyped)
 
 TEST(BorrowedStorage, LambdaMayCaptureAValueCopyOfAReference)
 {
-    const hotc::TranslateResult r = check_translate("", "    void Run(ref int r) { var c = r; var f = () => c; }\n");
+    const hotc::TranslateResult r = check_translate("", "    public void Run(ref int r) { var c = r; var f = () => c; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(BorrowedStorage, PlainAssignmentAndValueCopyOfAReferenceStayLegal)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    void Run(ref int r) { var c = r; int q = 0; q = 5; c = r; var f = () => c + q; }\n");
+        check_translate("", "    public void Run(ref int r) { var c = r; int q = 0; q = 5; c = r; var f = () => c + q; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(BorrowedArgs, EveryCallFormTakesABorrowedParameterAndLocal)
 {
     const hotc::TranslateResult r = check_translate("",
-        "    Foo(Vec3* p) { }\n"
-        "    void Take(Vec3* p) { }\n"
-        "    void See(ref Vec3 v) { }\n"
-        "    void Run(ref Vec3 v, Vec3* p, ref Owner o) {\n"
+        "    public Foo(Vec3* p) { }\n"
+        "    public void Take(Vec3* p) { }\n"
+        "    public void See(ref Vec3 v) { }\n"
+        "    public void Run(ref Vec3 v, Vec3* p, ref Owner o) {\n"
         "        Vec3 x; ref r = x; var q = p;\n"
         "        if (p == null) return;\n"
         "        Take(p); See(v); Take(v); See(r); Take(q); Take(r); See(*p);\n"
@@ -324,7 +324,7 @@ TEST(BorrowedArgs, ResultOfACallWithABorrowedArgumentStaysBorrowed)
 // "base(*p)" is a reference to the pointee. The plan binds it by reference, like "base(r)".
 TEST(BorrowedArgs, BaseArgumentOfADerefBindsByReference)
 {
-    const hotc::TranslateResult r = check_translate("", "    Foo(Widget* p) : base(*p) { }\n");
+    const hotc::TranslateResult r = check_translate("", "    public Foo(Widget* p) : base(*p) { }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::ref(hot::star(p))")) << r.cpp;
 }

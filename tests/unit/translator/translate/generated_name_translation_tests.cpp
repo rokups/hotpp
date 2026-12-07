@@ -32,7 +32,7 @@ hotc::TranslateResult translate_widget(const std::string& members)
 
 TEST(GeneratedNameTranslation, GeneratedNamesHaveTheDoubleUnderscorePrefix)
 {
-    const hotc::TranslateResult r = translate_widget("    void f(int v) { n = v; }\n");
+    const hotc::TranslateResult r = translate_widget("    public void f(int v) { n = v; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("Foo_Shell* __self"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("auto* __st = "), std::string::npos) << r.cpp;
@@ -44,9 +44,9 @@ TEST(GeneratedNameTranslation, GeneratedNamesHaveTheDoubleUnderscorePrefix)
 TEST(GeneratedNameTranslation, NamesOfTheOldGeneratedCodeAreLegal)
 {
     const hotc::TranslateResult r = translate_widget(
-        "    int f(int a, int st, int self) { int b = a + st + self; return b + this.n; }\n"
-        "    Foo(int a) { this.n = a; }\n"
-        "    void g() { int a = 1; int st = 2; int self = 3; this.n = a + st + self; }\n");
+        "    public int f(int a, int st, int self) { int b = a + st + self; return b + this.n; }\n"
+        "    public Foo(int a) { this.n = a; }\n"
+        "    public void g() { int a = 1; int st = 2; int self = 3; this.n = a + st + self; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("int32_t a, int32_t st, int32_t self"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("__st->n"), std::string::npos) << r.cpp;
@@ -69,10 +69,10 @@ TEST(GeneratedNameTranslation, StateStructNameNeverIsAScriptClassName)
 
 TEST(GeneratedNameTranslation, DoubleUnderscoreNamesStayReserved)
 {
-    const hotc::TranslateResult r = translate_widget("    void f(int __a) { }\n");
+    const hotc::TranslateResult r = translate_widget("    public void f(int __a) { }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("parameter name '__a' is reserved"), std::string::npos) << r.diagnostics;
-    const hotc::TranslateResult c = translate_widget("    Foo(int __self) { }\n");
+    const hotc::TranslateResult c = translate_widget("    public Foo(int __self) { }\n");
     EXPECT_FALSE(c.ok);
     EXPECT_NE(c.diagnostics.find("parameter name '__self' is reserved"), std::string::npos) << c.diagnostics;
 }
@@ -80,7 +80,7 @@ TEST(GeneratedNameTranslation, DoubleUnderscoreNamesStayReserved)
 TEST(GeneratedNameTranslation, LambdaExpressionBodyReturnsTheValue)
 {
     const hotc::TranslateResult r = translate_widget(
-        "    void f() {\n"
+        "    public void f() {\n"
         "        var twice = (int x) => x * 2;\n"
         "        var alive = () => this.n > 0;\n"
         "    }\n");
@@ -93,8 +93,8 @@ TEST(GeneratedNameTranslation, LambdaExpressionBodyReturnsTheValue)
 TEST(GeneratedNameTranslation, LambdaExpressionBodyAsAnArgument)
 {
     const hotc::TranslateResult r = translate_widget(
-        "    int apply(int v) { return v; }\n"
-        "    void f() { this.apply(((int x) => x + 1)(2)); }\n");
+        "    public int apply(int v) { return v; }\n"
+        "    public void f() { this.apply(((int x) => x + 1)(2)); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("return x + 1;"), std::string::npos) << r.cpp;
 }
@@ -102,7 +102,7 @@ TEST(GeneratedNameTranslation, LambdaExpressionBodyAsAnArgument)
 TEST(GeneratedNameTranslation, CStyleCastOfABuiltinType)
 {
     const hotc::TranslateResult r = translate_widget(
-        "    void f(float v, void* q) {\n"
+        "    public void f(float v, void* q) {\n"
         "        int i = (int)v;\n"
         "        float w = (float)i * 2.0;\n"
         "        uint u = (uint)-i;\n"
@@ -119,7 +119,7 @@ TEST(GeneratedNameTranslation, CStyleCastOfABuiltinType)
 
 TEST(GeneratedNameTranslation, CastToANameWithoutAMarkIsAnError)
 {
-    const hotc::TranslateResult r = translate_widget("    void f(float v) { var i = (Foo)v; }\n");
+    const hotc::TranslateResult r = translate_widget("    public void f(float v) { var i = (Foo)v; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("a C style cast is only for a builtin type or 'T*'; use T(e)"),
         std::string::npos)

@@ -40,9 +40,9 @@ void expect_error(const std::string& classes, const std::string& msg)
 std::string base_class(const std::string& access)
 {
     return "class Base : Widget {\n"
-           "    " + access + " int secret = 1;\n"
-           "    " + access + " int Twice() { return this.secret * 2; }\n"
-           "    " + access + " int Level { get; set; } = 3;\n"
+           "    " + access + " public int secret = 1;\n"
+           "    " + access + " public int Twice() { return this.secret * 2; }\n"
+           "    " + access + " public int Level { get; set; } public = 3;\n"
            "}\n";
 }
 
@@ -187,12 +187,12 @@ TEST(AccessTranslation, PrivatePropertyFromAnotherClassIsAnError)
 
 TEST(AccessTranslation, PrivateSetterOnAPublicPropertyHasItsOwnMessage)
 {
-    const std::string base = "class Base : Widget { int Level { get; private set; } = 3; }\n";
-    expect_ok(base + "class Other : Widget { int Peek($Base b) { if (b == null) return 0; return b.Level; } }\n");
-    expect_error(base + "class Other : Widget { void Poke($Base b) { if (b == null) return; b.Level = 1; } }\n",
+    const std::string base = "class Base : Widget { public int Level { get; private set; } public = 3; }\n";
+    expect_ok(base + "class Other : Widget { public int Peek($Base b) { if (b == null) return 0; return b.Level; } }\n");
+    expect_error(base + "class Other : Widget { public void Poke($Base b) { if (b == null) return; b.Level = 1; } }\n",
         "the 'set' accessor of 'Level' is private in 'Base'");
     expect_ok(
-        "class Base : Widget { int Level { get; private set; } = 3; void Up() { Level = 4; this.Level += 1; } }\n");
+        "class Base : Widget { public int Level { get; private set; } public = 3; public void Up() { Level = 4; this.Level += 1; } }\n");
 }
 
 TEST(AccessTranslation, PrivateConstructorFromOutsideIsAnError)
@@ -220,8 +220,8 @@ TEST(AccessTranslation, OwnClassAndNestedLambdaAreAllowed)
         "class Base : Widget {\n"
         "    private int secret = 1;\n"
         "    private int Twice() { return secret * 2; }\n"
-        "    private int Level { get; set; } = 3;\n"
-        "    int Sum($Base other) { if (other == null) return 0; return other.secret + other.Twice() + other.Level + this.secret + Level; }\n"
+        "    private int Level { get; set; } public = 3;\n"
+        "    public int Sum($Base other) { if (other == null) return 0; return other.secret + other.Twice() + other.Level + this.secret + Level; }\n"
         "    void Run() { var f = () => { return secret + this.Twice() + Level; }; f(); }\n"
         "}\n");
 }
@@ -229,8 +229,8 @@ TEST(AccessTranslation, OwnClassAndNestedLambdaAreAllowed)
 TEST(AccessTranslation, DefaultAccessIsPublicForClassAndStruct)
 {
     expect_ok(
-        "class Base : Widget { int a = 1; int F() { return 1; } int P { get; set; } = 1; }\n"
-        "class Other : Widget { int Go($Base b) { if (b == null) return 0; b.P = b.a; return b.F() + b.P; } }\n");
+        "class Base : Widget { public int a = 1; public int F() { return 1; } public int P { get; set; } public = 1; }\n"
+        "class Other : Widget { public int Go($Base b) { if (b == null) return 0; b.P = b.a; return b.F() + b.P; } }\n");
 }
 
 TEST(AccessTranslation, StructMembersFollowTheSameRules)

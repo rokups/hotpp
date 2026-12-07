@@ -79,7 +79,7 @@ TEST(SignatureLines, ChangedSignatureEmitsAKeyedThunk)
 std::string bag(const std::string& item_fields)
 {
     return "using <vector>;\nstruct Item {\n" + item_fields
-        + "}\nclass Bag {\n    std.vector<Item> items;\n    Item one;\n}\n";
+        + "}\nclass Bag {\n    public std.vector<Item> items;\n    public Item one;\n}\n";
 }
 
 std::string key_of(const std::string& cpp)
@@ -93,18 +93,18 @@ std::string key_of(const std::string& cpp)
 // The key changes with the fields of the class, not with an initializer.
 TEST(ContainerLayoutKey, FollowsTheLayoutOfTheValueClass)
 {
-    hotc::TranslateResult a = translate_text(bag("    int weight = 0;\n"));
+    hotc::TranslateResult a = translate_text(bag("    public int weight = 0;\n"));
     ASSERT_TRUE(a.ok) << a.diagnostics;
     const std::string ka = key_of(a.cpp);
     ASSERT_EQ(ka.size(), 16u) << a.cpp;
     EXPECT_FALSE(has(a.cpp, "hot::layout_keyed(typeid(Item)")) << a.cpp;
-    hotc::TranslateResult b = translate_text(bag("    int weight = 5;\n"));
+    hotc::TranslateResult b = translate_text(bag("    public int weight = 5;\n"));
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_EQ(key_of(b.cpp), ka);
-    hotc::TranslateResult c = translate_text(bag("    int weight = 0;\n    int color = 0;\n"));
+    hotc::TranslateResult c = translate_text(bag("    public int weight = 0;\n    public int color = 0;\n"));
     ASSERT_TRUE(c.ok) << c.diagnostics;
     EXPECT_NE(key_of(c.cpp), ka);
-    hotc::TranslateResult d = translate_text(bag("    float weight = 0;\n"));
+    hotc::TranslateResult d = translate_text(bag("    public float weight = 0;\n"));
     ASSERT_TRUE(d.ok) << d.diagnostics;
     EXPECT_NE(key_of(d.cpp), ka);
 }
@@ -118,10 +118,10 @@ TEST(SharesThisFlag, SetOnlyWhenTheShellSharesThis)
     hotc::TranslateResult plain = hotc::translate(temp_options(dir, head + "}\n"));
     ASSERT_TRUE(plain.ok) << plain.diagnostics;
     EXPECT_FALSE(has(plain.cpp, "shares_this")) << plain.cpp;
-    hotc::TranslateResult shared = hotc::translate(temp_options(dir, head + "    $Foo Self() { return this; }\n}\n"));
+    hotc::TranslateResult shared = hotc::translate(temp_options(dir, head + "    public $Foo Self() { return this; }\n}\n"));
     ASSERT_TRUE(shared.ok) << shared.diagnostics;
     EXPECT_TRUE(has(shared.cpp, "std::enable_shared_from_this<Foo_Shell>")) << shared.cpp;
-    EXPECT_TRUE(has(shared.cpp, "    Foo_record.shares_this = true;\n")) << shared.cpp;
+    EXPECT_TRUE(has(shared.cpp, "    public Foo_record.shares_this = true;\n")) << shared.cpp;
 }
 
 // A native struct with a function pointer field gets native_holds_code (S26). This covers a
@@ -142,7 +142,7 @@ TEST(NativeHoldsCode, FunctionPointerFieldsMarkTheStruct)
         "struct Nested { int a; Inner in; };\n"
         "struct Derived : RawCb { int more; };\n");
     const std::string head = "using \"w.h\";\nclass Foo : Widget {\n";
-    const std::string tail = "    void f() { }\n}\n";
+    const std::string tail = "    public void f() { }\n}\n";
     const auto mark = [](const char* t) { return std::string("native_holds_code<") + t + "> : std::true_type"; };
     for (const char* t : {"RawCb", "MemCb", "ArrCb", "Nested", "Derived"})
     {
@@ -157,7 +157,7 @@ TEST(NativeHoldsCode, FunctionPointerFieldsMarkTheStruct)
         EXPECT_FALSE(has(r.cpp, "native_holds_code<")) << t << "\n" << r.cpp;
     }
     hotc::TranslateResult v =
-        hotc::translate(temp_options(dir, "using <vector>;\n" + head + "    std.vector<RawCb> v;\n" + tail));
+        hotc::translate(temp_options(dir, "using <vector>;\n" + head + "    public std.vector<RawCb> v;\n" + tail));
     ASSERT_TRUE(v.ok) << v.diagnostics;
     EXPECT_TRUE(has(v.cpp, mark("RawCb"))) << v.cpp;
 }
@@ -221,7 +221,7 @@ TEST(FieldRename, AliasGivesNoWarning)
 {
     hotc::TranslateResult g1 = gen("class A { public int hp = 0; }\n", 1, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
-    hotc::TranslateResult g2 = gen("class A { [alias(\"hp\")] public int health = 0; }\n", 2, g1.slots_out + g1.sigs_out);
+    hotc::TranslateResult g2 = gen("class A { public [alias(\"hp\")] public int health = 0; }\n", 2, g1.slots_out + g1.sigs_out);
     ASSERT_TRUE(g2.ok) << g2.diagnostics;
     EXPECT_TRUE(g2.warnings.empty()) << g2.warnings;
 }

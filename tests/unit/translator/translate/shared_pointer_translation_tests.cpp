@@ -47,28 +47,28 @@ hotc::TranslateResult shape_translate(const std::string& members, const std::str
 
 TEST(SharedPointerRules, ThisToANativeHandleWithoutAWeakSourceIsAnError)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run() { $Widget w = this; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run() { $Widget w = this; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, kRawError)) << r.diagnostics;
 }
 
 TEST(SharedPointerRules, ThisToTheScriptClassHandleWorks)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run() { $Foo me = this; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run() { $Foo me = this; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::handle_from_this<std::shared_ptr<Foo>>(__self)")) << r.cpp;
 }
 
 TEST(SharedPointerRules, RawPointerLocalIsAnError)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run(Shape* p) { $Shape s = p; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run(Shape* p) { $Shape s = p; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, kRawError)) << r.diagnostics;
 }
 
 TEST(SharedPointerRules, ResetWithARawPointerIsAnError)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run(Shape* p, $Shape s) { if (s == null) return; s.reset(p); }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run(Shape* p, $Shape s) { if (s == null) return; s.reset(p); }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, kRawError)) << r.diagnostics;
 }
@@ -76,7 +76,7 @@ TEST(SharedPointerRules, ResetWithARawPointerIsAnError)
 TEST(SharedPointerRules, ResetWithADereferenceOfARawPointerIsAnError)
 {
     const hotc::TranslateResult d = shape_translate(
-        "    void Run(Shape** pp, $Shape s) { if (s == null || pp == null) return; s.reset(*pp); }\n");
+        "    public void Run(Shape** pp, $Shape s) { if (s == null || pp == null) return; s.reset(*pp); }\n");
     EXPECT_FALSE(d.ok);
     EXPECT_TRUE(has(d.diagnostics, kRawError)) << d.diagnostics;
 }
@@ -85,7 +85,7 @@ TEST(SharedPointerRules, ResetWithADereferenceOfARawPointerIsAnError)
 TEST(SharedPointerRules, ResetWithACastToARawPointerIsAnError)
 {
     const hotc::TranslateResult c = shape_translate(
-        "    void Run(void* v, $Shape s) { if (s == null) return; s.reset((Shape*)v); }\n");
+        "    public void Run(void* v, $Shape s) { if (s == null) return; s.reset((Shape*)v); }\n");
     EXPECT_FALSE(c.ok);
 }
 
@@ -108,26 +108,26 @@ TEST(SharedPointerRules, CastOfAnIntrusiveHandleHasNoNullTest)
 
 TEST(SharedPointerRules, ResetWithAHandleOrWithoutAnArgumentWorks)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run($Shape a, $Shape s) { if (s == null) return; s.reset(); }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run($Shape a, $Shape s) { if (s == null) return; s.reset(); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SharedPointerRules, NativeWithSharedFromThisAcceptsARawPointer)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run(Owned* p) { $Owned s = p; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run(Owned* p) { $Owned s = p; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SharedPointerRules, DerivedConvertsToBase)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run($Circle c) { $Shape s = c; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run($Circle c) { $Shape s = c; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Shape> s = c;")) << r.cpp;
 }
 
 TEST(SharedPointerRules, BaseToDerivedNeedsACast)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run($Shape s) { $Circle c = s; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run($Shape s) { $Circle c = s; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot convert the base handle '$Shape' to the derived handle '$Circle' without a cast"))
         << r.diagnostics;
@@ -136,8 +136,8 @@ TEST(SharedPointerRules, BaseToDerivedNeedsACast)
 TEST(SharedPointerRules, WeakReadGivesAStrongHandle)
 {
     const hotc::TranslateResult r = shape_translate(
-        "    [weak]\n    $Shape w = null;\n    $Shape Get() { return w; }\n"
-        "    void Set($Shape s) { w = s; }\n");
+        "    public [weak]\n    $Shape w = null;\n    public $Shape Get() { return w; }\n"
+        "    public void Set($Shape s) { w = s; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return hot::lock(__st->w);") || has(r.cpp, "return hot::lock(w);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "w = s;")) << r.cpp;
@@ -146,22 +146,22 @@ TEST(SharedPointerRules, WeakReadGivesAStrongHandle)
 TEST(SharedPointerRules, WeakPtrLockGivesAStrongHandle)
 {
     const hotc::TranslateResult r = shape_translate(
-        "    std.weak_ptr<Shape> w;\n    void Set($Shape s) { w = s; }\n    $Shape Get() { return w.lock(); }\n");
+        "    public std.weak_ptr<Shape> w;\n    public void Set($Shape s) { w = s; }\n    public $Shape Get() { return w.lock(); }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SharedPointerFactory, DefaultIsMakeShared)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run() { $Shape s = new $Shape(); }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run() { $Shape s = new $Shape(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::make_shared<Shape>()")) << r.cpp;
 }
 
 TEST(SharedPointerFactory, StubFactoryReplacesTheDefault)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run() { $Shape s = new $Shape(); }\n",
-        "[native, handle(\"std::shared_ptr<$T>\"), factory(\"my::make<$T>\")] class Shape;\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run() { $Shape s = new $Shape(); }\n",
+        "public [native, handle(\"std::shared_ptr<$T>\"), factory(\"my::make<$T>\")] class Shape;\n"
+        "public [native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::make<Shape>()")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::make_shared<Shape>")) << r.cpp;
@@ -169,9 +169,9 @@ TEST(SharedPointerFactory, StubFactoryReplacesTheDefault)
 
 TEST(SharedPointerFactory, IntrusiveStubWithAFactory)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run() { $Rc s = new $Rc(); }\n",
-        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), factory(\"my::create<$T>\")] class Rc;\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run() { $Rc s = new $Rc(); }\n",
+        "public [native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), factory(\"my::create<$T>\")] class Rc;\n"
+        "public [native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::create<Rc>()")) << r.cpp;
 }
@@ -187,21 +187,21 @@ TEST(SharedPointerFactory, FactoryNeedsAPlaceholder)
 // A raw pointer of a script class from a native call becomes a handle at run time (hot::handle_from_raw).
 TEST(SharedPointerRules, NativeCallResultToTheScriptClassHandle)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run(Host* h) { if (h == null) return; $Foo f = h.Get<Foo>(); }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run(Host* h) { if (h == null) return; $Foo f = h.Get<Foo>(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::handle_from_raw<std::shared_ptr<Foo>>(")) << r.cpp;
 }
 
 TEST(SharedPointerRules, AsOfARawPointerToTheScriptClassHandle)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run(Host* h) { if (h == null) return; $Foo f = h.Any() as $Foo; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run(Host* h) { if (h == null) return; $Foo f = h.Any() as $Foo; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::handle_from_raw<std::shared_ptr<Foo>>(hot::as_script<Foo_Shell>(")) << r.cpp;
 }
 
 TEST(SharedPointerRules, ScriptHandleToScriptHandleIsNotWrapped)
 {
-    const hotc::TranslateResult r = shape_translate("    void Run($Foo a) { $Foo f = a; }\n");
+    const hotc::TranslateResult r = shape_translate("    public void Run($Foo a) { $Foo f = a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot::handle_from_raw")) << r.cpp;
 }
@@ -210,9 +210,9 @@ TEST(SharedPointerRules, ScriptHandleToScriptHandleIsNotWrapped)
 TEST(SharedPointerRules, NativeCallResultToANativeHandle)
 {
     const hotc::TranslateResult r = shape_translate(
-        "    void Run(Host* h) { if (h == null) return; $Pt p = h.Get<Pt>(); $Pt q = p; }\n",
-        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Pt;\n");
+        "    public void Run(Host* h) { if (h == null) return; $Pt p = h.Get<Pt>(); $Pt q = p; }\n",
+        "public [native, handle(\"std::shared_ptr<$T>\")] class Widget;\n"
+        "public [native, handle(\"std::shared_ptr<$T>\")] class Pt;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> p = hot::handle_from_raw<std::shared_ptr<Pt>>(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> q = p;")) << r.cpp;

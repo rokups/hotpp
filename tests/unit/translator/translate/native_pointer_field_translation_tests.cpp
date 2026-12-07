@@ -244,7 +244,7 @@ TEST(NativePointerField, HotReferenceToPointerIsATypeSuffixError)
 
 TEST(NativePointerField, HotReturnAndCollectionKeepTheBorrowedMessage)
 {
-    const hotc::TranslateResult ret = check_translate("", "    Mesh* Find() { return null; }\n");
+    const hotc::TranslateResult ret = check_translate("", "    public Mesh* Find() { return null; }\n");
     EXPECT_FALSE(ret.ok);
     EXPECT_TRUE(has(ret.diagnostics, "a return value cannot hold a borrowed pointer or reference to 'Mesh'"))
         << ret.diagnostics;
@@ -272,7 +272,7 @@ TEST(NativePointerField, HotPointerToAClassWithoutAWeakSourceKeepsTheBorrowedMes
         EXPECT_FALSE(strict.ok) << stubs;
         EXPECT_TRUE(has(strict.diagnostics, "error: a field cannot hold a borrowed pointer or reference to 'Mesh'"))
             << strict.diagnostics;
-        const hotc::TranslateResult relaxed = check_translate(stubs, "    Mesh* m;\n    ~Foo() { m = null; }\n", {}, false);
+        const hotc::TranslateResult relaxed = check_translate(stubs, "    public Mesh* m;\n    public ~Foo() { m = null; }\n", {}, false);
         EXPECT_TRUE(relaxed.ok) << relaxed.diagnostics;
         EXPECT_TRUE(has(relaxed.warnings, "warning: a field cannot hold a borrowed pointer or reference to 'Mesh'"))
             << relaxed.warnings;
@@ -395,7 +395,7 @@ TEST(NativePointerField, HotQualifiedStubOfANamespaceClassIsStoredAsCheckedPtr)
 
 TEST(NativePointerField, HotCheckedPointerIsValidWithStrictOff)
 {
-    const hotc::TranslateResult r = check_translate("", "    Shared* m;\n    ~Foo() { m = null; }\n", {}, false);
+    const hotc::TranslateResult r = check_translate("", "    public Shared* m;\n    public ~Foo() { m = null; }\n", {}, false);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Shared> m")) << r.cpp;
@@ -609,9 +609,9 @@ TEST(PointerFieldDestructor, HotDestructorThatUsesTheFieldPasses)
 TEST(PointerFieldDestructor, HotDestructorThatUsesTheVectorPasses)
 {
     const hotc::TranslateResult ok =
-        check_translate("", "    std.vector<Shared*> v;\n    ~Foo() { v.clear(); }\n", {}, false);
+        check_translate("", "    public std.vector<Shared*> v;\n    public ~Foo() { v.clear(); }\n", {}, false);
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
-    const hotc::TranslateResult bad = check_translate("", "    std.vector<Shared*> v;\n", {}, false);
+    const hotc::TranslateResult bad = check_translate("", "    public std.vector<Shared*> v;\n", {}, false);
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "error: " + no_dtor_message("v"))) << bad.diagnostics;
 }
@@ -620,7 +620,7 @@ TEST(PointerFieldDestructor, HotFieldsThatAreNotRawPointersNeedNoDestructor)
 {
     const hotc::TranslateResult r = hot_field(kSharedStub,
         "$Foo self;\n    Shared sh;\n    std.shared_ptr<Weapon> w;\n"
-        "    std.vector<$Foo> kids;\n    int n;\n    float f;\n    std.string s;\n");
+        "    public std.vector<$Foo> kids;\n    public int n;\n    public float f;\n    public std.string s;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "raw pointer")) << r.diagnostics;
 }

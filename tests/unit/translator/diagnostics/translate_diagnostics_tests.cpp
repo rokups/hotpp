@@ -24,7 +24,7 @@ TEST(TranslateDiagnostics, TwoBrokenMembersGiveTwoErrors)
         "class A : B {\n"
         "    public x : ;\n"
         "    public void ok() { }\n"
-        "    [alias(1)] public int y;\n"
+        "    public [alias(1)] public int y;\n"
         "}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_EQ(count_errors(r.diagnostics), 2) << r.diagnostics;
@@ -38,12 +38,12 @@ TEST(TranslateDiagnostics, BodyErrorsAndAnnotationErrorsComeInSourceOrder)
 {
     const hotc::TranslateResult r = translate_text(
         "class A : B {\n"
-        "    void f() { var x = ; }\n"
-        "    void g() { var y = 1 + ; }\n"
+        "    public void f() { var x = ; }\n"
+        "    public void g() { var y = 1 + ; }\n"
         "}\n"
         "class C : B {\n"
-        "    [weak(\"x\")] int n;\n"
-        "    void h() { var z = ; }\n"
+        "    public [weak(\"x\")] int n;\n"
+        "    public void h() { var z = ; }\n"
         "}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(r.cpp.empty());
@@ -137,7 +137,7 @@ TEST(TranslateDiagnostics, AnyByteIsAccepted)
 
 TEST(TranslateDiagnostics, DoubleColonIsNotAField)
 {
-    const hotc::TranslateResult r = translate_text("class A : B {\n    x::y : int;\n}\n");
+    const hotc::TranslateResult r = translate_text("class A : B {\n    public x::y : int;\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("t.hot:2:6: error: use '.' instead of '::'"), std::string::npos) << r.diagnostics;
 }
