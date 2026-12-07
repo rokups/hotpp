@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
-
+#include <format>
 #include "hot/runtime.h"
 
 #line 3 "implicit_unwrap_v1.hot"
@@ -17,7 +17,7 @@
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
 // The live flag of this module. The loader sets it. The guard of each function reads it.
-static uint32_t hot_live = 0;
+static uint32_t hot_live = 0; namespace { constexpr const char* hot_lambda_layout = "84059b7e8cf15e03"; struct __LamTag_0 { static constexpr const char* key = "implicit_unwrap_v1:Holder::Run/v:sink"; static constexpr const char* what = "Holder::Run lambda"; static constexpr const char* names[] = {"__self", nullptr}; static constexpr const char* aliases[] = {nullptr}; static const uint32_t* live() { return &hot_live; } static const char* layout() { return hot_lambda_layout; } }; }
 struct Holder_Shell;
 
 // ---------------------------------------------------------------- struct Pt
@@ -598,8 +598,32 @@ void hot_state_Holder::Run()
 #line 33 "implicit_unwrap_v1.hot"
     n = n + d;
 #line 34 "implicit_unwrap_v1.hot"
+    HOT_TRACE_LINE();
+#line 34 "implicit_unwrap_v1.hot"
+    const int32_t t = n > 0 ? hot::nonnull(o, "implicit_unwrap_v1.hot:34: 'o' is null") : 1;
+#line 35 "implicit_unwrap_v1.hot"
+    HOT_TRACE_LINE();
+#line 35 "implicit_unwrap_v1.hot"
+    const int32_t u = (hot::nonnull(o, "implicit_unwrap_v1.hot:35: 'o' is null"));
+#line 36 "implicit_unwrap_v1.hot"
+    HOT_TRACE_LINE();
+#line 36 "implicit_unwrap_v1.hot"
+    const string text = std::format("v {}", hot::nonnull(o, "implicit_unwrap_v1.hot:36: 'o' is null"));
+#line 37 "implicit_unwrap_v1.hot"
+    HOT_TRACE_LINE();
+#line 37 "implicit_unwrap_v1.hot"
+    std::function<void(int32_t)> sink = hot::make_lambda_deduced<__LamTag_0>(GEN, hot::caps(hot::owner_cap(__self)), []([[maybe_unused]] auto& __c, int32_t a) { [[maybe_unused]] auto* __self = std::get<0>(__c).raw; { HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame; HOT_NODEBUG_LOCAL auto* __st = state_of(__self); __st->n = a; } });
+#line 38 "implicit_unwrap_v1.hot"
+    HOT_TRACE_LINE();
+#line 38 "implicit_unwrap_v1.hot"
+    sink(hot::nonnull(o, "implicit_unwrap_v1.hot:38: 'o' is null"));
+#line 39 "implicit_unwrap_v1.hot"
+    HOT_TRACE_LINE();
+#line 39 "implicit_unwrap_v1.hot"
+    const std::optional<int32_t> same = n > 0 ? o : 1;
+#line 40 "implicit_unwrap_v1.hot"
 }
-#line 603 "implicit_unwrap_v1.hot.cpp"
+#line 627 "implicit_unwrap_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
@@ -607,6 +631,7 @@ extern "C" void script_register(hot::Registry& reg)
     Holder_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Holder_record, &Holder_create);
+    hot::flush_lambdas(reg);
     Holder_record.construct_keys = Holder__construct_keys;
     Holder_record.ctors = Holder__constructors;
     reg.add_thunk("Holder::Take", reinterpret_cast<void*>(&Holder__Take__thunk));

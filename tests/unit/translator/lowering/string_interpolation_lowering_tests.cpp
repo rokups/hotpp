@@ -101,3 +101,15 @@ TEST(StringInterpolationLowering, ArgumentIsLowered)
     EXPECT_EQ(
         f.expr("$\"{this.health > 1 ? \"hi\" : \"lo\"}\""), "std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
 }
+
+// A hole of a "T?" unwraps: fmt cannot format an optional.
+TEST(StringInterpolationLowering, OptionalHoleUnwraps)
+{
+    Fixture f;
+    const std::string out = f.body("int? n = 1; string t = $\"a {n}\";");
+    EXPECT_NE(out.find("std::format(\"a {}\", hot::nonnull(n, "), std::string::npos) << out;
+    Fixture g;
+    g.cx.format_lib = "fmt";
+    const std::string named = g.body("int? n = 1; int k = 2; string t = $\"{n} {k}\";");
+    EXPECT_NE(named.find("fmt::format(\"{_h0} {k}\", fmt::arg(\"_h0\", hot::nonnull(n, "), std::string::npos) << named;
+}

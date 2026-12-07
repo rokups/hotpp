@@ -1462,6 +1462,34 @@ TEST_P(BackendTests, ImplicitUnwrapThrowsOnOrdering)
     EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
 }
 
+// A null "int?" as the argument of a std.function call (also inside a ternary) throws before the call.
+TEST_P(BackendTests, ImplicitUnwrapThrowsOnFunctionArgument)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        std.function<int(int)> twice = (int n) => n * 2;
+        int? some = 3;
+        this.v = twice(some);
+        int? none = null;
+        bool pick = true;
+        this.after = twice(pick ? none : 1);
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_arg.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 6.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
 // A null "bool?" as the operand of "!" and "&&" throws.
 TEST_P(BackendTests, ImplicitUnwrapThrowsOnBoolOptional)
 {

@@ -241,3 +241,49 @@ TEST(HandleLowering, HandleToNativeNeedsTheHooks)
     f.cx.native_key = [](const ast::CallExpr&) { return std::string("Use"); };
     EXPECT_EQ(f.body("Weapon w = null; Use(w);"), "std::shared_ptr<Weapon> w = nullptr; Use(w);");
 }
+
+// A "T?" argument of a native call unwraps when an overload takes a "T" there and none takes an optional.
+TEST(HandleLowering, OptionalToNativeParameterUnwraps)
+{
+    Fixture f;
+    std::vector<std::vector<std::string>> overloads;
+    f.cx.native_key = [](const ast::CallExpr&) { return std::string("Use"); };
+    f.cx.native_overloads = [&overloads](const std::string&, size_t) { return overloads; };
+    const auto unwrapped = [&f](const std::string& code)
+    { return f.body(code).find("hot::nonnull(s, ") != std::string::npos; };
+
+    overloads = {{"const std::string &"}};
+    EXPECT_TRUE(unwrapped("string? s = null; Use(s);"));
+    overloads = {{"std::string_view"}};
+    EXPECT_TRUE(unwrapped("string? s = null; Use(s);"));
+    overloads = {{"const std::vector<int> &"}};
+    EXPECT_FALSE(unwrapped("string? s = null; Use(s);"));
+    // The scope of the name can differ.
+    overloads = {{"const Vector3 &"}};
+    EXPECT_TRUE(unwrapped("Urho3D::Vector3? s = null; Use(s);"));
+    // An overload with an optional keeps the argument. A non-const reference keeps it too.
+    overloads = {{"const std::string &"}, {"const std::optional<std::string> &"}};
+    EXPECT_FALSE(unwrapped("string? s = null; Use(s);"));
+    overloads = {{"std::string &"}};
+    EXPECT_FALSE(unwrapped("string? s = null; Use(s);"));
+    // A pack place unwraps only after a string parameter.
+    overloads = {{"const std::string &", "Args &&...", "+"}};
+    EXPECT_TRUE(unwrapped("int? s = null; Use(\"a\", s);"));
+    overloads = {{"int", "Args &&...", "+"}};
+    EXPECT_FALSE(unwrapped("int? s = null; Use(1, s);"));
+    // Without a hook the call stays.
+    overloads = {{"const std::string &"}};
+    f.cx.native_overloads = nullptr;
+    EXPECT_FALSE(unwrapped("string? s = null; Use(s);"));
+}
+
+// A "std.function<R(A)>" callee converts the arguments to its parameter types.
+TEST(HandleLowering, OptionalToFunctionObjectParameterUnwraps)
+{
+    Fixture f;
+    const std::string out = f.body("std.function<void(string)> cb; string? s = null; cb(s);");
+    EXPECT_NE(out.find("cb(hot::nonnull(s, "), std::string::npos) << out;
+    Fixture g;
+    const std::string keep = g.body("std.function<void(string?)> cb; string? s = null; cb(s);");
+    EXPECT_NE(keep.find("cb(s)"), std::string::npos) << keep;
+}
