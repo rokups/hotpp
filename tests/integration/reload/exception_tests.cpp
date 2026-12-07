@@ -1436,6 +1436,59 @@ TEST_P(BackendTests, ImplicitUnwrapThrowsWithPlaceAndText)
         << messages[0];
 }
 
+// A comparison with "<" on a null "int?" throws: Hot++ has no lifted operators.
+TEST_P(BackendTests, ImplicitUnwrapThrowsOnOrdering)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        int? some = 3;
+        if (some < 5) { this.v = 1.0; }
+        int? none = null;
+        if (none < 5) { this.after = 2.0; }
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_lt.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
+// A null "bool?" as the operand of "!" and "&&" throws.
+TEST_P(BackendTests, ImplicitUnwrapThrowsOnBoolOptional)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        bool? some = true;
+        if (!some) { this.v = 5.0; }
+        if (some && true) { this.v = 1.0; }
+        bool? none = null;
+        if (none && true) { this.after = 2.0; }
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_bool.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
 // An index past the end throws hot::IndexOutOfRange. A catch of the base ScriptError also
 // catches a null reference.
 TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)

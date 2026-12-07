@@ -180,7 +180,10 @@ std::string rewrite_number(
             return sized_literal(n, core, target, v, false);
         }
         if (suffix.empty())
-            return n;
+        { // "var": a value above INT64_MAX is a ulong (rule 4 of the design)
+            unsigned __int128 v = 0;
+            return target == "var" && decimal_value(core, v) && v > static_cast<unsigned __int128>(INT64_MAX) ? n + "u" : n;
+        }
         if ((suffix == "u" || suffix == "U") && int_target)
         { // the suffix "u" gives an unsigned type with the size of the context
             unsigned __int128 v = 0;
@@ -533,11 +536,22 @@ struct Lowerer
             implicit_unwrap(e);
     }
 
-    // The operators that a C++ optional does not have: their operands need the value.
+    // The operators that take the value of a "T?": each operator but "==" and "!=" (07-null-safety). Hot++ has
+    // no lifted operators, so "a < b" on an empty "int?" throws.
     static bool unwrap_operator(const std::string& op)
     {
-        static const std::set<std::string> ops = {"+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"};
+        static const std::set<std::string> ops = {
+            "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "<", ">", "<=", ">="};
         return ops.count(op) != 0;
+    }
+    // The unwrap of the operand of "!", "&&" and "||" when it is a "bool?". Other types and "if (opt)" stay.
+    void unwrap_bool_optional(ExprP& e)
+    {
+        std::string t = e ? type_of(*e) : std::string();
+        while (!t.empty() && (t.back() == '&' || t.back() == ' ' || t.back() == '\t'))
+            t.pop_back();
+        if (t == "bool?" && is_value_optional(t))
+            implicit_unwrap(e);
     }
     // Raw text "prefix + name" where the name comes from the script name at name_pos.
     ExprP raw_named(const std::string& prefix, const std::string& name, uint32_t pos, uint32_t name_pos)
@@ -1186,6 +1200,9 @@ struct Lowerer
     {
         bool real = false;
         bool u = false; // a literal had the suffix "u"
+        bool l = false; // a literal had the suffix "l"
+        bool sf = false; // a real literal had the suffix "f"
+        bool sd = false; // a real literal had the suffix "d"
         __int128 i = 0;
         double d = 0;
         double as_real() const { return real ? d : static_cast<double>(i); }
@@ -1200,9 +1217,15 @@ struct Lowerer
         const bool prefixed = t.size() > 2 && t[0] == '0' && std::strchr("xXbB", t[1]);
         size_t end = t.size();
         while (end > 0 && std::strchr("uUlL", t[end - 1]))
-            v.u = v.u || t[end - 1] == 'u' || t[end - 1] == 'U', --end;
+        {
+            v.u = v.u || t[end - 1] == 'u' || t[end - 1] == 'U';
+            v.l = v.l || t[end - 1] == 'l' || t[end - 1] == 'L';
+            --end;
+        }
         if (!prefixed && end > 0 && std::strchr("fFdD", t[end - 1]))
         { // "1.5f", "1d": a real number
+            v.sf = t[end - 1] == 'f' || t[end - 1] == 'F';
+            v.sd = !v.sf;
             --end;
             v.real = true;
         }
@@ -1223,18 +1246,18 @@ struct Lowerer
     }
 
     // The exact value of "e" (only literals, signs and the operators of constant_tree). False: no value (a
-    // zero divisor, a value that is too large).
-    static bool const_value(const Expr& e, ConstVal& out)
+    // zero divisor, a value that is too large). "err" gets the text of a shift that does not fit ulong.
+    static bool const_value(const Expr& e, ConstVal& out, std::string* err)
     {
         const __int128 limit = static_cast<__int128>(1) << 63; // the product of two operands fits __int128
         const auto small = [&](const ConstVal& v) { return v.real || (v.i < limit && v.i > -limit); };
         if (const auto* n = std::get_if<NumberExpr>(&e.v))
             return literal_const(n->text, out);
         if (const auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner && const_value(*p->inner, out);
+            return p->inner && const_value(*p->inner, out, err);
         if (const auto* u = std::get_if<UnaryExpr>(&e.v))
         {
-            if (!u->operand || !const_value(*u->operand, out))
+            if (!u->operand || !const_value(*u->operand, out, err))
                 return false;
             if (u->op == "-")
                 out.i = -out.i, out.d = -out.d;
@@ -1242,10 +1265,13 @@ struct Lowerer
         }
         const auto* b = std::get_if<BinaryExpr>(&e.v);
         ConstVal l, r;
-        if (!b || !b->lhs || !b->rhs || !const_value(*b->lhs, l) || !const_value(*b->rhs, r) || !small(l) || !small(r))
+        if (!b || !b->lhs || !b->rhs || !const_value(*b->lhs, l, err) || !const_value(*b->rhs, r, err) || !small(l) || !small(r))
             return false;
         out = ConstVal{};
         out.u = l.u || r.u;
+        out.l = l.l || r.l;
+        out.sf = l.sf || r.sf;
+        out.sd = l.sd || r.sd;
         const std::string& op = b->op;
         if (l.real || r.real)
         {
@@ -1271,8 +1297,16 @@ struct Lowerer
             out.i = l.i * r.i;
         else if ((op == "/" || op == "%") && r.i != 0)
             out.i = op == "/" ? l.i / r.i : l.i % r.i;
-        else if (op == "<<" && r.i >= 0 && r.i < 62 && l.i >= 0)
-            out.i = l.i << static_cast<int>(r.i);
+        else if (op == "<<" && r.i >= 0 && l.i >= 0)
+        { // rule 3: the result is exact, and it has the type long or ulong
+            if (l.i != 0 && (r.i >= 64 || (l.i << static_cast<int>(r.i)) > static_cast<__int128>(UINT64_MAX)))
+            {
+                if (err)
+                    *err = "the value of this shift does not fit the type ulong";
+                return false;
+            }
+            out.i = l.i == 0 ? 0 : l.i << static_cast<int>(r.i);
+        }
         else if (op == ">>" && r.i >= 0 && r.i < 100)
             out.i = l.i >> static_cast<int>(r.i);
         else if (op == "&")
@@ -1287,14 +1321,22 @@ struct Lowerer
     }
 
     // Replaces the operation "e" of only literals with its exact value: "1 << 40" becomes "1099511627776".
-    static void fold_literals(Expr& e)
+    void fold_literals(Expr& e)
     {
         if (!std::holds_alternative<BinaryExpr>(e.v) || !constant_tree(e))
             return;
         ConstVal v;
-        if (!const_value(e, v))
-            return;
+        std::string err;
         const uint32_t pos = pos_of(e);
+        if (!const_value(e, v, &err))
+        {
+            if (!err.empty())
+            { // the value is gone: the expression is a literal, so the error shows one time
+                error(pos, err);
+                e.v = NumberExpr{"0", pos};
+            }
+            return;
+        }
         if (!v.real && v.i == -(static_cast<__int128>(1) << 63))
         { // C++ has no literal for the smallest long
             e.v = RawExpr{"INT64_MIN", pos};
@@ -1316,6 +1358,7 @@ struct Lowerer
             text = buf;
             if (text.find_first_of(".e") == std::string::npos)
                 text += ".0";
+            text += v.sd ? "d" : v.sf ? "f" : ""; // the widest suffix of the literals stays
         }
         else
         {
@@ -1324,8 +1367,7 @@ struct Lowerer
             do
                 text.insert(text.begin(), static_cast<char>('0' + static_cast<int>(a % 10)));
             while (a /= 10);
-            if (v.u)
-                text += "u";
+            text += std::string(v.u ? "u" : "") + (v.l ? "l" : ""); // the suffixes of the literals stay
         }
         ExprP num = make_expr(NumberExpr{text, pos});
         if (negative)
@@ -1530,7 +1572,6 @@ struct Lowerer
         return it == names.end() ? nullptr : it->second;
     }
 
-    // MIGRATION-TEMP: remove after migration (the int with uint rule and its warning)
     // The operands of "int op uint" give long (as in C#). C++ gives unsigned. Returns 1 when the left
     // operand must be widened to long, 2 for the right operand, else 0. Only operands of a known type count.
     int mixed_sign_operand(const BinaryExpr& b) const
@@ -1557,13 +1598,11 @@ struct Lowerer
         return l == "uint32_t" && small_signed(r) ? 2 : 0;
     }
 
-    // MIGRATION-TEMP: remove after migration (the int with uint rule and its warning)
-    // Widens the lowered operand "side" to long and warns about the new type of the expression "text".
-    void widen_operand(ExprP& side, const std::string& text)
+    // Widens the lowered operand "side" to long.
+    void widen_operand(ExprP& side)
     {
         const uint32_t pos = pos_of(*side);
         side = call_of("static_cast<int64_t>", args_of(std::move(side)), pos);
-        warn_new_type(pos, text, "long", "int with uint gives long");
     }
 
     // MIGRATION-TEMP: remove after migration (the warning of a new result type)
@@ -4650,6 +4689,8 @@ struct Lowerer
             }
             if (!u->postfix && (u->op == "-" || u->op == "+" || u->op == "~"))
                 implicit_unwrap(u->operand);
+            if (!u->postfix && u->op == "!")
+                unwrap_bool_optional(u->operand);
             if (!u->postfix && u->op != "!" && u->operand
                 && op_on_handle(*u->operand, u->op, 0, u->pos != 0 ? u->pos : pos_of(*u->operand)))
                 return;
@@ -4825,6 +4866,11 @@ struct Lowerer
                 implicit_unwrap(b->lhs);
                 implicit_unwrap(b->rhs);
             }
+            if (b->lhs && b->rhs && (b->op == "&&" || b->op == "||"))
+            {
+                unwrap_bool_optional(b->lhs);
+                unwrap_bool_optional(b->rhs);
+            }
             if (b->op == "=" && b->lhs && b->rhs)
             {
                 if (is_value_ref(*b->lhs))
@@ -4905,8 +4951,8 @@ struct Lowerer
                 method_group(b->rhs, false);
             if (b->op == "=" && b->lhs)
                 member_chain(b->lhs);
-            // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
             const int widen = mixed_sign_operand(*b);
+            // MIGRATION-TEMP: remove after migration (the text of the int with uint warning)
             const std::string widen_text = widen != 0 ? print(x) : std::string();
             if (b->lhs && b->rhs && b->op != "<<" && b->op != ">>" && b->op != "<<=" && b->op != ">>=" && b->op != "=")
             { // a literal takes the type of the other operand
@@ -4946,9 +4992,14 @@ struct Lowerer
             expr(b->rhs);
             if (b->op == "??")
                 --lazy_depth;
-            // MIGRATION-TEMP: remove after migration (the int with uint rule: the type is long now)
             if (widen != 0)
-                widen_operand(widen == 1 ? b->lhs : b->rhs, widen_text);
+            {
+                ExprP& side = widen == 1 ? b->lhs : b->rhs;
+                const uint32_t widen_pos = pos_of(*side);
+                widen_operand(side);
+                // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
+                warn_new_type(widen_pos, widen_text, "long", "int with uint gives long");
+            }
             // In a checked block "+", "-" and "*" call hot::checked_add, hot::checked_sub and hot::checked_mul. A
             // compound form passes the target by reference.
             if (use_checked)

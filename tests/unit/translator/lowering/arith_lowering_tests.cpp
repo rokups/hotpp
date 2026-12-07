@@ -344,6 +344,44 @@ TEST(LiteralRules, LiteralArithmeticIsExact)
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 
+TEST(LiteralRules, FoldingKeepsTheSuffixes)
+{
+    Fixture f;
+    add_numbers(f);
+    EXPECT_EQ(f.body("var m = 1L << 3;"), "auto m = int64_t{8};");
+    EXPECT_EQ(f.body("var u1 = 1ul + 1;"), "auto u1 = uint64_t{2u};");
+    EXPECT_EQ(f.body("var h = 0.5f * 2;"), "auto h = 1.0f;");
+    EXPECT_EQ(f.body("var k = 0.5f * 2d;"), "auto k = 1.0;"); // double is wider than float
+    EXPECT_EQ(f.body("var n = 2u * 3;"), "auto n = 6u;");
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}
+
+TEST(LiteralRules, LiteralShiftIsExactUpToUlong)
+{
+    // Rule 3: the result of a literal shift is exact. It is a long, or a ulong when it does not fit a long.
+    Fixture f;
+    add_numbers(f);
+    EXPECT_EQ(f.body("var x = 1 << 62;"), "auto x = 4611686018427387904;");
+    EXPECT_EQ(f.body("var y = 1 << 63;"), "auto y = 9223372036854775808u;");
+    EXPECT_EQ(f.body("ulong z = 1 << 63;"), "uint64_t z = uint64_t{9223372036854775808u};");
+    EXPECT_EQ(f.body("var w = 3 << 61;"), "auto w = 6917529027641081856;");
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}
+
+TEST(LiteralRules, LiteralShiftThatDoesNotFitIsAnError)
+{
+    Fixture f;
+    add_numbers(f);
+    f.body("var a = 1 << 64;");
+    f.body("var b = 3 << 63;");
+    f.body("long c = 1 << 63;");
+    const auto errors = f.errors();
+    ASSERT_EQ(errors.size(), 3u);
+    EXPECT_NE(errors[0].find("does not fit the type ulong"), std::string::npos) << errors[0];
+    EXPECT_NE(errors[1].find("does not fit the type ulong"), std::string::npos) << errors[1];
+    EXPECT_NE(errors[2].find("is out of range for the type int64_t"), std::string::npos) << errors[2];
+}
+
 TEST(LiteralRules, NoContextGivesTheDefaultType)
 {
     Fixture f;

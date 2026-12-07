@@ -241,7 +241,45 @@ TEST(OptionalTranslation, ImplicitUnwrapMessageHasThePlace)
     EXPECT_TRUE(has(r.cpp, "a = hot::nonnull(Foo__G(__self), \"t.hot:4: 'this.G()' is null\");")) << r.cpp;
 }
 
-// These forms keep the "T?": the null tests, "??", "?.", a "T?" target, "var" and a comparison.
+// Each operator but "==" and "!=" takes the value of a "T?". A comparison with "<" throws on null.
+TEST(OptionalTranslation, ImplicitUnwrapOrderingOperators)
+{
+    const hotc::TranslateResult r = script("    public int? o;\n"
+                                           "    public void F() {\n"
+                                           "        bool a = o < 2;\n"
+                                           "        bool b = 2 >= o;\n"
+                                           "        bool c = o > o;\n"
+                                           "        bool d = o <= 2;\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "a = hot::nonnull(o, \"t.hot:5: 'o' is null\") < 2;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "b = 2 >= hot::nonnull(o, \"t.hot:6: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "c = hot::nonnull(o, \"t.hot:7: 'o' is null\") > hot::nonnull(o, \"t.hot:7: 'o' is null\");"))
+        << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "d = hot::nonnull(o, \"t.hot:8: 'o' is null\") <= 2;")) << r.cpp;
+}
+
+// "!", "&&" and "||" take the value of a "bool?". Other operands and "if (opt)" stay.
+TEST(OptionalTranslation, ImplicitUnwrapBoolOptional)
+{
+    const hotc::TranslateResult r = script("    public bool? o;\n"
+                                           "    public int? n;\n"
+                                           "    public void F() {\n"
+                                           "        bool a = !o;\n"
+                                           "        bool b = o && true;\n"
+                                           "        bool c = false || o;\n"
+                                           "        if (o) { }\n"
+                                           "        bool d = o == true;\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "a = !hot::nonnull(o, \"t.hot:6: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "b = hot::nonnull(o, \"t.hot:7: 'o' is null\") && true;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "c = false || hot::nonnull(o, \"t.hot:8: 'o' is null\");")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("hot::nonnull(o, \"t.hot:9:"), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("hot::nonnull(o, \"t.hot:10:"), std::string::npos) << r.cpp;
+}
+
+// These forms keep the "T?": the null tests, "??", "?.", a "T?" target, "var" and an equality.
 TEST(OptionalTranslation, ImplicitUnwrapNotForOptionalForms)
 {
     const hotc::TranslateResult r = script("    public int? o;\n"
@@ -253,7 +291,7 @@ TEST(OptionalTranslation, ImplicitUnwrapNotForOptionalForms)
                                            "        int? s = p?.x;\n"
                                            "        int? k = o;\n"
                                            "        var w = o;\n"
-                                           "        bool lt = o < 2;\n"
+                                           "        bool eq = o == 2;\n"
                                            "    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot::nonnull")) << r.cpp;
