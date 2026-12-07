@@ -41,8 +41,7 @@ enum class MigrateMarkKind
     HandleValueInit, // a field or local of a handle value type with no initializer
     HandleMark, // the "$" of a handle type
     ConstPtr, // the word "const" of a "const T*"
-    CountedPtr, // a part of "SharedPtr<T>" at a top-level type position
-    CountedPtrNote, // a "WeakPtr<T>" field: a finding of the rule "counted_ptr_type"
+    CountedPtr, // a part of "SharedPtr<T>" or "WeakPtr<T>" at a top-level type position
     OverrideSig, // the type of an override parameter that differs from the native form
     OverrideNote // a finding of the rule "override_sig"
 };
@@ -58,8 +57,7 @@ enum class MigrateMarkKind
 // HandleMark: offset is the byte of the "$", length goes to the end of the name and its arguments,
 // "name" is the type name with "::" (TypeRef of the parse).
 // ConstPtr: offset is the byte of the word "const", length is 5, "name" is "readonly".
-// CountedPtr: a range to replace with "name": "SharedPtr<" and ">" with "".
-// CountedPtrNote: offset is the "WeakPtr", length is 0, "name" is the message.
+// CountedPtr: a range to replace with "name": "SharedPtr<" and ">" with "", "WeakPtr<" with "Weak<".
 // OverrideSig: a range to replace with "name": the type and the blanks before the parameter name.
 // OverrideNote: offset is the method, length is 0, "name" is the message.
 struct MigrateMark

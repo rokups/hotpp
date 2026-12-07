@@ -2465,13 +2465,20 @@ struct Lowerer
         return cx.types && cx.types->has_shared_from_this(cls);
     }
 
+    // A native class C whose handle takes a raw pointer (TypeModel::handle_takes_raw): "$C x = p" is the
+    // C++ "SharedPtr<C> x = p", as for the spelling "SharedPtr<C>" (design 04, decision 4).
+    bool native_takes_raw(const std::string& cls) const
+    {
+        return !class_named(cls) && cx.types->handle_takes_raw(cls);
+    }
+
     // "$C x = p" with a raw pointer "p" is an error, unless C has a weak source.
     void check_raw_to_handle(const ExprP& e, const std::string& type)
     {
         if (!e || type.empty() || !cx.types)
             return;
         const std::string cls = handle_class(type);
-        if (cls.empty() || !raw_pointer_source(*e) || has_weak_source(cls))
+        if (cls.empty() || !raw_pointer_source(*e) || has_weak_source(cls) || native_takes_raw(cls))
             return;
         error(pos_of(*e), kRawToSharedError);
     }
@@ -2512,6 +2519,8 @@ struct Lowerer
             }
         const auto* tt = std::get_if<TypeTestExpr>(&e->v);
         const bool as_cast = tt && tt->is_as;
+        if (!as_cast && native_takes_raw(cls))
+            return; // the C++ converts the value as for "SharedPtr<C> x = value"
         const std::string src = type_of(*e);
         if (!as_cast && !src.empty() && !raw_pointer_source(*e))
             return; // a known type: a handle, or a value that the C++ compiler checks

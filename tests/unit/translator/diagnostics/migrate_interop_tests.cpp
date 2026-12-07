@@ -28,6 +28,8 @@ const char* kHeader =
     "class Node { public: virtual ~Node() {} int id = 0; };\n"
     "struct Item { int n = 0; };\n"
     "template <class T> int Size() { return sizeof(T); }\n"
+    "inline Node* FindNode() { return nullptr; }\n"
+    "inline SharedPtr<Node> MakeNode() { return SharedPtr<Node>(); }\n"
     "struct Weapon : std::enable_shared_from_this<Weapon> { int dmg = 0; };\n"
     "class Widget {\n"
     "public:\n"
@@ -102,27 +104,42 @@ TEST(MigrateConstPtr, ReadonlyAndPlainPointerStay)
     EXPECT_EQ(migrated(s).text, s);
 }
 
-// A field, a result and a local. A local that the body writes: "const" of the C++ is the same. A
-// "WeakPtr<T>" field is a finding.
+// Each top-level place: a field, a result, a parameter, a local, a cast and the type of "foreach".
 TEST(MigrateCountedPtrType, TopLevelPositions)
 {
     const Migrated m = migrated("class H {\n    public SharedPtr<Node> a;\n    public WeakPtr<Node> w;\n    public std.vector<Node> all;\n"
-                                "    public SharedPtr<Node> G(Node p) { SharedPtr<Node> l = p; l = p; return l; }\n}\n");
+                                "    public SharedPtr<Node> G(SharedPtr<Node> p, WeakPtr<Node> q) {\n"
+                                "        SharedPtr<Node> l = p; WeakPtr<Node> k = q; l = (SharedPtr<Node>)p;\n"
+                                "        foreach (SharedPtr<Node> n in all) { l = n; }\n        return l;\n    }\n}\n");
     EXPECT_EQ(m.text,
-        "class H {\n    public Node a;\n    public WeakPtr<Node> w;\n    public std.vector<Node> all;\n"
-        "    public Node G(Node p) { Node l = p; l = p; return l; }\n}\n");
-    ASSERT_EQ(m.findings.size(), 1u);
-    EXPECT_EQ(m.findings[0].message, "write 'Weak<Node>' for 'WeakPtr<Node>' when no raw pointer is assigned to the field");
+        "class H {\n    public Node a;\n    public Weak<Node> w;\n    public std.vector<Node> all;\n"
+        "    public Node G(Node p, Weak<Node> q) {\n"
+        "        Node l = p; Weak<Node> k = q; l = (Node)p;\n"
+        "        foreach (Node n in all) { l = n; }\n        return l;\n    }\n}\n");
+    EXPECT_TRUE(m.findings.empty());
 }
 
-// A template argument, a parameter (the C++ passes it in another way), a mode, a constructor, a cast,
-// the type of "foreach" (both lower in another way), a class with no count and a "WeakPtr<T>" outside a field stay.
-TEST(MigrateCountedPtrType, SkipsArgumentsParametersModesConstructorsAndUncounted)
+// A template argument, a mode, a constructor, a class with no count and a "WeakPtr<T>" result (no
+// place of "Weak<T>") stay.
+TEST(MigrateCountedPtrType, SkipsArgumentsModesConstructorsAndUncounted)
 {
     const std::string s = "class H {\n    public std.vector<SharedPtr<Node>> v;\n    public SharedPtr<Item> i;\n"
-                          "    public WeakPtr<Node> G(SharedPtr<Node> s, WeakPtr<Node> w, in SharedPtr<Node> p, ref SharedPtr<Node> r, Node* n) {\n"
-                          "        WeakPtr<Node> k = w;\n        Node m = SharedPtr<Node>(n);\n        m = (SharedPtr<Node>)n;\n        foreach (SharedPtr<Node> e in v) { m = e; }\n        return WeakPtr<Node>(n);\n    }\n}\n";
+                          "    public WeakPtr<Node> G(in SharedPtr<Node> p, ref SharedPtr<Node> r, Node* n) {\n"
+                          "        Node m = SharedPtr<Node>(n);\n        return WeakPtr<Node>(n);\n    }\n}\n";
     EXPECT_EQ(migrated(s).text, s);
+}
+
+// Decision 4: "SharedPtr<T>" and "T" are the same type. A raw pointer, a native result and a weak
+// place give the same C++ for the two spellings.
+TEST(MigrateCountedPtrType, SameCppForBothSpellings)
+{
+    const auto body = [](const std::string& s, const std::string& w)
+    {
+        return "class H {\n    public " + s + " a;\n    public " + w + " b;\n    public void F(Node* raw) {\n"
+            + "        a = raw; a = FindNode(); a = MakeNode(); b = raw; " + s + " l = FindNode(); b = l;\n    }\n}\n";
+    };
+    const hotc::TranslateOptions o = options("");
+    EXPECT_EQ(cpp_of(o, o.script_text + body("SharedPtr<Node>", "WeakPtr<Node>")), cpp_of(o, o.script_text + body("Node", "Weak<Node>")));
 }
 
 TEST(MigrateOverrideSig, CarrierParameterGetsTheNativeForm)
@@ -145,5 +162,5 @@ TEST(MigrateInterop, RulesTogether)
                        "    public override void Take(SharedPtr<Node> n) { b = n; }\n    public override void Visit(Node* n) { }\n}\n")
                   .text,
         "class Foo : Widget {\n    public void F(readonly Item* a) { }\n    public Node b;\n"
-        "    public override void Take(SharedPtr<Node> n) { b = n; }\n    public override void Visit(Node* n) { }\n}\n");
+        "    public override void Take(Node n) { b = n; }\n    public override void Visit(Node* n) { }\n}\n");
 }

@@ -6485,14 +6485,13 @@ void translate_impl(
                     return true;
             return false;
         };
-        // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
         const hotc::HandleRoleFn roles = [&](const std::string& head, const std::string& word)
         {
             const auto it = bare_map.find(word);
             return based.handle_role(head, it == bare_map.end() ? word : it->second);
         };
         hotc::flip_counted_types(sc, types, false, {&foreign_fns, &mod_hooks}, &native, &type_callee, nullptr,
-            hotc::g_migrate_marks ? &roles : nullptr);
+            &roles);
         for (ForeignVar& v : foreign_vars)
         {
             hotc::flip_counted_field(v.field, types, false, &native);

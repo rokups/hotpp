@@ -43,13 +43,12 @@ void migrate_const_ptr(const MigrateInput& in, MigrateOutput& out)
     replace_marks(in, out, MigrateMarkKind::ConstPtr);
 }
 
-// Rule "counted_ptr_type": at a top-level type position, "SharedPtr<T>" becomes "T" for a counted native
-// class T (design 04:107). The flip pass gives the marks. A "WeakPtr<T>" field is a finding: a "Weak<T>"
-// field does not take a raw pointer yet ("model_ = model" is an error).
+// Rule "counted_ptr_type": at a top-level type position, "SharedPtr<T>" becomes "T" and "WeakPtr<T>"
+// becomes "Weak<T>" for a counted native class T (design 04:107). The flip pass gives the marks and
+// reads both spellings as the same type, so the C++ stays the same.
 void migrate_counted_ptr_type(const MigrateInput& in, MigrateOutput& out)
 {
     replace_marks(in, out, MigrateMarkKind::CountedPtr);
-    note_marks(in, out, MigrateMarkKind::CountedPtrNote);
 }
 
 // Rule "override_sig": an override parameter that matched a native virtual through a handle carrier
