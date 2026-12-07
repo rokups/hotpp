@@ -84,7 +84,7 @@ TEST(ConstructorTranslation, NewOfAScriptClass)
         "    public Squad(int extra) { this.size = extra; }\n"
         "}\n"
         "class Boss : Unit {\n"
-        "    public override void Update(float dt) { var s = new $Squad(3); }\n"
+        "    public override void Update(float dt) { var s = new Squad(3); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__new_shared(3)")) << r.cpp;
@@ -95,7 +95,7 @@ TEST(ConstructorTranslation, NewNeedsNoConstructor)
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit { public int size = 5; }\n"
         "class Boss : Unit {\n"
-        "    public override void Update(float dt) { var s = new $Squad(); }\n"
+        "    public override void Update(float dt) { var s = new Squad(); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__new_shared()")) << r.cpp;
@@ -186,7 +186,7 @@ TEST(ConstructorTranslation, ConstructorErrors)
 {
     expect_error("class S : Unit {\n    public S(int v) { }\n    public S(ref int w) { }\n}\n",
         "class 'S' has two constructors with the same parameter types");
-    expect_error("class Bar : Unit { }\nclass S : Unit {\n    public S($Bar b) { }\n    public S(in $Bar c) { }\n}\n",
+    expect_error("class Bar : Unit { }\nclass S : Unit {\n    public S(Bar b) { }\n    public S(in Bar c) { }\n}\n",
         "class 'S' has two constructors with the same parameter types");
     expect_error("class S : Unit {\n    public ~S() { }\n    public ~S() { }\n}\n", "one destructor");
     expect_error("class S : Unit {\n    public S(int v, int v) { }\n}\n", "is declared twice");
@@ -204,7 +204,7 @@ TEST(ConstructorTranslation, NewBeforeTheDefinitionIsAccepted)
 {
     const hotc::TranslateResult r = translate_script(
         "class Boss : Unit {\n"
-        "    public override void Update(float dt) { var s = new $Squad(3); }\n"
+        "    public override void Update(float dt) { var s = new Squad(3); }\n"
         "}\n"
         "class Squad : Unit {\n    public Squad(int e) { }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -218,7 +218,7 @@ TEST(ConstructorTranslation, NullForAWeakParameterIsTheEmptyWeakHandle)
     const hotc::TranslateResult r = translate_script(
         "class N {\n    public int v = 1;\n}\n"
         "class C {\n    public Weak<N> p = null;\n    public C(Weak<N> q) { p = q; }\n}\n"
-        "class K : Unit {\n    public override void Update(float dt) { $C c = new $C(null); }\n}\n");
+        "class K : Unit {\n    public override void Update(float dt) { C c = new C(null); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "C__new_shared(std::weak_ptr<N>())")) << r.cpp;
     EXPECT_FALSE(has(r, "C__new_shared(nullptr)")) << r.cpp;

@@ -72,7 +72,7 @@ TEST(MethodGroupTranslation, EngineFormsCompileToTheBoxAndToAMethodRef)
 
 TEST(MethodGroupTranslation, GroupOnALocalCapturesTheLocal)
 {
-    const auto r = run(kFoo + "    public void run($Foo o) { if (o != null) { take(o.Hit); } }\n}\n");
+    const auto r = run(kFoo + "    public void run(Foo o) { if (o != null) { take(o.Hit); } }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/m:o.Hit\";")) << r.cpp;
     EXPECT_TRUE(has(r, "hot::caps(hot::owner_cap(__self), o)")) << r.cpp;
@@ -97,7 +97,7 @@ TEST(MethodGroupTranslation, GroupOutsideACallArgumentIsAnError)
     const std::string msg = "'Hit' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value";
     expect_error(kFoo + "    public void run() { var f = Hit + 1; }\n}\n", msg);
     expect_error(kFoo + "    public void run() { var f = this.Hit + 1; }\n}\n", msg);
-    expect_error(kFoo + "    public void run($Foo o) { if (o != null) { var f = o.Hit + 1; } }\n}\n", msg);
+    expect_error(kFoo + "    public void run(Foo o) { if (o != null) { var f = o.Hit + 1; } }\n}\n", msg);
     expect_error(kFoo + "    public void run() { var f = Foo.Hit; }\n}\n", msg);
 }
 
@@ -107,7 +107,7 @@ TEST(MethodGroupTranslation, BoundGroupIsValidAsInitializerAssignmentAndReturn)
     const auto r = run(kFoo
         + "    public std.function<void(int)> f;\n"
         + "    public std.function<void(int)> make() { return Hit; }\n"
-        + "    public void run($Foo o) {\n        var g = Hit;\n        f = this.Hit;\n        if (o != null) { f = o.Hit; }\n    }\n}\n");
+        + "    public void run(Foo o) {\n        var g = Hit;\n        f = this.Hit;\n        if (o != null) { f = o.Hit; }\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "m:this.Hit")) << r.cpp;
     EXPECT_TRUE(has(r, "m:o.Hit")) << r.cpp;
@@ -128,7 +128,7 @@ TEST(MethodGroupTranslation, OverloadedMethodIsAmbiguous)
 // A field as the object is an error. The null check of the field reports it first.
 TEST(MethodGroupTranslation, ObjectOfABoundGroupIsThisOrALocal)
 {
-    const auto r = run(kFoo + "    public $Foo other;\n    public void run() { if (other != null) { take(other.Hit); } }\n}\n");
+    const auto r = run(kFoo + "    public Foo other;\n    public void run() { if (other != null) { take(other.Hit); } }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(r.diagnostics.find("needs 'this' or a local as its object") != std::string::npos
         || r.diagnostics.find("copy it to a local") != std::string::npos)

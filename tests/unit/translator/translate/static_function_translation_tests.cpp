@@ -75,7 +75,7 @@ TEST(StaticFunctionTranslation, OverloadKeysOfOtherSignaturesDiffer)
         "int f(Foo_Bar x) { return 1; }\nint f(Foo x, Bar y) { return 2; }\n"
         "class K : Unit {\n"
         "    public virtual int g(Foo_Bar x) { return 1; }\n    public virtual int g(Foo x, Bar y) { return 2; }\n"
-        "    public int h($Kid k) { return 1; }\n    public int h(KidH k) { return 2; }\n"
+        "    public int h(Kid k) { return 1; }\n    public int h(KidH k) { return 2; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(overload_keys(r.cpp, "f").size(), 2u) << r.cpp;
@@ -210,7 +210,7 @@ TEST(StaticFunctionTranslation, ThisIsNotAllowedInAStaticBody)
 {
     expect_error("class A : Unit {\n    public int hp;\n    public static int F() { this.hp = 1; return 0; }\n}\n",
         "'this' is not allowed in a static method");
-    expect_error("class A : Unit {\n    public static $A F() { return this; }\n}\n", "'this' is not allowed in a static method");
+    expect_error("class A : Unit {\n    public static A F() { return this; }\n}\n", "'this' is not allowed in a static method");
 }
 
 TEST(StaticFunctionTranslation, BareMembersNeedAnObject)
@@ -228,7 +228,7 @@ TEST(StaticFunctionTranslation, BareMembersNeedAnObject)
 TEST(StaticFunctionTranslation, StaticBodyCanUseAnotherObject)
 {
     expect_ok("class A : Unit {\n    public int hp;\n    public int Hp { get; set; }\n    public void Inst() { }\n"
-              "    public static int F($A other)\n    {\n        if (other == null)\n            return 0;\n"
+              "    public static int F(A other)\n    {\n        if (other == null)\n            return 0;\n"
               "        other.Inst();\n        return other.hp + other.Hp;\n    }\n}\n");
 }
 
@@ -240,14 +240,14 @@ TEST(StaticFunctionTranslation, FreeFunctionHasNoThis)
 TEST(StaticFunctionTranslation, FreeFunctionBodyIsChecked)
 {
     // The null findings are off: a free function and a static method give no finding.
-    expect_ok("class A : Unit { public int v; }\nint F($A a) { return a.v; }\n");
-    expect_ok("class A : Unit {\n    public int v;\n    public static int F($A a) { return a.v; }\n}\n");
+    expect_ok("class A : Unit { public int v; }\nint F(A a) { return a.v; }\n");
+    expect_ok("class A : Unit {\n    public int v;\n    public static int F(A a) { return a.v; }\n}\n");
 }
 
 TEST(StaticFunctionTranslation, InstanceCallOfAStaticIsAnError)
 {
     expect_error("class A : Unit {\n    public static int F() { return 1; }\n}\n"
-                 "class B : Unit {\n    public int G() { var a = new $A(); return a.F(); }\n}\n",
+                 "class B : Unit {\n    public int G() { var a = new A(); return a.F(); }\n}\n",
         "'F' is a static method; call it as 'A.F(...)'");
     expect_error("class A : Unit {\n    public static int F() { return 1; }\n    public int G() { return this.F(); }\n}\n",
         "'F' is a static method; call it as 'A.F(...)'");
@@ -429,7 +429,7 @@ TEST(StaticFunctionTranslation, InvokerRegistersDefaultRefAndHandleSignatures)
         "class Node { public int hp = 0; }\n"
         "int Scaled(int v, int k = 3) { return v * k; }\n"
         "void Inc(ref int v) { v = v + 1; }\n"
-        "int Weight($Node n) { return 1; }\n"
+        "int Weight(Node n) { return 1; }\n"
         "class A : Unit { }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;

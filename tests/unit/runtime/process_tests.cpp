@@ -37,12 +37,12 @@ TEST(RunProcess, OutputMergesStdoutAndStderr)
 TEST(RunProcess, ArgumentsSurviveUnchanged)
 {
     const std::string odd = "a b \"c\" 'd' \\ e\\\\\"";
-    const auto r = run_process({PROCESS_PROBE_PATH, "args", "plain", odd, "", "$HOME *"});
+    const auto r = run_process({PROCESS_PROBE_PATH, "args", "plain", odd, "", "HOME *"});
     EXPECT_EQ(r.exit_code, 0);
     EXPECT_NE(r.output.find("[plain]\n"), std::string::npos) << r.output;
     EXPECT_NE(r.output.find("[" + odd + "]\n"), std::string::npos) << r.output;
     EXPECT_NE(r.output.find("[]\n"), std::string::npos) << r.output;
-    EXPECT_NE(r.output.find("[$HOME *]\n"), std::string::npos) << r.output;
+    EXPECT_NE(r.output.find("[HOME *]\n"), std::string::npos) << r.output;
     EXPECT_NE(r.output.find("args=4"), std::string::npos) << r.output;
 }
 

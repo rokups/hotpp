@@ -600,7 +600,7 @@ const char* const kBrokenImportMain =
     "using \"w.h\";\n"
     "using \"lib.hot\";\n"
     "class Pistol : Widget {\n"
-    "    public int Shoot($Gun g) { if (g == null) return 0; return g.Fire(1); }\n"
+    "    public int Shoot(Gun g) { if (g == null) return 0; return g.Fire(1); }\n"
     "}\n";
 
 hotc::TranslateOptions broken_import_options(const TempDir& dir)
@@ -662,7 +662,7 @@ TEST(Analyze, BrokenImportOverloadGivesNoRefToTheOtherOverload)
     const std::string main = "using \"w.h\";\n"
                              "using \"lib.hot\";\n"
                              "class Pistol : Widget {\n"
-                             "    public int Shoot($Gun g) { if (g == null) return 0; return g.Fire(1.5); }\n"
+                             "    public int Shoot(Gun g) { if (g == null) return 0; return g.Fire(1.5); }\n"
                              "}\n";
     write_file(dir.path() / "lib.hot", lib);
     hotc::TranslateOptions o = temp_options(dir, "");
@@ -686,7 +686,7 @@ bool fire_ref_present(const std::string& gun_members, const std::string& after, 
     const std::string main = "using \"w.h\";\n"
                              "using \"lib.hot\";\n"
                              "class Pistol : Widget {\n"
-                             "    public int Shoot($Gun g) { if (g == null) return 0; return g.Fire(" + arg + "); }\n"
+                             "    public int Shoot(Gun g) { if (g == null) return 0; return g.Fire(" + arg + "); }\n"
                              "}\n";
     write_file(dir.path() / "lib.hot", lib);
     hotc::TranslateOptions o = temp_options(dir, "");
@@ -756,7 +756,7 @@ DerivedRefs derived_refs(const std::string& gun_members)
     const std::string main = "using \"w.h\";\n"
                              "using \"lib.hot\";\n"
                              "class Pistol : Widget {\n"
-                             "    public int Shoot($Gun g, $Other o) {\n"
+                             "    public int Shoot(Gun g, Other o) {\n"
                              "        if (g == null) return 0;\n"
                              "        if (o == null) return 0;\n"
                              "        return g.Fire(1.5) + o.Ping();\n"

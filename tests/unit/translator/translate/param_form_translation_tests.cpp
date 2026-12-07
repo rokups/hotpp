@@ -54,7 +54,7 @@ TEST(ParamFormTranslation, BigStructIsTheInTrait)
 
 TEST(ParamFormTranslation, HandleIsConstSharedPtrReference)
 {
-    const hotc::TranslateResult r = script("    public void F($Box h) { }\n");
+    const hotc::TranslateResult r = script("    public void F(Box h) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Box>& h")) << r.cpp;
 }

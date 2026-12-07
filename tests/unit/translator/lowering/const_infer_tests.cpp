@@ -25,7 +25,7 @@ bool has(const std::string& text, const std::string& part)
 // A script class Weapon and a class Hero with the given members.
 std::string hero(const std::string& members)
 {
-    return "using <vector>;\nclass Weapon {\n    public int dmg = 1;\n}\nclass Hero {\n    public $Weapon wp;\n    public int n = 0;\n"
+    return "using <vector>;\nclass Weapon {\n    public int dmg = 1;\n}\nclass Hero {\n    public Weapon wp;\n    public int n = 0;\n"
         + members + "}\n";
 }
 
@@ -52,7 +52,7 @@ TEST(ConstInfer, TypedLocalThatIsNeverAssignedIsConstT)
 
 TEST(ConstInfer, HandleLocalIsConstSharedPtr)
 {
-    const hotc::TranslateResult r = run("    public void Run() { $Weapon w = new $Weapon(); w.dmg = 2; }\n");
+    const hotc::TranslateResult r = run("    public void Run() { Weapon w = new Weapon(); w.dmg = 2; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Weapon> w = ")) << r.cpp;
 }
@@ -234,7 +234,7 @@ TEST(ConstInfer, MemberCallOnAValueInALambdaMakesACell)
 
 TEST(ConstInfer, HandleTargetWriteInALambdaGetsNoCell)
 {
-    const hotc::TranslateResult r = run("    public void Run() { $Weapon w = new $Weapon(); var f = () => { if (w != null) { w.dmg = 2; } }; f(); }\n");
+    const hotc::TranslateResult r = run("    public void Run() { Weapon w = new Weapon(); var f = () => { if (w != null) { w.dmg = 2; } }; f(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "make_cell")) << r.cpp;
 }
@@ -353,7 +353,7 @@ TEST(ConstInfer, AddressMarkerInBaseIsAnErrorAndInNewIsValid)
     EXPECT_TRUE(has(a.diagnostics, "'&' is not allowed in base(...)")) << a.diagnostics;
     const hotc::TranslateResult b = translate_text(
         "class P {\n    public int n = 0;\n    public P(int* p) { }\n}\n"
-        "class D {\n    public void Run() { int v = 1; var q = new $P(&v); }\n}\n");
+        "class D {\n    public void Run() { int v = 1; var q = new P(&v); }\n}\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_TRUE(has(b.cpp, "std::addressof(v)")) << b.cpp;
 }

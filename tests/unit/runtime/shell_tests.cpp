@@ -96,7 +96,7 @@ TEST(IsAs, ScriptClassesWalkTheParentRecords)
     EXPECT_EQ(hot::as_script<Child_Shell>(none, "Child"), nullptr);
 }
 
-// HOT-129: "($C)h" throws InvalidCast for a wrong class. A null source gives null. "as" gives null.
+// HOT-129: "(C)h" throws InvalidCast for a wrong class. A null source gives null. "as" gives null.
 TEST(IsAs, CastThrowsForAWrongClassAndAsGivesNull)
 {
     hot::ClassRecord parent{};

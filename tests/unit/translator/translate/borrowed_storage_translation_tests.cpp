@@ -74,7 +74,7 @@ TEST(BorrowedStorage, ReturnValueIsAnError)
 TEST(BorrowedStorage, HandleIsAllowed)
 {
     const hotc::TranslateResult r =
-        check_translate(kHandleStubs, "    public $Handled h;\n    public $Handled Get() { return null; }\n");
+        check_translate(kHandleStubs, "    public Handled h;\n    public Handled Get() { return null; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }
@@ -216,7 +216,7 @@ TEST(RefLocal, ARefLocalCannotBeStoredInAPointerField)
 TEST(RefLocal, AConditionalOfTwoHandlesInAVarLocalIsAllowed)
 {
     const hotc::TranslateResult r = check_translate(kHandleStubs,
-        "    public $Handled a;\n    public $Handled b;\n    public void Move(bool c) { var h = c ? a : b; var f = () => { var k = h; }; }\n");
+        "    public Handled a;\n    public Handled b;\n    public void Move(bool c) { var h = c ? a : b; var f = () => { var k = h; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -302,7 +302,7 @@ TEST(BorrowedArgs, EveryCallFormTakesABorrowedParameterAndLocal)
         "        Vec3 x; ref r = x; var q = p;\n"
         "        if (p == null) return;\n"
         "        Take(p); See(v); Take(v); See(r); Take(q); Take(r); See(*p);\n"
-        "        var a = new $Foo(x); var b = new $Foo(p); var c = new $Foo(q);\n"
+        "        var a = new Foo(x); var b = new Foo(p); var c = new Foo(q);\n"
         "        var f = (ref Vec3 w) => { See(w); }; f(v); f(x);\n"
         "        var g = (Vec3* w) => { Take(w); }; g(x); g(p); g(q);\n"
         "        try { Take(x); } catch (std.exception e) { Take(x); }\n"

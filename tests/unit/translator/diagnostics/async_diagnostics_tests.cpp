@@ -268,10 +268,10 @@ TEST(AsyncDiagnostics, AwaitInTheTailOfASafeChainIsAnError)
 {
     const hotc::TranslateResult r = translate_std(
         "class N {\n"
-        "    public $N next;\n"
+        "    public N next;\n"
         "    public int Add(int a) { return a; }\n"
         "    public async int Get() { return 1; }\n"
-        "    public async void Run($N n) { var x = n?.next.Add(await this.Get()); }\n"
+        "    public async void Run(N n) { var x = n?.next.Add(await this.Get()); }\n"
         "}\n",
         "c++20");
     EXPECT_FALSE(r.ok);

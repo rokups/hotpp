@@ -110,7 +110,7 @@ TEST(AbstractTranslation, GrandchildOfAnImplementedMethodIsNotAnError)
 TEST(AbstractTranslation, NewOfAnAbstractClassIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Use : Widget {\n    public $Shape s = null;\n    public void Make() { this.s = new $Shape(); }\n}\n");
+        + "class Use : Widget {\n    public Shape s = null;\n    public void Make() { this.s = new Shape(); }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot create an instance of the abstract class 'Shape'")) << r.diagnostics;
 }

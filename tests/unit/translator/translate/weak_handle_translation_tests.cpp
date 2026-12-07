@@ -81,7 +81,7 @@ TEST(WeakHandleTranslation, Locals)
     const hotc::TranslateResult r = weapon_translate(kWeakField
         + "    public void F(Weapon s) {\n"
           "        Weak<Weapon> x = s;\n"
-          "        $Weapon t = x;\n"
+          "        Weapon t = x;\n"
           "        Weak<Weapon> y = x;\n"
           "        Weak<Weapon> z = null;\n"
           "        var v = x;\n"
@@ -100,7 +100,7 @@ TEST(WeakHandleTranslation, NonWeakLocalHidesWeakName)
 {
     // A later local of the same name without "[weak]" is a strong handle.
     const hotc::TranslateResult r = weapon_translate(
-        "    public void F(Weapon s) {\n        { Weak<Weapon> x = s; }\n        { $Weapon x = s; int d = x.dmg; }\n    }\n");
+        "    public void F(Weapon s) {\n        { Weak<Weapon> x = s; }\n        { Weapon x = s; int d = x.dmg; }\n    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t d = hot::deref(x)")) << r.cpp;
 }
@@ -123,7 +123,7 @@ TEST(WeakHandleTranslation, ScriptClass)
     // A script class without a native base is a std::shared_ptr handle.
     TempDir dir;
     hotc::TranslateOptions o = temp_options(dir,
-        "class Node {\n    public $Node child;\n    public Weak<Node> parent;\n    public int hp;\n"
+        "class Node {\n    public Node child;\n    public Weak<Node> parent;\n    public int hp;\n"
         "    public int Up() { return parent.hp; }\n}\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -145,9 +145,9 @@ TEST(WeakHandleTranslation, NeedsASharedHandle)
 
 TEST(WeakHandleTranslation, IntrusiveHandleIsAnError)
 {
-    const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    [weak]\n    public $Item i;\n");
+    const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    [weak]\n    public Item i;\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "[weak] needs a std::shared_ptr handle type, and '$Item' is not one"))
+    EXPECT_TRUE(has(r.diagnostics, "[weak] needs a std::shared_ptr handle type, and 'Item' is not one"))
         << r.diagnostics;
 }
 
@@ -172,7 +172,7 @@ TEST(WeakHandleTranslation, UnsupportedForms)
              Case{"    public void F() { ref d = w.dmg; }\n", "a reference into the weak handle 'w' dangles"},
              Case{"    public void K(int* p) { }\n    public void F() { K(&w.dmg); }\n", "a reference into the weak handle 'w' dangles"},
              Case{"    [weak]\n    int G() { return 0; }\n", "[weak] applies to fields, parameters and local"},
-             Case{"    void F() { [strong] $Weapon x = w; }\n", "unknown attribute 'strong' on a local variable"},
+             Case{"    void F() { [strong] Weapon x = w; }\n", "unknown attribute 'strong' on a local variable"},
          })
     {
         const hotc::TranslateResult r = weapon_translate(field + c.body);
@@ -196,7 +196,7 @@ TEST(WeakHandleTranslation, FieldOfAScriptStruct)
                                                      "    public int F(Weapon c) {\n"
                                                      "        S s;\n"
                                                      "        s.n = c;\n"
-                                                     "        $Weapon h = s.n;\n"
+                                                     "        Weapon h = s.n;\n"
                                                      "        int d = s.n != null ? s.n.dmg : 0;\n"
                                                      "        s.n = null;\n"
                                                      "        return d;\n"
@@ -234,12 +234,12 @@ TEST(WeakHandleTranslation, ShadowEndsWithItsScope)
 {
     // A lambda parameter and a block local hide a weak name only inside their scope.
     const hotc::TranslateResult r = script_translate("class Node {\n    public Weak<Node> parent = null;\n    public int hp;\n"
-                                                     "    public int F(Weapon s, $Node k) {\n"
+                                                     "    public int F(Weapon s, Node k) {\n"
                                                      "        Weak<Weapon> x = s;\n"
                                                      "        var f = (Weapon x) => x.dmg;\n"
                                                      "        int d = x.dmg;\n"
                                                      "        if (k == null) return 0;\n"
-                                                     "        { $Node parent = k; d = parent.hp; }\n"
+                                                     "        { Node parent = k; d = parent.hp; }\n"
                                                      "        return d + (parent?.hp ?? 0);\n"
                                                      "    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -261,7 +261,7 @@ TEST(WeakHandleTranslation, ForeachOverAWeakHandleIsAnError)
 
 TEST(WeakHandleTranslation, LambdaParameterIsAnError)
 {
-    const hotc::TranslateResult r = weapon_translate("    public void F() { var f = ([weak] $Weapon x) => 0; }\n");
+    const hotc::TranslateResult r = weapon_translate("    public void F() { var f = (Weak<Weapon> x) => 0; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "[weak] is not valid on a lambda parameter")) << r.diagnostics;
 }
@@ -270,7 +270,7 @@ TEST(WeakHandleTranslation, ThisForAWeakParameter)
 {
     const hotc::TranslateResult r =
         script_translate("class Node {\n    public void SetParent(Weak<Node> p) { }\n"
-                         "    public void F($Node k) { if (k == null) return; k.SetParent(this); SetParent(this); }\n}\n");
+                         "    public void F(Node k) { if (k == null) return; k.SetParent(this); SetParent(this); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::handle_from_this<std::shared_ptr<Node>>(__self)")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "Node__SetParent(__self, __self)")) << r.cpp;
@@ -279,8 +279,8 @@ TEST(WeakHandleTranslation, ThisForAWeakParameter)
 TEST(WeakHandleTranslation, SwitchLocalEndsWithTheSwitch)
 {
     const hotc::TranslateResult r = script_translate("class Node {\n    public Weak<Node> parent = null;\n    public int hp;\n"
-                                                     "    public int F(int k, $Node p) {\n"
-                                                     "        switch (k) { case 1: $Node parent = p; break; }\n"
+                                                     "    public int F(int k, Node p) {\n"
+                                                     "        switch (k) { case 1: Node parent = p; break; }\n"
                                                      "        return parent.hp;\n"
                                                      "    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -299,18 +299,18 @@ TEST(WeakHandleTranslation, NewInAWeakHandleIsAnError)
         int count; // the number of errors
     };
     for (const Case& c : {
-             Case{"    public void F() { Weak<Node> x = new $Node(); }\n", 1},
-             Case{"    public void F() { Weak<Node> x = (new $Node()); }\n", 1},
-             Case{"    public void F() { parent = new $Node(); }\n", 1},
-             Case{"    public void F() { this.parent = new $Node(); }\n", 1},
-             Case{"    public void F($Node k) { if (k == null) return; k.parent = new $Node(); }\n", 1},
-             Case{"    public void F(Weak<Node> p) { p = new $Node(); }\n", 1},
-             Case{"    public void F() { Weak<Node> x = null; x = new $Node(); }\n", 1},
-             Case{"    public void P(Weak<Node> p) { }\n    public void F() { P(new $Node()); }\n", 1},
-             Case{"    public void P(int k, Weak<Node> p = null) { }\n    public void F() { P(1, new $Node()); }\n", 1},
-             Case{"    public void F($Node k) { if (k == null) return; k.P(new $Node()); }\n    public void P(Weak<Node> p) { }\n", 1},
-             Case{"    public Node(Weak<Node> p) { }\n    public void F() { var n = new $Node(new $Node()); }\n", 1},
-             Case{"    public void P(Weak<Node> p = new $Node()) { }\n", 1},
+             Case{"    public void F() { Weak<Node> x = new Node(); }\n", 1},
+             Case{"    public void F() { Weak<Node> x = (new Node()); }\n", 1},
+             Case{"    public void F() { parent = new Node(); }\n", 1},
+             Case{"    public void F() { this.parent = new Node(); }\n", 1},
+             Case{"    public void F(Node k) { if (k == null) return; k.parent = new Node(); }\n", 1},
+             Case{"    public void F(Weak<Node> p) { p = new Node(); }\n", 1},
+             Case{"    public void F() { Weak<Node> x = null; x = new Node(); }\n", 1},
+             Case{"    public void P(Weak<Node> p) { }\n    public void F() { P(new Node()); }\n", 1},
+             Case{"    public void P(int k, Weak<Node> p = null) { }\n    public void F() { P(1, new Node()); }\n", 1},
+             Case{"    public void F(Node k) { if (k == null) return; k.P(new Node()); }\n    public void P(Weak<Node> p) { }\n", 1},
+             Case{"    public Node(Weak<Node> p) { }\n    public void F() { var n = new Node(new Node()); }\n", 1},
+             Case{"    public void P(Weak<Node> p = new Node()) { }\n", 1},
          })
     {
         const hotc::TranslateResult r = script_translate(head + c.body + "}\n");
@@ -327,7 +327,7 @@ TEST(WeakHandleTranslation, NewInAWeakHandleIsAnError)
 
 TEST(WeakHandleTranslation, NewInAWeakFieldInitializerIsAnError)
 {
-    const hotc::TranslateResult r = script_translate("class Node {\n    public Weak<Node> parent = new $Node();\n}\n");
+    const hotc::TranslateResult r = script_translate("class Node {\n    public Weak<Node> parent = new Node();\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'new' cannot be stored in a weak handle")) << r.diagnostics;
 }
@@ -337,11 +337,11 @@ TEST(WeakHandleTranslation, ValidSourcesOfAWeakHandle)
     // A strong handle, "this", a parameter, a call result and a strong handle made by "new" first.
     const hotc::TranslateResult r = script_translate(
         "class Node {\n    public Weak<Node> parent = null;\n    public int hp;\n"
-        "    public $Node Make() { return new $Node(); }\n"
+        "    public Node Make() { return new Node(); }\n"
         "    public void P(Weak<Node> p) { }\n"
-        "    public void F($Node k) {\n"
+        "    public void F(Node k) {\n"
         "        if (k == null) return;\n"
-        "        $Node s = new $Node();\n"
+        "        Node s = new Node();\n"
         "        Weak<Node> a = s;\n"
         "        Weak<Node> b = k;\n"
         "        Weak<Node> c = Make();\n"
@@ -351,7 +351,7 @@ TEST(WeakHandleTranslation, ValidSourcesOfAWeakHandle)
         "        P(s);\n"
         "        P(this);\n"
         "        P(null);\n"
-        "        $Node t = new $Node();\n"
+        "        Node t = new Node();\n"
         "        parent = t;\n"
         "    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;

@@ -172,13 +172,13 @@ TEST(NativeGapTranslation, ImportedConstantWithANativeConstexprCall)
 // G14: two imported modules import each other. The classes use each other by a handle field and by a call.
 const char* kCycleA =
     "using \"w.h\";\nusing \"b.hot\";\n"
-    "class Ca : Widget {\n    public int hp = 1;\n    public $Cb other;\n"
+    "class Ca : Widget {\n    public int hp = 1;\n    public Cb other;\n"
     "    public int Power() { var t = other; if (t != null) return t.Twice(hp); return 0; }\n"
     "    public int Plain() { return hp; }\n}\n";
 
 const char* kCycleB =
     "using \"w.h\";\nusing \"a.hot\";\n"
-    "class Cb : Widget {\n    public $Ca back;\n    public int Twice(int x) { return x * 2; }\n"
+    "class Cb : Widget {\n    public Ca back;\n    public int Twice(int x) { return x * 2; }\n"
     "    public int Peek() { var t = back; if (t != null) return t.Plain(); return 0; }\n}\n";
 
 TEST(NativeGapTranslation, ImportCycleOfTwoImportedModules)
@@ -186,7 +186,7 @@ TEST(NativeGapTranslation, ImportCycleOfTwoImportedModules)
     TempDir dir;
     write_file(dir.path() / "w.h", kNativeHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"w.h\";\nusing \"a.hot\";\nclass Main : Widget {\n    public $Ca a;\n"
+        "using \"w.h\";\nusing \"a.hot\";\nclass Main : Widget {\n    public Ca a;\n"
         "    public int Run() { var t = a; if (t != null) return t.Power(); return 0; }\n}\n");
     o.modules.emplace_back("a.hot", kCycleA);
     o.modules.emplace_back("b.hot", kCycleB);
@@ -317,7 +317,7 @@ TEST(NativeGapTranslation, NativeTemplateCallWithAScriptClassArgument)
         "}\n"
         "class Foo : Comp2 {\n"
         "    public int M() {\n"
-        "        $Opts o = GetSubsystem<Opts>();\n"
+        "        Opts o = GetSubsystem<Opts>();\n"
         "        return o != null ? o.value : 0;\n"
         "    }\n"
         "}\n"));
