@@ -255,8 +255,8 @@ TEST(AbstractTranslation, AbstractMethodWithValueTypes)
 {
     const hotc::TranslateResult r = run(
         "class P {\n    public int x = 0;\n}\n"
-        "abstract class Maker : Widget {\n    public abstract P Make(P seed);\n}\n"
-        "class Real : Maker {\n    public override P Make(P seed) { return seed.Clone(); }\n}\n");
+        "abstract class Maker : Widget {\n    public abstract Value<P> Make(Value<P> seed);\n}\n"
+        "class Real : Maker {\n    public override Value<P> Make(Value<P> seed) { return seed.Clone(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::abstract_called(\"Maker\", \"Make\");")) << r.cpp;
 }

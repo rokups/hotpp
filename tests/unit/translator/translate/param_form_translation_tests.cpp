@@ -61,7 +61,7 @@ TEST(ParamFormTranslation, HandleIsConstSharedPtrReference)
 
 TEST(ParamFormTranslation, BoxIsTheInTraitOfTheValue)
 {
-    const hotc::TranslateResult r = script("    public void F(Box c) { }\n");
+    const hotc::TranslateResult r = script("    public void F(Value<Box> c) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<hot::Value<Box>> c")) << r.cpp;
 }

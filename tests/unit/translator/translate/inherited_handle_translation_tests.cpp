@@ -25,7 +25,7 @@ TEST(InheritedHandleTranslation, IntrusiveField)
 
 TEST(InheritedHandleTranslation, OwnerIsTheStubClass)
 {
-    const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    public Gadget g;\n    public eng.Thing t;\n");
+    const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    public Gadget g = new Gadget();\n    public eng.Thing t = new eng.Thing();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Gadget, &Object::AddRef, &Object::Release> g;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<eng::Thing, &Object::AddRef, &Object::Release> t;\n")) << r.cpp;
@@ -55,7 +55,7 @@ TEST(InheritedHandleTranslation, SharedPtrBase)
 TEST(InheritedHandleTranslation, ExactStubWins)
 {
     const std::string stubs = std::string(kIntrusiveStub) + "[native, handle(\"std::shared_ptr<$T>\")] class Item;\n";
-    const hotc::TranslateResult r = hier_translate(stubs, "    public $Item item;\n    public Gadget g;\n    public Object o;\n");
+    const hotc::TranslateResult r = hier_translate(stubs, "    public $Item item;\n    public Gadget g = new Gadget();\n    public Object o = new Object();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> item;\n")) << r.cpp;
     // Gadget has no stub: the nearest base with a stub is Item.
@@ -71,7 +71,7 @@ TEST(InheritedHandleTranslation, ValueBaseIsNotInherited)
 
 TEST(InheritedHandleTranslation, PreludeGivesTheSameOutput)
 {
-    const std::string members = "    public $Item item;\n    public eng.Thing t;\n    public void Put(Item i) { this.item = i; }\n";
+    const std::string members = "    public $Item item;\n    public eng.Thing t = new eng.Thing();\n    public void Put(Item i) { this.item = i; }\n";
     const hotc::TranslateResult a = hier_translate(kIntrusiveStub, members);
     const hotc::TranslateResult b = hier_translate(kIntrusiveStub, members, true);
     ASSERT_TRUE(a.ok) << a.diagnostics;

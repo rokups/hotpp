@@ -85,7 +85,7 @@ TEST(StubChecks, IntrusiveNeedsBothMethods)
 TEST(StubChecks, IntrusiveWithBothMethodsIsOk)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    public Counted c;\n");
+        check_translate("[native, intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    public Counted c = new Counted();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Intrusive<Counted, &Counted::AddRef, &Counted::Release> c;")) << r.cpp;
 }

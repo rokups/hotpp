@@ -164,7 +164,7 @@ TEST(DefaultHandleTranslation, ThePreludeTextChangesTheOutputThroughOneSession)
     // The cache holds the facts of the headers only. The prelude is read on every call.
     hotc::TranslatorSession session;
     const auto run = [&](const std::string& prelude)
-    { return check_translate("", "    public Weapon w;\n", {{"engine.prelude", prelude}}, true, &session); };
+    { return check_translate("", "    public Weapon w = new Weapon();\n", {{"engine.prelude", prelude}}, true, &session); };
     const hotc::TranslateResult a = run("[native, value] class Weapon;\n");
     const hotc::TranslateResult b = run("[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n");
     const hotc::TranslateResult c = run("[native, value] class Weapon;\n");

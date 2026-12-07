@@ -236,7 +236,7 @@ const char* kDefImporter1 = "using \"w.h\";\nusing \"a.hot\";\nclass U1 : D { pu
 const char* kDefImporter2 = "using \"w.h\";\nusing \"a.hot\";\nclass U2 : D { public int R() { return this.F(1); } }\n"
                             "class U3 : D { public override int G(E e = E.Y) { return 1; } }\n";
 // A weak default with "new": check_weak_new reports it where the default is lowered.
-const char* kBadDefLib = "using \"w.h\";\nclass D : Widget {\n    public int F([weak] $D o = new $D()) { return 1; }\n}\n";
+const char* kBadDefLib = "using \"w.h\";\nclass D : Widget {\n    public int F(Weak<D> o = new $D()) { return 1; }\n}\n";
 
 TEST(ImportCache, DefaultArgumentsGiveTheSameOutputForTwoImporters)
 {

@@ -138,7 +138,7 @@ TEST(OptionalTranslation, HandleMarkGivesTheSharedPointer)
 
 TEST(OptionalTranslation, HandleMarkOnAStruct)
 {
-    const hotc::TranslateResult r = script("    public $Pt h;\n    public void F() { $Pt c = new $Pt(); }\n");
+    const hotc::TranslateResult r = script("    public Box<Pt> h;\n    public void F() { Box<Pt> c = new $Pt(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Pt> h;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> c = std::make_shared<Pt>();")) << r.cpp;
