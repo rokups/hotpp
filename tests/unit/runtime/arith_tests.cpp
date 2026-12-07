@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <list>
+#include <map>
 #include <sstream>
 #include <type_traits>
 
@@ -471,6 +473,28 @@ TEST(ArithChecked, IncrementForms)
     EXPECT_EQ(i, INT32_MAX);
     double d = 1.5;
     EXPECT_EQ(hot::checked_add_post_assign(d, 1), 1.5);
+    EXPECT_EQ(d, 2.5);
+}
+
+// An iterator has no "+= 1": the step helpers use "++" and "--" for it.
+TEST(ArithChecked, StepHelpersAcceptIterators)
+{
+    std::list<int> xs{1, 2, 3};
+    auto it = xs.begin();
+    EXPECT_EQ(*hot::checked_inc(it), 2);
+    EXPECT_EQ(*hot::checked_post_inc(it), 2);
+    EXPECT_EQ(*it, 3);
+    hot::checked_dec(it);
+    EXPECT_EQ(*it, 2);
+    std::map<int, int> m{{1, 10}, {2, 20}};
+    auto mi = m.begin();
+    hot::checked_post_inc(mi);
+    EXPECT_EQ(mi->second, 20);
+    int32_t i = INT32_MAX - 1;
+    EXPECT_EQ(hot::checked_post_inc(i), INT32_MAX - 1);
+    EXPECT_THROW(hot::checked_inc(i), hot::OverflowException);
+    double d = 1.5;
+    hot::checked_inc(d);
     EXPECT_EQ(d, 2.5);
 }
 

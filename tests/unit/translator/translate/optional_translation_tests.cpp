@@ -259,7 +259,7 @@ TEST(OptionalTranslation, ImplicitUnwrapOrderingOperators)
     EXPECT_TRUE(has(r.cpp, "d = hot::nonnull(o, \"t.hot:8: 'o' is null\") <= 2;")) << r.cpp;
 }
 
-// "!", "&&" and "||" take the value of a "bool?". Other operands and "if (opt)" stay.
+// "!", "&&", "||" and "if" take the value of a "bool?". Other operands stay.
 TEST(OptionalTranslation, ImplicitUnwrapBoolOptional)
 {
     const hotc::TranslateResult r = script("    public bool? o;\n"
@@ -275,8 +275,28 @@ TEST(OptionalTranslation, ImplicitUnwrapBoolOptional)
     EXPECT_TRUE(has(r.cpp, "a = !hot::nonnull(o, \"t.hot:6: 'o' is null\");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "b = hot::nonnull(o, \"t.hot:7: 'o' is null\") && true;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "c = false || hot::nonnull(o, \"t.hot:8: 'o' is null\");")) << r.cpp;
-    EXPECT_EQ(r.cpp.find("hot::nonnull(o, \"t.hot:9:"), std::string::npos) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "if (hot::nonnull(o, \"t.hot:9: 'o' is null\"))")) << r.cpp;
     EXPECT_EQ(r.cpp.find("hot::nonnull(o, \"t.hot:10:"), std::string::npos) << r.cpp;
+}
+
+// A "bool?" as the condition of "while", "for", "do" and "?:" converts with the check. An "int?" does not.
+TEST(OptionalTranslation, ImplicitUnwrapBoolOptionalConditions)
+{
+    const hotc::TranslateResult r = script("    public bool? o;\n"
+                                           "    public int? n;\n"
+                                           "    public void F() {\n"
+                                           "        while (o) { }\n"
+                                           "        for (int i = 0; o; i++) { }\n"
+                                           "        do { } while (o);\n"
+                                           "        int t = o ? 1 : 2;\n"
+                                           "        if (n) { }\n"
+                                           "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "while (hot::nonnull(o, \"t.hot:6: 'o' is null\"))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(o, \"t.hot:7: 'o' is null\");")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "while (hot::nonnull(o, \"t.hot:8: 'o' is null\"))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(o, \"t.hot:9: 'o' is null\") ? 1 : 2")) << r.cpp;
+    EXPECT_EQ(r.cpp.find("hot::nonnull(n"), std::string::npos) << r.cpp;
 }
 
 // These forms keep the "T?": the null tests, "??", "?.", a "T?" target, "var" and an equality.

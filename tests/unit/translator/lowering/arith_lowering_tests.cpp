@@ -368,6 +368,18 @@ TEST(LiteralRules, LiteralShiftIsExactUpToUlong)
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 
+// A shift of a long literal keeps the low 64 bits, as C# does: "1L << 63" is long.MinValue.
+TEST(LiteralRules, SignedLongShiftWrapsToTwosComplement)
+{
+    Fixture f;
+    add_numbers(f);
+    EXPECT_EQ(f.body("long a = 1L << 63;"), "int64_t a = INT64_MIN;");
+    EXPECT_EQ(f.body("long b = 3L << 62;"), "int64_t b = -int64_t{4611686018427387904};");
+    EXPECT_EQ(f.body("long c = 1L << 62;"), "int64_t c = int64_t{4611686018427387904};");
+    EXPECT_EQ(f.body("ulong d = 1UL << 63;"), "uint64_t d = uint64_t{9223372036854775808u};");
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}
+
 TEST(LiteralRules, LiteralShiftThatDoesNotFitIsAnError)
 {
     Fixture f;
@@ -523,6 +535,15 @@ TEST(CheckedBlock, IncrementAndDecrementUseTheHelpers)
         " auto c = hot::checked_sub_post_assign(j, 1); }");
     EXPECT_EQ(f.body("checked { f++; }"), "{ f++; }"); // a float does not overflow
     EXPECT_EQ(f.body("i++;"), "i++;");
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}
+
+TEST(CheckedBlock, UnknownTypeIncrementUsesTheStepHelpers)
+{
+    Fixture f;
+    f.param("it");
+    EXPECT_EQ(f.body("checked { it++; --it; var a = it++; }"),
+        "{ hot::checked_inc(it); hot::checked_dec(it); auto a = hot::checked_post_inc(it); }");
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 

@@ -349,6 +349,33 @@ HOT_CHECKED_OP(checked_sub, -)
 HOT_CHECKED_OP(checked_mul, *)
 #undef HOT_CHECKED_OP
 
+// "++a", "--a", "a++" and "a--" of the `checked` block on a target of unknown type. An integer target
+// uses the checked "_assign" forms. Any other type (a float, an iterator) uses the plain C++ operator.
+#define HOT_CHECKED_STEP(name, base, op) \
+    template <class A, std::enable_if_t<detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr A& checked_##name(A& a) \
+    { \
+        return hot::checked_##base##_assign(a, 1); \
+    } \
+    template <class A, std::enable_if_t<!detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr decltype(auto) checked_##name(A& a) \
+    { \
+        return op a; \
+    } \
+    template <class A, std::enable_if_t<detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr A checked_post_##name(A& a) \
+    { \
+        return hot::checked_##base##_post_assign(a, 1); \
+    } \
+    template <class A, std::enable_if_t<!detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr auto checked_post_##name(A& a) \
+    { \
+        return a op; \
+    }
+HOT_CHECKED_STEP(inc, add, ++)
+HOT_CHECKED_STEP(dec, sub, --)
+#undef HOT_CHECKED_STEP
+
 // "a / b" and "a % b" of the `checked` block. The case "min / -1" and "min % -1" of the promoted type
 // throws OverflowException (hot::div and hot::mod wrap). A zero divisor throws ArithmeticError.
 #define HOT_CHECKED_DIV(name, op, base) \

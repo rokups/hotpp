@@ -544,7 +544,8 @@ struct Lowerer
             "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "<", ">", "<=", ">="};
         return ops.count(op) != 0;
     }
-    // The unwrap of the operand of "!", "&&" and "||" when it is a "bool?". Other types and "if (opt)" stay.
+    // The unwrap of a condition or of the operand of "!", "&&" and "||" when it is a "bool?" (07-null-safety).
+    // The conversion to bool does the check. Other optionals keep the test of presence.
     void unwrap_bool_optional(ExprP& e)
     {
         std::string t = e ? type_of(*e) : std::string();
@@ -1306,6 +1307,8 @@ struct Lowerer
                 return false;
             }
             out.i = l.i == 0 ? 0 : l.i << static_cast<int>(r.i);
+            if (l.l && !l.u && out.i > INT64_MAX) // a signed long keeps the low 64 bits: "1L << 63" is long.MinValue
+                out.i -= static_cast<__int128>(1) << 64;
         }
         else if (op == ">>" && r.i >= 0 && r.i < 100)
             out.i = l.i >> static_cast<int>(r.i);
@@ -4857,7 +4860,13 @@ struct Lowerer
                 member_chain(u->operand);
                 const NumKind k = num_kind(*u->operand);
                 expr(u->operand);
-                if (k != NumKind::Float && k != NumKind::Other)
+                if (k == NumKind::Unknown)
+                { // an iterator has no "+= 1": the helper falls back to the plain "++" or "--"
+                    const std::string name = std::string("hot::checked_") + (u->postfix && !discard ? "post_" : "")
+                        + (u->op == "++" ? "inc" : "dec");
+                    e = call_of(name, args_of(std::move(u->operand)), u->pos);
+                }
+                else if (k == NumKind::Int)
                 {
                     const std::string name = std::string("hot::checked_") + (u->op == "++" ? "add" : "sub")
                         + (u->postfix && !discard ? "_post_assign" : "_assign");
@@ -5062,6 +5071,7 @@ struct Lowerer
         {
             lit_neighbor(t->a.get(), t->b.get());
             lit_neighbor(t->b.get(), t->a.get());
+            unwrap_bool_optional(t->cond);
             expr(t->cond);
             expr(t->a);
             expr(t->b);
@@ -6289,6 +6299,7 @@ struct Lowerer
         {
             if (bind_stmt(s, i->cond))
                 return;
+            unwrap_bool_optional(i->cond);
             expr(i->cond);
             stmt(i->then);
             stmt(i->otherwise);
@@ -6297,18 +6308,21 @@ struct Lowerer
         {
             if (bind_stmt(s, w->cond))
                 return;
+            unwrap_bool_optional(w->cond);
             expr(w->cond);
             loop_body(w->body);
         }
         else if (auto* dw = std::get_if<DoWhileStmt>(&x.v))
         {
             loop_body(dw->body);
+            unwrap_bool_optional(dw->cond);
             expr(dw->cond);
         }
         else if (auto* f = std::get_if<ForStmt>(&x.v))
         {
             const ScopeSave scope(cx);
             stmts(f->init);
+            unwrap_bool_optional(f->cond);
             expr(f->cond);
             for (ExprP& step : f->step)
             {

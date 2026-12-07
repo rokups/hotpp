@@ -1489,6 +1489,33 @@ TEST_P(BackendTests, ImplicitUnwrapThrowsOnBoolOptional)
     EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
 }
 
+// A "bool?" condition gives its value, not its presence. A false value is false. A null value throws.
+TEST_P(BackendTests, ImplicitUnwrapBoolOptionalCondition)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        bool? f = false;
+        if (f) { this.v = 5.0; }
+        if (!f) { this.v = 1.0; }
+        bool? none = null;
+        if (none) { this.after = 2.0; }
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_cond.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
 // An index past the end throws hot::IndexOutOfRange. A catch of the base ScriptError also
 // catches a null reference.
 TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)
