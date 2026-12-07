@@ -381,11 +381,19 @@ private:
 };
 
 // The pointer of a function local after an operation that can free the object: a gone object sets
-// the pointer to null (the next use throws hot::NullReference). Gives the pointer.
-template <class T> HOT_HIDDEN T* alive(T*& p, const AliveGuard<T>& g)
+// the pointer to null (the next use throws hot::NullReference). Gives the pointer itself, so a
+// "T*&" parameter can bind to it.
+template <class T> HOT_HIDDEN T*& alive(T*& p, const AliveGuard<T>& g)
 {
     if (HOT_UNLIKELY(g.expired()))
         p = nullptr;
+    return p;
+}
+
+// An assignment to the pointer: the guard follows the new object. Gives the pointer.
+template <class T> HOT_HIDDEN T*& rearm(T*& p, AliveGuard<T>& g)
+{
+    g = AliveGuard<T>(p);
     return p;
 }
 

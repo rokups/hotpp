@@ -4,6 +4,7 @@
 
 # The tests of the lowering pass.
 add_executable(unit_translator_lowering_tests
+    alive_flow_tests.cpp
     arith_lowering_tests.cpp
     container_ops_lowering_tests.cpp
     async_lowering_tests.cpp

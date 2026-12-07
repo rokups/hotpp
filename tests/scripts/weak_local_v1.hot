@@ -1,0 +1,35 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 1 of the alive check test. "Use" reads the raw pointer after a call that can free
+// the object: the read is checked (hot::alive). A freed object throws NullReferenceException.
+// Generation 2 adds 0 to the result.
+using "Actor.h";
+using "Equip.h";
+
+class Keeper : Actor, Vault {
+    public int phase = 0;
+    public int result = 0;
+    public int caught = 0;
+
+    public void Drop() { this.DropHeld(); }
+
+    public int Use(Charm* c) {
+        int a = c.power;
+        Drop();
+        return a + c.power + 0;
+    }
+
+    public override void Tick(float dt) {
+        if (phase == 0) {
+            return;
+        }
+        try {
+            result = Use(phase == 1 ? this.Best() : this.Loose());
+        } catch (NullReferenceException e) {
+            caught = caught + 1;
+        }
+        phase = 0;
+    }
+}

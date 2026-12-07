@@ -297,6 +297,10 @@ struct NameExpr
     // The lowering: the C++ text of a "foreach" variable that the guard gives at each use, for
     // example "__it0.ref()" (foreach.h). Empty: the normal name.
     std::string emit_as{};
+    // The alive check (alive_flow.h): the checked read of a raw pointer local, for example
+    // "hot::alive(p, p__g)". An operation that can free the object comes before the read. Empty: a
+    // plain read. The lowering gives it to the head of the name.
+    std::string alive{};
     // The lowering: a "ref" local that is a checked path (VarDeclStmt::path). The emitter writes
     // this expression at each use. Null: the normal name.
     const Expr* emit_path = nullptr;
@@ -374,6 +378,9 @@ struct BinaryExpr
     std::string op;
     ExprP lhs, rhs;
     uint32_t pos = 0;
+    // The alive check (alive_flow.h): the guard of the pointer that "=" assigns. The emitter writes
+    // "hot::rearm(p = e, p__g)". Empty: no guard.
+    std::string alive_rearm{};
 };
 struct TernaryExpr
 {

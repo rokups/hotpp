@@ -29,6 +29,10 @@ public:
     std::shared_ptr<Charm> held;
     Rune* BestRune() { return rune; }
     Rune* rune = nullptr;
+    // The alive check tests: DropHeld can free the Charm of Best(). Loose() has no owner.
+    void DropHeld() { held.reset(); }
+    Charm* Loose() { return loose; }
+    Charm* loose = nullptr;
 };
 
 // A class that gets shared_from_this from its base Charm.

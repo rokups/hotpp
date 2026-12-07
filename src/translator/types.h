@@ -45,6 +45,8 @@ struct TypeRule
 // True for the base names of a script exception type: "ScriptError", "hot.ScriptError" and
 // "hot::ScriptError".
 bool is_exception_base(const std::string& name);
+// True for a C++ builtin type name: "int", "float", "unsigned int", "size_t".
+bool is_builtin_type(const std::string& t);
 
 // MIGRATION-TEMP: remove after migration (the old exception names are legal for "hotc --migrate")
 inline thread_local bool g_accept_old_exceptions = false;

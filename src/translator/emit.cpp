@@ -301,6 +301,15 @@ struct ExprPrinter
     }
     void operator()(const BinaryExpr& n) const
     {
+        if (!n.alive_rearm.empty())
+        { // the alive check: the guard follows the new value of the pointer (alive_flow.h)
+            e.put("hot::rearm(");
+            emit_expr(*n.lhs, e);
+            e.put(" = ");
+            emit_expr(*n.rhs, e);
+            e.put(", " + n.alive_rearm + ")");
+            return;
+        }
         if (const auto* ix = n.op == "=" ? std::get_if<IndexExpr>(&n.lhs->v) : nullptr)
             index_call(*ix, "hot::index_w(");
         else

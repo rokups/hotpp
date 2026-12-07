@@ -58,6 +58,11 @@ std::string replace_all(std::string s, const std::string& from, const std::strin
 
 } // namespace
 
+bool is_builtin_type(const std::string& t)
+{
+    return is_builtin(t);
+}
+
 std::string TypeModel::stub_key(const ast::Stub& s)
 {
     return s.is_struct ? "struct *" : s.derived ? ": " + s.name : s.name;

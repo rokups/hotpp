@@ -32,6 +32,7 @@
 #include "check.h"
 #include "const_infer.h"
 #include "cpp_form.h"
+#include "alive_flow.h"
 #include "await_ptr.h"
 #include "nullcheck.h"
 #include "lambda_key.h"
@@ -7089,6 +7090,11 @@ void translate_impl(
             throw TranslateAbort{};
         hotc::lint_class(cd, map, g_diag); // the warnings: dead code, unused locals, shadowing
     };
+    // The alive check of the raw pointer locals (alive_flow.h).
+    hotc::AliveTypes alive_types;
+    alive_types.tracked = [&](const std::string& t) { return !types.checked_ptr_storage(t).empty(); };
+    alive_types.plain = [&](const std::string& t)
+    { return hotc::is_builtin_type(t) || types.lookup(t).kind == hotc::Kind::Value; };
     // Lowers the statements of a body into an emitter. Returns null for a raw body or an error.
     std::vector<std::string> lambda_tags; // the tag structs of the lambdas (RCtx::lambda_tags)
     auto lower_body = [&](Method& m, RCtx& cx, bool trace) -> std::shared_ptr<hotc::ast::Emitter>
@@ -7099,6 +7105,8 @@ void translate_impl(
         cx.lambda_tags = &lambda_tags;
         if (!cx.lambda_base.empty())
             hotc::assign_lambda_keys(m.body, cx.lambda_base, &map, g_diag, &res.lambda_keys);
+        if (!sc.is_cpp)
+            hotc::mark_alive_reads(m, alive_types);
         hotc::lower_block(m.body, cx, g_diag);
         if (!g_diag.items.empty()) // keep the lowering of the other bodies: report all errors
             return nullptr;

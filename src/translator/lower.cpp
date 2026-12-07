@@ -4696,6 +4696,11 @@ struct Lowerer
         // flag comes first.
         if (n.parts.size() == 1 && n.template_args.empty())
         {
+            if (!n.alive.empty())
+            { // a raw pointer local after an operation that can free the object (alive_flow.h)
+                n.emit_as = n.alive;
+                return;
+            }
             if (auto it = cx.path_names.find(n.parts[0]); it != cx.path_names.end())
             {
                 n.emit_as = it->second;
@@ -4817,6 +4822,7 @@ struct Lowerer
         NameExpr head;
         head.parts = {n.parts[0]};
         head.pos = pos;
+        head.alive = n.alive;
         ExprP chain = module_head ? module_ref(n.parts[0], pos) : make_expr(std::move(head));
         if (this_head)
             chain = make_expr(MemberExpr{make_expr(ThisExpr{pos}), n.parts[0], pos, pos});
