@@ -1118,6 +1118,12 @@ constexpr auto cast_b =
 constexpr auto cast_h = dsl::lit_c<'('> + cast_ws + cast_const + dsl::lit_c<'$'> + cast_ws
     + (cast_builtin | dsl::else_ >> cast_qname) + cast_ws + cast_marks + dsl::lit_c<')'>;
 
+// A cast to a surface type: "(Box<S>)h" and "(Value<C>)x" (surface_types.h). The name in the
+// brackets is a plain name. A nested type is not a cast.
+constexpr auto cast_s = dsl::lit_c<'('> + cast_ws + cast_const + (LEXY_LIT("Box") | LEXY_LIT("Value"))
+    + cast_ws + dsl::lit_c<'<'> + cast_ws + cast_qname + cast_ws + dsl::lit_c<'>'> + cast_ws + cast_marks
+    + dsl::lit_c<')'>;
+
 // A cast to an array type, for example "(int[3])x" or "(Foo[2])x". It is an error. A name needs
 // an operand after the ")": "(a[3])" is an index expression.
 constexpr auto cast_dims = dsl::lit_c<'['> + dsl::until(dsl::lit_c<']'>)
@@ -1175,7 +1181,7 @@ template <bool Full> struct expr_g : lexy::expression_production
         | dsl::peek(dsl::lit_c<'`'>) >> dsl::error<e_interpolation> | dsl::peek(cast_c) >> dsl::p<cast_array_p>
         | dsl::peek(cast_d) >> dsl::p<cast_array_p> | dsl::peek(cast_a) >> dsl::p<cast_atom_p>
         | dsl::peek(cast_b) >> dsl::p<cast_atom_p>
-        | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
+        | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(cast_s) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
         | dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_brace_init> | dsl::peek(dsl::p<lambda_attr_skip>) >> dsl::p<attr_lambda_p>
         | dsl::peek(dsl::lit_c<'['>) >> dsl::p<coll_p>
         | dsl::peek(kw_this) >> dsl::p<kw_p<ast::ThisExpr, std::remove_cv_t<decltype(kw_this)>>>
