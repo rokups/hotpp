@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 
 namespace hot::ls
@@ -43,6 +44,9 @@ struct CompletionContext
     // True when a declaration can start at the word: the statement is empty or has only modifiers,
     // in a file, a namespace, a class or a parameter list. The caller offers declaration keywords.
     bool declStart = false;
+    // The name before "<" when the cursor is in a template argument list of a type, for example
+    // "Weak" in "Weak<|". The caller offers only the types that the name takes.
+    std::string angleOf;
 };
 
 // Returns the context at "offset" (0 to text.size()). A bigger offset counts as text.size().

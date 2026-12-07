@@ -2014,6 +2014,42 @@ TEST(LanguageServer, SemanticTokensMarkBaseIsAsAndTheAccessWordsAsKeywords)
     EXPECT_TRUE(has(23, "range", "method"));
 }
 
+// Value, Weak and Box are type names of the built-in generics, when "<" follows. A field with the
+// name Value is not a type. A script class with such a name keeps its class token.
+TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)
+{
+    const std::string text =
+        "class C {\n"
+        "    public Value<C> a;\n"
+        "    public Weak<C> b;\n"
+        "    public Box<S> c;\n"
+        "    public int Value;\n"
+        "}\n";
+    std::vector<std::array<int, 4>> got;
+    for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, hotc::AnalyzeResult{}))
+        got.push_back({t.line, t.col, t.len, t.type});
+    auto has = [&](int line, int col, int len, int type)
+    { return std::find(got.begin(), got.end(), std::array<int, 4>{line, col, len, type}) != got.end(); };
+    // Types: keyword 0, type 1.
+    EXPECT_TRUE(has(1, 11, 5, 1)); // Value
+    EXPECT_TRUE(has(2, 11, 4, 1)); // Weak
+    EXPECT_TRUE(has(3, 11, 3, 1)); // Box
+    EXPECT_TRUE(has(1, 4, 6, 0)); // public
+    EXPECT_FALSE(has(4, 15, 5, 1)); // the field Value
+    for (const auto& t : got)
+        EXPECT_FALSE(t[0] == 4 && t[1] == 15) << "a field named Value has a token";
+
+    // A script class with the name has the class token.
+    hotc::AnalyzeResult facts;
+    hotc::AnalyzedClass cls;
+    cls.name = "Weak";
+    facts.classes.push_back(cls);
+    bool class_token = false;
+    for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, facts))
+        class_token = class_token || (t.line == 2 && t.col == 11 && t.type == 2);
+    EXPECT_TRUE(class_token);
+}
+
 TEST(LanguageServer, SemanticTokensColourTheHolesOfAnInterpolatedString)
 {
     const std::string text =
@@ -2296,6 +2332,139 @@ TEST(LanguageServer, RenameOfAScriptFieldChangesEveryUse)
     }
     std::sort(at.begin(), at.end());
     EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{3, 17}, {11, 13}, {11, 23}})) << r.dump();
+}
+
+// A class name inside Value<...> and Weak<...>, and a struct name inside Box<...>, is a use of the
+// class or the struct: definition, references and rename find it at its column.
+namespace
+{
+
+const char* const kGenericNames =
+    "struct Pt {\n"
+    "    public float x = 0.0;\n"
+    "}\n"
+    "class Thing {\n"
+    "    public int hp = 1;\n"
+    "}\n"
+    "class Holder {\n"
+    "    public Value<Thing> a;\n"
+    "    public Weak<Thing> b;\n"
+    "    public Box<Pt> d;\n"
+    "    public void f(Weak<Thing> w, Box<Pt> p) { }\n"
+    "}\n";
+
+// The 0-based (line, column) of each whole-word use of "word" in the text.
+std::vector<std::pair<int, int>> word_places(const std::string& text, const std::string& word)
+{
+    std::vector<std::pair<int, int>> out;
+    std::istringstream in(text);
+    std::string line;
+    for (int l = 0; std::getline(in, line); ++l)
+        for (size_t c = line.find(word); c != std::string::npos; c = line.find(word, c + 1))
+            if ((c == 0 || !std::isalnum(static_cast<unsigned char>(line[c - 1])))
+                && (c + word.size() >= line.size() || !std::isalnum(static_cast<unsigned char>(line[c + word.size()]))))
+                out.emplace_back(l, static_cast<int>(c));
+    return out;
+}
+
+std::vector<std::pair<int, int>> starts_of(const json& locations)
+{
+    std::vector<std::pair<int, int>> at;
+    for (const json& e : locations)
+        at.emplace_back(e["range"]["start"]["line"], e["range"]["start"]["character"]);
+    std::sort(at.begin(), at.end());
+    return at;
+}
+
+} // namespace
+
+TEST(LanguageServer, DefinitionOfANameInsideTheBuiltInGenericsIsTheDeclaration)
+{
+    Session s(false, kGenericNames);
+    // Thing in Value<Thing> (7), in Weak<Thing> (8), in the parameter (10). Pt in Box<Pt> (9, 10).
+    for (const auto& [line, col, decl_line, decl_col] :
+        {std::array<int, 4>{7, 17, 3, 6}, {8, 16, 3, 6}, {10, 23, 3, 6}, {9, 15, 0, 7}, {10, 37, 0, 7}})
+    {
+        const json r = s.client->request_answered("textDocument/definition", doc_pos(s.uri, line, col));
+        ASSERT_TRUE(r.contains("result") && r["result"].is_array() && !r["result"].empty()) << line << ":" << col << " " << r.dump();
+        EXPECT_EQ(r["result"][0]["uri"], s.uri) << r.dump();
+        EXPECT_EQ(r["result"][0]["range"]["start"]["line"], decl_line) << line << ":" << col << " " << r.dump();
+        EXPECT_EQ(r["result"][0]["range"]["start"]["character"], decl_col) << line << ":" << col << " " << r.dump();
+    }
+}
+
+TEST(LanguageServer, ReferencesAndRenameOfANameInsideTheBuiltInGenericsKeepTheColumns)
+{
+    Session s(false, kGenericNames);
+    for (const auto& [word, line, col, repl] : {std::tuple<const char*, int, int, const char*>{"Thing", 8, 16, "Item"},
+             {"Pt", 9, 15, "Point"}})
+    {
+        json p = doc_pos(s.uri, line, col);
+        p["context"] = {{"includeDeclaration", true}};
+        const json refs = s.client->request_answered("textDocument/references", p);
+        ASSERT_TRUE(refs.contains("result") && refs["result"].is_array()) << refs.dump();
+        const auto want = word_places(kGenericNames, word);
+        EXPECT_EQ(starts_of(refs["result"]), want) << word << " " << refs.dump();
+
+        json rn = doc_pos(s.uri, line, col);
+        rn["newName"] = repl;
+        const json r = s.client->request("textDocument/rename", rn);
+        ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+        const json& edits = r["result"]["changes"][s.uri];
+        EXPECT_EQ(starts_of(edits), want) << word << " " << r.dump();
+        for (const json& e : edits)
+        {
+            EXPECT_EQ(e["newText"], repl);
+            EXPECT_EQ(e["range"]["end"]["character"].get<int>() - e["range"]["start"]["character"].get<int>(),
+                static_cast<int>(std::string(word).size()));
+        }
+    }
+}
+
+// A hover on a field, a local or a parameter adds how the declared type holds the value: a plain
+// class name is a handle that can be null, Value<C> is a box, Weak<T> is a weak handle.
+TEST(LanguageServer, HoverOnAVariableOfAClassTypeSaysWhatTheHandleMeans)
+{
+    REQUIRE_CLANGD();
+    const std::string text =
+        "struct Pt {\n"
+        "    public float x = 0.0;\n"
+        "}\n"
+        "class Thing {\n"
+        "    public int hp = 1;\n"
+        "}\n"
+        "class Holder {\n"
+        "    public Value<Thing> a;\n"
+        "    public Box<Pt> d;\n"
+        "    public Pt s;\n"
+        "    public void f(Thing p, Weak<Thing> q) {\n"
+        "        Thing l = p;\n"
+        "        Weak<Thing> w = p;\n"
+        "        Value<Thing> v;\n"
+        "        int n = l.hp + v.hp + a.hp + s.x + q.hp + w.hp + d.x;\n"
+        "    }\n"
+        "}\n";
+    Session s(true, text);
+    auto note = [&](int line, int col)
+    {
+        const json r = s.client->request_answered("textDocument/hover", doc_pos(s.uri, line, col));
+        EXPECT_TRUE(r.contains("result") && r["result"].is_object()) << line << ":" << col << " " << r.dump();
+        const std::string v = r.contains("result") && r["result"].is_object() ? r["result"]["contents"].value("value", "") : "";
+        // The note is the last paragraph after a rule. A code fence also follows a rule.
+        const size_t at = v.rfind("\n\n---\n");
+        return at == std::string::npos || v.compare(at + 6, 3, "```") == 0 ? std::string("no note") : v.substr(at + 6);
+    };
+    EXPECT_EQ(note(7, 24), "`Value<Thing>` (box, never null)"); // field a
+    EXPECT_EQ(note(8, 19), "`Box<Pt>` (boxed struct)"); // field d
+    EXPECT_EQ(note(9, 14), "no note"); // field s: a struct value
+    EXPECT_EQ(note(10, 24), "`Thing` (handle, can be null)"); // parameter p
+    EXPECT_EQ(note(10, 39), "`Weak<Thing>` (weak handle, can be null)"); // parameter q
+    EXPECT_EQ(note(11, 14), "`Thing` (handle, can be null)"); // local l
+    EXPECT_EQ(note(12, 20), "`Weak<Thing>` (weak handle, can be null)"); // local w
+    EXPECT_EQ(note(13, 21), "`Value<Thing>` (box, never null)"); // local v
+    EXPECT_EQ(note(14, 12), "no note"); // local n: an int
+    // A use of a name has the note of its declaration.
+    EXPECT_EQ(note(14, 16), "`Thing` (handle, can be null)"); // l in "l.hp"
 }
 
 TEST(LanguageServer, RenameOfANativeSymbolIsAnError)

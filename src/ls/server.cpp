@@ -3829,9 +3829,16 @@ json Server::on_completion(const Doc& d, const json& p)
     const bool member = after_dot || after_scope;
     json items = json::array();
     std::set<std::string> names;
+    // In "Weak<", "Value<" and "Box<" only one kind of type fits: a class (or an interface for
+    // Weak), or a struct for Box. The completion kinds are 7 class, 8 interface and 22 struct.
+    std::set<int> angle_kinds;
+    if (type_only && is_builtin_generic(ctx.angleOf))
+        angle_kinds = ctx.angleOf == "Box" ? std::set<int>{22} : ctx.angleOf == "Weak" ? std::set<int>{7, 8} : std::set<int>{7};
     auto add = [&](const std::string& name, int kind, const std::string& detail, const std::string& sort,
                    const std::string& label = std::string())
     {
+        if (!angle_kinds.empty() && !angle_kinds.count(kind))
+            return;
         if (name.empty() || !has_prefix(name, prefix) || !names.insert(name).second)
             return;
         json item = {{"label", label.empty() ? name : label}, {"kind", kind}, {"insertText", name},
@@ -4662,6 +4669,8 @@ json Server::on_completion(const Doc& d, const json& p)
                 static const std::set<int> type_kinds = {7, 8, 9, 13, 22, 25};
                 if (type_only && !type_kinds.count(kind))
                     continue;
+                if (!angle_kinds.empty() && !angle_kinds.count(kind))
+                    continue;
                 if (!kinds.count(kind) || name.compare(0, 2, "__") == 0 || is_libc_name(name))
                     continue;
             }
@@ -4707,6 +4716,8 @@ json Server::on_completion(const Doc& d, const json& p)
                 add(h, 3, "global function", "3");
         for (const std::string& k : builtin_type_names())
             add(k, 25, "builtin type", "3");
+        for (const std::string& k : builtin_generic_names())
+            add(k, 25, "builtin generic type", "3");
     }
     return {{"isIncomplete", incomplete}, {"items", items}};
 }
@@ -4744,6 +4755,28 @@ json Server::on_hover(const Doc& d, const json& p)
         if (cut != std::string::npos)
             t.resize(cut);
         return fenced(std::move(t));
+    };
+    // The note of the type of a field, a local or a parameter (declared_type_note). The tokens of
+    // the declaration give the type, and the classes of the scripts give the handle types.
+    auto type_note = [&](const auto& r) -> std::string
+    {
+        const hotc::RefKind k = r.ref.kind;
+        if (k != hotc::RefKind::Field && k != hotc::RefKind::Local && k != hotc::RefKind::Param)
+            return std::string();
+        Text decl_text;
+        const auto table = file_refs(r.ref.decl_file, nullptr, &decl_text);
+        const hotc::ResolvedRef* decl = table ? decl_of(*table, r.ref.id) : nullptr;
+        if (!decl)
+            return std::string();
+        std::set<std::string> classes;
+        for (const Text* t : {static_cast<const Text*>(&decl_text), &d.text})
+            for (const std::string& n : scan_scope(t->s, t->s.size(), std::string::npos).classes)
+                classes.insert(n);
+        for (const auto& f : imported_facts(d, d.text.s))
+            for (const hotc::ImportClass& c : f->classes)
+                if (!c.is_struct && !c.is_interface)
+                    classes.insert(c.name);
+        return declared_type_note(decl_text.s, decl->offset, classes);
     };
     const auto at_ref = resolve_at(d, here, std::max(ms_left(deadline), 1));
     if (at_ref)
@@ -4789,6 +4822,10 @@ json Server::on_hover(const Doc& d, const json& p)
             c["value"] = hotc::rewrite_generated_names(c.value("value", std::string()));
         else if (c.is_string())
             c = hotc::rewrite_generated_names(c.get<std::string>());
+        // A field, a local or a parameter: say how its declared type holds the value.
+        if (c.is_object() && c.contains("value") && at_ref)
+            if (const std::string note = type_note(*at_ref); !note.empty())
+                c["value"] = c["value"].get<std::string>() + "\n\n---\n" + note;
         json out = {{"contents", c}};
         const auto [wb, we] = word_at(d, here);
         if (by_word)
