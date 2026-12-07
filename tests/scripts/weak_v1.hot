@@ -11,8 +11,7 @@ int dead = 0;
 
 class Node {
     public $Node child = null;
-    [weak]
-    public $Node parent = null;
+    public Weak<Node> parent = null;
     public int hp = 0;
 
     public ~Node() {

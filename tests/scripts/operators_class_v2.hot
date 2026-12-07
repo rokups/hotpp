@@ -13,28 +13,28 @@ class Money {
         this.cents = c;
     }
 
-    public Money operator+(in Money o) {
+    public Value<Money> operator+(in Value<Money> o) {
         return new Money(this.cents + o.cents + 1);
     }
 
-    public bool operator==(in Money o) {
+    public bool operator==(in Value<Money> o) {
         return this.cents == o.cents;
     }
 
-    public bool operator<(in Money o) {
+    public bool operator<(in Value<Money> o) {
         return this.cents < o.cents;
     }
 
-    public bool operator>(in Money o) {
+    public bool operator>(in Value<Money> o) {
         return this.cents > o.cents;
     }
 }
 
 // The holder keeps three values. The host reads them and calls the operators of the shell.
 class Holder : Actor {
-    public Money a = new Money(100);
-    public Money b = new Money(250);
-    public Money c = new Money(100);
+    public Value<Money> a = new Money(100);
+    public Value<Money> b = new Money(250);
+    public Value<Money> c = new Money(100);
     public int ticks = 0;
 
     public override void Tick(float dt) {

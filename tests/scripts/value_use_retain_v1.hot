@@ -11,13 +11,13 @@ class Pt {
 }
 
 class Holder : Actor {
-    public Pt keep;
+    public Value<Pt> keep;
     public int ticks = 0;
 
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks == 1) {
-            Pt src = new $Pt();
+            Value<Pt> src = new $Pt();
             src.x = 5;
             this.keep = src.Clone();
         }

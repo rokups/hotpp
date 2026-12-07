@@ -1,8 +1,7 @@
 using "Actor.h";
 
 class Node {
-    [weak]
-    public $Node parent = null;
+    public Weak<Node> parent = null;
     public int hp = 0;
 
     public void Link($Node other) {
@@ -10,9 +9,9 @@ class Node {
         $Node ok = new $Node();
         parent = ok;
         parent = new $Node();
-        [weak] $Node w = new $Node();
+        Weak<Node> w = new $Node();
         Take(new $Node());
     }
 
-    public void Take([weak] $Node p) { }
+    public void Take(Weak<Node> p) { }
 }

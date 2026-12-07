@@ -2,7 +2,7 @@
 using "Actor.h";
 
 class Plain { public int x = 0; }
-class Holder { public Plain src2; public Plain kept2; }
+class Holder { public Value<Plain> src2; public Value<Plain> kept2; }
 
 class Cloner : Actor {
     public $Holder h;

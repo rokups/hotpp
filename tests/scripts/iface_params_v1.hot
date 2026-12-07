@@ -14,8 +14,8 @@ class Pt {
 interface IParams {
     int ByRef(ref int result);
     int ByConst(in std.string s);
-    int Weak([weak] $Pt p);
-    int Val(Pt p);
+    int Weak(Weak<Pt> p);
+    int Val(Value<Pt> p);
     $Pt Handle($Pt p);
 }
 
@@ -25,12 +25,12 @@ class Impl : Actor, IParams {
         if (s == "abc") return 3;
         return 0;
     }
-    public int Weak([weak] $Pt p) {
+    public int Weak(Weak<Pt> p) {
         $Pt strong = p;
         if (strong == null) return -1;
         return strong.x;
     }
-    public int Val(Pt p) {
+    public int Val(Value<Pt> p) {
         p.x = p.x + 1;
         return p.x;
     }
@@ -54,7 +54,7 @@ class Prober : Actor {
         $Impl im = new $Impl();
         IParams ip = im;
         $Pt p = new $Pt();
-        Pt v = new $Pt();
+        Value<Pt> v = new $Pt();
         int o = 0;
         this.r_ref = ip.ByRef(o);
         this.out_ref = o;

@@ -9,8 +9,7 @@ int dead = 0;
 
 class Node {
     public $Node child = null;
-    [weak]
-    public $Node parent = null;
+    public Weak<Node> parent = null;
     public int hp = 0;
 
     public ~Node() {
@@ -20,8 +19,7 @@ class Node {
 
 class Keeper : Actor {
     public $Node kid = null;
-    [weak]
-    public $Node held = null;
+    public Weak<Node> held = null;
     public int frames = 0;
     public int parent_hp = -1;
     public int parent_alive = 0;

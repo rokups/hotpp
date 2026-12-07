@@ -23,7 +23,7 @@ class Catalog {
 }
 
 class User {
-    public Catalog cat;
+    public Value<Catalog> cat;
     public Info mine;
 
     public void Field() {

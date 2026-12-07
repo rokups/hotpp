@@ -4,8 +4,7 @@ using "Motion.h";
 
 class Rig {
     public $Animator anim = null;
-    [weak]
-    public $Animator seen = null;
+    public Weak<Animator> seen = null;
 
     public void Replace() {
         ref m = this.anim.GetMotion();
@@ -18,7 +17,7 @@ class Rig {
         m.x = 1;
     }
 
-    public void WeakParam([weak] $Animator w) {
+    public void WeakParam(Weak<Animator> w) {
         ref m = w.GetMotion();
         m.x = 1;
     }

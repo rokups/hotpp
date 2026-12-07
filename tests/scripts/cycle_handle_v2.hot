@@ -9,8 +9,7 @@ using "Actor.h";
 int dead_parents = 0;
 
 class Child {
-    [weak]
-    public $Parent parent = null;
+    public Weak<Parent> parent = null;
     [alias("age")] public int years = 3;
 
     public int ParentHp() {

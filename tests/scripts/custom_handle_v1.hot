@@ -52,7 +52,7 @@ class Plain {
 }
 
 class Quiet : Actor {
-    public Plain inner = new Plain();
+    public Value<Plain> inner = new Plain();
 }
 
 // The body throws. The handle owns the object, so it destroys the object one time.
@@ -67,16 +67,14 @@ class Keeper : Actor {
     public $Spy spy = null;
     public int spyOk;
     public $Thing held = null;
-    [weak]
-    public $Thing seen = null;
+    public Weak<Thing> seen = null;
     public $Pet pet = null;
-    [weak]
-    public $Pet seenPet = null;
+    public Weak<Pet> seenPet = null;
     public int ticks;
     public int alive;
     public int petValue;
 
-    public void Watch([weak] $Pet p) { seenPet = p; }
+    public void Watch(Weak<Pet> p) { seenPet = p; }
 
     public override void Tick(float dt) {
         ticks = ticks + 1;
