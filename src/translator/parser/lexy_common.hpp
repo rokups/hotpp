@@ -37,7 +37,7 @@
 namespace hotc
 {
 // Defined in surface_types.cpp.
-std::string rewrite_surface_types(const std::string& type, uint32_t pos, std::string* error);
+void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
 } // namespace hotc
 
 namespace hotc::parser
@@ -169,12 +169,10 @@ template <typename Lexeme> ast::ParamMode param_mode_of(const Lexeme& w)
 inline void apply_param_mode(ast::Param& p, ast::ParamMode mode)
 {
     p.mode = mode;
-    if (p.type.empty())
+    if (p.type_tree.empty())
         return;
-    if (mode == ast::ParamMode::In)
-        p.type = "const " + p.type + "&";
-    else if (mode == ast::ParamMode::Ref || mode == ast::ParamMode::Out)
-        p.type += "&";
+    p.type_tree.mode = mode;
+    p.type = ast::render(p.type_tree);
 }
 
 // ---------------------------------------------------------------- literals
@@ -501,254 +499,37 @@ inline std::string type_text(std::string_view s, std::size_t* colons = nullptr)
     return out;
 }
 
-// Replaces each name in a type text by the target of its type alias ("using A = T;"). A name
-// after "::" or after the std placeholder is a member name and stays. A number stays. The targets
-// of the map are free of aliases, so one pass is enough.
-inline std::string apply_aliases(const AliasMap& aliases, const std::string& t)
-{
-    GenericContext* gen = generic_context();
-    if (aliases.empty() && !gen)
-        return t;
-    std::string out;
-    std::size_t i = 0;
-    const std::size_t n = t.size();
-    while (i < n)
-    {
-        if (is_digit(t[i]))
-        {
-            while (i < n && (is_id(t[i]) || t[i] == '.'))
-                out += t[i++];
-            continue;
-        }
-        if (!is_id0(t[i]))
-        {
-            out += t[i++];
-            continue;
-        }
-        const std::size_t b = i;
-        while (i < n && is_id(t[i]))
-            ++i;
-        const std::string word = t.substr(b, i - b);
-        const bool member = (out.size() >= 2 && out.compare(out.size() - 2, 2, "::") == 0)
-            || (!out.empty() && out.back() == '\x01');
-        // A use of a generic: "Box<int>" becomes the generated name (generics.h). The alias map
-        // wins for a bare name: in an instantiation, the own name is an alias of the generated name.
-        if (!member && gen && gen->find(word))
-        {
-            std::size_t k = i;
-            while (k < n && t[k] == ' ')
-                ++k;
-            if (k < n && t[k] == '<')
-            {
-                int depth = 0;
-                std::size_t e = k;
-                for (; e < n; ++e)
-                {
-                    if (t[e] == '<')
-                        ++depth;
-                    else if (t[e] == '>' && --depth == 0)
-                        break;
-                }
-                if (e < n)
-                {
-                    const std::string inner = apply_aliases(aliases, t.substr(k + 1, e - k - 1));
-                    out += gen->use(word, inner, gen->at);
-                    i = e + 1;
-                    continue;
-                }
-            }
-            else if (!aliases.count(word))
-                gen->bare(word, gen->at);
-        }
-        const auto it = member ? aliases.end() : aliases.find(word);
-        out += it == aliases.end() ? word : it->second;
-    }
-    return out;
-}
-
-// The canonical text of a type: the aliases become the C++ names ("ulong" and "uint64" give
-// "uint64_t"). An old C++ spelling such as "unsigned int" is an error with a hint at "pos".
-// A type alias of the script ("using A = T;") becomes its target.
-inline std::string canonical_type_at(const ParseState& st, const char* pos, const std::string& t)
-{
-    std::string error;
-    std::string r = canonical_type(t, &error);
-    if (!error.empty())
-        st.error(pos, error);
-    if (GenericContext* gen = generic_context())
-        gen->at = st.offset(pos);
-    if (st.aliases)
-        r = apply_aliases(*st.aliases, r);
-    // Value<C>, Box<S> and Weak<T> (surface_types.h): the internal forms.
-    std::string surface_error;
-    r = hotc::rewrite_surface_types(r, st.offset(pos), &surface_error);
-    if (!surface_error.empty())
-        st.error(pos, surface_error);
-    return r;
-}
-
+// ---------------------------------------------------------------- type trees (type_grammar.cpp)
 // The largest size of a fixed-size array: 1 << 24 values.
 constexpr std::uint64_t max_array_size = std::uint64_t{1} << 24;
 
-// Rewrites the fixed-size array types of a type text. "T[N]" becomes the array template of the
-// state ("std::array<T, N>" by default). "T[M][N]" nests the template: the default gives
-// "std::array<std::array<T, N>, M>". N is an integer literal. The element type starts at the
-// beginning of the text or after a "<", a "," or a "(". A "[]", a size that is not an integer
-// literal, a size of 0 and a size above "max_array_size" are errors at "pos". If "report" is
-// false, the function does not report the errors and leaves the text of the bad array as it is.
-inline std::string array_types(
-    const ParseState& st, const char* pos, const std::string& t, bool report = true, bool view_ok = true)
-{
-    if (t.find('[') == std::string::npos)
-        return t;
-    std::string out;
-    std::size_t start = 0; // the start of the current element type in "out"
-    std::size_t i = 0;
-    int paren = 0; // the depth inside "(...)": a function signature, where a "T[]" is a parameter and not storage
-    while (i < t.size())
-    {
-        const char c = t[i];
-        if (c != '[')
-        {
-            out += c;
-            ++i;
-            paren += c == '(' ? 1 : c == ')' ? -1 : 0;
-            if (c == '<' || c == ',' || c == '(')
-            {
-                start = out.size();
-                while (i < t.size() && t[i] == ' ')
-                    out += t[i++];
-                start = out.size();
-            }
-            continue;
-        }
-        std::vector<std::string> dims;
-        std::size_t j = i;
-        bool bad = false;
-        while (j < t.size() && t[j] == '[')
-        {
-            const std::size_t e = t.find(']', j);
-            if (e == std::string::npos)
-            {
-                bad = true;
-                break;
-            }
-            const std::string size = t.substr(j + 1, e - j - 1);
-            const bool literal = !size.empty() && std::all_of(size.begin(), size.end(), is_digit);
-            if (!literal)
-            {
-                // "T[]" is a view. The text stays as it is. A later pass checks where it is legal.
-                if (size.empty() && (view_ok || paren > 0))
-                {
-                    bad = true;
-                    break;
-                }
-                if (report)
-                    st.error(pos,
-                        size.empty() ? "T[] is a view; a field needs std.vector<T> or T[N]"
-                                     : "the size of an array must be an integer literal");
-                bad = true;
-                break;
-            }
-            // The value stops growing above the limit, so a long digit string does not overflow.
-            std::uint64_t value = 0;
-            for (const char d : size)
-                if (value <= max_array_size)
-                    value = value * 10 + static_cast<std::uint64_t>(d - '0');
-            if (value < 1 || value > max_array_size)
-            {
-                if (report)
-                    st.error(pos,
-                        value < 1 ? "the size of an array must be at least 1"
-                                  : "the size of an array must be at most " + std::to_string(max_array_size));
-                bad = true;
-                break;
-            }
-            dims.push_back(std::to_string(value)); // no leading zeros: C++ reads "010" as octal
-            j = e + 1;
-        }
-        if (bad)
-        {
-            out += c;
-            ++i;
-            continue;
-        }
-        std::string elem = out.substr(start);
-        for (std::size_t k = dims.size(); k-- > 0;)
-            elem = array_type_text(st.array_tpl, elem, dims[k]);
-        out.resize(start);
-        out += elem;
-        i = j;
-    }
-    return out;
-}
+// The tree of the type in a span, as the type grammar reads it. A syntax error goes to the
+// diagnostics. The result is then a tree of the kind None.
+ast::TypeRef parse_type_tree(const ParseState& st, Span sp);
+// The trees of the template arguments in a span "<...>". False on a syntax error.
+bool parse_type_args(const ParseState& st, Span sp, std::vector<ast::TypeRef>& out);
+// Replaces each alias name of a tree by the target tree, and each use of a generic by the
+// generated name (generics.h). A name after a scope is a member name and stays.
+void apply_alias_tree(const AliasMap& aliases, ast::TypeRef& t, GenericContext* gen);
+// True when the tree names "name" (a name after a scope is a member name and does not count).
+bool tree_mentions(const ast::TypeRef& t, const std::string& name);
+// The canonical form of a tree: the builtin names become the C++ names ("ulong" gives
+// "uint64_t"), the type aliases of the state become their targets, and the surface types get
+// their internal form. An old C++ spelling such as "unsigned int" is an error at "pos".
+void canonical_tree(const ParseState& st, const char* pos, ast::TypeRef& t);
+// The checks of the marks at "pos": a "$" needs a class type, a "?" cannot follow a "*" or a "$T".
+void check_type_marks(const ParseState& st, const char* pos, const ast::TypeRef& t);
+// The checks of the arrays at "pos": a size is an integer literal from 1 to max_array_size. A
+// "T[]" is a view: it is legal when "view_ok" is true and in the parameters of a function type.
+void check_type_arrays(const ParseState& st, const char* pos, const ast::TypeRef& t, bool view_ok);
+// The canonical tree of the type in a span, with all checks. An empty type is an error.
+ast::TypeRef type_tree_of_span(const ParseState& st, Span sp, bool view_ok = true);
 
-// Checks the marks of a type text. A "$" needs a class type, so "$int" is an error. A "?" cannot
-// follow a "*" or a "$T", because a pointer and a handle are already nullable. The text is the
-// text of type_text, before the aliases. The errors are at "pos".
-inline void check_type_marks(const ParseState& st, const char* pos, const std::string& t)
+// Sets a type text and its tree: the text is render(tree).
+inline void set_type(std::string& text, ast::TypeRef& tree, ast::TypeRef&& t)
 {
-    const bool handle = !t.empty() && t[0] == '$';
-    std::size_t i = 0;
-    if (handle)
-    {
-        std::size_t e = 1;
-        while (e < t.size() && is_id(t[e]))
-            ++e;
-        const std::string word = t.substr(1, e - 1);
-        if (word == "void" || builtin_cpp_name(word))
-        {
-            st.error(pos, "\"$\" needs a class type");
-            return;
-        }
-        i = 1;
-    }
-    bool nullable = handle; // the last mark at depth zero is a "*" or the base of a "$T"
-    int depth = 0;
-    for (; i < t.size(); ++i)
-    {
-        const char c = t[i];
-        if (c == '<' || c == '(' || c == '[')
-        {
-            if (depth == 0 && c == '[')
-                nullable = false;
-            ++depth;
-        }
-        else if (c == '>' || c == ')' || c == ']')
-        {
-            --depth;
-        }
-        else if (depth == 0 && c == '*')
-        {
-            nullable = true;
-        }
-        else if (depth == 0 && c == '?')
-        {
-            if (nullable)
-            {
-                st.error(pos, "\"?\" cannot follow a pointer or handle; T* and $T are already nullable");
-                return;
-            }
-        }
-    }
-}
-
-// The type text of a span. An empty type is an error. A "::" is an error: the script uses ".".
-// A "T[]" is an error when "view_ok" is false.
-inline std::string type_of_span(const ParseState& st, Span sp, bool view_ok = true)
-{
-    const std::string_view raw(st.at(sp.begin), sp.end - sp.begin);
-    if (only_blank(raw))
-        st.error(st.at(sp.begin), "expected a type");
-    std::size_t colons = std::string_view::npos;
-    std::string t = type_text(raw, &colons);
-    if (colons != std::string_view::npos)
-        st.error(st.at(sp.begin + colons), e_use_dot_colons::name);
-    const std::size_t amp = raw.find('&');
-    if (amp != std::string_view::npos)
-        st.error(st.at(sp.begin + amp), "\"&\" is not a type suffix; write ref T x");
-    check_type_marks(st, st.at(sp.begin), t);
-    return array_types(st, st.at(sp.begin), canonical_type_at(st, st.at(sp.begin), t), true, view_ok);
+    tree = std::move(t);
+    text = ast::render(tree);
 }
 
 // Rewrites the scope separators of the raw text of template arguments: "." between two names

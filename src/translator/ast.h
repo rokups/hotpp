@@ -132,6 +132,58 @@ enum class ParamMode
     ByVal
 };
 
+// A type as a tree. The type grammar (parser/type_grammar.cpp) builds it from the tokens of the
+// script. The parser then maps it to the internal form. Each type text of the tree is
+// render(tree): a type text field ("type") has the tree next to it ("type_tree"). A tree of the
+// kind None is no tree: a C++ import, or a type that a later pass writes as text only.
+struct TypeRef
+{
+    enum class Kind : uint8_t
+    {
+        None,
+        Name,  // "words path<args>": "std.vector<int>", "unsigned int", "Value<C>"
+        Func,  // "ret(params)": "int(int)". args[0] is the return type, the parameters follow.
+        Number // a template argument "4": path[0] is the literal
+    };
+    // One suffix mark, in the order of the script.
+    struct Mark
+    {
+        enum class Kind : uint8_t
+        {
+            Pointer,  // "*"
+            Optional, // "?"
+            Array,    // "[N]" or "[]"
+            Amp       // "&": an error, kept as written
+        };
+        Kind kind = Kind::Pointer;
+        bool literal = false; // Array: the size is an integer literal
+        uint64_t size = 0;    // Array with a literal: the value, it stops above the largest size
+        std::string text{};   // Array: the size as written. Empty for the view "T[]".
+        // A valid fixed size (1 .. 1 << 24): the type text has the array template for it.
+        bool fixed() const { return kind == Kind::Array && literal && size >= 1 && size <= (uint64_t{1} << 24); }
+    };
+    Kind kind = Kind::None;
+    bool handle = false; // "$T"
+    ParamMode mode = ParamMode::Plain; // In gives "const T&", Ref and Out give "T&"
+    std::vector<std::string> words; // the words before the name: "unsigned" of "unsigned int"
+    std::vector<std::string> path;  // the scopes and the name: "std", "vector"
+    bool has_args = false;          // Name: "<...>" is written
+    std::vector<TypeRef> args;
+    std::vector<Mark> marks;
+    std::string array_tpl{}; // the array template of an Array mark (std_ns.h)
+    std::string name{};      // a parameter of a Func: the name after the type ("int count"), or empty
+    uint32_t pos = 0;        // the script offset of the first token
+
+    bool empty() const { return kind == Kind::None; }
+    // True for "name<...>" with a name of one part, for example the wrapper "Value", "Weak" or "Box".
+    bool is(const char* name) const { return kind == Kind::Name && has_args && path.size() == 1 && path[0] == name; }
+};
+
+// The type text of a tree. A valid "T[N]" becomes the array template, unless "raw_arrays" is true.
+std::string render(const TypeRef& t, bool raw_arrays = false);
+// The name of a Name tree with "::" between the parts: the key of the type model.
+std::string type_name(const TypeRef& t);
+
 // One use of the surface type "Value<inner>" or "Box<inner>". "pos" is the script offset.
 struct SurfaceUse
 {
@@ -171,6 +223,7 @@ struct Param
     // The byte offsets of the name and of the type text (after the modifier word). 0: not known. The
     // table of the resolved names (hotc::ResolvedRef) uses them.
     uint32_t pos = 0, type_pos = 0;
+    TypeRef type_tree{}; // the tree of "type"
 };
 
 // ------------------------------------------------------------------ expressions
@@ -239,6 +292,7 @@ struct NameExpr
     // this expression at each use. Null: the normal name.
     const Expr* emit_path = nullptr;
     std::string emit_path_view{}; // a view path (B7): the C++ view type around the path
+    std::vector<TypeRef> targ_trees{}; // the trees of template_args, when they parse as types
 };
 struct ThisExpr
 {
@@ -299,6 +353,7 @@ struct UnaryExpr
     // The postfix "!" (non-null assertion): the position of the "!" and the source text of the operand.
     uint32_t op_pos = 0;
     std::string text{};
+    TypeRef type_tree{}; // a cast "(T)x": the tree of T
 };
 // True for the postfix "!" (non-null assertion): it keeps the place and the type of its operand.
 inline bool is_bang(const UnaryExpr& u)
@@ -327,6 +382,7 @@ struct NewExpr
     std::vector<ExprP> args;
     uint32_t pos = 0;
     bool implicit = false; // "T a;" built it: the class must have a constructor without arguments
+    TypeRef type_tree{}; // the tree of "type"
 };
 
 // The shared part of a parameter with a default value.
@@ -359,6 +415,7 @@ struct TypeTestExpr
     // while moves the binding to the condition. Any other place is an error.
     std::string bind{};
     uint32_t bind_pos = 0;
+    TypeRef type_tree{}; // the tree of "type"
 };
 
 struct LambdaExpr
@@ -465,6 +522,7 @@ struct VarDeclStmt
     // "auto __cell_x = hot::make_cell<T>(init); T& x = *__cell_x;". The parser leaves it false.
     bool shared = false;
     bool fwd_ref = false; // the C++ text is "auto&&"; the type stays empty for the inference
+    TypeRef type_tree{}; // the tree of "type"
 };
 struct IfStmt
 {
@@ -517,6 +575,7 @@ struct ForOfStmt
     ExprP guard_root{};
     std::string guard_root_name{};
     std::vector<uint32_t> name_poss{};
+    TypeRef type_tree{}; // the tree of "type"
 };
 struct ReturnStmt
 {
@@ -562,6 +621,7 @@ struct CatchClause
     bool is_all = false;
     BlockStmt block;
     uint32_t pos = 0;
+    TypeRef type_tree{}; // the tree of "type"
 };
 // A try statement has one or more catch clauses, a finally block, or both.
 struct TryStmt
@@ -655,6 +715,7 @@ struct Field
     // field ("static T Name;", gap G23) has an owner too: the parser moves it to Script::vars.
     // Empty: a module constant, a module variable or a field.
     std::string owner;
+    TypeRef type_tree{}; // the tree of "type"
 };
 
 // A line of raw C++ text with the script line where it starts.
@@ -744,6 +805,7 @@ struct Method
     Span raw_span; // "raw_body" in the script text, before the edit (the table of the resolved names)
     int raw_line = 0; // the script line of the "{": the first line of "raw_body"
     std::vector<RawLine> raw_pre; // statements that come before "raw_body" (the member initializers of a constructor)
+    TypeRef ret_tree{}; // the tree of "ret"
 };
 
 // A constructor: "Name(T a) : base(args) { body }". The name is the name of the class.
@@ -793,6 +855,7 @@ struct Property
     uint32_t pos = 0, get_pos = 0, set_pos = 0; // the name, the "get" word, the "set" word
     bool is_static = false; // "static T Name { get; set; }" (gap G23): see ClassDef::sprops
     bool is_auto() const { return !get_body && !set_body; }
+    TypeRef type_tree{}; // the tree of "type"
 };
 
 // "using ns.sub;": the C++ "using namespace ns::sub;". The name is C++ text. A name that starts with
@@ -812,6 +875,7 @@ struct TypeAlias
     std::string name, type, resolved;
     int line = 0;
     uint32_t pos = 0;
+    TypeRef type_tree{}, resolved_tree{}; // the trees of "type" and "resolved"
 };
 
 struct ClassDef
@@ -872,6 +936,8 @@ struct ClassDef
     std::vector<std::string> attributes;
     int line = 0;
     uint32_t pos = 0;
+    TypeRef base_tree{}; // the tree of "base"
+    std::vector<TypeRef> interface_trees{}; // the trees of "interfaces"
 };
 
 // A script interface: "interface IShape { float Area(); }". Each method has a name, a
@@ -979,6 +1045,7 @@ struct EnumDef
     bool is_flags = false; // "[Flags] enum E { }"
     int line = 0;
     uint32_t pos = 0, underlying_pos = 0;
+    TypeRef underlying_tree{}; // the tree of "underlying"
 };
 
 struct Import

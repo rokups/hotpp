@@ -67,7 +67,7 @@ set(HOT_LIBCLANG_VERSION_MAJOR "${_hot_build_major}" CACHE INTERNAL "The major v
 set(HOT_LIBCLANG_FILE "${_hot_libclang_file}" CACHE INTERNAL "The libclang file of this build")
 add_library(hotc_lib STATIC hotc_lib.cpp vfs.cpp file_time.cpp emit.cpp lower.cpp types.cpp check.cpp const_infer.cpp nullcheck.cpp await_ptr.cpp lint.cpp migrate.cpp migrate_bang.cpp migrate_access.cpp migrate_class.cpp refs.cpp lambda_key.cpp diag_rewrite.cpp surface_types.cpp
     parser/script_grammar.cpp parser/cpp_frontend.cpp parser/generics.cpp
-    parser/expression_grammar.cpp parser/statement_grammar.cpp)
+    parser/expression_grammar.cpp parser/statement_grammar.cpp parser/type_grammar.cpp)
 # The build id of the translator (hotc::translator_build_id): a hash of the translator sources
 # and of the public headers. A custom command makes it again when one of these files changes.
 file(GLOB_RECURSE _hot_id_sources CONFIGURE_DEPENDS

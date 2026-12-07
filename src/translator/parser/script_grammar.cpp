@@ -62,11 +62,11 @@ std::string_view span_text(const ParseState& st, Span sp)
     return std::string_view(st.at(sp.begin), sp.end - sp.begin);
 }
 
-// The type text of a span. A "." is a scope and becomes "::". A "::" is an error.
+// The type tree of a span (type_grammar.cpp). A "::" is an error.
 // A "T[]" is an error when "view_ok" is false (a field or a property).
-std::string type_of(const ParseState& st, Span sp, bool view_ok = true)
+ast::TypeRef type_of(const ParseState& st, Span sp, bool view_ok = true)
 {
-    return type_of_span(st, sp, view_ok);
+    return type_tree_of_span(st, sp, view_ok);
 }
 
 // ---------------------------------------------------------------- values
@@ -705,7 +705,7 @@ struct import_p
         if (r.name.find(':') != std::string::npos)
             st.error(r.pos, "a type alias has a plain name");
         t.alias.name = std::move(r.name);
-        t.alias.type = type_of(st, r.type);
+        set_type(t.alias.type, t.alias.type_tree, type_of(st, r.type));
         t.alias.pos = at;
         t.alias.line = st.map->line(at);
         return t;
@@ -863,7 +863,7 @@ struct param_p
         if (only_blank(span_text(st, type)))
             st.error(pos, "a parameter needs a type; write 'Type name'");
         else
-            p.type = type_of(st, type);
+            set_type(p.type, p.type_tree, type_of(st, type));
         apply_param_mode(p, mode);
         if constexpr (!std::is_same_v<decltype(def), lexy::nullopt>)
         {
@@ -1196,7 +1196,7 @@ struct typed_member
         if (only_blank(span_text(st, type)))
             st.error(start, "a property needs a type; write 'Type Name { get; set; }'");
         p.name = std::move(name);
-        p.type = type_of(st, type, false);
+        set_type(p.type, p.type_tree, type_of(st, type, false));
         for (const AccessorItem& a : rest.accessors)
         {
             const char* word = a.is_get ? "get" : "set";
@@ -1281,7 +1281,8 @@ struct typed_member
         }
         m.kind = Member::IsMethod;
         ast::Method& me = m.method;
-        std::string ret = type_of(st, type);
+        ast::TypeRef ret_tree = type_of(st, type);
+        std::string ret = ast::render(ret_tree);
         if (rest.base_pos)
             st.error(rest.base_pos, "only a constructor can call 'base(...)' after the parameters");
         me.params = std::move(rest.params);
@@ -1296,7 +1297,8 @@ struct typed_member
         {
             me.name = std::move(name);
         }
-        me.ret = ret == "void" ? std::string{} : std::move(ret);
+        if (ret != "void")
+            set_type(me.ret, me.ret_tree, std::move(ret_tree));
         me.body_span = rest.body;
         me.expr_body = rest.expr_body;
         if (rest.is_const)
@@ -1320,7 +1322,7 @@ struct typed_member
         if (only_blank(span_text(st, type)))
             st.error(start, "a field needs a type; write 'Type name;'");
         f.name = std::move(name);
-        f.type = type_of(st, type, false);
+        set_type(f.type, f.type_tree, type_of(st, type, false));
         if (f.type.compare(0, 6, "const ") == 0)
             st.error(start, kConstInferred);
         if (rest.has_init)
@@ -1477,17 +1479,11 @@ struct members_p
 };
 
 // ---------------------------------------------------------------- classes
-// The name of a base class with optional "." parts. The text joins the parts with "::".
+// The name of a base class with optional "." parts. The value is the list of the parts.
 struct base_name_p
 {
     static constexpr auto rule = dsl::list(dsl::p<name_p<e_base_name>>, dsl::sep(dsl::lit_c<'.'>));
-    static constexpr auto value =
-        lexy::fold_inplace<std::string>("", [](std::string& acc, std::string&& part)
-    {
-        if (!acc.empty())
-            append_scope(acc);
-        acc += part;
-    });
+    static constexpr auto value = lexy::as_list<std::vector<std::string>>;
 };
 
 // The template argument list of a base name: "<int, std.string>". The value is the span.
@@ -1504,16 +1500,23 @@ struct base_p
     static constexpr auto rule = dsl::if_(dsl::peek(LEXY_LIT("::")) >> dsl::error<e_use_dot_colons>)
         + dsl::p<base_name_p> + dsl::opt(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<base_args_p>)
         + dsl::if_(dsl::peek(LEXY_LIT("::")) >> dsl::error<e_use_dot_colons>);
-    static constexpr auto value = lexy::bind(lexy::callback<std::string>([](const ParseState&, std::string&& name,
-                                                                             lexy::nullopt) { return std::move(name); },
-                                                 [](const ParseState& st, std::string&& name, Span args)
+    static ast::TypeRef name_tree(std::vector<std::string>&& parts)
     {
-        const std::string_view raw(st.at(args.begin), args.end - args.begin);
-        std::size_t colons = std::string_view::npos;
-        const std::string text = type_text(raw, &colons);
-        if (colons != std::string_view::npos)
-            st.error(st.at(args.begin + colons), e_use_dot_colons::name);
-        return array_types(st, st.at(args.begin), canonical_type_at(st, st.at(args.begin), name + text));
+        ast::TypeRef t;
+        t.kind = ast::TypeRef::Kind::Name;
+        t.path = std::move(parts);
+        return t;
+    }
+    // A plain name stays as it is. A name with arguments gets the canonical form.
+    static constexpr auto value = lexy::bind(lexy::callback<ast::TypeRef>([](const ParseState&, std::vector<std::string>&& parts,
+                                                                             lexy::nullopt) { return name_tree(std::move(parts)); },
+                                                 [](const ParseState& st, std::vector<std::string>&& parts, Span args)
+    {
+        ast::TypeRef t = name_tree(std::move(parts));
+        t.has_args = parse_type_args(st, args, t.args);
+        canonical_tree(st, st.at(args.begin), t);
+        check_type_arrays(st, st.at(args.begin), t, true);
+        return t;
     }),
         lexy::parse_state, lexy::values);
 };
@@ -1523,7 +1526,7 @@ struct base_p
 struct bases_p
 {
     static constexpr auto rule = dsl::list(dsl::p<base_p>, dsl::sep(dsl::lit_c<','>));
-    static constexpr auto value = lexy::as_list<std::vector<std::string>>;
+    static constexpr auto value = lexy::as_list<std::vector<ast::TypeRef>>;
 };
 
 // The attributes before a class or a stub. The parser checks the names and the argument counts.
@@ -2106,7 +2109,7 @@ struct iface_bases_p
 {
     static constexpr auto rule = dsl::position + dsl::lit_c<':'> + dsl::p<bases_p>;
     static constexpr auto value =
-        lexy::callback<const char*>([](const char* pos, std::vector<std::string>&&) { return pos; });
+        lexy::callback<const char*>([](const char* pos, std::vector<ast::TypeRef>&&) { return pos; });
 };
 
 std::vector<Member> iface_members_of(std::vector<Member>&& v)
@@ -2220,14 +2223,14 @@ struct class_p
             std::move(name), false);
     },
                        [](const ParseState& st, const char* pos, const auto& attrs, const auto& abs, const auto& kw,
-                           const char*, std::string&& base)
+                           const char*, ast::TypeRef&& base)
     {
         if (const char* ap = abstract_pos_of(abs))
             st.error(ap, "a class stub cannot be 'abstract'");
         if (const char* sp = sealed_pos_of(abs))
             st.error(sp, "a class stub cannot be 'sealed'");
         return make_stub(st, pos, class_attrs_of(attrs), std::distance(kw.begin(), kw.end()) == 6,
-            std::move(base), true);
+            ast::render(base), true);
     },
                        [](const ParseState& st, const char* pos, const auto& attrs, const auto& abs, const auto& kw,
                            const char* name_pos, std::string&& name, auto&& base, auto&& members)
@@ -2250,9 +2253,12 @@ struct class_p
         if constexpr (!std::is_same_v<std::decay_t<decltype(base)>, lexy::nullopt>)
         {
             if (!base.empty())
-                c.base = std::move(base.front());
+                set_type(c.base, c.base_tree, std::move(base.front()));
             for (size_t i = 1; i < base.size(); ++i)
-                c.interfaces.push_back(std::move(base[i]));
+            {
+                c.interface_trees.push_back(std::move(base[i]));
+                c.interfaces.push_back(ast::render(c.interface_trees.back()));
+            }
         }
         c.pos = st.offset(pos);
         c.line = st.map->line(c.pos);
@@ -2439,7 +2445,7 @@ struct enum_p
         t.en.pos = st.offset(pos);
         t.en.line = st.map->line(t.en.pos);
         t.en.items = std::move(items);
-        t.en.underlying = type_of(st, type);
+        set_type(t.en.underlying, t.en.underlying_tree, type_of(st, type));
         t.en.underlying_pos = st.offset(type_pos);
         return t;
     }),
@@ -2541,16 +2547,10 @@ ast::Script parse_script_array(std::string_view text, const LineMap& map, Diagno
 namespace
 {
 
-// True when the type text names "name" (a name after "::" is a member name and does not count).
-bool mentions_name(const std::string& type, const std::string& name)
+// True when the type tree names "name" (a name after a scope is a member name and does not count).
+bool mentions_name(const ast::TypeRef& type, const std::string& name)
 {
-    // The test does not instantiate a generic (generics.h).
-    GenericContext*& gen = generic_context();
-    GenericContext* const saved = gen;
-    gen = nullptr;
-    const bool r = apply_aliases(AliasMap{{name, "\x02"}}, type) != type;
-    gen = saved;
-    return r;
+    return tree_mentions(type, name);
 }
 
 // True when the name is a C++ keyword. A keyword is not a valid alias name in the output.
@@ -2578,13 +2578,13 @@ bool is_builtin_type_word(const std::string& n)
 
 // True when the type text of "a" reaches the name "target" through the aliases of "list" that
 // are not in "seen". Used to tell a cycle from a plain use of a later alias.
-bool alias_reaches(const std::vector<ast::TypeAlias>& list, const std::string& type, const std::string& target,
+bool alias_reaches(const std::vector<ast::TypeAlias>& list, const ast::TypeRef& type, const std::string& target,
     std::set<std::string>& seen)
 {
     if (mentions_name(type, target))
         return true;
     for (const ast::TypeAlias& b : list)
-        if (mentions_name(type, b.name) && seen.insert(b.name).second && alias_reaches(list, b.type, target, seen))
+        if (mentions_name(type, b.name) && seen.insert(b.name).second && alias_reaches(list, b.type_tree, target, seen))
             return true;
     return false;
 }
@@ -2604,11 +2604,11 @@ void resolve_aliases(const ParseState& st, std::vector<ast::TypeAlias>& list, co
         const char* at = st.at(a.pos);
         std::string later; // the first later alias that the type uses
         for (size_t k = i + 1; k < list.size() && later.empty(); ++k)
-            if (list[k].name != a.name && mentions_name(a.type, list[k].name))
+            if (list[k].name != a.name && mentions_name(a.type_tree, list[k].name))
                 later = list[k].name;
         std::string bad; // an earlier alias that has an error
         for (const std::string& r : rejected)
-            if (r != a.name && mentions_name(a.type, r))
+            if (r != a.name && mentions_name(a.type_tree, r))
                 bad = r;
         if (!seen.insert(a.name).second)
         {
@@ -2620,12 +2620,12 @@ void resolve_aliases(const ParseState& st, std::vector<ast::TypeAlias>& list, co
             error = "the type alias '" + a.name + "' has the name of a class";
         else if (is_cpp_keyword(a.name) || is_builtin_type_word(a.name))
             error = "'" + a.name + "' is a type of the language or a C++ keyword. It is not a name for a type alias";
-        else if (mentions_name(a.type, a.name))
+        else if (mentions_name(a.type_tree, a.name))
             error = "the type alias '" + a.name + "' uses itself";
         else if (!later.empty())
         {
             std::set<std::string> visited;
-            if (alias_reaches(list, a.type, a.name, visited))
+            if (alias_reaches(list, a.type_tree, a.name, visited))
                 error = "the type alias '" + a.name + "' is cyclic";
             else
                 error = "the type alias '" + a.name + "' uses a later alias '" + later + "'. Write the alias first";
@@ -2638,8 +2638,10 @@ void resolve_aliases(const ParseState& st, std::vector<ast::TypeAlias>& list, co
             rejected.insert(a.name);
             continue;
         }
-        a.resolved = apply_aliases(scope, a.type);
-        scope[a.name] = a.resolved;
+        ast::TypeRef resolved = a.type_tree;
+        apply_alias_tree(scope, resolved, generic_context());
+        set_type(a.resolved, a.resolved_tree, std::move(resolved));
+        scope[a.name] = a.resolved_tree;
     }
 }
 
@@ -2647,28 +2649,30 @@ void resolve_aliases(const ParseState& st, std::vector<ast::TypeAlias>& list, co
 struct AliasRewriter
 {
     const AliasMap& map;
-    void type(std::string& t) const
+    void type(std::string& t, ast::TypeRef& tree) const
     {
-        if (!t.empty())
-            t = apply_aliases(map, t);
+        if (tree.empty())
+            return;
+        apply_alias_tree(map, tree, generic_context());
+        t = ast::render(tree);
     }
     void params(std::vector<ast::Param>& ps) const
     {
         for (ast::Param& p : ps)
-            type(p.type);
+            type(p.type, p.type_tree);
     }
     void method(ast::Method& m) const
     {
-        type(m.ret);
+        type(m.ret, m.ret_tree);
         params(m.params);
     }
     void cls(ast::ClassDef& c) const
     {
-        type(c.base);
-        for (std::string& i : c.interfaces)
-            type(i);
+        type(c.base, c.base_tree);
+        for (size_t i = 0; i < c.interfaces.size() && i < c.interface_trees.size(); ++i)
+            type(c.interfaces[i], c.interface_trees[i]);
         for (ast::Field& f : c.fields)
-            type(f.type);
+            type(f.type, f.type_tree);
         for (ast::Method& m : c.methods)
             method(m);
         for (ast::Method& m : c.statics)
@@ -2678,7 +2682,7 @@ struct AliasRewriter
         for (ast::Ctor& k : c.ctors)
             params(k.params);
         for (ast::Property& p : c.props)
-            type(p.type);
+            type(p.type, p.type_tree);
     }
 };
 
@@ -2706,6 +2710,7 @@ void static_props(ast::ClassDef& c, ast::Script& script)
             f.name = c.name + "__" + hidden;
             f.owner = c.name;
             f.type = p.type;
+            f.type_tree = p.type_tree;
             f.init = std::move(p.init);
             f.init_span = p.init_span;
             f.has_init = p.has_init;
@@ -2721,8 +2726,13 @@ void static_props(ast::ClassDef& c, ast::Script& script)
             m.access = is_get ? p.get_access : p.set_access;
             m.name = (is_get ? "get_" : "set_") + p.name;
             m.ret = is_get ? p.type : std::string(); // an empty "ret" is "void"
+            if (is_get)
+                m.ret_tree = p.type_tree;
             if (!is_get)
+            {
                 m.params.push_back({"value", p.type});
+                m.params.back().type_tree = p.type_tree;
+            }
             m.pos = is_get ? p.get_pos : p.set_pos;
             m.line = m.end_line = p.line;
             m.end_pos = m.pos;
@@ -2911,7 +2921,7 @@ ast::Script parse_script(
         // The translator gives "Class.Name" and a bare "Name" in the class this name.
         for (ast::Field& f : c.consts)
         {
-            AliasRewriter{scope}.type(f.type);
+            AliasRewriter{scope}.type(f.type, f.type_tree);
             f.owner = c.name;
             f.name = c.name + "__" + f.name;
             script.consts.push_back(std::move(f));
@@ -2927,7 +2937,7 @@ ast::Script parse_script(
         // "Class__Name" and the owner "Class". The module block holds it, so a reload keeps it.
         for (ast::Field& f : c.svars)
         {
-            AliasRewriter{scope}.type(f.type);
+            AliasRewriter{scope}.type(f.type, f.type_tree);
             f.owner = c.name;
             f.name = c.name + "__" + f.name;
             script.vars.push_back(std::move(f));
@@ -2943,11 +2953,11 @@ ast::Script parse_script(
     {
         const AliasRewriter rw{module_aliases};
         for (ast::EnumDef& e : script.enums)
-            rw.type(e.underlying);
+            rw.type(e.underlying, e.underlying_tree);
         for (ast::Field& f : script.vars)
-            rw.type(f.type);
+            rw.type(f.type, f.type_tree);
         for (ast::Field& f : script.consts)
-            rw.type(f.type);
+            rw.type(f.type, f.type_tree);
         for (ast::Method& m : script.var_hooks)
             rw.method(m);
         for (ast::Method& m : script.fns)
@@ -3037,7 +3047,7 @@ ast::Script parse_script(
     // text that has only the declaration. A pass with no instantiation first checks the syntax of
     // each declaration (gen.record is false). Then the list of instantiations grows while the
     // parser reads the instantiations, up to kMaxGenericDepth.
-    auto instantiate = [&](size_t di, const std::vector<std::string>* args, const std::string& name, int depth)
+    auto instantiate = [&](size_t di, const std::vector<ast::TypeRef>* args, const std::string& name, int depth)
     {
         const GenericDecl& d = gen.decls[di];
         if (d.item_end <= d.item_begin || d.item_begin < origin || d.item_end > origin + text.size())
@@ -3055,7 +3065,10 @@ ast::Script parse_script(
         if (args)
             for (size_t i = 0; i < d.params.size() && i < args->size(); ++i)
                 scope[d.params[i]] = (*args)[i];
-        scope[d.name] = name;
+        ast::TypeRef own;
+        own.kind = ast::TypeRef::Kind::Name;
+        own.path = {name};
+        scope[d.name] = std::move(own);
         gen.depth = depth;
         gen.record = args != nullptr;
         for (TopItem& t : std::move(r).value())
@@ -3101,7 +3114,7 @@ ast::Script parse_script(
     for (size_t gi = 0; gi < gen.insts.size(); ++gi)
     {
         const GenericInst g = gen.insts[gi];
-        instantiate(g.decl, &g.args, g.mangled, g.depth);
+        instantiate(g.decl, &g.arg_trees, g.mangled, g.depth);
         script.generic_display.emplace_back(g.mangled, g.display);
     }
     // An unterminated comment or literal reads to the end of the file. The "unexpected end of

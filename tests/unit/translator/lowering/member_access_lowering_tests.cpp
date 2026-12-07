@@ -116,7 +116,7 @@ TEST(MemberAccessLowering, TypeTemplateArgumentsKeepTheirText)
     EXPECT_EQ(f.expr("f<b>(c)"), "f<b>(c)");
     EXPECT_EQ(f.expr("f<int*>(c)"), "f<int32_t*>(c)");
     EXPECT_EQ(f.expr("f<const char*>(c)"), "f<const char*>(c)");
-    EXPECT_EQ(f.expr("std.map<int,float>()"), "\x01std::map<int32_t,float>()");
+    EXPECT_EQ(f.expr("std.map<int,float>()"), "\x01std::map<int32_t, float>()"); // the text of the tree
     EXPECT_EQ(f.expr("f<std.vector<int>>(c)"), "f<\x01std::vector<int32_t>>(c)");
     EXPECT_EQ(f.expr("f<std.string>(c)"), "f<\x01std::string>(c)");
     EXPECT_EQ(f.diag.items.size(), 0u);

@@ -4,6 +4,7 @@
 // plain declarations.
 #pragma once
 
+#include "../ast.h"
 #include "../diag.h"
 
 #include <cstdint>
@@ -37,6 +38,7 @@ struct GenericInst
 {
     size_t decl = 0;
     std::vector<std::string> args;
+    std::vector<ast::TypeRef> arg_trees; // the trees of "args": the type aliases of the instantiation
     std::string mangled; // the name of the plain declaration
     std::string display; // the name in messages: "Box<int>"
     uint32_t pos = 0; // the first use
@@ -63,9 +65,10 @@ struct GenericContext
     uint32_t at = 0; // the position for an error of a use that has no own position
 
     const GenericDecl* find(const std::string& name) const;
-    // A use "name<args>". "args" is the canonical text between the angle brackets. The result is
-    // the generated name, or the text of the use when it has an error.
-    std::string use(const std::string& name, const std::string& args, uint32_t pos);
+    // A use "name<args>". "args" are the canonical trees of the type arguments. The key of an
+    // argument is render(arg, raw_arrays). The result is the generated name, or empty when the
+    // use has an error.
+    std::string use(const std::string& name, const std::vector<ast::TypeRef>& args, uint32_t pos, bool raw_arrays);
     // A use of the generic "name" with no type arguments: an error.
     void bare(const std::string& name, uint32_t pos);
     void error(uint32_t pos, std::string msg) const;
@@ -80,9 +83,6 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
 
 // The positions of each use "name<" in a ".hot" text, outside comments and literals.
 std::vector<uint32_t> find_generic_uses(const std::string& text, uint32_t origin, const std::string& name);
-
-// Splits the text between the angle brackets at the commas of the top level. Trims each part.
-std::vector<std::string> split_type_args(const std::string& inner);
 
 // The display form of a canonical type text: "\x01std::string" gives "std.string".
 std::string display_type(const std::string& t);
