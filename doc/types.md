@@ -106,15 +106,15 @@ class Names {
 
 ## Type aliases
 
-`using Name = type;` names a type (see [Module level](module-level.html#type-aliases)). An alias is the type that it names. `using Soldier = $Recruit;` is a handle. `using Soldier = Recruit;` is a value.
+`using Name = type;` names a type (see [Module level](module-level.html#type-aliases)). An alias is the type that it names. `using Soldier = Recruit;` is a handle. `using Soldier = Value<Recruit>;` is a value.
 
 ```hot
 class Recruit {
     int hp = 3;
 }
 
-using Squad = std.vector<$Recruit>;   // a vector of handles
-using Soldier = $Recruit;
+using Squad = std.vector<Recruit>;   // a vector of handles
+using Soldier = Recruit;
 
 class Platoon {
     Squad squad;
@@ -124,7 +124,7 @@ class Platoon {
 
 ## Script classes in templates
 
-A template argument `$Child` is a handle. `std.vector<$Child>` holds one handle for each element. The rule also works inside other templates, for example `std.map<int, std.vector<$Child>>`.
+A template argument `Child` is a handle. `std.vector<Child>` holds one handle for each element. The rule also works inside other templates, for example `std.map<int, std.vector<Child>>`.
 
 ```hot
 using <vector>;
@@ -134,10 +134,10 @@ class Child {
 }
 
 class Parent {
-    std.vector<$Child> kids = std.vector<$Child>();
+    std.vector<Child> kids = std.vector<Child>();
 
     void Run() {
-        this.kids.push_back(new $Child());
+        this.kids.push_back(new Child());
         foreach (var k in this.kids) { k.hp += 1; }
         this.kids[0].hp = 9;
     }
@@ -148,14 +148,14 @@ class Parent {
 - An index that is out of range is an error at run time, as for a native vector.
 - A reload keeps the handles. A new field of `Child` does not reset the vector.
 - A struct in a template stays a value.
-- A bare script class in a template argument is a value: `std.vector<Child>` holds `hot::Value<Child>`. Write `$Child` for a handle.
+- `std.vector<Value<Child>>` holds `hot::Value<Child>`. A plain `Child` is a handle.
 - `std.shared_ptr<Child>` already is a handle type. The translator does not change it.
 - A `.cpp` script keeps its own C++ types.
 
 A native function template can get a script class as an explicit argument (G09). Examples are `node.GetComponent<PlayerStance>()`, `node.CreateComponent<PlayerStance>()` and `MakeShared<PlayerStance>()`.
 
-- `C` and `$C` are the same here. The native template gets the plain class `C`.
-- The result becomes a handle: `$PlayerStance s = node.GetComponent<PlayerStance>();`.
+- `C` and `Value<C>` are not used here. The native template gets the plain class `C`.
+- The result becomes a handle: `PlayerStance s = node.GetComponent<PlayerStance>();`.
 - A class that is not the target or a script child of it is an error. The error is `'GetComponent<User>' gives a 'User', and 'User' is not 'PlayerStance' or a script child of it`.
 - Any receiver works, for example `GetScene().GetComponent<Octree>()` or `node?.Get<T>()` (G24). After `.`, `<...>` must come before `(`.
 

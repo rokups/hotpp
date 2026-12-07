@@ -58,11 +58,11 @@ At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if
 
 ```hot
 class Pick {
-    $Pick next = null;
+    Pick next = null;
     int x = 0;
     void F() { }
 
-    $Pick Choose($Pick a, $Pick b, $Pick c) {
+    Pick Choose(Pick a, Pick b, Pick c) {
         var p = a ?? b ?? c;                  // a ?? (b ?? c)
         p?.F();
         p?.x = 1;
@@ -78,8 +78,8 @@ class Pick {
 A cast changes the type. It never tests for null. A cast to a handle type of a script class throws `InvalidCast` for a wrong class (see below). The casts `(T*)p`, an up-cast and a cast to the same type never throw. A cast to the same type has no effect, and the lint warns about it.
 
 - `(T*)p` writes `hot::cast_ptr<T*>(p)`.
-- `($C)h` for an up-cast keeps the handle conversion.
-- A down-cast `($Derived)h` to a script class writes `hot::cast_script`. A wrong class throws `hot::InvalidCast` (a `ScriptError`). The message is `cannot cast 'From' to 'To'` and names the two classes. A null `h` gives null. The throw is always on. Write `h as $Derived` to test the class: it gives null for a wrong class.
+- `(C)h` for an up-cast keeps the handle conversion.
+- A down-cast `(Derived)h` to a script class writes `hot::cast_script`. A wrong class throws `hot::InvalidCast` (a `ScriptError`). The message is `cannot cast 'From' to 'To'` and names the two classes. A null `h` gives null. The throw is always on. Write `h as Derived` to test the class: it gives null for a wrong class.
 - `(const T*)p` keeps the null state of `p`.
 - `(T)x` for `x` of type `T?` is not a cast.
 
@@ -93,20 +93,20 @@ The postfix `x!` asserts that `x` is not null. It throws `hot::NullReference` wh
 
 ```hot
 class Node {
-    $Node next = null;
+    Node next = null;
     int x = 0;
 
-    int First($Node n) {
+    int First(Node n) {
         n!;                      // n is not null from here
         return n.x;
     }
 
-    int Second($Node n) {
+    int Second(Node n) {
         return n!.next!.x;       // checks n and n.next
     }
 
     void Third() {
-        $Node v = next!;         // v is not null
+        Node v = next!;         // v is not null
         v.x = 1;
     }
 }
@@ -128,16 +128,16 @@ class Grunt : Unit {
 }
 
 class Spotter {
-    $Unit seen = null;
+    Unit seen = null;
 
     void Look() {
-        if (seen == null) seen = new $Grunt();
-        $Unit s = seen;
+        if (seen == null) seen = new Grunt();
+        Unit s = seen;
         if (s == null) return;
-        bool isGrunt = s is $Grunt;
-        var g = s as $Grunt;
+        bool isGrunt = s is Grunt;
+        var g = s as Grunt;
         if (g != null) s.hp = g.rage;
-        if (s is $Grunt h && h.rage > 1) s.hp = h.rage;
+        if (s is Grunt h && h.rage > 1) s.hp = h.rage;
     }
 }
 ```
@@ -151,6 +151,6 @@ A `.cpp` script has the same rules with the C++ forms (see [C++ scripts](cpp-typ
 | `x is T` | `dynamic_cast<T*>(x) != nullptr` | None. |
 | `x as T` | `dynamic_cast<T*>(x)` | `as` gives a handle. `dynamic_cast` gives a raw pointer. |
 | None | `dynamic_cast<T&>(x)` | It throws `std::runtime_error` when the type does not match. |
-| `new $T()` | `new T()` | `.hot` gives a handle. `new T()` on a script class gives a value. `.cpp` gives a raw pointer, and the script code must `delete` the object. |
+| `new T()` | `new T()` | `.hot` gives a handle. `.cpp` gives a raw pointer, and the script code must `delete` the object. |
 | `T` (a handle) | `T*` or `T&` | A `.cpp` script cannot hold a script object by value. |
 | None | `typeid(T)` | An error in a `.cpp` script. Use `dynamic_cast`. |

@@ -35,7 +35,7 @@ The runtime checks a pointer, a handle and an index of an array, a `std::vector`
 - `IndexOutOfRange`: an index is negative or not less than the size of an array, a `std::vector` or a checked native container.
 - `ArithmeticError`: an integer `/`, `%`, `/=` or `%=` had a zero divisor. The message is `integer divide by zero` or `integer modulo by zero`. The check is always on, also with `HOT_RUNTIME_CHECKS=0`. `INT_MIN / -1` does not throw: it wraps to `INT_MIN`, and `INT_MIN % -1` is `0`. A float divide by zero gives `inf` or `nan` and does not throw.
 - `KeyNotFound`: `m.at(k)` or a read of `m[k]` on a map has no element for the key. Only the plain assignment `m[k] = v` inserts; `m[k]++`, `m[k] += x`, `m[k].f = v` and `ref r = m[k]` read. Only the outermost target inserts: `m[a][b] = v` throws `KeyNotFound` when `a` is missing. The rule uses the container kind, not the key type. The message is `key not found: <key>`. The error derives from `ScriptError`. An index of a vector or an array throws `IndexOutOfRange`. The check is always on.
-- `InvalidCast`: a handle cast `($C)h` met an object of another class. The message is `cannot cast 'From' to 'To'`. A null source gives null. `h as $C` gives null instead. The check is always on.
+- `InvalidCast`: a handle cast `(C)h` met an object of another class. The message is `cannot cast 'From' to 'To'`. A null source gives null. `h as C` gives null instead. The check is always on.
 - `ArithmeticError` also covers a shift: `<<`, `>>`, `<<=` or `>>=` with a negative count, or with a count not less than the bit width of the promoted left operand. The message is `shift count out of range`. The check is always on. A left shift wraps and does not throw. A right shift of a negative value copies the sign bit.
 - `IndexOutOfRange` also covers `front()`, `back()`, `top()`, `pop()`, `pop_back()` and `pop_front()` on an empty container (vector, deque, list, string, queue, stack, `priority_queue` and each type with `empty()`). The message is `index 0 is out of range for an array of size 0`. The check is always on. `m.at(k)` with a missing key throws `KeyNotFound`. `v.at(i)` with a bad index throws `IndexOutOfRange`.
 - A native exception (`std::out_of_range`, `std::bad_optional_access`, `std::bad_alloc`, an exception of the host) is not a `ScriptError`. A clause for `ScriptError` does not take it. Use `catch (std.exception e)`, a clause for the native type, or `catch (...)`. The clauses apply in source order, as in C++. A clause that an earlier clause always takes is a compile error: `this catch clause cannot run`. An exception that no script code handles goes to the script error handler with its demangled type name.
@@ -47,7 +47,7 @@ Write the type name in a `catch` clause. The prefix `hot.` is also valid. Use `c
 ```hot
 class Grid {
     int[4] vals;
-    $Weapon weapon = null;
+    Weapon weapon = null;
 
     int At(int i) {
         try {
@@ -104,7 +104,7 @@ class Player : Actor {
 - `base(...)` of a struct with the base `ScriptError` takes exactly one message argument. A child struct passes its `base(...)` arguments to the constructor of the parent struct.
 - `catch (E e)` catches `E` and each struct that derives from it. The variable is read-only.
 - A script error that nothing catches goes to the host. The report shows the type `hot::ScriptError`, with the message of the exception.
-- A script class (not a struct) is not an exception type. `throw new $C()` is an error: `cannot throw the script class 'C': declare 'struct C : ScriptError' for an exception`.
+- A script class (not a struct) is not an exception type. `throw new C()` is an error: `cannot throw the script class 'C': declare 'struct C : ScriptError' for an exception`.
 
 An exception struct is for `throw` and `catch` only. It cannot be the type of a field, a module variable or an element of a container such as `std.vector<E>`. A reload moves the state of a field with the Nested migration, and this migration does not keep the message of the base. A local variable and a parameter can have the type.
 
@@ -125,7 +125,7 @@ The guard has these forms:
 - A temporary range (the result of a call): the body cannot change it. The guard walks it with a plain iterator.
 - `range(a, b)` keeps the plain loop.
 
-A range with a root that can move is evaluated again at each step: an element of a container (`this.rows[0]`), or a field behind a handle (`h.items`). A `ref` local, a view of a named owner and a `ref` loop variable of an outer `foreach` are paths too: the guard walks the path, not an old address. A member of a temporary (`this.Make().items`, `new $Q().items`) keeps the temporary alive in the guard during the loop. A named range of a different kind (`std.list`, `std.multimap`) is a compile error: copy the elements to a `std.vector` first. A `ref` variable of a `foreach` is not a C++ reference: each use reads the element through the guard.
+A range with a root that can move is evaluated again at each step: an element of a container (`this.rows[0]`), or a field behind a handle (`h.items`). A `ref` local, a view of a named owner and a `ref` loop variable of an outer `foreach` are paths too: the guard walks the path, not an old address. A member of a temporary (`this.Make().items`, `new Q().items`) keeps the temporary alive in the guard during the loop. A named range of a different kind (`std.list`, `std.multimap`) is a compile error: copy the elements to a `std.vector` first. A `ref` variable of a `foreach` is not a C++ reference: each use reads the element through the guard.
 
 ## Checks against crashes
 

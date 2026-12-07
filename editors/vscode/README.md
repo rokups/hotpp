@@ -141,7 +141,7 @@ to your Hot++ checkout or SDK. The formatters show the script names for state bl
 ```
 
 Limits: the compile of the script must have debug info (`-g`). The `clang-files` backend does this. The debugger shows a `hot::Value<T>` box of a script class as `<incomplete type>`.
-A handle `$T` shows fully. The extension has no debug adapter of its own. See `doc/diagnostics.md`.
+A handle `T` shows fully. The extension has no debug adapter of its own. See `doc/diagnostics.md`.
 
 ## Test
 

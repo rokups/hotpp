@@ -8,7 +8,7 @@ This page records an approved design for the types of HotScript. It is a design 
 
 ## Decisions
 
-- Type operators are suffixes, except `$`, which is a prefix. `&` is not a type suffix.
+- Type operators are suffixes. `&` is not a type suffix.
 - `const` is inferred. A script never writes it, except inside casts.
 - A written `const` on a script local or a script method is an error.
 - A `[native]` stub member keeps `const`.
@@ -18,7 +18,7 @@ This page records an approved design for the types of HotScript. It is a design 
 - `extern` is a reserved word only. It has no syntax.
 - Native declarations are `[native]` stubs and header imports.
 - A suffix operator binds to the type. `int* a, b` declares two pointers.
-- A prefix `$` also binds to the type. `$Foo a, b` declares two handles.
+- A class name binds to the type. `Foo a, b` declares two handles.
 - An operator is a member method with the name `operator+`. The left operand is `this`. `!=` and the compound forms are generated. See [Operators](classes.html#operators).
 - A `static` method and a free function have no object and no slot. They become plain C++ `static` functions. A reload replaces the module code. See [Static methods](classes.html#static-methods) and [Free functions](module-level.html#free-functions).
 
@@ -27,16 +27,17 @@ This page records an approved design for the types of HotScript. It is a design 
 | HotScript | C++ | Rule |
 |---|---|---|
 | `T` (builtin, struct, native class) | `T` | A value. |
-| `T` (script class) | `hot::Value<T>` | An owning box over the shell. See the notes below. |
-| `T` (native class with a `handle` stub or a `default_handle`, or a script class with a native base) | The handle form of the stub. | A value: the object lives in the handle. `T a;` builds it, and it is never null. `T a = b;` is an error: write `b.Clone()` or `$T a = b;`. `$T` names the same handle and can be null. |
+| `Value<T>` (script class) | `hot::Value<T>` | An owning box over the shell. See the notes below. |
+| `T` (native class with a `handle` stub or a `default_handle`, or a script class with a native base) | The handle form of the stub. | A handle. It can be null. A field or a local with no initializer gets `new T()`. |
 | `T*` | `T*` | Borrowed. The analyzer treats it as nullable. |
 | `const T*` | `const T*` | Only in casts. |
-| `$T` | The handle form of the type rule. The default is `std::shared_ptr<T>`. | A shared owner. The analyzer treats it as nullable. A field with no initializer is null. |
-| `T*?` and `$T?` | none | Not valid. `T*` and `$T` are already nullable. |
+| `T` (script class) | The handle form of the type rule. The default is `std::shared_ptr<T>`. | A shared owner. The analyzer treats it as nullable. A field with no initializer is null. |
+| `Box<S>` (struct) | `std::shared_ptr<S>` | A shared owner of a struct. It can be null. |
+| `T*?` and a handle with `?` | none | Not valid. `T*` and a handle are already nullable. |
 | `T?` | `std::optional<T>` (`ns::optional<T>` with the module attribute `optional("ns")` or `std("ns")`) | Value types only. It is an error on a pointer, a handle or a script class. |
 | `T[]` | `hot::span<T>` (or `std::span<T>` with `HOT_VIEW_TYPE=std`) | A view. It is an error on a field and on a property. A local or a parameter is valid. A return of a local `std.vector<T>` or `T[N]` is an error. A view local of a named owner is a checked path (see "Lifetime of a ref", rule V1). The index is checked. The owning list is the std prelude type `std.vector<T>`. |
 | `T[N]` | `std::array<T, N>` | A fixed array. |
-| `[weak] $T` | The weak template of the rule. The default is `std::weak_ptr<T>`. | A read emits `hot::lock(w)` and gives `$T`. |
+| `Weak<T>` | The weak template of the rule. The default is `std::weak_ptr<T>`. | A read emits `hot::lock(w)` and gives the handle `T`. |
 | `int` | `int32_t` | |
 | `long` | `int64_t` | |
 | `float` | `float` | |
@@ -48,7 +49,7 @@ Notes on `hot::Value<T>`:
 
 - It has one owner. It is never null. A copy clones the object.
 - It is not inline, because the state layout changes for each generation.
-- It is an error when the class has a native base. Write `$T` in that case.
+- It is an error when the class has a native base. Write a plain `T`, a handle, in that case.
 
 ## Parameter defaults
 
@@ -59,8 +60,8 @@ Notes on `hot::Value<T>`:
 | `ref T x` | `T&` |
 | `out T x` | `T&`. The body assigns it on every path. |
 | `[byval] T x` | `T` |
-| `$T x` | `const std::shared_ptr<T>&` |
-| `[byval] $T x` | `std::shared_ptr<T>` by value |
+| `T x` (handle) | `const std::shared_ptr<T>&` |
+| `[byval] T x` (handle) | `std::shared_ptr<T>` by value |
 | `T* p` | `T*` |
 | `T[] xs` | `hot::span<T>` by value (`std::span<T>` with `HOT_VIEW_TYPE=std`) |
 
@@ -82,7 +83,7 @@ Notes on `hot::Value<T>`:
 - The global rule: `var` is always a value and `ref` is always a reference. This holds for a local, a `foreach` variable and a parameter. No alias exists without the word `ref`.
 - `null` lowers by the target type:
   - `nullptr` for `T*`.
-  - The empty handle for `$T`.
+  - The empty handle for a handle `T`.
   - `std::nullopt` for `T?`.
 
 ### Lifetime of a ref
@@ -100,14 +101,14 @@ A `ref` names a place. A place has a root. The checker finds the root in the ini
 | `c[i]`, `c.front()`, `c.back()`, `c.at(k)` | an element of `c`: valid until `c` changes its shape |
 | `o.F(a, b)` where `F` returns `ref` and `o` is `this` or an object of any script class | an element of any field of `o`, with the shortest of: the root of `o` and the root of each `ref` argument |
 | `Class.F(a, b)` where the static `F` returns `ref` | the shortest of the roots of each `ref` argument |
-| `o.G(...)` where `o` is a native object or a handle to one | an element of `o`. A `[weak]` handle `o` gives a temporary |
+| `o.G(...)` where `o` is a native object or a handle to one | an element of `o`. A `Weak<T>` handle `o` gives a temporary |
 | a literal, `new`, an operator result, a cast, `?.`, a string interpolation, a collection literal, any other call | a temporary: no lifetime |
 
 Rules:
 
 - R1 Bind. A `ref` local or `ref` loop variable needs a root with a lifetime. A temporary is an error.
 - R2 Element. A `ref` local with an element or a replaceable owner on its path is a checked path.
-  - An element is `c[i]`, `c.front()`, `c.back()` or `c.at(k)`. A replaceable owner is a handle `$T`, a pointer `T*`, a `T?` or a script class value.
+  - An element is `c[i]`, `c.front()`, `c.back()` or `c.at(k)`. A replaceable owner is a handle `T`, a pointer `T*`, a `T?` or a `Value<T>`.
   - The translator writes the path again at each use of the `ref`. It evaluates each index one time, at the `ref` statement. Thus `ref r = xs[i]; i = 1;` keeps the element 0.
   - A shape change of `c` or a new owner is safe. A later use reads the element of the new buffer or the field of the new owner.
   - A removed element gives `IndexOutOfRange`, or `std::out_of_range` from `at`. A `null` owner gives `NullReference`. The index check needs `HOT_RUNTIME_CHECKS`.
@@ -118,7 +119,7 @@ Rules:
 - R4 Return. A method with a `ref T` return type returns a place.
   - Each root of the place is `this`, a field, a module variable, a `ref` or `out` parameter, or a `ref` local with such roots.
   - A local, a plain/`in`/`[byval]` parameter and a temporary are errors.
-  - `T` is a builtin, struct or native value type. A class type or a handle type is an error: return the handle `$T` by value.
+  - `T` is a builtin, struct or native value type. A class type or a handle type is an error: return the handle `T` by value.
   - An `async` method cannot return `ref`.
 - R4p was removed. The prefix `&` is valid only as a call argument, so a method cannot return `&place`. A method returns `ref T` (rule R4) or `T?` for a value struct. A `T*` return of a value struct can give `null` or a pointer that the method got from its caller. A caller `var p = c.Find(0);` is a borrowed pointer. It cannot go into a field, a container element or a lambda.
 - R5 Call. The result of a `ref` call is a place (see the table). Rule R3 applies to each of its roots. A shape change of a root while the `ref` lives is an error:
@@ -126,7 +127,7 @@ Rules:
   - An assignment to the root, or the root as a `ref` or `out` argument. This includes `F(c)`, `this.F(c)` and `Class.F(c)`.
   - The result of `this.F(...)` can be an element of any field of the object. A shape change of any container, string, array or replaceable field of the object (`this.xs.push_back(2)`, `this.xs = other`, `xs.clear()`) ends the `ref`. A change of a scalar field does not.
 
-Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`$T`).
+Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`T`).
 
 Views. A view local with the declared type `T[]` or `std.string_view` and an initializer with a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path.
 
@@ -143,28 +144,28 @@ Note: the check sees direct mutation only. See doc/limits.md.
 | Script | C++ | Type |
 |---|---|---|
 | `new T(args)` on a struct or a native class with no handle | `T(args)` | `T` |
-| `new T(args)` on a native class with a handle stub | The `new $T(args)` form | `T` (a value that holds the handle) |
-| `new T(args)` on a script class | `hot::Value<T>(T__new(args))` | `T` |
-| `new $T(args)` on a script class, `std::shared_ptr` handle | `H(T__new_shared(args))` | `$T` |
-| `new $T(args)` on a script class, other handle | `T__new_as<H>(args)` | `$T` |
-| `new $T(args)` on a native class | `std::make_shared<T>(args)` | `$T` |
-| `new $S(args)` on a struct | `std::make_shared<S>(args)` | `$S` |
+| `new T(args)` on a native class with a handle stub | The handle form of the stub | `T` (a handle) |
+| `new T(args)` for a `Value<T>` target, script class | `hot::Value<T>(T__new(args))` | `Value<T>` |
+| `new T(args)` on a script class, `std::shared_ptr` handle | `H(T__new_shared(args))` | `T` |
+| `new T(args)` on a script class, other handle | `T__new_as<H>(args)` | `T` |
+| `new T(args)` on a native class | `std::make_shared<T>(args)` | `T` |
+| `new Box<S>(args)` on a struct | `std::make_shared<S>(args)` | `Box<S>` |
 
 `T__new_as<H>` makes the shell and the handle `H` first. Then it runs the constructor body. So a handle owns the object in the body: an intrusive count is 1 and a weak reference to the owner works. An exception in the body releases the handle, and the handle destroys the object one time. The `std::shared_ptr` form (`T__new_shared`) does the same. A class of another unit (an import) still builds the object in the owner unit, so its handle comes after the body. The factory of the host gets the same result with `ClassEntry::construct_owned` (see "Embedding interface").
 
 - A native class can use the factory of its stub rule. Example: the attribute `factory("std::make_shared<$T>")`.
 - The `[value]` attribute is removed.
 
-## $T rules
+## Handle rules
 
 - A raw pointer cannot become a shared pointer. This applies to `this`, to any `T*` value and to any `.reset(p)` form.
 - The error text is `cannot create a shared pointer from a raw pointer; use new $T(...)`.
 - The exception is a `T` with a weak source. A weak source is `enable_shared_from_this` or `hot::weak_ref_traits`. Script shells have `hot::weak_ref_traits`.
 - A script class with no base does not get `enable_shared_from_this`.
-- `$Derived` converts to `$Base` where C++ allows it.
-- `$T` converts to `std::weak_ptr<T>`. `.lock()` gives `$T`.
-- `x.m` on a `T*` or a `$T` emits `x->m`.
-- A native declaration writes `std::shared_ptr<T>` as `$T`.
+- `Derived` converts to `Base` where C++ allows it.
+- A handle `T` converts to `std::weak_ptr<T>`. `.lock()` gives the handle.
+- `x.m` on a `T*` or a handle emits `x->m`.
+- A native declaration writes `std::shared_ptr<T>` as `T`.
 
 ## Const inference (v1)
 
@@ -178,11 +179,11 @@ Note: the check sees direct mutation only. See doc/limits.md.
 
 ## Nullability
 
-- `T*` and `$T` can be null.
+- `T*` and a handle `T` can be null.
 - A nullable value cannot be accessed before a null check. Access means `.m`, a call, an index or a dereference. An argument to a `[nonnull]` parameter is not checked yet.
 - These values are known as non null:
   - `this`.
-  - The result of `new $T(...)`. A `new T(...)` is a box value, which is never null.
+  - The result of `new T(...)`. A `Value<T>` is never null.
   - A name bound by `is T name`.
   - A narrowed name.
   - A `[nonnull]` stub return.
@@ -195,7 +196,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
   - `p?.m`.
   - `p ?? d`.
 - An assignment clears the narrowing.
-- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
+- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `Weak<T>` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
 - A lambda body starts with no narrowing.
 - A lambda that writes a local or a plain parameter makes it a shared cell (`hot::make_cell`, G06). The const inference finds the writes. The function reads the cell through a `T&` local, so the type of the name does not change.
 - A `ref` to a nullable name disables the narrowing of both names.
@@ -204,10 +205,10 @@ Note: the check sees direct mutation only. See doc/limits.md.
 - `x ?? y` gives `y` when `x` is null. When `y` is not null, the result is not null.
 - `x is T name` binds a non null name.
 - `x as T` gives a nullable result.
-- A cast `($C)h`, `(T*)p`, an up-cast and a cast to the same type change the type only. They never test for null and never throw. The translator writes `hot::cast_ptr<T*>(p)` for `(T*)p`. For a handle `h` of a derived class, `(Base*)h` gives the raw pointer of the object, converted to `Base*`.
-- A down-cast `($Derived)h` keeps `hot::as_script`. The result can be null.
-- A cast keeps the null state of its operand. `(T)x` for a `T?` is not a cast. So `($C)h.m()` with a possibly null `h` is an error: write `($C)h!.m()` or check `h` first.
-- `x!` makes the result not null. It throws `hot::NullReference` on null, in each build. After `x!;` the local name or parameter `x` is not null. `x!;` does not narrow a field. `$C v = f()!;` makes the local `v` not null.
+- A cast `(C)h`, `(T*)p`, an up-cast and a cast to the same type change the type only. They never test for null and never throw. The translator writes `hot::cast_ptr<T*>(p)` for `(T*)p`. For a handle `h` of a derived class, `(Base*)h` gives the raw pointer of the object, converted to `Base*`.
+- A down-cast `(Derived)h` keeps `hot::as_script`. The result can be null.
+- A cast keeps the null state of its operand. `(T)x` for a `T?` is not a cast. So `(C)h.m()` with a possibly null `h` is an error: write `(C)h!.m()` or check `h` first.
+- `x!` makes the result not null. It throws `hot::NullReference` on null, in each build. After `x!;` the local name or parameter `x` is not null. `x!;` does not narrow a field. `C v = f()!;` makes the local `v` not null.
 - The error text is `"p" can be null here; check it with "if (p != null)" or use "p?.m"`.
 - A comparison with `null` is never a warning.
 - Imports from libclang are nullable.
@@ -237,8 +238,8 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 - These extra primitives stay: `sbyte`, `short`, `ushort`, `uint`, `ulong`, `nint`, `nuint`, `char`, `wchar`.
 - `T[N]` gives `std::array<T, N>`. The module attribute `array` changes the template.
 - The handle configuration stays: `handle("...")`, `default_handle("...")`, `intrusive("AddRef","Release")`, `[self]` and the weak template.
-- `$T` on an intrusive stub can map to `T*`.
-- `[weak]` stays an attribute.
+- A handle `T` on an intrusive stub can map to `T*`.
+- `Weak<T>` is the weak handle.
 - The `std.` prefix names the std types.
 - A `.cpp` script keeps `hot::CheckedPtr` for `T*` fields.
 - The C++ shape of a script class stays: `C_Shell`, `hot_state_C` and the factories `C__new` and `C__new_shared`.
@@ -248,15 +249,15 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 
 | Old form | New form | Reason |
 |---|---|---|
-| `[value] T` | `T` | A bare script class is a value, so the attribute has no use. `[value] T` is an error. |
+| `[value] T` | `Value<T>` | `Value<T>` is the owning value. `[value] T` is an error. |
 | `T& x` parameter | `ref T x`. Use `out T x` when the body only assigns it. | `&` is not a type suffix. The keyword shows the intent. |
 | `const T& x` parameter | `in T x` | `in` is the read only form. `const` is inferred. |
 | `T x` parameter that must stay a copy | `[byval] T x` | A plain parameter is read only and the translator picks the C++ form. |
 | `ref var r = x;` | `ref r = x;` | `ref` replaces the pair of words. |
 | `var& r = x;` and `foreach (var& x in c)` | `ref r = x;` and `foreach (ref x in c)` | Same reason: `&` is not a type suffix. |
-| `Weapon w = null;` (a bare handle class as a handle) and `[weak] Weapon w;` | `$Weapon w;` and `[weak] $Weapon w;` | A bare script class is a value. `$` marks the shared owner. A value is never null. |
+| `Weapon w = null;` (a bare handle class as a handle) and `[weak] Weapon w;` | `Weapon w = null;` and `Weak<Weapon> w;` | A plain class name is a handle. `Value<C>` is the owning value. A value is never null. |
 | `const` on a local, a field or a script method | Remove it. | The translator infers `const`. A cast and a `[native]` stub still name it. |
-| `new T(args)` as a handle on a script class | `new $T(args)` | `new T(args)` gives a value. `new $T(args)` gives a handle. |
+| `new $T(args)` on a script class | `new T(args)` | `new T(args)` gives a handle. A `Value<T>` target takes the new object. |
 | Old owning `T[]` | `std.vector<T>` | `T[]` is now a view (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). The default works with C++17. |
 | A checked pointer in script text | `T*`. It is borrowed and the analyzer treats it as nullable. | The null analysis checks each access at compile time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
 | `--null-errors` | None. A null finding is an error by default. Use `--null-warnings` for warnings. | The default is the strict form. |

@@ -39,6 +39,8 @@ syn keyword hotType bool sbyte int8 byte uint8 short int16 ushort uint16 int int
 syn keyword hotType uint uint32 long int64 ulong uint64 nint intptr nuint uintptr
 syn keyword hotType float double char wchar char16
 syn keyword hotBuiltin enumerate range
+" The library types Value<T>, Weak<T> and Box<T>.
+syn match hotType "\<\%(Value\|Weak\|Box\)\ze\s*<"
 
 " Attributes at the start of a line: [weak], [native, handle("Actor")]
 syn region hotAttributeList start="^\s*\[\ze\s*\h\w*\s*[,\](]" end="\]" contains=hotString,hotNumber,hotBoolean,hotAttributeName

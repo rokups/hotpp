@@ -7,7 +7,7 @@ group: Hot script
 
 ## Handles
 
-`$C` is a handle of the script class `C`. `new $C(...)` makes the object and `null` clears the handle. A bare `C` is a value: see [Value uses](#value-uses). A native class needs a stub to be a handle.
+A plain class name `C` is a handle of the script class `C`. A handle is a counted pointer. It can be null, and a copy shares the object. `new C(...)` makes the object and `null` clears the handle. `Value<C>` is a value: see [Value uses](#value-uses). A native class needs a stub to be a handle.
 
 With a `std::shared_ptr` handle, `new` puts the object and the control block of the handle in one block of memory:
 
@@ -22,7 +22,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Knight : Actor {
-    $Weapon weapon = null;
+    Weapon weapon = null;
 
     override void Tick(float dt) {
         if (weapon == null) weapon = new Weapon(7, "sword");
@@ -34,14 +34,14 @@ class Knight : Actor {
 
 A handle keeps its object alive. Two objects that hold handles to each other make a cycle. Then neither object is released. A weak handle does not keep its object alive, so it breaks the cycle. Usually the child holds a weak handle to its parent.
 
-Put `[weak]` before the declaration. On a field, write the attribute on its own line. On a parameter or a local, write it inline.
+Write `Weak<T>` as the type of a field, a parameter or a local.
 
 ```hot
 class Parent {
-    $Child kid = null;
+    Child kid = null;
     int hp = 10;
 
-    void Adopt($Child c) {
+    void Adopt(Child c) {
         if (c == null) return;
         kid = c;
         c.parent = this;
@@ -49,11 +49,10 @@ class Parent {
 }
 
 class Child {
-    [weak]
-    $Parent parent = null;
+    Weak<Parent> parent = null;
 
     int ParentHp() { return parent != null ? parent.hp : 0; }
-    void See([weak] $Parent p) { [weak] $Parent seen = p; }
+    void See(Weak<Parent> p) { Weak<Parent> seen = p; }
 }
 ```
 
@@ -65,39 +64,39 @@ These are the rules:
 - The storage is `std::weak_ptr<T>`. Each read locks it and gives the strong handle. When the object is gone, the read gives `null`.
 - A stub with another handle template can name its weak template with `weak_handle` (see "Custom handles" below).
 - Assign a strong handle to set it. `x = null` clears it. A `null` argument or the default `= null` gives an empty weak handle.
-- `$Weapon w = x;` copies a strong handle out. A lambda that uses `x` captures the weak handle, and each read in the body locks it.
-- A reference into the object is an error, for example `ref r = x.hp` or `foreach (var i in x.items)`. The lock ends with the statement, so the reference dangles. Copy the handle to a local first: `$Node h = x;`.
+- `Weapon w = x;` copies a strong handle out. A lambda that uses `x` captures the weak handle, and each read in the body locks it.
+- A reference into the object is an error, for example `ref r = x.hp` or `foreach (var i in x.items)`. The lock ends with the statement, so the reference dangles. Copy the handle to a local first: `Node h = x;`.
 - A weak handle takes a strong handle, `this`, another weak handle, `null` or the result of a call. It cannot take a `new` object: see "A new object in a weak handle" below.
 - A reload that changes a field from strong to weak, or from weak to strong, resets the field to `null`.
 
-`[weak]` is an error in these places:
+`Weak<T>` is an error in these places:
 
 | Place | Fix |
 | --- | --- |
-| An intrusive stub, a value, a builtin type, or a script class with a native base that is not a `std::shared_ptr` | Remove `[weak]`, or give the class the handle `"$std::shared_ptr<$T>"` |
-| `[weak] var x`, `[weak] ref x` or a structured binding | Write the handle type: `[weak] T x` |
+| An intrusive stub, a value, a builtin type, or a script class with a native base that is not a `std::shared_ptr` | Remove `Weak<T>`, or give the class the handle `"$std::shared_ptr<$T>"` |
+| `var x`, `ref x` or a structured binding as a weak handle | Write the type: `Weak<T> x` |
 | A `for` initializer, a `foreach` variable or a lambda parameter | Use a local before the loop or the lambda |
 | A method, a stub or a module variable | Put it on a field, a parameter or a local |
-| `new C(null)` for a `[weak]` constructor parameter (a known gap: the generated C++ does not compile) | Pass a variable: `$Node none = null; new $C(none)` |
+| `new C(null)` for a `Weak<T>` constructor parameter (a known gap: the generated C++ does not compile) | Pass a variable: `Node none = null; new C(none)` |
 
 #### A new object in a weak handle
 
 A new object has no strong handle yet. A weak handle does not keep it alive, so the object dies at once and the handle is `null`. The `.hot` frontend reports an error when `new` is the whole value of a weak handle. The error text is `'new' cannot be stored in a weak handle: the new object dies at once and the handle is null.` The error is for these places:
 
-- the initializer of a `[weak]` field, local or parameter default: `[weak] $Node w = new $Node();`
-- an assignment to a weak handle: `parent = new $Node();`, `this.parent = new $Node();` or `k.parent = new $Node();`
-- an argument for a `[weak]` parameter of a function, a method or a constructor: `Take(new $Node());`
+- the initializer of a `Weak<T>` field, local or parameter default: `Weak<Node> w = new Node();`
+- an assignment to a weak handle: `parent = new Node();`, `this.parent = new Node();` or `k.parent = new Node();`
+- an argument for a `Weak<T>` parameter of a function, a method or a constructor: `Take(new Node());`
 
 Parentheses around `new` do not hide it. Keep the object in a strong handle first, then give that handle to the weak one:
 
 ```hot
-$Node n = new $Node();
+Node n = new Node();
 parent = n;
 ```
 
-The check sees only a direct `new`. A `new` inside a longer expression, for example `c ? new $Node() : n`, is not checked. A function returns a strong handle, so no function returns a weak handle. The `.cpp` frontend does not check this: it keeps its minimal rewriting.
+The check sees only a direct `new`. A `new` inside a longer expression, for example `c ? new Node() : n`, is not checked. A function returns a strong handle, so no function returns a weak handle. The `.cpp` frontend does not check this: it keeps its minimal rewriting.
 
-A `[weak]` parameter does not match a native virtual method with a strong handle parameter. The override then gives the usual "hides" error.
+A `Weak<T>` parameter does not match a native virtual method with a strong handle parameter. The override then gives the usual "hides" error.
 
 ### Custom handles
 
@@ -114,8 +113,8 @@ A host can use its own smart pointer, for example an intrusive pointer of an eng
 - `weak_handle` is valid on a stub with a `handle` other than `"$T*"`, and on `class *` with a `default_handle`. The template must hold `$T`.
 - `factory("std::make_shared<$T>")` sets the callee of `new $T(args)` on a native class. `$T` is the class. The text `(args)` follows the template. An intrusive stub with no `factory` emits `H(new T(args))`. A `std::shared_ptr` handle with no `factory` emits `std::make_shared<T>(args)`.
 - A `$T` cannot come from a raw pointer. This applies to `this`, to a `T*` value and to `h.reset(p)`. The error text is `cannot create a shared pointer from a raw pointer; use new $T(...)`. The exception is a class with a weak source: a script class, or a native class with `std::enable_shared_from_this`. The form `h.reset(p)` is always an error.
-- `$Derived` converts to `$Base`. The reverse needs a cast.
-- A read of a `[weak]` value calls `lock() or `Lock()` of the weak pointer.
+- `Derived` converts to `Base`. The reverse needs a cast.
+- A read of a `Weak<T>` value calls `lock()` or `Lock()` of the weak pointer.
 - The handle needs `operator->`, `operator*` and a test against `nullptr`. The raw pointer comes from the member that the stub names with `raw_pointer("Name")`. The default is `get`. A handle with only `Get()` needs `raw_pointer("Get")`. The cast `(T*)h` writes `h.Name()`. A wrong name gives a C++ compile error at that name.
 - For a template of the form `Name<$T>`, the module header specializes `hot::is_handle`. For another form, the host specializes `hot::is_handle` in a header that the script includes.
 
@@ -141,13 +140,13 @@ With a module attribute `std` other than `std`, a script class without a native 
 
 ## Value uses
 
-A bare script class name `C` is a value. It holds its own object, and a copy is a new object. `$C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).
+`Value<C>` is a value of a script class. It holds its own object, and a copy is a new object. A plain `C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).
 
 For a type that is always a value, write a `struct` (see [Classes](classes.html#structs)).
 
-A value is valid on a field, a parameter, the return type of a method, a local, a foreach variable and a lambda parameter. A bare `C` in a template argument is a value too: `std.vector<C>` holds values. A bare name of a native class that has a handle stub, and a bare name of a script class with a native base, are values too. The object lives in the handle of the class. `Weapon w;` builds the object with the constructor with no arguments, and a class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon w = null;` and `[weak] Weapon w;` are errors: write `$Weapon w` and `[weak] $Weapon w`. `Weapon b = a;` is an error, `Weapon b = a.Clone();` copies, and `$Weapon b = a;` shares. Only a field and a local hold the object: a parameter, a return and a foreach variable keep the plain handle, and the translator rejects only the literal `null` for a parameter and a return. A container does not hold never-null values: a bare native handle class in a template argument is a plain handle, which can be null, and a script class with a native base is an error there (write `std.vector<$Boss>`).
+`Value<C>` is valid on a field, a parameter, the return type of a method, a local, a foreach variable and a lambda parameter. `Value<C>` in a template argument is a value too: `std.vector<Value<C>>` holds values. A plain native class with a handle stub, and a plain script class with a native base, are handles. A handle can be null. `Weapon w;` with no initializer builds the object with the constructor with no arguments. A class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon b = a;` shares the object, and `Weapon b = a.Clone();` copies it. A container holds plain handles, which can be null.
 
-`as` and `is` need the handle: write `x as $C` and `x is $C`. A down-cast `($C)h` to a derived script class gives a null handle when the class is wrong or `h` is null. It never throws. A foreach over `std.vector<$C>` needs the variable `$C x`.
+`as` and `is` work on a handle: write `x as C` and `x is C`. A down-cast `(C)h` to a derived script class gives a null handle when the class is wrong or `h` is null. It never throws. A foreach over `std.vector<C>` needs the variable `C x`.
 
 ```hot
 using "Actor.h";
@@ -157,15 +156,15 @@ class Pt {
 }
 
 class Holder : Actor {
-    Pt a;                                   // a field: new Pt() when you give no initializer
+    Value<Pt> a;                            // a field: new Pt() when you give no initializer
 
-    int Bump(Pt p) {                        // a parameter: p is a copy
+    int Bump(Value<Pt> p) {                 // a parameter: p is a copy
         p.x = p.x + 1;
         return p.x;
     }
 
-    Pt Make(int v) {                        // a return type: the caller gets its own object
-        Pt t = new Pt();                    // a local
+    Value<Pt> Make(int v) {                 // a return type: the caller gets its own object
+        Value<Pt> t = new Pt();                    // a local
         t.x = v;
         return t;
     }
@@ -176,35 +175,35 @@ class Holder : Actor {
 
 A `Pt` is stored as `hot::Value<Pt>`. This is a box that owns one object. The box is never null. A copy of the box copies the object with its real class. So a `Sub` that a `Pt` holds stays a `Sub` after the copy.
 
-A value is valid for a script class with no native base in its chain. The class can have script base classes. A script class with a native base is always a handle: write `$C` and `new $C(...)`.
+`Value<C>` is valid for a script class with no native base in its chain. The class can have script base classes. A script class with a native base is always a handle: write `C` and `new C(...)`.
 
 ### The new forms
 
 | Text | Result |
 | --- | --- |
-| `new C(args)` on a script class | A value: the object goes into a `hot::Value<C>` |
-| `new $C(args)` on a script class | A handle |
+| `new C(args)` on a script class | A handle |
+| `Value<C> v = new C(args)` | A value: the object goes into a `hot::Value<C>` |
 | `new C(args)` on a struct or a native class | The value or the object of the native rule |
-| `new $S(args)` on a struct | A `std::shared_ptr<S>` |
+| `new Box<S>(args)` on a struct | A `std::shared_ptr<S>` |
 
 ### Copy rules
 
 A copy of a class value needs a mark in the text. An implicit copy is a compile error. The message names `Clone()` and `$T`.
 
 - `new Pt()` is not copied. The new object goes into the box.
-- `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Pt b = a.Clone();` and `Pt hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.
-- A class with no native base can define `T Clone()` (no parameter, not static, returns the bare class `T`). It replaces the default field copy for each copy of the class: `a.Clone()`, a box copy and a copy of a box field. A box of a base class that holds a derived object calls the `Clone()` of the real class. A child of a class with `Clone()` must define its own `Clone()`, else it is an error: `class 'Sub' must define Clone(): its base 'Base' defines Clone()`. A `Clone()` that returns another type is an error. The default copy shares a lambda field: the lambda of the clone still calls the source object, and it is a stale call after the source dies. A user `Clone()` makes the clone with `new T()`: the constructor makes new lambdas for the clone. `return this.Clone();` inside `Clone()` recurses without end. Optimized AOT code calls a written `Clone()` as a plain method.
-- `Pt b = a;`, `Pt hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
-- A call result is not copied: `Pt a = Make();` is valid. `return param;` and `return local;` are moves. `return r;` of a `ref` local is a copy, so it is an error.
-- `foreach (Pt p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.
-- `$Pt h2 = h;` shares the object and stays valid.
-- `Pt f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.
-- A lambda that uses a value local is an error: the capture would copy it. Capture a handle (`$Pt`) instead.
-- `v.push_back(a)` on a `std.vector<Pt>` is an error. Write `v.push_back(a.Clone())`.
+- `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Value<Pt> b = a.Clone();` and `Value<Pt> hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.
+- A class with no native base can define `T Clone()` (no parameter, not static, returns `Value<T>`). It replaces the default field copy for each copy of the class: `a.Clone()`, a box copy and a copy of a box field. A box of a base class that holds a derived object calls the `Clone()` of the real class. A child of a class with `Clone()` must define its own `Clone()`, else it is an error: `class 'Sub' must define Clone(): its base 'Base' defines Clone()`. A `Clone()` that returns another type is an error. The default copy shares a lambda field: the lambda of the clone still calls the source object, and it is a stale call after the source dies. A user `Clone()` makes the clone with `new T()`: the constructor makes new lambdas for the clone. `return this.Clone();` inside `Clone()` recurses without end. Optimized AOT code calls a written `Clone()` as a plain method.
+- `Value<Pt> b = a;`, `Value<Pt> hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
+- A call result is not copied: `Value<Pt> a = Make();` is valid. `return param;` and `return local;` are moves. `return r;` of a `ref` local is a copy, so it is an error.
+- `foreach (Value<Pt> p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.
+- `Pt h2 = h;` shares the object when `h` is a handle.
+- `Value<Pt> f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.
+- A lambda that uses a value local is an error: the capture would copy it. Capture a handle (`Pt`) instead.
+- `v.push_back(a)` on a `std.vector<Value<Pt>>` is an error. Write `v.push_back(a.Clone())`.
 - A value is never null. Its object is not shared with a handle.
 
 ```hot
-$Pt cap = new $Pt();
+Pt cap = new Pt();
 cap.x = 3;
 var f = () => cap.x;     // the lambda shares the object
 cap.x = 5;               // f() gives 5
@@ -222,23 +221,23 @@ These uses are errors. The text in quotes is the message of the translator.
 
 | Use | Message or rule |
 | --- | --- |
-| A script class with a native base, for example `Boss b;` or `new Boss()` | `a script class with a native base cannot be a value; write new $C(...)` |
-| `Pt p = null;`, an assignment of `null` or `return null;` for a value | `a value cannot be null; write $C w` |
+| `Value<Boss>` for a script class with a native base | `a script class with a native base cannot be a value; write new $C(...)` |
+| `Value<Pt> p = null;`, an assignment of `null` or `return null;` for a value | `a value cannot be null; write $C w` |
 | `var x = null;` | `null has no type; write the type` |
-| `Cfg c;` when `Cfg` has only a constructor with parameters | `a value of the class 'Cfg' in field 'c' has no initializer, so the class needs a constructor with no parameters. Add one, or write an initializer` |
-| `ref Pt p` or `out Pt p` | `a reference to a value of a script class is not supported; write $Pt` |
+| `Value<Cfg> c;` when `Cfg` has only a constructor with parameters | `a value of the class 'Cfg' in field 'c' has no initializer, so the class needs a constructor with no parameters. Add one, or write an initializer` |
+| `ref Value<Pt> p` or `out Value<Pt> p` | `a reference to a value of a script class is not supported; write $Pt` |
 | A value on a module variable | `a module variable cannot hold a value of a script class; write $Pt g` |
 | A value field of a struct | `the field 'p' of the struct 'Wrap' cannot hold a value of a script class; write $Pt p` |
 | `a == b` or `a != b` where one side is a value and the class has no `operator==`, also `a == null` | `'==' is not valid for a value of a script class: it is never null and it has no identity` |
-| `$Pt h = a;` where `a` is a value | `a value cannot convert to a handle: the box owns the object. Declare the target without '$' to copy it` |
+| `Pt h = a;` where `a` is a `Value<Pt>` | `a value cannot convert to a handle: the box owns the object. Declare the target without '$' to copy it` |
 
 To compare two values, write `operator==` in the class (see [Operators](classes.html#operators)), or compare their fields. A struct has a generated field-wise `==` and `!=`. A written `operator==` replaces it. An operator other than `==` and `!=` is an error on a handle. To pass the object to a handle, declare the target as a value.
 
-An `override` must have the same parameter types as the virtual method. `$Pt` and `Pt` are two types. Else the translator reports: `'F' has other parameter types than the virtual method of Base; write 'new' to hide it`.
+An `override` must have the same parameter types as the virtual method. `Pt` and `Value<Pt>` are two types. Else the translator reports: `'F' has other parameter types than the virtual method of Base; write 'new' to hide it`.
 
 ### Reload
 
-A reload migrates the object inside the box as a live object. The loader moves it and does not copy it. The usual rules for fields apply to the object: see [Hot reload](hot-reload.html). A value field that you add gets its initializer, as any new field does.
+A reload migrates the object inside the box as a live object. The loader moves it and does not copy it. The usual rules for fields apply to the object: see [Hot reload](hot-reload.html). A `Value<C>` field that you add gets its initializer, as any new field does.
 
 ## References and pointers
 
@@ -248,7 +247,7 @@ An `out T x` parameter must have a value on every path. The body assigns it befo
 
 The prefix `&` (address-of) is an optional marker. It is valid only as a whole call argument, also in `new`. It is not allowed in `base(...)`: a constructor parameter ends with the constructor. Pass a value lvalue `x` to a native `T*` parameter as `f(x)` or `f(&x)`: the call writes `hot::as_ptr(x)`. This also holds for a field, `this.x` and a native type in a namespace. The pointer is the address of the real field, not of a copy. Write `&x` when the callee is not a known native `T*`: a `void*`, a template, a script function or an unknown callee. The call then gets the raw address `std::addressof(x)`. `&x` of a `T` gives `T*`. `&p` of a `T*` gives `T**`. `var p = &x;` is an error: a pointer that the callee keeps to a field is not valid after a reload, because the state block moves. A pointer to a local or a parameter is valid until the function returns: a native callee or a native constructor must not keep it. `*e` reads through an iterator, an `std.optional`, a smart pointer or a handle. [Native interop](native-interop.html) shows the forms for a handle.
 
-`ref r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a script class value it is an error: write `var r = x.Clone();`.
+`ref r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a `Value<C>` of a script class it is an error: write `var r = x.Clone();`.
 
 ```hot
 using "Actor.h";
@@ -258,7 +257,7 @@ class Bullet {
 }
 
 class Mover : Actor {
-    $Bullet shot = null;
+    Bullet shot = null;
     int n = 0;
 
     void Split(float total, ref float half, ref int calls) {
@@ -266,7 +265,7 @@ class Mover : Actor {
         calls++;
     }
 
-    void Make(ref $Bullet b) { b = new $Bullet(); }            // b is the handle itself
+    void Make(ref Bullet b) { b = new Bullet(); }            // b is the handle itself
 
     override void Tick(float dt) {
         float h = 0.0;
@@ -284,7 +283,7 @@ class Mover : Actor {
 }
 ```
 
-A `ref $C` parameter is a reference to the handle, so the callee can rebind it. A single `C*` of a script class is an error: write `$C`. A native handle type keeps the raw `T&` and `T*`.
+A `ref C` parameter is a reference to the handle, so the callee can rebind it. A single `C*` of a script class is an error: write `C`. A native handle type keeps the raw `T&` and `T*`.
 
 ### Pointer fields
 
@@ -299,7 +298,7 @@ A field or a module variable `T*` of a native class is stored as `hot::CheckedPt
 | A stub with `handle` and `weak_handle` (see "Custom handles") | no | yes |
 | A `hot::weak_ref_traits<T>` specialization of the host | only with `from_raw` | yes |
 
-A `T*` of an intrusive stub stays the handle. A pointer to a class with no weak source is a borrowed finding. A reference field, a pointer to a builtin or enum, and `[weak]` on a pointer field are errors. See "Pointer fields" in [Borrowing](borrowing.html) for the error texts.
+A `T*` of an intrusive stub stays the handle. A pointer to a class with no weak source is a borrowed finding. A reference field, a pointer to a builtin or enum, and `Weak<T>` on a pointer field are errors. See "Pointer fields" in [Borrowing](borrowing.html) for the error texts.
 
 [Borrowing](borrowing.html) lists every place where a reference or a pointer is allowed.
 

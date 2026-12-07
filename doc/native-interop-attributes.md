@@ -63,7 +63,7 @@ The translator gives each library namespace `L` the traits that the runtime has 
 
 - `L::vector` and `L::array<T, N>` have the bounds check of an index (`hot::checked_index`), as `std::vector` and `std::array` have.
 - `L::vector`, `L::array`, `L::basic_string`, `L::map` and `L::unordered_map` are free of code when their elements are (`hot::holds_no_code`). The allocator, the hash and the order of these containers count as free of code. So a field of such a type does not block the unload of an old generation.
-- A stub handle template `L::shared_ptr<$T>` gets the weak handle `L::weak_ptr<T>` for `[weak]`, and `new` uses `L::make_shared`.
+- A stub handle template `L::shared_ptr<$T>` gets the weak handle `L::weak_ptr<T>` for `Weak<T>`, and `new` uses `L::make_shared`.
 
 The other parts of a script do not depend on the namespace: `foreach`, an index, a member call, a string literal for a parameter or a field, and `using` of a header.
 

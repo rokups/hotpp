@@ -93,7 +93,7 @@ class Grunt : Unit {
 
 The name `std` follows the configured standard namespace, as `std.` does in a type.
 
-A bare native type name in a type position means the same as the name with its namespace. These positions accept a bare name: class bases and interface bases (the stubs of the base chain apply as for the qualified name); field, property, parameter, return and local types; module variables and constants; `foreach` types; the type of a `using Name = Type;` alias at file scope and in a class body; `catch` types; lambda parameters; `new`, `is` and `as` types; the type of a cast `(Node)x` or `($Node)x`; the parameter and return types of a free function or a convert hook of an imported script (the `using` lines of the import count); explicit template arguments of a call such as `Make<Node>()`; template arguments inside a type; `$` handle types and `[weak]`. An `override` signature with bare parameter types also matches the native virtual method. The probe of the headers tells which namespace declares the name. It finds classes, structs, enums, typedefs, aliases and class templates. The translator tests this feature with the `Urho3D` namespace. A `.cpp` script is plain C++ and has no rewrite.
+A bare native type name in a type position means the same as the name with its namespace. These positions accept a bare name: class bases and interface bases (the stubs of the base chain apply as for the qualified name); field, property, parameter, return and local types; module variables and constants; `foreach` types; the type of a `using Name = Type;` alias at file scope and in a class body; `catch` types; lambda parameters; `new`, `is` and `as` types; the type of a cast `(Node)x` or `(Node)x`; the parameter and return types of a free function or a convert hook of an imported script (the `using` lines of the import count); explicit template arguments of a call such as `Make<Node>()`; template arguments inside a type; `Weak<T>`. An `override` signature with bare parameter types also matches the native virtual method. The probe of the headers tells which namespace declares the name. It finds classes, structs, enums, typedefs, aliases and class templates. The translator tests this feature with the `Urho3D` namespace. A `.cpp` script is plain C++ and has no rewrite.
 
 - A script class, struct, interface, enum or alias with the same name wins over the native name.
 - A global native name wins, as in C++.
@@ -106,7 +106,7 @@ A bare native type name in a type position means the same as the name with its n
 
 ```hot
 using Ints = std.vector<int>;      // a native type
-using Soldier = $Recruit;          // a script class: a handle, like $Recruit
+using Soldier = Recruit;          // a script class: a handle, like Recruit
 
 class Platoon {
     using Count = int;             // in a class body: for this class only
@@ -117,7 +117,7 @@ class Platoon {
 ```
 
 - A call of an alias builds the target: `Ints()` is `std::vector<int32_t>()`, `Num(3)` is `int32_t(3)`.
-- The translator replaces the alias name by its target when it reads the script. An alias is the type that it names: `$Recruit` is a handle and `Recruit` is a value.
+- The translator replaces the alias name by its target when it reads the script. An alias is the type that it names: `Recruit` is a handle and `Value<Recruit>` is a value.
 - A target can use an alias that the script declares before it. A later alias and a cycle (`using A = B; using B = A;`) are errors.
 - An alias in a class body hides a module alias with the same name, in that class.
 - The C++ text has the alias too (as the storage type of the target), for the C++ code of a stub.
@@ -128,7 +128,7 @@ class Platoon {
 
 ## Enums and structs
 
-An enum is a scoped enum. Add a base type after `:`. The default base type is `int`. A struct is a value type. A bare class name is a value, and `$C` is a handle: see [Value uses](types-handles.html#value-uses).
+An enum is a scoped enum. Add a base type after `:`. The default base type is `int`. A struct is a value type. `Value<C>` is a value of a class, and a plain `C` is a handle: see [Value uses](types-handles.html#value-uses).
 
 ```hot
 enum Mode { Idle, Walk, Run }
@@ -170,11 +170,11 @@ A module variable is static: it has one instance for the program. The word `stat
 [alias("total")] int sum = 0;
 ```
 
-A module variable can hold handles of script classes (G11). Write `$C`, also in a template: `std.vector<$Score> scores;`. A function signature can use `C*`: `Signal<void(Score*)> changed;`.
+A module variable can hold handles of script classes (G11). Write `C`, also in a template: `std.vector<Score> scores;`. A function signature can use `C*`: `Signal<void(Score*)> changed;`.
 
 - A reload keeps the handles. The objects migrate as the objects in a field do.
 - The module variable keeps its objects alive until the module unloads. Clear it to delete them earlier.
-- A bare `C` gives the error `a module variable cannot hold a value of a script class`.
+- A `Value<C>` gives the error `a module variable cannot hold a value of a script class`.
 - A raw `C*` in a storage type gives the error `a module variable can hold a script class only as a handle: write '$C'`.
 - An initializer cannot use `new` on a script class. Create the object in a function.
 
