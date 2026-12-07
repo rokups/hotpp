@@ -521,7 +521,7 @@ void check_type_marks(const ParseState& st, const char* pos, const TypeRef& t)
             nullable = false;
         else if (m.kind == Mark::Kind::Optional && nullable)
         {
-            st.error(pos, "\"?\" cannot follow a pointer or handle; T* and $T are already nullable");
+            st.error(pos, "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable");
             return;
         }
     }

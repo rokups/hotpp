@@ -1338,6 +1338,7 @@ std::string interface_attribute_error(const std::string& attribute, const std::s
         + "': an interface handle is not a class handle. Remove '[" + attribute + "]'";
 }
 
+// MIGRATION-TEMP: remove after migration (the old handle mark "$T")
 // "$T" gives "T". Any other text stays.
 static std::string unmark_handle(const std::string& type)
 {

@@ -1195,6 +1195,7 @@ constexpr auto cast_qname = dsl::token(id) + dsl::while_(dsl::lit_c<'.'> >> dsl:
 constexpr auto cast_a = dsl::lit_c<'('> + cast_ws + cast_const + cast_builtin + cast_ws + cast_marks + dsl::lit_c<')'>;
 constexpr auto cast_b =
     dsl::lit_c<'('> + cast_ws + cast_const + cast_qname + cast_ws + cast_mark + cast_ws + cast_marks + dsl::lit_c<')'>;
+// MIGRATION-TEMP: remove after migration (the old cast "($T)x")
 // A cast to a handle type: "($Foo)h". A "$" makes it a cast for sure. A builtin name is an error
 // that the type check reports ("$" needs a class type).
 constexpr auto cast_h = dsl::lit_c<'('> + cast_ws + cast_const + dsl::lit_c<'$'> + cast_ws

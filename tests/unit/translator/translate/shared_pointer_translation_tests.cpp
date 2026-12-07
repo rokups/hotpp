@@ -17,7 +17,7 @@ using namespace stub_translate_test;
 namespace
 {
 
-const char* kRawError = "cannot create a shared pointer from a raw pointer; use new $T(...)";
+const char* kRawError = "cannot create a shared pointer from a raw pointer; use new T(...)";
 
 const char* kShapeHeader =
     "#include <memory>\n"

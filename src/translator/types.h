@@ -408,7 +408,7 @@ std::string interface_attribute_error(const std::string& attribute, const std::s
 // The error texts of the values of a script class (the box "hot::Value<C>") and of "null".
 // The error of a shared pointer that comes from a raw pointer ("$T" rules of the type design).
 inline constexpr const char* kRawToSharedError =
-    "cannot create a shared pointer from a raw pointer; use new $T(...)";
+    "cannot create a shared pointer from a raw pointer; use new T(...)";
 inline constexpr const char* kNullValueError = "a value cannot be null; write C w for a handle that can be null";
 inline constexpr const char* kNullTypeError = "null has no type; write the type";
 

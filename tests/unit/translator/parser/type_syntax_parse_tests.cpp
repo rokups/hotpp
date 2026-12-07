@@ -161,7 +161,7 @@ TEST(TypeSyntaxParse, DollarNeedsAClassType)
 
 TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
 {
-    const std::string msg = "\"?\" cannot follow a pointer or handle; T* and $T are already nullable";
+    const std::string msg = "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable";
     for (const char* t : {"$Foo?", "Foo*?", "Foo**?", "$Foo*?"})
     {
         stmt_test::Parsed p(std::string(t) + " x;");

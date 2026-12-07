@@ -160,7 +160,7 @@ Note: the check sees direct mutation only. See doc/limits.md.
 ## Handle rules
 
 - A raw pointer cannot become a shared pointer. This applies to `this`, to any `T*` value and to any `.reset(p)` form.
-- The error text is `cannot create a shared pointer from a raw pointer; use new $T(...)`.
+- The error text is `cannot create a shared pointer from a raw pointer; use new T(...)`.
 - The exception is a `T` with a weak source. A weak source is `enable_shared_from_this` or `hot::weak_ref_traits`. Script shells have `hot::weak_ref_traits`.
 - A script class with no base does not get `enable_shared_from_this`.
 - `Derived` converts to `Base` where C++ allows it.

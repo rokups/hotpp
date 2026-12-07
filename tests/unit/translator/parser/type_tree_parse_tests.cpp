@@ -123,7 +123,7 @@ TEST(TypeTree, OptionalAfterPointerIsAnError)
 {
     const FirstError e = first_error("Foo*? p = null;");
     EXPECT_EQ(e.pos, 0u);
-    EXPECT_EQ(e.msg, "\"?\" cannot follow a pointer or handle; T* and $T are already nullable");
+    EXPECT_EQ(e.msg, "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable");
 }
 
 TEST(TypeTree, FixedSizeArrays)
