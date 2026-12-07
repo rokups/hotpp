@@ -9098,7 +9098,7 @@ TEST(LanguageServerRename, EnumValueRenamedWhenNoImporterUsesTheName)
 TEST(LanguageServerRename, MethodRenamedInAnImporterThatUsesTheName)
 {
     expect_importer_rename("Team GetTeam", "GetTeam",
-        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go(Spawn@ s) { s.GetTeam(); }\n}\n", Want::Edits);
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go(Spawn s) { s.GetTeam(); }\n}\n", Want::Edits);
 }
 
 TEST(LanguageServerRename, MethodRenamedWhenNoImporterUsesTheName)
@@ -9136,11 +9136,11 @@ TEST(LanguageServerRename, StaticRefusedWhenAGenericQualifiesTheWord)
         "cannot resolve MaxHp at");
 }
 
-TEST(LanguageServerRename, StaticRefusedWhenAnInstanceQualifiesTheWord)
+// A handle variable has the type of the class: the table resolves "s.MaxHp" to the static.
+TEST(LanguageServerRename, StaticRenamedWhenAnInstanceQualifiesTheWord)
 {
     expect_importer_rename("= MaxHp;", "MaxHp",
-        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go(Spawn@ s) { int x = s.MaxHp; }\n}\n", Want::Refused,
-        "cannot resolve MaxHp at");
+        "using \"player.hot\";\nclass Kid : Actor {\n    public void Go(Spawn s) { int x = s.MaxHp; }\n}\n", Want::Edits);
 }
 
 // The importer does not translate (two class bases): its table has gaps. The rename refuses.
