@@ -6,6 +6,7 @@
 // The benchmark also has a native C++ twin of each script class. The twin is the reference.
 #pragma once
 #include <cstdint>
+#include <memory>
 
 class BenchBase
 {
@@ -24,3 +25,13 @@ public:
     // translation unit, so the compiler cannot inline it.
     int NativeAdd(int a, int b);
 };
+
+// A counted native class with a weak source (the case raw_ptr_calls). The method is inline.
+struct BenchCounted : std::enable_shared_from_this<BenchCounted>
+{
+    int k = 3;
+    int Add(int x) { return x + k; }
+};
+
+// The raw pointer of one object that a static std::shared_ptr owns.
+BenchCounted* CountedRaw();
