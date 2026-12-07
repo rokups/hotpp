@@ -263,3 +263,116 @@ TEST(SurfaceTypes, TypeCalleeOfAScriptClassMatchesTheDeclaration)
     EXPECT_NE(r.cpp.find("std::vector<std::shared_ptr<Pt>> v;"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("std::vector<std::shared_ptr<Pt>>()"), std::string::npos) << r.cpp;
 }
+
+namespace
+{
+
+// "Node" is a native class with the counted templates SharedPtr and WeakPtr. "Find<T>" is a native
+// function template.
+const char* kNativeHeader =
+    "#include <functional>\n#include <map>\n#include <memory>\n#include <optional>\n#include <string>\n"
+    "#include <utility>\n#include <variant>\n#include <vector>\n"
+    "template <class T> class SharedPtr { public: SharedPtr() {} SharedPtr(T* p) : p_(p) {} T* operator->() const { return p_; }\n"
+    "    T* Get() const { return p_; } private: T* p_ = nullptr; };\n"
+    "template <class T> class WeakPtr { public: WeakPtr() {} WeakPtr(T* p) : p_(p) {} T* Get() const { return p_; }\n"
+    "    private: T* p_ = nullptr; };\n"
+    "class Node { public: virtual ~Node() {} int id = 0; };\n"
+    "template <class T> T* Find() { return nullptr; }\n";
+
+hotc::TranslateResult run_native(const std::string& body)
+{
+    static TempDir* dir = nullptr;
+    if (!dir)
+        dir = new TempDir();
+    write_file(dir->path() / "n.h", kNativeHeader);
+    return hotc::translate(temp_options(*dir,
+        "using \"n.h\";\n[native, handle(\"SharedPtr<$T>\"), weak_handle(\"WeakPtr<$T>\")] class Node;\n"
+        "class Pt { public int x = 1; }\n"
+            + body));
+}
+
+} // namespace
+
+// A C++ template reads a plain counted class as the handle: the two spellings give the same C++.
+// A handle template ("std.unique_ptr<C>") holds the class.
+TEST(SurfaceTypesTemplateArgs, CppTemplateReadsThePlainClassAsTheHandle)
+{
+    const auto body = [](const std::string& n, const std::string& p)
+    {
+        return "class H {\n    public std.vector<" + n + "> a;\n    public std.map<std.string, " + n + "> b;\n"
+            + "    public std.function<void(" + n + ")> c;\n    public std.optional<" + n + "> e;\n"
+            + "    public std.vector<std.vector<" + n + ">> f;\n    public std.pair<" + n + ", int> g;\n"
+            + "    public std.vector<" + p + "> h;\n    public std.map<" + p + ", " + n + "> i;\n"
+            + "    public std.unique_ptr<Node> u;\n"
+            + "    public void F() { var x = std.vector<" + n + ">(); var y = new std.vector<" + p + ">(); }\n}\n";
+    };
+    const hotc::TranslateResult a = run_native(body("Node", "Pt"));
+    const hotc::TranslateResult b = run_native(body("SharedPtr<Node>", "std.shared_ptr<Pt>"));
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    ASSERT_TRUE(b.ok) << b.diagnostics;
+    EXPECT_EQ(a.cpp, b.cpp);
+    for (const char* s : {"std::vector<SharedPtr<Node>> a;", "std::map<std::string, SharedPtr<Node>> b;",
+             "std::function<void(SharedPtr<Node>)> c;", "std::optional<SharedPtr<Node>> e;",
+             "std::vector<std::vector<SharedPtr<Node>>> f;", "std::pair<SharedPtr<Node>, int32_t> g;",
+             "std::vector<std::shared_ptr<Pt>> h;", "std::unique_ptr<Node> u;", "std::vector<SharedPtr<Node>>()"})
+        EXPECT_NE(a.cpp.find(s), std::string::npos) << s << "\n" << a.cpp;
+}
+
+// A function template reads a native class as the class ("Find<Node>" gives a "Node*").
+TEST(SurfaceTypesTemplateArgs, FunctionTemplateKeepsTheNativeClass)
+{
+    const hotc::TranslateResult r = run_native("class H {\n    public std.variant<Node, int> v;\n"
+                                               "    public void F() {\n        Node* p = Find<Node>();\n"
+                                               "        var s = std.make_shared<Node>();\n"
+                                               "        var g = std.get<SharedPtr<Node>>(v);\n    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s :
+        {"Find<Node>()", "std::make_shared<Node>()", "std::get<SharedPtr<Node>>(", "std::variant<SharedPtr<Node>, int32_t> v;"})
+        EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
+}
+
+// A generic of the script reads the argument as the base type. Each modifier gives its own stable instance.
+TEST(SurfaceTypesTemplateArgs, GenericInstancesOfModifiersAreDistinct)
+{
+    const std::string body = "struct MyGen<T> { public T v; }\nclass H {\n    public MyGen<Node> a;\n    public MyGen<Node*> b;\n"
+                             "    public MyGen<Node?> c;\n}\n";
+    const hotc::TranslateResult r = run_native(body);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.cpp, run_native(body).cpp);
+    for (const char* s : {"SharedPtr<Node> v;", "hot::CheckedPtr<Node> v;", "std::optional<SharedPtr<Node>> v;",
+             "MyGen_G_Node a;", "MyGen_G_Node_M0P b;", "MyGen_G_Node_M0O c;"})
+        EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
+    // A struct holds no script class: a class generic does.
+    const hotc::TranslateResult v =
+        run_native("class Cell<T> { public T v; }\nclass H {\n    public Cell<Value<Pt>> d;\n    public Cell<Pt> e;\n}\n");
+    ASSERT_TRUE(v.ok) << v.diagnostics;
+    EXPECT_NE(v.cpp.find("Cell_G_Value_Pt"), std::string::npos) << v.cpp;
+    EXPECT_NE(v.cpp.find("Cell_G_Pt"), std::string::npos) << v.cpp;
+    // A mark inside a template argument also gives its own name.
+    const hotc::TranslateResult n = run_native("struct MyGen<T> { public T v; }\nclass H {\n    public MyGen<std.function<void(Node*, Node)>> a;\n"
+                                               "    public MyGen<std.function<void(Node, Node*)>> b;\n}\n");
+    ASSERT_TRUE(n.ok) << n.diagnostics;
+}
+
+// In a generic, "T" of a counted class is the handle: a null test and "T?" work.
+TEST(SurfaceTypesTemplateArgs, GenericMemberOfACountedClassIsTheHandle)
+{
+    const hotc::TranslateResult r = run_native(
+        "class Holder<T> {\n    public T v;\n    public bool Has() { return v != null; }\n    public T? Opt() { return v; }\n}\n"
+        "class H {\n    public Holder<Node> a;\n    public Holder<Pt> b;\n    public bool F() { return a.Has() && b.Has(); }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("SharedPtr<Node> v;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("std::shared_ptr<Pt> v;"), std::string::npos) << r.cpp;
+}
+
+TEST(SurfaceTypesTemplateArgs, ValueOfANativeClassIsAnError)
+{
+    const std::string msg = "Value<C> needs a script class with no native base: 'Node' is not one";
+    for (const char* body :
+        {"class H { public std.vector<Value<Node>> v; }\n", "class G<T> { public T v; }\nclass H { public G<Value<Node>> g; }\n"})
+    {
+        const hotc::TranslateResult r = run_native(body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+}
