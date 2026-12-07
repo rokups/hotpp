@@ -7,6 +7,7 @@
 // Set HOT_UPDATE_GOLDEN to write the files and pass.
 // CMake defines HOT_SOURCE_DIR.
 #include "hot/hotc_lib.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (old override forms)
 #include "support/translator_test_support.h"
 
 #include <gtest/gtest.h>
@@ -205,6 +206,8 @@ TEST(GoldenTranslation, Prelude)
 // std::shared_ptr<T> and an intrusive T*: the slot keeps the native type and the body binds the handle.
 TEST(GoldenTranslation, HandleOverride)
 {
+    // MIGRATION-TEMP: remove after migration (the plain handle type for a native "T*" is the old form of rule "override_sig")
+    hotc::OldInteropFormsAllowedScope old;
     golden_one("handle_override_v1");
 }
 

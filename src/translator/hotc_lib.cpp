@@ -1828,12 +1828,33 @@ CXCursor choose_pattern(CXCursor tmpl, const std::vector<std::string>& args, Sub
 const hotc::TypeModel kEmptyTypes;
 
 // MIGRATION-TEMP: remove after migration (rule "override_sig")
+// True when two trees have the same form: the same names, readonly words, marks and arguments.
+bool same_form(const hotc::ast::TypeRef& a, const hotc::ast::TypeRef& b)
+{
+    if (a.kind != b.kind || a.readonly != b.readonly || a.path != b.path || a.args.size() != b.args.size()
+        || a.marks.size() != b.marks.size())
+        return false;
+    for (size_t i = 0; i < a.marks.size(); ++i)
+        if (a.marks[i].kind != b.marks[i].kind)
+            return false;
+    for (size_t i = 0; i < a.args.size(); ++i)
+        if (!same_form(a.args[i], b.args[i]))
+            return false;
+    return true;
+}
+
+// MIGRATION-TEMP: remove after migration (rule "override_sig")
 // The marks of an override "m" of the native virtual "v" whose form differs from the form of "v". A
 // handle carrier match ("Node n" for "Node*") gives an edit to the native form. The edit keeps the class
 // name of the script. A different result, or a mode in one of the two forms, gives a finding.
-void mark_override_sig(const hotc::ast::Method& m, const NativeVirtual& v, const hotc::TypeModel& types)
+// A normal compile (no marks) reports the first difference as an error with the form to write.
+void mark_override_sig(
+    const hotc::ast::Method& m, const NativeVirtual& v, const hotc::TypeModel& types, const hotc::LineMap& map)
 {
     using hotc::ast::TypeRef;
+    const bool error = !hotc::g_migrate_marks;
+    if (error && !hotc::g_old_interop_form_is_error)
+        return;
     for (size_t k = 0; k < m.params.size() && k < v.forms.params.size(); ++k)
     {
         const hotc::ast::Param& p = m.params[k];
@@ -1842,7 +1863,17 @@ void mark_override_sig(const hotc::ast::Method& m, const NativeVirtual& v, const
         TypeRef form = hotc::with_model(v.forms.params[k], types);
         if (!form.has_args && form.kind == TypeRef::Kind::Name)
             form.path = p.type_tree.path;
+        if (form.mode == p.mode && same_form(form, p.type_tree))
+            continue; // "Node n" for a "SharedPtr<Node>" carrier: the script writes the native form
         const std::string text = hotc::form_text(form);
+        // shortcut: "in T" of a handle class is not yet "const T&" (it is "const H&"): the relaxed match
+        // stays valid for a form with a mode; make it an error when "in T" gives the native type.
+        if (error && form.mode == hotc::ast::ParamMode::Plain)
+            fail_at(map, p.type_pos ? p.type_pos : m.pos,
+                "the parameter '" + p.name + "' of the override '" + m.name + "' must have the native form: write '"
+                    + text + " " + p.name + "' (rule 'override_sig')");
+        if (error)
+            continue;
         // shortcut: a form with a mode ("in T" for "const T&") is not yet the native C++ type: a finding.
         if (form.mode == hotc::ast::ParamMode::Plain && p.mode == hotc::ast::ParamMode::Plain && p.type_pos && p.type_pos < p.pos)
             hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::OverrideSig, p.type_pos, text + " ", p.pos - p.type_pos);
@@ -1856,6 +1887,10 @@ void mark_override_sig(const hotc::ast::Method& m, const NativeVirtual& v, const
     if (form.kind == TypeRef::Kind::Name && form.mode == hotc::ast::ParamMode::Plain && form.words.empty() && form.marks.empty()
         && !form.has_args)
         return; // "T" for a counted pointer: the script writes the same form
+    if (error)
+        fail_at(map, m.pos,
+            "the result of the override '" + m.name + "' must have the native form: write '" + hotc::form_text(form)
+                + "' (rule 'override_sig')");
     hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::OverrideNote, m.pos,
         "the result of the override '" + m.name + "' has the native form '" + hotc::form_text(form) + "': write it");
 }
@@ -9033,8 +9068,6 @@ void translate_impl(
                     "method '" + m.name + "' overrides a virtual method of " + hit->owner + "; write 'override'");
             m.overrides_virtual = true;
             m.native_key = hit->key();
-            if (hotc::g_migrate_marks) // MIGRATION-TEMP: remove after migration (rule "override_sig")
-                mark_override_sig(m, *hit, types);
             if (m.is_async) // a native virtual method is never async
                 fail_at(map, m.pos, "'async' of '" + m.name + "' differs from the base method");
             if (hit->final_)
@@ -9049,6 +9082,8 @@ void translate_impl(
                 fail_at(map, m.pos,
                     "return type '" + hotc::script_type_text(m.ret) + "' differs from '"
                         + hotc::script_type_text(hit->ret) + "'");
+            // MIGRATION-TEMP: remove after migration (rule "override_sig": the marks, or the error of a relaxed match)
+            mark_override_sig(m, *hit, types, map);
             if (!overrides.emplace(hit->key(), &m).second)
                 fail_at(map, m.pos, "'" + hit->text() + "' is overridden twice");
         }

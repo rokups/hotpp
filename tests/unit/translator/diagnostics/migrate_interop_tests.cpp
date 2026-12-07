@@ -6,6 +6,7 @@
 // Tests for the migrate rules of the C++ interop forms (design 04). Each test checks the new text, a
 // second run that changes nothing, and the same C++ before and after (not for "override_sig").
 #include "migrate.h"
+#include "parser/migrate_marks.h"
 #include "support/translator_test_support.h"
 
 #include <gtest/gtest.h>
@@ -81,7 +82,10 @@ Migrated migrated(const std::string& body, bool same_cpp = true)
     EXPECT_EQ(second.text, r.text);
     const std::string after = cpp_of(o, r.text);
     if (same_cpp)
+    {
+        hotc::OldInteropFormsAllowedScope old; // the old text is an error now
         EXPECT_EQ(cpp_of(o, o.script_text), after);
+    }
     return {r.text.substr(options("").script_text.size()), r.findings};
 }
 
@@ -163,4 +167,49 @@ TEST(MigrateInterop, RulesTogether)
                   .text,
         "class Foo : Widget {\n    public void F(readonly Item* a) { }\n    public Node b;\n"
         "    public override void Take(Node n) { b = n; }\n    public override void Visit(Node* n) { }\n}\n");
+}
+
+// Step 5: the old forms are errors outside "hotc --migrate". The error names the rule and the form to write.
+hotc::AnalyzeError first_error(const std::string& body, size_t& at)
+{
+    const hotc::TranslateOptions o = options(body);
+    at = o.script_text.size() - body.size();
+    const hotc::AnalyzeResult r = hotc::analyze(o.script_text, o);
+    EXPECT_FALSE(r.errors.empty()) << body << r.diagnostics;
+    return r.errors.empty() ? hotc::AnalyzeError{} : r.errors[0];
+}
+
+TEST(MigrateConstPtr, OldFormIsAnError)
+{
+    const std::string body = "class H {\n    public int G(const Item* p) { return 0; }\n}\n";
+    size_t at = 0;
+    const hotc::AnalyzeError e = first_error(body, at);
+    EXPECT_EQ(e.message, "write 'readonly T*' for 'const T*' (rule 'const_ptr'): run hotc --migrate");
+    EXPECT_EQ(e.offset, at + body.find("const"));
+    hotc::OldInteropFormsAllowedScope old;
+    EXPECT_TRUE(hotc::translate(options(body)).ok);
+}
+
+TEST(MigrateOverrideSig, OldFormIsAnError)
+{
+    // A translation error goes to the diagnostics of analyze(). The column is the start of the parameter type.
+    const std::string body = "class Foo : Widget {\n    public override void HitP(Weapon w) { }\n}\n";
+    const hotc::TranslateOptions o = options(body);
+    EXPECT_NE(hotc::analyze(o.script_text, o).diagnostics.find(
+                  ":5:31: error: the parameter 'w' of the override 'HitP' must have the native form: write 'Weapon* w' (rule 'override_sig')"),
+        std::string::npos);
+    // "in Weapon" is not yet the C++ type "const Weapon&": the relaxed match stays valid for it.
+    const hotc::TranslateResult r = hotc::translate(options("class Foo : Widget {\n    public override void HitR(Weapon w) { }\n}\n"));
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    hotc::OldInteropFormsAllowedScope old;
+    EXPECT_TRUE(hotc::translate(o).ok);
+}
+
+TEST(MigrateOverrideSig, NativeFormAndCountedPointerStayValid)
+{
+    // Decision 4: "SharedPtr<Node>" is the same type as "Node".
+    const hotc::TranslateResult r = hotc::translate(options("class Foo : Widget {\n    public override void HitP(Weapon* w) { }\n"
+                                                            "    public override void Take(SharedPtr<Node> n) { }\n"
+                                                            "    public override void Visit(Node* n) { }\n}\n"));
+    EXPECT_TRUE(r.ok) << r.diagnostics;
 }

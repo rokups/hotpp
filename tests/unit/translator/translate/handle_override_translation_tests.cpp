@@ -5,6 +5,7 @@
 // Tests for hotc::translate with an override that takes the plain handle type of a native
 // parameter: "Weapon w" for "Weapon*", "const Weapon&" or "std::shared_ptr<Weapon>" (task 33).
 #include "hot/hotc_lib.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (old override forms)
 #include "support/stub_translate_test_support.h"
 #include "support/translator_test_support.h"
 
@@ -47,6 +48,8 @@ hotc::TranslateResult gun_translate(const std::string& members)
 
 TEST(HandleOverrideTranslation, RawPointerParameter)
 {
+    // MIGRATION-TEMP: remove after migration ("Weapon w" for a native "Weapon*" is the old form of rule "override_sig")
+    hotc::OldInteropFormsAllowedScope old;
     const hotc::TranslateResult r = gun_translate("    public override void HitP(Weapon w) { w.dmg = 1; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The slot keeps the native type. The body binds the handle on the first line.

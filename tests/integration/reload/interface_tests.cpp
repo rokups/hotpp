@@ -132,54 +132,14 @@ TEST_P(BackendTests, ReloadThatAddsAnInterfaceBaseIsRejected)
     EXPECT_EQ(hot::active_generation, 1u);
 }
 
-// An override that writes the plain handle type: the slot keeps the native parameter type, and the
-// body gets a handle. A "Charm*" gives the owning handle through shared_from_this. An intrusive
-// "Item*" adds a reference. An object that no shared_ptr owns throws NullReference.
+// MIGRATION-TEMP: remove after migration (rule "override_sig")
+// An override that writes the plain handle type for a native "Charm*" is the old form: an error now.
+// The golden test HandleOverride keeps the lowering of the old form under the migration guard.
 TEST_P(BackendTests, HandleOverrideBindsTheNativeParameter)
 {
     hot::LoadResult v1 = backend->load(source("handle_override_v1.hot"), 1);
-    ASSERT_TRUE(v1) << v1.error;
-    Session s;
-    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Holder"));
-    s.commit_at_frame_boundary();
-    auto* w = dynamic_cast<Wearer*>(s.actor);
-    ASSERT_NE(w, nullptr);
-
-    auto charm = std::make_shared<Charm>();
-    charm->power = 3;
-    EXPECT_EQ(WearThrough(*w, charm, 0), 1); // Charm*
-    EXPECT_EQ(charm.use_count(), 2); // the field "last" shares the object
-    EXPECT_EQ(*fld<int>(s, "worn"), 3);
-    EXPECT_EQ(WearThrough(*w, charm, 1), 2); // const Charm&
-    EXPECT_EQ(*fld<int>(s, "worn"), 33);
-    auto other = std::make_shared<Charm>();
-    EXPECT_EQ(WearThrough(*w, other, 2), 3); // std::shared_ptr<Charm>
-    EXPECT_EQ(other.use_count(), 2);
-    EXPECT_EQ(charm.use_count(), 1); // the field "last" holds the other object now
-
-    Item* item = new Item(5);
-    EXPECT_EQ(WearItemThrough(*w, item), 4); // Item*: the handle adds a reference
-    EXPECT_EQ(item->refs, 1);
-
-    // The plain handle type as the return type: the slot returns the std::shared_ptr.
-    std::shared_ptr<Charm> spawned = w->Spawn();
-    EXPECT_EQ(spawned, other); // the field "last" holds "other"
-    std::shared_ptr<Charm> made = w->Make(9);
-    ASSERT_NE(made, nullptr);
-    EXPECT_EQ(made->power, 9);
-    EXPECT_EQ(made.use_count(), 1);
-
-    // The class gets shared_from_this from a base: the handle is a cast of the base handle.
-    auto blade = std::make_shared<Blade>();
-    EXPECT_EQ(w->WearBlade(blade.get()), 5);
-    EXPECT_EQ(blade.use_count(), 2);
-
-    // A Charm that no shared_ptr owns: shared_from_this fails with hot::NullReference. The script
-    // boundary logs the error and the body does not run.
-    Charm raw;
-    raw.power = 100;
-    w->WearRaw(&raw);
-    EXPECT_EQ(*fld<int>(s, "worn"), 33);
+    ASSERT_FALSE(v1);
+    EXPECT_NE(v1.error.find("write 'Charm* c' (rule 'override_sig')"), std::string::npos) << v1.error;
 }
 
 // A handle goes to a native "T*" or "const T&" parameter without "&*" and "*". A null handle gives

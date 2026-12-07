@@ -553,7 +553,7 @@ static const hot::CtorEntry Caller__constructors[] = {
 
 // ---------------------------------------------------------------- function bodies
 #line 13 "handle_call_v1.hot"
-int hot_state_Caller::WearRaw(Charm* __c)
+int hot_state_Caller::WearRaw(Charm* c)
 #line 13 "handle_call_v1.hot"
 {
 #line 13 "handle_call_v1.hot"
@@ -573,21 +573,19 @@ int hot_state_Caller::WearRaw(Charm* __c)
 #line 14 "handle_call_v1.hot"
     HOT_TRACE_FRAME("Caller.WearRaw", "handle_call_v1.hot");
 #line 14 "handle_call_v1.hot"
-    std::shared_ptr<Charm> c = hot::bind<std::shared_ptr<Charm>>(std::forward<Charm*>(__c));
-#line 14 "handle_call_v1.hot"
     HOT_TRACE_LINE();
 #line 14 "handle_call_v1.hot"
-    __st->last = c;
+    __st->last = hot::handle_from_raw<std::shared_ptr<Charm>>(c);
 #line 15 "handle_call_v1.hot"
     HOT_TRACE_LINE();
 #line 15 "handle_call_v1.hot"
     return 1;
 #line 16 "handle_call_v1.hot"
 }
-#line 588 "handle_call_v1.hot.cpp"
+#line 586 "handle_call_v1.hot.cpp"
 
 #line 19 "handle_call_v1.hot"
-int hot_state_Caller::WearBlade(Blade* __b)
+int hot_state_Caller::WearBlade(Blade* b)
 #line 19 "handle_call_v1.hot"
 {
 #line 19 "handle_call_v1.hot"
@@ -606,8 +604,6 @@ int hot_state_Caller::WearBlade(Blade* __b)
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
 #line 20 "handle_call_v1.hot"
     HOT_TRACE_FRAME("Caller.WearBlade", "handle_call_v1.hot");
-#line 20 "handle_call_v1.hot"
-    const std::shared_ptr<Blade>& b = hot::bind<std::shared_ptr<Blade>>(std::forward<Blade*>(__b));
 #line 20 "handle_call_v1.hot"
     HOT_TRACE_LINE();
 #line 20 "handle_call_v1.hot"
@@ -680,7 +676,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
     return Mixed(hot::star(local));
 #line 41 "handle_call_v1.hot"
 }
-#line 684 "handle_call_v1.hot.cpp"
+#line 680 "handle_call_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

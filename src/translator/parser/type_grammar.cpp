@@ -521,15 +521,21 @@ void substitute(TypeRef& t, const TypeRef& target)
 
 // MIGRATION-TEMP: remove after migration (rule "const_ptr")
 // The word "const" of each "const T*" in the tree. The word is the first token of its tree.
-void record_const_ptr_marks(const TypeRef& t)
+// Returns true when the tree has one.
+bool record_const_ptr_marks(const TypeRef& t)
 {
     if (g_no_const_ptr_marks)
-        return;
+        return false;
+    bool found = false;
     for (const TypeRef& a : t.args)
-        record_const_ptr_marks(a);
+        found = record_const_ptr_marks(a) || found;
     if (t.kind == TypeRef::Kind::Name && !t.readonly && !t.words.empty() && t.words[0] == "const" && !t.marks.empty()
         && t.marks[0].kind == Mark::Kind::Pointer)
+    {
         add_migrate_mark(MigrateMarkKind::ConstPtr, t.pos, 5, "readonly");
+        found = true;
+    }
+    return found;
 }
 
 } // namespace
@@ -648,7 +654,9 @@ void canonical_tree(const ParseState& st, const char* pos, ast::TypeRef& t)
         st.error(pos, error);
     if (GenericContext* gen = generic_context())
         gen->at = st.offset(pos);
-    record_const_ptr_marks(t); // MIGRATION-TEMP: remove after migration (rule "const_ptr")
+    // MIGRATION-TEMP: remove after migration (rule "const_ptr": "const T*" is an error outside "hotc --migrate")
+    if (record_const_ptr_marks(t) && g_old_interop_form_is_error && !g_migrate_marks)
+        st.error(pos, "write 'readonly T*' for 'const T*' (rule 'const_ptr'): run hotc --migrate");
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
     // Before the aliases: an alias target has the offsets of its own declaration.
     // shortcut: "$A" of an alias or a generic of a struct gets "A", not Box<A>; upgrade when a script has one.

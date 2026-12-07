@@ -10,13 +10,13 @@ using "Equip.h";
 class Caller : Actor, Wearer {
     public Charm last;
 
-    public override int WearRaw(Charm c) {
+    public override int WearRaw(Charm* c) {
         this.last = c;
         return 1;
     }
 
     // The power of the blade selects the call.
-    public override int WearBlade(Blade b) {
+    public override int WearBlade(Blade* b) {
         Charm local = this.last;
         if (b.power == 0) {
             return Polish((Charm*)local);
