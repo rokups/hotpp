@@ -308,18 +308,10 @@ TEST(NullCheck, CastDoesNotNarrowTheName)
 TEST(NullCheck, CastOfAPointerKeepsTheNullState)
 {
     auto count = [](const char* body)
-<<<<<<< HEAD
     { return null_warnings(translate_real(std::string("class Tester {\n    public void run(int* a, const int* c) {\n") + body + "\n    }\n}\n")); };
-    EXPECT_EQ(count("var b = (int*)a; b[0] = 1;"), 1);
-    EXPECT_EQ(count("var b = (int*)a!; b[0] = 1;"), 0);
-    EXPECT_EQ(count("var b = a; b[0] = 1;"), 1);
-    EXPECT_EQ(count("var b = (int*)a; a[0] = 1;"), 1);
-=======
-    { return null_warnings(translate_real(std::string("class Tester {\n    void run(int* a, const int* c) {\n") + body + "\n    }\n}\n")); };
     EXPECT_EQ(count("var b = (int*)a; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = a; b[0] = 1;"), 0);
     EXPECT_EQ(count("var b = (int*)a; a[0] = 1;"), 0);
->>>>>>> master
     // A const cast keeps the null state of the pointer.
     EXPECT_EQ(count("var b = (const int*)a; b[0] = 1;"), 0);
     EXPECT_EQ(count("if (a == null) return; var b = (const int*)a; b[0] = 1;"), 0);

@@ -962,7 +962,6 @@ using <string>;
 using <vector>;
 
 class Boss : Actor {
-<<<<<<< HEAD
     public std.map<int, int> mi = [];
     public std.map<std.string, int> ms = [];
     public std.vector<int> v = [];
@@ -970,21 +969,9 @@ class Boss : Actor {
     public float k_str = 0.0;
     public float idx = 0.0;
     public override void Tick(float dt) {
-        try { var a = this.mi.at(5); } catch (KeyNotFound e) { this.k_int = 1.0; }
-        try { var b = this.ms.at("x"); } catch (KeyNotFound e) { this.k_str = 1.0; }
-        try { var c = this.v.at(2); } catch (IndexOutOfRange e) { this.idx = 1.0; }
-=======
-    std.map<int, int> mi = [];
-    std.map<std.string, int> ms = [];
-    std.vector<int> v = [];
-    float k_int = 0.0;
-    float k_str = 0.0;
-    float idx = 0.0;
-    override void Tick(float dt) {
         try { var a = this.mi.at(5); } catch (KeyNotFoundException e) { this.k_int = 1.0; }
         try { var b = this.ms.at("x"); } catch (KeyNotFoundException e) { this.k_str = 1.0; }
         try { var c = this.v.at(2); } catch (IndexOutOfRangeException e) { this.idx = 1.0; }
->>>>>>> master
     }
 }
 )"};
@@ -1008,7 +995,6 @@ using <map>;
 class Box { public int n = 0; }
 
 class Boss : Actor {
-<<<<<<< HEAD
     public std.map<int, int> m = [];
     public std.map<int, $Box> boxes = [];
     public float t_read = 0.0;
@@ -1019,28 +1005,11 @@ class Boss : Actor {
     public float inserted = 0.0;
     public float size_after = 0.0;
     public override void Tick(float dt) {
-        try { var x = this.m[1]; } catch (KeyNotFound e) { this.t_read = 1.0; }
-        try { this.m[2]++; } catch (KeyNotFound e) { this.t_inc = 1.0; }
-        try { this.m[3] += 4; } catch (KeyNotFound e) { this.t_add = 1.0; }
-        try { this.boxes[4].n = 5; } catch (KeyNotFound e) { this.t_field = 1.0; }
-        try { ref r = this.m[5]; r = 1; } catch (KeyNotFound e) { this.t_ref = 1.0; }
-=======
-    std.map<int, int> m = [];
-    std.map<int, $Box> boxes = [];
-    float t_read = 0.0;
-    float t_inc = 0.0;
-    float t_add = 0.0;
-    float t_field = 0.0;
-    float t_ref = 0.0;
-    float inserted = 0.0;
-    float size_after = 0.0;
-    override void Tick(float dt) {
         try { var x = this.m[1]; } catch (KeyNotFoundException e) { this.t_read = 1.0; }
         try { this.m[2]++; } catch (KeyNotFoundException e) { this.t_inc = 1.0; }
         try { this.m[3] += 4; } catch (KeyNotFoundException e) { this.t_add = 1.0; }
         try { this.boxes[4].n = 5; } catch (KeyNotFoundException e) { this.t_field = 1.0; }
         try { ref r = this.m[5]; r = 1; } catch (KeyNotFoundException e) { this.t_ref = 1.0; }
->>>>>>> master
         this.size_after = (float)this.m.size();
         this.m[6] = 9;
         this.inserted = (float)this.m[6];
@@ -1146,13 +1115,8 @@ using "Equip.h";
 class Boss : Actor, Vault {
     public float n = 0.0;
 
-<<<<<<< HEAD
     public override void Tick(float dt) {
-        try { Charm a = this.Held(); } catch (NullReference e) { this.n = 1.0; }
-=======
-    override void Tick(float dt) {
         try { Charm a = this.Held(); } catch (NullReferenceException e) { this.n = 1.0; }
->>>>>>> master
         Charm b;
         try { b = this.Held(); } catch (NullReferenceException e) { this.n = this.n + 1.0; }
         this.n = this.n + 10.0;
@@ -1642,13 +1606,8 @@ class Player : Actor {
     public $Weapon weapon = null;
     public float v = 0.0;
 
-<<<<<<< HEAD
     public void Inner() {
-        this.v = this.weapon!.dmg;
-=======
-    void Inner() {
         this.v = this.weapon.dmg;
->>>>>>> master
     }
 
     public void Outer() {
@@ -1777,15 +1736,9 @@ TEST_P(BackendTests, ExceptionStructCaughtByParentType)
     const hot::ScriptSource src = {"chk_exc_struct.hot", R"(
 using "Actor.h";
 
-<<<<<<< HEAD
-struct GameError : ScriptError {
+struct GameError : Exception {
     public int code = 0;
     public GameError(int c) : base("game error") { code = c; }
-=======
-struct GameError : Exception {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
->>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1824,15 +1777,9 @@ TEST_P(BackendTests, ExceptionStructEscapesToTheHost)
     const hot::ScriptSource src = {"chk_exc_escape.hot", R"(
 using "Actor.h";
 
-<<<<<<< HEAD
-struct GameError : ScriptError {
+struct GameError : Exception {
     public int code = 0;
     public GameError(int c) : base("game error") { code = c; }
-=======
-struct GameError : Exception {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
->>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1874,15 +1821,9 @@ TEST_P(BackendTests, ExceptionStructSurvivesAReload)
     const hot::ScriptSource src1 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
-<<<<<<< HEAD
-struct GameError : ScriptError {
+struct GameError : Exception {
     public int code = 0;
     public GameError(int c) : base("game error") { code = c; }
-=======
-struct GameError : Exception {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
->>>>>>> master
 }
 
 struct NetError : GameError {
@@ -1907,17 +1848,10 @@ class Player : Actor {
     const hot::ScriptSource src2 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
-<<<<<<< HEAD
-struct GameError : ScriptError {
+struct GameError : Exception {
     public int code = 0;
     public int extra = 5;
     public GameError(int c) : base("game error") { code = c; extra = 10; }
-=======
-struct GameError : Exception {
-    int code = 0;
-    int extra = 5;
-    GameError(int c) : base("game error") { code = c; extra = 10; }
->>>>>>> master
 }
 
 struct NetError : GameError {
@@ -2078,13 +2012,8 @@ class Player : Actor {
         this.v.push_back(3);
     }
 
-<<<<<<< HEAD
     public override void Tick(float dt) {
-        try { foreach (var x in this.v) { this.v.push_back(x); } } catch (ContainerChanged e) { this.n_push = 1.0; }
-=======
-    override void Tick(float dt) {
         try { foreach (var x in this.v) { this.v.push_back(x); } } catch (InvalidOperationException e) { this.n_push = 1.0; }
->>>>>>> master
         this.Reset();
         try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (InvalidOperationException e) { this.n_ref_write = 1.0; }
         this.Reset();

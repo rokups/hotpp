@@ -188,24 +188,15 @@ TEST(CastTranslation, AnEnumInAnInterpolatedStringStaysValid)
     // The generated C++ of the enum text has a "static_cast". The check must not see it.
     expect_ok("enum Mode { Idle, Walk }\n"
               "class Foo : Widget {\n"
-<<<<<<< HEAD
               "    public Mode m = Mode.Walk;\n"
-              "    public void F() { std.string s = \"m ${this.m}\"; }\n"
-=======
-              "    Mode m = Mode.Walk;\n"
-              "    void F() { std.string s = $\"m {this.m}\"; }\n"
->>>>>>> master
+              "    public void F() { std.string s = $\"m {this.m}\"; }\n"
               "}\n");
 }
 
 TEST(CastTranslation, ANativeEnumClassValueInAnInterpolatedStringNeedsACStyleCast)
 {
     expect_ok("class Foo : Widget {\n"
-<<<<<<< HEAD
-              "    public void F(NativeMode m) { std.string s = \"m ${(int)m}\"; }\n"
-=======
-              "    void F(NativeMode m) { std.string s = $\"m {(int)m}\"; }\n"
->>>>>>> master
+              "    public void F(NativeMode m) { std.string s = $\"m {(int)m}\"; }\n"
               "}\n");
 }
 

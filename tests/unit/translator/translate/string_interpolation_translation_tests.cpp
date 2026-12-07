@@ -104,13 +104,8 @@ TEST(StringInterpolationTranslation, ScriptEnumPrintsTheName)
     write_file(dir.path() / "u.h", kHeader);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\nenum Small : uint8_t { A, B }\n"
-<<<<<<< HEAD
         "class P : Unit {\n    public Mode m = Mode.Idle;\n    public Small s = Small.B;\n"
-        "    public override void Update(float dt) { this.Name = \"m=${m} s=${this.s} e=${Mode.Walk}\"; }\n}\n"));
-=======
-        "class P : Unit {\n    Mode m = Mode.Idle;\n    Small s = Small.B;\n"
-        "    override void Update(float dt) { this.Name = $\"m={m} s={this.s} e={Mode.Walk}\"; }\n}\n"));
->>>>>>> master
+        "    public override void Update(float dt) { this.Name = $\"m={m} s={this.s} e={Mode.Walk}\"; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "\"m={} s={} e={}\", m, __st->s, Mode::Walk")) << r.cpp;
 }
@@ -124,8 +119,8 @@ TEST(StringInterpolationTranslation, ScriptEnumSpecPassesThrough)
         write_file(dir.path() / "u.h", kHeader);
         const hotc::TranslateResult r = hotc::translate(temp_options(dir,
             std::string("using \"u.h\";\nusing <string>;\nenum Mode { Idle, Walk }\n"
-                        "class P : Unit {\n    Mode m = Mode.Idle;\n"
-                        "    override void Update(float dt) { this.Name = $\"{m:") + spec + "}\"; }\n}\n"));
+                        "class P : Unit {\n    public Mode m = Mode.Idle;\n"
+                        "    public override void Update(float dt) { this.Name = $\"{m:") + spec + "}\"; }\n}\n"));
         ASSERT_TRUE(r.ok) << spec << r.diagnostics;
         EXPECT_TRUE(has(r, std::string("\"{:") + spec + "}\", m")) << spec << r.cpp;
         EXPECT_TRUE(has(r, "HOT_ENUM_FORMATTER(")) << spec << r.cpp;
@@ -140,15 +135,9 @@ TEST(StringInterpolationTranslation, ImportedScriptEnumPrintsTheName)
     write_file(dir.path() / "u.h", kHeader);
     hotc::TranslateOptions o = temp_options(dir,
         "using \"u.h\";\nusing <string>;\nusing \"other.hot\";\n"
-<<<<<<< HEAD
         "class P : Unit {\n    public Mode m = Mode.Walk;\n    public Small s = Small.B;\n"
         "    public override void Update(float dt) {\n        Mode k = Mode.Idle;\n"
-        "        this.Name = \"a=${Mode.Walk} b=${this.m} c=${k} d=${s} e=${Small.A}\";\n    }\n}\n");
-=======
-        "class P : Unit {\n    Mode m = Mode.Walk;\n    Small s = Small.B;\n"
-        "    override void Update(float dt) {\n        Mode k = Mode.Idle;\n"
         "        this.Name = $\"a={Mode.Walk} b={this.m} c={k} d={s} e={Small.A}\";\n    }\n}\n");
->>>>>>> master
     o.modules.emplace_back("other.hot", "enum Mode { Idle, Walk }\nenum Small : uint8_t { A, B }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;

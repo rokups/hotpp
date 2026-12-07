@@ -370,21 +370,12 @@ const char* kInterpScript =
     "using <string>;\n"
     "using \"Actor.h\";\n"
     "class Hero : Actor {\n"
-<<<<<<< HEAD
     "    public int hp = 7;\n"
     "    public float ratio = 0.5;\n"
-    "    public std.string Label() { return \"L${this.hp}\"; }\n"
+    "    public std.string Label() { return $\"L{this.hp}\"; }\n"
     "    public override void Tick(float dt) {\n"
-    "        this.Name = \"hp = ${this.hp}, name ${this.Label()}, r ${this.ratio:.2f} {x} \\${y} "
-    "${this.hp > 3 ? \"hi\" : \"lo\"}\";\n"
-=======
-    "    int hp = 7;\n"
-    "    float ratio = 0.5;\n"
-    "    std.string Label() { return $\"L{this.hp}\"; }\n"
-    "    override void Tick(float dt) {\n"
     "        this.Name = $\"hp = {this.hp}, name {this.Label()}, r {this.ratio:.2f} {{x}} "
     "{this.hp > 3 ? \"hi\" : \"lo\"}\";\n"
->>>>>>> master
     "    }\n"
     "}\n";
 
@@ -886,13 +877,8 @@ TEST(HotcTool, BareMemberNamesCompileAndRun)
         "    public int Extra() { return p.x + p.y; }\n"
         "    public void Add(int v) { hp += v; history.push_back(v); p.x = v; }\n"
         "}\n"
-<<<<<<< HEAD
         "class Unit { public int hp = 1; }\n"
-        "class Mid : Actor { public std.vector<int> seen; public Pt where; }\n"
-=======
-        "class Unit { int hp = 1; }\n"
-        "class Mid : Actor { std.vector<int> seen; Pt spot; }\n"
->>>>>>> master
+        "class Mid : Actor { public std.vector<int> seen; public Pt spot; }\n"
         "class Hero : Mid {\n"
         "    public $Unit u = new $Unit();\n"
         "    public Acc acc;\n"

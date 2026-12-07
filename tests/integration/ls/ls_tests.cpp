@@ -75,14 +75,14 @@ const char* const kScript =
     "using \"Actor.h\";\n"
     "\n"
     "class Player : Actor {\n"
-    "    public float hp = 100.0;\n"
+    "    float hp = 100.0;\n"
     "\n"
-    "    public override void Tick(float dt) {\n"
+    "    override void Tick(float dt) {\n"
     "        this.Move(Vec3(dt, 0, 0));\n"
     "        this.heal(1.0);\n"
     "    }\n"
     "\n"
-    "    public void heal(float amount) {\n"
+    "    void heal(float amount) {\n"
     "        this.hp = this.hp + amount;\n"
     "    }\n"
     "}\n";
@@ -438,7 +438,7 @@ std::vector<json> rename_warnings(Session& s, const std::string& text, int versi
     return out;
 }
 
-const char* const kRenameBase = "class A {\n    public float hp = 1.0;\n    public int mp = 2;\n}\n";
+const char* const kRenameBase = "class A {\n    float hp = 1.0;\n    int mp = 2;\n}\n";
 
 } // namespace
 
@@ -674,23 +674,23 @@ const char* const kNativeScript =
     "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
     "\n"
     "class Hero : Boss {\n"
-    "    public Counter counter;\n"
-    "    public Score score = 0;\n"
-    "    public std.vector<Counter> counters;\n"
-    "    public Mood mood = Mood.Calm;\n"
-    "    public int limit = Clamp100(MAX_HP);\n"
-    "    public int bumped = Counter().Bump(2);\n"
-    "    public int seen = Counter().count;\n"
+    "    Counter counter;\n"
+    "    Score score = 0;\n"
+    "    std.vector<Counter> counters;\n"
+    "    Mood mood = Mood.Calm;\n"
+    "    int limit = Clamp100(MAX_HP);\n"
+    "    int bumped = Counter().Bump(2);\n"
+    "    int seen = Counter().count;\n"
     "\n"
-    "    public void Take(Counter Counter) {\n"
+    "    void Take(Counter Counter) {\n"
     "    }\n"
     "\n"
-    "    public int Pick(Counter c, int Bump, int count) {\n"
+    "    int Pick(Counter c, int Bump, int count) {\n"
     "        c.count = count;\n"
     "        return c.Bump(Bump);\n"
     "    }\n"
     "\n"
-    "    public override void Tick(float dt) {\n"
+    "    override void Tick(float dt) {\n"
     "        Counter local;\n"
     "        Counter* ptr = null;\n"
     "        Weapon w = new Weapon(1, \"a\");\n"
@@ -1320,17 +1320,17 @@ const char* const kNativeCalls =
     "using \"natives.h\";\n"
     "\n"
     "class Caller {\n"
-    "    public int Helper(int arg) {\n"
+    "    int Helper(int arg) {\n"
     "        return Clamp100(arg);\n"
     "    }\n"
-    "    public int Run(Counter c) {\n"
+    "    int Run(Counter c) {\n"
     "        int a = Clamp100(7);\n"
     "        int b = c.Bump(a + 1);\n"
     "        int t = Tag(\"x\", Counter());\n"
     "        string note = \"Clamp100(1)\"; // Clamp100(2)\n"
     "        return a + b + t + Helper(2) + Clamp100(Helper(3));\n"
     "    }\n"
-    "    public void Other() {\n"
+    "    void Other() {\n"
     "        int z = Clamp100(1);\n"
     "        Run(Counter());\n"
     "    }\n"
@@ -1683,10 +1683,10 @@ namespace
 // The 0-based lines: 1 Add, 2 the constructor, 4 Run, 6 and 7 the calls of Add, 8 the new Calc.
 const char* const kHintScript =
     "class Calc {\n"
-    "    public int Add(int a, int b) { return a + b; }\n"
-    "    public Calc(int start, int step = 1) { }\n"
+    "    int Add(int a, int b) { return a + b; }\n"
+    "    Calc(int start, int step = 1) { }\n"
     "\n"
-    "    public void Run() {\n"
+    "    void Run() {\n"
     "        int a = 5;\n"
     "        this.Add(1, 2);\n"
     "        this.Add(a, 3);\n"
@@ -4135,12 +4135,12 @@ const char* const kMembersScript =
     "using \"Actor.h\";\n"
     "\n"
     "class Hero : Actor {\n"
-    "    public static const int StepSize = 2;\n"
-    "    public static int shared = 0;\n"
-    "    public int ticks = 0;\n"
-    "    public void runAround() { }\n"
-    "    public static int Twice(int v) { return v + v; }\n"
-    "    public override void Tick(float dt) {\n"
+    "    static const int StepSize = 2;\n"
+    "    static int shared = 0;\n"
+    "    int ticks = 0;\n"
+    "    void runAround() { }\n"
+    "    static int Twice(int v) { return v + v; }\n"
+    "    override void Tick(float dt) {\n"
     "        @\n"
     "    }\n"
     "}\n";
@@ -4258,14 +4258,14 @@ const char* const kLibScript = "const int LibLimit = 3;\n"
                                "enum LibColor { Red, Green }\n"
                                "private class LibHidden { }\n"
                                "class LibBase {\n"
-                               "    public int baseHp = 1;\n"
-                               "    public void baseHeal() { }\n"
+                               "    int baseHp = 1;\n"
+                               "    void baseHeal() { }\n"
                                "}\n"
                                "class WeaponCatalog : LibBase {\n"
-                               "    public static const int MaxAmmo = 9;\n"
-                               "    public static int Made(int k) { return k; }\n"
-                               "    public int ammo = 1;\n"
-                               "    public void fire() { }\n"
+                               "    static const int MaxAmmo = 9;\n"
+                               "    static int Made(int k) { return k; }\n"
+                               "    int ammo = 1;\n"
+                               "    void fire() { }\n"
                                "}\n";
 
 TEST(LanguageServer, CompletionOffersTheStaticsAndConstsOfAnImportedClass)
@@ -5865,9 +5865,9 @@ const char* const kInterfaceScript =
     "}\n" // 5
     "\n" // 6
     "class Square : Actor, IShape {\n" // 7
-    "    public float Area() { return 1.0; }\n" // 8
-    "    public int Scale(int k) { return k; }\n" // 9
-    "    public void Use(IShape s) {\n" // 10
+    "    float Area() { return 1.0; }\n" // 8
+    "    int Scale(int k) { return k; }\n" // 9
+    "    void Use(IShape s) {\n" // 10
     "        @\n" // 11
     "    }\n" // 12
     "}\n";
@@ -6230,14 +6230,14 @@ namespace
 // The 0-based lines: 1 Add, 2 Unused, 3 Run with two calls of Add on 4 and 5, 6 the new Calc, 8 Twice.
 const char* const kLensScript =
     "class Calc {\n"
-    "    public int Add(int a, int b) { return a + b; }\n"
-    "    public int Unused() { return 0; }\n"
-    "    public void Run() {\n"
+    "    int Add(int a, int b) { return a + b; }\n"
+    "    int Unused() { return 0; }\n"
+    "    void Run() {\n"
     "        this.Add(1, 2);\n"
     "        this.Add(3, 4);\n"
     "        var c = new Calc();\n"
     "    }\n"
-    "    public void Twice() {\n"
+    "    void Twice() {\n"
     "        this.Run();\n"
     "    }\n"
     "}\n";
@@ -8072,13 +8072,13 @@ const char* const kRenameTraps =
     "using \"natives.h\";\n"
     "\n"
     "class Hero {\n"
-    "    public Counter counter;\n"
+    "    Counter counter;\n"
     "\n"
-    "    public int Nested(int v) {\n"
+    "    int Nested(int v) {\n"
     "        return Clamp100(Clamp100(v));\n"
     "    }\n"
     "\n"
-    "    public int Shadow() {\n"
+    "    int Shadow() {\n"
     "        int count = counter.count;\n"
     "        return count;\n"
     "    }\n"
@@ -8275,11 +8275,11 @@ const char* const kDeclScript =
     "using \"Actor.h\";\n"
     "\n"
     "class Player : Actor {\n"
-    "    public static const int MaxHp = 100;\n"
-    "    public static int Count = 0;\n"
-    "    public float hp = 100.0;\n"
-    "    public static int Twice(int v) { return v * 2; }\n"
-    "    public override void Tick(float dt) {\n"
+    "    static const int MaxHp = 100;\n"
+    "    static int Count = 0;\n"
+    "    float hp = 100.0;\n"
+    "    static int Twice(int v) { return v * 2; }\n"
+    "    override void Tick(float dt) {\n"
     "        base.Tick(dt);\n"
     "        this.hp = Player.MaxHp;\n"
     "        Player.Count = Player.Twice(3);\n"
@@ -8463,9 +8463,9 @@ const char* const kOverloadScript =
     "float Pick(float f) { return f; }\n"
     "int Pick(int a, int b) { return a + b; }\n"
     "class Box : Actor {\n"
-    "    public int Put(int v) { return v; }\n"
-    "    public float Put(float f) { return f; }\n"
-    "    public void Run() {\n"
+    "    int Put(int v) { return v; }\n"
+    "    float Put(float f) { return f; }\n"
+    "    void Run() {\n"
     "        int a = Pick(1);\n"
     "        float b = Pick(2.5f);\n"
     "        int c = Pick(1, 2);\n"
@@ -8637,9 +8637,9 @@ namespace
 const char* const kShadowScript =
     "using \"Actor.h\";\n"
     "class A : Actor {\n"
-    "    public static int count = 0;\n"
-    "    public void f(int count) { count = 1; }\n"
-    "    public void g() {\n"
+    "    static int count = 0;\n"
+    "    void f(int count) { count = 1; }\n"
+    "    void g() {\n"
     "        // count in a comment\n"
     "        string s = \"count\";\n"
     "        count = 2;\n"
@@ -8762,9 +8762,9 @@ const char* const kOriginScript =
     "enum Team { Red, Blue }\n"
     "\n"
     "class Spawn : Actor {\n"
-    "    public static const int MaxHp = 100;\n"
-    "    public Team GetTeam() { return Team.Red; }\n"
-    "    public override void Tick(float dt) {\n"
+    "    static const int MaxHp = 100;\n"
+    "    Team GetTeam() { return Team.Red; }\n"
+    "    override void Tick(float dt) {\n"
     "        int k = MaxHp;\n"
     "        float a = 2;\n"
     "        float r = a * MaxHp + 1;\n"
@@ -10180,14 +10180,14 @@ TEST(WorkspaceIndexReferences, NativeReferencesGiveTheSameResultWithAndWithoutTh
 
 namespace
 {
-const char* const kRefLib = "class Lib {\n    public int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
-const char* const kRefUseA = "using \"lib.hot\";\nclass UserA {\n    public Lib l;\n    public int fx() { return Twice(1); }\n    public int fy() { return l.Calc(2); }\n}\n";
-const char* const kRefUseB = "using \"lib.hot\";\nclass UserB {\n    public int fx() { return Twice(3); }\n}\n";
-const char* const kRefUseC = "using \"lib.hot\";\nclass UserC {\n    public int z = 1;\n}\n";
+const char* const kRefLib = "class Lib {\n    int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
+const char* const kRefUseA = "using \"lib.hot\";\nclass UserA {\n    Lib l;\n    int fx() { return Twice(1); }\n    int fy() { return l.Calc(2); }\n}\n";
+const char* const kRefUseB = "using \"lib.hot\";\nclass UserB {\n    int fx() { return Twice(3); }\n}\n";
+const char* const kRefUseC = "using \"lib.hot\";\nclass UserC {\n    int z = 1;\n}\n";
 // The disk text of the open importer has one use. The editor text has one more.
-const char* const kRefOpenDisk = "using \"lib.hot\";\nclass UserD {\n    public Lib l;\n    public int fx() { return Twice(4); }\n}\n";
+const char* const kRefOpenDisk = "using \"lib.hot\";\nclass UserD {\n    Lib l;\n    int fx() { return Twice(4); }\n}\n";
 const char* const kRefOpenText =
-    "using \"lib.hot\";\nclass UserD {\n    public Lib l;\n    public int fx() { return Twice(4); }\n    public int fw() { return Twice(5); }\n    public int fv() { return l.Calc(6); }\n}\n";
+    "using \"lib.hot\";\nclass UserD {\n    Lib l;\n    int fx() { return Twice(4); }\n    int fw() { return Twice(5); }\n    int fv() { return l.Calc(6); }\n}\n";
 
 // The position of the "n"-th word "word" in "text" (a position of the request).
 json ref_pos_of(const std::string& text, const std::string& word, int n)
@@ -10412,11 +10412,11 @@ TEST(WorkspaceIndexReferences, RenameUsesTheIndexEntries)
 namespace
 {
 const char* const kRnLib =
-    "class Lib {\n    public int fld;\n    public int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
-const char* const kRnUseA = "using \"lib.hot\";\nclass UserA {\n    public Lib l;\n    public int fx() { return Twice(1); }\n"
-                            "    public int fy() { return l.Calc(2) + l.fld; }\n}\n";
-const char* const kRnUseB = "using \"lib.hot\";\nclass UserB {\n    public int fx() { return Twice(3); }\n}\n";
-const char* const kRnUseBBad = "using \"lib.hot\";\nclass UserB {\n    public int fx() { return Twice(3) }\n}\n";
+    "class Lib {\n    public int fld;\n    int Calc(int a) { return a; }\n}\nint Twice(int v) { return v * 2; }\n";
+const char* const kRnUseA = "using \"lib.hot\";\nclass UserA {\n    Lib l;\n    int fx() { return Twice(1); }\n"
+                            "    int fy() { return l.Calc(2) + l.fld; }\n}\n";
+const char* const kRnUseB = "using \"lib.hot\";\nclass UserB {\n    int fx() { return Twice(3); }\n}\n";
+const char* const kRnUseBBad = "using \"lib.hot\";\nclass UserB {\n    int fx() { return Twice(3) }\n}\n";
 
 enum class RnMode
 {
@@ -10751,19 +10751,19 @@ struct EnvGuard
 const char* const kSplitBase =
     "using \"Actor.h\";\n"
     "class Base : Actor {\n"
-    "    public float hp = 2.0;\n"
-    "    public float Heal(float a) { return this.hp + a; }\n"
+    "    float hp = 2.0;\n"
+    "    float Heal(float a) { return this.hp + a; }\n"
     "}\n";
 
 //   line 2: an own field, line 3: uses an own field and an imported method, line 7: a type error.
 const char* const kSplitImporter =
     "using \"base.hot\";\n"
     "class Kid : Base {\n"
-    "    public float own = 1.0;\n"
-    "    public float Go(float a) { return this.Heal(a) + this.own; }\n"
+    "    float own = 1.0;\n"
+    "    float Go(float a) { return this.Heal(a) + this.own; }\n"
     "}\n"
     "class Other : Actor {\n"
-    "    public void Bad() {\n"
+    "    void Bad() {\n"
     "        int x = \"text\";\n"
     "    }\n"
     "}\n";
@@ -11246,12 +11246,12 @@ namespace
 const char* const kLiteCalls =
     "using \"base.hot\";\n"
     "class Kid : Base {\n"
-    "    public float own = 1.0;\n"
-    "    public float Go(float a) { return this.Heal(a) + this.own; }\n"
-    "    public float Twice(float a) { return this.Go(a) + this.Go(a); }\n"
+    "    float own = 1.0;\n"
+    "    float Go(float a) { return this.Heal(a) + this.own; }\n"
+    "    float Twice(float a) { return this.Go(a) + this.Go(a); }\n"
     "}\n"
     "class Other : Actor {\n"
-    "    public void Bad() {\n"
+    "    void Bad() {\n"
     "        int x = \"text\";\n"
     "    }\n"
     "}\n";
@@ -12421,11 +12421,11 @@ const char* const kHeroScript =
     "using \"Actor.h\";\n" // 0
     "\n" // 1
     "class Hero : Actor {\n" // 2
-    "    public int hp = 0;\n" // 3
-    "    public $Hero other;\n" // 4
-    "    public $Hero Find() { return this.other; }\n" // 5
-    "    public void Heal() { this.hp = 1; }\n" // 6
-    "    public void Run() {\n" // 7
+    "    int hp = 0;\n" // 3
+    "    $Hero other;\n" // 4
+    "    $Hero Find() { return this.other; }\n" // 5
+    "    void Heal() { this.hp = 1; }\n" // 6
+    "    void Run() {\n" // 7
     "        var o = this.other;\n" // 8
     "        o.Heal();\n" // 9
     "        this.Find().Heal();\n" // 10
