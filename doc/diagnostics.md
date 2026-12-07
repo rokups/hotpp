@@ -33,7 +33,7 @@ Typos, wrong types and a missing `return` have plain messages.
 1 error generated.
 ```
 
-The prefix `&` is valid only as a whole call argument. Each other use gives an error with a hint. `&` of a handle, `&` of a place in a `[weak]` handle and `std.addressof(x)` are errors too.
+The prefix `&` is valid only as a whole call argument. Each other use gives an error with a hint. `&` of a handle, `&` of a place in a `Weak<T>` handle and `std.addressof(x)` are errors too.
 
 ```
 132_address_stored.hot:7:17: error: '&' is valid only as a call argument; write ref name = expr for a local
@@ -69,9 +69,9 @@ p.hot:12:9: error: "p" can be null here; check it with "if (p != null)" or use "
 
 A field or an expression with no simple name uses the expression text. Sometimes the text is `this value can be null here; copy it to a local and check it`.
 
-- A value of `T*`, `$T` or `T?` can be null.
+- A value of `T*`, `T` or `T?` can be null.
 - An access is `p.m`, a call, an index or a dereference.
-- A value is not null in these cases: `this`, `new $T(...)`, an `is $T name` binding, a box or a value local, a string literal, and a narrowed name.
+- A value is not null in these cases: `this`, `new T(...)`, an `is T name` binding, a `Value<C>` object or a value local, a string literal, and a narrowed name.
 - A native return is not null if its stub has `[nonnull]`. `[nonnull] class *;` sets a default for all stubs. A return is the `var` local type or a `this.f()` call.
 - A comparison with `null` never gives a warning.
 - An unknown type never gives a warning.
@@ -82,9 +82,9 @@ These forms narrow a name:
 - `if (p != null) { ... }` and the `else` branch of `if (p == null)`.
 - `while (p != null)`.
 - `p != null && p.m`, `p == null || p.m`, `p != null ? p.m : d` and `!`.
-- `p is $T q`, `p?.m` and `p ?? d`.
-- `p!` makes the result not null. After `p!;` the local name or parameter `p` is not null. `p!;` does not narrow a field. `$C v = f()!;` makes `v` not null. A cast keeps the null state of its operand, so `($C)h.m()` with a possibly null `h` is an error: write `($C)h!.m()`. A downcast result can be null.
-- Warning: `a cast to the same type has no effect`. It is permanent. It shows for `(T*)p` where `p` is `T*`, and for `($C)h` where `h` is `$C`.
+- `p is T q`, `p?.m` and `p ?? d`.
+- `p!` makes the result not null. After `p!;` the local name or parameter `p` is not null. `p!;` does not narrow a field. `C v = f()!;` makes `v` not null. A cast keeps the null state of its operand, so `(C)h.m()` with a possibly null `h` is an error: write `(C)h!.m()`. A downcast result can be null.
+- Warning: `a cast to the same type has no effect`. It is permanent. It shows for `(T*)p` where `p` is `T*`, and for `(C)h` where `h` is `C`.
 - The result of `p?.m` can be null: a handle member stays nullable, a value member gives `T?`.
 
 Other rules:
@@ -119,7 +119,7 @@ p.hot:20:17: warning: 'i' hides the local variable 'i' that is declared at line 
 - The statement `x = e;` is a write. A local that has only writes is unused. A later read makes it used.
 - A parameter, a `foreach` variable, a `catch` variable, a `var (a, b)` binding and an `is T name` binding never give this warning.
 - A body that has C++ text the pass cannot read gives no unused warning.
-- A local that holds an object only for its constructor and destructor (RAII), for example `$Wrap w = new $Wrap(o);`, also warns, because the script never reads it. Start the name with `_`, for example `_w`.
+- A local that holds an object only for its constructor and destructor (RAII), for example `Wrap w = new Wrap(o);`, also warns, because the script never reads it. Start the name with `_`, for example `_w`.
 
 **Shadowing.** A local, a lambda parameter, a `foreach` variable, a `catch` variable, a name of a `var (a, b)` or `foreach (var (k, v) in c)` binding, or an `is T name` binding that has the name of a local, a binding or a parameter of the enclosing function (also an outer function of a lambda) gives `'x' hides ...`. The message says if the hidden name is a parameter, a local or a pattern binding, and the line of the local or the binding. The scope of an `is T name` binding is the condition and the `then` branch. So `if (o is A n) { } else if (o is B n) { }` gives no warning. The name `_` is exempt. A field does not count: a local with the name of a field is common, and `this.name` still reaches the field. Two sibling blocks, two sibling lambdas or two `if` statements can use the same name.
 
@@ -177,4 +177,4 @@ The generated C++ has `#line` directives. A debugger shows `.hot` files and line
 - VS Code: the extension enables breakpoints in `.hot` files. It has no debug adapter. Use `lldb-dap` or CodeLLDB: `editors/vscode/README.md` has a `launch.json` template.
 - Reload: a breakpoint in a script that a host loads later is pending. It resolves when the script loads, and again after each reload.
 - Status: when `lldb` is installed, tests run a real `lldb` session and a real `lldb-dap` session on Linux. A `gdb` session, CodeLLDB and Visual Studio are untested.
-- Limit: lldb shows a `hot::Value<T>` box of a script class as `<incomplete type>`. A handle `$T` shows fully.
+- Limit: lldb shows a `Value<C>` object of a script class (C++ `hot::Value<T>`) as `<incomplete type>`. A handle `T` shows fully.

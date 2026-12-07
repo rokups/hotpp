@@ -33,7 +33,7 @@ A borrowed value is valid for the whole call. Every call form takes it as an arg
 |---|---|
 | Native method, static function, free function | `a.Use(x)`, `Util.Sum(r)`, `Distance(v, *p)` |
 | Script method, also through a handle | `Show(v)`, `buddy.Show(x)` |
-| Constructor, `new`, `base(...)` | `new $Hero(x)`, `Hero(ref Vec3 r) : base(r)` |
+| Constructor, `new`, `base(...)` | `new Hero(x)`, `Hero(ref Vec3 r) : base(r)` |
 | Lambda call | `f(v)`, `g(x)` |
 | Nested call | `f(g(x))` |
 | Choice, cast, dereference | `f(c ? a : b)`, `f((Vec3*)p)`, `f(*(c ? p : q))` |
@@ -80,5 +80,5 @@ class Probe {
 | `is live across 'await'` | Copy the value before the `await` |
 | `the lambda captures` | Copy first: `var c = r;`, then use `c` |
 | `a struct field of move-only type` | A class: a class field of a move-only type moves across a reload |
-| `a pointer to the script class` | `$Hero` |
-| `'this' cannot bind` | `$Hero me = this;` |
+| `a pointer to the script class` | `Hero` |
+| `'this' cannot bind` | `Hero me = this;` |

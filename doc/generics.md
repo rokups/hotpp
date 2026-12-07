@@ -23,7 +23,7 @@ T Larger<T>(T a, T b) => a > b ? a : b;
 int Use() {
     Box<int> b;
     b.value = 3;
-    var bag = new $Bag<$Child>();
+    var bag = new Bag<Child>();
     return Larger<int>(b.Get(), 2);
 }
 ```
@@ -31,11 +31,11 @@ int Use() {
 ## Rules
 
 - Write the type parameters after the name: `struct Box<T>`, `class Bag<T> : Base`, `T Larger<T>(T a, T b)`. A type parameter is a plain name.
-- Write the type arguments at each use: `Box<int>`, `new $Bag<float>()`, `Larger<int>(1, 2)`, `Bag<float>.Kind()`. A call of a generic function needs the type arguments. The translator does not find them from the arguments.
-- A type argument can be any type: `int`, `std.string`, `$Child`, `Child`, `std.vector<int>`, an alias, or another instantiation (`Box<Box<int>>`).
+- Write the type arguments at each use: `Box<int>`, `new Bag<float>()`, `Larger<int>(1, 2)`, `Bag<float>.Kind()`. A call of a generic function needs the type arguments. The translator does not find them from the arguments.
+- A type argument can be any type: `int`, `std.string`, `Child`, `Child`, `std.vector<int>`, an alias, or another instantiation (`Box<Box<int>>`).
 - In the body of a generic class or struct, the bare name is the current instantiation: `Box` in `Box<T>` is `Box<T>`.
 - A type alias can name an instantiation: `using IntBox = Box<int>;`.
-- A class can derive from an instantiation: `class Children : Bag<$Child> { }`.
+- A class can derive from an instantiation: `class Children : Bag<Child> { }`.
 - Each instantiation is a plain struct, class or function. All rules of plain declarations apply to it. The C++ name has the form `Box_G_int`.
 
 ## Checks

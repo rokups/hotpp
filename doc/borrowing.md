@@ -22,7 +22,7 @@ using "Actor.h";
 
 class Hero : Actor {
     Vec3 home;                      // value: a copy in the state block
-    $Hero buddy = null;              // handle: safe to store
+    Hero buddy = null;              // handle: safe to store
     void Move(ref Vec3 to) { }         // borrowed: valid during the call
 }
 ```
@@ -35,7 +35,7 @@ class Hero : Actor {
 | Local | `ref r = x;`, `Vec3* p = a.Best();`, `var p = a.Best();` | yes |
 | `catch`, lambda parameter, `foreach` | `catch (std.exception e)`, `(ref Vec3 v) => ...`, `foreach (ref x in xs)` | yes |
 | A value lvalue in a call to a native `T*` parameter | `Nudge(x)`, `Nudge(&x)`, `Peek(this.pos)` | yes: the call writes `hot::as_ptr(x)`. The marker `&x` is optional and works for any callee |
-| A `T*` parameter passed on in a call, `new` or `base(...)` | `f(p)`, `new $Hero(p)` | yes |
+| A `T*` parameter passed on in a call, `new` or `base(...)` | `f(p)`, `new Hero(p)` | yes |
 | Field of a native class with a weak source | `Weapon* last;` | yes: stored as a checked pointer (see "Pointer fields") |
 | Field of another type, return type, collection element, lambda capture | `ref Vec3 last;`, `() => p.x` | no |
 
@@ -51,7 +51,7 @@ class Hero {
         std.vector<int> xs = std.vector<int>();
         foreach (ref x in xs) x = x + 1;              // foreach
         ref r = total;                                // local reference
-        var h = new $Hero(null);                        // null for a T* parameter
+        var h = new Hero(null);                        // null for a T* parameter
     }
 }
 ```
@@ -93,14 +93,14 @@ using "Actor.h"; using "Weapon.h"; using "Armory.h"; using "Object.h";
 [native, handle("$T*"), intrusive("AddRef", "Release")] class Object;
 
 class Hero : Actor {
-    $Hero buddy = null;
+    Hero buddy = null;
     Object* rc = null;                           // intrusive: the pointer is the handle
-    void Pair(ref $Hero dst) { dst = buddy; }   // dst is the handle itself
-    void Join(ref $Hero other) { }
+    void Pair(ref Hero dst) { dst = buddy; }   // dst is the handle itself
+    void Join(ref Hero other) { }
     void Run(ref Armory a, Weapon h) {
         a.Use(h); a.Hit(h);              // native T* parameter, native T& parameter: the plain handle
         a.Use((Weapon*)h); a.Hit(*h);    // the same, written out
-        $Hero me = this; Join(me);        // this is not a variable: pass a copy
+        Hero me = this; Join(me);        // this is not a variable: pass a copy
     }
 }
 ```
@@ -109,7 +109,7 @@ An override can take a native `Weapon*` or `Weapon&` as the plain handle `Weapon
 
 A `Weapon*` field is not a finding when `Weapon` has a weak source. The field is a checked pointer (see "Pointer fields"). A `Weapon*` field of a class with no weak source is a finding. `Hero*` of a script class is always an error. The `this` error shows after the other errors are fixed.
 
-A weak handle `[weak] T x` does not keep its object alive, so it breaks a cycle of handles. Each read locks it for one statement. So `ref r = x.hp` is an error: the reference dangles. See "Weak handles" in `types-handles.md`.
+A weak handle `Weak<T> x` does not keep its object alive, so it breaks a cycle of handles. Each read locks it for one statement. So `ref r = x.hp` is an error: the reference dangles. See "Weak handles" in `types-handles.md`.
 
 ```hot
 // error
@@ -120,7 +120,7 @@ using "Actor.h"; using "Mesh.h"; using "Armory.h";
 class Hero : Actor {
     Mesh* last;
     Hero* buddy;
-    void Join(ref $Hero other) { }
+    void Join(ref Hero other) { }
     void Run(ref Armory a, Weapon h) {
         Join(this);
     }
@@ -129,8 +129,8 @@ class Hero : Actor {
 
 ```
 a field cannot hold a borrowed pointer or reference to 'Mesh'. Declare a stub with 'handle' or 'intrusive' for 'Mesh', or use a value
-a pointer to the script class 'Hero' is not allowed: use '$Hero' (a handle)
-'this' cannot bind to the reference parameter 'other' of the script class 'Hero'. Copy it to a local first: '$Hero me = this;'
+a pointer to the script class 'Hero' is not allowed: use 'Hero' (a handle)
+'this' cannot bind to the reference parameter 'other' of the script class 'Hero'. Copy it to a local first: 'Hero me = this;'
 ```
 
 ## Pointer fields

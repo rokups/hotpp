@@ -79,7 +79,7 @@ class Child : Scorer {
 - A reload can add an overload, remove one or change a parameter type. A live object keeps its fields.
 - When a name gets a second overload, the first overload gets a new key. Its old slot becomes a removed function. Code of an older generation that calls the old slot gets the default result of a removed function (see [Hot reload](hot-reload.html)).
 - An `override` replaces the parent overload with the same parameter types.
-- The pass mode (`ref`, `in`) does not make two overloads. `$C` (a handle) and `C` (a value) are two types.
+- The pass mode (`ref`, `in`) does not make two overloads. `C` (a handle) and `Value<C>` (an owned object) are two types.
 - A static method can have overloads. Its key is `<Class>::<name>__ov_<sig>` in the function table of the unit. An importer calls each overload.
 - A free function can have overloads too (see [Free functions](module-level.html)).
 - A struct method can have overloads. A struct method is a C++ member of the struct, so it has no key.
@@ -97,7 +97,7 @@ The errors are the same for a static method, a free function and a struct method
 
 ## Constructors and destructors
 
-The constructor has the class name. The destructor starts with `~`. `new` calls a constructor. `new $Helper()` gives a handle, and `new Helper()` gives a value. `Helper()` without `new` is an error.
+The constructor has the class name. The destructor starts with `~`. `new` calls a constructor. `new Helper()` gives a handle. `Helper()` without `new` is an error.
 
 ```hot
 class Counter {
@@ -108,10 +108,10 @@ class Counter {
 }
 
 class User {
-    $Counter c = null;
+    Counter c = null;
 
     void Make() {
-        c = new $Counter(10);
+        c = new Counter(10);
     }
 }
 ```
@@ -147,7 +147,7 @@ An accessor body can be an expression: `get => e;` is `get { return e; }`, and `
 
 ## Structs
 
-A `struct` is a value type: a copy is a real copy. A bare `class` name is a value that owns its object, and `$C` is a handle. See [Value uses](types-handles.html#value-uses).
+A `struct` is a value type: a copy is a real copy. A plain class name `C` is a counted pointer (a handle). `Value<C>` is an object that the variable owns. See [Value uses](types-handles.html#value-uses).
 
 A struct with the base `ScriptError` is an exception type. See [Script exception types](statements-errors.html#script-exception-types).
 
@@ -357,9 +357,9 @@ Rules:
 - `!=` comes from `==`. The compound forms (`+=`, `-=` and the others) come from the binary operators. A compound operator exists when the binary operator returns the own type.
 - The ordering uses single operators. `<` needs `>`, and `<=` needs `>=`. There is no `<=>`.
 - A struct has a generated field-wise `==` and `!=`. A written `operator==` replaces it.
-- A bare class value (a box) has no `==` unless the class writes `operator==`. See [Value uses](types-handles.html#value-uses).
-- An operator does not apply to a handle (`$C`) or to an optional (`C?`). The only exception is `==` and `!=`, which compare the identity of two handles.
-- The right operand of an operator on a class value must be a value. `a + null`, `a + h` and `a < h` (`h` is a handle) are errors. `a == null` and `a == h` keep the error of the box compare. A value of an unrelated class is also an error.
+- A `Value<C>` object has no `==` unless the class writes `operator==`. See [Value uses](types-handles.html#value-uses).
+- An operator does not apply to a handle (`C`) or to an optional (`C?`). The only exception is `==` and `!=`, which compare the identity of two handles.
+- The right operand of an operator on a `Value<C>` object must be a value. `a + null`, `a + h` and `a < h` (`h` is a handle) are errors. `a == null` and `a == h` keep the error of the box compare. A value of an unrelated class is also an error.
 - A compound operator (`+=`) exists only in the class that declares the binary operator, and only when the operator returns that class. `d += x` is an error when `d` is a subclass and `operator+` comes from the parent. `a += b` is an error when the type has no `operator+`, or when `operator+` returns another type. The plain `d + x` works on a subclass. Its result has the type that `operator+` returns.
 - `a[i] = v`, `a[i] += v` and `a[i]++` need `ref T operator[]`. An `operator[]` that returns a value gives a temporary, so the write is an error.
 - A comparison, and any operator with a value return, cannot change the object. A write to a field in its body (`x = 1`, `x += 1`, `x++`, `this.x = 1`, `arr[i] = 1` on a stored array or container) is an error. A call of a function of the type that writes a field is also an error. Only an operator that returns `ref T` can write. The generated member of the operator is `const`.
@@ -395,7 +395,7 @@ An operator is a method. Its slot key is, for example, `Money::op_add`. A reload
 
 ### Operators on a class
 
-A class value (a box) uses the operators of its class. `==` on two boxes needs `operator==`. A handle comparison with `==` compares identity.
+A `Value<C>` object uses the operators of its class. `==` on two `Value<C>` objects needs `operator==`. A handle comparison with `==` compares identity.
 
 ```hot
 class Money {
@@ -408,20 +408,20 @@ class Money {
 }
 
 class Wallet {
-    Money a = new Money(100);
-    Money b = new Money(100);
-    $Money h = new $Money(100);
-    $Money k = new $Money(100);
+    Value<Money> a = new Money(100);
+    Value<Money> b = new Money(100);
+    Money h = new Money(100);
+    Money k = new Money(100);
 
     void Use() {
-        Money c = a + b;
+        Value<Money> c = a + b;
         bool same = a == b;     // calls operator==
         bool ident = h == k;    // identity of two handles
     }
 }
 ```
 
-An `in Money` parameter and a `Money` result work on all methods of a class value.
+An `in Money` parameter and a `Money` result work on all methods of a `Value<C>` object.
 
 ### Operators and C++
 

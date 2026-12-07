@@ -226,9 +226,9 @@ class Scene {
         return sum;
     }
     void Add() {
-        IShape s = new $Disc();     // implicit conversion
+        IShape s = new Disc();     // implicit conversion
         shapes.push_back(s);
-        if (s is $Disc) { $Disc d = s as $Disc; }
+        if (s is Disc) { Disc d = s as Disc; }
         if (s is IShape) { }       // true when the class implements it
     }
 }
@@ -243,7 +243,7 @@ The compiler gives an error for these uses:
 | Use | Error |
 |---|---|
 | `new IShape()` | `cannot create an instance of the interface 'IShape'` |
-| `[weak] IShape s;` | `[weak] cannot be used with the interface 'IShape': an interface handle is not a class handle. Remove '[weak]'` |
+| `Weak<IShape> s;` | `[weak] cannot be used with the interface 'IShape': an interface handle is not a class handle. Remove '[weak]'` |
 | `class C : IShape, X`: an interface before the parent class | `the interface 'IShape' cannot be the base class of 'C': list the base class 'X' first and the interfaces after it` |
 | `class C : Actor, IShape, IShape`: the same interface twice | `'IShape' is listed twice` |
 | `struct S : IShape` | `a struct cannot implement the interface 'IShape'` |

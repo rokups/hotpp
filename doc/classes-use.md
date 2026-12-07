@@ -11,18 +11,17 @@ Two classes can hold handles to each other. A class can also hold a handle to it
 
 ```hot
 class Team {
-    $Player captain = null;
+    Player captain = null;
 
     int CaptainScore() => captain?.score ?? 0;
 }
 
 class Player {
-    [weak]
-    $Team team = null;
-    $Player rival = null;
+    Weak<Team> team = null;
+    Player rival = null;
     int score = 0;
 
-    void Join($Team t) {
+    void Join(Team t) {
         team = t;
         if (t == null) return;
         t.captain = this;
@@ -34,10 +33,10 @@ These are the rules:
 
 - A field, a parameter, a local, a return value and `new` can use a class that comes later in the file.
 - A method can use the fields and the methods of every class in the file.
-- Two strong handles to each other make a cycle of owners, and neither object is released. Make one handle `[weak]`, or set it to `null`. See [Weak handles](types-handles.html#weak-handles).
+- Two strong handles to each other make a cycle of owners, and neither object is released. Make one handle `Weak<T>`, or set it to `null`. See [Weak handles](types-handles.html#weak-handles).
 - A struct holds a struct by value. Two structs that hold each other have no end size, so the translator stops with an error. Make one of them a class.
 - A class that derives from itself through other classes is an error.
-- A template argument `$Player` is a handle, for example `std.vector<$Player>`. See [Types](types.html#script-classes-in-templates).
+- A template argument `Player` is a handle, for example `std.vector<Player>`. See [Types](types.html#script-classes-in-templates).
 - A field initializer or a base argument can use a class that comes later in the file. Two classes whose field initializers build each other with `new` are an error.
 
 ```
@@ -50,9 +49,9 @@ the structs use each other in a cycle: Wheel -> Axle -> Wheel. A struct holds th
 
 ```hot
 class Squad {
-    $Squad leader = null;
+    Squad leader = null;
 
-    void Join($Squad s) {
+    void Join(Squad s) {
         if (s == null) return;
         s.leader = this;
     }
@@ -85,7 +84,7 @@ class Vip : Account {
 class Account { private int balance = 0; }
 
 class Spy {
-    void Peek(ref $Account a) {
+    void Peek(ref Account a) {
         if (a == null) return;
         var b = a.balance;             // 'balance' is private in 'Account'
     }

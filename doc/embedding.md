@@ -175,11 +175,11 @@ sample_runner_game --frames=5 game.hot
 In `main`, the script creates the object, runs the loop and lets the object die before the loop returns:
 
 ```
-$MyGame g = new $MyGame();
+MyGame g = new MyGame();
 run_engine(*g);
 ```
 
-Known compiler limit: a `$MyGame` handle does not convert to `Game&` in a free function call. The sample calls `run_engine(*g)` for this reason.
+Known compiler limit: a `MyGame` handle does not convert to `Game&` in a free function call. The sample calls `run_engine(*g)` for this reason.
 
 ## Parts of this guide
 

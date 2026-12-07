@@ -136,7 +136,7 @@ class Ship : Actor {
 
     void HandleHit(int n) { hits = hits + n; }
 
-    void Arm(ref Signal<int> onHit, ref EventHub hub, $Ship other) {
+    void Arm(ref Signal<int> onHit, ref EventHub hub, Ship other) {
         onHit.Subscribe(this, HandleHit);       // bound to this
         onHit.Subscribe(this, this.HandleHit);  // the same
         onHit.Subscribe(this, Ship.HandleHit);  // unbound: the signal gives the receiver
