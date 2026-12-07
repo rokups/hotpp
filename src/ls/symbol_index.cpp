@@ -116,7 +116,7 @@ json table_json(const FileRefs& t)
     json refs = json::array();
     for (const hotc::ResolvedRef& r : t.refs)
         refs.push_back(json::array({r.offset, r.length, static_cast<int>(r.kind), r.is_decl ? 1 : 0, str(r.decl),
-            str(r.decl_file), str(r.near_decl), str(r.near_file)}));
+            str(r.decl_file), str(r.near_decl), str(r.near_file), str(r.form)}));
     json unresolved = json::array();
     for (const hotc::UnresolvedName& u : t.unresolved)
         unresolved.push_back(json::array({u.offset, u.length}));
@@ -165,6 +165,7 @@ FileRefs table_of(const json& j)
         r.id = r.decl_file + "#" + r.decl;
         r.near_decl = strings.at(rj.at(6).get<size_t>());
         r.near_file = strings.at(rj.at(7).get<size_t>());
+        r.form = strings.at(rj.at(8).get<size_t>());
         r.pos = pos(r.offset);
         t.refs.push_back(std::move(r));
     }

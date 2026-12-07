@@ -4769,8 +4769,11 @@ json Server::on_hover(const Doc& d, const json& p)
         const hotc::ResolvedRef* decl = table ? decl_of(*table, r.ref.id) : nullptr;
         if (!decl)
             return std::string();
+        // The form comes from the parse tree of the declaration (ResolvedRef::form).
+        if (!decl->form.empty())
+            return "`" + decl->form + "`" + (is_method ? " (read only borrow of the result)" : " (pointer, the object is read only)");
         if (is_method)
-            return declared_result_note(decl_text.s, decl->offset);
+            return std::string();
         std::set<std::string> classes;
         for (const Text* t : {static_cast<const Text*>(&decl_text), &d.text})
             for (const std::string& n : scan_scope(t->s, t->s.size(), std::string::npos).classes)

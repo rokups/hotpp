@@ -163,6 +163,8 @@ struct ResolvedRef
     // the definition can go to the override. Empty when it is the same as "decl".
     std::string near_decl;
     std::string near_file;
+    // At a declaration: the Hot++ form of a parameter "readonly T*" or of an "out T" result. Else empty.
+    std::string form;
 };
 
 // The file part of a ResolvedRef::id: the absolute, lexically normal path with "/" separators.
