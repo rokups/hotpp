@@ -47,17 +47,17 @@ class Spawner : Actor {
 
     public override void Tick(float dt) {
         int s = 0;
-        $Mid m = new $Mid(4, s);
+        Mid m = new Mid(4, s);
         this.mid_hp = m.hp;
         this.seen = s;
         int t = 0;
-        $Leaf l = new $Leaf(10, t);
+        Leaf l = new Leaf(10, t);
         this.leaf_hp = l.hp;
         this.leaf_seen = t;
         int o = 0;
-        $Wrap _w = new $Wrap(o);
+        Wrap _w = new Wrap(o);
         this.made = o;
-        $Named n = new $Named(std.string("abc"));
+        Named n = new Named(std.string("abc"));
         this.named = n.label;
     }
 }

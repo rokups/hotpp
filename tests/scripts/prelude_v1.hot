@@ -7,8 +7,8 @@ using "Object.h";
 [native, handle("std::shared_ptr<$T>"), cpp_prelude("OBJECT_DATA;")] class : Object;
 
 class Smith : Actor {
-    public $Object root;
-    public $Item item;
+    public Object root;
+    public Item item;
     public int ticks;
 
     public override void Tick(float dt) {

@@ -16,7 +16,7 @@ interface IParams {
     int ByConst(in std.string s);
     int Weak(Weak<Pt> p);
     int Val(Value<Pt> p);
-    $Pt Handle($Pt p);
+    Pt Handle(Pt p);
 }
 
 class Impl : Actor, IParams {
@@ -26,7 +26,7 @@ class Impl : Actor, IParams {
         return 0;
     }
     public int Weak(Weak<Pt> p) {
-        $Pt strong = p;
+        Pt strong = p;
         if (strong == null) return -1;
         return strong.x;
     }
@@ -34,7 +34,7 @@ class Impl : Actor, IParams {
         p.x = p.x + 1;
         return p.x;
     }
-    public $Pt Handle($Pt p) {
+    public Pt Handle(Pt p) {
         if (p == null) return null;
         p.x = p.x + 10;
         return p;
@@ -51,10 +51,10 @@ class Prober : Actor {
     public int r_handle = 0;
 
     public override void Tick(float dt) {
-        $Impl im = new $Impl();
+        Impl im = new Impl();
         IParams ip = im;
-        $Pt p = new $Pt();
-        Value<Pt> v = new $Pt();
+        Pt p = new Pt();
+        Value<Pt> v = new Pt();
         int o = 0;
         this.r_ref = ip.ByRef(o);
         this.out_ref = o;
@@ -62,7 +62,7 @@ class Prober : Actor {
         this.r_weak = ip.Weak(p);
         this.r_val = ip.Val(v.Clone());
         this.r_val_after = v.x;
-        $Pt h = ip.Handle(p);
+        Pt h = ip.Handle(p);
         if (h == null) return;
         this.r_handle = h.x;
     }

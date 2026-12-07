@@ -38,7 +38,7 @@ class Tally {
 
     public Tally(int start) { this.n = start; }
     public ~Tally() { std.printf("[aot_cover] Tally %d gone\n", this.n); }
-    public $Tally Me() { return this; }
+    public Tally Me() { return this; }
 }
 
 // The hooks onReload and convert_level never run in AOT code. The class must still build.
@@ -122,7 +122,7 @@ struct ProbeChild : ProbeError {
 class Boss : Actor, IDamageable, IGuarded {
     public int hp = 50;
     public int[2] table = [10, 20];
-    public $Unit seen = null;
+    public Unit seen = null;
     public int seen_power = 0;
     public int seen_attack = 0;
     public int seen_mix = 0;
@@ -134,15 +134,15 @@ class Boss : Actor, IDamageable, IGuarded {
     public int tally_n = 0;
     public int hurt_n = 0;
     public std.string hurt_name = "";
-    public $Hurt keep;
-    public $Watcher watcher = null;
+    public Hurt keep;
+    public Watcher watcher = null;
     public std.string extras = "";
 
     public void Probe() {
         this.probed = 1;
-        $Tally t = new $Tally(7);
-        $Tally again = t.Me();
-        $Hooked _hooked = new $Hooked();
+        Tally t = new Tally(7);
+        Tally again = t.Me();
+        Hooked _hooked = new Hooked();
         this.same = again == t ? 1 : 0;
         if (again == null) return;
         this.tally_n = again.n;
@@ -154,36 +154,36 @@ class Boss : Actor, IDamageable, IGuarded {
         }
         if (exc_code != 5) return;
         try {
-            $Fussy _f = new $Fussy(1);
+            Fussy _f = new Fussy(1);
         } catch (std.runtime_error e) {
             this.caught = this.caught + 1;
             this.why = e.what();
         }
         try {
-            $Broken _b = new $Broken();
+            Broken _b = new Broken();
         } catch (std.invalid_argument e) {
             this.caught = this.caught + 10;
             this.why = e.what();
         }
         try {
-            $Hurt _h = new $Hurt(2);
+            Hurt _h = new Hurt(2);
         } catch (std.runtime_error e) {
             this.caught = this.caught + 100;
             this.why = e.what();
         }
-        $Hurt keep = new $Hurt(1);
+        Hurt keep = new Hurt(1);
         this.keep = keep;
         this.hurt_n = keep.n;
         this.hurt_name = keep.Name;
-        $Watcher watcher = new $Watcher(null);
+        Watcher watcher = new Watcher(null);
         this.watcher = watcher;
-        $Describe describe = new $Describe();
+        Describe describe = new Describe();
         this.extras = $"watcher={watcher.Alive()} {describe.Text()}";
     }
 
     public override void Tick(float dt) {
-        if (this.seen == null) this.seen = new $Elite();
-        $Unit unit = this.seen;
+        if (this.seen == null) this.seen = new Elite();
+        Unit unit = this.seen;
         if (unit == null) return;
         this.seen_power = unit.Power();
         this.seen_attack = unit.Attack();

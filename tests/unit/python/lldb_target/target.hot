@@ -16,11 +16,11 @@ class Hero : Npc {
     public float shield = 25.5;
     public std.string title = "knight";
     public std.vector<int> bag = [1, 2, 3];
-    public $Mate buddy = null;
-    public $Mate empty = null;
+    public Mate buddy = null;
+    public Mate empty = null;
 
     public override void Tick() {
-        $Mate local = new $Mate();
+        Mate local = new Mate();
         buddy = local;
         hp = hp + 1;
     }

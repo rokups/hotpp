@@ -17,7 +17,7 @@ class Keeper : Actor {
     public override void Tick(float dt) {
         frames = frames + 1;
         if (stats == null) {
-            stats = new $Stats();
+            stats = new Box<Stats>();
         }
         stats.hits = stats.hits + 10;
         hits = stats.hits;

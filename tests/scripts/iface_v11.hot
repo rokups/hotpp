@@ -13,7 +13,7 @@ class C : Actor {
 }
 
 class Holder : Actor {
-    public $C obj;
+    public C obj;
     public int keep = 7;
     public int r = 0;
     public int is_i = -1;

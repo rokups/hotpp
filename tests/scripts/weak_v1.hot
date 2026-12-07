@@ -10,7 +10,7 @@ using "Actor.h";
 int dead = 0;
 
 class Node {
-    public $Node child = null;
+    public Node child = null;
     public Weak<Node> parent = null;
     public int hp = 0;
 
@@ -20,8 +20,8 @@ class Node {
 }
 
 class Keeper : Actor {
-    public $Node kid = null;
-    public $Node held = null;
+    public Node kid = null;
+    public Node held = null;
     public int frames = 0;
     public int parent_hp = -1;
     public int parent_alive = 0;
@@ -31,13 +31,13 @@ class Keeper : Actor {
     public override void Tick(float dt) {
         frames = frames + 1;
         if (frames == 1) {
-            $Node p = new $Node();
+            Node p = new Node();
             p.hp = 9;
-            $Node c = new $Node();
+            Node c = new Node();
             p.child = c;
             c.parent = p;
             this.kid = c;
-            this.held = new $Node();
+            this.held = new Node();
             parent_hp = c.parent.hp;
             parent_alive = c.parent != null ? 1 : 0;
         } else {

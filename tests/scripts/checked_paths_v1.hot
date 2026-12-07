@@ -18,7 +18,7 @@ class Player : Actor {
     public std.vector<int> xs;
     public std.map<int, int> m;
     public std.string label;
-    public $Shared shared;
+    public Shared shared;
 
     public int Local() {
         int n = 1;
@@ -32,7 +32,7 @@ class Player : Actor {
         r = 3;
     }
 
-    public void Owner($Shared s) {
+    public void Owner(Shared s) {
         if (s == null) { return; }
         ref hp = s.hp;
         hp = 4;
@@ -59,7 +59,7 @@ class Player : Actor {
         int[] s = this.xs;
         foreach (var x in s) { sum += x; }
         foreach (ref r in rows) { foreach (var y in r) { sum += y; } }
-        foreach (var x in new $Q().items) { sum += x; }
+        foreach (var x in new Q().items) { sum += x; }
         return sum;
     }
 

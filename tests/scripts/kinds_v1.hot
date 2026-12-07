@@ -39,14 +39,14 @@ class Counter {
 class Hero : Actor {
     public Stats stats = Stats(50.0, 2.0);
     public Stats saved;
-    public $Counter counter;
+    public Counter counter;
     public float effective = 0.0;
     public int ticks = 0;
 
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.counter == null) {
-            this.counter = new $Counter(10);
+            this.counter = new Counter(10);
         }
         this.saved = this.stats;
         this.stats.Hurt(10.0);

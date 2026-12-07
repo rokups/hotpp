@@ -23,15 +23,15 @@ struct Pair<A, B> {
 T Twice<T>(T x) => x + x;
 
 class Keeper : Actor {
-    public $Counter<int> ints;
+    public Counter<int> ints;
     public int got = 0;
     public int pair = 0;
     public int twice = 0;
 
     public override void Tick(float dt) {
-        $Counter<int> c = this.ints;
+        Counter<int> c = this.ints;
         if (c == null) {
-            c = new $Counter<int>();
+            c = new Counter<int>();
             this.ints = c;
         }
         c.Add(2);

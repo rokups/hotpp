@@ -13,19 +13,19 @@ class Cell {
 }
 
 class Prober : Actor {
-    public $Cell full;
-    public $Cell empty;
+    public Cell full;
+    public Cell empty;
     public int total = 0;
     public int calls = 0;
 
-    public $Cell Pick() {
+    public Cell Pick() {
         this.calls = this.calls + 1;
         return this.full;
     }
 
     public override void Tick(float dt) {
         if (this.full == null) {
-            this.full = new $Cell();
+            this.full = new Cell();
         }
         this.full?.Hit();
         this.empty?.Hit();

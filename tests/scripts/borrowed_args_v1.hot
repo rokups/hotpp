@@ -26,7 +26,7 @@ class Probe {
 }
 
 class Caller : Actor {
-    public $Probe probe = null;
+    public Probe probe = null;
     public Vec3 spot;
 
     public float Run(ref Vec3 v, Vec3* p, bool c) {
@@ -35,15 +35,15 @@ class Caller : Actor {
         Vec3 b;
         ref r = a;
         var q = p;
-        probe = new $Probe(p);
-        $Probe pb = probe;
+        probe = new Probe(p);
+        Probe pb = probe;
         if (pb == null) return 0;
-        var other = new $Probe(p);
+        var other = new Probe(p);
         pb.Look(v);
         pb.Look(a);
         pb.Take(q);
         pb.Take(&a);
-        var marked = new $Probe(&b);
+        var marked = new Probe(&b);
         Nudge(&spot, 5);
         pb.Look(r);
         pb.Take(c ? p : null);

@@ -64,7 +64,7 @@ class Veteran : Fighter {
 }
 
 class Spawner : Actor {
-    public $Fighter kid = null;
+    public Fighter kid = null;
     public int power = 0;
     public int attack = 0;
     public bool is_veteran = false;
@@ -75,11 +75,11 @@ class Spawner : Actor {
     }
 
     public override void Tick(float dt) {
-        if (this.kid == null) this.kid = new $Veteran(5, 7);
-        $Fighter unit = this.kid;
+        if (this.kid == null) this.kid = new Veteran(5, 7);
+        Fighter unit = this.kid;
         if (unit == null) return;
         this.power = unit.Power();
         this.attack = unit.Attack();
-        this.is_veteran = this.kid is $Veteran;
+        this.is_veteran = this.kid is Veteran;
     }
 }

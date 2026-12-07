@@ -7,11 +7,11 @@ using "Object.h";
 // A parent holds its child strongly. The child holds the parent weakly, so the pair is not a
 // cycle of owners.
 class Parent {
-    public $Child kid = null;
+    public Child kid = null;
     public int hp = 7;
 
     public void Adopt() {
-        $Child child = new $Child();
+        Child child = new Child();
         kid = child;
         child.parent = this;
     }
@@ -24,23 +24,23 @@ class Child {
     public int age = 3;
 
     public int ParentHp() {
-        $Parent p = parent;
+        Parent p = parent;
         return p != null ? p.hp + p.KidAge() : -1;
     }
 }
 
 // Two classes that hold each other strongly. The script breaks the cycle with "= null".
 class Ping {
-    public $Pong other = null;
+    public Pong other = null;
 
     public int Count() => other?.n ?? 0;
 }
 
 class Pong {
-    public $Ping other = null;
+    public Ping other = null;
     public int n = 2;
 
-    public void Link($Ping p) {
+    public void Link(Ping p) {
         other = p;
         if (p == null) return;
         p.other = this;
@@ -51,20 +51,20 @@ class Pong {
 
 // A class that refers to itself.
 class Node {
-    public $Node next = null;
+    public Node next = null;
 
     public int Length() => 1 + (next?.Length() ?? 0);
 }
 
 // Two classes with an intrusive handle that hold each other.
 class Owner : Object {
-    public $Part part;
+    public Part part;
 
     public int Value() => (part?.v ?? 0) + (part?.OwnerBack() ?? 0);
 }
 
 class Part : Object {
-    public $Owner owner;
+    public Owner owner;
     public int v = 4;
 
     public int OwnerBack() => owner != null ? 1 : 0;

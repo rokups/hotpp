@@ -15,22 +15,22 @@ class Recruit {
 }
 
 class Platoon : Actor {
-    public std.vector<$Recruit> recruits = std.vector<$Recruit>();
-    public std.map<int, std.vector<$Recruit>> groups;
+    public std.vector<Recruit> recruits = std.vector<Recruit>();
+    public std.map<int, std.vector<Recruit>> groups;
     public int count = 0;
     public int grouped = 0;
     public int sum = 0;
 
-    public int Total(std.vector<$Recruit> list) {
+    public int Total(std.vector<Recruit> list) {
         int s = 0;
         foreach (var r in list) { s += r.hp; }
         return s;
     }
 
     public override void Tick(float dt) {
-        $Recruit r = new $Recruit();
+        Recruit r = new Recruit();
         this.recruits.push_back(r);
-        if (this.groups.count(1) == 0) { this.groups[1] = std.vector<$Recruit>(); } // a read of a missing key throws
+        if (this.groups.count(1) == 0) { this.groups[1] = std.vector<Recruit>(); } // a read of a missing key throws
         this.groups[1].push_back(r);
         this.recruits[0].Bump();
         this.count = (int)this.recruits.size();

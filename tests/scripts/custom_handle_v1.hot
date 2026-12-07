@@ -23,7 +23,7 @@ class Spy : Thing {
     public int ok;
 
     public Spy() : base(1) {
-        $Spy me = this;
+        Spy me = this;
         me = null;
         ok = 1;
     }
@@ -31,12 +31,12 @@ class Spy : Thing {
 
 // The base(...) argument builds another script object before the body runs.
 class Nest : Thing {
-    public Nest() : base(new $Spy().ok + 40) {
+    public Nest() : base(new Spy().ok + 40) {
     }
 }
 
 class NestBoom : Thing {
-    public NestBoom() : base(new $Spy().ok) {
+    public NestBoom() : base(new Spy().ok) {
         throw hot.Exception("boom after base");
     }
 }
@@ -64,11 +64,11 @@ class Boom : Thing {
 
 class Keeper : Actor {
     public int boomCaught;
-    public $Spy spy = null;
+    public Spy spy = null;
     public int spyOk;
-    public $Thing held = null;
+    public Thing held = null;
     public Weak<Thing> seen = null;
-    public $Pet pet = null;
+    public Pet pet = null;
     public Weak<Pet> seenPet = null;
     public int ticks;
     public int alive;
@@ -81,14 +81,14 @@ class Keeper : Actor {
         if (ticks == 1) {
             held = new Thing(4);
             seen = held;
-            pet = new $Pet();
+            pet = new Pet();
             Watch(pet);
             try {
-                $Boom b = new $Boom();
+                Boom b = new Boom();
             } catch (hot.Exception e) {
                 boomCaught = 1;
             }
-            $Spy made = new $Spy();
+            Spy made = new Spy();
             spyOk = made.ok;
             spy = made;
         }
