@@ -166,4 +166,13 @@ TEST(AliveFlow, ReturnInABranchEndsThePath)
     EXPECT_EQ(count(r.cpp, "hot::alive"), 0u) << r.cpp;
 }
 
+// A declaration in a "case" has no block for the guard: no check.
+TEST(AliveFlow, PointerOfACaseIsNotTracked)
+{
+    const hotc::TranslateResult r = translate(
+        "public int A(int k, Node* q) { switch (k) { case 1: Node* p = q; Kill(); return p.v; } return 0; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "p__g"), 0u) << r.cpp;
+}
+
 } // namespace

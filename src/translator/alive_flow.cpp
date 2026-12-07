@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -115,6 +116,7 @@ private:
     std::map<BinaryExpr*, size_t> assign_at;          // an assignment: the index in the owner block
     std::set<std::string> lambda_written_;
     int for_init_ = 0;
+    const BlockStmt* direct_ = nullptr; // the block whose statements run now; null in a "case"
     struct Ctx
     {
         bool loop = false;
@@ -373,11 +375,13 @@ private:
     {
         const Scope s = open();
         pos_.push_back({&b, 0});
+        const BlockStmt* outer = std::exchange(direct_, &b);
         for (size_t i = 0; i < b.stmts.size(); ++i)
         {
             pos_.back().second = i;
             stmt(b.stmts[i], st);
         }
+        direct_ = outer;
         pos_.pop_back();
         close(s, st);
     }
@@ -427,7 +431,8 @@ private:
         {
             expr(d->init, st);
             const std::string t = local_ptr(*d);
-            if (!t.empty() && types_.tracked(t))
+            // A declaration in a "case" has no block for the guard: it is not tracked.
+            if (!t.empty() && direct_ == pos_.back().first && types_.tracked(t))
             {
                 Ptr x;
                 x.name = d->name;
@@ -520,8 +525,10 @@ private:
                 cur = join(cur, entry); // a case is reached by the jump or by the fall through
                 for (ExprP& l : c.labels)
                     expr(l, cur);
+                const BlockStmt* outer = std::exchange(direct_, nullptr);
                 for (StmtP& x : c.stmts)
                     stmt(x, cur);
+                direct_ = outer;
             }
             st = join(join(cur, ctx_.back().exit), entry); // no case may match
             ctx_.pop_back();
