@@ -994,7 +994,7 @@ TEST(HotcTool, HandleAddressOfDereferenceAndThisCompile)
         "    public void Hurt($Hero h, float d) { }\n"
         "    public void Join($Hero h) { }\n    public void Nat(Actor* a) { }\n    public $Hero buddy;\n    public $Hero Me() { return this; }\n"
         "    public void Run(Weapon w, Item i, $Hero other, Actor a) {\n"
-        "        TakeW((Weapon*)w); RefW(*w); TakeI((Item*)i); RefI(*i);\n"
+        "        TakeW((Weapon*)w); RefW(w); TakeI((Item*)i); RefI(*i);\n"
         "        Join(this); Nat(this); this.buddy = this; var me = this; Join(me);\n"
         "        if (other == null) return;\n"
         "        other.Hurt(this, 2.0);\n"

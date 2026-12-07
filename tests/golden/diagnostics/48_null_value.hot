@@ -4,6 +4,6 @@ class Point {
 
 class Game {
     public void Start() {
-        Point p = null;
+        Value<Point> p = null;
     }
 }

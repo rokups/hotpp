@@ -4,6 +4,6 @@ using "NoDefault.h";
 
 class Holder {
     public void Make() {
-        NoDefault n;
+        Value<NoDefault> n;
     }
 }

@@ -75,16 +75,16 @@ TEST_P(BackendTests, HandleTypeChangeUsesTheDefaultAndWarns)
     EXPECT_EQ(*swings, 3); // the migrated value plus the Tick of generation 3
 }
 
-// A field changes from "$T w = null;" to "T w;". The storage is the same, but the new field is never
-// null: the migration runs the initializer for a null old value. The reverse change keeps the object.
-TEST_P(BackendTests, NullHandleBecomesNeverNullValueOnReload)
+// A field changes from "$T w = null;" to "T w = new T();". Both are the same nullable handle. The
+// migration keeps the old null: it does not run the new initializer. The reverse change keeps null.
+TEST_P(BackendTests, NullHandleStaysNullWhenTheInitializerChangesOnReload)
 {
     using H = std::shared_ptr<Charm>;
-    hot::LoadResult v1 = backend->load(source("never_null_v1.hot"), 1);
+    hot::LoadResult v1 = backend->load(source("null_stays_v1.hot"), 1);
     ASSERT_TRUE(v1) << v1.error;
-    hot::LoadResult v2 = backend->load(source("never_null_v2.hot"), 2);
+    hot::LoadResult v2 = backend->load(source("null_stays_v2.hot"), 2);
     ASSERT_TRUE(v2) << v2.error;
-    hot::LoadResult v1b = backend->load(source("never_null_v1.hot"), 3);
+    hot::LoadResult v1b = backend->load(source("null_stays_v1.hot"), 3);
     ASSERT_TRUE(v1b) << v1b.error;
     Session s;
     ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Holder"));
@@ -93,23 +93,21 @@ TEST_P(BackendTests, NullHandleBecomesNeverNullValueOnReload)
     auto w = [&] { return hot::field_ptr<H>(s.inst.shell, "w"); };
     ASSERT_NE(w(), nullptr);
     EXPECT_EQ(*w(), nullptr);
-    std::string error;
     ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
     testing::internal::CaptureStderr();
     s.world.Tick(kDt);
     const std::string log = testing::internal::GetCapturedStderr();
     ASSERT_FALSE(s.commit_failed);
     EXPECT_EQ(hot::active_generation, 2u);
-    EXPECT_NE(log.find("the field is never null"), std::string::npos) << log;
+    EXPECT_EQ(log.find("never null"), std::string::npos) << log;
     ASSERT_NE(w(), nullptr);
-    ASSERT_NE(*w(), nullptr);
-    const Charm* made = w()->get();
+    EXPECT_EQ(*w(), nullptr);
     ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v1b.module)));
     s.world.Tick(kDt);
     ASSERT_FALSE(s.commit_failed);
     EXPECT_EQ(hot::active_generation, 3u);
     ASSERT_NE(w(), nullptr);
-    EXPECT_EQ(w()->get(), made);
+    EXPECT_EQ(*w(), nullptr);
 }
 
 // An intrusive handle in a field of a subclass type survives reloads. The count is right:

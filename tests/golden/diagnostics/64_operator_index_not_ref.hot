@@ -2,7 +2,7 @@ class Seq {
     public int operator[](int i) { return i; }
 }
 class User {
-    public void run(Seq s) {
+    public void run(Value<Seq> s) {
         s[0] = 1;
     }
 }

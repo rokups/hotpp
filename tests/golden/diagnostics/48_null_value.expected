@@ -1,3 +1,3 @@
-48_null_value.hot:7:19: error: a value cannot be null; write $C w
-    7 |         Point p = null;
+48_null_value.hot:7:26: error: a value cannot be null; write C w for a handle that can be null
+    7 |         Value<Point> p = null;
 1 error generated.

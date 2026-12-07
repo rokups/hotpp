@@ -2,14 +2,14 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Generation 2: a bare handle field, never null.
+// Generation 1: a nullable handle field that is null.
 using "Actor.h";
 using "Equip.h";
 
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Holder : Actor {
-    public Charm w = new Charm();
+    public $Charm w = null;
     public int ticks = 0;
 
     public override void Tick(float dt) {

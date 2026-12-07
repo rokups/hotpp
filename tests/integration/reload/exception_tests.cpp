@@ -1102,9 +1102,10 @@ class Boss : Actor {
     EXPECT_TRUE(types.empty());
 }
 
-// A bare handle value is never null. A call that gives a null handle throws NullReference at the
-// initializer and at the assignment. The test does not depend on HOT_RUNTIME_CHECKS.
-TEST_P(BackendTests, NullCallResultInABareHandleValueThrows)
+// A plain handle can be null. A call that gives a null handle is stored as null at the initializer
+// and at the assignment. The use of the null handle throws NullReference. The test does not depend on
+// HOT_RUNTIME_CHECKS.
+TEST_P(BackendTests, NullCallResultInAPlainHandleStaysNull)
 {
     const hot::ScriptSource src = {"null_call_result.hot", R"(
 using "Actor.h";
@@ -1116,10 +1117,12 @@ class Boss : Actor, Vault {
     public float n = 0.0;
 
     public override void Tick(float dt) {
-        try { Charm a = this.Held(); } catch (NullReferenceException e) { this.n = 1.0; }
+        Charm a = this.Held();
+        if (a == null) { this.n = 1.0; }
         Charm b;
-        try { b = this.Held(); } catch (NullReferenceException e) { this.n = this.n + 1.0; }
-        this.n = this.n + 10.0;
+        b = this.Held();
+        if (b == null) { this.n = this.n + 1.0; }
+        try { var x = Shine(*a); } catch (NullReferenceException e) { this.n = this.n + 10.0; }
     }
 }
 )"};
@@ -2326,7 +2329,7 @@ class Player : Actor {
     public std.vector<std.vector<int>> rows;
     public std.vector<int> xs;
     public std.vector<int> other;
-    public Q p;
+    public Value<Q> p;
     public float res = 0.0;
     public float res2 = 0.0;
 
