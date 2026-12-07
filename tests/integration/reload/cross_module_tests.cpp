@@ -250,7 +250,7 @@ TEST_P(FamilyTests, ScriptInterfaceOfAnImportedUnit)
                              "class Probe : Actor {\n    public int a = 0;\n    public int b = 0;\n"
                              "    public int Total(IShape s) { return s.Area(); }\n"
                              "    public override void Tick(float dt) {\n"
-                             "        $Disc d = new $Disc();\n        $Sq q = new $Sq();\n"
+                             "        Disc d = new Disc();\n        Sq q = new Sq();\n"
                              "        this.a = this.Total(d);\n        this.b = this.Total(q);\n    }\n}\n";
     Session s;
     ASSERT_NO_FATAL_FAILURE(
@@ -367,7 +367,7 @@ class SRoot : Actor {
 }
 class SSolo : Actor {
     public int r = 3;
-    public int Probe() { $SSolo me = this; if (me != null) { return me.r; } return 0; }
+    public int Probe() { SSolo me = this; if (me != null) { return me.r; } return 0; }
 }
 )";
 
@@ -379,7 +379,7 @@ class SRoot : Actor {
 }
 class SSolo : Actor {
     public int r = 3;
-    public int Probe() { $SSolo me = this; if (me != null) { return me.r; } return 0; }
+    public int Probe() { SSolo me = this; if (me != null) { return me.r; } return 0; }
 }
 )";
 
@@ -389,7 +389,7 @@ using "sroot.hot";
 class SMid : SRoot {
     public int m = 10;
     public int seen = 0;
-    public void Poke() { $SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
+    public void Poke() { SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
 }
 class SLeaf : SMid {
     public override int Val() { return base.Val() + 100; }
@@ -397,11 +397,11 @@ class SLeaf : SMid {
 class SHost : Actor {
     public int got = 0;
     public override void Tick(float dt) {
-        $SLeaf k = new $SLeaf();
+        SLeaf k = new SLeaf();
         k.Poke();
-        $SMid mid = new $SMid();
+        SMid mid = new SMid();
         mid.Poke();
-        $SSolo solo = new $SSolo();
+        SSolo solo = new SSolo();
         this.got = k.seen * 1000 + mid.seen + solo.Probe() * 1000000;
     }
 }
@@ -413,7 +413,7 @@ using "sroot.hot";
 class SMid : SRoot {
     public int m = 10;
     public int seen = 0;
-    public void Poke() { $SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
+    public void Poke() { SMid me = this; if (me != null) { this.seen = me.Val() + me.m; } }
 }
 class SLeaf : SMid {
     public override int Val() { return base.Val() + 200; }
@@ -421,11 +421,11 @@ class SLeaf : SMid {
 class SHost : Actor {
     public int got = 0;
     public override void Tick(float dt) {
-        $SLeaf k = new $SLeaf();
+        SLeaf k = new SLeaf();
         k.Poke();
-        $SMid mid = new $SMid();
+        SMid mid = new SMid();
         mid.Poke();
-        $SSolo solo = new $SSolo();
+        SSolo solo = new SSolo();
         this.got = k.seen * 1000 + mid.seen + solo.Probe() * 1000000;
     }
 }
@@ -590,7 +590,7 @@ int Half(int v) { return v / 2; }
 int Half(std.string s) { return 70; }
 int Scaled(int v, int k = 3) { return v * k; }
 void Inc(ref int v) { v = v + 1; }
-int Weight($InvActor a) { return 1; }
+int Weight(InvActor a) { return 1; }
 
 class InvActor : Actor { }
 )";
@@ -609,7 +609,7 @@ int Half(int v) { return v / 2; }
 int Half(std.string s) { return 70; }
 int Scaled(int v, int k = 3) { return v * k; }
 void Inc(ref int v) { v = v + 1; }
-int Weight($InvActor a) { return 1; }
+int Weight(InvActor a) { return 1; }
 
 class InvActor : Actor { }
 )";
@@ -896,11 +896,11 @@ using "Actor.h";
 using "u.hot";
 class User : Actor {
     public int g = 0;
-    public $Base h;
+    public Base h;
     public override void Tick(float dt) {
-        $Base b = this.h;
+        Base b = this.h;
         if (b == null) {
-            b = new $Base();
+            b = new Base();
             this.h = b;
         }
         b.Move(Vec3(1.0f, 0.0f, 0.0f));

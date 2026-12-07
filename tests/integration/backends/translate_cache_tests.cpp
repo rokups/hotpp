@@ -419,7 +419,7 @@ TEST(TranslateCache, ImporterHitsWhenAnEarlierImportChangesItsSize)
     hotc::TranslateOptions o = f.options;
     o.script_text = "using \"Widget.h\";\nusing \"base.hot\";\nusing \"other.hot\";\n"
                     "class Kid : Base {\n    public override int Power() { return 2; }\n"
-                    "    public int Speed($Other x) { if (x == null) return 0; return x.More() + this.Level(); }\n}\n";
+                    "    public int Speed(Other x) { if (x == null) return 0; return x.More() + this.Level(); }\n}\n";
     std::string edited = kBase;
     edited.replace(edited.find("{ return 1; }\n    public int Level"), 13, "{\n        int t = 1;\n\n        return t;\n    }");
     expect_view_hit(f, o, f.base, edited);

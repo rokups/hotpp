@@ -102,16 +102,16 @@ class Hero : Base {
     public Point origin;
 )";
 
-const char* const kRun = R"(    public void run(float speed, $Base pb) {
+const char* const kRun = R"(    public void run(float speed, Base pb) {
         int counter = 1;
         Mode current = Mode.Idle;
         Point pt;
         Vec3 vec;
-        $Base nb = null;
+        Base nb = null;
         Holder h;
         Node node;
         Point[3] arr;
-        $WeaponCatalog lt = new $WeaponCatalog();
+        WeaponCatalog lt = new WeaponCatalog();
 )";
 
 enum class Wrap
@@ -167,7 +167,7 @@ const std::vector<Case> kCases = {
     {"ParamTypeSecond", "second parameter type", Wrap::Member, "void F(int a, @", {"Point", "Base"}, {}},
     {"ReturnType", "return type", Wrap::Member, "@ G() { }", {"Point", "Base"}, {}},
     {"LocalType", "local type", Wrap::Body, "Po@", {"Point"}, {}},
-    {"LocalHandleType", "local handle type", Wrap::Body, "$Ba@", {"Base"}, {}},
+    {"LocalHandleType", "local handle type", Wrap::Body, "Ba@", {"Base"}, {}},
     {"BaseList", "base list", Wrap::Module, "class K : @ { }", {"Base", "Actor", "Hero"}, {"K"}},
     {"BaseListImported", "base list with an import", Wrap::Module, "class K2 : LibB@ { }", {"LibBase"}, {}},
     {"TemplateArgument", "template argument GetComponent<", Wrap::Body, "node.GetComponent<@", {"Base", "Hero"}, {}},
@@ -180,14 +180,14 @@ const std::vector<Case> kCases = {
     {"ValueArgumentParam", "class names after Value< in a parameter", Wrap::Member, "void F(Value<@", {"Hero"}, {"Point"}},
     {"BoxArgument", "struct names after Box<", Wrap::Member, "private Box<@", {"Point"}, {"Base", "Counter", "Mode", "float"}},
     {"BoxArgumentPrefix", "struct names after Box< with a prefix", Wrap::Body, "Box<Po@", {"Point"}, {"Base"}},
-    {"NewType", "after new", Wrap::Body, "$Base b2 = new @", {"Base", "Hero"}, {"counter"}},
-    {"NewTypePrefix", "after new with a prefix", Wrap::Body, "$Base b2 = new Ba@", {"Base"}, {}},
+    {"NewType", "after new", Wrap::Body, "Base b2 = new @", {"Base", "Hero"}, {"counter"}},
+    {"NewTypePrefix", "after new with a prefix", Wrap::Body, "Base b2 = new Ba@", {"Base"}, {}},
     // A qualified type name in the parameter list of a free function (HOT-56).
     {"FreeParamQualified", "qualified type in a free function parameter", Wrap::Module,
-        "$Base F56a(in gfx.@Color c, Holder* h,\n    $Base b, Point p) {\n    return null;\n}", {"Color"}, {}},
-    {"FreeParamQualifiedOpen", "qualified type, parameter list not closed", Wrap::Module, "$Base F56b(in gfx.@", {"Color"}, {}},
+        "Base F56a(in gfx.@Color c, Holder* h,\n    Base b, Point p) {\n    return null;\n}", {"Color"}, {}},
+    {"FreeParamQualifiedOpen", "qualified type, parameter list not closed", Wrap::Module, "Base F56b(in gfx.@", {"Color"}, {}},
     {"FreeParamQualifiedPlain", "qualified type without in", Wrap::Module,
-        "$Base F56c(gfx.@Color c, Holder* h) {\n    return null;\n}", {"Color"}, {}},
+        "Base F56c(gfx.@Color c, Holder* h) {\n    return null;\n}", {"Color"}, {}},
     // The special places.
     {"UsingString", "inside a using string", Wrap::Top, "using \"@", {"Cm.h", "lib.hot"}, {"main.hot"}},
     {"UsingStringPartial", "inside a using string with a prefix", Wrap::Top, "using \"li@", {"lib.hot"}, {"Cm.h"}},

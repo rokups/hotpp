@@ -429,7 +429,7 @@ class Player : Actor {
     public float after = 0.0;
 
     public int Deep(int n) {
-        $Sentinel s = new $Sentinel();
+        Sentinel s = new Sentinel();
         return this.Deep(n + 1) + 1;
     }
 
@@ -996,7 +996,7 @@ class Box { public int n = 0; }
 
 class Boss : Actor {
     public std.map<int, int> m = [];
-    public std.map<int, $Box> boxes = [];
+    public std.map<int, Box> boxes = [];
     public float t_read = 0.0;
     public float t_inc = 0.0;
     public float t_add = 0.0;
@@ -1073,13 +1073,13 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor {
-    public $Charm last;
+    public Charm last;
     public float n_ref = 0.0;
     public float n_ptr = 0.0;
     public float after = 0.0;
 
     public override void Tick(float dt) {
-        $Charm local = this.last;
+        Charm local = this.last;
         try { var x = Shine(*local); } catch (NullReferenceException e) { this.n_ref = 1.0; }
         try { var x = Shine(*this.last); } catch (NullReferenceException e) { this.n_ref = this.n_ref + 1.0; }
         this.n_ptr = Polish((Charm*)local);
@@ -1146,7 +1146,7 @@ class Box {
 }
 
 class Player : Actor {
-    public $Box box = new $Box();
+    public Box box = new Box();
     public float caught = 0.0;
     public float after = 0.0;
 
@@ -1187,7 +1187,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    public $Weapon weapon = null;
+    public Weapon weapon = null;
     public int[4] vals;
     public float caught = 0.0;
     public float caught2 = 0.0;
@@ -1239,7 +1239,7 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 const char* const kBoxClass = R"(
 class Box {
     public int n = 3;
-    public $Box next;
+    public Box next;
 }
 )";
 
@@ -1251,10 +1251,10 @@ TEST_P(BackendTests, SafeAccessInAnExpression)
         var d = this.weapon?.dmg;
         if (d == null) { this.caught = 1.0; }
         this.v = this.weapon?.dmg ?? 7.0;
-        $Box a = new $Box();
+        Box a = new Box();
         var n = a?.n;
         if (n != null) { this.caught2 = 1.0; }
-        $Box none = null;
+        Box none = null;
         var np = none?.n;
         if (np == null) { this.after = 1.0; }
         var deep = a?.next?.n;
@@ -1276,16 +1276,16 @@ TEST_P(BackendTests, SafeAccessInAnExpression)
 TEST_P(BackendTests, SafeChainArgumentsDoNotRunForANullReceiver)
 {
     const hot::ScriptSource src = {"chk_safe_args.hot", std::string(kChecksHead) + R"(
-        $Cnt none = null;
+        Cnt none = null;
         var r0 = none?.next.Bump(this.after = 1.0);
-        $Cnt a = new $Cnt();
+        Cnt a = new Cnt();
         a.next = a;
         var r1 = a?.next.Bump(this.v = 2.0);
         if (r1 != null) { this.caught = 1.0; }
         a.next = null; // the cycle keeps the object alive after the loader unloads the code
 )" + kChecksTail + R"(
 class Cnt {
-    public $Cnt next;
+    public Cnt next;
     public float Bump(float x) { return x; }
 }
 )"};
@@ -1303,12 +1303,12 @@ class Cnt {
 TEST_P(BackendTests, SameTypeCastKeepsNull)
 {
     const hot::ScriptSource src = {"chk_unwrap.hot", std::string(kChecksHead) + R"(
-        $Box a = new $Box();
-        var ok = ($Box)a;
+        Box a = new Box();
+        var ok = (Box)a;
         this.v = 5.0;
-        $Box none = null;
+        Box none = null;
         try {
-            var bad = ($Box)none;
+            var bad = (Box)none;
             if (bad == null) this.after = 1.0;
         } catch (NullReferenceException e) {
             this.caught = 1.0;
@@ -1324,7 +1324,7 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
     EXPECT_EQ(*s.field("after"), 1.0f);
 }
 
-// HOT-129: "x as $C" gives null for a wrong class or a null source. A cast "($C)x" throws InvalidCast for a
+// HOT-129: "x as C" gives null for a wrong class or a null source. A cast "(C)x" throws InvalidCast for a
 // wrong class, gives null for a null source and works after a reload.
 TEST_P(BackendTests, BadAsGivesNullAndBadCastThrows)
 {
@@ -1344,15 +1344,15 @@ class Player : Actor {
 
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1.0;
-        $Base b = new $Base();
-        $Base none = null;
-        $Base d = new $Derived();
-        if ((b as $Derived) == null) { this.asnull = this.asnull + 1.0; }
-        if ((none as $Derived) == null) { this.nul = this.nul + 1.0; }
-        try { $Derived x = ($Derived)b; } catch (InvalidCastException e) { this.bad = this.bad + 1.0; }
-        $Derived n = ($Derived)none;
+        Base b = new Base();
+        Base none = null;
+        Base d = new Derived();
+        if ((b as Derived) == null) { this.asnull = this.asnull + 1.0; }
+        if ((none as Derived) == null) { this.nul = this.nul + 1.0; }
+        try { Derived x = (Derived)b; } catch (InvalidCastException e) { this.bad = this.bad + 1.0; }
+        Derived n = (Derived)none;
         if (n == null) { this.nul = this.nul + 1.0; }
-        $Derived ok = ($Derived)d;
+        Derived ok = (Derived)d;
         if (ok != null) { this.good = this.good + 1.0; }
 )") + extra + R"(
     }
@@ -1386,9 +1386,9 @@ class Player : Actor {
 TEST_P(BackendTests, NullHandleThrowsAtFirstUse)
 {
     const std::string full = std::string(kChecksHead) + R"(
-        $Box a = new $Box();
+        Box a = new Box();
         this.v = a.n;
-        $Box none = null;
+        Box none = null;
         this.after = none.n;
 )" + kChecksTail + kBoxClass;
     const hot::ScriptSource src = {"chk_assert.hot", full};
@@ -1714,7 +1714,7 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    public $Weapon weapon = null;
+    public Weapon weapon = null;
     public float v = 0.0;
 
     public void Inner() {
@@ -2202,9 +2202,9 @@ class Player : Actor {
         ref e = this.v[101];
         this.v.clear();
         try { e = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
-        $Q h = new $Q();
+        Q h = new Q();
         ref hp = h.hp;
-        $Q o = new $Q();
+        Q o = new Q();
         o.hp = 5;
         h = o;
         this.other_hp = hp;
@@ -2398,7 +2398,7 @@ HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
 
 // The guard keeps the new object alive during the loop.
 HOT_PATH_CASE(ForeachOverAMemberOfATemporaryKeepsTheRoot,
-    "foreach (var x in new $Q().items) { this.res += x; }\n"
+    "foreach (var x in new Q().items) { this.res += x; }\n"
     "foreach (ref x in this.xs) { x += 1; }\n"
     "this.res2 = this.xs[0];\n",
     3.0f, 2.0f)

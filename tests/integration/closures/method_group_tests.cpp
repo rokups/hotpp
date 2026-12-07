@@ -55,7 +55,7 @@ std::string script(int v)
     s += two ? "    public void gone(ref std.function<int(int)> dst) { }\n"
              : "    public void gone(ref std.function<int(int)> dst) { Keep(dst, Gone); }\n";
     s += "    public void sig(ref std.function<int(int)> dst) { Keep(dst, Sig); }\n"
-         "    public void other(ref std.function<int(int)> dst) { var h = new $Helper(); Keep(dst, h.Add); }\n"
+         "    public void other(ref std.function<int(int)> dst) { var h = new Helper(); Keep(dst, h.Add); }\n"
          "    public std.function<int(int)> mkret() { return Twice; }\n"
          "    public void viainit(ref std.function<int(int)> dst) { std.function<int(int)> f = this.Twice; dst = f; }\n"
          "    public void viaassign(ref std.function<int(int)> dst) { std.function<int(int)> f; f = Twice; dst = f; }\n"

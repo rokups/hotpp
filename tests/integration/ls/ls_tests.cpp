@@ -1925,16 +1925,16 @@ const char* const kNewSyntaxScript =
     "    private int Twice(int a = 1) => a * 2;\n" // 14
     "    public std.vector<int> xs = [1, 2, 3];\n" // 15
     "    public std.map<std.string, int> table = [\"a\": 1, \"b\": 2];\n" // 16
-    "    public $Hero other; public override void Tick(float dt) { base.Tick(dt); }\n" // 17
-    "    public void Run($Shape s) {\n" // 18
+    "    public Hero other; public override void Tick(float dt) { base.Tick(dt); }\n" // 17
+    "    public void Run(Shape s) {\n" // 18
     "        var f = (int x) => x * 2;\n" // 19
     "        var (a, b) = std.make_pair(1, 2);\n" // 20
     "        foreach (var (k, v) in this.table) { this.sum = this.sum + v; }\n" // 21
     "        foreach (var (i, e) in enumerate(this.xs)) { this.sum = this.sum + i + e; }\n" // 22
     "        foreach (var j in range(0, 3)) { this.sum = this.sum + j; }\n" // 23
     "        this.other?.Run(s);\n" // 24
-    "        if (s is $Circle c && c.Both > 0) { this.sum = c.Both; }\n" // 25
-    "        var sq = s as $Circle;\n" // 26
+    "        if (s is Circle c && c.Both > 0) { this.sum = c.Both; }\n" // 25
+    "        var sq = s as Circle;\n" // 26
     "        std.string name = \"a\";\n" // 27
     "        switch (name) {\n" // 28
     "            case \"a\":\n" // 29
@@ -2268,7 +2268,7 @@ TEST(LanguageServer, BindingsAreLocals)
     // "var (a, b)" and the foreach with "var (k, v)" or "var (i, e)" bind plain locals.
     for (const char* n : {"a", "b", "k", "v", "i", "e", "j", "f", "sq", "name", "s"})
         EXPECT_EQ(locals.count(n), 1u) << n;
-    EXPECT_EQ(locals["c"], "Circle"); // "s is $Circle c"
+    EXPECT_EQ(locals["c"], "Circle"); // "s is Circle c"
     EXPECT_EQ(locals["a"], ""); // no type is written
 
     const std::string ref = "class A { public void F() { ref (x, y) = G(); if (o is std.vector<int> list) { @ } } }";
@@ -2624,7 +2624,7 @@ TEST(LanguageServer, ReferencesLeaveOutAnUnrelatedScriptWithTheSameNames)
 // does not parse has no entry: it gets no answer.
 // The only error of each fixture is the intended one (a syntax error in main or in the import).
 // Without it the strict translation is ok: a script class with a native base is a handle
-// ("$Gun g"), and the call on a nullable handle follows a null check.
+// ("Gun g"), and the call on a nullable handle follows a null check.
 namespace
 {
 const char* const kDegradedLib = R"(using "Actor.h";
@@ -2640,7 +2640,7 @@ class Config {
 }
 class Pistol : Actor {
     public Config cfg;
-    public int Shoot($Gun g) { if (g == null) return 0; return g.Fire(1) + Config.kMax; }
+    public int Shoot(Gun g) { if (g == null) return 0; return g.Fire(1) + Config.kMax; }
     public int Broken() { return 1 +; }
 }
 )";
@@ -2685,8 +2685,8 @@ TEST(LanguageServerDegraded, DefinitionOfAStaticMemberWithASyntaxErrorElsewhere)
 {
     REQUIRE_CLANGD();
     DegradedSession s(kDegradedLib, kDegradedMain);
-    // "Config.kMax" on line 7: "kMax" is at character 82.
-    const json r = s.ask("textDocument/definition", 7, 83);
+    // "Config.kMax" on line 7: "kMax" is at character 81.
+    const json r = s.ask("textDocument/definition", 7, 82);
     EXPECT_EQ(first_place(r), "main.hot:3:28") << r.dump();
 }
 
@@ -2748,8 +2748,8 @@ TEST(LanguageServerDegraded, HoverOfAStaticMemberUsesTheTable)
 {
     REQUIRE_CLANGD();
     DegradedSession s(kDegradedLib, kDegradedMain);
-    // "Config.kMax" on line 7: "kMax" is at character 82.
-    const json r = s.ask("textDocument/hover", 7, 83);
+    // "Config.kMax" on line 7: "kMax" is at character 81.
+    const json r = s.ask("textDocument/hover", 7, 82);
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
     EXPECT_NE(r["result"]["contents"]["value"].get<std::string>().find("static const int kMax = 4"), std::string::npos)
         << r.dump();
@@ -2760,8 +2760,8 @@ TEST(LanguageServerDegraded, DefinitionOfAnImportedMethodWithASyntaxErrorElsewhe
 {
     REQUIRE_CLANGD();
     DegradedSession s(kDegradedLib, kDegradedMain);
-    // "g.Fire" on line 7: "Fire" is at character 65.
-    const json r = s.ask("textDocument/definition", 7, 66);
+    // "g.Fire" on line 7: "Fire" is at character 64.
+    const json r = s.ask("textDocument/definition", 7, 65);
     EXPECT_EQ(first_place(r), "lib.hot:2:15") << r.dump();
 }
 
@@ -2786,12 +2786,12 @@ TEST(LanguageServerDegraded, DefinitionOfAnImportedNameWhenTheImportHasAnError)
     const std::string main = R"(using "Actor.h";
 using "lib.hot";
 class Pistol : Actor {
-    public int Shoot($Gun g) { if (g == null) return 0; return g.Fire(1); }
+    public int Shoot(Gun g) { if (g == null) return 0; return g.Fire(1); }
 }
 )";
     DegradedSession s(lib, main);
-    // "g.Fire" on line 3: "Fire" is at character 65.
-    const json r = s.ask("textDocument/definition", 3, 66);
+    // "g.Fire" on line 3: "Fire" is at character 64.
+    const json r = s.ask("textDocument/definition", 3, 65);
     EXPECT_EQ(first_place(r), "lib.hot:2:15") << r.dump();
 }
 
@@ -2802,7 +2802,7 @@ TEST(LanguageServerDegraded, DefinitionOfAStaticMemberWhenTheImportHasAnError)
     std::string main = kDegradedMain;
     main.erase(main.find("    public int Broken()"), std::string("    public int Broken() { return 1 +; }\n").size());
     DegradedSession s(lib, main);
-    const json r = s.ask("textDocument/definition", 7, 83);
+    const json r = s.ask("textDocument/definition", 7, 82);
     EXPECT_EQ(first_place(r), "main.hot:3:28") << r.dump();
 }
 
@@ -4061,7 +4061,7 @@ TEST(LanguageServer, CompletionAfterADotOnALocalAndOnAFieldListsTheMembers)
     REQUIRE_CLANGD();
     std::string text = kCompleteScript;
     text.replace(text.find("    public int ticks = 0;\n"), 26, "    public int ticks = 0;\n    public Point origin;\n");
-    text.replace(text.find("        int counter = 1;\n"), 25, "        int counter = 1;\n        Point pt;\n        $Base bs = new $Base();\n        Vec3 vec;\n");
+    text.replace(text.find("        int counter = 1;\n"), 25, "        int counter = 1;\n        Point pt;\n        Base bs = new Base();\n        Vec3 vec;\n");
     // A local.
     const Completion l = complete_at(true, text, "pt.");
     EXPECT_TRUE(l.has("x")) << l.result.dump();
@@ -4086,7 +4086,7 @@ TEST(LanguageServer, CompletionAfterADotOnAHandleLocalSetToNullListsTheMembers)
 {
     REQUIRE_CLANGD();
     std::string text = kCompleteScript;
-    text.replace(text.find("        int counter = 1;\n"), 25, "        int counter = 1;\n        $Base nb = null;\n");
+    text.replace(text.find("        int counter = 1;\n"), 25, "        int counter = 1;\n        Base nb = null;\n");
     const Completion c = complete_at(true, text, "nb.");
     EXPECT_TRUE(c.has("baseField")) << c.result.dump();
     EXPECT_TRUE(c.has("Move")) << c.result.dump();
@@ -9055,8 +9055,8 @@ TEST(LanguageServerRename, ClassInTemplateArgumentAndCastIsRenamed)
                               "class Kid : Actor {\n"
                               "    public int Go(Holder* h) {\n"
                               "        if (h == null) return 1;\n"
-                              "        $Spawn a = h.Find<$Spawn>();\n"
-                              "        Team t = (($Spawn)a).GetTeam();\n"
+                              "        Spawn a = h.Find<Spawn>();\n"
+                              "        Team t = ((Spawn)a).GetTeam();\n"
                               "        return 0;\n"
                               "    }\n"
                               "}\n";
@@ -9071,9 +9071,9 @@ TEST(LanguageServerRename, ClassInTemplateArgumentAndCastIsRenamed)
     std::set<std::pair<int, int>> at;
     for (const json& e : changes[key])
         at.insert({e["range"]["start"]["line"].get<int>(), e["range"]["start"]["character"].get<int>()});
-    EXPECT_TRUE(at.count({5, 9})) << r.dump();
-    EXPECT_TRUE(at.count({5, 27})) << r.dump();
-    EXPECT_TRUE(at.count({6, 20})) << r.dump();
+    EXPECT_TRUE(at.count({5, 8})) << r.dump();
+    EXPECT_TRUE(at.count({5, 25})) << r.dump();
+    EXPECT_TRUE(at.count({6, 19})) << r.dump();
 }
 
 // The import is not transitive: c.hot imports b.hot, and b.hot imports the origin script. A free
@@ -12636,15 +12636,15 @@ const char* const kHeroScript =
     "\n" // 1
     "class Hero : Actor {\n" // 2
     "    public int hp = 0;\n" // 3
-    "    public $Hero other;\n" // 4
-    "    public $Hero Find() { return this.other; }\n" // 5
+    "    public Hero other;\n" // 4
+    "    public Hero Find() { return this.other; }\n" // 5
     "    public void Heal() { this.hp = 1; }\n" // 6
     "    public void Run() {\n" // 7
     "        var o = this.other;\n" // 8
     "        o.Heal();\n" // 9
     "        this.Find().Heal();\n" // 10
     "        bool ne = this.hp != 2;\n" // 11
-    "        $Hero h = ($Hero)o;\n" // 12
+    "        Hero h = (Hero)o;\n" // 12
     "        o.Heal();\n" // 13
     "    }\n" // 14
     "}\n";

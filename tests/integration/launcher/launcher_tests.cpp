@@ -227,7 +227,7 @@ TEST(Launcher, LoopRunsFrames)
                                               "    public int count = 0;\n"
                                               "    public override int Step() { count = count + 1; return count; }\n"
                                               "}\n"
-                                              "int main() { $Game g = new $Game(); return g.Run(); }\n");
+                                              "int main() { Game g = new Game(); return g.Run(); }\n");
         launcher::Options options = options_for(backend, dir, nullptr);
         options.include_dirs.push_back(dir.string());
         std::string error;
@@ -269,7 +269,7 @@ std::string game_script(const std::string& step_body, const std::string& imports
            "    " + members + "\n"
            "    public override int Step() { " + step_body + " }\n"
            "}\n"
-           "int main() { $Game g = new $Game(); return g.Run(); }\n";
+           "int main() { Game g = new Game(); return g.Run(); }\n";
 }
 
 // A program for a reload test. It has poll_interval_ms = 0 and debounce_ms = 0.
@@ -680,7 +680,7 @@ std::string reparented_script(const std::string& step_body)
            "    public int count = 0;\n"
            "    public override int Step() { " + step_body + " }\n"
            "}\n"
-           "int main() { $Game g = new $Game(); return g.Run(); }\n";
+           "int main() { Game g = new Game(); return g.Run(); }\n";
 }
 
 const char* const kStepV1 = "count = count + 1; return count;";

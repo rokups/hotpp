@@ -71,16 +71,16 @@ const char* const kA = R"(
 using "Actor.h";
 using "b.hot";
 class Player : Actor {
-    public $Box box;
+    public Box box;
     public int ticks = 0;
     public int last = 0;
     public int tw = 0;
     public int sz = 0;
     public int seen = 0;
     public override void Tick(float dt) {
-        $Box b = this.box;
+        Box b = this.box;
         if (b == null) {
-            b = new $Box(3);
+            b = new Box(3);
             this.box = b;
         }
         this.ticks = this.ticks + 1;

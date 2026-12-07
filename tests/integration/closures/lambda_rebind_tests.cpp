@@ -101,11 +101,11 @@ std::string script(int v)
     s += "    public void keep(ref std.function<int(int)> dst, std.function<int(int)> f) { dst = f; }\n";
     s += "    public void group(ref std.function<int(int)> dst) { keep(dst, hit); }\n";
     // An object that dies at the end of the method: its lambda does not use the object, so the call stays silent.
-    s += "    public void spawn(ref std.function<int(int)> dst) { $Cell c = new $Cell(); if (c != null) { c.fill(dst); } }\n";
+    s += "    public void spawn(ref std.function<int(int)> dst) { Cell c = new Cell(); if (c != null) { c.fill(dst); } }\n";
     // A native delegate holds a lambda that uses "this".
     s += "    public void bind(ref Delegate<int(int)> d) { d = (int x) => x + this.base * " + V + "; }\n";
     s += "}\n";
-    s += "class Cell {\n    public int v = 0;\n    public $Cell me() { return this; }\n"
+    s += "class Cell {\n    public int v = 0;\n    public Cell me() { return this; }\n"
          "    public void fill(ref std.function<int(int)> dst) { dst = (int x) => x + 9; }\n}\n";
     return s;
 }
@@ -115,9 +115,9 @@ std::string clone_script()
 {
     std::string s = "using \"Actor.h\";\nclass Ck : Actor {\n";
     // HOT-117: the default copy shares the lambda of the source. A user Clone() makes its own lambda.
-    s += "    public $Holder h; public $Holder h2;\n";
-    s += "    public void userClone(ref std.function<int(int)> dst) { h = new $Holder(); h.runUser(dst); }\n";
-    s += "    public void defaultClone(ref std.function<int(int)> dst) { h2 = new $Holder(); h2.runPlain(dst); }\n";
+    s += "    public Holder h; public Holder h2;\n";
+    s += "    public void userClone(ref std.function<int(int)> dst) { h = new Holder(); h.runUser(dst); }\n";
+    s += "    public void defaultClone(ref std.function<int(int)> dst) { h2 = new Holder(); h2.runPlain(dst); }\n";
     // A derived object in a box of its base class: the Clone() of the real class runs.
     s += "    public void subClone(ref int r) { Value<Base> b = new Sub(); b.x = 1; Value<Base> c = b.Clone(); r = c.x; }\n";
     s += "    public void nested(ref int r) { Value<Nest> n = new Nest(); n.inner.x = 1; Value<Nest> m = n.Clone(); r = m.inner.x; }\n";

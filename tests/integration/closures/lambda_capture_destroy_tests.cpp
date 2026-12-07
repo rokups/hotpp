@@ -43,22 +43,22 @@ std::string script(int v)
          "    public int tick() { return this.id; }\n"
          "    public ~Helper() {\n"
          "        Util.Note(\"helper\");\n"
-         "        if (this.id >= 0) { var t = new $Helper(-1); }\n"
+         "        if (this.id >= 0) { var t = new Helper(-1); }\n"
          "    }\n"
          "}\n"
          "class Rb : Actor {\n";
     // The new body does not use the capture "h".
-    s += two ? "    public void dropped(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (int x) => x + 100; }\n"
-             : "    public void dropped(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
+    s += two ? "    public void dropped(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (int x) => x + 100; }\n"
+             : "    public void dropped(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
     // The new body has no lambda.
-    s += two ? "    public void gone(ref std.function<int(int)> dst) { var h = new $Helper(7); }\n"
-             : "    public void gone(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
+    s += two ? "    public void gone(ref std.function<int(int)> dst) { var h = new Helper(7); }\n"
+             : "    public void gone(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
     // The new lambda has a new signature.
-    s += two ? "    public void sig(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (long x) => x + (h?.tick() ?? 0); }\n"
-             : "    public void sig(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
+    s += two ? "    public void sig(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (long x) => x + (h?.tick() ?? 0); }\n"
+             : "    public void sig(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
     // The new body keeps the capture.
-    s += two ? "    public void kept(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (int x) => x + (h?.tick() ?? 0) * 10; }\n"
-             : "    public void kept(ref std.function<int(int)> dst) { var h = new $Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
+    s += two ? "    public void kept(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (int x) => x + (h?.tick() ?? 0) * 10; }\n"
+             : "    public void kept(ref std.function<int(int)> dst) { var h = new Helper(7); dst = (int x) => x + (h?.tick() ?? 0); }\n";
     s += "}\n";
     return s;
 }
