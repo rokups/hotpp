@@ -39,7 +39,11 @@ enum class MigrateMarkKind
     BoxClass, // the name of a script class with no native base (the old box)
     BoxStruct, // the name of a script struct
     HandleValueInit, // a field or local of a handle value type with no initializer
-    HandleMark // the "$" of a handle type
+    HandleMark, // the "$" of a handle type
+    ConstPtr, // the word "const" of a "const T*"
+    CountedPtr, // a part of "SharedPtr<T>" or "WeakPtr<T>" at a top-level type position
+    OverrideSig, // the type of an override parameter that differs from the native form
+    OverrideNote // a finding of the rule "override_sig"
 };
 
 // MIGRATION-TEMP: remove after migration (the marks for the migrate rules)
@@ -52,6 +56,10 @@ enum class MigrateMarkKind
 // HandleValueInit: "name" is the declared name, offset is at or before the name, length is 0.
 // HandleMark: offset is the byte of the "$", length goes to the end of the name and its arguments,
 // "name" is the type name with "::" (TypeRef of the parse).
+// ConstPtr: offset is the byte of the word "const", length is 5, "name" is "readonly".
+// CountedPtr: a range to replace with "name": "SharedPtr<" and ">" with "", "WeakPtr<" with "Weak<".
+// OverrideSig: a range to replace with "name": the type and the blanks before the parameter name.
+// OverrideNote: offset is the method, length is 0, "name" is the message.
 struct MigrateMark
 {
     MigrateMarkKind kind;
@@ -91,6 +99,13 @@ void migrate_weak_attr(const MigrateInput&, MigrateOutput&);
 void migrate_box_struct(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "handle_mark")
 void migrate_handle_mark(const MigrateInput&, MigrateOutput&);
+
+// MIGRATION-TEMP: remove after migration (rule "const_ptr")
+void migrate_const_ptr(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
+void migrate_counted_ptr_type(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "override_sig")
+void migrate_override_sig(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();

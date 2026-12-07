@@ -1479,9 +1479,9 @@ struct NativeVirtual
     // The canonical (fully qualified) parameter types. They match an override in a derived native
     // class that spells a type in another way, for example "Urho3D::StringHash" and "StringHash".
     std::vector<std::string> canon;
-    // The Hot++ forms of the parameters and the result (cpp_form.h). Nothing reads them yet.
-    // shortcut: the parse has no stubs (the bases cache has no stubs in its key), so the forms use an
-    // empty type model and a counted class reads as a plain class; upgrade: map with the script model
+    // The Hot++ forms of the parameters and the result (cpp_form.h). The parse has no stubs (the
+    // bases cache has no stubs in its key): the forms use an empty type model. A reader maps them
+    // again with hotc::with_model and the model of the script.
     struct
     {
         std::vector<hotc::ast::TypeRef> params;
@@ -1825,6 +1825,39 @@ CXCursor choose_pattern(CXCursor tmpl, const std::vector<std::string>& args, Sub
 }
 
 const hotc::TypeModel kEmptyTypes;
+
+// MIGRATION-TEMP: remove after migration (rule "override_sig")
+// The marks of an override "m" of the native virtual "v" whose form differs from the form of "v". A
+// handle carrier match ("Node n" for "Node*") gives an edit to the native form. The edit keeps the class
+// name of the script. A different result, or a mode in one of the two forms, gives a finding.
+void mark_override_sig(const hotc::ast::Method& m, const NativeVirtual& v, const hotc::TypeModel& types)
+{
+    using hotc::ast::TypeRef;
+    for (size_t k = 0; k < m.params.size() && k < v.forms.params.size(); ++k)
+    {
+        const hotc::ast::Param& p = m.params[k];
+        if (p.native_type.empty())
+            continue;
+        TypeRef form = hotc::with_model(v.forms.params[k], types);
+        if (!form.has_args && form.kind == TypeRef::Kind::Name)
+            form.path = p.type_tree.path;
+        const std::string text = hotc::form_text(form);
+        // shortcut: a form with a mode ("in T" for "const T&") is not yet the native C++ type: a finding.
+        if (form.mode == hotc::ast::ParamMode::Plain && p.mode == hotc::ast::ParamMode::Plain && p.type_pos && p.type_pos < p.pos)
+            hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::OverrideSig, p.type_pos, text + " ", p.pos - p.type_pos);
+        else
+            hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::OverrideNote, m.pos,
+                "the parameter '" + p.name + "' of the override '" + m.name + "' has the native form '" + text + "': write it");
+    }
+    if (m.ret.empty() || hotc::override_key_norm(m.ret) == hotc::override_key_norm(v.ret))
+        return;
+    const TypeRef form = hotc::with_model(v.forms.result, types);
+    if (form.kind == TypeRef::Kind::Name && form.mode == hotc::ast::ParamMode::Plain && form.words.empty() && form.marks.empty()
+        && !form.has_args)
+        return; // "T" for a counted pointer: the script writes the same form
+    hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::OverrideNote, m.pos,
+        "the result of the override '" + m.name + "' has the native form '" + hotc::form_text(form) + "': write it");
+}
 
 void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int depth = 0)
 {
@@ -6452,7 +6485,13 @@ void translate_impl(
                     return true;
             return false;
         };
-        hotc::flip_counted_types(sc, types, false, {&foreign_fns, &mod_hooks}, &native, &type_callee);
+        const hotc::HandleRoleFn roles = [&](const std::string& head, const std::string& word)
+        {
+            const auto it = bare_map.find(word);
+            return based.handle_role(head, it == bare_map.end() ? word : it->second);
+        };
+        hotc::flip_counted_types(sc, types, false, {&foreign_fns, &mod_hooks}, &native, &type_callee, nullptr,
+            &roles);
         for (ForeignVar& v : foreign_vars)
         {
             hotc::flip_counted_field(v.field, types, false, &native);
@@ -8986,6 +9025,8 @@ void translate_impl(
                     "method '" + m.name + "' overrides a virtual method of " + hit->owner + "; write 'override'");
             m.overrides_virtual = true;
             m.native_key = hit->key();
+            if (hotc::g_migrate_marks) // MIGRATION-TEMP: remove after migration (rule "override_sig")
+                mark_override_sig(m, *hit, types);
             if (m.is_async) // a native virtual method is never async
                 fail_at(map, m.pos, "'async' of '" + m.name + "' differs from the base method");
             if (hit->final_)

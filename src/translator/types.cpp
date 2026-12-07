@@ -1172,6 +1172,15 @@ std::vector<std::string> TypeModel::custom_handle_templates() const
     return {out.begin(), out.end()};
 }
 
+bool TypeModel::handle_takes_raw(const std::string& type_in) const
+{
+    const std::string type = unmark(type_in);
+    if (!is_handle(type))
+        return false;
+    const TypeRule rule = lookup(type);
+    return rule.intrusive_add.empty() && !stub_template_head(rule.handle_tpl).empty() && shared_prefix(rule.handle_tpl).empty();
+}
+
 bool TypeModel::is_handle_template(const std::string& head_word) const
 {
     if (head_word == "shared_ptr" || head_word == "weak_ptr" || head_word == "unique_ptr")

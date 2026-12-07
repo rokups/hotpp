@@ -259,6 +259,10 @@ public:
     // other type (a value, an intrusive handle, a raw type) gives an empty string.
     std::string weak_storage(const std::string& type) const;
 
+    // True for a handle class whose handle is a template that is not a shared pointer template, for
+    // example "SharedPtr<$T>": the count is in the object, and the C++ handle takes a raw pointer.
+    bool handle_takes_raw(const std::string& type) const;
+
     // The C++ storage type of a "C" (a bare script class) declaration: "hot::Value<E>". E is the element type of
     // the handle of T (the shell of the script class). T must be a script class with no native base
     // and a std::shared_ptr handle. Any other type gives an empty string.

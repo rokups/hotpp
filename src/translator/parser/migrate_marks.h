@@ -30,6 +30,9 @@ struct OldHandleFormsAllowedScope
     OldHandleFormsAllowedScope() { g_old_handle_mark_is_error = false; }
     ~OldHandleFormsAllowedScope() { g_old_handle_mark_is_error = was; }
 };
+// MIGRATION-TEMP: remove after migration (rule "const_ptr")
+// True while the expression grammar reads a type ("(T)x"): it does not read "readonly T*" yet.
+inline thread_local bool g_no_const_ptr_marks = false;
 // True only while the parser reads the main text. A prelude or an import has other offsets.
 inline thread_local bool g_migrate_marks_main = false;
 
@@ -48,10 +51,10 @@ inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length,
 
 // A mark of the resolver: the pass runs after the parse, so the main-text flag is off. A position
 // of an imported script is above the size of the main text. The rules drop it.
-inline void add_migrate_mark_resolved(MigrateMarkKind kind, size_t offset, std::string name)
+inline void add_migrate_mark_resolved(MigrateMarkKind kind, size_t offset, std::string name, size_t length = 0)
 {
     if (g_migrate_marks)
-        g_migrate_marks->push_back({kind, offset, 0, std::move(name)});
+        g_migrate_marks->push_back({kind, offset, length, std::move(name)});
 }
 
 } // namespace hotc
