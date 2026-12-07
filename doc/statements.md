@@ -18,6 +18,8 @@ This guide has 3 pages. This page covers control flow, `switch`, `foreach`, stru
 
 The words `extern`, `ref` and `out` are reserved. `extern` is a reserved word only: it has no syntax. Native declarations are `[native]` stubs and header imports. A variable, field, parameter, method or class cannot have one of these names. Names such as `refx`, `outer` and `external` are valid.
 
+These words are reserved too: `unsafe`, `checked`, `readonly`, `internal`, `sealed`, `string`, `object`, `typeof` and `where`. A name cannot be one of them. `hotc --migrate --check` finds each use as a name (see [`hotc --migrate`](tools.html#hotc---migrate)).
+
 ## Const is inferred
 
 Do not write `const` on a local variable. The translator makes a local const when the body never assigns it after the declaration. The error is `const is inferred; remove it`. These uses count as a write: an assignment, `++` or `--`, `x[i]` on a value, a call of a method on `x`, and a pass of `x` to a function that takes it by reference. A `ref` local is never const. A local with no initializer is not const. A cast can still name `const`: `(const T*)p`.
@@ -28,7 +30,7 @@ Do not write `const` on a local variable. The translator makes a local const whe
 
 ```hot
 class Flow {
-    int Run(int n) {
+    public int Run(int n) {
         int sum = 0;
         if (n > 10) {
             sum = 1;
@@ -51,7 +53,7 @@ class Flow {
 enum Mode { Idle, Walk, Run }
 
 class Speed {
-    int Of(Mode m) {
+    public int Of(Mode m) {
         switch (m) {
             case Mode.Idle: return 0;
             case Mode.Walk: return 1;
@@ -59,7 +61,7 @@ class Speed {
         }
     }
 
-    int Word(std.string s) {
+    public int Word(std.string s) {
         switch (s) {
             case "idle": return 0;
             case "walk":
@@ -78,7 +80,7 @@ class Speed {
 using <map>;
 
 class Sum {
-    int Total(ref std.vector<int> xs) {
+    public int Total(ref std.vector<int> xs) {
         int sum = 0;
         foreach (var x in xs) sum += x;
         foreach (int y in xs) sum += y;
@@ -86,11 +88,11 @@ class Sum {
         return sum;
     }
 
-    void Double(ref std.vector<int> xs) {
+    public void Double(ref std.vector<int> xs) {
         foreach (ref x in xs) x = x * 2;          // changes the element
     }
 
-    int Pairs(ref std.map<std.string, int> m, ref std.vector<int> xs) {
+    public int Pairs(ref std.map<std.string, int> m, ref std.vector<int> xs) {
         int sum = 0;
         foreach (var (k, v) in m) sum += v;                        // key and value
         foreach (var (i, x) in enumerate(xs)) sum += i * x;   // index and element
@@ -109,11 +111,11 @@ class Sum {
 
 ```hot
 class Split {
-    std.pair<int, float> pair = std.make_pair(3, 4.5);
+    public std.pair<int, float> pair = std.make_pair(3, 4.5);
 
-    std.pair<int, float> Make() => std.make_pair(1, 2.5);
+    public std.pair<int, float> Make() => std.make_pair(1, 2.5);
 
-    void Run() {
+    public void Run() {
         var (a, b) = Make();       // copies
         ref (c, d) = pair;        // references into the field
         c = a + 1;

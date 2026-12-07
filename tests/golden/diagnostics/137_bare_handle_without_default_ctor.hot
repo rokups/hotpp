@@ -1,9 +1,0 @@
-using "NoDefault.h";
-
-[native, handle("$T*"), intrusive("AddRef", "Release")] class NoDefault;
-
-class Holder {
-    void Make() {
-        NoDefault n;
-    }
-}

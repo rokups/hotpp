@@ -1,0 +1,15 @@
+// The script of the named-hole golden test. With fmt, a name-only hole stays in the text.
+using <string>;
+
+class Meter {
+    public float level = 0.5;
+    public int count = 3;
+
+    public std.string Text(int limit) {
+        return $"level={level:.2f} count={count:>4} limit={limit} again={limit} sum={count + limit}";
+    }
+
+    public std.string Mixed(int limit) {
+        return $"{limit * 2} then {count}";
+    }
+}

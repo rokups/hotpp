@@ -1,0 +1,31 @@
+// Writes that a readonly method makes through a handle, a "ref" return and a pointer.
+using "Actor.h";
+
+class Cell : Actor {
+    public int v = 0;
+}
+
+class Holder : Actor {
+    public int n = 0;
+    public Cell c;
+    public $Cell h;
+    public int[4] arr;
+
+    public ref int Slot() { return this.n; }
+    public void Bump() { this.c.v += 1; }
+    public void Fill(ref int x) { x = 1; }
+
+    // The check rejects each of these: the write goes through a handle or a pointer of the object.
+    public readonly void ThroughHandle() { this.c.v = 1; }
+    public readonly void ThroughHandleField() { this.h.v = 3; }
+    public readonly void ThroughIndex() { this.arr[0] = 1; }
+    public readonly void ThroughIncrement() { this.c.v++; }
+    public readonly void ThroughCall() { this.Bump(); }
+    public readonly void ThroughRefArg() { this.Fill(this.n); }
+    public readonly void ThroughRef() { this.Slot() = 2; }
+    // A write through a pointer parameter does not change the object.
+    public readonly void ThroughParameter(Vec3* v) { v.x = 3.0; }
+    // A read through a handle or a pointer is legal.
+    public readonly int ReadHandle() { return this.c.v; }
+    public readonly int ReadHandleField() { return this.h.v; }
+}

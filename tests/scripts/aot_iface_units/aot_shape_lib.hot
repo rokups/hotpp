@@ -10,5 +10,5 @@ interface IShape {
 }
 
 class LibSquare : Actor, IShape {
-    int Area() { return 9; }
+    public int Area() { return 9; }
 }

@@ -6,17 +6,17 @@
 using "BenchEngine.h";
 
 class BenchAdder {
-    int k = 3;
+    public int k = 3;
 
-    int Add(int x) {
+    public int Add(int x) {
         return x + k;
     }
 }
 
 class BenchHandleCall : BenchBase {
-    $BenchAdder a = null;
+    public $BenchAdder a = null;
 
-    override long Run(int n) {
+    public override long Run(int n) {
         if (a == null) a = new $BenchAdder();
         $BenchAdder adder = a;
         if (adder == null) return 0;

@@ -93,7 +93,7 @@ The host must drop all objects first. `reset` fails when one script object remai
 using "Actor.h";
 
 class Hero : Actor {
-    [alias("hp")] float health = 100.0;
+    public [alias("hp")] float health = 100.0;
 }
 ```
 
@@ -105,9 +105,9 @@ class Hero : Actor {
 using "Actor.h";
 
 class Hero : Actor {
-    float level = 1.0;          // was: int level
+    public float level = 1.0;          // was: int level
 
-    float convert_level(int old) {
+    public float convert_level(int old) {
         return old * 10.0;
     }
 }
@@ -134,10 +134,10 @@ A throw from `onReload` is logged. The object keeps the defaults for the affecte
 using "Actor.h";
 
 class Hero : Actor {
-    [alias("hp")] float health = 100.0;
-    float old_hp = 0.0;
+    public [alias("hp")] float health = 100.0;
+    public float old_hp = 0.0;
 
-    void onReload(OldState old) {
+    public void onReload(OldState old) {
         if (old.has("hp")) old_hp = old.get<float>("hp");
         if (health > 100.0) health = 100.0;
     }
@@ -160,9 +160,9 @@ White space and comments do not change the hash of an initializer. An AOT build 
 using "Actor.h";
 
 class Boss : Actor {
-    float speed = 8.0;          // was: 5.0
+    public float speed = 8.0;          // was: 5.0
 
-    void onReload(OldState old) {
+    public void onReload(OldState old) {
         speed = 8.0;
     }
 }
@@ -182,7 +182,7 @@ float convert_level(int old) {
 }
 
 class Probe : Actor {
-    int seen = 0;
+    public int seen = 0;
 }
 ```
 

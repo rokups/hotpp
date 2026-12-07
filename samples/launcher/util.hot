@@ -5,5 +5,5 @@
 // A helper script. hello_import.hot imports it.
 // An imported script cannot have a free function, so the helper is a static method.
 class MathUtil {
-    static int Square(int x) { return x * x; }
+    public static int Square(int x) { return x * x; }
 }

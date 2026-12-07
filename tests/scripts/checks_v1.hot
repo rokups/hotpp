@@ -2,37 +2,37 @@
 using "Actor.h";
 
 class Checks : Actor {
-    int[4] vals;
+    public int[4] vals;
 
-    int at(int i) {
+    public int at(int i) {
         return this.vals[i];
     }
 
-    int load(int* p) {
-        return *(int*)p!;
+    public int load(int* p) {
+        return *(int*)p;
     }
 
-    int safe_at(int i) {
+    public int safe_at(int i) {
         try {
             return this.vals[i];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             return -1;
         }
     }
 
-    int safe_load(int* p) {
+    public int safe_load(int* p) {
         try {
-            return *(int*)p!;
-        } catch (hot.NullReference e) {
+            return *(int*)p;
+        } catch (hot.NullReferenceException e) {
             return -1;
-        } catch (hot.ScriptError e) {
+        } catch (hot.Exception e) {
             return -2;
         } catch (...) {
             return -3;
         }
     }
 
-    void first_member(Actor* other) {
-        ((Actor*)other!).Move(Vec3());
+    public void first_member(Actor* other) {
+        ((Actor*)other).Move(Vec3());
     }
 }

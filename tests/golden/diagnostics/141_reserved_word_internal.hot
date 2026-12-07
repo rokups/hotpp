@@ -1,0 +1,7 @@
+using "Actor.h";
+
+class Player : Actor {
+    public override void Tick(float dt) {
+        int internal = 1;
+    }
+}

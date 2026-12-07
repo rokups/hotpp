@@ -2,14 +2,14 @@
 using "Actor.h";
 
 class Player : Actor {
-    float speed = 5.0;
+    public float speed = 5.0;
 
-    override void Tick(float dt)  {
+    public override void Tick(float dt)  {
         this.Move(Vec3(this.speed * dt, 0, 0));
         this.speed = "fast";
     }
 
-    override void TakeDamage(float amount)  {}
+    public override void TakeDamage(float amount)  {}
 
-    override void TakeDamage(ref Actor source, float amount)  {}
+    public override void TakeDamage(ref Actor source, float amount)  {}
 }

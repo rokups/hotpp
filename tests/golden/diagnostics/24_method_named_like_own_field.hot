@@ -1,7 +1,7 @@
 using "Actor.h";
 
 class Player : Actor {
-    int hp = 10;
+    public int hp = 10;
 
-    void hp() { }
+    public void hp() { }
 }

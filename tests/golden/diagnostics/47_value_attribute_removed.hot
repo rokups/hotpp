@@ -1,8 +1,8 @@
 class Point {
-    int x = 1;
+    public int x = 1;
 }
 
 class Game {
     [value]
-    Point origin;
+    public Point origin;
 }

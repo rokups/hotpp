@@ -7,10 +7,10 @@ using "StdAlias.h";
 [std("other_std")];
 
 class Counter : Actor {
-    std.string label = "counter";
-    std.vector<int> history = std.vector<int>();
+    public std.string label = "counter";
+    public std.vector<int> history = std.vector<int>();
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.history.push_back(1);
         this.label = std.to_string(this.history.size());
     }

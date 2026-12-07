@@ -7,22 +7,22 @@
 using "Actor.h";
 
 class Hero : Actor {
-    int ticks = 0;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }
 
 class Ghost : Actor {
-    int haunts = 0;
-    float chill = 2.5;
+    public int haunts = 0;
+    public float chill = 2.5;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.haunts = this.haunts + 1;
     }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         this.chill = this.chill + amount;
     }
 }

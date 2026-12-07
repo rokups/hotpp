@@ -82,7 +82,7 @@ struct Embedded
     json any() { return publish([](const json&) { return true; }); }
 };
 
-const std::string kBad = "class Foo { void f() { int x = ; } }\n";
+const std::string kBad = "class Foo { public void f() { int x = ; } }\n";
 
 // The column of the first ";" after "int x =" in the line.
 int semi_col(const std::string& line)
@@ -96,7 +96,7 @@ int semi_col(const std::string& line)
 TEST(EmbeddedDiagnostics, ErrorHasRawRange)
 {
     Embedded e;
-    const std::string code = "    void f() { int x = ; }";
+    const std::string code = "    public void f() { int x = ; }";
     e.open("<rml>\n<head>\n<title>t</title>\n<script>\nclass Foo {\n" + code + "\n}\n</script>\n</head>\n");
     const json n = e.errors();
     ASSERT_FALSE(n.is_null());
@@ -124,7 +124,7 @@ TEST(EmbeddedDiagnostics, NonAsciiMarkupGivesUtf16Column)
 {
     Embedded e;
     const std::string head = "<p>\xC3\xA4\xC3\xB6\xC3\xBC \xF0\x9F\x98\x80</p>"; // 3 chars + space + a surrogate pair
-    const std::string code = "class Foo { void f() { int x = ; } }";
+    const std::string code = "class Foo { public void f() { int x = ; } }";
     e.open("<rml>\n" + head + "<script>" + code + "</script>\n</rml>\n");
     const json n = e.errors();
     ASSERT_FALSE(n.is_null());
@@ -160,7 +160,7 @@ TEST(EmbeddedDiagnostics, FixThroughDidChangeClearsTheList)
     Embedded e;
     e.open("<rml>\n<script>\n" + kBad + "</script>\n</rml>\n");
     ASSERT_FALSE(e.errors().is_null());
-    e.client->change(e.uri, 2, "<rml>\n<script>\nclass Foo { void f() { } }\n</script>\n</rml>\n");
+    e.client->change(e.uri, 2, "<rml>\n<script>\nclass Foo { public void f() { } }\n</script>\n</rml>\n");
     const json n = e.publish([](const json& d) { return d.empty(); });
     ASSERT_FALSE(n.is_null());
 }
@@ -168,7 +168,7 @@ TEST(EmbeddedDiagnostics, FixThroughDidChangeClearsTheList)
 TEST(EmbeddedDiagnostics, MarkupPartsGiveNoDiagnostics)
 {
     Embedded e;
-    e.open("<rml>\n<head><title>int x = ; { class</title>\n<script>\nclass Foo { void f() { } }\n</script>\n"
+    e.open("<rml>\n<head><title>int x = ; { class</title>\n<script>\nclass Foo { public void f() { } }\n</script>\n"
            "</head>\n<body>void g( { ;; </body>\n</rml>\n");
     const json n = e.any();
     ASSERT_FALSE(n.is_null());
@@ -247,10 +247,10 @@ TEST(EmbeddedDiagnostics, HotRequestsSkipTheMarkupDocument)
     Embedded e;
     const std::string main = (e.dir.path() / "main.hot").string();
     const std::string main_uri = uri_of(main);
-    const std::string hot_text = "class Foo {\n    int hp = 1;\n    void f() { }\n}\n";
+    const std::string hot_text = "class Foo {\n    public int hp = 1;\n    public void f() { }\n}\n";
     write_bytes(main, hot_text);
     e.client->open(main_uri, hot_text);
-    e.open("<rml>\n<script>\nclass Foo {\n    int hp = 1;\n    void f() { }\n}\n</script>\n</rml>\n");
+    e.open("<rml>\n<script>\nclass Foo {\n    public int hp = 1;\n    public void f() { }\n}\n</script>\n</rml>\n");
     ASSERT_FALSE(e.any().is_null());
     json at = {{"textDocument", {{"uri", main_uri}}}, {"position", {{"line", 0}, {"character", 7}}}};
     json refs = at;
@@ -269,7 +269,7 @@ TEST(EmbeddedDiagnostics, HotRequestsSkipTheMarkupDocument)
 TEST(EmbeddedDiagnostics, OtherRequestsAnswerNull)
 {
     Embedded e;
-    e.open("<rml>\n<script>\nclass Foo { void f() { } }\n</script>\n</rml>\n");
+    e.open("<rml>\n<script>\nclass Foo { public void f() { } }\n</script>\n</rml>\n");
     ASSERT_FALSE(e.any().is_null());
     const json id = {{"textDocument", {{"uri", e.uri}}}};
     json at = id;
@@ -301,7 +301,7 @@ TEST(EmbeddedDiagnostics, OtherRequestsAnswerNull)
         EXPECT_TRUE(r["result"].is_null()) << m << " " << r.dump();
     }
     // The server still works.
-    e.client->change(e.uri, 2, "<script>class A { void f() { int x = ; } }</script>\n");
+    e.client->change(e.uri, 2, "<script>class A { public void f() { int x = ; } }</script>\n");
     EXPECT_FALSE(e.errors().is_null());
 }
 

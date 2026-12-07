@@ -10,40 +10,40 @@ using "Util.h";
 using <string>;
 
 class Root : Actor {
-    int got = 0;
-    int ctor_log = 0;
+    public int got = 0;
+    public int ctor_log = 0;
 
-    Root(int v) : base(std.string("root")) {
+    public Root(int v) : base(std.string("root")) {
         this.got = v;
         this.ctor_log = this.ctor_log * 10 + 1;
     }
 }
 
 class Mid : Root {
-    int mid = 0;
+    public int mid = 0;
 
-    Mid(int v) : base(Util.Count(v + 1)) {
+    public Mid(int v) : base(Util.Count(v + 1)) {
         this.mid = v;
         this.ctor_log = this.ctor_log * 10 + 2;
     }
 }
 
 class Leaf : Mid {
-    int leaf = 0;
+    public int leaf = 0;
 
-    Leaf(int v) : base(Util.Count(v + 20)) {
+    public Leaf(int v) : base(Util.Count(v + 20)) {
         this.leaf = v;
         this.ctor_log = this.ctor_log * 10 + 3;
     }
 }
 
 class Maker : Actor {
-    int made = 0;
-    int kid_got = 0;
-    int kid_mid = 0;
-    int kid_log = 0;
+    public int made = 0;
+    public int kid_got = 0;
+    public int kid_mid = 0;
+    public int kid_log = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Leaf kid = new $Leaf(5);
         this.made = this.made + 1;
         this.kid_got = kid.got;

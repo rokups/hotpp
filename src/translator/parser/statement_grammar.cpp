@@ -39,6 +39,7 @@
 // thread-local counter limits the nesting of parse_block calls (lambda in lambda).
 #include "expression.h"
 #include "lexy_common.hpp"
+#include "migrate_marks.h"
 #include "statement.h"
 
 #include <cctype>
@@ -87,6 +88,7 @@ constexpr auto kw_try = LEXY_KEYWORD("try", id);
 constexpr auto kw_catch = LEXY_KEYWORD("catch", id);
 constexpr auto kw_throw = LEXY_KEYWORD("throw", id);
 constexpr auto kw_goto = LEXY_KEYWORD("goto", id);
+constexpr auto kw_checked = LEXY_KEYWORD("checked", id);
 constexpr auto kw_true = LEXY_KEYWORD("true", id);
 constexpr auto kw_false = LEXY_KEYWORD("false", id);
 
@@ -260,7 +262,10 @@ StmtP make_attr_decl(const ParseState& st, std::vector<StmtAttr>&& attrs, DeclPa
         else if (weak_pos != 0)
             st.error(st.at(a.second), "duplicate attribute '" + a.first + "'");
         else
+        {
             weak_pos = a.second;
+            add_migrate_mark(MigrateMarkKind::WeakAttr, a.second, 4); // MIGRATION-TEMP: remove after migration (rule "weak_attr")
+        }
     }
     const bool untyped = d.head.type.empty();
     StmtP s = make_decl(st, std::move(d));
@@ -294,7 +299,13 @@ std::vector<StmtP> keep(std::vector<StmtP>&& v)
 struct name_p : lexy::token_production
 {
     static constexpr auto rule = dsl::must(id_r).error<e_name>;
-    static constexpr auto value = lexy::as_string<std::string>;
+    static constexpr auto value = lexy::bind(lexy::callback<std::string>([](const ParseState& st, auto lex)
+    {
+        // MIGRATION-TEMP: remove after migration (the new reserved words)
+        check_new_reserved(st, lex.data(), std::string_view(lex.data(), lex.size()));
+        return std::string(lex.data(), lex.size());
+    }),
+        lexy::parse_state, lexy::values);
 };
 
 // A name of a structured binding, with its byte offset.
@@ -914,13 +925,16 @@ struct attr_decl_stmt
 // ---------------------------------------------------------------- simple statements
 struct expr_stmt
 {
-    static constexpr auto rule = dsl::position + dsl::p<scan_until<expr_cfg>> + semi;
+    static constexpr auto rule = dsl::position + dsl::p<scan_until<expr_cfg>> + dsl::position + semi;
     static constexpr auto value = lexy::bind(lexy::callback<StmtP>(
-                                                 [](const ParseState& st, const char* pos, Span sp) -> StmtP
+                                                 [](const ParseState& st, const char* pos, Span sp, const char* semi_pos) -> StmtP
     {
         ExprP e = expr_of(st, sp);
         if (!e)
             return nullptr;
+        // MIGRATION-TEMP: remove after migration (rule "bang")
+        if (const auto* u = std::get_if<ast::UnaryExpr>(&e->v); u && u->postfix && u->op == "!" && *semi_pos == ';')
+            add_migrate_mark(MigrateMarkKind::BangStatement, st.offset(pos), st.offset(semi_pos) + 1 - st.offset(pos));
         return ast::make_stmt(ast::ExprStmt{std::move(e), st.offset(pos)});
     }),
         lexy::parse_state, lexy::values);
@@ -1182,6 +1196,19 @@ struct finally_p
 {
     static constexpr auto rule = kw_finally + dsl::p<block_p>;
     static constexpr auto value = lexy::forward<StmtP>;
+};
+
+// "checked { ... }": a block whose arithmetic throws OverflowException. Only the block form exists.
+// The statement rule takes it only when "{" follows the word, so "checked = 1;" is a plain expression.
+struct checked_stmt
+{
+    static constexpr auto rule = kw_checked + dsl::p<block_p>;
+    static constexpr auto value = lexy::callback<StmtP>(
+        [](StmtP&& b)
+    {
+        std::get<ast::BlockStmt>(b->v).checked = true;
+        return std::move(b);
+    });
 };
 
 // "try block catch..." with an optional "finally block", or "try block finally block".
@@ -1458,6 +1485,7 @@ struct stmt
         | dsl::peek(kw_return) >> dsl::p<return_stmt> | dsl::peek(kw_break) >> dsl::p<break_stmt>
         | dsl::peek(kw_continue) >> dsl::p<continue_stmt> | dsl::peek(kw_switch) >> dsl::p<switch_stmt>
         | dsl::peek(kw_throw) >> dsl::p<throw_stmt> | dsl::peek(kw_try) >> dsl::p<try_stmt>
+        | dsl::peek(kw_checked + dsl::whitespace(ws_rule) + dsl::lit_c<'{'>) >> dsl::p<checked_stmt>
         | dsl::peek(dsl::lit_c<';'>) >> dsl::p<empty_stmt> | dsl::peek(dsl::eof | dsl::lit_c<'}'>) >> dsl::error<e_stmt>
         | dsl::peek(kw_extern) >> dsl::error<e_extern_reserved> | dsl::peek(kw_ref) >> dsl::p<decl_stmt>
         | dsl::peek(kw_goto) >> dsl::error<e_goto> | dsl::peek(kw_void) >> dsl::error<e_local_fn>

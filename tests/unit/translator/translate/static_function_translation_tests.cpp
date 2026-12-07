@@ -70,12 +70,12 @@ std::set<std::string> overload_keys(const std::string& cpp, const std::string& n
 TEST(StaticFunctionTranslation, OverloadKeysOfOtherSignaturesDiffer)
 {
     const hotc::TranslateResult r = translate_script(
-        "struct Foo_Bar { int a = 0; }\nstruct Foo { int a = 0; }\nstruct Bar { int a = 0; }\n"
-        "class Kid : Unit { }\nstruct KidH { int a = 0; }\n"
+        "struct Foo_Bar { public int a = 0; }\nstruct Foo { public int a = 0; }\nstruct Bar { public int a = 0; }\n"
+        "class Kid : Unit { }\nstruct KidH { public int a = 0; }\n"
         "int f(Foo_Bar x) { return 1; }\nint f(Foo x, Bar y) { return 2; }\n"
         "class K : Unit {\n"
-        "    virtual int g(Foo_Bar x) { return 1; }\n    virtual int g(Foo x, Bar y) { return 2; }\n"
-        "    int h($Kid k) { return 1; }\n    int h(KidH k) { return 2; }\n"
+        "    public virtual int g(Foo_Bar x) { return 1; }\n    public virtual int g(Foo x, Bar y) { return 2; }\n"
+        "    public int h($Kid k) { return 1; }\n    public int h(KidH k) { return 2; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(overload_keys(r.cpp, "f").size(), 2u) << r.cpp;
@@ -89,15 +89,15 @@ TEST(StaticFunctionTranslation, ValidFreeFunctionAndStaticAreAccepted)
 {
     expect_ok("int Twice(int x) { return x * 2; }\n"
               "class A : Unit {\n"
-              "    static int Make(int x) { return x + 1; }\n"
-              "    static int Both() { return Make(1) + Twice(2); }\n"
-              "    int Use() { return A.Make(2) + Make(3) + Twice(4); }\n"
+              "    public static int Make(int x) { return x + 1; }\n"
+              "    public static int Both() { return Make(1) + Twice(2); }\n"
+              "    public int Use() { return A.Make(2) + Make(3) + Twice(4); }\n"
               "}\n"
               "class B : A {\n"
-              "    int Other() { return A.Make(1) + B.Make(2) + Both(); }\n"
+              "    public int Other() { return A.Make(1) + B.Make(2) + Both(); }\n"
               "}\n"
               "class C : Unit {\n"
-              "    int Run() { return A.Make(1); }\n"
+              "    public int Run() { return A.Make(1); }\n"
               "}\n");
 }
 
@@ -110,21 +110,21 @@ TEST(StaticFunctionTranslation, FreeFunctionTwiceIsAnError)
 
 TEST(StaticFunctionTranslation, StaticTwiceIsAnError)
 {
-    expect_error("class A : Unit {\n    static int F(int y) { return 1; }\n    static int F(ref int x) { return x; }\n}\n",
+    expect_error("class A : Unit {\n    public static int F(int y) { return 1; }\n    public static int F(ref int x) { return x; }\n}\n",
         "function 'F' is declared twice with the same parameter types");
 }
 
 TEST(StaticFunctionTranslation, StaticAndInstanceMethodWithOneNameIsAnError)
 {
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n    int F(int x) { return x; }\n}\n",
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n    public int F(int x) { return x; }\n}\n",
         "function 'F' is declared twice (a static method and a method)");
-    expect_error("class A : Unit {\n    int F(int x) { return x; }\n    static int F() { return 1; }\n}\n",
+    expect_error("class A : Unit {\n    public int F(int x) { return x; }\n    public static int F() { return 1; }\n}\n",
         "function 'F' is declared twice (a static method and a method)");
 }
 
 TEST(StaticFunctionTranslation, StaticAndFieldWithOneNameIsAnError)
 {
-    expect_error("class A : Unit {\n    int F;\n    static int F() { return 1; }\n}\n", "'F' is a field and a function");
+    expect_error("class A : Unit {\n    public int F;\n    public static int F() { return 1; }\n}\n", "'F' is a field and a function");
 }
 
 TEST(StaticFunctionTranslation, FreeFunctionNameClashes)
@@ -132,7 +132,7 @@ TEST(StaticFunctionTranslation, FreeFunctionNameClashes)
     expect_error("int F = 1;\nint F() { return 1; }\nclass A : Unit { }\n",
         "'F' is declared twice (a function and a module variable)");
     expect_error("int F() { return 1; }\nclass F : Unit { }\n", "'F' is declared twice (a function and a class)");
-    expect_error("int F() { return 1; }\nstruct F { int x; }\nclass A : Unit { }\n",
+    expect_error("int F() { return 1; }\nstruct F { public int x; }\nclass A : Unit { }\n",
         "'F' is declared twice (a function and a struct)");
     expect_error("int F() { return 1; }\nenum F { A, B }\nclass A2 : Unit { }\n",
         "'F' is declared twice (a function and an enum)");
@@ -142,9 +142,9 @@ TEST(StaticFunctionTranslation, FreeFunctionNameClashes)
 
 TEST(StaticFunctionTranslation, GeneratedNameCollision)
 {
-    expect_error("class C : Unit {\n    static int F() { return 1; }\n    int s_F() { return 2; }\n}\n",
+    expect_error("class C : Unit {\n    public static int F() { return 1; }\n    public int s_F() { return 2; }\n}\n",
         "the static method 'C.F' and the method 'C.s_F' have the same generated name 'C__s_F'. Rename one of them");
-    expect_error("class C : Unit {\n    int s_F() { return 2; }\n    static int F() { return 1; }\n}\n",
+    expect_error("class C : Unit {\n    public int s_F() { return 2; }\n    public static int F() { return 1; }\n}\n",
         "have the same generated name 'C__s_F'");
 }
 
@@ -172,9 +172,9 @@ TEST(StaticFunctionTranslation, ImportedClassKeepsItsStaticMethod)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o =
-        temp_options(dir, "using \"base.hot\";\nclass Kid : Base { int Use() { return Base.Make(2); } }\n");
+        temp_options(dir, "using \"base.hot\";\nclass Kid : Base { public int Use() { return Base.Make(2); } }\n");
     o.modules.emplace_back("base.hot",
-        "using \"w.h\";\nclass Base : Widget { static int Make(int x) { return x + 1; } }\n");
+        "using \"w.h\";\nclass Base : Widget { public static int Make(int x) { return x + 1; } }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("static int32_t Base__s_Make(int32_t x);"), std::string::npos);
@@ -188,8 +188,8 @@ TEST(StaticFunctionTranslation, FunctionsHaveAPrototypeAndNoManifestEntry)
     const hotc::TranslateResult r = translate_script(
         "int Add(int a, int b = 4) { return a + b; }\n"
         "class A : Unit {\n"
-        "    static int Make(int x) { return x + 1; }\n"
-        "    int Use() { return A.Make(1) + Add(1); }\n"
+        "    public static int Make(int x) { return x + 1; }\n"
+        "    public int Use() { return A.Make(1) + Add(1); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const size_t proto = r.cpp.find("static int32_t hot_fn_Add(int32_t a, int32_t b = 4);");
@@ -208,27 +208,27 @@ TEST(StaticFunctionTranslation, FunctionsHaveAPrototypeAndNoManifestEntry)
 
 TEST(StaticFunctionTranslation, ThisIsNotAllowedInAStaticBody)
 {
-    expect_error("class A : Unit {\n    int hp;\n    static int F() { this.hp = 1; return 0; }\n}\n",
+    expect_error("class A : Unit {\n    public int hp;\n    public static int F() { this.hp = 1; return 0; }\n}\n",
         "'this' is not allowed in a static method");
-    expect_error("class A : Unit {\n    static $A F() { return this; }\n}\n", "'this' is not allowed in a static method");
+    expect_error("class A : Unit {\n    public static $A F() { return this; }\n}\n", "'this' is not allowed in a static method");
 }
 
 TEST(StaticFunctionTranslation, BareMembersNeedAnObject)
 {
-    expect_error("class A : Unit {\n    int hp;\n    static int F() { return hp; }\n}\n",
+    expect_error("class A : Unit {\n    public int hp;\n    public static int F() { return hp; }\n}\n",
         "'hp' needs an object: 'F' is a static method");
-    expect_error("class A : Unit {\n    int hp;\n    static void F() { hp = 2; }\n}\n",
+    expect_error("class A : Unit {\n    public int hp;\n    public static void F() { hp = 2; }\n}\n",
         "'hp' needs an object: 'F' is a static method");
-    expect_error("class A : Unit {\n    int Hp { get; set; }\n    static int F() { return Hp; }\n}\n",
+    expect_error("class A : Unit {\n    public int Hp { get; set; }\n    public static int F() { return Hp; }\n}\n",
         "'Hp' needs an object: 'F' is a static method");
-    expect_error("class A : Unit {\n    void Inst() { }\n    static void F() { Inst(); }\n}\n",
+    expect_error("class A : Unit {\n    public void Inst() { }\n    public static void F() { Inst(); }\n}\n",
         "'Inst' needs an object: 'F' is a static method");
 }
 
 TEST(StaticFunctionTranslation, StaticBodyCanUseAnotherObject)
 {
-    expect_ok("class A : Unit {\n    int hp;\n    int Hp { get; set; }\n    void Inst() { }\n"
-              "    static int F($A other)\n    {\n        if (other == null)\n            return 0;\n"
+    expect_ok("class A : Unit {\n    public int hp;\n    public int Hp { get; set; }\n    public void Inst() { }\n"
+              "    public static int F($A other)\n    {\n        if (other == null)\n            return 0;\n"
               "        other.Inst();\n        return other.hp + other.Hp;\n    }\n}\n");
 }
 
@@ -239,42 +239,42 @@ TEST(StaticFunctionTranslation, FreeFunctionHasNoThis)
 
 TEST(StaticFunctionTranslation, FreeFunctionBodyIsChecked)
 {
-    // The null check runs on the body of a free function and of a static method.
-    expect_error("class A : Unit { int v; }\nint F($A a) { return a.v; }\n", "can be null here");
-    expect_error("class A : Unit {\n    int v;\n    static int F($A a) { return a.v; }\n}\n", "can be null here");
+    // The null findings are off: a free function and a static method give no finding.
+    expect_ok("class A : Unit { public int v; }\nint F($A a) { return a.v; }\n");
+    expect_ok("class A : Unit {\n    public int v;\n    public static int F($A a) { return a.v; }\n}\n");
 }
 
 TEST(StaticFunctionTranslation, InstanceCallOfAStaticIsAnError)
 {
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n}\n"
-                 "class B : Unit {\n    int G() { var a = new $A(); return a.F(); }\n}\n",
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n}\n"
+                 "class B : Unit {\n    public int G() { var a = new $A(); return a.F(); }\n}\n",
         "'F' is a static method; call it as 'A.F(...)'");
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n    int G() { return this.F(); }\n}\n",
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n    public int G() { return this.F(); }\n}\n",
         "'F' is a static method; call it as 'A.F(...)'");
 }
 
 TEST(StaticFunctionTranslation, FunctionNameWithoutACallIsAnError)
 {
-    expect_error("int F() { return 1; }\nclass A : Unit {\n    void G() { var f = F; }\n}\n",
+    expect_error("int F() { return 1; }\nclass A : Unit {\n    public void G() { var f = F; }\n}\n",
         "'F' is a function; call it, or write a lambda");
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n}\n"
-                 "class B : Unit {\n    void G() { var f = A.F; }\n}\n",
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n}\n"
+                 "class B : Unit {\n    public void G() { var f = A.F; }\n}\n",
         "'F' is a function; call it, or write a lambda");
 }
 
 TEST(StaticFunctionTranslation, AccessOfAStaticIsChecked)
 {
     expect_error("class A : Unit {\n    private static int F() { return 1; }\n}\n"
-                 "class B : Unit {\n    int G() { return A.F(); }\n}\n",
+                 "class B : Unit {\n    public int G() { return A.F(); }\n}\n",
         "'F' is private in 'A'");
-    expect_ok("class A : Unit {\n    private static int F() { return 1; }\n    int G() { return A.F() + F(); }\n}\n");
+    expect_ok("class A : Unit {\n    private static int F() { return 1; }\n    public int G() { return A.F() + F(); }\n}\n");
 }
 
 TEST(StaticFunctionTranslation, ModuleInitializerCannotCallAFunction)
 {
     expect_error("int F() { return 1; }\nint v = F();\nclass A : Unit { }\n",
         "a module variable initializer cannot call the function 'F': the module state is not complete yet");
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n}\nint v = A.F();\n",
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n}\nint v = A.F();\n",
         "a module variable initializer cannot call the function 'F': the module state is not complete yet");
 }
 
@@ -287,21 +287,21 @@ TEST(StaticFunctionTranslation, ConvertHookCannotCallAFunction)
 TEST(StaticFunctionTranslation, FieldInitializerCannotCallAFunction)
 {
     const std::string msg = "a field initializer cannot call the function 'F': ";
-    expect_error("int F() { return 1; }\nclass A : Unit {\n    int v = F();\n}\n", msg);
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n    int v = F();\n}\n", msg);
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n}\n"
-                 "class B : Unit {\n    int v = A.F();\n}\n",
+    expect_error("int F() { return 1; }\nclass A : Unit {\n    public int v = F();\n}\n", msg);
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n    public int v = F();\n}\n", msg);
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n}\n"
+                 "class B : Unit {\n    public int v = A.F();\n}\n",
         msg);
-    expect_error("int F() { return 1; }\nstruct S {\n    int v = F();\n}\nclass A : Unit { }\n", msg);
+    expect_error("int F() { return 1; }\nstruct S {\n    public int v = F();\n}\nclass A : Unit { }\n", msg);
 }
 
 TEST(StaticFunctionTranslation, DefaultArgumentCannotCallAFunction)
 {
     const std::string msg = "a default argument cannot call the function 'F': ";
-    expect_error("int F() { return 1; }\nclass A : Unit {\n    int M(int a = F()) { return a; }\n}\n", msg);
+    expect_error("int F() { return 1; }\nclass A : Unit {\n    public int M(int a = F()) { return a; }\n}\n", msg);
     expect_error("int F() { return 1; }\nint H(int a = F()) { return a; }\nclass A : Unit { }\n", msg);
-    expect_error("class A : Unit {\n    static int F() { return 1; }\n"
-                 "    static int S(int a = F()) { return a; }\n}\n",
+    expect_error("class A : Unit {\n    public static int F() { return 1; }\n"
+                 "    public static int S(int a = F()) { return a; }\n}\n",
         msg);
 }
 
@@ -426,7 +426,7 @@ TEST(StaticFunctionTranslation, InvokerRegistersDefaultRefAndHandleSignatures)
     write_file(dir.path() / "u.h", kHeader);
     hotc::TranslateOptions o = temp_options(dir,
         "using \"u.h\";\nusing <string>;\n[fn_invoker(\"MY_INVOKER\")];\n"
-        "class Node { int hp = 0; }\n"
+        "class Node { public int hp = 0; }\n"
         "int Scaled(int v, int k = 3) { return v * k; }\n"
         "void Inc(ref int v) { v = v + 1; }\n"
         "int Weight($Node n) { return 1; }\n"

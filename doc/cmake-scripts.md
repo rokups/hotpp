@@ -46,6 +46,10 @@ The `hotc` call always has the include folder of Hot++ (`HOT_INCLUDE_DIR`) as th
 
 The function checks its arguments. A word that is not a keyword stops the configure step with `hot_add_scripts: unknown arguments: ...`.
 
+### The migrate target
+
+`hot_add_scripts(<name> ...)` adds the target `<name>_migrate`. It runs `hotc --migrate --check` on the scripts with the same includes. It is not part of `all`. It fails when a script needs a rewrite. See [`hotc --migrate`](tools.html#hotc---migrate).
+
 ### What the custom command depends on
 
 The custom command depends on these items:

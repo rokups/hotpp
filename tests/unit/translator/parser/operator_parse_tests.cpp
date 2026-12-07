@@ -81,7 +81,7 @@ TEST(OperatorParse, UnaryRows)
 TEST(OperatorParse, MinusAndPlusDependOnArity)
 {
     ModParsed p(member_class("T operator-() => this;\n    T operator-(in T o) => this;\n"
-                             "    T operator+() => this;\n    T operator+(in T o) => this;"));
+                             "    public T operator+() => this;\n    public T operator+(in T o) => this;"));
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.at(0).methods.size(), 4u);
     EXPECT_EQ(p.method(0).name, "op_neg");
@@ -149,7 +149,7 @@ TEST(OperatorParse, UnknownSymbolKeepsRawName)
 TEST(OperatorParse, LongestSymbolWins)
 {
     ModParsed p(member_class("int operator<=>(in T o) => 0;\n    T operator<<=(in T o) => this;\n"
-                             "    T operator()(in T o) => this;"));
+                             "    public T operator()(in T o) => this;"));
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.at(0).methods.size(), 3u);
     EXPECT_EQ(p.method(0).op, "<=>");
@@ -173,7 +173,7 @@ TEST(OperatorParse, MissingSymbolIsAnError)
 
 TEST(OperatorParse, StructMember)
 {
-    ModParsed p("struct V {\n    float x;\n    V operator+(in V o) => this;\n}\n");
+    ModParsed p("struct V {\n    public float x;\n    public V operator+(in V o) => this;\n}\n");
     EXPECT_TRUE(p.errors().empty());
     EXPECT_EQ(p.method().name, "op_add");
     EXPECT_EQ(p.method().op, "+");

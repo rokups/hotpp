@@ -22,9 +22,9 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Knight : Actor {
-    Weapon weapon = null;
+    public Weapon weapon = null;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (weapon == null) weapon = new Weapon(7, "sword");
     }
 }
@@ -38,10 +38,10 @@ Write `Weak<T>` as the type of a field, a parameter or a local.
 
 ```hot
 class Parent {
-    Child kid = null;
-    int hp = 10;
+    public Child kid = null;
+    public int hp = 10;
 
-    void Adopt(Child c) {
+    public void Adopt(Child c) {
         if (c == null) return;
         kid = c;
         c.parent = this;
@@ -49,10 +49,10 @@ class Parent {
 }
 
 class Child {
-    Weak<Parent> parent = null;
+    public Weak<Parent> parent = null;
 
-    int ParentHp() { return parent != null ? parent.hp : 0; }
-    void See(Weak<Parent> p) { Weak<Parent> seen = p; }
+    public int ParentHp() { return parent != null ? parent.hp : 0; }
+    public void See(Weak<Parent> p) { Weak<Parent> seen = p; }
 }
 ```
 
@@ -112,7 +112,7 @@ A host can use its own smart pointer, for example an intrusive pointer of an eng
 - `new T(args)` gives `H(new T(args))`. The handle must take the ownership of a new raw pointer, as an intrusive pointer does.
 - `weak_handle` is valid on a stub with a `handle` other than `"$T*"`, and on `class *` with a `default_handle`. The template must hold `$T`.
 - `factory("std::make_shared<$T>")` sets the callee of `new $T(args)` on a native class. `$T` is the class. The text `(args)` follows the template. An intrusive stub with no `factory` emits `H(new T(args))`. A `std::shared_ptr` handle with no `factory` emits `std::make_shared<T>(args)`.
-- A `$T` cannot come from a raw pointer. This applies to `this`, to a `T*` value and to `h.reset(p)`. The error text is `cannot create a shared pointer from a raw pointer; use new $T(...)`. The exception is a class with a weak source: a script class, or a native class with `std::enable_shared_from_this`. The form `h.reset(p)` is always an error.
+- A handle cannot come from a raw pointer. This applies to `this`, to a `T*` value and to `h.reset(p)`. The error text is `cannot create a shared pointer from a raw pointer; use new $T(...)`. The exception is a class with a weak source: a script class, or a native class with `std::enable_shared_from_this`. The form `h.reset(p)` is always an error.
 - `Derived` converts to `Base`. The reverse needs a cast.
 - A read of a `Weak<T>` value calls `lock()` or `Lock()` of the weak pointer.
 - The handle needs `operator->`, `operator*` and a test against `nullptr`. The raw pointer comes from the member that the stub names with `raw_pointer("Name")`. The default is `get`. A handle with only `Get()` needs `raw_pointer("Get")`. The cast `(T*)h` writes `h.Name()`. A wrong name gives a C++ compile error at that name.
@@ -152,18 +152,18 @@ For a type that is always a value, write a `struct` (see [Classes](classes.html#
 using "Actor.h";
 
 class Pt {
-    int x = 1;
+    public int x = 1;
 }
 
 class Holder : Actor {
-    Value<Pt> a;                            // a field: new Pt() when you give no initializer
+    public Value<Pt> a;                            // a field: new Pt() when you give no initializer
 
-    int Bump(Value<Pt> p) {                 // a parameter: p is a copy
+    public int Bump(Value<Pt> p) {                 // a parameter: p is a copy
         p.x = p.x + 1;
         return p.x;
     }
 
-    Value<Pt> Make(int v) {                 // a return type: the caller gets its own object
+    public Value<Pt> Make(int v) {                 // a return type: the caller gets its own object
         Value<Pt> t = new Pt();                    // a local
         t.x = v;
         return t;
@@ -173,7 +173,7 @@ class Holder : Actor {
 
 ### Storage
 
-A `Pt` is stored as `hot::Value<Pt>`. This is a box that owns one object. The box is never null. A copy of the box copies the object with its real class. So a `Sub` that a `Pt` holds stays a `Sub` after the copy.
+A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object. The box is never null. A copy of the box copies the object with its real class. So a `Sub` that a `Pt` holds stays a `Sub` after the copy.
 
 `Value<C>` is valid for a script class with no native base in its chain. The class can have script base classes. A script class with a native base is always a handle: write `C` and `new C(...)`.
 
@@ -253,21 +253,21 @@ The prefix `&` (address-of) is an optional marker. It is valid only as a whole c
 using "Actor.h";
 
 class Bullet {
-    int dmg = 1;
+    public int dmg = 1;
 }
 
 class Mover : Actor {
-    Bullet shot = null;
-    int n = 0;
+    public Bullet shot = null;
+    public int n = 0;
 
-    void Split(float total, ref float half, ref int calls) {
+    public void Split(float total, ref float half, ref int calls) {
         half = total / 2.0;
         calls++;
     }
 
-    void Make(ref Bullet b) { b = new Bullet(); }            // b is the handle itself
+    public void Make(ref Bullet b) { b = new Bullet(); }            // b is the handle itself
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         float h = 0.0;
         int calls = 0;
         Split(dt, h, calls);                              // no marker
@@ -287,13 +287,13 @@ A `ref C` parameter is a reference to the handle, so the callee can rebind it. A
 
 ### Pointer fields
 
-A field or a module variable `T*` of a native class is stored as `hot::CheckedPtr<T>`. It is a weak pointer. It does not keep the object alive and it reads `null` after the object dies. It keeps its target across a reload. `p.M()` and `*p` throw `NullReference` on a null or dead pointer.
+A field or a module variable `T*` of a native class is stored as `hot::CheckedPtr<T>`. It is a weak pointer. It does not keep the object alive and it reads `null` after the object dies. It keeps its target across a reload. `p.M()` and `*p` throw `NullReferenceException` on a null or dead pointer.
 
 `T` needs a weak source:
 
 | Weak source | Raw `T*` assignment | Handle assignment |
 |---|---|---|
-| A class with `std::enable_shared_from_this` | yes (`NullReference` if no `shared_ptr` owns the object) | yes |
+| A class with `std::enable_shared_from_this` | yes (`NullReferenceException` if no `shared_ptr` owns the object) | yes |
 | A stub with `handle("std::shared_ptr<$T>")` and no `enable_shared_from_this` | no | yes |
 | A stub with `handle` and `weak_handle` (see "Custom handles") | no | yes |
 | A `hot::weak_ref_traits<T>` specialization of the host | only with `from_raw` | yes |

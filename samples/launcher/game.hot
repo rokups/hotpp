@@ -9,14 +9,14 @@ using <cstdio>;
 using "Engine.h";
 
 class MyGame : Game {
-    int total = 0;
+    public int total = 0;
 
-    override void on_start() { std.printf("[game] start\n"); }
-    override void on_frame(int frame) {
+    public override void on_start() { std.printf("[game] start\n"); }
+    public override void on_frame(int frame) {
         total = total + frame;
         std.printf("[game] frame %d\n", frame);
     }
-    override void on_stop() { std.printf("[game] stop, total %d\n", total); }
+    public override void on_stop() { std.printf("[game] stop, total %d\n", total); }
 }
 
 void main() {

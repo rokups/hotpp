@@ -14,7 +14,7 @@ A `ref` local has more rules about its lifetime. A `ref` cannot bind to a tempor
 ```hot
 using "Actor.h"; using "Armory.h";
 class Scan : Actor {
-    void Run(ref Armory a, ref Vec3 pos) {
+    public void Run(ref Armory a, ref Vec3 pos) {
         ref r = pos.x;                  // borrowed: reference
         var best = a.Best();             // borrowed: native Weapon*
         var copy = r;                    // a value ...
@@ -33,7 +33,7 @@ A borrowed value is valid for the whole call. Every call form takes it as an arg
 |---|---|
 | Native method, static function, free function | `a.Use(x)`, `Util.Sum(r)`, `Distance(v, *p)` |
 | Script method, also through a handle | `Show(v)`, `buddy.Show(x)` |
-| Constructor, `new`, `base(...)` | `new $Hero(x)`, `Hero(ref Vec3 r) : base(r)` |
+| Constructor, `new`, `base(...)` | `new Hero(x)`, `Hero(ref Vec3 r) : base(r)` |
 | Lambda call | `f(v)`, `g(x)` |
 | Nested call | `f(g(x))` |
 | Choice, cast, dereference | `f(c ? a : b)`, `f((Vec3*)p)`, `f(*(c ? p : q))` |
@@ -47,9 +47,9 @@ A call can return a pointer or a reference to its argument. The translator does 
 ```hot
 using "Actor.h"; using "Util.h";
 class Probe {
-    void Take(Vec3* p) { }
-    void See(ref Vec3 v) { }
-    float Run(ref Vec3 v, Vec3* p, bool c) {
+    public void Take(Vec3* p) { }
+    public void See(ref Vec3 v) { }
+    public float Run(ref Vec3 v, Vec3* p, bool c) {
         if (p == null) return 0;
         Vec3 a; Vec3 b;
         Take(c ? p : null);             // every call form takes it ...
@@ -80,5 +80,5 @@ class Probe {
 | `is live across 'await'` | Copy the value before the `await` |
 | `the lambda captures` | Copy first: `var c = r;`, then use `c` |
 | `a struct field of move-only type` | A class: a class field of a move-only type moves across a reload |
-| `a pointer to the script class` | `$Hero` |
-| `'this' cannot bind` | `$Hero me = this;` |
+| `a pointer to the script class` | `Hero` |
+| `'this' cannot bind` | `Hero me = this;` |

@@ -1,0 +1,9 @@
+using <string>;
+
+class Report {
+    public int count = 3;
+
+    public std.string Describe() {
+        return "count: ${count}";
+    }
+}

@@ -1,10 +1,10 @@
 using "Actor.h";
 
 class Player : Actor {
-    float speed = 5.0;
-    float health = 100.0;
+    public float speed = 5.0;
+    public float health = 100.0;
 
-    float Speed() const { return this.speed; }
+    public float Speed() const { return this.speed; }
 
-    override void Tick(float dt) { this.health = this.Speed(); }
+    public override void Tick(float dt) { this.health = this.Speed(); }
 }

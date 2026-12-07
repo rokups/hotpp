@@ -643,9 +643,9 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 29 "handle_call_v1.hot"
             HOT_TRACE_LINE();
 #line 29 "handle_call_v1.hot"
-            return Shine(hot::star(hot::nonnull(local, "handle_call_v1.hot:29: 'local' is null")));
+            return Shine(hot::star(local));
 #line 30 "handle_call_v1.hot"
-        } catch (const hot::NullReference& e) {
+        } catch (const hot::NullReferenceException& e) {
 #line 31 "handle_call_v1.hot"
             HOT_TRACE_LINE();
 #line 31 "handle_call_v1.hot"
@@ -677,7 +677,7 @@ int hot_state_Caller::WearBlade(Blade* __b)
 #line 40 "handle_call_v1.hot"
     HOT_TRACE_LINE();
 #line 40 "handle_call_v1.hot"
-    return Mixed(hot::star(hot::nonnull(local, "handle_call_v1.hot:40: 'local' is null")));
+    return Mixed(hot::star(local));
 #line 41 "handle_call_v1.hot"
 }
 #line 684 "handle_call_v1.hot.cpp"

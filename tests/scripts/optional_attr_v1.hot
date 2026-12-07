@@ -5,16 +5,16 @@ using "StdAlias.h";
 [optional("fake")];
 
 struct Point {
-    int x;
+    public int x;
 }
 
 class Counter : Actor {
-    int? last;
-    Point? where;
+    public int? last;
+    public Point? place;
 
-    void Set(int? v) {
+    public void Set(int? v) {
         int? old = v;
         this.last = null;
-        this.where = null;
+        this.place = null;
     }
 }

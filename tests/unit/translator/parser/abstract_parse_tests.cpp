@@ -20,14 +20,14 @@ namespace
 // A class body with one member. The class is abstract or not.
 std::string abstract_class(const std::string& member)
 {
-    return "abstract class Shape {\n    " + member + "\n}\n";
+    return "abstract class Shape {\n    " + add_public(member) + "\n}\n";
 }
 
 } // namespace
 
 TEST(AbstractParse, AbstractClassWithAbstractMethod)
 {
-    ModParsed p("abstract class Shape {\n    abstract float Area();\n}\n");
+    ModParsed p("abstract class Shape {\n    public abstract float Area();\n}\n");
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.size(), 1u);
     const ast::ClassDef& c = p.script.classes[0];
@@ -43,7 +43,7 @@ TEST(AbstractParse, AbstractClassWithAbstractMethod)
 
 TEST(AbstractParse, ClassIsNotAbstractByDefault)
 {
-    ModParsed p("class A {\n    virtual void F() { }\n}\n");
+    ModParsed p("class A {\n    public virtual void F() { }\n}\n");
     EXPECT_TRUE(p.errors().empty());
     EXPECT_FALSE(p.script.classes[0].is_abstract);
     EXPECT_FALSE(p.method().is_abstract);
@@ -51,8 +51,8 @@ TEST(AbstractParse, ClassIsNotAbstractByDefault)
 
 TEST(AbstractParse, AbstractClassWithBaseAndOtherMembers)
 {
-    ModParsed p("abstract class Shape : Base {\n    int n;\n    abstract void Draw(int x, float y);\n"
-                "    virtual int Id() { return 1; }\n    void Plain() { }\n}\n");
+    ModParsed p("abstract class Shape : Base {\n    public int n;\n    public abstract void Draw(int x, float y);\n"
+                "    public virtual int Id() { return 1; }\n    public void Plain() { }\n}\n");
     EXPECT_TRUE(p.errors().empty());
     const ast::ClassDef& c = p.script.classes.at(0);
     EXPECT_TRUE(c.is_abstract);
@@ -68,7 +68,7 @@ TEST(AbstractParse, AbstractClassWithBaseAndOtherMembers)
 
 TEST(AbstractParse, AbstractClassWithNoAbstractMethod)
 {
-    ModParsed p("abstract class Shape {\n    int n;\n}\n");
+    ModParsed p("abstract class Shape {\n    public int n;\n}\n");
     EXPECT_TRUE(p.errors().empty());
     EXPECT_TRUE(p.script.classes.at(0).is_abstract);
 }
@@ -108,7 +108,7 @@ TEST(AbstractParse, AccessAsyncAndConstWithAbstract)
 
 TEST(AbstractParse, AttributesBeforeAbstractClass)
 {
-    ModParsed p("[attribute] class Tag;\n[Tag] abstract class Shape {\n    abstract void F();\n}\n");
+    ModParsed p("[attribute] class Tag;\n[Tag] abstract class Shape {\n    public abstract void F();\n}\n");
     EXPECT_TRUE(p.errors().empty());
     ASSERT_EQ(p.script.classes.size(), 1u);
     EXPECT_TRUE(p.script.classes[0].is_abstract);
@@ -129,25 +129,25 @@ TEST(AbstractParse, AbstractWithVirtualIsAnError)
     {
         ModParsed p(abstract_class("abstract virtual int F();"));
         EXPECT_EQ(p.errors(), (std::vector<std::string>{
-                                  "2:14: 'abstract' and 'virtual' cannot combine; an abstract method is virtual already"}));
+                                  "2:21: 'abstract' and 'virtual' cannot combine; an abstract method is virtual already"}));
     }
     {
         ModParsed p(abstract_class("virtual abstract int F();"));
         EXPECT_EQ(p.errors(), (std::vector<std::string>{
-                                  "2:5: 'abstract' and 'virtual' cannot combine; an abstract method is virtual already"}));
+                                  "2:12: 'abstract' and 'virtual' cannot combine; an abstract method is virtual already"}));
     }
 }
 
 TEST(AbstractParse, AbstractWithNewIsAnError)
 {
     ModParsed p(abstract_class("abstract new int F();"));
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:14: 'abstract' and 'new' cannot combine"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:21: 'abstract' and 'new' cannot combine"}));
 }
 
 TEST(AbstractParse, AbstractWithOverrideIsAnError)
 {
     ModParsed p(abstract_class("abstract override int F();"));
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:14: 'abstract' and 'override' cannot combine"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:21: 'abstract' and 'override' cannot combine"}));
 }
 
 TEST(AbstractParse, AbstractMethodWithBodyIsAnError)
@@ -155,7 +155,7 @@ TEST(AbstractParse, AbstractMethodWithBodyIsAnError)
     {
         ModParsed p(abstract_class("abstract int F() { return 1; }"));
         EXPECT_EQ(p.errors(),
-            (std::vector<std::string>{"2:5: an abstract method cannot have a body; end the declaration with ';'"}));
+            (std::vector<std::string>{"2:12: an abstract method cannot have a body; end the declaration with ';'"}));
     }
     {
         ModParsed p(abstract_class("abstract int F() => 1;"));
@@ -166,44 +166,44 @@ TEST(AbstractParse, AbstractMethodWithBodyIsAnError)
 TEST(AbstractParse, AbstractMethodOutsideAbstractClassIsAnError)
 {
     {
-        ModParsed p("class A {\n    abstract int F();\n}\n");
+        ModParsed p("class A {\n    public abstract int F();\n}\n");
         EXPECT_EQ(p.errors(), (std::vector<std::string>{
-                                  "2:14: abstract method 'F' needs an abstract class: write 'abstract class A'"}));
+                                  "2:21: abstract method 'F' needs an abstract class: write 'abstract class A'"}));
     }
     {
-        ModParsed p("struct S {\n    abstract int F();\n}\n");
+        ModParsed p("struct S {\n    public abstract int F();\n}\n");
         EXPECT_EQ(p.errors().size(), 1u);
     }
 }
 
 TEST(AbstractParse, AbstractStructIsAnError)
 {
-    ModParsed p("abstract struct S {\n    int n;\n}\n");
+    ModParsed p("abstract struct S {\n    public int n;\n}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{"1:1: a struct cannot be 'abstract'; only a class can be"}));
 }
 
 TEST(AbstractParse, AbstractConstructorIsAnError)
 {
-    ModParsed p("abstract class A {\n    abstract A() { }\n}\n");
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: a constructor cannot be 'abstract'"}));
+    ModParsed p("abstract class A {\n    public abstract A() { }\n}\n");
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: a constructor cannot be 'abstract'"}));
 }
 
 TEST(AbstractParse, AbstractPropertyIsAnError)
 {
     ModParsed p(abstract_class("abstract int P { get; set; }"));
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: a property cannot be 'abstract'; only a method can be"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: a property cannot be 'abstract'; only a method can be"}));
 }
 
 TEST(AbstractParse, AbstractFieldIsAnError)
 {
     ModParsed p(abstract_class("abstract int n;"));
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: a field cannot be 'abstract'; only a method can be"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: a field cannot be 'abstract'; only a method can be"}));
 }
 
 TEST(AbstractParse, AbstractHookIsAnError)
 {
-    ModParsed p("abstract class A {\n    abstract ~A() { }\n}\n");
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: 'abstract' is not valid on a destructor"}));
+    ModParsed p("abstract class A {\n    public abstract ~A() { }\n}\n");
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: 'abstract' is not valid on a destructor"}));
 }
 
 TEST(AbstractParse, AbstractAtFileLevelWithoutClassIsAnError)
@@ -214,15 +214,15 @@ TEST(AbstractParse, AbstractAtFileLevelWithoutClassIsAnError)
 
 TEST(AbstractParse, MethodWithoutBodyAndWithoutAbstractIsAnError)
 {
-    ModParsed p("class A {\n    int F();\n}\n");
+    ModParsed p("class A {\n    public int F();\n}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{
-                              "2:12: method 'F' needs a body; write '{ ... }' or mark the method 'abstract'"}));
+                              "2:19: method 'F' needs a body; write '{ ... }' or mark the method 'abstract'"}));
 }
 
 TEST(AbstractParse, ConstructorWithoutBodyIsAnError)
 {
-    ModParsed p("class A {\n    A();\n}\n");
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:8: a constructor needs a block body"}));
+    ModParsed p("class A {\n    public A();\n}\n");
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:15: a constructor needs a block body"}));
 }
 
 TEST(AbstractParse, FileLevelConvertHookWithoutBodyIsAnError)
@@ -260,18 +260,18 @@ TEST(AbstractParse, AbstractNeedsClassAtFileLevel)
 TEST(AbstractParse, DuplicateAbstractIsAnError)
 {
     ModParsed p(abstract_class("abstract abstract int F();"));
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:14: duplicate modifier 'abstract'"}));
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:21: duplicate modifier 'abstract'"}));
 }
 
 TEST(AbstractParse, AbstractStaysAnIdentifierElsewhere)
 {
     {
-        ModParsed p("class A {\n    int abstract;\n}\n");
+        ModParsed p("class A {\n    public int abstract;\n}\n");
         EXPECT_TRUE(p.errors().empty());
         EXPECT_EQ(p.field().name, "abstract");
     }
     {
-        ModParsed p("class A {\n    void abstract_called() { }\n    int abstractly;\n}\n");
+        ModParsed p("class A {\n    public void abstract_called() { }\n    public int abstractly;\n}\n");
         EXPECT_TRUE(p.errors().empty());
         EXPECT_EQ(p.method().name, "abstract_called");
         EXPECT_FALSE(p.method().is_abstract);
@@ -287,26 +287,26 @@ TEST(AbstractParse, AttributeBeforeAbstractMethodIsAnError)
 
 TEST(AbstractParse, AbstractMethodInStructNamesTheStruct)
 {
-    ModParsed p("struct S {\n    abstract int F();\n}\n");
+    ModParsed p("struct S {\n    public abstract int F();\n}\n");
     EXPECT_EQ(p.errors(), (std::vector<std::string>{
-                              "2:14: abstract method 'F' needs an abstract struct: write 'abstract class S'"}));
+                              "2:21: abstract method 'F' needs an abstract struct: write 'abstract class S'"}));
 }
 
 TEST(AbstractParse, DestructorWithoutBodyIsAnError)
 {
     {
-        ModParsed p("abstract class A {\n    abstract ~A();\n}\n");
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:5: 'abstract' is not valid on a destructor",
-                                  "2:18: a destructor needs a block body"}));
+        ModParsed p("abstract class A {\n    public abstract ~A();\n}\n");
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:12: 'abstract' is not valid on a destructor",
+                                  "2:25: a destructor needs a block body"}));
     }
     {
-        ModParsed p("class A {\n    ~A();\n}\n");
-        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:9: a destructor needs a block body"}));
+        ModParsed p("class A {\n    public ~A();\n}\n");
+        EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:16: a destructor needs a block body"}));
     }
 }
 
 TEST(AbstractParse, ConstructorBaseCallWithoutBodyIsAnError)
 {
-    ModParsed p("class A : B {\n    A() : base();\n}\n");
-    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:17: a constructor needs a block body"}));
+    ModParsed p("class A : B {\n    public A() : base();\n}\n");
+    EXPECT_EQ(p.errors(), (std::vector<std::string>{"2:24: a constructor needs a block body"}));
 }

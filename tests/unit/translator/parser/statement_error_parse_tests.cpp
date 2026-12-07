@@ -101,7 +101,7 @@ TEST(StatementParseError, Positions)
 TEST(StatementParseError, OffsetsInBuffer)
 {
     // A block in the middle of a larger buffer. Positions and errors are absolute.
-    const std::string text = "class A : B {\n  void f() {\n    x = 1;\n    y = ;\n  }\n}\n";
+    const std::string text = "class A : B {\n  public void f() {\n    x = 1;\n    y = ;\n  }\n}\n";
     const LineMap map(text);
     const uint32_t b = static_cast<uint32_t>(text.find("{\n    x")) + 1;
     const uint32_t e = static_cast<uint32_t>(text.find("  }\n}"));

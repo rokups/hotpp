@@ -1,5 +1,5 @@
 struct Box<T> {
-    T value;
+    public T value;
 }
 
 T First<T>(T a, T b) => a;

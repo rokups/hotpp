@@ -1,0 +1,18 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2: the same field with an initializer. A null from generation 1 stays null.
+using "Actor.h";
+using "Equip.h";
+
+[native, handle("std::shared_ptr<$T>")] class Charm;
+
+class Holder : Actor {
+    public Charm w = new Charm();
+    public int ticks = 0;
+
+    public override void Tick(float dt) {
+        this.ticks = this.ticks + 1;
+    }
+}

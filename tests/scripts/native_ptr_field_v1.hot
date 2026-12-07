@@ -8,12 +8,12 @@ using "Actor.h";
 using "Equip.h";
 
 class Holder : Actor {
-    Charm* target = null;
-    int ticks = 0;
+    public Charm* target = null;
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 
-    ~Holder() { target = null; }
+    public ~Holder() { target = null; }
 }

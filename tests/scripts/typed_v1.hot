@@ -9,29 +9,29 @@ using "Actor.h";
 using <string>;
 
 class Link : Actor {
-    int hits = 0;
+    public int hits = 0;
 
-    Link(std.string label) : base(label) { }
+    public Link(std.string label) : base(label) { }
 
-    int Power {
+    public int Power {
         get { return this.hits * 2; }
     }
 
-    void Hit(int n) {
+    public void Hit(int n) {
         this.hits = this.hits + n;
     }
 
-    $Link Self() {
+    public $Link Self() {
         return this;
     }
 }
 
 class Chain : Actor {
-    $Link first;
-    int power = 0;
-    int seen = 0;
+    public $Link first;
+    public int power = 0;
+    public int seen = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Link first = new $Link(std.string("link"));
         this.first = first;
         first.Hit(3);

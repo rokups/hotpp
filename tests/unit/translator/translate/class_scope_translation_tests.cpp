@@ -61,19 +61,19 @@ TEST(ClassScopeTranslation, ClassConstantInClassAndStruct)
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
         "enum Mode { Idle, Run }\n"
-        "struct P { static const int N = 2; int v = N; }\n"
+        "struct P { public static const int N = 2; public int v = N; }\n"
         "class Foo : Widget {\n"
         "    public static const int Max = 3;\n"
-        "    static const float Scale = 0.5f;\n"
-        "    static const bool On = true;\n"
-        "    static const Mode Def = Mode.Run;\n"
-        "    static const char* Label = \"foo\";\n"
-        "    static const float Inf = std.numeric_limits<float>.infinity();\n"
+        "    public static const float Scale = 0.5f;\n"
+        "    public static const bool On = true;\n"
+        "    public static const Mode Def = Mode.Run;\n"
+        "    public static const char* Label = \"foo\";\n"
+        "    public static const float Inf = std.numeric_limits<float>.infinity();\n"
         "    private static const int Twice = Max * 2;\n"
-        "    int Pick(int v = Max) {\n"
+        "    public int Pick(int v = Max) {\n"
         "        switch (v) { case Max: return Twice; case Foo.Max + 1: return P.N; default: return 0; }\n"
         "    }\n"
-        "    float S() => On ? Scale * Foo.Max : Inf;\n"
+        "    public float S() => On ? Scale * Foo.Max : Inf;\n"
         "}\n"
         "int Total() => Foo.Max + P.N;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -99,9 +99,9 @@ TEST(ClassScopeTranslation, LocalHidesClassConstant)
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
         "class Foo : Widget {\n"
-        "    static const int Max = 3;\n"
-        "    int A(int Max) => Max + 1;\n"
-        "    int B() { int Max = 7; return Max + Foo.Max; }\n"
+        "    public static const int Max = 3;\n"
+        "    public int A(int Max) => Max + 1;\n"
+        "    public int B() { int Max = 7; return Max + Foo.Max; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Max + 1")) << r.cpp;
@@ -119,13 +119,13 @@ TEST(ClassScopeTranslation, ClassConstantErrors)
         EXPECT_FALSE(r.ok) << script;
         return r.diagnostics;
     };
-    EXPECT_TRUE(has(diag("class Foo : Widget { const int Max = 1; }\n"),
+    EXPECT_TRUE(has(diag("class Foo : Widget { public const int Max = 1; }\n"),
         "a class member cannot be 'const'; for a class constant, write 'static const' before the type of 'Max'"));
-    EXPECT_TRUE(has(diag("class Foo : Widget { static const int Max; }\n"), "the constant 'Max' needs a value"));
-    EXPECT_TRUE(has(diag("class Foo : Widget { static const int Max = 1; int Max = 2; }\n"),
+    EXPECT_TRUE(has(diag("class Foo : Widget { public static const int Max; }\n"), "the constant 'Max' needs a value"));
+    EXPECT_TRUE(has(diag("class Foo : Widget { public static const int Max = 1; public int Max = 2; }\n"),
         "'Max' is declared twice in 'Foo'"));
     EXPECT_TRUE(has(diag("class Foo : Widget { private static const int Max = 1; }\n"
-                         "class Bar : Widget { int M() => Foo.Max; }\n"),
+                         "class Bar : Widget { public int M() => Foo.Max; }\n"),
         "'Foo.Max' is private"));
     EXPECT_TRUE(has(diag("class Foo : Widget { protected static const int Max = 1; }\n"
                          "int F() => Foo.Max;\n"),
@@ -139,14 +139,14 @@ TEST(ClassScopeTranslation, ImportedClassConstant)
 {
     TempDir dir;
     const std::string parent = "using \"w.h\";\nclass Base : Widget {\n"
-                               "    static const int Cap = 4;\n"
+                               "    public static const int Cap = 4;\n"
                                "    protected static const int Step = Cap + 1;\n"
                                "    private static const int Secret = 9;\n"
-                               "    virtual int Power() => Secret;\n"
+                               "    public virtual int Power() => Secret;\n"
                                "}\n";
     hotc::TranslateOptions o = opts(dir,
         "using \"base.hot\";\nclass Kid : Base {\n"
-        "    override int Power() { switch (Step) { case Base.Cap: return Cap; default: return Step; } }\n"
+        "    public override int Power() { switch (Step) { case Base.Cap: return Cap; default: return Step; } }\n"
         "}\nint F() => Base.Cap;\n");
     o.modules.emplace_back("base.hot", parent);
     const hotc::TranslateResult r = hotc::translate(o);
@@ -176,20 +176,20 @@ TEST(ClassScopeTranslation, StaticFieldInClassAndStruct)
 {
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
-        "struct P { static int made = 0; static int Next() { made++; return made; } }\n"
+        "struct P { public static int made = 0; public static int Next() { made++; return made; } }\n"
         "class Foo : Widget {\n"
-        "    static int count_;\n"
+        "    public static int count_;\n"
         "    public static float scale = 0.5f;\n"
         "    private static int hidden_ = 3;\n"
-        "    override void Update(float dt) {\n"
+        "    public override void Update(float dt) {\n"
         "        count_++;\n"
         "        Foo.count_ += 2;\n"
         "        hidden_ = count_ + P.made;\n"
         "        std.function<void()> f = () => { count_ = 9; };\n"
         "        f();\n"
         "    }\n"
-        "    static int Get() => count_ + hidden_;\n"
-        "    int Hide(int count_) => count_ + 1;\n"
+        "    public static int Get() => count_ + hidden_;\n"
+        "    public int Hide(int count_) => count_ + 1;\n"
         "}\n"
         "int Total() => Foo.count_ + P.Next();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -216,9 +216,9 @@ TEST(ClassScopeTranslation, StaticFieldErrorsAndInterface)
         EXPECT_FALSE(r.ok) << script;
         return r.diagnostics;
     };
-    EXPECT_TRUE(has(diag("class Foo : Widget { static int n = 0; int n = 1; }\n"), "'n' is declared twice in 'Foo'"));
+    EXPECT_TRUE(has(diag("class Foo : Widget { public static int n = 0; public int n = 1; }\n"), "'n' is declared twice in 'Foo'"));
     EXPECT_TRUE(has(diag("class Foo : Widget { private static int n = 0; }\n"
-                         "class Bar : Widget { int M() => Foo.n; }\n"),
+                         "class Bar : Widget { public int M() => Foo.n; }\n"),
         "'Foo.n' is private"));
     EXPECT_TRUE(has(diag("class Foo : Widget { protected static int n = 0; }\n"
                          "int F() => Foo.n;\n"),
@@ -229,11 +229,11 @@ TEST(ClassScopeTranslation, StaticFieldErrorsAndInterface)
         EXPECT_TRUE(r.ok) << r.diagnostics;
         return r.iface_hash;
     };
-    const auto base = hash("class Foo : Widget { int k = 0; }\n");
-    const auto added = hash("class Foo : Widget { int k = 0; static int n = 0; }\n");
-    const auto retyped = hash("class Foo : Widget { int k = 0; static float n = 0.0f; }\n");
-    const auto priv = hash("class Foo : Widget { int k = 0; private static int n = 0; }\n");
-    const auto prop = hash("class Foo : Widget { int k = 0; static int N { get; set; } }\n");
+    const auto base = hash("class Foo : Widget { public int k = 0; }\n");
+    const auto added = hash("class Foo : Widget { public int k = 0; public static int n = 0; }\n");
+    const auto retyped = hash("class Foo : Widget { public int k = 0; public static float n = 0.0f; }\n");
+    const auto priv = hash("class Foo : Widget { public int k = 0; private static int n = 0; }\n");
+    const auto prop = hash("class Foo : Widget { public int k = 0; public static int N { get; set; } }\n");
     EXPECT_NE(base, added);
     EXPECT_NE(added, retyped);
     EXPECT_NE(base, prop);
@@ -261,11 +261,11 @@ TEST(ClassScopeTranslation, StaticProperty)
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
         "class Foo : Widget {\n"
-        "    static int count_ = 0;\n"
-        "    static int Count { get { return count_; } set { count_ = value; } }\n"
-        "    static int Auto { get; private set; } = 4;\n"
-        "    static int Twice => count_ * 2;\n"
-        "    override void Update(float dt) {\n"
+        "    public static int count_ = 0;\n"
+        "    public static int Count { get { return count_; } set { count_ = value; } }\n"
+        "    public static int Auto { get; private set; } = 4;\n"
+        "    public static int Twice => count_ * 2;\n"
+        "    public override void Update(float dt) {\n"
         "        Count = 3;\n"
         "        Count += 2;\n"
         "        Foo.Count++;\n"
@@ -297,13 +297,13 @@ TEST(ClassScopeTranslation, StaticPropertyErrors)
         EXPECT_FALSE(r.ok) << script;
         return r.diagnostics;
     };
-    const std::string foo = "class Foo : Widget { static int n = 0; static int N { get { return n; } private set { n = value; } }"
-                            " static int R => n; }\n";
+    const std::string foo = "class Foo : Widget { public static int n = 0; public static int N { get { return n; } private set { n = value; } }"
+                            " public static int R => n; }\n";
     EXPECT_TRUE(has(diag(foo + "int F() { Foo.R = 1; return 0; }\n"), "'Foo.R' has no 'set'"));
     EXPECT_TRUE(has(diag(foo + "int F() { int a = (Foo.N = 1); return a; }\n"),
         "a write of the static property 'Foo.N' must be a statement"));
     EXPECT_TRUE(has(diag(foo + "int F() { Foo.N = 1; return 0; }\n"), "private"));
-    EXPECT_TRUE(has(diag("class Foo : Widget { static int N { get; set; } int N = 1; }\n"),
+    EXPECT_TRUE(has(diag("class Foo : Widget { public static int N { get; set; } public int N = 1; }\n"),
         "'N' is declared twice in 'Foo'"));
 }
 
@@ -313,14 +313,14 @@ TEST(ClassScopeTranslation, ImportedStaticMembers)
 {
     TempDir dir;
     const std::string lib = "class Counter {\n"
-                            "    static int count_ = 0;\n"
+                            "    public static int count_ = 0;\n"
                             "    private static int secret_ = 1;\n"
-                            "    static int Count { get { return count_ + secret_; } set { count_ = value; } }\n"
-                            "    static int Bump(int by) { count_ += by; return count_; }\n"
+                            "    public static int Count { get { return count_ + secret_; } set { count_ = value; } }\n"
+                            "    public static int Bump(int by) { count_ += by; return count_; }\n"
                             "}\n";
     hotc::TranslateOptions o = opts(dir,
         "using \"lib.hot\";\nclass User : Widget {\n"
-        "    override void Update(float dt) { Counter.count_ += 1; Counter.Count = Counter.Count + Counter.Bump(2); }\n"
+        "    public override void Update(float dt) { Counter.count_ += 1; Counter.Count = Counter.Count + Counter.Bump(2); }\n"
         "}\n");
     o.modules.emplace_back("lib.hot", lib);
     const hotc::TranslateResult r = hotc::translate(o);
@@ -337,13 +337,13 @@ TEST(ClassScopeTranslation, ImportedStructStaticField)
 {
     TempDir dir;
     const std::string lib = "struct Tally {\n"
-                            "    static int n = 0;\n"
+                            "    public static int n = 0;\n"
                             "    private static int step_ = 1;\n"
-                            "    static int Next() { n += step_; return n; }\n"
+                            "    public static int Next() { n += step_; return n; }\n"
                             "}\n";
     hotc::TranslateOptions o = opts(dir,
         "using \"lib.hot\";\nclass User : Widget {\n"
-        "    override void Update(float dt) { Tally.n += Tally.Next(); }\n"
+        "    public override void Update(float dt) { Tally.n += Tally.Next(); }\n"
         "}\n");
     o.modules.emplace_back("lib.hot", lib);
     const hotc::TranslateResult r = hotc::translate(o);
@@ -359,10 +359,10 @@ TEST(ClassScopeTranslation, ScriptClassAsNativeTemplateArgument)
 {
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir, std::string(kStubs) +
-        "class PlayerStance : Component { int hp = 1; }\n"
+        "class PlayerStance : Component { public int hp = 1; }\n"
         "class User : Component {\n"
-        "    $PlayerStance kept;\n"
-        "    int Run(Node* n) {\n"
+        "    public $PlayerStance kept;\n"
+        "    public int Run(Node* n) {\n"
         "        if (n == null) return 0;\n"
         "        $PlayerStance a = n.GetComponent<PlayerStance>();\n"
         "        $PlayerStance b = n.CreateComponent<PlayerStance>();\n"
@@ -393,10 +393,10 @@ TEST(ClassScopeTranslation, ScriptClassTemplateArgumentOfAnotherClassIsAnError)
 {
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir, std::string(kStubs) +
-        "class PlayerStance : Component { int hp = 1; }\n"
+        "class PlayerStance : Component { public int hp = 1; }\n"
         "class Fast : PlayerStance { }\n"
         "class User : Component {\n"
-        "    void Run(Node* n) {\n"
+        "    public void Run(Node* n) {\n"
         "        if (n == null) return;\n"
         "        $PlayerStance ok = n.GetComponent<Fast>();\n"
         "        $PlayerStance bad = n.GetComponent<User>();\n"
@@ -417,13 +417,13 @@ TEST(ClassScopeTranslation, ModuleVariableHoldsScriptClassHandles)
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
         "using <vector>;\n"
-        "class PlayerScore { int points = 0; }\n"
+        "class PlayerScore { public int points = 0; }\n"
         "std.vector<$PlayerScore> scores;\n"
         "$PlayerScore best;\n"
         "Signal<void($PlayerScore)> changed;\n"
         "Signal<void(PlayerScore*)> seen;\n"
         "class Board : Widget {\n"
-        "    void Add() { var s = new $PlayerScore(); scores.push_back(s); best = s; changed(s); }\n"
+        "    public void Add() { var s = new $PlayerScore(); scores.push_back(s); best = s; changed(s); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::vector<std::shared_ptr<PlayerScore>> scores")) << r.cpp;
@@ -437,13 +437,15 @@ TEST(ClassScopeTranslation, ModuleVariableScriptClassErrors)
     TempDir dir;
     auto diag = [&](const std::string& script)
     {
-        const hotc::TranslateResult r = translate_script(dir, "class PlayerScore { int points = 0; }\n" + script);
+        const hotc::TranslateResult r = translate_script(dir, "class PlayerScore { public int points = 0; }\n" + script);
         EXPECT_FALSE(r.ok) << script;
         return r.diagnostics;
     };
-    EXPECT_TRUE(has(diag("PlayerScore one;\n"), "a module variable cannot hold a value of a script class"));
+    EXPECT_TRUE(has(diag("Value<PlayerScore> one;\n"), "a module variable cannot hold a value of a script class"));
     EXPECT_TRUE(has(diag("using <vector>;\nstd.vector<PlayerScore*> raw;\n"),
-        "a module variable can hold a script class only as a handle: write '$PlayerScore'"));
+        "a module variable can hold a script class only as a handle: write 'PlayerScore'"));
+    EXPECT_TRUE(has(diag("PlayerScore best = new PlayerScore();\n"),
+        "a module variable initializer cannot create the script object 'PlayerScore'"));
     EXPECT_TRUE(has(diag("$PlayerScore best = new $PlayerScore();\n"),
         "a module variable initializer cannot create the script object 'PlayerScore'"));
 }

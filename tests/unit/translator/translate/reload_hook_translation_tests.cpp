@@ -36,8 +36,8 @@ void expect_error(const std::string& members, const std::string& msg)
 TEST(ReloadHookTranslation, OnReloadGetsNoSlotAndGoesToTheRecord)
 {
     const hotc::TranslateResult r = translate_class(
-        "    float hp = 1.0;\n"
-        "    void onReload(OldState old) { if (old.has(\"x\")) this.hp = old.get<float>(\"x\"); }");
+        "    public float hp = 1.0;\n"
+        "    public void onReload(OldState old) { if (old.has(\"x\")) this.hp = old.get<float>(\"x\"); }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("static void Foo__onReload(Foo_Shell* __self, const hot::OldState& old)"), std::string::npos)
         << r.cpp;
@@ -51,7 +51,7 @@ TEST(ReloadHookTranslation, OnReloadGetsNoSlotAndGoesToTheRecord)
 
 TEST(ReloadHookTranslation, AClassWithoutHooksHasNoHookMembers)
 {
-    const hotc::TranslateResult r = translate_class("    float hp = 1.0;");
+    const hotc::TranslateResult r = translate_class("    public float hp = 1.0;");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("onReload"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("Foo__convert_"), std::string::npos) << r.cpp;
@@ -59,16 +59,16 @@ TEST(ReloadHookTranslation, AClassWithoutHooksHasNoHookMembers)
 
 TEST(ReloadHookTranslation, OnReloadNeedsTheOldStateParameter)
 {
-    expect_error("    void onReload() { }", "'onReload' takes one parameter: 'OldState old'");
-    expect_error("    void onReload(int old) { }", "'onReload' takes one parameter: 'OldState old'");
-    expect_error("    int onReload(OldState old) { return 1; }", "'onReload' must return void");
+    expect_error("    public void onReload() { }", "'onReload' takes one parameter: 'OldState old'");
+    expect_error("    public void onReload(int old) { }", "'onReload' takes one parameter: 'OldState old'");
+    expect_error("    public int onReload(OldState old) { return 1; }", "'onReload' must return void");
 }
 
 TEST(ReloadHookTranslation, ConvertHookGoesToTheFieldRow)
 {
     const hotc::TranslateResult r = translate_class(
-        "    float level = 1.0;\n    int other = 0;\n"
-        "    float convert_level(int old) { return old * 2.0; }");
+        "    public float level = 1.0;\n    public int other = 0;\n"
+        "    public float convert_level(int old) { return old * 2.0; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("static float Foo__convert_level(int32_t old)"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("typeid(hot::typekey_t<int32_t>).name(), Foo__convert_level_hook, nullptr, hot::field_copy<float>(), nullptr, "), std::string::npos) << r.cpp;
@@ -83,19 +83,19 @@ TEST(ReloadHookTranslation, ConvertHookGoesToTheFieldRow)
 
 TEST(ReloadHookTranslation, ConvertHookChecks)
 {
-    expect_error("    float level = 1.0;\n    int convert_level(int old) { return 1; }",
+    expect_error("    public float level = 1.0;\n    public int convert_level(int old) { return 1; }",
         "'convert_level' must return the type of the field");
-    expect_error("    float level = 1.0;\n    float convert_level() { return 1.0; }",
+    expect_error("    public float level = 1.0;\n    public float convert_level() { return 1.0; }",
         "'convert_level' is a convert hook. It takes one parameter");
-    expect_error("    float level = 1.0;\n    void convert_level(int old) { }", "It must return the new field type");
+    expect_error("    public float level = 1.0;\n    public void convert_level(int old) { }", "It must return the new field type");
     expect_error(
-        "    float level = 1.0;\n    float convert_level(int old) { return this.level; }", "'this' is not allowed");
+        "    public float level = 1.0;\n    public float convert_level(int old) { return this.level; }", "'this' is not allowed");
 }
 
 TEST(ReloadHookTranslation, AFunctionWithAConvertNameButNoFieldIsAnOrdinaryFunction)
 {
     const hotc::TranslateResult r =
-        translate_class("    float level = 1.0;\n    float convert_other(int old) { return 1.0; }");
+        translate_class("    public float level = 1.0;\n    public float convert_other(int old) { return 1.0; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("SLOT_convert_other"), std::string::npos) << r.cpp;
 }
@@ -134,21 +134,21 @@ std::string ctor_hash(const std::string& members)
 
 TEST(ReloadHookTranslation, FieldInitializerHashIgnoresSpacesAndTracksTokens)
 {
-    const auto a = field_hashes("    float speed = 5.0;\n    float hp = 1.0;");
+    const auto a = field_hashes("    public float speed = 5.0;\n    public float hp = 1.0;");
     ASSERT_GE(a.size(), 2u);
-    EXPECT_EQ(field_hashes("    float speed =   5.0 ; /* c */\n    float hp = 1.0; // c"), a);
-    const auto b = field_hashes("    float speed = 8.0;\n    float hp = 1.0;");
+    EXPECT_EQ(field_hashes("    public float speed =   5.0 ; public /* c */\n    float hp = 1.0; // c"), a);
+    const auto b = field_hashes("    public float speed = 8.0;\n    public float hp = 1.0;");
     EXPECT_NE(a[0], b[0]);
     EXPECT_EQ(a[1], b[1]);
 }
 
 TEST(ReloadHookTranslation, ConstructorHashIgnoresSpacesAndTracksBody)
 {
-    const std::string a = ctor_hash("    float x = 0.0;\n    Foo() { this.x = 1.0; }");
+    const std::string a = ctor_hash("    public float x = 0.0;\n    public Foo() { this.x = 1.0; }");
     ASSERT_FALSE(a.empty());
-    EXPECT_EQ(ctor_hash("    float x = 0.0;\n    Foo()  {  this.x=1.0 ; /* c */ }"), a);
-    EXPECT_NE(ctor_hash("    float x = 0.0;\n    Foo() { this.x = 2.0; }"), a);
-    EXPECT_TRUE(ctor_hash("    float x = 0.0;").empty()); // no constructor: no hash
+    EXPECT_EQ(ctor_hash("    public float x = 0.0;\n    public Foo()  {  this.x=1.0 ; /* c */ }"), a);
+    EXPECT_NE(ctor_hash("    public float x = 0.0;\n    public Foo() { this.x = 2.0; }"), a);
+    EXPECT_TRUE(ctor_hash("    public float x = 0.0;").empty()); // no constructor: no hash
 }
 
 TEST(ReloadHookTranslation, AotBuildHasNoHashes)
@@ -156,7 +156,7 @@ TEST(ReloadHookTranslation, AotBuildHasNoHashes)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o = temp_options(
-        dir, "using \"w.h\";\nclass Foo : Widget {\n    float x = 1.0;\n    Foo() { this.x = 2.0; }\n}\n");
+        dir, "using \"w.h\";\nclass Foo : Widget {\n    public float x = 1.0;\n    public Foo() { this.x = 2.0; }\n}\n");
     o.aot = true;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -167,7 +167,7 @@ TEST(ReloadHookTranslation, AotBuildHasNoHashes)
 // The hash does not depend on the generation. A field initializer cannot hold a lambda, so a "new" stands for a generated name.
 TEST(ReloadHookTranslation, NewInitializerHashIsEqualInTwoGenerations)
 {
-    const std::string members = "    $Foo other = new $Foo();\n    float hp = 1.0;";
+    const std::string members = "    public $Foo other = new $Foo();\n    public float hp = 1.0;";
     const auto hashes_of = [&](int generation)
     {
         TempDir dir;
@@ -189,8 +189,8 @@ TEST(ReloadHookTranslation, MapIndexTargetOfAssignmentUsesIndexW)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
-        "using \"w.h\";\nusing <map>;\nclass Foo : Widget {\n    std.map<int, int> m;\n"
-        "    void F() { this.m[1] = 2; this.m[1]++; this.m[1] += 3; var x = this.m[1]; ref r = this.m[1]; }\n}\n"));
+        "using \"w.h\";\nusing <map>;\nclass Foo : Widget {\n    public std.map<int, int> m;\n"
+        "    public void F() { this.m[1] = 2; this.m[1]++; this.m[1] += 3; var x = this.m[1]; ref r = this.m[1]; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     size_t n = 0;
     for (size_t p = r.cpp.find("hot::index_w("); p != std::string::npos; p = r.cpp.find("hot::index_w(", p + 1))

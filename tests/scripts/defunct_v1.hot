@@ -8,25 +8,25 @@ using "Actor.h";
 using <string>;
 
 class Peer : Actor {
-    int mark = 1;
+    public int mark = 1;
 }
 
 class Oracle : Actor {
-    int hp = 10;
+    public int hp = 10;
 
-    std.string Label() {
+    public std.string Label() {
         return std.string("gen1 label that does not fit in a small buffer");
     }
 
-    int Score() {
+    public int Score() {
         return 7;
     }
 
-    $Peer Friend() {
+    public $Peer Friend() {
         return new $Peer();
     }
 
-    void Touch() {
+    public void Touch() {
         this.hp = this.hp + 1;
     }
 }

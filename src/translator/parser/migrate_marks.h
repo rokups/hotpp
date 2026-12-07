@@ -1,0 +1,45 @@
+// MIGRATION-TEMP: remove after migration (marks for the migrate rules)
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// The grammars add a mark at a parser position. "hotc --migrate" sets the collector. A normal
+// compile leaves it null, so the marks cost nothing.
+#pragma once
+
+#include "../migrate.h"
+
+#include <vector>
+
+namespace hotc
+{
+
+inline thread_local std::vector<MigrateMark>* g_migrate_marks = nullptr;
+// MIGRATION-TEMP: remove after migration (the old meaning of a plain class name)
+// True while "hotc --migrate" reads a script: a plain class keeps the meaning of the old language.
+inline thread_local bool g_old_class_meaning = false;
+// True only while the parser reads the main text. A prelude or an import has other offsets.
+inline thread_local bool g_migrate_marks_main = false;
+
+// analyze() holds this while it parses the main text.
+struct MigrateMarksMainScope
+{
+    MigrateMarksMainScope() { g_migrate_marks_main = true; }
+    ~MigrateMarksMainScope() { g_migrate_marks_main = false; }
+};
+
+inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length)
+{
+    if (g_migrate_marks && g_migrate_marks_main)
+        g_migrate_marks->push_back({kind, offset, length});
+}
+
+// A mark of the resolver: the pass runs after the parse, so the main-text flag is off. A position
+// of an imported script is above the size of the main text. The rules drop it.
+inline void add_migrate_mark_resolved(MigrateMarkKind kind, size_t offset, std::string name)
+{
+    if (g_migrate_marks)
+        g_migrate_marks->push_back({kind, offset, 0, std::move(name)});
+}
+
+} // namespace hotc

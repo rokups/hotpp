@@ -7,36 +7,36 @@
 using "Actor.h";
 
 class Pt {
-    int x = 1;
-    int Get() { return this.x; }
+    public int x = 1;
+    public int Get() { return this.x; }
 }
 
 class Sub : Pt {
-    int y = 7;
+    public int y = 7;
 }
 
 class Holder : Actor {
-    Pt a;
-    Pt added = new $Pt();
-    int ticks = 0;
+    public Value<Pt> a;
+    public Value<Pt> added = new $Pt();
+    public int ticks = 0;
 
     // The methods of generation 1 stay: a reload cannot remove a slot.
-    int Bump(Pt p) {
+    public int Bump(Value<Pt> p) {
         p.x = p.x + 1;
         return p.x;
     }
 
-    Pt Make(int v) {
-        Pt t = new $Pt();
+    public Value<Pt> Make(int v) {
+        Value<Pt> t = new $Pt();
         t.x = v;
         return t;
     }
 
-    Pt Dup() {
+    public Value<Pt> Dup() {
         return this.a.Clone();
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }

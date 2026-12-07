@@ -5,58 +5,58 @@ using "Actor.h";
 using <string>;
 
 class Fighter : Actor {
-    int hp = 100;
-    int ticks = 0;
-    int Level { get; private set; } = 1;
-    float shield_raw = 0.0;
-    float Shield {
+    public int hp = 100;
+    public int ticks = 0;
+    public int Level { get; private set; } = 1;
+    public float shield_raw = 0.0;
+    public float Shield {
         get { return this.shield_raw; }
         set { this.shield_raw = value < 0.0 ? 0.0 : value; }
     }
 
-    Fighter(int start) : base(std.string("fighter")) {
+    public Fighter(int start) : base(std.string("fighter")) {
         this.hp = start + 100;
     }
 
-    ~Fighter() {
+    public ~Fighter() {
         std.printf("[aot_demo] Fighter dtor %d ticks=%d level=%d shield=%.3f\n", this.hp, this.ticks, this.Level,
             this.Shield);
     }
 
-    virtual int Power() { return 1; }
+    public virtual int Power() { return 1; }
 
-    int Attack() { return Power() * 10; }
+    public int Attack() { return Power() * 10; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         Level++;
         this.Shield = this.Shield + 2.0;
         this.Move(Vec3(dt, 0, 0));
     }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         this.Shield -= amount;
         if (this.Shield <= 0.0) this.hp = this.hp - 1;
     }
 }
 
 class Veteran : Fighter {
-    int rage = 3;
-    int parent_power = 0;
+    public int rage = 3;
+    public int parent_power = 0;
 
-    Veteran(int start, int r) : base(start + 1) {
+    public Veteran(int start, int r) : base(start + 1) {
         this.rage = r;
     }
 
-    ~Veteran() {
+    public ~Veteran() {
         std.printf("[aot_demo] Veteran dtor %d parent_power=%d\n", this.rage, this.parent_power);
     }
 
-    override int Power() { return this.rage; }
+    public override int Power() { return this.rage; }
 
-    new int Attack() { return base.Attack() + 1; }
+    public new int Attack() { return base.Attack() + 1; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         base.Tick(dt);
         this.rage = this.rage + 1;
         this.parent_power = base.Power();
@@ -64,17 +64,17 @@ class Veteran : Fighter {
 }
 
 class Spawner : Actor {
-    $Fighter kid = null;
-    int power = 0;
-    int attack = 0;
-    bool is_veteran = false;
+    public $Fighter kid = null;
+    public int power = 0;
+    public int attack = 0;
+    public bool is_veteran = false;
 
-    ~Spawner() {
+    public ~Spawner() {
         std.printf("[aot_demo] Spawner dtor power=%d attack=%d is_veteran=%d\n", this.power, this.attack,
             this.is_veteran ? 1 : 0);
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.kid == null) this.kid = new $Veteran(5, 7);
         $Fighter unit = this.kid;
         if (unit == null) return;

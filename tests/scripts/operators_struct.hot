@@ -5,46 +5,46 @@ using <algorithm>;
 using <vector>;
 
 struct Vec2 {
-    float x = 0.0;
-    float y = 0.0;
-    float[2] data;
+    public float x = 0.0;
+    public float y = 0.0;
+    public float[2] data;
 
-    Vec2(float ax, float ay) {
+    public Vec2(float ax, float ay) {
         this.x = ax;
         this.y = ay;
     }
-    Vec2 operator+(in Vec2 o) { return Vec2(this.x + o.x, this.y + o.y); }
-    Vec2 operator-() { return Vec2(-this.x, -this.y); }
-    Vec2 operator*(float f) { return Vec2(this.x * f, this.y * f); }
-    bool operator<(in Vec2 o) { return this.x < o.x; }
-    bool operator>(in Vec2 o) { return this.x > o.x; }
-    ref float operator[](int i) { return this.data[i]; }
+    public Vec2 operator+(in Vec2 o) { return Vec2(this.x + o.x, this.y + o.y); }
+    public Vec2 operator-() { return Vec2(-this.x, -this.y); }
+    public Vec2 operator*(float f) { return Vec2(this.x * f, this.y * f); }
+    public bool operator<(in Vec2 o) { return this.x < o.x; }
+    public bool operator>(in Vec2 o) { return this.x > o.x; }
+    public ref float operator[](int i) { return this.data[i]; }
 }
 
 // A struct without a written operator==: the translator generates the field-wise one.
 struct Pair {
-    int a = 0;
-    Vec2 v;
-    int[3] arr;
-    std.vector<int> list;
+    public int a = 0;
+    public Vec2 v;
+    public int[3] arr;
+    public std.vector<int> list;
 }
 
 class Holder : Actor {
-    int ticks = 0;
-    int r_add = 0;
-    int r_neg = 0;
-    int r_mul = 0;
-    int r_lt = 0;
-    int r_gt = 0;
-    int r_index = 0;
-    int r_compound = 0;
-    int r_eq = 0;
-    int r_ne = 0;
-    int r_pair_eq = 0;
-    int r_pair_ne = 0;
-    int r_sorted = 0;
+    public int ticks = 0;
+    public int r_add = 0;
+    public int r_neg = 0;
+    public int r_mul = 0;
+    public int r_lt = 0;
+    public int r_gt = 0;
+    public int r_index = 0;
+    public int r_compound = 0;
+    public int r_eq = 0;
+    public int r_ne = 0;
+    public int r_pair_eq = 0;
+    public int r_pair_ne = 0;
+    public int r_sorted = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks != 1) { return; }
         Vec2 a = Vec2(1.0, 2.0);

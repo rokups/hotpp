@@ -6,13 +6,13 @@
 using "Actor.h";
 
 class Beta : Actor {
-    int hits = 0;
+    public int hits = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.hits = this.hits + 10;
     }
 
-    int Hits(int extra) {
+    public int Hits(int extra) {
         return this.hits + extra;
     }
 }

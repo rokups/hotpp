@@ -1,5 +1,5 @@
-16_native_argument_type.hot:11:46: error: cannot convert 'int' to 'Vec3'
-   11 |     override void Tick(float dt) { this.Move(5); }
+16_native_argument_type.hot:11:53: error: cannot convert 'int' to 'Vec3'
+   11 |     public override void Tick(float dt) { this.Move(5); }
 <src>/tests/engine/Actor.h:11:8: note: candidate constructor (the implicit copy constructor) not viable: no known conversion from 'int' to 'const Vec3 &' for 1st argument
    11 | struct Vec3
       |        ^~~~

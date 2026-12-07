@@ -1,0 +1,3 @@
+148_internal_on_field.hot:4:12: error: 'internal' is only supported on methods
+    4 |     public internal int debugId;
+1 error generated.

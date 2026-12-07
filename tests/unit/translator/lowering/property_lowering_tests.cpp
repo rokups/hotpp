@@ -26,7 +26,7 @@ TEST(PropertyLowering, PropertyReadAndWrite)
     EXPECT_EQ(f.expr("Hp + Max"), "Player__get_Hp(__self) + Player__get_Max(__self)");
     EXPECT_EQ(f.body("Hp = 1;"), "Player__set_Hp(__self, 1);");
     EXPECT_EQ(f.body("this.Hp = this.Max;"), "Player__set_Hp(__self, Player__get_Max(__self));");
-    EXPECT_EQ(f.body("this.Hp *= 2 + 1;"), "Player__set_Hp(__self, Player__get_Hp(__self) * (2 + 1));");
+    EXPECT_EQ(f.body("this.Hp *= 2 + 1;"), "Player__set_Hp(__self, Player__get_Hp(__self) * (3));");
     EXPECT_EQ(f.body("Hp <<= 1;"), "Player__set_Hp(__self, Player__get_Hp(__self) << (1));");
     EXPECT_EQ(f.body("--Hp;"), "Player__set_Hp(__self, Player__get_Hp(__self) - 1);");
     EXPECT_EQ(f.body("this.Hp++;"), "Player__set_Hp(__self, Player__get_Hp(__self) + 1);");
@@ -73,7 +73,7 @@ TEST(PropertyLowering, PropertyOfOtherObjectCompoundWrite)
     const std::string sh = "hot::shell_of<Player_Shell>(p, \"Player\")";
     EXPECT_EQ(f.body("p.Hp += 2;"), "hot::prop_update<hot::op_add>(Player__get_Hp, Player__set_Hp, " + sh + ", 2);");
     EXPECT_EQ(
-        f.body("p.Hp <<= 1 + 1;"), "hot::prop_update<hot::op_shl>(Player__get_Hp, Player__set_Hp, " + sh + ", 1 + 1);");
+        f.body("p.Hp <<= 1 + 1;"), "hot::prop_update<hot::op_shl>(Player__get_Hp, Player__set_Hp, " + sh + ", 2);");
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 

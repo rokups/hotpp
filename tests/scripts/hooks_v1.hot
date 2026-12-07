@@ -7,13 +7,13 @@ using "Actor.h";
 using <string>;
 
 class Hero : Actor {
-    float hp = 120.0;
-    int level = 3;
-    float mana = 10.0;
-    std.string title = "novice";
-    int ticks = 0;
+    public float hp = 120.0;
+    public int level = 3;
+    public float mana = 10.0;
+    public std.string title = "novice";
+    public int ticks = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }

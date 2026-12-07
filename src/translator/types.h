@@ -46,6 +46,12 @@ struct TypeRule
 // "hot::ScriptError".
 bool is_exception_base(const std::string& name);
 
+// MIGRATION-TEMP: remove after migration (the old exception names are legal for "hotc --migrate")
+inline thread_local bool g_accept_old_exceptions = false;
+// The new name of an old exception name ("NullReference" gives "NullReferenceException"), else
+// nullptr. "hot." and "hot::" in front of the name are ignored.
+const char* new_exception_name(std::string name);
+
 class TypeModel
 {
 public:
@@ -399,7 +405,7 @@ std::string interface_attribute_error(const std::string& attribute, const std::s
 // The error of a shared pointer that comes from a raw pointer ("$T" rules of the type design).
 inline constexpr const char* kRawToSharedError =
     "cannot create a shared pointer from a raw pointer; use new $T(...)";
-inline constexpr const char* kNullValueError = "a value cannot be null; write $C w";
+inline constexpr const char* kNullValueError = "a value cannot be null; write C w for a handle that can be null";
 inline constexpr const char* kNullTypeError = "null has no type; write the type";
 
 // A native virtual method as the matcher of an override sees it.

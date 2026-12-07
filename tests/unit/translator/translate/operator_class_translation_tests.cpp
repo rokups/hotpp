@@ -28,14 +28,14 @@ hotc::TranslateResult translate_classes(const std::string& body)
 
 const char* kMoney =
     "class Money {\n"
-    "    int cents = 0;\n"
-    "    Money(int c) { this.cents = c; }\n"
-    "    Money operator+(in Money o) { return new Money(this.cents + o.cents); }\n"
-    "    Money operator*(int f) { return new Money(this.cents * f); }\n"
-    "    int operator-(in Money o) { return this.cents - o.cents; }\n"
-    "    bool operator==(in Money o) { return this.cents == o.cents; }\n"
-    "    bool operator<(in Money o) { return this.cents < o.cents; }\n"
-    "    bool operator>(in Money o) { return this.cents > o.cents; }\n"
+    "    public int cents = 0;\n"
+    "    public Money(int c) { this.cents = c; }\n"
+    "    public Value<Money> operator+(in Value<Money> o) { return new Money(this.cents + o.cents); }\n"
+    "    public Value<Money> operator*(int f) { return new Money(this.cents * f); }\n"
+    "    public int operator-(in Value<Money> o) { return this.cents - o.cents; }\n"
+    "    public bool operator==(in Value<Money> o) { return this.cents == o.cents; }\n"
+    "    public bool operator<(in Value<Money> o) { return this.cents < o.cents; }\n"
+    "    public bool operator>(in Value<Money> o) { return this.cents > o.cents; }\n"
     "}\n";
 
 } // namespace
@@ -51,18 +51,22 @@ TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedAsABox)
 TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedInAnOrdinaryMethod)
 {
     const hotc::TranslateResult r = translate_classes(
-        "class Pt {\n    int x = 1;\n    int Diff(in Pt o) { return this.x - o.x; }\n}\n");
+        "class Pt {\n    public int x = 1;\n    public int Diff(in Value<Pt> o) { return this.x - o.x; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t Diff(hot::In<hot::Value<Pt>> o);")) << r.cpp;
 }
 
-TEST(OperatorClassTranslation, RefParameterOfAClassIsStillAnError)
+TEST(OperatorClassTranslation, RefParameterOfAValueIsStillAnError)
 {
     const hotc::TranslateResult r = translate_classes(
-        "class Pt {\n    int x = 1;\n    void Fix(ref Pt o) { o.x = 2; }\n}\n");
+        "class Pt {\n    public int x = 1;\n    public void Fix(ref Value<Pt> o) { o.x = 2; }\n}\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("a reference to a value of a script class is not supported; write $Pt"), std::string::npos)
+    EXPECT_NE(r.diagnostics.find("a reference to a value of a script class is not supported; write Pt"), std::string::npos)
         << r.diagnostics;
+    // "ref Pt" is the reference to a handle variable.
+    const hotc::TranslateResult h = translate_classes(
+        "class Pt {\n    public int x = 1;\n    public void Fix(ref Pt o) { o.x = 2; }\n}\n");
+    EXPECT_TRUE(h.ok) << h.diagnostics;
 }
 
 TEST(OperatorClassTranslation, ShellMemberUsesTheCxxOperatorName)
@@ -107,8 +111,8 @@ TEST(OperatorClassTranslation, GeneratesNotEqualFromAWrittenEqual)
 TEST(OperatorClassTranslation, NoNotEqualAndNoEqualWithoutAWrittenEqual)
 {
     const hotc::TranslateResult r = translate_classes(
-        "class Id {\n    int n = 0;\n    bool operator<(in Id o) { return this.n < o.n; }\n"
-        "    bool operator>(in Id o) { return this.n > o.n; }\n}\n");
+        "class Id {\n    public int n = 0;\n    public bool operator<(in Value<Id> o) { return this.n < o.n; }\n"
+        "    public bool operator>(in Value<Id> o) { return this.n > o.n; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "operator!=")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "operator==")) << r.cpp;

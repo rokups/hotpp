@@ -21,9 +21,31 @@ const char* kSharedStub = "[native, handle(\"std::shared_ptr<$T>\")] class Share
 const char* kIntrusiveStub = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n";
 
 // The ".hot" frontend: one field line in the class Foo.
+std::string members_with_public(const std::string& line)
+{
+    // Each member of "line" gets "public" after its attributes.
+    std::string text;
+    size_t pos = 0;
+    while (pos <= line.size())
+    {
+        size_t end = line.find("\n    ", pos);
+        std::string part = line.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+        size_t at = 0;
+        while (at < part.size() && part[at] == '[')
+            at = part.find(']', at) + 2;
+        if (part.compare(at, 6, "public") != 0)
+            part.insert(at, "public ");
+        text += "    " + part + "\n";
+        if (end == std::string::npos)
+            break;
+        pos = end + 5;
+    }
+    return text;
+}
+
 hotc::TranslateResult hot_field(const std::string& stubs, const std::string& line)
 {
-    return check_translate(stubs, "    " + line + "\n");
+    return check_translate(stubs, members_with_public(line));
 }
 
 // The ".cpp" frontend: one field line in the class A. "stubs" are the C++ stubs of the script.
@@ -42,7 +64,7 @@ hotc::TranslateResult cpp_script(const std::string& body, const std::string& stu
 
 hotc::TranslateResult cpp_field(const std::string& line, const std::string& stubs = "")
 {
-    return cpp_script("class A : public Widget { public:\n    " + line + "\n};\n", stubs);
+    return cpp_script("class A : Widget { public:\n    " + line + "\n};\n", stubs);
 }
 
 const char* kRefMessage =
@@ -61,7 +83,7 @@ std::string value_pointer_message(const std::string& type)
 
 TEST(NativePointerField, HotPointerIsStoredAsCheckedPtr)
 {
-    const hotc::TranslateResult r = hot_field("", "Shared* m;\n    ~Foo() { m = null; }");
+    const hotc::TranslateResult r = hot_field("", "Shared* m;\n    public ~Foo() { m = null; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Shared> m")) << r.cpp;
 }
@@ -111,7 +133,7 @@ TEST(NativePointerField, CppConstPointerIsStoredAsCheckedPtrOfConst)
 
 TEST(NativePointerField, CppModuleVariableIsStoredAsCheckedPtr)
 {
-    const hotc::TranslateResult r = cpp_script("Shared* g_mesh = nullptr;\nclass A : public Widget { public: int n = 0; };\n");
+    const hotc::TranslateResult r = cpp_script("Shared* g_mesh = nullptr;\nclass A : Widget { public: int n = 0; };\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Shared> g_mesh")) << r.cpp;
 }
@@ -121,7 +143,7 @@ TEST(NativePointerField, HotModuleVariableIsStoredAsCheckedPtr)
     TempDir dir;
     write_file(dir.path() / "c.h", kCheckHeader);
     const hotc::TranslateResult m = hotc::translate(
-        temp_options(dir, "using \"c.h\";\nShared* g_mesh;\nclass Foo : Widget { int n = 0; }\n"));
+        temp_options(dir, "using \"c.h\";\nShared* g_mesh;\nclass Foo : Widget { public int n = 0; }\n"));
     ASSERT_TRUE(m.ok) << m.diagnostics;
     EXPECT_TRUE(has(m.cpp, "hot::CheckedPtr<Shared> g_mesh")) << m.cpp;
 }
@@ -202,7 +224,7 @@ TEST(NativePointerField, CppPointerToBuiltinIsAnError)
 
 TEST(NativePointerField, CppPointerToEnumIsAnError)
 {
-    const hotc::TranslateResult r = cpp_script("class A : public Widget { public:\n    NativeMode* p = nullptr;\n};\n");
+    const hotc::TranslateResult r = cpp_script("class A : Widget { public:\n    NativeMode* p = nullptr;\n};\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a field cannot hold a pointer to the value type 'NativeMode'")) << r.diagnostics;
 }
@@ -244,7 +266,7 @@ TEST(NativePointerField, HotReferenceToPointerIsATypeSuffixError)
 
 TEST(NativePointerField, HotReturnAndCollectionKeepTheBorrowedMessage)
 {
-    const hotc::TranslateResult ret = check_translate("", "    Mesh* Find() { return null; }\n");
+    const hotc::TranslateResult ret = check_translate("", "    public Mesh* Find() { return null; }\n");
     EXPECT_FALSE(ret.ok);
     EXPECT_TRUE(has(ret.diagnostics, "a return value cannot hold a borrowed pointer or reference to 'Mesh'"))
         << ret.diagnostics;
@@ -272,7 +294,7 @@ TEST(NativePointerField, HotPointerToAClassWithoutAWeakSourceKeepsTheBorrowedMes
         EXPECT_FALSE(strict.ok) << stubs;
         EXPECT_TRUE(has(strict.diagnostics, "error: a field cannot hold a borrowed pointer or reference to 'Mesh'"))
             << strict.diagnostics;
-        const hotc::TranslateResult relaxed = check_translate(stubs, "    Mesh* m;\n    ~Foo() { m = null; }\n", {}, false);
+        const hotc::TranslateResult relaxed = check_translate(stubs, "    public Mesh* m;\n    public ~Foo() { m = null; }\n", {}, false);
         EXPECT_TRUE(relaxed.ok) << relaxed.diagnostics;
         EXPECT_TRUE(has(relaxed.warnings, "warning: a field cannot hold a borrowed pointer or reference to 'Mesh'"))
             << relaxed.warnings;
@@ -371,7 +393,7 @@ hotc::TranslateResult ns_field(const std::string& stub_name, const std::string& 
     }
     hotc::TranslateOptions o = temp_options(*dir,
         "using \"n.h\";\nusing gfx;\n[native, handle(\"std::shared_ptr<$T>\")] class " + stub_name
-            + ";\nclass Foo : Widget {\n    " + line + "\n}\n");
+            + ";\nclass Foo : Widget {\n" + members_with_public(line) + "}\n");
     return hotc::translate(o);
 }
 
@@ -395,7 +417,7 @@ TEST(NativePointerField, HotQualifiedStubOfANamespaceClassIsStoredAsCheckedPtr)
 
 TEST(NativePointerField, HotCheckedPointerIsValidWithStrictOff)
 {
-    const hotc::TranslateResult r = check_translate("", "    Shared* m;\n    ~Foo() { m = null; }\n", {}, false);
+    const hotc::TranslateResult r = check_translate("", "    public Shared* m;\n    public ~Foo() { m = null; }\n", {}, false);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Shared> m")) << r.cpp;
@@ -443,7 +465,7 @@ TEST(NativePointerField, CppBorrowedReturnMessageSpeaksCpp)
 {
     for (const char* ret : {"Mesh*", "Mesh&"})
     {
-        const hotc::TranslateResult r = cpp_script(std::string("Mesh m;\nclass A : public Widget { public:\n    ") + ret +
+        const hotc::TranslateResult r = cpp_script(std::string("Mesh m;\nclass A : Widget { public:\n    ") + ret +
             " Find() { return " + (ret[4] == '&' ? "m" : "&m") + "; }\n};\n");
         EXPECT_FALSE(r.ok) << ret;
         EXPECT_TRUE(has(r.diagnostics,
@@ -609,9 +631,9 @@ TEST(PointerFieldDestructor, HotDestructorThatUsesTheFieldPasses)
 TEST(PointerFieldDestructor, HotDestructorThatUsesTheVectorPasses)
 {
     const hotc::TranslateResult ok =
-        check_translate("", "    std.vector<Shared*> v;\n    ~Foo() { v.clear(); }\n", {}, false);
+        check_translate("", "    public std.vector<Shared*> v;\n    public ~Foo() { v.clear(); }\n", {}, false);
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
-    const hotc::TranslateResult bad = check_translate("", "    std.vector<Shared*> v;\n", {}, false);
+    const hotc::TranslateResult bad = check_translate("", "    public std.vector<Shared*> v;\n", {}, false);
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "error: " + no_dtor_message("v"))) << bad.diagnostics;
 }
@@ -619,8 +641,8 @@ TEST(PointerFieldDestructor, HotDestructorThatUsesTheVectorPasses)
 TEST(PointerFieldDestructor, HotFieldsThatAreNotRawPointersNeedNoDestructor)
 {
     const hotc::TranslateResult r = hot_field(kSharedStub,
-        "$Foo self;\n    Shared sh;\n    std.shared_ptr<Weapon> w;\n"
-        "    std.vector<$Foo> kids;\n    int n;\n    float f;\n    std.string s;\n");
+        "$Foo self;\n    Shared sh = new Shared();\n    std.shared_ptr<Weapon> w;\n"
+        "    public std.vector<$Foo> kids;\n    public int n;\n    public float f;\n    public std.string s;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "raw pointer")) << r.diagnostics;
 }
@@ -681,13 +703,13 @@ TEST(PointerFieldDestructor, ImportedClassIsCheckedInTheOwnerModuleOnly)
 {
     TempDir dir;
     write_file(dir.path() / "c.h", kCheckHeader);
-    const std::string parent = "using \"c.h\";\nclass Base : Widget {\n    Shared* m;\n    int hp = 1;\n}\n";
+    const std::string parent = "using \"c.h\";\nclass Base : Widget {\n    public Shared* m;\n    public int hp = 1;\n}\n";
     const hotc::TranslateResult owner = hotc::translate(temp_options(dir, parent));
     EXPECT_FALSE(owner.ok);
     EXPECT_TRUE(has(owner.diagnostics, "error: " + no_dtor_message("m", "Base"))) << owner.diagnostics;
 
     hotc::TranslateOptions o =
-        temp_options(dir, "using \"base.hot\";\nclass Kid : Base {\n    int n = 0;\n}\n");
+        temp_options(dir, "using \"base.hot\";\nclass Kid : Base {\n    public int n = 0;\n}\n");
     o.modules.emplace_back("base.hot", parent);
     const hotc::TranslateResult importer = hotc::translate(o);
     EXPECT_FALSE(has(importer.diagnostics, "raw pointer")) << importer.diagnostics;

@@ -132,6 +132,14 @@ enum class ParamMode
     ByVal
 };
 
+// One use of the surface type "Value<inner>" or "Box<inner>". "pos" is the script offset.
+struct SurfaceUse
+{
+    bool is_box = false; // false: Value<inner>
+    std::string inner;
+    uint32_t pos = 0;
+};
+
 struct Param
 {
     // The parser keeps the modifier in "mode" and writes the C++ form of it into "type": "const T&"
@@ -336,6 +344,7 @@ struct BlockStmt
 {
     std::vector<StmtP> stmts;
     uint32_t pos = 0, end_pos = 0;
+    bool checked = false; // "checked { ... }": the lowering uses the checked arithmetic helpers
 };
 
 // "obj is T" or "obj as T" (design 7.7). The type is C++ text, as in NewExpr. The pos is
@@ -376,7 +385,7 @@ struct LambdaExpr
     // makes it, so the parameter types are C++ types already.
     bool cpp_params = false;
 };
-// A string with "${expr}" or "${expr:spec}" (design 7.3, DECISIONS item 10). The literal parts
+// A string with $"{expr}" or $"{expr:spec}" (design 7.3, DECISIONS item 10). The literal parts
 // keep the script text between the quotes (with escapes). "lits" has one more item than "args".
 // The text is lits[0] args[0] lits[1] ... args[n-1] lits[n]. The lowering replaces the node with
 // a call of std::format or fmt::format.
@@ -677,6 +686,9 @@ struct Method
     std::string native_key;
     // The modifiers as written. The parser stores them. Nothing checks them yet.
     bool is_override = false, is_virtual = false, is_new = false;
+    // "sealed": no derived class overrides the method. "readonly": the body never changes the
+    // object. "internal": the method is not in the interface of the unit for the host.
+    bool is_sealed = false, is_readonly = false, is_internal = false;
     // True for a const method of a ".cpp" script class.
     bool is_const = false;
     // True for a plain method of a script struct that never changes the object (const_infer.h). The
@@ -838,6 +850,7 @@ struct ClassDef
     // Not thread safe: fill it before the class is shared.
     mutable std::optional<std::set<std::string>> writers;
     bool is_abstract = false; // "abstract class C { }": the class can have abstract methods
+    bool is_sealed = false; // "sealed class C { }": no class derives from it
     bool is_private = false; // "private class C { }" at file level: importers do not see the class
     // A body or a field initializer has a "this" that is not the object of a member access. The
     // parser sets it from the text. The owner unit and each importer get the same value.
@@ -963,6 +976,7 @@ struct EnumDef
     std::string name, underlying; // underlying: C++ type text, or empty
     std::vector<Enumerator> items;
     bool is_private = false; // "private enum E { }": importers do not see the enum
+    bool is_flags = false; // "[Flags] enum E { }"
     int line = 0;
     uint32_t pos = 0, underlying_pos = 0;
 };
@@ -1005,6 +1019,9 @@ struct Script
     std::vector<std::string> generic_names;
     // Each instantiation: the generated name and the name for messages ("Box_G_int", "Box<int>").
     std::vector<std::pair<std::string, std::string>> generic_display;
+    // The uses of "Value<C>" and "Box<S>" in the types of the script (surface_types.h). The parser
+    // writes the internal form in the type text. The check of the uses needs the type model.
+    std::vector<SurfaceUse> surface_uses;
     // True when the script is a ".cpp" file. The bodies are then raw C++ text.
     bool is_cpp = false;
     // One part of the output of a ".cpp" script. The translator writes the chunks in source order.

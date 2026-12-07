@@ -47,7 +47,7 @@ bool has(const std::string& text, const std::string& part)
 TEST(ModuleDeclTranslation, EnumBecomesAnEnumClass)
 {
     const auto r =
-        translate_script("enum Color : byte { Red, Green = 5, Blue }\nclass A : Unit { Color c = Color.Green; }\n");
+        translate_script("enum Color : byte { Red, Green = 5, Blue }\nclass A : Unit { public Color c = Color.Green; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "enum class Color : uint8_t {")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Green = 5")) << r.cpp;
@@ -56,21 +56,21 @@ TEST(ModuleDeclTranslation, EnumBecomesAnEnumClass)
 
 TEST(ModuleDeclTranslation, EnumDefaultTypeIsInt32)
 {
-    const auto r = translate_script("enum Mode { Idle, Run }\nclass A : Unit { Mode m; }\n");
+    const auto r = translate_script("enum Mode { Idle, Run }\nclass A : Unit { public Mode m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "enum class Mode : int32_t {")) << r.cpp;
 }
 
 TEST(ModuleDeclTranslation, EnumFieldUsesTheUnderlyingTypeAsKey)
 {
-    const auto r = translate_script("enum Mode { Idle, Run }\nclass A : Unit { Mode m; }\n");
+    const auto r = translate_script("enum Mode { Idle, Run }\nclass A : Unit { public Mode m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "typeid(hot::typekey_t<std::underlying_type_t<Mode>>).name()")) << r.cpp;
 }
 
 TEST(ModuleDeclTranslation, StructIsAValueClass)
 {
-    const auto r = translate_script("struct P { float x = 1.0; }\nclass A : Unit { P p; }\n");
+    const auto r = translate_script("struct P { public float x = 1.0; }\nclass A : Unit { public P p; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct P")) << r.cpp;
 }
@@ -79,7 +79,7 @@ TEST(ModuleDeclTranslation, ModuleVariableUsesTheModuleBlock)
 {
     const auto r = translate_script(
         "[alias(\"old\")] int total = 3;\n"
-        "class A : Unit { override void Update(float dt) { total = total + 1; } }\n");
+        "class A : Unit { public override void Update(float dt) { total = total + 1; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot_mod()->total = hot_mod()->total + 1")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "{\"total\", \"old\",")) << r.cpp;
@@ -88,7 +88,7 @@ TEST(ModuleDeclTranslation, ModuleVariableUsesTheModuleBlock)
 
 TEST(ModuleDeclTranslation, NoModuleVariableMeansNoModuleBlock)
 {
-    const auto r = translate_script("class A : Unit { int n; }\n");
+    const auto r = translate_script("class A : Unit { public int n; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "HotModule")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "set_module_state")) << r.cpp;
@@ -98,7 +98,7 @@ TEST(ModuleDeclTranslation, LocalHidesAModuleVariable)
 {
     const auto r = translate_script(
         "int total = 0;\n"
-        "class A : Unit { override void Update(float dt) { int total = 5; total = total + 1; } }\n");
+        "class A : Unit { public override void Update(float dt) { int total = 5; total = total + 1; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "total = total + 1")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot_mod()->total = hot_mod()->total")) << r.cpp;
@@ -127,7 +127,7 @@ TEST(ModuleDeclTranslation, ErrorEnumUnderlyingType)
 // A module variable can hold a handle of a script class (G11), but not a value of it.
 TEST(ModuleDeclTranslation, ErrorModuleVariableOfAScriptHandleClass)
 {
-    expect_error("class H { int n; }\nH h;\nclass C : Unit { }\n",
+    expect_error("class H { public int n; }\nValue<H> h;\nclass C : Unit { }\n",
         "a module variable cannot hold a value of a script class");
 }
 
@@ -213,10 +213,10 @@ TEST(ModuleDeclTranslation, AliasOfANativeTypeIsThatType)
         "using Thing = ns.Thing;\n"
         "using Ints = std.vector<int>;\n"
         "class A : Unit {\n"
-        "    Thing t;\n"
-        "    Ints list;\n"
-        "    std.vector<Thing> things;\n"
-        "    Thing Make(Thing p) { Thing l = new Thing(); l.x = p.x; return l; }\n"
+        "    public Thing t;\n"
+        "    public Ints list;\n"
+        "    public std.vector<Thing> things;\n"
+        "    public Thing Make(Thing p) { Thing l = new Thing(); l.x = p.x; return l; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "ns::Thing t;")) << r.cpp;
@@ -236,8 +236,8 @@ TEST(ModuleDeclTranslation, AliasAsAConstructorCall)
         "using Ints = std.vector<int>;\n"
         "using Num = int;\n"
         "class A : Unit {\n"
-        "    Ints list;\n"
-        "    void F() {\n"
+        "    public Ints list;\n"
+        "    public void F() {\n"
         "        var a = Ints();\n"
         "        list = Ints();\n"
         "        var t = Thing();\n"
@@ -258,7 +258,7 @@ TEST(ModuleDeclTranslation, AliasAsAConstructorCall)
 // class is an error of the translator.
 TEST(ModuleDeclTranslation, UnknownNameInABodyPassesTheTranslator)
 {
-    const auto r = translate_alias("class A : Unit { void F() { int y = Missing(1); } }\n");
+    const auto r = translate_alias("class A : Unit { public void F() { int y = Missing(1); } }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Missing(1)")) << r.cpp;
     const auto b = translate_alias("class B : NoSuchBase { }\n");
@@ -270,12 +270,12 @@ TEST(ModuleDeclTranslation, UnknownNameInABodyPassesTheTranslator)
 TEST(ModuleDeclTranslation, AliasOfAScriptClassIsAHandle)
 {
     const auto r = translate_alias(
-        "class Unit2 : Unit { int hp = 1; }\n"
+        "class Unit2 : Unit { public int hp = 1; }\n"
         "using Soldier = $Unit2;\n"
         "class A : Unit {\n"
-        "    Soldier lead;\n"
-        "    std.vector<Soldier> squad;\n"
-        "    void f(Soldier s) { Soldier n = new Soldier(); if (lead == null) { lead = n; } squad.push_back(s); }\n"
+        "    public Soldier lead;\n"
+        "    public std.vector<Soldier> squad;\n"
+        "    public void f(Soldier s) { Soldier n = new Soldier(); if (lead == null) { lead = n; } squad.push_back(s); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Unit2> lead;")) << r.cpp;
@@ -290,7 +290,7 @@ TEST(ModuleDeclTranslation, AliasChainAndEnumAlias)
         "enum Color { Red, Green }\n"
         "using C = Color;\n"
         "using C2 = C;\n"
-        "class A : Unit { C2 c = C2.Green; bool g() { return c == C.Green; } }\n");
+        "class A : Unit { public C2 c = C2.Green; public bool g() { return c == C.Green; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Color c")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Color::Green")) << r.cpp;
@@ -303,16 +303,16 @@ TEST(ModuleDeclTranslation, AliasInAClassBody)
         "class A : Unit {\n"
         "    using Num = int;\n"
         "    using Pt = ns.Thing;\n"
-        "    Num n;\n"
-        "    Pt p;\n"
-        "    Num Get(Pt q) { Num r = q.x; return r; }\n"
+        "    public Num n;\n"
+        "    public Pt p;\n"
+        "    public Num Get(Pt q) { Num r = q.x; return r; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "using Num = int32_t;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int32_t n;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "ns::Thing p;")) << r.cpp;
     // The alias of a class is not visible in another class: the name stays as written.
-    const auto r2 = translate_alias("class A : Unit { using Num = int; }\nclass B : Unit { void f() { Num n = 1; } }\n");
+    const auto r2 = translate_alias("class A : Unit { using Num = int; }\nclass B : Unit { public void f() { Num n = 1; } }\n");
     ASSERT_TRUE(r2.ok) << r2.diagnostics;
     EXPECT_TRUE(has(r2.cpp, "Num n = 1;")) << r2.cpp;
     EXPECT_FALSE(has(r2.cpp, "int32_t n = 1;")) << r2.cpp;

@@ -71,7 +71,7 @@ constexpr auto field_count(int) -> decltype(T{std::declval<A>()..., std::declval
 //     so a lookup with this option gives no hit.
 //   - unknown_marker: not in the key. The output does not change: the shortcut gives the answer of a parse.
 //   - probe_unit: not in the key. The output does not change: a kept unit gives the facts of a plain parse.
-static_assert(field_count<hotc::TranslateOptions>(0) == 28,
+static_assert(field_count<hotc::TranslateOptions>(0) == 27,
     "TranslateOptions has a new field: decide if it goes into the key of the translate cache");
 
 void add_list(Hash64& h, const std::vector<std::string>& v)
@@ -119,7 +119,6 @@ void add_options(Hash64& h, const hotc::TranslateOptions& o, const std::string& 
     add_pairs(h, o.preludes);
     add_pairs(h, o.modules);
     h.add_u64(o.strict_borrowed);
-    h.add_u64(o.null_warnings);
     h.add_text(o.format_lib);
     h.add_text(o.view_type);
     h.add_u64(o.fs != nullptr);

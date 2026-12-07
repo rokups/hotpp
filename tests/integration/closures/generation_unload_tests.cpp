@@ -471,12 +471,12 @@ TEST_F(GenerationUnload, UnloadOfAnotherUnitKeepsTheLayoutOfARemovedClass)
             throw std::runtime_error(r.error);
         return std::move(*r.module);
     };
-    const char* const kX = "using \"Actor.h\"; class X : Actor { int n = 5; override void Tick(float dt) { this.n = this.n + 1; } }";
-    const char* const kZ = "using \"Actor.h\"; class Z : Actor { int q = 0; }";
+    const char* const kX = "using \"Actor.h\"; class X : Actor { public int n = 5; public override void Tick(float dt) { this.n = this.n + 1; } }";
+    const char* const kZ = "using \"Actor.h\"; class Z : Actor { public int q = 0; }";
     Session s;
     std::vector<hot::Module> first;
     first.push_back(unit("a", kX, 1));
-    first.push_back(unit("b", "using \"Actor.h\"; class Y : Actor { int m = 1; }", 1));
+    first.push_back(unit("b", "using \"Actor.h\"; class Y : Actor { public int m = 1; }", 1));
     ASSERT_RELOAD_OK(s.loader.load(std::move(first)));
     hot::Instance x = s.loader.find("X")->create();
     s.world.Add(static_cast<Actor*>(x.native));
@@ -488,7 +488,7 @@ TEST_F(GenerationUnload, UnloadOfAnotherUnitKeepsTheLayoutOfARemovedClass)
     testing::internal::CaptureStderr();
     ASSERT_NO_FATAL_FAILURE(reload(s, unit("a", kZ, 2)));
     const int n0 = *hot::field_ptr<int>(x.shell, "n");
-    ASSERT_NO_FATAL_FAILURE(reload(s, unit("b", "using \"Actor.h\"; class Y : Actor { int m = 2; }", 3)));
+    ASSERT_NO_FATAL_FAILURE(reload(s, unit("b", "using \"Actor.h\"; class Y : Actor { public int m = 2; }", 3)));
     for (int i = 0; i < 4; ++i)
         s.world.Tick(kDt);
     testing::internal::GetCapturedStderr();

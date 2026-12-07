@@ -8,24 +8,24 @@ using "xmod_parent.hot";
 using "Actor.h";
 
 class Grunt : Unit {
-    int rage = 3;
-    int fury = 4;
+    public int rage = 3;
+    public int fury = 4;
 
-    Grunt(int r) : base(r + 1) {
+    public Grunt(int r) : base(r + 1) {
         this.rage = r;
         this.ctor_log = this.ctor_log * 10 + 2;
     }
 
-    override int Power() { return this.rage * 2; }
+    public override int Power() { return this.rage * 2; }
 
-    override int Bonus() { return this.fury; }
+    public override int Bonus() { return this.fury; }
 }
 
 class Spawner : Actor {
-    int made_power = 0;
-    bool made_unit = false;
+    public int made_power = 0;
+    public bool made_unit = false;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Unit u = new $Grunt(6);
         this.made_power = u.Power();
         this.made_unit = u is $Unit;

@@ -1,9 +1,9 @@
 class Point {
-    int x = 1;
+    public int x = 1;
 }
 
 class Game {
-    void Start() {
-        Point p = null;
+    public void Start() {
+        Value<Point> p = null;
     }
 }

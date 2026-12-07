@@ -30,8 +30,8 @@ int line_of(const std::string& text, const std::string& needle)
 const char* const kScript =
     "using \"w.h\";\n"
     "class Foo : Widget {\n"
-    "    int hits = 0;\n"
-    "    override void Update(float dt) {\n"
+    "    public int hits = 0;\n"
+    "    public override void Update(float dt) {\n"
     "        long total = hits + 2;\n"
     "        hits = total;\n"
     "    }\n"
@@ -156,23 +156,23 @@ TEST(SourceMapTranslation, LocalNameInASecondMethodMapsToItsText)
 {
     const std::string script =
         "using \"w.h\";\nclass Foo : Widget {\n"
-        "    void a() { int x = 1; }\n"
-        "    override void Update(float dt) { int yy = 2; yy = 3; }\n"
+        "    public void a() { int x = 1; }\n"
+        "    public override void Update(float dt) { int yy = 2; yy = 3; }\n"
         "}\n";
     const hotc::TranslateResult r = translate_script(script);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    // "yy" in the declaration: script line 4, col 42. "yy" in the assignment: col 50.
-    const auto d = r.source_map.map_to_generated(4, 42);
-    const auto u = r.source_map.map_to_generated(4, 50);
+    // "yy" in the declaration: script line 4, col 49. "yy" in the assignment: col 57.
+    const auto d = r.source_map.map_to_generated(4, 49);
+    const auto u = r.source_map.map_to_generated(4, 57);
     ASSERT_TRUE(d);
     ASSERT_TRUE(u);
     EXPECT_EQ(text_at(r.cpp, *d, 5), "yy = ");
     EXPECT_EQ(text_at(r.cpp, *u, 5), "yy = ");
     EXPECT_NE(d->line, 0);
-    EXPECT_EQ(r.source_map.map_to_script(d->line, d->col), (SourcePos{4, 42}));
-    EXPECT_EQ(r.source_map.map_to_script(u->line, u->col), (SourcePos{4, 50}));
-    // The first method: "x" at line 3, col 20.
-    const auto x = r.source_map.map_to_generated(3, 20);
+    EXPECT_EQ(r.source_map.map_to_script(d->line, d->col), (SourcePos{4, 49}));
+    EXPECT_EQ(r.source_map.map_to_script(u->line, u->col), (SourcePos{4, 57}));
+    // The first method: "x" at line 3, col 27.
+    const auto x = r.source_map.map_to_generated(3, 27);
     ASSERT_TRUE(x);
     EXPECT_EQ(text_at(r.cpp, *x, 5), "x = 1");
 }
@@ -182,8 +182,8 @@ TEST(SourceMapTranslation, FormatIncludeInsertDoesNotBreakTheMap)
     // A string with "${...}" adds an include line. The insert goes before all segments.
     const std::string script =
         "using \"w.h\";\nclass Foo : Widget {\n"
-        "    override void Update(float dt) {\n"
-        "        string s = \"v=${dt}\";\n"
+        "    public override void Update(float dt) {\n"
+        "        string s = $\"v={dt}\";\n"
         "        float zz = dt;\n"
         "    }\n"
         "}\n";
@@ -198,7 +198,7 @@ TEST(SourceMapTranslation, FormatIncludeInsertDoesNotBreakTheMap)
 
 TEST(SourceMapTranslation, FailedTranslationHasEmptyMap)
 {
-    const hotc::TranslateResult r = translate_script("class Foo : Widget { void f() { x = ; } }\n");
+    const hotc::TranslateResult r = translate_script("class Foo : Widget { public void f() { x = ; } }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(r.source_map.empty());
     EXPECT_FALSE(r.source_map.map_to_script(1, 1));
@@ -239,18 +239,18 @@ TEST(SourceMapTranslation, FunctionHeadAndStateFieldNamesMapToTheScript)
     // The field "hits" (script line 3, col 9) is a field of the state struct.
     const int f = line_of(r.cpp, "    int32_t hits;");
     ASSERT_GT(f, 0) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_script(f, 13), (SourcePos{3, 9}));
-    EXPECT_EQ(r.source_map.map_to_generated(3, 10), (SourcePos{f, 14}));
+    EXPECT_EQ(r.source_map.map_to_script(f, 13), (SourcePos{3, 16}));
+    EXPECT_EQ(r.source_map.map_to_generated(3, 17), (SourcePos{f, 14}));
     // The head of the member "Update" (script line 4: name col 19, "dt" col 32).
     const int h = line_of(r.cpp, "void hot_state_Foo::Update(");
     ASSERT_GT(h, 0) << r.cpp;
     const std::string head = r.cpp.substr(r.cpp.find("void hot_state_Foo::Update("));
     const int name_col = 1 + static_cast<int>(head.find("Update("));
-    EXPECT_EQ(r.source_map.map_to_script(h, name_col), (SourcePos{4, 19}));
-    EXPECT_EQ(r.source_map.map_to_script(h, name_col + 3), (SourcePos{4, 22}));
+    EXPECT_EQ(r.source_map.map_to_script(h, name_col), (SourcePos{4, 26}));
+    EXPECT_EQ(r.source_map.map_to_script(h, name_col + 3), (SourcePos{4, 29}));
     const int dt_col = 1 + static_cast<int>(head.find(" dt)") + 1);
-    EXPECT_EQ(r.source_map.map_to_script(h, dt_col), (SourcePos{4, 32}));
-    EXPECT_EQ(r.source_map.map_to_script(h, dt_col + 1), (SourcePos{4, 33}));
+    EXPECT_EQ(r.source_map.map_to_script(h, dt_col), (SourcePos{4, 39}));
+    EXPECT_EQ(r.source_map.map_to_script(h, dt_col + 1), (SourcePos{4, 40}));
 }
 
 // "this.hits" lowers to "__st->hits". The member name has its own segment, so a request on "hits"
@@ -260,8 +260,8 @@ TEST(SourceMapTranslation, MemberNameAfterThisMapsToTheScript)
     const char* const script =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    int hits = 0;\n"
-        "    override void Update(float dt) {\n"
+        "    public int hits = 0;\n"
+        "    public override void Update(float dt) {\n"
         "        this.hits = this.hits + 2;\n"
         "    }\n"
         "}\n";
@@ -300,8 +300,8 @@ void expect_last_part_maps(const std::string& stmt, const std::string& last)
 {
     const std::string script = "using \"w.h\";\n"
                                "class Foo : Widget {\n"
-                               "    int hits = 0;\n"
-                               "    override void Update(float dt) {\n"
+                               "    public int hits = 0;\n"
+                               "    public override void Update(float dt) {\n"
                                "        " + stmt + "\n"
                                "    }\n"
                                "}\n";
@@ -336,8 +336,8 @@ TEST(SourceMapTranslation, MemberOfAQualifiedStaticCallHasItsOwnSegment)
     const char* const script =
         "using \"w.h\";\n"
         "class Foo : Widget {\n"
-        "    static int Twice(int v) { return v + v; }\n"
-        "    override void Update(float dt) {\n"
+        "    public static int Twice(int v) { return v + v; }\n"
+        "    public override void Update(float dt) {\n"
         "        int n = Foo.Twice(2);\n"
         "    }\n"
         "}\n";

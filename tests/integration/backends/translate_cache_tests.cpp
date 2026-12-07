@@ -78,11 +78,11 @@ void make_old(const std::string& path, int seconds_back = 3600)
 
 const char* kHeader = "#pragma once\nstruct Widget\n{\n    virtual ~Widget() = default;\n"
                       "    virtual int Power() { return 0; }\n};\n";
-const char* kBase = "using \"Widget.h\";\nclass Base : Widget {\n    override int Power() { return 1; }\n"
-                    "    int Level() { return 1; }\n}\n";
+const char* kBase = "using \"Widget.h\";\nclass Base : Widget {\n    public override int Power() { return 1; }\n"
+                    "    public int Level() { return 1; }\n}\n";
 const char* kMain = "using \"Widget.h\";\nusing \"base.hot\";\n"
-                    "class Kid : Base {\n    int a = 0;\n    override int Power() { return 2; }\n"
-                    "    int Speed() { return this.a; }\n}\n";
+                    "class Kid : Base {\n    public int a = 0;\n    public override int Power() { return 2; }\n"
+                    "    public int Speed() { return this.a; }\n}\n";
 
 // A script with an import and a native include, in a folder of the scratch directory.
 struct Fixture
@@ -249,7 +249,7 @@ TEST(TranslateCache, HitKeepsTheIndirectNames)
 TEST(TranslateCache, HitKeepsTheCopiedNames)
 {
     Fixture f;
-    f.options.script_text = "int g() { return 1; }\nstruct S {\n    int f() { return g(); }\n}\n";
+    f.options.script_text = "int g() { return 1; }\nstruct S {\n    public int f() { return g(); }\n}\n";
     hot::TranslateCache c(f.cache);
     const hotc::TranslateResult real = f.fill(c, f.options);
     ASSERT_FALSE(real.iface_info.copied_names.empty());
@@ -277,7 +277,7 @@ TEST(TranslateCache, EditedImportMisses)
     hot::TranslateCache c(f.cache);
     f.fill(c, f.options);
     std::string edited = kBase;
-    edited.insert(edited.rfind("}"), "    int Extra() { return 3; }\n");
+    edited.insert(edited.rfind("}"), "    public int Extra() { return 3; }\n");
     write_file(f.base, edited);
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
@@ -372,8 +372,8 @@ TEST(TranslateCache, WarningInAnImportPreventsAViewHit)
     Fixture f;
     write_file(f.header, std::string(kHeader) + "struct Item { int v; };\n");
     make_old(f.header);
-    const std::string base = "using \"Widget.h\";\nclass Base : Widget {\n    int Level() { return 1; }\n"
-                             "    Item* p;\n}\n";
+    const std::string base = "using \"Widget.h\";\nclass Base : Widget {\n    public int Level() { return 1; }\n"
+                             "    public Item* p;\n}\n";
     write_file(f.base, base);
     hotc::TranslateOptions o = f.options;
     o.strict_borrowed = false;
@@ -414,14 +414,14 @@ TEST(TranslateCache, ImporterHitsWhenAnEarlierImportChangesItsSize)
 {
     Fixture f;
     const std::string other = f.dir + "/other.hot";
-    write_file(other, "using \"Widget.h\";\nclass Other : Widget {\n    int Get() { return 4; }\n"
-                      "    int More() { return this.Get() + 1; }\n}\n");
+    write_file(other, "using \"Widget.h\";\nclass Other : Widget {\n    public int Get() { return 4; }\n"
+                      "    public int More() { return this.Get() + 1; }\n}\n");
     hotc::TranslateOptions o = f.options;
     o.script_text = "using \"Widget.h\";\nusing \"base.hot\";\nusing \"other.hot\";\n"
-                    "class Kid : Base {\n    override int Power() { return 2; }\n"
-                    "    int Speed($Other x) { if (x == null) return 0; return x.More() + this.Level(); }\n}\n";
+                    "class Kid : Base {\n    public override int Power() { return 2; }\n"
+                    "    public int Speed($Other x) { if (x == null) return 0; return x.More() + this.Level(); }\n}\n";
     std::string edited = kBase;
-    edited.replace(edited.find("{ return 1; }\n    int Level"), 13, "{\n        int t = 1;\n\n        return t;\n    }");
+    edited.replace(edited.find("{ return 1; }\n    public int Level"), 13, "{\n        int t = 1;\n\n        return t;\n    }");
     expect_view_hit(f, o, f.base, edited);
 }
 
@@ -430,11 +430,11 @@ TEST(TranslateCache, ImporterHitsAfterABodyEditOfATransitiveImport)
 {
     Fixture f;
     const std::string c1 = f.dir + "/c1.hot";
-    const std::string c1_text = "using \"Widget.h\";\nclass C1 : Widget {\n    int Twice() { return 2; }\n"
-                                "    override int Power() { return 1; }\n}\n";
+    const std::string c1_text = "using \"Widget.h\";\nclass C1 : Widget {\n    public int Twice() { return 2; }\n"
+                                "    public override int Power() { return 1; }\n}\n";
     write_file(c1, c1_text);
     write_file(f.base, "using \"Widget.h\";\nusing \"c1.hot\";\nclass Base : C1 {\n"
-                       "    int Level() { return this.Twice(); }\n}\n");
+                       "    public int Level() { return this.Twice(); }\n}\n");
     std::string edited = c1_text;
     edited.replace(edited.find("{ return 2; }"), 13, "{\n        int t = 2;\n        return t;\n    }");
     expect_view_hit(f, f.options, c1, edited);
@@ -594,7 +594,7 @@ namespace
 std::string main_without_speed()
 {
     std::string s = kMain;
-    const size_t at = s.find("    int Speed()");
+    const size_t at = s.find("    public int Speed()");
     return s.erase(at, s.find('\n', at) + 1 - at);
 }
 
@@ -718,8 +718,8 @@ TEST(TranslateCache, FailedTranslateHasNoEntry)
 namespace
 {
 
-const char* kActorScript = "using \"Actor.h\";\nclass Calc : Actor {\n    float result = 0.0;\n"
-                           "    override void Tick(float dt) { this.result = 3.0; }\n}\n";
+const char* kActorScript = "using \"Actor.h\";\nclass Calc : Actor {\n    public float result = 0.0;\n"
+                           "    public override void Tick(float dt) { this.result = 3.0; }\n}\n";
 
 std::unique_ptr<hot::ClangFilesBackend> make_backend(
     const TestScratch& scratch, const std::string& work, const std::string& cache, const std::string& id = "")
@@ -814,7 +814,7 @@ const char* kFooHeader = "#pragma once\nstruct Foo\n{\n    virtual ~Foo() = defa
                          "    virtual int Power() { return 0; }\n};\n";
 const char* kOtherFoo = "#pragma once\nstruct Foo\n{\n    virtual ~Foo() = default;\n"
                         "    virtual float Power() { return 0.0f; }\n};\n";
-const char* kFooScript = "using \"Foo.h\";\nclass Kid : Foo {\n    override int Power() { return 2; }\n}\n";
+const char* kFooScript = "using \"Foo.h\";\nclass Kid : Foo {\n    public override int Power() { return 2; }\n}\n";
 
 // A script in "src" and the include dirs "a" and "b". Only "b" has the header "Foo.h".
 struct ShadowFixture
@@ -942,12 +942,12 @@ TEST(TranslateCache, NewShadowOfANestedHeaderMisses)
 TEST(TranslateCache, NewShadowImportMisses)
 {
     ShadowFixture f;
-    write_file(f.b + "/base.hot", "using \"Foo.h\";\nclass Base : Foo {\n    override int Power() { return 1; }\n}\n");
+    write_file(f.b + "/base.hot", "using \"Foo.h\";\nclass Base : Foo {\n    public override int Power() { return 1; }\n}\n");
     hotc::TranslateOptions o = f.options;
-    o.script_text = "using \"Foo.h\";\nusing \"base.hot\";\nclass Kid : Base {\n    override int Power() { return 2; }\n}\n";
+    o.script_text = "using \"Foo.h\";\nusing \"base.hot\";\nclass Kid : Base {\n    public override int Power() { return 2; }\n}\n";
     hot::TranslateCache c(f.cache);
     f.fill(c, o);
-    write_file(f.a + "/base.hot", "using \"Foo.h\";\nclass Base : Foo {\n    override int Power() { return 3; }\n}\n");
+    write_file(f.a + "/base.hot", "using \"Foo.h\";\nclass Base : Foo {\n    public override int Power() { return 3; }\n}\n");
     EXPECT_FALSE(c.lookup(o).has_value());
 }
 
@@ -956,14 +956,14 @@ TEST(TranslateCache, EditedTransitiveImportMisses)
 {
     ShadowFixture f;
     const std::string c1 = f.b + "/c1.hot";
-    write_file(c1, "using \"Foo.h\";\nclass C1 : Foo {\n    override int Power() { return 1; }\n}\n");
+    write_file(c1, "using \"Foo.h\";\nclass C1 : Foo {\n    public override int Power() { return 1; }\n}\n");
     write_file(f.b + "/b1.hot", "using \"Foo.h\";\nusing \"c1.hot\";\nclass B1 : C1 {\n"
-                                "    override int Power() { return 2; }\n}\n");
+                                "    public override int Power() { return 2; }\n}\n");
     hotc::TranslateOptions o = f.options;
-    o.script_text = "using \"Foo.h\";\nusing \"b1.hot\";\nclass Kid : B1 {\n    override int Power() { return 3; }\n}\n";
+    o.script_text = "using \"Foo.h\";\nusing \"b1.hot\";\nclass Kid : B1 {\n    public override int Power() { return 3; }\n}\n";
     hot::TranslateCache c(f.cache);
     f.fill(c, o);
-    write_file(c1, "using \"Foo.h\";\nclass C1 : Foo {\n    int extra = 4;\n    override int Power() { return 1; }\n}\n");
+    write_file(c1, "using \"Foo.h\";\nclass C1 : Foo {\n    public int extra = 4;\n    public override int Power() { return 1; }\n}\n");
     EXPECT_FALSE(c.lookup(o).has_value());
 }
 
@@ -1021,7 +1021,7 @@ struct ManyDirsFixture : ShadowFixture
         }
         write_file(eng + "/Eng/All.h", all + kFooHeader);
         make_old(eng + "/Eng/All.h");
-        options.script_text = "using \"Eng/All.h\";\nclass Kid : Foo {\n    override int Power() { return 2; }\n}\n";
+        options.script_text = "using \"Eng/All.h\";\nclass Kid : Foo {\n    public override int Power() { return 2; }\n}\n";
         options.include_dirs = early;
         options.include_dirs.push_back(eng);
     }
@@ -1073,16 +1073,16 @@ TEST(TranslateCache, NewShadowHeaderInAnExistingDirMisses)
 namespace
 {
 
-const char* kActorBase = "using \"Actor.h\";\nclass Base : Actor {\n    float v = 0.0;\n"
-                         "    override void Tick(float dt) { this.v = 1.0; }\n}\n";
+const char* kActorBase = "using \"Actor.h\";\nclass Base : Actor {\n    public float v = 0.0;\n"
+                         "    public override void Tick(float dt) { this.v = 1.0; }\n}\n";
 // An interface edit: the field initializer of a class is in the importer output.
-const char* kActorBaseEdited = "using \"Actor.h\";\nclass Base : Actor {\n    float v = 0.5;\n"
-                               "    override void Tick(float dt) { this.v = 1.0; }\n}\n";
+const char* kActorBaseEdited = "using \"Actor.h\";\nclass Base : Actor {\n    public float v = 0.5;\n"
+                               "    public override void Tick(float dt) { this.v = 1.0; }\n}\n";
 // A body edit: the importer output stays the same.
-const char* kActorBaseBodyEdited = "using \"Actor.h\";\nclass Base : Actor {\n    float v = 0.0;\n"
-                                   "    override void Tick(float dt)\n    {\n        this.v = 2.0;\n    }\n}\n";
+const char* kActorBaseBodyEdited = "using \"Actor.h\";\nclass Base : Actor {\n    public float v = 0.0;\n"
+                                   "    public override void Tick(float dt)\n    {\n        this.v = 2.0;\n    }\n}\n";
 const char* kActorMain = "using \"Actor.h\";\nusing \"base.hot\";\nclass Calc : Base {\n"
-                         "    float r = 0.0;\n    override void Tick(float dt) { this.r = 3.0; }\n}\n";
+                         "    public float r = 0.0;\n    public override void Tick(float dt) { this.r = 3.0; }\n}\n";
 
 size_t manifest_count(const std::string& cache)
 {
@@ -1174,8 +1174,8 @@ TEST(TranslateCache, KeyKeepsTheNewestEntries)
     hot::TranslateCache c(f.cache);
     const auto base_text = [](int i)
     {
-        return "using \"Widget.h\";\nclass Base : Widget {\n    int n = " + std::to_string(i)
-            + ";\n    override int Power() { return 1; }\n}\n";
+        return "using \"Widget.h\";\nclass Base : Widget {\n    public int n = " + std::to_string(i)
+            + ";\n    public override int Power() { return 1; }\n}\n";
     };
     for (int i = 0; i < 5; ++i)
     {
@@ -1215,8 +1215,8 @@ TEST(TranslateCacheBackend, ParallelWaveStoresAndHits)
     {
         const std::string cls = "Calc" + std::to_string(i);
         sources.push_back({"calc" + std::to_string(i) + ".hot",
-            "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n"
-            "    override void Tick(float dt) { this.result = " + std::to_string(i) + ".0; }\n}\n",
+            "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n"
+            "    public override void Tick(float dt) { this.result = " + std::to_string(i) + ".0; }\n}\n",
             {}, cls});
     }
     for (int wave = 0; wave < 2; ++wave)

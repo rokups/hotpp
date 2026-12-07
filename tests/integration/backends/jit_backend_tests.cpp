@@ -332,15 +332,15 @@ using "Actor.h";
 using "EngineMath.h";
 
 class Player : Actor {
-    int[4] vals;
+    public int[4] vals;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         int i = 4;
         this.vals[i] = 1;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )",
         {}};
@@ -390,17 +390,17 @@ using "Actor.h";
 using "EngineMath.h";
 
 class Player : Actor {
-    float speed = 5.0;
+    public float speed = 5.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try { throw 7; } catch (int e) { this.speed = 9.0; }
     }
 
-    override void TakeDamage(float amount) {
+    public override void TakeDamage(float amount) {
         throw 42;
     }
 
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )",
         {}};
@@ -1320,7 +1320,7 @@ private:
 
 const char* kWidgetHeader = "#pragma once\nstruct Widget\n{\n    virtual ~Widget() = default;\n"
                             "    virtual int Power() { return 0; }\n};\n";
-const char* kWidgetScript = "using \"Widget.h\";\nclass Kid : Widget {\n    override int Power() { return 2; }\n}\n";
+const char* kWidgetScript = "using \"Widget.h\";\nclass Kid : Widget {\n    public override int Power() { return 2; }\n}\n";
 
 // The sorted paths of all files and directories under "root".
 std::vector<std::string> list_tree(const fs::path& root)

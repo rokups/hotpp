@@ -7,24 +7,23 @@ using "Object.h";
 // A parent holds its child strongly. The child holds the parent weakly, so the pair is not a
 // cycle of owners.
 class Parent {
-    $Child kid = null;
-    int hp = 7;
+    public $Child kid = null;
+    public int hp = 7;
 
-    void Adopt() {
+    public void Adopt() {
         $Child child = new $Child();
         kid = child;
         child.parent = this;
     }
 
-    int KidAge() => kid?.age ?? -1;
+    public int KidAge() => kid?.age ?? -1;
 }
 
 class Child {
-    [weak]
-    $Parent parent = null;
-    int age = 3;
+    public Weak<Parent> parent = null;
+    public int age = 3;
 
-    int ParentHp() {
+    public int ParentHp() {
         $Parent p = parent;
         return p != null ? p.hp + p.KidAge() : -1;
     }
@@ -32,41 +31,41 @@ class Child {
 
 // Two classes that hold each other strongly. The script breaks the cycle with "= null".
 class Ping {
-    $Pong other = null;
+    public $Pong other = null;
 
-    int Count() => other?.n ?? 0;
+    public int Count() => other?.n ?? 0;
 }
 
 class Pong {
-    $Ping other = null;
-    int n = 2;
+    public $Ping other = null;
+    public int n = 2;
 
-    void Link($Ping p) {
+    public void Link($Ping p) {
         other = p;
         if (p == null) return;
         p.other = this;
     }
 
-    void Unlink() { other = null; }
+    public void Unlink() { other = null; }
 }
 
 // A class that refers to itself.
 class Node {
-    $Node next = null;
+    public $Node next = null;
 
-    int Length() => 1 + (next?.Length() ?? 0);
+    public int Length() => 1 + (next?.Length() ?? 0);
 }
 
 // Two classes with an intrusive handle that hold each other.
 class Owner : Object {
-    $Part part;
+    public $Part part;
 
-    int Value() => (part?.v ?? 0) + (part?.OwnerBack() ?? 0);
+    public int Value() => (part?.v ?? 0) + (part?.OwnerBack() ?? 0);
 }
 
 class Part : Object {
-    $Owner owner;
-    int v = 4;
+    public $Owner owner;
+    public int v = 4;
 
-    int OwnerBack() => owner != null ? 1 : 0;
+    public int OwnerBack() => owner != null ? 1 : 0;
 }

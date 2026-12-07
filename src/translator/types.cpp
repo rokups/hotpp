@@ -9,6 +9,8 @@
 #include "std_ns.h"
 
 #include <cctype>
+#include <cstring>
+#include <map>
 #include <algorithm>
 #include <deque>
 #include <functional>
@@ -658,9 +660,26 @@ std::string TypeModel::script_native_base(const std::string& type) const
     return {};
 }
 
+// MIGRATION-TEMP: remove after migration (the old exception names)
+const char* new_exception_name(std::string name)
+{
+    for (const char* prefix : {"hot::", "hot."})
+        if (starts_with(name, prefix))
+            name.erase(0, std::strlen(prefix));
+    static const std::map<std::string, const char*> kNew = {{"ScriptError", "Exception"},
+        {"NullReference", "NullReferenceException"}, {"InvalidCast", "InvalidCastException"},
+        {"KeyNotFound", "KeyNotFoundException"}, {"ArithmeticError", "DivideByZeroException"},
+        {"TaskCancelled", "TaskCanceledException"}, {"TaskReloadCancelled", "TaskReloadCanceledException"},
+        {"IndexOutOfRange", "IndexOutOfRangeException"}, {"ContainerChanged", "InvalidOperationException"},
+        {"Overflow", "OverflowException"}, {"StackOverflow", "StackOverflowException"}};
+    const auto it = kNew.find(name);
+    return it == kNew.end() ? nullptr : it->second;
+}
+
 bool is_exception_base(const std::string& name)
 {
-    return name == "ScriptError" || name == "hot.ScriptError" || name == "hot::ScriptError";
+    const bool old = name == "ScriptError" || name == "hot.ScriptError" || name == "hot::ScriptError";
+    return name == "Exception" || name == "hot.Exception" || name == "hot::Exception" || (old && g_accept_old_exceptions);
 }
 
 bool TypeModel::is_exception_struct(const std::string& type) const
@@ -1305,6 +1324,13 @@ std::string interface_attribute_error(const std::string& attribute, const std::s
         + "': an interface handle is not a class handle. Remove '[" + attribute + "]'";
 }
 
+// "$T" gives "T". Any other text stays.
+static std::string unmark_handle(const std::string& type)
+{
+    const size_t b = type.find_first_not_of(" \t");
+    return b != std::string::npos && type[b] == '$' ? type.substr(b + 1) : type;
+}
+
 std::string override_key_norm(const std::string& type)
 {
     std::string r;
@@ -1458,16 +1484,20 @@ bool override_return_ok(
     if (!relaxed)
         return false;
     const std::string t = model.return_carrier_of(native_ret);
-    return !t.empty() && override_key_norm(t) == s;
+    return !t.empty() && override_key_norm(t) == override_key_norm(unmark_handle(script_ret));
 }
 
 OverrideMatch match_native_virtual(const std::string& name, const std::vector<std::string>& script_ptypes,
     const std::vector<VirtualSig>& virtuals, const TypeModel& model, bool relaxed)
 {
     OverrideMatch result;
-    std::string key;
+    // A carrier gives the class "T": the script writes the handle as "T" or "$T".
+    std::string key, loose_key;
     for (const std::string& p : script_ptypes)
+    {
         key += override_key_norm(p) + ",";
+        loose_key += override_key_norm(unmark_handle(p)) + ",";
+    }
     auto native_key = [&](const VirtualSig& v, bool use_carriers)
     {
         std::string k;
@@ -1482,7 +1512,7 @@ OverrideMatch match_native_virtual(const std::string& name, const std::vector<st
     {
         std::vector<size_t> matches;
         for (size_t i = 0; i < virtuals.size(); ++i)
-            if (virtuals[i].name == name && native_key(virtuals[i], use_carriers) == key)
+            if (virtuals[i].name == name && native_key(virtuals[i], use_carriers) == (use_carriers ? loose_key : key))
                 matches.push_back(i);
         return matches;
     };

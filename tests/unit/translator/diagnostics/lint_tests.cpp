@@ -24,11 +24,11 @@ namespace
 std::string script(const std::string& body, const std::string& members = "")
 {
     return "class Node {\n"
-           "    int count = 0;\n"
-           "    int calc(int a) { return a + 1; }\n"
-           "    void fill(out int r) { r = 5; }\n"
+           "    public int count = 0;\n"
+           "    public int calc(int a) { return a + 1; }\n"
+           "    public void fill(out int r) { r = 5; }\n"
            + members
-           + "    void run(int p) {\n"
+           + "    public void run(int p) {\n"
            + body + "\n    }\n}\n";
 }
 
@@ -225,7 +225,7 @@ TEST(LintUnused, OutArgumentCountsAsUse)
 
 TEST(LintUnused, UseInAStringInterpolationDoesNotWarn)
 {
-    const std::string w = warnings_of("        int x = 1;\n        var s = \"v=${x}\";\n        this.count = s.size();");
+    const std::string w = warnings_of("        int x = 1;\n        var s = $\"v={x}\";\n        this.count = s.size();");
     EXPECT_TRUE(w.empty()) << w;
 }
 
@@ -345,26 +345,26 @@ TEST(LintShadow, StructuredBindingHidesLocalWarns)
 
 TEST(LintShadow, ParameterCapturedByLambdaDoesNotWarn)
 {
-    const std::string members = "    void Wait(std.function<bool()> f) { f(); }\n"
-                                "    void waitState(in std.string step, uint waitTicket, int state)\n"
+    const std::string members = "    public void Wait(std.function<bool()> f) { f(); }\n"
+                                "    public void waitState(in std.string step, uint waitTicket, int state)\n"
                                 "    { Wait(() => { return this.calc(waitTicket) == state; }); }\n"
-                                "    void counter(int n) { Wait(() => { n = n + 1; return n > 3; }); }\n"
-                                "    void other(uint waitTicket) { this.count = waitTicket; }\n";
+                                "    public void counter(int n) { Wait(() => { n = n + 1; return n > 3; }); }\n"
+                                "    public void other(uint waitTicket) { this.count = waitTicket; }\n";
     const std::string w = warnings_of("        this.count = 1;", members);
     EXPECT_TRUE(w.empty()) << w;
 }
 
 TEST(LintShadow, LambdaParameterHidesParameterWarns)
 {
-    const std::string members = "    void Wait(std.function<bool(int)> f) { f(1); }\n"
-                                "    void w(int waitTicket) { Wait((int waitTicket) => { return waitTicket > 0; }); }\n";
+    const std::string members = "    public void Wait(std.function<bool(int)> f) { f(1); }\n"
+                                "    public void w(int waitTicket) { Wait((int waitTicket) => { return waitTicket > 0; }); }\n";
     const std::string w = warnings_of("        this.count = 1;", members);
     EXPECT_TRUE(has(w, "'waitTicket' hides a parameter with the same name")) << w;
 }
 
 TEST(LintShadow, PropertySetterValueHiddenByLocalWarns)
 {
-    const std::string members = "    int Val { get { return 1; } set { if (this.count > 0) { int value = 2; "
+    const std::string members = "    public int Val { get { return 1; } set { if (this.count > 0) { int value = 2; "
                                 "this.count = value; } } }\n";
     const std::string w = warnings_of("        this.count = 1;", members);
     EXPECT_TRUE(has(w, "'value' hides a parameter with the same name")) << w;
@@ -372,27 +372,27 @@ TEST(LintShadow, PropertySetterValueHiddenByLocalWarns)
 
 TEST(LintShadow, PropertySetterWithoutHidingDoesNotWarn)
 {
-    const std::string members = "    int Val { get { return 1; } set { int twice = value * 2; this.count = twice; } }\n";
+    const std::string members = "    public int Val { get { return 1; } set { int twice = value * 2; this.count = twice; } }\n";
     const std::string w = warnings_of("        this.count = 1;", members);
     EXPECT_TRUE(w.empty()) << w;
 }
 
 TEST(LintShadow, ConstructorBodyIsChecked)
 {
-    const std::string w = warnings_of("        this.count = 1;", "    Node(int a) { if (a > 0) { int a = 2; this.count = a; } }\n");
+    const std::string w = warnings_of("        this.count = 1;", "    public Node(int a) { if (a > 0) { int a = 2; this.count = a; } }\n");
     EXPECT_TRUE(has(w, "'a' hides a parameter with the same name")) << w;
 }
 
 TEST(LintUnused, ConstructorBodyIsChecked)
 {
-    const std::string w = warnings_of("        this.count = 1;", "    Node(int a) { int z = a; }\n");
+    const std::string w = warnings_of("        this.count = 1;", "    public Node(int a) { int z = a; }\n");
     EXPECT_TRUE(has(w, "local variable 'z' is never used")) << w;
 }
 
 TEST(LintUnused, FieldInitializerDoesNotWarn)
 {
     // A lambda is not allowed in a field initializer, so the pass has no local to check there.
-    const std::string w = warnings_of("        this.count = 1;", "    int k = 1 + 2;\n");
+    const std::string w = warnings_of("        this.count = 1;", "    public int k = 1 + 2;\n");
     EXPECT_TRUE(w.empty()) << w;
 }
 
@@ -488,8 +488,8 @@ TEST(LintUnused, BodyWithRawCppTextGivesNoUnusedWarning)
 
 TEST(LintNonNull, AssertionUsesTheLocalAndGivesNoWarning)
 {
-    // A use of "n" in "n!" is a use of "n": no unused warning. The assertion is not dead code.
-    const std::string w = warnings_of("        $Node n = new $Node();\n        n!.count = 1;\n        n!;", "    int v = 0;\n");
+    // A use of "n" is a use of "n": no unused warning. The assertion is not dead code.
+    const std::string w = warnings_of("        $Node n = new $Node();\n        n.count = 1;", "    public int v = 0;\n");
     EXPECT_FALSE(has(w, "unused")) << w;
     EXPECT_FALSE(has(w, "unreachable")) << w;
 }

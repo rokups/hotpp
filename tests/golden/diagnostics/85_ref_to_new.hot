@@ -1,9 +1,9 @@
 struct Vec3 {
-    float x = 0;
+    public float x = 0;
 }
 
 class Holder {
-    void F() {
+    public void F() {
         ref v = new Vec3();
     }
 }

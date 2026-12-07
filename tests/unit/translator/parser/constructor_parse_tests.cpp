@@ -37,7 +37,7 @@ struct Parsed
 
 TEST(ConstructorParse, ConstructorWithSuperCall)
 {
-    Parsed p("    int n = 1;\n    A(int a, std.string b) : base(a, b) { this.n = a; }");
+    Parsed p("    public int n = 1;\n    public A(int a, std.string b) : base(a, b) { this.n = a; }");
     ASSERT_TRUE(p.diag.items.empty()) << p.errors();
     ASSERT_EQ(p.cls().ctors.size(), 1u);
     const ast::Ctor& c = p.cls().ctors[0];
@@ -52,7 +52,7 @@ TEST(ConstructorParse, ConstructorWithSuperCall)
 
 TEST(ConstructorParse, ConstructorWithoutSuperCall)
 {
-    Parsed p("    A() { }");
+    Parsed p("    public A() { }");
     ASSERT_TRUE(p.diag.items.empty()) << p.errors();
     ASSERT_EQ(p.cls().ctors.size(), 1u);
     EXPECT_FALSE(p.cls().ctors[0].has_base_call);
@@ -61,7 +61,7 @@ TEST(ConstructorParse, ConstructorWithoutSuperCall)
 
 TEST(ConstructorParse, SuperCallWithoutArguments)
 {
-    Parsed p("    A(int a) : base() { }");
+    Parsed p("    public A(int a) : base() { }");
     ASSERT_TRUE(p.diag.items.empty()) << p.errors();
     EXPECT_TRUE(p.cls().ctors[0].has_base_call);
     EXPECT_TRUE(p.cls().ctors[0].base_args.empty());
@@ -69,7 +69,7 @@ TEST(ConstructorParse, SuperCallWithoutArguments)
 
 TEST(ConstructorParse, Destructor)
 {
-    Parsed p("    ~A() { this.n = 0; }\n    int n = 1;");
+    Parsed p("    public ~A() { this.n = 0; }\n    public int n = 1;");
     ASSERT_TRUE(p.diag.items.empty()) << p.errors();
     ASSERT_EQ(p.cls().dtors.size(), 1u);
     EXPECT_EQ(p.cls().dtors[0].name, "~A");
@@ -79,7 +79,7 @@ TEST(ConstructorParse, Destructor)
 
 TEST(ConstructorParse, MethodsAndConstructorTogether)
 {
-    Parsed p("    A(int a) : base(a) { }\n    void Tick(float dt) { }\n    ~A() { }");
+    Parsed p("    public A(int a) : base(a) { }\n    public void Tick(float dt) { }\n    public ~A() { }");
     ASSERT_TRUE(p.diag.items.empty()) << p.errors();
     EXPECT_EQ(p.cls().ctors.size(), 1u);
     EXPECT_EQ(p.cls().methods.size(), 1u);
@@ -108,7 +108,7 @@ TEST(ConstructorParse, Errors)
 // ---- a class without a base and a struct (design 7.10.1)
 TEST(ClassKindParse, ClassWithoutBase)
 {
-    const std::string text = "class Counter {\n    int count = 0;\n}\n";
+    const std::string text = "class Counter {\n    public int count = 0;\n}\n";
     const LineMap map(text);
     Diagnostics diag;
     const ast::Script script = parse_script(text, map, diag);
@@ -120,7 +120,7 @@ TEST(ClassKindParse, ClassWithoutBase)
 
 TEST(ClassKindParse, ValueClassWithoutBase)
 {
-    const std::string text = "struct Stats {\n    float hp = 1.0;\n}\n";
+    const std::string text = "struct Stats {\n    public float hp = 1.0;\n}\n";
     const LineMap map(text);
     Diagnostics diag;
     const ast::Script script = parse_script(text, map, diag);
@@ -143,7 +143,7 @@ TEST(ClassKindParse, ClassWithBaseStillParses)
 // ---- native interface bases (S8b, design 4.4): "class Boss : Actor, IDamageable"
 TEST(ClassKindParse, InterfaceBasesFollowThePrimaryBase)
 {
-    const std::string text = "class Boss : Actor, IDamageable, game.ITagged {\n    int hp = 1;\n}\n";
+    const std::string text = "class Boss : Actor, IDamageable, game.ITagged {\n    public int hp = 1;\n}\n";
     const LineMap map(text);
     Diagnostics diag;
     const ast::Script script = parse_script(text, map, diag);

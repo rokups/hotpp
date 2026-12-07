@@ -90,11 +90,11 @@ TEST(OverrideTranslation, FunctionChecksUseTheWordFunction)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const std::string head = "using \"w.h\";\nclass Foo : Widget {\n";
-    hotc::TranslateResult r = hotc::translate(temp_options(dir, head + "    void f() { }\n    void f() { }\n}\n"));
+    hotc::TranslateResult r = hotc::translate(temp_options(dir, head + "    public void f() { }\n    public void f() { }\n}\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("function 'f' is declared twice with the same parameter types"), std::string::npos)
         << r.diagnostics;
-    r = hotc::translate(temp_options(dir, head + "    int f;\n    void f() { }\n}\n"));
+    r = hotc::translate(temp_options(dir, head + "    public int f;\n    public void f() { }\n}\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("'f' is a field and a function"), std::string::npos) << r.diagnostics;
 }

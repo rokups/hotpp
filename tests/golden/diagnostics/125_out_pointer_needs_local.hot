@@ -2,9 +2,9 @@ using "Actor.h";
 using "Util.h";
 
 class Parser {
-    char* kept;
+    public char* kept;
 
-    float Run() {
+    public float Run() {
         return ParseFloat("1.5", kept);
     }
 }

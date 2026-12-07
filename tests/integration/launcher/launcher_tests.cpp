@@ -127,7 +127,7 @@ TEST(Launcher, ImportedScriptRuns)
     {
         SCOPED_TRACE(backend);
         const fs::path dir = make_temp_dir();
-        write_file(dir, "util.hot", "class Util { static int Triple(int x) { return x * 3; } }\n");
+        write_file(dir, "util.hot", "class Util { public static int Triple(int x) { return x * 3; } }\n");
         const std::string script = write_file(dir, "entry.hot",
                                               "using \"util.hot\";\nint main() { return Util.Triple(14); }\n");
         std::string error;
@@ -224,8 +224,8 @@ TEST(Launcher, LoopRunsFrames)
         const std::string script = write_file(dir, "entry.hot",
                                               "using \"TestHost.h\";\n"
                                               "class Game : TestHost {\n"
-                                              "    int count = 0;\n"
-                                              "    override int Step() { count = count + 1; return count; }\n"
+                                              "    public int count = 0;\n"
+                                              "    public override int Step() { count = count + 1; return count; }\n"
                                               "}\n"
                                               "int main() { $Game g = new $Game(); return g.Run(); }\n");
         launcher::Options options = options_for(backend, dir, nullptr);
@@ -265,9 +265,9 @@ std::string game_script(const std::string& step_body, const std::string& imports
 {
     return "using \"TestHost.h\";\n" + imports +
            "class Game : TestHost {\n"
-           "    int count = 0;\n"
+           "    public int count = 0;\n"
            "    " + members + "\n"
-           "    override int Step() { " + step_body + " }\n"
+           "    public override int Step() { " + step_body + " }\n"
            "}\n"
            "int main() { $Game g = new $Game(); return g.Run(); }\n";
 }
@@ -482,7 +482,7 @@ TEST(Launcher, ImportChangeReloads)
         SCOPED_TRACE(backend);
         ReloadFixture f;
         ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n",
-                           {{"util.hot", "class Util { static int Bonus() { return 1; } }\n"}}))
+                           {{"util.hot", "class Util { public static int Bonus() { return 1; } }\n"}}))
             << f.logs.back();
         bool found = false;
         for (const std::string& d : f.program->dependencies())
@@ -492,7 +492,7 @@ TEST(Launcher, ImportChangeReloads)
         const int total = f.run(4, [&](int frame)
         {
             if (frame == 3)
-                edit_file(f.dir / "util.hot", "class Util { static int Bonus() { return 100; } }\n");
+                edit_file(f.dir / "util.hot", "class Util { public static int Bonus() { return 100; } }\n");
             statuses.push_back(poll_until_settled(*f.program));
         });
         ASSERT_EQ(statuses.size(), 4u);
@@ -626,7 +626,7 @@ TEST(Launcher, IncludeDirImportChangeReloads)
         ReloadFixture f;
         f.extra_include_dirs.push_back("inc");
         ASSERT_TRUE(f.open(backend, "return Helper.Bonus();", "using \"lib/helper.hot\";\n",
-                           {{"inc/lib/helper.hot", "class Helper { static int Bonus() { return 1; } }\n"}}))
+                           {{"inc/lib/helper.hot", "class Helper { public static int Bonus() { return 1; } }\n"}}))
             << f.logs.back();
         const fs::path inc = f.dir / "inc";
         // The translator gives the path where it found the import. For this import it is absolute.
@@ -643,7 +643,7 @@ TEST(Launcher, IncludeDirImportChangeReloads)
         const int total = f.run(3, [&](int frame)
         {
             if (frame == 2)
-                edit_file(inc / "lib" / "helper.hot", "class Helper { static int Bonus() { return 100; } }\n");
+                edit_file(inc / "lib" / "helper.hot", "class Helper { public static int Bonus() { return 100; } }\n");
             statuses.push_back(poll_until_settled(*f.program));
         });
         ASSERT_EQ(statuses.size(), 3u);
@@ -677,8 +677,8 @@ std::string reparented_script(const std::string& step_body)
            "class Base : TestHost {\n"
            "}\n"
            "class Game : Base {\n"
-           "    int count = 0;\n"
-           "    override int Step() { " + step_body + " }\n"
+           "    public int count = 0;\n"
+           "    public override int Step() { " + step_body + " }\n"
            "}\n"
            "int main() { $Game g = new $Game(); return g.Run(); }\n";
 }
@@ -1063,7 +1063,7 @@ struct ParallelEnv
 // The text of an import: the class "name" with the static function V that returns "value".
 std::string import_text(const std::string& name, int value, const std::string& uses = "")
 {
-    return uses + "class " + name + " { static int V() { return " + std::to_string(value) + "; } }\n";
+    return uses + "class " + name + " { public static int V() { return " + std::to_string(value) + "; } }\n";
 }
 
 // The imports imp_a, imp_b and imp_c.
@@ -1270,8 +1270,8 @@ TEST(Launcher, ParallelCompileErrorIsStable)
             {
                 env.wrapper.reset();
                 env.wrapper.set_wait(kWaitSeconds, "imp_");
-                edit_file(f.dir / "imp_a.hot", "class ImpA { static int V() { return missing_a; } }\n");
-                edit_file(f.dir / "imp_b.hot", "class ImpB { static int V() { return missing_b; } }\n");
+                edit_file(f.dir / "imp_a.hot", "class ImpA { public static int V() { return missing_a; } }\n");
+                edit_file(f.dir / "imp_b.hot", "class ImpB { public static int V() { return missing_b; } }\n");
                 status = poll_until_settled(*f.program);
                 env.wrapper.set_wait(0);
             }
@@ -1298,14 +1298,14 @@ TEST(Launcher, InterfaceChangeRebuildsImporters)
 {
     SKIP_PARALLEL_TESTS();
     ParallelEnv env("4", HOT_CXX);
-    const std::string util = "class Util { static int Bonus() { return 1; } }\n";
+    const std::string util = "class Util { public static int Bonus() { return 1; } }\n";
     const std::string uses = "using \"util.hot\";\n";
     ReloadFixture f;
     ASSERT_TRUE(f.open("files", kSumOfThree, kThreeUsings,
                        {{"util.hot", util},
-                        {"imp_a.hot", uses + "class ImpA { static int V() { return Util.Bonus(); } }\n"},
-                        {"imp_b.hot", uses + "class ImpB { static int V() { return Util.Bonus(); } }\n"},
-                        {"imp_c.hot", uses + "class ImpC { static int V() { return Util.Bonus(); } }\n"}}))
+                        {"imp_a.hot", uses + "class ImpA { public static int V() { return Util.Bonus(); } }\n"},
+                        {"imp_b.hot", uses + "class ImpB { public static int V() { return Util.Bonus(); } }\n"},
+                        {"imp_c.hot", uses + "class ImpC { public static int V() { return Util.Bonus(); } }\n"}}))
         << f.logs.back();
     env.wrapper.reset();
     std::vector<launcher::PollStatus> statuses;
@@ -1314,7 +1314,7 @@ TEST(Launcher, InterfaceChangeRebuildsImporters)
     {
         if (frame == 3)
             edit_file(f.dir / "util.hot",
-                      "class Util { static int Bonus() { return 5; } static int Extra() { return 9; } }\n");
+                      "class Util { public static int Bonus() { return 5; } public static int Extra() { return 9; } }\n");
         statuses.push_back(poll_until_settled(*f.program));
     });
     ASSERT_EQ(statuses.size(), 4u);

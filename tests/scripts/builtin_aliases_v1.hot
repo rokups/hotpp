@@ -1,0 +1,15 @@
+// Generation 1 of the Aliases class: the names of the C++ types that have no fixed-width name.
+using "Actor.h";
+
+class Aliases : Actor {
+    public c_long a;
+    public c_ulong b;
+    public c_longlong c;
+    public c_ulonglong d;
+    public c_longdouble e;
+    public char32 f;
+    public wchar_t g;
+    public char8_t h;
+    public char16_t i;
+    public char32_t j;
+}

@@ -1,0 +1,3 @@
+137_value_of_native_class.hot:7:9: error: Value<C> needs a script class with no native base: 'NoDefault' is not one
+    7 |         Value<NoDefault> n;
+1 error generated.

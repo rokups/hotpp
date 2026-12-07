@@ -136,7 +136,7 @@ struct RCtx
     // The script interfaces by name (design 41b). A call "i.M(a)" of an interface value becomes
     // "I__M(i, a)". The methods give the parameter types for the conversion of the arguments.
     std::map<std::string, const ast::InterfaceDef*> iface_defs;
-    // The script enums: the name to the underlying type. "${e}" of an enum prints the integer.
+    // The script enums: the name to the underlying type. $"{e}" of an enum prints the integer.
     std::map<std::string, std::string> script_enums;
     // The script classes that "new" can build now: the class itself and the classes that the
     // translator emitted before it. "new C(args)" of such a class becomes "C__new(args)".
@@ -209,6 +209,10 @@ struct RCtx
     //    handle itself) or an empty string (no overload, or the overloads do not agree).
     std::function<std::string(const ast::CallExpr&)> native_key;
     std::function<std::string(const std::string& key, size_t arg, size_t argc)> native_carrier;
+    //  - "native_overloads" gives the parameter spellings of each overload of the function "key" that
+    //    can take "argc" arguments. A last field "+" marks an overload with a pack or a C variadic.
+    //    The lowering unwraps a "T?" argument for a native parameter "T" with it.
+    std::function<std::vector<std::vector<std::string>>(const std::string& key, size_t argc)> native_overloads;
 };
 
 // The context of a class: the fields and the script fns. A body or an initializer
@@ -218,12 +222,15 @@ RCtx make_class_ctx(const ast::ClassDef& cd);
 // It also records the script types of the parameters.
 void add_params(RCtx& cx, const std::vector<ast::Param>& params);
 
-// The number text in C++: "1.5" becomes "1.5f", "3L" becomes "int64_t{3}".
+// The number text in C++: "1.5" with a float context becomes "1.5f", "3L" becomes "int64_t{3}".
 // "1f" becomes "1.0f" and "1d" becomes "1.0". An invalid suffix sets "error" (when given).
 // "target" is the C++ numeric type of the context (empty: none). "direct" is true when the literal
 // is the whole value that goes to the type: only then a literal that does not fit is an error.
+// MIGRATION-TEMP: remove after migration ("changed_type" for the warning of a new literal type)
+// "changed_type" (when given) gets the type name when the literal has another type than before the rules of
+// the design (a real literal without a context was float).
 std::string rewrite_number(const std::string& n, std::string* error = nullptr, const std::string& target = {},
-    bool negative = false, bool direct = false);
+    bool negative = false, bool direct = false, std::string* changed_type = nullptr);
 
 // Lowers the statements of a block. Each error goes to the diagnostics and the pass continues.
 void lower_block(ast::BlockStmt& b, RCtx& cx, Diagnostics& diag);

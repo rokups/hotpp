@@ -51,8 +51,8 @@ TEST(ConstructorTranslation, ConstructorEmitsTheEntryPoints)
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
-        "    Squad(std.string label, int extra) : base(label) { this.size = this.size + extra; }\n"
+        "    public int size = 5;\n"
+        "    public Squad(std.string label, int extra) : base(label) { this.size = this.size + extra; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static void Squad__ctor(Squad_Shell* __self, hot::In<std::string> label, int32_t extra)")) << r.cpp;
@@ -69,8 +69,8 @@ TEST(ConstructorTranslation, ConstructorWithoutSuperUsesTheBaseDefaultConstructo
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
-        "    Squad(int extra) { this.size = extra; }\n"
+        "    public int size = 5;\n"
+        "    public Squad(int extra) { this.size = extra; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__new(int32_t extra)")) << r.cpp;
@@ -80,11 +80,11 @@ TEST(ConstructorTranslation, NewOfAScriptClass)
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
-        "    Squad(int extra) { this.size = extra; }\n"
+        "    public int size = 5;\n"
+        "    public Squad(int extra) { this.size = extra; }\n"
         "}\n"
         "class Boss : Unit {\n"
-        "    override void Update(float dt) { var s = new $Squad(3); }\n"
+        "    public override void Update(float dt) { var s = new $Squad(3); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__new_shared(3)")) << r.cpp;
@@ -93,9 +93,9 @@ TEST(ConstructorTranslation, NewOfAScriptClass)
 TEST(ConstructorTranslation, NewNeedsNoConstructor)
 {
     const hotc::TranslateResult r = translate_script(
-        "class Squad : Unit { int size = 5; }\n"
+        "class Squad : Unit { public int size = 5; }\n"
         "class Boss : Unit {\n"
-        "    override void Update(float dt) { var s = new $Squad(); }\n"
+        "    public override void Update(float dt) { var s = new $Squad(); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "Squad__new_shared()")) << r.cpp;
@@ -105,8 +105,8 @@ TEST(ConstructorTranslation, DestructorGoesToTheRecord)
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
-        "    ~Squad() { this.size = 0; }\n"
+        "    public int size = 5;\n"
+        "    public ~Squad() { this.size = 0; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static void Squad__dtor(Squad_Shell* __self)")) << r.cpp;
@@ -119,8 +119,8 @@ TEST(ConstructorTranslation, AClassWithoutConstructorGetsAConstructEntry)
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
-        "    override void Update(float dt) { this.size = this.size + 1; }\n"
+        "    public int size = 5;\n"
+        "    public override void Update(float dt) { this.size = this.size + 1; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r, "__ctor")) << r.cpp;
@@ -135,9 +135,9 @@ TEST(ConstructorTranslation, OverloadsAndRefParameters)
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
-        "    Squad() { this.size = 1; }\n"
-        "    Squad(int n, ref int seen) { this.size = n; seen = n; }\n"
+        "    public int size = 5;\n"
+        "    public Squad() { this.size = 1; }\n"
+        "    public Squad(int n, ref int seen) { this.size = n; seen = n; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static void Squad__ctor(Squad_Shell* __self);")) << r.cpp;
@@ -154,8 +154,8 @@ TEST(ConstructorTranslation, OverloadsAndRefParameters)
 TEST(ConstructorTranslation, SuperArgumentBindsToARefParameter)
 {
     const hotc::TranslateResult r = translate_script(
-        "class A : Unit {\n    A(int v, ref int seen) { seen = v; }\n}\n"
-        "class B : A {\n    B(int w, ref int seen) : base(w + 1, seen) { }\n}\n");
+        "class A : Unit {\n    public A(int v, ref int seen) { seen = v; }\n}\n"
+        "class B : A {\n    public B(int w, ref int seen) : base(w + 1, seen) { }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static auto B__plan(int32_t w, int32_t& seen)")) << r.cpp;
     EXPECT_TRUE(has(r, "std::make_tuple(w + 1, std::ref(seen))")) << r.cpp;
@@ -165,7 +165,7 @@ TEST(ConstructorTranslation, SuperArgumentBindsToARefParameter)
 // A "&&" constructor parameter is removed: "&" is not a type suffix.
 TEST(ConstructorTranslation, RvalueReferenceParameterIsAnError)
 {
-    expect_error("class A : Unit {\n    std.string t = std.string();\n    A(std.string&& s) { this.t = s; }\n}\n",
+    expect_error("class A : Unit {\n    public std.string t = std.string();\n    public A(std.string&& s) { this.t = s; }\n}\n",
         "\"&\" is not a type suffix; write ref T x");
 }
 
@@ -173,30 +173,30 @@ TEST(ConstructorTranslation, SuperArgumentsMayUseParametersOnly)
 {
     const std::string tail = "the arguments of 'base(...)' may use the constructor parameters only";
     expect_error(
-        "class S : Unit {\n    std.string tag = \"x\";\n"
-        "    S(int a) : base(this.tag) { }\n}\n",
+        "class S : Unit {\n    public std.string tag = \"x\";\n"
+        "    public S(int a) : base(this.tag) { }\n}\n",
         tail);
     expect_error(
-        "class S : Unit {\n    std.string tag = \"x\";\n"
-        "    S(int a) : base(tag) { }\n}\n",
+        "class S : Unit {\n    public std.string tag = \"x\";\n"
+        "    public S(int a) : base(tag) { }\n}\n",
         tail);
 }
 
 TEST(ConstructorTranslation, ConstructorErrors)
 {
-    expect_error("class S : Unit {\n    S(int v) { }\n    S(ref int w) { }\n}\n",
+    expect_error("class S : Unit {\n    public S(int v) { }\n    public S(ref int w) { }\n}\n",
         "class 'S' has two constructors with the same parameter types");
-    expect_error("class Bar : Unit { }\nclass S : Unit {\n    S($Bar b) { }\n    S(in $Bar c) { }\n}\n",
+    expect_error("class Bar : Unit { }\nclass S : Unit {\n    public S($Bar b) { }\n    public S(in $Bar c) { }\n}\n",
         "class 'S' has two constructors with the same parameter types");
-    expect_error("class S : Unit {\n    ~S() { }\n    ~S() { }\n}\n", "one destructor");
-    expect_error("class S : Unit {\n    S(int v, int v) { }\n}\n", "is declared twice");
-    expect_error("class S : Unit {\n    S(int __a) { }\n}\n", "parameter name '__a' is reserved");
+    expect_error("class S : Unit {\n    public ~S() { }\n    public ~S() { }\n}\n", "one destructor");
+    expect_error("class S : Unit {\n    public S(int v, int v) { }\n}\n", "is declared twice");
+    expect_error("class S : Unit {\n    public S(int __a) { }\n}\n", "parameter name '__a' is reserved");
 }
 
 TEST(ConstructorTranslation, BaseWithoutDefaultConstructorNeedsSuper)
 {
-    expect_error("class S : Plain {\n    S(int v) { }\n}\n", "Plain");
-    const hotc::TranslateResult r = translate_script("class S : Plain {\n    S(int v) : base(v) { }\n}\n");
+    expect_error("class S : Plain {\n    public S(int v) { }\n}\n", "Plain");
+    const hotc::TranslateResult r = translate_script("class S : Plain {\n    public S(int v) : base(v) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -204,9 +204,9 @@ TEST(ConstructorTranslation, NewBeforeTheDefinitionIsAccepted)
 {
     const hotc::TranslateResult r = translate_script(
         "class Boss : Unit {\n"
-        "    override void Update(float dt) { var s = new $Squad(3); }\n"
+        "    public override void Update(float dt) { var s = new $Squad(3); }\n"
         "}\n"
-        "class Squad : Unit {\n    Squad(int e) { }\n}\n");
+        "class Squad : Unit {\n    public Squad(int e) { }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_LT(r.cpp.find("Squad__new"), r.cpp.find("Boss__Update")) << r.cpp;
 }
@@ -216,9 +216,9 @@ TEST(ConstructorTranslation, NewBeforeTheDefinitionIsAccepted)
 TEST(ConstructorTranslation, NullForAWeakParameterIsTheEmptyWeakHandle)
 {
     const hotc::TranslateResult r = translate_script(
-        "class N {\n    int v = 1;\n}\n"
-        "class C {\n    [weak]\n    $N p = null;\n    C([weak] $N q) { p = q; }\n}\n"
-        "class K : Unit {\n    override void Update(float dt) { $C c = new $C(null); }\n}\n");
+        "class N {\n    public int v = 1;\n}\n"
+        "class C {\n    public Weak<N> p = null;\n    public C(Weak<N> q) { p = q; }\n}\n"
+        "class K : Unit {\n    public override void Update(float dt) { $C c = new $C(null); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "C__new_shared(std::weak_ptr<N>())")) << r.cpp;
     EXPECT_FALSE(has(r, "C__new_shared(nullptr)")) << r.cpp;
@@ -228,7 +228,7 @@ TEST(ConstructorTranslation, NullForAWeakParameterIsTheEmptyWeakHandle)
 // virtual, which has no other check of the name.
 TEST(ConstructorTranslation, FieldWithTheNameOfAnOverrideIsAnError)
 {
-    expect_error("class S : Unit {\n    int Update = 3;\n    override void Update(float dt) { }\n}\n",
+    expect_error("class S : Unit {\n    public int Update = 3;\n    public override void Update(float dt) { }\n}\n",
         "the field 'Update' has the name of a method of the class");
 }
 
@@ -238,11 +238,11 @@ TEST(ConstructorTranslation, ShellWithoutNativeBaseHasACloneConstructor)
 {
     const hotc::TranslateResult r = translate_script(
         "class Base {\n"
-        "    int n = 1;\n"
-        "    std.string label = \"b\";\n"
+        "    public int n = 1;\n"
+        "    public std.string label = \"b\";\n"
         "}\n"
         "class Child : Base {\n"
-        "    int extra = 2;\n"
+        "    public int extra = 2;\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "explicit Base_Shell(hot::CloneFrom, const hot::ShellBase* src)")) << r.cpp;
@@ -263,7 +263,7 @@ TEST(ConstructorTranslation, ShellWithNativeBaseHasNoCloneConstructor)
 {
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit {\n"
-        "    int size = 5;\n"
+        "    public int size = 5;\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r, "hot::CloneFrom")) << r.cpp;

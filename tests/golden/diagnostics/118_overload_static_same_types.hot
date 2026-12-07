@@ -1,9 +1,9 @@
 class Calc {
-    static int Twice(int v) {
+    public static int Twice(int v) {
         return v * 2;
     }
 
-    static int Twice(int w) {
+    public static int Twice(int w) {
         return w;
     }
 }

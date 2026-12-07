@@ -20,14 +20,14 @@ const char* kScript = R"(using "Actor.h";
 using <functional>;
 
 class Names : Actor {
-    int total = 0;
-    float ratio = 1.5;
+    public int total = 0;
+    public float ratio = 1.5;
 
-    int Add(int a, int st, int self) { return a + st + self; }
+    public int Add(int a, int st, int self) { return a + st + self; }
 
-    int Apply(std.function<int(int)> fn, int a) { return fn(a); }
+    public int Apply(std.function<int(int)> fn, int a) { return fn(a); }
 
-    void Run(void* raw) {
+    public void Run(void* raw) {
         int a = 3;
         int st = 4;
         int self = 5;
@@ -55,10 +55,10 @@ TEST(GeneratedNameCompile, UserNamesLambdaExpressionAndCastCompile)
 namespace
 {
 const char* kStructScript = R"(struct Team {
-    int slot = 0;
-    bool IsT() { return slot % 2 == 0; }
-    bool IsCt() { return !IsT(); }
-    void Next() { slot += 1; }
+    public int slot = 0;
+    public bool IsT() { return slot % 2 == 0; }
+    public bool IsCt() { return !IsT(); }
+    public void Next() { slot += 1; }
 }
 
 int Count(in Team t) {
@@ -67,8 +67,8 @@ int Count(in Team t) {
 )";
 
 const char* kStructWriteScript = R"(struct Team {
-    int slot = 0;
-    void Next() { slot += 1; }
+    public int slot = 0;
+    public void Next() { slot += 1; }
 }
 
 int Count(in Team t) {
@@ -102,11 +102,11 @@ namespace
 // The script class "GameState" and the state struct of the script class "Game" have different
 // C++ names.
 const char* kStateNameScript = R"(class GameState {
-    int score = 1;
+    public int score = 1;
 }
 class Game {
-    GameState state;
-    int Get() { return state.score; }
+    public GameState state;
+    public int Get() { return state.score; }
 }
 )";
 
@@ -115,9 +115,9 @@ const char* kNativeStateHeader = "#pragma once\nstruct WolfState { int mood = 0;
                                  "struct Creature { virtual ~Creature() = default; virtual void Tick(float) {} };\n";
 const char* kNativeStateScript = R"(using "wolf_world.h";
 class Wolf : Creature {
-    int bites = 0;
-    WolfState st;
-    override void Tick(float dt) { bites = bites + st.mood + 1; }
+    public int bites = 0;
+    public WolfState st;
+    public override void Tick(float dt) { bites = bites + st.mood + 1; }
 }
 )";
 

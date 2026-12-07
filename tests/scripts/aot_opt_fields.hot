@@ -3,20 +3,20 @@
 using "Actor.h";
 
 class A {
-    int v = 5;
+    public int v = 5;
 }
 
 class B : Actor {
-    $A a = null;
-    int n = 0;
+    public $A a = null;
+    public int n = 0;
 
-    int ReadA() {
+    public int ReadA() {
         $A x = a;
         if (x == null) return 0;
         return x.v;
     }
 
-    void arm(ref World w, float delay) {
+    public void arm(ref World w, float delay) {
         w.AddTimer(delay, () => {
             this.n = this.n + 1;
         });

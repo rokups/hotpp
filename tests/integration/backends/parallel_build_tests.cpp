@@ -78,8 +78,8 @@ float expected_result(int i)
 hot::ScriptSource unit_source(int i)
 {
     const std::string cls = class_name(i);
-    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n"
-                             "    override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
+    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n"
+                             "    public override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
                              ".0; }\n}\n";
     return {"calc" + std::to_string(i) + ".hot", text, {}, cls};
 }
@@ -290,8 +290,8 @@ hot::ScriptSource vfs_unit_source(int i)
 {
     const std::string cls = class_name(i);
     const std::string text = "using \"Actor.h\";\nusing \"v.h\";\nclass " + cls +
-                             " : Actor {\n    float result = 0.0;\n"
-                             "    override void Tick(float dt) { this.result = vfs_value(); }\n}\n";
+                             " : Actor {\n    public float result = 0.0;\n"
+                             "    public override void Tick(float dt) { this.result = vfs_value(); }\n}\n";
     return {vfs_dir(i) + "/calc" + std::to_string(i) + ".hot", text, {}, cls};
 }
 
@@ -545,8 +545,8 @@ TEST(BeginLoadMany, ImportInTheSameWaveGivesTheSerialHeads)
     SKIP_ON_WINDOWS();
     CleanEnv env;
     ScopedEnv jobs("HOT_JOBS", "4");
-    const std::string b_text = "using \"Actor.h\";\nclass Base1 : Actor {\n    int n = 1;\n}\n";
-    const std::string a_text = "using \"Actor.h\";\nusing \"b.hot\";\nclass Kid1 : Base1 {\n    int m = 2;\n}\n";
+    const std::string b_text = "using \"Actor.h\";\nclass Base1 : Actor {\n    public int n = 1;\n}\n";
+    const std::string a_text = "using \"Actor.h\";\nusing \"b.hot\";\nclass Kid1 : Base1 {\n    public int m = 2;\n}\n";
     const hot::ScriptSource b{"b.hot", b_text, {}, "b"};
     const hot::ScriptSource a{"a.hot", a_text, {{"b.hot", b_text}}, "a"};
     TestScratch scratch;
@@ -621,7 +621,7 @@ TEST(BeginLoadMany, ErrorFailsOnlyItsEntry)
     TestScratch scratch;
     auto backend = make_many_backend(scratch, "work");
     std::vector<hot::ScriptSource> sources = many_sources(0, 5);
-    sources[2].text = "using \"Actor.h\";\nclass Broken : Actor {\n    int = ;\n}\n";
+    sources[2].text = "using \"Actor.h\";\nclass Broken : Actor {\n    public int = ;\n}\n";
     auto pending = backend->begin_load_many(sources, 1);
     ASSERT_EQ(pending.size(), 5u);
     for (size_t i = 0; i < 5; ++i)
@@ -657,11 +657,11 @@ hot::ScriptSource method_source(int i, bool swapped)
 {
     const std::string cls = class_name(i);
     const std::string n = std::to_string(i);
-    const std::string poke = "    void poke" + n + "(int amount) { this.result = amount; }\n";
-    const std::string peek = "    void peek" + n + "(int amount) { this.result = amount + 1; }\n";
-    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n" +
+    const std::string poke = "    public void poke" + n + "(int amount) { this.result = amount; }\n";
+    const std::string peek = "    public void peek" + n + "(int amount) { this.result = amount + 1; }\n";
+    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n" +
                              (swapped ? peek + poke : poke + peek) +
-                             "    override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
+                             "    public override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
                              ".0; }\n}\n";
     return {"calc" + n + ".hot", text, {}, cls};
 }
@@ -1395,7 +1395,7 @@ TEST(BeginLoadMany, PartialBatchWritesTheCompileDatabaseOnce)
     const std::string db = scratch.file("db");
     auto backend = make_db_backend(scratch, "work", db);
     std::vector<hot::ScriptSource> sources = many_sources(0, 5);
-    sources[1].text = "using \"Actor.h\";\nclass Broken : Actor {\n    int = ;\n}\n";
+    sources[1].text = "using \"Actor.h\";\nclass Broken : Actor {\n    public int = ;\n}\n";
     auto pending = backend->begin_load_many(sources, 1);
     std::vector<hot::PendingLoad*> raw;
     for (auto& p : pending)

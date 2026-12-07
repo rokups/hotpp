@@ -1,0 +1,25 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2: the box migrates and keeps its value. Each frame adds 10.
+using "Actor.h";
+
+struct Stats {
+    public int hits = 0;
+}
+
+class Keeper : Actor {
+    public Box<Stats> stats = null;
+    public int frames = 0;
+    public int hits = -1;
+
+    public override void Tick(float dt) {
+        frames = frames + 1;
+        if (stats == null) {
+            stats = new $Stats();
+        }
+        stats.hits = stats.hits + 10;
+        hits = stats.hits;
+    }
+}

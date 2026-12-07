@@ -39,7 +39,7 @@ const std::set<std::string>& keywords()
     {
         std::set<std::string> r = {"if", "else", "while", "do", "for", "foreach", "in", "ref", "out", "return", "break",
             "continue", "switch", "case", "default", "is", "as", "new", "delete", "public", "private", "protected",
-            "override", "virtual", "abstract", "async", "await", "const", "get", "set", "this", "base", "true", "false", "null", "try", "catch",
+            "override", "virtual", "abstract", "sealed", "readonly", "internal", "async", "await", "const", "get", "set", "this", "base", "true", "false", "null", "try", "catch", "checked",
             "finally", "throw", "var", "void", "class", "struct", "enum", "interface", "using", "static_assert"};
         // "std", "lib", "array", "optional" and "attribute" stay names: a script uses them as a namespace or a variable.
         for (const std::string& a : hotc::class_attribute_names())
@@ -166,11 +166,53 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
         if (e > s)
             out.push_back({line, static_cast<int>(s - line_begin), static_cast<int>(e - s), type});
     };
+    // The text of a $"..." string from byte j. The String token starts at byte b. A "{" that opens a
+    // hole ends the token and pushes the hole. The result is the byte after the token.
+    std::vector<int> holes; // the brace depth inside each open hole
+    auto interp_text = [&](size_t b, size_t j)
+    {
+        while (j < text.size() && text[j] != '\n')
+        {
+            if (text[j] == '\\' || (text[j] == '{' && j + 1 < text.size() && text[j + 1] == '{'))
+                j += 2;
+            else if (text[j] == '"')
+            {
+                add(b, j + 1, String);
+                return j + 1;
+            }
+            else if (text[j++] == '{')
+            {
+                holes.push_back(0);
+                break;
+            }
+        }
+        j = std::min(j, text.size());
+        add(b, j, String);
+        return j;
+    };
     size_t i = 0;
     while (i < text.size())
     {
         const char c = text[i];
-        if (c == '\n')
+        if (!holes.empty() && (c == '{' || c == '}'))
+        {
+            if (c == '{')
+                ++holes.back();
+            else if (holes.back() > 0)
+                --holes.back();
+            else
+            {
+                holes.pop_back();
+                i = interp_text(i, i + 1);
+                continue;
+            }
+            ++i;
+        }
+        else if (c == '"' && i > 0 && text[i - 1] == '$')
+        {
+            i = interp_text(i - 1, i + 1);
+        }
+        else if (c == '\n')
         {
             ++line;
             line_begin = ++i;
@@ -230,12 +272,6 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 add(i, e, type);
             i = e;
         }
-        else if (c == '!' && i > 0 && (is_id_char(text[i - 1]) || text[i - 1] == ')' || text[i - 1] == ']')
-            && (i + 1 >= text.size() || text[i + 1] != '='))
-        {
-            add(i, i + 1, Operator); // the postfix "!" (non-null assertion); "!=" and the prefix "!" are not
-            ++i;
-        }
         else
         {
             ++i;
@@ -267,6 +303,8 @@ const std::vector<std::string>& builtin_type_names()
             if (b.alias)
                 r.push_back(b.alias);
         }
+        for (const hotc::BuiltinType& b : hotc::builtin_cpp_names())
+            r.push_back(b.script);
         return r;
     }();
     return n;
