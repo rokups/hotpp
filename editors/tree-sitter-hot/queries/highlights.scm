@@ -23,7 +23,7 @@
   "if" "else" "switch" "case" "default"
   "while" "do" "for" "foreach" "in"
   "return" "break" "continue" "static_assert"
-  "try" "catch" "finally" "throw" "await"
+  "try" "catch" "finally" "throw" "await" "checked"
   "new" "delete" "is" "as"
 ] @keyword
 

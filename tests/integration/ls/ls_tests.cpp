@@ -12483,28 +12483,6 @@ TEST(LanguageServer, DefinitionAndHoverThroughBangDot)
     }
 }
 
-TEST(LanguageServer, SemanticTokensMarkThePostfixBangAsAnOperator)
-{
-    Session s(false, kBangScript);
-    const json r = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
-    ASSERT_TRUE(r.contains("result")) << r.dump();
-    std::vector<std::tuple<int, int, int, int>> toks;
-    const json& data = r["result"]["data"];
-    int line = 0, col = 0;
-    for (size_t i = 0; i + 4 < data.size(); i += 5)
-    {
-        line += data[i].get<int>();
-        col = data[i].get<int>() == 0 ? col + data[i + 1].get<int>() : data[i + 1].get<int>();
-        toks.emplace_back(line, col, data[i + 2].get<int>(), data[i + 3].get<int>());
-    }
-    const int op = static_cast<int>(hot::ls::semantic_token_types().size()) - 1;
-    EXPECT_EQ(hot::ls::semantic_token_types()[static_cast<size_t>(op)], "operator");
-    auto has = [&](int l, int c) { return std::find(toks.begin(), toks.end(), std::make_tuple(l, c, 1, op)) != toks.end(); };
-    EXPECT_TRUE(has(9, 9));
-    EXPECT_TRUE(has(10, 19));
-    EXPECT_FALSE(has(11, 24)); // the "!" of "!="
-}
-
 TEST(LanguageServer, CastToTheSameTypeGivesAWarningWithTheRemoveCastAction)
 {
     REQUIRE_CLANGD();

@@ -42,12 +42,15 @@ Integer operations have no undefined behavior in a script, except where this sec
 
 - Signed overflow wraps. `INT_MAX + 1` is `INT_MIN`, and `-INT_MIN` is `INT_MIN`. The script compile uses `-fwrapv` for the JIT backend, the Clang files backend and the AOT library.
 - A divide or modulo by zero throws `ArithmeticError`. `INT_MIN / -1` wraps.
-- `<<` and `>>` (and `<<=` and `>>=`) throw `ArithmeticError("shift count out of range")` when the count is negative or not less than the bit width of the promoted left operand. A `byte` or `short` operand promotes to `int`, so its width is 32.
+- `<<` and `>>` (and `<<=` and `>>=`) wrap the shift count. The count is `n & (bits - 1)`, also for a negative count. The width is the bit width of the promoted left operand. A `byte` or `short` operand promotes to `int`, so its width is 32. `1 << 32` is `1`.
+- An `int` with a `uint` gives a `long`. Both operands convert to `long`, so `i + u` does not wrap at 32 bits. A shift takes the type of the left operand.
+- A `checked { ... }` block makes `+`, `-`, `*` and unary `-` on integers throw `OverflowException("integer overflow")` when the result does not fit the type. `+=`, `-=` and `*=` also check. A float operand and a literal-only expression stay plain. A division keeps its own zero check.
+- A value `T?` as an operand of an arithmetic or bitwise operator converts with an implicit null check. `==` and `!=` keep the optional.
 - A left shift keeps the low bits. A shift of a negative value, or into the sign bit, wraps: `1 << 31` is `INT_MIN`.
 - A right shift of a negative value is an arithmetic shift: `-8 >> 1` is `-4`.
 - A cast from `float` or `double` to an integer type cuts the fraction. A value out of range gives the nearest limit of the type. `NaN` gives `0`. This is true for `(int)f` and `int(f)`.
 
-The shift check and the divide check are always on, also with `HOT_RUNTIME_CHECKS=0`. The translator skips a check when it can see that the check is not needed: a shift by a literal count in range, or a float operand. A class with its own `<<` or `>>` operator (a stream, for example) keeps the operator.
+The divide check is always on, also with `HOT_RUNTIME_CHECKS=0`. Each integer shift calls a helper that wraps the count. A float operand does not need a check. A class with its own `<<` or `>>` operator (a stream, for example) keeps the operator.
 
 MSVC has no `-fwrapv`. The script compile in an MSVC build does not guard signed overflow. MSVC does not use signed overflow for optimization in practice, so a wrap is the result there too.
 
@@ -79,13 +82,14 @@ class Demo {
 A number with no suffix has a kind from its spelling: a number with a point or an exponent is floating, and a number with digits only is an integer. The context gives the size and the sign.
 
 - A direct context gives the type: a declaration, an assignment, a compound assignment, a `return`, a field initializer, a default argument, and an argument of a script function with one known parameter type, and an element of a list literal (`std.vector<double> v = [0.1];`). `double t = 0.1;` stores a double. `long y = 1 << 40;` is a 64-bit shift.
-- In a binary expression, a compare or a conditional, a literal takes the type of the other operand when the other operand is a number. With a `double` `x`, `x * 0.1` has a double literal. A floating literal next to an integer operand keeps the default float: `n * 0.5` is valid.
-- Literals between themselves keep their kind: `double t = 1 / 3;` is `0`.
-- With no context a floating literal is a `float` and an integer literal is an `int`. This holds for `var`, an overloaded function and a template argument.
+- In a binary expression, a compare or a conditional, a literal takes the type of the other operand when the other operand is a number. With a `double` `x`, `x * 0.1` has a double literal. A real literal next to an integer operand is a `double`: `n * 0.5` is valid.
+- A real literal next to an integer operand is a `double`: `i / 2.0` is a double division.
+- Literals between themselves have an exact value. The translator folds them with no size: `1 << 40` is `1099511627776`, and `double t = 1 / 3;` is `0`.
+- With no context a real literal is a `double`. An integer literal is an `int`. It is a `long` when it does not fit an `int`, also a hex literal such as `0xFFFFFFFF`. This holds for `var`, an overloaded function and a template argument.
 - A literal that does not fit the target is a translator error: out of range (`byte b = 300;`), negative for an unsigned type (`uint u = -1;`), or a fraction for an integer type (`int i = 1.5;`).
 - A hex or binary literal takes the size of the context too (`long y = 0x1 << 40;`). An integer literal above the largest `long` value gets the suffix `u` in the C++ text.
 - A constant expression of literals gives no range error for each literal. `ulong a = 1 - 2;` and `byte b = 200 + 100;` are valid at translation time and wrap in C++: only a literal that is the whole value is checked.
-- The suffix `u` makes an unsigned type with the size of the context. The suffixes `f` and `d` fix the type. No other suffix is valid.
+- The suffix `u` makes an unsigned type with the size of the context. The suffixes `l` and `ul` make a `long` and a `ulong`. The suffixes `f` and `d` fix the type. No other suffix is valid.
 The suffix `f` makes a float. The suffix `d` makes a double. A suffix wins over the context.
 A number with digits only can have the suffix: `1f` is a float and `1d` is a double.
 A wrong suffix is a translator error, for example `1.5L` or `1.5ff`.

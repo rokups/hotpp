@@ -230,12 +230,6 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 add(i, e, type);
             i = e;
         }
-        else if (c == '!' && i > 0 && (is_id_char(text[i - 1]) || text[i - 1] == ')' || text[i - 1] == ']')
-            && (i + 1 >= text.size() || text[i + 1] != '='))
-        {
-            add(i, i + 1, Operator); // the postfix "!" (non-null assertion); "!=" and the prefix "!" are not
-            ++i;
-        }
         else
         {
             ++i;

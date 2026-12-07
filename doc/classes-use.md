@@ -66,7 +66,7 @@ class Squad {
 
 ## Access words
 
-`public`, `protected` and `private` work on fields, methods, properties, accessors and constructors. The default is `public`. `private` is for the class. `protected` is for the class and its script subclasses. A subclass `D` uses a protected member of its parent only through `this` or a `D` object, not through a parent object or a sibling subclass object. A bad use gives `'X' is private in 'C'`.
+`public`, `protected` and `private` work on fields, methods, properties, accessors and constructors. A member with no access word is an error. Write `public` explicitly. `private` is for the class. `protected` is for the class and its script subclasses. A subclass `D` uses a protected member of its parent only through `this` or a `D` object, not through a parent object or a sibling subclass object. A bad use gives `'X' is private in 'C'`.
 
 ```hot
 class Account {

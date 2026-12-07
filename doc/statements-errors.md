@@ -31,12 +31,13 @@ class Safe {
 
 The runtime checks a pointer, a handle and an index of an array, a `std::vector` or any type with the stub attribute `checked_index` (see [Native interop](native-interop-checks.html#checks-on-a-stub)). A failed check throws one of these builtin types:
 
-- `NullReference`: the script used a null pointer or a null handle, for example `p.x` or `*p`. A null handle, a null `T*` or an expired `CheckedPtr` passed to a native `T&` or `const T&` parameter also throws it. This check and the postfix `p!` are always on, also with `HOT_RUNTIME_CHECKS=0`. See [Limits](limits.html).
+- `NullReference`: the script used a null pointer or a null handle, for example `p.x` or `*p`. A null handle, a null `T*` or an expired `CheckedPtr` passed to a native `T&` or `const T&` parameter also throws it. This check is always on, also with `HOT_RUNTIME_CHECKS=0`. See [Limits](limits.html).
 - `IndexOutOfRange`: an index is negative or not less than the size of an array, a `std::vector` or a checked native container.
 - `ArithmeticError`: an integer `/`, `%`, `/=` or `%=` had a zero divisor. The message is `integer divide by zero` or `integer modulo by zero`. The check is always on, also with `HOT_RUNTIME_CHECKS=0`. `INT_MIN / -1` does not throw: it wraps to `INT_MIN`, and `INT_MIN % -1` is `0`. A float divide by zero gives `inf` or `nan` and does not throw.
 - `KeyNotFound`: `m.at(k)` or a read of `m[k]` on a map has no element for the key. Only the plain assignment `m[k] = v` inserts; `m[k]++`, `m[k] += x`, `m[k].f = v` and `ref r = m[k]` read. Only the outermost target inserts: `m[a][b] = v` throws `KeyNotFound` when `a` is missing. The rule uses the container kind, not the key type. The message is `key not found: <key>`. The error derives from `ScriptError`. An index of a vector or an array throws `IndexOutOfRange`. The check is always on.
 - `InvalidCast`: a handle cast `($C)h` met an object of another class. The message is `cannot cast 'From' to 'To'`. A null source gives null. `h as $C` gives null instead. The check is always on.
-- `ArithmeticError` also covers a shift: `<<`, `>>`, `<<=` or `>>=` with a negative count, or with a count not less than the bit width of the promoted left operand. The message is `shift count out of range`. The check is always on. A left shift wraps and does not throw. A right shift of a negative value copies the sign bit.
+- `OverflowException`: an arithmetic operation in a `checked { ... }` block has a result that does not fit the type. The message is `integer overflow`. Outside a `checked` block, signed overflow wraps.
+- A shift does not throw. The shift count wraps to `n & (bits - 1)`. A right shift of a negative value copies the sign bit.
 - `IndexOutOfRange` also covers `front()`, `back()`, `top()`, `pop()`, `pop_back()` and `pop_front()` on an empty container (vector, deque, list, string, queue, stack, `priority_queue` and each type with `empty()`). The message is `index 0 is out of range for an array of size 0`. The check is always on. `m.at(k)` with a missing key throws `KeyNotFound`. `v.at(i)` with a bad index throws `IndexOutOfRange`.
 - A native exception (`std::out_of_range`, `std::bad_optional_access`, `std::bad_alloc`, an exception of the host) is not a `ScriptError`. A clause for `ScriptError` does not take it. Use `catch (std.exception e)`, a clause for the native type, or `catch (...)`. The clauses apply in source order, as in C++. A clause that an earlier clause always takes is a compile error: `this catch clause cannot run`. An exception that no script code handles goes to the script error handler with its demangled type name.
 - `ScriptError`: the base of the types above. A call that is too deep throws a `ScriptError` with the message `stack overflow`. See [Limits](limits.html).
@@ -135,7 +136,6 @@ Each row shows how HotScript stops one cause of a crash. The mechanism is a comp
 |---|---|---|---|
 | Null handle, pointer or optional | Compile error where the analysis sees null. Else runtime. | `NullReference` | golden `55`-`59`; `NullDerefCaughtInScript`; `StarNullCaught`; `RuntimeChecks.DerefOfNullPointerThrows`, `DerefOfAnEmptyOptionalThrows` |
 | Null interface | Runtime | `ScriptError` | `CallOfANullInterfaceThrowsAScriptError`; `Fixture.NullHandleThrows` |
-| Postfix `x!` on null | Runtime, always on | `NullReference` | `NonNullAssertionThrowsWithPlaceAndText`; `HotcTool.AotOptimizedNonNullAssertion`; golden `NonNullBasic` |
 | Null or expired `CheckedPtr` | Runtime, always on | `NullReference` | `CheckedPtr.ArrowOnNullThrows`, `ArrowOnExpiredThrows`; `CheckedPtrFieldReadsNullAfterTheTargetDies` |
 | Null handle to a native `T&` | Runtime, always on | `NullReference` | `NullHandleToNativeReferenceParameterIsCatchable`; `NullAlwaysOn.*` |
 | Index out of range: vector, array, span, string | Runtime | `IndexOutOfRange` | `IndexOutOfRangeCaughtInScript`; `ViewParameterConvertsAndChecksIndex`; `RuntimeChecks.*IndexOutOfRangeThrows` |
@@ -149,7 +149,8 @@ Each row shows how HotScript stops one cause of a crash. The mechanism is a comp
 | Use after reload | A handle stays valid. A task of the old code is cancelled. | `TaskReloadCancelled` | `AsyncHost.ReloadCancelsTheSuspendedTask`; `TaskReload.*`; `CheckedPtrFieldKeepsItsTargetAcrossReload` |
 | Use after a native free | `CheckedPtr` and handles are checked. A raw `T*` is unchecked. | `NullReference` | `CheckedPtrFieldReadsNullAfterTheTargetDies` |
 | Integer divide or modulo by zero | Runtime, always on | `ArithmeticError` | `IntegerDivideAndModuloAreChecked`; `arith_tests.cpp` |
-| Shift out of range | Runtime, always on | `ArithmeticError` | `ShiftsOverflowAndFloatCastsAreDefined`; `arith_tests.cpp` |
+| Shift count out of range | Defined result: the count wraps | None | `ShiftsOverflowAndFloatCastsAreDefined`; `arith_tests.cpp` |
+| Overflow in a `checked` block | Runtime, always on | `OverflowException` | `exception_tests.cpp` |
 | Signed overflow, float to int cast | Defined result (`-fwrapv`, saturation) | None | `SignedOverflowWrapsWithTheOptimizer`; `ShiftsOverflowAndFloatCastsAreDefined` |
 | Deep recursion | Runtime, always on | `ScriptError("stack overflow")` | `InfiniteRecursionIsCaughtInScript`; `RecursionLimitIsExactAndCanChange` |
 | Bad `as` or derived cast | Gives a null handle. The use is checked as null. | `NullReference` | `BadAsAndDerivedCastGiveNullAndTheUseThrows`; `IsAs.ScriptClassesWalkTheParentRecords` |

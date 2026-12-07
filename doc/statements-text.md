@@ -52,7 +52,7 @@ For a checked cast to a script class, use `as` (see "is and as").
 - A pointer or a handle member stays that pointer or handle. It is null when `a` is null.
 - A value member (`int`, a struct, a string) gives `T?` (`std::optional<T>`, or the optional of the module attribute `optional`). It is empty when `a` is null.
 - A call of a function that returns `void` is a statement only: `h?.F();` does nothing when `h` is null.
-- A `?.` stops the rest of its chain, as in C#. `a?.b.c` and `a?.b.F(x)` give null (or an empty `T?`) when `a` is null. The tail does not run, and its arguments are not evaluated. A parenthesis and a postfix `!` end the chain: `(a?.b).c` and `a?.b!.c` take the value of `a?.b` first.
+- A `?.` stops the rest of its chain, as in C#. `a?.b.c` and `a?.b.F(x)` give null (or an empty `T?`) when `a` is null. The tail does not run, and its arguments are not evaluated. A parenthesis ends the chain: `(a?.b).c` takes the value of `a?.b` first.
 
 At the start of an expression statement, `h?.F();` and `h?.x = 1;` become an `if`. Inside an expression, the translator writes `hot::safe_access(a, [&](auto&& __safe0) { return ...; })`. The whole tail of the chain is in the lambda, so it cannot hold an `await`: `a?.b.F(await x)` is an error. A `?.` cannot be the target of an assignment inside an expression. A call with template arguments works after `?.`: `a?.F<T>(x)` and `node?.GetComponent<T>()`.
 
@@ -73,7 +73,7 @@ class Pick {
 }
 ```
 
-## Casts and the postfix `!`
+## Casts and null checks
 
 A cast changes the type. It never tests for null. A cast to a handle type of a script class throws `InvalidCast` for a wrong class (see below). The casts `(T*)p`, an up-cast and a cast to the same type never throw. A cast to the same type has no effect, and the lint warns about it.
 
@@ -83,13 +83,11 @@ A cast changes the type. It never tests for null. A cast to a handle type of a s
 - `(const T*)p` keeps the null state of `p`.
 - `(T)x` for `x` of type `T?` is not a cast.
 
-The postfix `x!` asserts that `x` is not null. It throws `hot::NullReference` when `x` is null. The message is `<file>:<line>: '<operand text>' is null`. The file is the base name. The text has at most 60 bytes. `x!` complements `?.`.
+A null check happens at first use. The postfix `x!` does not exist.
 
-- `x!` works in chains: `foo!.bar()`, `a!.m`, `f()!.m` and `a![i]`.
-- `x!` always checks. `HOT_RUNTIME_CHECKS` does not turn it off.
-- `x!` does not parse before `=`: `a != b` stays `!=`.
-- The prefix `!x` is not changed.
-- The result of `x!` is not null. After the statement `x!;`, a local name or a parameter `x` is not null. `x!;` does not narrow a field (see [Type design](type-design.html)).
+- A `?.` handles a value that can be null: `a?.b`.
+- A check with `if (x != null)` narrows `x` (see [Type design](type-design.html)).
+- A use of a null pointer or handle throws `hot::NullReference`.
 
 ```hot
 class Node {
@@ -97,17 +95,8 @@ class Node {
     int x = 0;
 
     int First($Node n) {
-        n!;                      // n is not null from here
-        return n.x;
-    }
-
-    int Second($Node n) {
-        return n!.next!.x;       // checks n and n.next
-    }
-
-    void Third() {
-        $Node v = next!;         // v is not null
-        v.x = 1;
+        if (n == null) { return 0; }
+        return n.x;              // n is not null here
     }
 }
 ```
