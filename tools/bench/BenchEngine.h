@@ -31,6 +31,8 @@ struct BenchCounted : std::enable_shared_from_this<BenchCounted>
 {
     int k = 3;
     int Add(int x) { return x + k; }
+    // A call with real work: a chain of dependent integer operations (about 30 ns). Not inline.
+    int Work(int x);
 };
 
 // The raw pointer of one object that a static std::shared_ptr owns.

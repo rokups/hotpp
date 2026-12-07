@@ -730,6 +730,24 @@ struct NRawPtr : BenchBase
     }
 };
 
+struct NRawPtrWork : BenchBase
+{
+    static int Step(BenchCounted* p, int x) { return p == nullptr ? 0 : p->Work(x); }
+    int64_t Run(int n) override
+    {
+        BenchCounted* p = CountedRaw();
+        if (p == nullptr)
+            return 0;
+        int64_t s = 0;
+        for (int i = 0; i < n; i++)
+        {
+            s += p->Work(i ^ static_cast<int>(s & 7));
+            s += Step(p, i);
+        }
+        return s;
+    }
+};
+
 int g_counter = 0;
 int g_step = 3;
 
@@ -844,6 +862,9 @@ const Case kCases[] = {
     // T* local and parameter: raw pointers, and (alt) the cost model of a weak local, a hot::CheckedPtr<T>.
     {"raw_ptr_calls", "member calls through a T* local and parameter", "raw_ptr_calls.hot", "BenchRawPtr",
         make_native<NRawPtr>, 5000000, false, 2, "BenchRawPtrCheckedCpp"},
+    // The same with a callee that does about 30 ns of work: the micro case above is the worst case.
+    {"raw_ptr_work", "member calls with real work through a T* local and parameter", "raw_ptr_work.hot",
+        "BenchRawPtrWork", make_native<NRawPtrWork>, 300000, false, 2, "BenchRawPtrWorkCheckedCpp"},
 };
 
 // The .cpp twin of a case: a plain C++ file that hotc translates (the libclang frontend). It does the same
@@ -879,6 +900,7 @@ const CppTwin kCppTwins[] = {
     {"module_var", "cpp_module_var.cpp", "BenchModVarCpp"},
     {"module_fn", "module_fn.cpp", "BenchModFn"},
     {"raw_ptr_calls", "cpp_raw_ptr_calls.cpp", "BenchRawPtrCpp"},
+    {"raw_ptr_work", "cpp_raw_ptr_work.cpp", "BenchRawPtrWorkCpp"},
 };
 
 // The script of a case in one language: the .hot script (cpp = false) or the .cpp twin (cpp = true).

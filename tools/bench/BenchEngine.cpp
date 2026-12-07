@@ -27,6 +27,17 @@ int BenchBase::NativeAdd(int a, int b)
     return a + b;
 }
 
+// The length of the chain of Work. About 30 ns on the machine of the bench.
+static constexpr int WORK_STEPS = 40;
+
+int BenchCounted::Work(int x)
+{
+    unsigned v = static_cast<unsigned>(x);
+    for (int i = 0; i < WORK_STEPS; i++)
+        v = v * 1664525u + static_cast<unsigned>(k) + (v >> 7);
+    return static_cast<int>(v);
+}
+
 BenchCounted* CountedRaw()
 {
     static std::shared_ptr<BenchCounted> owner = std::make_shared<BenchCounted>();
