@@ -17,15 +17,15 @@ using "Actor.h";
 using "Math.h";
 
 class Player : Actor {
-    float hp = 100.0;
-    float speed = 5.0;
+    public float hp = 100.0;
+    public float speed = 5.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Move(Vec3(speed * dt, 0, 0));
         heal(1.0);
     }
 
-    void heal(float amount) {
+    public void heal(float amount) {
         hp = Math.Min(hp + amount, 100.0);
     }
 }

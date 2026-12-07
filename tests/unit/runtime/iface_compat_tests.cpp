@@ -190,17 +190,17 @@ TEST(IfaceCompat, TextFormRoundTrips)
 
 TEST(ScriptTextHash, LineEndKindDoesNotChangeTheHash)
 {
-    const uint64_t lf = hot::hash_script_text("class A {\n    int a = 1;\n}\n");
-    EXPECT_EQ(hot::hash_script_text("class A {\r\n    int a = 1;\r\n}\r\n"), lf);
-    EXPECT_EQ(hot::hash_script_text("class A {\r    int a = 1;\r}\r"), lf);
-    EXPECT_EQ(hot::hash_script_text("class A {\r\n    int a = 1;\n}\r"), lf);
+    const uint64_t lf = hot::hash_script_text("class A {\n    public int a = 1;\n}\n");
+    EXPECT_EQ(hot::hash_script_text("class A {\r\n    public int a = 1;\r\n}\r\n"), lf);
+    EXPECT_EQ(hot::hash_script_text("class A {\r    public int a = 1;\r}\r"), lf);
+    EXPECT_EQ(hot::hash_script_text("class A {\r\n    public int a = 1;\n}\r"), lf);
     // A text without a CR keeps the value of hot::hash_text.
-    EXPECT_EQ(lf, hot::hash_text("class A {\n    int a = 1;\n}\n"));
+    EXPECT_EQ(lf, hot::hash_text("class A {\n    public int a = 1;\n}\n"));
 }
 
 TEST(ScriptTextHash, DifferentContentGivesADifferentHash)
 {
-    EXPECT_NE(hot::hash_script_text("class A {\n    int a = 1;\n}\n"), hot::hash_script_text("class A {\n    int a = 2;\n}\n"));
+    EXPECT_NE(hot::hash_script_text("class A {\n    public int a = 1;\n}\n"), hot::hash_script_text("class A {\n    public int a = 2;\n}\n"));
     // A blank line is content: "\r\r" is two line ends.
     EXPECT_NE(hot::hash_script_text("a\r\r"), hot::hash_script_text("a\r\n"));
     EXPECT_NE(hot::hash_script_text("a\n\n"), hot::hash_script_text("a\n"));

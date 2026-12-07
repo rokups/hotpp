@@ -39,11 +39,11 @@ The prefix `&` is valid only as a whole call argument. Each other use gives an e
 132_address_stored.hot:7:17: error: '&' is valid only as a call argument; write ref name = expr for a local
 ```
 
-A value that has no formatter in a `${...}` string, for example a native `enum class`, gives one error at the script line:
+A value that has no formatter in a `$"{...}"` string, for example a native `enum class`, gives one error at the script line:
 
 ```
-73_native_enum_in_interpolation.hot:6:16: error: 'Weather' cannot be printed in a '${...}' string: it has no formatter. For an enum class, cast the value to its integer type, for example '(int)value'
-    6 |         return "weather: ${current_weather()}";
+73_native_enum_in_interpolation.hot:6:16: error: 'Weather' cannot be printed in a $-string: it has no formatter. For an enum class, cast the value to its integer type, for example '(int)value'
+    6 |         return $"weather: {current_weather()}";
 ```
 
 ## Run-time checks in place of compile errors
@@ -61,7 +61,7 @@ These messages are new:
 
 ## Null checks
 
-The analyzer finds an access to a value that can be null. It runs on `.hot` scripts only. By default each finding is an error. The option `null_warnings` and the flag `hotc --null-warnings` make each finding a warning. Then the compile goes on.
+The analyzer finds an access to a value that can be null. It runs on `.hot` scripts only. Each finding is an error.
 
 ```
 p.hot:12:9: error: "p" can be null here; check it with "if (p != null)" or use "p?.m"
@@ -83,14 +83,14 @@ These forms narrow a name:
 - `while (p != null)`.
 - `p != null && p.m`, `p == null || p.m`, `p != null ? p.m : d` and `!`.
 - `p is T q`, `p?.m` and `p ?? d`.
-- `p!` makes the result not null. After `p!;` the local name or parameter `p` is not null. `p!;` does not narrow a field. `C v = f()!;` makes `v` not null. A cast keeps the null state of its operand, so `(C)h.m()` with a possibly null `h` is an error: write `(C)h!.m()`. A downcast result can be null.
+- A cast keeps the null state of its operand, so `(C)h.m()` with a possibly null `h` is an error: check `h` first. A downcast result can be null.
 - Warning: `a cast to the same type has no effect`. It is permanent. It shows for `(T*)p` where `p` is `T*`, and for `(C)h` where `h` is `C`.
 - The result of `p?.m` can be null: a handle member stays nullable, a value member gives `T?`.
 
 Other rules:
 
 - An assignment clears the narrowing. An assignment of a value that is not null sets it.
-- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, so the run-time null check stays at each access. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing. `f!;` does not narrow a field.
+- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, so the run-time null check stays at each access. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing.
 - A lambda body starts with no narrowing. A lambda that assigns a captured name removes its narrowing.
 - A loop keeps the narrowing from the entry. It drops the narrowing of each name that the loop assigns.
 - The narrowing from a `try` body does not hold in `catch`.
@@ -114,7 +114,7 @@ p.hot:20:17: warning: 'i' hides the local variable 'i' that is declared at line 
 **Unused local.** A local that the body never reads gives `local variable 'x' is never used`. The warning also covers a local with a side effect in the initializer, for example `int x = this.calc();`. The pass cannot know if the effect is wanted. To keep the call and drop the warning, start the name with `_`. The rules:
 
 - A name that starts with `_` is exempt.
-- A read in a nested block, in a lambda, in a `${...}` string or as a call argument (also for an `out` parameter) is a use.
+- A read in a nested block, in a lambda, in a `$"{...}"` string or as a call argument (also for an `out` parameter) is a use.
 - `x += 1`, `x++` and a member write such as `x.field = 1` are uses.
 - The statement `x = e;` is a write. A local that has only writes is unused. A later read makes it used.
 - A parameter, a `foreach` variable, a `catch` variable, a `var (a, b)` binding and an `is T name` binding never give this warning.

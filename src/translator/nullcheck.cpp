@@ -261,14 +261,12 @@ private:
     // ---------------------------------------------------------------- reports
     void report(uint32_t pos, const std::string& msg, bool always_error = false)
     {
-        if (quiet_ > 0)
+        // The null findings are off. Only the always-error case is reported.
+        if (!always_error || quiet_ > 0)
             return;
         if (!seen_.insert({pos, msg}).second)
             return;
-        if (always_error || opt_.as_error)
-            diag_.add(pos, map_, msg);
-        else
-            diag_.warn(pos, map_, msg);
+        diag_.add(pos, map_, msg);
     }
 
     // The value is accessed: a member, a call, an index, a dereference.
@@ -744,13 +742,10 @@ private:
         }
         const Val ov = expr(*u.operand);
         if (is_bang(u))
-        { // "x!" throws when "x" is null: the result is not null, and the name is not null after it
+        { // the internal unwrap throws when the value is null: the result is not null
             Val v = ov;
             v.nonnull = ov.ptr;
             v.safe_chain = false; // "a?.b!.c" ends the chain
-            const std::string* sn = single_name(*u.operand);
-            if (const int id = narrowable(*u.operand); id >= 0 && sn && find_var(*sn) >= 0) // a local only
-                st_.nn.insert(id);
             return v;
         }
         if (!u.postfix && u.op == "*")

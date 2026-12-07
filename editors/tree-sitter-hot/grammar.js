@@ -11,8 +11,8 @@
 
 const KEYWORDS = [
   'if', 'else', 'while', 'do', 'for', 'foreach', 'in', 'return', 'break', 'continue',
-  'switch', 'case', 'default', 'await', 'try', 'catch', 'finally', 'throw',
-  'public', 'private', 'protected', 'override', 'virtual', 'abstract', 'async', 'const',
+  'switch', 'case', 'default', 'await', 'try', 'catch', 'finally', 'throw', 'checked',
+  'public', 'private', 'protected', 'override', 'virtual', 'abstract', 'sealed', 'readonly', 'internal', 'async', 'const',
   'get', 'set', 'ref', 'out', 'var', 'void', 'new', 'delete', 'is', 'as', 'this', 'base',
   'true', 'false', 'null', 'class', 'struct', 'enum', 'interface', 'using', 'static_assert',
 ];
@@ -21,6 +21,8 @@ const TYPES = [
   'bool', 'sbyte', 'int8', 'byte', 'uint8', 'short', 'int16', 'ushort', 'uint16', 'int', 'int32',
   'uint', 'uint32', 'long', 'int64', 'ulong', 'uint64', 'nint', 'intptr', 'nuint', 'uintptr',
   'float', 'double', 'char', 'wchar', 'char16',
+  'c_long', 'c_ulong', 'c_longlong', 'c_ulonglong', 'c_longdouble', 'char32', 'wchar_t', 'char8_t', 'char16_t',
+  'char32_t',
 ];
 
 // The words that the declaration rules read.
@@ -127,15 +129,14 @@ module.exports = grammar({
 
     block: ($) => seq('{', repeat($._item), '}'),
 
-    string: ($) => seq(
-      '"',
-      repeat(choice($.string_content, $.escape_sequence, $.interpolation, $._dollar)),
-      token.immediate('"'),
+    // "$" starts an interpolated string: {{ and }} are braces, {expr:spec} is an interpolation.
+    string: ($) => choice(
+      seq('"', repeat(choice($.string_content, $.escape_sequence)), token.immediate('"')),
+      seq('$"', repeat(choice($.string_content, $.escape_sequence, $.interpolation)), token.immediate('"')),
     ),
-    string_content: () => token.immediate(prec(1, /[^"\\$\n]+/)),
+    string_content: () => token.immediate(prec(1, /[^"\\{}\n]+|\{\{|\}\}/)),
     escape_sequence: () => token.immediate(/\\./),
-    _dollar: () => token.immediate('$'),
-    interpolation: ($) => seq(token.immediate('${'), repeat($._item), '}'),
+    interpolation: ($) => seq(token.immediate('{'), repeat($._item), '}'),
 
     // R"(text)" without a delimiter.
     raw_string: () => token(seq('R"(', repeat(choice(/[^)]/, /\)[^"]/)), ')"')),

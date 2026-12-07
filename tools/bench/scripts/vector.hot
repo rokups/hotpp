@@ -7,9 +7,9 @@ using "BenchEngine.h";
 using <vector>;
 
 class BenchVector : BenchBase {
-    std.vector<int> v = std.vector<int>();
+    public std.vector<int> v = std.vector<int>();
 
-    override long Run(int n) {
+    public override long Run(int n) {
         if (v.size() == 0) {
             for (int j = 0; j < 256; j++) v.push_back(j);
         }

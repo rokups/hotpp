@@ -22,9 +22,9 @@ namespace
 hotc::TranslateResult script(const std::string& members)
 {
     return translate_text(
-        "struct Vec3 { float x; float y; float z; }\n"
-        "struct Big { float a; float b; float c; float d; float e; }\n"
-        "class Box { int n; }\n"
+        "struct Vec3 { public float x; public float y; public float z; }\n"
+        "struct Big { public float a; public float b; public float c; public float d; public float e; }\n"
+        "class Box { public int n; }\n"
         "class Foo {\n"
         + members + "}\n");
 }
@@ -40,35 +40,35 @@ std::string slot_of(const hotc::TranslateResult& r)
 
 TEST(ParamFormTranslation, StructValueIsTheInTrait)
 {
-    const hotc::TranslateResult r = script("    void F(Vec3 v) { }\n");
+    const hotc::TranslateResult r = script("    public void F(Vec3 v) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<Vec3> v")) << r.cpp;
 }
 
 TEST(ParamFormTranslation, BigStructIsTheInTrait)
 {
-    const hotc::TranslateResult r = script("    void F(Big b) { }\n");
+    const hotc::TranslateResult r = script("    public void F(Big b) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<Big> b")) << r.cpp;
 }
 
 TEST(ParamFormTranslation, HandleIsConstSharedPtrReference)
 {
-    const hotc::TranslateResult r = script("    void F($Box h) { }\n");
+    const hotc::TranslateResult r = script("    public void F($Box h) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Box>& h")) << r.cpp;
 }
 
 TEST(ParamFormTranslation, BoxIsTheInTraitOfTheValue)
 {
-    const hotc::TranslateResult r = script("    void F(Box c) { }\n");
+    const hotc::TranslateResult r = script("    public void F(Value<Box> c) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<hot::Value<Box>> c")) << r.cpp;
 }
 
 TEST(ParamFormTranslation, PrimitiveIsThePlainType)
 {
-    const hotc::TranslateResult r = script("    void F(int x) { }\n");
+    const hotc::TranslateResult r = script("    public void F(int x) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(slot_of(r), "int32_t x")) << r.cpp;
     EXPECT_FALSE(has(slot_of(r), "hot::In")) << r.cpp;
@@ -76,7 +76,7 @@ TEST(ParamFormTranslation, PrimitiveIsThePlainType)
 
 TEST(ParamFormTranslation, OptionalIsTheInTrait)
 {
-    const hotc::TranslateResult r = script("    void F(int? x) { }\n");
+    const hotc::TranslateResult r = script("    public void F(int? x) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::optional<int32_t>> x")) << r.cpp;
 }
@@ -85,7 +85,7 @@ TEST(ParamFormTranslation, ArrayIsSpanByValue)
 {
     hotc::TranslateOptions o; // the default view type is hot::span
     o.script_name = "t.hot";
-    o.script_text = "class Foo {\n    void F(int[] xs) { }\n}\n";
+    o.script_text = "class Foo {\n    public void F(int[] xs) { }\n}\n";
     o.generation = 1;
     o.std_version = "c++20";
     const hotc::TranslateResult r = hotc::translate(o);
@@ -95,7 +95,7 @@ TEST(ParamFormTranslation, ArrayIsSpanByValue)
 
 TEST(ParamFormTranslation, PointerIsPointer)
 {
-    const hotc::TranslateResult r = script("    void F(int* p) { }\n");
+    const hotc::TranslateResult r = script("    public void F(int* p) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t* p")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::In<int32_t*>")) << r.cpp;
@@ -103,7 +103,7 @@ TEST(ParamFormTranslation, PointerIsPointer)
 
 TEST(ParamFormTranslation, InRefAndByValKeepTheirForm)
 {
-    const hotc::TranslateResult r = script("    void F(in Vec3 a, ref Vec3 b, [byval] Big c) { }\n");
+    const hotc::TranslateResult r = script("    public void F(in Vec3 a, ref Vec3 b, [byval] Big c) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const Vec3& a")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Vec3& b")) << r.cpp;
@@ -113,7 +113,7 @@ TEST(ParamFormTranslation, InRefAndByValKeepTheirForm)
 
 TEST(ParamFormTranslation, BodyThatAssignsTheParameterWorksOnACopy)
 {
-    const hotc::TranslateResult r = script("    void F(Big b) { b.a = 1.0; }\n");
+    const hotc::TranslateResult r = script("    public void F(Big b) { b.a = 1.0; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<Big> __b")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Big b = ")) << r.cpp;
@@ -121,7 +121,7 @@ TEST(ParamFormTranslation, BodyThatAssignsTheParameterWorksOnACopy)
 
 TEST(ParamFormTranslation, BodyThatOnlyReadsKeepsTheRule)
 {
-    const hotc::TranslateResult r = script("    float F(Big b) { return b.a; }\n");
+    const hotc::TranslateResult r = script("    public float F(Big b) { return b.a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<Big> b")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::In<Big> __b")) << r.cpp;
@@ -151,7 +151,7 @@ hotc::TranslateResult override_translate(const std::string& members)
 
 TEST(ParamFormTranslation, OverrideWithPlainParameterCopiesTheBaseByValue)
 {
-    const hotc::TranslateResult r = override_translate("    override void ByValue(Vec3 v) { }\n");
+    const hotc::TranslateResult r = override_translate("    public override void ByValue(Vec3 v) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "::ByValue(Vec3 v")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::In<Vec3>")) << r.cpp;
@@ -159,7 +159,7 @@ TEST(ParamFormTranslation, OverrideWithPlainParameterCopiesTheBaseByValue)
 
 TEST(ParamFormTranslation, OverrideWithInParameterCopiesTheBaseConstReference)
 {
-    const hotc::TranslateResult r = override_translate("    override void ByConstRef(in Vec3 v) { }\n");
+    const hotc::TranslateResult r = override_translate("    public override void ByConstRef(in Vec3 v) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "::ByConstRef(const Vec3& v")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::In<Vec3>")) << r.cpp;
@@ -167,7 +167,7 @@ TEST(ParamFormTranslation, OverrideWithInParameterCopiesTheBaseConstReference)
 
 TEST(ParamFormTranslation, OverrideWithRefParameterCopiesTheBaseReference)
 {
-    const hotc::TranslateResult r = override_translate("    override void ByRef(ref Vec3 v) { }\n");
+    const hotc::TranslateResult r = override_translate("    public override void ByRef(ref Vec3 v) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "::ByRef(Vec3& v")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::In<Vec3>")) << r.cpp;
@@ -176,9 +176,9 @@ TEST(ParamFormTranslation, OverrideWithRefParameterCopiesTheBaseReference)
 TEST(ParamFormTranslation, OverrideThatDoesNotMatchTheBaseFormIsAnError)
 {
     // "ByValue" takes "Vec3". An "in" parameter is "const Vec3&": no native virtual has it.
-    EXPECT_FALSE(override_translate("    override void ByValue(in Vec3 v) { }\n").ok);
-    EXPECT_FALSE(override_translate("    override void ByRef(Vec3 v) { }\n").ok);
-    EXPECT_FALSE(override_translate("    override void ByConstRef(ref Vec3 v) { }\n").ok);
+    EXPECT_FALSE(override_translate("    public override void ByValue(in Vec3 v) { }\n").ok);
+    EXPECT_FALSE(override_translate("    public override void ByRef(Vec3 v) { }\n").ok);
+    EXPECT_FALSE(override_translate("    public override void ByConstRef(ref Vec3 v) { }\n").ok);
 }
 
 namespace
@@ -194,14 +194,14 @@ hotc::TranslateResult std_script(const std::string& members)
 
 TEST(ParamFormTranslation, MemberCallOnInVectorParameter)
 {
-    const hotc::TranslateResult r = std_script("    int F(in std.vector<int> xs) { return xs.size(); }\n");
+    const hotc::TranslateResult r = std_script("    public int F(in std.vector<int> xs) { return xs.size(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::vector<int32_t>& xs")) << r.cpp;
 }
 
 TEST(ParamFormTranslation, MemberCallOnInStringParameter)
 {
-    const hotc::TranslateResult r = std_script("    int F(in std.string s) { return s.size(); }\n");
+    const hotc::TranslateResult r = std_script("    public int F(in std.string s) { return s.size(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::string& s")) << r.cpp;
 }
@@ -209,18 +209,18 @@ TEST(ParamFormTranslation, MemberCallOnInStringParameter)
 TEST(ParamFormTranslation, NestedMemberCallOnInParameter)
 {
     const hotc::TranslateResult r = std_script(
-        "    int F(in std.vector<int> xs) { return xs.size() + 1; }\n"
-        "    int G(in std.string s) { return s.substr(1).substr(1).size() + s.length(); }\n"
-        "    int H(in std.string s) { var n = s.substr(1).size(); return n; }\n");
+        "    public int F(in std.vector<int> xs) { return xs.size() + 1; }\n"
+        "    public int G(in std.string s) { return s.substr(1).substr(1).size() + s.length(); }\n"
+        "    public int H(in std.string s) { var n = s.substr(1).size(); return n; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ParamFormTranslation, MemberCallOnRefParameter)
 {
     const hotc::TranslateResult r = std_script(
-        "    int F(ref std.vector<int> xs) { return xs.size() + 1; }\n"
-        "    int G(ref std.string s) { return s.size() + 1; }\n"
-        "    void H(ref std.vector<int> xs) { xs.push_back(1); }\n");
+        "    public int F(ref std.vector<int> xs) { return xs.size() + 1; }\n"
+        "    public int G(ref std.string s) { return s.size() + 1; }\n"
+        "    public void H(ref std.vector<int> xs) { xs.push_back(1); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::vector<int32_t>& xs")) << r.cpp;
 }
@@ -228,8 +228,8 @@ TEST(ParamFormTranslation, MemberCallOnRefParameter)
 TEST(ParamFormTranslation, MemberCallOnOutParameter)
 {
     const hotc::TranslateResult r = std_script(
-        "    void F(out std.vector<int> xs) { xs = std.vector<int>(); xs.push_back(xs.size() + 1); }\n"
-        "    void G(out std.string s) { s = std.string(); s.push_back('a'); int n = s.size(); }\n");
+        "    public void F(out std.vector<int> xs) { xs = std.vector<int>(); xs.push_back(xs.size() + 1); }\n"
+        "    public void G(out std.string s) { s = std.string(); s.push_back('a'); int n = s.size(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::vector<int32_t>& xs")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::string& s")) << r.cpp;

@@ -6,27 +6,27 @@
 using "Actor.h";
 
 class Ov : Actor {
-    int total = 0;
-    int ticks = 0;
-    int kinds = 0;
+    public int total = 0;
+    public int ticks = 0;
+    public int kinds = 0;
 
-    int Score(int x) {
+    public int Score(int x) {
         return x * 3;
     }
 
-    int Score(int a, std.string b) {
+    public int Score(int a, std.string b) {
         return a + (int)b.size();
     }
 
-    virtual int Kind(int x) {
+    public virtual int Kind(int x) {
         return 1;
     }
 
-    virtual int Kind(std.string s) {
+    public virtual int Kind(std.string s) {
         return 2;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         float f = 0.5;
         this.total = this.Score(5) + this.Score(1, "abc");
@@ -35,7 +35,7 @@ class Ov : Actor {
 }
 
 class OvChild : Ov {
-    override int Kind(int x) {
+    public override int Kind(int x) {
         return 10;
     }
 }

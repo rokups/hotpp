@@ -8,18 +8,18 @@ using <vector>;
 using "Npc.h";
 
 class Mate {
-    int rank = 7;
+    public int rank = 7;
 }
 
 class Hero : Npc {
-    int hp = 80;
-    float shield = 25.5;
-    std.string title = "knight";
-    std.vector<int> bag = [1, 2, 3];
-    $Mate buddy = null;
-    $Mate empty = null;
+    public int hp = 80;
+    public float shield = 25.5;
+    public std.string title = "knight";
+    public std.vector<int> bag = [1, 2, 3];
+    public $Mate buddy = null;
+    public $Mate empty = null;
 
-    override void Tick() {
+    public override void Tick() {
         $Mate local = new $Mate();
         buddy = local;
         hp = hp + 1;

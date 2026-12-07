@@ -19,6 +19,7 @@
 //    expression, the scan must end before a "(" (gap G24).
 #include "expression.h"
 #include "lexy_common.hpp"
+#include "migrate_marks.h"
 #include "statement.h"
 
 #include <algorithm>
@@ -366,6 +367,10 @@ struct Builder
         if (C0 == '!')
         { // the position of the "!" and the text of the operand, for the message of the assertion
             u.op_pos = st.offset(t.pos);
+            add_migrate_mark(MigrateMarkKind::PostfixBang, u.op_pos, 1); // MIGRATION-TEMP: remove after migration (rule "bang")
+            // MIGRATION-TEMP: remove after migration (the old "x!" is an error outside "hotc --migrate")
+            if (!g_migrate_marks)
+                st.error(t.pos, "the postfix '!' does not exist (rule 'bang'): run hotc --migrate");
             const char* b = st.at(pos);
             const char* en = t.pos;
             while (en > b && std::isspace(static_cast<unsigned char>(en[-1])))
@@ -558,50 +563,57 @@ const char* find_spec(const char* b, const char* e)
     return nullptr;
 }
 
-// "text" is a string literal with its quotes. Gives a StringExpr, or an InterpExpr when the
-// string has "${". A string with no "${" is the same node as before.
+// "text" is a string literal with its quotes. The old form "${x}" is an error.
+// MIGRATION-TEMP: remove after migration (the old-form error path)
 ExprP make_string(const ParseState& st, const char* b, const char* e)
 {
-    auto plain = [&] { return ast::make_expr(ast::StringExpr{std::string(b, e), st.offset(b)}); };
-    bool found = false;
     for (const char* p = b + 1; p + 1 < e; ++p)
     {
         if (*p == '\\')
             ++p;
         else if (*p == '$' && p[1] == '{')
         {
-            found = true;
+            st.diag->add(st.offset(b), *st.map, kOldInterpolation);
             break;
         }
     }
-    if (!found)
-    {
-        // A "\${" escape alone also needs the interpolation node: the escape is not C++.
-        if (std::string_view(b, e - b).find("\\${") == std::string_view::npos)
-            return plain();
-    }
+    return ast::make_expr(ast::StringExpr{std::string(b, e), st.offset(b)});
+}
+
+// An interpolated string $"text {x:spec} {{ }}". "b" is the "$" and "e" is after the closing
+// quote. The literal parts hold the text with "{{" and "}}" made single.
+ExprP make_interp(const ParseState& st, const char* b, const char* e)
+{
     ast::InterpExpr n;
     n.pos = st.offset(b);
     std::string cur;
     const char* close_quote = e - 1;
     const ParseInput in{std::string_view(st.data, st.size), st.origin, st.map, st.array_tpl, st.aliases};
-    for (const char* p = b + 1; p < close_quote;)
+    auto bad = [&] { return ast::make_expr(ast::StringExpr{std::string(b, e), n.pos}); };
+    for (const char* p = b + 2; p < close_quote;)
     {
         if (*p == '\\' && p + 1 < close_quote)
         {
             cur.append(p, 2);
             p += 2;
         }
-        else if (*p == '$' && p + 1 < close_quote && p[1] == '{')
+        else if ((*p == '{' || *p == '}') && p + 1 < close_quote && p[1] == *p)
         {
-            const char* c = scan_interp(p + 2, close_quote);
+            cur.push_back(*p);
+            p += 2;
+        }
+        else if (*p == '{')
+        {
+            const char* c = scan_interp(p + 1, close_quote);
             if (!c)
-                return plain();
-            const char* spec = find_spec(p + 2, c);
-            const char* ex_end = spec ? spec : c;
-            ast::ExprP arg = parse_expression(in, Span{st.offset(p + 2), st.offset(ex_end)}, *st.diag);
+            {
+                st.diag->add(n.pos, *st.map, "unterminated '{' in an interpolated string");
+                return bad();
+            }
+            const char* spec = find_spec(p + 1, c);
+            ast::ExprP arg = parse_expression(in, Span{st.offset(p + 1), st.offset(spec ? spec : c)}, *st.diag);
             if (!arg)
-                return plain(); // the parser added the error
+                return bad(); // the parser added the error
             n.lits.push_back(std::move(cur));
             cur.clear();
             n.args.push_back(std::move(arg));
@@ -631,6 +643,20 @@ template <typename Node, char Quote> struct literal_p : lexy::token_production
             return ast::make_expr(Node{std::string(b, e), st.offset(b)});
     }),
             lexy::parse_state, lexy::values);
+};
+
+// $"...": the text keeps the "$" and the quotes. "{{" and "}}" are literal braces.
+struct interp_literal_p : lexy::token_production
+{
+    static constexpr auto rule = dsl::position + LEXY_LIT("$\"")
+        + dsl::loop(dsl::peek(dsl::lit_c<'"'>) >> dsl::break_ | dsl::lit_c<'\\'> >> dsl::if_(any_unit)
+            | LEXY_LIT("{{") | LEXY_LIT("}}") | dsl::lit_c<'{'> >> dsl::p<interp_body>
+            | dsl::peek(dsl::newline) >> dsl::error<e_unterminated_literal>
+            | dsl::eof >> dsl::error<e_unterminated_literal> | dsl::else_ >> any_unit)
+        + dsl::lit_c<'"'> + dsl::position;
+    static constexpr auto value = lexy::bind(
+        lexy::callback<ExprP>([](const ParseState& st, const char* b, const char* e) { return make_interp(st, b, e); }),
+        lexy::parse_state, lexy::values);
 };
 
 // this, base, null
@@ -726,7 +752,17 @@ struct qname_tok : lexy::token_production
                 | dsl::peek(LEXY_LIT("::")) >> dsl::error<e_use_dot_colons> | dsl::else_ >> dsl::break_)
             + dsl::position;
     }();
-    static constexpr auto value = span_value;
+    // The first word of the name must not be a new reserved word.
+    static constexpr auto value = lexy::bind(lexy::callback<Span>([](const ParseState& st, const char* b, const char* e)
+    {
+        size_t n = 0;
+        while (b + n < e && (std::isalnum(static_cast<unsigned char>(b[n])) || b[n] == '_'))
+            ++n;
+        // MIGRATION-TEMP: remove after migration (the new reserved words)
+        check_new_reserved(st, b, std::string_view(b, n));
+        return Span{st.offset(b), st.offset(e)};
+    }),
+        lexy::parse_state, lexy::values);
 };
 
 // The type of "is" and "as": a name with an optional handle mark, for example "$Foo". The span
@@ -1118,6 +1154,12 @@ constexpr auto cast_b =
 constexpr auto cast_h = dsl::lit_c<'('> + cast_ws + cast_const + dsl::lit_c<'$'> + cast_ws
     + (cast_builtin | dsl::else_ >> cast_qname) + cast_ws + cast_marks + dsl::lit_c<')'>;
 
+// A cast to a surface type: "(Box<S>)h" and "(Value<C>)x" (surface_types.h). The name in the
+// brackets is a plain name. A nested type is not a cast.
+constexpr auto cast_s = dsl::lit_c<'('> + cast_ws + cast_const + (LEXY_LIT("Box") | LEXY_LIT("Value"))
+    + cast_ws + dsl::lit_c<'<'> + cast_ws + cast_qname + cast_ws + dsl::lit_c<'>'> + cast_ws + cast_marks
+    + dsl::lit_c<')'>;
+
 // A cast to an array type, for example "(int[3])x" or "(Foo[2])x". It is an error. A name needs
 // an operand after the ")": "(a[3])" is an index expression.
 constexpr auto cast_dims = dsl::lit_c<'['> + dsl::until(dsl::lit_c<']'>)
@@ -1170,12 +1212,13 @@ template <bool Full> struct expr_g : lexy::expression_production
     static constexpr auto max_operator_nesting = 256;
 
     static constexpr auto atom = dsl::peek(dsl::if_(dsl::lit_c<'.'>) + dsl::ascii::digit) >> dsl::p<number_p>
+        | dsl::peek(LEXY_LIT("$\"")) >> dsl::p<interp_literal_p>
         | dsl::peek(dsl::lit_c<'"'>) >> dsl::p<literal_p<ast::StringExpr, '"'>>
         | dsl::peek(dsl::lit_c<'\''>) >> dsl::p<literal_p<ast::CharExpr, '\''>>
         | dsl::peek(dsl::lit_c<'`'>) >> dsl::error<e_interpolation> | dsl::peek(cast_c) >> dsl::p<cast_array_p>
         | dsl::peek(cast_d) >> dsl::p<cast_array_p> | dsl::peek(cast_a) >> dsl::p<cast_atom_p>
         | dsl::peek(cast_b) >> dsl::p<cast_atom_p>
-        | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
+        | dsl::peek(cast_h) >> dsl::p<cast_atom_p> | dsl::peek(cast_s) >> dsl::p<cast_atom_p> | dsl::peek(dsl::lit_c<'('>) >> dsl::p<paren_p>
         | dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_brace_init> | dsl::peek(dsl::p<lambda_attr_skip>) >> dsl::p<attr_lambda_p>
         | dsl::peek(dsl::lit_c<'['>) >> dsl::p<coll_p>
         | dsl::peek(kw_this) >> dsl::p<kw_p<ast::ThisExpr, std::remove_cv_t<decltype(kw_this)>>>
@@ -1438,6 +1481,12 @@ bool run(ParseInput in, Span span, Diagnostics& diag, Result& out, uint32_t& end
 }
 
 } // namespace
+
+// MIGRATION-TEMP: remove after migration (only the migration rule calls it)
+const char* interp_end(const char* p, const char* end)
+{
+    return scan_interp(p, end);
+}
 
 ast::ExprP parse_expression(ParseInput in, Span span, Diagnostics& diag)
 {

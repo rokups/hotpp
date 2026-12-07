@@ -32,7 +32,7 @@
 //
 // AOT mode (--aot): translate scripts for an AOT build (design M7).
 //   hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]...
-//        [--no-strict-borrowed] [--null-warnings] [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
+//        [--no-strict-borrowed] [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
 // The flag --aot-optimized builds optimized AOT code. It needs --aot.
 // The option --unit-name NAME gives the unit name of a script (doc/module-level.md, "Unit names").
 // The n-th option is for the n-th file. Without it, the unit name of a file is its stem. The
@@ -92,6 +92,7 @@
 #include "hot/paths.h"
 #include "hot/runtime/hashing.h"
 #include "hot/runtime/process.h"
+#include "migrate.h"
 
 #include <algorithm>
 #include <atomic>
@@ -117,7 +118,7 @@ namespace
 {
     std::fprintf(stderr,
         "usage: hotc <file.hot>... --gen N (--out-dir DIR | -o x.so) [-I dir]... [--resource-dir dir]\n"
-        "            [--cxx command] [--cxxflag flag]... [--slots file] [--no-strict-borrowed] [--null-warnings] [--format=std|fmt] [--view=hot|std]\n"
+        "            [--cxx command] [--cxxflag flag]... [--slots file] [--no-strict-borrowed] [--format=std|fmt] [--view=hot|std]\n"
         "            [--raw-diagnostics] [--compile-commands dir] [--std=c++17|c++20|c++23]\n"
         "       hotc --emit-cpp <file.hot> --gen N [-o out.cpp] [-I dir]... [--prelude file]... [--no-strict-borrowed] "
         "[--format=std|fmt] [--view=hot|std]\n"
@@ -126,6 +127,7 @@ namespace
         "            [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
         "            [-D<name>[=value]]... [-U<name>]... [--defines-file file] [--includes-file file]\n"
         "            [--scripts-file file] [--jobs N]\n"
+        "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
         "       hotc --mask-embedded <in.rml> <prefix-file> -o <out.hot> [--tag script] [--handlers <template-file>]\n"
         "  --defines-file <file> (--aot) one define for each line: NAME or NAME=value; -D and -U lines also work\n"
         "  --includes-file <file> (--aot) one include directory for each line, as -I\n"
@@ -157,6 +159,8 @@ struct Args
 {
     bool emit_cpp = false;
     bool aot = false;
+    bool migrate = false; // --migrate
+    bool check = false; // --check: with --migrate, change no file
     bool aot_optimized = false; // --aot-optimized: needs --aot
     bool has_compiler_option = false; // --cxx, --cxxflag, --slots, --gen, -o
     std::vector<std::string> inputs;
@@ -183,7 +187,6 @@ struct Args
     bool view_given = false; // the flag --view is present
     bool format_given = false; // the flag --format is present
     bool strict_borrowed = true; // --no-strict-borrowed turns it off
-    bool null_warnings = false; // --null-warnings: a nullability finding is a warning
     bool raw_diagnostics = false; // --raw-diagnostics: the compiler text as it is
     std::string compile_commands; // --compile-commands: the directory of compile_commands.json
     std::string depfile; // --depfile: the dependency file of the build system
@@ -224,6 +227,10 @@ Args parse_args(int argc, char** argv)
         };
         if (a == "--emit-cpp")
             r.emit_cpp = true;
+        else if (a == "--migrate")
+            r.migrate = true;
+        else if (a == "--check")
+            r.check = true;
         else if (a == "--aot")
             r.aot = true;
         else if (a == "--aot-optimized")
@@ -292,8 +299,6 @@ Args parse_args(int argc, char** argv)
             r.strict_borrowed = true;
         else if (a == "--no-strict-borrowed")
             r.strict_borrowed = false;
-        else if (a == "--null-warnings")
-            r.null_warnings = true;
         else if (a == "--raw-diagnostics")
             r.raw_diagnostics = true;
         else if (a == "--compile-commands")
@@ -554,7 +559,6 @@ int run_aot(const Args& args)
     base.aot = true;
     base.aot_optimized = args.aot_optimized;
     base.strict_borrowed = args.strict_borrowed;
-    base.null_warnings = args.null_warnings;
     base.format_lib = args.format_lib;
     base.view_type = args.view_type;
     // Without --resource-dir the translator needs the default. A portable build finds it at run time.
@@ -917,7 +921,6 @@ int run_emit(const Args& args)
     opt.generation = args.gen;
     opt.export_generation = true; // "--gen N" is explicit: the module names its generation
     opt.strict_borrowed = args.strict_borrowed;
-    opt.null_warnings = args.null_warnings;
     opt.format_lib = args.format_lib;
     opt.view_type = args.view_type;
     opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
@@ -985,6 +988,68 @@ int run_emit(const Args& args)
     return 0;
 }
 
+// Runs the migration rules on each script. Gives 1 when a script has a finding (with --check, also
+// when a rule would change the text), or when a script has an error.
+int run_migrate(const Args& args)
+{
+    if (args.inputs.empty() || args.aot || args.emit_cpp)
+        usage();
+    int status = 0;
+    for (const std::string& input : args.inputs)
+    {
+        hotc::TranslateOptions opt;
+        opt.generation = 1;
+        opt.strict_borrowed = args.strict_borrowed;
+        opt.format_lib = args.format_lib;
+        opt.view_type = args.view_type;
+        opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
+        opt.target = args.target;
+        opt.sysroot = args.sysroot;
+        opt.std_version = args.std_version;
+        opt.defines = args.defines;
+        opt.include_dirs = args.include_dirs;
+        for (const std::string& file : args.preludes)
+        {
+            std::string text;
+            if (!read_file(file, text))
+            {
+                std::fprintf(stderr, "hotc: error: cannot read %s\n", file.c_str());
+                return 1;
+            }
+            opt.preludes.emplace_back(file, std::move(text));
+        }
+        opt.script_name = input;
+        if (!read_file(input, opt.script_text))
+        {
+            std::fprintf(stderr, "hotc: error: cannot read %s\n", input.c_str());
+            return 1;
+        }
+        const std::string before = opt.script_text;
+        const hotc::MigrateResult m = hotc::migrate(std::move(opt));
+        if (!m.ok)
+        {
+            std::fprintf(stderr, "%s: %s\n", input.c_str(), m.diagnostics.c_str());
+            status = 1;
+            continue;
+        }
+        for (const hotc::MigrateFinding& f : m.findings)
+            std::printf("%s:%d:%d: migrate: %s\n", input.c_str(), f.pos.line, f.pos.col, f.message.c_str());
+        if (!m.findings.empty())
+            status = 1;
+        if (m.text != before)
+        {
+            if (args.check)
+            {
+                std::printf("%s: migrate: the script needs edits\n", input.c_str());
+                status = 1;
+            }
+            else if (!write_file(input, m.text))
+                return 1;
+        }
+    }
+    return status;
+}
+
 int run_build(const Args& args)
 {
     const bool single_so = !args.output.empty();
@@ -1024,7 +1089,6 @@ int run_build(const Args& args)
     opt.extra_flags = args.cxxflags;
     opt.include_dirs = args.include_dirs;
     opt.strict_borrowed = args.strict_borrowed;
-    opt.null_warnings = args.null_warnings;
     opt.raw_diagnostics = args.raw_diagnostics;
     std::string out_dir = args.out_dir;
     if (single_so)
@@ -1233,6 +1297,10 @@ int main(int argc, char** argv)
         if (std::string(argv[i]) == "--mask-embedded")
             return run_mask(argc, argv);
     const Args args = parse_args(argc, argv);
+    if (args.migrate)
+        return run_migrate(args);
+    if (args.check)
+        usage();
     if (args.aot && args.emit_cpp)
         usage();
     if (args.aot_optimized && !args.aot)

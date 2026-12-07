@@ -27,12 +27,12 @@ A field can have an initializer. A method that does not override a native method
 
 ```hot
 class Counter {
-    int count = 0;
-    std.string label;           // default value
+    public int count = 0;
+    public std.string label;           // default value
 
-    void Add(int n) { count += n; }
-    int Get() { return count; }
-    void Set(int count) { this.count = count; }   // this. tells the field from the parameter
+    public void Add(int n) { count += n; }
+    public int Get() { return count; }
+    public void Set(int count) { this.count = count; }   // this. tells the field from the parameter
 }
 ```
 
@@ -40,18 +40,35 @@ A method name without a call is a method group. A bound method group is valid wh
 
 Do not write `const` on a field or on a method. A field is never const. A method has no `const` after the parameters. The translator infers the constness of a local variable and of a parameter in the body. A `virtual` or `override` method takes its constness from the native base. The error is `const is inferred; remove it`.
 
+## Method modifiers
+
+`readonly` on a method says that the method does not change the object. A body that assigns a field, or that calls a method that does, is an error: `readonly method 'A' changes the object`.
+
+`internal` on a method hides it from a script that imports the file. The class and its other methods stay visible. A call from the importer is an error.
+
+```hot
+class Counter : Actor {
+    public int n = 4;
+
+    public readonly int Twice() { return this.n * 2; }
+    internal int Secret() { return 7; }
+}
+```
+
+For `sealed`, see [Inheritance](inheritance.html#sealed-methods).
+
 ## Short bodies and default values
 
 `=>` gives a method or a read-only property an expression body. A parameter can have a default value. Put it on the first declaration. Constructors and destructors need a block body.
 
 ```hot
 class Calc {
-    int bonus = 2;
+    public int bonus = 2;
 
-    int Double(int x) => x * 2;
-    int Bonus => bonus * 10;                 // read-only property
-    void Log(int x) => std.printf("%d\n", x);
-    int Add(int a, int b = 1, int c = 0) { return a + b + c; }
+    public int Double(int x) => x * 2;
+    public int Bonus => bonus * 10;                 // read-only property
+    public void Log(int x) => std.printf("%d\n", x);
+    public int Add(int a, int b = 1, int c = 0) { return a + b + c; }
 }
 ```
 
@@ -63,14 +80,14 @@ A class can have two or more methods with one name and different parameter types
 
 ```hot
 class Scorer {
-    int Score(int x) => x * 2;
-    int Score(float x) => 1000;
-    virtual int Kind(int x) => 1;
-    virtual int Kind(std.string s) => 2;
+    public int Score(int x) => x * 2;
+    public int Score(float x) => 1000;
+    public virtual int Kind(int x) => 1;
+    public virtual int Kind(std.string s) => 2;
 }
 
 class Child : Scorer {
-    override int Kind(int x) => 10;   // replaces Kind(int) only
+    public override int Kind(int x) => 10;   // replaces Kind(int) only
 }
 ```
 
@@ -97,20 +114,20 @@ The errors are the same for a static method, a free function and a struct method
 
 ## Constructors and destructors
 
-The constructor has the class name. The destructor starts with `~`. `new` calls a constructor. `new Helper()` gives a handle. `Helper()` without `new` is an error.
+The constructor has the class name. The destructor starts with `~`. `new` calls a constructor. `new Helper()` gives a handle, and `new Helper()` gives a value. `Helper()` without `new` is an error.
 
 ```hot
 class Counter {
-    int count = 0;
+    public int count = 0;
 
-    Counter(int start) { count = start; }
-    ~Counter() { std.printf("gone %d\n", count); }
+    public Counter(int start) { count = start; }
+    public ~Counter() { std.printf("gone %d\n", count); }
 }
 
 class User {
-    Counter c = null;
+    public Counter c = null;
 
-    void Make() {
+    public void Make() {
         c = new Counter(10);
     }
 }
@@ -128,15 +145,15 @@ A property has accessors. `get; set;` makes an automatic property. In a custom s
 using "Actor.h";
 
 class Gauge : Actor {
-    float Hp { get; set; } = 50.0;          // automatic
-    float MaxHp { get; } = 100.0;           // read only
-    int Level { get; private set; } = 1;    // private setter
-    float raw = 0.0;
-    float Shield {                          // custom accessors
+    public float Hp { get; set; } = 50.0;          // automatic
+    public float MaxHp { get; } = 100.0;           // read only
+    public int Level { get; private set; } = 1;    // private setter
+    public float raw = 0.0;
+    public float Shield {                          // custom accessors
         get { return raw; }
         set { raw = value < 0.0 ? 0.0 : value; }
     }
-    float Armor {                           // expression bodies
+    public float Armor {                           // expression bodies
         get => raw * 2.0;
         set => raw = value / 2.0;
     }
@@ -147,26 +164,26 @@ An accessor body can be an expression: `get => e;` is `get { return e; }`, and `
 
 ## Structs
 
-A `struct` is a value type: a copy is a real copy. A plain class name `C` is a counted pointer (a handle). `Value<C>` is an object that the variable owns. See [Value uses](types-handles.html#value-uses).
+A `struct` is a value type: a copy is a real copy. A bare `class` name is a value that owns its object, and `C` is a handle. See [Value uses](types-handles.html#value-uses).
 
-A struct with the base `ScriptError` is an exception type. See [Script exception types](statements-errors.html#script-exception-types).
+A struct with the base `Exception` is an exception type. See [Script exception types](statements-errors.html#script-exception-types).
 
 ```hot
 struct Point {
-    float x = 0.0;
-    float y = 0.0;
+    public float x = 0.0;
+    public float y = 0.0;
 }
 
 struct Stats {
-    float hp = 100.0;
-    float Effective() => hp * 2.0;   // bare field in a struct
+    public float hp = 100.0;
+    public float Effective() => hp * 2.0;   // bare field in a struct
 }
 
 class Holder {
-    Point p;
-    Stats s = Stats();
+    public Point p;
+    public Stats s = Stats();
 
-    void Copy() {
+    public void Copy() {
         Point q = p;            // a copy
         q.x = 1.0;
     }
@@ -185,17 +202,17 @@ A `static` method belongs to the class and has no object. Write `static` before 
 
 ```hot
 class Hero : Actor {
-    int hp = 0;
+    public int hp = 0;
 
-    static int Clamp(int v, int top) { return v > top ? top : v; }
+    public static int Clamp(int v, int top) { return v > top ? top : v; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         hp = Clamp(hp + 1, 100);       // bare name inside the class
     }
 }
 
 class Spawner : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         int h = Hero.Clamp(150, 100);  // class name outside the class
     }
 }
@@ -224,7 +241,7 @@ A class or a struct can have static fields and static properties. See [Static fi
 class Weapon : Actor {
     public static const float MaxRange = 50.0f;
     private static const int Ammo = 30;
-    int Pick(int v = Ammo) { switch (v) { case Ammo: return 1; default: return 0; } }
+    public int Pick(int v = Ammo) { switch (v) { case Ammo: return 1; default: return 0; } }
 }
 float F() => Weapon.MaxRange;
 ```
@@ -260,10 +277,10 @@ A static method can have overloads (see [Method overloads](#method-overloads)).
 
 ```hot
 class Spawner : Actor {
-    static int count_ = 0;
+    public static int count_ = 0;
     private static float scale_ = 1.0f;
-    override void Tick(float dt) { count_++; Spawner.count_ += 2; }
-    static int Count() => count_;
+    public override void Tick(float dt) { count_++; Spawner.count_ += 2; }
+    public static int Count() => count_;
 }
 int F() => Spawner.count_;
 ```
@@ -284,10 +301,10 @@ A static property has the syntax of a [property](#properties) with `static` befo
 
 ```hot
 class Spawner : Actor {
-    static int count_ = 0;
-    static int Count { get { return count_; } set { count_ = value; } }
-    static int Made { get; private set; } = 0;    // automatic
-    static int Twice => count_ * 2;               // read only
+    public static int count_ = 0;
+    public static int Count { get { return count_; } set { count_ = value; } }
+    public static int Made { get; private set; } = 0;    // automatic
+    public static int Twice => count_ * 2;               // read only
 }
 void F() { Spawner.Count = 5; Spawner.Count += 1; int t = Spawner.Twice; }
 ```
@@ -311,25 +328,25 @@ A class or a struct can define operators. An operator is a member method. Its le
 
 ```hot
 struct Vec2 {
-    float x = 0.0;
-    float y = 0.0;
-    float[2] data;
+    public float x = 0.0;
+    public float y = 0.0;
+    public float[2] data;
 
-    Vec2(float ax, float ay) {
+    public Vec2(float ax, float ay) {
         x = ax;
         y = ay;
     }
 
-    Vec2 operator+(in Vec2 o) { return Vec2(x + o.x, y + o.y); }
-    Vec2 operator-() { return Vec2(-x, -y); }
-    Vec2 operator*(float f) { return Vec2(x * f, y * f); }
-    bool operator<(in Vec2 o) { return x < o.x; }
-    bool operator>(in Vec2 o) { return x > o.x; }
-    ref float operator[](int i) { return data[i]; }
+    public Vec2 operator+(in Vec2 o) { return Vec2(x + o.x, y + o.y); }
+    public Vec2 operator-() { return Vec2(-x, -y); }
+    public Vec2 operator*(float f) { return Vec2(x * f, y * f); }
+    public bool operator<(in Vec2 o) { return x < o.x; }
+    public bool operator>(in Vec2 o) { return x > o.x; }
+    public ref float operator[](int i) { return data[i]; }
 }
 
 class Holder {
-    void Use() {
+    public void Use() {
         Vec2 a = Vec2(1.0, 2.0);
         Vec2 b = Vec2(3.0, 5.0);
         Vec2 c = a + b;
@@ -399,21 +416,21 @@ A `Value<C>` object uses the operators of its class. `==` on two `Value<C>` obje
 
 ```hot
 class Money {
-    int cents = 0;
+    public int cents = 0;
 
-    Money(int c) { cents = c; }
+    public Money(int c) { cents = c; }
 
-    Money operator+(in Money o) { return new Money(cents + o.cents); }
-    bool operator==(in Money o) { return cents == o.cents; }
+    public Money operator+(in Money o) { return new Money(cents + o.cents); }
+    public bool operator==(in Money o) { return cents == o.cents; }
 }
 
 class Wallet {
-    Value<Money> a = new Money(100);
-    Value<Money> b = new Money(100);
-    Money h = new Money(100);
-    Money k = new Money(100);
+    public Value<Money> a = new Money(100);
+    public Value<Money> b = new Money(100);
+    public Money h = new Money(100);
+    public Money k = new Money(100);
 
-    void Use() {
+    public void Use() {
         Value<Money> c = a + b;
         bool same = a == b;     // calls operator==
         bool ident = h == k;    // identity of two handles

@@ -47,7 +47,7 @@ hotc::TranslateResult gun_translate(const std::string& members)
 
 TEST(HandleOverrideTranslation, RawPointerParameter)
 {
-    const hotc::TranslateResult r = gun_translate("    override void HitP(Weapon w) { w.dmg = 1; }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void HitP(Weapon w) { w.dmg = 1; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The slot keeps the native type. The body binds the handle on the first line.
     EXPECT_TRUE(has(r.cpp, "void hot_state_Foo::HitP(Weapon* __w)")) << r.cpp;
@@ -56,7 +56,7 @@ TEST(HandleOverrideTranslation, RawPointerParameter)
 
 TEST(HandleOverrideTranslation, ConstReferenceParameter)
 {
-    const hotc::TranslateResult r = gun_translate("    override void HitR(Weapon w) { }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void HitR(Weapon w) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Foo::HitR(const Weapon& __w)")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, " w = hot::bind<std::shared_ptr<Weapon>>(std::forward<const Weapon&>(__w));")) << r.cpp;
@@ -64,7 +64,7 @@ TEST(HandleOverrideTranslation, ConstReferenceParameter)
 
 TEST(HandleOverrideTranslation, SharedPtrParameter)
 {
-    const hotc::TranslateResult r = gun_translate("    override void HitS(Weapon w) { }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void HitS(Weapon w) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Foo::HitS(std::shared_ptr<Weapon> __w)")) << r.cpp;
     EXPECT_TRUE(
@@ -74,7 +74,7 @@ TEST(HandleOverrideTranslation, SharedPtrParameter)
 
 TEST(HandleOverrideTranslation, MixedParameters)
 {
-    const hotc::TranslateResult r = gun_translate("    override void HitC(Weapon w, int n) { }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void HitC(Weapon w, int n) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Foo::HitC(const std::shared_ptr<Weapon>& __w, int32_t n)")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::forward<int32_t>")) << r.cpp;
@@ -83,7 +83,7 @@ TEST(HandleOverrideTranslation, MixedParameters)
 TEST(HandleOverrideTranslation, ExactSpellingWins)
 {
     // "Exact" has two native overloads. The exact spelling picks one without an error and without bind.
-    const hotc::TranslateResult r = gun_translate("    override void Exact(Weapon* w) { }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void Exact(Weapon* w) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "void hot_state_Foo::Exact_WP(Weapon* w)")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::bind")) << r.cpp;
@@ -91,7 +91,7 @@ TEST(HandleOverrideTranslation, ExactSpellingWins)
 
 TEST(HandleOverrideTranslation, TwoNativeCarriersAreAmbiguous)
 {
-    const hotc::TranslateResult r = gun_translate("    override void Two(Weapon w) { }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void Two(Weapon w) { }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the override 'Two' matches more than one native method: ")) << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "Two(Weapon*)")) << r.diagnostics;
@@ -101,14 +101,14 @@ TEST(HandleOverrideTranslation, TwoNativeCarriersAreAmbiguous)
 
 TEST(HandleOverrideTranslation, OtherTypeStillHides)
 {
-    const hotc::TranslateResult r = gun_translate("    override void HitP(int w) { }\n");
+    const hotc::TranslateResult r = gun_translate("    public override void HitP(int w) { }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "function 'HitP' hides the virtual method of Gun")) << r.diagnostics;
 }
 
 TEST(HandleOverrideTranslation, PlainHandleReturn)
 {
-    const hotc::TranslateResult r = gun_translate("    $Weapon w;\n    override Weapon Spawn() { return this.w; }\n");
+    const hotc::TranslateResult r = gun_translate("    public $Weapon w;\n    public override Weapon Spawn() { return this.w; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The slot keeps the native return type.
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Weapon> hot_state_Foo::Spawn()")) << r.cpp;
@@ -116,7 +116,7 @@ TEST(HandleOverrideTranslation, PlainHandleReturn)
 
 TEST(HandleOverrideTranslation, RawPointerReturnIsNotRelaxed)
 {
-    const hotc::TranslateResult r = gun_translate("    override $Weapon Borrow() { return null; }\n");
+    const hotc::TranslateResult r = gun_translate("    public override $Weapon Borrow() { return null; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "return type '$Weapon' differs from 'Weapon*'")) << r.diagnostics;
 }
@@ -131,8 +131,8 @@ TEST(HandleOverrideTranslation, BareParameterTypeUnderUsing)
     const auto run = [&](const std::string& prefix)
     {
         return hotc::translate(temp_options(dir,
-            "using \"w.h\";\nusing eng;\nclass Foo : " + prefix + "Gun {\n    override void Hit(" + prefix
-                + "Frame* f) { }\n    override void Fire(in " + prefix + "Frame f) { }\n}\n"));
+            "using \"w.h\";\nusing eng;\nclass Foo : " + prefix + "Gun {\n    public override void Hit(" + prefix
+                + "Frame* f) { }\n    public override void Fire(in " + prefix + "Frame f) { }\n}\n"));
     };
     const hotc::TranslateResult a = run("");
     const hotc::TranslateResult b = run("eng.");

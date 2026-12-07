@@ -10,53 +10,53 @@ using "Actor.h";
 using <string>;
 
 class Unit : Actor {
-    int hp = 100;
-    int ctor_log = 0;
-    int ticks = 0;
-    int dtor_runs = 0;
-    int armor = 9;
+    public int hp = 100;
+    public int ctor_log = 0;
+    public int ticks = 0;
+    public int dtor_runs = 0;
+    public int armor = 9;
 
-    Unit(int start) : base(std.string("unit")) {
+    public Unit(int start) : base(std.string("unit")) {
         this.hp = start;
         this.ctor_log = this.ctor_log * 10 + 1;
     }
 
-    ~Unit() {
+    public ~Unit() {
         std.printf("[inherit_v2] Unit dtor %d\n", this.hp);
     }
 
-    virtual int Power() { return 1; }
+    public virtual int Power() { return 1; }
 
-    int Attack() { return Power() * 10; }
+    public int Attack() { return Power() * 10; }
 
-    int Bonus() { return this.armor + 1; }
+    public int Bonus() { return this.armor + 1; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
     }
 }
 
 class Grunt : Unit {
-    int rage = 3;
-    int unit_power = 0;
-    int super_ticks = 0;
-    int child_armor = 0;
-    int bonus = 0;
+    public int rage = 3;
+    public int unit_power = 0;
+    public int super_ticks = 0;
+    public int child_armor = 0;
+    public int bonus = 0;
 
-    Grunt(int start, int r) : base(start + 1) {
+    public Grunt(int start, int r) : base(start + 1) {
         this.rage = r;
         this.ctor_log = this.ctor_log * 10 + 2;
     }
 
-    ~Grunt() {
+    public ~Grunt() {
         std.printf("[inherit_v2] Grunt dtor %d\n", this.rage);
     }
 
-    override int Power() { return this.rage * 2; }
+    public override int Power() { return this.rage * 2; }
 
-    new int Attack() { return base.Attack() + 1; }
+    public new int Attack() { return base.Attack() + 1; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         base.Tick(dt);
         this.unit_power = base.Power();
         this.super_ticks = this.ticks;
@@ -66,16 +66,16 @@ class Grunt : Unit {
 }
 
 class Spotter : Actor {
-    $Unit seen = null;
-    int seen_power = 0;
-    int attack = 0;
-    bool saw_grunt = false;
-    bool saw_unit = false;
-    int grunt_rage = 0;
-    int seen_armor = 0;
-    int seen_hp = 0;
+    public $Unit seen = null;
+    public int seen_power = 0;
+    public int attack = 0;
+    public bool saw_grunt = false;
+    public bool saw_unit = false;
+    public int grunt_rage = 0;
+    public int seen_armor = 0;
+    public int seen_hp = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.seen == null) this.seen = new $Grunt(5, 7);
         $Unit unit = this.seen;
         if (unit == null) return;

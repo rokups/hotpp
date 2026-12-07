@@ -46,9 +46,9 @@ TEST(Generics, StructAndFreeFunction)
 {
     expect_main("gen_struct.hot",
         "struct Box<T> {\n"
-        "    T value;\n"
-        "    T Get() => value;\n"
-        "    Box<T> With(T v) { Box<T> b; b.value = v; return b; }\n"
+        "    public T value;\n"
+        "    public T Get() => value;\n"
+        "    public Box<T> With(T v) { Box<T> b; b.value = v; return b; }\n"
         "}\n"
         "T Larger<T>(T a, T b) => a > b ? a : b;\n"
         "Box<T> Wrap<T>(T v) { Box<T> b; b.value = v; return b; }\n"
@@ -66,15 +66,15 @@ TEST(Generics, StructAndFreeFunction)
 TEST(Generics, ClassWithHandleArgumentAndStatic)
 {
     expect_main("gen_class.hot",
-        "class Child { int hp = 3; }\n"
+        "class Child { public int hp = 3; }\n"
         "class Bag<T> {\n"
-        "    std.vector<T> items = std.vector<T>();\n"
-        "    void Add(T v) { items.push_back(v); }\n"
-        "    int Count() => (int)items.size();\n"
-        "    static int Kind() => 7;\n"
+        "    public std.vector<T> items = std.vector<T>();\n"
+        "    public void Add(T v) { items.push_back(v); }\n"
+        "    public int Count() => (int)items.size();\n"
+        "    public static int Kind() => 7;\n"
         "}\n"
         "class Children : Bag<$Child> {\n"
-        "    int Hp() { int s = 0; foreach (var c in items) { s += c.hp; } return s; }\n"
+        "    public int Hp() { int s = 0; foreach (var c in items) { s += c.hp; } return s; }\n"
         "}\n"
         "int main() {\n"
         "    var b = new $Bag<int>();\n"
@@ -90,7 +90,7 @@ TEST(Generics, ClassWithHandleArgumentAndStatic)
 TEST(Generics, NestedArgumentsAliasesAndRecursion)
 {
     expect_main("gen_nested.hot",
-        "struct Pair<A, B> { A a; B b; }\n"
+        "struct Pair<A, B> { public A a; public B b; }\n"
         "using IntPair = Pair<int, int>;\n"
         "int Depth<T>(int n) => n == 0 ? 0 : 1 + Depth<T>(n - 1);\n"
         "int main() {\n"

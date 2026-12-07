@@ -17,7 +17,7 @@ TEST(ImportTranslation, SystemImportForms)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
-    const std::string body = "class Foo : Widget {\n    void f() { }\n}\n";
+    const std::string body = "class Foo : Widget {\n    public void f() { }\n}\n";
     hotc::TranslatorSession session;
     for (const char* form :
         {"using <vector>;\nusing <sys/types.h>;\n", "using \"<vector>\";\nusing \"<sys/types.h>\";\n"})
@@ -41,7 +41,7 @@ TEST(ImportTranslation, MissingSystemHeaderNamesScriptAndLine)
     for (const char* form : {"using <no_such_header>;", "using \"<no_such_header>\";"})
     {
         hotc::TranslateOptions o =
-            temp_options(dir, std::string("using \"w.h\";\n") + form + "\nclass Foo : Widget {\n    void f() { }\n}\n");
+            temp_options(dir, std::string("using \"w.h\";\n") + form + "\nclass Foo : Widget {\n    public void f() { }\n}\n");
         hotc::TranslateResult r = hotc::translate(o, session);
         EXPECT_FALSE(r.ok);
         EXPECT_NE(r.diagnostics.find(o.script_name + ":2:"), std::string::npos) << r.diagnostics;
@@ -58,10 +58,10 @@ TEST(ImportTranslation, ManyStdMembersAreNotImportErrors)
     const std::string script =
         "using \"u.h\";\n"
         "class P {\n"
-        "    std.pair<int,int> a;\n"
-        "    std.map<std.string,int> m;\n"
-        "    std.vector<int> v;\n"
-        "    std.pair<int,int> F() { return a; }\n"
+        "    public std.pair<int,int> a;\n"
+        "    public std.map<std.string,int> m;\n"
+        "    public std.vector<int> v;\n"
+        "    public std.pair<int,int> F() { return a; }\n"
         "}\n";
     hotc::TranslatorSession session;
     hotc::TranslateResult r = hotc::translate(temp_options(dir, script), session);
@@ -92,7 +92,7 @@ hotc::TranslateResult translate_ns(const std::string& script)
 // "using ns.sub;" is "using namespace ns::sub;" at file scope, after the includes.
 TEST(ImportTranslation, UsingNamespaceBecomesUsingDirective)
 {
-    const auto r = translate_ns("using ns.sub;\nclass Foo : Widget {\n    Thing t;\n    void f() { t.x = 3; }\n}\n");
+    const auto r = translate_ns("using ns.sub;\nclass Foo : Widget {\n    public Thing t;\n    public void f() { t.x = 3; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const size_t inc = r.cpp.find("#include \"n.h\"\n");
     const size_t use = r.cpp.find("using namespace ns::sub;\n");
@@ -106,7 +106,7 @@ TEST(ImportTranslation, UsingNamespaceBecomesUsingDirective)
 // Without the line, the output has no directive. The C++ compiler then reports the unknown name.
 TEST(ImportTranslation, WithoutTheUsingLineThereIsNoDirective)
 {
-    const auto r = translate_ns("class Foo : Widget {\n    void f() { int a = 1; }\n}\n");
+    const auto r = translate_ns("class Foo : Widget {\n    public void f() { int a = 1; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("using namespace"), std::string::npos) << r.cpp;
 }
@@ -114,7 +114,7 @@ TEST(ImportTranslation, WithoutTheUsingLineThereIsNoDirective)
 // A namespace of a native library (the std placeholder) and a plain name.
 TEST(ImportTranslation, UsingStdFollowsTheStdPlaceholder)
 {
-    const auto r = translate_ns("using std;\nusing std.placeholders;\nclass Foo : Widget {\n    int a;\n}\n");
+    const auto r = translate_ns("using std;\nusing std.placeholders;\nclass Foo : Widget {\n    public int a;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("using namespace std;\n"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("using namespace std::placeholders;\n"), std::string::npos) << r.cpp;
@@ -192,32 +192,32 @@ void expect_same_as_qualified(const std::string& body, const std::string& bare, 
 TEST(ImportTranslation, BareHandleUsesTheNamespacedStub)
 {
     expect_same_as_qualified(
-        "class Foo : Widget {\n    $NAME o;\n    void f($NAME p) { o = p; }\n}\n", "Obj", "eng.Obj", "eng::Ptr<eng::Obj>");
+        "class Foo : Widget {\n    public $NAME o;\n    public void f($NAME p) { o = p; }\n}\n", "Obj", "eng.Obj", "eng::Ptr<eng::Obj>");
 }
 
 // "[weak]" works with a bare name.
 TEST(ImportTranslation, BareWeakHandle)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    [weak]\n    $NAME w;\n    void f([weak] $NAME p) { w = p; }\n}\n",
+    expect_same_as_qualified("class Foo : Widget {\n    public Weak<NAME> w;\n    public void f(Weak<NAME> p) { w = p; }\n}\n",
         "Node", "eng.Node", "std::weak_ptr<eng::Node>");
 }
 
 // "new" with a bare name.
 TEST(ImportTranslation, BareNew)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    void f() { $NAME o = new NAME(); }\n}\n", "Obj", "eng.Obj");
+    expect_same_as_qualified("class Foo : Widget {\n    public void f() { $NAME o = new NAME(); }\n}\n", "Obj", "eng.Obj");
 }
 
 // A bare name in a template argument and in a local.
 TEST(ImportTranslation, BareNameInTemplateArgument)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    void f() { std.vector<$NAME> v; }\n}\n", "Node", "eng.Node");
+    expect_same_as_qualified("class Foo : Widget {\n    public void f() { std.vector<$NAME> v; }\n}\n", "Node", "eng.Node");
 }
 
 // Two namespaces with the same name: the script must write the prefix.
 TEST(ImportTranslation, BareNameInTwoNamespacesIsAnError)
 {
-    const std::string body = "class Foo : Widget {\n    NAME t;\n}\n";
+    const std::string body = "class Foo : Widget {\n    public NAME t;\n}\n";
     const auto r = translate_bare("using eng;\nusing eng2;\n", body, "Two");
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("'Two'"), std::string::npos) << r.diagnostics;
@@ -229,7 +229,7 @@ TEST(ImportTranslation, BareNameInTwoNamespacesIsAnError)
 // A script class wins over a native name of a namespace.
 TEST(ImportTranslation, ScriptClassWinsOverBareNativeName)
 {
-    const auto r = translate_bare("using eng;\n", "class Node {\n    int x;\n}\nclass Foo : Widget {\n    $Node n;\n}\n", "");
+    const auto r = translate_bare("using eng;\n", "class Node {\n    public int x;\n}\nclass Foo : Widget {\n    public $Node n;\n}\n", "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("std::shared_ptr<eng::Node>"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("struct Node_Shell;"), std::string::npos) << r.cpp;
@@ -240,30 +240,30 @@ TEST(ImportTranslation, ScriptClassWinsOverBareNativeName)
 TEST(ImportTranslation, BareCatchType)
 {
     expect_same_as_qualified(
-        "class Foo : Widget {\n    void f() { try { } catch (NAME e) { } }\n}\n", "Err", "eng.Err", "eng::Err");
+        "class Foo : Widget {\n    public void f() { try { } catch (NAME e) { } }\n}\n", "Err", "eng.Err", "eng::Err");
 }
 
 TEST(ImportTranslation, BareStaticPropertyType)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    static NAME P { get; set; }\n}\n", "Two", "eng.Two", "eng::Two");
+    expect_same_as_qualified("class Foo : Widget {\n    public static NAME P { get; set; }\n}\n", "Two", "eng.Two", "eng::Two");
 }
 
 TEST(ImportTranslation, BareTemplateArgumentOfACall)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    void f() { Make<NAME>(); }\n}\n", "Node", "eng.Node",
+    expect_same_as_qualified("class Foo : Widget {\n    public void f() { Make<NAME>(); }\n}\n", "Node", "eng.Node",
         "Make<eng::Node>");
 }
 
 // A native enum type.
 TEST(ImportTranslation, BareEnumType)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    NAME m;\n}\n", "Mode", "eng.Mode", "eng::Mode m");
+    expect_same_as_qualified("class Foo : Widget {\n    public NAME m;\n}\n", "Mode", "eng.Mode", "eng::Mode m");
 }
 
 // A global native name wins, as in C++.
 TEST(ImportTranslation, GlobalNativeNameWinsOverTheNamespace)
 {
-    const auto r = translate_bare("using eng;\n", "class Foo : Widget {\n    Glob g;\n}\n", "");
+    const auto r = translate_bare("using eng;\n", "class Foo : Widget {\n    public Glob g;\n}\n", "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("eng::Glob"), std::string::npos) << r.cpp;
 }
@@ -271,7 +271,7 @@ TEST(ImportTranslation, GlobalNativeNameWinsOverTheNamespace)
 // A builtin script name stays, also when a namespace declares the same name.
 TEST(ImportTranslation, BuiltinNameIsNotRewritten)
 {
-    const auto r = translate_bare("using eng;\n", "class Foo : Widget {\n    string s;\n    uint u;\n}\n", "");
+    const auto r = translate_bare("using eng;\n", "class Foo : Widget {\n    public string s;\n    public uint u;\n}\n", "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("eng::string"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("eng::uint"), std::string::npos) << r.cpp;
@@ -281,7 +281,7 @@ TEST(ImportTranslation, BuiltinNameIsNotRewritten)
 TEST(ImportTranslation, ExpressionNamesAreNotRewritten)
 {
     const auto r = translate_bare("using eng;\n",
-        "class Foo : Widget {\n    void Obj() { }\n    void f() { int Node = 1; Node = 2; Obj(); }\n}\n", "");
+        "class Foo : Widget {\n    public void Obj() { }\n    public void f() { int Node = 1; Node = 2; Obj(); }\n}\n", "");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("Node = 2"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("eng::Node = 2"), std::string::npos) << r.cpp;
@@ -295,7 +295,7 @@ TEST(ImportTranslation, StubNameIsNotRewritten)
     write_file(dir.path() / "b.h", kBareHeader);
     const auto r = hotc::translate(temp_options(dir,
         "using \"b.h\";\nusing eng;\n[native, handle(\"std::shared_ptr<$T>\")] class Node;\n"
-        "class Foo : Widget {\n    $Node n;\n}\n"));
+        "class Foo : Widget {\n    public $Node n;\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("std::shared_ptr<eng::Node> n"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("std::shared_ptr<Node> n"), std::string::npos) << r.cpp;
@@ -307,8 +307,8 @@ TEST(ImportTranslation, ImportedScriptClassIsNotRewritten)
     TempDir dir;
     write_file(dir.path() / "b.h", kBareHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"b.h\";\nusing \"lib.hot\";\nusing eng;\nclass Foo : Widget {\n    $Node n;\n}\n");
-    o.modules.emplace_back("lib.hot", "using \"b.h\";\nclass Node : Widget {\n    int x;\n}\n");
+        "using \"b.h\";\nusing \"lib.hot\";\nusing eng;\nclass Foo : Widget {\n    public $Node n;\n}\n");
+    o.modules.emplace_back("lib.hot", "using \"b.h\";\nclass Node : Widget {\n    public int x;\n}\n");
     const auto r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("eng::Node> n"), std::string::npos) << r.cpp;
@@ -331,7 +331,7 @@ TEST(ImportTranslation, CppScriptIsSkipped)
 // Without a "using" line a bare name stays as written.
 TEST(ImportTranslation, NoUsingLineNoRewrite)
 {
-    const auto r = translate_bare("", "class Foo : Widget {\n    int x;\n    Two t;\n}\n", "");
+    const auto r = translate_bare("", "class Foo : Widget {\n    public int x;\n    public Two t;\n}\n", "");
     EXPECT_EQ(r.cpp.find("eng::Two"), std::string::npos) << r.cpp;
 }
 
@@ -343,7 +343,7 @@ TEST(ImportTranslation, BareNamesUseTheSessionCache)
     write_file(dir.path() / "b.h", kBareHeader);
     hotc::TranslatorSession session;
     const std::string text =
-        "using \"b.h\";\nusing eng;\n" + std::string(kBareStubs) + "class Foo : Widget {\n    $Obj o;\n    Two t;\n}\n";
+        "using \"b.h\";\nusing eng;\n" + std::string(kBareStubs) + "class Foo : Widget {\n    public $Obj o;\n    public Two t;\n}\n";
     const auto a = hotc::translate(temp_options(dir, text), session);
     ASSERT_TRUE(a.ok) << a.diagnostics;
     const auto b = hotc::translate(temp_options(dir, text), session);
@@ -356,14 +356,14 @@ TEST(ImportTranslation, BareNamesUseTheSessionCache)
 TEST(ImportTranslation, BareClassBaseGetsTheStubOfItsBase)
 {
     expect_same_as_qualified("[native, cpp_prelude(\"int pre_text = 1;\")] class : eng.Base;\n"
-                             "class Foo : NAME {\n    int x;\n}\n",
+                             "class Foo : NAME {\n    public int x;\n}\n",
         "Mid", "eng.Mid", "int pre_text = 1;");
 }
 
 // The type of a cast.
 TEST(ImportTranslation, BareCastType)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    void f($NAME a) { var b = ($NAME)a; }\n}\n", "Node", "eng.Node");
+    expect_same_as_qualified("class Foo : Widget {\n    public void f($NAME a) { var b = ($NAME)a; }\n}\n", "Node", "eng.Node");
 }
 
 // A free function of an imported script keeps the bare handle type of that script. The "using"
@@ -376,7 +376,7 @@ TEST(ImportTranslation, BareTypeInAFreeFunctionOfAnImport)
         write_file(dir.path() / "b.h", kBareHeader);
         hotc::TranslateOptions o = temp_options(dir,
             "using \"b.h\";\nusing \"lib.hot\";\n" + std::string(kBareStubs)
-                + "class Foo : Widget {\n    void g($eng.Node n) { F(n); }\n}\n");
+                + "class Foo : Widget {\n    public void g($eng.Node n) { F(n); }\n}\n");
         o.modules.emplace_back("lib.hot",
             "using \"b.h\";\nusing eng;\n" + std::string(kBareStubs) + "void F($" + type + " n) { }\n");
         return hotc::translate(o);
@@ -392,7 +392,7 @@ TEST(ImportTranslation, BareTypeInAFreeFunctionOfAnImport)
 TEST(ImportTranslation, BareTypeInAStaticFieldWithMakeShared)
 {
     expect_same_as_qualified(
-        "class Foo : Widget {\n    private static $NAME m = MakeShared<NAME>();\n    void f() { var x = m; }\n}\n",
+        "class Foo : Widget {\n    private static $NAME m = MakeShared<NAME>();\n    public void f() { var x = m; }\n}\n",
         "Node", "eng.Node");
 }
 
@@ -400,7 +400,7 @@ TEST(ImportTranslation, BareTypeInAStaticFieldWithMakeShared)
 TEST(ImportTranslation, BareTypeInAStaticFieldWithAHandleTemplate)
 {
     expect_same_as_qualified(
-        "class Foo : Widget {\n    private static $NAME m = MakeObj<NAME>(1);\n    void f() { var x = m; }\n}\n",
+        "class Foo : Widget {\n    private static $NAME m = MakeObj<NAME>(1);\n    public void f() { var x = m; }\n}\n",
         "Mat", "eng.Mat");
 }
 
@@ -409,7 +409,7 @@ TEST(ImportTranslation, BareBaseAndStaticFieldTogether)
 {
     expect_same_as_qualified("[native, cpp_prelude(\"int pre_text = 1;\")] class : eng.Base;\n"
                              "class Foo : Mid {\n    private static $Mat m = MakeObj<Mat>(1);\n"
-                             "    private static $NAME n = MakeShared<NAME>();\n    void f() { var x = m; }\n}\n",
+                             "    private static $NAME n = MakeShared<NAME>();\n    public void f() { var x = m; }\n}\n",
         "Node", "eng.Node", "int pre_text = 1;");
 }
 
@@ -418,20 +418,20 @@ TEST(ImportTranslation, BareBaseAndStaticFieldTogether)
 TEST(ImportTranslation, BareStaticHandleFieldAssignedInAMethod)
 {
     expect_same_as_qualified("class Foo : Widget {\n    private static $NAME m = null;\n"
-                             "    void f() { m = MakeShared<NAME>(); }\n}\n",
+                             "    public void f() { m = MakeShared<NAME>(); }\n}\n",
         "Obj", "eng.Obj", "eng::Ptr<eng::Obj>");
 }
 
 // A type alias with a bare native type, at file scope and in a class body.
 TEST(ImportTranslation, BareTypeInATypeAlias)
 {
-    expect_same_as_qualified("using P = NAME;\nclass Foo : Widget {\n    using Q = NAME;\n    P x;\n    Q y;\n}\n",
+    expect_same_as_qualified("using P = NAME;\nclass Foo : Widget {\n    using Q = NAME;\n    public P x;\n    public Q y;\n}\n",
         "Two", "eng.Two", "using P = eng::Two;");
 }
 
 // A module constant with a bare native type.
 TEST(ImportTranslation, BareTypeInAModuleConstant)
 {
-    expect_same_as_qualified("const $NAME kC = null;\nclass Foo : Widget {\n    void f() { var a = kC; }\n}\n",
+    expect_same_as_qualified("const $NAME kC = null;\nclass Foo : Widget {\n    public void f() { var a = kC; }\n}\n",
         "Node", "eng.Node");
 }

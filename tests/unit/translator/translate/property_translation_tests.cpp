@@ -39,8 +39,8 @@ void expect_prop_error(const std::string& members, const std::string& msg)
 TEST(PropertyTranslation, AutoPropertyLowersToAccessorCalls)
 {
     const hotc::TranslateResult r = translate_props(
-        "    int N { get; set; } = 3;\n"
-        "    void run() { N = 1; this.N += 2; N++; int k = this.N + N; }");
+        "    public int N { get; set; } = 3;\n"
+        "    public void run() { N = 1; this.N += 2; N++; int k = this.N + N; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("    int32_t __p_N;\n"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("new (f) T(3);"), std::string::npos) << r.cpp;
@@ -59,9 +59,9 @@ TEST(PropertyTranslation, AutoPropertyLowersToAccessorCalls)
 TEST(PropertyTranslation, CustomAccessorsBecomeFunctions)
 {
     const hotc::TranslateResult r = translate_props(
-        "    int raw = 0;\n"
-        "    int V { get { return this.raw * 2; } set { this.raw = value / 2; } }\n"
-        "    int run(int value) { V = value; return V; }");
+        "    public int raw = 0;\n"
+        "    public int V { get { return this.raw * 2; } set { this.raw = value / 2; } }\n"
+        "    public int run(int value) { V = value; return V; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("__p_V"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("return __st->raw * 2;"), std::string::npos) << r.cpp;
@@ -72,7 +72,7 @@ TEST(PropertyTranslation, CustomAccessorsBecomeFunctions)
 
 TEST(PropertyTranslation, LocalHidesProperty)
 {
-    const hotc::TranslateResult r = translate_props("    int N { get; set; }\n    void run() { int N = 2; N = 3; }");
+    const hotc::TranslateResult r = translate_props("    public int N { get; set; }\n    public void run() { int N = 2; N = 3; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("N = 3;"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("Foo__set_N(__self, 3)"), std::string::npos) << r.cpp;
@@ -82,9 +82,9 @@ TEST(PropertyTranslation, LocalHidesProperty)
 TEST(PropertyTranslation, OtherObjectUsesAccessors)
 {
     const hotc::TranslateResult r = translate_props(
-        "    int N { get; set; }\n"
-        "    int hp = 0;\n"
-        "    int run(ref Widget w, Widget* q) {\n"
+        "    public int N { get; set; }\n"
+        "    public int hp = 0;\n"
+        "    public int run(ref Widget w, Widget* q) {\n"
         "        if (q == null) return 0;\n"
         "        w.N = 1;\n"
         "        q.N += 2;\n"
@@ -112,8 +112,8 @@ TEST(PropertyTranslation, OtherObjectUsesAccessors)
 TEST(PropertyTranslation, OtherObjectPlainMemberIsNotRewritten)
 {
     const hotc::TranslateResult r = translate_props(
-        "    int N { get; set; }\n"
-        "    void run(ref Foo2 p) { p.hp = 1; p.hp += p.n; }");
+        "    public int N { get; set; }\n"
+        "    public void run(ref Foo2 p) { p.hp = 1; p.hp += p.n; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("hot::deref(p).hp = 1;"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("hot::deref(p).hp += hot::deref(p).n;"), std::string::npos) << r.cpp;
@@ -122,27 +122,27 @@ TEST(PropertyTranslation, OtherObjectPlainMemberIsNotRewritten)
 
 TEST(PropertyTranslation, Errors)
 {
-    expect_prop_error("    int N { get; }\n    void run(ref Widget w) { w.N = 1; }", "property 'N' has no 'set' accessor");
-    expect_prop_error("    int N { get; }\n    void run(Widget* w) { if (w == null) return; w.N++; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run(ref Widget w) { w.N = 1; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run(Widget* w) { if (w == null) return; w.N++; }", "property 'N' has no 'set' accessor");
     expect_prop_error(
-        "    int N { set; }\n    int run(ref Widget w) { return w.N; }", "property 'N' has no 'get' accessor");
-    expect_prop_error("    int N { get; }\n    void run() { N = 1; }", "property 'N' has no 'set' accessor");
-    expect_prop_error("    int N { get; }\n    void run() { this.N += 1; }", "property 'N' has no 'set' accessor");
-    expect_prop_error("    int N { set; }\n    int run() { return N; }", "property 'N' has no 'get' accessor");
-    expect_prop_error("    int N { }", "a property needs a 'get' or a 'set' accessor");
-    expect_prop_error("    int N { get; get; }", "duplicate 'get' accessor");
-    expect_prop_error("    int N { get; set { } }", "a property cannot mix auto and custom accessors");
-    expect_prop_error("    int N { get { return 1; } } = 2;", "only an auto property can have an initializer");
-    expect_prop_error("    int N { get; fetch; }", "expected 'get' or 'set'");
-    expect_prop_error("    int N;\n    int N { get; }", "'N' is a field and a property");
-    expect_prop_error("    int N { get; }\n    void N() { }", "'N' is a method and a property");
-    expect_prop_error("    int N { get; }\n    int N { set; }", "property 'N' is declared twice");
-    expect_prop_error("    int N { get; }\n    int get_N() { return 1; }",
+        "    public int N { set; }\n    public int run(ref Widget w) { return w.N; }", "property 'N' has no 'get' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run() { N = 1; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run() { this.N += 1; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { set; }\n    public int run() { return N; }", "property 'N' has no 'get' accessor");
+    expect_prop_error("    public int N { }", "a property needs a 'get' or a 'set' accessor");
+    expect_prop_error("    public int N { get; get; }", "duplicate 'get' accessor");
+    expect_prop_error("    public int N { get; set { } }", "a property cannot mix auto and custom accessors");
+    expect_prop_error("    public int N { get { return 1; } } = 2;", "only an auto property can have an initializer");
+    expect_prop_error("    public int N { get; fetch; }", "expected 'get' or 'set'");
+    expect_prop_error("    public int N;\n    public int N { get; }", "'N' is a field and a property");
+    expect_prop_error("    public int N { get; }\n    public void N() { }", "'N' is a method and a property");
+    expect_prop_error("    public int N { get; }\n    public int N { set; }", "property 'N' is declared twice");
+    expect_prop_error("    public int N { get; }\n    public int get_N() { return 1; }",
         "method 'get_N' collides with the 'get' accessor of property 'N'");
-    expect_prop_error("    int N { get; set; }\n    int m = N;", "property 'N' is not allowed in a field initializer");
-    expect_prop_error("    override int N { get; }", "'override' is only valid on a method");
-    expect_prop_error("    int get;", "'get' is a reserved word");
-    expect_prop_error("    void set() { }", "'set' is a reserved word");
-    expect_prop_error("    void f(int get) { }", "'get' is a reserved word");
-    expect_prop_error("    int get { get; }", "'get' is a reserved word");
+    expect_prop_error("    public int N { get; set; }\n    public int m = N;", "property 'N' is not allowed in a field initializer");
+    expect_prop_error("    public override int N { get; }", "'override' is only valid on a method");
+    expect_prop_error("    public int get;", "'get' is a reserved word");
+    expect_prop_error("    public void set() { }", "'set' is a reserved word");
+    expect_prop_error("    public void f(int get) { }", "'get' is a reserved word");
+    expect_prop_error("    public int get { get; }", "'get' is a reserved word");
 }

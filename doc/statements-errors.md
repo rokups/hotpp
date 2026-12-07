@@ -7,11 +7,11 @@ group: Hot script
 
 ## `try`, `catch`, `finally`
 
-You throw and catch C++ exception types. A `finally` block always runs. A script can declare an exception type (see "Script exception types"). It can also catch the builtin types `NullReference`, `IndexOutOfRange`, `KeyNotFound`, `ArithmeticError`, `InvalidCast`, `ScriptError`, `TaskCancelled` and `TaskReloadCancelled` (see "Runtime errors").
+You throw and catch C++ exception types. A `finally` block always runs. A script can declare an exception type (see "Script exception types"). It can also catch the builtin types `NullReferenceException`, `IndexOutOfRangeException`, `KeyNotFoundException`, `DivideByZeroException`, `InvalidCastException`, `Exception`, `TaskCanceledException` and `TaskReloadCanceledException` (see "Runtime errors").
 
 ```hot
 class Safe {
-    int Div(int x, int y) {
+    public int Div(int x, int y) {
         try {
             if (y == 0) throw std.runtime_error("divide by zero");
             return x / y;
@@ -31,37 +31,38 @@ class Safe {
 
 The runtime checks a pointer, a handle and an index of an array, a `std::vector` or any type with the stub attribute `checked_index` (see [Native interop](native-interop-checks.html#checks-on-a-stub)). A failed check throws one of these builtin types:
 
-- `NullReference`: the script used a null pointer or a null handle, for example `p.x` or `*p`. A null handle, a null `T*` or an expired `CheckedPtr` passed to a native `T&` or `const T&` parameter also throws it. This check and the postfix `p!` are always on, also with `HOT_RUNTIME_CHECKS=0`. See [Limits](limits.html).
-- `IndexOutOfRange`: an index is negative or not less than the size of an array, a `std::vector` or a checked native container.
-- `ArithmeticError`: an integer `/`, `%`, `/=` or `%=` had a zero divisor. The message is `integer divide by zero` or `integer modulo by zero`. The check is always on, also with `HOT_RUNTIME_CHECKS=0`. `INT_MIN / -1` does not throw: it wraps to `INT_MIN`, and `INT_MIN % -1` is `0`. A float divide by zero gives `inf` or `nan` and does not throw.
-- `KeyNotFound`: `m.at(k)` or a read of `m[k]` on a map has no element for the key. Only the plain assignment `m[k] = v` inserts; `m[k]++`, `m[k] += x`, `m[k].f = v` and `ref r = m[k]` read. Only the outermost target inserts: `m[a][b] = v` throws `KeyNotFound` when `a` is missing. The rule uses the container kind, not the key type. The message is `key not found: <key>`. The error derives from `ScriptError`. An index of a vector or an array throws `IndexOutOfRange`. The check is always on.
-- `InvalidCast`: a handle cast `($C)h` met an object of another class. The message is `cannot cast 'From' to 'To'`. A null source gives null. `h as $C` gives null instead. The check is always on.
-- `ArithmeticError` also covers a shift: `<<`, `>>`, `<<=` or `>>=` with a negative count, or with a count not less than the bit width of the promoted left operand. The message is `shift count out of range`. The check is always on. A left shift wraps and does not throw. A right shift of a negative value copies the sign bit.
-- `IndexOutOfRange` also covers `front()`, `back()`, `top()`, `pop()`, `pop_back()` and `pop_front()` on an empty container (vector, deque, list, string, queue, stack, `priority_queue` and each type with `empty()`). The message is `index 0 is out of range for an array of size 0`. The check is always on. `m.at(k)` with a missing key throws `KeyNotFound`. `v.at(i)` with a bad index throws `IndexOutOfRange`.
-- A native exception (`std::out_of_range`, `std::bad_optional_access`, `std::bad_alloc`, an exception of the host) is not a `ScriptError`. A clause for `ScriptError` does not take it. Use `catch (std.exception e)`, a clause for the native type, or `catch (...)`. The clauses apply in source order, as in C++. A clause that an earlier clause always takes is a compile error: `this catch clause cannot run`. An exception that no script code handles goes to the script error handler with its demangled type name.
-- `ScriptError`: the base of the types above. A call that is too deep throws a `ScriptError` with the message `stack overflow`. See [Limits](limits.html).
-- `TaskCancelled` and `TaskReloadCancelled`: a task ends without a result. See [Async and await](async.html).
+- `NullReferenceException`: the script used a null pointer or a null handle, for example `p.x` or `*p`. A null handle, a null `T*` or an expired `CheckedPtr` passed to a native `T&` or `const T&` parameter also throws it. This check is always on, also with `HOT_RUNTIME_CHECKS=0`. See [Limits](limits.html).
+- `IndexOutOfRangeException`: an index is negative or not less than the size of an array, a `std::vector` or a checked native container.
+- `DivideByZeroException`: an integer `/`, `%`, `/=` or `%=` had a zero divisor. The message is `integer divide by zero` or `integer modulo by zero`. The check is always on, also with `HOT_RUNTIME_CHECKS=0`. `INT_MIN / -1` does not throw: it wraps to `INT_MIN`, and `INT_MIN % -1` is `0`. A float divide by zero gives `inf` or `nan` and does not throw.
+- `KeyNotFoundException`: `m.at(k)` or a read of `m[k]` on a map has no element for the key. Only the plain assignment `m[k] = v` inserts; `m[k]++`, `m[k] += x`, `m[k].f = v` and `ref r = m[k]` read. Only the outermost target inserts: `m[a][b] = v` throws `KeyNotFoundException` when `a` is missing. The rule uses the container kind, not the key type. The message is `key not found: <key>`. The error derives from `Exception`. An index of a vector or an array throws `IndexOutOfRangeException`. The check is always on.
+- `InvalidCastException`: a handle cast `($C)h` met an object of another class. The message is `cannot cast 'From' to 'To'`. A null source gives null. `h as $C` gives null instead. The check is always on.
+- `OverflowException`: an arithmetic operation in a `checked { ... }` block has a result that does not fit the type. The message is `integer overflow`. Outside a `checked` block, signed overflow wraps.
+- A shift does not throw. The shift count wraps to `n & (bits - 1)`. A right shift of a negative value copies the sign bit.
+- `IndexOutOfRangeException` also covers `front()`, `back()`, `top()`, `pop()`, `pop_back()` and `pop_front()` on an empty container (vector, deque, list, string, queue, stack, `priority_queue` and each type with `empty()`). The message is `index 0 is out of range for an array of size 0`. The check is always on. `m.at(k)` with a missing key throws `KeyNotFoundException`. `v.at(i)` with a bad index throws `IndexOutOfRangeException`.
+- A native exception (`std::out_of_range`, `std::bad_optional_access`, `std::bad_alloc`, an exception of the host) is not an `Exception`. A clause for `Exception` does not take it. Use `catch (std.exception e)`, a clause for the native type, or `catch (...)`. The clauses apply in source order, as in C++. A clause that an earlier clause always takes is a compile error: `this catch clause cannot run`. An exception that no script code handles goes to the script error handler with its demangled type name.
+- `Exception`: the base of the types above. A call that is too deep throws an `Exception` with the message `stack overflow`. See [Limits](limits.html).
+- `TaskCanceledException` and `TaskReloadCanceledException`: a task ends without a result. See [Async and await](async.html).
 
-Write the type name in a `catch` clause. The prefix `hot.` is also valid. Use `catch (ScriptError e)` to catch all of them. `e.what()` gives the message.
+Write the type name in a `catch` clause. The prefix `hot.` is also valid. Use `catch (Exception e)` to catch all of them. `e.Message` gives the message. `e.what()` gives the same text.
 
 ```hot
 class Grid {
-    int[4] vals;
-    $Weapon weapon = null;
+    public int[4] vals;
+    public $Weapon weapon = null;
 
-    int At(int i) {
+    public int At(int i) {
         try {
             return this.vals[i];
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             return -1;
         }
     }
 
-    int Dmg() {
+    public int Dmg() {
         try {
             return this.weapon.dmg;
-        } catch (ScriptError e) {
-            std.printf("error: %s\n", e.what());
+        } catch (Exception e) {
+            std.printf("error: %s\n", e.Message);
             return 0;
         }
     }
@@ -72,49 +73,49 @@ A throw does not roll back. A field keeps each value that the script wrote befor
 
 ## Script exception types
 
-A `struct` with the base `ScriptError` is an exception type. The base can also be written `hot.ScriptError`, or it can be another exception struct. No new syntax is needed.
+A `struct` with the base `Exception` is an exception type. The base can also be written `hot.Exception`, or it can be another exception struct. No new syntax is needed.
 
 ```hot
-struct GameError : ScriptError {
-    int code = 0;
+struct GameError : Exception {
+    public int code = 0;
 
-    GameError(int c) : base("game error") { code = c; }
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int last = 0;
+    public int last = 0;
 
-    void Run() {
+    public void Run() {
         try {
             throw NetError(7);
         } catch (GameError e) {
             last = e.code;
-            std.printf("%s\n", e.what());   // game error
+            std.printf("%s\n", e.Message);   // game error
         }
     }
 }
 ```
 
 - `throw E(args)` throws a value of the struct.
-- `base("text")` in a constructor sets the message. `e.what()` gives it. A constructor that has no `base(...)` call uses the name of the first struct in the chain whose base is `ScriptError` as the message. A child struct without `base(...)` gets the name of its parent.
-- `base(...)` of a struct with the base `ScriptError` takes exactly one message argument. A child struct passes its `base(...)` arguments to the constructor of the parent struct.
+- `base("text")` in a constructor sets the message. `e.Message` gives it. A constructor that has no `base(...)` call uses the name of the first struct in the chain whose base is `Exception` as the message. A child struct without `base(...)` gets the name of its parent.
+- `base(...)` of a struct with the base `Exception` takes exactly one message argument. A child struct passes its `base(...)` arguments to the constructor of the parent struct.
 - `catch (E e)` catches `E` and each struct that derives from it. The variable is read-only.
 - A script error that nothing catches goes to the host. The report shows the type `hot::ScriptError`, with the message of the exception.
-- A script class (not a struct) is not an exception type. `throw new $C()` is an error: `cannot throw the script class 'C': declare 'struct C : ScriptError' for an exception`.
+- A script class (not a struct) is not an exception type. `throw new $C()` is an error: `cannot throw the script class 'C': declare 'struct C : Exception' for an exception`.
 
 An exception struct is for `throw` and `catch` only. It cannot be the type of a field, a module variable or an element of a container such as `std.vector<E>`. A reload moves the state of a field with the Nested migration, and this migration does not keep the message of the base. A local variable and a parameter can have the type.
 
 ## Change of a container in a foreach
 
-A `foreach` loop has a run-time guard. A change of the shape of the container in the loop body throws `ContainerChanged` (a `ScriptError`). The text is `container changed during foreach`. The guard works through any name, any method and any free function. A shape change is a change of the size, a new buffer, or a removed key. A write to an element (`c[i] = v`, `x.field = v`) is allowed.
+A `foreach` loop has a run-time guard. A change of the shape of the container in the loop body throws `InvalidOperationException` (an `Exception`). The text is `container changed during foreach`. The guard works through any name, any method and any free function. A shape change is a change of the size, a new buffer, or a removed key. A write to an element (`c[i] = v`, `x.field = v`) is allowed.
 
 ```
-foreach (var x in xs) { xs.push_back(x); }          // ContainerChanged at the next step
-foreach (ref x in xs) { xs.push_back(1); x = 2; }   // ContainerChanged at "x = 2"
+foreach (var x in xs) { xs.push_back(x); }          // InvalidOperationException at the next step
+foreach (ref x in xs) { xs.push_back(1); x = 2; }   // InvalidOperationException at "x = 2"
 foreach (ref x in xs) { x = x + 1; }                // allowed
 ```
 
@@ -129,28 +130,28 @@ A range with a root that can move is evaluated again at each step: an element of
 
 ## Checks against crashes
 
-Each row shows how HotScript stops one cause of a crash. The mechanism is a compile error (the translator rejects the script), a runtime exception (a recoverable `ScriptError`), or unchecked. [What can still crash](limits.html#what-can-still-crash) lists the unchecked cases.
+Each row shows how HotScript stops one cause of a crash. The mechanism is a compile error (the translator rejects the script), a runtime exception (a recoverable `Exception`), or unchecked. [What can still crash](limits.html#what-can-still-crash) lists the unchecked cases.
 
 | Cause | Mechanism | Exception | Test |
 |---|---|---|---|
-| Null handle, pointer or optional | Compile error where the analysis sees null. Else runtime. | `NullReference` | golden `55`-`59`; `NullDerefCaughtInScript`; `StarNullCaught`; `RuntimeChecks.DerefOfNullPointerThrows`, `DerefOfAnEmptyOptionalThrows` |
-| Null interface | Runtime | `ScriptError` | `CallOfANullInterfaceThrowsAScriptError`; `Fixture.NullHandleThrows` |
-| Postfix `x!` on null | Runtime, always on | `NullReference` | `NonNullAssertionThrowsWithPlaceAndText`; `HotcTool.AotOptimizedNonNullAssertion`; golden `NonNullBasic` |
-| Null or expired `CheckedPtr` | Runtime, always on | `NullReference` | `CheckedPtr.ArrowOnNullThrows`, `ArrowOnExpiredThrows`; `CheckedPtrFieldReadsNullAfterTheTargetDies` |
-| Null handle to a native `T&` | Runtime, always on | `NullReference` | `NullHandleToNativeReferenceParameterIsCatchable`; `NullAlwaysOn.*` |
-| Index out of range: vector, array, span, string | Runtime | `IndexOutOfRange` | `IndexOutOfRangeCaughtInScript`; `ViewParameterConvertsAndChecksIndex`; `RuntimeChecks.*IndexOutOfRangeThrows` |
-| Missing key in a map | Runtime, `at` and a read of `m[k]`, always on | `KeyNotFound` | `MissingMapKeyThrowsKeyNotFoundForEachKeyType`; `MapIndexReadThrowsAndOnlyAssignmentInserts`; `ContainerOps.AtOnAMapThrowsKeyNotFoundForEachKeyType` |
-| Empty `front`, `back`, `pop` | Runtime, always on | `IndexOutOfRange` | `EmptyContainerOperationsAndNativeExceptionsAreCatchable`; `container_ops_tests.cpp` |
+| Null handle, pointer or optional | Compile error where the analysis sees null. Else runtime. | `NullReferenceException` | golden `55`-`59`; `NullDerefCaughtInScript`; `StarNullCaught`; `RuntimeChecks.DerefOfNullPointerThrows`, `DerefOfAnEmptyOptionalThrows` |
+| Null interface | Runtime | `Exception` | `CallOfANullInterfaceThrowsAScriptError`; `Fixture.NullHandleThrows` |
+| Null or expired `CheckedPtr` | Runtime, always on | `NullReferenceException` | `CheckedPtr.ArrowOnNullThrows`, `ArrowOnExpiredThrows`; `CheckedPtrFieldReadsNullAfterTheTargetDies` |
+| Null handle to a native `T&` | Runtime, always on | `NullReferenceException` | `NullHandleToNativeReferenceParameterIsCatchable`; `NullAlwaysOn.*` |
+| Index out of range: vector, array, span, string | Runtime | `IndexOutOfRangeException` | `IndexOutOfRangeCaughtInScript`; `ViewParameterConvertsAndChecksIndex`; `RuntimeChecks.*IndexOutOfRangeThrows` |
+| Missing key in a map | Runtime, `at` and a read of `m[k]`, always on | `KeyNotFoundException` | `MissingMapKeyThrowsKeyNotFoundForEachKeyType`; `MapIndexReadThrowsAndOnlyAssignmentInserts`; `ContainerOps.AtOnAMapThrowsKeyNotFoundForEachKeyType` |
+| Empty `front`, `back`, `pop` | Runtime, always on | `IndexOutOfRangeException` | `EmptyContainerOperationsAndNativeExceptionsAreCatchable`; `container_ops_tests.cpp` |
 | Dangling `ref` to a temporary, a local or a `ref` call result | Compile error | None | golden `27`, `28`, `82`-`88`, `94`-`100`, `108` |
-| `ref` to an element or behind an owner after a shape change | Runtime: a checked path | `IndexOutOfRange` or `NullReference` | `RefCheckedPathsGiveANewElementOrAScriptError` |
+| `ref` to an element or behind an owner after a shape change | Runtime: a checked path | `IndexOutOfRangeException` or `NullReferenceException` | `RefCheckedPathsGiveANewElementOrAScriptError` |
 | Dangling view: a return of a local owner, a view field | Compile error | None | golden `106`, `107` |
-| View of a named owner after a shape change | Runtime: a checked path | `IndexOutOfRange` | `ViewOfANamedOwnerSeesTheNewBufferOrThrows` |
-| Container change in `foreach` | Runtime, always on | `ContainerChanged` | `ForeachContainerChangeThrowsContainerChanged`; `foreach_tests.cpp` |
-| Use after reload | A handle stays valid. A task of the old code is cancelled. | `TaskReloadCancelled` | `AsyncHost.ReloadCancelsTheSuspendedTask`; `TaskReload.*`; `CheckedPtrFieldKeepsItsTargetAcrossReload` |
-| Use after a native free | `CheckedPtr` and handles are checked. A raw `T*` is unchecked. | `NullReference` | `CheckedPtrFieldReadsNullAfterTheTargetDies` |
-| Integer divide or modulo by zero | Runtime, always on | `ArithmeticError` | `IntegerDivideAndModuloAreChecked`; `arith_tests.cpp` |
-| Shift out of range | Runtime, always on | `ArithmeticError` | `ShiftsOverflowAndFloatCastsAreDefined`; `arith_tests.cpp` |
+| View of a named owner after a shape change | Runtime: a checked path | `IndexOutOfRangeException` | `ViewOfANamedOwnerSeesTheNewBufferOrThrows` |
+| Container change in `foreach` | Runtime, always on | `InvalidOperationException` | `ForeachContainerChangeThrowsContainerChanged`; `foreach_tests.cpp` |
+| Use after reload | A handle stays valid. A task of the old code is cancelled. | `TaskReloadCanceledException` | `AsyncHost.ReloadCancelsTheSuspendedTask`; `TaskReload.*`; `CheckedPtrFieldKeepsItsTargetAcrossReload` |
+| Use after a native free | `CheckedPtr` and handles are checked. A raw `T*` is unchecked. | `NullReferenceException` | `CheckedPtrFieldReadsNullAfterTheTargetDies` |
+| Integer divide or modulo by zero | Runtime, always on | `DivideByZeroException` | `IntegerDivideAndModuloAreChecked`; `arith_tests.cpp` |
+| Shift count out of range | Defined result: the count wraps | None | `ShiftsOverflowAndFloatCastsAreDefined`; `arith_tests.cpp` |
+| Overflow in a `checked` block | Runtime, always on | `OverflowException` | `exception_tests.cpp` |
 | Signed overflow, float to int cast | Defined result (`-fwrapv`, saturation) | None | `SignedOverflowWrapsWithTheOptimizer`; `ShiftsOverflowAndFloatCastsAreDefined` |
-| Deep recursion | Runtime, always on | `ScriptError("stack overflow")` | `InfiniteRecursionIsCaughtInScript`; `RecursionLimitIsExactAndCanChange` |
-| Bad `as` or derived cast | Gives a null handle. The use is checked as null. | `NullReference` | `BadAsAndDerivedCastGiveNullAndTheUseThrows`; `IsAs.ScriptClassesWalkTheParentRecords` |
-| `await` on a dead task | Runtime | `ScriptError` (`TaskCancelled` for a cancel) | `TaskTests.EmptyTaskAwaitThrows`, `DestroyOfAnAwaitedChildGivesTheParentAnError`; `TaskReload.AwaitOfATaskCreatedBeforeAReloadGetsTheError` |
+| Deep recursion | Runtime, always on | `Exception("stack overflow")` | `InfiniteRecursionIsCaughtInScript`; `RecursionLimitIsExactAndCanChange` |
+| Bad `as` or derived cast | Gives a null handle. The use is checked as null. | `NullReferenceException` | `BadAsAndDerivedCastGiveNullAndTheUseThrows`; `IsAs.ScriptClassesWalkTheParentRecords` |
+| `await` on a dead task | Runtime | `Exception` (`TaskCanceledException` for a cancel) | `TaskTests.EmptyTaskAwaitThrows`, `DestroyOfAnAwaitedChildGivesTheParentAnError`; `TaskReload.AwaitOfATaskCreatedBeforeAReloadGetsTheError` |

@@ -7,17 +7,17 @@
 using "Actor.h";
 
 class Base : Actor {
-    int level = 1;
+    public int level = 1;
 }
 
 class Medic : Base {
-    int hp = 10;
+    public int hp = 10;
 
-    void heal(int amount) {
+    public void heal(int amount) {
         this.hp = this.hp + amount;
     }
 
-    void rest() {
+    public void rest() {
         this.hp = this.hp + 1;
     }
 }

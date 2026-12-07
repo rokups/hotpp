@@ -7,7 +7,6 @@ add_executable(unit_translator_translate_tests
     abstract_translation_tests.cpp
     native_gaps_translation_tests.cpp
     class_scope_translation_tests.cpp
-    nonnull_translation_tests.cpp
     builtin_call_translation_tests.cpp
     optional_translation_tests.cpp
     param_form_translation_tests.cpp
@@ -28,6 +27,7 @@ add_executable(unit_translator_translate_tests
     handle_translation_tests.cpp
     handle_override_translation_tests.cpp
     weak_handle_translation_tests.cpp
+    surface_types_translation_tests.cpp
     shared_pointer_translation_tests.cpp
     value_use_translation_tests.cpp
     operator_struct_translation_tests.cpp

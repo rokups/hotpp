@@ -6,11 +6,11 @@
 using "BenchEngine.h";
 
 class BenchFields : BenchBase {
-    int a = 1;
-    int b = 2;
-    float f = 0.5;
+    public int a = 1;
+    public int b = 2;
+    public float f = 0.5;
 
-    override long Run(int n) {
+    public override long Run(int n) {
         for (int i = 0; i < n; i++) {
             a = (a + i) & 65535;
             b = b ^ a;

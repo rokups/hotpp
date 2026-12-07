@@ -43,7 +43,7 @@ bool has(const std::string& text, const std::string& part)
 // differ, but the canonical types are the same.
 TEST(NamespacedBaseTranslation, OverrideWithAnotherSpellingIsNotPure)
 {
-    const hotc::TranslateResult r = run("class Foo : eng.Mid {\n    override void Tick(float dt) { }\n}\n");
+    const hotc::TranslateResult r = run("class Foo : eng.Mid {\n    public override void Tick(float dt) { }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "does not override the pure virtual method")) << r.diagnostics;
 }
@@ -51,7 +51,7 @@ TEST(NamespacedBaseTranslation, OverrideWithAnotherSpellingIsNotPure)
 // The generated code is outside the namespace, so it spells the types of the base fully qualified.
 TEST(NamespacedBaseTranslation, GeneratedCodeQualifiesTheTypesOfTheBase)
 {
-    const hotc::TranslateResult r = run("class Foo : eng.Mid {\n    override eng.Key Get() { return eng.Key(); }\n}\n");
+    const hotc::TranslateResult r = run("class Foo : eng.Mid {\n    public override eng.Key Get() { return eng.Key(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "bool Is(eng::Key a0) const override")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "eng::Key Get() override")) << r.cpp;
@@ -62,8 +62,8 @@ TEST(NamespacedBaseTranslation, GeneratedCodeQualifiesTheTypesOfTheBase)
 // A bare base name under "using eng;" is the base "eng::Mid".
 TEST(NamespacedBaseTranslation, BareBaseNameUnderUsing)
 {
-    const hotc::TranslateResult a = run("using eng;\nclass Foo : Mid {\n    override void Tick(float dt) { }\n}\n");
-    const hotc::TranslateResult b = run("using eng;\nclass Foo : eng.Mid {\n    override void Tick(float dt) { }\n}\n");
+    const hotc::TranslateResult a = run("using eng;\nclass Foo : Mid {\n    public override void Tick(float dt) { }\n}\n");
+    const hotc::TranslateResult b = run("using eng;\nclass Foo : eng.Mid {\n    public override void Tick(float dt) { }\n}\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
     ASSERT_TRUE(a.ok) << a.diagnostics;
     EXPECT_EQ(a.cpp, b.cpp);
@@ -72,8 +72,8 @@ TEST(NamespacedBaseTranslation, BareBaseNameUnderUsing)
 // A bare parameter type of an override is the type of the native virtual method.
 TEST(NamespacedBaseTranslation, BareOverrideParameterUnderUsing)
 {
-    const hotc::TranslateResult a = run("using eng;\nclass Foo : Mid {\n    override bool Is(Key k) { return true; }\n}\n");
-    const hotc::TranslateResult b = run("using eng;\nclass Foo : eng.Mid {\n    override bool Is(eng.Key k) { return true; }\n}\n");
+    const hotc::TranslateResult a = run("using eng;\nclass Foo : Mid {\n    public override bool Is(Key k) { return true; }\n}\n");
+    const hotc::TranslateResult b = run("using eng;\nclass Foo : eng.Mid {\n    public override bool Is(eng.Key k) { return true; }\n}\n");
     ASSERT_TRUE(b.ok) << b.diagnostics;
     ASSERT_TRUE(a.ok) << a.diagnostics;
     EXPECT_EQ(a.cpp, b.cpp);
@@ -101,7 +101,7 @@ TEST(NamespacedBaseTranslation, StructTemplateBaseKeepsVirtuals)
         "template <int N> struct T1 { virtual void f() {} virtual ~T1() {} };\n"
         "struct Base : T1<2> { };\n");
     const hotc::TranslateResult r =
-        hotc::translate(temp_options(dir, "using \"st.h\";\nclass S : Base {\n    override void f() { }\n}\n"));
+        hotc::translate(temp_options(dir, "using \"st.h\";\nclass S : Base {\n    public override void f() { }\n}\n"));
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "no virtual destructor")) << r.diagnostics;
 }
@@ -114,7 +114,7 @@ TEST(NamespacedBaseTranslation, BaseNameUsesTheNamespace)
         "namespace a { class Node { public: virtual ~Node() {} }; }\n"
         "namespace b { class Node { public: virtual ~Node() {} virtual void tick() {} }; }\n");
     const hotc::TranslateResult r =
-        hotc::translate(temp_options(dir, "using \"nn.h\";\nclass S : b.Node {\n    override void tick() { }\n}\n"));
+        hotc::translate(temp_options(dir, "using \"nn.h\";\nclass S : b.Node {\n    public override void tick() { }\n}\n"));
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -127,7 +127,7 @@ hotc::TranslateResult derive_with_tick(const std::string& header, const std::str
     TempDir dir;
     write_file(dir.path() / "nb.h", header);
     return hotc::translate(
-        temp_options(dir, "using \"nb.h\";\nclass S : " + base + " {\n    override void tick() { }\n}\n"));
+        temp_options(dir, "using \"nb.h\";\nclass S : " + base + " {\n    public override void tick() { }\n}\n"));
 }
 
 } // namespace

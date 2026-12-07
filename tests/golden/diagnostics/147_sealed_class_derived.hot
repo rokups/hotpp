@@ -1,0 +1,7 @@
+using "Actor.h";
+
+sealed class Base : Actor {
+}
+
+class Child : Base {
+}

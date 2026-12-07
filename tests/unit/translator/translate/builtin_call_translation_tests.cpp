@@ -36,8 +36,8 @@ TEST(BuiltinCallTranslation, SizeofTypes)
 {
     TempDir dir;
     const hotc::TranslateResult r = translate_script(dir,
-        "struct Inner { int a; float b; }\n"
-        "struct Wire { Inner i; uint c; Header h; }\n"
+        "struct Inner { public int a; public float b; }\n"
+        "struct Wire { public Inner i; public uint c; public Header h; }\n"
         "nuint F() { nuint a = sizeof(Header); var b = sizeof(int); return a + b + sizeof(Wire) + sizeof(byte); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "sizeof(Header)")) << r.cpp;
@@ -51,7 +51,7 @@ TEST(BuiltinCallTranslation, SizeofTypes)
 TEST(BuiltinCallTranslation, SizeofErrors)
 {
     TempDir dir;
-    hotc::TranslateResult r = translate_script(dir, "class C { int a; }\nnuint F() { return sizeof(C); }\n");
+    hotc::TranslateResult r = translate_script(dir, "class C { public int a; }\nnuint F() { return sizeof(C); }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'sizeof' of the script class 'C' is not valid")) << r.diagnostics;
     r = translate_script(dir, "nuint F(int v) { return sizeof(v); }\n");
@@ -78,13 +78,13 @@ TEST(BuiltinCallTranslation, StaticAssert)
 {
     TempDir dir;
     hotc::TranslateResult r = translate_script(dir,
-        "struct P { int x; int y; }\n"
+        "struct P { public int x; public int y; }\n"
         "static_assert(sizeof(Header) == 12, \"header size\");\n"
         "static_assert(sizeof(P) == 8, \"P size\");\n"
         "class C {\n"
-        "    static const int Max = 4;\n"
+        "    public static const int Max = 4;\n"
         "    static_assert(Max == 4, \"max\");\n"
-        "    int F() { static_assert(sizeof(int) == 4, \"int\"); return Max; }\n"
+        "    public int F() { static_assert(sizeof(int) == 4, \"int\"); return Max; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "static_assert(sizeof(Header) == 12, \"header size\");")) << r.cpp;

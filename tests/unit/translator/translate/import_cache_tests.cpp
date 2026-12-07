@@ -25,11 +25,11 @@ using namespace translator_test;
 const char* kA =
     "using \"w.h\";\n"
     "class Base : Widget {\n"
-    "    int hp = 1;\n"
-    "    virtual int Power() { return 1; }\n"
-    "    int Twice() { return this.hp * 2; }\n"
+    "    public int hp = 1;\n"
+    "    public virtual int Power() { return 1; }\n"
+    "    public int Twice() { return this.hp * 2; }\n"
     "}\n"
-    "struct Pt {\n    int v = 1;\n    int Get() { return this.v; }\n}\n"
+    "struct Pt {\n    public int v = 1;\n    public int Get() { return this.v; }\n}\n"
     "const int K = 3;\n"
     "int Helper(int a = 1) { return a; }\n"
     "T Twice2<T>(T x) => x + x;\n"
@@ -37,15 +37,15 @@ const char* kA =
 
 const char* kB =
     "using \"w.h\";\n"
-    "class Other : Widget {\n    int z = 2;\n    int Get() { return this.z; }\n}\n";
+    "class Other : Widget {\n    public int z = 2;\n    public int Get() { return this.z; }\n}\n";
 
 const char* kImporter =
     "using \"w.h\";\n"
     "using \"a.hot\";\n"
     "using \"b.hot\";\n"
     "class Kid : Base {\n"
-    "    override int Power() { return Helper() + K + this.Twice(); }\n"
-    "    int Use() { Pt p; $Other o = new $Other(); return p.Get() + o.Get(); }\n"
+    "    public override int Power() { return Helper() + K + this.Twice(); }\n"
+    "    public int Use() { Pt p; $Other o = new $Other(); return p.Get() + o.Get(); }\n"
     "}\n";
 
 std::string replaced(std::string text, const std::string& from, const std::string& to)
@@ -122,7 +122,7 @@ TEST(ImportCache, InterfaceEditMissesAndChangesTheHash)
     TempDir dir;
     hotc::TranslatorSession s;
     const auto first = run(s, dir, kA, kB, kImporter, true);
-    const std::string edited = replaced(kA, "int hp = 1;", "int hp = 1;\n    int more = 2;");
+    const std::string edited = replaced(kA, "int hp = 1;", "int hp = 1;\n    public int more = 2;");
     const auto r = run(s, dir, edited, kB, kImporter, true);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_GE(r.timing.import_cache_misses, 1);
@@ -151,7 +151,7 @@ TEST(ImportCache, ImportersWithTheSameBaseShareEntries)
     hotc::TranslatorSession s;
     run(s, dir, kA, kB, kImporter, true);
     const std::string other =
-        "using \"w.h\";\nusing \"a.hot\";\nusing \"b.hot\";\nclass Kid2 : Base {\n    int Use2() { return Helper(); }\n}\n";
+        "using \"w.h\";\nusing \"a.hot\";\nusing \"b.hot\";\nclass Kid2 : Base {\n    public int Use2() { return Helper(); }\n}\n";
     const auto r = run(s, dir, kA, kB, other, true);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.timing.import_cache_hits, 2);
@@ -162,7 +162,7 @@ TEST(ImportCache, ParseErrorLeavesNoEntryAndTheSameDiagnostics)
 {
     TempDir dir;
     hotc::TranslatorSession s, s_off;
-    const std::string bad = std::string(kB) + "class Broken { int x = ; }\n";
+    const std::string bad = std::string(kB) + "class Broken { public int x = ; }\n";
     const auto on = run(s, dir, kA, bad, kImporter, true);
     const auto off = run(s_off, dir, kA, bad, kImporter, false);
     EXPECT_FALSE(on.ok);
@@ -228,15 +228,15 @@ const char* kDefLib =
     "const int K = 3;\n"
     "using Num = int;\n"
     "class D : Widget {\n"
-    "    int F(int a = K) { return a; }\n"
-    "    int G(E e = E.X) { return 0; }\n"
-    "    int H(Num n = 2 * K) { return n; }\n"
+    "    public int F(int a = K) { return a; }\n"
+    "    public int G(E e = E.X) { return 0; }\n"
+    "    public int H(Num n = 2 * K) { return n; }\n"
     "}\n";
-const char* kDefImporter1 = "using \"w.h\";\nusing \"a.hot\";\nclass U1 : D { int R() { return this.F() + this.H(); } }\n";
-const char* kDefImporter2 = "using \"w.h\";\nusing \"a.hot\";\nclass U2 : D { int R() { return this.F(1); } }\n"
-                            "class U3 : D { override int G(E e = E.Y) { return 1; } }\n";
+const char* kDefImporter1 = "using \"w.h\";\nusing \"a.hot\";\nclass U1 : D { public int R() { return this.F() + this.H(); } }\n";
+const char* kDefImporter2 = "using \"w.h\";\nusing \"a.hot\";\nclass U2 : D { public int R() { return this.F(1); } }\n"
+                            "class U3 : D { public override int G(E e = E.Y) { return 1; } }\n";
 // A weak default with "new": check_weak_new reports it where the default is lowered.
-const char* kBadDefLib = "using \"w.h\";\nclass D : Widget {\n    int F([weak] $D o = new $D()) { return 1; }\n}\n";
+const char* kBadDefLib = "using \"w.h\";\nclass D : Widget {\n    public int F(Weak<D> o = new $D()) { return 1; }\n}\n";
 
 TEST(ImportCache, DefaultArgumentsGiveTheSameOutputForTwoImporters)
 {

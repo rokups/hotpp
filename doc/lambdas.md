@@ -15,13 +15,13 @@ The form is `(params) => { body }` or `(params) => expression`. The expression f
 using "Actor.h";
 
 class Calc : Actor {
-    int total = 0;
+    public int total = 0;
 
-    int Apply(std.function<int(int)> fn, int v) {
+    public int Apply(std.function<int(int)> fn, int v) {
         return fn(v);
     }
 
-    void Run() {
+    public void Run() {
         int k = 3;
         std.function<int(int)> twice = (int x) => { return x * 2 + k; };
         total = Apply(twice, 4);
@@ -42,9 +42,9 @@ A default copy of an object (`x.Clone()` without a written `Clone()`) shares the
 using "Actor.h";
 
 class Beeper : Actor {
-    int fired = 0;
+    public int fired = 0;
 
-    void arm(ref World w, float delay) {
+    public void arm(ref World w, float delay) {
         int step = 5;
         w.AddTimer(delay, () => {
             fired = fired + step;
@@ -62,9 +62,9 @@ A write of a captured local or plain parameter makes the variable a shared cell,
 using "Actor.h";
 
 class Counter : Actor {
-    int counted = 0;
+    public int counted = 0;
 
-    void count() {
+    public void count() {
         int n = 0;
         var inc = () => { n++; };
         inc();
@@ -114,10 +114,10 @@ Native code can keep a lambda, for example a timer. The reload commit gives a ke
 using "Actor.h";
 
 class Beeper : Actor {
-    int fired = 0;
+    public int fired = 0;
 
     // The timer holds this lambda. After a reload, the timer runs the new body.
-    void arm(ref World w, float delay) {
+    public void arm(ref World w, float delay) {
         w.AddTimer(delay, () => { fired = fired + 1; });
     }
 }
@@ -132,11 +132,11 @@ using "Actor.h";
 using "Signal.h";
 
 class Ship : Actor {
-    int hits = 0;
+    public int hits = 0;
 
-    void HandleHit(int n) { hits = hits + n; }
+    public void HandleHit(int n) { hits = hits + n; }
 
-    void Arm(ref Signal<int> onHit, ref EventHub hub, Ship other) {
+    public void Arm(ref Signal<int> onHit, ref EventHub hub, Ship other) {
         onHit.Subscribe(this, HandleHit);       // bound to this
         onHit.Subscribe(this, this.HandleHit);  // the same
         onHit.Subscribe(this, Ship.HandleHit);  // unbound: the signal gives the receiver

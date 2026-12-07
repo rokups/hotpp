@@ -1,3 +1,3 @@
-24_method_named_like_own_field.hot:6:5: error: 'hp' is a field and a function
-    6 |     void hp() { }
+24_method_named_like_own_field.hot:6:12: error: 'hp' is a field and a function
+    6 |     public void hp() { }
 1 error generated.

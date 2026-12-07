@@ -1,0 +1,3 @@
+145_reserved_word_typeof.hot:5:13: error: 'typeof' is a reserved word: run hotc --migrate --check to find the names
+    5 |         int typeof = 1;
+1 error generated.

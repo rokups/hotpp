@@ -8,27 +8,27 @@ using "Actor.h";
 using <string>;
 
 class Base {
-    int n = 1;
-    std.string label = "base";
+    public int n = 1;
+    public std.string label = "base";
 
-    Base() {
+    public Base() {
         this.n = 100;
     }
 
-    ~Base() {
+    public ~Base() {
         std.printf("[clone_v1] base %d gone\n", this.n);
     }
 }
 
 class Derived : Base {
-    int extra = 7;
+    public int extra = 7;
 }
 
 class Holder : Actor {
-    $Base plain;
-    $Base derived;
+    public $Base plain;
+    public $Base derived;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.plain == null) {
             this.plain = new $Base();
             this.derived = new $Derived();

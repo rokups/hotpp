@@ -44,13 +44,13 @@ void expect_error(const std::string& script, const std::string& msg)
     EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << r.diagnostics;
 }
 
-const std::string kFoo = "class Foo : Widget {\n    int n = 0;\n    void Hit(int x) { n = n + x; }\n";
+const std::string kFoo = "class Foo : Widget {\n    public int n = 0;\n    public void Hit(int x) { n = n + x; }\n";
 
 } // namespace
 
 TEST(MethodGroupTranslation, BareAndThisFormsAreBoundGroups)
 {
-    const auto r = run(kFoo + "    void run() { take(Hit); take(this.Hit); }\n}\n");
+    const auto r = run(kFoo + "    public void run() { take(Hit); take(this.Hit); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/m:this.Hit\";")) << r.cpp;
     // Two equal parts are legal. The second gets an ordinal.
@@ -62,7 +62,7 @@ TEST(MethodGroupTranslation, BareAndThisFormsAreBoundGroups)
 
 TEST(MethodGroupTranslation, EngineFormsCompileToTheBoxAndToAMethodRef)
 {
-    const auto r = run(kFoo + "    void run(ref Sig<int> s) {\n        s.Subscribe(this, Hit);\n"
+    const auto r = run(kFoo + "    public void run(ref Sig<int> s) {\n        s.Subscribe(this, Hit);\n"
                               "        s.Subscribe(this, Foo.Hit);\n        SubscribeToEvent(1, Hit);\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/m:this.Hit\";")) << r.cpp;
@@ -72,7 +72,7 @@ TEST(MethodGroupTranslation, EngineFormsCompileToTheBoxAndToAMethodRef)
 
 TEST(MethodGroupTranslation, GroupOnALocalCapturesTheLocal)
 {
-    const auto r = run(kFoo + "    void run($Foo o) { if (o != null) { take(o.Hit); } }\n}\n");
+    const auto r = run(kFoo + "    public void run($Foo o) { if (o != null) { take(o.Hit); } }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/m:o.Hit\";")) << r.cpp;
     EXPECT_TRUE(has(r, "hot::caps(hot::owner_cap(__self), o)")) << r.cpp;
@@ -80,14 +80,14 @@ TEST(MethodGroupTranslation, GroupOnALocalCapturesTheLocal)
 
 TEST(MethodGroupTranslation, GroupInALambdaHasTheKeyOfTheLambdaAsPrefix)
 {
-    const auto r = run(kFoo + "    void run() { var f = () => { take(Hit); }; f(); }\n}\n");
+    const auto r = run(kFoo + "    public void run() { var f = () => { take(Hit); }; f(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/v:f/m:this.Hit\";")) << r.cpp;
 }
 
 TEST(MethodGroupTranslation, LocalAndFieldHideTheMethod)
 {
-    const auto r = run(kFoo + "    void run() { int Hit = 1; take_int(Hit); }\n}\n");
+    const auto r = run(kFoo + "    public void run() { int Hit = 1; take_int(Hit); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r, "m:this.Hit")) << r.cpp;
 }
@@ -95,19 +95,19 @@ TEST(MethodGroupTranslation, LocalAndFieldHideTheMethod)
 TEST(MethodGroupTranslation, GroupOutsideACallArgumentIsAnError)
 {
     const std::string msg = "'Hit' is a method group. A method group is accepted only as a call argument, an initializer, the right side of '=' or a return value";
-    expect_error(kFoo + "    void run() { var f = Hit + 1; }\n}\n", msg);
-    expect_error(kFoo + "    void run() { var f = this.Hit + 1; }\n}\n", msg);
-    expect_error(kFoo + "    void run($Foo o) { if (o != null) { var f = o.Hit + 1; } }\n}\n", msg);
-    expect_error(kFoo + "    void run() { var f = Foo.Hit; }\n}\n", msg);
+    expect_error(kFoo + "    public void run() { var f = Hit + 1; }\n}\n", msg);
+    expect_error(kFoo + "    public void run() { var f = this.Hit + 1; }\n}\n", msg);
+    expect_error(kFoo + "    public void run($Foo o) { if (o != null) { var f = o.Hit + 1; } }\n}\n", msg);
+    expect_error(kFoo + "    public void run() { var f = Foo.Hit; }\n}\n", msg);
 }
 
 // HOT-139: a bound group is valid as an initializer, the right side of "=" and a return value.
 TEST(MethodGroupTranslation, BoundGroupIsValidAsInitializerAssignmentAndReturn)
 {
     const auto r = run(kFoo
-        + "    std.function<void(int)> f;\n"
-        + "    std.function<void(int)> make() { return Hit; }\n"
-        + "    void run($Foo o) {\n        var g = Hit;\n        f = this.Hit;\n        if (o != null) { f = o.Hit; }\n    }\n}\n");
+        + "    public std.function<void(int)> f;\n"
+        + "    public std.function<void(int)> make() { return Hit; }\n"
+        + "    public void run($Foo o) {\n        var g = Hit;\n        f = this.Hit;\n        if (o != null) { f = o.Hit; }\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "m:this.Hit")) << r.cpp;
     EXPECT_TRUE(has(r, "m:o.Hit")) << r.cpp;
@@ -115,20 +115,20 @@ TEST(MethodGroupTranslation, BoundGroupIsValidAsInitializerAssignmentAndReturn)
 
 TEST(MethodGroupTranslation, OverloadsAndAFieldObjectStayErrorsInTheNewPlaces)
 {
-    expect_error(kFoo + "    void Hit(float x) { }\n    void run() { var f = Hit; }\n}\n",
+    expect_error(kFoo + "    public void Hit(float x) { }\n    public void run() { var f = Hit; }\n}\n",
         "ambiguous method group 'Hit': the method has overloads. Write a lambda");
 }
 
 TEST(MethodGroupTranslation, OverloadedMethodIsAmbiguous)
 {
-    expect_error(kFoo + "    void Hit(float x) { }\n    void run() { take(Hit); }\n}\n",
+    expect_error(kFoo + "    public void Hit(float x) { }\n    public void run() { take(Hit); }\n}\n",
         "ambiguous method group 'Hit': the method has overloads. Write a lambda");
 }
 
 // A field as the object is an error. The null check of the field reports it first.
 TEST(MethodGroupTranslation, ObjectOfABoundGroupIsThisOrALocal)
 {
-    const auto r = run(kFoo + "    $Foo other;\n    void run() { if (other != null) { take(other.Hit); } }\n}\n");
+    const auto r = run(kFoo + "    public $Foo other;\n    public void run() { if (other != null) { take(other.Hit); } }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(r.diagnostics.find("needs 'this' or a local as its object") != std::string::npos
         || r.diagnostics.find("copy it to a local") != std::string::npos)
@@ -137,18 +137,18 @@ TEST(MethodGroupTranslation, ObjectOfABoundGroupIsThisOrALocal)
 
 TEST(MethodGroupTranslation, UnboundGroupNeedsAMethodOfTheClass)
 {
-    expect_error("class Bar : Widget {\n    void Go(int x) { }\n}\n" + kFoo
-            + "    void run(ref Sig<int> s) { s.Subscribe(this, Bar.Go); }\n}\n",
+    expect_error("class Bar : Widget {\n    public void Go(int x) { }\n}\n" + kFoo
+            + "    public void run(ref Sig<int> s) { s.Subscribe(this, Bar.Go); }\n}\n",
         "the unbound method group 'Bar.Go' needs a method of the class 'Foo'");
 }
 
 // A static method and a free function are not method groups.
 TEST(MethodGroupTranslation, StaticMethodAndFreeFunctionAreNotGroups)
 {
-    expect_error(kFoo + "    static void S(int x) { }\n    void run() { take(S); }\n}\n",
+    expect_error(kFoo + "    public static void S(int x) { }\n    public void run() { take(S); }\n}\n",
         "'S' is a function; call it, or write a lambda");
-    expect_error(kFoo + "    static void S(int x) { }\n    void run() { take(Foo.S); }\n}\n",
+    expect_error(kFoo + "    public static void S(int x) { }\n    public void run() { take(Foo.S); }\n}\n",
         "'S' is a function; call it, or write a lambda");
-    expect_error("int Free(int x) { return x; }\n" + kFoo + "    void run() { take(Free); }\n}\n",
+    expect_error("int Free(int x) { return x; }\n" + kFoo + "    public void run() { take(Free); }\n}\n",
         "'Free' is a function; call it, or write a lambda");
 }

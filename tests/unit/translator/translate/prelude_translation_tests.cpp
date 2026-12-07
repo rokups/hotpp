@@ -84,14 +84,14 @@ TEST(PreludeTranslation, LaterStubsAddTheirTextAndKeepTheStorage)
             {"user.prelude", "[native, cpp_prelude(\"user_object;\")] class Object;\n"
                              "[cpp_prelude(\"user_text;\")] class : Object;\n"}},
         "[cpp_prelude(\"script_text;\")] class : Object;\n"
-        "class Hero : Object { Object other; }\n");
+        "class Hero : Object { public Object other = new Object(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "hot::ShellBase {\n    user_object;\n    lib_text;\n    user_text;\n    script_text;\n"))
         << r.cpp;
     // The intrusive storage of the library stub stays.
     const hotc::TranslateResult base = layered_translate(
-        {{"lib.prelude", kObject}}, "class Hero : Object { Object other; }\n");
+        {{"lib.prelude", kObject}}, "class Hero : Object { public Object other = new Object(); }\n");
     ASSERT_TRUE(base.ok) << base.diagnostics;
     const size_t at = base.cpp.find(" other;");
     ASSERT_NE(at, std::string::npos) << base.cpp;
@@ -153,7 +153,7 @@ TEST(PreludeTranslation, ScriptOverrideOfHostVirtualIsAnError)
 {
     const hotc::TranslateResult r = script_translate(
         "[cpp_prelude(\"void Update(float) override {}\"), cpp_overrides(\"Update\")] class : Widget;\n"
-        "class Hero : Widget { override void Update(float dt) { } }\n");
+        "class Hero : Widget { public override void Update(float dt) { } }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "is in a 'cpp_overrides' rule")) << r.diagnostics;
 }
@@ -191,7 +191,7 @@ TEST(PreludeTranslation, StructStarTextGoesToTheStruct)
 {
     const hotc::TranslateResult r = script_translate(
         "[cpp_prelude(\"// of $T\")] struct *;\n"
-        "struct Pt { int x; }\n"
+        "struct Pt { public int x; }\n"
         "class Hero : Widget { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct Pt {\n    // of Pt\n    int32_t x;\n")) << r.cpp;
@@ -201,7 +201,7 @@ TEST(PreludeHandle, SelfStopsTheHandleAtTheNamedType)
 {
     const hotc::TranslateResult r = hier_translate(
         "[native, self, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n",
-        "    Object o;\n    Item i;\n");
+        "    public Object o = new Object();\n    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "    Item i;\n")) << r.cpp;
@@ -210,7 +210,7 @@ TEST(PreludeHandle, SelfStopsTheHandleAtTheNamedType)
 TEST(PreludeHandle, DerivedRuleGivesTheHandleToSubclassesOnly)
 {
     const hotc::TranslateResult r = hier_translate(
-        "[handle(\"std::shared_ptr<$T>\")] class : Object;\n", "    Object o;\n    Item i;\n");
+        "[handle(\"std::shared_ptr<$T>\")] class : Object;\n", "    public Object o;\n    public Item i = new Item();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    Object o;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> i;\n")) << r.cpp;
@@ -220,7 +220,7 @@ TEST(PreludeHandle, DerivedRuleBeatsTheExactStubOfTheBase)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub)
             + "[handle(\"std::shared_ptr<$T>\")] class : Object;\n",
-        "    Object o;\n    Item i;\n");
+        "    public Object o = new Object();\n    public Item i = new Item();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> i;\n")) << r.cpp;
@@ -231,7 +231,7 @@ TEST(PreludeHandle, PreludeOnlyDerivedRuleKeepsTheIntrusiveHandle)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub)
             + "[cpp_prelude(\"x;\")] class : Object;\n",
-        "    Object o;\n    Item i;\n");
+        "    public Object o = new Object();\n    public Item i = new Item();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    " + kIntr + " i;\n")) << r.cpp;
     const hotc::TranslateResult s = script_translate(std::string(kObject)
@@ -257,7 +257,7 @@ TEST(PreludeHandle, PreludeOnlyDerivedRuleOnAScriptClassKeepsTheHandle)
 TEST(PreludeHandle, NativeDerivedRuleIsAStorageRule)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub) + "[native] class : Object;\n",
-        "    Item i;\n");
+        "    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    Item i;\n")) << r.cpp;
 }

@@ -1,0 +1,18 @@
+// The script of the enum golden test. A plain enum prints its name. A [Flags] enum has bit
+// operators, HasFlag and a joined ToString. The spec "d" prints the number.
+using <string>;
+
+enum Mode { Idle, Walk }
+
+[Flags]
+enum Access { Read = 1, Write = 2, Execute = 4 }
+
+class Probe {
+    public Mode mode = Mode.Walk;
+    public Access access = Access.Read | Access.Write;
+
+    public std.string Text() {
+        access &= ~Access.Read;
+        return $"{mode} {mode:d} {access} {access.HasFlag(Access.Write)} {mode.ToString()}";
+    }
+}

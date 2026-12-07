@@ -144,9 +144,9 @@ TEST_P(BackendTests, EachObjectVisitsLiveObjectsAfterCommit)
 std::string init_source(const char* speed, const char* ctor_value, bool with_gone, const char* total, const char* count)
 {
     return std::string("using \"Actor.h\";\n") + "int total = " + total + ";\n" + "class Boss : Actor {\n"
-        + "    float speed = " + speed + ";\n" + (with_gone ? "    float gone = 1.0;\n" : "") + "    static int Count = " + count
-        + ";\n    Boss() { this.speed = " + ctor_value + "; }\n"
-        + "    override void TakeDamage(float amount) {}\n    override void TakeDamage(ref Actor source, float amount) {}\n}\n";
+        + "    public float speed = " + speed + ";\n" + (with_gone ? "    public float gone = 1.0;\n" : "") + "    public static int Count = " + count
+        + ";\n    public Boss() { this.speed = " + ctor_value + "; }\n"
+        + "    public override void TakeDamage(float amount) {}\n    public override void TakeDamage(ref Actor source, float amount) {}\n}\n";
 }
 
 // Loads generation 1, reloads to generation 2 and returns the log of the commit.
@@ -193,7 +193,7 @@ TEST_P(BackendTests, ReloadLogsAChangedConstructor)
 TEST_P(BackendTests, ReloadLogsNoConstructorLineWhenOneSideHasNoConstructor)
 {
     std::string no_ctor = init_source("5.0", "5.0", true, "3", "3");
-    no_ctor.erase(no_ctor.find("    Boss() {"), std::string("    Boss() { this.speed = 5.0; }\n").size());
+    no_ctor.erase(no_ctor.find("    public Boss() {"), std::string("    public Boss() { this.speed = 5.0; }\n").size());
     const std::string with_ctor = init_source("5.0", "5.0", true, "3", "3");
     EXPECT_EQ(reload_log(*backend, no_ctor, with_ctor).find("constructor changed"), std::string::npos);
     EXPECT_EQ(reload_log(*backend, with_ctor, no_ctor).find("constructor changed"), std::string::npos);

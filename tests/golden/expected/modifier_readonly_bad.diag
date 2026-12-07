@@ -1,0 +1,2 @@
+modifier_readonly_bad.hot:12:21: error: readonly method 'A' changes the object
+modifier_readonly_bad.hot:13:21: error: readonly method 'B' changes the object

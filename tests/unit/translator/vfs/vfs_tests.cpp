@@ -97,9 +97,9 @@ TEST(Vfs, TranslatesImportsThatExistOnlyInMemory)
     auto mem = std::make_shared<MemoryFs>();
     mem->set(d + "/v.h", "#include \"inner.h\"\n");
     mem->set(d + "/inner.h", kHeaderV1);
-    mem->set(d + "/m.hot", "using \"v.h\";\nclass Base : Widget {\n    virtual int Power() { return 1; }\n}\n");
+    mem->set(d + "/m.hot", "using \"v.h\";\nclass Base : Widget {\n    public virtual int Power() { return 1; }\n}\n");
     hotc::TranslateOptions o = temp_options(dir, "using \"v.h\";\nusing \"m.hot\";\n"
-                                                 "class Kid : Base {\n    override int Power() { return 2; }\n}\n");
+                                                 "class Kid : Base {\n    public override int Power() { return 2; }\n}\n");
     o.fs = mem;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -119,9 +119,9 @@ TEST(Vfs, DependenciesListTheFilesThatTheTranslationRead)
     auto mem = std::make_shared<MemoryFs>();
     mem->set(d + "/v.h", "#include \"inner.h\"\n");
     mem->set(d + "/inner.h", kHeaderV1);
-    mem->set(d + "/m.hot", "class Base : Widget {\n    virtual int Power() { return 1; }\n}\n");
+    mem->set(d + "/m.hot", "class Base : Widget {\n    public virtual int Power() { return 1; }\n}\n");
     hotc::TranslateOptions o = temp_options(dir, "using \"v.h\";\nusing \"m.hot\";\n"
-                                                 "class Kid : Base {\n    override int Power() { return 2; }\n}\n");
+                                                 "class Kid : Base {\n    public override int Power() { return 2; }\n}\n");
     o.fs = mem;
     hotc::TranslatorSession session;
     const hotc::TranslateResult first = hotc::translate(o, session);
@@ -359,7 +359,7 @@ TEST(VfsCache, HeaderWithDotDotInThePathIsStamped)
     auto run = [&]
     {
         hotc::TranslateOptions o = temp_options(
-            f.dir, "using \"a/x.h\";\nclass Foo : Widget {\n    override void Update(float dt) { }\n}\n");
+            f.dir, "using \"a/x.h\";\nclass Foo : Widget {\n    public override void Update(float dt) { }\n}\n");
         o.fs = f.mem;
         return hotc::translate(o, f.session);
     };
@@ -416,7 +416,7 @@ TEST(VfsCache, OtherClassNamesDoNotParseAgain)
     CacheFixture f;
     f.mem->set(f.d + "/w.h", kWithUpdate, 1);
     const auto script = [](const std::string& name)
-    { return "using \"w.h\";\nclass " + name + " : Widget {\n    override void Update(float dt) { }\n}\n"; };
+    { return "using \"w.h\";\nclass " + name + " : Widget {\n    public override void Update(float dt) { }\n}\n"; };
     for (const char* name : {"Kid0", "Kid1", "Kid2"})
     {
         hotc::TranslateOptions o = temp_options(f.dir, script(name));
@@ -437,7 +437,7 @@ TEST(VfsCache, WarmSessionGivesTheSameResultAsANewSession)
     const auto script = [](const std::string& name)
     {
         return "using \"w.h\";\nusing Ns;\nclass " + name
-            + " : Widget {\n    override void Update(float dt) { }\n}\n";
+            + " : Widget {\n    public override void Update(float dt) { }\n}\n";
     };
     const auto run = [&](CacheFixture& f, const std::string& name)
     {

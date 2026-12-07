@@ -62,8 +62,8 @@ std::string class_name(int i)
 hot::ScriptSource unit_source(int i)
 {
     const std::string cls = class_name(i);
-    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    float result = 0.0;\n"
-                             "    override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
+    const std::string text = "using \"Actor.h\";\nclass " + cls + " : Actor {\n    public float result = 0.0;\n"
+                             "    public override void Tick(float dt) { this.result = " + std::to_string(10 * i + 7) +
                              ".0; }\n}\n";
     return {"calc" + std::to_string(i) + ".hot", text, {}, cls};
 }
@@ -255,8 +255,8 @@ TEST(JitParallel, JobCountDoesNotChangeTheModules)
 {
     CleanEnv env;
     TestScratch scratch;
-    const std::string base_text = "using \"Actor.h\";\nclass Base1 : Actor {\n    int n = 1;\n}\n";
-    const std::string kid_text = "using \"Actor.h\";\nusing \"base.hot\";\nclass Kid1 : Base1 {\n    int m = 2;\n}\n";
+    const std::string base_text = "using \"Actor.h\";\nclass Base1 : Actor {\n    public int n = 1;\n}\n";
+    const std::string kid_text = "using \"Actor.h\";\nusing \"base.hot\";\nclass Kid1 : Base1 {\n    public int m = 2;\n}\n";
     std::vector<hot::ScriptSource> sources = many_sources(0, 10);
     sources.insert(sources.begin() + 3, hot::ScriptSource{"kid.hot", kid_text, {{"base.hot", base_text}}, "kid"});
     sources.push_back(hot::ScriptSource{"base.hot", base_text, {}, "base"});

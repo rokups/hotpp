@@ -84,8 +84,8 @@ std::string facts_of(const std::string& text, const fs::path& file, hotc::Transl
 
 TEST(Formatter, SpacesAroundBinaryOperatorsAndAfterCommas)
 {
-    EXPECT_EQ(format_hot("class A {\nint x=1+2*3;\nbool b = x==2&&y!=3||z<=4;\nx+=1;\nf(a,b ,c);\n}\n"),
-        "class A {\n    int x = 1 + 2 * 3;\n    bool b = x == 2 && y != 3 || z <= 4;\n    x += 1;\n    f(a, b, "
+    EXPECT_EQ(format_hot("class A {\npublic int x=1+2*3;\npublic bool b = x==2&&y!=3||z<=4;\npublic x+=1;\npublic f(a,b ,c);\n}\n"),
+        "class A {\n    public int x = 1 + 2 * 3;\n    public bool b = x == 2 && y != 3 || z <= 4;\n    public x += 1;\n    public f(a, b, "
         "c);\n}\n");
     // A unary operator takes no space. A binary one takes it.
     EXPECT_EQ(format_hot("x = - y;\nz = a-b;\nw = a - -b;\nq = !  p;\ni ++;\n"),
@@ -114,7 +114,7 @@ TEST(Formatter, IndentFollowsBracesAndContinuationLinesGetOneMoreLevel)
 {
     const std::string messy =
         "class A {\n"
-        "void f(int a,\n"
+        "public void f(int a,\n"
         "int b) {\n"
         "call(x,\n"
         "y,\n"
@@ -138,7 +138,7 @@ TEST(Formatter, IndentFollowsBracesAndContinuationLinesGetOneMoreLevel)
         "}\n";
     const std::string good =
         "class A {\n"
-        "    void f(int a,\n"
+        "    public void f(int a,\n"
         "        int b) {\n"
         "        call(x,\n"
         "            y,\n"
@@ -163,10 +163,10 @@ TEST(Formatter, IndentFollowsBracesAndContinuationLinesGetOneMoreLevel)
     EXPECT_EQ(format_hot(messy), good);
     FormatOptions tabs;
     tabs.use_tabs = true;
-    EXPECT_EQ(format_hot("class A {\nint x;\n}\n", tabs), "class A {\n\tint x;\n}\n");
+    EXPECT_EQ(format_hot("class A {\npublic int x;\n}\n", tabs), "class A {\n\tpublic int x;\n}\n");
     FormatOptions two;
     two.indent_width = 2;
-    EXPECT_EQ(format_hot("class A {\nint x;\n}\n", two), "class A {\n  int x;\n}\n");
+    EXPECT_EQ(format_hot("class A {\npublic int x;\n}\n", two), "class A {\n  public int x;\n}\n");
 }
 
 TEST(Formatter, KeepsTheBracesCommentsAndStringsOfTheAuthor)
@@ -175,23 +175,34 @@ TEST(Formatter, KeepsTheBracesCommentsAndStringsOfTheAuthor)
     const std::string in =
         "class A\n"
         "{\n"
-        "      string s = \"a  ,  b {\"  +  'x'; // c  {\n"
+        "      public string s = \"a  ,  b {\"  +  'x'; // c  {\n"
         "   /* block\n"
         "      { stays  */\n"
-        "string t = \"v=${ f( a,b ) }  \\\" {\";\n"
+        "public string t = \"v=${ f( a,b ) }  \\\" {\";\n"
         "}\n";
     const std::string out =
         "class A\n"
         "{\n"
-        "    string s = \"a  ,  b {\" + 'x'; // c  {\n"
+        "    public string s = \"a  ,  b {\" + 'x'; // c  {\n"
         "    /* block\n"
         "      { stays  */\n"
-        "    string t = \"v=${ f( a,b ) }  \\\" {\";\n"
+        "    public string t = \"v=${ f( a,b ) }  \\\" {\";\n"
         "}\n";
     EXPECT_EQ(format_hot(in), out);
     // A string with a new line inside "${...}" is not changed.
     const std::string multi = "string t = \"a${ f(\n   x ,y) }b\";\n";
     EXPECT_EQ(format_hot(multi), multi);
+}
+
+// A string "$"..."" keeps every byte. The code after it is formatted, so the lexer finds its end.
+TEST(Formatter, InterpolatedStringKeepsItsBytes)
+{
+    // Nested braces in an expression.
+    EXPECT_EQ(format_hot("string t = $\"a { f( {1,2} ) } b\"  +  c;\n"), "string t = $\"a { f( {1,2} ) } b\" + c;\n");
+    // "}}" and "{{" are literal braces.
+    EXPECT_EQ(format_hot("string t = $\"a }} {{ {x ,y} }}\"  +  c;\n"), "string t = $\"a }} {{ {x ,y} }}\" + c;\n");
+    // A "$"..."" string inside an interpolation.
+    EXPECT_EQ(format_hot("string t = $\"a {f($\"b {y ,z}\")} c\"  +  d;\n"), "string t = $\"a {f($\"b {y ,z}\")} c\" + d;\n");
 }
 
 TEST(Formatter, CollapsesBlankLinesAndTrimsTheEnds)
@@ -204,7 +215,7 @@ TEST(Formatter, CollapsesBlankLinesAndTrimsTheEnds)
 
 TEST(Formatter, KeepsTheLineEndOfTheInput)
 {
-    EXPECT_EQ(format_hot("class A {\r\nint x=1;\r\n\r\n\r\n}"), "class A {\r\n    int x = 1;\r\n\r\n}\r\n");
+    EXPECT_EQ(format_hot("class A {\r\npublic int x=1;\r\n\r\n\r\n}"), "class A {\r\n    public int x = 1;\r\n\r\n}\r\n");
 }
 
 TEST(Formatter, LeavesUnknownSequencesAsTheyAre)
@@ -230,7 +241,7 @@ void expect_stable(const std::string& text)
 TEST(Formatter, BlockBelowABracelessHeadTakesTheLevelOfItsOwnLine)
 {
     const std::string expected = "class A {\n"
-                                 "    void f() {\n"
+                                 "    public void f() {\n"
                                  "        if (a)\n"
                                  "            for (;;) {\n"
                                  "                d();\n"
@@ -239,7 +250,7 @@ TEST(Formatter, BlockBelowABracelessHeadTakesTheLevelOfItsOwnLine)
                                  "    }\n"
                                  "}\n";
     const std::string once = format_hot("class A {\n"
-                                        "    void f() {\n"
+                                        "    public void f() {\n"
                                         "        if (a)\n"
                                         "            for (;;) {\n"
                                         "                d();\n"
@@ -251,7 +262,7 @@ TEST(Formatter, BlockBelowABracelessHeadTakesTheLevelOfItsOwnLine)
     EXPECT_EQ(format_hot(once), once);
     // A brace on its own line below the head.
     const std::string own = format_hot("class A {\n"
-                                       "    void f() {\n"
+                                       "    public void f() {\n"
                                        "        while (a)\n"
                                        "            if (b)\n"
                                        "            {\n"
@@ -260,7 +271,7 @@ TEST(Formatter, BlockBelowABracelessHeadTakesTheLevelOfItsOwnLine)
                                        "    }\n"
                                        "}\n");
     EXPECT_EQ(own, "class A {\n"
-                   "    void f() {\n"
+                   "    public void f() {\n"
                    "        while (a)\n"
                    "            if (b)\n"
                    "            {\n"
@@ -275,7 +286,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
 {
     // The lines after "Combatant c = Combatant();" have too little indent. They go to the level of the block.
     EXPECT_EQ(format_hot("class A {\n"
-                         "    void f() {\n"
+                         "    public void f() {\n"
                          "        if (a) {\n"
                          "            Combatant c = Combatant();\n"
                          "        c.node = 1;\n"
@@ -285,7 +296,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
                          "    }\n"
                          "}\n"),
         "class A {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        if (a) {\n"
         "            Combatant c = Combatant();\n"
         "            c.node = 1;\n"
@@ -296,7 +307,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
         "}\n");
     // The same after a lambda statement and after a lambda in the arguments of a call.
     EXPECT_EQ(format_hot("class A {\n"
-                         "    void f() {\n"
+                         "    public void f() {\n"
                          "        var g = (T x) => {\n"
                          "        h();\n"
                          "        };\n"
@@ -311,7 +322,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
                          "    }\n"
                          "}\n"),
         "class A {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        var g = (T x) => {\n"
         "            h();\n"
         "        };\n"
@@ -326,9 +337,9 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
         "    }\n"
         "}\n");
     // Two closing braces on one line: the line has the level of the first one.
-    EXPECT_EQ(format_hot("class A {\n    void f() {\n        g();\n}}\n"), "class A {\n    void f() {\n        g();\n    } }\n");
+    EXPECT_EQ(format_hot("class A {\n    public void f() {\n        g();\n}}\n"), "class A {\n    public void f() {\n        g();\n    } }\n");
     expect_stable("class A {\n"
-                         "    void f() {\n"
+                         "    public void f() {\n"
                          "        if (a) {\n"
                          "            Combatant c = Combatant();\n"
                          "        c.node = 1;\n"
@@ -338,7 +349,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
                          "    }\n"
                          "}\n");
     expect_stable("class A {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        if (a) {\n"
         "            Combatant c = Combatant();\n"
         "            c.node = 1;\n"
@@ -348,7 +359,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
         "    }\n"
         "}\n");
     expect_stable("class A {\n"
-                         "    void f() {\n"
+                         "    public void f() {\n"
                          "        var g = (T x) => {\n"
                          "        h();\n"
                          "        };\n"
@@ -363,7 +374,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
                          "    }\n"
                          "}\n");
     expect_stable("class A {\n"
-        "    void f() {\n"
+        "    public void f() {\n"
         "        var g = (T x) => {\n"
         "            h();\n"
         "        };\n"
@@ -377,7 +388,7 @@ TEST(Formatter, StatementsOfABlockKeepTheLevelOfTheBlock)
         "        d();\n"
         "    }\n"
         "}\n");
-    expect_stable("class A {\n    void f() {\n        g();\n}}\n");
+    expect_stable("class A {\n    public void f() {\n        g();\n}}\n");
 }
 
 TEST(Formatter, ClosingBraceOfALambdaInArgumentsHasTheLevelOfItsLine)
@@ -388,7 +399,7 @@ TEST(Formatter, ClosingBraceOfALambdaInArgumentsHasTheLevelOfItsLine)
         expect_stable(in);
         expect_stable(want);
     };
-    const std::string head = "class A {\n    void f() {\n";
+    const std::string head = "class A {\n    public void f() {\n";
     // The "}" of the lambda body has the level of "foo(", also when the line goes on.
     check(head + "        foo(x, () => {\n            b();\n            }, 1);\n    }\n}\n",
         head + "        foo(x, () => {\n            b();\n        }, 1);\n    }\n}\n");
@@ -403,15 +414,15 @@ TEST(Formatter, ClosingBraceOfALambdaInArgumentsHasTheLevelOfItsLine)
     check(head + "        s.Subscribe(r,\n        (int q) => {\n        body();\n        }, 1);\n    }\n}\n",
         head + "        s.Subscribe(r,\n            (int q) => {\n                body();\n            }, 1);\n    }\n}\n");
     // A normal block, else and lists keep the old rule.
-    check("class A {\n    void f() {\n        if (a) {\n        b();\n            } else {\n        c();\n        }\n    }\n}\n",
-        "class A {\n    void f() {\n        if (a) {\n            b();\n        } else {\n            c();\n        }\n    }\n}\n");
+    check("class A {\n    public void f() {\n        if (a) {\n        b();\n            } else {\n        c();\n        }\n    }\n}\n",
+        "class A {\n    public void f() {\n        if (a) {\n            b();\n        } else {\n            c();\n        }\n    }\n}\n");
     check(head + "        var l = new[] {\n        { 1 },\n            }, {\n        2 };\n        var m = [\n        { 1 },\n        { 2 }];\n    }\n}\n",
         head + "        var l = new[] {\n            { 1 },\n        }, {\n            2 };\n        var m = [\n            { 1 },\n            { 2 }];\n    }\n}\n");
     // Tabs.
     FormatOptions tabs;
     tabs.use_tabs = true;
-    check("class A {\n\tvoid f() {\n\t\tfoo(x, () => {\n\t\t\tb();\n\t\t\t}, 1);\n\t}\n}\n",
-        "class A {\n\tvoid f() {\n\t\tfoo(x, () => {\n\t\t\tb();\n\t\t}, 1);\n\t}\n}\n", tabs);
+    check("class A {\n\tpublic void f() {\n\t\tfoo(x, () => {\n\t\t\tb();\n\t\t\t}, 1);\n\t}\n}\n",
+        "class A {\n\tpublic void f() {\n\t\tfoo(x, () => {\n\t\t\tb();\n\t\t}, 1);\n\t}\n}\n", tabs);
 }
 
 TEST(Formatter, TheTokenListSeesAChangeOfTheTokens)
@@ -440,7 +451,7 @@ TEST(Formatter, BrokenTextIsIdempotent)
     expect_stable("c = 'x");
     expect_stable("R\"d( abc");
     expect_stable("x = R\"(a)\" + R\"zz(b)zz\";");
-    expect_stable("class A { void f( {{{{ ((( [[[ )))");
+    expect_stable("class A { public void f( {{{{ ((( [[[ )))");
     expect_stable("}}} ))) ]]] class A {");
     // The text of an unterminated block comment keeps one new line at the end.
     EXPECT_EQ(format_hot("/* abc   \n\n"), "/* abc\n");
@@ -469,8 +480,8 @@ TEST(Formatter, LineMapTellsWhereTheLinesGo)
     r = hot::ls::format_hot_map("\n\nx;\n");
     EXPECT_EQ(r.line_map, (std::vector<int>{-1, -1, 0, -1}));
     // The lines of a block comment and of a string stay in a row.
-    r = hot::ls::format_hot_map("class A {\n   /* a\n  b\n\n\n c */\nint x;\n}");
-    EXPECT_EQ(r.text, "class A {\n    /* a\n  b\n\n\n c */\n    int x;\n}\n");
+    r = hot::ls::format_hot_map("class A {\n   /* a\n  b\n\n\n c */\npublic int x;\n}");
+    EXPECT_EQ(r.text, "class A {\n    /* a\n  b\n\n\n c */\n    public int x;\n}\n");
     EXPECT_EQ(r.line_map, (std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7}));
     r = hot::ls::format_hot_map("x = \"a${ f(\n\n\n y) }\";\n\n\n\ny;");
     EXPECT_EQ(r.line_map, (std::vector<int>{0, 1, 2, 3, 4, -1, -1, 5}));
@@ -486,12 +497,12 @@ TEST(Formatter, LineEndsAndTabsOfTheInput)
     EXPECT_EQ(format_hot("a;\r\nb;\r\nc;\n"), "a;\r\nb;\r\nc;\r\n");
     expect_stable("a;\r\nb;\nc;\r\n\n\r\n\r\nd;");
     // Tabs and spaces in the indent and between tokens.
-    EXPECT_EQ(format_hot("class A {\n\tint x;\n \t  int\ty\t=\t1;\n}\n"), "class A {\n    int x;\n    int y = 1;\n}\n");
+    EXPECT_EQ(format_hot("class A {\n\tpublic int x;\n \t  public int\ty\t=\t1;\n}\n"), "class A {\n    public int x;\n    public int y = 1;\n}\n");
     // The white space before a comment stays as it is.
     EXPECT_EQ(format_hot("x;\t// c\ny;  /* d */  z;\n"), "x;\t// c\ny;  /* d */  z;\n");
     FormatOptions tabs;
     tabs.use_tabs = true;
-    EXPECT_EQ(format_hot("class A {\n    int x;\n  \t  int y;\n}\n", tabs), "class A {\n\tint x;\n\tint y;\n}\n");
+    EXPECT_EQ(format_hot("class A {\n    public int x;\n  \t  public int y;\n}\n", tabs), "class A {\n\tpublic int x;\n\tpublic int y;\n}\n");
 }
 
 TEST(Formatter, IsIdempotentAndKeepsTheTokensOfEveryExampleScript)
@@ -801,7 +812,7 @@ TEST(Formatter, BraceStyleMovesTheBraceOfEachBlockHead)
 TEST(Formatter, BraceStyleMovesTheBraceOfEachStatement)
 {
     // The lexer reads ">>" as two ">": the "{" after a nested generic moves.
-    expect_brace_forms("class C<List<T>> {\n    int x;\n}\n", "class C<List<T>>\n{\n    int x;\n}\n");
+    expect_brace_forms("class C<List<T>> {\n    public int x;\n}\n", "class C<List<T>>\n{\n    public int x;\n}\n");
     expect_brace_forms("void f() {\n"
                        "    if (a > 0) {\n"
                        "        g();\n"

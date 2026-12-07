@@ -26,7 +26,6 @@ hotc::AnalyzeResult analyze_refs(const std::string& text, const std::vector<std:
     write_file(dir.path() / "w.h", kWidget);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true; // the tests are about names, not about null checks
     o.modules = modules;
     return hotc::analyze(text, o);
 }
@@ -117,7 +116,7 @@ TEST(ResolvedRefs, NoTableWithoutTheOption)
     TempDir dir;
     write_file(dir.path() / "w.h", kWidget);
     const hotc::AnalyzeResult r = hotc::analyze(
-        "using \"w.h\";\nclass Foo : Widget { int n = 0; void Run() { n = n + 1; } }\n", temp_options(dir, ""));
+        "using \"w.h\";\nclass Foo : Widget { public int n = 0; public void Run() { n = n + 1; } }\n", temp_options(dir, ""));
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.refs.empty());
 }
@@ -126,8 +125,8 @@ TEST(ResolvedRefs, LocalsWithTheSameNameHaveDifferentIds)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Foo : Widget {\n"
-                             "    int x = 0;\n"
-                             "    int Calc(int a) {\n"
+                             "    public int x = 0;\n"
+                             "    public int Calc(int a) {\n"
                              "        { int t = a; a = t + 1; }\n"
                              "        { int t = a * 2; a = t; }\n"
                              "        int x = a;\n"
@@ -154,7 +153,7 @@ TEST(ResolvedRefs, Parameters)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Foo : Widget {\n"
-                             "    int Calc(int a, int b) { var f = (int a) => a + 1; return a + b + f(b); }\n"
+                             "    public int Calc(int a, int b) { var f = (int a) => a + 1; return a + b + f(b); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -174,9 +173,9 @@ TEST(ResolvedRefs, StaticConstNextToAMultiplyIsAUse)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Foo : Widget {\n"
-                             "    static const int Scale = 3;\n"
-                             "    int Mul(int a) { int b = a * Scale; return b * Scale; }\n"
-                             "    int Twice() { return Scale + Foo.Scale; }\n"
+                             "    public static const int Scale = 3;\n"
+                             "    public int Mul(int a) { int b = a * Scale; return b * Scale; }\n"
+                             "    public int Twice() { return Scale + Foo.Scale; }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -194,8 +193,8 @@ TEST(ResolvedRefs, EnumValues)
     const std::string text = "using \"w.h\";\n"
                              "enum Team { Red, Blue }\n"
                              "class Foo : Widget {\n"
-                             "    Team side = Team.Red;\n"
-                             "    int Score(Team t) {\n"
+                             "    public Team side = Team.Red;\n"
+                             "    public int Score(Team t) {\n"
                              "        switch (t) { case Team.Red: return 1; case Team.Blue: return 2; }\n"
                              "        return t == Team.Red ? 3 : 4;\n"
                              "    }\n"
@@ -213,17 +212,17 @@ TEST(ResolvedRefs, MethodCallOnATypedVariable)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Gun : Widget {\n"
-                             "    int ammo = 0;\n"
-                             "    int Fire(int n) { ammo = ammo - n; return ammo; }\n"
+                             "    public int ammo = 0;\n"
+                             "    public int Fire(int n) { ammo = ammo - n; return ammo; }\n"
                              "}\n"
                              "class Foo : Widget {\n"
-                             "    $Gun g;\n"
-                             "    int Run() {\n"
+                             "    public $Gun g;\n"
+                             "    public int Run() {\n"
                              "        $Gun local = new $Gun();\n"
                              "        var v = new $Gun();\n"
                              "        return local.Fire(1) + v.Fire(2) + g.Fire(3) + this.g.ammo + Twice();\n"
                              "    }\n"
-                             "    int Twice() { return 2; }\n"
+                             "    public int Twice() { return 2; }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -240,7 +239,7 @@ TEST(ResolvedRefs, ImportedClassUse)
     const std::string text = "using \"w.h\";\n"
                              "using \"enemy.hot\";\n"
                              "class Foo : Widget {\n"
-                             "    void Run($Enemy e) { e.Hit(1); int h = e.hp; $Enemy o = new $Enemy(); o.Hit(h); }\n"
+                             "    public void Run($Enemy e) { e.Hit(1); int h = e.hp; $Enemy o = new $Enemy(); o.Hit(h); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text,
         {{"enemy.hot", "using \"w.h\";\nclass Enemy : Widget { public int hp = 0; public void Hit(int d) { hp = hp - d; } }\n"}});
@@ -259,11 +258,11 @@ TEST(ResolvedRefs, QualifiedStaticCall)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Util : Widget {\n"
-                             "    static int Twice(int v) { return v * 2; }\n"
-                             "    static int Four(int v) { return Twice(Twice(v)); }\n"
+                             "    public static int Twice(int v) { return v * 2; }\n"
+                             "    public static int Four(int v) { return Twice(Twice(v)); }\n"
                              "}\n"
                              "class Foo : Widget {\n"
-                             "    int Run() { return Util.Twice(3) + Util.Four(1); }\n"
+                             "    public int Run() { return Util.Twice(3) + Util.Four(1); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -277,13 +276,13 @@ TEST(ResolvedRefs, ClassNameInTypePositions)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Gun : Widget {\n"
-                             "    Gun() { }\n"
-                             "    int n = 0;\n"
+                             "    public Gun() { }\n"
+                             "    public int n = 0;\n"
                              "}\n"
                              "class Rifle : Gun {\n"
-                             "    $Gun spare;\n"
-                             "    $Gun Make($Gun g) { return new $Gun(); }\n"
-                             "    int Test(Widget w) {\n"
+                             "    public $Gun spare;\n"
+                             "    public $Gun Make($Gun g) { return new $Gun(); }\n"
+                             "    public int Test(Widget w) {\n"
                              "        if (w is $Gun x) { return x.n; }\n"
                              "        $Gun y = w as $Gun;\n"
                              "        return 0;\n"
@@ -302,9 +301,9 @@ TEST(ResolvedRefs, TheOptionDoesNotChangeTheGeneratedText)
     write_file(dir.path() / "w.h", kWidget);
     const std::string text = "using \"w.h\";\n"
                              "class Foo : Widget {\n"
-                             "    static const int K = 2;\n"
-                             "    int n = 0;\n"
-                             "    int Run(int a) { int b = a * K; n = n + b; return n; }\n"
+                             "    public static const int K = 2;\n"
+                             "    public int n = 0;\n"
+                             "    public int Run(int a) { int b = a * K; n = n + b; return n; }\n"
                              "}\n";
     hotc::TranslateOptions o = temp_options(dir, text);
     const hotc::TranslateResult plain = hotc::translate(o);
@@ -331,13 +330,12 @@ TEST(ResolvedRefs, IdsAreEqualOverTwoUnits)
     const std::string b = "using \"w.h\";\n"
                           "using \"a.hot\";\n"
                           "class User : Widget {\n"
-                          "    int Run($Gun g) { Mode m = Mode.Fast; return g.Fire(Gun.Max); }\n"
+                          "    public int Run($Gun g) { Mode m = Mode.Fast; return g.Fire(Gun.Max); }\n"
                           "}\n";
     write_file(dir.path() / "a.hot", a);
     write_file(dir.path() / "b.hot", b);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "a.hot").string();
     const hotc::AnalyzeResult ra = hotc::analyze(a, o);
     o.script_name = (dir.path() / "b.hot").string();
@@ -383,7 +381,7 @@ TEST(ResolvedRefs, OverrideHasTheIdOfTheRoot)
                              "    public override int Foo() { return 2; }\n"
                              "}\n"
                              "class User : Widget {\n"
-                             "    int Run($Base b, $Derived d) { return b.Foo() + d.Foo(); }\n"
+                             "    public int Run($Base b, $Derived d) { return b.Foo() + d.Foo(); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -401,7 +399,7 @@ TEST(ResolvedRefs, ImplementationHasTheIdOfTheInterfaceMethod)
                              "}\n"
                              "class Sq : Widget, IShape {\n"
                              "    public int Area() { return 4; }\n"
-                             "    int Go(IShape s, $Sq q) { return s.Area() + q.Area() + Area(); }\n"
+                             "    public int Go(IShape s, $Sq q) { return s.Area() + q.Area() + Area(); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -424,13 +422,12 @@ TEST(ResolvedRefs, RootIdsAreEqualOverTwoUnits)
                           "using \"a.hot\";\n"
                           "class Derived : Base {\n"
                           "    public override int Foo() { return 2; }\n"
-                          "    int Go($Base p) { return p.Foo(); }\n"
+                          "    public int Go($Base p) { return p.Foo(); }\n"
                           "}\n";
     write_file(dir.path() / "a.hot", a);
     write_file(dir.path() / "b.hot", b);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "a.hot").string();
     const hotc::AnalyzeResult ra = hotc::analyze(a, o);
     o.script_name = (dir.path() / "b.hot").string();
@@ -457,11 +454,10 @@ TEST(ResolvedRefs, MemberOfANativeValueIsUnresolved)
     const std::string text = "using \"w.h\";\n"
                              "using \"stats.h\";\n"
                              "class Foo : Widget {\n"
-                             "    int Get() { var x = Native(); return x.hp; }\n"
+                             "    public int Get() { var x = Native(); return x.hp; }\n"
                              "}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     const hotc::AnalyzeResult r = hotc::analyze(text, o);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     // The bare call of the native function "Native" and the member "hp".
@@ -484,7 +480,7 @@ TEST(ResolvedRefs, MemberOfATypedReceiverIsResolved)
                              "    public int ammo = 0;\n"
                              "}\n"
                              "class Foo : Widget {\n"
-                             "    int Get($Gun g) { return g.ammo; }\n"
+                             "    public int Get($Gun g) { return g.ammo; }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -520,11 +516,11 @@ TEST(ResolvedRefs, CtorAndDtorAfterAMethodSeeTheFields)
     const std::string text = "using \"w.h\";\n"
                              "int hp = 7;\n"
                              "class Foo : Widget {\n"
-                             "    int hp = 0;\n"
-                             "    int Get() { return hp; }\n"
-                             "    static int Make() { return 1; }\n"
-                             "    Foo() { hp = 1; this.hp = 2; }\n"
-                             "    ~Foo() { hp = 3; this.hp = 4; }\n"
+                             "    public int hp = 0;\n"
+                             "    public int Get() { return hp; }\n"
+                             "    public static int Make() { return 1; }\n"
+                             "    public Foo() { hp = 1; this.hp = 2; }\n"
+                             "    public ~Foo() { hp = 3; this.hp = 4; }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -541,10 +537,9 @@ TEST(ResolvedRefs, SameClassNameInTwoImports)
     write_file(dir.path() / "a.hot", "using \"w.h\";\nclass Gun : Widget { public int ammo = 0; }\n");
     write_file(dir.path() / "c.hot", "using \"w.h\";\nclass Gun : Widget { public int ammo = 1; }\n");
     const std::string b = "using \"w.h\";\nusing \"a.hot\";\nusing \"c.hot\";\n"
-                          "class User : Widget {\n    int Run($Gun g) { return g.ammo; }\n}\n";
+                          "class User : Widget {\n    public int Run($Gun g) { return g.ammo; }\n}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "b.hot").string();
     const hotc::AnalyzeResult r = hotc::analyze(b, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -584,7 +579,6 @@ TEST(ResolvedRefs, TransitiveImportGivesTheIdOfTheDeclaringUnit)
     write_file(dir.path() / "b.hot", b);
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "c.hot").string();
     const hotc::AnalyzeResult r = hotc::analyze(c, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -637,12 +631,11 @@ TEST(ResolvedRefs, BareNativeNameIsUnresolved)
                              "using \"n.h\";\n"
                              "int Twice(int v) { return v * 2; }\n"
                              "class Foo : Widget {\n"
-                             "    int hp = 0;\n"
-                             "    int Get(int k) { int s = k; return NativeAdd(s, native_count) + Twice(hp); }\n"
+                             "    public int hp = 0;\n"
+                             "    public int Get(int k) { int s = k; return NativeAdd(s, native_count) + Twice(hp); }\n"
                              "}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     const hotc::AnalyzeResult r = hotc::analyze(text, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     std::set<uint32_t> got;
@@ -663,11 +656,11 @@ TEST(ResolvedRefs, NearDeclIsTheClosestOverride)
                              "}\n"
                              "class Rifle : Gun {\n"
                              "    public override int Fire() { return 2; }\n"
-                             "    int Shoot() { return this.Fire(); }\n"
-                             "    int Base($Gun g) { return g.Fire(); }\n"
+                             "    public int Shoot() { return this.Fire(); }\n"
+                             "    public int Base($Gun g) { return g.Fire(); }\n"
                              "}\n"
                              "class Carbine : Rifle {\n"
-                             "    int Go() { return this.Fire(); }\n"
+                             "    public int Go() { return this.Fire(); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -695,10 +688,10 @@ TEST(ResolvedRefs, NativeBaseMemberHasNoNearDecl)
     const std::string text = "using \"w.h\";\n"
                              "class Foo : Widget {\n"
                              "    public override void Update(float dt) { }\n"
-                             "    void Go() { this.Update(1.0f); }\n"
+                             "    public void Go() { this.Update(1.0f); }\n"
                              "}\n"
                              "class Bar : Widget {\n"
-                             "    void Go() { this.Update(1.0f); }\n"
+                             "    public void Go() { this.Update(1.0f); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -723,11 +716,10 @@ TEST(ResolvedRefs, NearDeclOverTwoUnits)
     write_file(dir.path() / "b.hot", b);
     const std::string c = "using \"w.h\";\nusing \"b.hot\";\n"
                           "class Carbine : Rifle {\n"
-                          "    int Go() { return this.Fire(); }\n"
+                          "    public int Go() { return this.Fire(); }\n"
                           "}\n";
     hotc::TranslateOptions o = temp_options(dir, "");
     o.resolve_refs = true;
-    o.null_warnings = true;
     o.script_name = (dir.path() / "c.hot").string();
     const hotc::AnalyzeResult r = hotc::analyze(c, o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -777,11 +769,11 @@ TEST(ResolvedRefs, ClassInTemplateArgumentAndCast)
 {
     const std::string text = "using \"w.h\";\n"
                              "class Gun : Widget {\n"
-                             "    int ammo = 0;\n"
-                             "    int Fire(int n) { ammo = ammo - n; return ammo; }\n"
+                             "    public int ammo = 0;\n"
+                             "    public int Fire(int n) { ammo = ammo - n; return ammo; }\n"
                              "}\n"
                              "class Foo : Widget {\n"
-                             "    int Run(Widget* w) {\n"
+                             "    public int Run(Widget* w) {\n"
                              "        $Gun a = w.Get<$Gun>();\n"
                              "        int b = (($Gun)a).Fire(1);\n"
                              "        int c = (($Gun)w.Get<$Gun>()).ammo;\n"
@@ -800,9 +792,9 @@ TEST(ResolvedRefs, ClassInTemplateArgumentAndCast)
 TEST(ResolvedRefs, ClassInNestedTemplateArgument)
 {
     const std::string text = "using \"w.h\";\n"
-                             "class Gun : Widget { int ammo = 0; }\n"
+                             "class Gun : Widget { public int ammo = 0; }\n"
                              "class Foo : Widget {\n"
-                             "    void Run(Widget* w) {\n"
+                             "    public void Run(Widget* w) {\n"
                              "        var a = w.Get<std.vector<$Gun>>();\n"
                              "        var b = w.Get<std.pair<int, $Gun>>();\n"
                              "    }\n"
@@ -816,10 +808,10 @@ TEST(ResolvedRefs, ClassInNestedTemplateArgument)
 TEST(ResolvedRefs, NoClassRefInComparisonStringOrComment)
 {
     const std::string text = "using \"w.h\";\n"
-                             "class Gun : Widget { int ammo = 0; }\n"
+                             "class Gun : Widget { public int ammo = 0; }\n"
                              "class Foo : Widget {\n"
-                             "    int Max = 3;\n"
-                             "    int Run(int i, int n, bool ok) {\n"
+                             "    public int Max = 3;\n"
+                             "    public int Run(int i, int n, bool ok) {\n"
                              "        int a = 0;\n"
                              "        if (i<n) a = 1; // Gun > (1)\n"
                              "        if (n<Max && ok) a = 2;\n"
@@ -838,24 +830,4 @@ TEST(ResolvedRefs, NoClassRefInComparisonStringOrComment)
             const std::string line = text.substr(line_begin, text.find('\n', x.offset) - line_begin);
             EXPECT_TRUE(line.find("class ") == 0 || line.find("n < Max && Gun") != std::string::npos) << line;
         }
-}
-
-// A use of "n" in "n!" and in "n!.v" is a use of "n": the references find it.
-TEST(ResolvedRefs, NonNullAssertionIsAUseOfTheName)
-{
-    const std::string text = "using \"w.h\";\n"
-                             "class Box { int v = 1; }\n"
-                             "class Foo : Widget {\n"
-                             "    int Calc($Box n) {\n"
-                             "        $Box m = n!;\n"
-                             "        return n!.v + m!.v;\n"
-                             "    }\n"
-                             "}\n";
-    const hotc::AnalyzeResult r = analyze_refs(text);
-    EXPECT_TRUE(r.ok) << r.diagnostics;
-    const std::string n = decl_of(r, text, "n", 0);
-    EXPECT_EQ(uses_of(r, n), all_of(text, "n"));
-    // The member "v" after "n!." resolves to the field of "Box".
-    EXPECT_EQ(decl_of(r, text, "v", 1), "Box.v");
-    EXPECT_EQ(decl_of(r, text, "v", 2), "Box.v");
 }

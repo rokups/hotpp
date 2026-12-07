@@ -9,8 +9,8 @@ using "Actor.h";
 using <vector>;
 
 class Score {
-    int points = 0;
-    int bonus = 7;
+    public int points = 0;
+    public int bonus = 7;
 }
 
 std.vector<$Score> scores;
@@ -18,7 +18,7 @@ int seen = 0;
 int left = 0;
 
 class Hero : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (scores.size() == 0) { return; }
         scores[0].points += 10;
         seen = scores[0].points + scores[0].bonus;

@@ -45,7 +45,7 @@ bool has(const std::string& text, const std::string& part)
 TEST(InterfaceTranslation, ShellDerivesFromAllBasesWithOneSlotForEachVirtual)
 {
     const hotc::TranslateResult r =
-        run("class Foo : Widget, IPing, IName {\n    override int Ping(int n) { return n; }\n}\n");
+        run("class Foo : Widget, IPing, IName {\n    public override int Ping(int n) { return n; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct Foo_Shell final : Widget, IPing, IName, hot::ShellBase {")) << r.cpp;
     EXPECT_TRUE(has(r.cpp,
@@ -69,8 +69,8 @@ TEST(InterfaceTranslation, ShellDerivesFromAllBasesWithOneSlotForEachVirtual)
 TEST(InterfaceTranslation, OverrideAndSuperCallOfAnInterfaceVirtual)
 {
     const hotc::TranslateResult r =
-        run("class Foo : Widget, IPing, IName {\n    override int Ping(int n) { return base.Id() + base.Size(); }\n"
-            "    override int Id() { return 9; }\n}\n");
+        run("class Foo : Widget, IPing, IName {\n    public override int Ping(int n) { return base.Id() + base.Size(); }\n"
+            "    public override int Id() { return 9; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "__self->IName::Id()")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "__self->Widget::Size()")) << r.cpp;
@@ -82,8 +82,8 @@ TEST(InterfaceTranslation, OverrideAndSuperCallOfAnInterfaceVirtual)
 TEST(InterfaceTranslation, ChildOverridesAnInterfaceVirtualOfTheRoot)
 {
     const hotc::TranslateResult r =
-        run("class Foo : Widget, IPing {\n    override int Ping(int n) { return n; }\n}\n"
-            "class Bar : Foo {\n    override int Ping(int n) { return base.Ping(n) + 1; }\n}\n");
+        run("class Foo : Widget, IPing {\n    public override int Ping(int n) { return n; }\n}\n"
+            "class Bar : Foo {\n    public override int Ping(int n) { return base.Ping(n) + 1; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct Foo_Shell : Widget, IPing, hot::ShellBase")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "struct Bar_Shell final : Foo_Shell {")) << r.cpp;
@@ -116,7 +116,7 @@ TEST(InterfaceTranslation, ConstAndNonConstPairPicksTheNonConstOverride)
 {
     const hotc::TranslateResult ok = run("class Foo : Widget, IConst { }\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics; // no override: both slots forward
-    const hotc::TranslateResult plain = run("class Foo : Widget, IConst {\n    override int Size() { return 4; }\n}\n");
+    const hotc::TranslateResult plain = run("class Foo : Widget, IConst {\n    public override int Size() { return 4; }\n}\n");
     ASSERT_TRUE(plain.ok) << plain.diagnostics;
     EXPECT_TRUE(has(plain.cpp, "int Size() override")) << plain.cpp;
     EXPECT_TRUE(has(plain.cpp, "return IConst::Size();")) << plain.cpp;
@@ -125,7 +125,7 @@ TEST(InterfaceTranslation, ConstAndNonConstPairPicksTheNonConstOverride)
 // "const" after the parameters of a method is an error: the const is inferred.
 TEST(InterfaceTranslation, ConstMarkOnAMethodIsAnError)
 {
-    const hotc::TranslateResult r = run("class Foo : Widget {\n    override int Size() const { return 4; }\n}\n");
+    const hotc::TranslateResult r = run("class Foo : Widget {\n    public override int Size() const { return 4; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "const is inferred; remove it")) << r.diagnostics;
 }
@@ -133,7 +133,7 @@ TEST(InterfaceTranslation, ConstMarkOnAMethodIsAnError)
 // A lone const native virtual matches an override without the marker.
 TEST(InterfaceTranslation, SingleConstVirtualNeedsNoMarker)
 {
-    const hotc::TranslateResult r = run("class Foo : IName {\n    override int Id() { return 4; }\n}\n");
+    const hotc::TranslateResult r = run("class Foo : IName {\n    public override int Id() { return 4; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int Id() const override")) << r.cpp;
 }
@@ -144,7 +144,7 @@ TEST(InterfaceTranslation, FinalVirtualAndFinalClassAreErrors)
     const hotc::TranslateResult ok = run("class Foo : Widget, IFinal { }\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     EXPECT_FALSE(has(ok.cpp, "SLOT_Lock")) << ok.cpp; // a final method gets no slot
-    const hotc::TranslateResult r = run("class Foo : Widget, IFinal {\n    override int Lock() { return 1; }\n}\n");
+    const hotc::TranslateResult r = run("class Foo : Widget, IFinal {\n    public override int Lock() { return 1; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'Lock()' of IFinal is final and cannot be overridden")) << r.diagnostics;
     const hotc::TranslateResult s = run("class Foo : Widget, ISealed { }\n");
@@ -203,7 +203,7 @@ const char* kShapeLib = "interface IShape {\n    float Area();\n}\n";
 TEST(InterfaceTranslation, ScriptInterfaceOfAnImportIsABase)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"a.hot\";\nclass Circle : IShape {\n    float Area() { return 3.0; }\n}\n", {{"a.hot", kShapeLib}});
+        "using \"a.hot\";\nclass Circle : IShape {\n    public float Area() { return 3.0; }\n}\n", {{"a.hot", kShapeLib}});
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "not found in the imported headers")) << r.diagnostics;
 }
@@ -212,7 +212,7 @@ TEST(InterfaceTranslation, ScriptInterfaceOfAnImportIsABase)
 TEST(InterfaceTranslation, ScriptInterfaceOfAnImportWithANativeParent)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"w.h\";\nusing \"a.hot\";\nclass Circle : Widget, IShape {\n    float Area() { return 3.0; }\n}\n",
+        "using \"w.h\";\nusing \"a.hot\";\nclass Circle : Widget, IShape {\n    public float Area() { return 3.0; }\n}\n",
         {{"a.hot", kShapeLib}});
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -230,7 +230,7 @@ TEST(InterfaceTranslation, ScriptInterfaceOfAnImportChecksTheMethods)
 TEST(InterfaceTranslation, ScriptInterfaceOfAnIndirectImport)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"b.hot\";\nclass Circle : IShape {\n    float Area() { return 3.0; }\n}\n",
+        "using \"b.hot\";\nclass Circle : IShape {\n    public float Area() { return 3.0; }\n}\n",
         {{"b.hot", "using \"a.hot\";\nint Twice(int v) { return v * 2; }\n"}, {"a.hot", kShapeLib}});
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -258,7 +258,7 @@ TEST(InterfaceTranslation, TwoImportsDeclareOneInterface)
 TEST(InterfaceTranslation, DiamondImportHasOneInterfaceDefinition)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"b.hot\";\nusing \"c.hot\";\nclass Circle : IShape {\n    float Area() { return 3.0; }\n}\n",
+        "using \"b.hot\";\nusing \"c.hot\";\nclass Circle : IShape {\n    public float Area() { return 3.0; }\n}\n",
         {{"b.hot", "using \"a.hot\";\nint F() { return 1; }\n"},
             {"c.hot", "using \"a.hot\";\nint G() { return 2; }\n"}, {"a.hot", kShapeLib}});
     ASSERT_TRUE(r.ok) << r.diagnostics;

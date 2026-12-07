@@ -102,9 +102,9 @@ struct Widget
 const char* kPlainHeader = "#pragma once\nstruct Widget\n{\n    virtual ~Widget() = default;\n"
                            "    virtual int Power() { return 0; }\n};\n";
 
-const char* kScript = "using \"Widget.h\";\nclass Kid : Widget {\n    override int Power() { return 2; }\n}\n";
+const char* kScript = "using \"Widget.h\";\nclass Kid : Widget {\n    public override int Power() { return 2; }\n}\n";
 // A comment gives the same translated text (and the same object), so the edit changes the code.
-const char* kScriptEdited = "using \"Widget.h\";\nclass Kid : Widget {\n    override int Power() { return 3; }\n}\n";
+const char* kScriptEdited = "using \"Widget.h\";\nclass Kid : Widget {\n    public override int Power() { return 3; }\n}\n";
 
 class EnvGuard
 {

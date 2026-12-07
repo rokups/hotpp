@@ -39,9 +39,9 @@ using "Actor.h";
 using <stdexcept>;
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw std.runtime_error("boom");
         } catch (std.exception e) {
@@ -63,8 +63,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -84,9 +84,9 @@ TEST_P(BackendTests, TryFinallyRun)
 using "Actor.h";
 
 class Player : Actor {
-    float total = 0.0;
+    public float total = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             this.total = this.total + 1.0;
         } finally {
@@ -119,8 +119,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -144,35 +144,35 @@ const char* const kRecursionHead = R"(
 using "Actor.h";
 
 class Player : Actor {
-    int result = 0;
-    float caught = 0.0;
-    float after = 0.0;
+    public int result = 0;
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    int Down(int n) {
+    public int Down(int n) {
         if (n == 0) { return 0; }
         return this.Down(n - 1) + 1;
     }
 
-    int Forever(int n) {
+    public int Forever(int n) {
         return this.Forever(n + 1) + 1;
     }
 
-    virtual int VForever(int n) {
+    public virtual int VForever(int n) {
         return this.VForever(n + 1) + 1;
     }
 
-    int Probe(int n) {
+    public int Probe(int n) {
         this.result = n;
         return this.Probe(n + 1) + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
 )";
 const char* const kRecursionTail = R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
 
@@ -205,7 +205,7 @@ TEST_P(BackendTests, InfiniteRecursionIsCaughtInScript)
         try {
             this.result = this.Forever(0);
             this.after = 1.0;
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
         this.result = this.Down(10);
@@ -225,6 +225,37 @@ TEST_P(BackendTests, InfiniteRecursionIsCaughtInScript)
     EXPECT_EQ(hot::detail::call_depth(), 0u);
 }
 
+// "Exception" catches a plain std exception from a C++ call, and "Message" is what().
+// OutOfMemoryException is std::bad_alloc. StackOverflowException is the depth check.
+TEST_P(BackendTests, ExceptionNamesCatchPlainStdExceptions)
+{
+    const hot::ScriptSource src = recursion_source("exc_names.hot", R"(
+        try {
+            std.stoi("abc");
+        } catch (Exception e) {
+            if (e.Message.size() > 0) { this.after = 1.0; }
+        }
+        try {
+            throw std.bad_alloc();
+        } catch (OutOfMemoryException e) {
+            if (e.Message.size() > 0) { this.result = 7; }
+        }
+        try {
+            this.Forever(0);
+        } catch (StackOverflowException e) {
+            this.caught = 1.0;
+        }
+)");
+    hot::LoadResult r = backend->load({src.name, "using <string>;\nusing <new>;\n" + src.text}, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("after"), 1.0f);
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "result"), 7);
+}
+
 // HOT-138: a recursion only through a lambda throws "stack overflow", and the script catches it.
 TEST_P(BackendTests, InfiniteRecursionThroughALambdaIsCaught)
 {
@@ -232,21 +263,21 @@ TEST_P(BackendTests, InfiniteRecursionThroughALambdaIsCaught)
 using "Actor.h";
 
 class Player : Actor {
-    int result = 0;
-    float caught = 0.0;
-    std.function<int(int)> fn;
+    public int result = 0;
+    public float caught = 0.0;
+    public std.function<int(int)> fn;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.fn = (int n) => this.fn(n + 1) + 1;
         try {
             this.result = this.fn(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -312,7 +343,7 @@ TEST_P(BackendTests, RecursionLimitIsExactAndCanChange)
     const hot::ScriptSource src = recursion_source("rec_exact.hot", R"(
         try {
             this.Probe(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
 )");
@@ -343,30 +374,30 @@ int FreeForever(int n) {
 }
 
 class Player : Actor {
-    float caught = 0.0;
-    float caught2 = 0.0;
-    float after = 0.0;
+    public float caught = 0.0;
+    public float caught2 = 0.0;
+    public float after = 0.0;
 
-    static int StaticForever(int n) {
+    public static int StaticForever(int n) {
         return Player.StaticForever(n + 1) + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             var a = FreeForever(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
         try {
             var b = Player.StaticForever(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught2 = 1.0;
         }
         this.after = 1.0;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -389,30 +420,30 @@ TEST_P(BackendTests, DestructorDuringTheUnwindOfAStackOverflow)
 using "Actor.h";
 
 class Sentinel {
-    int Touch() { return 1; }
-    ~Sentinel() { var x = this.Touch(); }
+    public int Touch() { return 1; }
+    public ~Sentinel() { var x = this.Touch(); }
 }
 
 class Player : Actor {
-    float caught = 0.0;
-    float after = 0.0;
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    int Deep(int n) {
+    public int Deep(int n) {
         $Sentinel s = new $Sentinel();
         return this.Deep(n + 1) + 1;
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             var a = this.Deep(0);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.caught = 1.0;
         }
         this.after = 1.0;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -440,58 +471,58 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int zero = 0;
-    int three = 3;
-    int imin = -2147483647 - 1;
-    long lmin = -9223372036854775807 - 1;
-    int[2] arr = [7, 9];
-    int next_calls = 0;
-    float caught = 0.0;
-    float after = 0.0;
-    float r_div = 0.0;
-    float r_mod = 0.0;
-    float r_ldiv = 0.0;
-    float r_lmod = 0.0;
-    float r_short = 0.0;
-    float r_udiv = 0.0;
-    float r_assign = 0.0;
-    float r_amod = 0.0;
-    float r_elem = 0.0;
-    float r_inf = 0.0;
-    float r_lit = 0.0;
-    float r_prop = 0.0;
-    float r_ass_min = 0.0;
-    float r_unsigned = 0.0;
-    float n_div0 = 0.0;
-    float n_mod0 = 0.0;
-    float n_assign0 = 0.0;
-    float n_amod0 = 0.0;
-    float n_ldiv0 = 0.0;
-    float n_udiv0 = 0.0;
-    float n_byte0 = 0.0;
-    float n_lit0 = 0.0;
-    float n_elem0 = 0.0;
-    float n_prop0 = 0.0;
-    float msg_ok = 0.0;
-    int P { get; set; } = 8;
+    public int zero = 0;
+    public int three = 3;
+    public int imin = -2147483647 - 1;
+    public long lmin = -9223372036854775807 - 1;
+    public int[2] arr = [7, 9];
+    public int next_calls = 0;
+    public float caught = 0.0;
+    public float after = 0.0;
+    public float r_div = 0.0;
+    public float r_mod = 0.0;
+    public float r_ldiv = 0.0;
+    public float r_lmod = 0.0;
+    public float r_short = 0.0;
+    public float r_udiv = 0.0;
+    public float r_assign = 0.0;
+    public float r_amod = 0.0;
+    public float r_elem = 0.0;
+    public float r_inf = 0.0;
+    public float r_lit = 0.0;
+    public float r_prop = 0.0;
+    public float r_ass_min = 0.0;
+    public float r_unsigned = 0.0;
+    public float n_div0 = 0.0;
+    public float n_mod0 = 0.0;
+    public float n_assign0 = 0.0;
+    public float n_amod0 = 0.0;
+    public float n_ldiv0 = 0.0;
+    public float n_udiv0 = 0.0;
+    public float n_byte0 = 0.0;
+    public float n_lit0 = 0.0;
+    public float n_elem0 = 0.0;
+    public float n_prop0 = 0.0;
+    public float msg_ok = 0.0;
+    public int P { get; set; } = 8;
 
-    int Div(int a, int b) { return a / b; }
-    int Mod(int a, int b) { return a % b; }
-    long LDiv(long a, long b) { return a / b; }
-    long LMod(long a, long b) { return a % b; }
-    uint UDiv(uint a, uint b) { return a / b; }
-    int ShortDiv(short a, short b) { return a / b; }
-    int ByteDiv(sbyte a, sbyte b) { return a / b; }
-    int Assign(int a, int b) { a /= b; return a; }
-    int AssignMod(int a, int b) { a %= b; return a; }
-    int LitDiv(int a) { return a / 2; }
-    int LitZero(int a) { return a / 0; }
-    float FDiv(float a, float b) { return a / b; }
-    int Next() { this.next_calls = this.next_calls + 1; return 1; }
+    public int Div(int a, int b) { return a / b; }
+    public int Mod(int a, int b) { return a % b; }
+    public long LDiv(long a, long b) { return a / b; }
+    public long LMod(long a, long b) { return a % b; }
+    public uint UDiv(uint a, uint b) { return a / b; }
+    public int ShortDiv(short a, short b) { return a / b; }
+    public int ByteDiv(sbyte a, sbyte b) { return a / b; }
+    public int Assign(int a, int b) { a /= b; return a; }
+    public int AssignMod(int a, int b) { a %= b; return a; }
+    public int LitDiv(int a) { return a / 2; }
+    public int LitZero(int a) { return a / 0; }
+    public float FDiv(float a, float b) { return a / b; }
+    public int Next() { this.next_calls = this.next_calls + 1; return 1; }
 
-    override int Absorb(int amount) { return 100 / amount; }
+    public override int Absorb(int amount) { return 100 / amount; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.r_div = this.Div(this.imin, -1);
         this.r_mod = this.Mod(this.imin, -1);
         this.r_ldiv = this.LDiv(this.lmin, -1);
@@ -507,20 +538,20 @@ class Boss : Actor, IDamageable {
         this.r_elem = this.arr[1];
         this.P /= this.three;
         this.r_prop = this.P;
-        try { var x = this.Div(1, this.zero); } catch (ArithmeticError e) {
+        try { var x = this.Div(1, this.zero); } catch (DivideByZeroException e) {
             this.n_div0 = 1.0;
             if (e.what()[0] == 'i') { this.msg_ok = 1.0; }
         }
-        try { var x = this.Mod(1, this.zero); } catch (ArithmeticError e) { this.n_mod0 = 1.0; }
-        try { var x = this.Assign(1, this.zero); } catch (ScriptError e) { this.n_assign0 = 1.0; }
-        try { var x = this.AssignMod(1, this.zero); } catch (ScriptError e) { this.n_amod0 = 1.0; }
-        try { var x = this.LDiv(1, 0); } catch (ArithmeticError e) { this.n_ldiv0 = 1.0; }
-        try { var x = this.UDiv(1, 0); } catch (ArithmeticError e) { this.n_udiv0 = 1.0; }
-        try { var x = this.ByteDiv(1, 0); } catch (ArithmeticError e) { this.n_byte0 = 1.0; }
-        try { var x = this.LitZero(1); } catch (ArithmeticError e) { this.n_lit0 = 1.0; }
-        try { this.arr[0] %= this.zero; } catch (ArithmeticError e) { this.n_elem0 = 1.0; }
-        try { this.P /= this.zero; } catch (ArithmeticError e) { this.n_prop0 = 1.0; }
-        try { var x = HitThrough(*this, 0); } catch (ScriptError e) { this.caught = 1.0; }
+        try { var x = this.Mod(1, this.zero); } catch (DivideByZeroException e) { this.n_mod0 = 1.0; }
+        try { var x = this.Assign(1, this.zero); } catch (Exception e) { this.n_assign0 = 1.0; }
+        try { var x = this.AssignMod(1, this.zero); } catch (Exception e) { this.n_amod0 = 1.0; }
+        try { var x = this.LDiv(1, 0); } catch (DivideByZeroException e) { this.n_ldiv0 = 1.0; }
+        try { var x = this.UDiv(1, 0); } catch (DivideByZeroException e) { this.n_udiv0 = 1.0; }
+        try { var x = this.ByteDiv(1, 0); } catch (DivideByZeroException e) { this.n_byte0 = 1.0; }
+        try { var x = this.LitZero(1); } catch (DivideByZeroException e) { this.n_lit0 = 1.0; }
+        try { this.arr[0] %= this.zero; } catch (DivideByZeroException e) { this.n_elem0 = 1.0; }
+        try { this.P /= this.zero; } catch (DivideByZeroException e) { this.n_prop0 = 1.0; }
+        try { var x = HitThrough(*this, 0); } catch (Exception e) { this.caught = 1.0; }
         this.after = 1.0;
     }
 }
@@ -577,54 +608,53 @@ using "Actor.h";
 using "Util.h";
 
 class Boss : Actor {
-    int imax = 2147483647;
-    int imin = -2147483647 - 1;
-    float fz = 0.0;
-    float caught = 0.0;
-    float after = 0.0;
-    float msg_ok = 0.0;
-    float ok = 0.0;
-    float bad = 0.0;
-    int P { get; set; } = 1;
+    public int imax = 2147483647;
+    public int imin = -2147483647 - 1;
+    public float fz = 0.0;
+    public float caught = 0.0;
+    public float after = 0.0;
+    public float ok = 0.0;
+    public float bad = 0.0;
+    public int P { get; set; } = 1;
 
-    int Shl(int a, int n) { return a << n; }
-    int Shr(int a, int n) { return a >> n; }
-    uint UShl(uint a, int n) { return a << n; }
-    uint UShr(uint a, int n) { return a >> n; }
-    long LShl(long a, int n) { return a << n; }
-    long LShr(long a, long n) { return a >> n; }
-    int ByteShl(byte a, int n) { return a << n; }
-    int SByteShl(sbyte a, int n) { return a << n; }
-    int ShortShr(short a, int n) { return a >> n; }
-    int ShlAssign(int a, int n) { a <<= n; return a; }
-    int ShrAssign(int a, int n) { a >>= n; return a; }
-    byte ByteAssign(byte a, int n) { a <<= n; return a; }
-    int LitShl(int a) { return a << 3; }
-    int LitBad(int a) { return a << 32; }
-    int LitNeg(int a) { return a >> -1; }
-    int Add(int a, int b) { return a + b; }
-    int Sub(int a, int b) { return a - b; }
-    int Mul(int a, int b) { return a * b; }
-    int Neg(int a) { return -a; }
-    int Inc(int a) { a++; return a; }
-    int PlusOneIsGreater(int a) { if (a + 1 > a) { return 1; } return 0; }
-    int AbsIsNegative(int a) { if (a < 0) { a = -a; } if (a < 0) { return 1; } return 0; }
-    int F2I(float f) { return (int)f; }
-    int D2I(double d) { return (int)d; }
-    int Fn2I(double d) { return int(d); }
-    int Sc2I(double d) { return (int)(d); }
-    long D2L(double d) { return (long)d; }
-    uint D2U(double d) { return (uint)d; }
+    public int Shl(int a, int n) { return a << n; }
+    public int Shr(int a, int n) { return a >> n; }
+    public uint UShl(uint a, int n) { return a << n; }
+    public uint UShr(uint a, int n) { return a >> n; }
+    public long LShl(long a, int n) { return a << n; }
+    public long LShr(long a, long n) { return a >> n; }
+    public int ByteShl(byte a, int n) { return a << n; }
+    public int SByteShl(sbyte a, int n) { return a << n; }
+    public int ShortShr(short a, int n) { return a >> n; }
+    public int ShlAssign(int a, int n) { a <<= n; return a; }
+    public int ShrAssign(int a, int n) { a >>= n; return a; }
+    public byte ByteAssign(byte a, int n) { a <<= n; return a; }
+    public int LitShl(int a) { return a << 3; }
+    public int LitBad(int a) { return a << 32; }
+    public int LitNeg(int a) { return a >> -1; }
+    public int Add(int a, int b) { return a + b; }
+    public int Sub(int a, int b) { return a - b; }
+    public int Mul(int a, int b) { return a * b; }
+    public int Neg(int a) { return -a; }
+    public int Inc(int a) { a++; return a; }
+    public int PlusOneIsGreater(int a) { if (a + 1 > a) { return 1; } return 0; }
+    public int AbsIsNegative(int a) { if (a < 0) { a = -a; } if (a < 0) { return 1; } return 0; }
+    public int F2I(float f) { return (int)f; }
+    public int D2I(double d) { return (int)d; }
+    public int Fn2I(double d) { return int(d); }
+    public int Sc2I(double d) { return (int)(d); }
+    public long D2L(double d) { return (long)d; }
+    public uint D2U(double d) { return (uint)d; }
     // A local goes to a native "int*" out-parameter as a real address: Bump writes through it.
-    int BumpLocal() { int n = 5; Bump(n, 2); Bump(n, 3); return n; }
+    public int BumpLocal() { int n = 5; Bump(n, 2); Bump(n, 3); return n; }
     // A local "char*" goes to a native "char**" out-parameter. Consumed counts the parsed characters.
-    int OutPointer() { char* end = null; float v = ParseFloat("12.5xyz", end); return Consumed("12.5xyz", end) * 100 + (int)v; }
-    byte D2B(double d) { return (byte)d; }
-    sbyte D2SB(double d) { return (sbyte)d; }
+    public int OutPointer() { char* end = null; float v = ParseFloat("12.5xyz", end); return Consumed("12.5xyz", end) * 100 + (int)v; }
+    public byte D2B(double d) { return (byte)d; }
+    public sbyte D2SB(double d) { return (sbyte)d; }
 
-    void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
+    public void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Check(this.Shl(1, 31) == this.imin);
         this.Check(this.Shl(1, 0) == 1);
         this.Check(this.Shl(3, 4) == 48);
@@ -650,23 +680,22 @@ class Boss : Actor {
         this.Check(this.P == 16);
         this.P >>= 2;
         this.Check(this.P == 4);
-        try { var x = this.Shl(1, 32); } catch (ArithmeticError e) {
-            this.Check(true);
-            if (e.what()[0] == 's') { this.msg_ok = 1.0; }
-        }
-        try { var x = this.Shl(1, -1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.Shr(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.Shr(1, -1); } catch (ScriptError e) { this.Check(true); }
-        try { var x = this.UShl(1, 33); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LShl(1, 64); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LShr(1, -1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ByteShl(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ShlAssign(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ShrAssign(1, -1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.ByteAssign(1, 32); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LitBad(1); } catch (ArithmeticError e) { this.Check(true); }
-        try { var x = this.LitNeg(1); } catch (ArithmeticError e) { this.Check(true); }
-        try { this.P <<= 32; } catch (ArithmeticError e) { this.Check(true); }
+        // A shift count wraps to the width of the promoted left operand.
+        this.Check(this.Shl(1, 32) == 1);
+        this.Check(this.Shl(1, -1) == this.imin);
+        this.Check(this.Shr(1, 32) == 1);
+        this.Check(this.Shr(1, -1) == 0);
+        this.Check(this.UShl(1, 33) == 2);
+        this.Check(this.LShl(1, 64) == 1);
+        this.Check(this.LShr(1, -1) == 0);
+        this.Check(this.ByteShl(1, 32) == 1);
+        this.Check(this.ShlAssign(1, 32) == 1);
+        this.Check(this.ShrAssign(1, -1) == 0);
+        this.Check(this.ByteAssign(1, 32) == 1);
+        this.Check(this.LitBad(1) == 1);
+        this.Check(this.LitNeg(1) == 0);
+        this.P <<= 32;
+        this.Check(this.P == 4);
         this.Check(this.P == 4);
         // The signed overflow wraps.
         this.Check(this.Add(this.imax, 1) == this.imin);
@@ -725,7 +754,6 @@ void run_shift_script(hot::Backend& be)
     s.world.Tick(kDt);
     EXPECT_EQ(*s.field("bad"), 0.0f);
     EXPECT_EQ(*s.field("ok"), 73.0f);
-    EXPECT_EQ(*s.field("msg_ok"), 1.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
     EXPECT_EQ(reports, 0);
     EXPECT_EQ(hot::detail::call_depth(), 0u);
@@ -734,6 +762,64 @@ void run_shift_script(hot::Backend& be)
 TEST_P(BackendTests, ShiftsOverflowAndFloatCastsAreDefined)
 {
     run_shift_script(*backend);
+}
+
+// The "checked" block: "+", "-", "*" and unary "-" in it throw OverflowException. Outside the block the
+// overflow wraps.
+const char* const kCheckedSource = R"(
+using "Actor.h";
+
+class Boss : Actor {
+    public int imax = 2147483647;
+    public int imin = -2147483647 - 1;
+    public float ok = 0.0;
+    public float bad = 0.0;
+    public float after = 0.0;
+
+    public int AddChecked(int a, int b) { checked { return a + b; } }
+    public int SubChecked(int a, int b) { checked { return a - b; } }
+    public int MulChecked(int a, int b) { checked { return a * b; } }
+    public int NegChecked(int a) { checked { return -a; } }
+    public int AddAssign(int a, int b) { checked { a += b; } return a; }
+    public long MixedChecked(int a, long b) { checked { return a + b; } }
+    public int AddWrap(int a, int b) { return a + b; }
+
+    public void Check(bool cond) { if (cond) { this.ok = this.ok + 1.0; } else { this.bad = this.bad + 1.0; } }
+
+    public override void Tick(float dt) {
+        this.Check(this.AddChecked(1, 2) == 3);
+        this.Check(this.SubChecked(5, 7) == -2);
+        this.Check(this.MulChecked(-3, 4) == -12);
+        this.Check(this.NegChecked(5) == -5);
+        this.Check(this.AddAssign(40, 2) == 42);
+        this.Check(this.MixedChecked(this.imax, 1) == 2147483648);
+        this.Check(this.AddWrap(this.imax, 1) == this.imin);
+        try { var x = this.AddChecked(this.imax, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.SubChecked(this.imin, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.MulChecked(this.imax, 2); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.NegChecked(this.imin); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        try { var x = this.AddAssign(this.imax, 1); this.Check(false); } catch (OverflowException e) { this.Check(true); }
+        this.after = 1.0;
+    }
+}
+)";
+
+TEST_P(BackendTests, CheckedBlockThrowsOverflowException)
+{
+    const hot::ScriptSource src = {"checked.hot", kCheckedSource};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.commit_at_frame_boundary();
+    HandlerGuard guard;
+    int reports = 0;
+    hot::set_script_error_handler([&reports](const hot::ScriptErrorReport&) { ++reports; });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("bad"), 0.0f);
+    EXPECT_EQ(*s.field("ok"), 12.0f);
+    EXPECT_EQ(*s.field("after"), 1.0f);
+    EXPECT_EQ(reports, 0);
 }
 
 // The same script with the optimizer. The compiler exploits a signed overflow unless the
@@ -747,7 +833,7 @@ TEST_P(BackendTests, SignedOverflowWrapsWithTheOptimizer)
 }
 
 // front, back, pop and at on an empty container throw. A native std exception is not a ScriptError:
-// catch (ScriptError e) does not take it, catch (std.exception e) and catch (...) do. The checks do
+// catch (Exception e) does not take it, catch (std.exception e) and catch (...) do. The checks do
 // not depend on HOT_RUNTIME_CHECKS.
 const char* const kContainerSource = R"(
 using "Actor.h";
@@ -763,59 +849,60 @@ using <optional>;
 using <stdexcept>;
 
 class Boss : Actor, IDamageable {
-    std.vector<int> v = [];
-    std.deque<int> d = [];
-    std.list<int> l = [];
-    std.queue<int> q;
-    std.stack<int> st;
-    std.priority_queue<int> pq;
-    std.map<std.string, int> m = ["a": 1];
-    float n_front = 0.0;
-    float n_back = 0.0;
-    float n_pop_back = 0.0;
-    float n_pop_front = 0.0;
-    float n_dq_front = 0.0;
-    float n_list_back = 0.0;
-    float n_queue_pop = 0.0;
-    float n_stack_top = 0.0;
-    float n_stack_pop = 0.0;
-    float n_pq_top = 0.0;
-    float n_at = 0.0;
-    float n_native = 0.0;
-    float n_native_type = 0.0;
-    float n_native_sub = 0.0;
-    float n_finally = 0.0;
-    float n_order = 0.0;
-    float n_std = 0.0;
-    float r_ok = 0.0;
-    float r_at = 0.0;
-    float after = 0.0;
+    public std.vector<int> v = [];
+    public std.deque<int> d = [];
+    public std.list<int> l = [];
+    public std.queue<int> q;
+    public std.stack<int> st;
+    public std.priority_queue<int> pq;
+    public std.map<std.string, int> m = ["a": 1];
+    public float n_front = 0.0;
+    public float n_back = 0.0;
+    public float n_pop_back = 0.0;
+    public float n_pop_front = 0.0;
+    public float n_dq_front = 0.0;
+    public float n_list_back = 0.0;
+    public float n_queue_pop = 0.0;
+    public float n_stack_top = 0.0;
+    public float n_stack_pop = 0.0;
+    public float n_pq_top = 0.0;
+    public float n_at = 0.0;
+    public float n_native = 0.0;
+    public float n_native_type = 0.0;
+    public float n_native_sub = 0.0;
+    public float n_finally = 0.0;
+    public float n_order = 0.0;
+    public float n_std = 0.0;
+    public float r_ok = 0.0;
+    public float r_at = 0.0;
+    public float after = 0.0;
 
-    override int Absorb(int amount) { return this.v.back(); }
+    public override int Absorb(int amount) { return this.v.back(); }
 
-    override void Tick(float dt) {
-        try { var x = this.v.front(); } catch (IndexOutOfRange e) { this.n_front = 1.0; }
-        try { var x = this.v.back(); } catch (ScriptError e) { this.n_back = 1.0; }
-        try { this.v.pop_back(); } catch (IndexOutOfRange e) { this.n_pop_back = 1.0; }
-        try { this.d.pop_front(); } catch (IndexOutOfRange e) { this.n_pop_front = 1.0; }
-        try { var x = this.d.front(); } catch (IndexOutOfRange e) { this.n_dq_front = 1.0; }
-        try { var x = this.l.back(); } catch (IndexOutOfRange e) { this.n_list_back = 1.0; }
-        try { this.q.pop(); } catch (IndexOutOfRange e) { this.n_queue_pop = 1.0; }
-        try { var x = this.st.top(); } catch (IndexOutOfRange e) { this.n_stack_top = 1.0; }
-        try { this.st.pop(); } catch (IndexOutOfRange e) { this.n_stack_pop = 1.0; }
-        try { var x = this.pq.top(); } catch (IndexOutOfRange e) { this.n_pq_top = 1.0; }
+    public override void Tick(float dt) {
+        try { var x = this.v.front(); } catch (IndexOutOfRangeException e) { this.n_front = 1.0; }
+        try { var x = this.v.back(); } catch (Exception e) { this.n_back = 1.0; }
+        try { this.v.pop_back(); } catch (IndexOutOfRangeException e) { this.n_pop_back = 1.0; }
+        try { this.d.pop_front(); } catch (IndexOutOfRangeException e) { this.n_pop_front = 1.0; }
+        try { var x = this.d.front(); } catch (IndexOutOfRangeException e) { this.n_dq_front = 1.0; }
+        try { var x = this.l.back(); } catch (IndexOutOfRangeException e) { this.n_list_back = 1.0; }
+        try { this.q.pop(); } catch (IndexOutOfRangeException e) { this.n_queue_pop = 1.0; }
+        try { var x = this.st.top(); } catch (IndexOutOfRangeException e) { this.n_stack_top = 1.0; }
+        try { this.st.pop(); } catch (IndexOutOfRangeException e) { this.n_stack_pop = 1.0; }
+        try { var x = this.pq.top(); } catch (IndexOutOfRangeException e) { this.n_pq_top = 1.0; }
         this.v.push_back(4);
         this.v.push_back(5);
         this.r_ok = this.v.front() * 10 + this.v.back();
         this.v.pop_back();
         this.r_at = this.m.at("a");
-        try { var x = this.m.at("zz"); } catch (KeyNotFound e) {
+        try { var x = this.m.at("zz"); } catch (KeyNotFoundException e) {
             this.n_at = 1.0;
         }
-        // ScriptError does not take a native exception: the clause for the native type does.
+        // Exception is std::exception (design 08): it takes a native exception too. The clause of the
+        // native type comes first and takes this one.
         try { throw std.out_of_range("native"); }
-        catch (ScriptError e) { this.n_native = 5.0; }
         catch (std.out_of_range e) { this.n_native_type = 1.0; }
+        catch (Exception e) { this.n_native = 5.0; }
         try { throw std.out_of_range("native"); } catch (...) { this.n_native_sub = 1.0; }
         try {
             try { throw std.bad_optional_access(); } finally { this.n_finally = 1.0; }
@@ -853,7 +940,7 @@ TEST_P(BackendTests, EmptyContainerOperationsAndNativeExceptionsAreCatchable)
              "n_queue_pop", "n_stack_top", "n_stack_pop", "n_pq_top", "n_at", "n_native_type", "n_native_sub",
              "n_finally", "n_order", "n_std", "after"})
         EXPECT_EQ(*s.field(name), 1.0f) << name;
-    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches, and ScriptError took no native exception
+    EXPECT_EQ(*s.field("n_native"), 2.0f); // two std.exception catches
     EXPECT_EQ(*s.field("r_ok"), 45.0f);
     EXPECT_EQ(*s.field("r_at"), 1.0f);
     EXPECT_TRUE(types.empty());
@@ -875,16 +962,16 @@ using <string>;
 using <vector>;
 
 class Boss : Actor {
-    std.map<int, int> mi = [];
-    std.map<std.string, int> ms = [];
-    std.vector<int> v = [];
-    float k_int = 0.0;
-    float k_str = 0.0;
-    float idx = 0.0;
-    override void Tick(float dt) {
-        try { var a = this.mi.at(5); } catch (KeyNotFound e) { this.k_int = 1.0; }
-        try { var b = this.ms.at("x"); } catch (KeyNotFound e) { this.k_str = 1.0; }
-        try { var c = this.v.at(2); } catch (IndexOutOfRange e) { this.idx = 1.0; }
+    public std.map<int, int> mi = [];
+    public std.map<std.string, int> ms = [];
+    public std.vector<int> v = [];
+    public float k_int = 0.0;
+    public float k_str = 0.0;
+    public float idx = 0.0;
+    public override void Tick(float dt) {
+        try { var a = this.mi.at(5); } catch (KeyNotFoundException e) { this.k_int = 1.0; }
+        try { var b = this.ms.at("x"); } catch (KeyNotFoundException e) { this.k_str = 1.0; }
+        try { var c = this.v.at(2); } catch (IndexOutOfRangeException e) { this.idx = 1.0; }
     }
 }
 )"};
@@ -905,24 +992,24 @@ TEST_P(BackendTests, MapIndexReadThrowsAndOnlyAssignmentInserts)
 using "Actor.h";
 using <map>;
 
-class Box { int n = 0; }
+class Box { public int n = 0; }
 
 class Boss : Actor {
-    std.map<int, int> m = [];
-    std.map<int, $Box> boxes = [];
-    float t_read = 0.0;
-    float t_inc = 0.0;
-    float t_add = 0.0;
-    float t_field = 0.0;
-    float t_ref = 0.0;
-    float inserted = 0.0;
-    float size_after = 0.0;
-    override void Tick(float dt) {
-        try { var x = this.m[1]; } catch (KeyNotFound e) { this.t_read = 1.0; }
-        try { this.m[2]++; } catch (KeyNotFound e) { this.t_inc = 1.0; }
-        try { this.m[3] += 4; } catch (KeyNotFound e) { this.t_add = 1.0; }
-        try { this.boxes[4].n = 5; } catch (KeyNotFound e) { this.t_field = 1.0; }
-        try { ref r = this.m[5]; r = 1; } catch (KeyNotFound e) { this.t_ref = 1.0; }
+    public std.map<int, int> m = [];
+    public std.map<int, $Box> boxes = [];
+    public float t_read = 0.0;
+    public float t_inc = 0.0;
+    public float t_add = 0.0;
+    public float t_field = 0.0;
+    public float t_ref = 0.0;
+    public float inserted = 0.0;
+    public float size_after = 0.0;
+    public override void Tick(float dt) {
+        try { var x = this.m[1]; } catch (KeyNotFoundException e) { this.t_read = 1.0; }
+        try { this.m[2]++; } catch (KeyNotFoundException e) { this.t_inc = 1.0; }
+        try { this.m[3] += 4; } catch (KeyNotFoundException e) { this.t_add = 1.0; }
+        try { this.boxes[4].n = 5; } catch (KeyNotFoundException e) { this.t_field = 1.0; }
+        try { ref r = this.m[5]; r = 1; } catch (KeyNotFoundException e) { this.t_ref = 1.0; }
         this.size_after = (float)this.m.size();
         this.m[6] = 9;
         this.inserted = (float)this.m[6];
@@ -949,9 +1036,9 @@ using <map>;
 using <string>;
 
 class Boss : Actor, IDamageable {
-    std.map<std.string, int> m = [];
-    override int Absorb(int amount) { return this.m.at("none"); }
-    override void Tick(float dt) { }
+    public std.map<std.string, int> m = [];
+    public override int Absorb(int amount) { return this.m.at("none"); }
+    public override void Tick(float dt) { }
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -986,15 +1073,15 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor {
-    $Charm last;
-    float n_ref = 0.0;
-    float n_ptr = 0.0;
-    float after = 0.0;
+    public $Charm last;
+    public float n_ref = 0.0;
+    public float n_ptr = 0.0;
+    public float after = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         $Charm local = this.last;
-        try { var x = Shine(*local!); } catch (NullReference e) { this.n_ref = 1.0; }
-        try { var x = Shine(*this.last!); } catch (NullReference e) { this.n_ref = this.n_ref + 1.0; }
+        try { var x = Shine(*local); } catch (NullReferenceException e) { this.n_ref = 1.0; }
+        try { var x = Shine(*this.last); } catch (NullReferenceException e) { this.n_ref = this.n_ref + 1.0; }
         this.n_ptr = Polish((Charm*)local);
         this.after = 1.0;
     }
@@ -1015,9 +1102,10 @@ class Boss : Actor {
     EXPECT_TRUE(types.empty());
 }
 
-// A bare handle value is never null. A call that gives a null handle throws NullReference at the
-// initializer and at the assignment. The test does not depend on HOT_RUNTIME_CHECKS.
-TEST_P(BackendTests, NullCallResultInABareHandleValueThrows)
+// A plain handle can be null. A call that gives a null handle is stored as null at the initializer
+// and at the assignment. The use of the null handle throws NullReference. The test does not depend on
+// HOT_RUNTIME_CHECKS.
+TEST_P(BackendTests, NullCallResultInAPlainHandleStaysNull)
 {
     const hot::ScriptSource src = {"null_call_result.hot", R"(
 using "Actor.h";
@@ -1026,13 +1114,15 @@ using "Equip.h";
 [native, handle("std::shared_ptr<$T>")] class Charm;
 
 class Boss : Actor, Vault {
-    float n = 0.0;
+    public float n = 0.0;
 
-    override void Tick(float dt) {
-        try { Charm a = this.Held(); } catch (NullReference e) { this.n = 1.0; }
+    public override void Tick(float dt) {
+        Charm a = this.Held();
+        if (a == null) { this.n = 1.0; }
         Charm b;
-        try { b = this.Held(); } catch (NullReference e) { this.n = this.n + 1.0; }
-        this.n = this.n + 10.0;
+        b = this.Held();
+        if (b == null) { this.n = this.n + 1.0; }
+        try { var x = Shine(*a); } catch (NullReferenceException e) { this.n = this.n + 10.0; }
     }
 }
 )"};
@@ -1052,30 +1142,30 @@ TEST_P(BackendTests, NarrowedFieldStillChecksAtRunTime)
 using "Actor.h";
 
 class Box {
-    int n = 3;
+    public int n = 3;
 }
 
 class Player : Actor {
-    $Box box = new $Box();
-    float caught = 0.0;
-    float after = 0.0;
+    public $Box box = new $Box();
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    void Clear() { this.box = null; }
+    public void Clear() { this.box = null; }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (this.box != null) {
             Clear();
             try {
                 var v = this.box.n;
                 this.after = 1.0;
-            } catch (NullReference e) {
+            } catch (NullReferenceException e) {
                 this.caught = 1.0;
             }
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1097,21 +1187,21 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    $Weapon weapon = null;
-    int[4] vals;
-    float caught = 0.0;
-    float caught2 = 0.0;
-    float ticks = 0.0;
-    float after = 0.0;
-    float v = 0.0;
+    public $Weapon weapon = null;
+    public int[4] vals;
+    public float caught = 0.0;
+    public float caught2 = 0.0;
+    public float ticks = 0.0;
+    public float after = 0.0;
+    public float v = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
 )";
 const char* const kChecksTail = R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
 
@@ -1131,9 +1221,9 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 {
     const hot::ScriptSource src = checks_source("chk_null.hot", R"(
         try {
-            this.v = this.weapon!.dmg;
+            this.v = this.weapon.dmg;
             this.after = 1.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
 )");
@@ -1148,8 +1238,8 @@ TEST_P(BackendTests, NullDerefCaughtInScript)
 
 const char* const kBoxClass = R"(
 class Box {
-    int n = 3;
-    $Box next;
+    public int n = 3;
+    public $Box next;
 }
 )";
 
@@ -1195,8 +1285,8 @@ TEST_P(BackendTests, SafeChainArgumentsDoNotRunForANullReceiver)
         a.next = null; // the cycle keeps the object alive after the loader unloads the code
 )" + kChecksTail + R"(
 class Cnt {
-    $Cnt next;
-    float Bump(float x) { return x; }
+    public $Cnt next;
+    public float Bump(float x) { return x; }
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1209,7 +1299,7 @@ class Cnt {
     EXPECT_EQ(*s.field("caught"), 1.0f);
 }
 
-// A cast to the same handle type never throws: a null handle stays null. "x!" is the assertion.
+// A cast to the same handle type never throws: a null handle stays null.
 TEST_P(BackendTests, SameTypeCastKeepsNull)
 {
     const hot::ScriptSource src = {"chk_unwrap.hot", std::string(kChecksHead) + R"(
@@ -1220,9 +1310,7 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
         try {
             var bad = ($Box)none;
             if (bad == null) this.after = 1.0;
-            var worse = ($Box)none!;
-            this.v = 9.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
 )" + kChecksTail + kBoxClass};
@@ -1232,7 +1320,7 @@ TEST_P(BackendTests, SameTypeCastKeepsNull)
     ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
     s.world.Tick(kDt);
     EXPECT_EQ(*s.field("v"), 5.0f);
-    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*s.field("caught"), 0.0f);
     EXPECT_EQ(*s.field("after"), 1.0f);
 }
 
@@ -1244,24 +1332,24 @@ TEST_P(BackendTests, BadAsGivesNullAndBadCastThrows)
         return std::string(R"(
 using "Actor.h";
 
-class Base { int n = 3; }
-class Derived : Base { int m = 4; }
+class Base { public int n = 3; }
+class Derived : Base { public int m = 4; }
 
 class Player : Actor {
-    float asnull = 0.0;
-    float bad = 0.0;
-    float nul = 0.0;
-    float good = 0.0;
-    float ticks = 0.0;
+    public float asnull = 0.0;
+    public float bad = 0.0;
+    public float nul = 0.0;
+    public float good = 0.0;
+    public float ticks = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1.0;
         $Base b = new $Base();
         $Base none = null;
         $Base d = new $Derived();
         if ((b as $Derived) == null) { this.asnull = this.asnull + 1.0; }
         if ((none as $Derived) == null) { this.nul = this.nul + 1.0; }
-        try { $Derived x = ($Derived)b; } catch (InvalidCast e) { this.bad = this.bad + 1.0; }
+        try { $Derived x = ($Derived)b; } catch (InvalidCastException e) { this.bad = this.bad + 1.0; }
         $Derived n = ($Derived)none;
         if (n == null) { this.nul = this.nul + 1.0; }
         $Derived ok = ($Derived)d;
@@ -1269,8 +1357,8 @@ class Player : Actor {
 )") + extra + R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
     };
@@ -1294,20 +1382,16 @@ class Player : Actor {
     EXPECT_EQ(*s.field("good"), 12.0f);
 }
 
-// The assertion "x!" on a null handle throws hot::NullReference. The message has the script, the
-// line and the text of the operand. A handle that is not null passes.
-TEST_P(BackendTests, NonNullAssertionThrowsWithPlaceAndText)
+// A null handle at its first use throws hot::NullReference. A handle that is not null passes.
+TEST_P(BackendTests, NullHandleThrowsAtFirstUse)
 {
     const std::string full = std::string(kChecksHead) + R"(
         $Box a = new $Box();
-        this.v = a!.n;
+        this.v = a.n;
         $Box none = null;
-        this.after = none!.n;
+        this.after = none.n;
 )" + kChecksTail + kBoxClass;
     const hot::ScriptSource src = {"chk_assert.hot", full};
-    const size_t bang = full.find("none!");
-    ASSERT_NE(bang, std::string::npos);
-    const auto line = std::count(full.begin(), full.begin() + static_cast<std::ptrdiff_t>(bang), '\n') + 1;
     hot::LoadResult r = backend->load(src, 1);
     ASSERT_TRUE(r) << r.error;
     Session s;
@@ -1321,8 +1405,146 @@ TEST_P(BackendTests, NonNullAssertionThrowsWithPlaceAndText)
     EXPECT_EQ(*s.field("after"), 0.0f);
     ASSERT_EQ(messages.size(), 1u);
     EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
-    EXPECT_NE(messages[0].find("chk_assert.hot:" + std::to_string(line) + ": 'none' is null"), std::string::npos)
+    EXPECT_NE(messages[0].find("the handle is null"), std::string::npos) << messages[0];
+}
+
+// A value "T?" as the operand of "+" has the implicit checked unwrap. A null value throws
+// hot::NullReference with the same message form as "x!".
+TEST_P(BackendTests, ImplicitUnwrapThrowsWithPlaceAndText)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        int? some = 3;
+        this.v = some + 1;
+        int? none = null;
+        this.after = none + 1;
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap.hot", full};
+    const size_t use = full.find("none + 1");
+    ASSERT_NE(use, std::string::npos);
+    const auto line = std::count(full.begin(), full.begin() + static_cast<std::ptrdiff_t>(use), '\n') + 1;
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 4.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("chk_unwrap.hot:" + std::to_string(line) + ": 'none' is null"), std::string::npos)
         << messages[0];
+}
+
+// A comparison with "<" on a null "int?" throws: Hot++ has no lifted operators.
+TEST_P(BackendTests, ImplicitUnwrapThrowsOnOrdering)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        int? some = 3;
+        if (some < 5) { this.v = 1.0; }
+        int? none = null;
+        if (none < 5) { this.after = 2.0; }
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_lt.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
+// A null "int?" as the argument of a std.function call (also inside a ternary) throws before the call.
+TEST_P(BackendTests, ImplicitUnwrapThrowsOnFunctionArgument)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        std.function<int(int)> twice = (int n) => n * 2;
+        int? some = 3;
+        this.v = twice(some);
+        int? none = null;
+        bool pick = true;
+        this.after = twice(pick ? none : 1);
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_arg.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 6.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
+// A null "bool?" as the operand of "!" and "&&" throws.
+TEST_P(BackendTests, ImplicitUnwrapThrowsOnBoolOptional)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        bool? some = true;
+        if (!some) { this.v = 5.0; }
+        if (some && true) { this.v = 1.0; }
+        bool? none = null;
+        if (none && true) { this.after = 2.0; }
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_bool.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
+}
+
+// A "bool?" condition gives its value, not its presence. A false value is false. A null value throws.
+TEST_P(BackendTests, ImplicitUnwrapBoolOptionalCondition)
+{
+    const std::string full = std::string(kChecksHead) + R"(
+        bool? f = false;
+        if (f) { this.v = 5.0; }
+        if (!f) { this.v = 1.0; }
+        bool? none = null;
+        if (none) { this.after = 2.0; }
+)" + kChecksTail;
+    const hot::ScriptSource src = {"chk_unwrap_cond.hot", full};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    HandlerGuard guard;
+    std::vector<std::string> messages;
+    hot::set_script_error_handler([&messages](const hot::ScriptErrorReport& e)
+                                  { messages.push_back(std::string(e.type) + ": " + e.message); });
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("v"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_NE(messages[0].find("hot::NullReference"), std::string::npos) << messages[0];
+    EXPECT_NE(messages[0].find("'none' is null"), std::string::npos) << messages[0];
 }
 
 // An index past the end throws hot::IndexOutOfRange. A catch of the base ScriptError also
@@ -1334,12 +1556,12 @@ TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)
         try {
             this.vals[i] = 1;
             this.after = 1.0;
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             this.caught = 1.0;
         }
         try {
-            this.v = this.weapon!.dmg;
-        } catch (ScriptError e) {
+            this.v = this.weapon.dmg;
+        } catch (Exception e) {
             this.caught2 = 1.0;
         }
 )");
@@ -1362,38 +1584,38 @@ using "Actor.h";
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> list = [1, 2, 3];
-    int[3] fixed;
-    float sum = 0.0;
-    float caught = 0.0;
-    float after = 0.0;
+    public std.vector<int> list = [1, 2, 3];
+    public int[3] fixed;
+    public float sum = 0.0;
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    int Pick(int[] s, int i) { return s[i]; }
+    public int Pick(int[] s, int i) { return s[i]; }
 
-    int Sum(const int[] s) {
+    public int Sum(const int[] s) {
         int total = 0;
         foreach (var x in s) { total += x; }
         return total;
     }
 
-    void Bump(int[] s) {
+    public void Bump(int[] s) {
         foreach (ref x in s) { x += 1; }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.fixed[2] = 4;
         Bump(this.list);
         Bump(this.fixed);
         this.sum = Sum(this.list) + Pick(this.fixed, 2);
         try {
             this.after = Pick(this.list, 3);
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             this.caught = 1.0;
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::DefaultBackendOptions options; // the default view type hot::span works with the host standard
@@ -1413,9 +1635,9 @@ TEST_P(BackendTests, StarNullCaught)
 {
     const hot::ScriptSource src = checks_source("chk_star.hot", R"(
         try {
-            var w = *this.weapon!;
+            var w = *this.weapon;
             this.after = 1.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 1.0;
         }
 )");
@@ -1492,24 +1714,24 @@ using "Weapon.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Player : Actor {
-    $Weapon weapon = null;
-    float v = 0.0;
+    public $Weapon weapon = null;
+    public float v = 0.0;
 
-    void Inner() {
-        this.v = this.weapon!.dmg;
+    public void Inner() {
+        this.v = this.weapon.dmg;
     }
 
-    void Outer() {
+    public void Outer() {
         this.v = 1.0;
         this.Inner();
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.Outer();
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )");
     const auto line_of = [&text](const std::string& needle)
@@ -1528,7 +1750,7 @@ class Player : Actor {
     ASSERT_EQ(tracebacks.size(), 1u);
 #if HOT_TRACEBACK
     const std::string& t = tracebacks[0];
-    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon!.dmg")) + ")\n";
+    const std::string inner = "  at Player.Inner (chk_trace.hot:" + std::to_string(line_of("this.weapon.dmg")) + ")\n";
     const std::string outer = "  at Player.Outer (chk_trace.hot:" + std::to_string(line_of("this.Inner();")) + ")\n";
     const std::string tick = "  at Player.Tick (chk_trace.hot:" + std::to_string(line_of("this.Outer();")) + ")\n";
     EXPECT_EQ(t, inner + outer + tick);
@@ -1554,9 +1776,9 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int[2] a = [10, 20];
+    public int[2] a = [10, 20];
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         return this.a[amount];
     }
 }
@@ -1587,15 +1809,15 @@ TEST_P(BackendTests, ScriptErrorFromModuleIsCaughtInHost)
 using "Actor.h";
 
 class Player : Actor {
-    float ticks = 0.0;
+    public float ticks = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1.0;
-        throw hot.ScriptError("module boom");
+        throw hot.Exception("module boom");
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1625,20 +1847,20 @@ TEST_P(BackendTests, ExceptionStructCaughtByParentType)
     const hot::ScriptSource src = {"chk_exc_struct.hot", R"(
 using "Actor.h";
 
-struct GameError : ScriptError {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
+struct GameError : Exception {
+    public int code = 0;
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int code = 0;
-    std.string msg = "";
+    public int code = 0;
+    public std.string msg = "";
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw NetError(7);
         } catch (GameError e) {
@@ -1647,8 +1869,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1666,22 +1888,22 @@ TEST_P(BackendTests, ExceptionStructEscapesToTheHost)
     const hot::ScriptSource src = {"chk_exc_escape.hot", R"(
 using "Actor.h";
 
-struct GameError : ScriptError {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
+struct GameError : Exception {
+    public int code = 0;
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         throw GameError(3);
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1710,19 +1932,19 @@ TEST_P(BackendTests, ExceptionStructSurvivesAReload)
     const hot::ScriptSource src1 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
-struct GameError : ScriptError {
-    int code = 0;
-    GameError(int c) : base("game error") { code = c; }
+struct GameError : Exception {
+    public int code = 0;
+    public GameError(int c) : base("game error") { code = c; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int result = 0;
+    public int result = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw NetError(4);
         } catch (GameError e) {
@@ -1730,27 +1952,27 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     const hot::ScriptSource src2 = {"chk_exc_reload.hot", R"(
 using "Actor.h";
 
-struct GameError : ScriptError {
-    int code = 0;
-    int extra = 5;
-    GameError(int c) : base("game error") { code = c; extra = 10; }
+struct GameError : Exception {
+    public int code = 0;
+    public int extra = 5;
+    public GameError(int c) : base("game error") { code = c; extra = 10; }
 }
 
 struct NetError : GameError {
-    NetError(int c) : base(c) { }
+    public NetError(int c) : base(c) { }
 }
 
 class Player : Actor {
-    int result = 0;
+    public int result = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             throw NetError(4);
         } catch (GameError e) {
@@ -1758,8 +1980,8 @@ class Player : Actor {
         }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult v1 = backend->load(src1, 1);
@@ -1786,22 +2008,22 @@ using "Actor.h";
 using "Damageable.h";
 
 class Boss : Actor, IDamageable {
-    int[2] a = [10, 20];
-    float caught = 0.0;
-    float after = 0.0;
+    public int[2] a = [10, 20];
+    public float caught = 0.0;
+    public float after = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             var x = HitThrough(*this, 5);
             this.after = 1.0;
-        } catch (NullReference e) {
+        } catch (NullReferenceException e) {
             this.caught = 2.0;
-        } catch (IndexOutOfRange e) {
+        } catch (IndexOutOfRangeException e) {
             this.caught = 1.0;
         }
     }
 
-    override int Absorb(int amount) {
+    public override int Absorb(int amount) {
         return this.a[amount];
     }
 }
@@ -1834,20 +2056,20 @@ using "Actor.h";
 using "Guarded.h";
 
 class Boss : Actor, IGuarded {
-    int[2] a = [10, 20];
-    float result = -1.0;
-    float after = 0.0;
+    public int[2] a = [10, 20];
+    public float result = -1.0;
+    public float after = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         try {
             this.result = CallGuard(*this, 5);
-        } catch (ScriptError e) {
+        } catch (Exception e) {
             this.result = -2.0;
         }
         this.after = 1.0;
     }
 
-    override int Guard(int x) {
+    public override int Guard(int x) {
         return this.a[x];
     }
 }
@@ -1882,52 +2104,52 @@ using <string>;
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> v = [1, 2, 3];
-    std.vector<std.vector<int>> rows = [[1, 2], [3]];
-    std.map<std.string, int> m = ["a": 1, "b": 2];
-    float n_push = 0.0;
-    float n_ref_write = 0.0;
-    float n_map_same_size = 0.0;
-    float n_local_clear = 0.0;
-    float n_path = 0.0;
-    float n_enumerate = 0.0;
-    float n_base = 0.0;
-    float sum = 0.0;
+    public std.vector<int> v = [1, 2, 3];
+    public std.vector<std.vector<int>> rows = [[1, 2], [3]];
+    public std.map<std.string, int> m = ["a": 1, "b": 2];
+    public float n_push = 0.0;
+    public float n_ref_write = 0.0;
+    public float n_map_same_size = 0.0;
+    public float n_local_clear = 0.0;
+    public float n_path = 0.0;
+    public float n_enumerate = 0.0;
+    public float n_base = 0.0;
+    public float sum = 0.0;
 
-    void Reset() {
+    public void Reset() {
         this.v.clear();
         this.v.push_back(1);
         this.v.push_back(2);
         this.v.push_back(3);
     }
 
-    override void Tick(float dt) {
-        try { foreach (var x in this.v) { this.v.push_back(x); } } catch (ContainerChanged e) { this.n_push = 1.0; }
+    public override void Tick(float dt) {
+        try { foreach (var x in this.v) { this.v.push_back(x); } } catch (InvalidOperationException e) { this.n_push = 1.0; }
         this.Reset();
-        try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (ContainerChanged e) { this.n_ref_write = 1.0; }
+        try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (InvalidOperationException e) { this.n_ref_write = 1.0; }
         this.Reset();
         try {
             foreach (var (k, val) in this.m) { this.m.erase(k); this.m[k + "z"] = val; }
-        } catch (ContainerChanged e) { this.n_map_same_size = 1.0; }
+        } catch (InvalidOperationException e) { this.n_map_same_size = 1.0; }
         var xs = std.vector<int>();
         xs.push_back(1);
         xs.push_back(2);
-        try { foreach (var x in xs) { xs.clear(); } } catch (ContainerChanged e) { this.n_local_clear = 1.0; }
+        try { foreach (var x in xs) { xs.clear(); } } catch (InvalidOperationException e) { this.n_local_clear = 1.0; }
         try {
             foreach (var x in this.rows[0]) { this.rows.push_back(std.vector<int>()); }
-        } catch (ContainerChanged e) { this.n_path = 1.0; }
+        } catch (InvalidOperationException e) { this.n_path = 1.0; }
         try {
             foreach (var (i, x) in enumerate(this.v)) { this.v.push_back(1); x = 3; }
-        } catch (ContainerChanged e) { this.n_enumerate = 1.0; }
+        } catch (InvalidOperationException e) { this.n_enumerate = 1.0; }
         this.Reset();
-        try { foreach (var x in this.v) { this.v.erase(this.v.begin()); } } catch (ScriptError e) { this.n_base = 1.0; }
+        try { foreach (var x in this.v) { this.v.erase(this.v.begin()); } } catch (Exception e) { this.n_base = 1.0; }
         this.Reset();
         foreach (ref x in this.v) { x = x + 1; }
         foreach (var x in this.v) { this.sum = this.sum + x; }
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -1956,21 +2178,21 @@ using <unordered_map>;
 using <vector>;
 
 class Q {
-    int hp = 0;
+    public int hp = 0;
 }
 
 class Player : Actor {
-    std.vector<int> v;
-    std.unordered_map<int, int> m;
-    float after_push = 0.0;
-    float n_clear = 0.0;
-    float n_null = 0.0;
-    float other_hp = 0.0;
-    float n_back = 0.0;
-    float after_rehash = 0.0;
-    float index_cached = 0.0;
+    public std.vector<int> v;
+    public std.unordered_map<int, int> m;
+    public float after_push = 0.0;
+    public float n_clear = 0.0;
+    public float n_null = 0.0;
+    public float other_hp = 0.0;
+    public float n_back = 0.0;
+    public float after_rehash = 0.0;
+    public float index_cached = 0.0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.v.push_back(1);
         this.v.push_back(2);
         ref r = this.v[0];
@@ -1979,7 +2201,7 @@ class Player : Actor {
         this.after_push = this.v[0];
         ref e = this.v[101];
         this.v.clear();
-        try { e = 1; } catch (IndexOutOfRange x) { this.n_clear = 1.0; }
+        try { e = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
         $Q h = new $Q();
         ref hp = h.hp;
         $Q o = new $Q();
@@ -1987,11 +2209,11 @@ class Player : Actor {
         h = o;
         this.other_hp = hp;
         h = null;
-        try { hp = 1; } catch (NullReference x) { this.n_null = 1.0; }
+        try { hp = 1; } catch (NullReferenceException x) { this.n_null = 1.0; }
         this.v.push_back(3);
         ref b = this.v.back();
         this.v.pop_back();
-        try { b = 1; } catch (IndexOutOfRange x) { this.n_back = 1.0; }
+        try { b = 1; } catch (IndexOutOfRangeException x) { this.n_back = 1.0; }
         this.m[1] = 10;
         ref at = this.m.at(1);
         this.m.rehash(1024);
@@ -2005,8 +2227,8 @@ class Player : Actor {
         this.index_cached = c;
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -2038,25 +2260,25 @@ using <string>;
 using <vector>;
 
 class Player : Actor {
-    std.vector<int> xs;
-    std.string label = "ab";
-    float after_push = 0.0;
-    float n_clear = 0.0;
-    float label_size = 0.0;
-    float local_sum = 0.0;
+    public std.vector<int> xs;
+    public std.string label = "ab";
+    public float after_push = 0.0;
+    public float n_clear = 0.0;
+    public float label_size = 0.0;
+    public float local_sum = 0.0;
 
-    void Grow(ref std.vector<int> v) {
+    public void Grow(ref std.vector<int> v) {
         for (int k = 0; k < 100; k++) { v.push_back(k); }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.xs.push_back(1);
         int[] s = this.xs;
         for (int k = 0; k < 100; k++) { this.xs.push_back(k); }
         s[0] = 7;
         this.after_push = this.xs[0];
         this.xs.clear();
-        try { s[0] = 1; } catch (IndexOutOfRange x) { this.n_clear = 1.0; }
+        try { s[0] = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
         std.string_view w = this.label;
         for (int k = 0; k < 100; k++) { this.label += "c"; }
         this.label_size = w.size();
@@ -2066,8 +2288,8 @@ class Player : Actor {
         this.local_sum = t[0] + t[102];
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )"};
     hot::LoadResult r = backend->load(src, 1);
@@ -2098,28 +2320,28 @@ using "Actor.h";
 using <vector>;
 
 class Q {
-    int hp = 0;
-    std.vector<int> items;
-    Q() { this.items.push_back(1); this.items.push_back(2); }
+    public int hp = 0;
+    public std.vector<int> items;
+    public Q() { this.items.push_back(1); this.items.push_back(2); }
 }
 
 class Player : Actor {
-    std.vector<std.vector<int>> rows;
-    std.vector<int> xs;
-    std.vector<int> other;
-    Q p;
-    float res = 0.0;
-    float res2 = 0.0;
+    public std.vector<std.vector<int>> rows;
+    public std.vector<int> xs;
+    public std.vector<int> other;
+    public Value<Q> p;
+    public float res = 0.0;
+    public float res2 = 0.0;
 
-    void Fill(ref std.vector<int> v) {
+    public void Fill(ref std.vector<int> v) {
         for (int k = 0; k < 100; k++) { v.push_back(k); }
     }
 
-    void Grow() {
+    public void Grow() {
         for (int k = 0; k < 100; k++) { this.rows.push_back(this.xs); }
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.xs.push_back(1);
         this.xs.push_back(2);
         this.rows.push_back(this.xs);
@@ -2128,8 +2350,8 @@ class Player : Actor {
 )" + tick + R"(
     }
 
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {}
 }
 )";
 }
@@ -2158,20 +2380,20 @@ class Player : Actor {
 HOT_PATH_CASE(ForeachOverARefPathThrowsContainerChanged,
     "ref row = this.rows[0];\n"
     "foreach (var x in row) { this.res2 += x; }\n"
-    "try { foreach (var x in row) { this.Grow(); } } catch (ContainerChanged e) { this.res = 1.0; }\n",
+    "try { foreach (var x in row) { this.Grow(); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 3.0f)
 
 // The inner range is the "ref" variable of the outer loop.
 HOT_PATH_CASE(NestedForeachOverARefLoopVariableThrowsContainerChanged,
     "try {\n"
     "    foreach (ref r2 in this.rows) { foreach (var y in r2) { this.res2 += y; this.Grow(); } }\n"
-    "} catch (ContainerChanged e) { this.res = 1.0; }\n",
+    "} catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 1.0f)
 
 // "s" is a view of a named owner: the loop walks the owner, not a copy of the old span.
 HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
     "int[] s = this.xs;\n"
-    "try { foreach (var x in s) { this.res2 += x; this.Fill(this.xs); } } catch (ContainerChanged e) { this.res = 1.0; }\n",
+    "try { foreach (var x in s) { this.res2 += x; this.Fill(this.xs); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 1.0f)
 
 // The guard keeps the new object alive during the loop.

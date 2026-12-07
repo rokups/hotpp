@@ -14,7 +14,7 @@ using namespace check_translate_test;
 
 TEST(StubChecks, ValueOfACopyableNothrowMovableTypeIsOk)
 {
-    const hotc::TranslateResult r = check_translate("[native, value] class Plain;\n", "    Plain p;\n");
+    const hotc::TranslateResult r = check_translate("[native, value] class Plain;\n", "    public Plain p;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    Plain p;\n")) << r.cpp;
 }
@@ -50,7 +50,7 @@ TEST(StubChecks, ValueOnAFinalPolymorphicTypeIsOk)
 
 TEST(StubChecks, ValueOnAStandardTypeWorks)
 {
-    const hotc::TranslateResult r = check_translate("[native, value] class std.string;\n", "    std.string s;\n");
+    const hotc::TranslateResult r = check_translate("[native, value] class std.string;\n", "    public std.string s;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::string s;\n")) << r.cpp;
 }
@@ -85,7 +85,7 @@ TEST(StubChecks, IntrusiveNeedsBothMethods)
 TEST(StubChecks, IntrusiveWithBothMethodsIsOk)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    Counted c;\n");
+        check_translate("[native, intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    public Counted c = new Counted();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Intrusive<Counted, &Counted::AddRef, &Counted::Release> c;")) << r.cpp;
 }
@@ -134,7 +134,7 @@ TEST(StubChecks, TheFactsComeFromTheSessionCache)
 // S20b: each instantiation of a pattern stub that the script uses gets the checks of design 7.10.7.
 TEST(StubChecks, UsedPatternInstantiationIsChecked)
 {
-    const hotc::TranslateResult r = check_translate("[native, value] class Box<*>;\n", "    Box<int> b;\n");
+    const hotc::TranslateResult r = check_translate("[native, value] class Box<*>;\n", "    public Box<int> b;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'value' needs a copy constructor")) << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "(the pattern stub")) << r.diagnostics;
@@ -143,6 +143,6 @@ TEST(StubChecks, UsedPatternInstantiationIsChecked)
 TEST(StubChecks, UsedStandardPatternInstantiationIsOk)
 {
     const hotc::TranslateResult r = check_translate(
-        "[native, value] class std.vector<*>;\n[native, value] class Plain;\n", "    std.vector<Plain> v;\n");
+        "[native, value] class std.vector<*>;\n[native, value] class Plain;\n", "    public std.vector<Plain> v;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }

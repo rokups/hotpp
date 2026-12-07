@@ -133,8 +133,8 @@ TEST(EmbeddedCompletion, IdentifierOfAClassDeclaredEarlier)
 {
     REQUIRE_CLANGD();
     Comp c;
-    const std::string line = "class Bar { void g() { Fo";
-    c.open("<rml>\n<p>\xC3\xA4\xF0\x9F\x98\x80</p><script>class Foobar { int v; }\n" + line + " } }</script>\n</rml>\n");
+    const std::string line = "class Bar { public void g() { Fo";
+    c.open("<rml>\n<p>\xC3\xA4\xF0\x9F\x98\x80</p><script>class Foobar { public int v; }\n" + line + " } }</script>\n</rml>\n");
     // Line 2 has no multi-byte text: the column counts bytes.
     const json r = c.ask(2, static_cast<int>(line.size()));
     ASSERT_FALSE(r.is_null());
@@ -147,7 +147,7 @@ TEST(EmbeddedCompletion, MemberAfterMultiByteTextOnTheLine)
     REQUIRE_CLANGD();
     Comp c;
     const std::string head = "<p>\xC3\xA4\xC3\xB6 \xF0\x9F\x98\x80</p><script>"; // 3 + 2 + 1 + 2 + 4 + 8 UTF-16 units
-    const std::string body = "class Foo { int count; void f() { this.";
+    const std::string body = "class Foo { public int count; public void f() { this.";
     c.open("<rml>\n" + head + body + " } }</script>\n</rml>\n");
     const json r = c.ask(1, 3 + 2 + 1 + 2 + 4 + 8 + static_cast<int>(body.size()));
     ASSERT_FALSE(r.is_null());
@@ -159,7 +159,7 @@ TEST(EmbeddedCompletion, OnLineZeroRightAfterTheTag)
 {
     REQUIRE_CLANGD();
     Comp c;
-    const std::string body = "class Foobar { int v; } class Bar { void g() { Fo";
+    const std::string body = "class Foobar { public int v; } class Bar { public void g() { Fo";
     c.open("<script>" + body + " } }</script>\n</head>\n");
     const json r = c.ask(0, 8 + static_cast<int>(body.size()));
     ASSERT_FALSE(r.is_null());
@@ -171,7 +171,7 @@ TEST(EmbeddedCompletion, NamesOfThePrefixComplete)
 {
     REQUIRE_CLANGD();
     Comp c("class PreThing { int v; };\n");
-    const std::string body = "class Bar { void g() { PreT";
+    const std::string body = "class Bar { public void g() { PreT";
     c.open("<rml>\n<script>\n" + body + " } }\n</script>\n</rml>\n");
     const json r = c.ask(2, static_cast<int>(body.size()));
     ASSERT_FALSE(r.is_null());
@@ -193,7 +193,7 @@ TEST(EmbeddedCompletion, UnsavedEditChangesTheAnswer)
 {
     REQUIRE_CLANGD();
     Comp c;
-    const std::string line = "class Bar { void g() { Fo";
+    const std::string line = "class Bar { public void g() { Fo";
     const std::string pre = "<rml>\n<script>\n";
     c.open(pre + "class Foobar { }\n" + line + " } }\n</script>\n</rml>\n");
     json r = c.ask(3, static_cast<int>(line.size()));
@@ -233,7 +233,7 @@ TEST(EmbeddedCompletion, TimingOn300Lines)
 {
     REQUIRE_CLANGD();
     Comp c;
-    std::string text = "<rml>\n<head>\n<script>\nclass Foo {\n    int count;\n";
+    std::string text = "<rml>\n<head>\n<script>\nclass Foo {\n    public int count;\n";
     std::vector<std::string> rows;
     for (int i = 0; i < 280; ++i)
     {
@@ -279,7 +279,7 @@ TEST(EmbeddedCompletion, WhitespaceInsideABlockCompletes)
 {
     REQUIRE_CLANGD();
     Comp c;
-    c.open("<rml>\n<script>\nclass Foobar { int v; }\nclass Bar {\n    void g() {\n        \n        int x = \n    }\n}\n</script>\n</rml>\n");
+    c.open("<rml>\n<script>\nclass Foobar { public int v; }\nclass Bar {\n    public void g() {\n        \n        int x = \n    }\n}\n</script>\n</rml>\n");
     json r = c.ask(5, 8);
     ASSERT_FALSE(r.is_null());
     EXPECT_TRUE(has_label(r, "Foobar")) << r.dump().substr(0, 300);
@@ -293,7 +293,7 @@ TEST(EmbeddedCompletion, BlockBoundaries)
 {
     REQUIRE_CLANGD();
     Comp c;
-    const std::string text = "<rml>\n<script>class Foobar { }\n</script>\n<p>Foo</p>\n<script>class Baz { void f() { Fo } }</script></rml>\n";
+    const std::string text = "<rml>\n<script>class Foobar { }\n</script>\n<p>Foo</p>\n<script>class Baz { public void f() { Fo } }</script></rml>\n";
     c.open(text);
     EXPECT_TRUE(c.ask(3, 5).is_null());                 // markup between blocks
     EXPECT_TRUE(c.ask(1, 4).is_null());                 // inside the open tag
@@ -301,7 +301,7 @@ TEST(EmbeddedCompletion, BlockBoundaries)
     EXPECT_TRUE(c.ask(0, 2).is_null());
     EXPECT_FALSE(c.ask(2, 0).is_null());                // right at "</script"
     EXPECT_TRUE(c.ask(2, 3).is_null());                 // inside the end tag
-    const std::string l4 = "<script>class Baz { void f() { Fo } }</script></rml>";
+    const std::string l4 = "<script>class Baz { public void f() { Fo } }</script></rml>";
     EXPECT_FALSE(c.ask(4, static_cast<int>(l4.find("</script"))).is_null());
     EXPECT_TRUE(c.ask(4, static_cast<int>(l4.find("</rml"))).is_null());
 }
@@ -335,7 +335,7 @@ TEST(EmbeddedCompletion, CrLfLineEnds)
 {
     REQUIRE_CLANGD();
     Comp c;
-    c.open("<rml>\r\n<script>\r\nclass Foobar { int v; }\r\nclass Bar {\r\n    void g() {\r\n        \r\n    }\r\n}\r\n</script>\r\n</rml>\r\n");
+    c.open("<rml>\r\n<script>\r\nclass Foobar { public int v; }\r\nclass Bar {\r\n    public void g() {\r\n        \r\n    }\r\n}\r\n</script>\r\n</rml>\r\n");
     const json r = c.ask(5, 8);
     ASSERT_FALSE(r.is_null());
     EXPECT_TRUE(has_label(r, "Foobar")) << r.dump().substr(0, 300);

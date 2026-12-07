@@ -15,7 +15,7 @@ using namespace script_test;
 
 TEST(ModuleDeclParse, StructIsAValueClass)
 {
-    StubParsed p("struct Point { float x = 0.0; float y; }\n");
+    StubParsed p("struct Point { public float x = 0.0; public float y; }\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.classes.size(), 1u);
     EXPECT_EQ(p.script.classes[0].name, "Point");
@@ -25,7 +25,7 @@ TEST(ModuleDeclParse, StructIsAValueClass)
 
 TEST(ModuleDeclParse, ClassIsNotAValueClass)
 {
-    StubParsed p("class A { int n; }\nstruct B { int n; }\n");
+    StubParsed p("class A { public int n; }\nstruct B { public int n; }\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.classes.size(), 2u);
     EXPECT_FALSE(p.script.classes[0].is_value);
@@ -73,7 +73,7 @@ TEST(ModuleDeclParse, ModuleVariables)
 
 TEST(ModuleDeclParse, DeclarationsMixWithClasses)
 {
-    StubParsed p("int a = 1;\nclass C { int n; }\nenum E { X }\nint b = 2;\n");
+    StubParsed p("int a = 1;\nclass C { public int n; }\nenum E { X }\nint b = 2;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     EXPECT_EQ(p.script.classes.size(), 1u);
     EXPECT_EQ(p.script.enums.size(), 1u);

@@ -18,13 +18,13 @@ TEST(ClassMemberParse, TypeFirstMembers)
 {
     Diagnostics sd;
     EXPECT_EQ(members_of("class A : B {\n"
-                         "    std.string s;\n"
-                         "    float hp = 10.0;\n"
-                         "    [alias(\"old\")] int n = 0;\n"
-                         "    std.vector<std.string> v;\n"
-                         "    void tick(float dt) { }\n"
-                         "    int* pick(int* p) { return p; }\n"
-                         "    std.string name() { return this.s; }\n"
+                         "    public std.string s;\n"
+                         "    public float hp = 10.0;\n"
+                         "    [alias(\"old\")] public int n = 0;\n"
+                         "    public std.vector<std.string> v;\n"
+                         "    public void tick(float dt) { }\n"
+                         "    public int* pick(int* p) { return p; }\n"
+                         "    public std.string name() { return this.s; }\n"
                          "}\n",
                   sd),
         (std::vector<std::string>{"field \x01std::string|s|-|", "field float|hp|init|", "field int32_t|n|init|old",
@@ -35,19 +35,19 @@ TEST(ClassMemberParse, TypeFirstMembers)
 TEST(ClassMemberParse, FieldAlias)
 {
     {
-        StubParsed p("class A : B { [alias(\"x\")] int y; }\n");
+        StubParsed p("class A : B { [alias(\"x\")] public int y; }\n");
         ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
         ASSERT_EQ(p.script.classes.size(), 1u);
         ASSERT_EQ(p.script.classes[0].fields.size(), 1u);
         EXPECT_EQ(p.script.classes[0].fields[0].alias, "x");
     }
     {
-        StubParsed p("class A : B { [alias] int y; }\n");
+        StubParsed p("class A : B { [alias] public int y; }\n");
         EXPECT_GE(p.diag.items.size(), 1u);
     }
     {
         // Another name on a field is a script attribute tag. The translation checks its declaration.
-        StubParsed p("class A : B { [native] int y; }\n");
+        StubParsed p("class A : B { [native] public int y; }\n");
         ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
         ASSERT_EQ(p.script.classes[0].fields[0].attributes.size(), 1u);
         EXPECT_EQ(p.script.classes[0].fields[0].attributes[0].name, "native");

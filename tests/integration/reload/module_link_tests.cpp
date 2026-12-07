@@ -31,11 +31,11 @@ const char* const kB1 = R"(
 int counter = 0;
 int twice(int v) { return v * 2; }
 class Box {
-    int size = 1;
-    Box() { }
-    Box(int s) { this.size = s; }
-    int area() { return this.size * this.size; }
-    void grow(int by) { this.size = this.size + by; }
+    public int size = 1;
+    public Box() { }
+    public Box(int s) { this.size = s; }
+    public int area() { return this.size * this.size; }
+    public void grow(int by) { this.size = this.size + by; }
 }
 )";
 
@@ -44,11 +44,11 @@ const char* const kB2 = R"(
 int counter = 0;
 int twice(int v) { return v * 3; }
 class Box {
-    int size = 1;
-    Box() { }
-    Box(int s) { this.size = s; }
-    int area() { return this.size * this.size + 1000; }
-    void grow(int by) { this.size = this.size + by * 2; }
+    public int size = 1;
+    public Box() { }
+    public Box(int s) { this.size = s; }
+    public int area() { return this.size * this.size + 1000; }
+    public void grow(int by) { this.size = this.size + by * 2; }
 }
 )";
 
@@ -57,12 +57,12 @@ const char* const kB3 = R"(
 int counter = 0;
 int twice(int v) { return v * 2; }
 class Box {
-    int extra = 5;
-    int size = 1;
-    Box() { }
-    Box(int s) { this.size = s; }
-    int area() { return this.size * this.size + this.extra; }
-    void grow(int by) { this.size = this.size + by; }
+    public int extra = 5;
+    public int size = 1;
+    public Box() { }
+    public Box(int s) { this.size = s; }
+    public int area() { return this.size * this.size + this.extra; }
+    public void grow(int by) { this.size = this.size + by; }
 }
 )";
 
@@ -71,13 +71,13 @@ const char* const kA = R"(
 using "Actor.h";
 using "b.hot";
 class Player : Actor {
-    $Box box;
-    int ticks = 0;
-    int last = 0;
-    int tw = 0;
-    int sz = 0;
-    int seen = 0;
-    override void Tick(float dt) {
+    public $Box box;
+    public int ticks = 0;
+    public int last = 0;
+    public int tw = 0;
+    public int sz = 0;
+    public int seen = 0;
+    public override void Tick(float dt) {
         $Box b = this.box;
         if (b == null) {
             b = new $Box(3);
@@ -99,8 +99,8 @@ using "Actor.h";
 using "b.hot";
 int afn(int v) { return v * 10; }
 class Player : Actor {
-    int c = 0;
-    override void Tick(float dt) { this.c = bfn(2); }
+    public int c = 0;
+    public override void Tick(float dt) { this.c = bfn(2); }
 }
 )";
 

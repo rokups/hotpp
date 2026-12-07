@@ -87,7 +87,7 @@ The host and the runtime library must use the same value. The CMake targets do t
 
 ## The C++ standard and the format library
 
-The build chooses the standard and the format library for string interpolation `${}`. No runtime switch exists.
+The build chooses the standard and the format library for string interpolation `$"{}"`. No runtime switch exists.
 
 The standard is the first of these that has a value:
 

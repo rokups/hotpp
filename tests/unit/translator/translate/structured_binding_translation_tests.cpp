@@ -34,9 +34,9 @@ bool has(const std::string& text, const std::string& part)
 std::string script(const std::string& body)
 {
     return "using \"u.h\";\n"
-           "class A {\n    std.pair<int, int> pr;\n    std.map<int, int> m;\n"
-           "    std.pair<int, int> Mk() { return std.make_pair(1, 2); }\n"
-           "    void Run() { "
+           "class A {\n    public std.pair<int, int> pr;\n    public std.map<int, int> m;\n"
+           "    public std.pair<int, int> Mk() { return std.make_pair(1, 2); }\n"
+           "    public void Run() { "
         + body + " }\n}\n";
 }
 
@@ -120,8 +120,8 @@ TEST(StructuredBindingTranslation, UserDefinedRangeWinsOverTheHelper)
 {
     hotc::TranslateResult r = translate_with_header(
         "using \"u.h\";\n"
-        "class A {\n    int range(int n) { return n + 1; }\n"
-        "    int Run() { return range(2); }\n}\n");
+        "class A {\n    public int range(int n) { return n + 1; }\n"
+        "    public int Run() { return range(2); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return A__range(__self, 2);")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::range")) << r.cpp;
@@ -130,12 +130,12 @@ TEST(StructuredBindingTranslation, UserDefinedRangeWinsOverTheHelper)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot::range")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::enumerate")) << r.cpp;
-    r = translate_with_header("using \"u.h\";\nclass A {\n    int Run(int range) { return range(1); }\n}\n");
+    r = translate_with_header("using \"u.h\";\nclass A {\n    public int Run(int range) { return range(1); }\n}\n");
     EXPECT_FALSE(has(r.cpp, "hot::range")) << r.cpp;
 
     TempDir dir;
     write_file(dir.path() / "g.h", "inline int range(int n) { return n; }\n");
-    r = hotc::translate(temp_options(dir, "using \"g.h\";\nclass A {\n    int Run() { return range(3); }\n}\n"));
+    r = hotc::translate(temp_options(dir, "using \"g.h\";\nclass A {\n    public int Run() { return range(3); }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return range(3);")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "hot::range")) << r.cpp;

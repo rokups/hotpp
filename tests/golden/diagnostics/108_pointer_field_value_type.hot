@@ -1,7 +1,7 @@
 class Keeper {
-    int* p;
+    public int* p;
 
-    void Keep(ref int r) {
+    public void Keep(ref int r) {
         int copy = r;
     }
 }

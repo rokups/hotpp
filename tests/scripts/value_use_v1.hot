@@ -8,49 +8,49 @@ using "Actor.h";
 using <exception>;
 
 class Pt {
-    int x = 1;
-    int Get() { return this.x; }
+    public int x = 1;
+    public int Get() { return this.x; }
 }
 
 class Sub : Pt {
-    int y = 7;
+    public int y = 7;
 }
 
 class Holder : Actor {
-    Pt a;
-    Pt b = new $Pt();
-    Pt sub = new $Sub();
-    int ticks = 0;
-    int r_a = 0;
-    int r_b = 0;
-    int r_param = 0;
-    int r_param_a = 0;
-    int r_ret = 0;
-    int r_dup = 0;
-    int r_handle = 0;
-    int r_hv = 0;
-    int r_z = 0;
-    int r_lam = 0;
-    int r_cap = 0;
-    int r_var = 0;
-    int caught_null = 0;
+    public Value<Pt> a;
+    public Value<Pt> b = new $Pt();
+    public Value<Pt> sub = new $Sub();
+    public int ticks = 0;
+    public int r_a = 0;
+    public int r_b = 0;
+    public int r_param = 0;
+    public int r_param_a = 0;
+    public int r_ret = 0;
+    public int r_dup = 0;
+    public int r_handle = 0;
+    public int r_hv = 0;
+    public int r_z = 0;
+    public int r_lam = 0;
+    public int r_cap = 0;
+    public int r_var = 0;
+    public int caught_null = 0;
 
-    int Bump(Pt p) {
+    public int Bump(Value<Pt> p) {
         p.x = p.x + 1;
         return p.x;
     }
 
-    Pt Make(int v) {
-        Pt t = new $Pt();
+    public Value<Pt> Make(int v) {
+        Value<Pt> t = new $Pt();
         t.x = v;
         return t;
     }
 
-    Pt Dup() {
+    public Value<Pt> Dup() {
         return this.a.Clone();
     }
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks == 1) {
             this.a.x = 10;
@@ -65,28 +65,28 @@ class Holder : Actor {
             this.b = this.Make(7);
             this.r_ret = this.b.x;
 
-            Pt d = this.Dup();
+            Value<Pt> d = this.Dup();
             d.x = 99;
             this.r_dup = this.a.x;
 
             $Pt h = new $Pt();
             h.x = 42;
-            Pt hv = h.Clone();
+            Value<Pt> hv = h.Clone();
             hv.x = 43;
             this.r_handle = h.x;
             this.r_hv = hv.x;
 
-            Pt z;
+            Value<Pt> z;
             this.r_z = z.x;
 
             $Pt cap = new $Pt();
             cap.x = 3;
-            var f = () => cap!.x;
+            var f = () => cap.x;
             cap.x = 5;
             this.r_lam = f();
             this.r_cap = cap.x;
 
-            Pt s2 = this.sub.Clone();
+            Value<Pt> s2 = this.sub.Clone();
             s2.x = 8;
 
             var m = this.a.Clone();
@@ -95,7 +95,7 @@ class Holder : Actor {
 
             try {
                 $Pt n = null;
-                Pt bad = n!.Clone();
+                Value<Pt> bad = n.Clone();
                 bad.x = 1;
             } catch (std.exception e) {
                 this.caught_null = 1;

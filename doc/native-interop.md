@@ -26,10 +26,10 @@ using "Math.h";
 using "Util.h";
 
 class Tracker : Actor {
-    std.vector<int> history = std.vector<int>();
-    std.string label = "tracker";
+    public std.vector<int> history = std.vector<int>();
+    public std.string label = "tracker";
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         var v = std.vector<float>();                        // template from C++
         v.push_back(4.0);
         v.push_back(2.5);
@@ -50,7 +50,7 @@ Take a native object as `ref T x` or `in T x`. You call its methods and read its
 using "Actor.h";
 
 class Hitter : Actor {
-    void Hit(ref Actor other) {
+    public void Hit(ref Actor other) {
         other.TakeDamage(5.0);
         other.TakeDamage(*this, 2.0);
         other.Move(Vec3(1, 0, 0));
@@ -96,9 +96,9 @@ using "Armory.h";
 [native, handle("std::shared_ptr<$T>")] class Weapon;
 
 class Shop : Actor {
-    int total = 0;
+    public int total = 0;
 
-    void Run(ref Armory a, Weapon h) {
+    public void Run(ref Armory a, Weapon h) {
         int dmg = 0;
         if (a.Damage(7, dmg)) total += dmg;       // native T& out-parameter: no marker
 
@@ -135,6 +135,6 @@ using "Weapon.h";
 [native, default_handle("std::shared_ptr<$T>")] class *;
 
 class Smith {
-    $Weapon w = null;      // Weapon has no stub: it gets the fallback handle
+    public $Weapon w = null;      // Weapon has no stub: it gets the fallback handle
 }
 ```

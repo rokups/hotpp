@@ -89,36 +89,36 @@ void expect_stable(const Case& c)
 }
 
 const char* kLib = "using \"w.h\";\n"
-                   "class Box<T> { T v; T Get() => v; }\n"
+                   "class Box<T> { public T v; public T Get() => v; }\n"
                    "int Helper() { return 1; }\n"
-                   "class Plain : Widget { int z = 2; int Z() { Box<int> b; return z + b.Get(); } }\n";
+                   "class Plain : Widget { public int z = 2; public int Z() { Box<int> b; return z + b.Get(); } }\n";
 
 TEST(ImportOrigin, DirectImportWithAGenericClass)
 {
     expect_stable({"using \"w.h\";\nusing \"lib.hot\";\n"
-                   "class Kid : Plain { int Use() { return Z() + z; } }\n",
+                   "class Kid : Plain { public int Use() { return Z() + z; } }\n",
         {{"lib.hot", kLib}}});
 }
 
 TEST(ImportOrigin, IndirectImport)
 {
     expect_stable({"using \"w.h\";\nusing \"mid.hot\";\n"
-                   "class Kid : Mid { int Use() { return Get() + n; } }\n",
+                   "class Kid : Mid { public int Use() { return Get() + n; } }\n",
         {{"mid.hot",
              "using \"w.h\";\nusing \"lib.hot\";\n"
-             "class Mid : Widget { int n = 0; int Get() { Box<int> b; return b.Get() + Helper(); } }\n"},
+             "class Mid : Widget { public int n = 0; public int Get() { Box<int> b; return b.Get() + Helper(); } }\n"},
             {"lib.hot", kLib}}});
 }
 
 TEST(ImportOrigin, ErrorInAnImportKeepsItsPosition)
 {
     expect_stable({"using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Plain { }\n",
-        {{"lib.hot", "using \"w.h\";\nclass Plain : Widget {\n    Missing m;\n}\n"}}});
+        {{"lib.hot", "using \"w.h\";\nclass Plain : Widget {\n    public Missing m;\n}\n"}}});
 }
 
 TEST(ImportOrigin, ErrorInTheMainScriptKeepsItsPosition)
 {
-    expect_stable({"using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Plain { int Use() { return nope; } }\n",
+    expect_stable({"using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Plain { public int Use() { return nope; } }\n",
         {{"lib.hot", kLib}}});
 }
 

@@ -8,10 +8,10 @@ using "Actor.h";
 using "Util.h";
 
 class Relay : Actor {
-    IntFn op = PickDoubler();
-    int result = 0;
+    public IntFn op = PickDoubler();
+    public int result = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         this.result = CallIntFn(this.op, 2);
     }
 }

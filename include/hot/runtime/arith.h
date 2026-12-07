@@ -11,9 +11,14 @@
 //
 // Shifts: the translator writes hot::shl and hot::shr for "<<" and ">>", and hot::shl_assign and
 // hot::shr_assign for "<<=" and ">>=". A count that is negative or not less than the bit width of
-// the promoted left operand throws hot::ArithmeticError("shift count out of range"). A left shift
+// the promoted left operand wraps: the count is "n & (bits - 1)" of the promoted width. A left shift
 // wraps: it keeps the low bits, also for a negative value and for a shift into the sign bit. A right
 // shift of a negative value is an arithmetic shift.
+//
+// Checked operations: hot::checked_add, checked_sub, checked_mul, checked_div, checked_mod and
+// checked_neg throw hot::OverflowException("integer overflow") when the result does not fit the type.
+// The operands promote first, so "byte + byte" is an int. The "_assign" forms check the type of the
+// target. The `checked` block uses them.
 //
 // The result type is the type of the C++ operator. A pair of types that are not both integral (a
 // float, a class with an operator, a stream) gives the plain C++ operator.
@@ -25,6 +30,7 @@
 #include "hot/runtime/hidden.h"
 
 #include <climits>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 #include <utility>
@@ -59,16 +65,15 @@ HOT_HIDDEN constexpr R wrap_mod(R x, R y)
     return static_cast<R>(x % y);
 }
 
-// The count of a shift of the promoted type R. A negative count or a count that is not less
-// than the width throws.
+// An integer type for the checked operations: not bool.
+template <class T>
+constexpr bool checked_int_v = std::is_integral<T>::value && !std::is_same<T, bool>::value;
+
+// The count of a shift of the promoted type R. The count wraps to the width, also a negative count.
 template <class R, class B>
-HOT_HIDDEN constexpr void check_shift_count(B b)
+HOT_HIDDEN constexpr unsigned shift_count(B b)
 {
-    bool bad = false;
-    if constexpr (std::is_signed<B>::value)
-        bad = b < 0;
-    if (bad || static_cast<unsigned long long>(b) >= sizeof(R) * CHAR_BIT)
-        throw ArithmeticError("shift count out of range");
+    return static_cast<unsigned>(static_cast<unsigned long long>(b) & (sizeof(R) * CHAR_BIT - 1));
 }
 
 // 2 to the power n as a floating point value. The value is exact for the range of the type.
@@ -157,13 +162,13 @@ HOT_HIDDEN constexpr decltype(auto) mod_assign(A& a, B&& b)
 }
 
 // "a << b" for two integral types. The value keeps the low bits of the promoted type.
+// MIGRATION-TEMP: remove after migration (name kept until the lowering stops calling it)
 template <class A, class B, std::enable_if_t<detail::both_integral_v<A, B>, int> = 0>
 HOT_HIDDEN constexpr auto shl(A a, B b) -> decltype(a << b)
 {
     using R = decltype(a << b);
     using U = std::make_unsigned_t<R>;
-    detail::check_shift_count<R>(b);
-    return static_cast<R>(static_cast<U>(static_cast<U>(static_cast<R>(a)) << b)); // the shift of an unsigned value wraps
+    return static_cast<R>(static_cast<U>(static_cast<U>(static_cast<R>(a)) << detail::shift_count<R>(b))); // the shift of an unsigned value wraps
 }
 
 // "a << b" for any other types.
@@ -174,12 +179,12 @@ HOT_HIDDEN constexpr auto shl(A&& a, B&& b) -> decltype(std::forward<A>(a) << st
 }
 
 // "a >> b" for two integral types. A negative value shifts with the sign.
+// MIGRATION-TEMP: remove after migration (name kept until the lowering stops calling it)
 template <class A, class B, std::enable_if_t<detail::both_integral_v<A, B>, int> = 0>
 HOT_HIDDEN constexpr auto shr(A a, B b) -> decltype(a >> b)
 {
     using R = decltype(a >> b);
-    detail::check_shift_count<R>(b);
-    return static_cast<R>(static_cast<R>(a) >> b);
+    return static_cast<R>(static_cast<R>(a) >> detail::shift_count<R>(b));
 }
 
 // "a >> b" for any other types.
@@ -214,6 +219,217 @@ template <class A, class B, std::enable_if_t<!detail::both_integral_v<A, B>, int
 HOT_HIDDEN constexpr decltype(auto) shr_assign(A& a, B&& b)
 {
     return a >>= std::forward<B>(b);
+}
+
+// The checked operations of the `checked` block. Each one throws OverflowException when the exact
+// result does not fit its type. The operands promote first, as in C#: "byte + byte" is an int. The
+// compiler builtin is the fast path. The portable code is for MSVC.
+namespace detail
+{
+
+template <class T>
+using bare_t = std::remove_cv_t<std::remove_reference_t<T>>;
+
+template <class A, class B>
+constexpr bool checked_pair_v = checked_int_v<bare_t<A>> && checked_int_v<bare_t<B>>;
+
+// True when the value v of an integer type is in the range of the integer type To.
+template <class To, class From>
+HOT_HIDDEN constexpr bool fits(From v)
+{
+    using L = std::numeric_limits<To>;
+    if (v < From(0))
+        return std::is_signed<To>::value && static_cast<long long>(v) >= static_cast<long long>(L::min());
+    return static_cast<unsigned long long>(v) <= static_cast<unsigned long long>(L::max());
+}
+
+// The value v as the type To. A value out of the range of To throws.
+template <class To, class From>
+HOT_HIDDEN constexpr To narrow_checked(From v)
+{
+    if constexpr (!std::is_same<To, From>::value)
+        if (!fits<To>(v))
+            throw OverflowException("integer overflow");
+    return static_cast<To>(v);
+}
+
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(HOT_NO_OVERFLOW_BUILTINS)
+#define HOT_OVERFLOW_OP(name, builtin) \
+    template <class T> \
+    HOT_HIDDEN constexpr T name(T a, T b) \
+    { \
+        T r{}; \
+        if (builtin(a, b, &r)) \
+            throw OverflowException("integer overflow"); \
+        return r; \
+    }
+HOT_OVERFLOW_OP(raw_checked_add, __builtin_add_overflow)
+HOT_OVERFLOW_OP(raw_checked_sub, __builtin_sub_overflow)
+HOT_OVERFLOW_OP(raw_checked_mul, __builtin_mul_overflow)
+#undef HOT_OVERFLOW_OP
+#else
+template <class T>
+HOT_HIDDEN constexpr T raw_checked_add(T a, T b)
+{
+    constexpr T lo = std::numeric_limits<T>::min(), hi = std::numeric_limits<T>::max();
+    if (b > 0 ? a > hi - b : a < lo - b)
+        throw OverflowException("integer overflow");
+    return static_cast<T>(a + b);
+}
+
+template <class T>
+HOT_HIDDEN constexpr T raw_checked_sub(T a, T b)
+{
+    constexpr T lo = std::numeric_limits<T>::min(), hi = std::numeric_limits<T>::max();
+    if (b > 0 ? a < lo + b : a > hi + b)
+        throw OverflowException("integer overflow");
+    return static_cast<T>(a - b);
+}
+
+// The test divides, so the product is not computed before the check (no signed overflow, no promotion overflow).
+template <class T>
+HOT_HIDDEN constexpr T raw_checked_mul(T a, T b)
+{
+    constexpr T lo = std::numeric_limits<T>::min(), hi = std::numeric_limits<T>::max();
+    bool bad = false;
+    if (a > 0)
+        bad = b > 0 ? a > hi / b : b < lo / a;
+    else if (a < 0)
+        bad = b > 0 ? a < lo / b : (b < 0 && a < hi / b);
+    if (bad)
+        throw OverflowException("integer overflow");
+    return static_cast<T>(a * b);
+}
+#endif
+
+} // namespace detail
+
+// The "_assign" forms are "+=", "-=" and "*=". The target is a reference, so the caller evaluates it one
+// time. The operation runs at the promoted type, then the result must fit the type of the target.
+// Any other type (a float, a class with an operator, a string): the plain C++ operator.
+#define HOT_CHECKED_OP(name, op) \
+    template <class A, class B, std::enable_if_t<detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr auto name(A a, B b) \
+    { \
+        using R = decltype(a op b); \
+        return detail::raw_##name<R>(static_cast<R>(a), static_cast<R>(b)); \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr auto name(A&& a, B&& b) -> decltype(std::forward<A>(a) op std::forward<B>(b)) \
+    { \
+        return std::forward<A>(a) op std::forward<B>(b); \
+    } \
+    template <class A, class B, std::enable_if_t<detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr A& name##_assign(A& a, B b) \
+    { \
+        a = detail::narrow_checked<A>(hot::name(a, b)); \
+        return a; \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr decltype(auto) name##_assign(A& a, B&& b) \
+    { \
+        return a op##= std::forward<B>(b); \
+    } \
+    template <class A, class B, std::enable_if_t<detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr A name##_post_assign(A& a, B b) \
+    { \
+        const A old = a; \
+        hot::name##_assign(a, b); \
+        return old; \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::checked_pair_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr A name##_post_assign(A& a, B&& b) \
+    { \
+        A old = a; \
+        a op##= std::forward<B>(b); \
+        return old; \
+    }
+HOT_CHECKED_OP(checked_add, +)
+HOT_CHECKED_OP(checked_sub, -)
+HOT_CHECKED_OP(checked_mul, *)
+#undef HOT_CHECKED_OP
+
+// "++a", "--a", "a++" and "a--" of the `checked` block on a target of unknown type. An integer target
+// uses the checked "_assign" forms. Any other type (a float, an iterator) uses the plain C++ operator.
+#define HOT_CHECKED_STEP(name, base, op) \
+    template <class A, std::enable_if_t<detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr A& checked_##name(A& a) \
+    { \
+        return hot::checked_##base##_assign(a, 1); \
+    } \
+    template <class A, std::enable_if_t<!detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr decltype(auto) checked_##name(A& a) \
+    { \
+        return op a; \
+    } \
+    template <class A, std::enable_if_t<detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr A checked_post_##name(A& a) \
+    { \
+        return hot::checked_##base##_post_assign(a, 1); \
+    } \
+    template <class A, std::enable_if_t<!detail::checked_pair_v<A, int>, int> = 0> \
+    HOT_HIDDEN constexpr auto checked_post_##name(A& a) \
+    { \
+        return a op; \
+    }
+HOT_CHECKED_STEP(inc, add, ++)
+HOT_CHECKED_STEP(dec, sub, --)
+#undef HOT_CHECKED_STEP
+
+// "a / b" and "a % b" of the `checked` block. The case "min / -1" and "min % -1" of the promoted type
+// throws OverflowException (hot::div and hot::mod wrap). A zero divisor throws ArithmeticError.
+#define HOT_CHECKED_DIV(name, op, base) \
+    template <class A, class B, std::enable_if_t<detail::both_integral_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr auto name(A a, B b) -> decltype(a op b) \
+    { \
+        using R = decltype(a op b); \
+        if (std::is_signed<R>::value && static_cast<R>(b) == static_cast<R>(-1) \
+            && static_cast<R>(a) == std::numeric_limits<R>::min()) \
+            throw OverflowException("integer overflow"); \
+        return hot::base(a, b); \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::both_integral_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr auto name(A&& a, B&& b) -> decltype(std::forward<A>(a) op std::forward<B>(b)) \
+    { \
+        return std::forward<A>(a) op std::forward<B>(b); \
+    } \
+    template <class A, class B, std::enable_if_t<detail::both_integral_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr A& name##_assign(A& a, B b) \
+    { \
+        a = detail::narrow_checked<A>(hot::name(a, b)); \
+        return a; \
+    } \
+    template <class A, class B, std::enable_if_t<!detail::both_integral_v<A, B>, int> = 0> \
+    HOT_HIDDEN constexpr decltype(auto) name##_assign(A& a, B&& b) \
+    { \
+        return a op##= std::forward<B>(b); \
+    }
+HOT_CHECKED_DIV(checked_div, /, div)
+HOT_CHECKED_DIV(checked_mod, %, mod)
+#undef HOT_CHECKED_DIV
+
+// "-a". The operand promotes first: "-(short)-32768" is the int 32768. A uint gives a long, as in C#. The
+// smallest int and long throw. A ulong has no negative, so only 0 passes.
+template <class T, std::enable_if_t<detail::checked_int_v<T>, int> = 0>
+HOT_HIDDEN constexpr auto checked_neg(T a)
+{
+    using P = decltype(+a);
+    if constexpr (std::is_unsigned<P>::value && sizeof(P) < sizeof(std::int64_t))
+    {
+        return -static_cast<std::int64_t>(a);
+    }
+    else
+    {
+        if (std::is_signed<P>::value ? static_cast<P>(a) == std::numeric_limits<P>::min() : a != 0)
+            throw OverflowException("integer overflow");
+        return static_cast<P>(-static_cast<P>(a));
+    }
+}
+
+template <class T, std::enable_if_t<!detail::checked_int_v<detail::bare_t<T>>, int> = 0>
+HOT_HIDDEN constexpr auto checked_neg(T&& a) -> decltype(-std::forward<T>(a))
+{
+    return -std::forward<T>(a);
 }
 
 // "(To)f" for a floating point value f and an integer type To. A value out of the range of To gives

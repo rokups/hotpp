@@ -7,10 +7,10 @@ using "BenchEngine.h";
 using <string>;
 
 class BenchString : BenchBase {
-    override long Run(int n) {
+    public override long Run(int n) {
         long s = 0;
         for (int i = 0; i < n; i++) {
-            std.string t = "v=${i}-${s}";
+            std.string t = $"v={i}-{s}";
             s += (long)t.size();
         }
         return s;

@@ -4153,7 +4153,7 @@ json Server::on_completion(const Doc& d, const json& p)
                     const size_t brace = t.find('{', e);
                     texts.insert(texts.begin(),
                         brace != std::string::npos
-                            ? t.substr(0, colon - 1) + " " + t.substr(e, brace + 1 - e) + "\n" + prefix + kHole
+                            ? t.substr(0, colon - 1) + " " + t.substr(e, brace + 1 - e) + "\npublic " + prefix + kHole
                                 + " hot_hole_;" + t.substr(brace + 1)
                             : t.substr(0, colon - 1) + " " + t.substr(e) + "\n" + prefix + kHole + " hot_hole_;\n");
                     probe_index = 0;
@@ -4233,7 +4233,6 @@ json Server::on_completion(const Doc& d, const json& p)
                 if (!this_entry)
                 {
                     hotc::TranslateOptions to = translate_options(d);
-                    to.null_warnings = true;
                     this_future = std::async(std::launch::async,
                         [this, to = std::move(to), text = this_text(std::string())]
                         {
@@ -4305,7 +4304,6 @@ json Server::on_completion(const Doc& d, const json& p)
                 // A completion needs no null check: the statement ends at the hole, so a local that
                 // is null at this place must not stop the translation.
                 hotc::TranslateOptions to = translate_options(d);
-                to.null_warnings = true;
                 hotc::AnalyzeResult facts = [&] { PhaseTimer pt("round analyze"); return timed_translate([&] { return hotc::analyze(patched, to, session_); }); }();
                 if (text_index == spec_index && !spec.empty() && !facts.cpp.empty())
                 {
@@ -4544,7 +4542,6 @@ json Server::on_completion(const Doc& d, const json& p)
                         {
                             ++this_analyzes_;
                             hotc::TranslateOptions to = translate_options(d);
-                            to.null_warnings = true;
                             PhaseTimer pt("this analyze");
                             facts = timed_translate([&] { return hotc::analyze(this_text(std::string()), to, session_); });
                         }
@@ -4568,7 +4565,6 @@ json Server::on_completion(const Doc& d, const json& p)
                     this_future = {};
                     ++this_analyzes_;
                     hotc::TranslateOptions to = translate_options(d);
-                    to.null_warnings = true;
                     const std::string with_this = this_text(prefix);
                     hotc::AnalyzeResult facts = [&] { PhaseTimer pt("this analyze"); return timed_translate([&] { return hotc::analyze(with_this, to, session_); }); }();
                     r2 = this_probe(std::move(facts), prefix);
@@ -4699,7 +4695,7 @@ json Server::on_completion(const Doc& d, const json& p)
         // A type place has no keyword. A declaration start has the declaration keywords, not the
         // statement keywords: no statement starts in a file, a namespace, a class or a parameter list.
         static const std::set<std::string> statement_keywords = {"if", "else", "while", "do", "for", "foreach",
-            "return", "break", "continue", "switch", "case", "default", "try", "catch", "finally", "throw", "await",
+            "return", "break", "continue", "switch", "case", "default", "try", "catch", "finally", "throw", "await", "checked",
             "delete", "static_assert"};
         const bool decl_start = type_only && ctx.declStart;
         for (const std::string& k : script_keywords())
@@ -5060,7 +5056,6 @@ json Server::on_signature_help(const Doc& d, const json& p)
         for (const std::string& patched : texts)
         {
             hotc::TranslateOptions to = translate_options(d);
-            to.null_warnings = true;
             hotc::AnalyzeResult facts = timed_translate([&] { return hotc::analyze(patched, to, session_); });
             if (facts.cpp.empty())
                 continue;

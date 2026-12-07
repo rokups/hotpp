@@ -10,13 +10,13 @@ using "aot_unit_base.hot";
 [attribute] class Attribute;
 
 class UnitApp : Actor {
-    int hp = 10;
-    $UnitBox box;
-    int total = 0;
-    [Attribute("Total", "AM_DEFAULT")] int Total { get { return total; } set { total = value * 2; } }
+    public int hp = 10;
+    public $UnitBox box;
+    public int total = 0;
+    [Attribute("Total", "AM_DEFAULT")] public int Total { get { return total; } set { total = value * 2; } }
 
-    int Score() { return this.hp + 1100; }
-    override void Tick(float dt) {
+    public int Score() { return this.hp + 1100; }
+    public override void Tick(float dt) {
         this.hp = this.hp + 1;
         $UnitBox b = this.box;
         if (b == null) {

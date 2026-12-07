@@ -8,30 +8,30 @@ using "VarHost.h";
 using Urho3D;
 
 class Panel : VarHost {
-    Variant value;
+    public Variant value;
 
-    void BindPlain() {
+    public void BindPlain() {
         BindDataModelVariant("a", value);
     }
 
-    void BindThis() {
+    public void BindThis() {
         BindDataModelVariant("b", this.value);
     }
 
     // The explicit marker: a known "T*", a "void*" and a template parameter.
-    void BindMarked() {
+    public void BindMarked() {
         BindDataModelVariant("c", &value);
         KeepRaw(&value);
         KeepAny(&value);
     }
 
     // A local with an initializer: the marker is a write, so the local is not const.
-    void KeepLocal() {
+    public void KeepLocal() {
         bool b = true;
         KeepRaw(&b);
     }
 
-    void SetValue(int n) {
+    public void SetValue(int n) {
         value = Variant(n);
     }
 }

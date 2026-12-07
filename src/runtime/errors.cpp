@@ -29,11 +29,11 @@ void abstract_called(const char* cls, const char* fn)
 }
 
 #if HOT_TRACEBACK
-ScriptError::ScriptError(const std::string& what) : std::runtime_error(what), traceback_(detail::trace_capture()) {}
-ScriptError::ScriptError(const char* what) : std::runtime_error(what), traceback_(detail::trace_capture()) {}
+ScriptError::ScriptError(const std::string& what) : std::runtime_error(what), Message(what), traceback_(detail::trace_capture()) {}
+ScriptError::ScriptError(const char* what) : std::runtime_error(what), Message(what), traceback_(detail::trace_capture()) {}
 #else
-ScriptError::ScriptError(const std::string& what) : std::runtime_error(what) {}
-ScriptError::ScriptError(const char* what) : std::runtime_error(what) {}
+ScriptError::ScriptError(const std::string& what) : std::runtime_error(what), Message(what) {}
+ScriptError::ScriptError(const char* what) : std::runtime_error(what), Message(what) {}
 #endif
 ScriptError::~ScriptError() = default;
 NullReference::~NullReference() = default;
@@ -41,6 +41,8 @@ ArithmeticError::~ArithmeticError() = default;
 InvalidCast::~InvalidCast() = default;
 KeyNotFound::~KeyNotFound() = default;
 TaskCancelled::~TaskCancelled() = default;
+StackOverflow::~StackOverflow() = default;
+Overflow::~Overflow() = default;
 TaskReloadCancelled::~TaskReloadCancelled() = default;
 
 IndexOutOfRange::IndexOutOfRange(std::size_t index, std::size_t size)
@@ -118,7 +120,7 @@ void frame_overflow(uint32_t frames)
 {
     if (std::uncaught_exceptions() > 0 && frames < max_call_depth_value() + kUnwindHeadroom)
         return;
-    throw ScriptError("stack overflow");
+    throw StackOverflow("stack overflow");
 }
 
 void throw_null_reference(const char* what)

@@ -63,8 +63,8 @@ TEST(NativeGapTranslation, LoggerCallWithFormatArguments)
     const hotc::TranslateResult r = translate_native(dir,
         "class Foo : Widget {\n"
         "    protected var logger = Urho3D.Log.GetLogger();\n"
-        "    std.string name = \"a\";\n"
-        "    void M() { logger.Error(\"x {}\", name); logger.Info(\"y {} {}\", 1, 2.5); }\n"
+        "    public std.string name = \"a\";\n"
+        "    public void M() { logger.Error(\"x {}\", name); logger.Info(\"y {} {}\", 1, 2.5); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::remove_cv_t<std::remove_reference_t<decltype(Urho3D::Log::GetLogger())>> logger;")) << r.cpp;
@@ -78,7 +78,7 @@ TEST(NativeGapTranslation, ProtectedNonVirtualBaseMemberNeedsFriendState)
     TempDir dir;
     const hotc::TranslateResult r = translate_native(dir,
         "class Foo : Widget {\n"
-        "    void M() { Poke(1); }\n"
+        "    public void M() { Poke(1); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "friend struct hot_state_Foo;")) << r.cpp;
@@ -91,11 +91,11 @@ TEST(NativeGapTranslation, NativeSignalSubscribeUnsubscribeAndInvoke)
     TempDir dir;
     const hotc::TranslateResult r = translate_native(dir,
         "class Foo : Widget {\n"
-        "    Urho3D.Signal<void(int)> OnChanged;\n"
-        "    int last = 0;\n"
-        "    void Start() { OnChanged.Subscribe(this, (int id) => { this.last = id; }); }\n"
-        "    void Stop() { OnChanged.Unsubscribe(this); }\n"
-        "    void Fire() { OnChanged(3); }\n"
+        "    public Urho3D.Signal<void(int)> OnChanged;\n"
+        "    public int last = 0;\n"
+        "    public void Start() { OnChanged.Subscribe(this, (int id) => { this.last = id; }); }\n"
+        "    public void Stop() { OnChanged.Unsubscribe(this); }\n"
+        "    public void Fire() { OnChanged(3); }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Subscribe(")) << r.cpp;
@@ -111,7 +111,7 @@ TEST(NativeGapTranslation, NativeConstexprCallInModuleConstant)
         "const int Big = std.numeric_limits<int>.max();\n"
         "const std.string Empty = std.string();\n"
         "class Foo : Widget {\n"
-        "    float M() { return Inf; }\n"
+        "    public float M() { return Inf; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::numeric_limits<float>::infinity()")) << r.cpp;
@@ -123,7 +123,7 @@ TEST(NativeGapTranslation, ProtectedOverrideOfANativeVirtual)
     TempDir dir;
     const hotc::TranslateResult r = translate_native(dir,
         "class Foo : Widget {\n"
-        "    int n = 0;\n"
+        "    public int n = 0;\n"
         "    protected override void OnSceneSet(int scene) { base.OnSceneSet(scene); this.n = scene; }\n"
         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -138,8 +138,8 @@ TEST(NativeGapTranslation, NullTestOfAFunction)
     TempDir dir;
     const hotc::TranslateResult r = translate_native(dir,
         "class Foo : Widget {\n"
-        "    std.function<int()> f;\n"
-        "    int M() {\n"
+        "    public std.function<int()> f;\n"
+        "    public int M() {\n"
         "        std.function<int()> g = null;\n"
         "        if (f == null) return 0;\n"
         "        if (f != null && g == null) return f();\n"
@@ -160,7 +160,7 @@ TEST(NativeGapTranslation, ImportedConstantWithANativeConstexprCall)
     TempDir dir;
     write_file(dir.path() / "w.h", kNativeHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"w.h\";\nusing \"lib.hot\";\nclass Foo : Widget {\n    float M() { return Inf + Big; }\n}\n");
+        "using \"w.h\";\nusing \"lib.hot\";\nclass Foo : Widget {\n    public float M() { return Inf + Big; }\n}\n");
     o.modules.emplace_back("lib.hot",
         "using \"w.h\";\nconst float Inf = std.numeric_limits<float>.infinity();\n"
         "const int Big = std.numeric_limits<int>.max();\n");
@@ -172,22 +172,22 @@ TEST(NativeGapTranslation, ImportedConstantWithANativeConstexprCall)
 // G14: two imported modules import each other. The classes use each other by a handle field and by a call.
 const char* kCycleA =
     "using \"w.h\";\nusing \"b.hot\";\n"
-    "class Ca : Widget {\n    int hp = 1;\n    $Cb other;\n"
-    "    int Power() { var t = other; if (t != null) return t.Twice(hp); return 0; }\n"
-    "    int Plain() { return hp; }\n}\n";
+    "class Ca : Widget {\n    public int hp = 1;\n    public $Cb other;\n"
+    "    public int Power() { var t = other; if (t != null) return t.Twice(hp); return 0; }\n"
+    "    public int Plain() { return hp; }\n}\n";
 
 const char* kCycleB =
     "using \"w.h\";\nusing \"a.hot\";\n"
-    "class Cb : Widget {\n    $Ca back;\n    int Twice(int x) { return x * 2; }\n"
-    "    int Peek() { var t = back; if (t != null) return t.Plain(); return 0; }\n}\n";
+    "class Cb : Widget {\n    public $Ca back;\n    public int Twice(int x) { return x * 2; }\n"
+    "    public int Peek() { var t = back; if (t != null) return t.Plain(); return 0; }\n}\n";
 
 TEST(NativeGapTranslation, ImportCycleOfTwoImportedModules)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kNativeHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"w.h\";\nusing \"a.hot\";\nclass Main : Widget {\n    $Ca a;\n"
-        "    int Run() { var t = a; if (t != null) return t.Power(); return 0; }\n}\n");
+        "using \"w.h\";\nusing \"a.hot\";\nclass Main : Widget {\n    public $Ca a;\n"
+        "    public int Run() { var t = a; if (t != null) return t.Power(); return 0; }\n}\n");
     o.modules.emplace_back("a.hot", kCycleA);
     o.modules.emplace_back("b.hot", kCycleB);
     const hotc::TranslateResult r = hotc::translate(o);
@@ -220,9 +220,9 @@ TEST(NativeGapTranslation, ImportCycleOfStructsByValueIsAnError)
     TempDir dir;
     write_file(dir.path() / "w.h", kNativeHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"w.h\";\nusing \"sa.hot\";\nclass M : Widget { SA s; }\n");
-    o.modules.emplace_back("sa.hot", "using \"w.h\";\nusing \"sb.hot\";\nstruct SA { SB b; int x = 0; }\n");
-    o.modules.emplace_back("sb.hot", "using \"w.h\";\nusing \"sa.hot\";\nstruct SB { SA a; int y = 0; }\n");
+        "using \"w.h\";\nusing \"sa.hot\";\nclass M : Widget { public SA s; }\n");
+    o.modules.emplace_back("sa.hot", "using \"w.h\";\nusing \"sb.hot\";\nstruct SA { public SB b; public int x = 0; }\n");
+    o.modules.emplace_back("sb.hot", "using \"w.h\";\nusing \"sa.hot\";\nstruct SB { public SA a; public int y = 0; }\n");
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the structs use each other in a cycle")) << r.diagnostics;
@@ -250,7 +250,7 @@ TEST(NativeGapTranslation, GenericCallOnACallResultOrAMemberChain)
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"g.h\";\n"
         "class Foo : Comp {\n"
-        "    void M(Node* node, int c) {\n"
+        "    public void M(Node* node, int c) {\n"
         "        node?.GetComponent<Octree>();\n"
         "        if (node == null) return;\n"
         "        Octree* o = GetScene().GetComponent<Octree>();\n"
@@ -286,10 +286,10 @@ TEST(NativeGapTranslation, UnqualifiedNativeTemplateCallAsArgumentOfAStaticCall)
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"s.h\";\n"
         "class Maker {\n"
-        "    static int Make(Cache* cache, int n) { return n; }\n"
+        "    public static int Make(Cache* cache, int n) { return n; }\n"
         "}\n"
         "class Foo : Comp2 {\n"
-        "    int M() {\n"
+        "    public int M() {\n"
         "        Cache* a = GetSubsystem<Cache>();\n"
         "        return Maker.Make(GetSubsystem<Cache>(), 3);\n"
         "    }\n"
@@ -313,10 +313,10 @@ TEST(NativeGapTranslation, NativeTemplateCallWithAScriptClassArgument)
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"s.h\";\n"
         "class Opts : Comp2 {\n"
-        "    int value = 1;\n"
+        "    public int value = 1;\n"
         "}\n"
         "class Foo : Comp2 {\n"
-        "    int M() {\n"
+        "    public int M() {\n"
         "        $Opts o = GetSubsystem<Opts>();\n"
         "        return o != null ? o.value : 0;\n"
         "    }\n"
@@ -339,7 +339,7 @@ TEST(NativeGapTranslation, NativeTemplateCallInALambdaBodyUsesTheTemplateKeyword
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"s.h\";\n"
         "class Foo : Comp2 {\n"
-        "    std.function<Cache*()> M() {\n"
+        "    public std.function<Cache*()> M() {\n"
         "        std.function<Cache*()> f = () => { return GetSubsystem<Cache>(); };\n"
         "        std.function<Cache*()> g = () => { return this.GetSubsystem<Cache>(); };\n"
         "        return f;\n"

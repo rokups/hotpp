@@ -1,28 +1,28 @@
 using <vector>;
 
 class Holder {
-    std.vector<int> xs;
-    int n = 0;
+    public std.vector<int> xs;
+    public int n = 0;
 
-    ref int Item(int i) {
+    public ref int Item(int i) {
         return this.xs[i];
     }
 
-    void Grow() {
+    public void Grow() {
         this.xs.push_back(1);
     }
 
-    int Count() {
+    public int Count() {
         return this.n;
     }
 
-    void Bad() {
+    public void Bad() {
         ref r = this.Item(0);
         Grow();
         r = 1;
     }
 
-    void Good() {
+    public void Good() {
         ref r = this.Item(0);
         Count();
         r = 1;

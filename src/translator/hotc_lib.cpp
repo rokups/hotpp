@@ -44,7 +44,9 @@
 #include "parser/cpp_frontend.h"
 #include "parser/parser.h"
 #include "parser/generics.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (marks for the migrate rules)
 #include "std_ns.h"
+#include "surface_types.h"
 #include "hot/command_line.h"
 #include "hot/config.h"
 #include "types.h"
@@ -984,7 +986,7 @@ std::string module_interface(
         return o;
     };
     auto access = [](hotc::ast::Access a)
-    { return a == hotc::ast::Access::Private ? "private " : a == hotc::ast::Access::Protected ? "protected " : ""; };
+    { return a == hotc::ast::Access::Private ? "private " : a == hotc::ast::Access::Protected ? "protected " : "public "; };
     // An importer copies a struct with the bodies of its members (see the import of a struct), so
     // the interface of a struct has the bodies. A class keeps them in its own module.
     auto body = [&](bool copied, Span sp) { return copied ? " { " + span(sp) + " }" : std::string(); };
@@ -1039,7 +1041,7 @@ std::string module_interface(
     {
         if (e.is_private)
             continue;
-        std::string line = "enum " + e.name + " : " + e.underlying + " {";
+        std::string line = std::string(e.is_flags ? "[Flags] " : "") + "enum " + e.name + " : " + e.underlying + " {";
         for (const hotc::ast::Enumerator& it : e.items)
         {
             line += " " + it.name + (it.has_value ? " = " + span(it.value_span) : std::string()) + ",";
@@ -1054,7 +1056,7 @@ std::string module_interface(
         // An importer copies a struct in full: each line of a struct is in the shape. The header of a
         // class is in the shape: the importer copies the shell, which has the parent and the bases.
         std::string head = std::string(c.is_private ? "private " : "")
-            + (c.is_value ? "struct " : c.is_abstract ? "abstract class " : "class ") + c.name + " : " + c.base;
+            + (c.is_value ? "struct " : c.is_abstract ? "abstract class " : c.is_sealed ? "sealed class " : "class ") + c.name + " : " + c.base;
         for (const std::string& i : c.interfaces)
             head += ", " + i;
         in_struct = c.is_value;
@@ -1076,7 +1078,7 @@ std::string module_interface(
                 + (span(f.init_span).empty() ? std::string() : " = " + span(f.init_span)) + "\n");
         }
         for (const hotc::ast::Property& pr : c.props)
-            member(pr.name, "  prop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n");
+            member(pr.name, std::string("  ") + access(pr.access) + "prop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n");
         for (const hotc::ast::Ctor& k : c.ctors)
         {
             // The "base(...)" arguments are part of the interface: a child in another module runs them.
@@ -5141,6 +5143,9 @@ void translate_impl(
                     {
                         c.foreign_unit = unit;
                         c.foreign_iface = std::filesystem::path(file).stem().string();
+                        for (Method& m : c.methods) // an internal method is private for the importer
+                            if (m.is_internal)
+                                m.access = hotc::ast::Access::Private;
                     }
                     classes.push_back(std::move(c));
                 }
@@ -5775,10 +5780,26 @@ void translate_impl(
     types.set_raw_script_refs(sc.is_cpp);
     if (!sc.is_cpp)
     {
+        // MIGRATION-TEMP: remove after migration (the migrate run reads the old meaning of a plain class)
+        const bool old_meaning = hotc::g_old_class_meaning;
+        hotc::flip_counted_types(sc, types, old_meaning, {&foreign_fns, &mod_hooks});
+        for (auto& [name, type] : module_vars)
+            type = hotc::flip_counted_type(type, types, old_meaning);
+        for (ForeignVar& v : foreign_vars)
+            v.field.type = hotc::flip_counted_type(v.field.type, types, old_meaning);
         for (ClassDef& cd : sc.classes)
             hotc::resolve_value_uses(cd, types);
         for (hotc::ast::InterfaceDef& d : sc.interfaces)
             hotc::resolve_value_uses(d, types);
+        // MIGRATION-TEMP: remove after migration (rules "class_value" and "box_struct")
+        if (hotc::g_migrate_marks)
+            for (const ClassDef& cd : sc.classes)
+            {
+                if (cd.is_value)
+                    hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxStruct, 0, cd.name);
+                else if (!types.value_storage(cd.name).empty())
+                    hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxClass, 0, cd.name);
+            }
     }
     for (ClassDef& cd : sc.classes)
         snapshot_types(cd);
@@ -5874,6 +5895,8 @@ void translate_impl(
         if (cd.is_value)
             fail_at(
                 map, cd.pos, "the struct '" + cd.name + "' cannot derive from the script class '" + par->name + "'");
+        if (par->is_sealed)
+            fail_at(map, cd.pos, "class '" + cd.name + "' cannot derive from the sealed class '" + par->name + "'");
     }
     // Native interface bases (design 4.4): "class Boss : Actor, IDamageable". The primary base
     // comes first. An interface base is a native class. Only the root of a family has them; the
@@ -6469,6 +6492,32 @@ void translate_impl(
                 return "x:" + core; // refused: the lowering reports it for a matching argument
             return "v:" + core;
         };
+        // The parameter spellings of each overload of the native function "key" that can take "argc"
+        // arguments. A last field "+" marks an overload that takes more arguments (a pack).
+        cx.native_overloads = [&query_answers](const std::string& key, size_t argc)
+        {
+            std::vector<std::vector<std::string>> out;
+            auto it = query_answers.find(kFnParamQuery + key);
+            if (it == query_answers.end())
+                return out;
+            std::stringstream ss(it->second);
+            for (std::string overload; std::getline(ss, overload, ';');)
+            {
+                std::vector<std::string> ps;
+                std::stringstream ps_stream(overload);
+                for (std::string p; std::getline(ps_stream, p, '\t');)
+                {
+                    while (!p.empty() && static_cast<unsigned char>(p[0]) < 0x20)
+                        p.erase(0, 1); // a mark byte of the answer
+                    ps.push_back(p);
+                }
+                const bool pack = !ps.empty() && ps.back() == "+";
+                if (argc > ps.size() - (pack ? 1 : 0) && !pack)
+                    continue; // too many arguments: not this overload
+                out.push_back(std::move(ps));
+            }
+            return out;
+        };
         cx.native_carrier = [&query_answers, &types, value_pointee](const std::string& key, size_t arg, size_t argc) -> std::string
         {
             auto it = query_answers.find(kFnParamQuery + key);
@@ -6682,6 +6731,7 @@ void translate_impl(
     hotc::check_value_uses(sc.classes, types, map, g_diag);
     if (!sc.is_cpp)
     {
+        hotc::check_surface_uses(sc, types, map, g_diag);
         hotc::check_operator_vars(sc.vars, map, g_diag);
         hotc::check_named_casts_outside_bodies(sc, map, g_diag);
     }
@@ -6744,7 +6794,7 @@ void translate_impl(
 
     const bool multi = sc.classes.size() - (has_module ? 1 : 0) > 1;
     Out o;
-    bool uses_format = false; // the lowering sets it when a string uses "${...}"
+    bool uses_format = false; // the lowering sets it when a string uses $"{...}"
     // The text has no generation number: the loader gives the generation at run time (GEN).
     o.w("// Generated by hotc from " + opt.input + ". Do not edit.\n");
     // The interface header starts with the include block of this TU (to the "using namespace" lines).
@@ -6918,7 +6968,6 @@ void translate_impl(
         if (sc.is_cpp)
             return;
         hotc::NullOptions no;
-        no.as_error = !in.null_warnings;
         no.find_class = [&](const std::string& n) -> const ClassDef*
         {
             auto it = class_by_name.find(n);
@@ -7131,6 +7180,19 @@ void translate_impl(
                 o.w(",\n");
             }
             o.w("};\n");
+            // The name table of the enum: ToString and $"{e}" read it.
+            o.w("[[maybe_unused]] static constexpr hot::EnumName hot_enum_names_" + e.name + "[] = {");
+            for (const hotc::ast::Enumerator& m : e.items)
+                o.w("{static_cast<int64_t>(" + e.name + "::" + m.name + "), \"" + m.name + "\"}, ");
+            o.w("{0, nullptr}};\n");
+            o.w("[[maybe_unused]] static constexpr std::string_view hot_enum_name(" + e.name + " v)\n{\n    return hot::enum_name(static_cast<int64_t>(v), hot_enum_names_" + e.name + ");\n}\n");
+            o.w("[[maybe_unused]] static std::string hot_enum_str(" + e.name + " v)\n{\n    return hot::enum_string(static_cast<int64_t>(v), hot_enum_names_" + e.name + ", "
+                + std::string(e.is_flags ? "true" : "false") + ");\n}\n");
+            if (e.is_flags)
+                o.w("HOT_FLAGS_ENUM(" + e.name + ")\n");
+            // The formatter needs the format header: the enum sets the flag even if no string prints it.
+            uses_format = true;
+            o.w("HOT_ENUM_FORMATTER(" + std::string(in.format_lib == "fmt" ? "fmt" : "std") + ", " + e.name + ")\n");
             reset();
         }
     }
@@ -7974,7 +8036,7 @@ void translate_impl(
                             "a module variable can use only native types, enums and structs: '" + u + "' is not");
                     if (!handle_only)
                         fail_at(map, cd.pos,
-                            "a module variable can hold a script class only as a handle: write '$" + u + "'");
+                            "a module variable can hold a script class only as a handle: write '" + u + "'");
                 }
                 if (cd.is_value && cd.name != kModuleName && !types.is_script_value(u))
                     fail_at(map, cd.pos, "a struct can use only native types and structs: '" + u + "' is not");
@@ -8765,6 +8827,8 @@ void translate_impl(
                     {
                         if (!am || am->vslot_owner.empty())
                             fail_at(map, m.pos, "'override' has no virtual method to override");
+                        if (am->is_sealed)
+                            fail_at(map, m.pos, "'" + m.name + "' of " + aowner->name + " is sealed and cannot be overridden");
                         // "$C" is the handle and "C" is the value: the two spellings are two types.
                         auto ptext = [&](const Param& p) { return key_norm(p.script_type.empty() ? p.type : p.script_type); };
                         bool same = am->params.size() == m.params.size();
@@ -8958,7 +9022,7 @@ void translate_impl(
                 if (opt.aot_optimized && script_parent(cd))
                     fail_at(map, m->pos, "user Clone() in a class hierarchy is not supported in optimized AOT");
                 if (m->script_ret != cd.name && m->ret != cd.name)
-                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return '" + cn + "'");
+                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return 'Value<" + cn + ">'");
             }
             else
                 for (const ClassDef* p = script_parent(cd); p; p = script_parent(*p))
@@ -9616,7 +9680,7 @@ void translate_impl(
         // has the tag constructor. The shell has the same layout, so the shell hash does not change.
         const bool child_shell = parent_shell || (opt.aot && !cd.is_private && cn != kModuleName);
         bool has_clone = false; // true: the shell has the clone constructor
-        const std::string shell_head = "struct " + shell + (child_shell ? "" : " final") + " : "
+        const std::string shell_head = "struct " + shell + (child_shell && !cd.is_sealed ? "" : " final") + " : "
             + (par ? par->name + "_Shell" : BL + (opt.aot_optimized ? ", hot::ShellCore" : ", hot::ShellBase"));
         const size_t shell_head_end = o.s.size() + shell_head.size();
         o.w(shell_head + " {\n");
@@ -12289,7 +12353,11 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
                 host_array_tpl = m.array_tpl;
         }
     }
-    const ast::Script sc = parse_script_array(text, map, diag, host_array_tpl);
+    // MIGRATION-TEMP: remove after migration (marks for the migrate rules): only the main text gives marks
+    const ast::Script sc = [&] {
+        const MigrateMarksMainScope marks_main;
+        return parse_script_array(text, map, diag, host_array_tpl);
+    }();
 
     for (const Diag& d : diag.items)
         res.errors.push_back({{d.line, d.col}, d.pos, d.msg});
@@ -12964,7 +13032,7 @@ ImportFacts analyze_imports(const std::string& text, const std::string& array_tp
             if (p.access == ast::Access::Public)
                 ic.members.push_back({"property", p.name, ty(p.script_type, p.type), "", true, false});
         for (const ast::Method& m : c.methods)
-            if (m.access == ast::Access::Public)
+            if (m.access == ast::Access::Public && !m.is_internal) // an internal method stays in its unit
                 ic.members.push_back({"method", m.written_name(), ty(m.script_ret, m.ret), sig(m.params), false, false});
         for (const ast::Method& m : c.statics)
             if (m.access == ast::Access::Public && m.name.compare(0, 4, "get_") != 0 && m.name.compare(0, 4, "set_") != 0)

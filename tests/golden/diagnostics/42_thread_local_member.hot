@@ -1,5 +1,5 @@
 using "Actor.h";
 
 class Player : Actor {
-    thread_local int count = 0;
+    public thread_local int count = 0;
 }

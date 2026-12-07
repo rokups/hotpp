@@ -1,8 +1,8 @@
 class Seq {
-    int operator[](int i) { return i; }
+    public int operator[](int i) { return i; }
 }
 class User {
-    void run(Seq s) {
+    public void run(Value<Seq> s) {
         s[0] = 1;
     }
 }

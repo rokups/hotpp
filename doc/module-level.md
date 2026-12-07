@@ -17,7 +17,7 @@ using "Actor.h";               // native header
 using <algorithm>;             // standard header
 
 class Grunt : Unit {
-    Grunt(int r) : base(r + 1) { }
+    public Grunt(int r) : base(r + 1) { }
 }
 
 using <map>;                   // allowed here too
@@ -87,7 +87,7 @@ using game.ai;                 // using namespace game::ai;
 using std;                     // the standard namespace (see the module attribute std)
 
 class Grunt : Unit {
-    Brain brain;               // game::ai::Brain
+    public Brain brain;               // game::ai::Brain
 }
 ```
 
@@ -109,10 +109,10 @@ using Ints = std.vector<int>;      // a native type
 using Soldier = $Recruit;          // a script class: a handle, like $Recruit
 
 class Platoon {
-    using Count = int;             // in a class body: for this class only
-    Ints nums;
-    Soldier lead;                  // a handle: null at the start
-    Count n;
+    public using Count = int;             // in a class body: for this class only
+    public Ints nums;
+    public Soldier lead;                  // a handle: null at the start
+    public Count n;
 }
 ```
 
@@ -135,8 +135,22 @@ enum Mode { Idle, Walk, Run }
 enum Small : byte { A, B = 5, C }
 
 struct Point {
-    float x = 0.0;
-    float y = 0.0;
+    public float x = 0.0;
+    public float y = 0.0;
+}
+```
+
+A script enum prints as the name of its member, in `ToString()` and in an interpolated string. The spec `d` prints the number: `$"{mode:d}"`.
+
+`[Flags]` makes the members bit flags. The operators `|`, `&` and `~` and their assignment forms work on the enum. `HasFlag` tests the bits. `ToString()` joins the names of the set bits with `, `.
+
+```hot
+[Flags]
+enum Access { Read = 1, Write = 2, Execute = 4 }
+
+class Probe {
+    public Access access = Access.Read | Access.Write;
+    public bool CanWrite() { return access.HasFlag(Access.Write); }
 }
 ```
 
@@ -153,7 +167,7 @@ int total = 0;
 Mode mode = Mode.Idle;
 
 class Hero : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         total++;
         mode = Mode.Run;
     }
@@ -186,7 +200,7 @@ using "Actor.h"; using "Equip.h";
 Charm* last_charm = null;       // a checked pointer
 
 class Hero : Actor {
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         if (last_charm != null) last_charm.Bump(1);
     }
 }
@@ -202,7 +216,7 @@ const int MaxHoles = 8;
 const float CellSize = 0.25f * 2.0f;
 
 class Wall : Actor {
-    int Room(int holes) {
+    public int Room(int holes) {
         switch (holes) {
             case MaxHoles: return 0;
             default: return MaxHoles - holes;
@@ -235,9 +249,9 @@ int Scale(int x, int k = 3) {
 }
 
 class Hero : Actor {
-    int sum = 0;
+    public int sum = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         sum = Add(2, Scale(4));
     }
 }

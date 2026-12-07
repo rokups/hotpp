@@ -8,15 +8,15 @@ using "EngineMath.h";
 using "Util.h";
 
 class Tracker : Actor {
-    [alias("label")] std.string title = "new title";
-    std.vector<int> history = std.vector<int>();
-    float dist = 0.0;
-    float lowest = 0.0;
-    float sum = 0.0;
-    std.string described = "";
-    std.string note = "note from generation 2";
+    [alias("label")] public std.string title = "new title";
+    public std.vector<int> history = std.vector<int>();
+    public float dist = 0.0;
+    public float lowest = 0.0;
+    public float sum = 0.0;
+    public std.string described = "";
+    public std.string note = "note from generation 2";
 
-    override void Tick(float dt)  {
+    public override void Tick(float dt)  {
         var v = std.vector<float>();
         v.push_back(9.0);
         v.push_back(8.0);

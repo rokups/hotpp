@@ -38,7 +38,7 @@ hotc::TranslateResult script(
 TEST(SpanTranslation, ParameterAndReturn)
 {
     const hotc::TranslateResult r =
-        script("    int Sum(int[] s) { return 0; }\n    int[] Same(int[] s) { return s; }\n");
+        script("    public int Sum(int[] s) { return 0; }\n    public int[] Same(int[] s) { return s; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t Sum(hot::span<int32_t> s);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::span<int32_t> Same(hot::span<int32_t> s);")) << r.cpp;
@@ -47,28 +47,28 @@ TEST(SpanTranslation, ParameterAndReturn)
 
 TEST(SpanTranslation, SpanOfOptionalElements)
 {
-    const hotc::TranslateResult r = script("    void F(int?[] s) { }\n");
+    const hotc::TranslateResult r = script("    public void F(int?[] s) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::span<std::optional<int32_t>> s")) << r.cpp;
 }
 
 TEST(SpanTranslation, LocalSpan)
 {
-    const hotc::TranslateResult r = script("    void F(int[] s) { int[] t = s; }\n");
+    const hotc::TranslateResult r = script("    public void F(int[] s) { int[] t = s; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::span<int32_t> t = s;")) << r.cpp;
 }
 
 TEST(SpanTranslation, SpanFieldIsAnError)
 {
-    const hotc::TranslateResult r = script("    int[] s;\n");
+    const hotc::TranslateResult r = script("    public int[] s;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "T[] is a view; a field needs std.vector<T> or T[N]")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, SpanPropertyIsAnError)
 {
-    const hotc::TranslateResult r = script("    int[] S { get; set; }\n");
+    const hotc::TranslateResult r = script("    public int[] S { get; set; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "T[] is a view")) << r.diagnostics;
 }
@@ -76,7 +76,7 @@ TEST(SpanTranslation, SpanPropertyIsAnError)
 TEST(SpanTranslation, ForeachAndIndexAndSizeAndEmpty)
 {
     const hotc::TranslateResult r = script(
-        "    int F(int[] s) {\n"
+        "    public int F(int[] s) {\n"
         "        int t = 0;\n"
         "        foreach (var x in s) { t += x; }\n"
         "        foreach (ref y in s) { y += 1; }\n"
@@ -95,7 +95,7 @@ TEST(SpanTranslation, LocalViewOfVectorAndArray)
 {
     // The view can write the source, so the local source is not const.
     const hotc::TranslateResult r = script(
-        "    void F() {\n"
+        "    public void F() {\n"
         "        std.vector<int> v = [1, 2];\n"
         "        int[2] a;\n"
         "        int[] s = v;\n"
@@ -103,7 +103,7 @@ TEST(SpanTranslation, LocalViewOfVectorAndArray)
         "        G(v);\n"
         "        G(a);\n"
         "    }\n"
-        "    void G(int[] s) { }\n");
+        "    public void G(int[] s) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // A view of a named owner is a checked path (B7): the declaration only reads the owner.
     EXPECT_TRUE(has(r.cpp, "(void)(v);")) << r.cpp;
@@ -115,8 +115,8 @@ TEST(SpanTranslation, LocalViewOfVectorAndArray)
 TEST(SpanTranslation, ConstSourceGoesToConstView)
 {
     const hotc::TranslateResult r = script(
-        "    int Total(const int[] s) { return s.size(); }\n"
-        "    int F(in std.vector<int> v, in int[3] a) { return Total(v) + Total(a); }\n");
+        "    public int Total(const int[] s) { return s.size(); }\n"
+        "    public int F(in std.vector<int> v, in int[3] a) { return Total(v) + Total(a); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::span<const int32_t> s")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "const std::vector<int32_t>& v")) << r.cpp;
@@ -125,28 +125,28 @@ TEST(SpanTranslation, ConstSourceGoesToConstView)
 TEST(SpanTranslation, ReturnOfLocalVectorIsAnError)
 {
     const hotc::TranslateResult r =
-        script("    int[] F() { std.vector<int> v = [1, 2]; return v; }\n");
+        script("    public int[] F() { std.vector<int> v = [1, 2]; return v; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "points into the local 'v'")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, ReturnOfLocalArrayIsAnError)
 {
-    const hotc::TranslateResult r = script("    int[] F() { int[2] a; return a; }\n");
+    const hotc::TranslateResult r = script("    public int[] F() { int[2] a; return a; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "points into the local 'a'")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, ReturnOfAVarLocalThatOwnsIsAnError)
 {
-    const hotc::TranslateResult a = script("    int[] F() { var v = std.vector<int>(); return v; }\n");
+    const hotc::TranslateResult a = script("    public int[] F() { var v = std.vector<int>(); return v; }\n");
     EXPECT_FALSE(a.ok);
     EXPECT_TRUE(has(a.diagnostics, "points into the local 'v'")) << a.diagnostics;
     // The type comes from a method that returns a vector, and from the copy of an owning local.
     const hotc::TranslateResult b = script(
-        "    std.vector<int> Make() { std.vector<int> v; return v; }\n"
-        "    int[] F() { var v = Make(); return v; }\n"
-        "    int[] G() { std.vector<int> a; var w = a; return w; }\n");
+        "    public std.vector<int> Make() { std.vector<int> v; return v; }\n"
+        "    public int[] F() { var v = Make(); return v; }\n"
+        "    public int[] G() { std.vector<int> a; var w = a; return w; }\n");
     EXPECT_FALSE(b.ok);
     EXPECT_TRUE(has(b.diagnostics, "points into the local 'v'")) << b.diagnostics;
     EXPECT_TRUE(has(b.diagnostics, "points into the local 'w'")) << b.diagnostics;
@@ -154,10 +154,10 @@ TEST(SpanTranslation, ReturnOfAVarLocalThatOwnsIsAnError)
 
 TEST(SpanTranslation, ReturnOfAByValueParameterThatOwnsIsAnError)
 {
-    const hotc::TranslateResult v = script("    int[] F(std.vector<int> v) { return v; }\n");
+    const hotc::TranslateResult v = script("    public int[] F(std.vector<int> v) { return v; }\n");
     EXPECT_FALSE(v.ok);
     EXPECT_TRUE(has(v.diagnostics, "points into the local 'v'")) << v.diagnostics;
-    const hotc::TranslateResult a = script("    int[] F(int[3] a) { return a; }\n");
+    const hotc::TranslateResult a = script("    public int[] F(int[3] a) { return a; }\n");
     EXPECT_FALSE(a.ok);
     EXPECT_TRUE(has(a.diagnostics, "points into the local 'a'")) << a.diagnostics;
 }
@@ -165,8 +165,8 @@ TEST(SpanTranslation, ReturnOfAByValueParameterThatOwnsIsAnError)
 TEST(SpanTranslation, ReturnOfAReferenceParameterIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    int[] F(ref std.vector<int> v) { return v; }\n"
-        "    int[] G(in std.vector<int> v) { return v; }\n");
+        "    public int[] F(ref std.vector<int> v) { return v; }\n"
+        "    public int[] G(in std.vector<int> v) { return v; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -174,29 +174,29 @@ TEST(SpanTranslation, ReturnOfAReferenceParameterIsValid)
 TEST(SpanTranslation, OwningLocalIsScopeAware)
 {
     const hotc::TranslateResult ok = script(
-        "    int[] F(int[] s) { if (s.size() > 0) { std.vector<int> v; v.push_back(1); } int[] v = s; return v; }\n");
+        "    public int[] F(int[] s) { if (s.size() > 0) { std.vector<int> v; v.push_back(1); } int[] v = s; return v; }\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult shadow = script(
-        "    int[] F(int[] s) { std.vector<int> v; if (s.size() > 0) { int[] v = s; return v; } return s; }\n");
+        "    public int[] F(int[] s) { std.vector<int> v; if (s.size() > 0) { int[] v = s; return v; } return s; }\n");
     EXPECT_TRUE(shadow.ok) << shadow.diagnostics;
     const hotc::TranslateResult bad = script(
-        "    int[] F(int[] s) { if (s.size() > 0) { std.vector<int> v; return v; } return s; }\n");
+        "    public int[] F(int[] s) { if (s.size() > 0) { std.vector<int> v; return v; } return s; }\n");
     EXPECT_FALSE(bad.ok);
 }
 
 TEST(SpanTranslation, ReturnOfParameterViewIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    int[] F(int[] s) { int[] t = s; return t; }\n"
-        "    std.vector<int> G() { std.vector<int> v = [1]; return v; }\n");
+        "    public int[] F(int[] s) { int[] t = s; return t; }\n"
+        "    public std.vector<int> G() { std.vector<int> v = [1]; return v; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SpanTranslation, ViewWorksWithCxx17)
 {
     const hotc::TranslateResult r = script(
-        "    int Sum(int[] s) { return s[0]; }\n"
-        "    void F() { std.vector<int> v = [1, 2]; int[] t = v; Sum(t); }\n",
+        "    public int Sum(int[] s) { return s[0]; }\n"
+        "    public void F() { std.vector<int> v = [1, 2]; int[] t = v; Sum(t); }\n",
         "c++17");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t Sum(hot::span<int32_t> s);")) << r.cpp;
@@ -205,7 +205,7 @@ TEST(SpanTranslation, ViewWorksWithCxx17)
 
 TEST(SpanTranslation, ViewTypeHotGivesHotSpan)
 {
-    const hotc::TranslateResult r = script("    void F(int[] s, const int[] c) { }\n", "c++20", "hot");
+    const hotc::TranslateResult r = script("    public void F(int[] s, const int[] c) { }\n", "c++20", "hot");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::span<int32_t> s")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::span<const int32_t> c")) << r.cpp;
@@ -215,8 +215,8 @@ TEST(SpanTranslation, ViewTypeHotGivesHotSpan)
 TEST(SpanTranslation, ViewTypeStdGivesStdSpan)
 {
     const hotc::TranslateResult r = script(
-        "    int[] F(int[] s) { int[] t = s; return t; }\n"
-        "    void G(const int[] c) { }\n",
+        "    public int[] F(int[] s) { int[] t = s; return t; }\n"
+        "    public void G(const int[] c) { }\n",
         "c++20", "std");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::span<int32_t> F(std::span<int32_t> s);")) << r.cpp;
@@ -227,14 +227,14 @@ TEST(SpanTranslation, ViewTypeStdGivesStdSpan)
 
 TEST(SpanTranslation, ViewTypeStdNeedsCxx20)
 {
-    const hotc::TranslateResult r = script("    void F(int[] s) { }\n", "c++17", "std");
+    const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "c++17", "std");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "needs C++20")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, UnknownViewTypeIsAnError)
 {
-    const hotc::TranslateResult r = script("    void F(int[] s) { }\n", "c++20", "span");
+    const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "c++20", "span");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "view type")) << r.diagnostics;
 }
@@ -243,15 +243,15 @@ TEST(SpanTranslation, UnknownViewTypeIsAnError)
 TEST(SpanTranslation, ViewUsedBeforeShapeChangeIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    std.vector<int> xs;\n"
-        "    int F() {\n"
+        "    public std.vector<int> xs;\n"
+        "    public int F() {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        int first = s[0];\n"
         "        v.push_back(first);\n"
         "        return first;\n"
         "    }\n"
-        "    int G() {\n"
+        "    public int G() {\n"
         "        int[] s = this.xs;\n"
         "        int n = s.size();\n"
         "        this.xs.clear();\n"
@@ -264,7 +264,7 @@ TEST(SpanTranslation, ViewUsedBeforeShapeChangeIsValid)
 TEST(SpanTranslation, ViewOfANamedOwnerCannotTakeANewValue)
 {
     const hotc::TranslateResult r = script(
-        "    int F() {\n"
+        "    public int F() {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        v.push_back(4);\n"
@@ -279,7 +279,7 @@ TEST(SpanTranslation, ViewOfANamedOwnerCannotTakeANewValue)
 TEST(SpanTranslation, ViewOfAnotherContainerSurvivesTheShapeChange)
 {
     const hotc::TranslateResult r = script(
-        "    int F() {\n"
+        "    public int F() {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        std.vector<int> w = [4];\n"
         "        int[] s = v;\n"
@@ -293,7 +293,7 @@ TEST(SpanTranslation, ViewOfAnotherContainerSurvivesTheShapeChange)
 TEST(SpanTranslation, ViewAfterAnInnerBlockChangeIsAPath)
 {
     const hotc::TranslateResult r = script(
-        "    int F(bool b) {\n"
+        "    public int F(bool b) {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        if (b) { v.clear(); }\n"
@@ -306,17 +306,17 @@ TEST(SpanTranslation, ViewAfterAnInnerBlockChangeIsAPath)
 TEST(SpanTranslation, ViewReturnedFromARefParameterOrAViewParameterIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    int[] F(ref std.vector<int> v) { int[] s = v; return s; }\n"
-        "    int[] G(int[] p) { int[] s = p; return s; }\n"
-        "    std.string_view H(std.string_view p) { return p; }\n");
+        "    public int[] F(ref std.vector<int> v) { int[] s = v; return s; }\n"
+        "    public int[] G(int[] p) { int[] s = p; return s; }\n"
+        "    public std.string_view H(std.string_view p) { return p; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(SpanTranslation, StringViewFieldWithALiteralIsValid)
 {
-    const hotc::TranslateResult r = script("    std.string_view Name = \"literal\";\n");
+    const hotc::TranslateResult r = script("    public std.string_view Name = \"literal\";\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
-    const hotc::TranslateResult bad = script("    std.string_view name;\n");
+    const hotc::TranslateResult bad = script("    public std.string_view name;\n");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "cannot be stored in a field")) << bad.diagnostics;
 }
@@ -325,7 +325,7 @@ TEST(SpanTranslation, StringViewFieldWithALiteralIsValid)
 TEST(SpanTranslation, ViewOrRefLocalFromARefParameterIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    int F(ref int r) { ref q = r; return q; }\n");
+        "    public int F(ref int r) { ref q = r; return q; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -333,19 +333,19 @@ TEST(SpanTranslation, ViewOrRefLocalFromARefParameterIsValid)
 TEST(SpanTranslation, ViewReadInTheStatementThatChangesTheSourceIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    int F() {\n"
+        "    public int F() {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        v.push_back(s[0]);\n"
         "        return v.size();\n"
         "    }\n"
-        "    std.string G() {\n"
+        "    public std.string G() {\n"
         "        std.string t = \"abc\";\n"
         "        std.string_view w = t;\n"
         "        t = std.string(w.substr(1));\n"
         "        return t;\n"
         "    }\n"
-        "    std.string H() {\n"
+        "    public std.string H() {\n"
         "        std.string t = \"abc\";\n"
         "        std.string_view w = t;\n"
         "        t += w;\n"
@@ -357,7 +357,7 @@ TEST(SpanTranslation, ViewReadInTheStatementThatChangesTheSourceIsValid)
 TEST(SpanTranslation, ViewUsedAfterTheStatementThatChangesTheSourceIsAPath)
 {
     const hotc::TranslateResult r = script(
-        "    int F() {\n"
+        "    public int F() {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        v.push_back(s[0]);\n"
@@ -370,13 +370,13 @@ TEST(SpanTranslation, ViewUsedAfterTheStatementThatChangesTheSourceIsAPath)
 TEST(SpanTranslation, ChangeInABlockThatEndsWithAJumpKeepsTheViewValid)
 {
     const hotc::TranslateResult r = script(
-        "    int F(bool c) {\n"
+        "    public int F(bool c) {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        if (c) { v.push_back(1); return 0; }\n"
         "        return s[0];\n"
         "    }\n"
-        "    int G() {\n"
+        "    public int G() {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        int[] s = v;\n"
         "        int n = 0;\n"
@@ -391,9 +391,9 @@ TEST(SpanTranslation, ChangeInABlockThatEndsWithAJumpKeepsTheViewValid)
 
 TEST(SpanTranslation, ViewInAFunctionTypeOfAFieldIsNotStorage)
 {
-    const hotc::TranslateResult r = script("    std.function<void(int[])> OnData;\n");
+    const hotc::TranslateResult r = script("    public std.function<void(int[])> OnData;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
-    const hotc::TranslateResult bad = script("    std.vector<std.string_view> Names;\n");
+    const hotc::TranslateResult bad = script("    public std.vector<std.string_view> Names;\n");
     EXPECT_FALSE(bad.ok);
 }
 

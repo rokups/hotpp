@@ -96,9 +96,36 @@ struct ModParsed
     }
 };
 
+// Adds "public" to each member of "members" that has no access word. Members are separated by a newline and 4 spaces.
+inline std::string add_public(const std::string& members)
+{
+    std::string text;
+    size_t pos = 0;
+    while (true)
+    {
+        size_t end = members.find("\n    ", pos);
+        std::string part = members.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+        const bool has_access = part.find("public ") != std::string::npos || part.find("private ") != std::string::npos
+            || part.find("protected ") != std::string::npos;
+        if (!has_access)
+        {
+            size_t at = 0;
+            while (at < part.size() && part[at] == '[')
+                at = part.find(']', at) + 2;
+            part.insert(at, "public ");
+        }
+        text += part;
+        if (end == std::string::npos)
+            break;
+        text += "\n    ";
+        pos = end + 5;
+    }
+    return text;
+}
+
 inline std::string member_class(const std::string& member)
 {
-    return "class A : B {\n    " + member + "\n}\n";
+    return "class A : B {\n    " + add_public(member) + "\n}\n";
 }
 
 struct StubParsed

@@ -1,0 +1,1 @@
+modifier_internal_bad.hot:11:18: error: 'Secret' is private in 'Gauge'

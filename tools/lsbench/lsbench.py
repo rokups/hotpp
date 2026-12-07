@@ -360,9 +360,9 @@ class Bench:
             lines.append("<script>")
             blocks.append(len(lines))
             lines.append("class Blk%d {" % b)
-            lines.append("    int f0(int a) { int t = a; return t; }")
+            lines.append("    public int f0(int a) { int t = a; return t; }")
             for i in range(1, 58):
-                lines.append("    int f%d(int a) { int t = f%d(a) + %d; return t; }" % (i, i - 1, i))
+                lines.append("    public int f%d(int a) { int t = f%d(a) + %d; return t; }" % (i, i - 1, i))
             lines.append("}")
             lines.append("</script>")
         lines += ["</head>", "<body>"]

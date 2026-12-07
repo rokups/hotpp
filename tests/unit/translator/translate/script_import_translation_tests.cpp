@@ -21,14 +21,14 @@ using namespace translator_test;
 const char* kParent =
     "using \"w.h\";\n"
     "class Base : Widget {\n"
-    "    int hp = 1;\n"
-    "    virtual int Power() { return 1; }\n"
+    "    public int hp = 1;\n"
+    "    public virtual int Power() { return 1; }\n"
     "}\n";
 
 const char* kChild =
     "using \"base.hot\";\n"
     "class Kid : Base {\n"
-    "    override int Power() { return 2; }\n"
+    "    public override int Power() { return 2; }\n"
     "}\n";
 
 hotc::TranslateOptions options(const TempDir& dir, const std::string& parent)
@@ -93,19 +93,19 @@ TEST(ScriptImportTranslation, LocateGivesTheImportedFileLineAndColumn)
     TempDir dir;
     const hotc::TranslateResult r = hotc::translate(options(dir, kParent));
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    // kParent line 4: "    virtual int Power() { return 1; }". The name "Power" is at column 17.
-    const auto gen = r.source_map.map_to_generated(1, 4, 17);
+    // kParent line 4: "    virtual int Power() { return 1; }". The name "Power" is at column 24.
+    const auto gen = r.source_map.map_to_generated(1, 4, 24);
     ASSERT_TRUE(gen.has_value());
     const auto loc = r.source_map.locate(gen->line, gen->col);
     ASSERT_TRUE(loc.has_value());
     EXPECT_EQ(loc->file, 1u);
     EXPECT_EQ(loc->pos.line, 4);
-    EXPECT_EQ(loc->pos.col, 17);
+    EXPECT_EQ(loc->pos.col, 24);
     EXPECT_FALSE(r.source_map.map_to_script(gen->line, gen->col).has_value());
     // The same position in the main script does not hit the imported segment.
-    EXPECT_FALSE(r.source_map.map_to_generated(3, 17).has_value() && r.source_map.map_to_generated(3, 17) == gen);
-    // The main script still maps. kChild line 3: "    override int Power() { return 2; }".
-    const auto mg = r.source_map.map_to_generated(3, 18);
+    EXPECT_FALSE(r.source_map.map_to_generated(3, 24).has_value() && r.source_map.map_to_generated(3, 24) == gen);
+    // The main script still maps. kChild line 3: "    public override int Power() { return 2; }".
+    const auto mg = r.source_map.map_to_generated(3, 25);
     ASSERT_TRUE(mg.has_value());
     const auto mloc = r.source_map.locate(mg->line, mg->col);
     ASSERT_TRUE(mloc.has_value());
@@ -117,20 +117,20 @@ TEST(ScriptImportTranslation, LocateGivesTheImportedFileLineAndColumn)
 TEST(ScriptImportTranslation, TranslatorErrorHasRealFileLineColumnAndSnippet)
 {
     TempDir dir;
-    const std::string bad = "using \"w.h\";\nclass Base : Widget {\n    int hp = 1;\n    int hp = 2;\n}\n";
+    const std::string bad = "using \"w.h\";\nclass Base : Widget {\n    public int hp = 1;\n    public int hp = 2;\n}\n";
     const hotc::TranslateResult r = hotc::translate(options(dir, bad));
     ASSERT_FALSE(r.ok);
     ASSERT_EQ(r.imports.size(), 1u) << "the imports are there also when the translation fails";
     const std::string out = hotc::rewrite_translator_diagnostic(r.diagnostics, hotc::script_texts("t.hot", kChild, r));
-    EXPECT_NE(out.find("base.hot:4:9: error:"), std::string::npos) << out;
-    EXPECT_NE(out.find("    4 |     int hp = 2;\n"), std::string::npos) << out;
+    EXPECT_NE(out.find("base.hot:4:16: error:"), std::string::npos) << out;
+    EXPECT_NE(out.find("    4 |     public int hp = 2;\n"), std::string::npos) << out;
 }
 
 // An error in the imported script names the file and the line of that script.
 TEST(ScriptImportTranslation, ErrorInTheImportNamesItsFile)
 {
     TempDir dir;
-    const std::string bad = "using \"w.h\";\nclass Base : Widget {\n    int hp = 1;\n    int hp = 2;\n}\n";
+    const std::string bad = "using \"w.h\";\nclass Base : Widget {\n    public int hp = 1;\n    public int hp = 2;\n}\n";
     const hotc::TranslateResult r = hotc::translate(options(dir, bad));
     ASSERT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("base.hot:4:"), std::string::npos) << r.diagnostics;
@@ -142,7 +142,7 @@ TEST(ScriptImportTranslation, ImportFromDisk)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     // A copied struct keeps the lines of the import. The copied class names the generated file.
-    write_file(dir.path() / "base.hot", std::string(kParent) + "struct Pt {\n    int v = 1;\n}\n");
+    write_file(dir.path() / "base.hot", std::string(kParent) + "struct Pt {\n    public int v = 1;\n}\n");
     hotc::TranslateOptions o = temp_options(dir, kChild);
     o.script_name = (dir.path() / "t.hot").string();
     const hotc::TranslateResult r = hotc::translate(o);
@@ -180,7 +180,7 @@ TEST(ScriptImportTranslation, NestedImportIsRelativeToItsImporter)
         "using \"../lib/mid.hot\";\n"
         "using \"../lib/base.hot\";\n"
         "class Kid : Mid {\n"
-        "    override int Power() { return 2; }\n"
+        "    public override int Power() { return 2; }\n"
         "}\n");
     o.script_name = (dir.path() / "app" / "t.hot").string();
     const hotc::TranslateResult r = hotc::translate(o);
@@ -206,7 +206,7 @@ TEST(ScriptImportTranslation, AotAndOtherCodeGiveTheSameUnitNames)
                 "using \"../lib/base.hot\";\n"
                 "using \"../lib/mid.hot\";\n"
                 "class Kid : Mid {\n"
-                "    override int Power() { return Twice(2); }\n"
+                "    public override int Power() { return Twice(2); }\n"
                 "}\n");
             o.script_name = (dir.path() / "app" / "t.hot").string();
             o.unit_name = unit;
@@ -275,7 +275,7 @@ TEST(ScriptImportTranslation, ImportUsesTheArrayTemplateOfTheProgram)
 {
     TempDir dir;
     hotc::TranslateOptions o = options(dir,
-        "using \"w.h\";\nclass Base : Widget {\n    int[2] hp;\n    virtual int Power() { return 1; }\n}\n");
+        "using \"w.h\";\nclass Base : Widget {\n    public int[2] hp;\n    public virtual int Power() { return 1; }\n}\n");
     o.script_text = "[array(\"my::Fixed<$T, $N>\")];\n" + o.script_text;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -287,8 +287,8 @@ TEST(ScriptImportTranslation, ImportWithTheSameArrayTemplateIsValid)
 {
     TempDir dir;
     hotc::TranslateOptions o = options(dir,
-        "[array(\"my::Fixed<$T, $N>\")];\nusing \"w.h\";\nclass Base : Widget {\n    int[2] hp;\n"
-        "    virtual int Power() { return 1; }\n}\n");
+        "[array(\"my::Fixed<$T, $N>\")];\nusing \"w.h\";\nclass Base : Widget {\n    public int[2] hp;\n"
+        "    public virtual int Power() { return 1; }\n}\n");
     o.script_text = "[array(\"my::Fixed<$T, $N>\")];\n" + o.script_text;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -324,7 +324,7 @@ TEST(ScriptImportTranslation, NestedImports)
     TempDir dir;
     hotc::TranslateOptions o = options(dir, "using \"root.hot\";\nclass Base : Root { }\n");
     o.modules.emplace_back("root.hot",
-        "using \"w.h\";\nusing \"base.hot\";\nclass Root : Widget {\n    virtual int Power() { return 0; }\n}\n");
+        "using \"w.h\";\nusing \"base.hot\";\nclass Root : Widget {\n    public virtual int Power() { return 0; }\n}\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_LT(r.cpp.find("struct Root_Shell"), r.cpp.find("struct Base_Shell"));
@@ -353,7 +353,7 @@ TEST(ScriptImportTranslation, MemberCallOnAHandleCastIsAScriptCall)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
-    write_file(dir.path() / "holder.hot", "class Holder {\n    bool Has(int n) { return n > 0; }\n}\n");
+    write_file(dir.path() / "holder.hot", "class Holder {\n    public bool Has(int n) { return n > 0; }\n}\n");
     hotc::TranslateOptions o = temp_options(dir,
         "using \"holder.hot\";\n"
         "bool Main_Get() { $Holder h = new $Holder(); return (($Holder)h).Has(1); }\n");
@@ -393,16 +393,16 @@ TEST(ScriptImportTranslation, SameAliasInTwoScripts)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o =
-        temp_options(dir, "using \"lib.hot\";\nusing Num = int;\nclass Main : Widget { Num n; }\n");
-    o.modules.emplace_back("lib.hot", "using \"w.h\";\nusing Num = int;\nclass Lib : Widget { Num n; }\n");
+        temp_options(dir, "using \"lib.hot\";\nusing Num = int;\nclass Main : Widget { public Num n; }\n");
+    o.modules.emplace_back("lib.hot", "using \"w.h\";\nusing Num = int;\nclass Lib : Widget { public Num n; }\n");
     hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const size_t first = r.cpp.find("using Num = int32_t;");
     ASSERT_NE(first, std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("using Num = int32_t;", first + 1), std::string::npos) << r.cpp;
 
-    o = temp_options(dir, "using \"lib.hot\";\nusing Num = float;\nclass Main : Widget { Num n; }\n");
-    o.modules.emplace_back("lib.hot", "using \"w.h\";\nusing Num = int;\nclass Lib : Widget { Num n; }\n");
+    o = temp_options(dir, "using \"lib.hot\";\nusing Num = float;\nclass Main : Widget { public Num n; }\n");
+    o.modules.emplace_back("lib.hot", "using \"w.h\";\nusing Num = int;\nclass Lib : Widget { public Num n; }\n");
     r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("the type alias 'Num' is declared in two scripts with other types"), std::string::npos)
@@ -417,14 +417,14 @@ TEST(ScriptImportTranslation, ImportedConstantIsUsableInTheChild)
     TempDir dir;
     hotc::TranslateOptions o = options(dir, std::string(kParent) + "const int MaxHp = 3;\nconst float Scale = 0.5f * 2.0f;\n");
     o.script_text = "using \"base.hot\";\nconst int Twice = MaxHp * 2;\nclass Kid : Base {\n"
-                    "    override int Power() {\n        switch (hp) {\n            case MaxHp: return Twice;\n"
+                    "    public override int Power() {\n        switch (hp) {\n            case MaxHp: return Twice;\n"
                     "            default: return (int)Scale;\n        }\n    }\n}\n";
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     const size_t max_hp = r.cpp.find("static const int32_t MaxHp = 3;");
     ASSERT_NE(max_hp, std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("MaxHp = 3;", max_hp + 30), std::string::npos) << "the constant is in the output one time";
-    EXPECT_NE(r.cpp.find("static const float Scale = 0.5f * 2.0f;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("static const float Scale = 1.0f;"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("static const int32_t Twice = MaxHp * 2;"), std::string::npos) << r.cpp;
     EXPECT_LT(max_hp, r.cpp.find("static const int32_t Twice")) << "the imported constants come first";
     EXPECT_LT(max_hp, r.cpp.find("case MaxHp:")) << "the constants come before the method bodies";
@@ -437,7 +437,7 @@ TEST(ScriptImportTranslation, ConstantErrors)
 {
     TempDir dir;
     hotc::TranslateOptions o = options(dir, kParent);
-    o.script_text = "using \"base.hot\";\nclass Kid : Base {\n    const int Max = 1;\n}\n";
+    o.script_text = "using \"base.hot\";\nclass Kid : Base {\n    public const int Max = 1;\n}\n";
     const hotc::TranslateResult member = hotc::translate(o);
     EXPECT_NE(member.diagnostics.find("a class member cannot be 'const'; for a class constant, write 'static const' before the type of 'Max'"),
         std::string::npos)
@@ -479,8 +479,8 @@ TEST(ScriptImportTranslation, ImportCycleWithTheMainScript)
 TEST(ScriptImportTranslation, InterfaceHashCoversFieldInitializersAndBaseArguments)
 {
     TempDir dir;
-    const std::string text = "using \"w.h\";\nclass Unit : Widget {\n    int hp = 3;\n    Unit(int v) { this.hp = v; }\n}\n"
-                             "class Elite : Unit {\n    Elite() : base(1) { }\n}\n";
+    const std::string text = "using \"w.h\";\nclass Unit : Widget {\n    public int hp = 3;\n    public Unit(int v) { this.hp = v; }\n}\n"
+                             "class Elite : Unit {\n    public Elite() : base(1) { }\n}\n";
     const hotc::TranslateResult a = translate_alone(dir, text);
     ASSERT_TRUE(a.ok) << a.diagnostics;
     std::string init = text;
@@ -529,8 +529,8 @@ void expect_other_hash(const std::string& a, const std::string& b)
 TEST(ScriptImportTranslation, InterfaceHashChangesForAParameterDefault)
 {
     expect_other_hash("int F(int a = 1) { return a; }\n", "int F(int a = 2) { return a; }\n");
-    const std::string cls = "class K {\n    int M(int a = 1) { return a; }\n    static int S(int a = 1) { return a; }\n"
-                            "    K(int a = 1) { }\n}\n";
+    const std::string cls = "class K {\n    public int M(int a = 1) { return a; }\n    public static int S(int a = 1) { return a; }\n"
+                            "    public K(int a = 1) { }\n}\n";
     for (const char* what : {"int M(int a = 1)", "static int S(int a = 1)", "K(int a = 1)"})
     {
         std::string other = cls;
@@ -545,8 +545,8 @@ TEST(ScriptImportTranslation, InterfaceHashChangesForAParameterDefault)
 TEST(ScriptImportTranslation, InterfaceHashChangesForAParameterMode)
 {
     expect_other_hash("void F(ref int a) { a = 1; }\n", "void F(out int a) { a = 1; }\n");
-    const std::string cls = "class K {\n    void M(ref int a) { a = 1; }\n    static void S(ref int a) { a = 1; }\n"
-                            "    K(ref int a) { a = 1; }\n}\n";
+    const std::string cls = "class K {\n    public void M(ref int a) { a = 1; }\n    public static void S(ref int a) { a = 1; }\n"
+                            "    public K(ref int a) { a = 1; }\n}\n";
     for (const char* what : {"void M(ref", "static void S(ref", "K(ref"})
     {
         std::string other = cls;
@@ -562,9 +562,9 @@ TEST(ScriptImportTranslation, InterfaceHashChangesForAParameterMode)
 TEST(ScriptImportTranslation, InterfaceHashChangesForAParameterScriptType)
 {
     expect_other_hash("int F(int a) { return 1; }\n", "int F(float a) { return 1; }\n");
-    expect_other_hash("class K {\n    int M(int a) { return 1; }\n}\n", "class K {\n    int M(float a) { return 1; }\n}\n");
-    expect_other_hash("class K {\n    static int S(int a) { return 1; }\n}\n", "class K {\n    static int S(float a) { return 1; }\n}\n");
-    expect_other_hash("class K {\n    K(int a) { }\n}\n", "class K {\n    K(float a) { }\n}\n");
+    expect_other_hash("class K {\n    public int M(int a) { return 1; }\n}\n", "class K {\n    public int M(float a) { return 1; }\n}\n");
+    expect_other_hash("class K {\n    public static int S(int a) { return 1; }\n}\n", "class K {\n    public static int S(float a) { return 1; }\n}\n");
+    expect_other_hash("class K {\n    public K(int a) { }\n}\n", "class K {\n    public K(float a) { }\n}\n");
 }
 
 // The importer sees the same hash of an import as the owner of the import.
@@ -587,10 +587,10 @@ TEST(ScriptImportTranslation, InterfaceOfAClassHasItsParentFieldsAndSlots)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"a.hot\";\nclass B : A {\n    int armor = 2;\n    override int Power() { return 3; }\n}\n");
+        "using \"a.hot\";\nclass B : A {\n    public int armor = 2;\n    public override int Power() { return 3; }\n}\n");
     o.script_name = "b.hot";
     o.modules.emplace_back("a.hot",
-        "using \"w.h\";\nclass A : Widget {\n    int hp = 1;\n    virtual int Power() { return 1; }\n}\n");
+        "using \"w.h\";\nclass A : Widget {\n    public int hp = 1;\n    public virtual int Power() { return 1; }\n}\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.iface.find("class B : A"), std::string::npos) << r.iface;
@@ -598,13 +598,26 @@ TEST(ScriptImportTranslation, InterfaceOfAClassHasItsParentFieldsAndSlots)
     EXPECT_NE(r.iface.find("override int32_t Power()"), std::string::npos) << r.iface;
     EXPECT_EQ(r.iface.find("class A"), std::string::npos) << "the interface has only the own names: " << r.iface;
     const hotc::TranslateResult a = translate_alone(dir,
-        "using \"w.h\";\nclass A : Widget {\n    int hp = 1;\n    virtual int Power() { return 1; }\n}\n");
+        "using \"w.h\";\nclass A : Widget {\n    public int hp = 1;\n    public virtual int Power() { return 1; }\n}\n");
     ASSERT_TRUE(a.ok) << a.diagnostics;
     EXPECT_NE(a.iface.find("class A : Widget"), std::string::npos) << a.iface;
     EXPECT_NE(a.iface.find("field int32_t hp"), std::string::npos) << a.iface;
     EXPECT_NE(a.iface.find("virtual int32_t Power()"), std::string::npos) << a.iface;
     ASSERT_EQ(r.import_hashes.size(), 1u);
     EXPECT_EQ(r.import_hashes.front().second, a.iface_hash);
+}
+
+// The interface text writes the access word of each member: no member relies on a default.
+TEST(ScriptImportTranslation, InterfaceTextHasAnExplicitAccessWord)
+{
+    TempDir dir;
+    const hotc::TranslateResult r = translate_alone(dir,
+        "class A {\n    public int a;\n    private int b;\n    protected int c;\n    public int P { get; set; }\n"
+        "    public A() { }\n    public void F() { }\n    public static void G() { }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* line : {"  public field int32_t a", "  private field int32_t b", "  protected field int32_t c", "  public prop ",
+             "  public ctor(", "  public  F()", "  public static  G()"})
+        EXPECT_NE(r.iface.find(line), std::string::npos) << line << "\n" << r.iface;
 }
 
 // An imported script can have module variables and free functions. The importer gets their
@@ -631,7 +644,7 @@ TEST(ScriptImportTranslation, FieldInitializerReadsAnImportedModuleVariable)
         "using \"w.h\";\n"
         "using \"base.hot\";\n"
         "class Kid : Widget {\n"
-        "    int port = DefaultPort;\n"
+        "    public int port = DefaultPort;\n"
         "}\n");
     o.modules.emplace_back("base.hot", "int DefaultPort = 5;\n");
     const hotc::TranslateResult r = hotc::translate(o);
@@ -649,7 +662,7 @@ TEST(ScriptImportTranslation, FieldInitializerReadsAnImportedModuleVariable)
 TEST(ScriptImportTranslation, PrivateHidesANameFromImporters)
 {
     TempDir dir;
-    const std::string lib = "using \"w.h\";\nprivate class Base : Widget { }\nprivate struct P { int x = 0; }\n"
+    const std::string lib = "using \"w.h\";\nprivate class Base : Widget { }\nprivate struct P { public int x = 0; }\n"
                             "private enum E { A }\nprivate const int K = 1;\nprivate int count = 0;\n"
                             "private int F() { return 1; }\nint G() { return F() + count + K; }\n";
     const hotc::TranslateResult own = translate_alone(dir, lib);
@@ -683,13 +696,13 @@ void expect_new_hash(const TempDir& dir, const std::string& text, const std::str
 TEST(ScriptImportTranslation, InterfaceHashCoversAliasesAndPrivateTypes)
 {
     TempDir dir;
-    const std::string alias = "using \"w.h\";\nusing Num = int;\nclass C : Widget { Num a = 1; Num b = 2; }\n"
+    const std::string alias = "using \"w.h\";\nusing Num = int;\nclass C : Widget { public Num a = 1; public Num b = 2; }\n"
                               "Num Twice(Num v) { return v * 2; }\n";
     expect_new_hash(dir, alias, "Num = int", "Num = double");
-    const std::string hidden = "using \"w.h\";\nprivate class Hidden : Widget { int a = 1; }\n"
-                               "class Shown : Hidden { int b = 2; }\nprivate struct P { int x = 0; }\n";
-    expect_new_hash(dir, hidden, "int a = 1;", "int a = 1; int c = 3;");
-    expect_new_hash(dir, hidden, "int x = 0;", "int x = 0; int Get() { return this.x; }");
+    const std::string hidden = "using \"w.h\";\nprivate class Hidden : Widget { public int a = 1; }\n"
+                               "class Shown : Hidden { public int b = 2; }\nprivate struct P { public int x = 0; }\n";
+    expect_new_hash(dir, hidden, "int a = 1;", "int a = 1; public int c = 3;");
+    expect_new_hash(dir, hidden, "int x = 0;", "int x = 0; public int Get() { return this.x; }");
 }
 
 // An importer copies a struct with the bodies of its methods and constructors. A body change of a
@@ -697,8 +710,8 @@ TEST(ScriptImportTranslation, InterfaceHashCoversAliasesAndPrivateTypes)
 TEST(ScriptImportTranslation, InterfaceHashCoversStructBodies)
 {
     TempDir dir;
-    const std::string pt = "struct Pt {\n    int v = 1;\n    Pt() { this.v = 2; }\n"
-                           "    int Get() { return this.v + 1; }\n    static int Make() { return 4; }\n}\n";
+    const std::string pt = "struct Pt {\n    public int v = 1;\n    public Pt() { this.v = 2; }\n"
+                           "    public int Get() { return this.v + 1; }\n    public static int Make() { return 4; }\n}\n";
     expect_new_hash(dir, pt, "+ 1", "+ 5");
     expect_new_hash(dir, pt, "this.v = 2", "this.v = 3");
     expect_new_hash(dir, pt, "return 4", "return 6");
@@ -730,7 +743,7 @@ TEST(ScriptImportTranslation, UnitSymbolsOfOtherUnitNamesDiffer)
 TEST(ScriptImportTranslation, OptimizedAotFieldInitializerReadsAStaticThroughTheForwarder)
 {
     TempDir dir;
-    hotc::TranslateOptions o = temp_options(dir, "class B {\n    static int s_ = 3;\n    int t_ = s_ + s_;\n}\n");
+    hotc::TranslateOptions o = temp_options(dir, "class B {\n    public static int s_ = 3;\n    public int t_ = s_ + s_;\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);
@@ -755,7 +768,7 @@ TEST(ScriptImportTranslation, OptimizedAotWeakStaticForwarderMapsTheStorageOnce)
         "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
     hotc::TranslateOptions o = temp_options(
         dir, "using \"w.h\";\n" + stub
-                 + "class D : Widget { int z = 1; }\nclass B {\n    [weak] static $D g_ = null;\n    bool has_ = g_ != null;\n}\n");
+                 + "class D : Widget { public int z = 1; }\nclass B {\n    public static Weak<D> g_ = null;\n    public bool has_ = g_ != null;\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);
@@ -772,8 +785,8 @@ TEST(ScriptImportTranslation, OptimizedAotWeakFieldAccessorMapsTheStorageOnce)
     write_file(dir.path() / "w.h", kHeaderV1);
     const std::string stub =
         "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
-    hotc::TranslateOptions o = temp_options(dir, "using \"w.h\";\n" + stub + "using \"lib.hot\";\nclass K { int q = 1; }\n");
-    o.modules.emplace_back("lib.hot", "using \"w.h\";\n" + stub + "class D : Widget { int z = 1; }\nclass B {\n    [weak] $D w_ = null;\n}\n");
+    hotc::TranslateOptions o = temp_options(dir, "using \"w.h\";\n" + stub + "using \"lib.hot\";\nclass K { public int q = 1; }\n");
+    o.modules.emplace_back("lib.hot", "using \"w.h\";\n" + stub + "class D : Widget { public int z = 1; }\nclass B {\n    public Weak<D> w_ = null;\n}\n");
     o.aot = true;
     o.aot_optimized = true;
     const hotc::TranslateResult r = hotc::translate(o);
@@ -791,10 +804,10 @@ TEST(ScriptImportTranslation, ImportHoldsAClassThatDerivesFromAnotherClassOfTheI
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o = temp_options(
-        dir, "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Widget {\n    int q = 1;\n}\n");
+        dir, "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Widget {\n    public int q = 1;\n}\n");
     o.modules.emplace_back(
         "lib.hot",
-        "using \"w.h\";\nclass Other : Widget {\n    int z = 2;\n}\nclass Elite : Other {\n    int rank = 1;\n}\n");
+        "using \"w.h\";\nclass Other : Widget {\n    public int z = 2;\n}\nclass Elite : Other {\n    public int rank = 1;\n}\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("struct Elite_Shell"), std::string::npos) << r.cpp;
@@ -806,11 +819,11 @@ TEST(ScriptImportTranslation, ImportHoldsAChainOfThreeClasses)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o = temp_options(
-        dir, "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Widget {\n    int q = 1;\n}\n");
+        dir, "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Widget {\n    public int q = 1;\n}\n");
     o.modules.emplace_back(
         "lib.hot",
-        "using \"w.h\";\nclass A : Widget {\n    int a = 1;\n}\nclass B : A {\n    int b = 2;\n}\n"
-        "class C : B {\n    int c = 3;\n}\n");
+        "using \"w.h\";\nclass A : Widget {\n    public int a = 1;\n}\nclass B : A {\n    public int b = 2;\n}\n"
+        "class C : B {\n    public int c = 3;\n}\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("struct C_Shell"), std::string::npos) << r.cpp;
@@ -825,12 +838,12 @@ void expect_same_as_single_script(const std::string& classes)
     TempDir single_dir;
     write_file(single_dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult single =
-        hotc::translate(temp_options(single_dir, "using \"w.h\";\n" + classes + "class Kid : Widget {\n    int q = 1;\n}\n"));
+        hotc::translate(temp_options(single_dir, "using \"w.h\";\n" + classes + "class Kid : Widget {\n    public int q = 1;\n}\n"));
 
     TempDir import_dir;
     write_file(import_dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o = temp_options(
-        import_dir, "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Widget {\n    int q = 1;\n}\n");
+        import_dir, "using \"w.h\";\nusing \"lib.hot\";\nclass Kid : Widget {\n    public int q = 1;\n}\n");
     o.modules.emplace_back("lib.hot", "using \"w.h\";\n" + classes);
     const hotc::TranslateResult imported = hotc::translate(o);
 
@@ -844,14 +857,14 @@ void expect_same_as_single_script(const std::string& classes)
 TEST(ScriptImportTranslation, ImportedChainGivesTheResultOfASingleScript)
 {
     // Two levels, parent without constructor.
-    expect_same_as_single_script("class A : Widget {\n    int a = 1;\n}\nclass B : A {\n    int b = 2;\n}\n");
+    expect_same_as_single_script("class A : Widget {\n    public int a = 1;\n}\nclass B : A {\n    public int b = 2;\n}\n");
     // Three levels, no constructor.
     expect_same_as_single_script(
-        "class A : Widget {\n    int a = 1;\n}\nclass B : A {\n    int b = 2;\n}\nclass C : B {\n    int c = 3;\n}\n");
+        "class A : Widget {\n    public int a = 1;\n}\nclass B : A {\n    public int b = 2;\n}\nclass C : B {\n    public int c = 3;\n}\n");
     // Parent with a constructor parameter, the child calls base.
     expect_same_as_single_script(
-        "class A : Widget {\n    A(int v) { }\n}\nclass B : A {\n    B() : base(1) { }\n}\n"
-        "class C : B {\n    C() { }\n}\n");
+        "class A : Widget {\n    public A(int v) { }\n}\nclass B : A {\n    public B() : base(1) { }\n}\n"
+        "class C : B {\n    public C() { }\n}\n");
     // Parent with a constructor parameter, the child does not call base: both give the same error.
-    expect_same_as_single_script("class A : Widget {\n    A(int v) { }\n}\nclass B : A {\n    int b = 2;\n}\n");
+    expect_same_as_single_script("class A : Widget {\n    public A(int v) { }\n}\nclass B : A {\n    public int b = 2;\n}\n");
 }

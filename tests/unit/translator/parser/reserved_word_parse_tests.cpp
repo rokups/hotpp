@@ -62,11 +62,11 @@ TEST(ReservedWordParse, ReservedMemberNamesAreErrors)
     for (const char* name : {"ref", "out", "extern"})
     {
         const std::string w = name;
-        EXPECT_NE(errors_of_script("class A {\n    int " + w + ";\n}\n").find("'" + w + "' is a reserved word"),
+        EXPECT_NE(errors_of_script("class A {\n    public int " + w + ";\n}\n").find("'" + w + "' is a reserved word"),
             std::string::npos)
             << w;
-        EXPECT_FALSE(errors_of_script("class A {\n    void " + w + "() { }\n}\n").empty()) << w;
-        EXPECT_FALSE(errors_of_script("class A {\n    void f(int " + w + ") { }\n}\n").empty()) << w;
+        EXPECT_FALSE(errors_of_script("class A {\n    public void " + w + "() { }\n}\n").empty()) << w;
+        EXPECT_FALSE(errors_of_script("class A {\n    public void f(int " + w + ") { }\n}\n").empty()) << w;
         EXPECT_FALSE(errors_of_script("class " + w + " {\n}\n").empty()) << w;
     }
 }
@@ -74,9 +74,41 @@ TEST(ReservedWordParse, ReservedMemberNamesAreErrors)
 TEST(ReservedWordParse, SimilarMemberNamesAreValid)
 {
     EXPECT_EQ(errors_of_script("class refx {\n"
-                               "    int outer;\n"
-                               "    int external = 1;\n"
-                               "    void refx(int outer, int external) { var ref_a = outer; }\n"
+                               "    public int outer;\n"
+                               "    public int external = 1;\n"
+                               "    public void refx(int outer, int external) { var ref_a = outer; }\n"
                                "}\n"),
         "");
+}
+
+// The word "checked" starts a checked block only when "{" follows it.
+TEST(ReservedWordParse, CheckedBlockNeedsABrace)
+{
+    for (const char* text : {"checked { }", "checked{ }", "checked\n{ }"})
+    {
+        Parsed p(text);
+        EXPECT_TRUE(p.diag.items.empty()) << text << ": " << p.diag.format("t");
+        ASSERT_EQ(p.block.stmts.size(), 1u) << text;
+        EXPECT_TRUE(std::get<ast::BlockStmt>(p.block.stmts[0]->v).checked) << text;
+    }
+    for (const char* text : {"checked = true;", "checked++;", "var checked = 1;", "int checked = 1;"})
+    {
+        Parsed p(text);
+        ASSERT_FALSE(p.diag.items.empty()) << text;
+        EXPECT_NE(p.diag.items[0].msg.find("'checked' is a reserved word"), std::string::npos)
+            << text << ": " << p.diag.format("t");
+    }
+}
+
+// MIGRATION-TEMP: remove after migration (the new reserved words)
+TEST(ReservedWordParse, CheckedNameParsesInMigrateMode)
+{
+    g_accept_new_reserved = true;
+    for (const char* text : {"checked = true;", "var checked = 1;", "int checked = 1; checked++;"})
+    {
+        Parsed p(text);
+        EXPECT_TRUE(p.diag.items.empty()) << text << ": " << p.diag.format("t");
+    }
+    EXPECT_EQ(errors_of_script("class A {\n    public bool checked;\n}\n"), "");
+    g_accept_new_reserved = false;
 }

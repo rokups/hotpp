@@ -70,14 +70,14 @@ inline int Blend(int a) { return a; }
 
 const char* const kLib = R"(const int LibLimit = 3;
 class LibBase {
-    int baseHp = 1;
-    void baseHeal() { }
+    public int baseHp = 1;
+    public void baseHeal() { }
 }
 class WeaponCatalog : LibBase {
-    static const int MaxAmmo = 9;
-    static int Made(int k) { return k; }
-    int ammo = 1;
-    void fire() { }
+    public static const int MaxAmmo = 9;
+    public static int Made(int k) { return k; }
+    public int ammo = 1;
+    public void fire() { }
 }
 )";
 
@@ -85,24 +85,24 @@ const char* const kUsings = "using \"Actor.h\";\nusing \"Cm.h\";\nusing \"lib.ho
 
 const char* const kDecls = R"(enum Mode { Idle, Walk }
 struct Point {
-    float x = 0.0;
+    public float x = 0.0;
 }
 int total = 0;
 class Base : Actor {
-    int baseField = 0;
-    void baseMethod() { }
+    public int baseField = 0;
+    public void baseMethod() { }
 }
 class Counter {
-    static const int Max = 4;
-    static int Made(int k) { return k; }
-    int inst = 0;
+    public static const int Max = 4;
+    public static int Made(int k) { return k; }
+    public int inst = 0;
 }
 class Hero : Base {
-    int ticks = 0;
-    Point origin;
+    public int ticks = 0;
+    public Point origin;
 )";
 
-const char* const kRun = R"(    void run(float speed, $Base pb) {
+const char* const kRun = R"(    public void run(float speed, $Base pb) {
         int counter = 1;
         Mode current = Mode.Idle;
         Point pt;
@@ -151,7 +151,7 @@ const std::vector<Case> kCases = {
     {"ImportedLocalDot", "imported script class member", Wrap::Body, "lt.@", {"fire", "ammo", "baseHeal"}, {"MaxAmmo"}},
     {"ImportedStaticDot", "imported script class static", Wrap::Body, "WeaponCatalog.@", {"MaxAmmo", "Made"}, {"ammo"}},
     {"ImportedBaseThisDot", "base class member from an import", Wrap::Module,
-        "class K3 : LibBase {\n    void f() { this.@ }\n}", {"baseHp", "baseHeal", "f"}, {}},
+        "class K3 : LibBase {\n    public void f() { this.@ }\n}", {"baseHp", "baseHeal", "f"}, {}},
     // A bare identifier.
     {"BarePrefix", "bare prefix in a method body", Wrap::Body, "cou@", {"counter"}, {}},
     {"BareEmpty", "bare empty in a method body", Wrap::Body, "@",
@@ -231,11 +231,11 @@ std::string build_text(const Case& c)
     case Wrap::Body:
         return std::string(kUsings) + kDecls + kRun + "        " + snip + "\n    }\n}\n";
     case Wrap::Member:
-        return std::string(kUsings) + kDecls + "    " + snip + "\n    void run() { }\n}\n";
+        return std::string(kUsings) + kDecls + "    " + snip + "\n    public void run() { }\n}\n";
     case Wrap::Module:
-        return std::string(kUsings) + kDecls + "    void run() { }\n}\n" + snip + "\n";
+        return std::string(kUsings) + kDecls + "    public void run() { }\n}\n" + snip + "\n";
     case Wrap::Top:
-        return snip + "\n" + kUsings + kDecls + "    void run() { }\n}\n";
+        return snip + "\n" + kUsings + kDecls + "    public void run() { }\n}\n";
     }
     return {};
 }

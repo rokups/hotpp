@@ -1,0 +1,11 @@
+// The script of the interpolation golden test. A format spec follows the colon, and "{{" is a brace.
+using <string>;
+
+class Meter {
+    public float level = 0.5;
+    public int count = 3;
+
+    public std.string Text() {
+        return $"level={level:.2f} count={count:>4} {{raw}} {count > 2 ? "many" : "few"}";
+    }
+}

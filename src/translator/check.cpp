@@ -11,6 +11,7 @@
 #include "lambda_key.h"
 #include "mutating_methods.h"
 #include "operator_names.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
 
 #include <algorithm>
 #include <cctype>
@@ -486,7 +487,7 @@ bool has_view_word(const std::string& type)
 
 constexpr const char* kRefStorageError =
     "'ref' cannot be stored in a field, a collection, a 'T?', a tuple or a handle. A 'ref' lives only in a local, "
-    "a 'foreach' variable, a parameter or a 'ref' return. Use a value or '$T'";
+    "a 'foreach' variable, a parameter or a 'ref' return. Use a value or a handle 'T'";
 
 // The place that a "ref" names (doc/type-design.md, "Lifetime of a ref"). "roots" are the names at the
 // start of the place. A field of "this" has the root "this.name": it cannot collide with a local. "element"
@@ -1706,26 +1707,30 @@ struct Checker
 
     // The names of the methods of the class "k" that change the object. A later class of the unit
     // is lowered after its own check, so "ClassDef::writers" keeps the result of the raw body.
+    ConstContext const_context(const ClassDef& k, bool handle_fields_write)
+    {
+        ConstContext cc;
+        cc.handle_fields_write = handle_fields_write;
+        cc.script_fn = [&k](const std::string& n) -> const Method*
+        {
+            for (const Method& m : k.methods)
+                if (m.name == n)
+                    return &m;
+            return nullptr;
+        };
+        cc.is_handle = [this](const std::string& t)
+        {
+            const size_t b = t.find_first_not_of(" \t");
+            const size_t e = t.find_last_not_of(" \t");
+            return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
+        };
+        return cc;
+    }
+
     const std::set<std::string>& writers_of(const ClassDef& k)
     {
         if (!k.writers)
-        {
-            ConstContext cc;
-            cc.script_fn = [&k](const std::string& n) -> const Method*
-            {
-                for (const Method& m : k.methods)
-                    if (m.name == n)
-                        return &m;
-                return nullptr;
-            };
-            cc.is_handle = [this](const std::string& t)
-            {
-                const size_t b = t.find_first_not_of(" \t");
-                const size_t e = t.find_last_not_of(" \t");
-                return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
-            };
-            k.writers = self_writing_methods(k, cc);
-        }
+            k.writers = self_writing_methods(k, const_context(k, false));
         return *k.writers;
     }
 
@@ -1957,7 +1962,7 @@ struct Checker
             if (!declared.count(n) && !is_cpp && (refs.count(n) || ref_params.count(n)))
                 error(l.pos, "the lambda captures the 'ref' '" + n
                                  + "'. The closure can outlive the target. Copy the value before the lambda, or "
-                                   "capture a handle '$T'");
+                                   "capture a handle 'T'");
             else if (!declared.count(n) && borrowed.count(n))
                 borrowed_finding(l.pos, "the lambda captures '" + n + "', a borrowed pointer or reference. "
                              "A closure cannot keep it. Copy the value or use a handle");
@@ -2210,6 +2215,14 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     if (classes && !is_cpp)
         for (const ClassDef& k : *classes) // before the first class is lowered
             c.writers_of(k);
+    if (!is_cpp)
+    {
+        // A write through a handle or pointer field also changes the object.
+        const std::set<std::string> strict = self_writing_methods(cd, c.const_context(cd, true));
+        for (const Method& m : cd.methods)
+            if (m.is_readonly && strict.count(m.name))
+                diag.add(m.pos, map, "readonly method '" + m.name + "' changes the object");
+    }
     c.run();
 }
 
@@ -2328,7 +2341,7 @@ struct ValueUseChecker
             const bool marked = i > 0 && type[i - 1] == '$';
             if (depth > 0 && !marked && !types.script_native_base(name).empty())
             {
-                diag.add(pos, map, "a script class with a native base cannot be a value in a template argument; use $" + name);
+                diag.add(pos, map, "a script class with a native base cannot be a value in a template argument; use " + name);
                 return;
             }
             i = e;
@@ -2380,7 +2393,7 @@ struct ValueUseChecker
             else if (p.mode != ParamMode::Plain && p.mode != ParamMode::ByVal && p.mode != ParamMode::In && !p.weak
                 && is_box_type(types, referent_type(p.type)))
                 diag.add(pos, map,
-                    "a reference to a value of a script class is not supported; write $" + referent_type(p.type));
+                    "a reference to a value of a script class is not supported; write " + referent_type(p.type));
         }
     }
 
@@ -2406,10 +2419,10 @@ struct ValueUseChecker
                 if (cd.is_value)
                     diag.add(f.pos, map,
                         cd.name == kModuleClassName
-                            ? "a module variable cannot hold a value of a script class; write $" + trim(f.type) + " "
+                            ? "a module variable cannot hold a value of a script class; write " + trim(f.type) + " "
                                 + f.name
                             : "the field '" + f.name + "' of the struct '" + cd.name
-                                + "' cannot hold a value of a script class; write $" + trim(f.type) + " " + f.name);
+                                + "' cannot hold a value of a script class; write " + trim(f.type) + " " + f.name);
                 else
                     use(f.type, f.pos, "field '" + f.name + "'", !f.has_init);
             }
@@ -2473,7 +2486,12 @@ struct ValueResolver
         {
             auto* d = std::get_if<VarDeclStmt>(&const_cast<Stmt&>(s).v);
             if (d && !d->weak && !d->is_ref && d->names.empty() && is_object_type(types, d->type))
+            {
                 d->value = true;
+                // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
+                if (!d->init && d->name_pos && types.is_handle_value(d->type))
+                    add_migrate_mark_resolved(MigrateMarkKind::HandleValueInit, d->name_pos, d->name);
+            }
             auto* fo = std::get_if<ForOfStmt>(&const_cast<Stmt&>(s).v);
             if (fo && !fo->is_ref && fo->names.empty() && is_box_type(types, fo->type))
                 fo->value = true;
@@ -2484,7 +2502,12 @@ struct ValueResolver
     void run(ClassDef& cd)
     {
         for (Field& f : cd.fields)
+        {
             f.value = !f.weak && is_object_type(types, f.type);
+            // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
+            if (f.value && !f.has_init && !f.init && types.is_handle_value(f.type))
+                add_migrate_mark_resolved(MigrateMarkKind::HandleValueInit, f.pos, f.name);
+        }
         for (std::vector<Method>* list : {&cd.methods, &cd.statics})
             for (Method& m : *list)
             {

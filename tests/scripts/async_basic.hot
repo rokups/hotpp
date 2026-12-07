@@ -3,31 +3,31 @@
 using <cstdio>;
 
 class Worker {
-    int total = 0;
+    public int total = 0;
 
-    async int Double(int x) {
+    public async int Double(int x) {
         return x * 2;
     }
 
-    async int Sum(int a, int b) {
+    public async int Sum(int a, int b) {
         var left = await Double(a);
         var right = await Double(b);
         this.total = left + right;
         return this.total;
     }
 
-    async void Bump() {
+    public async void Bump() {
         this.total = this.total + await Double(1);
     }
 
-    async void Early(bool stop) {
+    public async void Early(bool stop) {
         if (stop) {
             return;
         }
         await Bump();
     }
 
-    async int Guarded(int x) {
+    public async int Guarded(int x) {
         try {
             var r = await Double(x);
             return r;
@@ -36,7 +36,7 @@ class Worker {
         }
     }
 
-    async void Chain() {
+    public async void Chain() {
         var t = Double(21);
         var v = await t;
         std.printf("%d\n", v);

@@ -20,12 +20,12 @@ using "Creature.h";
 using <string>;
 
 class Wolf : Creature {
-    int bites = 0;
+    public int bites = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         bites = bites + 1;
         Hp = Hp - 1;
-        std.string line = "${Name}: bites=${bites} hp=${Hp:03d}";
+        std.string line = $"{Name}: bites={bites} hp={Hp:03d}";
         std.printf("[wolf] %s\n", line.c_str());
     }
 }
@@ -59,7 +59,7 @@ See [Introduction](https://rokups.github.io/hotpp/intro.html) for the generated 
 - `libclang` (C API): reads the native headers and the `.cpp` scripts.
 - Clang: compiles the generated C++, as a library (JIT) or as `clang++` (files).
 - LLVM ORC (`LLJIT`): loads the compiled code in the process and unloads it.
-- [fmt](https://github.com/fmtlib/fmt): string interpolation `${}` in C++17. C++20 can use `std::format`.
+- [fmt](https://github.com/fmtlib/fmt): string interpolation `$"{}"` in C++17. C++20 can use `std::format`.
 - [nlohmann_json](https://github.com/nlohmann/json) and `clangd`: the language server `hot-ls`.
 - CMake with `CPM.cmake`: the build, and the fetch of missing packages. GoogleTest runs the tests.
 

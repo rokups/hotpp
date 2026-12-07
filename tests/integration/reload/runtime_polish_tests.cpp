@@ -351,7 +351,7 @@ TEST(HarnessTests, BrokenScriptFailsTheReloadAndKeepsTheActors)
     {
         std::ofstream f(script.file, std::ios::trunc);
         f << read_file(std::string(HOT_SOURCE_DIR) + "/tests/scripts/medic_reparent.hot");
-        f << "\nclass Broken : Actor {\n    void f() { int x = \"text\"; }\n}\n";
+        f << "\nclass Broken : Actor {\n    public void f() { int x = \"text\"; }\n}\n";
     }
     testing::internal::CaptureStderr();
     const hot::ReloadResult result = h.reload();
@@ -380,7 +380,7 @@ TEST(HarnessTests, BrokenScriptKeepsTheOldGeneration)
     ASSERT_TRUE(h.start(error)) << error;
     {
         std::ofstream f(script.file, std::ios::trunc);
-        f << "class Player : Actor { this is not valid }\n";
+        f << "class Player : Actor { public this is not valid }\n";
     }
     testing::internal::CaptureStderr();
     h.frame(kDt, 2000);

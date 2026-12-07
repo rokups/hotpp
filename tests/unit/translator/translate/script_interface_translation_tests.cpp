@@ -45,14 +45,14 @@ const char* kNamed = "interface INamed {\n    string Name();\n}\n";
 TEST(ScriptInterfaceTranslation, OwnMethodsConform)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, InheritedMethodsConform)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Base : Widget {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n"
+        + "class Base : Widget {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
           "class Sq : Base, IShape {\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -62,11 +62,11 @@ TEST(ScriptInterfaceTranslation, ParentInterfaceNeedsMethodsOfTheChild)
     // The child inherits the interface of the parent. The parent is abstract, so it passes.
     const hotc::TranslateResult ok = run(std::string(kShape)
         + "abstract class Base : Widget, IShape {\n}\n"
-          "class Sq : Base {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+          "class Sq : Base {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult bad = run(std::string(kShape)
         + "abstract class Base : Widget, IShape {\n}\n"
-          "class Sq : Base {\n    int Area() { return 4; }\n}\n");
+          "class Sq : Base {\n    public int Area() { return 4; }\n}\n");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "class 'Sq' does not implement 'IShape.Scale'")) << bad.diagnostics;
 }
@@ -74,8 +74,8 @@ TEST(ScriptInterfaceTranslation, ParentInterfaceNeedsMethodsOfTheChild)
 TEST(ScriptInterfaceTranslation, AbstractMethodConforms)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "abstract class Base : Widget, IShape {\n    abstract int Area();\n    abstract void Scale(int k);\n}\n"
-          "class Sq : Base {\n    override int Area() { return 4; }\n    override void Scale(int k) { }\n}\n");
+        + "abstract class Base : Widget, IShape {\n    public abstract int Area();\n    public abstract void Scale(int k);\n}\n"
+          "class Sq : Base {\n    public override int Area() { return 4; }\n    public override void Scale(int k) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -88,11 +88,11 @@ TEST(ScriptInterfaceTranslation, AbstractClassNeedsNoMethods)
 TEST(ScriptInterfaceTranslation, ClassWithTwoInterfaces)
 {
     const hotc::TranslateResult r = run(std::string(kShape) + kNamed
-        + "class Sq : Widget, IShape, INamed {\n    int Area() { return 4; }\n    void Scale(int k) { }\n"
-          "    string Name() { return \"sq\"; }\n}\n");
+        + "class Sq : Widget, IShape, INamed {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n"
+          "    public string Name() { return \"sq\"; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     const hotc::TranslateResult bad = run(std::string(kShape) + kNamed
-        + "class Sq : Widget, IShape, INamed {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape, INamed {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "class 'Sq' does not implement 'INamed.Name'")) << bad.diagnostics;
 }
@@ -100,16 +100,16 @@ TEST(ScriptInterfaceTranslation, ClassWithTwoInterfaces)
 TEST(ScriptInterfaceTranslation, NativeInterfaceBaseStillWorks)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IPing, IShape {\n    override int Ping(int n) { return n; }\n"
-          "    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IPing, IShape {\n    public override int Ping(int n) { return n; }\n"
+          "    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
-    const hotc::TranslateResult native_only = run("class Sq : Widget, IPing {\n    override int Ping(int n) { return n; }\n}\n");
+    const hotc::TranslateResult native_only = run("class Sq : Widget, IPing {\n    public override int Ping(int n) { return n; }\n}\n");
     EXPECT_TRUE(native_only.ok) << native_only.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, MissingMethodIsAnError)
 {
-    const hotc::TranslateResult r = run(std::string(kShape) + "class Sq : Widget, IShape {\n    int Area() { return 4; }\n}\n");
+    const hotc::TranslateResult r = run(std::string(kShape) + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Scale'")) << r.diagnostics;
 }
@@ -117,7 +117,7 @@ TEST(ScriptInterfaceTranslation, MissingMethodIsAnError)
 TEST(ScriptInterfaceTranslation, OtherParameterTypeIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(float k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(float k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Scale(int)': the method 'Scale' has another signature"))
         << r.diagnostics;
@@ -126,7 +126,7 @@ TEST(ScriptInterfaceTranslation, OtherParameterTypeIsAnError)
 TEST(ScriptInterfaceTranslation, OtherParameterFormIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(ref int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(ref int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "another signature")) << r.diagnostics;
 }
@@ -134,7 +134,7 @@ TEST(ScriptInterfaceTranslation, OtherParameterFormIsAnError)
 TEST(ScriptInterfaceTranslation, OtherReturnTypeIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    float Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public float Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Area()': the method 'Area' has another signature"))
         << r.diagnostics;
@@ -143,7 +143,7 @@ TEST(ScriptInterfaceTranslation, OtherReturnTypeIsAnError)
 TEST(ScriptInterfaceTranslation, PrivateMethodDoesNotConform)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    private void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    private void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Scale'")) << r.diagnostics;
 }
@@ -158,10 +158,10 @@ TEST(ScriptInterfaceTranslation, ClassAndInterfaceWithOneNameIsAnError)
 TEST(ScriptInterfaceTranslation, InterfaceAsFirstNameMeansNoParent)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     const hotc::TranslateResult bad = run(std::string(kShape)
-        + "class Sq : IShape {\n    int Area() { return 4; }\n}\n");
+        + "class Sq : IShape {\n    public int Area() { return 4; }\n}\n");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "class 'Sq' does not implement 'IShape.Scale'")) << bad.diagnostics;
 }
@@ -169,17 +169,17 @@ TEST(ScriptInterfaceTranslation, InterfaceAsFirstNameMeansNoParent)
 TEST(ScriptInterfaceTranslation, TwoInterfacesWithoutParent)
 {
     const hotc::TranslateResult r = run(std::string(kShape) + kNamed
-        + "class Sq : IShape, INamed {\n    int Area() { return 4; }\n    void Scale(int k) { }\n"
-          "    string Name() { return \"sq\"; }\n}\n");
+        + "class Sq : IShape, INamed {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n"
+          "    public string Name() { return \"sq\"; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, SameCodeAsAClassWithoutBaseList)
 {
     const hotc::TranslateResult with = run(std::string(kShape)
-        + "class Sq : IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     const hotc::TranslateResult without = run(std::string(kShape)
-        + "class Sq {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     ASSERT_TRUE(with.ok) << with.diagnostics;
     ASSERT_TRUE(without.ok) << without.diagnostics;
     // The class with the list differs in the interface rows only (B5). The line markers move.
@@ -235,28 +235,28 @@ TEST(ScriptInterfaceTranslation, UnknownBaseKeepsItsError)
 TEST(ScriptInterfaceTranslation, NewOfAnInterfaceIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget {\n    void Go() { var x = new IShape(); }\n}\n");
+        + "class Sq : Widget {\n    public void Go() { var x = new IShape(); }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot create an instance of the interface 'IShape'")) << r.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, WeakInterfaceIsAnError)
 {
-    const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    [weak] IShape s;\n}\n");
+    const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    [weak] public IShape s;\n}\n");
     EXPECT_FALSE(field.ok);
     EXPECT_TRUE(has(field.diagnostics, "[weak] cannot be used with the interface 'IShape'")) << field.diagnostics;
     const hotc::TranslateResult local = run(std::string(kShape)
-        + "class Sq : Widget {\n    void Go() { [weak] IShape s = null; }\n}\n");
+        + "class Sq : Widget {\n    public void Go() { [weak] IShape s = null; }\n}\n");
     EXPECT_FALSE(local.ok);
     EXPECT_TRUE(has(local.diagnostics, "[weak] cannot be used with the interface 'IShape'")) << local.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, BareInterfaceNameStaysTheHandle)
 {
-    const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    IShape s;\n}\n");
+    const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    public IShape s;\n}\n");
     EXPECT_TRUE(field.ok) << field.diagnostics;
     const hotc::TranslateResult local = run(std::string(kShape)
-        + "class Sq : Widget {\n    void Go() { IShape s; }\n}\n");
+        + "class Sq : Widget {\n    public void Go() { IShape s; }\n}\n");
     EXPECT_TRUE(local.ok) << local.diagnostics;
 }
 
@@ -264,19 +264,19 @@ TEST(ScriptInterfaceTranslation, AliasInInterfaceAndClassConforms)
 {
     const hotc::TranslateResult r = run(
         "using Count = int;\ninterface ICount {\n    Count Get(Count k);\n}\n"
-        "class C : Widget, ICount {\n    int Get(int k) { return k; }\n}\n");
+        "class C : Widget, ICount {\n    public int Get(int k) { return k; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     const hotc::TranslateResult r2 = run(
         "interface ICount {\n    int Get(int k);\n}\n"
-        "class C : Widget, ICount {\n    using Count = int;\n    Count Get(Count k) { return k; }\n}\n");
+        "class C : Widget, ICount {\n    public using Count = int;\n    public Count Get(Count k) { return k; }\n}\n");
     EXPECT_TRUE(r2.ok) << r2.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, OverloadWithOtherSignatureDoesNotHideTheMatch)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n"
-          "    void Scale(float k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n"
+          "    public void Scale(float k) { }\n}\n");
     // The overload with the interface signature implements the interface method (gap G17).
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -284,7 +284,7 @@ TEST(ScriptInterfaceTranslation, OverloadWithOtherSignatureDoesNotHideTheMatch)
 TEST(ScriptInterfaceTranslation, GrandparentImplementsTheMethod)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class A : Widget {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n"
+        + "class A : Widget {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
           "class B : A {\n}\nclass C : B, IShape {\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -292,7 +292,7 @@ TEST(ScriptInterfaceTranslation, GrandparentImplementsTheMethod)
 TEST(ScriptInterfaceTranslation, InterfaceOnParentAndChildIsNoError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class A : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n"
+        + "class A : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
           "class B : A, IShape {\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -301,7 +301,7 @@ TEST(ScriptInterfaceTranslation, StaticMethodDoesNotConform)
 {
     // A static method is not in "methods", so it cannot satisfy an interface method.
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    static int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public static int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Area'")) << r.diagnostics;
 }
@@ -309,7 +309,7 @@ TEST(ScriptInterfaceTranslation, StaticMethodDoesNotConform)
 TEST(ScriptInterfaceTranslation, AsyncMethodDoesNotConform)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    async int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public async int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Area': the method 'Area' is async"))
         << r.diagnostics;
@@ -320,7 +320,7 @@ namespace
 {
 
 const char* kSq =
-    "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n";
+    "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n";
 
 // A script with the interface IShape, the class Sq that implements it and the class "User" with "body".
 hotc::TranslateResult run_user(const std::string& body)
@@ -334,7 +334,7 @@ hotc::TranslateResult run_user(const std::string& body)
 TEST(ScriptInterfaceTranslation, StorageOfFieldsParametersAndReturns)
 {
     const hotc::TranslateResult r = run_user(
-        "    IShape f;\n    IShape Make(IShape p, in IShape q) { return p; }\n");
+        "    public IShape f;\n    public IShape Make(IShape p, in IShape q) { return p; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    hot::Iface<IShape__iface> f;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> Make(const hot::Iface<IShape__iface>& p"))
@@ -345,8 +345,8 @@ TEST(ScriptInterfaceTranslation, StorageOfFieldsParametersAndReturns)
 TEST(ScriptInterfaceTranslation, CollectionOfInterfaces)
 {
     const hotc::TranslateResult r = run_user(
-        "    List<IShape> xs;\n    std.vector<IShape> ys;\n    std.map<string, IShape> m;\n"
-        "    void Go(IShape s) { IShape last = ys[0]; ys.push_back(s); }\n");
+        "    public List<IShape> xs;\n    public std.vector<IShape> ys;\n    public std.map<string, IShape> m;\n"
+        "    public void Go(IShape s) { IShape last = ys[0]; ys.push_back(s); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "List<hot::Iface<IShape__iface>> xs;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::vector<hot::Iface<IShape__iface>> ys;")) << r.cpp;
@@ -357,7 +357,7 @@ TEST(ScriptInterfaceTranslation, CollectionOfInterfaces)
 TEST(ScriptInterfaceTranslation, SharedPtrOfAnInterfaceKeepsItsArgument)
 {
     // A smart pointer template takes the argument as it is.
-    const hotc::TranslateResult r = run_user("    std.shared_ptr<IShape> p;\n");
+    const hotc::TranslateResult r = run_user("    public std.shared_ptr<IShape> p;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<IShape> p;")) << r.cpp;
 }
@@ -365,7 +365,7 @@ TEST(ScriptInterfaceTranslation, SharedPtrOfAnInterfaceKeepsItsArgument)
 TEST(ScriptInterfaceTranslation, LocalAndNull)
 {
     const hotc::TranslateResult r = run_user(
-        "    void Go() { IShape a; IShape b = null; var c = b; b = null; }\n");
+        "    public void Go() { IShape a; IShape b = null; var c = b; b = null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> a = hot::Iface<IShape__iface>();")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> b = hot::Iface<IShape__iface>();")) << r.cpp;
@@ -376,7 +376,7 @@ TEST(ScriptInterfaceTranslation, LocalAndNull)
 TEST(ScriptInterfaceTranslation, ClassHandleConvertsInLocalAndAssignment)
 {
     const hotc::TranslateResult r = run_user(
-        "    void Go() { $Sq q = new $Sq(); IShape a = q; IShape b = new $Sq(); b = q; }\n");
+        "    public void Go() { $Sq q = new $Sq(); IShape a = q; IShape b = new $Sq(); b = q; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> a = hot::to_iface<IShape__iface>(q);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> b = hot::to_iface<IShape__iface>(std::shared_ptr<Sq>(Sq__new_shared()));"))
@@ -386,7 +386,7 @@ TEST(ScriptInterfaceTranslation, ClassHandleConvertsInLocalAndAssignment)
 
 TEST(ScriptInterfaceTranslation, InterfaceValueNeedsNoConversion)
 {
-    const hotc::TranslateResult r = run_user("    void Go(IShape p) { IShape a = p; a = p; }\n");
+    const hotc::TranslateResult r = run_user("    public void Go(IShape p) { IShape a = p; a = p; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> a = p;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "a = p;")) << r.cpp;
@@ -396,8 +396,8 @@ TEST(ScriptInterfaceTranslation, InterfaceValueNeedsNoConversion)
 TEST(ScriptInterfaceTranslation, ClassHandleConvertsInArgumentAndReturn)
 {
     const hotc::TranslateResult r = run_user(
-        "    void Use(IShape s) { }\n    IShape Make() { return new $Sq(); }\n    IShape Pass($Sq q) { Use(q); return q; }\n"
-        "    IShape Nothing() { return null; }\n");
+        "    public void Use(IShape s) { }\n    public IShape Make() { return new $Sq(); }\n    public IShape Pass($Sq q) { Use(q); return q; }\n"
+        "    public IShape Nothing() { return null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "User__Use(__self, hot::to_iface<IShape__iface>(q));")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return hot::to_iface<IShape__iface>(std::shared_ptr<Sq>(Sq__new_shared()));")) << r.cpp;
@@ -407,7 +407,7 @@ TEST(ScriptInterfaceTranslation, ClassHandleConvertsInArgumentAndReturn)
 
 TEST(ScriptInterfaceTranslation, NullArgument)
 {
-    const hotc::TranslateResult r = run_user("    void Use(IShape s) { }\n    void Go() { Use(null); }\n");
+    const hotc::TranslateResult r = run_user("    public void Use(IShape s) { }\n    public void Go() { Use(null); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "User__Use(__self, hot::Iface<IShape__iface>());")) << r.cpp;
 }
@@ -415,7 +415,7 @@ TEST(ScriptInterfaceTranslation, NullArgument)
 TEST(ScriptInterfaceTranslation, FieldInitializerAndDefaultArgument)
 {
     const hotc::TranslateResult r = run_user(
-        "    IShape f = new $Sq();\n    IShape g = null;\n    void Use(IShape s = null) { }\n");
+        "    public IShape f = new $Sq();\n    public IShape g = null;\n    public void Use(IShape s = null) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::to_iface<IShape__iface>(std::shared_ptr<Sq>(Sq__new_shared()))")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "g = hot::Iface<IShape__iface>()") || has(r.cpp, "T(hot::Iface<IShape__iface>())")) << r.cpp;
@@ -425,9 +425,9 @@ TEST(ScriptInterfaceTranslation, FieldInitializerAndDefaultArgument)
 TEST(ScriptInterfaceTranslation, ThisConvertsInAClassThatListsTheInterface)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Reg : Widget {\n    void Add(IShape s) { }\n}\n"
-          "class Sq : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n"
-          "    void Go($Reg r) { if (r == null) return; r.Add(this); }\n    IShape Me() { return this; }\n}\n");
+        + "class Reg : Widget {\n    public void Add(IShape s) { }\n}\n"
+          "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n"
+          "    public void Go($Reg r) { if (r == null) return; r.Add(this); }\n    public IShape Me() { return this; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::to_iface<IShape__iface>(hot::handle_from_this<")) << r.cpp;
 }
@@ -435,15 +435,15 @@ TEST(ScriptInterfaceTranslation, ThisConvertsInAClassThatListsTheInterface)
 TEST(ScriptInterfaceTranslation, ThisInAParentThatListsTheInterface)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Base : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n"
-          "class Sq : Base {\n    IShape Me() { return this; }\n}\n");
+        + "class Base : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+          "class Sq : Base {\n    public IShape Me() { return this; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, ClassWithoutTheInterfaceIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Plain : Widget {\n    IShape Me() { return this; }\n    IShape Make() { return new $Plain(); }\n}\n");
+        + "class Plain : Widget {\n    public IShape Me() { return this; }\n    public IShape Make() { return new $Plain(); }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the class 'Plain' does not implement the interface 'IShape'")) << r.diagnostics;
 }
@@ -451,8 +451,8 @@ TEST(ScriptInterfaceTranslation, ClassWithoutTheInterfaceIsAnError)
 TEST(ScriptInterfaceTranslation, ParentClassHandleConvertsWhenTheParentListsTheInterface)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Base : Widget, IShape {\n    int Area() { return 4; }\n    void Scale(int k) { }\n}\n"
-          "class Sq : Base {\n}\nclass User : Widget {\n    void Go($Sq q) { IShape a = q; }\n}\n");
+        + "class Base : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+          "class Sq : Base {\n}\nclass User : Widget {\n    public void Go($Sq q) { IShape a = q; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> a = hot::to_iface<IShape__iface>(q);")) << r.cpp;
 }
@@ -460,7 +460,7 @@ TEST(ScriptInterfaceTranslation, ParentClassHandleConvertsWhenTheParentListsTheI
 TEST(ScriptInterfaceTranslation, OtherInterfaceDoesNotConvert)
 {
     const hotc::TranslateResult r = run(std::string(kShape) + kNamed
-        + "class User : Widget {\n    void Go(IShape a) { INamed n = a; }\n}\n");
+        + "class User : Widget {\n    public void Go(IShape a) { INamed n = a; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the interface 'IShape' does not convert to the interface 'INamed'")) << r.diagnostics;
 }
@@ -468,7 +468,7 @@ TEST(ScriptInterfaceTranslation, OtherInterfaceDoesNotConvert)
 TEST(ScriptInterfaceTranslation, PushBackConverts)
 {
     const hotc::TranslateResult r = run_user(
-        "    std.vector<IShape> xs;\n    void Go($Sq q) { xs.push_back(q); xs.push_back(null); }\n");
+        "    public std.vector<IShape> xs;\n    public void Go($Sq q) { xs.push_back(q); xs.push_back(null); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::deref(__st->xs).push_back(hot::to_iface<IShape__iface>(q));")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::deref(__st->xs).push_back(hot::Iface<IShape__iface>());")) << r.cpp;
@@ -477,7 +477,7 @@ TEST(ScriptInterfaceTranslation, PushBackConverts)
 TEST(ScriptInterfaceTranslation, CallLowersToTheMethodHelper)
 {
     const hotc::TranslateResult r = run_user(
-        "    IShape f;\n    int Go(IShape s) { s.Scale(2); this.f.Scale(3); return s.Area() + f.Area(); }\n");
+        "    public IShape f;\n    public int Go(IShape s) { s.Scale(2); this.f.Scale(3); return s.Area() + f.Area(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "IShape__Scale(s, 2);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "IShape__Scale(__st->f, 3);")) << r.cpp;
@@ -487,7 +487,7 @@ TEST(ScriptInterfaceTranslation, CallLowersToTheMethodHelper)
 TEST(ScriptInterfaceTranslation, NullInterfaceCallUsesTheSameForm)
 {
     // The helper throws for a null handle, so the call has no extra check.
-    const hotc::TranslateResult r = run_user("    int Go() { IShape s = null; return s.Area(); }\n");
+    const hotc::TranslateResult r = run_user("    public int Go() { IShape s = null; return s.Area(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return IShape__Area(s);")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "IShape__Area(hot::deref")) << r.cpp;
@@ -495,7 +495,7 @@ TEST(ScriptInterfaceTranslation, NullInterfaceCallUsesTheSameForm)
 
 TEST(ScriptInterfaceTranslation, SafeCall)
 {
-    const hotc::TranslateResult r = run_user("    void Go(IShape s) { s?.Scale(2); }\n");
+    const hotc::TranslateResult r = run_user("    public void Go(IShape s) { s?.Scale(2); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "if (s)")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "IShape__Scale(s, 2);")) << r.cpp;
@@ -505,7 +505,7 @@ TEST(ScriptInterfaceTranslation, CallConvertsClassHandleArgument)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
         + "interface IReg {\n    void Add(IShape s);\n}\n" + kSq
-        + "class User : Widget {\n    void Go(IReg reg, $Sq q) { reg.Add(q); reg.Add(null); }\n}\n");
+        + "class User : Widget {\n    public void Go(IReg reg, $Sq q) { reg.Add(q); reg.Add(null); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "IReg__Add(reg, hot::to_iface<IShape__iface>(q));")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "IReg__Add(reg, hot::Iface<IShape__iface>());")) << r.cpp;
@@ -514,21 +514,21 @@ TEST(ScriptInterfaceTranslation, CallConvertsClassHandleArgument)
 TEST(ScriptInterfaceTranslation, ChainedCallOnAnInterfaceResult)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "interface IReg {\n    IShape First();\n}\nclass User : Widget {\n    int Go(IReg reg) { return reg.First().Area(); }\n}\n");
+        + "interface IReg {\n    IShape First();\n}\nclass User : Widget {\n    public int Go(IReg reg) { return reg.First().Area(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return IShape__Area(IReg__First(reg));")) << r.cpp;
 }
 
 TEST(ScriptInterfaceTranslation, UnknownMethodIsAnError)
 {
-    const hotc::TranslateResult r = run_user("    void Go(IShape s) { s.Nothing(); }\n");
+    const hotc::TranslateResult r = run_user("    public void Go(IShape s) { s.Nothing(); }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the interface 'IShape' has no method 'Nothing'")) << r.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, WrongArgumentCountIsAnError)
 {
-    const hotc::TranslateResult r = run_user("    void Go(IShape s) { s.Scale(); }\n");
+    const hotc::TranslateResult r = run_user("    public void Go(IShape s) { s.Scale(); }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the interface method 'IShape.Scale' takes 1 arguments, and the call has 0"))
         << r.diagnostics;
@@ -536,21 +536,21 @@ TEST(ScriptInterfaceTranslation, WrongArgumentCountIsAnError)
 
 TEST(ScriptInterfaceTranslation, MemberOfAnInterfaceIsAnError)
 {
-    const hotc::TranslateResult r = run_user("    int Go(IShape s) { return s.size; }\n");
+    const hotc::TranslateResult r = run_user("    public int Go(IShape s) { return s.size; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "an interface has methods only")) << r.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, IsInterface)
 {
-    const hotc::TranslateResult r = run_user("    bool Go(Widget w, $Sq q) { return w is IShape || q is IShape; }\n");
+    const hotc::TranslateResult r = run_user("    public bool Go(Widget w, $Sq q) { return w is IShape || q is IShape; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::is_iface(w, \"IShape\") || hot::is_iface(q, \"IShape\")")) << r.cpp;
 }
 
 TEST(ScriptInterfaceTranslation, AsInterface)
 {
-    const hotc::TranslateResult r = run_user("    IShape Go(Widget w) { IShape s = w as IShape; return w as IShape; }\n");
+    const hotc::TranslateResult r = run_user("    public IShape Go(Widget w) { IShape s = w as IShape; return w as IShape; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> s = hot::as_iface<IShape__iface>(w, \"IShape\");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return hot::as_iface<IShape__iface>(w, \"IShape\");")) << r.cpp;
@@ -558,7 +558,7 @@ TEST(ScriptInterfaceTranslation, AsInterface)
 
 TEST(ScriptInterfaceTranslation, IsInterfaceWithBinding)
 {
-    const hotc::TranslateResult r = run_user("    int Go(Widget w) { if (w is IShape g) return g.Area(); return 0; }\n");
+    const hotc::TranslateResult r = run_user("    public int Go(Widget w) { if (w is IShape g) return g.Area(); return 0; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto g = hot::as_iface<IShape__iface>(w, \"IShape\");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return IShape__Area(g);")) << r.cpp;
@@ -566,14 +566,14 @@ TEST(ScriptInterfaceTranslation, IsInterfaceWithBinding)
 
 TEST(ScriptInterfaceTranslation, InterfaceValueIsAClass)
 {
-    const hotc::TranslateResult r = run_user("    bool Go(IShape s) { return s is $Sq; }\n");
+    const hotc::TranslateResult r = run_user("    public bool Go(IShape s) { return s is $Sq; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return hot::is_script(s, \"Sq\");")) << r.cpp;
 }
 
 TEST(ScriptInterfaceTranslation, InterfaceValueAsClass)
 {
-    const hotc::TranslateResult r = run_user("    $Sq Go(IShape s) { $Sq q = s as $Sq; return s as $Sq; }\n");
+    const hotc::TranslateResult r = run_user("    public $Sq Go(IShape s) { $Sq q = s as $Sq; return s as $Sq; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Sq> q = hot::handle_from_raw<std::shared_ptr<Sq>>("
                            "hot::iface_as<std::shared_ptr<Sq>, Sq_Shell>(s, \"Sq\"));")) << r.cpp;
@@ -583,7 +583,7 @@ TEST(ScriptInterfaceTranslation, InterfaceValueAsClass)
 
 TEST(ScriptInterfaceTranslation, AsInterfaceKeepsTheTypeForACall)
 {
-    const hotc::TranslateResult r = run_user("    int Go(Widget w) { var s = w as IShape; if (s == null) return 0; return s.Area(); }\n");
+    const hotc::TranslateResult r = run_user("    public int Go(Widget w) { var s = w as IShape; if (s == null) return 0; return s.Area(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto s = hot::as_iface<IShape__iface>(w, \"IShape\");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return IShape__Area(s);")) << r.cpp;
@@ -592,7 +592,7 @@ TEST(ScriptInterfaceTranslation, AsInterfaceKeepsTheTypeForACall)
 TEST(ScriptInterfaceTranslation, EqualityComparesTheObject)
 {
     const hotc::TranslateResult r = run_user(
-        "    bool Go(IShape a, IShape b, $Sq q) { return a == b || a != b || a == q || q != a; }\n");
+        "    public bool Go(IShape a, IShape b, $Sq q) { return a == b || a != b || a == q || q != a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::iface_same(a, b)")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "!hot::iface_same(a, b)")) << r.cpp;
@@ -603,8 +603,8 @@ TEST(ScriptInterfaceTranslation, EqualityComparesTheObject)
 TEST(ScriptInterfaceTranslation, EqualityOfThis)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Me : Widget, IShape {\n    int Area() { return 1; }\n    void Scale(int k) { }\n"
-          "    bool Same(IShape i) { return this == i; }\n    bool Other(IShape i) { return i != this; }\n}\n");
+        + "class Me : Widget, IShape {\n    public int Area() { return 1; }\n    public void Scale(int k) { }\n"
+          "    public bool Same(IShape i) { return this == i; }\n    public bool Other(IShape i) { return i != this; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::iface_same(hot::handle_from_this<")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "!hot::iface_same(i, hot::handle_from_this<")) << r.cpp;
@@ -615,8 +615,8 @@ TEST(ScriptInterfaceTranslation, EqualityOfThis)
 TEST(ScriptInterfaceTranslation, EmitsTheTagTheHelpersAndTheRows)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Base : Widget {\n    virtual int Area() { return 4; }\n    void Scale(int k) { }\n}\n"
-          "class Sq : Base, IShape {\n    override int Area() { return 5; }\n}\n");
+        + "class Base : Widget {\n    public virtual int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+          "class Sq : Base, IShape {\n    public override int Area() { return 5; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct IShape__iface;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "inline int32_t IShape__Area(const hot::Iface<IShape__iface>& h);")) << r.cpp;
@@ -647,7 +647,7 @@ TEST(ScriptInterfaceTranslation, OptimizedAotRejectsInterfaces)
 TEST(ScriptInterfaceTranslation, EqualityWithNull)
 {
     const hotc::TranslateResult r = run_user(
-        "    bool Go(IShape a) { if (a != null) return a == null; return null == a; }\n");
+        "    public bool Go(IShape a) { if (a != null) return a == null; return null == a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "!hot::iface_same(a, nullptr)")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return hot::iface_same(a, nullptr);")) << r.cpp;
@@ -656,7 +656,7 @@ TEST(ScriptInterfaceTranslation, EqualityWithNull)
 
 TEST(ScriptInterfaceTranslation, ClassComparisonKeepsItsForm)
 {
-    const hotc::TranslateResult r = run_user("    bool Go($Sq a, $Sq b) { return a == b && a != null; }\n");
+    const hotc::TranslateResult r = run_user("    public bool Go($Sq a, $Sq b) { return a == b && a != null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "iface_same")) << r.cpp;
 }
@@ -664,7 +664,7 @@ TEST(ScriptInterfaceTranslation, ClassComparisonKeepsItsForm)
 TEST(ScriptInterfaceTranslation, StructCannotConvert)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "struct P {\n    int x;\n}\nclass User : Widget {\n    void Go(P p) { IShape a = p; }\n}\n");
+        + "struct P {\n    public int x;\n}\nclass User : Widget {\n    public void Go(P p) { IShape a = p; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the struct 'P' does not convert to the interface 'IShape'")) << r.diagnostics;
 }
@@ -673,7 +673,7 @@ TEST(ScriptInterfaceTranslation, StructCannotConvert)
 TEST(ScriptInterfaceTranslation, NativeOverrideWithEqualTypesImplements)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Nat, IShape {\n    override int Area() { return 4; }\n    void Scale(int k) { }\n}\n");
+        + "class Sq : Nat, IShape {\n    public override int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "{\"IShape\", \"Area\", "));
 }
@@ -684,7 +684,7 @@ TEST(ScriptInterfaceTranslation, InheritedNativeOverloadUsesTheExactSlot)
 {
     const hotc::TranslateResult r = run(
         "interface IFoo {\n    int Foo(float x);\n}\n"
-        "class P : Nat, IFoo {\n    override int Foo(float x) { return 2; }\n}\n"
+        "class P : Nat, IFoo {\n    public override int Foo(float x) { return 2; }\n}\n"
         "class C : P {\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     std::vector<std::string> rows;

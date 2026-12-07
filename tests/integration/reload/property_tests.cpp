@@ -59,21 +59,21 @@ TEST_P(BackendTests, PropertiesOfOtherObjectReadAndWrite)
 using "Actor.h";
 
 class Gauge : Actor {
-    float Hp { get; set; } = 50.0;
-    float MaxHp { get; } = 100.0;
-    int Hits { get; private set; } = 0;
-    float raw = 0.0;
-    float Shield {
+    public float Hp { get; set; } = 50.0;
+    public float MaxHp { get; } = 100.0;
+    public int Hits { get; private set; } = 0;
+    public float raw = 0.0;
+    public float Shield {
         get { return this.raw; }
         set { this.raw = value < 0.0 ? 0.0 : value; }
     }
-    float seen = 0.0;
-    float chained = 0.0;
-    float old_hits = 0.0;
+    public float seen = 0.0;
+    public float chained = 0.0;
+    public float old_hits = 0.0;
 
-    override void Tick(float dt) {}
-    override void TakeDamage(float amount) {}
-    override void TakeDamage(ref Actor source, float amount) {
+    public override void Tick(float dt) {}
+    public override void TakeDamage(float amount) {}
+    public override void TakeDamage(ref Actor source, float amount) {
         this.seen = source.Hp + source.MaxHp;
         source.Hp -= amount;
         source.Hits++;

@@ -10,9 +10,9 @@ using std;
 using Ints = vector<int>;
 
 class Recruit {
-    int hp = 3;
+    public int hp = 3;
 
-    void Bump() { this.hp = this.hp + 1; }
+    public void Bump() { this.hp = this.hp + 1; }
 }
 
 using Soldier = $Recruit;
@@ -21,14 +21,14 @@ using Squad = std.vector<Soldier>;
 class Platoon : Actor {
     using Counter = int; // an alias in a class body
 
-    Squad squad;
-    Ints nums;
-    Soldier lead;
-    Counter count = 0;
-    int sum = 0;
-    int has_lead = 0;
+    public Squad squad;
+    public Ints nums;
+    public Soldier lead;
+    public Counter count = 0;
+    public int sum = 0;
+    public int has_lead = 0;
 
-    override void Tick(float dt) {
+    public override void Tick(float dt) {
         Soldier s = new Soldier();
         s.Bump();
         this.squad.push_back(s);

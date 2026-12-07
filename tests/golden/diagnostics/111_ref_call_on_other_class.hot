@@ -1,48 +1,48 @@
 using <vector>;
 
 struct Info {
-    int x = 0;
+    public int x = 0;
 }
 
 class Catalog {
-    std.vector<Info> items;
+    public std.vector<Info> items;
 
-    ref Info Find(int i) {
+    public ref Info Find(int i) {
         return this.items[i];
     }
 
-    int Count() {
+    public int Count() {
         return 0;
     }
 }
 
 class User {
-    $Catalog cat;
+    public $Catalog cat;
 
-    $Catalog Make() {
+    public $Catalog Make() {
         return new $Catalog();
     }
 
-    void Take(ref $Catalog c) { }
+    public void Take(ref $Catalog c) { }
 
-    void Replace() {
+    public void Replace() {
         ref r = this.cat.Find(0);
         this.cat = new $Catalog();
         r.x = 1;
     }
 
-    void Temporary() {
+    public void Temporary() {
         ref r = Make().Find(0);
         r.x = 1;
     }
 
-    void Passed($Catalog c) {
+    public void Passed($Catalog c) {
         ref r = c.Find(0);
         Take(c);
         r.x = 1;
     }
 
-    void Value() {
+    public void Value() {
         ref n = this.cat.Count();
     }
 }

@@ -39,14 +39,14 @@ bool has(const std::string& text, const std::string& part)
 }
 
 const char* kShape =
-    "abstract class Shape : Widget {\n    abstract int Area();\n    int Twice() { return Area() * 2; }\n}\n";
+    "abstract class Shape : Widget {\n    public abstract int Area();\n    public int Twice() { return Area() * 2; }\n}\n";
 
 } // namespace
 
 TEST(AbstractTranslation, AbstractMethodGetsASlotAndATrapBody)
 {
     const hotc::TranslateResult r =
-        run(std::string(kShape) + "class Sq : Shape {\n    override int Area() { return 9; }\n}\n");
+        run(std::string(kShape) + "class Sq : Shape {\n    public override int Area() { return 9; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::abstract_called(\"Shape\", \"Area\");")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Shape__Area_virt")) << r.cpp;
@@ -59,8 +59,8 @@ TEST(AbstractTranslation, AbstractClassHasNoDefaultFactory)
 {
     // The constructors give the classes a "new_default" function.
     const hotc::TranslateResult r = run(
-        "abstract class Shape : Widget {\n    int n = 0;\n    Shape() { this.n = 1; }\n    abstract int Area();\n}\n"
-        "class Sq : Shape {\n    override int Area() { return 9; }\n}\n");
+        "abstract class Shape : Widget {\n    public int n = 0;\n    public Shape() { this.n = 1; }\n    public abstract int Area();\n}\n"
+        "class Sq : Shape {\n    public override int Area() { return 9; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Sq__new_default")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "&Shape__new_default")) << r.cpp;
@@ -70,7 +70,7 @@ TEST(AbstractTranslation, AbstractClassHasNoDefaultFactory)
 TEST(AbstractTranslation, OptimizedAotMemberTraps)
 {
     const hotc::TranslateResult r =
-        run(std::string(kShape) + "class Sq : Shape {\n    override int Area() { return 9; }\n}\n", true, true);
+        run(std::string(kShape) + "class Sq : Shape {\n    public override int Area() { return 9; }\n}\n", true, true);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Shape_Shell::__b_Area(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::abstract_called(\"Shape\", \"Area\");")) << r.cpp;
@@ -81,7 +81,7 @@ TEST(AbstractTranslation, ChildThatImplementsIsValid)
 {
     // An override of a parent that implements the method is valid.
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Shape {\n    override int Area() { return 9; }\n}\nclass Sq2 : Sq { }\n");
+        + "class Sq : Shape {\n    public override int Area() { return 9; }\n}\nclass Sq2 : Sq { }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -103,14 +103,14 @@ TEST(AbstractTranslation, GrandchildOfAnImplementedMethodIsNotAnError)
 {
     // Foo implements the method. Bar inherits it and must not report an error.
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Foo : Shape {\n    override int Area() { return 1; }\n}\nclass Bar : Foo { }\n");
+        + "class Foo : Shape {\n    public override int Area() { return 1; }\n}\nclass Bar : Foo { }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(AbstractTranslation, NewOfAnAbstractClassIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Use : Widget {\n    $Shape s = null;\n    void Make() { this.s = new $Shape(); }\n}\n");
+        + "class Use : Widget {\n    public $Shape s = null;\n    public void Make() { this.s = new $Shape(); }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot create an instance of the abstract class 'Shape'")) << r.diagnostics;
 }
@@ -118,7 +118,7 @@ TEST(AbstractTranslation, NewOfAnAbstractClassIsAnError)
 TEST(AbstractTranslation, BaseCallOfAnAbstractScriptMethodIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Shape {\n    override int Area() { return base.Area() + 1; }\n}\n");
+        + "class Sq : Shape {\n    public override int Area() { return base.Area() + 1; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot call the abstract method 'Area' through 'base'")) << r.diagnostics;
 }
@@ -126,8 +126,8 @@ TEST(AbstractTranslation, BaseCallOfAnAbstractScriptMethodIsAnError)
 TEST(AbstractTranslation, BaseCallOfAnImplementedMethodIsValid)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Shape {\n    override int Area() { return 9; }\n}\n"
-          "class Cube : Sq {\n    override int Area() { return base.Area() * 3; }\n}\n");
+        + "class Sq : Shape {\n    public override int Area() { return 9; }\n}\n"
+          "class Cube : Sq {\n    public override int Area() { return base.Area() * 3; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -142,7 +142,7 @@ TEST(AbstractTranslation, PureNativeMethodNeedsAnImplementation)
 TEST(AbstractTranslation, ChildImplementsAPureNativeMethodOfAnAbstractParent)
 {
     const std::string src = "abstract class Base : Widget, IPing { }\n"
-                            "class Impl : Base {\n    override int Ping(int n) { return n; }\n}\n"
+                            "class Impl : Base {\n    public override int Ping(int n) { return n; }\n}\n"
                             "class Impl2 : Impl { }\n";
     const hotc::TranslateResult r = run(src);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -175,7 +175,7 @@ TEST(AbstractTranslation, PureNativeBaseMethodIsATrapAndNeverCallsTheBase)
 TEST(AbstractTranslation, BaseCallOfAPureNativeMethodIsAnError)
 {
     const hotc::TranslateResult r = run("abstract class Base : Widget, IPing { }\n"
-                                        "class Impl : Base {\n    override int Ping(int n) { return base.Ping(n); }\n}\n");
+                                        "class Impl : Base {\n    public override int Ping(int n) { return base.Ping(n); }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot call the abstract method 'Ping' through 'base'")) << r.diagnostics;
 }
@@ -184,15 +184,15 @@ TEST(AbstractTranslation, BaseCallOfAPureNativeMethodImplementedByTheParentIsVal
 {
     const hotc::TranslateResult r = run(
         "abstract class Base : Widget, IPing { }\n"
-        "class Impl : Base {\n    override int Ping(int n) { return n; }\n}\n"
-        "class Deep : Impl {\n    override int Ping(int n) { return base.Ping(n) + 1; }\n}\n");
+        "class Impl : Base {\n    public override int Ping(int n) { return n; }\n}\n"
+        "class Deep : Impl {\n    public override int Ping(int n) { return base.Ping(n) + 1; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(AbstractTranslation, BaseCallOfAPureNativeMethodInTheRootIsAnError)
 {
     const hotc::TranslateResult r =
-        run("class Impl : Widget, IPing {\n    override int Ping(int n) { return base.Ping(n); }\n}\n");
+        run("class Impl : Widget, IPing {\n    public override int Ping(int n) { return base.Ping(n); }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot call the abstract method 'Ping' through 'base'")) << r.diagnostics;
 }
@@ -217,19 +217,19 @@ TEST(AbstractTranslation, BaseCallWithAnOverloadThatHasABodyIsNotAnError)
 {
     // F(int) is pure. F(int, int) has a body. Two arguments select the body.
     const std::string src = "abstract class Base : Widget, IMix { }\n"
-                            "class Impl : Base {\n    override int F(int a) { return a; }\n"
-                            "    override int G(int a) { return a; }\n}\n"
-                            "abstract class Open : Base {\n    int Use() { return base.F(1, 2); }\n}\n";
+                            "class Impl : Base {\n    public override int F(int a) { return a; }\n"
+                            "    public override int G(int a) { return a; }\n}\n"
+                            "abstract class Open : Base {\n    public int Use() { return base.F(1, 2); }\n}\n";
     EXPECT_TRUE(run(src).ok) << run(src).diagnostics;
     // The same count: the pass cannot tell the overloads apart, so it reports nothing.
-    const std::string same = "abstract class Open : Widget, IMix {\n    int Use() { return base.G(\"x\"); }\n}\n";
+    const std::string same = "abstract class Open : Widget, IMix {\n    public int Use() { return base.G(\"x\"); }\n}\n";
     const hotc::TranslateResult r = run(same);
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(AbstractTranslation, BaseCallWithTheCountOfThePureOverloadIsAnError)
 {
-    const std::string src = "abstract class Open : Widget, IMix {\n    int Use() { return base.F(1); }\n}\n";
+    const std::string src = "abstract class Open : Widget, IMix {\n    public int Use() { return base.F(1); }\n}\n";
     const hotc::TranslateResult r = run(src);
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "cannot call the abstract method 'F' through 'base'")) << r.diagnostics;
@@ -240,8 +240,8 @@ TEST(AbstractTranslation, AbstractAsyncMethod)
     TempDir dir;
     write_file(dir.path() / "w.h", kAbstractHeader);
     hotc::TranslateOptions o = temp_options(dir,
-        "using \"w.h\";\nabstract class Job : Widget {\n    abstract async int Run();\n}\n"
-        "class Work : Job {\n    override async int Run() { return 1; }\n}\n");
+        "using \"w.h\";\nabstract class Job : Widget {\n    public abstract async int Run();\n}\n"
+        "class Work : Job {\n    public override async int Run() { return 1; }\n}\n");
     o.std_version = "c++20";
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -254,9 +254,9 @@ TEST(AbstractTranslation, AbstractAsyncMethod)
 TEST(AbstractTranslation, AbstractMethodWithValueTypes)
 {
     const hotc::TranslateResult r = run(
-        "class P {\n    int x = 0;\n}\n"
-        "abstract class Maker : Widget {\n    abstract P Make(P seed);\n}\n"
-        "class Real : Maker {\n    override P Make(P seed) { return seed.Clone(); }\n}\n");
+        "class P {\n    public int x = 0;\n}\n"
+        "abstract class Maker : Widget {\n    public abstract Value<P> Make(Value<P> seed);\n}\n"
+        "class Real : Maker {\n    public override Value<P> Make(Value<P> seed) { return seed.Clone(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::abstract_called(\"Maker\", \"Make\");")) << r.cpp;
 }
@@ -264,7 +264,7 @@ TEST(AbstractTranslation, AbstractMethodWithValueTypes)
 TEST(AbstractTranslation, ReAbstractingAnOverrideIsAParseError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "abstract class Sq : Shape {\n    abstract override int Area();\n}\n");
+        + "abstract class Sq : Shape {\n    public abstract override int Area();\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'abstract' and 'override' cannot combine")) << r.diagnostics;
 }

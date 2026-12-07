@@ -24,27 +24,27 @@ const char* kMarker = "// @hot-shell-end\n";
 const char* kLib =
     "using \"w.h\";\n"
     "struct Pt {\n"
-    "    int v = 1;\n"
-    "    int Get() { return this.v; }\n"
-    "    static int Make() { return 2; }\n"
+    "    public int v = 1;\n"
+    "    public int Get() { return this.v; }\n"
+    "    public static int Make() { return 2; }\n"
     "}\n"
     "const int K = 3;\n"
     "int count = 0;\n"
     "class Base : Widget {\n"
-    "    int hp = 1;\n"
-    "    virtual int Power() { return 1; }\n"
-    "    static int Make(int a = 1) { return a; }\n"
+    "    public int hp = 1;\n"
+    "    public virtual int Power() { return 1; }\n"
+    "    public static int Make(int a = 1) { return a; }\n"
     "}\n"
     "int Helper(int a = 1) { return a; }\n";
 
 const char* kImporter =
     "using \"w.h\";\n"
     "using \"lib.hot\";\n"
-    "struct Own { int q = 0; }\n"
+    "struct Own { public int q = 0; }\n"
     "int OwnFn(int a) { return a + Helper() + count; }\n"
     "class Kid : Base {\n"
-    "    override int Power() { return Helper() + K + count; }\n"
-    "    int Use() { Pt p; return p.Get() + OwnFn(1); }\n"
+    "    public override int Power() { return Helper() + K + count; }\n"
+    "    public int Use() { Pt p; return p.Get() + OwnFn(1); }\n"
     "}\n";
 
 std::string replaced(std::string text, const std::string& from, const std::string& to)
@@ -101,7 +101,7 @@ TEST(SplitShellTranslation, OwnDeclarationEditKeepsTheShellText)
 {
     const auto a = translate_split(kLib, kImporter, true);
     ASSERT_TRUE(a.ok) << a.diagnostics;
-    const auto b = translate_split(kLib, replaced(kImporter, "struct Own { int q = 0; }", "struct Own { int q = 0; int r = 1; }"), true);
+    const auto b = translate_split(kLib, replaced(kImporter, "struct Own { public int q = 0; }", "struct Own { public int q = 0; public int r = 1; }"), true);
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_EQ(shell_of(a), shell_of(b));
 }
@@ -110,7 +110,7 @@ TEST(SplitShellTranslation, ImportEditChangesTheShellText)
 {
     const auto a = translate_split(kLib, kImporter, true);
     ASSERT_TRUE(a.ok) << a.diagnostics;
-    const auto b = translate_split(replaced(kLib, "int hp = 1;", "int hp = 1;\n    int mana = 2;"), kImporter, true);
+    const auto b = translate_split(replaced(kLib, "int hp = 1;", "int hp = 1;\n    public int mana = 2;"), kImporter, true);
     ASSERT_TRUE(b.ok) << b.diagnostics;
     EXPECT_NE(shell_of(a), shell_of(b));
 }
@@ -149,9 +149,9 @@ TEST(SplitShellTranslation, OnlyBodiesWithADeclarationAreBlankable)
     const std::string importer = std::string(kImporter)
         + "auto Fr(int a) { return a + 1; }\n"
           "class Dd : Widget {\n"
-          "    int x = 1;\n"
-          "    auto Dedu() { return this.x + 1; }\n"
-          "    int Plain() { return this.Dedu(); }\n"
+          "    public int x = 1;\n"
+          "    public auto Dedu() { return this.x + 1; }\n"
+          "    public int Plain() { return this.Dedu(); }\n"
           "}\n";
     const auto r = translate_split(kLib, importer, true);
     ASSERT_TRUE(r.ok) << r.diagnostics;
