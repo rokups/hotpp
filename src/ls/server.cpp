@@ -4761,13 +4761,16 @@ json Server::on_hover(const Doc& d, const json& p)
     auto type_note = [&](const auto& r) -> std::string
     {
         const hotc::RefKind k = r.ref.kind;
-        if (k != hotc::RefKind::Field && k != hotc::RefKind::Local && k != hotc::RefKind::Param)
+        const bool is_method = k == hotc::RefKind::Method;
+        if (k != hotc::RefKind::Field && k != hotc::RefKind::Local && k != hotc::RefKind::Param && !is_method)
             return std::string();
         Text decl_text;
         const auto table = file_refs(r.ref.decl_file, nullptr, &decl_text);
         const hotc::ResolvedRef* decl = table ? decl_of(*table, r.ref.id) : nullptr;
         if (!decl)
             return std::string();
+        if (is_method)
+            return declared_result_note(decl_text.s, decl->offset);
         std::set<std::string> classes;
         for (const Text* t : {static_cast<const Text*>(&decl_text), &d.text})
             for (const std::string& n : scan_scope(t->s, t->s.size(), std::string::npos).classes)

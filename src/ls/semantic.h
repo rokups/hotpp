@@ -92,6 +92,8 @@ const std::vector<std::string>& builtin_type_names();
 // can be null, "Value<C>" is a box, "Weak<T>" is a weak handle and "Box<S>" is a boxed struct.
 // The result is empty for any other type.
 std::string declared_type_note(const std::string& text, size_t name_off, const std::set<std::string>& classes);
+// The note of a method that has an "out T" result: the form of the result. Empty for other methods.
+std::string declared_result_note(const std::string& text, size_t name_off);
 
 // A name that the script declares, for a completion list.
 struct ScopeName

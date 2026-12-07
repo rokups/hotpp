@@ -1487,6 +1487,7 @@ struct NativeVirtual
     {
         std::vector<hotc::ast::TypeRef> params;
         hotc::ast::TypeRef result;
+        bool ok = false; // false for the pattern of a class template: its types are names of parameters
     } forms;
     bool is_const = false, pure = false, final_ = false, no_except = false;
     bool host = false; // a cpp_prelude text of the host overrides it in the shell (cpp_overrides)
@@ -1834,6 +1835,8 @@ const hotc::TypeModel kEmptyTypes;
 void mark_override_sig(const hotc::ast::Method& m, const NativeVirtual& v, const hotc::TypeModel& types)
 {
     using hotc::ast::TypeRef;
+    if (!v.forms.ok)
+        return;
     for (size_t k = 0; k < m.params.size() && k < v.forms.params.size(); ++k)
     {
         const hotc::ast::Param& p = m.params[k];
@@ -1909,6 +1912,7 @@ void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int d
             v.name = cxs(clang_getCursorSpelling(c));
             v.owner = owner;
             v.ret = subst_text(tidy(qualified_spelling(clang_getResultType(clang_getCursorType(c)), c)), sub);
+            v.forms.ok = sub.empty();
             v.forms.result = hotc::hot_form(clang_getResultType(clang_getCursorType(c)), hotc::FormPos::Result, kEmptyTypes);
             int n = clang_Cursor_getNumArguments(c);
             for (int i = 0; i < n; ++i)
@@ -6421,11 +6425,14 @@ void translate_impl(
             hotc::VirtualMethod m;
             m.name = v.name;
             m.owner = v.owner;
-            m.ret_script = hotc::script_type_text(v.ret);
+            // The Hot++ form of the type (design 04): "readonly Node*", "in T", "T" for a counted pointer.
+            const bool forms = v.forms.ok && v.forms.params.size() == v.ptypes.size();
+            m.ret_script = forms ? hotc::form_text(hotc::with_model(v.forms.result, types)) : hotc::script_type_text(v.ret);
             std::string sig = "(";
             for (size_t i = 0; i < v.ptypes.size(); ++i)
             {
-                m.param_types.push_back(hotc::script_type_text(v.ptypes[i]));
+                m.param_types.push_back(forms ? hotc::form_text(hotc::with_model(v.forms.params[i], types))
+                                              : hotc::script_type_text(v.ptypes[i]));
                 m.param_names.push_back(i < v.param_names.size() ? v.param_names[i] : "arg" + std::to_string(i));
                 sig += (i ? ", " : "") + m.param_types.back() + " " + m.param_names.back();
             }
