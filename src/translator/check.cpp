@@ -11,6 +11,7 @@
 #include "lambda_key.h"
 #include "mutating_methods.h"
 #include "operator_names.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
 
 #include <algorithm>
 #include <cctype>
@@ -2485,7 +2486,12 @@ struct ValueResolver
         {
             auto* d = std::get_if<VarDeclStmt>(&const_cast<Stmt&>(s).v);
             if (d && !d->weak && !d->is_ref && d->names.empty() && is_object_type(types, d->type))
+            {
                 d->value = true;
+                // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
+                if (!d->init && d->name_pos && types.is_handle_value(d->type))
+                    add_migrate_mark_resolved(MigrateMarkKind::HandleValueInit, d->name_pos, d->name);
+            }
             auto* fo = std::get_if<ForOfStmt>(&const_cast<Stmt&>(s).v);
             if (fo && !fo->is_ref && fo->names.empty() && is_box_type(types, fo->type))
                 fo->value = true;
@@ -2496,7 +2502,12 @@ struct ValueResolver
     void run(ClassDef& cd)
     {
         for (Field& f : cd.fields)
+        {
             f.value = !f.weak && is_object_type(types, f.type);
+            // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
+            if (f.value && !f.has_init && !f.init && types.is_handle_value(f.type))
+                add_migrate_mark_resolved(MigrateMarkKind::HandleValueInit, f.pos, f.name);
+        }
         for (std::vector<Method>* list : {&cd.methods, &cd.statics})
             for (Method& m : *list)
             {

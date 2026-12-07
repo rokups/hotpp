@@ -29,19 +29,32 @@ struct MigrateFinding
     std::string message;
 };
 
-// MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
-enum class MigrateMarkKind { PostfixBang, BangStatement, UnmarkedMember };
+// MIGRATION-TEMP: remove after migration (the marks for the migrate rules)
+enum class MigrateMarkKind
+{
+    PostfixBang,
+    BangStatement,
+    UnmarkedMember,
+    WeakAttr, // the word "weak" of an attribute list
+    BoxClass, // the name of a script class with no native base (the old box)
+    BoxStruct, // the name of a script struct
+    HandleValueInit // a field or local of a handle value type with no initializer
+};
 
-// MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
-// A position that the parser found. The rules "bang" and "access_default" read it.
+// MIGRATION-TEMP: remove after migration (the marks for the migrate rules)
+// A position that the parser or the resolver found. The migrate rules read it.
 // PostfixBang: offset is the byte of the "!" token, length is 1.
 // BangStatement: offset and length cover the whole "x!;" statement with the ";".
 // UnmarkedMember: offset is the first token of the member declaration, length is 0.
+// WeakAttr: offset is the byte of the word "weak", length is 4.
+// BoxClass and BoxStruct: "name" is the class name, offset and length are 0.
+// HandleValueInit: "name" is the declared name, offset is at or before the name, length is 0.
 struct MigrateMark
 {
     MigrateMarkKind kind;
     size_t offset;
     size_t length;
+    std::string name{};
 };
 
 struct MigrateInput
@@ -65,6 +78,14 @@ using MigrateRule = std::function<void(const MigrateInput&, MigrateOutput&)>;
 void migrate_bang(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "access_default")
 void migrate_access_default(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "class_value")
+void migrate_class_value(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "handle_value_init")
+void migrate_handle_value_init(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "weak_attr")
+void migrate_weak_attr(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "box_struct")
+void migrate_box_struct(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();

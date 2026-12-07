@@ -5784,6 +5784,15 @@ void translate_impl(
             hotc::resolve_value_uses(cd, types);
         for (hotc::ast::InterfaceDef& d : sc.interfaces)
             hotc::resolve_value_uses(d, types);
+        // MIGRATION-TEMP: remove after migration (rules "class_value" and "box_struct")
+        if (hotc::g_migrate_marks)
+            for (const ClassDef& cd : sc.classes)
+            {
+                if (cd.is_value)
+                    hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxStruct, 0, cd.name);
+                else if (!types.value_storage(cd.name).empty())
+                    hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxClass, 0, cd.name);
+            }
     }
     for (ClassDef& cd : sc.classes)
         snapshot_types(cd);

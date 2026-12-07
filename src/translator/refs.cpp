@@ -619,7 +619,8 @@ private:
         cls_ = c;
         const std::string& name = m.written_name();
         const uint32_t at = m.op.empty() ? find_word(m.pos, name, 64) : 0;
-        type_before(at);
+        // An operator has no name word: the return type stands before the word "operator".
+        type_before(at ? at : (m.op.empty() ? 0 : find_word(m.pos, "operator", 64)));
         if (c && kind == RefKind::Method)
             add_method(at, name, *c, decl, file, true);
         else

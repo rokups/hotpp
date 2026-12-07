@@ -777,7 +777,10 @@ struct attrs_p
                 else if (a.weak_pos)
                     st.error(it.pos, "duplicate attribute 'weak'");
                 else
+                {
                     a.weak_pos = it.pos;
+                    add_migrate_mark(MigrateMarkKind::WeakAttr, st.offset(it.pos), 4); // MIGRATION-TEMP: remove after migration (rule "weak_attr")
+                }
             }
             else if (it.name == "byval")
             {

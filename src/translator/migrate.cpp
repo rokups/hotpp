@@ -144,13 +144,18 @@ const std::vector<MigrateRule>& migrate_rules()
 {
     static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation, exception_names,
         migrate_bang, // MIGRATION-TEMP: remove after migration (rule "bang")
-        migrate_access_default}; // MIGRATION-TEMP: remove after migration (rule "access_default")
+        migrate_access_default, // MIGRATION-TEMP: remove after migration (rule "access_default")
+        migrate_class_value, // MIGRATION-TEMP: remove after migration (rule "class_value")
+        migrate_handle_value_init, // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
+        migrate_weak_attr, // MIGRATION-TEMP: remove after migration (rule "weak_attr")
+        migrate_box_struct}; // MIGRATION-TEMP: remove after migration (rule "box_struct")
     return rules;
 }
 
 std::string apply_edits(std::string text, std::vector<MigrateEdit> edits)
 {
-    std::sort(edits.begin(), edits.end(), [](const MigrateEdit& x, const MigrateEdit& y) { return x.offset > y.offset; });
+    std::sort(edits.begin(), edits.end(), [](const MigrateEdit& x, const MigrateEdit& y)
+        { return x.offset != y.offset ? x.offset > y.offset : x.length > y.length; }); // an insertion at the start of a replaced range goes last
     uint32_t limit = static_cast<uint32_t>(text.size());
     for (const MigrateEdit& e : edits)
     {
@@ -176,7 +181,7 @@ MigrateResult migrate(hotc::TranslateOptions options)
     // The parse is fresh (no cache), so the grammars fill "marks".
     const AnalyzeResult a = analyze(options.script_text, options);
     // MIGRATION-TEMP: remove after migration (the marks for the rules "bang" and "access_default")
-    const auto key = [](const MigrateMark& m) { return std::tie(m.offset, m.kind, m.length); };
+    const auto key = [](const MigrateMark& m) { return std::tie(m.offset, m.kind, m.length, m.name); };
     std::sort(marks.begin(), marks.end(), [&](const MigrateMark& x, const MigrateMark& y) { return key(x) < key(y); });
     marks.erase(std::unique(marks.begin(), marks.end(), [&](const MigrateMark& x, const MigrateMark& y) { return key(x) == key(y); }), marks.end());
     MigrateResult r;

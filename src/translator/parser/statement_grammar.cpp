@@ -262,7 +262,10 @@ StmtP make_attr_decl(const ParseState& st, std::vector<StmtAttr>&& attrs, DeclPa
         else if (weak_pos != 0)
             st.error(st.at(a.second), "duplicate attribute '" + a.first + "'");
         else
+        {
             weak_pos = a.second;
+            add_migrate_mark(MigrateMarkKind::WeakAttr, a.second, 4); // MIGRATION-TEMP: remove after migration (rule "weak_attr")
+        }
     }
     const bool untyped = d.head.type.empty();
     StmtP s = make_decl(st, std::move(d));

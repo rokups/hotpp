@@ -31,4 +31,12 @@ inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length)
         g_migrate_marks->push_back({kind, offset, length});
 }
 
+// A mark of the resolver: the pass runs after the parse, so the main-text flag is off. A position
+// of an imported script is above the size of the main text. The rules drop it.
+inline void add_migrate_mark_resolved(MigrateMarkKind kind, size_t offset, std::string name)
+{
+    if (g_migrate_marks)
+        g_migrate_marks->push_back({kind, offset, 0, std::move(name)});
+}
+
 } // namespace hotc

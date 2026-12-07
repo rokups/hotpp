@@ -37,7 +37,7 @@ TEST(MigrateAccess, FieldMethodCtorPropertyOperator)
     EXPECT_EQ(migrated("class A {\n    int x;\n    A() { }\n    void F() { }\n    int P { get; set; }\n"
                        "    A operator+(A o) { return o; }\n}\n"),
         "class A {\n    public int x;\n    public A() { }\n    public void F() { }\n    public int P { get; set; }\n"
-        "    public A operator+(A o) { return o; }\n}\n");
+        "    public Value<A> operator+(Value<A> o) { return o; }\n}\n");
 }
 
 TEST(MigrateAccess, InsertsBeforeOtherModifiers)
