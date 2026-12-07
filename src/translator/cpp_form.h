@@ -29,4 +29,12 @@ using Types = TypeModel;
 // A "const" of a pointee is the word "readonly" in "words".
 ast::TypeRef hot_form(CXType t, FormPos pos, const Types& types);
 
+// The form "r" of hot_form() with an empty model, mapped again with the model "types": a counted
+// pointer becomes "T" or "Weak<T>", a counted class by value becomes "Value<T>", the optional of the
+// project becomes "X?". A mode keeps the form. The parse of the native bases has no stubs.
+ast::TypeRef with_model(ast::TypeRef r, const Types& types);
+
+// The script text of a form: "in Urho3D.Node", "readonly char*", "std.vector<int>".
+std::string form_text(const ast::TypeRef& t);
+
 } // namespace hotc

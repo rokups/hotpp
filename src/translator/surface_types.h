@@ -60,9 +60,14 @@ void surface_types(ast::Script& sc, const LineMap& map, Diagnostics& diag);
 // "callees" (first pass) gets the callee names that have template arguments, for the probe.
 using NativeHandleFn = std::function<bool(const std::string&)>;
 using TypeCalleeFn = std::function<bool(const std::vector<std::string>&)>;
+// MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
+// "roles" (second pass, "hotc --migrate" only): TypeModel::handle_role with the native bases. The pass
+// marks each "SharedPtr<T>" and "WeakPtr<T>" of a native class T at a top-level type position.
+using HandleRoleFn = std::function<char(const std::string& head_word, const std::string& type)>;
 void flip_counted_types(ast::Script& sc, const TypeModel& types, bool old_meaning,
     const std::vector<std::vector<ast::Method>*>& extra_fns = {}, const NativeHandleFn* native = nullptr,
-    const TypeCalleeFn* type_callee = nullptr, std::set<std::vector<std::string>>* callees = nullptr);
+    const TypeCalleeFn* type_callee = nullptr, std::set<std::vector<std::string>>* callees = nullptr,
+    const HandleRoleFn* roles = nullptr);
 
 // The flip of one module variable of another unit.
 void flip_counted_field(ast::Field& f, const TypeModel& types, bool old_meaning, const NativeHandleFn* native = nullptr);

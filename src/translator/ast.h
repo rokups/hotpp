@@ -179,6 +179,9 @@ struct TypeRef
     // A "$" token of the parse: the offset of the "$" and the offset after the name and its arguments.
     // A "handle" from another source (Box<S>, Weak<T>, an alias, the flip) has no token: both stay 0.
     uint32_t handle_pos = 0, handle_end = 0;
+    // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
+    // The offset of the closing ">" of "<args>" in the parse. 0: not known (no args, an alias target).
+    uint32_t args_end = 0;
 
     bool empty() const { return kind == Kind::None; }
     // True for "name<...>" with a name of one part, for example the wrapper "Value", "Weak" or "Box".

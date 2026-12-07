@@ -199,6 +199,68 @@ TypeRef value_form(CXType t, Ctx ctx, const Types& types)
 
 } // namespace
 
+ast::TypeRef with_model(ast::TypeRef r, const Types& types)
+{
+    if (r.kind != TypeRef::Kind::Name || r.mode != ast::ParamMode::Plain || !r.words.empty())
+        return r;
+    if (r.marks.size() == 1 && r.marks[0].kind == TypeRef::Mark::Kind::Optional)
+    {
+        r.marks.clear();
+        r = with_model(std::move(r), types);
+        r.marks.push_back({TypeRef::Mark::Kind::Optional});
+        return r;
+    }
+    if (!r.marks.empty())
+        return r;
+    if (!r.has_args)
+        return types.is_handle(ast::type_name(r)) ? wrap("Value", std::move(r)) : r;
+    std::string optional_ns = types.optional_ns();
+    if (!optional_ns.empty() && optional_ns[0] == '\x01')
+        optional_ns.erase(0, 1);
+    const std::string head = r.path.back();
+    if (r.args.size() != 1 || r.args[0].kind != TypeRef::Kind::Name)
+        return r;
+    if (ast::type_name(r) == optional_ns + "::optional")
+    {
+        TypeRef a = with_model(std::move(r.args[0]), types);
+        a.marks.push_back({TypeRef::Mark::Kind::Optional});
+        return a;
+    }
+    if (!types.is_handle_template(head) || head == "unique_ptr")
+        return r;
+    const std::string key = ast::type_name(r.args[0]);
+    const char role = r.path == std::vector<std::string>{"std", "shared_ptr"} ? (types.has_shared_from_this(key) ? 's' : 0)
+                                                                              : types.handle_role(head, key);
+    if (role == 'w')
+        return wrap("Weak", std::move(r.args[0]));
+    return role == 's' ? std::move(r.args[0]) : r;
+}
+
+std::string form_text(const ast::TypeRef& t)
+{
+    std::string s = t.mode == ast::ParamMode::In ? "in " : t.mode == ast::ParamMode::Ref ? "ref " : t.mode == ast::ParamMode::Out ? "out " : "";
+    if (t.kind != TypeRef::Kind::Name)
+    {
+        TypeRef plain = t;
+        plain.mode = ast::ParamMode::Plain;
+        return s + ast::render(plain);
+    }
+    for (const std::string& w : t.words)
+        s += w + " ";
+    for (size_t i = 0; i < t.path.size(); ++i)
+        s += (i ? "." : "") + t.path[i];
+    if (t.has_args)
+    {
+        s += "<";
+        for (size_t i = 0; i < t.args.size(); ++i)
+            s += (i ? ", " : "") + form_text(t.args[i]);
+        s += ">";
+    }
+    for (const TypeRef::Mark& m : t.marks)
+        s += m.kind == TypeRef::Mark::Kind::Pointer ? "*" : m.kind == TypeRef::Mark::Kind::Optional ? "?" : "[" + m.text + "]";
+    return s;
+}
+
 ast::TypeRef hot_form(CXType t, FormPos pos, const Types& types)
 {
     const CXType c = clang_getCanonicalType(t);

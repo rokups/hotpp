@@ -290,14 +290,41 @@ struct FlipPass
     const NativeHandleFn* native = nullptr;
     const TypeCalleeFn* type_callee = nullptr;
     std::set<std::vector<std::string>>* callees = nullptr;
+    const HandleRoleFn* roles = nullptr; // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
     std::set<std::string> script_types{}; // the structs, enums, aliases and interfaces of the script
+
+    // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
+    // "where": 0 for no edit, 1 for "SharedPtr<T>" only, 2 also for "WeakPtr<T>" (a field).
+    // "SharedPtr<T>" and "T" give the same C++, and "WeakPtr<T>" and "Weak<T>" too (design 04:107).
+    void mark_counted(const TypeRef& t, int where)
+    {
+        if (!roles || !where || t.kind != TypeRef::Kind::Name || !t.has_args || t.args.size() != 1 || !t.words.empty()
+            || !t.marks.empty() || t.handle || t.mode != ParamMode::Plain || t.path.empty() || t.path[0] == "std")
+            return; // "std.shared_ptr<T>" keeps its form without std::enable_shared_from_this (design 04)
+        const TypeRef& a = t.args[0];
+        if (a.kind != TypeRef::Kind::Name || a.has_args || !a.words.empty() || !a.marks.empty() || !(t.pos < a.pos && a.pos < t.args_end))
+            return;
+        const std::string word = type_name(a);
+        if (types.is_script_class(word))
+            return;
+        const char role = (*roles)(t.path.back(), word);
+        if (role == 's')
+        {
+            add_migrate_mark_resolved(MigrateMarkKind::CountedPtr, t.pos, "", a.pos - t.pos);
+            add_migrate_mark_resolved(MigrateMarkKind::CountedPtr, t.args_end, "", 1);
+        }
+        else if (role == 'w' && where == 2) // shortcut: an edit when a "Weak<T>" field takes a raw pointer
+            add_migrate_mark_resolved(MigrateMarkKind::CountedPtrNote, t.pos,
+                "write 'Weak<" + render(a) + ">' for 'WeakPtr<" + render(a) + ">' when no raw pointer is assigned to the field");
+    }
 
     // "script": the copy of the type text that the translator keeps (snapshot_types). It follows
     // the new text while it is the same as the old one.
-    void slot(std::string& type, TypeRef& tree, bool top = true, std::string* script = nullptr)
+    void slot(std::string& type, TypeRef& tree, bool top = true, std::string* script = nullptr, int where = 0)
     {
         if (tree.empty())
             return;
+        mark_counted(tree, where); // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
         bool changed = false;
         flip(tree, types, top, old_meaning, 0, false, native, &changed);
         if (native && !changed)
@@ -314,6 +341,7 @@ struct FlipPass
         {
             // "ref T", "in T" and "out T" of a native class name the object in the old language: the
             // second pass keeps them.
+            // MIGRATION-TEMP: no "counted_ptr_type" edit: "SharedPtr<T> p" passes as hot::In<SharedPtr<T>>, "T p" as "const SharedPtr<T>&".
             slot(p.type, p.type_tree, !native || p.mode == ParamMode::Plain, &p.script_type);
             if (p.def && p.def->expr)
                 exprs(*p.def->expr);
@@ -396,7 +424,7 @@ struct FlipPass
         { // a cast "(T)x": the parser makes the op "(T)"
             auto* c = const_cast<UnaryExpr*>(u);
             std::string inner;
-            slot(inner, c->type_tree);
+            slot(inner, c->type_tree); // MIGRATION-TEMP: no "counted_ptr_type" edit: "(T)x" lowers in another way
             if (!inner.empty()) // the second pass leaves "inner" empty when the tree stays
                 c->op = "(" + inner + ")";
         }
@@ -405,9 +433,9 @@ struct FlipPass
     void on_stmt(const Stmt& s)
     {
         if (auto* d = std::get_if<VarDeclStmt>(&const_cast<Stmt&>(s).v))
-            slot(d->type, d->type_tree);
+            slot(d->type, d->type_tree, true, nullptr, d->is_ref ? 0 : 1); // a "Weak<T>" local reads its source with hot::lock
         else if (auto* f = std::get_if<ForOfStmt>(&const_cast<Stmt&>(s).v))
-            slot(f->type, f->type_tree);
+            slot(f->type, f->type_tree); // MIGRATION-TEMP: no "counted_ptr_type" edit: the loop name lowers in another way
     }
 
     void body(BlockStmt& b)
@@ -419,14 +447,14 @@ struct FlipPass
 
     void fn(Method& m)
     {
-        slot(m.ret, m.ret_tree, true, &m.script_ret);
+        slot(m.ret, m.ret_tree, true, &m.script_ret, 1);
         params(m.params);
         body(m.body);
     }
 
     void field(Field& f)
     {
-        slot(f.type, f.type_tree, true, &f.script_type);
+        slot(f.type, f.type_tree, true, &f.script_type, 2);
         if (f.init)
             exprs(*f.init);
     }
@@ -445,7 +473,7 @@ struct FlipPass
             field(f);
         for (Property& p : cd.props)
         {
-            slot(p.type, p.type_tree, true, &p.script_type);
+            slot(p.type, p.type_tree, true, &p.script_type, 1);
             for (std::optional<BlockStmt>* b : {&p.get_body, &p.set_body})
                 if (*b)
                     body(**b);
@@ -476,9 +504,10 @@ void flip_counted_field(Field& f, const TypeModel& types, bool old_meaning, cons
 }
 
 void flip_counted_types(Script& sc, const TypeModel& types, bool old_meaning, const std::vector<std::vector<Method>*>& extra_fns,
-    const NativeHandleFn* native, const TypeCalleeFn* type_callee, std::set<std::vector<std::string>>* callees)
+    const NativeHandleFn* native, const TypeCalleeFn* type_callee, std::set<std::vector<std::string>>* callees,
+    const HandleRoleFn* roles)
 {
-    FlipPass pass{types, old_meaning, native, type_callee, callees};
+    FlipPass pass{types, old_meaning, native, type_callee, callees, roles};
     for (const ClassDef& cd : sc.classes)
         pass.script_types.insert(cd.name);
     for (const EnumDef& en : sc.enums)

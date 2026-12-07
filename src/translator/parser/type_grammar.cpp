@@ -17,6 +17,7 @@
 //   param  = base [id]               the name of the parameter is optional: "int(int count)"
 //   marks  = {"*" | "?" | "[" [digits | id] "]" | "&"}   the "&" is an error
 #include "lexy_common.hpp"
+#include "migrate_marks.h" // MIGRATION-TEMP: remove after migration (rule "const_ptr")
 
 #include "../std_ns.h"
 
@@ -223,11 +224,20 @@ struct tg_targ
     static constexpr auto value = lexy::forward<TypeRef>;
 };
 
+// The arguments and the position of the closing ">".
+struct Targs
+{
+    std::vector<TypeRef> args;
+    const char* close = nullptr;
+};
+
 struct tg_targs
 {
-    static constexpr auto rule =
-        dsl::lit_c<'<'> + dsl::terminator(dsl::lit_c<'>'>).opt_list(dsl::p<tg_targ>, dsl::sep(dsl::lit_c<','>));
-    static constexpr auto value = lexy::as_list<std::vector<TypeRef>>;
+    static constexpr auto rule = dsl::lit_c<'<'>
+        + dsl::terminator(dsl::position(dsl::lit_c<'>'>)).opt_list(dsl::p<tg_targ>, dsl::sep(dsl::lit_c<','>));
+    static constexpr auto value = lexy::as_list<std::vector<TypeRef>> >> lexy::callback<Targs>(
+        [](std::vector<TypeRef>&& args, const char* close) { return Targs{std::move(args), close}; },
+        [](lexy::nullopt, const char* close) { return Targs{{}, close}; });
 };
 
 struct tg_pointer
@@ -303,6 +313,7 @@ struct Base
 {
     uint32_t pos = 0;
     uint32_t name_end = 0; // the offset after the name and its arguments
+    uint32_t args_end = 0; // the offset of the closing ">"
     std::vector<Word> words;
     bool has_args = false;
     std::vector<TypeRef> args;
@@ -337,6 +348,7 @@ TypeRef tree_of(Base&& b)
             t.path = std::move(part.path);
     }
     t.has_args = b.has_args;
+    t.args_end = b.args_end; // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
     t.args = std::move(b.args);
     t.marks = std::move(b.marks);
     t.array_tpl = std::move(b.array_tpl);
@@ -358,7 +370,8 @@ struct tg_base
         if constexpr (!std::is_same_v<std::decay_t<decltype(targs)>, lexy::nullopt>)
         {
             b.has_args = true;
-            b.args = std::move(targs);
+            b.args = std::move(targs.args);
+            b.args_end = st.offset(targs.close);
         }
         b.marks = std::move(marks);
         for (const Mark& m : b.marks)
@@ -430,7 +443,7 @@ struct targs_root
 {
     static constexpr auto whitespace = ws_rule;
     static constexpr auto rule = dsl::whitespace(ws_rule) + dsl::p<tg_targs> + dsl::eof;
-    static constexpr auto value = lexy::forward<std::vector<TypeRef>>;
+    static constexpr auto value = lexy::callback<std::vector<TypeRef>>([](Targs&& t) { return std::move(t.args); });
 };
 
 lexy::string_input<Encoding> input_of(const ParseState& st, Span sp)
@@ -502,7 +515,21 @@ void substitute(TypeRef& t, const TypeRef& target)
         r.array_tpl = t.array_tpl;
     r.mode = t.mode;
     r.pos = t.pos;
+    r.args_end = 0; // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type"): the offsets of the target are elsewhere
     t = std::move(r);
+}
+
+// MIGRATION-TEMP: remove after migration (rule "const_ptr")
+// The word "const" of each "const T*" in the tree. The word is the first token of its tree.
+void record_const_ptr_marks(const TypeRef& t)
+{
+    if (g_no_const_ptr_marks)
+        return;
+    for (const TypeRef& a : t.args)
+        record_const_ptr_marks(a);
+    if (t.kind == TypeRef::Kind::Name && !t.readonly && !t.words.empty() && t.words[0] == "const" && !t.marks.empty()
+        && t.marks[0].kind == Mark::Kind::Pointer)
+        add_migrate_mark(MigrateMarkKind::ConstPtr, t.pos, 5, "readonly");
 }
 
 } // namespace
@@ -621,6 +648,7 @@ void canonical_tree(const ParseState& st, const char* pos, ast::TypeRef& t)
         st.error(pos, error);
     if (GenericContext* gen = generic_context())
         gen->at = st.offset(pos);
+    record_const_ptr_marks(t); // MIGRATION-TEMP: remove after migration (rule "const_ptr")
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
     // Before the aliases: an alias target has the offsets of its own declaration.
     // shortcut: "$A" of an alias or a generic of a struct gets "A", not Box<A>; upgrade when a script has one.
