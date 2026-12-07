@@ -537,4 +537,23 @@ TEST(SafeAccess, ReceiverIsReadOnce)
     EXPECT_EQ(reads, 1);
 }
 
+// std::unique_ptr has a contract: an empty one throws before the member access (design 03).
+TEST(Deref, UniquePtrGivesTheObjectAndTestsNull)
+{
+    struct Box
+    {
+        int n = 4;
+    };
+    auto u = std::make_unique<Box>();
+    EXPECT_EQ(hot::deref(u).n, 4);
+    hot::deref(u).n = 5;
+    EXPECT_EQ(u->n, 5);
+    EXPECT_EQ(hot::star(u).n, 5);
+    EXPECT_EQ(hot::deref(std::make_unique<Box>()).n, 4);
+    std::unique_ptr<Box> empty;
+    EXPECT_THROW(hot::deref(empty), hot::NullReference);
+    EXPECT_THROW(hot::star(empty), hot::NullReference);
+    EXPECT_THROW(hot::deref(std::unique_ptr<Box>()), hot::NullReference);
+}
+
 } // namespace

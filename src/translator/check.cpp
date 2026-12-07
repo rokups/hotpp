@@ -2224,6 +2224,8 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
                 diag.add(m.pos, map, "readonly method '" + m.name + "' changes the object");
     }
     c.run();
+    if (!is_cpp)
+        check_unsafe_gates(cd, types, map, diag);
 }
 
 bool cxx_std_below_20(const std::string& std_name)

@@ -106,7 +106,7 @@ TEST(GeneratedNameTranslation, CStyleCastOfABuiltinType)
         "        int i = (int)v;\n"
         "        float w = (float)i * 2.0;\n"
         "        uint u = (uint)-i;\n"
-        "        var p = (int*)q;\n"
+        "        unsafe { var p = (int*)q; }\n" // a cast from "void*" needs the block
         "        var s = (v * 2.0) + (w);\n"
         "    }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;

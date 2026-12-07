@@ -30,6 +30,7 @@ add_executable(unit_translator_translate_tests
     surface_types_translation_tests.cpp
     shared_pointer_translation_tests.cpp
     interop_form_translation_tests.cpp
+    unsafe_gate_translation_tests.cpp
     value_use_translation_tests.cpp
     operator_struct_translation_tests.cpp
     operator_class_translation_tests.cpp

@@ -5,6 +5,7 @@
 // Tests for the interop forms of design 04: "readonly T*", the "out T" result, "unsafe { }" and the
 // conversions between a borrow and a plain counted "T".
 #include "hot/hotc_lib.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (the old form "const T*")
 #include "support/stub_translate_test_support.h"
 #include "support/translator_test_support.h"
 
@@ -45,6 +46,7 @@ TEST(InteropForms, ReadonlyPtrIsConstPointer)
     EXPECT_TRUE(has(r.cpp, "void N(const Pt* p);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "const Pt* const q = p;")) << r.cpp;
     const hotc::TranslateResult a = run("    public void N(readonly Pt* p) { }\n");
+    hotc::OldInteropFormsAllowedScope old; // MIGRATION-TEMP: remove after migration (rule "const_ptr")
     const hotc::TranslateResult b = run("    public void N(const Pt* p) { }\n");
     ASSERT_TRUE(a.ok && b.ok) << a.diagnostics << b.diagnostics;
     EXPECT_EQ(a.cpp, b.cpp);

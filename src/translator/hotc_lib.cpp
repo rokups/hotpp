@@ -2064,6 +2064,8 @@ struct TypeFacts
     bool arrow = false; // a pointer, or a type with operator->
     bool esft = false; // a base is std::enable_shared_from_this<X>
     bool is_enum = false; // the type is an enumeration
+    bool is_union = false; // the type is a union
+    bool shared_like = false; // a shared pointer (the form of hot::is_handle), also through an alias
     std::map<std::string, bool> members; // for each asked name: "&T::name" is valid
 };
 using FactMap = std::map<std::string, TypeFacts>;
@@ -2927,6 +2929,9 @@ const char* const kStdPrelude = "#include <cstddef>\n#include <cstdint>\n#includ
 // that it does not know. The translator does not treat such an error as an error of the imports.
 const char* const kFactsFile = "hotc_facts";
 
+// A member question "tpl:N" of a fact: the type is a specialization of the template N.
+const std::string kTplMember = "tpl:";
+
 // The text that asks libclang for the facts of the types. The section follows the imports.
 // Each fact is one constexpr variable on its own line. The variable "hotc_f<N>" is on the
 // line N of the file "hotc_facts". The traits are in functions with "if constexpr", so a
@@ -2954,6 +2959,13 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
         "std::is_nothrow_move_constructible_v<T>; else return false; }\n"
         "template <class T> constexpr bool hotc_polymorphic() { if constexpr (hotc_complete<T>()) return "
         "std::is_polymorphic_v<T>; else return false; }\n"
+        // The form of hot::is_handle: a shared pointer has a null test before its operator* and operator->.
+        "template <class T, class = void> struct hotc_shared_like_s : std::false_type {};\n"
+        "template <class T> struct hotc_shared_like_s<T, std::void_t<typename T::element_type, "
+        "decltype(std::declval<const T&>().use_count()), decltype(std::declval<const T&>().operator->())>> "
+        ": std::true_type {};\n"
+        "template <class T> constexpr bool hotc_shared_like() { if constexpr (hotc_complete<T>()) return "
+        "hotc_shared_like_s<T>::value; else return false; }\n"
         "template <class T> constexpr bool hotc_final() { if constexpr (hotc_complete<T>()) return std::is_final_v<T>; "
         "else return false; }\n"
         "template <class T> constexpr bool hotc_plain() { if constexpr (hotc_complete<T>()) return "
@@ -2984,20 +2996,21 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
     for (size_t i = 0; i < reqs.size(); ++i)
     {
         const std::string& t = reqs[i].type;
-        const char* kinds[] = {"is_class", "copy", "nothrow_move", "polymorphic", "final", "plain", "arrow", "esft", "is_enum"};
+        const char* kinds[] = {"is_class", "copy", "nothrow_move", "polymorphic", "final", "plain", "arrow", "esft", "is_enum", "is_union", "shared_like"};
         for (const char* k : kinds)
         {
             lines.emplace_back(i, k);
             const std::string fn = std::string(k) == "is_class" ? "std::is_class_v<" + t + ">"
                 : std::string(k) == "is_enum"        ? "std::is_enum_v<" + t + ">"
+                : std::string(k) == "is_union"       ? "std::is_union_v<" + t + ">"
                                                      : std::string("hotc_") + k + "<" + t + ">()";
             body += "constexpr bool hotc_f" + std::to_string(lines.size()) + " = " + fn + ";\n";
         }
         bool const_query = false;
         for (const std::string& m : reqs[i].members)
         {
-            if (m.rfind("const:", 0) == 0)
-            { // a cursor walk answers it (see const_member)
+            if (m.rfind("const:", 0) == 0 || m.rfind(kTplMember, 0) == 0)
+            { // a cursor walk answers it (see const_member and template_of)
                 const_query = true;
                 continue;
             }
@@ -3942,6 +3955,10 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                 f.esft = v == 1;
             else if (k == "is_enum")
                 f.is_enum = v == 1;
+            else if (k == "is_union")
+                f.is_union = v == 1;
+            else if (k == "shared_like")
+                f.shared_like = v == 1;
             else
                 f.members[k.substr(7)] = v == 1;
         }
@@ -3969,14 +3986,22 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         for (size_t i = 0; i < reqs.size(); ++i)
             for (const std::string& m : reqs[i].members)
             {
-                if (m.rfind("const:", 0) != 0)
+                const bool tpl = m.rfind(kTplMember, 0) == 0;
+                if (m.rfind("const:", 0) != 0 && !tpl)
                     continue;
                 auto it = aliases.find("hotc_c" + std::to_string(i));
                 CXCursor decl = clang_getNullCursor();
                 if (it != aliases.end() && !clang_isInvalidDeclaration(it->second))
-                    decl = clang_getCursorDefinition(clang_getTypeDeclaration(
-                        clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(it->second))));
-                facts[reqs[i].type].members[m] = const_member(decl, m.substr(6)) == 1;
+                    decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(it->second)));
+                if (tpl)
+                { // the type is a specialization of the template "N" (qualified, or as the stub writes it)
+                    const CXCursor t = clang_getSpecializedCursorTemplate(decl);
+                    const std::string n = m.substr(kTplMember.size());
+                    facts[reqs[i].type].members[m] = !clang_Cursor_isNull(t)
+                        && (qualified_name(t) == n || cxs(clang_getCursorSpelling(t)) == n);
+                }
+                else
+                    facts[reqs[i].type].members[m] = const_member(clang_getCursorDefinition(decl), m.substr(6)) == 1;
             }
     }
     hierarchy.clear();
@@ -6086,7 +6111,12 @@ void translate_impl(
     }
     for (const std::string& t : hotc::used_type_names(sc))
         if (types.wants_facts(t))
-            asked[t];
+        {
+            // A C++ alias of a stub handle template has its null test (the unsafe gate of operator*).
+            std::set<std::string>& ms = asked[t];
+            for (const std::string& tpl : types.custom_handle_templates())
+                ms.insert(kTplMember + tpl);
+        }
     // A pattern stub ("std.vector<*>") gets the 7.10.7 checks for each instantiation that the
     // script writes (S20b). The rule can change after the parse (a base stub wins), so the check
     // looks the rule up again later.
@@ -6797,6 +6827,10 @@ void translate_impl(
             c.plain = it->second.plain;
             c.shared_from_this = it->second.esft;
             c.is_enum = it->second.is_enum;
+            c.is_union = it->second.is_union;
+            c.shared_like = it->second.shared_like;
+            for (const auto& [m, yes] : it->second.members)
+                c.shared_like = c.shared_like || (yes && m.rfind(kTplMember, 0) == 0);
         }
         return c;
     });

@@ -186,7 +186,7 @@ TEST(ConstInfer, ShiftOfANumberKeepsTheConst)
 TEST(ConstInfer, ArrayDoesNotDecayToAPointerParameter)
 {
     const hotc::TranslateResult r = run(
-        "    public void Fill(int* p) { if (p == null) return; p[0] = 1; }\n"
+        "    public void Fill(int* p) { if (p == null) return; unsafe { p[0] = 1; } }\n"
         "    public int Run() { int[3] a; Fill(a); return a[0]; }\n");
     EXPECT_TRUE(has(r.cpp, "std::array<int32_t, 3> a = ")) << r.cpp << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "const std::array<int32_t, 3> a")) << r.cpp << r.diagnostics;

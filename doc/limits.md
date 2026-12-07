@@ -72,7 +72,7 @@ This list shows what version 1 does not support.
 - Brace initializers. Write `T(args)`.
 - `::` and `->`. Write `.`.
 - A named cast (`static_cast`, `dynamic_cast`, `const_cast`, `reinterpret_cast`) is not supported in a `.hot` script. Use `(T)e`, `T(e)`, `as` or `is`.
-- Member access with `.` on an iterator or a `std.unique_ptr`. Write `(*p).x`. A `.` on a `std.optional` works: an empty optional throws `NullReferenceException`.
+- Member access with `.` on an iterator. Write `(*p).x`. A `.` on a `std.optional` or a `std.unique_ptr` works: an empty one throws `NullReferenceException`.
 - A constructor field initializer list (`A(int v) : x(v)`). Only `: base(...)` can follow the parameters. Set the field in the body: `this.x = v;`.
 - A local function. Use a lambda (`var f = (int x) => x * 2;`) or a method.
 - A switch expression (`v switch { 1 => a, _ => b }`) and patterns in `case` labels. Use a `switch` statement or `?:`. A type test is `is C` or `as C`.

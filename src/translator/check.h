@@ -74,6 +74,10 @@ bool cxx_std_below_20(const std::string& std_name);
 // Checks the constructors of a class: no two overloads with the same parameter types, and the
 // arguments of "base(...)" use the constructor parameters only (design 7.3). Each error goes
 // to the diagnostics.
+// Reports each unsafe operation outside an "unsafe { }" block (design 06): pointer arithmetic, a
+// pointer index, a pointer cast, a union field and the operator* of a type without a safety contract.
+void check_unsafe_gates(const ast::ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag);
+
 void check_ctors(const ast::ClassDef& cd, const LineMap& map, Diagnostics& diag);
 // Checks the operators of a class or struct: the allowed symbols, the parameter count, the return
 // type and the ordering pairs ("<" needs ">"). Each error goes to the diagnostics.

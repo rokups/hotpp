@@ -45,6 +45,18 @@ void start(hot::Backend& backend, Session& s)
     s.commit_at_frame_boundary();
 }
 
+// A member read through a null std.unique_ptr throws NullReferenceException in the script.
+TEST_P(BackendTests, NullUniquePtrMemberThrows)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(*backend, s));
+    Keeper k{s};
+    k.get("result") = 7;
+    k.run(3);
+    EXPECT_EQ(k.get("caught"), 1);
+    EXPECT_EQ(k.get("result"), 7);
+}
+
 TEST_P(BackendTests, AliveLocalReadOfAFreedObjectThrows)
 {
     Session s;

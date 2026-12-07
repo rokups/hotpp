@@ -41,6 +41,15 @@ template <class T> struct is_checked_ptr<CheckedPtr<T>> : std::true_type
 };
 template <class T> inline constexpr bool is_checked_ptr_v = is_checked_ptr<detail::remove_cvref_t<T>>::value;
 
+// std::unique_ptr has a safety contract (design 03): "operator bool" is the null test.
+template <class T> struct is_unique_ptr : std::false_type
+{
+};
+template <class T, class D> struct is_unique_ptr<std::unique_ptr<T, D>> : std::true_type
+{
+};
+template <class T> inline constexpr bool is_unique_ptr_v = is_unique_ptr<detail::remove_cvref_t<T>>::value;
+
 // The script writes "a.b" for a pointer and for a reference. The translator writes
 // "hot::deref(a).b". The helper gives an object for both.
 // A pointer gives the object that it points to. This includes an lvalue pointer ("T*&"):
@@ -59,13 +68,15 @@ template <class T> HOT_HIDDEN T& deref(T* p)
     return *p;
 }
 // The two overloads below exclude a handle. Else they win over the handle overload.
-template <class T, std::enable_if_t<!is_handle_v<T> && !is_checked_ptr_v<T> && !is_optional_like_v<T>, int> = 0>
+template <class T,
+    std::enable_if_t<!is_handle_v<T> && !is_checked_ptr_v<T> && !is_optional_like_v<T> && !is_unique_ptr_v<T>, int> = 0>
 HOT_HIDDEN T& deref(T& v)
 {
     return v;
 }
 template <class T,
-    std::enable_if_t<!std::is_lvalue_reference_v<T> && !is_handle_v<T> && !is_checked_ptr_v<T> && !is_optional_like_v<T>,
+    std::enable_if_t<!std::is_lvalue_reference_v<T> && !is_handle_v<T> && !is_checked_ptr_v<T> && !is_optional_like_v<T>
+            && !is_unique_ptr_v<T>,
         int> = 0>
 HOT_HIDDEN detail::remove_cvref_t<T> deref(T&& v)
 {
@@ -77,6 +88,14 @@ template <class H, std::enable_if_t<is_handle_v<H>, int> = 0> HOT_HIDDEN decltyp
     if (HOT_UNLIKELY(!h))
         detail::throw_null_reference("null handle dereference");
     return *h;
+}
+// A std::unique_ptr gives its object. An empty one throws hot::NullReference (the test of an optional).
+// The object of a temporary lives to the end of the full expression.
+template <class U, std::enable_if_t<is_unique_ptr_v<U> && !is_handle_v<U>, int> = 0> HOT_HIDDEN decltype(auto) deref(U&& u)
+{
+    if (HOT_RUNTIME_CHECKS && HOT_UNLIKELY(!u))
+        detail::throw_null_reference("null unique_ptr dereference");
+    return *u;
 }
 // An optional-like type gives its value. An empty one throws hot::NullReference. An lvalue gives a
 // reference. A const rvalue gives a const reference. Any other rvalue gives the value (moved).
@@ -251,7 +270,13 @@ template <class H, std::enable_if_t<is_handle_v<H>, int> = 0> HOT_HIDDEN decltyp
         detail::throw_null_reference("null handle dereference");
     return *h;
 }
-template <class T, std::enable_if_t<!is_handle_v<T>, int> = 0> HOT_HIDDEN decltype(auto) star(T&& v)
+template <class U, std::enable_if_t<is_unique_ptr_v<U> && !is_handle_v<U>, int> = 0> HOT_HIDDEN decltype(auto) star(U&& u)
+{
+    if (HOT_RUNTIME_CHECKS && HOT_UNLIKELY(!u))
+        detail::throw_null_reference("null unique_ptr dereference");
+    return *u;
+}
+template <class T, std::enable_if_t<!is_handle_v<T> && !is_unique_ptr_v<T>, int> = 0> HOT_HIDDEN decltype(auto) star(T&& v)
 {
     return *static_cast<T&&>(v);
 }

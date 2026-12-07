@@ -36,7 +36,7 @@ class Names : Actor {
         var alive = () => this.total > 0;
         var big = (float)this.total * this.ratio;
         int back = (int)big;
-        var p = (int*)raw;
+        unsafe { var p = (int*)raw; } // a cast from "void*" needs the block
         this.total = back + (a * st);
     }
 }

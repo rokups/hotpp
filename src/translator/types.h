@@ -123,11 +123,20 @@ public:
         bool is_enum = false;
         // The class derives (directly or not) from std::enable_shared_from_this<X>.
         bool shared_from_this = false;
+        // The type is a union. "known" is false for it.
+        bool is_union = false;
+        // A shared pointer: "element_type", "use_count()" and "operator->" (the form of hot::is_handle), or
+        // a specialization of a stub handle template. Its operator* has a null test.
+        bool shared_like = false;
     };
     using ClassFn = std::function<ClassFacts(const std::string&)>;
 
     // Sets the callback for the facts of a class. The stub "class *;" needs it.
     void set_classes(ClassFn fn);
+    // True when the headers say that the type is a union. An access to its field needs "unsafe".
+    bool is_union(const std::string& type) const { return classes_ && classes_(type).is_union; }
+    // True when the headers say that the type is a shared pointer: its operator* has a null test.
+    bool is_shared_like(const std::string& type) const { return classes_ && classes_(type).shared_like; }
 
     // True when the facts of the type change its rule: the type is a class name and no stub
     // matches it. The facts decide rule 4 of 7.10.2 (plain data is a value) and the stub "class *;".
