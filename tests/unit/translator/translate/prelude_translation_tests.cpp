@@ -113,7 +113,7 @@ TEST(PreludeTranslation, AnEmptyCppPreludeClearsTheInheritedText)
 TEST(PreludeTranslation, ThisAndBaseAreReplaced)
 {
     const hotc::TranslateResult r = script_translate(std::string(kObject)
-        + "[cpp_prelude(\"HOT(T, B); SECOND(T);\")] class : Object;\n"
+        + "[cpp_prelude(\"HOT($T, $B); SECOND($T);\")] class : Object;\n"
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -190,7 +190,7 @@ TEST(PreludeTranslation, ClassStarTextGoesFirst)
 TEST(PreludeTranslation, StructStarTextGoesToTheStruct)
 {
     const hotc::TranslateResult r = script_translate(
-        "[cpp_prelude(\"// of T\")] struct *;\n"
+        "[cpp_prelude(\"// of $T\")] struct *;\n"
         "struct Pt { public int x; }\n"
         "class Hero : Widget { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;

@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for hotc::translate with weak handles (task 38): "[weak] T x" on fields, parameters and locals.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/stub_translate_test_support.h"
 #include "support/translator_test_support.h"
@@ -133,6 +134,7 @@ TEST(WeakHandleTranslation, ScriptClass)
 
 TEST(WeakHandleTranslation, NeedsASharedHandle)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const std::string& members : {std::string("    [weak]\n    public int n;\n"),
              std::string("    [weak]\n    public Vec3 v;\n"), std::string("    public void F([weak] int n) { }\n"),
              std::string("    public void F() { [weak] Vec3 v; }\n")})
@@ -145,9 +147,10 @@ TEST(WeakHandleTranslation, NeedsASharedHandle)
 
 TEST(WeakHandleTranslation, IntrusiveHandleIsAnError)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    [weak]\n    public Item i;\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "[weak] needs a std::shared_ptr handle type, and 'Item' is not one"))
+    EXPECT_TRUE(has(r.diagnostics, "[weak] needs a std::shared_ptr handle type, and '$Item' is not one"))
         << r.diagnostics;
 }
 
@@ -261,7 +264,8 @@ TEST(WeakHandleTranslation, ForeachOverAWeakHandleIsAnError)
 
 TEST(WeakHandleTranslation, LambdaParameterIsAnError)
 {
-    const hotc::TranslateResult r = weapon_translate("    public void F() { var f = (Weak<Weapon> x) => 0; }\n");
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
+    const hotc::TranslateResult r = weapon_translate("    public void F() { var f = ([weak] Weapon x) => 0; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "[weak] is not valid on a lambda parameter")) << r.diagnostics;
 }

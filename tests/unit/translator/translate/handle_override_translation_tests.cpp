@@ -118,7 +118,7 @@ TEST(HandleOverrideTranslation, RawPointerReturnIsNotRelaxed)
 {
     const hotc::TranslateResult r = gun_translate("    public override Weapon Borrow() { return null; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "return type 'Weapon' differs from 'Weapon*'")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "return type '$Weapon' differs from 'Weapon*'")) << r.diagnostics;
 }
 
 // An override with a bare parameter type under "using ns;" matches the native virtual method.

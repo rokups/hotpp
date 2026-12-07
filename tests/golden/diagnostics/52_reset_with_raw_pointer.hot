@@ -1,9 +1,10 @@
 using "Actor.h";
+[native, handle("std::shared_ptr<$T>")] class Actor;
 
 class Player : Actor {
     public override void Tick(float dt) {
         Actor* raw = null;
-        $Actor a = new $Actor();
+        Actor a = new Actor();
         a.reset(raw);
     }
 }

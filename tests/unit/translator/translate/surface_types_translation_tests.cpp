@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the surface type names Value<C>, Weak<T> and Box<S>. A plain class name is the handle.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/translator_test_support.h"
 
@@ -129,6 +130,7 @@ TEST(SurfaceTypes, BoxInACast)
 // A cast "(T)x" to a class is the handle cast "($T)x": the same C++.
 TEST(SurfaceTypes, PlainClassCastIsTheHandleCast)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const auto body = [](const std::string& m)
     {
         return "class Mid : Node { public int k = 2; }\nclass H {\n    public int F(Node n) {\n        " + m + "Mid a = ("
@@ -143,6 +145,7 @@ TEST(SurfaceTypes, PlainClassCastIsTheHandleCast)
 // A class in the template arguments of an expression is the handle, as in a declaration.
 TEST(SurfaceTypes, PlainClassInExpressionTemplateArguments)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const auto body = [](const std::string& m)
     {
         return "class H {\n    public std.vector<" + m + "Pt> F() {\n        std.vector<" + m + "Pt> v = std.vector<" + m
@@ -156,6 +159,7 @@ TEST(SurfaceTypes, PlainClassInExpressionTemplateArguments)
 // names the instance before the flip); upgrade when the generic key reads the flipped tree.
 TEST(SurfaceTypes, PlainClassInAGenericArgument)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const auto body = [](const std::string& m)
     {
         return "class Cell<T> { public T v; }\nclass H {\n    public Cell<" + m + "Pt> c = new Cell<" + m + "Pt>();\n}\n";

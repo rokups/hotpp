@@ -38,7 +38,7 @@ class SchedRunner : Actor {
     }
 
     public hot.TaskHandle SpawnMote(int k) {
-        $Mote m = new $Mote();
+        Mote m = new Mote();
         return hot.spawn(m.Wait(k));
     }
 

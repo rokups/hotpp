@@ -20,8 +20,16 @@ inline thread_local std::vector<MigrateMark>* g_migrate_marks = nullptr;
 // and "handle_value_init" set it: "hotc --migrate" reads the new meaning.
 inline thread_local bool g_old_class_meaning = false;
 // MIGRATION-TEMP: remove after migration (the old forms "$T", "new $T(", "[weak]" and "$S" are errors)
-// True: a normal compile reports each old form with its migrate rule. The script conversion turns it on.
-inline thread_local bool g_old_handle_mark_is_error = false;
+// True: a normal compile reports each old form with its migrate rule. "hotc --migrate" ignores it.
+inline thread_local bool g_old_handle_mark_is_error = true;
+// MIGRATION-TEMP: remove after migration
+// A test that reads an old form on purpose holds this. It restores the switch at the end.
+struct OldHandleFormsAllowedScope
+{
+    bool was = g_old_handle_mark_is_error;
+    OldHandleFormsAllowedScope() { g_old_handle_mark_is_error = false; }
+    ~OldHandleFormsAllowedScope() { g_old_handle_mark_is_error = was; }
+};
 // True only while the parser reads the main text. A prelude or an import has other offsets.
 inline thread_local bool g_migrate_marks_main = false;
 

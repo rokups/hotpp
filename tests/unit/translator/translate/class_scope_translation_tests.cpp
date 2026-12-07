@@ -385,7 +385,7 @@ TEST(ClassScopeTranslation, ScriptClassAsNativeTemplateArgument)
         << r.cpp;
     EXPECT_TRUE(has(r.cpp, ("__st->kept = hot::handle_from_raw<" + h + ">(").c_str())) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "const auto e = hot::deref(n).GetComponent<PlayerStance>();")) << "a raw pointer local" << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "PlayerStance")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "$PlayerStance")) << r.cpp;
 }
 
 // G09: a native template call that gives another script class cannot become the handle.
@@ -405,7 +405,7 @@ TEST(ClassScopeTranslation, ScriptClassTemplateArgumentOfAnotherClassIsAnError)
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics,
         "'GetComponent<User>' gives a 'User', and 'User' is not 'PlayerStance' or a script child of it: the value "
-        "cannot become 'PlayerStance'"))
+        "cannot become '$PlayerStance'"))
         << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "Fast")) << r.diagnostics;
 }

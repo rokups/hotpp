@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for hotc::translate with the kinds of script classes: shell class, plain class, class.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/translator_test_support.h"
 
@@ -432,9 +433,10 @@ TEST(ScriptKindsTranslation, CastToAScriptHandle)
 
 TEST(ScriptKindsTranslation, UpcastAndSameTypeCastAreStatic)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const hotc::TranslateResult r = translate_script(
         "class Squad : Unit { public int a = 0; }\nclass Boss : Unit {\n    public int Run(Squad s) {\n"
-        "        Unit u = (Unit)s;\n        Squad t = (Squad)s;\n        return 0;\n    }\n}\n");
+        "        $Unit u = ($Unit)s;\n        Squad t = (Squad)s;\n        return 0;\n    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // A cast to the same type is the operand. A cast never tests for null.
     // The base "Unit" is not a script class, so that upcast stays a static cast.

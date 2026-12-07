@@ -12767,8 +12767,8 @@ TEST(LanguageServer, CastToTheSameTypeGivesAWarningWithTheRemoveCastAction)
             EXPECT_EQ(a["result"][0]["title"], "Remove the cast");
             const json& edit = a["result"][0]["edit"]["changes"][s.uri][0];
             EXPECT_EQ(edit["newText"], "");
-            EXPECT_EQ(edit["range"]["start"], pos(12, 18)) << edit.dump();
-            EXPECT_EQ(edit["range"]["end"], pos(12, 25)) << edit.dump();
+            EXPECT_EQ(edit["range"]["start"], pos(12, 17)) << edit.dump();
+            EXPECT_EQ(edit["range"]["end"], pos(12, 23)) << edit.dump();
         }
 }
 

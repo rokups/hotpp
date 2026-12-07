@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the parser of the "[weak]" attribute (task 38) on fields, parameters and locals.
+#include "parser/migrate_marks.h"
 #include "emit.h"
 #include "parser/parser.h"
 #include "parser/statement.h"
@@ -19,6 +20,7 @@ using namespace hotc;
 
 TEST(WeakAttributeParse, Field)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     // The field style: the attribute is on its own line.
     script_test::StubParsed p("class A {\n    [weak]\n    public Weapon w;\n    public Weapon s;\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
@@ -30,6 +32,7 @@ TEST(WeakAttributeParse, Field)
 
 TEST(WeakAttributeParse, FieldWithAlias)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     script_test::StubParsed p("class A {\n    [weak, alias(\"old\")]\n    public Weapon w;\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.classes[0].fields.size(), 1u);
@@ -39,6 +42,7 @@ TEST(WeakAttributeParse, FieldWithAlias)
 
 TEST(WeakAttributeParse, Parameter)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     script_test::StubParsed p("class A {\n    public void F([weak] Weapon w, Weapon s) { }\n    public A([weak] Weapon w) { }\n}\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     const ast::ClassDef& c = p.script.classes[0];
@@ -55,6 +59,7 @@ TEST(WeakAttributeParse, Parameter)
 
 TEST(WeakAttributeParse, NotOnOtherMembers)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     {
         script_test::StubParsed p("class A {\n    [weak]\n    public void F() { }\n}\n");
         ASSERT_EQ(p.diag.items.size(), 1u) << p.diag.format("t");
@@ -83,6 +88,7 @@ TEST(WeakAttributeParse, NotOnOtherMembers)
 
 TEST(WeakAttributeParse, Local)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     stmt_test::Parsed p("[weak] Weapon w = s; Weapon t = w;");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.block.stmts.size(), 2u);
@@ -99,6 +105,7 @@ TEST(WeakAttributeParse, Local)
 
 TEST(WeakAttributeParse, LocalErrors)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     using stmt_test::errors_of;
     using stmt_test::Parsed;
     const std::string untyped =

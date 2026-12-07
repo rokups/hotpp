@@ -3,14 +3,14 @@ class Weapon {
 }
 
 class Hero {
-    public $Weapon wp;
+    public Weapon wp;
     public Weapon w;
 
     public ref Weapon ByClass() {
         return this.w;
     }
 
-    public ref $Weapon ByHandle() {
+    public ref Weapon ByHandle() {
         return this.wp;
     }
 }

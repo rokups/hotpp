@@ -6,7 +6,7 @@ class Util : Actor {
     public int hp;
     public int Hp { get; set; }
     public static int Make(int x) { return x + 1; }
-    public static int Ok($Util other)
+    public static int Ok(Util other)
     {
         if (other == null)
             return 0;
@@ -17,7 +17,7 @@ class Util : Actor {
 class User : Actor {
     public static int Own(int x) { return x; }
     public void Run() {
-        var u = new $Util();
+        var u = new Util();
         int a = Util.Make(2) + Twice(1);
         int b = u.Make(3);
         var f = Util.Make;

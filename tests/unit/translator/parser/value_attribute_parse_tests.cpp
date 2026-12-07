@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the removed "[value]" attribute. The parser reports each use as an error.
+#include "parser/migrate_marks.h"
 #include "emit.h"
 #include "parser/parser.h"
 #include "parser/statement.h"
@@ -57,6 +58,7 @@ TEST(ValueAttributeParse, ClassDefinitionIsAnError)
 
 TEST(ValueAttributeParse, LocalIsAnError)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     using stmt_test::errors_of;
     using stmt_test::Parsed;
     EXPECT_EQ(errors_of(Parsed("[value] Pt a = s;")), (std::vector<std::string>{"1:2: " + kMsg}));

@@ -796,3 +796,11 @@ TEST(Analyze, BrokenImportLostMemberOfAClassDropsTheRefsOfItsBase)
     EXPECT_FALSE(r.fire_through_gun);
     EXPECT_TRUE(r.other_class);
 }
+
+// MIGRATION-TEMP: remove after migration (the old "$T" is an error: hot-ls shows it at the "$")
+TEST(Analyze, OldHandleMarkIsAnErrorAtTheDollar)
+{
+    const hotc::AnalyzeResult r = analyze_text("class P { }\nclass Foo {\n    public $P h;\n}\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("t.hot:3:12: error: write 'P' for '$P': "), std::string::npos) << r.diagnostics;
+}

@@ -3,7 +3,7 @@ class Pos {
 }
 
 class Holder {
-    public void F($Pos p) {
+    public void F(Pos p) {
         ref r = p?.x;
     }
 }

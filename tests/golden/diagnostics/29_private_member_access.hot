@@ -8,12 +8,12 @@ class Counter : Actor {
 }
 
 class Spy : Actor {
-    public int Peek($Counter c) {
+    public int Peek(Counter c) {
         if (c == null) return 0;
         return c.count;
     }
 
-    public int Both($Counter c)
+    public int Both(Counter c)
     {
         if (c == null) return 0;
         int a = c.count;

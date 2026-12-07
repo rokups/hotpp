@@ -171,7 +171,7 @@ TEST(ValueUseTranslation, OverrideMustMatchTheSpelling)
     expect_error(base + "class Kid : Base {\n    public override void F(Value<Pt> p) { }\n}\n",
         "'F' has other parameter types than the virtual method of Base; write 'new' to hide it");
     expect_error(base + "class Kid : Base {\n    public override Value<Pt> G() { return new Pt(); }\n}\n",
-        "return type 'Pt' differs from 'Pt'");
+        "return type 'Pt' differs from '$Pt'");
     // The plain name is the handle: it matches "Pt".
     const hotc::TranslateResult p = translate_value(base + "class Kid : Base {\n    public override Pt G() { return new Pt(); }\n}\n");
     EXPECT_TRUE(p.ok) << p.diagnostics;

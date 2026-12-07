@@ -4,6 +4,7 @@
 
 // Tests for the type syntax: the prefix "$" and the suffixes "*", "?", "[]" and "[N]".
 // The tree keeps the type as text. The tests check the text and the ambiguity rules.
+#include "parser/migrate_marks.h"
 #include "emit.h"
 #include "parser/expression.h"
 #include "parser/parser.h"
@@ -48,8 +49,8 @@ struct Row
 
 const Row kTypes[] = {
     {"Foo", "Foo"},
-    {"$ Foo", "Foo"},
-    {"std.string", "$\x01std::string"},
+    {"$ Foo", "$Foo"},
+    {"std.string", "\x01std::string"},
     {"Foo*", "Foo*"},
     {"Foo**", "Foo**"},
     {"int*", "int32_t*"},
@@ -77,6 +78,7 @@ std::string errors_of_script(const std::string& text)
 
 TEST(TypeSyntaxParse, LocalTypeText)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
         EXPECT_EQ(local_type(std::string(r.script) + " x;"), r.text) << r.script;
     EXPECT_EQ(local_type("int[3] x;"), "\x01std::array<int32_t, 3>");
@@ -87,6 +89,7 @@ TEST(TypeSyntaxParse, LocalTypeText)
 
 TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
     {
         const std::string t = r.script;
@@ -132,26 +135,27 @@ TEST(TypeSyntaxParse, CastAndNew)
     EXPECT_EQ(expr_test::round_trip("(int)x"), "(int32_t)x");
     EXPECT_EQ(expr_test::round_trip("new Foo(1, 2)"), "new Foo(1, 2)");
     EXPECT_EQ(expr_test::round_trip("new Foo(1)"), "new Foo(1)");
-    EXPECT_EQ(expr_test::round_trip("new std.vector<int>()"), "new $\x01std::vector<int32_t>()");
+    EXPECT_EQ(expr_test::round_trip("new std.vector<int>()"), "new \x01std::vector<int32_t>()");
 }
 
 TEST(TypeSyntaxParse, DollarNeedsAClassType)
 {
-    for (const char* t : {"int", "float", "bool", "ulong", "int*"})
+    const OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
+    for (const char* t : {"$int", "$float", "$bool", "$ulong", "$int*"})
     {
         stmt_test::Parsed p(std::string(t) + " x;");
         ASSERT_EQ(p.diag.items.size(), 1u) << t << "\n" << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, "\"$\" needs a class type") << t;
     }
-    EXPECT_EQ(stmt_test::errors_of(stmt_test::Parsed("int x;")),
+    EXPECT_EQ(stmt_test::errors_of(stmt_test::Parsed("$int x;")),
         (std::vector<std::string>{"1:1: \"$\" needs a class type"}));
-    script_test::StubParsed f("class A : B { public int v; }\n");
+    script_test::StubParsed f("class A : B { public $int v; }\n");
     ASSERT_EQ(f.diag.items.size(), 1u) << f.diag.format("t");
     EXPECT_EQ(f.diag.items[0].msg, "\"$\" needs a class type");
-    script_test::StubParsed m("class A : B { public void F(float p) { } }\n");
+    script_test::StubParsed m("class A : B { public void F($float p) { } }\n");
     ASSERT_EQ(m.diag.items.size(), 1u) << m.diag.format("t");
     EXPECT_EQ(m.diag.items[0].msg, "\"$\" needs a class type");
-    for (const char* text : {"new int()", "(int)x", "(float*)x"})
+    for (const char* text : {"new $int()", "($int)x", "($float*)x"})
     {
         expr_test::Parsed e(text);
         ASSERT_EQ(e.diag.items.size(), 1u) << text << "\n" << e.diag.format("t");
@@ -162,13 +166,13 @@ TEST(TypeSyntaxParse, DollarNeedsAClassType)
 TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
 {
     const std::string msg = "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable";
-    for (const char* t : {"Foo?", "Foo*?", "Foo**?", "Foo*?"})
+    for (const char* t : {"Foo*?", "Foo**?"})
     {
         stmt_test::Parsed p(std::string(t) + " x;");
         ASSERT_EQ(p.diag.items.size(), 1u) << t << "\n" << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, msg) << t;
     }
-    script_test::StubParsed f("class A : B { public Foo? v; }\n");
+    script_test::StubParsed f("class A : B { public Foo*? v; }\n");
     ASSERT_EQ(f.diag.items.size(), 1u) << f.diag.format("t");
     EXPECT_EQ(f.diag.items[0].msg, msg);
     script_test::StubParsed m("class A : B { public Foo*? F() { } }\n");

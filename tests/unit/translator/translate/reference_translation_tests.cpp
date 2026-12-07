@@ -86,7 +86,7 @@ TEST(ReferenceTranslation, PointerToAScriptClassIsAnError)
         const hotc::TranslateResult r = translate_text(hero(members));
         EXPECT_FALSE(r.ok) << members;
         EXPECT_TRUE(
-            has(r.diagnostics, "a pointer to the script class 'Weapon' is not allowed: use 'Weapon' (a handle)"))
+            has(r.diagnostics, "a pointer to the script class 'Weapon' is not allowed: use '$Weapon' (a handle)"))
             << members << r.diagnostics;
     }
 }

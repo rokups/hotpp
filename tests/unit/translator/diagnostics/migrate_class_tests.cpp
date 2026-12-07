@@ -115,7 +115,7 @@ Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same, bool old = false
     EXPECT_TRUE(second.findings.empty() || !r.findings.empty());
     if (cpp != Cpp::Skip)
     {
-        const std::string before = [&] { const OldMeaning m(old); return cpp_of(o, o.script_text); }();
+        const std::string before = [&] { const OldMeaning m(old); const hotc::OldHandleFormsAllowedScope f; return cpp_of(o, o.script_text); }();
         const std::string after = cpp_of(o, r.text);
         EXPECT_EQ(cpp == Cpp::SameButInit ? normalized(before) : before, cpp == Cpp::SameButInit ? normalized(after) : after);
     }
@@ -347,14 +347,43 @@ TEST(MigrateHandleMark, WithClassValue)
         "class H {\n    public Value<Pt> a;\n    public Pt h = new Pt();\n    public void F(Value<Pt> p, Pt q) { }\n}\n");
 }
 
-// MIGRATION-TEMP: remove after migration (the old forms are errors)
-TEST(MigrateHandleMark, OldFormsAreErrorsWithTheSwitch)
+// MIGRATION-TEMP: remove after migration (one test for each old form: the error names the new form)
+namespace
 {
-    struct On
-    {
-        On() { hotc::g_old_handle_mark_is_error = true; }
-        ~On() { hotc::g_old_handle_mark_is_error = false; }
-    } on;
+std::string old_form_error(const std::string& body)
+{
+    const hotc::TranslateResult r = hotc::translate(options(body));
+    EXPECT_FALSE(r.ok) << body;
+    return r.diagnostics;
+}
+} // namespace
+
+TEST(MigrateHandleMark, OldHandleMarkNamesTheNewForm)
+{
+    EXPECT_NE(old_form_error("class F1 {\n    public $Pt h;\n}\n").find("error: write 'Pt' for '$Pt': "), std::string::npos);
+}
+
+TEST(MigrateHandleMark, OldNewHandleNamesTheNewForm)
+{
+    EXPECT_NE(old_form_error("class F2 {\n    public Pt h = new $Pt();\n}\n").find("error: write 'new Pt(' for 'new $Pt(': "),
+        std::string::npos);
+}
+
+TEST(MigrateHandleMark, OldWeakAttributeNamesTheNewForm)
+{
+    EXPECT_NE(old_form_error("class F3 {\n    [weak] public Pt w = null;\n}\n").find("error: write 'Weak<T>' for '[weak] $T' (rule 'weak_attr')"),
+        std::string::npos);
+}
+
+TEST(MigrateHandleMark, OldStructBoxNamesTheNewForm)
+{
+    EXPECT_NE(old_form_error("class F4 {\n    public $Stats s;\n}\n").find("error: write 'Box<Stats>' for '$Stats': "),
+        std::string::npos);
+}
+
+// MIGRATION-TEMP: remove after migration (the old forms are errors)
+TEST(MigrateHandleMark, OldFormsAreErrors)
+{
     const auto diagnostics = [](const std::string& body)
     {
         const hotc::TranslateResult r = hotc::translate(options(body));

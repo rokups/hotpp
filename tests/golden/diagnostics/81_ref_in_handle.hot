@@ -1,5 +1,5 @@
 class Holder {
     public void F() {
-        $std.vector<ref int> h;
+        std.vector<ref int> h;
     }
 }

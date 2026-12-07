@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for hotc::translate with handle types: fields, parameters, "T&", "new" and preludes.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/stub_translate_test_support.h"
 #include "support/translator_test_support.h"
@@ -233,7 +234,7 @@ TEST(HandleTranslation, ThisCannotBindToAScriptClassReferenceParameter)
     const hotc::TranslateResult r =
         weapon_translate("    public void Take(ref Foo h) { }\n    public void Run(Foo other) { if (other == null) return; other.Take(this); }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "'this' cannot bind to the reference parameter 'h' of the script class 'Foo'"))
+    EXPECT_TRUE(has(r.diagnostics, "'this' cannot bind to the reference parameter 'h' of the script class '$Foo'"))
         << r.diagnostics;
     const hotc::TranslateResult ok =
         weapon_translate("    public void Take(ref Foo h) { }\n    public void Run(Foo other) { if (other == null) return; Foo me = this; other.Take(me); }\n");
@@ -367,6 +368,7 @@ TEST(HandleTranslation, PlainHandleTypeIsTheMarkedOne)
 
 TEST(HandleTranslation, PlainHandleCanBeNull)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const hotc::TranslateResult r = weapon_translate(
         "    public Weapon w = null;\n    public Weapon z;\n    public Weapon Get() { Weapon l; return null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;

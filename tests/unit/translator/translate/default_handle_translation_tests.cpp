@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the stub "class *;", "default_handle", the warnings and the preludes (design 7.10.2, 7.10.3).
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/check_translate_test_support.h"
 
@@ -26,8 +27,9 @@ TEST(DefaultHandleTranslation, AClassGetsTheDefaultHandleAndPlainDataStaysAValue
 
 TEST(DefaultHandleTranslation, TheStubInTheScriptWorks)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const hotc::TranslateResult r =
-        check_translate(kDefaultShared, "    public void Take(Mesh m) { }\n    public Mesh Get() { return null; }\n");
+        check_translate(kDefaultShared, "    public void Take(Mesh m) { }\n    public $Mesh Get() { return null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Mesh>& m")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Mesh> Foo__Get(")) << r.cpp;
@@ -36,7 +38,7 @@ TEST(DefaultHandleTranslation, TheStubInTheScriptWorks)
 TEST(DefaultHandleTranslation, ACustomDefaultHandleWorks)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, default_handle(\"Arrow<$T>\")] class *;\n", "    public $Mesh m;\n");
+        check_translate("[native, default_handle(\"Arrow<$T>\")] class *;\n", "    public Mesh m;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Mesh> m;\n")) << r.cpp;
 }
@@ -104,7 +106,7 @@ TEST(DefaultHandleTranslation, ScriptStubReplacesTheStorageOfAPreludeStub)
 TEST(DefaultHandleTranslation, ScriptStarOverridesTheDefaultHandleOfAPrelude)
 {
     const hotc::TranslateResult r = check_translate(
-        "[native, default_handle(\"Arrow<$T>\")] class *;\n", "    public $Mesh m;\n", {{"engine.prelude", kDefaultShared}});
+        "[native, default_handle(\"Arrow<$T>\")] class *;\n", "    public Mesh m;\n", {{"engine.prelude", kDefaultShared}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Mesh> m;\n")) << r.cpp;

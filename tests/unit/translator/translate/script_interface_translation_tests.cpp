@@ -4,6 +4,7 @@
 
 // Tests for hotc::translate with script interfaces (design 41b, step B3): the base list, the
 // conformance check and the errors for the use of an interface as a type.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/translator_test_support.h"
 
@@ -242,6 +243,7 @@ TEST(ScriptInterfaceTranslation, NewOfAnInterfaceIsAnError)
 
 TEST(ScriptInterfaceTranslation, WeakInterfaceIsAnError)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    [weak] public IShape s;\n}\n");
     EXPECT_FALSE(field.ok);
     EXPECT_TRUE(has(field.diagnostics, "[weak] cannot be used with the interface 'IShape'")) << field.diagnostics;

@@ -5,6 +5,7 @@
 // Tests for the native pointer fields. A field or module variable of type "T*" or "const T*"
 // is stored as hot::CheckedPtr<T>. A reference field and a pointer to a value type are errors.
 // Each row runs in the ".hot" frontend and in the ".cpp" frontend.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/check_translate_test_support.h"
 
@@ -233,6 +234,7 @@ TEST(NativePointerField, CppPointerToEnumIsAnError)
 
 TEST(NativePointerField, HotWeakPointerFieldIsAnError)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const hotc::TranslateResult r = hot_field("", "[weak] Shared* w;");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "error: a pointer field is already a weak reference: remove '[weak]'"))

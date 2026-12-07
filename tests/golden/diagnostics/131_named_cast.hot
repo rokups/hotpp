@@ -4,5 +4,5 @@ class Unit {
 
     public int Speed() { return static_cast<int>(this.speed); }
 
-    public $Unit Self($Unit u) { return dynamic_cast<$Unit>(u); }
+    public Unit Self(Unit u) { return dynamic_cast<Unit>(u); }
 }

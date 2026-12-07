@@ -4,13 +4,13 @@ class Node {
     public Weak<Node> parent = null;
     public int hp = 0;
 
-    public void Link($Node other) {
+    public void Link(Node other) {
         if (other == null) return;
-        $Node ok = new $Node();
+        Node ok = new Node();
         parent = ok;
-        parent = new $Node();
-        Weak<Node> w = new $Node();
-        Take(new $Node());
+        parent = new Node();
+        Weak<Node> w = new Node();
+        Take(new Node());
     }
 
     public void Take(Weak<Node> p) { }

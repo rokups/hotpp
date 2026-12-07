@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for hotc::translate with a handle stub on a base class: intrusive and shared handles.
+#include "parser/migrate_marks.h"
 #include "hot/hotc_lib.h"
 #include "support/stub_translate_test_support.h"
 #include "support/translator_test_support.h"
@@ -86,6 +87,7 @@ TEST(InheritedHandleTranslation, PreludeGivesTheSameOutput)
 // function type. "ref Item" names the object, as in the old language.
 TEST(InheritedHandleTranslation, PlainNativeClassFromTheBaseIsTheHandle)
 {
+    const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     const auto members = [](const std::string& m)
     {
         return "    public " + m + "Item a = null;\n    public std.vector<" + m + "Item> v;\n    public std.function<" + m

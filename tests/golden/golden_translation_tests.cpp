@@ -551,9 +551,9 @@ TEST(GoldenTranslation, CrossModuleRefCall)
     bad.script_text = "using \"xmod_ref_lib.hot\";\n"
                              "class Reader {\n"
                              "    public void Touch() {\n"
-                             "        $Shelf shelf = new $Shelf();\n"
+                             "        Shelf shelf = new Shelf();\n"
                              "        ref s = shelf.At(0);\n"
-                             "        shelf = new $Shelf();\n"
+                             "        shelf = new Shelf();\n"
                              "        s.x = 1;\n"
                              "    }\n"
                              "}\n";

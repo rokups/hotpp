@@ -8,7 +8,7 @@ class Cell : Actor {
 class Holder : Actor {
     public int n = 0;
     public Cell c;
-    public $Cell h;
+    public Cell h;
     public int[4] arr;
 
     public ref int Slot() { return this.n; }
