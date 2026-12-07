@@ -47,6 +47,7 @@ struct Frame
     std::vector<Tok> toks; // the tokens of the current statement in this frame
     bool forDecl = true;
     bool capture = false; // an Index frame that is the capture list of a lambda
+    std::string_view angleOf; // an Angle frame: the name before the "<"
 };
 
 bool isIdentStart(char c)
@@ -432,7 +433,9 @@ struct Scanner
         case '<':
             if (n != '=' && n != '<' && plausibleAngle())
             {
+                const std::string_view of = cur().toks.back().s; // plausibleAngle: it is a name
                 push(Fr::Angle);
+                cur().angleOf = of;
                 ++i;
                 return;
             }
@@ -636,6 +639,8 @@ CompletionContext classify(std::string_view text, std::size_t offset)
         }
     }
     result.kind = classifyTop(f, partial, result.exprAndType);
+    if (f.k == Fr::Angle && result.kind == Kind::Type)
+        result.angleOf = std::string(f.angleOf);
     result.declStart = result.kind == Kind::Type
         && (f.k == Fr::Top || f.k == Fr::Namespace || f.k == Fr::Class || f.k == Fr::Params)
         && allModifiers(f.toks);

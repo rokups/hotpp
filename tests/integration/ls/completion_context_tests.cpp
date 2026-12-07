@@ -220,6 +220,28 @@ TEST(Classify, DeclStartFlag)
     EXPECT_FALSE(flag("class X : No|"));
 }
 
+// The name before "<" in a template argument list: Weak, Value and Box take one kind of type each.
+TEST(Classify, AngleOfNamesTheGenericBeforeTheList)
+{
+    auto of = [](const std::string& marked)
+    {
+        const auto bar = marked.find('|');
+        const CompletionContext c = classify(marked.substr(0, bar) + marked.substr(bar + 1), bar);
+        return c.kind == K::Type ? c.angleOf : std::string("<not a type>");
+    };
+    EXPECT_EQ(of("class X { public Weak<|"), "Weak");
+    EXPECT_EQ(of("class X { public Weak<No|"), "Weak");
+    EXPECT_EQ(of("class X { public Value<|"), "Value");
+    EXPECT_EQ(of("class X { public Box<|"), "Box");
+    EXPECT_EQ(of("class X { public void F() { Weak<|"), "Weak");
+    EXPECT_EQ(of("class X { public void F(Box<|"), "Box");
+    EXPECT_EQ(of("class X { public void F() { Value<Nod|"), "Value");
+    EXPECT_EQ(of("class X { public Weak<Node> a; public Nod|"), "");
+    EXPECT_EQ(of("class X { public Weak<Node> |"), "<not a type>");
+    // The old handle mark still gives a type place.
+    EXPECT_EQ(of("class X { public void F() { var a = $No|"), "");
+}
+
 TEST(Classify, PrefixStart)
 {
     const std::string t = "class X { public void F() { a.Fo";

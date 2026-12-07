@@ -120,12 +120,12 @@ bool is_helper(const std::string& w)
     return w == "enumerate" || w == "range";
 }
 
-// True when the next character after the byte e that is not a space is "(".
-bool next_char_is_paren(const std::string& text, size_t e)
+// True when the next character after the byte e that is not a space is "want".
+bool next_char_is(const std::string& text, size_t e, char want)
 {
     while (e < text.size() && (text[e] == ' ' || text[e] == '\t'))
         ++e;
-    return e < text.size() && text[e] == '(';
+    return e < text.size() && text[e] == want;
 }
 
 } // namespace
@@ -262,11 +262,13 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 type = TypeName;
             else if (classes.count(w))
                 type = ClassName;
+            else if (is_builtin_generic(w) && next_char_is(text, e, '<'))
+                type = TypeName; // Value<C>, Weak<T> and Box<S>
             else if (methods.count(w))
                 type = Method;
             else if (properties.count(w))
                 type = Property;
-            else if (is_helper(w) && (i == 0 || text[i - 1] != '.') && next_char_is_paren(text, e))
+            else if (is_helper(w) && (i == 0 || text[i - 1] != '.') && next_char_is(text, e, '('))
                 type = Method; // enumerate(...) and range(...)
             if (type >= 0)
                 add(i, e, type);
@@ -290,6 +292,18 @@ const std::vector<std::string>& script_helpers()
 {
     static const std::vector<std::string> h = {"enumerate", "range"};
     return h;
+}
+
+const std::vector<std::string>& builtin_generic_names()
+{
+    static const std::vector<std::string> n = {"Value", "Weak", "Box"};
+    return n;
+}
+
+bool is_builtin_generic(std::string_view word)
+{
+    const auto& n = builtin_generic_names();
+    return std::find(n.begin(), n.end(), word) != n.end();
 }
 
 const std::vector<std::string>& builtin_type_names()
@@ -916,6 +930,34 @@ std::vector<CallSite> script_unknown_calls(const std::string& text, const hotc::
         out.push_back(std::move(site));
     }
     return out;
+}
+
+std::string declared_type_note(const std::string& text, size_t name_off, const std::set<std::string>& classes)
+{
+    const std::vector<Tok> toks = tokenize(text);
+    const size_t at = token_index(toks, name_off);
+    if (at == toks.size() || at == 0)
+        return std::string();
+    const Tok& last = toks[at - 1];
+    if (last.id)
+        return classes.count(last.s) ? "`" + last.s + "` (handle, can be null)" : std::string();
+    if (last.s != ">")
+        return std::string();
+    // Walk back over the argument list to the "<". The token before it is the generic name.
+    size_t lt = at - 1;
+    for (int depth = 0;; --lt)
+    {
+        depth += toks[lt].s == ">" ? 1 : toks[lt].s == "<" ? -1 : 0;
+        if (depth == 0 || lt == 0)
+            break;
+    }
+    if (toks[lt].s != "<" || lt == 0 || !toks[lt - 1].id || !is_builtin_generic(toks[lt - 1].s) || classes.count(toks[lt - 1].s))
+        return std::string();
+    std::string type;
+    for (size_t k = lt - 1; k < at; ++k)
+        type += toks[k].s;
+    const std::string& head = toks[lt - 1].s;
+    return "`" + type + "` (" + (head == "Value" ? "box, never null" : head == "Weak" ? "weak handle, can be null" : "boxed struct") + ")";
 }
 
 } // namespace hot::ls
