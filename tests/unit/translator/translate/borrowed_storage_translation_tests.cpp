@@ -102,7 +102,7 @@ TEST(BorrowedStorage, ValueAndStdTypesAreAllowed)
 TEST(BorrowedStorage, LambdaCapturesARefParameter)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, value] class Plain;\n", "    void Run(ref Plain q1) { var f = () => { q1.x = 1; }; }\n");
+        check_translate("[native, value] class Plain;\n", "    public void Run(ref Plain q1) { var f = () => { q1.x = 1; }; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "error: the lambda captures the 'ref' 'q1'"))
         << r.diagnostics;
@@ -111,7 +111,7 @@ TEST(BorrowedStorage, LambdaCapturesARefParameter)
 TEST(BorrowedStorage, LambdaCapturesARawPointerParameter)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    void Run(Weapon* q1) { var f = () => { q1.dmg = 1; }; }\n");
+        check_translate("", "    public void Run(Weapon* q1) { var f = () => { q1.dmg = 1; }; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures 'q1'")) << r.diagnostics;
 }
@@ -119,7 +119,7 @@ TEST(BorrowedStorage, LambdaCapturesARawPointerParameter)
 TEST(BorrowedStorage, LambdaMayUseItsOwnParameterAndAValue)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    int n;\n    void Run(ref int q1) { var f = (int b) => { this.n = b; }; }\n");
+        check_translate("", "    public int n;\n    public void Run(ref int q1) { var f = (int b) => { this.n = b; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -186,7 +186,7 @@ TEST(ErrorRows, ALocalWithTheNameOfAFunctionIsNotAnAddress)
 TEST(RefLocal, ALambdaCannotCaptureATypedRefLocal)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    Vec3 pos;\n    void Move() { ref Vec3 r = this.pos; var f = () => { r.x = 1; }; }\n");
+        check_translate("", "    public Vec3 pos;\n    public void Move() { ref Vec3 r = this.pos; var f = () => { r.x = 1; }; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'r'")) << r.diagnostics;
 }
@@ -194,7 +194,7 @@ TEST(RefLocal, ALambdaCannotCaptureATypedRefLocal)
 TEST(RefLocal, ALaterRefLocalDoesNotHideAnEarlierCapture)
 {
     const hotc::TranslateResult r = check_translate(
-        "", "    Vec3 pos;\n    void Move() { var f = () => { this.pos.x = 1; }; ref Vec3 r = this.pos; r.x = 2; }\n");
+        "", "    public Vec3 pos;\n    public void Move() { var f = () => { this.pos.x = 1; }; ref Vec3 r = this.pos; r.x = 2; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -216,14 +216,14 @@ TEST(RefLocal, ARefLocalCannotBeStoredInAPointerField)
 TEST(RefLocal, AConditionalOfTwoHandlesInAVarLocalIsAllowed)
 {
     const hotc::TranslateResult r = check_translate(kHandleStubs,
-        "    $Handled a;\n    $Handled b;\n    void Move(bool c) { var h = c ? a : b; var f = () => { var k = h; }; }\n");
+        "    public $Handled a;\n    public $Handled b;\n    public void Move(bool c) { var h = c ? a : b; var f = () => { var k = h; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(RefLocal, ACopyOfAVarRefLocalIsAValueAndMayBeCaptured)
 {
     const hotc::TranslateResult r = check_translate(
-        "", "    Vec3 pos;\n    void Move() { ref Vec3 r = this.pos; Vec3 c = r; var f = () => { c.x = 1; }; }\n");
+        "", "    public Vec3 pos;\n    public void Move() { ref Vec3 r = this.pos; Vec3 c = r; var f = () => { c.x = 1; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -231,7 +231,7 @@ TEST(RefLocal, ACopyOfAVarRefLocalIsAValueAndMayBeCaptured)
 TEST(RefLocal, AVarRefLocalCaptureIsAnErrorWithoutStrictMode)
 {
     const hotc::TranslateResult r = check_translate(
-        "", "    Vec3 pos;\n    void Move() { ref Vec3 r = this.pos; var f = () => { r.x = 1; }; }\n", {}, false);
+        "", "    public Vec3 pos;\n    public void Move() { ref Vec3 r = this.pos; var f = () => { r.x = 1; }; }\n", {}, false);
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'r'")) << r.diagnostics;
 }
@@ -240,7 +240,7 @@ TEST(RefLocal, AVarRefLocalCaptureIsAnErrorWithoutStrictMode)
 TEST(BorrowedStorage, VarFromANativeMethodIsBorrowed)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    void Run(ref Owner o) { var w = o.GetWeapon(); if (w == null) return; var f = () => { int d = w.dmg; }; }\n");
+        check_translate("", "    public void Run(ref Owner o) { var w = o.GetWeapon(); if (w == null) return; var f = () => { int d = w.dmg; }; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures 'w', a borrowed pointer or reference")) << r.diagnostics;
 }
@@ -259,7 +259,7 @@ TEST(BorrowedStorage, VarFromANativeFieldOrFunctionIsBorrowed)
 TEST(BorrowedStorage, VarOfAPointerToAHandleTypeIsNotBorrowed)
 {
     const hotc::TranslateResult r = check_translate("[native, handle(\"Arrow<$T>\")] class Weapon;\n",
-        "    void Run(ref Owner o) { var w = o.GetWeapon(); var f = () => { int d = w?.dmg ?? 0; }; }\n");
+        "    public void Run(ref Owner o) { var w = o.GetWeapon(); var f = () => { int d = w?.dmg ?? 0; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
@@ -267,14 +267,14 @@ TEST(BorrowedStorage, VarOfAnUnknownTypeKeepsTheOldRule)
 {
     // "Pick" has two overloads. Libclang gives no single type, so the local has no type.
     const hotc::TranslateResult r =
-        check_translate("", "    void Run(ref Owner o) { var w = o.Pick(); var f = () => { int d = w.dmg; }; }\n");
+        check_translate("", "    public void Run(ref Owner o) { var w = o.Pick(); var f = () => { int d = w.dmg; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(BorrowedStorage, VarFromAChainOfLocalsIsTyped)
 {
     const hotc::TranslateResult r = check_translate(
-        "", "    void Run(ref Owner o) { var a = o.GetWeapon(); if (a == null) return; var n = a.dmg; var f = () => { int d = n; }; }\n");
+        "", "    public void Run(ref Owner o) { var a = o.GetWeapon(); if (a == null) return; var n = a.dmg; var f = () => { int d = n; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto n = hot::deref(a).dmg;")) << r.cpp;
 }
@@ -316,7 +316,7 @@ TEST(BorrowedArgs, EveryCallFormTakesABorrowedParameterAndLocal)
 TEST(BorrowedArgs, ResultOfACallWithABorrowedArgumentStaysBorrowed)
 {
     const hotc::TranslateResult s = check_translate("",
-        "    void Run(Weapon* w) { var q = Echo(w); var f = () => { q.dmg = 1; }; }\n");
+        "    public void Run(Weapon* w) { var q = Echo(w); var f = () => { q.dmg = 1; }; }\n");
     EXPECT_FALSE(s.ok);
     EXPECT_TRUE(has(s.diagnostics, "the lambda captures 'q'")) << s.diagnostics;
 }

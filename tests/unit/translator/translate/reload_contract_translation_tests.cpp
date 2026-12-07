@@ -146,13 +146,13 @@ TEST(NativeHoldsCode, FunctionPointerFieldsMarkTheStruct)
     const auto mark = [](const char* t) { return std::string("native_holds_code<") + t + "> : std::true_type"; };
     for (const char* t : {"RawCb", "MemCb", "ArrCb", "Nested", "Derived"})
     {
-        hotc::TranslateResult r = hotc::translate(temp_options(dir, head + "    " + t + " v;\n" + tail));
+        hotc::TranslateResult r = hotc::translate(temp_options(dir, head + "    public " + t + " v;\n" + tail));
         ASSERT_TRUE(r.ok) << t << ": " << r.diagnostics;
         EXPECT_TRUE(has(r.cpp, mark(t))) << t << "\n" << r.cpp;
     }
     for (const char* t : {"Plain", "DataPtr"})
     {
-        hotc::TranslateResult r = hotc::translate(temp_options(dir, head + "    " + t + " v;\n" + tail));
+        hotc::TranslateResult r = hotc::translate(temp_options(dir, head + "    public " + t + " v;\n" + tail));
         ASSERT_TRUE(r.ok) << t << ": " << r.diagnostics;
         EXPECT_FALSE(has(r.cpp, "native_holds_code<")) << t << "\n" << r.cpp;
     }

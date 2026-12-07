@@ -23,7 +23,7 @@ const char* kIntrusiveStub = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"
 // The ".hot" frontend: one field line in the class Foo.
 hotc::TranslateResult hot_field(const std::string& stubs, const std::string& line)
 {
-    return check_translate(stubs, "    " + line + "\n");
+    return check_translate(stubs, "    public " + line + "\n");
 }
 
 // The ".cpp" frontend: one field line in the class A. "stubs" are the C++ stubs of the script.
@@ -61,7 +61,7 @@ std::string value_pointer_message(const std::string& type)
 
 TEST(NativePointerField, HotPointerIsStoredAsCheckedPtr)
 {
-    const hotc::TranslateResult r = hot_field("", "Shared* m;\n    ~Foo() { m = null; }");
+    const hotc::TranslateResult r = hot_field("", "Shared* m;\n    public ~Foo() { m = null; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Shared> m")) << r.cpp;
 }

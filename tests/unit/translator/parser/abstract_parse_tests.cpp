@@ -20,7 +20,7 @@ namespace
 // A class body with one member. The class is abstract or not.
 std::string abstract_class(const std::string& member)
 {
-    return "abstract class Shape {\n    " + member + "\n}\n";
+    return "abstract class Shape {\n    " + std::string((member.rfind("public", 0) == 0 || member.find("public ") != std::string::npos || member.find("private ") != std::string::npos || member.find("protected ") != std::string::npos || member.rfind("[", 0) == 0 ? "" : "public ")) + member + "\n}\n";
 }
 
 } // namespace

@@ -90,7 +90,7 @@ inline const char* kHeaderV1 =
 
 inline std::string widget_script(const std::string& method, const std::string& mods = "")
 {
-    return "using \"w.h\";\nclass Foo : Widget {\n    " + mods + "void " + method + " { }\n}\n";
+    return "using \"w.h\";\nclass Foo : Widget {\n    public " + mods + "void " + method + " { }\n}\n";
 }
 
 // Count the "error:" lines in the diagnostics text.

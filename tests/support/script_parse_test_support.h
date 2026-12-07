@@ -98,7 +98,7 @@ struct ModParsed
 
 inline std::string member_class(const std::string& member)
 {
-    return "class A : B {\n    " + member + "\n}\n";
+    return "class A : B {\n    " + std::string((member.rfind("public", 0) == 0 || member.find("public ") != std::string::npos || member.find("private ") != std::string::npos || member.find("protected ") != std::string::npos || member.rfind("[", 0) == 0 ? "" : "public ")) + member + "\n}\n";
 }
 
 struct StubParsed

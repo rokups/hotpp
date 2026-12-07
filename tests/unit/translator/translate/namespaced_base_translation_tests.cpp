@@ -21,7 +21,7 @@ const char* kNamespacedHeader =
     "namespace eng {\n"
     "struct Key { int v = 0; };\n"
     "class Base { public: virtual ~Base() {} virtual bool Is(Key k) const = 0;\n"
-    "    virtual Key Get() { return Key(); } virtual void Tick(float dt) {} };\n"
+    "    public virtual Key Get() { return Key(); } public virtual void Tick(float dt) {} };\n"
     "class Mid : public Base { public: using Base::Is; bool Is(eng::Key k) const override { return k.v == 1; } };\n"
     "}\n";
 

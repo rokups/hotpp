@@ -80,7 +80,7 @@ TEST(MethodGroupTranslation, GroupOnALocalCapturesTheLocal)
 
 TEST(MethodGroupTranslation, GroupInALambdaHasTheKeyOfTheLambdaAsPrefix)
 {
-    const auto r = run(kFoo + "    void run() { var f = () => { take(Hit); }; f(); }\n}\n");
+    const auto r = run(kFoo + "    public void run() { var f = () => { take(Hit); }; f(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "key = \"t:Foo::run/v:f/m:this.Hit\";")) << r.cpp;
 }

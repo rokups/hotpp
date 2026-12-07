@@ -159,7 +159,7 @@ TEST(ReferenceTranslation, ForeachPlainVarCopies)
 TEST(ReferenceTranslation, VarRefLocalIsABorrowedLocalForALambda)
 {
     const hotc::TranslateResult r =
-        translate_text(hero("    void Run() { ref r = this.n; var f = () => { r = 1; }; }\n"));
+        translate_text(hero("    public void Run() { ref r = this.n; var f = () => { r = 1; }; }\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'r'")) << r.diagnostics;
 }
@@ -384,13 +384,13 @@ TEST(ReferenceTranslation, RefLocalOfATemporaryIsAnError)
 TEST(ReferenceTranslation, LambdaMayUseACopyOfARef)
 {
     const hotc::TranslateResult r =
-        translate_text(hero("    void Run() { ref r = this.n; var c = r; var f = () => { c = 1; }; }\n"));
+        translate_text(hero("    public void Run() { ref r = this.n; var c = r; var f = () => { c = 1; }; }\n"));
     EXPECT_FALSE(has(r.diagnostics, "the lambda captures")) << r.diagnostics;
 }
 
 TEST(ReferenceTranslation, LambdaCannotCaptureARefParameter)
 {
-    const hotc::TranslateResult r = translate_text(hero("    void Run(ref int v) { var f = () => { v = 1; }; }\n"));
+    const hotc::TranslateResult r = translate_text(hero("    public void Run(ref int v) { var f = () => { v = 1; }; }\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'v'")) << r.diagnostics;
 }
@@ -683,7 +683,7 @@ TEST(ReferenceTranslation, RefInALambdaOfAFieldInitializerIsChecked)
 {
     const hotc::TranslateResult r = translate_text(
         "using <vector>;\nclass A {\n    public std.vector<int> xs;\n"
-        "    public std.function<void()> f = () => { ref r = xs[0]; xs.push_back(1); r = 1; };\n}\n");
+        "    public std.function<void()> f = () => { ref r = xs[0]; xs.push_back(1); r = 1; }public ;\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a lambda is not allowed in a field initializer")) << r.diagnostics;
 }

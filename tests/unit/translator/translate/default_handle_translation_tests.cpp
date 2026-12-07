@@ -152,7 +152,7 @@ TEST(DefaultHandleTranslation, ALaterPreludeOverridesAnEarlierOneWithoutAWarning
     const hotc::TranslateResult r = check_translate("", "    public $Weapon w;\n    public $Mesh m;\n",
         {{"a.prelude", std::string(kDefaultShared) + "[native, value] class Weapon;\n"},
             {"b.prelude",
-                "[native, default_handle(\"Arrow<$T>\")] class *;\n[native, handle(\"Arrow<$T>\")] class Weapon;\n"}});
+                "[native, default_handle(\"Arrow<$T>\")] class *;\npublic [native, handle(\"Arrow<$T>\")] class Weapon;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Weapon> w;\n")) << r.cpp;
@@ -191,7 +191,7 @@ TEST(DefaultHandleTranslation, TheFactsOfUsedTypesComeFromTheSessionCache)
 // The class with a std::shared_ptr handle keeps the plain form.
 TEST(DefaultHandleTranslation, ALambdaCapturesTheOwnerWithTheWeakHandleOfTheClass)
 {
-    const char* body = "    int n;\n    void F() { var g = () => { n = n + 1; }; g(); }\n";
+    const char* body = "    public int n;\n    public void F() { var g = () => { n = n + 1; }; g(); }\n";
     const hotc::TranslateResult custom = check_translate(
         "[native, handle(\"Arrow<$T>\"), weak_handle(\"Dart<$T>\")] class Widget;\n", body);
     ASSERT_TRUE(custom.ok) << custom.diagnostics;

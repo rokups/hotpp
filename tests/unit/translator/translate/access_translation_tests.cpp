@@ -222,7 +222,7 @@ TEST(AccessTranslation, OwnClassAndNestedLambdaAreAllowed)
         "    private int Twice() { return secret * 2; }\n"
         "    private int Level { get; set; } public = 3;\n"
         "    public int Sum($Base other) { if (other == null) return 0; return other.secret + other.Twice() + other.Level + this.secret + Level; }\n"
-        "    void Run() { var f = () => { return secret + this.Twice() + Level; }; f(); }\n"
+        "    public void Run() { var f = () => { return secret + this.Twice() + Level; }; f(); }\n"
         "}\n");
 }
 

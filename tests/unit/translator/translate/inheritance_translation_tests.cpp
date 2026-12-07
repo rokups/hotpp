@@ -87,7 +87,7 @@ TEST(InheritanceTranslation, ParentConstructorRunsFirst)
 
 TEST(InheritanceTranslation, Errors)
 {
-    EXPECT_TRUE(has(diag_of(family("    public int g() { return 5; }")), "function 'g' hides the function of A; write 'new'"));
+    EXPECT_TRUE(has(diag_of(family("    public int g() { return 5; }")), "function 'g' hides the function of A; public write 'new'"));
     EXPECT_TRUE(has(diag_of(family("    public int f() { return 5; }")),
         "function 'f' hides the virtual function of A; public write 'override' or 'new'"));
     EXPECT_TRUE(
@@ -96,7 +96,7 @@ TEST(InheritanceTranslation, Errors)
     EXPECT_TRUE(has(diag_of(family("    public override float f() { return 1.0; }")), "return type 'float' differs from"));
     EXPECT_TRUE(has(diag_of(family("    public int hp = 3;")), "field 'hp' hides a field of the script parent 'A'"));
     EXPECT_TRUE(has(diag_of(family("    public B() { }", "    public A(int v) { this.hp = v; }\n")),
-        "class 'B' must call 'base(...)': the constructor of 'A' has parameters"));
+        "public class 'B' must call 'base(...)': the constructor of 'A' has parameters"));
     EXPECT_TRUE(has(diag_of(family("    public B() : base(1, 2) { }", "    public A(int v) { this.hp = v; }\n")),
         "'base(...)' has 2 arguments; public the constructor of 'A' takes 1"));
     EXPECT_TRUE(
