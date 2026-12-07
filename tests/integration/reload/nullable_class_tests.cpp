@@ -1,0 +1,58 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Reload test for "T?" of a class (an optional handle), with the backend that HOT_BACKEND selected.
+// A "T?" field keeps its value. A field that changes from "T" to "T?" is a type change.
+//
+// CMake defines the macro HOT_SOURCE_DIR.
+#include "hot/backend.h"
+#include "support/backend_fixture.h"
+#include "support/reload_assert.h"
+#include "support/script_files.h"
+#include "support/test_support.h"
+
+#include <gtest/gtest.h>
+
+#include <string>
+
+namespace
+{
+
+using test_support::kDt;
+using test_support::Session;
+using test_support::source;
+
+TEST_P(BackendTests, NullableClassFieldReloads)
+{
+    hot::LoadResult v1 = backend->load(source("nullable_class_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load(source("nullable_class_v2.hot"), 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    auto field = [&](const char* name)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        EXPECT_NE(p, nullptr) << name;
+        return p ? *p : -100;
+    };
+    s.world.Tick(kDt);
+    s.world.Tick(kDt);
+    EXPECT_EQ(field("kept_count"), 2);
+    EXPECT_EQ(field("changed_count"), 2);
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    s.world.Tick(kDt); // generation 1 runs this frame; the reload commits after it
+    EXPECT_EQ(field("kept_count"), 3);
+    s.world.Tick(kDt);
+    ASSERT_FALSE(s.commit_failed);
+    EXPECT_EQ(hot::active_generation, 2u);
+    // "kept" migrated: generation 2 adds 10 to the value of generation 1.
+    EXPECT_EQ(field("kept_count"), 13);
+    // "changed" changed its type: it starts again from null, and generation 2 makes a new item.
+    EXPECT_EQ(field("changed_count"), 10);
+}
+
+} // namespace

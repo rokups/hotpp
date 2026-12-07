@@ -217,3 +217,17 @@ TEST(SharedPointerRules, NativeCallResultToANativeHandle)
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> p = hot::handle_from_raw<std::shared_ptr<Pt>>(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> q = p;")) << r.cpp;
 }
+
+// A "T?" of a native handle class is the optional of the handle, as for a script class.
+TEST(SharedPointerRules, OptionalOfANativeHandleIsTheOptionalOfTheHandle)
+{
+    const hotc::TranslateResult r = shape_translate(
+        "    public Shape? s = null;\n    public void Take(Shape a) { }\n"
+        "    public int Run() {\n        Shape h = s;\n        Take(s);\n        int? c = s?.sides;\n"
+        "        s = new Shape();\n        s = null;\n        return s.sides + (c ?? 0) + (h == null ? 0 : 1);\n    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::optional<std::shared_ptr<Shape>> s;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Shape> h = hot::nonnull(s, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::deref(hot::nonnull(__st->s, ")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "s = std::nullopt;")) << r.cpp;
+}

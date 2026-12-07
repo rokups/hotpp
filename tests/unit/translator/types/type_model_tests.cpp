@@ -171,15 +171,13 @@ TEST(CppStorage, OptionalOfAValueType)
     EXPECT_EQ(s.map("int32_t?&"), "\x01std::optional<int32_t>&");
 }
 
-TEST(CppStorage, OptionalNeedsAValueType)
+TEST(CppStorage, OptionalCannotFollowAPointer)
 {
     StorageFixture s;
-    const std::string message = "\"?\" needs a value type";
-    EXPECT_EQ(s.error("Weapon?"), message);
-    EXPECT_EQ(s.error("Squad?"), message);
-    EXPECT_EQ(s.error("Weapon*?"), message);
-    EXPECT_EQ(s.error("$Weapon?"), message);
-    EXPECT_EQ(s.error("std::vector<Weapon?>"), message);
+    EXPECT_EQ(s.error("Weapon*?"), "\"?\" needs a value type");
+    EXPECT_EQ(s.error("std::vector<Weapon*?>"), "\"?\" needs a value type");
+    // A "T?" of a class is the optional of the handle.
+    EXPECT_EQ(s.map("$Weapon?"), "\x01std::optional<std::shared_ptr<Weapon>>");
 }
 
 TEST(CppStorage, SpanOfAnyElement)

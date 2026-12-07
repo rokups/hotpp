@@ -224,8 +224,7 @@ public:
     //  - "T?" is "std::optional<M>", where M is the mapping of T.
     //  - "T[]" is "hot::span<M>", or "std::span<M>" after set_view_type("std").
     //  - The builtin types and the other types are as storage() and param() give them.
-    // The mark "?" needs a value type. A pointer, a "$" handle, a script class and an interface are
-    // nullable: "T?" on them is an error. The error text goes to "error" (if not null) and the
+    // "?" cannot follow a pointer: "T*?" is an error. A "$T?" is the optional of a handle. The error text goes to "error" (if not null) and the
     // result is an empty string. A script is ".cpp" or ".hot" as set_raw_script_refs() tells.
     std::string cpp_storage(const std::string& script_type, StorageUse use, std::string* error = nullptr) const;
 
@@ -353,7 +352,7 @@ private:
     std::set<std::string> declared_weak_;
     // The error of the marks "?" in a type text, else an empty string.
     std::string marks_error(const std::string& type) const;
-    // True when the type (a template argument, no "&") is nullable: a handle, a pointer, an interface.
+    // True when "?" cannot follow the type (a template argument, no "&"): a pointer.
     bool is_nullable(const std::string& type) const;
     std::string map_marked(const std::string& type, StorageUse use) const;
     std::string map_plain(const std::string& type, StorageUse use) const;

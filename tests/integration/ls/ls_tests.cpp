@@ -522,6 +522,38 @@ const char* const kImported =
     "    public void Boost() { }\n"
     "}\n";
 
+// A "T?" of a class is valid: its lines get no error. Line 12 has a lowering error on purpose. A type
+// error stops the analysis before the lowering, so the error of line 12 shows that the types are valid.
+TEST(LanguageServer, OptionalOfAClassHasNoError)
+{
+    const std::string text = "using \"Actor.h\";\n"
+                             "struct Pt { public int x = 0; }\n"
+                             "class Item { public int count = 0; }\n"
+                             "class Keeper : Actor {\n"
+                             "    public Item? kept = null;\n"
+                             "    public void Use(Item a) { }\n"
+                             "    public override void Tick(float dt) {\n"
+                             "        Item h = kept;\n"
+                             "        Use(kept);\n"
+                             "        int? c = kept?.count;\n"
+                             "        kept = h;\n"
+                             "        kept.count = 1;\n"
+                             "        Pt p = null;\n"
+                             "    }\n"
+                             "}\n";
+    Session s(false, text);
+    const json n = s.diagnostics([](const json& d) { return has_source(d, "hot"); });
+    ASSERT_FALSE(n.is_null());
+    int errors = 0;
+    for (const json& d : n["params"]["diagnostics"])
+        if (d.value("severity", 0) == 1)
+        {
+            ++errors;
+            EXPECT_EQ(d["range"]["start"]["line"], 12) << n.dump();
+        }
+    EXPECT_EQ(errors, 1) << n.dump();
+}
+
 const char* const kImporter =
     "using \"base.hot\";\n"
     "class Kid : Base {\n"
