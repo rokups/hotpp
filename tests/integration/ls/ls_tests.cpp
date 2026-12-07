@@ -4350,7 +4350,7 @@ bool has_name(const std::vector<std::string>& v, const std::string& n)
 // A main script with the cursor after "word" in a method body. "head" are the lines before the class.
 std::string main_with(const std::string& head, const std::string& word, const std::string& base = "")
 {
-    return head + "class Hero" + base + " {\n    void run() {\n        " + word + "\n    }\n}\n";
+    return head + "class Hero" + base + " {\n    public void run() {\n        " + word + "\n    }\n}\n";
 }
 
 int word_line(const std::string& text) // the line of the cursor: the line of "run() {" plus 1
@@ -10976,7 +10976,7 @@ TEST(LanguageServer, SplitShellHeaderFollowsAnEditOfAnImport)
     EXPECT_EQ(translator_test::read_file(files[0].string()), before);
     // The edit of the import changes it.
     std::string base = kSplitBase;
-    base.replace(base.find("float hp = 2.0;"), 15, "float hp = 2.0;\n    float mana = 3.0;");
+    base.replace(base.find("float hp = 2.0;"), 15, "float hp = 2.0;\n    public float mana = 3.0;");
     write_file(s.dir.path() / "base.hot", base);
     std::string user = kSplitImporter;
     user.replace(user.find("this.Heal(a)"), 12, "this.mana");
@@ -11673,7 +11673,7 @@ const char* const kThisBase = "using \"Actor.h\";\nusing \"Damageable.h\";\nclas
 // The script Hero with a plain name at line 5. Line 4 holds the number "n": a change of it needs a new translation.
 std::string this_script(const std::string& bases, const std::string& word, int n)
 {
-    return "using \"base.hot\";\nusing \"Damageable.h\";\nclass Hero : " + bases + " {\n    void run() {\n        int counter = "
+    return "using \"base.hot\";\nusing \"Damageable.h\";\nclass Hero : " + bases + " {\n    public void run() {\n        int counter = "
         + std::to_string(n) + ";\n        " + word + "\n    }\n}\n";
 }
 
@@ -11882,14 +11882,14 @@ TEST(LanguageServer, SpeculationWithTheMemoOfAClassBodyGivesTheSerialItems)
     {
         const EnvGuard env("HOT_LS_SPECULATE", spec ? "1" : "0");
         const std::string head = "using \"base.hot\";\nclass Hero : Base {\n";
-        const std::string stmt_head = head + "    void run() {\n        "; // the word of a statement
+        const std::string stmt_head = head + "    public void run() {\n        "; // the word of a statement
         // The same offset of the word in a class body: a comment pads the line.
         std::string pad = "    /*";
         while (pad.size() + 3 < stmt_head.size() - head.size())
             pad += ' ';
         pad += "*/ ";
         ASSERT_EQ(head.size() + pad.size(), stmt_head.size());
-        const std::string field_tail = "\n    void run() {\n    }\n}\n";
+        const std::string field_tail = "\n    public void run() {\n    }\n}\n";
         Session s(true, head + pad + "Mo" + field_tail, nullptr, nullptr, {{"base.hot", kThisBase}});
         for (int v = 0; v < 3; ++v) // a type place: the memo holds the hole in the class body
         {
