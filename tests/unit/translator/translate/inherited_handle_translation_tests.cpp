@@ -80,3 +80,22 @@ TEST(InheritedHandleTranslation, PreludeGivesTheSameOutput)
     EXPECT_TRUE(has(b.cpp, "hot::Intrusive<eng::Thing, &Object::AddRef, &Object::Release> t;")) << b.cpp;
     EXPECT_TRUE(has(b.cpp, "const " + kIntr + "& i")) << b.cpp;
 }
+
+// A plain native class with a handle from its base ("Item : Object") is the handle "$Item": in a
+// field, a parameter, a local, a lambda parameter, a lambda local, a template argument and a
+// function type. "ref Item" names the object, as in the old language.
+TEST(InheritedHandleTranslation, PlainNativeClassFromTheBaseIsTheHandle)
+{
+    const auto members = [](const std::string& m)
+    {
+        return "    public " + m + "Item a = null;\n    public std.vector<" + m + "Item> v;\n    public std.function<" + m
+            + "Item(int)> f;\n    public std.shared_ptr<Item> s;\n    public void F(" + m + "Item p, ref Item r) {\n"
+            "        " + m + "Item l = p;\n        var g = (" + m + "Item q) => { " + m + "Item k = q; return k != null; };\n"
+            "        if (l != null && g(l)) { v.push_back(l); }\n    }\n";
+    };
+    const hotc::TranslateResult a = hier_translate(kSharedStub, members("$"));
+    const hotc::TranslateResult b = hier_translate(kSharedStub, members(""));
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    ASSERT_TRUE(b.ok) << b.diagnostics;
+    EXPECT_EQ(a.cpp, b.cpp);
+}
