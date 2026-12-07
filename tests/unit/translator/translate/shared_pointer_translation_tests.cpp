@@ -136,7 +136,7 @@ TEST(SharedPointerRules, BaseToDerivedNeedsACast)
 TEST(SharedPointerRules, WeakReadGivesAStrongHandle)
 {
     const hotc::TranslateResult r = shape_translate(
-        "    public [weak]\n    $Shape w = null;\n    public $Shape Get() { return w; }\n"
+        "    [weak]public \n    $Shape w = null;\n    public $Shape Get() { return w; }\n"
         "    public void Set($Shape s) { w = s; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "return hot::lock(__st->w);") || has(r.cpp, "return hot::lock(w);")) << r.cpp;
@@ -160,8 +160,8 @@ TEST(SharedPointerFactory, DefaultIsMakeShared)
 TEST(SharedPointerFactory, StubFactoryReplacesTheDefault)
 {
     const hotc::TranslateResult r = shape_translate("    public void Run() { $Shape s = new $Shape(); }\n",
-        "public [native, handle(\"std::shared_ptr<$T>\"), factory(\"my::make<$T>\")] class Shape;\n"
-        "public [native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
+        "[native, handle(\"std::shared_ptr<$T>\"), factory(\"my::make<$T>\")] class Shape;\n"
+        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::make<Shape>()")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::make_shared<Shape>")) << r.cpp;
@@ -170,8 +170,8 @@ TEST(SharedPointerFactory, StubFactoryReplacesTheDefault)
 TEST(SharedPointerFactory, IntrusiveStubWithAFactory)
 {
     const hotc::TranslateResult r = shape_translate("    public void Run() { $Rc s = new $Rc(); }\n",
-        "public [native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), factory(\"my::create<$T>\")] class Rc;\n"
-        "public [native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
+        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), factory(\"my::create<$T>\")] class Rc;\n"
+        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::create<Rc>()")) << r.cpp;
 }
@@ -211,8 +211,8 @@ TEST(SharedPointerRules, NativeCallResultToANativeHandle)
 {
     const hotc::TranslateResult r = shape_translate(
         "    public void Run(Host* h) { if (h == null) return; $Pt p = h.Get<Pt>(); $Pt q = p; }\n",
-        "public [native, handle(\"std::shared_ptr<$T>\")] class Widget;\n"
-        "public [native, handle(\"std::shared_ptr<$T>\")] class Pt;\n");
+        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n"
+        "[native, handle(\"std::shared_ptr<$T>\")] class Pt;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> p = hot::handle_from_raw<std::shared_ptr<Pt>>(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> q = p;")) << r.cpp;

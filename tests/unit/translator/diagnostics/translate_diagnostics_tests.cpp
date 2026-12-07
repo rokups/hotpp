@@ -24,7 +24,7 @@ TEST(TranslateDiagnostics, TwoBrokenMembersGiveTwoErrors)
         "class A : B {\n"
         "    public x : ;\n"
         "    public void ok() { }\n"
-        "    public [alias(1)] public int y;\n"
+        "    [alias(1)] public int y;\n"
         "}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_EQ(count_errors(r.diagnostics), 2) << r.diagnostics;
@@ -42,7 +42,7 @@ TEST(TranslateDiagnostics, BodyErrorsAndAnnotationErrorsComeInSourceOrder)
         "    public void g() { var y = 1 + ; }\n"
         "}\n"
         "class C : B {\n"
-        "    public [weak(\"x\")] int n;\n"
+        "    [weak(\"x\")] public int n;\n"
         "    public void h() { var z = ; }\n"
         "}\n");
     EXPECT_FALSE(r.ok);

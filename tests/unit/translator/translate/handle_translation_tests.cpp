@@ -18,7 +18,7 @@ TEST(HandleTranslation, FieldStorage)
 {
     const hotc::TranslateResult r = weapon_translate("    public $Weapon w = null;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Weapon> w;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Weapon> w;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "using T = std::shared_ptr<Weapon>; new (f) T(nullptr);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "typeid(hot::typekey_t<std::shared_ptr<Weapon>>).name()")) << r.cpp;
 }
@@ -179,7 +179,7 @@ TEST(HandleTranslation, PreludeStub)
     ASSERT_TRUE(a.ok) << a.diagnostics;
     ASSERT_TRUE(b.ok) << b.diagnostics;
     // The stub lines do not change the generated text, except the "#line" numbers.
-    EXPECT_TRUE(has(b.cpp, "    public std::shared_ptr<Weapon> w;\n")) << b.cpp;
+    EXPECT_TRUE(has(b.cpp, "    std::shared_ptr<Weapon> w;\n")) << b.cpp;
     EXPECT_TRUE(has(b.cpp, "const std::shared_ptr<Weapon>& src")) << b.cpp;
     EXPECT_TRUE(has(b.cpp, "std::shared_ptr<Weapon> x = __st->w;")) << b.cpp;
 }
@@ -312,7 +312,7 @@ hotc::TranslateResult get_stub_translate(const std::string& members, const std::
 TEST(HandleTranslation, RawPointerCastOfAWeakHandleUsesTheAccessor)
 {
     const hotc::TranslateResult r =
-        get_stub_translate("    public void Take(Weapon* q) { }\n    public [weak] $Weapon w;\n    public void Run() { this.Take((Weapon*)this.w); }\n");
+        get_stub_translate("    public void Take(Weapon* q) { }\n    [weak] public $Weapon w;\n    public void Run() { this.Take((Weapon*)this.w); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::lock(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, ").Get())")) << r.cpp;
@@ -331,7 +331,7 @@ TEST(HandleTranslation, ANewHandleInALaterStubDropsTheOldAccessor)
     // The prelude states raw_pointer("Get"). The script stub states another handle form without it.
     const hotc::TranslateResult r = get_stub_translate(
         "    public void Take(Weapon* q) { }\n    public void Run() { $Weapon h = null; this.Take((Weapon*)h); }\n",
-        "public [native, handle(\"Other<$T>\"), raw_pointer(\"Get\")] class Weapon;\n");
+        "[native, handle(\"Other<$T>\"), raw_pointer(\"Get\")] class Weapon;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "h.get()")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "h.Get()")) << r.cpp;
@@ -372,6 +372,6 @@ TEST(HandleTranslation, BareHandleValueIsNeverNull)
     const hotc::TranslateResult r = weapon_translate("    public Weapon w = null;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a value cannot be null")) << r.diagnostics;
-    const hotc::TranslateResult w = weapon_translate("    public [weak] Weapon w;\n");
+    const hotc::TranslateResult w = weapon_translate("    [weak] public Weapon w;\n");
     EXPECT_TRUE(has(w.diagnostics, "write [weak] $Weapon")) << w.diagnostics;
 }

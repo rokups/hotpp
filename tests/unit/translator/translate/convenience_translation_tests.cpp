@@ -204,7 +204,7 @@ TEST(DefaultValueTranslation, NativeBaseMemberIsAnError)
         {"    public int Add(int a, int b = kMax) { return a + b; }\n", "    public void Show(std.string s = Name) { }\n"})
     {
         const hotc::TranslateResult r = hotc::translate(
-            translator_test::temp_options(dir, std::string("public using \"nb.h\";\npublic class Foo : NBase {\n") + body + "}\n"));
+            translator_test::temp_options(dir, std::string("using \"nb.h\";\nclass Foo : NBase {\n") + body + "}\n"));
         EXPECT_FALSE(r.ok) << body;
         EXPECT_TRUE(has(r.diagnostics, kMsg)) << body << r.diagnostics;
     }

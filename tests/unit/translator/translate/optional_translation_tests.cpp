@@ -31,7 +31,7 @@ TEST(OptionalTranslation, FieldParameterAndReturn)
     const hotc::TranslateResult r =
         script("    public int? x;\n    public int? Get(int? a) { return a; }\n    public Pt? Make(Pt? p) { return p; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::optional<int32_t> x;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::optional<int32_t> x;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::optional<int32_t> Foo__Get(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::optional<int32_t>> a")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::optional<Pt> Foo__Make(")) << r.cpp;
@@ -104,10 +104,10 @@ TEST(OptionalTranslation, ReturnNullIsTheEmptyOptional)
 
 TEST(OptionalTranslation, OptionalOfAHandleIsAnError)
 {
-    EXPECT_TRUE(has(script("    public Foo? f;\n").diagnostics, "\"?\" public needs a value type")) << script("    Foo? f;\n").diagnostics;
-    EXPECT_TRUE(has(script("    public void F() { Foo? f; }\n").diagnostics, "\"?\" public needs a value type"));
-    EXPECT_TRUE(has(script("    public void F(Foo? f) { }\n").diagnostics, "\"?\" public needs a value type"));
-    EXPECT_TRUE(has(script("    public void F() { std.vector<Foo?> v; }\n").diagnostics, "\"?\" public needs a value type"));
+    EXPECT_TRUE(has(script("    public Foo? f;\n").diagnostics, "\"?\" needs a value type")) << script("    Foo? f;\n").diagnostics;
+    EXPECT_TRUE(has(script("    public void F() { Foo? f; }\n").diagnostics, "\"?\" needs a value type"));
+    EXPECT_TRUE(has(script("    public void F(Foo? f) { }\n").diagnostics, "\"?\" needs a value type"));
+    EXPECT_TRUE(has(script("    public void F() { std.vector<Foo?> v; }\n").diagnostics, "\"?\" needs a value type"));
 }
 
 TEST(OptionalTranslation, OptionalOfAPointerOrHandleMarkIsAnError)
@@ -130,7 +130,7 @@ TEST(OptionalTranslation, HandleMarkGivesTheSharedPointer)
 {
     const hotc::TranslateResult r = script("    public $Foo h;\n    public void F($Foo a) { $Foo c = a; }\n    public $Foo G() { return null; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Foo> h;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Foo> h;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Foo>& a")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Foo> Foo__G(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "return nullptr;")) << r.cpp;
@@ -140,7 +140,7 @@ TEST(OptionalTranslation, HandleMarkOnAStruct)
 {
     const hotc::TranslateResult r = script("    public $Pt h;\n    public void F() { $Pt c = new $Pt(); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Pt> h;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Pt> h;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> c = std::make_shared<Pt>();")) << r.cpp;
 }
 

@@ -42,7 +42,7 @@ TEST(PropertyTranslation, AutoPropertyLowersToAccessorCalls)
         "    public int N { get; set; } public = 3;\n"
         "    public void run() { N = 1; this.N += 2; N++; int k = this.N + N; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("    public int32_t __p_N;\n"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("    int32_t __p_N;\n"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("new (f) T(3);"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("static int32_t Foo__get_N(Foo_Shell* __self)"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("static void Foo__set_N(Foo_Shell* __self, int32_t value)"), std::string::npos) << r.cpp;
@@ -122,27 +122,27 @@ TEST(PropertyTranslation, OtherObjectPlainMemberIsNotRewritten)
 
 TEST(PropertyTranslation, Errors)
 {
-    expect_prop_error("    public int N { get; }\n    public void run(ref Widget w) { w.N = 1; }", "public property 'N' has no 'set' accessor");
-    expect_prop_error("    public int N { get; }\n    public void run(Widget* w) { if (w == null) return; w.N++; }", "public property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run(ref Widget w) { w.N = 1; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run(Widget* w) { if (w == null) return; w.N++; }", "property 'N' has no 'set' accessor");
     expect_prop_error(
-        "    public int N { set; }\n    public int run(ref Widget w) { return w.N; }", "public property 'N' has no 'get' accessor");
-    expect_prop_error("    public int N { get; }\n    public void run() { N = 1; }", "public property 'N' has no 'set' accessor");
-    expect_prop_error("    public int N { get; }\n    public void run() { this.N += 1; }", "public property 'N' has no 'set' accessor");
-    expect_prop_error("    public int N { set; }\n    public int run() { return N; }", "public property 'N' has no 'get' accessor");
-    expect_prop_error("    public int N { }", "public a property needs a 'get' or a 'set' accessor");
-    expect_prop_error("    public int N { get; get; }", "public duplicate 'get' accessor");
-    expect_prop_error("    public int N { get; set { } }", "public a property cannot mix auto and custom accessors");
-    expect_prop_error("    public int N { get { return 1; } } public = 2;", "public only an auto property can have an initializer");
-    expect_prop_error("    public int N { get; fetch; }", "public expected 'get' or 'set'");
-    expect_prop_error("    public int N;\n    public int N { get; }", "public 'N' is a field and a property");
-    expect_prop_error("    public int N { get; }\n    public void N() { }", "public 'N' is a method and a property");
-    expect_prop_error("    public int N { get; }\n    public int N { set; }", "public property 'N' is declared twice");
+        "    public int N { set; }\n    public int run(ref Widget w) { return w.N; }", "property 'N' has no 'get' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run() { N = 1; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { get; }\n    public void run() { this.N += 1; }", "property 'N' has no 'set' accessor");
+    expect_prop_error("    public int N { set; }\n    public int run() { return N; }", "property 'N' has no 'get' accessor");
+    expect_prop_error("    public int N { }", "a property needs a 'get' or a 'set' accessor");
+    expect_prop_error("    public int N { get; get; }", "duplicate 'get' accessor");
+    expect_prop_error("    public int N { get; set { } }", "a property cannot mix auto and custom accessors");
+    expect_prop_error("    public int N { get { return 1; } } public = 2;", "only an auto property can have an initializer");
+    expect_prop_error("    public int N { get; fetch; }", "expected 'get' or 'set'");
+    expect_prop_error("    public int N;\n    public int N { get; }", "'N' is a field and a property");
+    expect_prop_error("    public int N { get; }\n    public void N() { }", "'N' is a method and a property");
+    expect_prop_error("    public int N { get; }\n    public int N { set; }", "property 'N' is declared twice");
     expect_prop_error("    public int N { get; }\n    public int get_N() { return 1; }",
-        "public method 'get_N' collides with the 'get' accessor of property 'N'");
-    expect_prop_error("    public int N { get; set; }\n    public int m = N;", "public property 'N' is not allowed in a field initializer");
-    expect_prop_error("    public override int N { get; }", "public 'override' is only valid on a method");
-    expect_prop_error("    public int get;", "public 'get' is a reserved word");
-    expect_prop_error("    public void set() { }", "public 'set' is a reserved word");
-    expect_prop_error("    public void f(int get) { }", "public 'get' is a reserved word");
-    expect_prop_error("    public int get { get; }", "public 'get' is a reserved word");
+        "method 'get_N' collides with the 'get' accessor of property 'N'");
+    expect_prop_error("    public int N { get; set; }\n    public int m = N;", "property 'N' is not allowed in a field initializer");
+    expect_prop_error("    public override int N { get; }", "'override' is only valid on a method");
+    expect_prop_error("    public int get;", "'get' is a reserved word");
+    expect_prop_error("    public void set() { }", "'set' is a reserved word");
+    expect_prop_error("    public void f(int get) { }", "'get' is a reserved word");
+    expect_prop_error("    public int get { get; }", "'get' is a reserved word");
 }

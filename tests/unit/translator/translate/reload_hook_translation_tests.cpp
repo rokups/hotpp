@@ -43,7 +43,7 @@ TEST(ReloadHookTranslation, OnReloadGetsNoSlotAndGoesToTheRecord)
         << r.cpp;
     EXPECT_NE(r.cpp.find("hot::deref(old).has(\"x\")"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("hot::deref(old).get<float>(\"x\")"), std::string::npos) << r.cpp;
-    EXPECT_NE(r.cpp.find("    public Foo__onReload_hook,\n    &Foo__construct"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("    Foo__onReload_hook,\n    &Foo__construct"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("SLOT_onReload"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.cpp.find("onReload__thunk"), std::string::npos) << r.cpp;
     EXPECT_EQ(r.slots_out.find("onReload"), std::string::npos) << r.slots_out;
@@ -59,9 +59,9 @@ TEST(ReloadHookTranslation, AClassWithoutHooksHasNoHookMembers)
 
 TEST(ReloadHookTranslation, OnReloadNeedsTheOldStateParameter)
 {
-    expect_error("    public void onReload() { }", "public 'onReload' takes one parameter: 'OldState old'");
-    expect_error("    public void onReload(int old) { }", "public 'onReload' takes one parameter: 'OldState old'");
-    expect_error("    public int onReload(OldState old) { return 1; }", "public 'onReload' must return void");
+    expect_error("    public void onReload() { }", "'onReload' takes one parameter: 'OldState old'");
+    expect_error("    public void onReload(int old) { }", "'onReload' takes one parameter: 'OldState old'");
+    expect_error("    public int onReload(OldState old) { return 1; }", "'onReload' must return void");
 }
 
 TEST(ReloadHookTranslation, ConvertHookGoesToTheFieldRow)
@@ -84,12 +84,12 @@ TEST(ReloadHookTranslation, ConvertHookGoesToTheFieldRow)
 TEST(ReloadHookTranslation, ConvertHookChecks)
 {
     expect_error("    public float level = 1.0;\n    public int convert_level(int old) { return 1; }",
-        "public 'convert_level' must return the type of the field");
+        "'convert_level' must return the type of the field");
     expect_error("    public float level = 1.0;\n    public float convert_level() { return 1.0; }",
-        "public 'convert_level' is a convert hook. It takes one parameter");
-    expect_error("    public float level = 1.0;\n    public void convert_level(int old) { }", "public It must return the new field type");
+        "'convert_level' is a convert hook. It takes one parameter");
+    expect_error("    public float level = 1.0;\n    public void convert_level(int old) { }", "It must return the new field type");
     expect_error(
-        "    public float level = 1.0;\n    public float convert_level(int old) { return this.level; }", "public 'this' is not allowed");
+        "    public float level = 1.0;\n    public float convert_level(int old) { return this.level; }", "'this' is not allowed");
 }
 
 TEST(ReloadHookTranslation, AFunctionWithAConvertNameButNoFieldIsAnOrdinaryFunction)

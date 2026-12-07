@@ -705,10 +705,10 @@ const char* const kFireInt = "    public int Fire(int b) { return b * 2; }\n";
 TEST(Analyze, BrokenImportStatementInAMethodBodyLosesNoMember)
 {
     // (a) a statement error in an overload: the overload stays.
-    EXPECT_TRUE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b) { return b +; }\n", "", "public 1"));
+    EXPECT_TRUE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b) { return b +; }\n", "", "1"));
     // (b) a statement error after an inner ";" in another method: the members of the class stay.
     EXPECT_TRUE(fire_ref_present(
-        std::string(kFireInt) + "    public int Reload() { int a = 0; return a +; }\n", "", "public 1"));
+        std::string(kFireInt) + "    public int Reload() { int a = 0; return a +; }\n", "", "1"));
 }
 
 TEST(Analyze, BrokenImportHeaderOfTheNextClassLosesNoMember)
@@ -718,8 +718,8 @@ TEST(Analyze, BrokenImportHeaderOfTheNextClassLosesNoMember)
 
 TEST(Analyze, BrokenImportOverloadHeaderGivesNoRef)
 {
-    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b +) { return 1; }\n", "", "public 1.5"));
-    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b { return 1; }\n", "", "public 1.5"));
+    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b +) { return 1; }\n", "", "1.5"));
+    EXPECT_FALSE(fire_ref_present(std::string(kFireInt) + "    public int Fire(float b { return 1; }\n", "", "1.5"));
 }
 
 TEST(Analyze, BrokenImportLostOverloadGivesNoRefWhateverTheHeaderLooksLike)
@@ -729,7 +729,7 @@ TEST(Analyze, BrokenImportLostOverloadGivesNoRefWhateverTheHeaderLooksLike)
         std::string(kFireInt) + "    public int Fire(float b) {\n        int a = 0;\n        Log(b)\n", "", "1.5"));
     // B2: an attribute with parentheses stands before the broken header.
     EXPECT_FALSE(fire_ref_present(
-        std::string(kFireInt) + "    public [alias(\"Shoot\")] public int Fire(float b +) { return 1; }\n", "", "public 1.5"));
+        std::string(kFireInt) + "    [alias(\"Shoot\")] public int Fire(float b +) { return 1; }\n", "", "1.5"));
 }
 
 // The owner and the bases of a class with a lost member lose their refs too.

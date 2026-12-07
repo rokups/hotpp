@@ -27,8 +27,8 @@ TEST(InheritedHandleTranslation, OwnerIsTheStubClass)
 {
     const hotc::TranslateResult r = hier_translate(kIntrusiveStub, "    public Gadget g;\n    public eng.Thing t;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public hot::Intrusive<Gadget, &Object::AddRef, &Object::Release> g;\n")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "    public hot::Intrusive<eng::Thing, &Object::AddRef, &Object::Release> t;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Gadget, &Object::AddRef, &Object::Release> g;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<eng::Thing, &Object::AddRef, &Object::Release> t;\n")) << r.cpp;
 }
 
 TEST(InheritedHandleTranslation, ParamReturnLocalAndNew)
@@ -49,7 +49,7 @@ TEST(InheritedHandleTranslation, SharedPtrBase)
 {
     const hotc::TranslateResult r = hier_translate(kSharedStub, "    public $Item item;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Item> item;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> item;\n")) << r.cpp;
 }
 
 TEST(InheritedHandleTranslation, ExactStubWins)
@@ -57,16 +57,16 @@ TEST(InheritedHandleTranslation, ExactStubWins)
     const std::string stubs = std::string(kIntrusiveStub) + "[native, handle(\"std::shared_ptr<$T>\")] class Item;\n";
     const hotc::TranslateResult r = hier_translate(stubs, "    public $Item item;\n    public Gadget g;\n    public Object o;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Item> item;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> item;\n")) << r.cpp;
     // Gadget has no stub: the nearest base with a stub is Item.
-    EXPECT_TRUE(has(r.cpp, "    public std::shared_ptr<Gadget> g;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Gadget> g;\n")) << r.cpp;
 }
 
 TEST(InheritedHandleTranslation, ValueBaseIsNotInherited)
 {
     const hotc::TranslateResult r = hier_translate("[native, value] class Flat;\n", "    public FlatKid kid;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public FlatKid kid;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    FlatKid kid;\n")) << r.cpp;
 }
 
 TEST(InheritedHandleTranslation, PreludeGivesTheSameOutput)

@@ -403,7 +403,7 @@ TEST(NullCheck, FieldDoesNotNarrowInALambdaFromATestOutside)
 TEST(NullCheck, WeakFieldAndFieldOfAnotherObjectDoNotNarrow)
 {
     // A weak field has no null finding at all: it has no narrowing id.
-    EXPECT_EQ(warns("w.hp = 1;", "    public [weak] $Node w;\n"), 0);
+    EXPECT_EQ(warns("w.hp = 1;", "    [weak] public $Node w;\n"), 0);
     EXPECT_EQ(warns("if (p == null) return; if (p.next != null) { p.next.hp = 1; }"), 0);
 }
 

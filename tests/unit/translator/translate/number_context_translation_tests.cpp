@@ -91,10 +91,10 @@ TEST(NumberContext, NeighborOperandGivesTheType)
 
 TEST(NumberContext, LiteralThatDoesNotFitIsAnError)
 {
-    expect_error("    public void F() { byte b = 300; }\n", "public '300' is out of range for the type uint8_t");
-    expect_error("    public void F() { uint u = -1; }\n", "public negative");
-    expect_error("    public void F() { int i = 1.5; }\n", "public '1.5' has a fraction");
-    expect_error("    public void F() { int i = 3000000000; }\n", "public out of range");
+    expect_error("    public void F() { byte b = 300; }\n", "'300' is out of range for the type uint8_t");
+    expect_error("    public void F() { uint u = -1; }\n", "negative");
+    expect_error("    public void F() { int i = 1.5; }\n", "'1.5' has a fraction");
+    expect_error("    public void F() { int i = 3000000000; }\n", "out of range");
     const hotc::TranslateResult ok = script("    public void F() { byte b = 255; int i = -2147483648; }\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
@@ -143,11 +143,11 @@ TEST(NumberContext, NeighborsOfUnsignedAndLongOperands)
 
 TEST(NumberContext, ArgumentsAndOverloads)
 {
-    expect_error("    public void G(int a) { }\n    public void F() { this.G(1.5); }\n", "public '1.5' has a fraction");
-    expect_error("    public void G(uint a) { }\n    public void F() { this.G(-1); }\n", "public negative");
+    expect_error("    public void G(int a) { }\n    public void F() { this.G(1.5); }\n", "'1.5' has a fraction");
+    expect_error("    public void G(uint a) { }\n    public void F() { this.G(-1); }\n", "negative");
     const hotc::TranslateResult ok = script("    public void G(int a) { }\n    public void F() { this.G(-2147483648); }\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
-    expect_error("    public void G(int a) { }\n    public void F() { this.G(-2147483649); }\n", "public out of range");
+    expect_error("    public void G(int a) { }\n    public void F() { this.G(-2147483649); }\n", "out of range");
     // An overload set has no one parameter type: the literal keeps the default type.
     const hotc::TranslateResult ov = script(
         "    public void P(int a) { }\n    public void P(double a) { }\n    public void F() { this.P(0.5); }\n");

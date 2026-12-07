@@ -890,7 +890,7 @@ TEST(SessionCache, CppTemplateInstantiationErrorsEqualAParseWithoutEarlyInstance
     const std::vector<Step> steps = {
         {&good, cpp_script(inc, upd), nullptr},
         {&bad_in_header, cpp_script(inc, upd), nullptr},
-        {&bad_in_header, cpp_script(inc, "    public int Update(float dt) override { return 2; }\n"), "public other.cpp"},
+        {&bad_in_header, cpp_script(inc, "    public int Update(float dt) override { return 2; }\n"), "other.cpp"},
         {&good, cpp_script(inc, upd), "other.cpp"}, // fixed
         {&good, cpp_script(inc, bad_in_script), nullptr},
         {&good, cpp_script(inc, upd), nullptr}, // fixed

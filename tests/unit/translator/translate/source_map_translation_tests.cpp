@@ -59,7 +59,7 @@ TEST(SourceMapTranslation, IdentifiersMapBothWaysWithColumns)
 {
     const hotc::TranslateResult r = translate_script(kScript);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const int g = line_of(r.cpp, "    public const int64_t total = hits + 2;");
+    const int g = line_of(r.cpp, "    const int64_t total = hits + 2;");
     ASSERT_GT(g, 0) << r.cpp;
     // Script line 5: "        long total = hits + 2;" (8 spaces).
     // Generated:     "    const int64_t total = hits + 2;" (the macro has its own line before it).
@@ -87,7 +87,7 @@ TEST(SourceMapTranslation, RewrittenTypeMapsToTheStartOfTheOtherRange)
 {
     const hotc::TranslateResult r = translate_script(kScript);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const int g = line_of(r.cpp, "    public const int64_t total = hits + 2;");
+    const int g = line_of(r.cpp, "    const int64_t total = hits + 2;");
     ASSERT_GT(g, 0);
     // "long" (col 9 to 12) is "int64_t" (col 11 to 17): the lengths differ. The "const" has no segment.
     EXPECT_EQ(r.source_map.map_to_generated(5, 9), (SourcePos{g, 11}));
@@ -100,7 +100,7 @@ TEST(SourceMapTranslation, TextWithoutSegmentGivesNoValue)
 {
     const hotc::TranslateResult r = translate_script(kScript);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const int g = line_of(r.cpp, "    public const int64_t total = hits + 2;");
+    const int g = line_of(r.cpp, "    const int64_t total = hits + 2;");
     ASSERT_GT(g, 0);
     // The operator "+" and the spaces have no segment.
     EXPECT_FALSE(r.source_map.map_to_script(g, 32));
@@ -237,7 +237,7 @@ TEST(SourceMapTranslation, FunctionHeadAndStateFieldNamesMapToTheScript)
     const hotc::TranslateResult r = translate_script(kScript);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     // The field "hits" (script line 3, col 9) is a field of the state struct.
-    const int f = line_of(r.cpp, "    public int32_t hits;");
+    const int f = line_of(r.cpp, "    int32_t hits;");
     ASSERT_GT(f, 0) << r.cpp;
     EXPECT_EQ(r.source_map.map_to_script(f, 13), (SourcePos{3, 9}));
     EXPECT_EQ(r.source_map.map_to_generated(3, 10), (SourcePos{f, 14}));
@@ -267,7 +267,7 @@ TEST(SourceMapTranslation, MemberNameAfterThisMapsToTheScript)
         "}\n";
     const hotc::TranslateResult r = translate_script(script);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const int g = line_of(r.cpp, "    public __st->hits = __st->hits + 2;");
+    const int g = line_of(r.cpp, "    __st->hits = __st->hits + 2;");
     ASSERT_GT(g, 0) << r.cpp;
     EXPECT_EQ(r.source_map.map_to_script(g, 11), (SourcePos{5, 14}));
     EXPECT_EQ(r.source_map.map_to_script(g, 24), (SourcePos{5, 26}));
@@ -279,7 +279,7 @@ TEST(SourceMapTranslation, ExpressionMapsToItsRealScriptColumn)
 {
     const hotc::TranslateResult r = translate_script(kScript);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const int g = line_of(r.cpp, "    public const int64_t total = hits + 2;");
+    const int g = line_of(r.cpp, "    const int64_t total = hits + 2;");
     ASSERT_GT(g, 0) << r.cpp;
     // "hits" in "hits + 2": generated col 27, script col 22 (8 spaces of indent).
     const std::optional<SourcePos> p = r.source_map.map_to_script(g, 27);

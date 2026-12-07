@@ -80,25 +80,25 @@ TEST(InheritanceTranslation, ParentConstructorRunsFirst)
     const size_t parent_first = r.cpp.find(
         "A__ctor_chain(__self, __chain.second, std::forward<decltype(x)>(x)...); }, std::move(__chain.first));\n");
     ASSERT_NE(parent_first, std::string::npos) << r.cpp;
-    EXPECT_LT(parent_first, r.cpp.find("    public B__ctor(__self, x);\n", parent_first)) << r.cpp;
+    EXPECT_LT(parent_first, r.cpp.find("    B__ctor(__self, x);\n", parent_first)) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "B__ctor_chain(__self, __plan.second, x);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "&B__new_default")) << r.cpp;
 }
 
 TEST(InheritanceTranslation, Errors)
 {
-    EXPECT_TRUE(has(diag_of(family("    public int g() { return 5; }")), "public function 'g' hides the function of A; public write 'new'"));
+    EXPECT_TRUE(has(diag_of(family("    public int g() { return 5; }")), "function 'g' hides the function of A; write 'new'"));
     EXPECT_TRUE(has(diag_of(family("    public int f() { return 5; }")),
-        "public function 'f' hides the virtual function of A; public write 'override' or 'new'"));
+        "function 'f' hides the virtual function of A; public write 'override' or 'new'"));
     EXPECT_TRUE(
-        has(diag_of(family("    public override int g() { return 5; }")), "public 'override' has no virtual method to override"));
-    EXPECT_TRUE(has(diag_of(family("    public override int f(int k) { return k; }")), "public has other parameter types"));
-    EXPECT_TRUE(has(diag_of(family("    public override float f() { return 1.0; }")), "public return type 'float' differs from"));
-    EXPECT_TRUE(has(diag_of(family("    public int hp = 3;")), "public field 'hp' hides a field of the script parent 'A'"));
+        has(diag_of(family("    public override int g() { return 5; }")), "'override' has no virtual method to override"));
+    EXPECT_TRUE(has(diag_of(family("    public override int f(int k) { return k; }")), "has other parameter types"));
+    EXPECT_TRUE(has(diag_of(family("    public override float f() { return 1.0; }")), "return type 'float' differs from"));
+    EXPECT_TRUE(has(diag_of(family("    public int hp = 3;")), "field 'hp' hides a field of the script parent 'A'"));
     EXPECT_TRUE(has(diag_of(family("    public B() { }", "    public A(int v) { this.hp = v; }\n")),
-        "public class 'B' must call 'base(...)': the constructor of 'A' has parameters"));
+        "class 'B' must call 'base(...)': the constructor of 'A' has parameters"));
     EXPECT_TRUE(has(diag_of(family("    public B() : base(1, 2) { }", "    public A(int v) { this.hp = v; }\n")),
-        "public 'base(...)' has 2 arguments; public the constructor of 'A' takes 1"));
+        "'base(...)' has 2 arguments; public the constructor of 'A' takes 1"));
     EXPECT_TRUE(
         has(diag_of("struct V { public int x = 0; }\nclass W : V { }\n"), "class 'W' cannot derive from the struct 'V'"));
 }

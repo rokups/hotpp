@@ -42,7 +42,7 @@ TEST(GenericsTranslation, EachUseGivesOnePlainDeclaration)
     EXPECT_NE(r.cpp.find("Stack_G_float_Shell"), std::string::npos);
     EXPECT_NE(r.cpp.find("hot_fn_First_G_int("), std::string::npos);
     // One instantiation for each set of type arguments. The generic itself gives no code.
-    EXPECT_EQ(r.cpp.find("struct Box_G_int {", r.cpp.find("public struct Box_G_int {") + 1), std::string::npos);
+    EXPECT_EQ(r.cpp.find("struct Box_G_int {", r.cpp.find("struct Box_G_int {") + 1), std::string::npos);
     EXPECT_EQ(r.cpp.find("struct Box {"), std::string::npos);
     EXPECT_EQ(r.cpp.find("hot_fn_First("), std::string::npos);
 }

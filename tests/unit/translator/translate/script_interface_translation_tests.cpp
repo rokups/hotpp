@@ -242,7 +242,7 @@ TEST(ScriptInterfaceTranslation, NewOfAnInterfaceIsAnError)
 
 TEST(ScriptInterfaceTranslation, WeakInterfaceIsAnError)
 {
-    const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    public [weak] public IShape s;\n}\n");
+    const hotc::TranslateResult field = run(std::string(kShape) + "class Sq : Widget {\n    [weak] public IShape s;\n}\n");
     EXPECT_FALSE(field.ok);
     EXPECT_TRUE(has(field.diagnostics, "[weak] cannot be used with the interface 'IShape'")) << field.diagnostics;
     const hotc::TranslateResult local = run(std::string(kShape)
@@ -336,7 +336,7 @@ TEST(ScriptInterfaceTranslation, StorageOfFieldsParametersAndReturns)
     const hotc::TranslateResult r = run_user(
         "    public IShape f;\n    public IShape Make(IShape p, in IShape q) { return p; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public hot::Iface<IShape__iface> f;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    hot::Iface<IShape__iface> f;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::Iface<IShape__iface> Make(const hot::Iface<IShape__iface>& p"))
         << r.cpp;
     EXPECT_TRUE(has(r.cpp, "User__Make(User_Shell* __self, hot::Iface<IShape__iface> p")) << r.cpp;

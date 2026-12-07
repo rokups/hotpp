@@ -121,7 +121,7 @@ TEST(SharesThisFlag, SetOnlyWhenTheShellSharesThis)
     hotc::TranslateResult shared = hotc::translate(temp_options(dir, head + "    public $Foo Self() { return this; }\n}\n"));
     ASSERT_TRUE(shared.ok) << shared.diagnostics;
     EXPECT_TRUE(has(shared.cpp, "std::enable_shared_from_this<Foo_Shell>")) << shared.cpp;
-    EXPECT_TRUE(has(shared.cpp, "    public Foo_record.shares_this = true;\n")) << shared.cpp;
+    EXPECT_TRUE(has(shared.cpp, "    Foo_record.shares_this = true;\n")) << shared.cpp;
 }
 
 // A native struct with a function pointer field gets native_holds_code (S26). This covers a
@@ -221,7 +221,7 @@ TEST(FieldRename, AliasGivesNoWarning)
 {
     hotc::TranslateResult g1 = gen("class A { public int hp = 0; }\n", 1, "");
     ASSERT_TRUE(g1.ok) << g1.diagnostics;
-    hotc::TranslateResult g2 = gen("class A { public [alias(\"hp\")] public int health = 0; }\n", 2, g1.slots_out + g1.sigs_out);
+    hotc::TranslateResult g2 = gen("class A { [alias(\"hp\")] public int health = 0; }\n", 2, g1.slots_out + g1.sigs_out);
     ASSERT_TRUE(g2.ok) << g2.diagnostics;
     EXPECT_TRUE(g2.warnings.empty()) << g2.warnings;
 }

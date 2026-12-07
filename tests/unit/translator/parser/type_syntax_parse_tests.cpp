@@ -301,6 +301,6 @@ TEST(TypeSyntaxParse, ExpressionsKeepTheirMeaning)
 // An attribute string with "$T" is a string, not a type.
 TEST(TypeSyntaxParse, DollarInAttributeStringIsText)
 {
-    script_test::StubParsed p("class A : B { public [alias(\"$T\")] public int y; }\n");
+    script_test::StubParsed p("class A : B { [alias(\"$T\")] public int y; }\n");
     EXPECT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
 }

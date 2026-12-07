@@ -16,7 +16,7 @@ TEST(StubChecks, ValueOfACopyableNothrowMovableTypeIsOk)
 {
     const hotc::TranslateResult r = check_translate("[native, value] class Plain;\n", "    public Plain p;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public Plain p;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    Plain p;\n")) << r.cpp;
 }
 
 TEST(StubChecks, ValueNeedsACopyConstructor)
@@ -52,7 +52,7 @@ TEST(StubChecks, ValueOnAStandardTypeWorks)
 {
     const hotc::TranslateResult r = check_translate("[native, value] class std.string;\n", "    public std.string s;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "    public std::string s;\n")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "    std::string s;\n")) << r.cpp;
 }
 
 TEST(StubChecks, HandleNeedsOperatorArrow)

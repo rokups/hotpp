@@ -81,12 +81,12 @@ TEST(BorrowedStorage, HandleIsAllowed)
 
 TEST(BorrowedStorage, DefaultHandleClassHandleIsAllowedButPointersAreNot)
 {
-    const hotc::TranslateResult ok = check_translate("", "    public Mesh m;\n", {{"public engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult ok = check_translate("", "    public Mesh m;\n", {{"engine.prelude", kDefaultShared}});
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
-    const hotc::TranslateResult ptr = check_translate("", "    public Mesh** m;\n", {{"public engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult ptr = check_translate("", "    public Mesh** m;\n", {{"engine.prelude", kDefaultShared}});
     EXPECT_FALSE(ptr.ok);
     EXPECT_TRUE(has(ptr.diagnostics, "reference to 'Mesh'")) << ptr.diagnostics;
-    const hotc::TranslateResult bad = check_translate("", "    public Vec3** v;\n", {{"public engine.prelude", kDefaultShared}});
+    const hotc::TranslateResult bad = check_translate("", "    public Vec3** v;\n", {{"engine.prelude", kDefaultShared}});
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "reference to 'Vec3'")) << bad.diagnostics;
 }

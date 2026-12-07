@@ -197,7 +197,7 @@ TEST(SpanTranslation, ViewWorksWithCxx17)
     const hotc::TranslateResult r = script(
         "    public int Sum(int[] s) { return s[0]; }\n"
         "    public void F() { std.vector<int> v = [1, 2]; int[] t = v; Sum(t); }\n",
-        "public c++17");
+        "c++17");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "int32_t Sum(hot::span<int32_t> s);")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::span<")) << r.cpp;
@@ -205,7 +205,7 @@ TEST(SpanTranslation, ViewWorksWithCxx17)
 
 TEST(SpanTranslation, ViewTypeHotGivesHotSpan)
 {
-    const hotc::TranslateResult r = script("    public void F(int[] s, const int[] c) { }\n", "public c++20", "hot");
+    const hotc::TranslateResult r = script("    public void F(int[] s, const int[] c) { }\n", "c++20", "hot");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::span<int32_t> s")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::span<const int32_t> c")) << r.cpp;
@@ -217,7 +217,7 @@ TEST(SpanTranslation, ViewTypeStdGivesStdSpan)
     const hotc::TranslateResult r = script(
         "    public int[] F(int[] s) { int[] t = s; return t; }\n"
         "    public void G(const int[] c) { }\n",
-        "public c++20", "std");
+        "c++20", "std");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::span<int32_t> F(std::span<int32_t> s);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::span<int32_t> t = s;")) << r.cpp;
@@ -227,14 +227,14 @@ TEST(SpanTranslation, ViewTypeStdGivesStdSpan)
 
 TEST(SpanTranslation, ViewTypeStdNeedsCxx20)
 {
-    const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "public c++17", "std");
+    const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "c++17", "std");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "needs C++20")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, UnknownViewTypeIsAnError)
 {
-    const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "public c++20", "span");
+    const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "c++20", "span");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "view type")) << r.diagnostics;
 }
