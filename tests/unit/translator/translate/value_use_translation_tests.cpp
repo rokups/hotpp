@@ -362,11 +362,11 @@ TEST(ValueUseTranslation, AsAndIsOfAValueAreErrors)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-TEST(ValueUseTranslation, BareScriptClassIsNotACast)
+TEST(ValueUseTranslation, BareScriptClassCastIsTheHandleCast)
 {
     const hotc::TranslateResult r =
         translate_value("class H {\n    public $Pt h;\n    public $Pt F() { return (Pt)h; }\n}\n");
-    EXPECT_FALSE(r.ok) << r.cpp;
+    EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
 TEST(ValueUseLowering, UsingAliasOfAPlainScriptClassIsTheHandle)

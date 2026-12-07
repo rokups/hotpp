@@ -102,11 +102,10 @@ TEST(SyntaxErrorDiagnostics, TupleTypeAndTupleExpression)
 
 TEST(SyntaxErrorDiagnostics, CStyleCastToANonBuiltinType)
 {
+    // A name in parentheses before an operand is a cast: no syntax error.
     const std::string d = body_diag("var s = (std.string)v;");
-    EXPECT_NE(d.find("t.hot:4:29: error: a C style cast is only for a builtin type or 'T*'; use T(e)"),
-        std::string::npos)
-        << d;
-    // A call before the parentheses keeps the plain message.
+    EXPECT_EQ(d.find("expected"), std::string::npos) << d;
+    // A call before the parentheses is no cast.
     EXPECT_NE(body_diag("var s = F(v) v;").find("expected end of expression"), std::string::npos);
 }
 

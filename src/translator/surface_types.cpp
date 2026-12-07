@@ -437,8 +437,6 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
             if (!g_old_handle_mark_is_error || g_migrate_marks)
                 continue;
             const bool box = types.is_script_value(u.inner);
-            if (u.in_cast && !box)
-                continue; // "($T)x" of a class has no new form yet
             const std::string now = box ? "Box<" + u.inner + ">" : u.inner;
             const std::string written = u.in_new ? "new $" + u.inner + "(" : "$" + u.inner;
             const std::string fix = u.in_new ? "new " + now + "(" : now;

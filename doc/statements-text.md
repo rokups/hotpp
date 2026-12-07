@@ -29,7 +29,7 @@ A script enum prints as the name of its member. `{mode:d}` prints the integer. A
 
 ## Casts
 
-There are two forms of cast: `(T)e` and `T(e)`. A C style cast `(T)e` works for a builtin type (`(int)f`) and for a name with `*` or `&` (`(Foo*)p`). A plain type name uses `T(e)`. A named cast (`static_cast`, `dynamic_cast`, `const_cast`, `reinterpret_cast`) is an error in a `.hot` script.
+There are two forms of cast: `(T)e` and `T(e)`. A C style cast `(T)e` works for a builtin type (`(int)f`), a name with `*` or `&` (`(Foo*)p`) and a plain type name (`(Foo)x`). A plain type name needs an operand after the `)` that is not `+`, `-`, `[` or `.`: `(a) - b` is no cast. A named cast (`static_cast`, `dynamic_cast`, `const_cast`, `reinterpret_cast`) is an error in a `.hot` script.
 
 ```hot
 class Caster {

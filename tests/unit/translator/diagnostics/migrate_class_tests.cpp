@@ -270,12 +270,19 @@ TEST(MigrateHandleMark, EachTypePosition)
     const Migrated r = migrated("using P = $Pt;\nclass H {\n    public $Pt a;\n    public std.vector<std.vector<$Pt>> v;\n"
                        "    public $Pt F($Pt p, ref $Pt r) { $Pt l = p; foreach ($Pt q in v[0]) { } bool t = p is $Pt; $Pt c = p as $Pt;"
                        " $Pt d = ($Pt)p; P e = l; return new $Pt(); }\n}\n");
-    // The cast of a class has no new form yet: a finding.
     EXPECT_EQ(r.text, "using P = Pt;\nclass H {\n    public Pt a;\n    public std.vector<std.vector<Pt>> v;\n"
         "    public Pt F(Pt p, ref Pt r) { Pt l = p; foreach (Pt q in v[0]) { } bool t = p is Pt; Pt c = p as Pt;"
-        " Pt d = ($Pt)p; P e = l; return new Pt(); }\n}\n");
-    ASSERT_EQ(r.findings.size(), 1u);
-    EXPECT_EQ(r.findings[0].message, "the cast to the handle '($Pt)' has no new form yet: keep it");
+        " Pt d = (Pt)p; P e = l; return new Pt(); }\n}\n");
+    EXPECT_TRUE(r.findings.empty());
+}
+
+TEST(MigrateHandleMark, CastForms)
+{
+    const Migrated r = migrated("class H {\n    public int F(Pt p, $Weapon w) { Pt a = ($Pt)p; Pt b = ( $Pt )(p);"
+                                " Weapon c = ($Weapon)w; return (($Pt)p).x; }\n}\n");
+    EXPECT_EQ(r.text, "class H {\n    public int F(Pt p, Weapon w) { Pt a = (Pt)p; Pt b = ( Pt )(p);"
+                      " Weapon c = (Weapon)w; return ((Pt)p).x; }\n}\n");
+    EXPECT_TRUE(r.findings.empty());
 }
 
 TEST(MigrateHandleMark, NativeClassAndCommentsAndStrings)
@@ -341,8 +348,7 @@ TEST(MigrateHandleMark, OldFormsAreErrorsWithTheSwitch)
     expect_has(diagnostics("class E5 {\n    public void F() { [weak] Pt l = null; }\n}\n"), "(rule 'weak_attr')");
     expect_has(diagnostics("class E6 {\n    public $Stats s = null;\n}\n"),
         "write 'Box<Stats>' for '$Stats': a box of a struct is Box<S> (rule 'box_struct'): run hotc --migrate");
-    const hotc::TranslateResult cast = hotc::translate(options("class E10 {\n    public Pt F(Pt p) { return ($Pt)p; }\n}\n"));
-    EXPECT_TRUE(cast.ok) << "the cast of a class has no new form yet\n" << cast.diagnostics;
+    expect_has(diagnostics("class E10 {\n    public Pt F(Pt p) { return ($Pt)p; }\n}\n"), "write 'Pt' for '$Pt'");
     expect_has(diagnostics("class E7 {\n    public Box<Stats> s = new $Stats();\n}\n"), "write 'new Box<Stats>(' for 'new $Stats('");
     // The migrate run reads the old forms.
     const hotc::MigrateResult m =

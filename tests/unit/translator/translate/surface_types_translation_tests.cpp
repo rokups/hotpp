@@ -126,6 +126,25 @@ TEST(SurfaceTypes, BoxInACast)
     expect_ok("class H { public void F(Box<Stats> s) { Box<Stats> m = (Box<Stats>)s; } }\n");
 }
 
+// A cast "(T)x" to a class is the handle cast "($T)x": the same C++.
+TEST(SurfaceTypes, PlainClassCastIsTheHandleCast)
+{
+    const auto body = [](const std::string& m)
+    {
+        return "class Mid : Node { public int k = 2; }\nclass H {\n    public int F(Node n) {\n        " + m + "Mid a = ("
+            + m + "Mid)n;\n        int k = ((" + m + "Mid)n).k;\n        " + m + "Mid b = (" + m + "Mid)(n);\n"
+            + "        return a.k + b.k + k;\n    }\n}\n";
+    };
+    expect_same(body("$"), body(""));
+    // The old form has no generic class: "(Cell<int>)c" is new.
+    expect_ok("class Cell<T> { public T v; }\nclass H { public int F(Cell<int> c) { Cell<int> d = (Cell<int>)c; return d.v; } }\n");
+}
+
+TEST(SurfaceTypes, PlainCastOfOtherTypes)
+{
+    expect_ok("class H { public void F(Stats s) { Stats a = (Stats)s; std.string t = (std.string)\"x\"; } }\n");
+}
+
 TEST(SurfaceTypes, NewForms)
 {
     // The new forms are types, also after "new".

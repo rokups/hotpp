@@ -283,8 +283,25 @@ TEST(ExpressionParse, ParenthesizedTextIsNotACast)
     EXPECT_EQ(round_trip("(i) * 2"), "(i) * 2");
     EXPECT_EQ(round_trip("(x) => { }"), "[=](auto x) {}");
     EXPECT_EQ(round_trip("(int x) => { }"), "[=](int32_t x) {}");
-    // A name without a mark is not sure to be a type: it is no cast. Use static_cast.
-    EXPECT_EQ(one_error("(Foo)x"), "1:6: a C style cast is only for a builtin type or 'T*'; use T(e)");
+    EXPECT_EQ(round_trip("(a)[i]"), "hot::index((a), i)");
+    EXPECT_EQ(round_trip("(a).b"), "(a).b");
+    EXPECT_EQ(round_trip("(a) is T"), "(a) is T");
+}
+
+// A name in parentheses with an operand after it is a cast (the C# rule).
+TEST(ExpressionParse, PlainNameCast)
+{
+    EXPECT_EQ(round_trip("(Foo)x"), "(Foo)x");
+    EXPECT_EQ(round_trip("( Foo ) x.y"), "(Foo)x::y");
+    EXPECT_EQ(round_trip("(Foo)(x)"), "(Foo)(x)");
+    EXPECT_EQ(round_trip("(Foo)new Bar()"), "(Foo)new Bar()");
+    EXPECT_EQ(round_trip("(Foo)this"), "(Foo)this");
+    EXPECT_EQ(round_trip("(Foo)null"), "(Foo)nullptr");
+    EXPECT_EQ(round_trip("(Foo)1 + b"), "(Foo)1 + b");
+    EXPECT_EQ(round_trip("(Foo)\"s\""), "(Foo)\"s\"");
+    EXPECT_EQ(round_trip("(ns.Foo)x"), "(ns::Foo)x");
+    EXPECT_EQ(round_trip("(List<int>)x"), "(List<int32_t>)x");
+    EXPECT_EQ(round_trip("(Foo?)x"), "(Foo?)x");
 }
 
 // A "[" in the position of an operand starts a collection literal. A postfix "[" is an index.
