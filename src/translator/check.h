@@ -99,6 +99,8 @@ void check_ctors(const ast::ClassDef& cd, const LineMap& map, Diagnostics& diag)
 // type and the ordering pairs ("<" needs ">"). Each error goes to the diagnostics.
 void check_operators(const ast::ClassDef& cd, const LineMap& map, Diagnostics& diag);
 // Reports a call by the identifier of an operator ("a.op_add(b)") in the initializers of the module variables.
+// PHASE8-TEMP: reports each use of a user attribute and each 'typeof' as not supported yet.
+void check_attributes_unsupported(const ast::Script& sc, const LineMap& map, Diagnostics& diag);
 void check_operator_vars(const std::vector<ast::Field>& vars, const LineMap& map, Diagnostics& diag);
 // Reports the named casts of a ".hot" script in the places that no body walk reaches: the default
 // arguments, the arguments of "base(...)", the constants, the enum values and the static_assert items.

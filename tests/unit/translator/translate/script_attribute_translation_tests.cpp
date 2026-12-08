@@ -69,7 +69,9 @@ TEST(ScriptAttributeTranslation, AttributeClassMisuseIsAnError)
         {"[attribute] class A.B;\n", "an attribute class is declared as '[attribute] class Name;'"},
         {"[Tag, native] class Thing;\n", "unknown attribute 'Tag'"},
         {"[attribute] class Tag;\n[Tag, Tag] class Foo : Widget { }\n", "duplicate attribute 'Tag'"},
-        {"[attribute] class Tag;\n[Tag(\"x\")] class Foo : Widget { }\n", "unknown attribute 'Tag'"},
+        {"[attribute] class Tag;\n[Tag(\"x\")] class Foo : Widget { }\n", "the attribute 'Tag' on a type is not supported yet"},
+        {"struct Info : Attribute { public int Order; }\n", "'struct Info : Attribute' is not supported yet"},
+        {"class Foo : Widget\n{\n    public void F() { var t = typeof(Foo); }\n}\n", "'typeof' is not supported yet"},
     };
     for (const auto& [script, error] : cases)
     {

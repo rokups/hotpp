@@ -1328,6 +1328,23 @@ struct cast_array_p
             lexy::parse_state, lexy::values);
 };
 
+// typeof(T) (design 15:104). PHASE8-TEMP: the check reports "not supported yet".
+// shortcut: a plain literal, not a keyword, so the editor word lists stay as they are. Add it with the editor step.
+constexpr auto kw_typeof = LEXY_LIT("typeof");
+struct typeof_p
+{
+    static constexpr auto rule = dsl::position + kw_typeof + dsl::lit_c<'('> + dsl::p<cast_scan> + dsl::lit_c<')'>;
+    static constexpr auto value =
+        lexy::bind(lexy::callback<ExprP>([](const ParseState& st, const char* pos, Span type)
+    {
+        ast::TypeRef t = type_of(st, type);
+        ast::TypeofExpr n{ast::render(t), {}, st.offset(pos)};
+        n.type_tree = std::move(t);
+        return ast::make_expr(std::move(n));
+    }),
+            lexy::parse_state, lexy::values);
+};
+
 // ---------------------------------------------------------------- the expression
 // "Full" is the whole expression. Not "Full" is the unary expression: a prefix operator or an
 // atom with the postfix operators. A cast uses it for the operand.
@@ -1351,6 +1368,7 @@ template <bool Full> struct expr_g : lexy::expression_production
         | dsl::peek(kw_base) >> dsl::p<base_p>
         | dsl::peek(kw_null) >> dsl::p<kw_p<ast::NullExpr, std::remove_cv_t<decltype(kw_null)>>>
         | dsl::peek(kw_new) >> dsl::p<new_p> | dsl::peek(LEXY_LIT("::")) >> dsl::error<e_use_dot_colons>
+        | dsl::peek(kw_typeof + dsl::lit_c<'('>) >> dsl::p<typeof_p>
         | dsl::peek(id_r) >> dsl::p<name_p> | dsl::else_ >> dsl::error<e_expected_expr>;
 
     // a++  a--  a! (not "a!=")  f(args)  a[i]  a.b. The text "a->b" is an error. The parse reports it at the

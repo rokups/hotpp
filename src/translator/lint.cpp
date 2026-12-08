@@ -224,6 +224,7 @@ private:
                     expr(tt.obj);
                     declare(tt.bind, Kind::Binding, tt.bind_pos, false);
                 },
+                [&](const TypeofExpr&) {},
                 [&](const InterpExpr& ip) { exprs(ip.args); },
                 [&](const CollectionExpr& co)
                 {

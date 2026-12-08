@@ -947,6 +947,7 @@ private:
                     return Value{};
                 },
                 [&](const RawExpr&) { return Value{}; },
+                [&](const TypeofExpr&) { return Value{}; },
                 [&](const TypeTestExpr& tt)
                 {
                     eval(tt.obj);
