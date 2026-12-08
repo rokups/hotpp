@@ -43,7 +43,7 @@ TEST(UserAttributeTranslation, EachTypeGetsARecordAndEachUseAConstant)
     EXPECT_TRUE(has(r.cpp, "v.Category = \"AI\";\n        v.Order = 2;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot_tattrs_Foo[] = {{\"Info\", &hot_attr_Foo_Info}, {nullptr, nullptr}};")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot_tsupers_Foo[] = {\"Foo\", typeid(Widget).name(), nullptr};")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot_trec_Foo{\"Foo\", nullptr, hot_tsupers_Foo, hot_tattrs_Foo, &Foo_record, &Foo___native__thunk};"))
+    EXPECT_TRUE(has(r.cpp, "hot_trec_Foo{\"Foo\", nullptr, hot_tsupers_Foo, hot_tattrs_Foo, &Foo_record, hot_tcasts_Foo};"))
         << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot_trec_Mode{\"Mode\", nullptr, hot_tsupers_Mode, hot_tattrs_Mode, nullptr};")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot_trec_Plain{\"Plain\", nullptr, hot_tsupers_Plain, nullptr, nullptr, nullptr};")) << r.cpp;
@@ -121,5 +121,34 @@ TEST(UserAttributeTranslation, TypeofResultAndVarListAreTypeValues)
     EXPECT_TRUE(has(r.cpp, "hot::type_new_as<std::shared_ptr<Widget>>(hot::type_of(\"Foo\")")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::type_name(y)")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::type_has(z, \"Info\")")) << r.cpp;
+}
+
+TEST(UserAttributeTranslation, AScriptTypeNamedTypeHidesTheBuiltIn)
+{
+    const hotc::TranslateResult e = attr_translate("enum Type { A, B }\nstd.string F(Type t) => t.ToString();\n");
+    ASSERT_TRUE(e.ok) << e.diagnostics;
+    EXPECT_FALSE(has(e.cpp, "using Type = ::hot::Type;")) << e.cpp;
+    EXPECT_FALSE(has(e.cpp, "hot::type_name")) << e.cpp;
+    const hotc::TranslateResult c
+        = attr_translate("class Type { public std.string Name; }\nstd.string G(Type t) => t.Name;\n");
+    ASSERT_TRUE(c.ok) << c.diagnostics;
+    EXPECT_FALSE(has(c.cpp, "hot::type_name")) << c.cpp;
+}
+
+TEST(UserAttributeTranslation, NativeBasesAndPrivateClassesGetRecords)
+{
+    const hotc::TranslateResult r = attr_translate(std::string(kInfo) + kUses + "private class Hidden : Widget { }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "reg.add_type(&hot_trec_Hidden);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "return static_cast<Widget*>(static_cast<Foo_Shell*>(s));")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "&Foo_record, hot_tcasts_Foo};")) << r.cpp;
+}
+
+TEST(UserAttributeTranslation, AStubTagAndAnAttributeStructWithOneNameAreAmbiguous)
+{
+    const hotc::TranslateResult r
+        = attr_translate("[attribute] class Info;\nstruct Info : Attribute { public int Order; }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "the attribute name 'Info' is ambiguous")) << r.diagnostics;
 }
 

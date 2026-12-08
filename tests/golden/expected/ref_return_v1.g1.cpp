@@ -547,7 +547,8 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_Vec3{"Vec3", nullptr, hot_tsupers_Vec3, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_Vec3);
     static const char* const hot_tsupers_Unit[] = {"Unit", nullptr};
-    static const hot::TypeRecord hot_trec_Unit{"Unit", nullptr, hot_tsupers_Unit, nullptr, &Unit_record, &Unit___native__thunk};
+    static void* (*const hot_tcasts_Unit[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Unit{"Unit", nullptr, hot_tsupers_Unit, nullptr, &Unit_record, hot_tcasts_Unit};
     reg.add_type(&hot_trec_Unit);
     Unit_record.construct_keys = Unit__construct_keys;
     Unit_record.ctors = Unit__constructors;

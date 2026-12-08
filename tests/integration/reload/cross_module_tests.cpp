@@ -1134,6 +1134,39 @@ std::string kind_name(const ::testing::TestParamInfo<hot::BackendKind>& info)
     return info.param == hot::BackendKind::Jit ? "Jit" : "ClangFiles";
 }
 
+// A user attribute struct of a library unit (design 15). The importer keeps the constant of its
+// use. A layout change of the struct changes the interface of the library: the library alone is
+// rejected, and the batch with the importer makes the constant again.
+const char* kAttrLib1 = "struct Info : Attribute { public int Order; }\n";
+const char* kAttrLib2 = "struct Info : Attribute { public std.string Name = \"n\"; public int Order; }\n";
+const char* kAttrUser = "using \"alib.hot\";\nusing \"Actor.h\";\n"
+                        "[Info(Order = 4)] class Holder : Actor {\n"
+                        "    public int order = 0;\n"
+                        "    public override void Tick(float dt) { Info i = typeof(Holder).Get<Info>(); order = i.Order; }\n"
+                        "}\n";
+
+TEST_P(FamilyTests, AttributeStructLayoutChangeInALibraryUnit)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("auser.hot", kAttrUser, {{"alib.hot", kAttrLib1}}, 1), build("alib.hot", kAttrLib1, {}, 1)),
+        "Holder"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "order"), 4);
+
+    std::vector<hot::LoadResult> alone;
+    alone.push_back(build("alib.hot", kAttrLib2, {}, 2));
+    const hot::ReloadResult stale = s.loader.request_reload(std::move(alone));
+    EXPECT_EQ(stale.status, hot::ReloadStatus::Failed);
+    EXPECT_EQ(stale.reason, hot::ReloadReason::DependentsStale) << stale.error;
+
+    ASSERT_NO_FATAL_FAILURE(reload(s,
+        batch_of(build("alib.hot", kAttrLib2, {}, 3), build("auser.hot", kAttrUser, {{"alib.hot", kAttrLib2}}, 3))));
+    *fld<int>(s, "order") = 0;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "order"), 4);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 

@@ -4,6 +4,7 @@
 
 // Generation 2: the class Extra is new. The field "kept" keeps its Type.
 using "Actor.h";
+using "ProtBase.h";
 
 enum Kind { Low, High }
 
@@ -21,6 +22,13 @@ class Follower : Actor
 }
 
 [Info] enum Mode { Walk }
+
+// No attribute. New<Actor> reaches Actor, a native base that is not the root ProtBase.
+class Pro : ProtBase
+{
+    public std.string tag = "";
+    public Pro(std.string t) { tag = t; }
+}
 
 [Info(Order = 3)]
 class Spawner : Actor { }
@@ -51,6 +59,7 @@ class Probe : Actor
         category = i.Category;
         high = i.Level == Kind.High;
         var a = kept.New<Actor>();
-        made = a != null;
+        var p = typeof(Pro).New<Actor>("x");
+        made = p != null && a != null;
     }
 }

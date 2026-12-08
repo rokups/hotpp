@@ -657,7 +657,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Counter_record, &Counter_create);
     hot::flush_lambdas(reg);
     static const char* const hot_tsupers_Counter[] = {"Counter", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Counter{"Counter", nullptr, hot_tsupers_Counter, nullptr, &Counter_record, &Counter___native__thunk};
+    static void* (*const hot_tcasts_Counter[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Counter_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Counter{"Counter", nullptr, hot_tsupers_Counter, nullptr, &Counter_record, hot_tcasts_Counter};
     reg.add_type(&hot_trec_Counter);
     Counter_record.construct_keys = Counter__construct_keys;
     Counter_record.ctors = Counter__constructors;

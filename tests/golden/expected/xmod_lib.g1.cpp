@@ -854,7 +854,8 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_Pt{"Pt", nullptr, hot_tsupers_Pt, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_Pt);
     static const char* const hot_tsupers_Box[] = {"Box", nullptr};
-    static const hot::TypeRecord hot_trec_Box{"Box", nullptr, hot_tsupers_Box, nullptr, &Box_record, &Box___native__thunk};
+    static void* (*const hot_tcasts_Box[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Box{"Box", nullptr, hot_tsupers_Box, nullptr, &Box_record, hot_tcasts_Box};
     reg.add_type(&hot_trec_Box);
     static const char* const hot_tsupers_HotModule[] = {"HotModule", nullptr};
     static const hot::TypeRecord hot_trec_HotModule{"HotModule", nullptr, hot_tsupers_HotModule, nullptr, nullptr, nullptr};

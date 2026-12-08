@@ -1,0 +1,5 @@
+171_attribute_has_code.hot:3:12: error: the attribute 'Info' has a constructor: an attribute holds constants only; give the values as 'Name = value'
+    3 |     public Info(int order) { Order = order; }
+171_attribute_has_code.hot:4:12: error: the attribute 'Info' has the method 'Twice': an attribute holds constants only
+    4 |     public int Twice() => Order * 2;
+2 errors generated.

@@ -815,10 +815,12 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_Info{"Info", nullptr, hot_tsupers_Info, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_Info);
     static const char* const hot_tsupers_Catalog[] = {"Catalog", nullptr};
-    static const hot::TypeRecord hot_trec_Catalog{"Catalog", nullptr, hot_tsupers_Catalog, nullptr, &Catalog_record, &Catalog___native__thunk};
+    static void* (*const hot_tcasts_Catalog[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Catalog{"Catalog", nullptr, hot_tsupers_Catalog, nullptr, &Catalog_record, hot_tcasts_Catalog};
     reg.add_type(&hot_trec_Catalog);
     static const char* const hot_tsupers_User[] = {"User", nullptr};
-    static const hot::TypeRecord hot_trec_User{"User", nullptr, hot_tsupers_User, nullptr, &User_record, &User___native__thunk};
+    static void* (*const hot_tcasts_User[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_User{"User", nullptr, hot_tsupers_User, nullptr, &User_record, hot_tcasts_User};
     reg.add_type(&hot_trec_User);
     Catalog_record.construct_keys = Catalog__construct_keys;
     Catalog_record.ctors = Catalog__constructors;

@@ -844,10 +844,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Keeper_record, &Keeper_create);
     reg.add_fn("Twice_G_int", typeid(decltype(hot_fn_Twice_G_int)).name(), reinterpret_cast<void*>(&hot_fn_Twice_G_int));
     static const char* const hot_tsupers_Keeper[] = {"Keeper", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Keeper{"Keeper", nullptr, hot_tsupers_Keeper, nullptr, &Keeper_record, &Keeper___native__thunk};
+    static void* (*const hot_tcasts_Keeper[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Keeper_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Keeper{"Keeper", nullptr, hot_tsupers_Keeper, nullptr, &Keeper_record, hot_tcasts_Keeper};
     reg.add_type(&hot_trec_Keeper);
     static const char* const hot_tsupers_Counter_G_int[] = {"Counter_G_int", nullptr};
-    static const hot::TypeRecord hot_trec_Counter_G_int{"Counter_G_int", nullptr, hot_tsupers_Counter_G_int, nullptr, &Counter_G_int_record, &Counter_G_int___native__thunk};
+    static void* (*const hot_tcasts_Counter_G_int[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Counter_G_int{"Counter_G_int", nullptr, hot_tsupers_Counter_G_int, nullptr, &Counter_G_int_record, hot_tcasts_Counter_G_int};
     reg.add_type(&hot_trec_Counter_G_int);
     static const char* const hot_tsupers_Pair_G_int_G_float[] = {"Pair_G_int_G_float", nullptr};
     static const hot::TypeRecord hot_trec_Pair_G_int_G_float{"Pair_G_int_G_float", nullptr, hot_tsupers_Pair_G_int_G_float, nullptr, nullptr, nullptr};

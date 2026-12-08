@@ -685,7 +685,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Caller_record, &Caller_create);
     static const char* const hot_tsupers_Caller[] = {"Caller", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Caller{"Caller", nullptr, hot_tsupers_Caller, nullptr, &Caller_record, &Caller___native__thunk};
+    static void* (*const hot_tcasts_Caller[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Caller_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Caller{"Caller", nullptr, hot_tsupers_Caller, nullptr, &Caller_record, hot_tcasts_Caller};
     reg.add_type(&hot_trec_Caller);
     Caller_record.construct_keys = Caller__construct_keys;
     Caller_record.ctors = Caller__constructors;

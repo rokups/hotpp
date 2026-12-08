@@ -406,7 +406,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Beeper_record, &Beeper_create);
     hot::flush_lambdas(reg);
     static const char* const hot_tsupers_Beeper[] = {"Beeper", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Beeper{"Beeper", nullptr, hot_tsupers_Beeper, nullptr, &Beeper_record, &Beeper___native__thunk};
+    static void* (*const hot_tcasts_Beeper[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Beeper_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Beeper{"Beeper", nullptr, hot_tsupers_Beeper, nullptr, &Beeper_record, hot_tcasts_Beeper};
     reg.add_type(&hot_trec_Beeper);
     Beeper_record.construct_keys = Beeper__construct_keys;
     Beeper_record.ctors = Beeper__constructors;

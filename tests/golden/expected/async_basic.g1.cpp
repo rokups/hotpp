@@ -683,7 +683,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Worker_record, &Worker_create);
     static const char* const hot_tsupers_Worker[] = {"Worker", nullptr};
-    static const hot::TypeRecord hot_trec_Worker{"Worker", nullptr, hot_tsupers_Worker, nullptr, &Worker_record, &Worker___native__thunk};
+    static void* (*const hot_tcasts_Worker[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Worker{"Worker", nullptr, hot_tsupers_Worker, nullptr, &Worker_record, hot_tcasts_Worker};
     reg.add_type(&hot_trec_Worker);
     Worker_record.construct_keys = Worker__construct_keys;
     Worker_record.ctors = Worker__constructors;

@@ -3316,7 +3316,11 @@ struct Lowerer
 
     // ---- the Type API of design 15: typeof(T), Types.With<A>(), and on a Type value: Name, BaseType,
     // Has<A>(), Get<A>() and New<TBase>(args). The forms lower to the calls of hot/runtime/registry.h.
-    static bool is_type_text(const std::string& t) { return t == "Type" || t == "hot::Type"; }
+    // The built-in "Type", unless a script class, struct or enum (also of an import) has the name.
+    bool is_type_text(const std::string& t) const
+    {
+        return t == "hot::Type" || (t == "Type" && !class_named("Type") && !cx.script_enums.count("Type"));
+    }
 
     // The receiver, the member name and the type arguments of "recv.member<targs>". A dotted name
     // keeps the head in one NameExpr. "targs" are the trees of the type arguments.

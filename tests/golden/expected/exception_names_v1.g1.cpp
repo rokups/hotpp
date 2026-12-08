@@ -578,7 +578,8 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_AppError{"AppError", nullptr, hot_tsupers_AppError, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_AppError);
     static const char* const hot_tsupers_Names[] = {"Names", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Names{"Names", nullptr, hot_tsupers_Names, nullptr, &Names_record, &Names___native__thunk};
+    static void* (*const hot_tcasts_Names[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Names_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Names{"Names", nullptr, hot_tsupers_Names, nullptr, &Names_record, hot_tcasts_Names};
     reg.add_type(&hot_trec_Names);
     Names_record.construct_keys = Names__construct_keys;
     Names_record.ctors = Names__constructors;

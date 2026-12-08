@@ -587,7 +587,8 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_NetError{"NetError", "AppError", hot_tsupers_NetError, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_NetError);
     static const char* const hot_tsupers_Thrower[] = {"Thrower", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Thrower{"Thrower", nullptr, hot_tsupers_Thrower, nullptr, &Thrower_record, &Thrower___native__thunk};
+    static void* (*const hot_tcasts_Thrower[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Thrower_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Thrower{"Thrower", nullptr, hot_tsupers_Thrower, nullptr, &Thrower_record, hot_tcasts_Thrower};
     reg.add_type(&hot_trec_Thrower);
     Thrower_record.construct_keys = Thrower__construct_keys;
     Thrower_record.ctors = Thrower__constructors;

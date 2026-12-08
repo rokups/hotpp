@@ -125,6 +125,25 @@ public:
         for (const ClassDef& c : sc_.classes)
             if (c.pos < size && c.foreign_unit.empty())
                 walk_class(c);
+        // The attribute uses "[A(args)]" of the types: the name is the attribute struct.
+        auto uses = [&](const std::vector<AttrUse>& us)
+        {
+            for (const AttrUse& u : us)
+            {
+                if (u.pos < size)
+                    add_type(u.pos, u.name);
+                for (const ExprP& a : u.args)
+                {
+                    const auto* b = a ? std::get_if<BinaryExpr>(&a->v) : nullptr;
+                    eval(b && b->op == "=" && b->lhs && std::holds_alternative<NameExpr>(b->lhs->v) ? b->rhs : a);
+                }
+            }
+        };
+        for (const ClassDef& c : sc_.classes)
+            if (c.foreign_unit.empty())
+                uses(c.uses);
+        for (const EnumDef& e : sc_.enums)
+            uses(e.uses);
         for (const InterfaceDef& d : sc_.interfaces)
             if (d.pos < size)
                 walk_iface(d);
@@ -965,7 +984,11 @@ private:
                     return Value{};
                 },
                 [&](const RawExpr&) { return Value{}; },
-                [&](const TypeofExpr&) { return Value{}; },
+                [&](const TypeofExpr& t)
+                {
+                    types_of(t.type_tree);
+                    return Value{};
+                },
                 [&](const TypeTestExpr& tt)
                 {
                     eval(tt.obj);

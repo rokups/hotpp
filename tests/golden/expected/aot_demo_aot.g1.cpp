@@ -1937,10 +1937,12 @@ extern "C" void script_register(hot::Registry& reg)
     }();
     static const hot::TypeAttr hot_tattrs_Fighter[] = {{"Tagged", &hot_attr_Fighter_Tagged}, {nullptr, nullptr}};
     static const char* const hot_tsupers_Fighter[] = {"Fighter", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Fighter{"Fighter", nullptr, hot_tsupers_Fighter, hot_tattrs_Fighter, &Fighter_record, &Fighter___native__thunk};
+    static void* (*const hot_tcasts_Fighter[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Fighter_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Fighter{"Fighter", nullptr, hot_tsupers_Fighter, hot_tattrs_Fighter, &Fighter_record, hot_tcasts_Fighter};
     reg.add_type(&hot_trec_Fighter);
     static const char* const hot_tsupers_Veteran[] = {"Veteran", "Fighter", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Veteran{"Veteran", "Fighter", hot_tsupers_Veteran, nullptr, &Veteran_record, &Veteran___native__thunk};
+    static void* (*const hot_tcasts_Veteran[])(hot::ShellCore*) = {nullptr, nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Veteran_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Veteran{"Veteran", "Fighter", hot_tsupers_Veteran, nullptr, &Veteran_record, hot_tcasts_Veteran};
     reg.add_type(&hot_trec_Veteran);
     static const Tagged hot_attr_Spawner_Tagged = [] {
         Tagged v{};
@@ -1949,7 +1951,8 @@ extern "C" void script_register(hot::Registry& reg)
     }();
     static const hot::TypeAttr hot_tattrs_Spawner[] = {{"Tagged", &hot_attr_Spawner_Tagged}, {nullptr, nullptr}};
     static const char* const hot_tsupers_Spawner[] = {"Spawner", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Spawner{"Spawner", nullptr, hot_tsupers_Spawner, hot_tattrs_Spawner, &Spawner_record, &Spawner___native__thunk};
+    static void* (*const hot_tcasts_Spawner[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Spawner_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Spawner{"Spawner", nullptr, hot_tsupers_Spawner, hot_tattrs_Spawner, &Spawner_record, hot_tcasts_Spawner};
     reg.add_type(&hot_trec_Spawner);
     Fighter_record.construct_keys = Fighter__construct_keys;
     reg.add_fn("Fighter::ctor(int32_t)", typeid(void(hot::ShellBase*, int32_t)).name(), reinterpret_cast<void*>(&Fighter__ctor_export0));

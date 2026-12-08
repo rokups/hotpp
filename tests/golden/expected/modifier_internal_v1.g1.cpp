@@ -562,7 +562,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Gauge_record, &Gauge_create);
     static const char* const hot_tsupers_Gauge[] = {"Gauge", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Gauge{"Gauge", nullptr, hot_tsupers_Gauge, nullptr, &Gauge_record, &Gauge___native__thunk};
+    static void* (*const hot_tcasts_Gauge[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Gauge_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Gauge{"Gauge", nullptr, hot_tsupers_Gauge, nullptr, &Gauge_record, hot_tcasts_Gauge};
     reg.add_type(&hot_trec_Gauge);
     Gauge_record.construct_keys = Gauge__construct_keys;
     Gauge_record.ctors = Gauge__constructors;

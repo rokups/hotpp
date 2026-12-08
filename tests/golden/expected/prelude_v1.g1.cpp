@@ -649,10 +649,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Smith_record, &Smith_create);
     reg.add(&Tool_record, &Tool_create);
     static const char* const hot_tsupers_Smith[] = {"Smith", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Smith{"Smith", nullptr, hot_tsupers_Smith, nullptr, &Smith_record, &Smith___native__thunk};
+    static void* (*const hot_tcasts_Smith[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Smith_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Smith{"Smith", nullptr, hot_tsupers_Smith, nullptr, &Smith_record, hot_tcasts_Smith};
     reg.add_type(&hot_trec_Smith);
     static const char* const hot_tsupers_Tool[] = {"Tool", typeid(Object).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Tool{"Tool", nullptr, hot_tsupers_Tool, nullptr, &Tool_record, &Tool___native__thunk};
+    static void* (*const hot_tcasts_Tool[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Object*>(static_cast<Tool_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Tool{"Tool", nullptr, hot_tsupers_Tool, nullptr, &Tool_record, hot_tcasts_Tool};
     reg.add_type(&hot_trec_Tool);
     Smith_record.construct_keys = Smith__construct_keys;
     Smith_record.ctors = Smith__constructors;

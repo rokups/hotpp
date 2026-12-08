@@ -875,10 +875,12 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_Vec{"Vec", nullptr, hot_tsupers_Vec, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_Vec);
     static const char* const hot_tsupers_Hero[] = {"Hero", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Hero{"Hero", nullptr, hot_tsupers_Hero, nullptr, &Hero_record, &Hero___native__thunk};
+    static void* (*const hot_tcasts_Hero[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Hero_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Hero{"Hero", nullptr, hot_tsupers_Hero, nullptr, &Hero_record, hot_tcasts_Hero};
     reg.add_type(&hot_trec_Hero);
     static const char* const hot_tsupers_Helper[] = {"Helper", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Helper{"Helper", nullptr, hot_tsupers_Helper, nullptr, &Helper_record, &Helper___native__thunk};
+    static void* (*const hot_tcasts_Helper[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Helper_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Helper{"Helper", nullptr, hot_tsupers_Helper, nullptr, &Helper_record, hot_tcasts_Helper};
     reg.add_type(&hot_trec_Helper);
     Hero_record.construct_keys = Hero__construct_keys;
     Hero_record.ctors = Hero__constructors;
