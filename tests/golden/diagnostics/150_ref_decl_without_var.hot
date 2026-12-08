@@ -1,0 +1,8 @@
+class Holder {
+    public int n;
+    public std.vector<int> xs;
+    public void F() {
+        ref r = this.n;
+        foreach (ref e in xs) { }
+    }
+}

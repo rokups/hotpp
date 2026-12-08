@@ -45,7 +45,7 @@ std::string script(const std::string& body)
 TEST(StructuredBindingTranslation, LocalForms)
 {
     const hotc::TranslateResult r = translate_with_header(
-        script("var (a, b) = Mk(); ref (c, d) = this.pr; var (e, f) = Mk(); int s = a + b + c + d + e + f;"));
+        script("var (a, b) = Mk(); ref var (c, d) = this.pr; var (e, f) = Mk(); int s = a + b + c + d + e + f;"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto [a, b] = A__Mk(__self);")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "auto& [c, d] = __st->pr;")) << r.cpp;
@@ -55,7 +55,7 @@ TEST(StructuredBindingTranslation, LocalForms)
 TEST(StructuredBindingTranslation, ForeachForms)
 {
     const hotc::TranslateResult r = translate_with_header(
-        script("int s = 0; foreach (var (k, v) in this.m) s += k + v; foreach (ref (k, v) in this.m) v += 1;"
+        script("int s = 0; foreach (var (k, v) in this.m) s += k + v; foreach (ref var (k, v) in this.m) v += 1;"
                " foreach (var (i, x) in enumerate(this.m)) s += x; foreach (int i in range(3)) s += i;"
                " foreach (int i in range(1, 3)) s += i;"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -75,7 +75,7 @@ TEST(StructuredBindingTranslation, NamesAreLocals)
 
 TEST(StructuredBindingTranslation, RefBindingIsBorrowedForALambda)
 {
-    const hotc::TranslateResult r = translate_with_header(script("ref (c, d) = this.pr; var f = () => c + d;"));
+    const hotc::TranslateResult r = translate_with_header(script("ref var (c, d) = this.pr; var f = () => c + d;"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'c'")) << r.diagnostics;
 }
@@ -83,7 +83,7 @@ TEST(StructuredBindingTranslation, RefBindingIsBorrowedForALambda)
 TEST(StructuredBindingTranslation, ForeachRefBindingIsBorrowedForALambda)
 {
     const hotc::TranslateResult r =
-        translate_with_header(script("foreach (ref (k, v) in this.m) { var f = () => k + v; }"));
+        translate_with_header(script("foreach (ref var (k, v) in this.m) { var f = () => k + v; }"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'k'")) << r.diagnostics;
 }
@@ -101,7 +101,7 @@ TEST(StructuredBindingTranslation, MalformedBindingIsAnError)
 TEST(StructuredBindingTranslation, RefBindingCannotBindToATemporaryRange)
 {
     hotc::TranslateResult r =
-        translate_with_header(script("int s = 0; foreach (ref (i, x) in enumerate(this.m)) s += x;"));
+        translate_with_header(script("int s = 0; foreach (ref var (i, x) in enumerate(this.m)) s += x;"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'ref' cannot bind to the temporary value of 'enumerate'; use 'var (i, x)'"))
         << r.diagnostics;

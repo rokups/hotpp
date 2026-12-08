@@ -6,6 +6,6 @@ class Holder {
     public Node kept = null;
 
     public void Look() {
-        ref r = this.kept;
+        ref var r = this.kept;
     }
 }

@@ -5,6 +5,7 @@
 // Tests for the parser of the local declarations: type first, "var", "const" and scoped types.
 #include "emit.h"
 #include "parser/expression.h"
+#include "parser/migrate_marks.h"
 #include "parser/parser.h"
 #include "parser/statement.h"
 #include "support/statement_parse_test_support.h"
@@ -133,4 +134,18 @@ TEST(LocalDeclarationParse, CollectionLiteralInitializer)
     EXPECT_EQ(round_trip("std.vector<int> xs = [1, 2, 3];"), "\x01std::vector<int32_t> xs = {1, 2, 3};");
     EXPECT_EQ(round_trip("std.map<std.string, int> m = [\"a\": 1, \"b\": 2];"),
         "\x01std::map<\x01std::string, int32_t> m = {{\"a\", 1}, {\"b\", 2}};");
+}
+
+// MIGRATION-TEMP: remove after migration (the old "ref x" form is an error)
+TEST(LocalDeclarationParse, OldRefFormIsError)
+{
+    for (const char* text : {"ref r = x;", "foreach (ref e in xs) f(e);"})
+    {
+        const std::vector<std::string> errors = errors_of(Parsed(text));
+        ASSERT_FALSE(errors.empty()) << text;
+        EXPECT_NE(errors[0].find("'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'"), std::string::npos)
+            << errors[0];
+    }
+    const hotc::OldRefDeclAllowedScope old_form;
+    EXPECT_TRUE(errors_of(Parsed("ref r = x;")).empty());
 }
