@@ -76,7 +76,9 @@ std::string facts_of(const std::string& text, const fs::path& file, hotc::Transl
     }
     // Only the "line:column" pairs go away, because the formatter can remove a blank line.
     static const std::regex position(":[0-9]+:[0-9]+");
-    s += std::regex_replace(r.diagnostics, position, ":");
+    // Test-only normalization: diagnostics are text, so the "at line N" of another line goes away too.
+    static const std::regex at_line(" at line [0-9]+");
+    s += std::regex_replace(std::regex_replace(r.diagnostics, position, ":"), at_line, "");
     return s;
 }
 
