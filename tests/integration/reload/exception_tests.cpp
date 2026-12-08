@@ -1009,7 +1009,7 @@ class Boss : Actor {
         try { this.m[2]++; } catch (KeyNotFoundException e) { this.t_inc = 1.0; }
         try { this.m[3] += 4; } catch (KeyNotFoundException e) { this.t_add = 1.0; }
         try { this.boxes[4].n = 5; } catch (KeyNotFoundException e) { this.t_field = 1.0; }
-        try { ref r = this.m[5]; r = 1; } catch (KeyNotFoundException e) { this.t_ref = 1.0; }
+        try { ref var r = this.m[5]; r = 1; } catch (KeyNotFoundException e) { this.t_ref = 1.0; }
         this.size_after = (float)this.m.size();
         this.m[6] = 9;
         this.inserted = (float)this.m[6];
@@ -1599,7 +1599,7 @@ class Player : Actor {
     }
 
     public void Bump(int[] s) {
-        foreach (ref x in s) { x += 1; }
+        foreach (ref var x in s) { x += 1; }
     }
 
     public override void Tick(float dt) {
@@ -2126,7 +2126,7 @@ class Player : Actor {
     public override void Tick(float dt) {
         try { foreach (var x in this.v) { this.v.push_back(x); } } catch (InvalidOperationException e) { this.n_push = 1.0; }
         this.Reset();
-        try { foreach (ref x in this.v) { this.v.push_back(1); x = 2; } } catch (InvalidOperationException e) { this.n_ref_write = 1.0; }
+        try { foreach (ref var x in this.v) { this.v.push_back(1); x = 2; } } catch (InvalidOperationException e) { this.n_ref_write = 1.0; }
         this.Reset();
         try {
             foreach (var (k, val) in this.m) { this.m.erase(k); this.m[k + "z"] = val; }
@@ -2144,7 +2144,7 @@ class Player : Actor {
         this.Reset();
         try { foreach (var x in this.v) { this.v.erase(this.v.begin()); } } catch (Exception e) { this.n_base = 1.0; }
         this.Reset();
-        foreach (ref x in this.v) { x = x + 1; }
+        foreach (ref var x in this.v) { x = x + 1; }
         foreach (var x in this.v) { this.sum = this.sum + x; }
     }
 
@@ -2195,15 +2195,15 @@ class Player : Actor {
     public override void Tick(float dt) {
         this.v.push_back(1);
         this.v.push_back(2);
-        ref r = this.v[0];
+        ref var r = this.v[0];
         for (int k = 0; k < 100; k++) { this.v.push_back(k); }
         r = 7;
         this.after_push = this.v[0];
-        ref e = this.v[101];
+        ref var e = this.v[101];
         this.v.clear();
         try { e = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
         Q h = new Q();
-        ref hp = h.hp;
+        ref var hp = h.hp;
         Q o = new Q();
         o.hp = 5;
         h = o;
@@ -2211,18 +2211,18 @@ class Player : Actor {
         h = null;
         try { hp = 1; } catch (NullReferenceException x) { this.n_null = 1.0; }
         this.v.push_back(3);
-        ref b = this.v.back();
+        ref var b = this.v.back();
         this.v.pop_back();
         try { b = 1; } catch (IndexOutOfRangeException x) { this.n_back = 1.0; }
         this.m[1] = 10;
-        ref at = this.m.at(1);
+        ref var at = this.m.at(1);
         this.m.rehash(1024);
         at = 11;
         this.after_rehash = this.m[1];
         this.v.push_back(4);
         this.v.push_back(5);
         int i = 0;
-        ref c = this.v[i];
+        ref var c = this.v[i];
         i = 1;
         this.index_cached = c;
     }
@@ -2378,7 +2378,7 @@ class Player : Actor {
 
 // "row" is a checked path: the guard sees the new buffer of "rows".
 HOT_PATH_CASE(ForeachOverARefPathThrowsContainerChanged,
-    "ref row = this.rows[0];\n"
+    "ref var row = this.rows[0];\n"
     "foreach (var x in row) { this.res2 += x; }\n"
     "try { foreach (var x in row) { this.Grow(); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 3.0f)
@@ -2386,7 +2386,7 @@ HOT_PATH_CASE(ForeachOverARefPathThrowsContainerChanged,
 // The inner range is the "ref" variable of the outer loop.
 HOT_PATH_CASE(NestedForeachOverARefLoopVariableThrowsContainerChanged,
     "try {\n"
-    "    foreach (ref r2 in this.rows) { foreach (var y in r2) { this.res2 += y; this.Grow(); } }\n"
+    "    foreach (ref var r2 in this.rows) { foreach (var y in r2) { this.res2 += y; this.Grow(); } }\n"
     "} catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 1.0f)
 
@@ -2399,20 +2399,20 @@ HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
 // The guard keeps the new object alive during the loop.
 HOT_PATH_CASE(ForeachOverAMemberOfATemporaryKeepsTheRoot,
     "foreach (var x in new Q().items) { this.res += x; }\n"
-    "foreach (ref x in this.xs) { x += 1; }\n"
+    "foreach (ref var x in this.xs) { x += 1; }\n"
     "this.res2 = this.xs[0];\n",
     3.0f, 2.0f)
 
 // Golden 91: a new value of the owner and a call that changes the owner.
 HOT_PATH_CASE(RefPathAfterAnAssignmentOfTheOwnerUsesTheNewElement,
-    "ref e1 = this.xs[0];\n"
+    "ref var e1 = this.xs[0];\n"
     "this.xs = this.other;\n"
     "e1 = 1;\n"
     "this.res = this.xs[0];\n"
     "this.res2 = this.other[0];\n",
     1.0f, 5.0f)
 HOT_PATH_CASE(RefPathAfterACallThatGrowsTheOwnerUsesTheNewElement,
-    "ref f = this.xs[1];\n"
+    "ref var f = this.xs[1];\n"
     "this.Fill(this.xs);\n"
     "f = 7;\n"
     "this.res = this.xs[1];\n"
@@ -2421,7 +2421,7 @@ HOT_PATH_CASE(RefPathAfterACallThatGrowsTheOwnerUsesTheNewElement,
 
 // Golden 101: a new value of the struct owner. A null "T?" owner is a static error.
 HOT_PATH_CASE(RefPathAfterANewStructOwnerUsesTheNewField,
-    "ref hp = this.p.hp;\n"
+    "ref var hp = this.p.hp;\n"
     "this.p = new Q();\n"
     "hp = 9;\n"
     "this.res = this.p.hp;\n"

@@ -68,7 +68,7 @@ TEST(StatementParse, For)
 
 TEST(StatementParse, ForEachRef)
 {
-    EXPECT_EQ(round_trip("foreach (ref x in xs) f(x);"), "for (auto& x : xs) f(x);");
+    EXPECT_EQ(round_trip("foreach (ref var x in xs) f(x);"), "for (auto& x : xs) f(x);");
 }
 
 TEST(StatementParse, ReservedWords)
