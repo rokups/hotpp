@@ -84,7 +84,7 @@ TEST(ConstInfer, MethodCallOnTheLocalMakesItWritable)
 
 TEST(ConstInfer, RefLocalIsNeverConst)
 {
-    const hotc::TranslateResult r = run("    public int Run() { ref r = this.n; return r; }\n");
+    const hotc::TranslateResult r = run("    public int Run() { ref var r = this.n; return r; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "auto& r = ")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const auto& r")) << r.cpp;
@@ -127,14 +127,14 @@ TEST(ConstInfer, ForeachRefThatIsNotWrittenReadsTheGuard)
 {
     const hotc::TranslateResult r = translate_text(
         "using <vector>;\nclass A {\n    public std.vector<int> xs;\n    public int n = 0;\n"
-        "    public void Run() { foreach (ref x in this.xs) { this.n = x; } }\n}\n");
+        "    public void Run() { foreach (ref var x in this.xs) { this.n = x; } }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "__st->n = __it0.ref();")) << r.cpp;
 }
 
 TEST(ConstInfer, WrittenConstOnALocalIsAnError)
 {
-    for (const char* body : {"const int x = 1;", "const var x = 1;", "const ref x = this.n;"})
+    for (const char* body : {"const int x = 1;", "const var x = 1;", "const ref var x = this.n;"})
     {
         const hotc::TranslateResult r = run(std::string("    public void Run() { ") + body + " }\n");
         EXPECT_FALSE(r.ok) << body;

@@ -299,14 +299,14 @@ TEST(BorrowedArgs, EveryCallFormTakesABorrowedParameterAndLocal)
         "    public void Take(Vec3* p) { }\n"
         "    public void See(ref Vec3 v) { }\n"
         "    public void Run(ref Vec3 v, Vec3* p, ref Owner o) {\n"
-        "        Vec3 x; ref r = x; var q = p;\n"
+        "        Vec3 x; ref var r = x; var q = p;\n"
         "        if (p == null) return;\n"
         "        Take(p); See(v); Take(v); See(r); Take(q); Take(r); See(*p);\n"
         "        var a = new Foo(x); var b = new Foo(p); var c = new Foo(q);\n"
         "        var f = (ref Vec3 w) => { See(w); }; f(v); f(x);\n"
         "        var g = (Vec3* w) => { Take(w); }; g(x); g(p); g(q);\n"
         "        try { Take(x); } catch (std.exception e) { Take(x); }\n"
-        "        std.vector<Vec3> xs; foreach (ref e in xs) { See(e); Take(e); }\n"
+        "        std.vector<Vec3> xs; foreach (ref var e in xs) { See(e); Take(e); }\n"
         "    }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }

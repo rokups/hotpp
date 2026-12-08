@@ -135,11 +135,11 @@ TEST(ParamAnalysis, ReadOnlyValueParamIsTheInTrait)
     EXPECT_TRUE(has(r, "static void Box__Grow(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 
-// "ref r = b;" is a writable alias of the parameter: the body gets a copy.
+// "ref var r = b;" is a writable alias of the parameter: the body gets a copy.
 TEST(ParamAnalysis, VarReferenceToAParamMarksItMutated)
 {
     const hotc::TranslateResult r = translate_script(
-        "[native, value] class Blob;\nclass Box : Unit {\n    public void A(Blob b) { ref r = b; r.Add(1); }\n"
+        "[native, value] class Blob;\nclass Box : Unit {\n    public void A(Blob b) { ref var r = b; r.Add(1); }\n"
         "    public int B(Blob b) { return b.Get(); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static void Box__A(Box_Shell* __self, Blob b)")) << r.cpp;

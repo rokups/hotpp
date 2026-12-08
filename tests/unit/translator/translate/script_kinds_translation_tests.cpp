@@ -150,10 +150,10 @@ TEST(ScriptKindsTranslation, ForeachValueVariableWriteCheck)
     for (const char* body : {"foreach (var h in hs) { h.n = 1; }", "foreach (var b in bs) { b.h.n = 2; }",
              "foreach (var b in bs) { b.v.push_back(1); }", "foreach (var b in bs) { b.a = 1; }",
              "foreach (var kv in m) { kv.second.n = 3; }", "foreach (var x in xs) { ByVal(x); var y = x; Bump(y); }",
-             "foreach (ref x in xs) { Bump(x); x = 2; }",
+             "foreach (ref var x in xs) { Bump(x); x = 2; }",
              "foreach (var x in xs) { var f = (int x) => { x = 1; return x; }; }",
              "foreach (var x in xs) { { int x = 5; x = 6; } }",
-             "foreach (var x in xs) { foreach (ref x in xs) { x = 2; } }"})
+             "foreach (var x in xs) { foreach (ref var x in xs) { x = 2; } }"})
     {
         const hotc::TranslateResult r = translate_script(head + "        " + body + "\n    }\n}\n");
         EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;

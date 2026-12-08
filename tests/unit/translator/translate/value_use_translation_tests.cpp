@@ -415,7 +415,7 @@ TEST(ValueUseTranslation, CloneNewAndCallAreMoves)
         "    public void G(Value<Pt> p) { }\n    public Value<Pt> R() { Value<Pt> t = new Pt(); return t; }\n"
         "    public int F() {\n        Value<Pt> b = a.Clone();\n        Value<Pt> c = h.Clone();\n        Value<Pt> d = Make();\n"
         "        Value<Pt> e = new Pt();\n        var f = a.Clone();\n        Pt s = h;\n        G(a.Clone());\n"
-        "        foreach (ref p in new std.vector<Value<Pt>>()) { }\n"
+        "        foreach (ref var p in new std.vector<Value<Pt>>()) { }\n"
         "        std.vector<Value<Pt>> v;\n        v.push_back(a.Clone());\n"
         "        return b.x + c.x + d.x + e.x + f.x;\n    }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -430,7 +430,7 @@ TEST(ValueUseTranslation, MoreImplicitCopySitesAreErrors)
     expect_error("class H {\n    public Value<Pt> a;\n    public void F(std.vector<Value<Pt>> v) { v.insert(v.begin(), a); }\n}\n", msg);
     expect_error("class H {\n    public Value<Pt> a;\n    public void F(bool c) { Value<Pt> b = c ? a : a; }\n}\n", msg);
     expect_error("class H {\n    public Value<Pt> a;\n    public void F(H o) { o.a = a; }\n}\n", msg);
-    expect_error("class H {\n    public Value<Pt> F(Value<Pt> p) { ref r = p; return r; }\n}\n", msg); // a ref local is a copy
+    expect_error("class H {\n    public Value<Pt> F(Value<Pt> p) { ref var r = p; return r; }\n}\n", msg); // a ref local is a copy
 }
 
 TEST(ValueUseTranslation, CloneForms)

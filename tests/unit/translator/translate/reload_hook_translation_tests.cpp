@@ -190,7 +190,7 @@ TEST(ReloadHookTranslation, MapIndexTargetOfAssignmentUsesIndexW)
     write_file(dir.path() / "w.h", kHeaderV1);
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"w.h\";\nusing <map>;\nclass Foo : Widget {\n    public std.map<int, int> m;\n"
-        "    public void F() { this.m[1] = 2; this.m[1]++; this.m[1] += 3; var x = this.m[1]; ref r = this.m[1]; }\n}\n"));
+        "    public void F() { this.m[1] = 2; this.m[1]++; this.m[1] += 3; var x = this.m[1]; ref var r = this.m[1]; }\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     size_t n = 0;
     for (size_t p = r.cpp.find("hot::index_w("); p != std::string::npos; p = r.cpp.find("hot::index_w(", p + 1))

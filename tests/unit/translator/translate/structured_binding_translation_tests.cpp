@@ -105,7 +105,7 @@ TEST(StructuredBindingTranslation, RefBindingCannotBindToATemporaryRange)
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'ref' cannot bind to the temporary value of 'enumerate'; use 'var (i, x)'"))
         << r.diagnostics;
-    r = translate_with_header(script("int s = 0; foreach (ref i in range(3)) s += i;"));
+    r = translate_with_header(script("int s = 0; foreach (ref var i in range(3)) s += i;"));
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'ref' cannot bind to the temporary value of 'range'; use 'var i'"))
         << r.diagnostics;

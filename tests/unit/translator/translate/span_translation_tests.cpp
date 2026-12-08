@@ -79,7 +79,7 @@ TEST(SpanTranslation, ForeachAndIndexAndSizeAndEmpty)
         "    public int F(int[] s) {\n"
         "        int t = 0;\n"
         "        foreach (var x in s) { t += x; }\n"
-        "        foreach (ref y in s) { y += 1; }\n"
+        "        foreach (ref var y in s) { y += 1; }\n"
         "        if (s.empty()) { return 0; }\n"
         "        return t + s[0] + s.size();\n"
         "    }\n");
@@ -325,7 +325,7 @@ TEST(SpanTranslation, StringViewFieldWithALiteralIsValid)
 TEST(SpanTranslation, ViewOrRefLocalFromARefParameterIsValid)
 {
     const hotc::TranslateResult r = script(
-        "    public int F(ref int r) { ref q = r; return q; }\n");
+        "    public int F(ref int r) { ref var q = r; return q; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 

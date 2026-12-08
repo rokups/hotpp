@@ -246,7 +246,7 @@ TEST(StatementLowering, WriteToAValueLoopVariableIsAnError)
 TEST(StatementLowering, ReadAndRefLoopVariablesHaveNoWriteError)
 {
     for (const char* body : {"foreach (var x in xs) { var y = x; y++; this.n = x + y; }",
-             "foreach (ref x in xs) { x = 1; }", "foreach (var s in ss) { var t = s; t.push_back(1); }",
+             "foreach (ref var x in xs) { x = 1; }", "foreach (var s in ss) { var t = s; t.push_back(1); }",
              "foreach (var s in ss) { this.n = s.size(); }"})
     {
         Fixture f;
