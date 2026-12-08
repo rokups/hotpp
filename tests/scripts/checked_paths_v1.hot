@@ -40,7 +40,7 @@ class Player : Actor {
     }
 
     public int View() {
-        int[] s = this.xs;
+        Span<int> s = this.xs;
         std.string_view w = this.label;
         return s[0] + (int)w.size();
     }
@@ -57,7 +57,7 @@ class Player : Actor {
         int sum = 0;
         ref var row = rows[0];
         foreach (var x in row) { sum += x; }
-        int[] s = this.xs;
+        Span<int> s = this.xs;
         foreach (var x in s) { sum += x; }
         foreach (ref var r in rows) { foreach (var y in r) { sum += y; } }
         foreach (var x in new Q().items) { sum += x; }
