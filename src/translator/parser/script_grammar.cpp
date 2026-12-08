@@ -3190,6 +3190,7 @@ ast::Script parse_script(
                              asserts_before = script.static_asserts.size();
                 class_structure(c, scope);
                 class_bodies(c, scope);
+                infer_generic_calls(gen, script, &c, nullptr);
                 if (args)
                     script.classes.push_back(std::move(c));
                 else
@@ -3208,6 +3209,14 @@ ast::Script parse_script(
                 in.aliases = &scope;
                 method_body(m);
                 in.aliases = &module_aliases;
+                if (!args)
+                {
+                    GenericDecl& sig = gen.decls[di];
+                    for (const ast::Param& p : m.params)
+                        sig.param_trees.push_back(p.type_tree);
+                    sig.ret_tree = m.ret_tree;
+                }
+                infer_generic_calls(gen, script, nullptr, &m);
                 if (args)
                     script.fns.push_back(std::move(m));
             }
@@ -3217,6 +3226,11 @@ ast::Script parse_script(
     };
     for (size_t di = 0; di < gen.decls.size(); ++di)
         instantiate(di, nullptr, gen.decls[di].name, 0);
+    // The calls of generic functions with no type arguments in plain code (doc/generics.md).
+    for (ast::Method& m : script.fns)
+        infer_generic_calls(gen, script, nullptr, &m);
+    for (ast::ClassDef& c : script.classes)
+        infer_generic_calls(gen, script, &c, nullptr);
     for (size_t gi = 0; gi < gen.insts.size(); ++gi)
     {
         const GenericInst g = gen.insts[gi];
@@ -3242,6 +3256,7 @@ ast::Script parse_script(
         }
         gen.depth = 0;
     }
+    report_bare_fns(gen);
     // An unterminated comment or literal reads to the end of the file. The "unexpected end of
     // file" errors from this place on are not new faults. Drop them.
     uint32_t cut = UINT32_MAX;

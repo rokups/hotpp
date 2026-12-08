@@ -76,8 +76,9 @@ TEST(GenericsDiagnostics, BareGenericTypeNeedsTypeArguments)
 
 TEST(GenericsDiagnostics, GenericFunctionNeedsExplicitTypeArguments)
 {
-    expect_error("T First<T>(T a) => a;\nint F() => First(1);\n",
-        "the generic function 'First' needs explicit type arguments: write 'First<...>(...)'", "t.hot:2:12");
+    // A use that is not a call has no arguments to infer from.
+    expect_error("T First<T>(T a) => a;\nint F() { var f = First; return 0; }\n",
+        "the generic function 'First' needs explicit type arguments: write 'First<...>(...)'", "t.hot:2:19");
 }
 
 TEST(GenericsDiagnostics, WrongCountOfTypeArguments)

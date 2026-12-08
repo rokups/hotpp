@@ -1,0 +1,34 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2 of the reload test of inferred type arguments (doc/generics.md). The calls have no
+// type arguments. This generation changes the generic bodies.
+using "Actor.h";
+
+class Counter<T> {
+    public T total;
+
+    public void Add(T v) { this.total = this.total + v; }
+}
+
+T Pick<T>(T a, T b) => b;
+
+T Total<T>(Counter<T> c) => c.total * 10;
+
+class Keeper : Actor {
+    public Counter<int> ints;
+    public int picked = 0;
+    public int total = 0;
+
+    public override void Tick(float dt) {
+        Counter<int> c = this.ints;
+        if (c == null) {
+            c = new Counter<int>();
+            this.ints = c;
+        }
+        c.Add(2);
+        this.total = Total(c);
+        this.picked = Pick(5, 6);
+    }
+}

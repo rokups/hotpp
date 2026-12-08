@@ -41,6 +41,10 @@ struct GenericDecl
     std::vector<GenericConstraint> constraints;
     uint32_t item_begin = 0, item_end = 0; // the byte range of the whole declaration
     uint32_t name_pos = 0;
+    // Fn: the trees of the parameters and of the return type. A type parameter is a plain name in
+    // them. The syntax pass sets them. The inference of a call reads them.
+    std::vector<ast::TypeRef> param_trees;
+    ast::TypeRef ret_tree;
 };
 
 // One instantiation: a generic and the canonical text of each type argument.
@@ -64,6 +68,7 @@ struct GenericContext
 {
     std::vector<GenericDecl> decls;
     std::vector<GenericInst> insts;
+    std::vector<GenericInst> dry; // the uses of the syntax pass: they add no instantiation
     Diagnostics* diag = nullptr;
     const LineMap* map = nullptr;
     // The names of the file-level declarations. A generated name must not be one of them.
@@ -73,6 +78,9 @@ struct GenericContext
     bool record = true;
     int depth = 0; // the depth of the instantiation that the parser reads now, 0 for plain code
     uint32_t at = 0; // the position for an error of a use that has no own position
+    // The generic functions with no type arguments, by position. The inference removes each call
+    // (infer_generic_calls). Each other use is an error (report_bare_fns).
+    std::map<uint32_t, std::string> bare_fns;
 
     const GenericDecl* find(const std::string& name) const;
     // A use "name<args>". "args" are the canonical trees of the type arguments. The key of an
@@ -83,6 +91,14 @@ struct GenericContext
     void bare(const std::string& name, uint32_t pos);
     void error(uint32_t pos, std::string msg) const;
 };
+
+// Infers the type arguments of each call "name(args)" of a generic function with no type
+// arguments, in the bodies of "cls" or in "fn" (doc/generics.md). The trees of the arguments
+// give the type arguments. The callee then names the instantiation. "script" gives the
+// declarations. When gen.record is false, the calls are only removed from gen.bare_fns.
+void infer_generic_calls(GenericContext& gen, const ast::Script& script, ast::ClassDef* cls, ast::Method* fn);
+// Reports each use in gen.bare_fns that is not a call with inferred type arguments.
+void report_bare_fns(GenericContext& gen);
 
 // The current context of this thread, or null.
 GenericContext*& generic_context();

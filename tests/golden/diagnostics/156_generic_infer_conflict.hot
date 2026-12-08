@@ -1,0 +1,8 @@
+T Pick<T>(T a, T b) => a;
+
+int Use() {
+    int n = 1;
+    std.string s = "x";
+    var p = Pick(n, s);
+    return 0;
+}
