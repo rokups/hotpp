@@ -792,3 +792,18 @@ TEST(ForeachOutTranslation, SpellingsGiveTheCppOfTheOldSpelling)
         EXPECT_EQ(r.cpp, o.cpp) << head; // the lowering reads the container with a checked iterator
     }
 }
+
+// Design 06, "Pin": only a counted pointer is a pin target. A container of handles is not, and a
+// class name at the head of a static is not an object.
+TEST(ReferenceTranslation, PinTargetIsACountedPointerOnly)
+{
+    const hotc::TranslateResult r = translate_text(
+        "using <vector>;\nusing <memory>;\nclass Box {\n    public int hp = 0;\n    public static Box inst = null;\n"
+        "    public static int count = 0;\n}\nclass A {\n    public std.vector<std.shared_ptr<int>> list;\n"
+        "    public void T() { ref var e = this.list[0]; e = std.make_shared<int>(1); }\n"
+        "    public void U() { ref var hp = Box.inst.hp; hp = 1; ref var c = Box.count; c = 2; }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "e__pin")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "c__pin")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "const auto hp__pin = hot_mod()->Box__inst;")) << r.cpp;
+}

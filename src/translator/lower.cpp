@@ -5777,19 +5777,13 @@ struct Lowerer
         }
     }
 
-    // True when the type text is a counted pointer: a script class handle, a native handle class or
-    // a shared pointer. A "T*" and a "ref T" ("T&") are borrowed pointers: they get no pin.
+    // True when the type is a counted pointer: a handle of a script class, or a type that the type
+    // model holds as a handle (a native handle class). A "T*", a "ref T" and a container are not.
     bool counted_text(const std::string& t) const
     {
-        if (t.empty() || t.find_first_of("*&") != std::string::npos)
-            return false;
-        const std::string o = t[0] == '$' ? t.substr(1) : t;
-        if (const ClassDef* c = class_named(o))
+        if (const ClassDef* c = class_named(t))
             return !c->is_value;
-        std::string low = o;
-        std::transform(low.begin(), low.end(), low.begin(), [](unsigned char ch) { return std::tolower(ch); });
-        return low.find("sharedptr<") != std::string::npos || low.find("shared_ptr<") != std::string::npos
-            || (cx.types && cx.types->is_handle(o));
+        return cx.types && cx.types->is_handle(t);
     }
     // True when the object "e" of a step needs a pin: a counted pointer that is not "this" and not a
     // local that the body never writes (design 06, "Pin").

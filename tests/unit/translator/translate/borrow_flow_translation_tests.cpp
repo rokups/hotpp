@@ -271,4 +271,42 @@ TEST(MovedLocal, FieldIsNotTracked)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// A call that can run script code which changes a module variable kills an element borrow of it.
+TEST(BorrowFlow, CallThatChangesAModuleVariableIsAKill)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nusing <functional>;\nstd.vector<int> gList;\n"
+               "void Refill() { gList.clear(); gList.push_back(1); }\nint Peek() { int n = 1; return n; }\n"
+               "class P {\n    public std.vector<int> items;\n    public std.function<void()> onDone;\n"
+               "    public void Grow() { gList.push_back(2); }\n    public void T() {\n"
+            + body + "\n    }\n}\n";
+    };
+    const hotc::TranslateResult a = translate_text(script("gList.push_back(1);\nref var x = gList[0];\nRefill();\nx = 2;"));
+    EXPECT_TRUE(has(a.diagnostics, "'x' is stale: 'Refill()' at line 13")) << a.diagnostics;
+    const hotc::TranslateResult b = translate_text(script("gList.push_back(1);\nref var x = gList[0];\nGrow();\nx = 2;"));
+    EXPECT_TRUE(has(b.diagnostics, "'x' is stale: 'Grow()' at line 13")) << b.diagnostics;
+    const hotc::TranslateResult c =
+        translate_text(script("items.push_back(1);\nref var x = this.items[0];\nthis.onDone();\nx = 2;"));
+    EXPECT_TRUE(has(c.diagnostics, "'x' is stale: 'onDone()' at line 13")) << c.diagnostics;
+    const hotc::TranslateResult d = translate_text(script("gList.push_back(1);\nref var x = gList[0];\nint k = Peek();\nx = k;"));
+    EXPECT_TRUE(d.ok) << d.diagnostics; // a module function that does not change the variable
+}
+
+// An "out" borrow of a part of a temporary dangles at once. A whole temporary lives for the scope.
+TEST(BorrowFlow, OutOfAPartOfATemporaryIsAnError)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nstd.vector<int> Make() { std.vector<int> v = [1, 2]; return v; }\n"
+               "class P {\n    public void T() {\n"
+            + body + "\n    }\n}\n";
+    };
+    for (const char* body : {"out var n = Make()[0];", "out var n = Make().front();"})
+        EXPECT_TRUE(has(translate_text(script(body)).diagnostics, "'out n' borrows a part of a temporary value"))
+            << body;
+    const hotc::TranslateResult r = translate_text(script("out var m = Make();\nint k = m[0];"));
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
 } // namespace

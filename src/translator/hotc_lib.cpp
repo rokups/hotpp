@@ -6739,6 +6739,11 @@ void translate_impl(
     }
     // The facts of native member functions for the stale rule of the checker (borrow_flow.h).
     hotc::NativeMethodFacts method_facts;
+    // The module variables and free functions for the stale rule. The free functions move to
+    // "fn_cls" later; that code points "fns" at the new place.
+    hotc::ModuleFacts module_facts;
+    module_facts.vars = module_vars; // with the variables of the imports
+    module_facts.fns = {&sc.fns, &foreign_fns};
     // A bare name has the facts of its namespace name (bare_map).
     const auto facts_of = [&facts, &bare_map](const std::string& type)
     {
@@ -7970,7 +7975,7 @@ void translate_impl(
             {
                 const auto t_cc = std::chrono::steady_clock::now();
                 hotc::check_class(cd, types, map, g_diag, in.strict_borrowed, sc.is_cpp,
-                    hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts);
+                    hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts, &module_facts);
                 res.timing.check_class_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(
                     std::chrono::steady_clock::now() - t_cc).count();
             }
@@ -8727,13 +8732,14 @@ void translate_impl(
             fn_cls.statics.push_back(std::move(f));
         }
         foreign_fns.clear();
+        module_facts.fns = {&fn_cls.statics};
         snapshot_types(fn_cls);
         if (!sc.is_cpp)
             hotc::resolve_value_uses(fn_cls, types);
         {
             const size_t before = g_diag.items.size();
             hotc::check_class(fn_cls, types, map, g_diag, in.strict_borrowed, sc.is_cpp,
-                hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts);
+                hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts, &module_facts);
             if (g_diag.items.size() != before)
                 throw TranslateAbort{};
         }
@@ -9530,7 +9536,7 @@ void translate_impl(
             {
                 const auto t_cc = std::chrono::steady_clock::now();
                 hotc::check_class(cd, types, map, g_diag, in.strict_borrowed, sc.is_cpp,
-                    hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts);
+                    hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts, &module_facts);
                 res.timing.check_class_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(
                     std::chrono::steady_clock::now() - t_cc).count();
             }

@@ -28,6 +28,8 @@ namespace hotc
 namespace
 {
 
+std::set<std::string> declared_names(const ast::Method& m);
+
 using namespace ast;
 
 using walk::make_walker;
@@ -631,6 +633,7 @@ struct Checker
     std::set<std::string> weak_locals = {}; // the "[weak]" parameters and locals of the body in progress
     const std::vector<ClassDef>* classes = nullptr; // the script classes of the unit, with the imported classes
     const NativeMethodFacts* facts = nullptr; // the libclang facts of native member functions, or null
+    const ModuleFacts* module = nullptr; // the module variables and free functions of the unit, or null
     StaleInput stale = {}; // the borrows and the kills of the stale rule (borrow_flow.h)
     std::map<std::string, std::string> fact_keys = {}; // a local: the facts key of its container type
     std::set<std::string> in_params = {}; // the "in" parameters of the body in progress
@@ -1061,6 +1064,23 @@ struct Checker
             view_src[d.name] = r;
     }
 
+    // True when the object of the outer step of "e" (an index, a member, a method call) is a temporary.
+    bool temp_under_step(const Expr& e)
+    {
+        const Expr* obj = nullptr;
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && temp_under_step(*p->inner);
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+            obj = ix->obj.get();
+        else if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            obj = m->obj.get();
+        else if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
+            if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v))
+                obj = cm->obj.get();
+        Place p;
+        return obj && !place_of(*obj, p);
+    }
+
     // R1 and the place of a "ref" local. A temporary is an error.
     void track_ref(const VarDeclStmt& d)
     {
@@ -1069,9 +1089,17 @@ struct Checker
         Place pl;
         if (!place_of(*d.init, pl))
         {
-            if (d.is_out)
-                return; // "out var x = value": a temporary that lives for the scope, never stale
             const std::string n = ref_names_text(d.name, d.names);
+            // "out var x = value": a temporary that lives for the scope, never stale. A part of a
+            // temporary ("Make()[0]", "f().Get()") ends with the statement.
+            if (d.is_out && !temp_under_step(*d.init))
+                return;
+            if (d.is_out)
+            {
+                error(d.pos, "'out " + n + "' borrows a part of a temporary value: it ends at the end of the statement. Use 'var "
+                                 + n + "' to copy the value");
+                return;
+            }
             error(d.pos, "'ref " + n + "' binds to a temporary value: it ends at the end of the statement. Use 'var " + n
                              + "' to copy the value");
             return;
@@ -2166,6 +2194,15 @@ struct Checker
                 kill_this(e, c->pos, "'" + own + "()'");
             else if (!own.empty() && !is_cpp && own_method_writes(own))
                 kill_this(e, c->pos, "'" + own + "()'", &own_field_writes(own));
+            else if (!own.empty() && !is_cpp && !has_own_method(own) && (locals.count(own) || field_names.count(own)))
+                kill_this(e, c->pos, "'" + own + "()'"); // a delegate can run any code
+            if (!is_cpp)
+                kill_module(e, c->pos, "'" + chain_text(*c->callee) + "()'",
+                    call_module_writes(*c, locals, true, [this](const Expr& o)
+                        {
+                            const auto* on = std::get_if<NameExpr>(&o.v);
+                            return on && on->parts.size() == 1 ? name_type(on->parts[0]) : expr_type(o);
+                        }));
             // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
             if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
@@ -2248,6 +2285,154 @@ struct Checker
                 if (m.written_name() == name)
                     return true;
         return false;
+    }
+
+    // ---- The module variables that a call can change (the stale rule of an element borrow of one).
+    std::map<const Method*, FieldWrites> module_writes_memo = {};
+
+    static void merge(FieldWrites& to, const FieldWrites& from)
+    {
+        to.all = to.all || from.all;
+        to.fields.insert(from.fields.begin(), from.fields.end());
+    }
+    // The module variable at the root of the place "e", or empty. "names": the locals that hide one.
+    std::string module_root(const Expr* e, const std::set<std::string>& names, bool own) const
+    {
+        while (e)
+        {
+            if (const auto* n = std::get_if<NameExpr>(&e->v))
+            {
+                if (n->parts.empty() || names.count(n->parts[0]) || (own && field_names.count(n->parts[0])))
+                    return std::string();
+                return module && module->vars.count(n->parts[0]) ? n->parts[0] : std::string();
+            }
+            if (const auto* m = std::get_if<MemberExpr>(&e->v))
+                e = m->safe ? nullptr : m->obj.get();
+            else if (const auto* ix = std::get_if<IndexExpr>(&e->v))
+                e = ix->obj.get();
+            else if (const auto* p = std::get_if<ParenExpr>(&e->v))
+                e = p->inner.get();
+            else if (const auto* u = std::get_if<UnaryExpr>(&e->v))
+                e = u->operand.get();
+            else
+                return std::string();
+        }
+        return std::string();
+    }
+    // The module variables that the call "c" can change. "own": the call is in a method of the class.
+    // "type_of": the type of a receiver, or empty when not known. A delegate, a script object
+    // receiver or a function without a body can change each one.
+    FieldWrites call_module_writes(const CallExpr& c, const std::set<std::string>& names, bool own,
+        const std::function<std::string(const Expr&)>& type_of)
+    {
+        FieldWrites fw;
+        if (!module || !c.callee)
+            return fw;
+        auto named = [&](const std::string& n)
+        {
+            bool found = false;
+            if (own)
+                for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
+                    for (const Method& m : *list)
+                        if (m.written_name() == n)
+                            merge(fw, module_writes(m, true)), found = true;
+            for (const std::vector<Method>* list : module->fns)
+                for (const Method& m : *list)
+                    if (!found && m.written_name() == n)
+                        merge(fw, module_writes(m, false)), found = true;
+            if (!found && (names.count(n) || (own && field_names.count(n))))
+                fw.all = true; // a delegate
+        };
+        // A call on an object: a module variable changes by the facts of the method, a script object or
+        // an object of an unknown type can change any.
+        auto on_object = [&](const Expr* obj, const std::string& root, const std::string& method)
+        {
+            if (const std::string v = module_root(obj, names, own); !v.empty())
+            {
+                const auto* on = std::get_if<NameExpr>(&obj->v);
+                if (method != "front" && method != "back" && method != "at"
+                    && call_writes(on && on->parts.size() == 1 ? module->vars.at(v) : type_of(*obj), method))
+                    fw.fields.insert(v);
+                return;
+            }
+            const bool object = names.count(root) || (own && field_names.count(root));
+            const std::string t = obj ? type_of(*obj) : std::string();
+            if (types.is_script_class(fact_type(root)) || (object && (t.empty() || types.is_script_class(fact_type(t)))))
+                fw.all = true;
+        };
+        if (const auto* n = std::get_if<NameExpr>(&c.callee->v))
+        {
+            if (n->parts.size() == 1)
+                named(n->parts[0]);
+            else if (own && n->parts.size() == 2 && n->parts[0] == cd.name)
+                named(n->parts[1]);
+            else if (!n->parts.empty())
+            {
+                NameExpr head;
+                head.parts.assign(n->parts.begin(), n->parts.end() - 1);
+                Expr h;
+                h.v = std::move(head);
+                on_object(&h, n->parts[0], n->parts.back());
+            }
+        }
+        else if (const auto* m = std::get_if<MemberExpr>(&c.callee->v); m && !m->safe && m->obj)
+        {
+            if (std::holds_alternative<ThisExpr>(m->obj->v))
+                named(m->name);
+            else
+                on_object(m->obj.get(), std::string(), m->name);
+        }
+        else
+            fw.all = true; // a call of a call result or of a lambda
+        return fw;
+    }
+    // The module variables that the script function "m" can change, through its calls too.
+    // shortcut: a native function that takes a module variable by "T&" is not seen; add the parameter
+    // facts of native functions when a script needs it.
+    const FieldWrites& module_writes(const Method& m, bool own)
+    {
+        if (auto it = module_writes_memo.find(&m); it != module_writes_memo.end())
+            return it->second;
+        module_writes_memo[&m].all = true; // a cycle: each variable
+        FieldWrites fw;
+        fw.all = m.raw || !m.foreign_unit.empty();
+        const std::set<std::string> names = declared_names(m);
+        auto none = [](const Expr&) { return std::string(); };
+        auto fe = [&](const Expr& e)
+        {
+            if (const auto* b = std::get_if<BinaryExpr>(&e.v); b && is_assign_op(b->op))
+            {
+                if (const std::string v = module_root(b->lhs.get(), names, own); !v.empty())
+                    fw.fields.insert(v);
+            }
+            else if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && (u->op == "++" || u->op == "--"))
+            {
+                if (const std::string v = module_root(u->operand.get(), names, own); !v.empty())
+                    fw.fields.insert(v);
+            }
+            else if (const auto* c = std::get_if<CallExpr>(&e.v))
+                merge(fw, call_module_writes(*c, names, own, none));
+        };
+        auto fs = [](const Stmt&) {};
+        make_walker(fe, fs).block(m.body);
+        return module_writes_memo[&m] = fw;
+    }
+    // A kill of the stale rule for each element borrow with a root in "fw" (module variables).
+    void kill_module(const Expr& node, uint32_t pos, const std::string& what, const FieldWrites& fw)
+    {
+        if (!fw.all && fw.fields.empty())
+            return;
+        for (const auto& [n, info] : refs)
+        {
+            if (info.stable || !info.key || !info.place.element)
+                continue;
+            for (const std::string& r : info.place.roots)
+                if (r != "this" && r.rfind("this.", 0) != 0 && !locals.count(r) && (fw.all || fw.fields.count(r)))
+                {
+                    add_kill(node, info.key, what + " at line " + std::to_string(map.line(pos)));
+                    break;
+                }
+        }
     }
 
     // A cast "(T&)e" or "(T**)e" to a script class or a handle type is a C-style cast of the handle
@@ -2630,11 +2815,12 @@ struct Checker
 
 void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag,
     bool strict_borrowed, bool is_cpp, bool std_below_20, const std::vector<ClassDef>* classes,
-    const NativeMethodFacts* facts)
+    const NativeMethodFacts* facts, const ModuleFacts* module)
 {
     Checker c{cd, types, map, diag, strict_borrowed, is_cpp, std_below_20, {}, false, {}, {}, {}, {}, {}, {}};
     c.classes = classes;
     c.facts = facts;
+    c.module = module;
     if (classes && !is_cpp)
         for (const ClassDef& k : *classes) // before the first class is lowered
             c.writers_of(k);

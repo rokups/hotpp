@@ -49,7 +49,15 @@ struct NativeMethodFacts
 };
 void check_class(const ast::ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag,
     bool strict_borrowed, bool is_cpp = false, bool std_below_20 = false,
-    const std::vector<ast::ClassDef>* classes = nullptr, const NativeMethodFacts* facts = nullptr);
+    const std::vector<ast::ClassDef>* classes = nullptr, const NativeMethodFacts* facts = nullptr,
+    const struct ModuleFacts* module = nullptr);
+// "module": the module variables (name, type) and the free functions of the unit, for the stale rule
+// of an element borrow of a module variable.
+struct ModuleFacts
+{
+    std::map<std::string, std::string> vars;
+    std::vector<const std::vector<ast::Method>*> fns; // the own free functions, the imported ones
+};
 
 // The name of the synthetic struct that holds the module variables.
 inline constexpr const char* kModuleClassName = "HotModule";
