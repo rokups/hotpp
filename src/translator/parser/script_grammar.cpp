@@ -3089,13 +3089,17 @@ ast::Script parse_script(
         method_body(m);
     for (ast::Method& m : script.fns)
         method_body(m);
-    // The entry of the first base ("base(x)" or "base<A>(x)" with A the first base) gives the
-    // constructor arguments. Another entry names a later base: it has no arguments (design 10).
+    // The entry of the first base ("base(x)" or "base<A>(x)" with A the first base) fills the
+    // base call of the constructor. An entry of a later base keeps its own arguments (design 10).
     auto select_base_inits = [&](const ast::ClassDef& c, ast::Ctor& k)
     {
         std::set<std::string> seen;
-        for (const ast::Ctor::BaseInit& b : k.base_inits)
+        for (ast::Ctor::BaseInit& b : k.base_inits)
         {
+            // The aliases of the scope: "base<U>" with "using U = Unit;" names the base "Unit".
+            if (in.aliases && !b.type.empty())
+                apply_alias_tree(*in.aliases, b.type, generic_context());
+            // The two trees are resolved, so the same text is the same type.
             const std::string a = b.type.empty() ? c.base : ast::render(b.type);
             const char* at = st.at(b.pos);
             const bool first = b.type.empty() || a == c.base;
@@ -3110,9 +3114,8 @@ ast::Script parse_script(
                 k.base_span = b.args;
                 k.base_pos = b.pos;
             }
-            else if (!parse_expression_list(in, b.args, diag).empty())
-                st.error(at, "'base<" + a + ">(...)' cannot have arguments: only the first base '" + c.base
-                        + "' gets constructor arguments");
+            else
+                b.exprs = parse_expression_list(in, b.args, diag);
         }
     };
     auto class_bodies = [&](ast::ClassDef& c, const AliasMap& scope)

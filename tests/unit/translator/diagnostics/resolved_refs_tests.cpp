@@ -804,6 +804,25 @@ TEST(ResolvedRefs, ClassInNestedTemplateArgument)
     EXPECT_EQ(uses_of(r, "Gun"), all_of(text, "Gun"));
 }
 
+// "base<Unit>" in a constructor list and in a call is a use of the class Unit (a rename edits it).
+TEST(ResolvedRefs, SelectedBaseIsAClassUse)
+{
+    const std::string text = "using \"w.h\";\n"
+                             "class Unit : Widget {\n"
+                             "    public Unit(int h) { }\n"
+                             "    public virtual int Hp() { return 1; }\n"
+                             "}\n"
+                             "class Grunt : Unit {\n"
+                             "    public Grunt(int h) : base<Unit>(h) { }\n"
+                             "    public override int Hp() { return base<Unit>.Hp(); }\n"
+                             "}\n";
+    const hotc::AnalyzeResult r = analyze_refs(text);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(uses_of(r, "Unit"), all_of(text, "Unit"));
+    EXPECT_EQ(kind_at(r, words(text, "Unit")[3]), hotc::RefKind::Class);
+    EXPECT_EQ(kind_at(r, words(text, "Unit")[4]), hotc::RefKind::Class);
+}
+
 // A "<" that is a comparison, a string or a comment gives no template argument list.
 TEST(ResolvedRefs, NoClassRefInComparisonStringOrComment)
 {

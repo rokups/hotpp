@@ -97,6 +97,9 @@ TEST_P(BackendTests, SelectedBaseCallSurvivesAReload)
     s.world.Tick(kDt);
     EXPECT_EQ(*fld<int>(s, "base_armor"), 2);
     EXPECT_EQ(*fld<int>(s, "base_tag"), 7);
+    auto* numbered = dynamic_cast<INumbered*>(s.actor);
+    ASSERT_NE(numbered, nullptr);
+    EXPECT_EQ(numbered->Number(), 42); // "base<INumbered>(40 + 2)"
 
     ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
     s.world.Tick(kDt); // the commit happens at the end of this frame
@@ -108,6 +111,8 @@ TEST_P(BackendTests, SelectedBaseCallSurvivesAReload)
     s.world.Tick(kDt);
     EXPECT_EQ(*fld<int>(s, "base_armor"), 102); // the body of generation 2, the native Armor
     EXPECT_EQ(*fld<int>(s, "base_tag"), 107);
+    EXPECT_EQ(dynamic_cast<INumbered*>(s.actor), numbered); // the object stays
+    EXPECT_EQ(numbered->Number(), 42);
 }
 
 // A reload that removes an interface base changes the shell (design 5.3: RECONSTRUCT). The

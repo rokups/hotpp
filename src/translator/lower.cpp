@@ -3422,24 +3422,9 @@ struct Lowerer
                 return;
             }
         }
-        // A plain "base.M(args)" with M (and this number of arguments) in two native bases does not
-        // select one (design 10). The pass has no argument types, so the count decides.
-        if (auto* am = std::get_if<MemberExpr>(&c.callee->v); am && cx.cls && cx.allow_this && !parent_of(*cx.cls))
-            if (const auto* be = std::get_if<BaseExpr>(&am->obj->v); be && be->type.empty())
-            {
-                std::vector<std::string> owners;
-                for (const auto* by_base : {&cx.base_abstract, &cx.base_concrete})
-                    for (const auto& [b, names] : *by_base)
-                        if (const auto it = names.find(am->name); it != names.end() && it->second.count(c.args.size())
-                            && std::find(owners.begin(), owners.end(), b) == owners.end())
-                            owners.push_back(b);
-                if (owners.size() > 1)
-                {
-                    error(be->pos, "'base." + am->name + "' is ambiguous: the bases '" + owners[0] + "' and '"
-                            + owners[1] + "' have '" + am->name + "'; write 'base<" + owners[0] + ">." + am->name + "()'");
-                    return;
-                }
-            }
+        if (auto* am = std::get_if<MemberExpr>(&c.callee->v); am && cx.cls && cx.allow_this)
+            if (const auto* be = std::get_if<BaseExpr>(&am->obj->v); be && ambiguous_base(*be, am->name))
+                return;
         // "base.M(args)" in a class with a native base only: a pure method has no body to call.
         if (auto* bm = std::get_if<MemberExpr>(&c.callee->v);
             bm && std::holds_alternative<BaseExpr>(bm->obj->v) && cx.cls && cx.allow_this && !parent_of(*cx.cls)
@@ -3917,6 +3902,23 @@ struct Lowerer
         return c == con.end() || !c->second.count(argc);
     }
 
+    // A plain "base.M" with a member named M in two native bases does not select one (design 10).
+    // Reports the error and gives true.
+    bool ambiguous_base(const BaseExpr& b, const std::string& name)
+    {
+        if (!b.type.empty() || parent_of(*cx.cls))
+            return false;
+        std::vector<std::string> owners;
+        for (const auto& [base, names] : cx.base_members)
+            if (names.count(name))
+                owners.push_back(base);
+        if (owners.size() < 2)
+            return false;
+        error(b.pos, "'base." + name + "' is ambiguous: the bases '" + owners[0] + "' and '" + owners[1] + "' have '"
+                + name + "'; write 'base<" + owners[0] + ">." + name + "()'");
+        return true;
+    }
+
     // The base that "base<A>" names: "A", or the first base for a plain "base". Empty when "A" is
     // not a C++ base of the class (no error here: the member access reports it).
     std::string base_of(const BaseExpr& b) const
@@ -4281,6 +4283,8 @@ struct Lowerer
                 error(obj_pos, "'base' needs a base class: '" + cx.cls->name + "' has none");
                 return;
             }
+            if (ambiguous_base(*be, m.name))
+                return;
             const auto abs = cx.base_abstract.find(sel);
             const auto con = cx.base_concrete.find(sel);
             if (be->type.empty() ? cx.abstract_natives.count(m.name) && !cx.concrete_natives.count(m.name)
@@ -4292,7 +4296,8 @@ struct Lowerer
             }
             if (!be->type.empty() && !parent_of(*cx.cls))
             {
-                const bool prot = sel == cx.cls->base && cx.protected_natives.count(m.name);
+                const auto pr = cx.base_protected.find(sel);
+                const bool prot = sel == cx.cls->base && pr != cx.base_protected.end() && pr->second.count(m.name);
                 e = raw(prot ? "__self->__hot_base_" + m.name : "__self->" + sel + "::" + m.name, obj_pos);
                 return;
             }
