@@ -3,7 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the parser of the user attributes (design 15): "struct A : Attribute", the use
-// "[Tag(1, "x")]" on a type and "typeof(T)". PHASE8-TEMP: the check reports each one as not supported yet.
+// "[Tag(1, "x")]" on a type and "typeof(T)".
 #include "parser/parser.h"
 #include "support/script_parse_test_support.h"
 

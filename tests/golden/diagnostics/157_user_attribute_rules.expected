@@ -1,0 +1,17 @@
+157_user_attribute_rules.hot:7:20: error: the field 'Info.Bad' of an attribute must have a number, 'bool', enum or 'string' type
+    7 |     public float[] Bad;
+157_user_attribute_rules.hot:12:15: error: the value of the attribute field 'Info.Order' must be a constant: a number, 'true', 'false', a text literal or an enum member
+   12 | [Info(Order = Seed())]
+157_user_attribute_rules.hot:15:7: error: the value does not convert to the type 'std::string' of the attribute field 'Info.Category'
+   15 | [Info(1, 2)]
+157_user_attribute_rules.hot:18:18: error: a value without a name cannot follow 'Name = value'
+   18 | [Info(Order = 1, "x")]
+157_user_attribute_rules.hot:21:7: error: the attribute 'Info' has no field 'Missing'
+   21 | [Info(Missing = 1, Level = 3)]
+157_user_attribute_rules.hot:21:28: error: the value does not convert to the type 'Kind' of the attribute field 'Info.Level'
+   21 | [Info(Missing = 1, Level = 3)]
+157_user_attribute_rules.hot:24:19: error: the attribute 'Info' is on 'E' two times: a type has one attribute of each attribute type
+   24 | [Info(Order = 1), Info(Order = 2)]
+157_user_attribute_rules.hot:27:2: error: unknown attribute 'Nope' on 'F': declare it as 'struct Nope : Attribute'
+   27 | [Nope(1)]
+8 errors generated.

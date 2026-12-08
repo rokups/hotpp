@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 6 "modifier_readonly_v1.hot"
 #include "Actor.h"
 #line 16 "modifier_readonly_v1.hot.cpp"
@@ -506,6 +506,9 @@ extern "C" void script_register(hot::Registry& reg)
     Counter_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Counter_record, &Counter_create);
+    static const char* const hot_tsupers_Counter[] = {"Counter", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Counter{"Counter", nullptr, hot_tsupers_Counter, nullptr, &Counter_record, &Counter___native__thunk};
+    reg.add_type(&hot_trec_Counter);
     Counter_record.construct_keys = Counter__construct_keys;
     Counter_record.ctors = Counter__constructors;
     reg.add_thunk("Counter::Twice", reinterpret_cast<void*>(&Counter__Twice__thunk));

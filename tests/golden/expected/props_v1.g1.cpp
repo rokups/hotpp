@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "props_v1.hot"
 #include "Actor.h"
 #line 16 "props_v1.hot.cpp"
@@ -831,6 +831,9 @@ extern "C" void script_register(hot::Registry& reg)
     Gauge_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Gauge_record, &Gauge_create);
+    static const char* const hot_tsupers_Gauge[] = {"Gauge", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Gauge{"Gauge", nullptr, hot_tsupers_Gauge, nullptr, &Gauge_record, &Gauge___native__thunk};
+    reg.add_type(&hot_trec_Gauge);
     Gauge_record.construct_keys = Gauge__construct_keys;
     Gauge_record.ctors = Gauge__constructors;
     reg.add_thunk("Gauge::total", reinterpret_cast<void*>(&Gauge__total__thunk));

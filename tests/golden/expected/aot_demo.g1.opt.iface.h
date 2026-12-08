@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "aot_demo.hot"
 #include "Actor.h"
 #line 5 "aot_demo.hot"
@@ -30,79 +30,79 @@ extern hot::ClassRecord Fighter_record;
 // The shell overrides every virtual of Actor. Each stub reads one slot.
 struct Fighter_Shell : Actor, hot::ShellCore, std::enable_shared_from_this<Fighter_Shell> {
     friend struct hot_state_Fighter;
-#line 7 "aot_demo.hot"
-    template <class... A>
-#line 7 "aot_demo.hot"
-    explicit Fighter_Shell(hot::Construct, A&&... a) : Actor(std::forward<A>(a)...)
-#line 7 "aot_demo.hot"
-    {
-#line 7 "aot_demo.hot"
-        hot::init_object(this, &Fighter_record);
-#line 7 "aot_demo.hot"
-    }
-#line 7 "aot_demo.hot"
-    ~Fighter_Shell() override { hot::finish_object(this, &Fighter_record); }
-#line 49 "aot_demo.hot.cpp"
-#line 7 "aot_demo.hot"
-    template <class... A>
-#line 7 "aot_demo.hot"
-    explicit Fighter_Shell(hot::ConstructChild, A&&... a) : Actor(std::forward<A>(a)...)
-#line 7 "aot_demo.hot"
-    {
-#line 7 "aot_demo.hot"
-    }
-#line 58 "aot_demo.hot.cpp"
-#line 7 "aot_demo.hot"
-    HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
-#line 7 "aot_demo.hot"
-    {
-#line 7 "aot_demo.hot"
-        return Actor::TakeDamage(a0, a1);
-#line 7 "aot_demo.hot"
-    }
-#line 67 "aot_demo.hot.cpp"
-
-#line 7 "aot_demo.hot"
-    void Tick(float a0) override;
-#line 71 "aot_demo.hot.cpp"
-
-#line 7 "aot_demo.hot"
-    void TakeDamage(float a0) override;
-#line 75 "aot_demo.hot.cpp"
-#line 8 "aot_demo.hot"
-    int32_t hp = hot::field_init<int32_t>(100);
-#line 78 "aot_demo.hot.cpp"
-#line 9 "aot_demo.hot"
-    int32_t ticks = hot::field_init<int32_t>(0);
-#line 81 "aot_demo.hot.cpp"
-#line 11 "aot_demo.hot"
-    float shield_raw = hot::field_init<float>(0.0f);
-#line 84 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
-    int32_t __p_Level = hot::field_init<int32_t>(1);
-#line 87 "aot_demo.hot.cpp"
+    template <class... A>
+#line 10 "aot_demo.hot"
+    explicit Fighter_Shell(hot::Construct, A&&... a) : Actor(std::forward<A>(a)...)
+#line 10 "aot_demo.hot"
+    {
+#line 10 "aot_demo.hot"
+        hot::init_object(this, &Fighter_record);
+#line 10 "aot_demo.hot"
+    }
+#line 10 "aot_demo.hot"
+    ~Fighter_Shell() override { hot::finish_object(this, &Fighter_record); }
+#line 88 "aot_demo.hot.cpp"
+#line 10 "aot_demo.hot"
+    template <class... A>
+#line 10 "aot_demo.hot"
+    explicit Fighter_Shell(hot::ConstructChild, A&&... a) : Actor(std::forward<A>(a)...)
+#line 10 "aot_demo.hot"
+    {
+#line 10 "aot_demo.hot"
+    }
+#line 97 "aot_demo.hot.cpp"
+#line 10 "aot_demo.hot"
+    HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
+#line 10 "aot_demo.hot"
+    {
+#line 10 "aot_demo.hot"
+        return Actor::TakeDamage(a0, a1);
+#line 10 "aot_demo.hot"
+    }
+#line 106 "aot_demo.hot.cpp"
 
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
+    void Tick(float a0) override;
+#line 110 "aot_demo.hot.cpp"
+
+#line 10 "aot_demo.hot"
+    void TakeDamage(float a0) override;
+#line 114 "aot_demo.hot.cpp"
+#line 12 "aot_demo.hot"
+    int32_t hp = hot::field_init<int32_t>(100);
+#line 117 "aot_demo.hot.cpp"
+#line 13 "aot_demo.hot"
+    int32_t ticks = hot::field_init<int32_t>(0);
+#line 120 "aot_demo.hot.cpp"
+#line 15 "aot_demo.hot"
+    float shield_raw = hot::field_init<float>(0.0f);
+#line 123 "aot_demo.hot.cpp"
+#line 14 "aot_demo.hot"
+    int32_t __p_Level = hot::field_init<int32_t>(1);
+#line 126 "aot_demo.hot.cpp"
+
+#line 10 "aot_demo.hot"
     void __b_ctor(int32_t start);
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     void __b_dtor();
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     virtual int32_t __b_Power();
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     int32_t __b_Attack();
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     void __b_TakeDamage_f(float amount);
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     int32_t __b_get_Level();
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     void __b_set_Level(int32_t value);
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     float __b_get_Shield();
-#line 7 "aot_demo.hot"
+#line 10 "aot_demo.hot"
     void __b_set_Shield(float value);
-#line 109 "aot_demo.hot.cpp"
+#line 148 "aot_demo.hot.cpp"
 };
 
 
@@ -112,52 +112,52 @@ extern hot::ClassRecord Veteran_record;
 // The shell overrides every virtual of Actor. Each stub reads one slot.
 struct Veteran_Shell : Fighter_Shell {
     friend struct hot_state_Veteran;
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     template <class... A>
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     explicit Veteran_Shell(hot::Construct, A&&... a)
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
         : Fighter_Shell(hot::ConstructChild{}, std::forward<A>(a)...)
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     {
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
         hot::init_object(this, &Veteran_record);
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     }
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     ~Veteran_Shell() override { hot::finish_object(this, &Veteran_record); }
-#line 440 "aot_demo.hot.cpp"
-#line 43 "aot_demo.hot"
+#line 479 "aot_demo.hot.cpp"
+#line 47 "aot_demo.hot"
     template <class... A>
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     explicit Veteran_Shell(hot::ConstructChild c, A&&... a) : Fighter_Shell(c, std::forward<A>(a)...)
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     {
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     }
-#line 449 "aot_demo.hot.cpp"
+#line 488 "aot_demo.hot.cpp"
 
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     void Tick(float a0) override;
-#line 453 "aot_demo.hot.cpp"
-#line 44 "aot_demo.hot"
+#line 492 "aot_demo.hot.cpp"
+#line 48 "aot_demo.hot"
     int32_t rage = hot::field_init<int32_t>(3);
-#line 456 "aot_demo.hot.cpp"
-#line 45 "aot_demo.hot"
+#line 495 "aot_demo.hot.cpp"
+#line 49 "aot_demo.hot"
     int32_t parent_power = hot::field_init<int32_t>(0);
-#line 459 "aot_demo.hot.cpp"
+#line 498 "aot_demo.hot.cpp"
 
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     void __b_ctor(int32_t start, int32_t r);
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     void __b_dtor();
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     int32_t __b_Power() override;
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     int32_t __b_Attack();
-#line 43 "aot_demo.hot"
+#line 47 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 471 "aot_demo.hot.cpp"
+#line 510 "aot_demo.hot.cpp"
 };
 
 
@@ -167,67 +167,67 @@ extern hot::ClassRecord Spawner_record;
 // The shell overrides every virtual of Actor. Each stub reads one slot.
 struct Spawner_Shell : Actor, hot::ShellCore {
     friend struct hot_state_Spawner;
-#line 66 "aot_demo.hot"
-    template <class... A>
-#line 66 "aot_demo.hot"
-    explicit Spawner_Shell(hot::Construct, A&&... a) : Actor(std::forward<A>(a)...)
-#line 66 "aot_demo.hot"
-    {
-#line 66 "aot_demo.hot"
-        hot::init_object(this, &Spawner_record);
-#line 66 "aot_demo.hot"
-    }
-#line 66 "aot_demo.hot"
-    ~Spawner_Shell() override { hot::finish_object(this, &Spawner_record); }
-#line 702 "aot_demo.hot.cpp"
-#line 66 "aot_demo.hot"
-    template <class... A>
-#line 66 "aot_demo.hot"
-    explicit Spawner_Shell(hot::ConstructChild, A&&... a) : Actor(std::forward<A>(a)...)
-#line 66 "aot_demo.hot"
-    {
-#line 66 "aot_demo.hot"
-    }
-#line 711 "aot_demo.hot.cpp"
-#line 66 "aot_demo.hot"
-    HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
-#line 66 "aot_demo.hot"
-    {
-#line 66 "aot_demo.hot"
-        return Actor::TakeDamage(a0);
-#line 66 "aot_demo.hot"
-    }
-#line 720 "aot_demo.hot.cpp"
-#line 66 "aot_demo.hot"
-    HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
-#line 66 "aot_demo.hot"
-    {
-#line 66 "aot_demo.hot"
-        return Actor::TakeDamage(a0, a1);
-#line 66 "aot_demo.hot"
-    }
-#line 729 "aot_demo.hot.cpp"
-
-#line 66 "aot_demo.hot"
-    void Tick(float a0) override;
-#line 733 "aot_demo.hot.cpp"
-#line 67 "aot_demo.hot"
-    std::shared_ptr<Fighter> kid = hot::field_init<std::shared_ptr<Fighter>>(nullptr);
-#line 736 "aot_demo.hot.cpp"
-#line 68 "aot_demo.hot"
-    int32_t power = hot::field_init<int32_t>(0);
-#line 739 "aot_demo.hot.cpp"
-#line 69 "aot_demo.hot"
-    int32_t attack = hot::field_init<int32_t>(0);
-#line 742 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
-    bool is_veteran = hot::field_init<bool>(false);
-#line 745 "aot_demo.hot.cpp"
+    template <class... A>
+#line 70 "aot_demo.hot"
+    explicit Spawner_Shell(hot::Construct, A&&... a) : Actor(std::forward<A>(a)...)
+#line 70 "aot_demo.hot"
+    {
+#line 70 "aot_demo.hot"
+        hot::init_object(this, &Spawner_record);
+#line 70 "aot_demo.hot"
+    }
+#line 70 "aot_demo.hot"
+    ~Spawner_Shell() override { hot::finish_object(this, &Spawner_record); }
+#line 741 "aot_demo.hot.cpp"
+#line 70 "aot_demo.hot"
+    template <class... A>
+#line 70 "aot_demo.hot"
+    explicit Spawner_Shell(hot::ConstructChild, A&&... a) : Actor(std::forward<A>(a)...)
+#line 70 "aot_demo.hot"
+    {
+#line 70 "aot_demo.hot"
+    }
+#line 750 "aot_demo.hot.cpp"
+#line 70 "aot_demo.hot"
+    HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
+#line 70 "aot_demo.hot"
+    {
+#line 70 "aot_demo.hot"
+        return Actor::TakeDamage(a0);
+#line 70 "aot_demo.hot"
+    }
+#line 759 "aot_demo.hot.cpp"
+#line 70 "aot_demo.hot"
+    HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
+#line 70 "aot_demo.hot"
+    {
+#line 70 "aot_demo.hot"
+        return Actor::TakeDamage(a0, a1);
+#line 70 "aot_demo.hot"
+    }
+#line 768 "aot_demo.hot.cpp"
 
-#line 66 "aot_demo.hot"
+#line 70 "aot_demo.hot"
+    void Tick(float a0) override;
+#line 772 "aot_demo.hot.cpp"
+#line 72 "aot_demo.hot"
+    std::shared_ptr<Fighter> kid = hot::field_init<std::shared_ptr<Fighter>>(nullptr);
+#line 775 "aot_demo.hot.cpp"
+#line 73 "aot_demo.hot"
+    int32_t power = hot::field_init<int32_t>(0);
+#line 778 "aot_demo.hot.cpp"
+#line 74 "aot_demo.hot"
+    int32_t attack = hot::field_init<int32_t>(0);
+#line 781 "aot_demo.hot.cpp"
+#line 75 "aot_demo.hot"
+    bool is_veteran = hot::field_init<bool>(false);
+#line 784 "aot_demo.hot.cpp"
+
+#line 70 "aot_demo.hot"
     void __b_dtor();
-#line 66 "aot_demo.hot"
+#line 70 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 751 "aot_demo.hot.cpp"
+#line 790 "aot_demo.hot.cpp"
 };
 

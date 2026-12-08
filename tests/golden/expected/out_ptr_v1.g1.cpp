@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "out_ptr_v1.hot"
 #include "Actor.h"
 #line 4 "out_ptr_v1.hot"
@@ -331,6 +331,9 @@ extern "C" void script_register(hot::Registry& reg)
     Parser_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Parser_record, &Parser_create);
+    static const char* const hot_tsupers_Parser[] = {"Parser", nullptr};
+    static const hot::TypeRecord hot_trec_Parser{"Parser", nullptr, hot_tsupers_Parser, nullptr, &Parser_record, &Parser___native__thunk};
+    reg.add_type(&hot_trec_Parser);
     Parser_record.construct_keys = Parser__construct_keys;
     Parser_record.ctors = Parser__constructors;
     reg.add_thunk("Parser::Run", reinterpret_cast<void*>(&Parser__Run__thunk));

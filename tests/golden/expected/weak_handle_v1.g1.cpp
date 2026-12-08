@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "weak_handle_v1.hot"
 #include "Weapon.h"
 #line 16 "weak_handle_v1.hot.cpp"
@@ -910,6 +910,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Node_record, &Node_create);
     hot::flush_lambdas(reg);
+    static const char* const hot_tsupers_Rack[] = {"Rack", nullptr};
+    static const hot::TypeRecord hot_trec_Rack{"Rack", nullptr, hot_tsupers_Rack, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Rack);
+    static const char* const hot_tsupers_Node[] = {"Node", nullptr};
+    static const hot::TypeRecord hot_trec_Node{"Node", nullptr, hot_tsupers_Node, nullptr, &Node_record, &Node___native__thunk};
+    reg.add_type(&hot_trec_Node);
     Node_record.construct_keys = Node__construct_keys;
     Node_record.ctors = Node__constructors;
     reg.add_thunk("Node::Adopt", reinterpret_cast<void*>(&Node__Adopt__thunk));

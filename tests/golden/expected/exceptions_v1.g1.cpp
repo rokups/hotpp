@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "exceptions_v1.hot"
 #include "Actor.h"
 #line 16 "exceptions_v1.hot.cpp"
@@ -580,6 +580,15 @@ extern "C" void script_register(hot::Registry& reg)
     Thrower_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Thrower_record, &Thrower_create);
+    static const char* const hot_tsupers_AppError[] = {"AppError", nullptr};
+    static const hot::TypeRecord hot_trec_AppError{"AppError", nullptr, hot_tsupers_AppError, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_AppError);
+    static const char* const hot_tsupers_NetError[] = {"NetError", "AppError", nullptr};
+    static const hot::TypeRecord hot_trec_NetError{"NetError", "AppError", hot_tsupers_NetError, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_NetError);
+    static const char* const hot_tsupers_Thrower[] = {"Thrower", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Thrower{"Thrower", nullptr, hot_tsupers_Thrower, nullptr, &Thrower_record, &Thrower___native__thunk};
+    reg.add_type(&hot_trec_Thrower);
     Thrower_record.construct_keys = Thrower__construct_keys;
     Thrower_record.ctors = Thrower__constructors;
     reg.add_thunk("Thrower::caught", reinterpret_cast<void*>(&Thrower__caught__thunk));

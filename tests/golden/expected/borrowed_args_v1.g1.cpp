@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "borrowed_args_v1.hot"
 #include "Actor.h"
 #line 5 "borrowed_args_v1.hot"
@@ -1217,6 +1217,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Probe_record, &Probe_create);
     reg.add(&Caller_record, &Caller_create);
     hot::flush_lambdas(reg);
+    static const char* const hot_tsupers_Probe[] = {"Probe", nullptr};
+    static const hot::TypeRecord hot_trec_Probe{"Probe", nullptr, hot_tsupers_Probe, nullptr, &Probe_record, &Probe___native__thunk};
+    reg.add_type(&hot_trec_Probe);
+    static const char* const hot_tsupers_Caller[] = {"Caller", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Caller{"Caller", nullptr, hot_tsupers_Caller, nullptr, &Caller_record, &Caller___native__thunk};
+    reg.add_type(&hot_trec_Caller);
     Probe_record.construct_keys = Probe__construct_keys;
     reg.add_fn("Probe::ctor()", typeid(void(hot::ShellBase*)).name(), reinterpret_cast<void*>(&Probe__ctor_export0));
     reg.add_fn("Probe::ctor(Vec3*)", typeid(void(hot::ShellBase*, Vec3*)).name(), reinterpret_cast<void*>(&Probe__ctor_export1));

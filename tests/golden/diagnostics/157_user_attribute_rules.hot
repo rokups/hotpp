@@ -1,0 +1,28 @@
+enum Kind { Low, High }
+
+struct Info : Attribute {
+    public std.string Category = "General";
+    public int Order;
+    public Kind Level;
+    public float[] Bad;
+}
+
+int Seed() => 1;
+
+[Info(Order = Seed())]
+struct A { }
+
+[Info(1, 2)]
+struct B { }
+
+[Info(Order = 1, "x")]
+struct C { }
+
+[Info(Missing = 1, Level = 3)]
+struct D { }
+
+[Info(Order = 1), Info(Order = 2)]
+struct E { }
+
+[Nope(1)]
+struct F { }

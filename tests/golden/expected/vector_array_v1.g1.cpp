@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 1 "vector_array_v1.hot"
 #include "Actor.h"
 #line 16 "vector_array_v1.hot.cpp"
@@ -782,6 +782,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Item_record, &Item_create);
     reg.add(&Holder_record, &Holder_create);
+    static const char* const hot_tsupers_Item[] = {"Item", nullptr};
+    static const hot::TypeRecord hot_trec_Item{"Item", nullptr, hot_tsupers_Item, nullptr, &Item_record, &Item___native__thunk};
+    reg.add_type(&hot_trec_Item);
+    static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    reg.add_type(&hot_trec_Holder);
     Item_record.construct_keys = Item__construct_keys;
     Item_record.ctors = Item__constructors;
     Holder_record.construct_keys = Holder__construct_keys;

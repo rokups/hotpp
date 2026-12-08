@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "class_sealed_v1.hot"
 #include "Actor.h"
 #line 16 "class_sealed_v1.hot.cpp"
@@ -339,6 +339,9 @@ extern "C" void script_register(hot::Registry& reg)
     Leaf_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Leaf_record, &Leaf_create);
+    static const char* const hot_tsupers_Leaf[] = {"Leaf", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Leaf{"Leaf", nullptr, hot_tsupers_Leaf, nullptr, &Leaf_record, &Leaf___native__thunk};
+    reg.add_type(&hot_trec_Leaf);
     Leaf_record.construct_keys = Leaf__construct_keys;
     Leaf_record.ctors = Leaf__constructors;
     reg.add_thunk("Leaf::__native", reinterpret_cast<void*>(&Leaf___native__thunk));

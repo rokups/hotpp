@@ -1,0 +1,53 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 1: two classes and an enum with the attribute Info.
+using "Actor.h";
+
+enum Kind { Low, High }
+
+struct Info : Attribute
+{
+    public std.string Category = "General";
+    public int Order;
+    public Kind Level;
+}
+
+[Info("AI", Order = 2, Level = Kind.High)]
+class Follower : Actor
+{
+    public Follower() { }
+}
+
+[Info] enum Mode { Walk }
+
+[Info(Order = 3)]
+class Spawner : Actor { }
+
+class Probe : Actor
+{
+    public int count = 0;
+    public int order = 0;
+    public bool high = false;
+    public bool made = false;
+    public std.string kept_name = "";
+    public std.string category = "";
+    public Type kept;
+
+    public override void Tick(float dt)
+    {
+        count = 0;
+        foreach (Type t in Types.With<Info>())
+            if (t.Has<Info>())
+                count = count + 1;
+        kept = typeof(Follower);
+        kept_name = kept.Name;
+        Info i = kept.Get<Info>();
+        order = i.Order;
+        category = i.Category;
+        high = i.Level == Kind.High;
+        var a = kept.New<Actor>();
+        made = a != null;
+    }
+}

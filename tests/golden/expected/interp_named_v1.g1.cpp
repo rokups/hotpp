@@ -9,7 +9,7 @@
 #include <utility>
 #include <fmt/format.h>
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "interp_named_v1.hot"
 #include <string>
 #line 16 "interp_named_v1.hot.cpp"
@@ -381,6 +381,9 @@ extern "C" void script_register(hot::Registry& reg)
     Meter_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Meter_record, &Meter_create);
+    static const char* const hot_tsupers_Meter[] = {"Meter", nullptr};
+    static const hot::TypeRecord hot_trec_Meter{"Meter", nullptr, hot_tsupers_Meter, nullptr, &Meter_record, &Meter___native__thunk};
+    reg.add_type(&hot_trec_Meter);
     Meter_record.construct_keys = Meter__construct_keys;
     Meter_record.ctors = Meter__constructors;
     reg.add_thunk("Meter::Text", reinterpret_cast<void*>(&Meter__Text__thunk));

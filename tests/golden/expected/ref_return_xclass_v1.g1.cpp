@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 7 "ref_return_xclass_v1.hot"
 #include <vector>
 #line 16 "ref_return_xclass_v1.hot.cpp"
@@ -811,6 +811,15 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Catalog_record, &Catalog_create);
     reg.add(&User_record, &User_create);
     reg.add_fn("Catalog::Pick", typeid(decltype(Catalog__s_Pick)).name(), reinterpret_cast<void*>(&Catalog__s_Pick));
+    static const char* const hot_tsupers_Info[] = {"Info", nullptr};
+    static const hot::TypeRecord hot_trec_Info{"Info", nullptr, hot_tsupers_Info, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Info);
+    static const char* const hot_tsupers_Catalog[] = {"Catalog", nullptr};
+    static const hot::TypeRecord hot_trec_Catalog{"Catalog", nullptr, hot_tsupers_Catalog, nullptr, &Catalog_record, &Catalog___native__thunk};
+    reg.add_type(&hot_trec_Catalog);
+    static const char* const hot_tsupers_User[] = {"User", nullptr};
+    static const hot::TypeRecord hot_trec_User{"User", nullptr, hot_tsupers_User, nullptr, &User_record, &User___native__thunk};
+    reg.add_type(&hot_trec_User);
     Catalog_record.construct_keys = Catalog__construct_keys;
     Catalog_record.ctors = Catalog__constructors;
     User_record.construct_keys = User__construct_keys;

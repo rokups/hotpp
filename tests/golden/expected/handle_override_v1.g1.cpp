@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "handle_override_v1.hot"
 #include "Actor.h"
 #line 5 "handle_override_v1.hot"
@@ -719,6 +719,9 @@ extern "C" void script_register(hot::Registry& reg)
     Holder_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Holder_record, &Holder_create);
+    static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    reg.add_type(&hot_trec_Holder);
     Holder_record.construct_keys = Holder__construct_keys;
     Holder_record.ctors = Holder__constructors;
     reg.add_thunk("Holder::__native", reinterpret_cast<void*>(&Holder___native__thunk));

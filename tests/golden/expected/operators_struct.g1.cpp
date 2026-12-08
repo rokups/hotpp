@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "operators_struct.hot"
 #include "Actor.h"
 #line 4 "operators_struct.hot"
@@ -788,6 +788,15 @@ extern "C" void script_register(hot::Registry& reg)
     Holder_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Holder_record, &Holder_create);
+    static const char* const hot_tsupers_Vec2[] = {"Vec2", nullptr};
+    static const hot::TypeRecord hot_trec_Vec2{"Vec2", nullptr, hot_tsupers_Vec2, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Vec2);
+    static const char* const hot_tsupers_Pair[] = {"Pair", nullptr};
+    static const hot::TypeRecord hot_trec_Pair{"Pair", nullptr, hot_tsupers_Pair, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Pair);
+    static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    reg.add_type(&hot_trec_Holder);
     Holder_record.construct_keys = Holder__construct_keys;
     Holder_record.ctors = Holder__constructors;
     reg.add_thunk("Holder::__native", reinterpret_cast<void*>(&Holder___native__thunk));

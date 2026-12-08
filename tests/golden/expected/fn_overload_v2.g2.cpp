@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 7 "fn_overload_v2.hot"
 #include "Actor.h"
 #line 16 "fn_overload_v2.hot.cpp"
@@ -1795,6 +1795,18 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add_fn("Half__ov_int32_Ut", typeid(decltype(hot_fn_Half__ov_int32_Ut)).name(), reinterpret_cast<void*>(&hot_fn_Half__ov_int32_Ut));
     reg.add_fn("Half__ov_int32_Ut_Nint32_Ut", typeid(decltype(hot_fn_Half__ov_int32_Ut_Nint32_Ut)).name(), reinterpret_cast<void*>(&hot_fn_Half__ov_int32_Ut_Nint32_Ut));
     reg.add_fn("Half__ov_std_Sstring", typeid(decltype(hot_fn_Half__ov_std_Sstring)).name(), reinterpret_cast<void*>(&hot_fn_Half__ov_std_Sstring));
+    static const char* const hot_tsupers_Pt[] = {"Pt", nullptr};
+    static const hot::TypeRecord hot_trec_Pt{"Pt", nullptr, hot_tsupers_Pt, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Pt);
+    static const char* const hot_tsupers_FnOvBase[] = {"FnOvBase", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_FnOvBase{"FnOvBase", nullptr, hot_tsupers_FnOvBase, nullptr, &FnOvBase_record, &FnOvBase___native__thunk};
+    reg.add_type(&hot_trec_FnOvBase);
+    static const char* const hot_tsupers_FnOvMade[] = {"FnOvMade", nullptr};
+    static const hot::TypeRecord hot_trec_FnOvMade{"FnOvMade", nullptr, hot_tsupers_FnOvMade, nullptr, &FnOvMade_record, &FnOvMade___native__thunk};
+    reg.add_type(&hot_trec_FnOvMade);
+    static const char* const hot_tsupers_FnOv[] = {"FnOv", "FnOvBase", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_FnOv{"FnOv", "FnOvBase", hot_tsupers_FnOv, nullptr, &FnOv_record, &FnOv___native__thunk};
+    reg.add_type(&hot_trec_FnOv);
     FnOvBase_record.construct_keys = FnOvBase__construct_keys;
     FnOvBase_record.shares_this = true;
     FnOvBase_record.ctors = FnOvBase__constructors;

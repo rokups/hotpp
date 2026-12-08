@@ -33,6 +33,7 @@ add_executable(integration_reload_tests
     template_handle_tests.cpp
     using_alias_tests.cpp
     module_state_tests.cpp
+    attribute_type_tests.cpp
     cpp_script_tests.cpp
     move_only_field_tests.cpp
     property_tests.cpp

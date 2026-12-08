@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "builtin_aliases_v1.hot"
 #include "Actor.h"
 #line 16 "builtin_aliases_v1.hot.cpp"
@@ -393,6 +393,9 @@ extern "C" void script_register(hot::Registry& reg)
     Aliases_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Aliases_record, &Aliases_create);
+    static const char* const hot_tsupers_Aliases[] = {"Aliases", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Aliases{"Aliases", nullptr, hot_tsupers_Aliases, nullptr, &Aliases_record, &Aliases___native__thunk};
+    reg.add_type(&hot_trec_Aliases);
     Aliases_record.construct_keys = Aliases__construct_keys;
     Aliases_record.ctors = Aliases__constructors;
     reg.add_thunk("Aliases::__native", reinterpret_cast<void*>(&Aliases___native__thunk));

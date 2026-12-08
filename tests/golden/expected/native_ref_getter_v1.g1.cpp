@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 6 "native_ref_getter_v1.hot"
 #include "Motion.h"
 #line 16 "native_ref_getter_v1.hot.cpp"
@@ -411,6 +411,9 @@ extern "C" void script_register(hot::Registry& reg)
     Rig_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Rig_record, &Rig_create);
+    static const char* const hot_tsupers_Rig[] = {"Rig", nullptr};
+    static const hot::TypeRecord hot_trec_Rig{"Rig", nullptr, hot_tsupers_Rig, nullptr, &Rig_record, &Rig___native__thunk};
+    reg.add_type(&hot_trec_Rig);
     Rig_record.construct_keys = Rig__construct_keys;
     Rig_record.ctors = Rig__constructors;
     reg.add_thunk("Rig::Step", reinterpret_cast<void*>(&Rig__Step__thunk));

@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -36,6 +37,22 @@ TEST(AotRegistry, RegistersTheClassesOfAllScripts)
     const std::vector<std::string> names = reg.class_names();
     EXPECT_EQ(names, (std::vector<std::string>{"Fighter", "Helper", "Hero", "Spawner", "Veteran"}));
     EXPECT_EQ(reg.class_count(), 5u);
+}
+
+// The type records of design 15: the AOT code adds them when the registry starts.
+TEST(AotRegistry, TypeRecordsListTheTypesWithAnAttribute)
+{
+    hot::AotRegistry reg(hot::aot_table);
+    std::vector<std::string> names;
+    for (const hot::Type t : hot::types_with("Tagged"))
+        names.push_back(hot::type_name(t));
+    std::sort(names.begin(), names.end());
+    EXPECT_EQ(names, (std::vector<std::string>{"Fighter", "Spawner"}));
+    const hot::Type veteran = hot::type_of("Veteran");
+    ASSERT_TRUE(veteran);
+    EXPECT_EQ(hot::type_base(veteran), hot::type_of("Fighter"));
+    EXPECT_FALSE(hot::type_has(veteran, "Tagged")); // a derived type does not get the attribute
+    EXPECT_EQ(static_cast<const int*>(hot::type_get(hot::type_of("Spawner"), "Tagged"))[0], 2);
 }
 
 TEST(AotRegistry, RecordsHaveTheGenerationAndTheParent)

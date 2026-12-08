@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "cycle_handles_v1.hot"
 #include "Object.h"
 #line 16 "cycle_handles_v1.hot.cpp"
@@ -2201,6 +2201,27 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Node_record, &Node_create);
     reg.add(&Part_record, &Part_create);
     reg.add(&Owner_record, &Owner_create);
+    static const char* const hot_tsupers_Parent[] = {"Parent", nullptr};
+    static const hot::TypeRecord hot_trec_Parent{"Parent", nullptr, hot_tsupers_Parent, nullptr, &Parent_record, &Parent___native__thunk};
+    reg.add_type(&hot_trec_Parent);
+    static const char* const hot_tsupers_Child[] = {"Child", nullptr};
+    static const hot::TypeRecord hot_trec_Child{"Child", nullptr, hot_tsupers_Child, nullptr, &Child_record, &Child___native__thunk};
+    reg.add_type(&hot_trec_Child);
+    static const char* const hot_tsupers_Ping[] = {"Ping", nullptr};
+    static const hot::TypeRecord hot_trec_Ping{"Ping", nullptr, hot_tsupers_Ping, nullptr, &Ping_record, &Ping___native__thunk};
+    reg.add_type(&hot_trec_Ping);
+    static const char* const hot_tsupers_Pong[] = {"Pong", nullptr};
+    static const hot::TypeRecord hot_trec_Pong{"Pong", nullptr, hot_tsupers_Pong, nullptr, &Pong_record, &Pong___native__thunk};
+    reg.add_type(&hot_trec_Pong);
+    static const char* const hot_tsupers_Node[] = {"Node", nullptr};
+    static const hot::TypeRecord hot_trec_Node{"Node", nullptr, hot_tsupers_Node, nullptr, &Node_record, &Node___native__thunk};
+    reg.add_type(&hot_trec_Node);
+    static const char* const hot_tsupers_Owner[] = {"Owner", typeid(Object).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Owner{"Owner", nullptr, hot_tsupers_Owner, nullptr, &Owner_record, &Owner___native__thunk};
+    reg.add_type(&hot_trec_Owner);
+    static const char* const hot_tsupers_Part[] = {"Part", typeid(Object).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Part{"Part", nullptr, hot_tsupers_Part, nullptr, &Part_record, &Part___native__thunk};
+    reg.add_type(&hot_trec_Part);
     Child_record.construct_keys = Child__construct_keys;
     Child_record.ctors = Child__constructors;
     Parent_record.construct_keys = Parent__construct_keys;

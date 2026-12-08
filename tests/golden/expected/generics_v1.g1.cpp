@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 7 "generics_v1.hot"
 #include "Actor.h"
 #line 16 "generics_v1.hot.cpp"
@@ -843,6 +843,15 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Counter_G_int_record, &Counter_G_int_create);
     reg.add(&Keeper_record, &Keeper_create);
     reg.add_fn("Twice_G_int", typeid(decltype(hot_fn_Twice_G_int)).name(), reinterpret_cast<void*>(&hot_fn_Twice_G_int));
+    static const char* const hot_tsupers_Keeper[] = {"Keeper", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Keeper{"Keeper", nullptr, hot_tsupers_Keeper, nullptr, &Keeper_record, &Keeper___native__thunk};
+    reg.add_type(&hot_trec_Keeper);
+    static const char* const hot_tsupers_Counter_G_int[] = {"Counter_G_int", nullptr};
+    static const hot::TypeRecord hot_trec_Counter_G_int{"Counter_G_int", nullptr, hot_tsupers_Counter_G_int, nullptr, &Counter_G_int_record, &Counter_G_int___native__thunk};
+    reg.add_type(&hot_trec_Counter_G_int);
+    static const char* const hot_tsupers_Pair_G_int_G_float[] = {"Pair_G_int_G_float", nullptr};
+    static const hot::TypeRecord hot_trec_Pair_G_int_G_float{"Pair_G_int_G_float", nullptr, hot_tsupers_Pair_G_int_G_float, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Pair_G_int_G_float);
     Counter_G_int_record.construct_keys = Counter_G_int__construct_keys;
     Counter_G_int_record.ctors = Counter_G_int__constructors;
     Keeper_record.construct_keys = Keeper__construct_keys;

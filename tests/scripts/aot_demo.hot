@@ -4,6 +4,10 @@
 using "Actor.h";
 using <string>;
 
+// A user attribute (design 15). The AOT registry test lists the types that have it.
+struct Tagged : Attribute { public int Order; }
+
+[Tagged(Order = 1)]
 class Fighter : Actor {
     public int hp = 100;
     public int ticks = 0;
@@ -63,6 +67,7 @@ class Veteran : Fighter {
     }
 }
 
+[Tagged(2)]
 class Spawner : Actor {
     public Fighter kid = null;
     public int power = 0;
