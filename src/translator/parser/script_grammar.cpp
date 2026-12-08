@@ -101,6 +101,10 @@ struct AttrItem
     const char* pos = nullptr; // the name
     std::string name;
     std::vector<std::string> args;
+    // The span between the parentheses, when the attribute has them. An argument that is not a
+    // string has the value kExprArg: the consumer reads the span as expressions (design 15:79).
+    bool has_paren = false;
+    Span paren{};
 };
 
 // The base call of a constructor: ": base(args)".
@@ -720,18 +724,17 @@ struct import_p
 // ---------------------------------------------------------------- members
 // A bad argument of an attribute. It reports one error and skips to the next "," or ")".
 // The value is an empty string. The argument count stays right, so no second error follows.
+// The value of an argument that is not a string: kExprArg and the script offset of the argument.
+constexpr const char* kExprArg = "\x03";
+struct attr_expr_cfg
+{
+    static constexpr auto open = dsl::peek_not(dsl::eof);
+    static constexpr auto term = dsl::lit_c<','> / dsl::lit_c<')'>;
+};
 struct bad_attr_arg
 {
-    static constexpr auto rule = dsl::position
-        + dsl::loop(dsl::peek(dsl::lit_c<','> / dsl::lit_c<')'>) >> dsl::break_ | dsl::eof >> dsl::break_
-            | dsl::else_ >> any_unit);
-    static constexpr auto value = lexy::bind(lexy::callback<std::string>(
-                                                 [](const ParseState& st, const char* pos)
-    {
-        st.error(pos, e_alias_string::name);
-        return std::string();
-    }),
-        lexy::parse_state, lexy::values);
+    static constexpr auto rule = dsl::p<scan_until<attr_expr_cfg>>;
+    static constexpr auto value = lexy::callback<std::string>([](Span sp) { return kExprArg + std::to_string(sp.begin); });
 };
 
 // The one named argument "dynamic=true" of the attribute "array". The value is kDynamicArg.
@@ -756,13 +759,29 @@ struct attr_args
 // One attribute in the list: a name and optional strings in parentheses.
 struct attr_p
 {
-    static constexpr auto rule =
-        dsl::position + dsl::p<name_p<e_attr_name>> + dsl::opt(dsl::peek(dsl::lit_c<'('>) >> dsl::p<attr_args>);
-    static constexpr auto value = lexy::callback<AttrItem>([](const char* pos, std::string name, lexy::nullopt)
+    static constexpr auto rule = dsl::position + dsl::p<name_p<e_attr_name>>
+        + dsl::opt(dsl::peek(dsl::lit_c<'('>) >> (dsl::position + dsl::p<attr_args> + dsl::position));
+    static constexpr auto value = lexy::bind(
+        lexy::callback<AttrItem>([](const ParseState&, const char* pos, std::string name, lexy::nullopt)
     { return AttrItem{pos, std::move(name), {}}; },
-        [](const char* pos, std::string name, std::vector<std::string>&& args)
-    { return AttrItem{pos, std::move(name), std::move(args)}; });
+            [](const ParseState& st, const char* pos, std::string name, const char* b, std::vector<std::string>&& args,
+                const char* e)
+    { return AttrItem{pos, std::move(name), std::move(args), true, Span{st.offset(b) + 1, st.offset(e) - 1}}; }),
+        lexy::parse_state, lexy::values);
 };
+
+// The offset of the first argument that is not a string, or -1.
+long expr_arg_pos(const AttrItem& it)
+{
+    for (const std::string& a : it.args)
+        if (a[0] == kExprArg[0])
+            return std::stol(a.substr(1));
+    return -1;
+}
+bool has_expr_arg(const AttrItem& it)
+{
+    return expr_arg_pos(it) >= 0;
+}
 
 struct attr_list
 {
@@ -783,7 +802,9 @@ struct attrs_p
         a.pos = pos;
         for (AttrItem& it : items)
         {
-            if (it.name == "weak")
+            if (has_expr_arg(it))
+                st.error(st.at(static_cast<uint32_t>(expr_arg_pos(it))), e_alias_string::name);
+            else if (it.name == "weak")
             {
                 if (!it.args.empty())
                     st.error(it.pos, "attribute 'weak' takes 0 arguments");
@@ -1589,6 +1610,7 @@ struct ClassAttrs
     std::vector<std::pair<const char*, std::string>> used; // the valid attributes
     // The other names without arguments: script attribute tags. Only a script class accepts them.
     std::vector<std::pair<const char*, std::string>> tags;
+    std::vector<ast::AttrUse> uses; // "[Name(args)]": a use of a script attribute, with expressions
 };
 
 // The attributes of a stub, a class and a module attribute list, with the count of arguments.
@@ -1635,6 +1657,11 @@ struct class_attrs_p
                 it.args.pop_back();
             const std::string key = dynamic ? "array(dynamic=true)" : it.name;
             const int arity = class_attr_arity(it.name);
+            if (arity < 0 && it.has_paren)
+            {
+                a.uses.push_back({it.name, st.offset(it.pos), it.paren, {}});
+                continue;
+            }
             bool dup = false;
             for (const auto& u : a.used)
                 dup = dup || (u.second == key && it.name != "lib"); // "lib" is repeatable
@@ -1659,6 +1686,11 @@ struct class_attrs_p
             if (static_cast<size_t>(arity) != it.args.size())
             {
                 st.error(it.pos, "attribute '" + it.name + "' takes " + std::to_string(arity) + " arguments");
+                continue;
+            }
+            if (has_expr_arg(it))
+            {
+                st.error(st.at(static_cast<uint32_t>(expr_arg_pos(it))), e_alias_string::name);
                 continue;
             }
             if (dup)
@@ -1874,6 +1906,9 @@ void reject_tags(const ParseState& st, const ClassAttrs* a)
     if (a)
         for (const auto& t : a->tags)
             st.error(t.first, "unknown attribute '" + t.second + "'");
+    if (a)
+        for (const ast::AttrUse& u : a->uses)
+            st.error(st.at(u.pos), "unknown attribute '" + u.name + "'");
 }
 
 // "[attribute] class Name;": a script attribute class. It takes no other attribute.
@@ -2322,8 +2357,19 @@ struct class_p
         c.is_value = is_struct;
         c.is_abstract = abstract_at != nullptr && !is_struct;
         c.is_sealed = sealed_at != nullptr && !is_struct;
+        // "struct A : Attribute": the name is the built-in only in a base list. PHASE8-TEMP: the check
+        // reports "not supported yet".
+        if (is_struct && c.base_tree.kind == ast::TypeRef::Kind::Name && c.base_tree.words.empty()
+            && c.base_tree.marks.empty() && !c.base_tree.handle && c.base == "Attribute")
+        {
+            c.is_attribute_struct = true;
+            c.base.clear();
+            c.base_tree = {};
+        }
         if (a)
             c.cpp_prelude = a->cpp_prelude;
+        if (a)
+            c.uses = a->uses;
         if (a)
             for (const auto& tag : a->tags)
                 c.attributes.push_back(tag.second);
@@ -2512,6 +2558,23 @@ struct enum_p
 constexpr auto flags_attr = dsl::lit_c<'['> + dsl::whitespace(ws_rule) + LEXY_LIT("Flags") + dsl::whitespace(ws_rule)
     + dsl::lit_c<']'> + dsl::whitespace(ws_rule);
 
+// "[Tag(args)] enum": the uses of script attributes on an enum (design 15:77). The tags have no
+// arguments and become uses with an empty list. Other attributes are errors.
+struct attr_enum_p
+{
+    static constexpr auto rule = dsl::p<class_attrs_p> + dsl::p<enum_p>;
+    static constexpr auto value = lexy::bind(lexy::callback<TopItem>([](const ParseState& st, const ClassAttrs& a, TopItem&& t)
+    {
+        for (const auto& u : a.used)
+            st.error(u.first, "attribute '" + u.second + "' is not allowed on an enum");
+        t.en.uses = a.uses;
+        for (const auto& tag : a.tags)
+            t.en.uses.push_back({tag.second, st.offset(tag.first), {}, {}});
+        return std::move(t);
+    }),
+        lexy::parse_state, lexy::values);
+};
+
 struct flags_enum_p
 {
     static constexpr auto rule = flags_attr + dsl::p<enum_p>;
@@ -2542,6 +2605,8 @@ struct decl
 {
     static constexpr auto rule = dsl::peek(kw_using) >> dsl::p<import_p> | dsl::peek(kw_enum) >> dsl::p<enum_p>
         | dsl::peek(flags_attr + kw_enum) >> dsl::p<flags_enum_p>
+        | dsl::peek(dsl::lit_c<'['> + dsl::lookahead(kw_enum, dsl::literal_set(dsl::lit_c<'{'>, dsl::lit_c<';'>)))
+            >> dsl::p<attr_enum_p>
         | dsl::peek(dsl::literal_set(dsl::lit_c<'['>, dsl::lit_c<';'>, kw_class, kw_struct, kw_interface))
             >> dsl::p<class_p>
         | dsl::peek(private_then_type) >> dsl::p<private_type_p>
@@ -3029,6 +3094,10 @@ ast::Script parse_script(
     }
     // The span-then-call step: parse each body and each initializer.
     ParseInput in{text, origin, &map, array_tpl, &module_aliases};
+    // PHASE8-TEMP: the check reports each use as "not supported yet".
+    for (ast::EnumDef& e : script.enums)
+        for (ast::AttrUse& u : e.uses)
+            u.args = parse_expression_list(in, u.args_span, diag);
     for (ast::EnumDef& e : script.enums)
         for (ast::Enumerator& m : e.items)
             if (m.has_value && !only_blank(span_text(st, m.value_span)))
@@ -3074,6 +3143,8 @@ ast::Script parse_script(
     auto class_bodies = [&](ast::ClassDef& c, const AliasMap& scope)
     {
         in.aliases = &scope;
+        for (ast::AttrUse& u : c.uses)
+            u.args = parse_expression_list(in, u.args_span, diag);
         for (ast::Method& m : c.methods)
             method_body(m);
         for (ast::Method& m : c.statics)

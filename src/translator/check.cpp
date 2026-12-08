@@ -3521,6 +3521,41 @@ void check_named_casts_outside_bodies(const ast::Script& sc, const LineMap& map,
             check_default_casts(e, report);
 }
 
+// PHASE8-TEMP: the lowering of the user attributes is missing. Each use gives an error.
+void check_attributes_unsupported(const ast::Script& sc, const LineMap& map, Diagnostics& diag)
+{
+    auto fe = [&](const Expr& e)
+    {
+        if (auto* t = std::get_if<TypeofExpr>(&e.v))
+            diag.add(t->pos, map, "'typeof' is not supported yet");
+    };
+    auto fs = [](const Stmt&) {};
+    auto w = make_walker(fe, fs);
+    auto uses = [&](const std::vector<AttrUse>& us)
+    {
+        for (const AttrUse& u : us)
+            diag.add(u.pos, map, "the attribute '" + u.name + "' on a type is not supported yet");
+    };
+    for (const ClassDef& cd : sc.classes)
+    {
+        uses(cd.uses);
+        if (cd.is_attribute_struct)
+            diag.add(cd.pos, map, "'struct " + cd.name + " : Attribute' is not supported yet");
+        for (const Field& f : cd.fields)
+            w.expr(f.init);
+        for (const Method& m : cd.methods)
+            w.block(m.body);
+        for (const Method& m : cd.statics)
+            w.block(m.body);
+        for (const Ctor& c : cd.ctors)
+            w.block(c.body);
+    }
+    for (const EnumDef& en : sc.enums)
+        uses(en.uses);
+    for (const Method& m : sc.fns)
+        w.block(m.body);
+}
+
 void check_operator_vars(const std::vector<ast::Field>& vars, const LineMap& map, Diagnostics& diag)
 {
     auto fe = operator_call_check({}, map, diag);

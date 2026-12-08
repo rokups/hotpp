@@ -337,6 +337,10 @@ struct ExprPrinter
         expr_list(n.args, e);
         e.put(")");
     }
+    void operator()(const TypeofExpr& n) const
+    {
+        e.put("typeof(" + n.type + ")");
+    }
     // The script form. The lowering replaces the node, so only a parse test prints it.
     void operator()(const TypeTestExpr& n) const
     {

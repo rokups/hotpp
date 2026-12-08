@@ -450,6 +450,14 @@ struct TypeTestExpr
     TypeRef type_tree{}; // the tree of "type"
 };
 
+// "typeof(T)" (design 15:104). PHASE8-TEMP: the check reports "not supported yet".
+struct TypeofExpr
+{
+    std::string type; // the C++ text of the type
+    TypeRef type_tree{};
+    uint32_t pos = 0;
+};
+
 struct LambdaExpr
 {
     std::vector<Param> params; // an empty type prints as "auto"
@@ -509,7 +517,7 @@ struct Expr
 {
     std::variant<NameExpr, ThisExpr, BaseExpr, NullExpr, NumberExpr, StringExpr, CharExpr, MemberExpr, CallExpr,
         IndexExpr, UnaryExpr, BinaryExpr, TernaryExpr, ParenExpr, NewExpr, LambdaExpr, RawExpr, TypeTestExpr,
-        InterpExpr, CollectionExpr>
+        InterpExpr, CollectionExpr, TypeofExpr>
         v;
 };
 
@@ -711,6 +719,16 @@ enum class Access
     Public,
     Private,
     Protected
+};
+
+// A use of a user attribute on a class, a struct or an enum: "[Tag(1, "x")]" or "[Tag(Order = 2)]".
+// The args are the expressions between the parentheses; "Name = value" is an assignment node.
+struct AttrUse
+{
+    std::string name;
+    uint32_t pos = 0; // the byte offset of the name
+    Span args_span{}; // the text between the parentheses
+    std::vector<ExprP> args; // after the parse
 };
 
 // A script attribute tag on a field: "[Name]" or "[Name("a", "b")]".
@@ -970,6 +988,9 @@ struct ClassDef
     // The script attributes of the class: "[Tag] class C { }". Each name is an attribute class
     // ("[attribute] class Tag;"). The class record keeps the names for a query at run time.
     std::vector<std::string> attributes;
+    // The attribute uses with arguments: "[Tag(1, "x")] class C { }" (design 15:79).
+    std::vector<AttrUse> uses;
+    bool is_attribute_struct = false; // "struct A : Attribute": the base is not kept
     int line = 0;
     uint32_t pos = 0;
     TypeRef base_tree{}; // the tree of "base"
@@ -1085,6 +1106,7 @@ struct EnumDef
     std::vector<Enumerator> items;
     bool is_private = false; // "private enum E { }": importers do not see the enum
     bool is_flags = false; // "[Flags] enum E { }"
+    std::vector<AttrUse> uses; // "[Tag] enum E { }" and "[Tag(1)] enum E { }"
     int line = 0;
     uint32_t pos = 0, underlying_pos = 0;
     TypeRef underlying_tree{}; // the tree of "underlying"

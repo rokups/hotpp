@@ -7257,6 +7257,7 @@ void translate_impl(
                         + "' does not derive from '" + hotc::show_generic_names(hotc::display_type(base), g_generic_display) + "'");
         }
         hotc::check_operator_vars(sc.vars, map, g_diag);
+        hotc::check_attributes_unsupported(sc, map, g_diag);
         hotc::check_named_casts_outside_bodies(sc, map, g_diag);
     }
     if (!g_diag.items.empty())
