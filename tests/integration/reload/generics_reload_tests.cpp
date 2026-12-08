@@ -52,4 +52,31 @@ TEST_P(BackendTests, GenericInstantiationsReloadLive)
     EXPECT_EQ(field(keeper, "twice"), 7);
 }
 
+// The calls Pick(5, 6) and Total(c) have inferred type arguments. The instantiations reload like
+// the instantiations of explicit calls.
+TEST_P(BackendTests, InferredInstantiationsReloadLive)
+{
+    hot::LoadResult v1 = backend->load(source("generics_infer_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load(source("generics_infer_v2.hot"), 2);
+    ASSERT_TRUE(v2) << v2.error;
+    EXPECT_EQ(v2.reason, hot::ReloadReason::None);
+
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    hot::ShellCore* keeper = s.inst.shell;
+    EXPECT_EQ(field(keeper, "picked"), 5); // Pick<int>(5, 6)
+    EXPECT_EQ(field(keeper, "total"), 2);  // Total<int>(c)
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    s.world.Tick(kDt);
+    ASSERT_FALSE(s.commit_failed);
+    ASSERT_EQ(hot::active_generation, 2u);
+    s.world.Tick(kDt); // the new bodies run on the same live Counter<int> object
+    EXPECT_EQ(field(keeper, "picked"), 6);
+    EXPECT_EQ(field(keeper, "total"), 6 * 10);
+}
+
 } // namespace

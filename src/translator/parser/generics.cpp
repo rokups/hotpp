@@ -1,6 +1,7 @@
 // Script generics: the scan of the declarations and the table of the instantiations (generics.h).
 #include "generics.h"
 
+#include "../ast_walk.h"
 #include "../builtin_types.h"
 
 #include <algorithm>
@@ -365,7 +366,7 @@ void GenericContext::bare(const std::string& name, uint32_t pos)
     if (!d)
         return;
     if (d->kind == GenericDecl::Kind::Fn)
-        error(pos, "the generic function '" + name + "' needs explicit type arguments: write '" + name + "<...>(...)'");
+        bare_fns[pos] = name; // a call can infer the type arguments
     else
         error(pos, "the generic type '" + name + "' needs type arguments: write '" + name + "<...>'");
 }
@@ -454,7 +455,12 @@ std::string GenericContext::use(const std::string& name, const std::vector<ast::
             return mangled;
         }
     if (!record)
+    {
+        // The syntax pass: the inference reads the type arguments of "Bag<T>" in a signature.
+        if (std::none_of(dry.begin(), dry.end(), [&](const GenericInst& g) { return g.mangled == mangled; }))
+            dry.push_back(GenericInst{static_cast<size_t>(d - decls.data()), {}, trees, mangled});
         return mangled;
+    }
     if (names.count(mangled))
     {
         error(pos, "the instantiation '" + display + "' gets the C++ name '" + mangled
@@ -669,6 +675,403 @@ std::vector<uint32_t> find_generic_uses(const std::string& text, uint32_t origin
         if (ts[k].word && ts[k].text == name && ts[k + 1].text == "<" && (k == 0 || ts[k - 1].text != "."))
             out.push_back(ts[k].pos);
     return out;
+}
+
+namespace
+{
+
+using ast::TypeRef;
+
+TypeRef named(std::vector<std::string> path)
+{
+    TypeRef t;
+    t.kind = TypeRef::Kind::Name;
+    t.path = std::move(path);
+    return t;
+}
+
+// True when the marks of "a" from the index "ab" on are the marks "b".
+bool same_marks(const std::vector<TypeRef::Mark>& a, size_t ab, const std::vector<TypeRef::Mark>& b)
+{
+    if (a.size() - ab != b.size())
+        return false;
+    for (size_t i = 0; i < b.size(); ++i)
+        if (a[ab + i].kind != b[i].kind || a[ab + i].text != b[i].text)
+            return false;
+    return true;
+}
+
+// The equality of two type trees. The positions and the parameter names do not count.
+bool same_tree(const TypeRef& a, const TypeRef& b)
+{
+    if (a.kind != b.kind || a.handle != b.handle || a.words != b.words || a.path != b.path || a.has_args != b.has_args
+        || a.args.size() != b.args.size() || !same_marks(a.marks, 0, b.marks))
+        return false;
+    for (size_t i = 0; i < a.args.size(); ++i)
+        if (!same_tree(a.args[i], b.args[i]))
+            return false;
+    return true;
+}
+
+// The index of the type parameter that the tree "p" names, or npos.
+size_t param_of(const TypeRef& p, const std::vector<std::string>& params)
+{
+    if (p.kind != TypeRef::Kind::Name || p.path.size() != 1 || p.has_args || !p.words.empty())
+        return std::string::npos;
+    const auto it = std::find(params.begin(), params.end(), p.path[0]);
+    return it == params.end() ? std::string::npos : static_cast<size_t>(it - params.begin());
+}
+
+// The inference of one body (doc/generics.md). It walks the body in the order of the text and
+// keeps the declared type tree of each local.
+struct Infer
+{
+    GenericContext& gen;
+    const ast::Script& script;
+    const ast::ClassDef* cls;
+    std::vector<std::map<std::string, TypeRef>> scopes{1};
+
+    const ast::ClassDef* class_named(const TypeRef& t) const
+    {
+        if (t.kind != TypeRef::Kind::Name || t.path.size() != 1 || t.has_args || !t.marks.empty())
+            return nullptr;
+        if (cls && cls->name == t.path[0])
+            return cls;
+        for (const ast::ClassDef& c : script.classes)
+            if (c.name == t.path[0])
+                return &c;
+        return nullptr;
+    }
+
+    // The field "name" of the class "c" or of its script bases.
+    const TypeRef* field(const ast::ClassDef* c, const std::string& name) const
+    {
+        for (int guard = 0; c && guard < 64; ++guard, c = class_named(c->base_tree))
+            for (const ast::Field& f : c->fields)
+                if (f.name == name && !f.type_tree.empty())
+                    return &f.type_tree;
+        return nullptr;
+    }
+
+    // The return tree of the method "name" of "c" or of its script bases.
+    // shortcut: the first overload gives the type, upgrade when overloads differ in the return type.
+    const TypeRef* method(const ast::ClassDef* c, const std::string& name) const
+    {
+        for (int guard = 0; c && guard < 64; ++guard, c = class_named(c->base_tree))
+            for (const auto* list : {&c->methods, &c->statics})
+                for (const ast::Method& m : *list)
+                    if (m.name == name && !m.ret_tree.empty())
+                        return &m.ret_tree;
+        return nullptr;
+    }
+
+    // The instantiation that the tree names: "Bag_G_int", or "Bag_G_T" of a signature.
+    const GenericInst* inst_of(const TypeRef& t) const
+    {
+        if (t.kind != TypeRef::Kind::Name || t.path.size() != 1 || t.has_args)
+            return nullptr;
+        for (const auto* list : {&gen.insts, &gen.dry})
+            for (const GenericInst& g : *list)
+                if (g.mangled == t.path[0])
+                    return &g;
+        return nullptr;
+    }
+
+    // "t" with each type parameter of "d" replaced by its type argument. The marks of the use stay.
+    TypeRef substitute(const TypeRef& t, const GenericDecl& d, const std::vector<TypeRef>& args, uint32_t pos)
+    {
+        const size_t k = param_of(t, d.params);
+        if (k != std::string::npos && k < args.size())
+        {
+            TypeRef out = args[k];
+            out.handle = out.handle || t.handle;
+            out.marks.insert(out.marks.end(), t.marks.begin(), t.marks.end());
+            return out;
+        }
+        TypeRef out = t;
+        if (const GenericInst* g = inst_of(t))
+        {
+            const GenericInst copy = *g; // gen.use can grow the lists
+            std::vector<TypeRef> inner;
+            for (const TypeRef& a : copy.arg_trees)
+                inner.push_back(substitute(a, d, args, pos));
+            const std::string name = gen.use(gen.decls[copy.decl].name, inner, pos, false);
+            if (name.empty())
+                return {};
+            out.path = {name};
+            return out;
+        }
+        for (TypeRef& a : out.args)
+            a = substitute(a, d, args, pos);
+        return out;
+    }
+
+    TypeRef name_tree(const std::string& n) const
+    {
+        for (auto s = scopes.rbegin(); s != scopes.rend(); ++s)
+            if (const auto it = s->find(n); it != s->end())
+                return it->second;
+        if (n == "true" || n == "false")
+            return named({"bool"});
+        if (const TypeRef* f = field(cls, n))
+            return *f;
+        for (const auto* list : {&script.vars, &script.consts})
+            for (const ast::Field& f : *list)
+                if (f.name == n)
+                    return f.type_tree;
+        return {};
+    }
+
+    TypeRef member(const TypeRef& owner, const std::string& name) const
+    {
+        const TypeRef* f = field(class_named(owner), name);
+        return f ? *f : TypeRef{};
+    }
+
+    // The type tree of an expression. Empty: not known.
+    TypeRef type(const ast::Expr& e)
+    {
+        using namespace ast;
+        if (const auto* n = std::get_if<NumberExpr>(&e.v))
+        {
+            // The kind of the literal token: a suffix or a fraction. A literal with "u" or "L" is not known.
+            const std::string& t = n->text;
+            const bool hex = t.size() > 1 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X');
+            if (!hex && t.find_first_of(".eE") != std::string::npos)
+                return named({t.back() == 'f' || t.back() == 'F' ? "float" : "double"});
+            return !t.empty() && std::isxdigit(static_cast<unsigned char>(t.back())) ? named({"int32_t"}) : TypeRef{};
+        }
+        if (std::holds_alternative<StringExpr>(e.v))
+            return named({"std", "string"});
+        if (std::holds_alternative<CharExpr>(e.v))
+            return named({"char"});
+        if (std::holds_alternative<ThisExpr>(e.v))
+            return cls ? named({cls->name}) : TypeRef{};
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? type(*p->inner) : TypeRef{};
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return !u->type_tree.empty() ? u->type_tree : is_bang(*u) ? type(*u->operand) : TypeRef{};
+        if (const auto* nw = std::get_if<NewExpr>(&e.v))
+            return nw->type_tree;
+        if (const auto* t = std::get_if<TernaryExpr>(&e.v); t && t->a && t->b)
+        {
+            TypeRef a = type(*t->a);
+            return same_tree(a, type(*t->b)) ? a : TypeRef{};
+        }
+        if (const auto* m = std::get_if<MemberExpr>(&e.v); m && m->obj && !m->safe)
+            return member(type(*m->obj), m->name);
+        if (const auto* n = std::get_if<NameExpr>(&e.v); n && !n->parts.empty() && n->template_args.empty())
+        {
+            TypeRef t = name_tree(n->parts[0]);
+            for (size_t i = 1; i < n->parts.size() && !t.empty(); ++i)
+                t = member(t, n->parts[i]);
+            return t;
+        }
+        if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
+            return call(const_cast<CallExpr&>(*c));
+        return {};
+    }
+
+    // The return tree of a call. A call of a generic function with no type arguments gets them.
+    TypeRef call(ast::CallExpr& c)
+    {
+        using namespace ast;
+        if (auto* cm = std::get_if<MemberExpr>(&c.callee->v); cm && cm->obj && !cm->safe)
+        {
+            const TypeRef* r = method(class_named(type(*cm->obj)), cm->name);
+            return r ? *r : TypeRef{};
+        }
+        auto* n = std::get_if<NameExpr>(&c.callee->v);
+        if (!n || n->parts.empty() || !n->template_args.empty())
+            return {};
+        if (n->parts.size() > 1)
+        {
+            // "obj.f.M(...)" or "Cls.M(...)"
+            TypeRef owner = name_tree(n->parts[0]);
+            for (size_t i = 1; i + 1 < n->parts.size() && !owner.empty(); ++i)
+                owner = member(owner, n->parts[i]);
+            const ClassDef* oc = class_named(owner.empty() ? named({n->parts[0]}) : owner);
+            const TypeRef* r = n->parts.size() == 2 || !owner.empty() ? method(oc, n->parts.back()) : nullptr;
+            return r ? *r : TypeRef{};
+        }
+        const std::string& name = n->parts[0];
+        const uint32_t pos = n->part_pos.empty() ? n->pos : n->part_pos[0];
+        if (const auto it = gen.bare_fns.find(pos); it != gen.bare_fns.end() && it->second == name)
+            return infer(c, *n, pos);
+        for (const GenericInst& g : gen.insts)
+            if (g.mangled == name)
+            {
+                const GenericInst copy = g;
+                return substitute(gen.decls[copy.decl].ret_tree, gen.decls[copy.decl], copy.arg_trees, pos);
+            }
+        if (const TypeRef* r = method(cls, name))
+            return *r;
+        for (const Method& f : script.fns)
+            if (f.name == name && !f.ret_tree.empty())
+                return f.ret_tree;
+        return {};
+    }
+
+    // Binds the type parameters in "p" from the argument tree "a". A shape that does not match
+    // gives no binding: the check of the instantiation reports the wrong argument.
+    void unify(const TypeRef& p, const TypeRef& a, const GenericDecl& d, std::vector<TypeRef>& bound, size_t& conflict,
+        TypeRef& other) const
+    {
+        if (conflict != std::string::npos)
+            return;
+        const size_t k = param_of(p, d.params);
+        if (k != std::string::npos)
+        {
+            TypeRef v = a;
+            const bool view = p.marks.size() == 1 && p.marks[0].kind == TypeRef::Mark::Kind::Array && p.marks[0].text.empty();
+            if (p.marks.size() <= v.marks.size() && same_marks(v.marks, v.marks.size() - p.marks.size(), p.marks))
+                v.marks.resize(v.marks.size() - p.marks.size());
+            else if (view && v.vector && v.args.size() == 1 && v.marks.empty())
+                v = TypeRef(v.args[0]); // the view "Span<T>" from a vector "int[]"
+            else if (!std::all_of(p.marks.begin(), p.marks.end(),
+                         [](const TypeRef::Mark& m) { return m.kind == TypeRef::Mark::Kind::Optional; }))
+                return;
+            if (p.handle && !std::exchange(v.handle, false))
+                return;
+            if (bound[k].empty())
+                bound[k] = std::move(v);
+            else if (!same_tree(bound[k], v))
+                conflict = k, other = std::move(v);
+            return;
+        }
+        if (!same_marks(p.marks, 0, a.marks))
+            return;
+        const GenericInst* pi = inst_of(p);
+        const GenericInst* ai = pi ? inst_of(a) : nullptr;
+        if (pi && ai && pi->decl == ai->decl && pi->arg_trees.size() == ai->arg_trees.size())
+        {
+            for (size_t i = 0; i < pi->arg_trees.size(); ++i) // "Bag<T>" from "Bag<Child>"
+                unify(pi->arg_trees[i], ai->arg_trees[i], d, bound, conflict, other);
+            return;
+        }
+        if (p.kind != a.kind || p.path != a.path || p.args.size() != a.args.size())
+            return;
+        for (size_t i = 0; i < p.args.size(); ++i)
+            unify(p.args[i], a.args[i], d, bound, conflict, other);
+    }
+
+    TypeRef infer(ast::CallExpr& c, ast::NameExpr& n, uint32_t pos)
+    {
+        const std::string name = n.parts[0];
+        gen.bare_fns.erase(pos);
+        const GenericDecl* d = gen.find(name);
+        if (!gen.record || !d)
+            return {};
+        std::vector<TypeRef> bound(d->params.size());
+        size_t conflict = std::string::npos;
+        TypeRef other;
+        for (size_t i = 0; i < c.args.size() && i < d->param_trees.size(); ++i)
+            if (c.args[i])
+                if (const TypeRef a = type(*c.args[i]); !a.empty())
+                    unify(d->param_trees[i], a, *d, bound, conflict, other);
+        auto shown = [](const TypeRef& t) { return display_type(ast::render(t)); };
+        std::string hint = name + "<";
+        for (size_t k = 0; k < bound.size(); ++k)
+            hint += (k ? ", " : "") + (bound[k].empty() ? std::string("...") : shown(bound[k]));
+        hint += ">(...)";
+        if (conflict != std::string::npos)
+        {
+            gen.error(pos, "cannot infer '" + d->params[conflict] + "' for '" + name + "': arguments give '"
+                + shown(bound[conflict]) + "' and '" + shown(other) + "'; write '" + hint + "'");
+            return {};
+        }
+        for (size_t k = 0; k < bound.size(); ++k)
+            if (bound[k].empty())
+            {
+                gen.error(pos, "cannot infer '" + d->params[k] + "' for '" + name + "' from the arguments; write '" + hint + "'");
+                return {};
+            }
+        const std::string mangled = gen.use(name, bound, pos, false);
+        if (mangled.empty())
+            return {};
+        n.parts[0] = mangled;
+        return substitute(d->ret_tree, *d, bound, pos);
+    }
+
+    void params(const std::vector<ast::Param>& ps)
+    {
+        for (const ast::Param& p : ps)
+            scopes.back()[p.name] = p.type_tree;
+    }
+
+    void body(const ast::BlockStmt& b)
+    {
+        using namespace ast;
+        auto on_expr = [&](const Expr& e)
+        {
+            if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
+                call(const_cast<CallExpr&>(*c));
+            else if (const auto* l = std::get_if<LambdaExpr>(&e.v))
+                for (const Param& p : l->params)
+                    scopes.back()[p.name] = TypeRef{}; // shortcut: a lambda parameter stays in the outer scope with no type
+        };
+        auto on_stmt = [&](const Stmt& s)
+        {
+            if (const auto* f = std::get_if<ForOfStmt>(&s.v))
+                scopes.back()[f->name] = TypeRef{};
+            else if (const auto* t = std::get_if<TryStmt>(&s.v))
+                for (const CatchClause& k : t->catches)
+                    scopes.back()[k.name] = TypeRef{};
+        };
+        auto w = walk::make_walker(on_expr, on_stmt);
+        w.block_begin = [&] { scopes.emplace_back(); };
+        w.block_end = [&] { scopes.pop_back(); };
+        w.stmt_end = [&](const Stmt& s)
+        {
+            if (const auto* v = std::get_if<VarDeclStmt>(&s.v))
+            {
+                TypeRef t = v->type_tree.empty() && v->init ? type(*v->init) : v->type_tree;
+                if (!v->name.empty())
+                    scopes.back()[v->name] = std::move(t);
+                for (const std::string& b2 : v->names)
+                    scopes.back()[b2] = TypeRef{};
+            }
+        };
+        w.block(b);
+    }
+
+    void fn_body(const ast::Method& m)
+    {
+        scopes.emplace_back();
+        params(m.params);
+        body(m.body);
+        scopes.pop_back();
+    }
+};
+
+} // namespace
+
+void infer_generic_calls(GenericContext& gen, const ast::Script& script, ast::ClassDef* cls, ast::Method* fn)
+{
+    if (gen.bare_fns.empty())
+        return;
+    Infer in{gen, script, cls};
+    if (fn)
+        in.fn_body(*fn);
+    if (!cls)
+        return;
+    for (const auto* list : {&cls->methods, &cls->statics, &cls->dtors})
+        for (const ast::Method& m : *list)
+            in.fn_body(m);
+    for (const ast::Ctor& k : cls->ctors)
+    {
+        in.scopes.emplace_back();
+        in.params(k.params);
+        in.body(k.body);
+        in.scopes.pop_back();
+    }
+}
+
+void report_bare_fns(GenericContext& gen)
+{
+    for (const auto& [pos, name] : gen.bare_fns)
+        gen.error(pos, "the generic function '" + name + "' needs explicit type arguments: write '" + name + "<...>(...)'");
+    gen.bare_fns.clear();
 }
 
 } // namespace hotc

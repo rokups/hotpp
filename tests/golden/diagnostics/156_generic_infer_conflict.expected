@@ -1,0 +1,3 @@
+156_generic_infer_conflict.hot:6:13: error: cannot infer 'T' for 'Pick': arguments give 'int' and 'std.string'; write 'Pick<int>(...)'
+    6 |     var p = Pick(n, s);
+1 error generated.
