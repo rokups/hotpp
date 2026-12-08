@@ -699,8 +699,8 @@ TEST(ScriptInterfaceTranslation, InheritedNativeOverloadUsesTheExactSlot)
     EXPECT_EQ(rows[0], rows[1]);
 }
 
-// "override" and "sealed override" on a method that implements a script interface method give the
-// same C++ (slot keys and iface hash included) as no keyword.
+// On a method that implements a script interface method, "override" gives the same C++ (slot keys and
+// iface hash included) as the old "virtual". "sealed override" gives the same C++ as no keyword.
 TEST(ScriptInterfaceTranslation, OverrideKeywordOnInterfaceMethodGivesSameCpp)
 {
     auto make = [](const char* kw)
@@ -709,13 +709,33 @@ TEST(ScriptInterfaceTranslation, OverrideKeywordOnInterfaceMethodGivesSameCpp)
             + " int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
     };
     const hotc::TranslateResult plain = make("");
+    const hotc::TranslateResult virt = make("virtual");
     const hotc::TranslateResult ov = make("override");
     const hotc::TranslateResult sealed = make("sealed override");
     ASSERT_TRUE(plain.ok) << plain.diagnostics;
+    ASSERT_TRUE(virt.ok) << virt.diagnostics;
     ASSERT_TRUE(ov.ok) << ov.diagnostics;
     ASSERT_TRUE(sealed.ok) << sealed.diagnostics;
-    EXPECT_EQ(plain.cpp, ov.cpp);
+    EXPECT_EQ(virt.cpp, ov.cpp);
     EXPECT_EQ(plain.cpp, sealed.cpp);
+}
+
+// A child replaces an interface implementer that is "override": the child "override" works.
+TEST(ScriptInterfaceTranslation, ChildOverridesInterfaceOverride)
+{
+    const hotc::TranslateResult r = run(std::string(kShape)
+        + "class Sq : Widget, IShape {\n    public override int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+          "class Wide : Sq {\n    public override int Area() { return 5; }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// "sealed override" on an interface implementer ends the chain: a child cannot override it.
+TEST(ScriptInterfaceTranslation, ChildOfSealedInterfaceOverrideFails)
+{
+    const hotc::TranslateResult r = run(std::string(kShape)
+        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+          "class Wide : Sq {\n    public override int Area() { return 5; }\n}\n");
+    EXPECT_FALSE(r.ok);
 }
 
 TEST(ScriptInterfaceTranslation, OverrideWithoutInterfaceOrBaseStillFails)

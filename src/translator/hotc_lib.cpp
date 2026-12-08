@@ -9325,12 +9325,11 @@ void translate_impl(
                                 aowner = a;
                                 break;
                             }
-                    // "override" on a method that implements a script interface method is the same as no
-                    // keyword: the interface slot is not a virtual slot.
+                    // "override" on a method that implements a script interface method is the same as the old
+                    // "virtual": the method has a virtual slot. "sealed override" is the old plain method.
                     // MIGRATION-TEMP: remove after migration (rule "iface_override"): the migrate run marks a
                     // method that implements an interface method and has no "override".
-                    if ((m.is_override || (hotc::g_migrate_marks && !m.is_new && !m.is_abstract))
-                        && (!am || am->vslot_owner.empty()))
+                    if ((m.is_override || (hotc::g_migrate_marks && !m.is_new && !m.is_abstract)) && !am)
                     {
                         bool impl = false;
                         for (const ClassDef* a = &cd; a && !impl; a = script_parent(*a))
@@ -9340,7 +9339,10 @@ void translate_impl(
                                         for (const Method& im : d.methods)
                                             impl = impl || (im.name == m.written_name() && im.params.size() == m.params.size());
                         if (impl && m.is_override)
+                        {
+                            m.is_virtual = !m.is_sealed;
                             m.is_override = m.is_sealed = false;
+                        }
                         else if (impl)
                             hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::IfaceOverride,
                                 m.is_virtual ? m.virtual_pos : m.pos, m.is_virtual ? "override" : "sealed override ",
