@@ -250,3 +250,76 @@ TEST_F(CppForm, ConstCharPointerIsReadonlyChar)
     EXPECT_EQ(param("const char*"), "readonly char*");
     EXPECT_EQ(result("const char*"), "readonly char*");
 }
+
+// ------------------------------------------------------------------ stable getter fact
+namespace
+{
+bool stable_of(const char* method)
+{
+    const std::string text = R"(
+struct Inner { int v; };
+struct Box {
+    int a_ = 0; Inner in_; Inner* p_ = nullptr; int items_[4] = {};
+    int Plain() const { return a_; }
+    int Path() const { return in_.v; }
+    int ThisArrow() const { return this->a_; }
+    int Index(int i) const { return items_[i]; }
+    int PtrStep() const { return p_->v; }
+    int Call() const { return Fn(); }
+    int Fn() const { return 0; }
+    int Two() const { int x = a_; return x; }
+    int Out() const;
+    static int S() { return 0; }
+};
+int Box::Out() const { return a_; }
+)";
+    CXIndex index = clang_createIndex(0, 0);
+    CXUnsavedFile file{"stable_probe.cpp", text.c_str(), text.size()};
+    const char* args[] = {"-x", "c++", "-std=c++17"};
+    CXTranslationUnit tu = clang_parseTranslationUnit(index, "stable_probe.cpp", args, 3, &file, 1, CXTranslationUnit_None);
+    struct Hit
+    {
+        const char* name;
+        bool found = false;
+        bool res = false;
+    } hit{method};
+    clang_visitChildren(
+        clang_getTranslationUnitCursor(tu),
+        [](CXCursor c, CXCursor, CXClientData d)
+        {
+            auto& h = *static_cast<Hit*>(d);
+            if (clang_getCursorKind(c) != CXCursor_CXXMethod)
+                return clang_getCursorKind(c) == CXCursor_StructDecl ? CXChildVisit_Recurse : CXChildVisit_Continue;
+            CXString s = clang_getCursorSpelling(c);
+            if (!h.found && std::string(clang_getCString(s)) == h.name)
+            {
+                h.found = true;
+                h.res = is_stable_getter(c);
+            }
+            clang_disposeString(s);
+            return CXChildVisit_Continue;
+        },
+        &hit);
+    clang_disposeTranslationUnit(tu);
+    clang_disposeIndex(index);
+    EXPECT_TRUE(hit.found) << method;
+    return hit.res;
+}
+} // namespace
+
+TEST(StableFact, GetterOfAFieldPathIsStable)
+{
+    EXPECT_TRUE(stable_of("Plain"));
+    EXPECT_TRUE(stable_of("Path"));
+    EXPECT_TRUE(stable_of("ThisArrow"));
+}
+
+TEST(StableFact, OtherBodiesAreNotStable)
+{
+    EXPECT_FALSE(stable_of("Index"));
+    EXPECT_FALSE(stable_of("PtrStep"));
+    EXPECT_FALSE(stable_of("Call"));
+    EXPECT_FALSE(stable_of("Two"));
+    EXPECT_FALSE(stable_of("Out"));
+    EXPECT_FALSE(stable_of("S"));
+}

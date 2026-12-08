@@ -190,6 +190,8 @@ struct ParamContext
     using ScriptMethods = std::map<std::string, std::vector<const ast::ClassDef*>>;
     std::shared_ptr<const ScriptMethods> script_methods = std::make_shared<const ScriptMethods>();
     std::function<bool(const std::string& type, const std::string& method)> const_method;
+    // True when each native method of the name is an inline getter that returns a field path of this.
+    std::function<bool(const std::string& type, const std::string& method)> stable_method;
     std::function<const CallTarget*(const ast::CallExpr&)> call_target;
     std::function<char(const std::string& key, size_t arg, size_t argc)> native_arg;
     std::function<const ParamContext&(const ast::ClassDef&)> for_class;

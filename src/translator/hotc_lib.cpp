@@ -3009,7 +3009,7 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
         bool const_query = false;
         for (const std::string& m : reqs[i].members)
         {
-            if (m.rfind("const:", 0) == 0)
+            if (m.rfind("const:", 0) == 0 || m.rfind("stable:", 0) == 0)
             { // a cursor walk answers it (see const_member)
                 const_query = true;
                 continue;
@@ -3549,9 +3549,9 @@ std::string alias_type(CXCursor alias)
     return tidy(cxs(clang_getTypeSpelling(t)));
 }
 
-// 1: each member function "name" of the class is const or static. 0: one is not. -1: the class
+// 1: each member function "name" of the class is const or static (or, with "stable", has a stable body). 0: one is not. -1: the class
 // has none. A class without one asks its bases. A name in the class hides the bases.
-int const_member(CXCursor cls, const std::string& name, int depth = 0)
+int const_member(CXCursor cls, const std::string& name, int depth = 0, bool stable = false)
 {
     if (clang_Cursor_isNull(cls) || depth > 32)
         return -1;
@@ -3563,7 +3563,8 @@ int const_member(CXCursor cls, const std::string& name, int depth = 0)
         if ((k == CXCursor_CXXMethod || k == CXCursor_FunctionTemplate) && cxs(clang_getCursorSpelling(c)) == name)
         {
             found = true;
-            if (!clang_CXXMethod_isConst(c) && !clang_CXXMethod_isStatic(c))
+            // "stable" asks the inline body instead of the constness
+            if (stable ? !hotc::is_stable_getter(c) : !clang_CXXMethod_isConst(c) && !clang_CXXMethod_isStatic(c))
                 non_const = true;
         }
         else if (k == CXCursor_CXXBaseSpecifier)
@@ -3581,7 +3582,7 @@ int const_member(CXCursor cls, const std::string& name, int depth = 0)
     int r = -1;
     for (CXCursor b : bases)
     {
-        const int v = const_member(b, name, depth + 1);
+        const int v = const_member(b, name, depth + 1, stable);
         if (v == 0)
             return 0;
         if (v == 1)
@@ -3990,8 +3991,12 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             if (it != aliases.end() && !clang_isInvalidDeclaration(it->second))
                 decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(it->second)));
             for (const std::string& m : reqs[i].members)
-                if (m.rfind("const:", 0) == 0)
-                    facts[reqs[i].type].members[m] = const_member(clang_getCursorDefinition(decl), m.substr(6)) == 1;
+            {
+                const bool st = m.rfind("stable:", 0) == 0;
+                if (st || m.rfind("const:", 0) == 0)
+                    facts[reqs[i].type].members[m] =
+                        const_member(clang_getCursorDefinition(decl), m.substr(st ? 7 : 6), 0, st) == 1;
+            }
             // The template of the specialization: its qualified name, or the name as the stub writes it.
             const CXCursor t = clang_getSpecializedCursorTemplate(decl);
             for (const std::string& n : reqs[i].handle_templates)
@@ -6144,7 +6149,10 @@ void translate_impl(
     hotc::NativeQueries native_q = hotc::collect_native_queries(sc);
     for (const auto& [t, ms] : native_q.methods)
         for (const std::string& m : ms)
+        {
             asked[t].insert("const:" + m);
+            asked[t].insert("stable:" + m);
+        }
     std::vector<std::string> query_texts;
     {
         std::set<std::string> uniq;
@@ -6240,7 +6248,10 @@ void translate_impl(
                     asked[q];
                 if (auto m = native_q.methods.find(n); m != native_q.methods.end())
                     for (const std::string& name : m->second)
+                    {
                         asked[q].insert("const:" + name);
+                        asked[q].insert("stable:" + name);
+                    }
             }
         }
     }
@@ -9375,6 +9386,14 @@ void translate_impl(
                 if (it == facts.end())
                     return false;
                 auto m = it->second.members.find("const:" + method);
+                return m != it->second.members.end() && m->second;
+            };
+            ctx.stable_method = [&facts](const std::string& type, const std::string& method)
+            {
+                auto it = facts.find(type);
+                if (it == facts.end())
+                    return false;
+                auto m = it->second.members.find("stable:" + method);
                 return m != it->second.members.end() && m->second;
             };
             ctx.call_target = [&native_q](const hotc::ast::CallExpr& c) -> const hotc::CallTarget*

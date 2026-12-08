@@ -37,4 +37,8 @@ ast::TypeRef with_model(ast::TypeRef r, const Types& types);
 // The script text of a form: "in Urho3D.Node", "readonly char*", "std.vector<int>".
 std::string form_text(const ast::TypeRef& t);
 
+// True when the method has an inline body that is one "return" of a field path of "this":
+// no call and no pointer step. Out-of-line and other bodies are not stable.
+bool is_stable_getter(CXCursor method);
+
 } // namespace hotc

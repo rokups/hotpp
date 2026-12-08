@@ -277,4 +277,56 @@ ast::TypeRef hot_form(CXType t, FormPos pos, const Types& types)
     return value_form(c.kind == CXType_RValueReference ? clang_getPointeeType(c) : t, Ctx::ByValue, types);
 }
 
+namespace
+{
+std::vector<CXCursor> child_cursors(CXCursor c)
+{
+    std::vector<CXCursor> r;
+    clang_visitChildren(c, [](CXCursor k, CXCursor, CXClientData d)
+        { static_cast<std::vector<CXCursor>*>(d)->push_back(k); return CXChildVisit_Continue; }, &r);
+    return r;
+}
+
+// The cursor without the implicit conversions around it.
+CXCursor skip_implicit(CXCursor c)
+{
+    for (;;)
+    {
+        const auto kids = child_cursors(c);
+        if (clang_getCursorKind(c) != CXCursor_UnexposedExpr || kids.size() != 1)
+            return c;
+        c = kids[0];
+    }
+}
+} // namespace
+
+bool is_stable_getter(CXCursor method)
+{
+    if (clang_getCursorKind(method) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(method))
+        return false;
+    const auto body = child_cursors(method);
+    if (body.empty() || clang_getCursorKind(body.back()) != CXCursor_CompoundStmt)
+        return false; // no inline body
+    const auto stmts = child_cursors(body.back());
+    if (stmts.size() != 1 || clang_getCursorKind(stmts[0]) != CXCursor_ReturnStmt)
+        return false;
+    const auto rets = child_cursors(stmts[0]);
+    if (rets.size() != 1)
+        return false;
+    for (CXCursor e = skip_implicit(rets[0]);;)
+    {
+        if (clang_getCursorKind(e) != CXCursor_MemberRefExpr
+            || clang_getCursorKind(clang_getCursorReferenced(e)) != CXCursor_FieldDecl)
+            return false;
+        const auto base = child_cursors(e);
+        if (base.empty())
+            return true; // the implicit "this"
+        e = skip_implicit(base[0]);
+        if (clang_getCursorKind(e) == CXCursor_CXXThisExpr)
+            return true;
+        if (clang_getCanonicalType(clang_getCursorType(e)).kind == CXType_Pointer)
+            return false; // a pointer step
+    }
+}
+
 } // namespace hotc
