@@ -132,6 +132,13 @@ struct ScriptScope
 ScriptScope scan_scope(const std::string& text, size_t at, size_t typed_begin);
 
 // The byte offset of the start of each line.
+// The names of the attribute structs ("struct A : Attribute") and of the old attribute classes.
+std::vector<std::string> attribute_struct_names(const std::string& text);
+
+// The built-in type of the receiver before the "." at byte "dot": "Type" for "typeof(T)" and for a
+// variable that is declared "Type name", "Types" for the word "Types", else empty.
+std::string type_receiver(const std::string& text, size_t dot);
+
 std::vector<size_t> line_starts(const std::string& text);
 // The text of a 0-based line without the line break. An empty view for a line that does not exist.
 std::string_view line_text(const std::string& text, const std::vector<size_t>& starts, int line);

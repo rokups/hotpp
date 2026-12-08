@@ -14,10 +14,10 @@
       'if else while do for foreach in return break continue switch case default ' +
       'try catch finally throw ' +
       'public private protected override virtual const get set ' +
-      'class struct enum var void new delete is as using',
+      'class struct enum var void new delete is as typeof where using sealed abstract',
     type:
       'bool sbyte int8 byte uint8 short int16 ushort uint16 int int32 uint uint32 ' +
-      'long int64 ulong uint64 nint intptr nuint uintptr float double char wchar char16 Span ReadOnlySpan',
+      'long int64 ulong uint64 nint intptr nuint uintptr float double char wchar char16 Span ReadOnlySpan Type Attribute',
     literal: 'true false null',
     'variable.language': 'this base',
     built_in: 'enumerate range'
@@ -27,7 +27,7 @@
   var NOT_A_CALL = (
     'if|else|while|do|for|foreach|in|return|break|continue|switch|case|default|' +
     'try|catch|finally|throw|public|private|protected|override|virtual|const|get|set|' +
-    'class|struct|enum|var|void|new|delete|is|as|using|this|base|true|false|null|' +
+    'class|struct|enum|var|void|new|delete|is|as|typeof|where|sealed|abstract|using|this|base|true|false|null|' +
     'enumerate|range|' +
     'bool|sbyte|int8|byte|uint8|short|int16|ushort|uint16|int|int32|uint|uint32|' +
     'long|int64|ulong|uint64|nint|intptr|nuint|uintptr|float|double|char|wchar|char16'
@@ -78,7 +78,7 @@
   // An attribute list such as [alias("total")] at the start of a line.
   var ATTRIBUTE = {
     scope: 'meta',
-    begin: /^\s*\[(?=\s*[A-Za-z_]\w*\s*[,\](])/,
+    begin: /^\s*\[(?=\s*[A-Za-z_]\w*\s*[,\](.])/,
     end: /\]/,
     contains: [
       hljs.C_BLOCK_COMMENT_MODE,

@@ -23,7 +23,7 @@
     },
     "attribute": {
       "name": "meta.attribute.hot",
-      "begin": "^\\s*(\\[)(?=\\s*[A-Za-z_]\\w*\\s*[,\\](])",
+      "begin": "^\\s*(\\[)(?=\\s*[A-Za-z_]\\w*\\s*[,\\](.])",
       "beginCaptures": { "1": { "name": "punctuation.definition.attribute.begin.hot" } },
       "end": "\\]",
       "endCaptures": { "0": { "name": "punctuation.definition.attribute.end.hot" } },
@@ -31,7 +31,7 @@
         { "include": "#comments" },
         { "include": "#string" },
         { "include": "#number" },
-        { "name": "entity.other.attribute-name.hot", "match": "\\b[A-Za-z_]\\w*\\b(?=\\s*[,\\](])" },
+        { "name": "entity.other.attribute-name.hot", "match": "\\b[A-Za-z_]\\w*\\b(?=\\s*[,\\](.])" },
         { "name": "constant.language.hot", "match": "\\b(?:true|false|null)\\b" },
         { "name": "punctuation.separator.comma.hot", "match": "," },
         {
@@ -162,7 +162,7 @@
         },
         {
           "name": "keyword.operator.new.hot",
-          "match": "\\b(?:new|delete)\\b"
+          "match": "\\b(?:new|delete|typeof|where)\\b"
         },
         {
           "name": "keyword.operator.word.hot",

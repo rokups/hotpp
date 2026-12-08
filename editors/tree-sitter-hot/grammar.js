@@ -13,7 +13,7 @@ const KEYWORDS = [
   'if', 'else', 'while', 'do', 'for', 'foreach', 'in', 'return', 'break', 'continue',
   'switch', 'case', 'default', 'await', 'try', 'catch', 'finally', 'throw', 'checked', 'unsafe',
   'public', 'private', 'protected', 'override', 'virtual', 'abstract', 'sealed', 'readonly', 'internal', 'async', 'const',
-  'get', 'set', 'ref', 'out', 'var', 'void', 'new', 'delete', 'is', 'as', 'this', 'base',
+  'get', 'set', 'ref', 'out', 'var', 'void', 'new', 'delete', 'is', 'as', 'typeof', 'where', 'this', 'base',
   'true', 'false', 'null', 'class', 'struct', 'enum', 'interface', 'using', 'static_assert',
 ];
 
@@ -94,17 +94,21 @@ module.exports = grammar({
     // [weak] and [native, handle("Actor")] at the start of a member.
     attribute: ($) => prec(5, seq(
       '[',
-      sep1(seq(field('name', $.identifier), optional(seq('(', repeat(choice($.string, $.number, $.named_argument, $.identifier, ',')), ')'))), ','),
+      sep1(seq(field('name', $.attribute_name), optional(seq('(', repeat(choice($.string, $.number, $.named_argument, $.identifier, ',')), ')'))), ','),
       ']',
     )),
 
+    // Gnu.AlwaysInline: a dotted C++ attribute name.
+    attribute_name: ($) => sep1($.identifier, '.'),
+
     // dynamic=true in [array("ns::name<$T>", dynamic=true)]
-    named_argument: ($) => seq(field('name', $.identifier), '=', choice($.identifier, $.number, $.string)),
+    named_argument: ($) => seq(field('name', $.identifier), '=', sep1(choice($.identifier, $.number, $.string), '.')),
 
     // void Name(  and  int Name(  and  Type Name(
     function_declaration: ($) => prec.dynamic(3, prec(3, seq(
       field('type', choice($.type, 'void', 'var')),
       field('name', $.identifier),
+      optional(seq('<', sep1($.identifier, ','), '>')), // Run<T>(...)
       '(',
     ))),
 

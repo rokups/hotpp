@@ -28,7 +28,8 @@ enum Type
     Number,
     String,
     Comment,
-    Operator
+    Operator,
+    Decorator
 };
 
 // The keywords of the script. The list follows the TextMate grammar in editors/vscode. The
@@ -37,7 +38,7 @@ const std::set<std::string>& keywords()
 {
     static const std::set<std::string> k = []
     {
-        std::set<std::string> r = {"if", "else", "while", "do", "for", "foreach", "in", "ref", "out", "return", "break",
+        std::set<std::string> r = {"if", "else", "while", "do", "for", "foreach", "in", "typeof", "where", "ref", "out", "return", "break",
             "continue", "switch", "case", "default", "is", "as", "new", "delete", "public", "private", "protected",
             "override", "virtual", "abstract", "sealed", "readonly", "internal", "async", "await", "const", "get", "set", "this", "base", "true", "false", "null", "try", "catch", "checked", "unsafe",
             "finally", "throw", "var", "void", "class", "struct", "enum", "interface", "using", "static_assert"};
@@ -55,7 +56,7 @@ const std::set<std::string>& keywords()
 const std::vector<std::string>& semantic_token_types()
 {
     static const std::vector<std::string> t = {
-        "keyword", "type", "class", "method", "property", "number", "string", "comment", "operator"};
+        "keyword", "type", "class", "method", "property", "number", "string", "comment", "operator", "decorator"};
     return t;
 }
 
@@ -190,6 +191,11 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
         add(b, j, String);
         return j;
     };
+    // The attribute list "[A(1), B]" at the start of a line: "attr_depth" counts its brackets,
+    // "attr_paren" the parentheses of its arguments, "attr_name" is true where a name is due.
+    int attr_depth = 0, attr_paren = 0;
+    bool attr_name = false;
+    bool type_next = false; // the name after "typeof(" and after "base<" is a type
     size_t i = 0;
     while (i < text.size())
     {
@@ -256,11 +262,29 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 ++e;
             const std::string w = text.substr(i, e - i);
             int type = -1;
-            if (keywords().count(w))
+            const bool type_here = type_next;
+            type_next = false;
+            if (attr_depth > 0 && attr_name && attr_paren == 0 && !keywords().count(w))
+            {
+                type = Decorator;
+                attr_name = next_char_is(text, e, '.'); // "Gnu.AlwaysInline": both parts
+            }
+            else if (attr_paren > 0 && next_char_is(text, e, '=') && text.compare(text.find('=', e), 2, "==") != 0)
+                type = Property; // the named argument "[A(Name = value)]"
+            else if (keywords().count(w))
+            {
                 type = Keyword;
+                type_next = (w == "typeof" && next_char_is(text, e, '(')) || (w == "base" && next_char_is(text, e, '<'));
+            }
             else if (hotc::builtin_cpp_name(w))
                 type = TypeName;
+            else if (type_here)
+                type = ClassName;
             else if (classes.count(w))
+                type = ClassName;
+            else if (w == "Type" || w == "Attribute")
+                type = TypeName;
+            else if (w == "Types")
                 type = ClassName;
             else if (is_builtin_generic(w) && next_char_is(text, e, '<'))
                 type = TypeName; // Value<C>, Weak<T> and Box<S>
@@ -280,6 +304,24 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
         }
         else
         {
+            if (c == '[' && attr_depth > 0)
+                ++attr_depth;
+            else if (c == '[')
+            {
+                size_t b = i;
+                while (b > 0 && (text[b - 1] == ' ' || text[b - 1] == '\t'))
+                    --b;
+                if (b == 0 || text[b - 1] == '\n')
+                    attr_depth = 1, attr_name = true;
+            }
+            else if (c == ']' && attr_depth > 0 && --attr_depth == 0)
+                attr_name = false, attr_paren = 0;
+            else if (c == '(' && attr_depth > 0)
+                ++attr_paren;
+            else if (c == ')' && attr_paren > 0)
+                --attr_paren;
+            else if (c == ',' && attr_depth == 1 && attr_paren == 0)
+                attr_name = true;
             ++i;
         }
     }
@@ -789,6 +831,48 @@ static std::vector<std::pair<size_t, size_t>> bracket_split(const std::vector<To
     }
     parts.emplace_back(begin, close);
     return parts;
+}
+
+std::string type_receiver(const std::string& text, size_t dot)
+{
+    std::vector<Tok> toks = tokenize(text.substr(0, dot));
+    if (toks.empty())
+        return {};
+    const Tok& last = toks.back();
+    if (last.id)
+    {
+        if (last.s == "Types")
+            return "Types";
+        // A variable that a declaration "Type name" names.
+        for (size_t k = 1; k + 1 < toks.size(); ++k)
+            if (toks[k].s == last.s && toks[k - 1].s == "Type")
+                return "Type";
+        return {};
+    }
+    if (last.s != ")")
+        return {};
+    // "typeof(...)": walk back to the matching "(".
+    int depth = 0;
+    for (size_t k = toks.size(); k-- > 0;)
+    {
+        depth += toks[k].s == ")" ? 1 : toks[k].s == "(" ? -1 : 0;
+        if (depth == 0)
+            return k > 0 && toks[k - 1].s == "typeof" ? "Type" : std::string();
+    }
+    return {};
+}
+
+std::vector<std::string> attribute_struct_names(const std::string& text)
+{
+    // The facts keep no base for "struct A : Attribute", so the tokens give the names.
+    const std::vector<Tok> t = tokenize(text);
+    std::vector<std::string> r;
+    for (size_t k = 0; k + 3 < t.size(); ++k)
+        if (t[k].s == "struct" && t[k + 1].id && t[k + 2].s == ":" && t[k + 3].s == "Attribute")
+            r.push_back(t[k + 1].s);
+        else if (t[k].s == "[" && t[k + 1].s == "attribute" && t[k + 2].s == "]" && t[k + 3].s == "class" && k + 4 < t.size())
+            r.push_back(t[k + 4].s); // the old form "[attribute] class A;"
+    return r;
 }
 
 std::vector<NameUse> script_name_uses(const std::string& text, const hotc::AnalyzeResult& facts)

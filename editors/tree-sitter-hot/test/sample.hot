@@ -58,3 +58,11 @@ class Buf {
     int[] xs = new int[4];
     int Sum(Span<int> v, ReadOnlySpan<float> w) { return xs.Length + v.Length; }
 }
+
+struct Note : Attribute { public int Order; }
+
+[Note(Order = Kind.High), Gnu.AlwaysInline]
+class Typed : Base {
+    Typed() : base<Base>(1) { var t = typeof(Typed); }
+    void Run<T>() where T : Base { }
+}
