@@ -539,6 +539,11 @@ Kind classifyTop(const Frame& f, bool partial, bool& both)
             both = true;
             return Kind::Expr;
         }
+        if (oneOf(toks.back().s, {"ref", "out"}) && allModifiers(toks))
+        {
+            both = true; // "ref var x" and "out T x": "var" and a type
+            return Kind::Type;
+        }
         if (toks.back().t == Tok::Ident)
             return oneOf(toks.back().s, {"return", "else", "case", "throw", "await", "do", "in", "yield"})
                 ? Kind::Expr

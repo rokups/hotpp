@@ -3971,9 +3971,19 @@ json Server::on_completion(const Doc& d, const json& p)
         else
         {
             std::string type;
-            for (const ScopeName& n : scope.locals)
-                if (n.name == obj)
-                    type = n.type;
+            // The type of a local or a parameter comes from the table of the last analysis. A
+            // declaration before the edit has the same offset in the new text. shortcut: the nearest
+            // declaration of the name, not the scope; the token scan is the fallback when no table.
+            const auto [same, ignored] = std::mismatch(d.analyzed.s.begin(), d.analyzed.s.end(), t.begin(), t.end());
+            const size_t stable = static_cast<size_t>(same - d.analyzed.s.begin());
+            for (const hotc::ResolvedRef& r : refs_of(d)->refs)
+                if (r.is_decl && !r.type.empty() && r.offset + r.length <= std::min(stable, ob)
+                    && d.analyzed.s.compare(r.offset, r.length, obj) == 0)
+                    type = r.type;
+            if (type.empty())
+                for (const ScopeName& n : scope.locals)
+                    if (n.name == obj)
+                        type = n.type;
             for (const ScopeName& n : scope.module_vars)
                 if (n.name == obj && type.empty())
                     type = n.type;

@@ -476,7 +476,12 @@ private:
             pos = find_word(pos, name, 16);
         scopes_.back()[name] = Local{pos, kind, type};
         if (pos)
+        {
+            const size_t before = refs_.size();
             add(pos, name, kind, "@" + std::to_string(pos), std::string(), true);
+            if (refs_.size() > before)
+                refs_.back().type = type;
+        }
     }
 
     void declare_params(const std::vector<Param>& params)

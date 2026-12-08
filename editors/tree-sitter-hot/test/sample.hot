@@ -27,7 +27,13 @@ class Calc : Base {
     void Run(ref Map<string, int> m2, in Shape sh0, out int total, [byval] Shape* sh) {
         var f = (int x) => x * 2;
         var (a, b) = Pair();
-        ref (c, d) = Pair();
+        ref var (c, d) = Pair();
+        ref var r1 = this.sum;
+        ref int r2 = this.sum;
+        out var o1 = this.sum;
+        out int o2 = this.sum;
+        foreach (out var o3 in this.xs) { o3; }
+        foreach (out int o4 in this.xs) { o4; }
         foreach (var (k, v) in m2) { k; }
         foreach (var (i, e) in enumerate(this.xs)) { i; }
         for (var i in range(0, 3)) { &i; *sh; }
