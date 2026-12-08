@@ -155,6 +155,23 @@ The README in the folder has the setup for older Neovim (`nvim-lspconfig`) and f
 
 The folder `editors/tree-sitter-hot` has a loose grammar for highlighting and `queries/highlights.scm`. The grammar does not check the language. Run `tree-sitter generate` in the folder to make the parser. The repository has no generated parser. The README in the folder shows the setup for `nvim-treesitter`.
 
+### ast-grep
+
+ast-grep searches and rewrites `.hot` scripts with the tree-sitter grammar. Use ast-grep 0.51 or later.
+
+1. Run `tools/build-ast-grep-lang.sh`. It builds `editors/tree-sitter-hot/build/hot.so` and prints the `sgconfig.yml` snippet.
+2. The `sgconfig.yml` in the repository root has the snippet. Use `libraryPath` for the `hot.so` path.
+3. Add `--custom-languages allow` to each command. ast-grep ignores native libraries without it.
+
+```sh
+ast-grep run --custom-languages allow -l hot -p 'Twice(' tests/scripts
+ast-grep run --custom-languages allow -l hot -p 'Twice(' -r 'Double(' -U scripts
+```
+
+The setting `expandoChar: _` is required. The identifier rule has no `$`, so ast-grep replaces `$` with `_` in a pattern. You still write `$A` in a pattern.
+
+The grammar is flat. A call is the node `call`, which is the name and the `(`. A pattern with a full argument list gives more than one node, and ast-grep refuses it. Match a call with `Name(`. Use a `kind` rule for other searches, for example `kind: ERROR` to find the text that does not parse.
+
 ### JetBrains IDEs
 
 Add the folder `editors/vscode` in `Settings > Editor > TextMate Bundles` for the colors. Install the plugin LSP4IJ, and import the template `editors/jetbrains/lsp4ij` for the server. The setup is not tested with a real IDE. The README in `editors/jetbrains` has the steps.

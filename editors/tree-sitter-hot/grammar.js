@@ -134,10 +134,12 @@ module.exports = grammar({
 
     // "$" starts an interpolated string: {{ and }} are braces, {expr:spec} is an interpolation.
     string: ($) => choice(
-      seq('"', repeat(choice($.string_content, $.escape_sequence)), token.immediate('"')),
+      seq('"', repeat(choice(alias($.plain_content, $.string_content), $.escape_sequence)), token.immediate('"')),
       seq('$"', repeat(choice($.string_content, $.escape_sequence, $.interpolation)), token.immediate('"')),
     ),
     string_content: () => token.immediate(prec(1, /[^"\\{}\n]+|\{\{|\}\}/)),
+    // A plain string keeps { and } as text: they are format placeholders.
+    plain_content: () => token.immediate(prec(1, /[^"\\\n]+/)),
     escape_sequence: () => token.immediate(/\\./),
     interpolation: ($) => seq(token.immediate('{'), repeat($._item), '}'),
 

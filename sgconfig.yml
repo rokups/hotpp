@@ -1,0 +1,5 @@
+customLanguages:
+  hot:
+    libraryPath: editors/tree-sitter-hot/build/hot.so
+    extensions: [hot]
+    expandoChar: _
