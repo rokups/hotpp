@@ -287,8 +287,14 @@ struct tg_size_name
 
 struct tg_size_view
 {
-    static constexpr auto rule = dsl::lit_c<']'>;
-    static constexpr auto value = lexy::callback<Mark>([] { return Mark{Mark::Kind::Array}; });
+    static constexpr auto rule = dsl::position + dsl::lit_c<']'>;
+    static constexpr auto value = lexy::bind(lexy::callback<Mark>([](const ParseState& st, const char* p)
+    {
+        Mark m{Mark::Kind::Array};
+        m.pos = st.offset(p) - 1; // the "[" is the byte before the "]"
+        return m;
+    }),
+        lexy::parse_state, lexy::values);
 };
 
 struct tg_array
@@ -346,6 +352,8 @@ TypeRef tree_of(Base&& b)
             t.words.push_back(ast::type_name(part));
         else
             t.path = std::move(part.path);
+        if (i == 0 && !t.words.empty() && t.words[0] == "const" && b.words.size() > 1)
+            t.core_pos = b.words[1].pos; // MIGRATION-TEMP: remove after migration (rule "array_view")
     }
     t.has_args = b.has_args;
     t.args_end = b.args_end; // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
@@ -566,13 +574,22 @@ void check_type_marks(const ParseState& st, const char* pos, const TypeRef& t)
     }
 }
 
-void check_type_arrays(const ParseState& st, const char* pos, const TypeRef& t, bool view_ok)
+// "span_ok": a Span<T> is valid here. A container argument is not such a place.
+void check_type_arrays(const ParseState& st, const char* pos, const TypeRef& t, bool view_ok, bool span_ok)
 {
-    for (const Mark& m : t.marks)
+    for (size_t i = 0; i < t.marks.size(); ++i)
     {
+        const Mark& m = t.marks[i];
         if (m.kind != Mark::Kind::Array)
             continue;
-        if (!m.literal && m.text.empty() && view_ok)
+        const bool view = !m.literal && m.text.empty();
+        const bool in_array = i + 1 < t.marks.size() && t.marks[i + 1].kind == Mark::Kind::Array;
+        if (view && m.span && (!view_ok || !span_ok || in_array))
+        {
+            st.error(pos, "Span<T> is not valid as a field, a container element or an array element");
+            continue;
+        }
+        if (view && view_ok)
             continue;
         if (!m.literal)
             st.error(pos,
@@ -584,7 +601,10 @@ void check_type_arrays(const ParseState& st, const char* pos, const TypeRef& t, 
                            : "the size of an array must be at most " + std::to_string(max_array_size));
     }
     for (size_t i = 0; i < t.args.size(); ++i)
-        check_type_arrays(st, pos, t.args[i], view_ok || (t.kind == TypeRef::Kind::Func && i > 0));
+    {
+        const bool func_param = t.kind == TypeRef::Kind::Func && i > 0;
+        check_type_arrays(st, pos, t.args[i], view_ok || func_param, t.kind == TypeRef::Kind::Func && (span_ok || i > 0));
+    }
 }
 
 ast::TypeRef parse_type_tree(const ParseState& st, Span sp)
@@ -661,6 +681,7 @@ void canonical_tree(const ParseState& st, const char* pos, ast::TypeRef& t)
     // Before the aliases: an alias target has the offsets of its own declaration.
     // shortcut: "$A" of an alias or a generic of a struct gets "A", not Box<A>; upgrade when a script has one.
     record_handle_marks(t);
+    record_array_view_marks(t); // MIGRATION-TEMP: remove after migration (rule "array_view")
     if (st.aliases)
         apply_alias_tree(*st.aliases, t, generic_context());
     // Value<C>, Box<S> and Weak<T> (surface_types.h): the internal forms.
@@ -678,7 +699,7 @@ ast::TypeRef type_tree_of_span(const ParseState& st, Span sp, bool view_ok)
     const char* pos = st.at(sp.begin);
     check_type_marks(st, pos, t);
     canonical_tree(st, pos, t);
-    check_type_arrays(st, pos, t, view_ok);
+    check_type_arrays(st, pos, t, view_ok, view_ok);
     return t;
 }
 

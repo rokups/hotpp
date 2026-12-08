@@ -81,6 +81,19 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
     for (TypeRef& a : t.args)
         map_tree(a, pos, false, error);
     const GenericContext* gen = surface_generics();
+    // "Span<T>" and "ReadOnlySpan<T>" are the view "T[]" (const elements for ReadOnlySpan): the type model is the same.
+    if (!t.handle && (t.is("Span") || t.is("ReadOnlySpan")) && t.args.size() == 1 && t.args[0].kind == TypeRef::Kind::Name
+        && !(gen && gen->find(t.path[0])))
+    {
+        TypeRef inner = std::move(t.args[0]);
+        if (t.path[0] == "ReadOnlySpan")
+            inner.words.insert(inner.words.begin(), "const");
+        TypeRef::Mark view{TypeRef::Mark::Kind::Array};
+        view.span = true;
+        inner.marks.push_back(view);
+        unwrap(t, std::move(inner));
+        return;
+    }
     if (t.handle || !(t.is("Value") || t.is("Weak") || t.is("Box")) || (gen && gen->find(t.path[0])))
         return;
     if (t.path[0] == "Weak")
@@ -572,6 +585,28 @@ void record_handle_marks(const TypeRef& t)
     for (const TypeRef& a : t.args)
         record_handle_marks(a);
     record_handle_mark(t, false);
+}
+
+// MIGRATION-TEMP: remove after migration (rule "array_view")
+// An old view "T[]": the start of the type gets "Span<" (or "ReadOnlySpan<" for a leading "const",
+// which the edit replaces) and the "[]" gets ">".
+void record_array_view_marks(const TypeRef& t)
+{
+    for (const TypeRef& a : t.args)
+        record_array_view_marks(a);
+    if (t.kind != TypeRef::Kind::Name)
+        return;
+    for (size_t i = 0; i < t.marks.size(); ++i)
+    {
+        const TypeRef::Mark& m = t.marks[i];
+        if (m.kind != TypeRef::Mark::Kind::Array || m.literal || !m.text.empty() || m.span || !m.pos)
+            continue;
+        const bool readonly = i == 0 && t.core_pos && !t.words.empty() && t.words[0] == "const";
+        add_migrate_mark(MigrateMarkKind::ArrayView, t.pos, readonly ? t.core_pos - t.pos : 0,
+            readonly ? "ReadOnlySpan<" : "Span<");
+        add_migrate_mark(MigrateMarkKind::ArrayView, m.pos, 2, ">");
+        break; // shortcut: "T[][]" (a view of views) is an error anyway, only the first "[]" is marked
+    }
 }
 
 void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)

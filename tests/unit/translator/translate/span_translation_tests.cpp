@@ -225,6 +225,54 @@ TEST(SpanTranslation, ViewTypeStdGivesStdSpan)
     EXPECT_FALSE(has(r.cpp, "hot::span<")) << r.cpp;
 }
 
+// The surface names Span<T> and ReadOnlySpan<T> are the old view "T[]".
+TEST(SpanTranslation, SpanTypeGivesTheCppOfTheOldView)
+{
+    auto make = [](const std::string& ty)
+    {
+        return script("    public int Sum(" + ty + " s) { return 0; }\n    public " + ty + " Same(" + ty + " s) { " + ty
+            + " t = s; return t; }\n");
+    };
+    const hotc::TranslateResult old_form = make("int[]"), span = make("Span<int>");
+    ASSERT_TRUE(old_form.ok) << old_form.diagnostics;
+    ASSERT_TRUE(span.ok) << span.diagnostics;
+    EXPECT_EQ(span.cpp, old_form.cpp);
+    EXPECT_TRUE(has(span.cpp, "hot::span<int32_t> Same(hot::span<int32_t> s);")) << span.cpp;
+}
+
+TEST(SpanTranslation, ReadOnlySpanIsAViewOfConstElements)
+{
+    const hotc::TranslateResult a = script("    public void F(ReadOnlySpan<int> c, Span<std.vector<int>> v) { }\n");
+    const hotc::TranslateResult b = script("    public void F(const int[] c, std.vector<int>[] v) { }\n");
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    EXPECT_EQ(a.cpp, b.cpp);
+    EXPECT_TRUE(has(a.cpp, "hot::span<const int32_t> c")) << a.cpp;
+}
+
+TEST(SpanTranslation, SpanWithViewTypeStd)
+{
+    const hotc::TranslateResult r = script(
+        "    public Span<int> F(Span<int> s) { Span<int> t = s; return t; }\n"
+        "    public void G(ReadOnlySpan<int> c) { }\n",
+        "c++20", "std");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::span<int32_t> F(std::span<int32_t> s);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::span<const int32_t> c")) << r.cpp;
+}
+
+TEST(SpanTranslation, SpanFieldAndElementsAreErrors)
+{
+    for (const char* member : {"    public Span<int> s;\n", "    public ReadOnlySpan<int> s;\n",
+             "    public void F(std.vector<Span<int>> v) { }\n", "    public void F() { std.vector<Span<int>> v; }\n",
+             "    public void F(Span<int>[3] a) { }\n"})
+    {
+        const hotc::TranslateResult r = script(member);
+        EXPECT_FALSE(r.ok) << member;
+        EXPECT_TRUE(has(r.diagnostics, "Span<T> is not valid as a field, a container element or an array element"))
+            << member << r.diagnostics;
+    }
+}
+
 TEST(SpanTranslation, ViewTypeStdNeedsCxx20)
 {
     const hotc::TranslateResult r = script("    public void F(int[] s) { }\n", "c++17", "std");

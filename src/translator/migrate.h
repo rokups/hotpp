@@ -44,7 +44,8 @@ enum class MigrateMarkKind
     CountedPtr, // a part of "SharedPtr<T>" or "WeakPtr<T>" at a top-level type position
     RefDecl, // the place of the new "var" in an old "ref x = e" or "foreach (ref x in c)"
     OverrideSig, // the type of an override parameter that differs from the native form
-    OverrideNote // a finding of the rule "override_sig"
+    OverrideNote, // a finding of the rule "override_sig"
+    ArrayView // a range to replace with "name": the start of an old "T[]" gets "Span<", its "[]" gets ">"
 };
 
 // MIGRATION-TEMP: remove after migration (the marks for the migrate rules)
@@ -60,6 +61,7 @@ enum class MigrateMarkKind
 // ConstPtr: offset is the byte of the word "const", length is 5, "name" is "readonly".
 // CountedPtr: a range to replace with "name": "SharedPtr<" and ">" with "", "WeakPtr<" with "Weak<".
 // OverrideSig: a range to replace with "name": the type and the blanks before the parameter name.
+// ArrayView: a range to replace with "name" ("Span<", "ReadOnlySpan<" for a leading "const" and the blanks after it, ">" for "[]").
 // OverrideNote: offset is the method, length is 0, "name" is the message.
 struct MigrateMark
 {
@@ -109,6 +111,9 @@ void migrate_counted_ptr_type(const MigrateInput&, MigrateOutput&);
 void migrate_override_sig(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "borrow_decl")
 void migrate_borrow_decl(const MigrateInput&, MigrateOutput&);
+
+// MIGRATION-TEMP: remove after migration (rule "array_view")
+void migrate_array_view(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();

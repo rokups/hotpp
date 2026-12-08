@@ -159,6 +159,8 @@ struct TypeRef
         bool literal = false; // Array: the size is an integer literal
         uint64_t size = 0;    // Array with a literal: the value, it stops above the largest size
         std::string text{};   // Array: the size as written. Empty for the view "T[]".
+        bool span = false;    // Array: the view of a written "Span<T>" or "ReadOnlySpan<T>" (the mark has no "[]")
+        uint32_t pos = 0;     // Array: the script offset of the "[" of a parsed "[]" (0: none)
         // A valid fixed size (1 .. 1 << 24): the type text has the array template for it.
         bool fixed() const { return kind == Kind::Array && literal && size >= 1 && size <= (uint64_t{1} << 24); }
     };
@@ -175,6 +177,9 @@ struct TypeRef
     std::string array_tpl{}; // the array template of an Array mark (std_ns.h)
     std::string name{};      // a parameter of a Func: the name after the type ("int count"), or empty
     uint32_t pos = 0;        // the script offset of the first token
+    // MIGRATION-TEMP: remove after migration (rule "array_view")
+    // The offset of the word after a leading "const" or "readonly" in the parse. 0: none.
+    uint32_t core_pos = 0;
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
     // A "$" token of the parse: the offset of the "$" and the offset after the name and its arguments.
     // A "handle" from another source (Box<S>, Weak<T>, an alias, the flip) has no token: both stay 0.
