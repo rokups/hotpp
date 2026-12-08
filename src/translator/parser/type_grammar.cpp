@@ -584,6 +584,11 @@ void check_type_arrays(const ParseState& st, const char* pos, const TypeRef& t, 
             continue;
         const bool view = !m.literal && m.text.empty();
         const bool in_array = i + 1 < t.marks.size() && t.marks[i + 1].kind == Mark::Kind::Array;
+        if (view && !m.span && g_old_array_view_is_error && !g_migrate_marks) // MIGRATION-TEMP: remove after migration
+        {
+            st.error(pos, "'T[]' is not a view now: write 'Span<T>' (hotc --migrate, rule 'array_view')");
+            continue;
+        }
         if (view && m.span && (!view_ok || !span_ok || in_array))
         {
             st.error(pos, "Span<T> is not valid as a field, a container element or an array element");

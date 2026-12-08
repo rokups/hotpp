@@ -41,6 +41,17 @@ struct OldRefDeclAllowedScope
     OldRefDeclAllowedScope() { g_old_ref_decl_is_error = false; }
     ~OldRefDeclAllowedScope() { g_old_ref_decl_is_error = was; }
 };
+// MIGRATION-TEMP: remove after migration (the old view "T[]": rule "array_view")
+// True: a normal compile reports each written "T[]". "hotc --migrate" ignores it.
+inline thread_local bool g_old_array_view_is_error = true;
+// MIGRATION-TEMP: remove after migration
+// A test that reads the old view "T[]" on purpose holds this. It restores the switch at the end.
+struct OldArrayViewAllowedScope
+{
+    bool was = g_old_array_view_is_error;
+    OldArrayViewAllowedScope() { g_old_array_view_is_error = false; }
+    ~OldArrayViewAllowedScope() { g_old_array_view_is_error = was; }
+};
 // MIGRATION-TEMP: remove after migration (the old forms of rules "const_ptr" and "override_sig" are errors)
 // True: a normal compile reports "const T*" and an override in a form that is not the native form.
 // "hotc --migrate" ignores it.

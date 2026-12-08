@@ -78,6 +78,7 @@ std::string errors_of_script(const std::string& text)
 
 TEST(TypeSyntaxParse, LocalTypeText)
 {
+    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
         EXPECT_EQ(local_type(std::string(r.script) + " x;"), r.text) << r.script;
@@ -89,6 +90,7 @@ TEST(TypeSyntaxParse, LocalTypeText)
 
 TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
 {
+    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
     {
@@ -123,6 +125,7 @@ TEST(TypeSyntaxParse, HandleFieldAndModuleMember)
 
 TEST(TypeSyntaxParse, ArrayViewOnFieldStaysAnError)
 {
+    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     EXPECT_NE(errors_of_script("class A : B { public int[] v; }\n").find("T[] is a view; a field needs std.vector<T> or T[N]"), std::string::npos);
 }
 
@@ -165,6 +168,7 @@ TEST(TypeSyntaxParse, DollarNeedsAClassType)
 
 TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
 {
+    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     const std::string msg = "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable";
     for (const char* t : {"Foo*?", "Foo**?"})
     {
