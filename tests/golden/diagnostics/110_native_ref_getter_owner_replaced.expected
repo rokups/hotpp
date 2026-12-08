@@ -1,5 +1,5 @@
-110_native_ref_getter_owner_replaced.hot:11:9: error: assignment to 'anim' can move or remove the elements of 'anim' while the 'ref' 'm' points to one. Copy the value with 'var', or end the ref before the call
-   11 |         this.anim = new Animator();
+110_native_ref_getter_owner_replaced.hot:12:9: error: 'm' is stale: assignment to 'anim' at line 11 can free its target. Copy the value with 'var', or move the use before the call
+   12 |         m.x = 1;
 110_native_ref_getter_owner_replaced.hot:16:9: error: 'ref m' binds to a temporary value: it ends at the end of the statement. Use 'var m' to copy the value
    16 |         ref m = this.seen.GetMotion();
 110_native_ref_getter_owner_replaced.hot:21:9: error: 'ref m' binds to a temporary value: it ends at the end of the statement. Use 'var m' to copy the value

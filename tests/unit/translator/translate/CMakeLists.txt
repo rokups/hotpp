@@ -61,6 +61,7 @@ add_executable(unit_translator_translate_tests
     module_attrs_translation_tests.cpp
     property_translation_tests.cpp
     reference_translation_tests.cpp
+    borrow_flow_translation_tests.cpp
     scope_translation_tests.cpp
     structured_binding_translation_tests.cpp
     script_kinds_translation_tests.cpp

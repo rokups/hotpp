@@ -537,7 +537,7 @@ TEST(ReferenceTranslation, ShapeChangeAfterARefCallIsAnError)
         const hotc::TranslateResult r = translate_text(
             std::string(prelude) + "    public void T(std.vector<int> o) { " + body + " }\n}\n");
         EXPECT_FALSE(r.ok) << body;
-        EXPECT_TRUE(has(r.diagnostics, "can move or remove the elements of")) << body << r.diagnostics;
+        EXPECT_TRUE(has(r.diagnostics, "'r' is stale: ")) << body << r.diagnostics;
     }
 }
 
@@ -564,7 +564,7 @@ TEST(ReferenceTranslation, NonConstOwnerCallAndMemberChainEndARef)
     {
         const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
         EXPECT_FALSE(r.ok) << body;
-        EXPECT_TRUE(has(r.diagnostics, "can move or remove the elements of")) << body << r.diagnostics;
+        EXPECT_TRUE(has(r.diagnostics, "'r' is stale: ")) << body << r.diagnostics;
     }
     for (const char* body : {"ref r = this.Item(0); Count(); r = 9;", "ref r = this.Item(0); ref q = this.Item(1); r = 9;"})
     {
@@ -573,8 +573,8 @@ TEST(ReferenceTranslation, NonConstOwnerCallAndMemberChainEndARef)
     }
 }
 
-// B3 and B4: a "ref" behind an owner is a checked path. The lowering writes the path at each use.
-TEST(ReferenceTranslation, ReplacingTheOwnerOfARefGivesACheckedPath)
+// B3 and B4: the replacement of the owner of a "ref" makes the "ref" stale (design 06, "Stale borrows").
+TEST(ReferenceTranslation, ReplacingTheOwnerOfARefMakesItStale)
 {
     const char* const prelude = "class P {\n    public int hp = 0;\n}\nclass A {\n    public Value<P> p;\n    public P hp;\n    public int? o;\n";
     for (const char* body : {"ref r = this.p.hp; this.p = new P(); r = 1;", "ref r = this.hp.hp; this.hp = new P(); r = 1;",
@@ -586,8 +586,7 @@ TEST(ReferenceTranslation, ReplacingTheOwnerOfARefGivesACheckedPath)
         // A use after "= null" is a null error of the static null check, also a defined failure.
         if (has(r.diagnostics, "can be null here"))
             continue;
-        EXPECT_TRUE(r.ok) << body << r.diagnostics;
-        EXPECT_TRUE(has(r.cpp, "(void)(")) << body << r.cpp;
+        EXPECT_TRUE(has(r.diagnostics, " is stale: ")) << body << r.diagnostics;
     }
 }
 
@@ -619,13 +618,13 @@ TEST(ReferenceTranslation, ForeachVariableThatHidesARefGivesItBack)
 {
     const hotc::TranslateResult r = translate_text(
         "using <vector>;\nclass A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n"
-        "    public void T() { ref r = xs[0]; foreach (var r in ys) { } xs.push_back(1); r = 2; }\n}\n");
+        "    public void T() { ref r = xs[0]; foreach (var r in ys) { } r = 2; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "(hot::index(xs, 0)) = 2;")) << r.cpp;
 }
 
 // A "ref" argument of a call through "this" or the class name can change the shape of the container.
-// The "ref" is a checked path, so the call is allowed.
+// A later use of the "ref" is an error (the stale rule).
 TEST(ReferenceTranslation, RefArgumentOfAMemberOrStaticCallChangesTheShape)
 {
     const char* const prelude = "using <vector>;\nclass A {\n    public std.vector<int> xs;\n"
@@ -634,7 +633,7 @@ TEST(ReferenceTranslation, RefArgumentOfAMemberOrStaticCallChangesTheShape)
     for (const char* body : {"ref r = xs[0]; this.Fill(xs); r = 1;", "ref r = xs[0]; A.SFill(this.xs); r = 1;"})
     {
         const hotc::TranslateResult r = translate_text(std::string(prelude) + "    public void T() { " + body + " }\n}\n");
-        EXPECT_TRUE(r.ok) << body << r.diagnostics; // a checked path
+        EXPECT_TRUE(has(r.diagnostics, "'r' is stale: 'xs' passed by 'ref'")) << body << r.diagnostics;
     }
 }
 

@@ -10,7 +10,6 @@
 #include "builtin_types.h"
 #include "emit.h"
 #include "lambda_key.h"
-#include "mutating_methods.h"
 #include "operator_names.h"
 
 #include <algorithm>
@@ -6026,6 +6025,17 @@ struct Lowerer
         return 2;
     }
 
+    // True for a container method that changes the container: a call of it on a copy of a loop
+    // variable has no effect on the element (doc/statements.md, "foreach").
+    static bool changes_container(std::string_view name)
+    {
+        for (std::string_view m : {"push_back", "emplace_back", "pop_back", "push_front", "pop_front", "emplace_front",
+                 "emplace", "insert", "erase", "clear", "resize", "assign", "swap", "append", "replace", "remove"})
+            if (m == name)
+                return true;
+        return false;
+    }
+
     // True when a write to "target" changes the copy of the loop variable "name". "self_value": the
     // target must be a known value too (a call of a method that changes it).
     bool writes_copy(const Expr* target, const std::string& name, bool self_value) const
@@ -6069,12 +6079,12 @@ struct Lowerer
                 {
                     if (const auto* m = std::get_if<MemberExpr>(&c->callee->v))
                     {
-                        if (is_mutating_method(m->name) && writes_copy(m->obj.get(), name, true))
+                        if (changes_container(m->name) && writes_copy(m->obj.get(), name, true))
                             fail(c->pos, "a call of a method that changes");
                     }
                     else if (const auto* n = std::get_if<NameExpr>(&c->callee->v))
                     {
-                        if (n->parts.size() >= 2 && is_mutating_method(n->parts.back()))
+                        if (n->parts.size() >= 2 && changes_container(n->parts.back()))
                         {
                             NameExpr recv;
                             recv.parts.assign(n->parts.begin(), n->parts.end() - 1);

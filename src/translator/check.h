@@ -39,9 +39,17 @@ namespace hotc
 // "std_below_20" is true when the C++ standard of the build is older than C++20: an "async"
 // method is then an error, because it needs coroutines. "classes" are the script classes of the unit
 // with the imported classes: a "ref" call on an object of one of them binds to a "ref" local.
+// "facts" are the libclang facts of the native member functions for the stale rule (borrow_flow.h).
+// "method" gives 'c' when each member function of the name is const or static, 'w' when one is not,
+// 'n' when the type has none, and '?' when the facts do not know the type.
+struct NativeMethodFacts
+{
+    std::function<char(const std::string& type, const std::string& method)> method;
+    std::function<bool(const std::string& type, const std::string& method)> stable;
+};
 void check_class(const ast::ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag,
     bool strict_borrowed, bool is_cpp = false, bool std_below_20 = false,
-    const std::vector<ast::ClassDef>* classes = nullptr);
+    const std::vector<ast::ClassDef>* classes = nullptr, const NativeMethodFacts* facts = nullptr);
 
 // The name of the synthetic struct that holds the module variables.
 inline constexpr const char* kModuleClassName = "HotModule";

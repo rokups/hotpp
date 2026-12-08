@@ -8,4 +8,6 @@
    15 |             var b = await this.Get();
 88_ref_across_await.hot:15:21: error: the 'ref' 'x' is live across 'await': the target can end before the task continues. Copy the value, or put the ref in a block that ends before the await
    15 |             var b = await this.Get();
-5 errors generated.
+88_ref_across_await.hot:14:9: error: 'x' is stale: 'Get()' at line 15 can free its target. Copy the value with 'var', or move the use before the call
+   14 |         foreach (ref x in this.xs) {
+6 errors generated.

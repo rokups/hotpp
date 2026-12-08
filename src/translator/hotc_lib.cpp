@@ -3994,8 +3994,12 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             {
                 const bool st = m.rfind("stable:", 0) == 0;
                 if (st || m.rfind("const:", 0) == 0)
-                    facts[reqs[i].type].members[m] =
-                        const_member(clang_getCursorDefinition(decl), m.substr(st ? 7 : 6), 0, st) == 1;
+                {
+                    const int v = const_member(clang_getCursorDefinition(decl), m.substr(st ? 7 : 6), 0, st);
+                    facts[reqs[i].type].members[m] = v == 1;
+                    if (!st) // the stale rule tells a missing member from a member that writes
+                        facts[reqs[i].type].members["has:" + m.substr(6)] = v != -1;
+                }
             }
             // The template of the specialization: its qualified name, or the name as the stub writes it.
             const CXCursor t = clang_getSpecializedCursorTemplate(decl);
@@ -6539,6 +6543,38 @@ void translate_impl(
                         + "'. Write the namespace prefix");
         }
     }
+    // The facts of native member functions for the stale rule of the checker (borrow_flow.h).
+    hotc::NativeMethodFacts method_facts;
+    // A bare name has the facts of its namespace name (bare_map).
+    const auto facts_of = [&facts, &bare_map](const std::string& type)
+    {
+        auto it = facts.find(type);
+        if (it == facts.end())
+            if (auto b = bare_map.find(type); b != bare_map.end())
+                it = facts.find(b->second);
+        return it;
+    };
+    method_facts.method = [&facts, facts_of](const std::string& type, const std::string& method)
+    {
+        auto it = facts_of(type);
+        if (it == facts.end() || !it->second.known)
+            return '?';
+        auto has = it->second.members.find("has:" + method);
+        if (has == it->second.members.end())
+            return '?';
+        if (!has->second)
+            return 'n';
+        auto c = it->second.members.find("const:" + method);
+        return c != it->second.members.end() && c->second ? 'c' : 'w';
+    };
+    method_facts.stable = [&facts, facts_of](const std::string& type, const std::string& method)
+    {
+        auto it = facts_of(type);
+        if (it == facts.end())
+            return false;
+        auto m = it->second.members.find("stable:" + method);
+        return m != it->second.members.end() && m->second;
+    };
     // The second flip: the native bases are known now, so a native class with a handle from its base
     // is the handle too. A bare name gets its namespace from bare_map.
     if (!sc.is_cpp && !hotc::g_old_class_meaning)
@@ -7733,7 +7769,7 @@ void translate_impl(
             {
                 const auto t_cc = std::chrono::steady_clock::now();
                 hotc::check_class(cd, types, map, g_diag, in.strict_borrowed, sc.is_cpp,
-                    hotc::cxx_std_below_20(opt.std_version), &sc.classes);
+                    hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts);
                 res.timing.check_class_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(
                     std::chrono::steady_clock::now() - t_cc).count();
             }
@@ -8496,7 +8532,7 @@ void translate_impl(
         {
             const size_t before = g_diag.items.size();
             hotc::check_class(fn_cls, types, map, g_diag, in.strict_borrowed, sc.is_cpp,
-                hotc::cxx_std_below_20(opt.std_version), &sc.classes);
+                hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts);
             if (g_diag.items.size() != before)
                 throw TranslateAbort{};
         }
@@ -9293,7 +9329,7 @@ void translate_impl(
             {
                 const auto t_cc = std::chrono::steady_clock::now();
                 hotc::check_class(cd, types, map, g_diag, in.strict_borrowed, sc.is_cpp,
-                    hotc::cxx_std_below_20(opt.std_version), &sc.classes);
+                    hotc::cxx_std_below_20(opt.std_version), &sc.classes, &method_facts);
                 res.timing.check_class_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(
                     std::chrono::steady_clock::now() - t_cc).count();
             }

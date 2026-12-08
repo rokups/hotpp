@@ -1,0 +1,121 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Tests for the stale rule of the borrows (design 06, "Stale borrows"; borrow_flow.h).
+#include "hot/hotc_lib.h"
+#include "support/translator_test_support.h"
+
+#include <gtest/gtest.h>
+
+#include <string>
+
+using namespace translator_test;
+
+namespace
+{
+
+const char* kHeader = "#include <vector>\n"
+                      "struct Bone { int id = 0; };\n"
+                      "struct Skel {\n"
+                      "    const Bone& GetBone(int i) const { return bones_[i]; }\n"
+                      "    const int& GetCount() const { return count_; }\n"
+                      "    void SetNumBones(int n) { bones_.resize(n); }\n"
+                      "    int Size() const { return (int)bones_.size(); }\n"
+                      "    std::vector<Bone> bones_;\n"
+                      "    int count_ = 0;\n"
+                      "};\n"
+                      "class Unit { public:\n"
+                      "    Unit() {}\n"
+                      "    virtual ~Unit() {}\n"
+                      "    void Reset() {}\n"
+                      "    int Peek() const { return 0; }\n"
+                      "};\n";
+
+// The body goes into the method "T" of the class "A". The method starts at line 6.
+hotc::TranslateResult run(const std::string& body)
+{
+    TempDir dir;
+    write_file(dir.path() / "u.h", kHeader);
+    return hotc::translate(temp_options(dir,
+        "using \"u.h\";\nusing <vector>;\n[native, value] class Skel;\nclass A : Unit {\n"
+        "    public Skel skel; public std.vector<int> xs; public int n = 0;\n"
+        "    public void T(std.vector<int> other) {\n"
+            + body + "\n    }\n    public int Count() { return this.n; }\n}\n"));
+}
+
+bool has(const std::string& s, const std::string& text)
+{
+    return s.find(text) != std::string::npos;
+}
+
+TEST(BorrowFlow, UseAfterANonConstNativeCallIsStale)
+{
+    const hotc::TranslateResult r = run("out var b = skel.GetBone(0);\nskel.SetNumBones(8);\nvar k = b.id;");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics,
+        "'b' is stale: 'skel.SetNumBones()' at line 8 can free its target. Copy the value with 'var', or move the use "
+        "before the call"))
+        << r.diagnostics;
+    const hotc::TranslateResult c = run("out var b = skel.GetBone(0);\nvar s = skel.Size();\nvar k = b.id;");
+    EXPECT_TRUE(c.ok) << c.diagnostics; // a const member is readonly
+}
+
+TEST(BorrowFlow, UseAfterAnAssignmentIsStale)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\nthis.xs = other;\ne = 1;");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: assignment to 'xs' at line 8")) << r.diagnostics;
+}
+
+TEST(BorrowFlow, FieldPathIsStable)
+{
+    const hotc::TranslateResult r = run("ref var c = this.n;\nReset();\nxs.push_back(1);\nc = 1;");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// The facts parse skips the function bodies (CXTranslationUnit_SkipFunctionBodies in hotc_lib.cpp), so
+// the "stable" fact is never true there yet. Enable the test when the facts parse keeps inline bodies.
+TEST(BorrowFlow, DISABLED_InlineGetterOfAFieldIsStable)
+{
+    const hotc::TranslateResult r = run("out var c = skel.GetCount();\nskel.SetNumBones(2);\nvar k = c;");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(BorrowFlow, OutOfAValueIsNeverStale)
+{
+    const hotc::TranslateResult r = run("out var v = Count();\nxs.push_back(1);\nvar k = v;");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(BorrowFlow, KillInAForeachBodyReachesTheHead)
+{
+    const hotc::TranslateResult r = run("foreach (ref var e in xs) {\n    xs.push_back(1);\n}");
+    EXPECT_TRUE(has(r.diagnostics, "t.hot:7:1: error: 'e' is stale: 'xs.push_back()' at line 8")) << r.diagnostics;
+    // A "break" after the kill leaves the loop: the head does not run again.
+    const hotc::TranslateResult ok = run("foreach (ref var e in xs) {\n    if (e == 0) { xs.push_back(1); break; }\n}");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+TEST(BorrowFlow, KillWithoutALaterUseIsValid)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\ne = 1;\nxs.push_back(2);");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(BorrowFlow, UnqualifiedCallOfANativeBaseMethodIsAKill)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\nReset();\ne = 1;");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'Reset()' at line 8")) << r.diagnostics;
+    const hotc::TranslateResult c = run("ref var e = xs[0];\nPeek();\ne = 1;");
+    EXPECT_TRUE(c.ok) << c.diagnostics;
+}
+
+TEST(BorrowFlow, RefVarOfAReadonlySourceIsAnError)
+{
+    const hotc::TranslateResult r = run("}\n    public int G(in int k) {\nref var c = k;\nreturn c;");
+    EXPECT_TRUE(has(r.diagnostics, "'ref var c' needs a source that permits writes: use 'out var c'")) << r.diagnostics;
+    const hotc::TranslateResult ok = run("}\n    public int G(in int k) {\nout var c = k;\nreturn c;");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+} // namespace

@@ -9,7 +9,7 @@
 #include "builtin_types.h"
 #include "const_infer.h"
 #include "lambda_key.h"
-#include "mutating_methods.h"
+#include "borrow_flow.h"
 #include "operator_names.h"
 #include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
 
@@ -510,15 +510,14 @@ struct Place
 };
 
 // A live "ref" local or "foreach (ref ...)" variable. The "await" and lambda rules use each entry.
-// The shape rule uses only an entry with "call" (B5): the other forms are checked paths.
+// The stale rule (borrow_flow.h) uses an entry with a "key" that is not "stable".
 struct RefInfo
 {
     Place place;
     uint32_t pos = 0;
     std::string type = {}; // the declared type of the initializer, or empty when not known
-    // The initializer has a call of a "ref" method (B5): the lowering gives a C++ reference, not a checked
-    // path. Only such a ref gets the shape change rule. "front", "back" and "at" are path steps.
-    bool call = false;
+    const void* key = nullptr; // the declaration: a VarDeclStmt or a ForOfStmt
+    bool stable = true; // no kill can free the target (design 06, "Stale borrows")
 };
 
 // A ".hot" script has no named casts. Calls "report(pos, message)" when the call is a named cast.
@@ -600,6 +599,10 @@ struct Checker
     std::set<std::string> weak_fields = {}; // the "[weak]" fields of the class
     std::set<std::string> weak_locals = {}; // the "[weak]" parameters and locals of the body in progress
     const std::vector<ClassDef>* classes = nullptr; // the script classes of the unit, with the imported classes
+    const NativeMethodFacts* facts = nullptr; // the libclang facts of native member functions, or null
+    StaleInput stale = {}; // the borrows and the kills of the stale rule (borrow_flow.h)
+    std::set<std::string> in_params = {}; // the "in" parameters of the body in progress
+    bool in_readonly = false; // true while the body of a "readonly" method is in progress
 
     // True when the method returns "ref T". The checker runs before and after the lowering of the return type.
     static bool is_ref_ret(const Method& m) { return m.ret_ref || is_ref_return_text(m.ret); }
@@ -1041,8 +1044,17 @@ struct Checker
                              + "' to copy the value");
             return;
         }
+        // An "in" parameter and a field in a "readonly" method are const: only a field path is sure.
+        bool readonly = false;
+        for (const std::string& r : pl.roots)
+            readonly = readonly || in_params.count(r) || (in_readonly && (r == "this" || r.rfind("this.", 0) == 0));
+        if (d.is_ref && !d.is_out && readonly && !pl.element)
+            error(d.pos, "'ref var " + ref_names_text(d.name, d.names)
+                    + "' needs a source that permits writes: use 'out var " + ref_names_text(d.name, d.names) + "'");
         // The ref starts after its own statement, so the call in its initializer does not hit it.
-        RefInfo info{pl, d.pos, d.type.empty() ? expr_type(*d.init) : d.type, has_ref_call(*d.init)};
+        RefInfo info{pl, d.pos, d.type.empty() ? expr_type(*d.init) : d.type, &d, !pl.element || stable_call(*d.init)};
+        if (!info.stable)
+            stale.borrows.insert(&d);
         auto& pending = pending_refs[&d];
         if (!d.name.empty())
             pending.emplace_back(d.name, info);
@@ -1050,28 +1062,66 @@ struct Checker
             pending.emplace_back(n, info);
     }
 
-    // True when the place has a call that is not "front", "back" or "at" (the same test as the lowering).
-    static bool has_ref_call(const Expr& e)
+    // The type text of a receiver for the facts: without the handle mark "$".
+    static std::string fact_type(std::string t)
+    {
+        t = trim(t);
+        return !t.empty() && t[0] == '$' ? trim(t.substr(1)) : t;
+    }
+
+    // True when the script method returns a field path of "this": its body is one "return f;".
+    static bool returns_own_field(const Method& m)
+    {
+        if (m.body.stmts.size() != 1 || !m.body.stmts[0])
+            return false;
+        const auto* r = std::get_if<ReturnStmt>(&m.body.stmts[0]->v);
+        const Expr* e = r && r->expr ? r->expr.get() : nullptr;
+        if (const auto* me = e ? std::get_if<MemberExpr>(&e->v) : nullptr)
+            return !me->safe && me->obj && std::holds_alternative<ThisExpr>(me->obj->v);
+        const auto* n = e ? std::get_if<NameExpr>(&e->v) : nullptr;
+        if (!n || n->parts.size() != 1)
+            return false;
+        for (const Param& p : m.params)
+            if (p.name == n->parts[0])
+                return false;
+        return true;
+    }
+
+    // True when the result of the call is stable (design 06): a script "ref" method that returns a
+    // field path of "this", or a native inline getter that returns a field path of "this".
+    bool stable_call(const Expr& e) const
     {
         if (const auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner && has_ref_call(*p->inner);
-        if (const auto* m = std::get_if<MemberExpr>(&e.v))
-            return m->obj && has_ref_call(*m->obj);
-        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
-            return ix->obj && has_ref_call(*ix->obj);
-        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
-            return u->operand && has_ref_call(*u->operand);
-        if (const auto* c = std::get_if<CallExpr>(&e.v))
+            return p->inner && stable_call(*p->inner);
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        if (!c || !c->callee)
+            return false;
+        std::string type, name;
+        bool own = false;
+        if (const auto* cn = std::get_if<NameExpr>(&c->callee->v))
         {
-            auto step = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
-            if (const auto* n = c->callee ? std::get_if<NameExpr>(&c->callee->v) : nullptr)
-                return !(n->parts.size() >= 2 && step(n->parts.back()));
-            const auto* m = c->callee ? std::get_if<MemberExpr>(&c->callee->v) : nullptr;
-            if (!m || !step(m->name))
-                return true;
-            return m->obj && has_ref_call(*m->obj);
+            name = cn->parts.empty() ? std::string() : cn->parts.back();
+            own = cn->parts.size() == 1;
+            if (cn->parts.size() == 2)
+                type = name_type(cn->parts[0]);
         }
-        return false;
+        else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v); cm && !cm->safe && cm->obj)
+        {
+            name = cm->name;
+            own = std::holds_alternative<ThisExpr>(cm->obj->v);
+            if (!own)
+                type = expr_type(*cm->obj);
+        }
+        if (own)
+        {
+            const Method* m = own_ref_method(name);
+            return m && returns_own_field(*m);
+        }
+        if (type.empty())
+            return false;
+        if (const RefMethod rm = ref_method_of(type, name); rm.m)
+            return returns_own_field(*rm.m);
+        return facts && facts->stable && facts->stable(fact_type(type), name);
     }
 
     // The name text of a declaration for a message: "r", or "(a, b)" for a structured binding.
@@ -1288,7 +1338,9 @@ struct Checker
         in_async_void = in_async && (m.ret.empty() || m.ret == "void");
         method_ret = trim(m.ret);
         method_ret_ref = !is_cpp && is_ref_ret(m);
+        in_readonly = m.is_readonly;
         body(m.params, m.body);
+        in_readonly = false;
         method_ret.clear();
         method_ret_ref = false;
         if (!is_cpp && !m.is_abstract)
@@ -1334,12 +1386,15 @@ struct Checker
         refs_stack.clear();
         ref_params.clear();
         copy_params.clear();
+        in_params.clear();
         for (const Param& p : params)
         {
             if (p.mode == ParamMode::Ref || p.mode == ParamMode::Out)
                 ref_params.insert(p.name);
             else
                 copy_params.insert(p.name);
+            if (p.mode == ParamMode::In)
+                in_params.insert(p.name);
             record_local(p.name, p.type, p.weak);
             if (!p.weak && !p.value && is_owning_container(p.type))
                 owning_locals.insert(p.name); // a parameter by value owns its copy
@@ -1347,6 +1402,8 @@ struct Checker
                 add_borrowed(p.name);
         }
         walk_block(block);
+        for (const auto& [pos, msg] : find_stale_uses(block, stale))
+            error(pos, msg);
     }
 
     // The hooks of the walk: a local, an owning name and a "ref" end with their block or statement.
@@ -1651,9 +1708,14 @@ struct Checker
                     hidden_refs[&s].emplace_back(n, it->second);
                 forget_ref(n);
             }
-            if (fo->is_ref && !is_cpp && fo->range && !std::holds_alternative<CallExpr>(fo->range->v))
+            Place range;
+            const bool placed = fo->is_ref && !is_cpp && fo->range && place_of(*fo->range, range);
+            if (placed || (fo->is_ref && !is_cpp && fo->range && !std::holds_alternative<CallExpr>(fo->range->v)))
             { // The "await" rule sees the variable. The run-time guard checks the shape (foreach.h).
-                const RefInfo info{Place{}, fo->pos};
+                range.element = true; // an element of the range is never stable
+                RefInfo info{range, fo->pos, std::string(), fo, !placed};
+                if (placed)
+                    stale.borrows.insert(fo);
                 if (!fo->name.empty())
                     refs[fo->name] = info;
                 for (const std::string& n : fo->names)
@@ -1699,15 +1761,25 @@ struct Checker
     // The name of a root in a message: the field "this.xs" is written "xs".
     static std::string root_text(const std::string& r) { return r.rfind("this.", 0) == 0 ? r.substr(5) : r; }
 
-    // R2: an operation that can change the shape of the container "r" while a "ref"
-    // points to an element of it. "what" starts the message.
-    void report_shape_change(uint32_t pos, const std::string& r, const std::string& what)
+    // A kill of the stale rule (borrow_flow.h): the operation "node" can change the shape of the root "r"
+    // while a borrow points to an element of it. "what" names the operation in the message.
+    // A change through a "ref" local goes to its place, and does not end the "ref" itself ("except").
+    void kill_root(const Expr& node, uint32_t pos, const std::string& r, const std::string& what,
+        const void* except = nullptr)
     {
+        if (auto it = refs.find(r); it != refs.end())
+        {
+            const std::set<std::string> roots = it->second.place.roots;
+            const void* self = it->second.key;
+            for (const std::string& x : roots)
+                if (x != r)
+                    kill_root(node, pos, x, what, self);
+            return;
+        }
         const std::string t = root_text(r);
-        // A "ref" of a checked path reads the place again at each use (the lowering): it needs no rule.
         for (const auto& [n, info] : refs)
         {
-            if (!info.place.element || !info.call)
+            if (info.stable || !info.key || info.key == except)
                 continue;
             // The result of a call of a "ref" method can be inside any field of the object that can change.
             bool hit = info.place.shape_root(r);
@@ -1716,11 +1788,18 @@ struct Checker
                 auto f = field_types.find(t);
                 hit = f != field_types.end() && can_reshape(f->second);
             }
-            if (!hit)
-                continue;
-            error(pos, what + " can move or remove the elements of '" + t + "' while the 'ref' '" + n
-                               + "' points to one. Copy the value with 'var', or end the ref before the call");
+            if (hit)
+                add_kill(node, info.key, what + " at line " + std::to_string(map.line(pos)));
         }
+    }
+
+    void add_kill(const Expr& node, const void* key, std::string cause)
+    {
+        auto& list = stale.kills[&node];
+        for (const auto& k : list)
+            if (k.first == key)
+                return;
+        list.emplace_back(key, std::move(cause));
     }
 
     // True when an own plain method with this name can change the object (the const inference rules).
@@ -1781,19 +1860,57 @@ struct Checker
         return false;
     }
 
-    // R2: a call of a method that changes the object ends each "ref" that points into the object.
-    void report_owner_call(uint32_t pos, const std::string& method)
+    // A kill of the stale rule: a call of a method that changes the object, for each borrow into the object.
+    void kill_this(const Expr& node, uint32_t pos, const std::string& what)
     {
         for (const auto& [n, info] : refs)
         {
             bool in_this = info.place.any_field;
             for (const std::string& r : info.place.roots)
-                in_this = in_this || r.rfind("this.", 0) == 0;
-            if (!info.place.element || !info.call || !in_this)
-                continue;
-            error(pos, "'" + method + "()' can move or remove the elements of the object while the 'ref' '" + n
-                               + "' points to one. Take the 'ref' again after the call");
+                in_this = in_this || r == "this" || r.rfind("this.", 0) == 0;
+            if (!info.stable && info.key && info.place.element && in_this)
+                add_kill(node, info.key, what + " at line " + std::to_string(map.line(pos)));
         }
+    }
+
+    // True when the call "M()" on a receiver of the type can change the receiver: a method of a script
+    // class that the const inference finds as a writer, a native method that is not const, or a
+    // method of a type without facts.
+    bool call_writes(const std::string& type, const std::string& method)
+    {
+        const std::string t = fact_type(type);
+        if (t.empty())
+            return true;
+        if (classes)
+            for (const ClassDef& k : *classes)
+                if (k.name == t)
+                    return class_method_writes(k, method);
+        if (types.is_script_class(t))
+            return true;
+        const char f = facts && facts->method ? facts->method(t, method) : '?';
+        return f != 'c';
+    }
+
+    // The root of the place that an expression changes: "a.b[i].c" gives the root of "a".
+    std::string chain_root(const Expr& e) const
+    {
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+            return n->parts.empty() || !n->template_args.empty() ? std::string() : name_root(n->parts[0]);
+        if (const auto* m = std::get_if<MemberExpr>(&e.v))
+        {
+            if (m->safe || !m->obj)
+                return std::string();
+            if (std::holds_alternative<ThisExpr>(m->obj->v))
+                return "this." + m->name;
+            return chain_root(*m->obj);
+        }
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+            return ix->obj ? chain_root(*ix->obj) : std::string();
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? chain_root(*p->inner) : std::string();
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
+            return chain_root(*u->operand);
+        return std::string();
     }
 
     static bool is_assign_op(const std::string& op)
@@ -1831,53 +1948,99 @@ struct Checker
         return std::string();
     }
 
+    // The kills of the stale rule (borrow_flow.h). The flow pass gives the error at a later use.
     void check_invalidation(const Expr& e)
     {
         if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
         {
-            std::string r, method;
-            // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
+            auto is_element_call = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
+            // An unqualified call "M()" or "this.M()": an own method that writes, or a native base method.
             const std::string own = own_callee_name(*c);
-            if (!own.empty() && !is_cpp && own_method_writes(own))
-                report_owner_call(c->pos, own);
+            const bool base_call = !own.empty() && !own_ref_method(own) && !locals.count(own) && !is_cpp
+                && !cd.base.empty() && !types.is_script_class(fact_type(cd.base)) && !has_own_method(own)
+                && (!facts || !facts->method || facts->method(fact_type(cd.base), own) == 'w'
+                    || facts->method(fact_type(cd.base), own) == '?');
+            if (!own.empty() && !is_cpp && (own_method_writes(own) || base_call))
+                kill_this(e, c->pos, "'" + own + "()'");
+            // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
             if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
                     if (c->args[i] && own_ref_param(own, c->args.size(), i))
                     {
-                        const std::string a = root_name(*c->args[i]);
-                        if (!a.empty())
-                            report_shape_change(c->pos, a, "'" + root_text(a) + "' passed by 'ref'");
+                        const std::string a = chain_root(*c->args[i]);
+                        if (!a.empty() && !(refs.count(a) && root_name(*c->args[i]) == a))
+                            kill_root(e, c->pos, a, "'" + root_text(a) + "' passed by 'ref'");
                     }
+            std::string r, method, type;
             if (const auto* cn = std::get_if<NameExpr>(&c->callee->v))
             {
                 if (cn->parts.size() >= 2) // "c.items.push_back(x)" changes the shape of its root "c"
                 {
                     r = name_root(cn->parts[0]);
                     method = cn->parts.back();
+                    if (cn->parts.size() == 2)
+                        type = name_type(cn->parts[0]);
                 }
             }
             else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v))
             {
-                if (!cm->safe && cm->obj)
+                if (!cm->safe && cm->obj && !std::holds_alternative<ThisExpr>(cm->obj->v)
+                    && !std::holds_alternative<BaseExpr>(cm->obj->v))
                 {
-                    r = root_name(*cm->obj);
+                    r = chain_root(*cm->obj);
                     method = cm->name;
+                    type = expr_type(*cm->obj);
                 }
             }
-            if (!r.empty() && is_mutating_method(method))
-                report_shape_change(c->pos, r, "'" + root_text(r) + "." + method + "()'");
-            else if (!r.empty() && !is_cpp && local_method_writes(r, method))
-                report_shape_change(c->pos, r, "'" + root_text(r) + "." + method + "()'");
+            // An element call reads like an index: it is not a kill.
+            if (!r.empty() && !is_cpp && !is_element_call(method) && call_writes(type, method))
+                kill_root(e, c->pos, r, "'" + chain_text(*c->callee) + "()'");
         }
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
         {
-            if (is_assign_op(b->op) && b->lhs)
+            if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v))
             {
-                const std::string r = root_name(*b->lhs);
-                if (!r.empty())
-                    report_shape_change(b->pos, r, "assignment to '" + root_text(r) + "'");
+                // shortcut: a write to an element keeps the shape of its container; a borrow into the old
+                // element value is not seen. Upgrade when the checker knows element types.
+                const std::string r = chain_root(*b->lhs);
+                const std::string direct = root_name(*b->lhs);
+                const std::string t = direct.empty() ? std::string() : name_type(root_text(direct));
+                // A write through a whole "ref" local writes the element: the shape stays.
+                if (!r.empty() && !(refs.count(r) && direct == r) && (t.empty() || can_reshape(t)))
+                    kill_root(e, b->pos, r, "assignment to '" + root_text(r) + "'");
             }
         }
+    }
+
+    // The text of a callee chain for a message: "skeleton.SetNumBones" or "this.items.push_back".
+    static std::string chain_text(const Expr& e)
+    {
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+        {
+            std::string t;
+            for (const std::string& p : n->parts)
+                t += (t.empty() ? "" : ".") + p;
+            return t;
+        }
+        if (std::holds_alternative<ThisExpr>(e.v))
+            return "this";
+        if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            return (m->obj ? chain_text(*m->obj) : std::string()) + (m->safe ? "?." : ".") + m->name;
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+            return (ix->obj ? chain_text(*ix->obj) : std::string()) + "[]";
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? chain_text(*p->inner) : std::string();
+        return "...";
+    }
+
+    // True when the class has a method or static of this name (any return form).
+    bool has_own_method(const std::string& name) const
+    {
+        for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
+            for (const Method& m : *list)
+                if (m.written_name() == name)
+                    return true;
+        return false;
     }
 
     // A cast "(T&)e" or "(T**)e" to a script class or a handle type is a C-style cast of the handle
@@ -2259,10 +2422,12 @@ struct Checker
 } // namespace
 
 void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag,
-    bool strict_borrowed, bool is_cpp, bool std_below_20, const std::vector<ClassDef>* classes)
+    bool strict_borrowed, bool is_cpp, bool std_below_20, const std::vector<ClassDef>* classes,
+    const NativeMethodFacts* facts)
 {
     Checker c{cd, types, map, diag, strict_borrowed, is_cpp, std_below_20, {}, false, {}, {}, {}, {}, {}, {}};
     c.classes = classes;
+    c.facts = facts;
     if (classes && !is_cpp)
         for (const ClassDef& k : *classes) // before the first class is lowered
             c.writers_of(k);
@@ -3452,6 +3617,7 @@ struct QueryCollector
     std::set<std::string> locals = {};
     std::map<std::string, QType> env = {};
     std::map<std::string, std::string> value_params = {}; // name to the type: the parameters for "methods"
+    bool borrow_body = false; // the body in progress has a "ref" or "out" local or "foreach" variable
     std::set<std::string> param_names = {}; // the by-value parameters of the body in progress
 
     // True when the type text names a script class or a script enum.
@@ -3691,6 +3857,9 @@ struct QueryCollector
         std::string obj, fn;
         if (auto* n = std::get_if<NameExpr>(&c.callee->v))
         {
+            // "M()" of a native base in a body with a borrow: the stale rule asks the base
+            if (n->parts.size() == 1 && borrow_body && cls && !cls->base.empty() && !locals.count(n->parts[0]))
+                out.methods[cls->base].insert(n->parts[0]);
             if (n->parts.size() != 2)
                 return;
             obj = n->parts[0];
@@ -3707,6 +3876,12 @@ struct QueryCollector
         auto it = value_params.find(obj);
         if (it != value_params.end() && !fn.empty())
             out.methods[it->second].insert(fn);
+        else if (borrow_body && !fn.empty() && !obj.empty())
+        { // the stale rule asks the receiver of each call in a body with a borrow (borrow_flow.h)
+            const QType q = name_type(obj);
+            if (!q.cpp.empty() && q.cpp.rfind("decltype", 0) != 0)
+                out.methods[without_reference(q.cpp)].insert(fn);
+        }
     }
 
     // The type without a trailing "&" or "&&" and without the "const" in front. The probe asks about
@@ -3834,6 +4009,15 @@ struct QueryCollector
         env.clear();
         value_params.clear();
         param_names.clear();
+        borrow_body = false;
+        auto be = [](const Expr&) {};
+        auto bs = [&](const Stmt& st)
+        {
+            const auto* d = std::get_if<VarDeclStmt>(&st.v);
+            const auto* fo = std::get_if<ForOfStmt>(&st.v);
+            borrow_body = borrow_body || (d && d->is_ref) || (fo && fo->is_ref);
+        };
+        make_walker(be, bs).block(block);
         auto add = [&](const Param& p)
         {
             const std::string& t = p.script_type.empty() ? p.type : p.script_type;
