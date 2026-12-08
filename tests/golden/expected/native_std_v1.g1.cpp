@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 3 "native_std_v1.hot"
 #include <vector>
 #line 4 "native_std_v1.hot"
@@ -23,6 +23,8 @@ using Type = ::hot::Type;
 #line 8 "native_std_v1.hot"
 #include "Util.h"
 #line 26 "native_std_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 28 "native_std_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -56,7 +58,7 @@ struct Tracker_Shell final : Actor, hot::ShellBase {
     }
 #line 10 "native_std_v1.hot"
     ~Tracker_Shell() override { hot::destroy_state(this); }
-#line 60 "native_std_v1.hot.cpp"
+#line 62 "native_std_v1.hot.cpp"
 #line 10 "native_std_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 10 "native_std_v1.hot"
@@ -65,7 +67,7 @@ struct Tracker_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 10 "native_std_v1.hot"
     }
-#line 69 "native_std_v1.hot.cpp"
+#line 71 "native_std_v1.hot.cpp"
 #line 10 "native_std_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 10 "native_std_v1.hot"
@@ -74,7 +76,7 @@ struct Tracker_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 10 "native_std_v1.hot"
     }
-#line 78 "native_std_v1.hot.cpp"
+#line 80 "native_std_v1.hot.cpp"
 
 #line 10 "native_std_v1.hot"
     void Tick(float a0) override
@@ -84,7 +86,7 @@ struct Tracker_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 10 "native_std_v1.hot"
     }
-#line 88 "native_std_v1.hot.cpp"
+#line 90 "native_std_v1.hot.cpp"
 
 #line 10 "native_std_v1.hot"
     void TakeDamage(float a0) override
@@ -94,7 +96,7 @@ struct Tracker_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 10 "native_std_v1.hot"
     }
-#line 98 "native_std_v1.hot.cpp"
+#line 100 "native_std_v1.hot.cpp"
 
 #line 10 "native_std_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -104,7 +106,7 @@ struct Tracker_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 10 "native_std_v1.hot"
     }
-#line 108 "native_std_v1.hot.cpp"
+#line 110 "native_std_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -127,7 +129,7 @@ struct hot_state_Tracker {
         return static_cast<Tracker_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 10 "native_std_v1.hot"
     }
-#line 131 "native_std_v1.hot.cpp"
+#line 133 "native_std_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 10 "native_std_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -137,27 +139,27 @@ struct hot_state_Tracker {
         return static_cast<Tracker_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 10 "native_std_v1.hot"
     }
-#line 141 "native_std_v1.hot.cpp"
+#line 143 "native_std_v1.hot.cpp"
 };
 
 #line 11 "native_std_v1.hot"
 static void Tracker__init_label(void*, void* f) { using T = std::string; new (f) T("tracker label that is longer than the small string buffer"); }
-#line 146 "native_std_v1.hot.cpp"
+#line 148 "native_std_v1.hot.cpp"
 #line 12 "native_std_v1.hot"
 static void Tracker__init_history(void*, void* f) { using T = std::vector<int32_t>; new (f) T(std::vector<int32_t>()); }
-#line 149 "native_std_v1.hot.cpp"
+#line 151 "native_std_v1.hot.cpp"
 #line 13 "native_std_v1.hot"
 static void Tracker__init_dist(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 152 "native_std_v1.hot.cpp"
+#line 154 "native_std_v1.hot.cpp"
 #line 14 "native_std_v1.hot"
 static void Tracker__init_lowest(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 155 "native_std_v1.hot.cpp"
+#line 157 "native_std_v1.hot.cpp"
 #line 15 "native_std_v1.hot"
 static void Tracker__init_sum(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 158 "native_std_v1.hot.cpp"
+#line 160 "native_std_v1.hot.cpp"
 #line 16 "native_std_v1.hot"
 static void Tracker__init_described(void*, void* f) { using T = std::string; new (f) T(""); }
-#line 161 "native_std_v1.hot.cpp"
+#line 163 "native_std_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -214,7 +216,7 @@ HOT_HIDDEN static auto Tracker__plan()
     return std::make_pair(Tracker__super_args(), std::tuple<>());
 #line 10 "native_std_v1.hot"
 }
-#line 218 "native_std_v1.hot.cpp"
+#line 220 "native_std_v1.hot.cpp"
 using Tracker_SuperArgs = decltype(Tracker__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -239,7 +241,7 @@ HOT_NODEBUG static hot::ShellBase* Tracker__construct(void* mem, const char* key
     return nullptr;
 #line 10 "native_std_v1.hot"
 }
-#line 243 "native_std_v1.hot.cpp"
+#line 245 "native_std_v1.hot.cpp"
 
 static const char* const Tracker__construct_keys[] = {typeid(Tracker_SuperArgs).name(), nullptr};
 
@@ -257,7 +259,7 @@ HOT_HIDDEN static Tracker_Shell* Tracker__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "native_std_v1.hot"
 }
-#line 261 "native_std_v1.hot.cpp"
+#line 263 "native_std_v1.hot.cpp"
 #line 10 "native_std_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Tracker_Shell* Tracker__new()
 #line 10 "native_std_v1.hot"
@@ -266,7 +268,7 @@ HOT_HIDDEN static Tracker_Shell* Tracker__build([[maybe_unused]] bool __note)
     return Tracker__build(true);
 #line 10 "native_std_v1.hot"
 }
-#line 270 "native_std_v1.hot.cpp"
+#line 272 "native_std_v1.hot.cpp"
 #line 10 "native_std_v1.hot"
 template <class __H>
 #line 10 "native_std_v1.hot"
@@ -283,7 +285,7 @@ template <class __H>
     return __h;
 #line 10 "native_std_v1.hot"
 }
-#line 287 "native_std_v1.hot.cpp"
+#line 289 "native_std_v1.hot.cpp"
 #line 10 "native_std_v1.hot"
 template <int = 0>
 #line 10 "native_std_v1.hot"
@@ -298,7 +300,7 @@ template <int = 0>
     return __h;
 #line 10 "native_std_v1.hot"
 }
-#line 302 "native_std_v1.hot.cpp"
+#line 304 "native_std_v1.hot.cpp"
 
 static void* Tracker___native__thunk(hot::ShellCore* __s)
 {
@@ -340,7 +342,7 @@ HOT_NODEBUG static hot::Instance Tracker_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "native_std_v1.hot"
 }
-#line 344 "native_std_v1.hot.cpp"
+#line 346 "native_std_v1.hot.cpp"
 
 #line 10 "native_std_v1.hot"
 HOT_NODEBUG static hot::Instance Tracker__make_0([[maybe_unused]] void** __a)
@@ -350,7 +352,7 @@ HOT_NODEBUG static hot::Instance Tracker__make_0([[maybe_unused]] void** __a)
     return Tracker_create();
 #line 10 "native_std_v1.hot"
 }
-#line 354 "native_std_v1.hot.cpp"
+#line 356 "native_std_v1.hot.cpp"
 
 static const hot::CtorEntry Tracker__constructors[] = {
     {hot::ctor_key<>(), &Tracker__make_0, hot::ctor_write_mask<>()},
@@ -431,7 +433,7 @@ void hot_state_Tracker::Tick(float dt)
     hot::deref(__st->history).push_back(hot::float_to_int<int32_t>(hot::deref(__st->history).size()) * 10);
 #line 32 "native_std_v1.hot"
 }
-#line 435 "native_std_v1.hot.cpp"
+#line 437 "native_std_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -9,10 +9,12 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 4 "props_v1.hot"
 #include "Actor.h"
 #line 16 "props_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 18 "props_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -54,7 +56,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
     }
 #line 6 "props_v1.hot"
     ~Gauge_Shell() override { hot::destroy_state(this); }
-#line 58 "props_v1.hot.cpp"
+#line 60 "props_v1.hot.cpp"
 #line 6 "props_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 6 "props_v1.hot"
@@ -63,7 +65,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 6 "props_v1.hot"
     }
-#line 67 "props_v1.hot.cpp"
+#line 69 "props_v1.hot.cpp"
 
 #line 6 "props_v1.hot"
     void Tick(float a0) override
@@ -73,7 +75,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 6 "props_v1.hot"
     }
-#line 77 "props_v1.hot.cpp"
+#line 79 "props_v1.hot.cpp"
 
 #line 6 "props_v1.hot"
     void TakeDamage(float a0) override
@@ -83,7 +85,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 6 "props_v1.hot"
     }
-#line 87 "props_v1.hot.cpp"
+#line 89 "props_v1.hot.cpp"
 
 #line 6 "props_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -93,7 +95,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 6 "props_v1.hot"
     }
-#line 97 "props_v1.hot.cpp"
+#line 99 "props_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -123,21 +125,21 @@ struct hot_state_Gauge {
         return static_cast<Gauge_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 6 "props_v1.hot"
     }
-#line 127 "props_v1.hot.cpp"
+#line 129 "props_v1.hot.cpp"
 };
 
 #line 10 "props_v1.hot"
 static void Gauge__init_shield_raw(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 132 "props_v1.hot.cpp"
+#line 134 "props_v1.hot.cpp"
 #line 7 "props_v1.hot"
 static void Gauge__init___p_Hp(void*, void* f) { using T = float; new (f) T(50.0f); }
-#line 135 "props_v1.hot.cpp"
+#line 137 "props_v1.hot.cpp"
 #line 8 "props_v1.hot"
 static void Gauge__init___p_MaxHp(void*, void* f) { using T = float; new (f) T(100.0f); }
-#line 138 "props_v1.hot.cpp"
+#line 140 "props_v1.hot.cpp"
 #line 9 "props_v1.hot"
 static void Gauge__init___p_Level(void*, void* f) { using T = int32_t; new (f) T(1); }
-#line 141 "props_v1.hot.cpp"
+#line 143 "props_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -198,7 +200,7 @@ HOT_HIDDEN static auto Gauge__plan()
     return std::make_pair(Gauge__super_args(), std::tuple<>());
 #line 6 "props_v1.hot"
 }
-#line 202 "props_v1.hot.cpp"
+#line 204 "props_v1.hot.cpp"
 using Gauge_SuperArgs = decltype(Gauge__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -223,7 +225,7 @@ HOT_NODEBUG static hot::ShellBase* Gauge__construct(void* mem, const char* key, 
     return nullptr;
 #line 6 "props_v1.hot"
 }
-#line 227 "props_v1.hot.cpp"
+#line 229 "props_v1.hot.cpp"
 
 static const char* const Gauge__construct_keys[] = {typeid(Gauge_SuperArgs).name(), nullptr};
 
@@ -241,7 +243,7 @@ HOT_HIDDEN static Gauge_Shell* Gauge__build([[maybe_unused]] bool __note)
     return __self;
 #line 6 "props_v1.hot"
 }
-#line 245 "props_v1.hot.cpp"
+#line 247 "props_v1.hot.cpp"
 #line 6 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Gauge_Shell* Gauge__new()
 #line 6 "props_v1.hot"
@@ -250,7 +252,7 @@ HOT_HIDDEN static Gauge_Shell* Gauge__build([[maybe_unused]] bool __note)
     return Gauge__build(true);
 #line 6 "props_v1.hot"
 }
-#line 254 "props_v1.hot.cpp"
+#line 256 "props_v1.hot.cpp"
 #line 6 "props_v1.hot"
 template <class __H>
 #line 6 "props_v1.hot"
@@ -267,7 +269,7 @@ template <class __H>
     return __h;
 #line 6 "props_v1.hot"
 }
-#line 271 "props_v1.hot.cpp"
+#line 273 "props_v1.hot.cpp"
 #line 6 "props_v1.hot"
 template <int = 0>
 #line 6 "props_v1.hot"
@@ -282,7 +284,7 @@ template <int = 0>
     return __h;
 #line 6 "props_v1.hot"
 }
-#line 286 "props_v1.hot.cpp"
+#line 288 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -296,7 +298,7 @@ static float Gauge__total__thunk(Actor* __a)
     return hot::call<float(Actor*)>(__self, SLOT_total);
 #line 27 "props_v1.hot"
 }
-#line 300 "props_v1.hot.cpp"
+#line 302 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -310,7 +312,7 @@ static float Gauge__get_Hp__thunk(Actor* __a)
     return hot::call<float(Actor*)>(__self, SLOT_get_Hp);
 #line 7 "props_v1.hot"
 }
-#line 314 "props_v1.hot.cpp"
+#line 316 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -324,7 +326,7 @@ static void Gauge__set_Hp__thunk(Actor* __a, float value)
     return hot::call<void(Actor*, float)>(__self, SLOT_set_Hp, value);
 #line 7 "props_v1.hot"
 }
-#line 328 "props_v1.hot.cpp"
+#line 330 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -338,7 +340,7 @@ static float Gauge__get_MaxHp__thunk(Actor* __a)
     return hot::call<float(Actor*)>(__self, SLOT_get_MaxHp);
 #line 8 "props_v1.hot"
 }
-#line 342 "props_v1.hot.cpp"
+#line 344 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -352,7 +354,7 @@ static int32_t Gauge__get_Level__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_get_Level);
 #line 9 "props_v1.hot"
 }
-#line 356 "props_v1.hot.cpp"
+#line 358 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -366,7 +368,7 @@ static void Gauge__set_Level__thunk(Actor* __a, int32_t value)
     return hot::call<void(Actor*, int32_t)>(__self, SLOT_set_Level, value);
 #line 9 "props_v1.hot"
 }
-#line 370 "props_v1.hot.cpp"
+#line 372 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -380,7 +382,7 @@ static float Gauge__get_Shield__thunk(Actor* __a)
     return hot::call<float(Actor*)>(__self, SLOT_get_Shield);
 #line 12 "props_v1.hot"
 }
-#line 384 "props_v1.hot.cpp"
+#line 386 "props_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -394,7 +396,7 @@ static void Gauge__set_Shield__thunk(Actor* __a, float value)
     return hot::call<void(Actor*, float)>(__self, SLOT_set_Shield, value);
 #line 13 "props_v1.hot"
 }
-#line 398 "props_v1.hot.cpp"
+#line 400 "props_v1.hot.cpp"
 
 static void* Gauge___native__thunk(hot::ShellCore* __s)
 {
@@ -444,7 +446,7 @@ HOT_NODEBUG static hot::Instance Gauge_create()
     return {static_cast<Actor*>(p), p};
 #line 6 "props_v1.hot"
 }
-#line 448 "props_v1.hot.cpp"
+#line 450 "props_v1.hot.cpp"
 
 #line 6 "props_v1.hot"
 HOT_NODEBUG static hot::Instance Gauge__make_0([[maybe_unused]] void** __a)
@@ -454,7 +456,7 @@ HOT_NODEBUG static hot::Instance Gauge__make_0([[maybe_unused]] void** __a)
     return Gauge_create();
 #line 6 "props_v1.hot"
 }
-#line 458 "props_v1.hot.cpp"
+#line 460 "props_v1.hot.cpp"
 
 static const hot::CtorEntry Gauge__constructors[] = {
     {hot::ctor_key<>(), &Gauge__make_0, hot::ctor_write_mask<>()},
@@ -495,7 +497,7 @@ void hot_state_Gauge::Tick(float dt)
     Gauge__set_Level(__self, Gauge__get_Level(__self) + 1);
 #line 20 "props_v1.hot"
 }
-#line 499 "props_v1.hot.cpp"
+#line 501 "props_v1.hot.cpp"
 
 #line 22 "props_v1.hot"
 void hot_state_Gauge::TakeDamage_f(float amount)
@@ -527,7 +529,7 @@ void hot_state_Gauge::TakeDamage_f(float amount)
     if (Gauge__get_Shield(__self) <= 0.0f) Gauge__set_Hp(__self, Gauge__get_Hp(__self) - amount);
 #line 25 "props_v1.hot"
 }
-#line 531 "props_v1.hot.cpp"
+#line 533 "props_v1.hot.cpp"
 
 #line 27 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static float Gauge__total(Gauge_Shell* __self)
@@ -537,7 +539,7 @@ void hot_state_Gauge::TakeDamage_f(float amount)
     return state_of(__self)->total();
 #line 27 "props_v1.hot"
 }
-#line 541 "props_v1.hot.cpp"
+#line 543 "props_v1.hot.cpp"
 #line 27 "props_v1.hot"
 float hot_state_Gauge::total()
 #line 27 "props_v1.hot"
@@ -564,7 +566,7 @@ float hot_state_Gauge::total()
     return Gauge__get_Hp(__self) + Gauge__get_Shield(__self);
 #line 29 "props_v1.hot"
 }
-#line 568 "props_v1.hot.cpp"
+#line 570 "props_v1.hot.cpp"
 
 #line 7 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static float Gauge__get_Hp(Gauge_Shell* __self)
@@ -574,7 +576,7 @@ float hot_state_Gauge::total()
     return state_of(__self)->get_Hp();
 #line 7 "props_v1.hot"
 }
-#line 578 "props_v1.hot.cpp"
+#line 580 "props_v1.hot.cpp"
 #line 7 "props_v1.hot"
 float hot_state_Gauge::get_Hp()
 #line 7 "props_v1.hot"
@@ -601,7 +603,7 @@ float hot_state_Gauge::get_Hp()
     return __st->__p_Hp;
 #line 7 "props_v1.hot"
 }
-#line 605 "props_v1.hot.cpp"
+#line 607 "props_v1.hot.cpp"
 
 #line 7 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Gauge__set_Hp(Gauge_Shell* __self, float value)
@@ -611,7 +613,7 @@ float hot_state_Gauge::get_Hp()
     return state_of(__self)->set_Hp(std::forward<float>(value));
 #line 7 "props_v1.hot"
 }
-#line 615 "props_v1.hot.cpp"
+#line 617 "props_v1.hot.cpp"
 #line 7 "props_v1.hot"
 void hot_state_Gauge::set_Hp(float const value)
 #line 7 "props_v1.hot"
@@ -638,7 +640,7 @@ void hot_state_Gauge::set_Hp(float const value)
     __st->__p_Hp = value;
 #line 7 "props_v1.hot"
 }
-#line 642 "props_v1.hot.cpp"
+#line 644 "props_v1.hot.cpp"
 
 #line 8 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static float Gauge__get_MaxHp(Gauge_Shell* __self)
@@ -648,7 +650,7 @@ void hot_state_Gauge::set_Hp(float const value)
     return state_of(__self)->get_MaxHp();
 #line 8 "props_v1.hot"
 }
-#line 652 "props_v1.hot.cpp"
+#line 654 "props_v1.hot.cpp"
 #line 8 "props_v1.hot"
 float hot_state_Gauge::get_MaxHp()
 #line 8 "props_v1.hot"
@@ -675,7 +677,7 @@ float hot_state_Gauge::get_MaxHp()
     return __st->__p_MaxHp;
 #line 8 "props_v1.hot"
 }
-#line 679 "props_v1.hot.cpp"
+#line 681 "props_v1.hot.cpp"
 
 #line 9 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Gauge__get_Level(Gauge_Shell* __self)
@@ -685,7 +687,7 @@ float hot_state_Gauge::get_MaxHp()
     return state_of(__self)->get_Level();
 #line 9 "props_v1.hot"
 }
-#line 689 "props_v1.hot.cpp"
+#line 691 "props_v1.hot.cpp"
 #line 9 "props_v1.hot"
 int32_t hot_state_Gauge::get_Level()
 #line 9 "props_v1.hot"
@@ -712,7 +714,7 @@ int32_t hot_state_Gauge::get_Level()
     return __st->__p_Level;
 #line 9 "props_v1.hot"
 }
-#line 716 "props_v1.hot.cpp"
+#line 718 "props_v1.hot.cpp"
 
 #line 9 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Gauge__set_Level(Gauge_Shell* __self, int32_t value)
@@ -722,7 +724,7 @@ int32_t hot_state_Gauge::get_Level()
     return state_of(__self)->set_Level(std::forward<int32_t>(value));
 #line 9 "props_v1.hot"
 }
-#line 726 "props_v1.hot.cpp"
+#line 728 "props_v1.hot.cpp"
 #line 9 "props_v1.hot"
 void hot_state_Gauge::set_Level(int32_t const value)
 #line 9 "props_v1.hot"
@@ -749,7 +751,7 @@ void hot_state_Gauge::set_Level(int32_t const value)
     __st->__p_Level = value;
 #line 9 "props_v1.hot"
 }
-#line 753 "props_v1.hot.cpp"
+#line 755 "props_v1.hot.cpp"
 
 #line 12 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static float Gauge__get_Shield(Gauge_Shell* __self)
@@ -759,7 +761,7 @@ void hot_state_Gauge::set_Level(int32_t const value)
     return state_of(__self)->get_Shield();
 #line 12 "props_v1.hot"
 }
-#line 763 "props_v1.hot.cpp"
+#line 765 "props_v1.hot.cpp"
 #line 12 "props_v1.hot"
 float hot_state_Gauge::get_Shield()
 #line 12 "props_v1.hot"
@@ -786,7 +788,7 @@ float hot_state_Gauge::get_Shield()
     return __st->shield_raw;
 #line 12 "props_v1.hot"
 }
-#line 790 "props_v1.hot.cpp"
+#line 792 "props_v1.hot.cpp"
 
 #line 13 "props_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Gauge__set_Shield(Gauge_Shell* __self, float value)
@@ -796,7 +798,7 @@ float hot_state_Gauge::get_Shield()
     return state_of(__self)->set_Shield(std::forward<float>(value));
 #line 13 "props_v1.hot"
 }
-#line 800 "props_v1.hot.cpp"
+#line 802 "props_v1.hot.cpp"
 #line 13 "props_v1.hot"
 void hot_state_Gauge::set_Shield(float const value)
 #line 13 "props_v1.hot"
@@ -823,7 +825,7 @@ void hot_state_Gauge::set_Shield(float const value)
     __st->shield_raw = value < 0.0f ? 0.0f : value;
 #line 13 "props_v1.hot"
 }
-#line 827 "props_v1.hot.cpp"
+#line 829 "props_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

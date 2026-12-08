@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 3 "operators_struct.hot"
 #include "Actor.h"
 #line 4 "operators_struct.hot"
@@ -17,6 +17,8 @@ using Type = ::hot::Type;
 #line 5 "operators_struct.hot"
 #include <vector>
 #line 20 "operators_struct.hot.cpp"
+using Type = ::hot::Type;
+#line 22 "operators_struct.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -67,18 +69,18 @@ struct Vec2 {
     template <class S_ = Vec2> bool operator!=(const Vec2& o) const { return !(*this == static_cast<const S_&>(o)); }
     Vec2& operator+=(const Vec2& o) { *this = *this + o; return *this; }
     Vec2& operator*=(float f) { *this = *this * f; return *this; }
-#line 71 "operators_struct.hot.cpp"
+#line 73 "operators_struct.hot.cpp"
 };
 
 #line 8 "operators_struct.hot"
 static void Vec2__init_x(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 76 "operators_struct.hot.cpp"
+#line 78 "operators_struct.hot.cpp"
 #line 9 "operators_struct.hot"
 static void Vec2__init_y(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 79 "operators_struct.hot.cpp"
+#line 81 "operators_struct.hot.cpp"
 #line 10 "operators_struct.hot"
 static void Vec2__init_data(void*, void* f) { using T = std::array<float, 2>; new (f) T(); }
-#line 82 "operators_struct.hot.cpp"
+#line 84 "operators_struct.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -125,21 +127,21 @@ struct Pair {
  {}
     template <class S_ = Pair> bool operator==(const Pair& o) const { const auto& __o = static_cast<const S_&>(o); return this->a == __o.a && this->v == __o.v && this->arr == __o.arr && this->list == __o.list; }
     template <class S_ = Pair> bool operator!=(const Pair& o) const { return !(*this == static_cast<const S_&>(o)); }
-#line 129 "operators_struct.hot.cpp"
+#line 131 "operators_struct.hot.cpp"
 };
 
 #line 26 "operators_struct.hot"
 static void Pair__init_a(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 134 "operators_struct.hot.cpp"
+#line 136 "operators_struct.hot.cpp"
 #line 27 "operators_struct.hot"
 static void Pair__init_v(void*, void* f) { using T = Vec2; new (f) T(); }
-#line 137 "operators_struct.hot.cpp"
+#line 139 "operators_struct.hot.cpp"
 #line 28 "operators_struct.hot"
 static void Pair__init_arr(void*, void* f) { using T = std::array<int32_t, 3>; new (f) T(); }
-#line 140 "operators_struct.hot.cpp"
+#line 142 "operators_struct.hot.cpp"
 #line 29 "operators_struct.hot"
 static void Pair__init_list(void*, void* f) { using T = std::vector<int32_t>; new (f) T(); }
-#line 143 "operators_struct.hot.cpp"
+#line 145 "operators_struct.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -193,7 +195,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
     }
 #line 32 "operators_struct.hot"
     ~Holder_Shell() override { hot::destroy_state(this); }
-#line 197 "operators_struct.hot.cpp"
+#line 199 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 32 "operators_struct.hot"
@@ -202,7 +204,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 32 "operators_struct.hot"
     }
-#line 206 "operators_struct.hot.cpp"
+#line 208 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 32 "operators_struct.hot"
@@ -211,7 +213,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 32 "operators_struct.hot"
     }
-#line 215 "operators_struct.hot.cpp"
+#line 217 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
     void Tick(float a0) override
@@ -221,7 +223,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_Tick, a0);
 #line 32 "operators_struct.hot"
     }
-#line 225 "operators_struct.hot.cpp"
+#line 227 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
     void TakeDamage(float a0) override
@@ -231,7 +233,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_TakeDamage_f, a0);
 #line 32 "operators_struct.hot"
     }
-#line 235 "operators_struct.hot.cpp"
+#line 237 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -241,7 +243,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Holder_SLOT_TakeDamage_Af, a0, a1);
 #line 32 "operators_struct.hot"
     }
-#line 245 "operators_struct.hot.cpp"
+#line 247 "operators_struct.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -271,7 +273,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 32 "operators_struct.hot"
     }
-#line 275 "operators_struct.hot.cpp"
+#line 277 "operators_struct.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 32 "operators_struct.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -281,48 +283,48 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 32 "operators_struct.hot"
     }
-#line 285 "operators_struct.hot.cpp"
+#line 287 "operators_struct.hot.cpp"
 };
 
 #line 33 "operators_struct.hot"
 static void Holder__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 290 "operators_struct.hot.cpp"
+#line 292 "operators_struct.hot.cpp"
 #line 34 "operators_struct.hot"
 static void Holder__init_r_add(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 293 "operators_struct.hot.cpp"
+#line 295 "operators_struct.hot.cpp"
 #line 35 "operators_struct.hot"
 static void Holder__init_r_neg(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 296 "operators_struct.hot.cpp"
+#line 298 "operators_struct.hot.cpp"
 #line 36 "operators_struct.hot"
 static void Holder__init_r_mul(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 299 "operators_struct.hot.cpp"
+#line 301 "operators_struct.hot.cpp"
 #line 37 "operators_struct.hot"
 static void Holder__init_r_lt(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 302 "operators_struct.hot.cpp"
+#line 304 "operators_struct.hot.cpp"
 #line 38 "operators_struct.hot"
 static void Holder__init_r_gt(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 305 "operators_struct.hot.cpp"
+#line 307 "operators_struct.hot.cpp"
 #line 39 "operators_struct.hot"
 static void Holder__init_r_index(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 308 "operators_struct.hot.cpp"
+#line 310 "operators_struct.hot.cpp"
 #line 40 "operators_struct.hot"
 static void Holder__init_r_compound(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 311 "operators_struct.hot.cpp"
+#line 313 "operators_struct.hot.cpp"
 #line 41 "operators_struct.hot"
 static void Holder__init_r_eq(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 314 "operators_struct.hot.cpp"
+#line 316 "operators_struct.hot.cpp"
 #line 42 "operators_struct.hot"
 static void Holder__init_r_ne(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 317 "operators_struct.hot.cpp"
+#line 319 "operators_struct.hot.cpp"
 #line 43 "operators_struct.hot"
 static void Holder__init_r_pair_eq(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 320 "operators_struct.hot.cpp"
+#line 322 "operators_struct.hot.cpp"
 #line 44 "operators_struct.hot"
 static void Holder__init_r_pair_ne(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 323 "operators_struct.hot.cpp"
+#line 325 "operators_struct.hot.cpp"
 #line 45 "operators_struct.hot"
 static void Holder__init_r_sorted(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 326 "operators_struct.hot.cpp"
+#line 328 "operators_struct.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -393,7 +395,7 @@ HOT_HIDDEN static auto Holder__plan()
     return std::make_pair(Holder__super_args(), std::tuple<>());
 #line 32 "operators_struct.hot"
 }
-#line 397 "operators_struct.hot.cpp"
+#line 399 "operators_struct.hot.cpp"
 using Holder_SuperArgs = decltype(Holder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -418,7 +420,7 @@ HOT_NODEBUG static hot::ShellBase* Holder__construct(void* mem, const char* key,
     return nullptr;
 #line 32 "operators_struct.hot"
 }
-#line 422 "operators_struct.hot.cpp"
+#line 424 "operators_struct.hot.cpp"
 
 static const char* const Holder__construct_keys[] = {typeid(Holder_SuperArgs).name(), nullptr};
 
@@ -436,7 +438,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 32 "operators_struct.hot"
 }
-#line 440 "operators_struct.hot.cpp"
+#line 442 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 32 "operators_struct.hot"
@@ -445,7 +447,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 32 "operators_struct.hot"
 }
-#line 449 "operators_struct.hot.cpp"
+#line 451 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 template <class __H>
 #line 32 "operators_struct.hot"
@@ -462,7 +464,7 @@ template <class __H>
     return __h;
 #line 32 "operators_struct.hot"
 }
-#line 466 "operators_struct.hot.cpp"
+#line 468 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 template <int = 0>
 #line 32 "operators_struct.hot"
@@ -477,7 +479,7 @@ template <int = 0>
     return __h;
 #line 32 "operators_struct.hot"
 }
-#line 481 "operators_struct.hot.cpp"
+#line 483 "operators_struct.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -519,7 +521,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 32 "operators_struct.hot"
 }
-#line 523 "operators_struct.hot.cpp"
+#line 525 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -529,7 +531,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 32 "operators_struct.hot"
 }
-#line 533 "operators_struct.hot.cpp"
+#line 535 "operators_struct.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>()},
@@ -548,7 +550,7 @@ static void Vec2__ctor(Vec2* __self, float ax, float ay)
     __st->y = ay;
 #line 15 "operators_struct.hot"
 }
-#line 552 "operators_struct.hot.cpp"
+#line 554 "operators_struct.hot.cpp"
 
 #line 16 "operators_struct.hot"
 static Vec2 Vec2__op_add(Vec2* __self, const Vec2& o)
@@ -560,7 +562,7 @@ static Vec2 Vec2__op_add(Vec2* __self, const Vec2& o)
     return Vec2(__st->x + hot::deref(o).x, __st->y + hot::deref(o).y);
 #line 16 "operators_struct.hot"
 }
-#line 564 "operators_struct.hot.cpp"
+#line 566 "operators_struct.hot.cpp"
 
 #line 17 "operators_struct.hot"
 static Vec2 Vec2__op_neg(Vec2* __self)
@@ -572,7 +574,7 @@ static Vec2 Vec2__op_neg(Vec2* __self)
     return Vec2(-__st->x, -__st->y);
 #line 17 "operators_struct.hot"
 }
-#line 576 "operators_struct.hot.cpp"
+#line 578 "operators_struct.hot.cpp"
 
 #line 18 "operators_struct.hot"
 static Vec2 Vec2__op_mul(Vec2* __self, float f)
@@ -584,7 +586,7 @@ static Vec2 Vec2__op_mul(Vec2* __self, float f)
     return Vec2(__st->x * f, __st->y * f);
 #line 18 "operators_struct.hot"
 }
-#line 588 "operators_struct.hot.cpp"
+#line 590 "operators_struct.hot.cpp"
 
 #line 19 "operators_struct.hot"
 static bool Vec2__op_lt(Vec2* __self, const Vec2& o)
@@ -596,7 +598,7 @@ static bool Vec2__op_lt(Vec2* __self, const Vec2& o)
     return __st->x < hot::deref(o).x;
 #line 19 "operators_struct.hot"
 }
-#line 600 "operators_struct.hot.cpp"
+#line 602 "operators_struct.hot.cpp"
 
 #line 20 "operators_struct.hot"
 static bool Vec2__op_gt(Vec2* __self, const Vec2& o)
@@ -608,7 +610,7 @@ static bool Vec2__op_gt(Vec2* __self, const Vec2& o)
     return __st->x > hot::deref(o).x;
 #line 20 "operators_struct.hot"
 }
-#line 612 "operators_struct.hot.cpp"
+#line 614 "operators_struct.hot.cpp"
 
 #line 21 "operators_struct.hot"
 static float& Vec2__op_index(Vec2* __self, int32_t i)
@@ -620,7 +622,7 @@ static float& Vec2__op_index(Vec2* __self, int32_t i)
     return hot::index(__st->data, i);
 #line 21 "operators_struct.hot"
 }
-#line 624 "operators_struct.hot.cpp"
+#line 626 "operators_struct.hot.cpp"
 
 #line 47 "operators_struct.hot"
 void hot_state_Holder::Tick(float dt)
@@ -780,7 +782,7 @@ void hot_state_Holder::Tick(float dt)
     __st->r_sorted = (hot::deref(hot::index(list, 0)).x == 1.0f && hot::deref(hot::index(list, 1)).x == 3.0f && hot::deref(hot::index(list, 2)).x == 4.0f) ? 1 : 0;
 #line 82 "operators_struct.hot"
 }
-#line 784 "operators_struct.hot.cpp"
+#line 786 "operators_struct.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -9,12 +9,14 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 3 "player_v2.hot"
 #include "Actor.h"
 #line 4 "player_v2.hot"
 #include "EngineMath.h"
 #line 18 "player_v2.hot.cpp"
+using Type = ::hot::Type;
+#line 20 "player_v2.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -49,7 +51,7 @@ struct Player_Shell final : Actor, hot::ShellBase {
     }
 #line 6 "player_v2.hot"
     ~Player_Shell() override { hot::destroy_state(this); }
-#line 53 "player_v2.hot.cpp"
+#line 55 "player_v2.hot.cpp"
 
 #line 6 "player_v2.hot"
     void Tick(float a0) override
@@ -59,7 +61,7 @@ struct Player_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 6 "player_v2.hot"
     }
-#line 63 "player_v2.hot.cpp"
+#line 65 "player_v2.hot.cpp"
 
 #line 6 "player_v2.hot"
     void TakeDamage(float a0) override
@@ -69,7 +71,7 @@ struct Player_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 6 "player_v2.hot"
     }
-#line 73 "player_v2.hot.cpp"
+#line 75 "player_v2.hot.cpp"
 
 #line 6 "player_v2.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -79,7 +81,7 @@ struct Player_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 6 "player_v2.hot"
     }
-#line 83 "player_v2.hot.cpp"
+#line 85 "player_v2.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -98,16 +100,16 @@ struct hot_state_Player {
 
 #line 7 "player_v2.hot"
 static void Player__init_health(void*, void* f) { using T = float; new (f) T(100.0f); }
-#line 102 "player_v2.hot.cpp"
+#line 104 "player_v2.hot.cpp"
 #line 8 "player_v2.hot"
 static void Player__init_speed(void*, void* f) { using T = float; new (f) T(5.0f); }
-#line 105 "player_v2.hot.cpp"
+#line 107 "player_v2.hot.cpp"
 #line 9 "player_v2.hot"
 static void Player__init_target(void*, void* f) { using T = std::string; new (f) T(""); }
-#line 108 "player_v2.hot.cpp"
+#line 110 "player_v2.hot.cpp"
 #line 10 "player_v2.hot"
 static void Player__init_shield(void*, void* f) { using T = float; new (f) T(25.0f); }
-#line 111 "player_v2.hot.cpp"
+#line 113 "player_v2.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -161,7 +163,7 @@ HOT_HIDDEN static auto Player__plan()
     return std::make_pair(Player__super_args(), std::tuple<>());
 #line 6 "player_v2.hot"
 }
-#line 165 "player_v2.hot.cpp"
+#line 167 "player_v2.hot.cpp"
 using Player_SuperArgs = decltype(Player__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -186,7 +188,7 @@ HOT_NODEBUG static hot::ShellBase* Player__construct(void* mem, const char* key,
     return nullptr;
 #line 6 "player_v2.hot"
 }
-#line 190 "player_v2.hot.cpp"
+#line 192 "player_v2.hot.cpp"
 
 static const char* const Player__construct_keys[] = {typeid(Player_SuperArgs).name(), nullptr};
 
@@ -204,7 +206,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
     return __self;
 #line 6 "player_v2.hot"
 }
-#line 208 "player_v2.hot.cpp"
+#line 210 "player_v2.hot.cpp"
 #line 6 "player_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Player_Shell* Player__new()
 #line 6 "player_v2.hot"
@@ -213,7 +215,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
     return Player__build(true);
 #line 6 "player_v2.hot"
 }
-#line 217 "player_v2.hot.cpp"
+#line 219 "player_v2.hot.cpp"
 #line 6 "player_v2.hot"
 template <class __H>
 #line 6 "player_v2.hot"
@@ -230,7 +232,7 @@ template <class __H>
     return __h;
 #line 6 "player_v2.hot"
 }
-#line 234 "player_v2.hot.cpp"
+#line 236 "player_v2.hot.cpp"
 #line 6 "player_v2.hot"
 template <int = 0>
 #line 6 "player_v2.hot"
@@ -245,7 +247,7 @@ template <int = 0>
     return __h;
 #line 6 "player_v2.hot"
 }
-#line 249 "player_v2.hot.cpp"
+#line 251 "player_v2.hot.cpp"
 
 static void* Player___native__thunk(hot::ShellCore* __s)
 {
@@ -288,7 +290,7 @@ HOT_NODEBUG static hot::Instance Player_create()
     return {static_cast<Actor*>(p), p};
 #line 6 "player_v2.hot"
 }
-#line 292 "player_v2.hot.cpp"
+#line 294 "player_v2.hot.cpp"
 
 #line 6 "player_v2.hot"
 HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
@@ -298,7 +300,7 @@ HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
     return Player_create();
 #line 6 "player_v2.hot"
 }
-#line 302 "player_v2.hot.cpp"
+#line 304 "player_v2.hot.cpp"
 
 static const hot::CtorEntry Player__constructors[] = {
     {hot::ctor_key<>(), &Player__make_0, hot::ctor_write_mask<>()},
@@ -337,7 +339,7 @@ void hot_state_Player::Tick(float dt)
     hot::deref(__self->Name).c_str(), dt, hot::deref(__self->Position).x, __st->health, __st->shield);
 #line 16 "player_v2.hot"
 }
-#line 341 "player_v2.hot.cpp"
+#line 343 "player_v2.hot.cpp"
 
 #line 18 "player_v2.hot"
 void hot_state_Player::TakeDamage_f(float amount)
@@ -371,7 +373,7 @@ void hot_state_Player::TakeDamage_f(float amount)
     __st->health);
 #line 22 "player_v2.hot"
 }
-#line 375 "player_v2.hot.cpp"
+#line 377 "player_v2.hot.cpp"
 
 #line 24 "player_v2.hot"
 void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
@@ -407,7 +409,7 @@ void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
     __self->TakeDamage(amount);
 #line 28 "player_v2.hot"
 }
-#line 411 "player_v2.hot.cpp"
+#line 413 "player_v2.hot.cpp"
 
 #line 30 "player_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static void Player__heal(Player_Shell* __self, float amount)
@@ -417,7 +419,7 @@ void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
     return state_of(__self)->heal(std::forward<float>(amount));
 #line 30 "player_v2.hot"
 }
-#line 421 "player_v2.hot.cpp"
+#line 423 "player_v2.hot.cpp"
 #line 30 "player_v2.hot"
 void hot_state_Player::heal(float amount)
 #line 30 "player_v2.hot"
@@ -450,7 +452,7 @@ void hot_state_Player::heal(float amount)
     __st->health);
 #line 34 "player_v2.hot"
 }
-#line 454 "player_v2.hot.cpp"
+#line 456 "player_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

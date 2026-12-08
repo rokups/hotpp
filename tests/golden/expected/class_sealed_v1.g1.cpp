@@ -9,10 +9,12 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "class_sealed_v1.hot"
 #include "Actor.h"
 #line 16 "class_sealed_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 18 "class_sealed_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -46,7 +48,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
     }
 #line 4 "class_sealed_v1.hot"
     ~Leaf_Shell() override { hot::destroy_state(this); }
-#line 50 "class_sealed_v1.hot.cpp"
+#line 52 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 4 "class_sealed_v1.hot"
@@ -55,7 +57,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 4 "class_sealed_v1.hot"
     }
-#line 59 "class_sealed_v1.hot.cpp"
+#line 61 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 4 "class_sealed_v1.hot"
@@ -64,7 +66,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 4 "class_sealed_v1.hot"
     }
-#line 68 "class_sealed_v1.hot.cpp"
+#line 70 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 4 "class_sealed_v1.hot"
@@ -73,7 +75,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 4 "class_sealed_v1.hot"
     }
-#line 77 "class_sealed_v1.hot.cpp"
+#line 79 "class_sealed_v1.hot.cpp"
 
 #line 4 "class_sealed_v1.hot"
     void Tick(float a0) override
@@ -83,7 +85,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 4 "class_sealed_v1.hot"
     }
-#line 87 "class_sealed_v1.hot.cpp"
+#line 89 "class_sealed_v1.hot.cpp"
 
 #line 4 "class_sealed_v1.hot"
     void TakeDamage(float a0) override
@@ -93,7 +95,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 4 "class_sealed_v1.hot"
     }
-#line 97 "class_sealed_v1.hot.cpp"
+#line 99 "class_sealed_v1.hot.cpp"
 
 #line 4 "class_sealed_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -103,7 +105,7 @@ struct Leaf_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 4 "class_sealed_v1.hot"
     }
-#line 107 "class_sealed_v1.hot.cpp"
+#line 109 "class_sealed_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -119,7 +121,7 @@ struct hot_state_Leaf {
         return static_cast<Leaf_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 4 "class_sealed_v1.hot"
     }
-#line 123 "class_sealed_v1.hot.cpp"
+#line 125 "class_sealed_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 4 "class_sealed_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -129,7 +131,7 @@ struct hot_state_Leaf {
         return static_cast<Leaf_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 4 "class_sealed_v1.hot"
     }
-#line 133 "class_sealed_v1.hot.cpp"
+#line 135 "class_sealed_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 4 "class_sealed_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -139,12 +141,12 @@ struct hot_state_Leaf {
         return static_cast<Leaf_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 4 "class_sealed_v1.hot"
     }
-#line 143 "class_sealed_v1.hot.cpp"
+#line 145 "class_sealed_v1.hot.cpp"
 };
 
 #line 5 "class_sealed_v1.hot"
 static void Leaf__init_n(void*, void* f) { using T = int32_t; new (f) T(1); }
-#line 148 "class_sealed_v1.hot.cpp"
+#line 150 "class_sealed_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -191,7 +193,7 @@ HOT_HIDDEN static auto Leaf__plan()
     return std::make_pair(Leaf__super_args(), std::tuple<>());
 #line 4 "class_sealed_v1.hot"
 }
-#line 195 "class_sealed_v1.hot.cpp"
+#line 197 "class_sealed_v1.hot.cpp"
 using Leaf_SuperArgs = decltype(Leaf__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -216,7 +218,7 @@ HOT_NODEBUG static hot::ShellBase* Leaf__construct(void* mem, const char* key, c
     return nullptr;
 #line 4 "class_sealed_v1.hot"
 }
-#line 220 "class_sealed_v1.hot.cpp"
+#line 222 "class_sealed_v1.hot.cpp"
 
 static const char* const Leaf__construct_keys[] = {typeid(Leaf_SuperArgs).name(), nullptr};
 
@@ -234,7 +236,7 @@ HOT_HIDDEN static Leaf_Shell* Leaf__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "class_sealed_v1.hot"
 }
-#line 238 "class_sealed_v1.hot.cpp"
+#line 240 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Leaf_Shell* Leaf__new()
 #line 4 "class_sealed_v1.hot"
@@ -243,7 +245,7 @@ HOT_HIDDEN static Leaf_Shell* Leaf__build([[maybe_unused]] bool __note)
     return Leaf__build(true);
 #line 4 "class_sealed_v1.hot"
 }
-#line 247 "class_sealed_v1.hot.cpp"
+#line 249 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
 template <class __H>
 #line 4 "class_sealed_v1.hot"
@@ -260,7 +262,7 @@ template <class __H>
     return __h;
 #line 4 "class_sealed_v1.hot"
 }
-#line 264 "class_sealed_v1.hot.cpp"
+#line 266 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
 template <int = 0>
 #line 4 "class_sealed_v1.hot"
@@ -275,7 +277,7 @@ template <int = 0>
     return __h;
 #line 4 "class_sealed_v1.hot"
 }
-#line 279 "class_sealed_v1.hot.cpp"
+#line 281 "class_sealed_v1.hot.cpp"
 
 static void* Leaf___native__thunk(hot::ShellCore* __s)
 {
@@ -317,7 +319,7 @@ HOT_NODEBUG static hot::Instance Leaf_create()
     return {static_cast<Actor*>(p), p};
 #line 4 "class_sealed_v1.hot"
 }
-#line 321 "class_sealed_v1.hot.cpp"
+#line 323 "class_sealed_v1.hot.cpp"
 
 #line 4 "class_sealed_v1.hot"
 HOT_NODEBUG static hot::Instance Leaf__make_0([[maybe_unused]] void** __a)
@@ -327,7 +329,7 @@ HOT_NODEBUG static hot::Instance Leaf__make_0([[maybe_unused]] void** __a)
     return Leaf_create();
 #line 4 "class_sealed_v1.hot"
 }
-#line 331 "class_sealed_v1.hot.cpp"
+#line 333 "class_sealed_v1.hot.cpp"
 
 static const hot::CtorEntry Leaf__constructors[] = {
     {hot::ctor_key<>(), &Leaf__make_0, hot::ctor_write_mask<>()},

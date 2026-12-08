@@ -9,12 +9,14 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "optional_attr_v1.hot"
 #include "Actor.h"
 #line 3 "optional_attr_v1.hot"
 #include "StdAlias.h"
 #line 18 "optional_attr_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 20 "optional_attr_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -34,12 +36,12 @@ struct Point {
  {}
     template <class S_ = Point> bool operator==(const Point& o) const { const auto& __o = static_cast<const S_&>(o); return this->x == __o.x; }
     template <class S_ = Point> bool operator!=(const Point& o) const { return !(*this == static_cast<const S_&>(o)); }
-#line 38 "optional_attr_v1.hot.cpp"
+#line 40 "optional_attr_v1.hot.cpp"
 };
 
 #line 8 "optional_attr_v1.hot"
 static void Point__init_x(void*, void* f) { using T = int32_t; new (f) T(); }
-#line 43 "optional_attr_v1.hot.cpp"
+#line 45 "optional_attr_v1.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -88,7 +90,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
     }
 #line 11 "optional_attr_v1.hot"
     ~Counter_Shell() override { hot::destroy_state(this); }
-#line 92 "optional_attr_v1.hot.cpp"
+#line 94 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 11 "optional_attr_v1.hot"
@@ -97,7 +99,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 11 "optional_attr_v1.hot"
     }
-#line 101 "optional_attr_v1.hot.cpp"
+#line 103 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 11 "optional_attr_v1.hot"
@@ -106,7 +108,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 11 "optional_attr_v1.hot"
     }
-#line 110 "optional_attr_v1.hot.cpp"
+#line 112 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 11 "optional_attr_v1.hot"
@@ -115,7 +117,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 11 "optional_attr_v1.hot"
     }
-#line 119 "optional_attr_v1.hot.cpp"
+#line 121 "optional_attr_v1.hot.cpp"
 
 #line 11 "optional_attr_v1.hot"
     void Tick(float a0) override
@@ -125,7 +127,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Counter_SLOT_Tick, a0);
 #line 11 "optional_attr_v1.hot"
     }
-#line 129 "optional_attr_v1.hot.cpp"
+#line 131 "optional_attr_v1.hot.cpp"
 
 #line 11 "optional_attr_v1.hot"
     void TakeDamage(float a0) override
@@ -135,7 +137,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Counter_SLOT_TakeDamage_f, a0);
 #line 11 "optional_attr_v1.hot"
     }
-#line 139 "optional_attr_v1.hot.cpp"
+#line 141 "optional_attr_v1.hot.cpp"
 
 #line 11 "optional_attr_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -145,7 +147,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Counter_SLOT_TakeDamage_Af, a0, a1);
 #line 11 "optional_attr_v1.hot"
     }
-#line 149 "optional_attr_v1.hot.cpp"
+#line 151 "optional_attr_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -164,7 +166,7 @@ struct hot_state_Counter {
         return static_cast<Counter_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 11 "optional_attr_v1.hot"
     }
-#line 168 "optional_attr_v1.hot.cpp"
+#line 170 "optional_attr_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 11 "optional_attr_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -174,7 +176,7 @@ struct hot_state_Counter {
         return static_cast<Counter_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 11 "optional_attr_v1.hot"
     }
-#line 178 "optional_attr_v1.hot.cpp"
+#line 180 "optional_attr_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 11 "optional_attr_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -184,15 +186,15 @@ struct hot_state_Counter {
         return static_cast<Counter_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 11 "optional_attr_v1.hot"
     }
-#line 188 "optional_attr_v1.hot.cpp"
+#line 190 "optional_attr_v1.hot.cpp"
 };
 
 #line 12 "optional_attr_v1.hot"
 static void Counter__init_last(void*, void* f) { using T = fake::optional<int32_t>; new (f) T(); }
-#line 193 "optional_attr_v1.hot.cpp"
+#line 195 "optional_attr_v1.hot.cpp"
 #line 13 "optional_attr_v1.hot"
 static void Counter__init_place(void*, void* f) { using T = fake::optional<Point>; new (f) T(); }
-#line 196 "optional_attr_v1.hot.cpp"
+#line 198 "optional_attr_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -242,7 +244,7 @@ HOT_HIDDEN static auto Counter__plan()
     return std::make_pair(Counter__super_args(), std::tuple<>());
 #line 11 "optional_attr_v1.hot"
 }
-#line 246 "optional_attr_v1.hot.cpp"
+#line 248 "optional_attr_v1.hot.cpp"
 using Counter_SuperArgs = decltype(Counter__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -267,7 +269,7 @@ HOT_NODEBUG static hot::ShellBase* Counter__construct(void* mem, const char* key
     return nullptr;
 #line 11 "optional_attr_v1.hot"
 }
-#line 271 "optional_attr_v1.hot.cpp"
+#line 273 "optional_attr_v1.hot.cpp"
 
 static const char* const Counter__construct_keys[] = {typeid(Counter_SuperArgs).name(), nullptr};
 
@@ -285,7 +287,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return __self;
 #line 11 "optional_attr_v1.hot"
 }
-#line 289 "optional_attr_v1.hot.cpp"
+#line 291 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 11 "optional_attr_v1.hot"
@@ -294,7 +296,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 11 "optional_attr_v1.hot"
 }
-#line 298 "optional_attr_v1.hot.cpp"
+#line 300 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 template <class __H>
 #line 11 "optional_attr_v1.hot"
@@ -311,7 +313,7 @@ template <class __H>
     return __h;
 #line 11 "optional_attr_v1.hot"
 }
-#line 315 "optional_attr_v1.hot.cpp"
+#line 317 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 template <int = 0>
 #line 11 "optional_attr_v1.hot"
@@ -326,7 +328,7 @@ template <int = 0>
     return __h;
 #line 11 "optional_attr_v1.hot"
 }
-#line 330 "optional_attr_v1.hot.cpp"
+#line 332 "optional_attr_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -340,7 +342,7 @@ static void Counter__Set__thunk(Actor* __a, hot::In<fake::optional<int32_t>> v)
     return hot::call<void(Actor*, hot::In<fake::optional<int32_t>>)>(__self, Counter_SLOT_Set, v);
 #line 15 "optional_attr_v1.hot"
 }
-#line 344 "optional_attr_v1.hot.cpp"
+#line 346 "optional_attr_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -383,7 +385,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 11 "optional_attr_v1.hot"
 }
-#line 387 "optional_attr_v1.hot.cpp"
+#line 389 "optional_attr_v1.hot.cpp"
 
 #line 11 "optional_attr_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -393,7 +395,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 11 "optional_attr_v1.hot"
 }
-#line 397 "optional_attr_v1.hot.cpp"
+#line 399 "optional_attr_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
@@ -408,7 +410,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->Set(std::forward<fake::optional<int32_t>>(v));
 #line 15 "optional_attr_v1.hot"
 }
-#line 412 "optional_attr_v1.hot.cpp"
+#line 414 "optional_attr_v1.hot.cpp"
 #line 15 "optional_attr_v1.hot"
 void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
 #line 15 "optional_attr_v1.hot"
@@ -445,7 +447,7 @@ void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
     __st->place = fake::nullopt;
 #line 19 "optional_attr_v1.hot"
 }
-#line 449 "optional_attr_v1.hot.cpp"
+#line 451 "optional_attr_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

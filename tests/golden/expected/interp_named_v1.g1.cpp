@@ -9,10 +9,12 @@
 #include <utility>
 #include <fmt/format.h>
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "interp_named_v1.hot"
 #include <string>
 #line 16 "interp_named_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 18 "interp_named_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -45,7 +47,7 @@ struct Meter_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 4 "interp_named_v1.hot"
     ~Meter_Shell() override { hot::destroy_state(this); }
-#line 49 "interp_named_v1.hot.cpp"
+#line 51 "interp_named_v1.hot.cpp"
 #line 4 "interp_named_v1.hot"
     explicit Meter_Shell(hot::CloneFrom, const hot::ShellBase* src)
 #line 4 "interp_named_v1.hot"
@@ -54,7 +56,7 @@ struct Meter_Shell final : hot::PlainObject, hot::ShellBase {
         hot::clone_state(this, &Meter_record, src);
 #line 4 "interp_named_v1.hot"
     }
-#line 58 "interp_named_v1.hot.cpp"
+#line 60 "interp_named_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -69,10 +71,10 @@ struct hot_state_Meter {
 
 #line 5 "interp_named_v1.hot"
 static void Meter__init_level(void*, void* f) { using T = float; new (f) T(0.5f); }
-#line 73 "interp_named_v1.hot.cpp"
+#line 75 "interp_named_v1.hot.cpp"
 #line 6 "interp_named_v1.hot"
 static void Meter__init_count(void*, void* f) { using T = int32_t; new (f) T(3); }
-#line 76 "interp_named_v1.hot.cpp"
+#line 78 "interp_named_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -123,7 +125,7 @@ HOT_HIDDEN static auto Meter__plan()
     return std::make_pair(Meter__super_args(), std::tuple<>());
 #line 4 "interp_named_v1.hot"
 }
-#line 127 "interp_named_v1.hot.cpp"
+#line 129 "interp_named_v1.hot.cpp"
 using Meter_SuperArgs = decltype(Meter__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -156,7 +158,7 @@ HOT_NODEBUG static hot::ShellBase* Meter__construct(void* mem, const char* key, 
     return nullptr;
 #line 4 "interp_named_v1.hot"
 }
-#line 160 "interp_named_v1.hot.cpp"
+#line 162 "interp_named_v1.hot.cpp"
 
 static const char* const Meter__construct_keys[] = {typeid(Meter_SuperArgs).name(), hot::kCloneKey, nullptr};
 
@@ -174,7 +176,7 @@ HOT_HIDDEN static Meter_Shell* Meter__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "interp_named_v1.hot"
 }
-#line 178 "interp_named_v1.hot.cpp"
+#line 180 "interp_named_v1.hot.cpp"
 #line 4 "interp_named_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Meter_Shell* Meter__new()
 #line 4 "interp_named_v1.hot"
@@ -183,7 +185,7 @@ HOT_HIDDEN static Meter_Shell* Meter__build([[maybe_unused]] bool __note)
     return Meter__build(true);
 #line 4 "interp_named_v1.hot"
 }
-#line 187 "interp_named_v1.hot.cpp"
+#line 189 "interp_named_v1.hot.cpp"
 #line 4 "interp_named_v1.hot"
 template <class __H>
 #line 4 "interp_named_v1.hot"
@@ -200,7 +202,7 @@ template <class __H>
     return __h;
 #line 4 "interp_named_v1.hot"
 }
-#line 204 "interp_named_v1.hot.cpp"
+#line 206 "interp_named_v1.hot.cpp"
 #line 4 "interp_named_v1.hot"
 template <int = 0>
 #line 4 "interp_named_v1.hot"
@@ -215,7 +217,7 @@ template <int = 0>
     return __h;
 #line 4 "interp_named_v1.hot"
 }
-#line 219 "interp_named_v1.hot.cpp"
+#line 221 "interp_named_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -229,7 +231,7 @@ static std::string Meter__Text__thunk(hot::PlainObject* __a, int32_t limit)
     return hot::call<std::string(hot::PlainObject*, int32_t)>(__self, SLOT_Text, limit);
 #line 8 "interp_named_v1.hot"
 }
-#line 233 "interp_named_v1.hot.cpp"
+#line 235 "interp_named_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -243,7 +245,7 @@ static std::string Meter__Mixed__thunk(hot::PlainObject* __a, int32_t limit)
     return hot::call<std::string(hot::PlainObject*, int32_t)>(__self, SLOT_Mixed, limit);
 #line 12 "interp_named_v1.hot"
 }
-#line 247 "interp_named_v1.hot.cpp"
+#line 249 "interp_named_v1.hot.cpp"
 
 static void* Meter___native__thunk(hot::ShellCore* __s)
 {
@@ -284,7 +286,7 @@ HOT_NODEBUG static hot::Instance Meter_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 4 "interp_named_v1.hot"
 }
-#line 288 "interp_named_v1.hot.cpp"
+#line 290 "interp_named_v1.hot.cpp"
 
 #line 4 "interp_named_v1.hot"
 HOT_NODEBUG static hot::Instance Meter__make_0([[maybe_unused]] void** __a)
@@ -294,7 +296,7 @@ HOT_NODEBUG static hot::Instance Meter__make_0([[maybe_unused]] void** __a)
     return Meter_create();
 #line 4 "interp_named_v1.hot"
 }
-#line 298 "interp_named_v1.hot.cpp"
+#line 300 "interp_named_v1.hot.cpp"
 
 static const hot::CtorEntry Meter__constructors[] = {
     {hot::ctor_key<>(), &Meter__make_0, hot::ctor_write_mask<>()},
@@ -309,7 +311,7 @@ static const hot::CtorEntry Meter__constructors[] = {
     return state_of(__self)->Text(std::forward<int32_t>(limit));
 #line 8 "interp_named_v1.hot"
 }
-#line 313 "interp_named_v1.hot.cpp"
+#line 315 "interp_named_v1.hot.cpp"
 #line 8 "interp_named_v1.hot"
 std::string hot_state_Meter::Text(int32_t const limit)
 #line 8 "interp_named_v1.hot"
@@ -336,7 +338,7 @@ std::string hot_state_Meter::Text(int32_t const limit)
     return fmt::format("level={level:.2f} count={count:>4} limit={limit} again={limit} sum={_h0}", fmt::arg("level", level), fmt::arg("count", count), fmt::arg("limit", limit), fmt::arg("_h0", count + limit));
 #line 10 "interp_named_v1.hot"
 }
-#line 340 "interp_named_v1.hot.cpp"
+#line 342 "interp_named_v1.hot.cpp"
 
 #line 12 "interp_named_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::string Meter__Mixed(Meter_Shell* __self, int32_t limit)
@@ -346,7 +348,7 @@ std::string hot_state_Meter::Text(int32_t const limit)
     return state_of(__self)->Mixed(std::forward<int32_t>(limit));
 #line 12 "interp_named_v1.hot"
 }
-#line 350 "interp_named_v1.hot.cpp"
+#line 352 "interp_named_v1.hot.cpp"
 #line 12 "interp_named_v1.hot"
 std::string hot_state_Meter::Mixed(int32_t const limit)
 #line 12 "interp_named_v1.hot"
@@ -373,7 +375,7 @@ std::string hot_state_Meter::Mixed(int32_t const limit)
     return fmt::format("{_h0} then {count}", fmt::arg("_h0", limit * 2), fmt::arg("count", count));
 #line 14 "interp_named_v1.hot"
 }
-#line 377 "interp_named_v1.hot.cpp"
+#line 379 "interp_named_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

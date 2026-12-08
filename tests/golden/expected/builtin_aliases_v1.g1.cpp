@@ -9,10 +9,12 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "builtin_aliases_v1.hot"
 #include "Actor.h"
 #line 16 "builtin_aliases_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 18 "builtin_aliases_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -46,7 +48,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
     }
 #line 4 "builtin_aliases_v1.hot"
     ~Aliases_Shell() override { hot::destroy_state(this); }
-#line 50 "builtin_aliases_v1.hot.cpp"
+#line 52 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 4 "builtin_aliases_v1.hot"
@@ -55,7 +57,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 59 "builtin_aliases_v1.hot.cpp"
+#line 61 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 4 "builtin_aliases_v1.hot"
@@ -64,7 +66,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 68 "builtin_aliases_v1.hot.cpp"
+#line 70 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 4 "builtin_aliases_v1.hot"
@@ -73,7 +75,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 77 "builtin_aliases_v1.hot.cpp"
+#line 79 "builtin_aliases_v1.hot.cpp"
 
 #line 4 "builtin_aliases_v1.hot"
     void Tick(float a0) override
@@ -83,7 +85,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 87 "builtin_aliases_v1.hot.cpp"
+#line 89 "builtin_aliases_v1.hot.cpp"
 
 #line 4 "builtin_aliases_v1.hot"
     void TakeDamage(float a0) override
@@ -93,7 +95,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 97 "builtin_aliases_v1.hot.cpp"
+#line 99 "builtin_aliases_v1.hot.cpp"
 
 #line 4 "builtin_aliases_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -103,7 +105,7 @@ struct Aliases_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 107 "builtin_aliases_v1.hot.cpp"
+#line 109 "builtin_aliases_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -128,7 +130,7 @@ struct hot_state_Aliases {
         return static_cast<Aliases_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 132 "builtin_aliases_v1.hot.cpp"
+#line 134 "builtin_aliases_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 4 "builtin_aliases_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -138,7 +140,7 @@ struct hot_state_Aliases {
         return static_cast<Aliases_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 142 "builtin_aliases_v1.hot.cpp"
+#line 144 "builtin_aliases_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 4 "builtin_aliases_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -148,39 +150,39 @@ struct hot_state_Aliases {
         return static_cast<Aliases_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 4 "builtin_aliases_v1.hot"
     }
-#line 152 "builtin_aliases_v1.hot.cpp"
+#line 154 "builtin_aliases_v1.hot.cpp"
 };
 
 #line 5 "builtin_aliases_v1.hot"
 static void Aliases__init_a(void*, void* f) { using T = long; new (f) T(); }
-#line 157 "builtin_aliases_v1.hot.cpp"
+#line 159 "builtin_aliases_v1.hot.cpp"
 #line 6 "builtin_aliases_v1.hot"
 static void Aliases__init_b(void*, void* f) { using T = unsigned long; new (f) T(); }
-#line 160 "builtin_aliases_v1.hot.cpp"
+#line 162 "builtin_aliases_v1.hot.cpp"
 #line 7 "builtin_aliases_v1.hot"
 static void Aliases__init_c(void*, void* f) { using T = long long; new (f) T(); }
-#line 163 "builtin_aliases_v1.hot.cpp"
+#line 165 "builtin_aliases_v1.hot.cpp"
 #line 8 "builtin_aliases_v1.hot"
 static void Aliases__init_d(void*, void* f) { using T = unsigned long long; new (f) T(); }
-#line 166 "builtin_aliases_v1.hot.cpp"
+#line 168 "builtin_aliases_v1.hot.cpp"
 #line 9 "builtin_aliases_v1.hot"
 static void Aliases__init_e(void*, void* f) { using T = long double; new (f) T(); }
-#line 169 "builtin_aliases_v1.hot.cpp"
+#line 171 "builtin_aliases_v1.hot.cpp"
 #line 10 "builtin_aliases_v1.hot"
 static void Aliases__init_f(void*, void* f) { using T = char32_t; new (f) T(); }
-#line 172 "builtin_aliases_v1.hot.cpp"
+#line 174 "builtin_aliases_v1.hot.cpp"
 #line 11 "builtin_aliases_v1.hot"
 static void Aliases__init_g(void*, void* f) { using T = wchar_t; new (f) T(); }
-#line 175 "builtin_aliases_v1.hot.cpp"
+#line 177 "builtin_aliases_v1.hot.cpp"
 #line 12 "builtin_aliases_v1.hot"
 static void Aliases__init_h(void*, void* f) { using T = char8_t; new (f) T(); }
-#line 178 "builtin_aliases_v1.hot.cpp"
+#line 180 "builtin_aliases_v1.hot.cpp"
 #line 13 "builtin_aliases_v1.hot"
 static void Aliases__init_i(void*, void* f) { using T = char16_t; new (f) T(); }
-#line 181 "builtin_aliases_v1.hot.cpp"
+#line 183 "builtin_aliases_v1.hot.cpp"
 #line 14 "builtin_aliases_v1.hot"
 static void Aliases__init_j(void*, void* f) { using T = char32_t; new (f) T(); }
-#line 184 "builtin_aliases_v1.hot.cpp"
+#line 186 "builtin_aliases_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -245,7 +247,7 @@ HOT_HIDDEN static auto Aliases__plan()
     return std::make_pair(Aliases__super_args(), std::tuple<>());
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 249 "builtin_aliases_v1.hot.cpp"
+#line 251 "builtin_aliases_v1.hot.cpp"
 using Aliases_SuperArgs = decltype(Aliases__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -270,7 +272,7 @@ HOT_NODEBUG static hot::ShellBase* Aliases__construct(void* mem, const char* key
     return nullptr;
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 274 "builtin_aliases_v1.hot.cpp"
+#line 276 "builtin_aliases_v1.hot.cpp"
 
 static const char* const Aliases__construct_keys[] = {typeid(Aliases_SuperArgs).name(), nullptr};
 
@@ -288,7 +290,7 @@ HOT_HIDDEN static Aliases_Shell* Aliases__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 292 "builtin_aliases_v1.hot.cpp"
+#line 294 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Aliases_Shell* Aliases__new()
 #line 4 "builtin_aliases_v1.hot"
@@ -297,7 +299,7 @@ HOT_HIDDEN static Aliases_Shell* Aliases__build([[maybe_unused]] bool __note)
     return Aliases__build(true);
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 301 "builtin_aliases_v1.hot.cpp"
+#line 303 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
 template <class __H>
 #line 4 "builtin_aliases_v1.hot"
@@ -314,7 +316,7 @@ template <class __H>
     return __h;
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 318 "builtin_aliases_v1.hot.cpp"
+#line 320 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
 template <int = 0>
 #line 4 "builtin_aliases_v1.hot"
@@ -329,7 +331,7 @@ template <int = 0>
     return __h;
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 333 "builtin_aliases_v1.hot.cpp"
+#line 335 "builtin_aliases_v1.hot.cpp"
 
 static void* Aliases___native__thunk(hot::ShellCore* __s)
 {
@@ -371,7 +373,7 @@ HOT_NODEBUG static hot::Instance Aliases_create()
     return {static_cast<Actor*>(p), p};
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 375 "builtin_aliases_v1.hot.cpp"
+#line 377 "builtin_aliases_v1.hot.cpp"
 
 #line 4 "builtin_aliases_v1.hot"
 HOT_NODEBUG static hot::Instance Aliases__make_0([[maybe_unused]] void** __a)
@@ -381,7 +383,7 @@ HOT_NODEBUG static hot::Instance Aliases__make_0([[maybe_unused]] void** __a)
     return Aliases_create();
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 385 "builtin_aliases_v1.hot.cpp"
+#line 387 "builtin_aliases_v1.hot.cpp"
 
 static const hot::CtorEntry Aliases__constructors[] = {
     {hot::ctor_key<>(), &Aliases__make_0, hot::ctor_write_mask<>()},

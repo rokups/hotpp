@@ -11,11 +11,13 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 4 "aot_demo.hot"
 #include "Actor.h"
 #line 5 "aot_demo.hot"
 #include <string>
+#line 18 "aot_demo.hot.cpp"
+using Type = ::hot::Type;
 
 struct Fighter_Shell;
 using Fighter = Fighter_Shell;
@@ -36,12 +38,12 @@ struct Tagged {
  {}
     template <class S_ = Tagged> bool operator==(const Tagged& o) const { const auto& __o = static_cast<const S_&>(o); return this->Order == __o.Order; }
     template <class S_ = Tagged> bool operator!=(const Tagged& o) const { return !(*this == static_cast<const S_&>(o)); }
-#line 42 "aot_demo.hot.cpp"
+#line 44 "aot_demo.hot.cpp"
 };
 
 #line 8 "aot_demo.hot"
 static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T(); }
-#line 47 "aot_demo.hot.cpp"
+#line 49 "aot_demo.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -98,7 +100,7 @@ struct Fighter_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<Fight
     }
 #line 10 "aot_demo.hot"
     ~Fighter_Shell() override { hot::destroy_state(this); }
-#line 103 "aot_demo.hot.cpp"
+#line 105 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
     template <class... A>
 #line 10 "aot_demo.hot"
@@ -107,7 +109,7 @@ struct Fighter_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<Fight
     {
 #line 10 "aot_demo.hot"
     }
-#line 112 "aot_demo.hot.cpp"
+#line 114 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 10 "aot_demo.hot"
@@ -116,7 +118,7 @@ struct Fighter_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<Fight
         return Actor::TakeDamage(a0, a1);
 #line 10 "aot_demo.hot"
     }
-#line 121 "aot_demo.hot.cpp"
+#line 123 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
     void Tick(float a0) override
@@ -126,7 +128,7 @@ struct Fighter_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<Fight
         return hot::call<void(Actor*, float)>(this, Fighter_SLOT_Tick, a0);
 #line 10 "aot_demo.hot"
     }
-#line 131 "aot_demo.hot.cpp"
+#line 133 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
     void TakeDamage(float a0) override
@@ -136,7 +138,7 @@ struct Fighter_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<Fight
         return hot::call<void(Actor*, float)>(this, Fighter_SLOT_TakeDamage_f, a0);
 #line 10 "aot_demo.hot"
     }
-#line 141 "aot_demo.hot.cpp"
+#line 143 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -146,7 +148,7 @@ struct Fighter_Shell : Actor, hot::ShellBase, std::enable_shared_from_this<Fight
         return hot::call<void(Actor*, Actor&, float)>(this, Fighter_SLOT_TakeDamage_Af, a0, a1);
 #line 10 "aot_demo.hot"
     }
-#line 151 "aot_demo.hot.cpp"
+#line 153 "aot_demo.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -176,7 +178,7 @@ struct hot_state_Fighter {
         return static_cast<Fighter_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 10 "aot_demo.hot"
     }
-#line 181 "aot_demo.hot.cpp"
+#line 183 "aot_demo.hot.cpp"
 };
 
 
@@ -209,7 +211,7 @@ struct Veteran_Shell : Fighter_Shell {
         hot::init_state(this, &Veteran_record);
 #line 47 "aot_demo.hot"
     }
-#line 614 "aot_demo.hot.cpp"
+#line 616 "aot_demo.hot.cpp"
 #line 47 "aot_demo.hot"
     template <class... A>
 #line 47 "aot_demo.hot"
@@ -218,7 +220,7 @@ struct Veteran_Shell : Fighter_Shell {
     {
 #line 47 "aot_demo.hot"
     }
-#line 623 "aot_demo.hot.cpp"
+#line 625 "aot_demo.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -262,7 +264,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
     }
 #line 70 "aot_demo.hot"
     ~Spawner_Shell() override { hot::destroy_state(this); }
-#line 972 "aot_demo.hot.cpp"
+#line 974 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     template <class... A>
 #line 70 "aot_demo.hot"
@@ -271,7 +273,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
     {
 #line 70 "aot_demo.hot"
     }
-#line 981 "aot_demo.hot.cpp"
+#line 983 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 70 "aot_demo.hot"
@@ -280,7 +282,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 70 "aot_demo.hot"
     }
-#line 990 "aot_demo.hot.cpp"
+#line 992 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 70 "aot_demo.hot"
@@ -289,7 +291,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 70 "aot_demo.hot"
     }
-#line 999 "aot_demo.hot.cpp"
+#line 1001 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void Tick(float a0) override
@@ -299,7 +301,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_Tick, a0);
 #line 70 "aot_demo.hot"
     }
-#line 1009 "aot_demo.hot.cpp"
+#line 1011 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void TakeDamage(float a0) override
@@ -309,7 +311,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Spawner_SLOT_TakeDamage_f, a0);
 #line 70 "aot_demo.hot"
     }
-#line 1019 "aot_demo.hot.cpp"
+#line 1021 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -319,7 +321,7 @@ struct Spawner_Shell : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Spawner_SLOT_TakeDamage_Af, a0, a1);
 #line 70 "aot_demo.hot"
     }
-#line 1029 "aot_demo.hot.cpp"
+#line 1031 "aot_demo.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -341,7 +343,7 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 70 "aot_demo.hot"
     }
-#line 1051 "aot_demo.hot.cpp"
+#line 1053 "aot_demo.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -351,6 +353,6 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 70 "aot_demo.hot"
     }
-#line 1061 "aot_demo.hot.cpp"
+#line 1063 "aot_demo.hot.cpp"
 };
 

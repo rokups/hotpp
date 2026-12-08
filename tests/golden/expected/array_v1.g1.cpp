@@ -9,12 +9,14 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "array_v1.hot"
 #include "Actor.h"
 #line 3 "array_v1.hot"
 #include <vector>
 #line 18 "array_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 20 "array_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -50,7 +52,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
     }
 #line 5 "array_v1.hot"
     ~Grid_Shell() override { hot::destroy_state(this); }
-#line 54 "array_v1.hot.cpp"
+#line 56 "array_v1.hot.cpp"
 #line 5 "array_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 5 "array_v1.hot"
@@ -59,7 +61,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 5 "array_v1.hot"
     }
-#line 63 "array_v1.hot.cpp"
+#line 65 "array_v1.hot.cpp"
 #line 5 "array_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 5 "array_v1.hot"
@@ -68,7 +70,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 5 "array_v1.hot"
     }
-#line 72 "array_v1.hot.cpp"
+#line 74 "array_v1.hot.cpp"
 
 #line 5 "array_v1.hot"
     void Tick(float a0) override
@@ -78,7 +80,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 5 "array_v1.hot"
     }
-#line 82 "array_v1.hot.cpp"
+#line 84 "array_v1.hot.cpp"
 
 #line 5 "array_v1.hot"
     void TakeDamage(float a0) override
@@ -88,7 +90,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 5 "array_v1.hot"
     }
-#line 92 "array_v1.hot.cpp"
+#line 94 "array_v1.hot.cpp"
 
 #line 5 "array_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -98,7 +100,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 5 "array_v1.hot"
     }
-#line 102 "array_v1.hot.cpp"
+#line 104 "array_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -121,7 +123,7 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 5 "array_v1.hot"
     }
-#line 125 "array_v1.hot.cpp"
+#line 127 "array_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 5 "array_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -131,21 +133,21 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 5 "array_v1.hot"
     }
-#line 135 "array_v1.hot.cpp"
+#line 137 "array_v1.hot.cpp"
 };
 
 #line 6 "array_v1.hot"
 static void Grid__init_a(void*, void* f) { using T = std::array<int32_t, 3>; new (f) T(); }
-#line 140 "array_v1.hot.cpp"
+#line 142 "array_v1.hot.cpp"
 #line 7 "array_v1.hot"
 static void Grid__init_v(void*, void* f) { using T = std::array<float, 3>; new (f) T({1.0f, 2.0f, 3.0f}); }
-#line 143 "array_v1.hot.cpp"
+#line 145 "array_v1.hot.cpp"
 #line 8 "array_v1.hot"
 static void Grid__init_m(void*, void* f) { using T = std::array<std::array<int32_t, 3>, 2>; new (f) T(); }
-#line 146 "array_v1.hot.cpp"
+#line 148 "array_v1.hot.cpp"
 #line 9 "array_v1.hot"
 static void Grid__init_rows(void*, void* f) { using T = std::vector<std::array<int32_t, 3>>; new (f) T(); }
-#line 149 "array_v1.hot.cpp"
+#line 151 "array_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -200,7 +202,7 @@ HOT_HIDDEN static auto Grid__plan()
     return std::make_pair(Grid__super_args(), std::tuple<>());
 #line 5 "array_v1.hot"
 }
-#line 204 "array_v1.hot.cpp"
+#line 206 "array_v1.hot.cpp"
 using Grid_SuperArgs = decltype(Grid__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -225,7 +227,7 @@ HOT_NODEBUG static hot::ShellBase* Grid__construct(void* mem, const char* key, c
     return nullptr;
 #line 5 "array_v1.hot"
 }
-#line 229 "array_v1.hot.cpp"
+#line 231 "array_v1.hot.cpp"
 
 static const char* const Grid__construct_keys[] = {typeid(Grid_SuperArgs).name(), nullptr};
 
@@ -243,7 +245,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return __self;
 #line 5 "array_v1.hot"
 }
-#line 247 "array_v1.hot.cpp"
+#line 249 "array_v1.hot.cpp"
 #line 5 "array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__new()
 #line 5 "array_v1.hot"
@@ -252,7 +254,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return Grid__build(true);
 #line 5 "array_v1.hot"
 }
-#line 256 "array_v1.hot.cpp"
+#line 258 "array_v1.hot.cpp"
 #line 5 "array_v1.hot"
 template <class __H>
 #line 5 "array_v1.hot"
@@ -269,7 +271,7 @@ template <class __H>
     return __h;
 #line 5 "array_v1.hot"
 }
-#line 273 "array_v1.hot.cpp"
+#line 275 "array_v1.hot.cpp"
 #line 5 "array_v1.hot"
 template <int = 0>
 #line 5 "array_v1.hot"
@@ -284,7 +286,7 @@ template <int = 0>
     return __h;
 #line 5 "array_v1.hot"
 }
-#line 288 "array_v1.hot.cpp"
+#line 290 "array_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -298,7 +300,7 @@ static int32_t Grid__total__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_total);
 #line 18 "array_v1.hot"
 }
-#line 302 "array_v1.hot.cpp"
+#line 304 "array_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -312,7 +314,7 @@ static std::array<int32_t, 4> Grid__make__thunk(Actor* __a, hot::In<std::array<i
     return hot::call<std::array<int32_t, 4>(Actor*, hot::In<std::array<int32_t, 2>>)>(__self, SLOT_make, p);
 #line 26 "array_v1.hot"
 }
-#line 316 "array_v1.hot.cpp"
+#line 318 "array_v1.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -356,7 +358,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 5 "array_v1.hot"
 }
-#line 360 "array_v1.hot.cpp"
+#line 362 "array_v1.hot.cpp"
 
 #line 5 "array_v1.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -366,7 +368,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 5 "array_v1.hot"
 }
-#line 370 "array_v1.hot.cpp"
+#line 372 "array_v1.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
@@ -409,7 +411,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index_w(hot::index(__st->m, 1), 2) = hot::index(__st->a, 0) + 5;
 #line 16 "array_v1.hot"
 }
-#line 413 "array_v1.hot.cpp"
+#line 415 "array_v1.hot.cpp"
 
 #line 18 "array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Grid__total(Grid_Shell* __self)
@@ -419,7 +421,7 @@ void hot_state_Grid::Tick(float dt)
     return state_of(__self)->total();
 #line 18 "array_v1.hot"
 }
-#line 423 "array_v1.hot.cpp"
+#line 425 "array_v1.hot.cpp"
 #line 18 "array_v1.hot"
 int32_t hot_state_Grid::total()
 #line 18 "array_v1.hot"
@@ -460,7 +462,7 @@ int32_t hot_state_Grid::total()
     return sum + hot::deref(__st->a).size();
 #line 24 "array_v1.hot"
 }
-#line 464 "array_v1.hot.cpp"
+#line 466 "array_v1.hot.cpp"
 
 #line 26 "array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static std::array<int32_t, 4> Grid__make(Grid_Shell* __self, hot::In<std::array<int32_t, 2>> p)
@@ -470,7 +472,7 @@ int32_t hot_state_Grid::total()
     return state_of(__self)->make(std::forward<hot::In<std::array<int32_t, 2>>>(p));
 #line 26 "array_v1.hot"
 }
-#line 474 "array_v1.hot.cpp"
+#line 476 "array_v1.hot.cpp"
 #line 26 "array_v1.hot"
 std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
 #line 26 "array_v1.hot"
@@ -505,7 +507,7 @@ std::array<int32_t, 4> hot_state_Grid::make(hot::In<std::array<int32_t, 2>> p)
     return r;
 #line 30 "array_v1.hot"
 }
-#line 509 "array_v1.hot.cpp"
+#line 511 "array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

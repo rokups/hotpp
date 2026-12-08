@@ -12,11 +12,13 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 4 "aot_demo.hot"
 #include "Actor.h"
 #line 5 "aot_demo.hot"
 #include <string>
+#line 19 "aot_demo.hot.cpp"
+using Type = ::hot::Type;
 
 struct Fighter_Shell;
 using Fighter = Fighter_Shell;
@@ -37,12 +39,12 @@ struct Tagged {
  {}
     template <class S_ = Tagged> bool operator==(const Tagged& o) const { const auto& __o = static_cast<const S_&>(o); return this->Order == __o.Order; }
     template <class S_ = Tagged> bool operator!=(const Tagged& o) const { return !(*this == static_cast<const S_&>(o)); }
-#line 43 "aot_demo.hot.cpp"
+#line 45 "aot_demo.hot.cpp"
 };
 
 #line 8 "aot_demo.hot"
 static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T(); }
-#line 48 "aot_demo.hot.cpp"
+#line 50 "aot_demo.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -83,7 +85,7 @@ struct Fighter_Shell : Actor, hot::ShellCore, std::enable_shared_from_this<Fight
     }
 #line 10 "aot_demo.hot"
     ~Fighter_Shell() override { hot::finish_object(this, &Fighter_record); }
-#line 88 "aot_demo.hot.cpp"
+#line 90 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
     template <class... A>
 #line 10 "aot_demo.hot"
@@ -92,7 +94,7 @@ struct Fighter_Shell : Actor, hot::ShellCore, std::enable_shared_from_this<Fight
     {
 #line 10 "aot_demo.hot"
     }
-#line 97 "aot_demo.hot.cpp"
+#line 99 "aot_demo.hot.cpp"
 #line 10 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 10 "aot_demo.hot"
@@ -101,27 +103,27 @@ struct Fighter_Shell : Actor, hot::ShellCore, std::enable_shared_from_this<Fight
         return Actor::TakeDamage(a0, a1);
 #line 10 "aot_demo.hot"
     }
-#line 106 "aot_demo.hot.cpp"
+#line 108 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
     void Tick(float a0) override;
-#line 110 "aot_demo.hot.cpp"
+#line 112 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
     void TakeDamage(float a0) override;
-#line 114 "aot_demo.hot.cpp"
+#line 116 "aot_demo.hot.cpp"
 #line 12 "aot_demo.hot"
     int32_t hp = hot::field_init<int32_t>(100);
-#line 117 "aot_demo.hot.cpp"
+#line 119 "aot_demo.hot.cpp"
 #line 13 "aot_demo.hot"
     int32_t ticks = hot::field_init<int32_t>(0);
-#line 120 "aot_demo.hot.cpp"
+#line 122 "aot_demo.hot.cpp"
 #line 15 "aot_demo.hot"
     float shield_raw = hot::field_init<float>(0.0f);
-#line 123 "aot_demo.hot.cpp"
+#line 125 "aot_demo.hot.cpp"
 #line 14 "aot_demo.hot"
     int32_t __p_Level = hot::field_init<int32_t>(1);
-#line 126 "aot_demo.hot.cpp"
+#line 128 "aot_demo.hot.cpp"
 
 #line 10 "aot_demo.hot"
     void __b_ctor(int32_t start);
@@ -143,7 +145,7 @@ struct Fighter_Shell : Actor, hot::ShellCore, std::enable_shared_from_this<Fight
     float __b_get_Shield();
 #line 10 "aot_demo.hot"
     void __b_set_Shield(float value);
-#line 148 "aot_demo.hot.cpp"
+#line 150 "aot_demo.hot.cpp"
 };
 
 
@@ -167,7 +169,7 @@ struct Veteran_Shell : Fighter_Shell {
     }
 #line 47 "aot_demo.hot"
     ~Veteran_Shell() override { hot::finish_object(this, &Veteran_record); }
-#line 479 "aot_demo.hot.cpp"
+#line 481 "aot_demo.hot.cpp"
 #line 47 "aot_demo.hot"
     template <class... A>
 #line 47 "aot_demo.hot"
@@ -176,17 +178,17 @@ struct Veteran_Shell : Fighter_Shell {
     {
 #line 47 "aot_demo.hot"
     }
-#line 488 "aot_demo.hot.cpp"
+#line 490 "aot_demo.hot.cpp"
 
 #line 47 "aot_demo.hot"
     void Tick(float a0) override;
-#line 492 "aot_demo.hot.cpp"
+#line 494 "aot_demo.hot.cpp"
 #line 48 "aot_demo.hot"
     int32_t rage = hot::field_init<int32_t>(3);
-#line 495 "aot_demo.hot.cpp"
+#line 497 "aot_demo.hot.cpp"
 #line 49 "aot_demo.hot"
     int32_t parent_power = hot::field_init<int32_t>(0);
-#line 498 "aot_demo.hot.cpp"
+#line 500 "aot_demo.hot.cpp"
 
 #line 47 "aot_demo.hot"
     void __b_ctor(int32_t start, int32_t r);
@@ -198,7 +200,7 @@ struct Veteran_Shell : Fighter_Shell {
     int32_t __b_Attack();
 #line 47 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 510 "aot_demo.hot.cpp"
+#line 512 "aot_demo.hot.cpp"
 };
 
 
@@ -220,7 +222,7 @@ struct Spawner_Shell : Actor, hot::ShellCore {
     }
 #line 70 "aot_demo.hot"
     ~Spawner_Shell() override { hot::finish_object(this, &Spawner_record); }
-#line 741 "aot_demo.hot.cpp"
+#line 743 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     template <class... A>
 #line 70 "aot_demo.hot"
@@ -229,7 +231,7 @@ struct Spawner_Shell : Actor, hot::ShellCore {
     {
 #line 70 "aot_demo.hot"
     }
-#line 750 "aot_demo.hot.cpp"
+#line 752 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 70 "aot_demo.hot"
@@ -238,7 +240,7 @@ struct Spawner_Shell : Actor, hot::ShellCore {
         return Actor::TakeDamage(a0);
 #line 70 "aot_demo.hot"
     }
-#line 759 "aot_demo.hot.cpp"
+#line 761 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 70 "aot_demo.hot"
@@ -247,28 +249,28 @@ struct Spawner_Shell : Actor, hot::ShellCore {
         return Actor::TakeDamage(a0, a1);
 #line 70 "aot_demo.hot"
     }
-#line 768 "aot_demo.hot.cpp"
+#line 770 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void Tick(float a0) override;
-#line 772 "aot_demo.hot.cpp"
+#line 774 "aot_demo.hot.cpp"
 #line 72 "aot_demo.hot"
     std::shared_ptr<Fighter> kid = hot::field_init<std::shared_ptr<Fighter>>(nullptr);
-#line 775 "aot_demo.hot.cpp"
+#line 777 "aot_demo.hot.cpp"
 #line 73 "aot_demo.hot"
     int32_t power = hot::field_init<int32_t>(0);
-#line 778 "aot_demo.hot.cpp"
+#line 780 "aot_demo.hot.cpp"
 #line 74 "aot_demo.hot"
     int32_t attack = hot::field_init<int32_t>(0);
-#line 781 "aot_demo.hot.cpp"
+#line 783 "aot_demo.hot.cpp"
 #line 75 "aot_demo.hot"
     bool is_veteran = hot::field_init<bool>(false);
-#line 784 "aot_demo.hot.cpp"
+#line 786 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void __b_dtor();
 #line 70 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 790 "aot_demo.hot.cpp"
+#line 792 "aot_demo.hot.cpp"
 };
 

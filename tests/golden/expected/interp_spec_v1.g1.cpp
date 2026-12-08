@@ -9,10 +9,12 @@
 #include <utility>
 #include <format>
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "interp_spec_v1.hot"
 #include <string>
 #line 16 "interp_spec_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 18 "interp_spec_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -44,7 +46,7 @@ struct Meter_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 4 "interp_spec_v1.hot"
     ~Meter_Shell() override { hot::destroy_state(this); }
-#line 48 "interp_spec_v1.hot.cpp"
+#line 50 "interp_spec_v1.hot.cpp"
 #line 4 "interp_spec_v1.hot"
     explicit Meter_Shell(hot::CloneFrom, const hot::ShellBase* src)
 #line 4 "interp_spec_v1.hot"
@@ -53,7 +55,7 @@ struct Meter_Shell final : hot::PlainObject, hot::ShellBase {
         hot::clone_state(this, &Meter_record, src);
 #line 4 "interp_spec_v1.hot"
     }
-#line 57 "interp_spec_v1.hot.cpp"
+#line 59 "interp_spec_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -67,10 +69,10 @@ struct hot_state_Meter {
 
 #line 5 "interp_spec_v1.hot"
 static void Meter__init_level(void*, void* f) { using T = float; new (f) T(0.5f); }
-#line 71 "interp_spec_v1.hot.cpp"
+#line 73 "interp_spec_v1.hot.cpp"
 #line 6 "interp_spec_v1.hot"
 static void Meter__init_count(void*, void* f) { using T = int32_t; new (f) T(3); }
-#line 74 "interp_spec_v1.hot.cpp"
+#line 76 "interp_spec_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -120,7 +122,7 @@ HOT_HIDDEN static auto Meter__plan()
     return std::make_pair(Meter__super_args(), std::tuple<>());
 #line 4 "interp_spec_v1.hot"
 }
-#line 124 "interp_spec_v1.hot.cpp"
+#line 126 "interp_spec_v1.hot.cpp"
 using Meter_SuperArgs = decltype(Meter__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -153,7 +155,7 @@ HOT_NODEBUG static hot::ShellBase* Meter__construct(void* mem, const char* key, 
     return nullptr;
 #line 4 "interp_spec_v1.hot"
 }
-#line 157 "interp_spec_v1.hot.cpp"
+#line 159 "interp_spec_v1.hot.cpp"
 
 static const char* const Meter__construct_keys[] = {typeid(Meter_SuperArgs).name(), hot::kCloneKey, nullptr};
 
@@ -171,7 +173,7 @@ HOT_HIDDEN static Meter_Shell* Meter__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "interp_spec_v1.hot"
 }
-#line 175 "interp_spec_v1.hot.cpp"
+#line 177 "interp_spec_v1.hot.cpp"
 #line 4 "interp_spec_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Meter_Shell* Meter__new()
 #line 4 "interp_spec_v1.hot"
@@ -180,7 +182,7 @@ HOT_HIDDEN static Meter_Shell* Meter__build([[maybe_unused]] bool __note)
     return Meter__build(true);
 #line 4 "interp_spec_v1.hot"
 }
-#line 184 "interp_spec_v1.hot.cpp"
+#line 186 "interp_spec_v1.hot.cpp"
 #line 4 "interp_spec_v1.hot"
 template <class __H>
 #line 4 "interp_spec_v1.hot"
@@ -197,7 +199,7 @@ template <class __H>
     return __h;
 #line 4 "interp_spec_v1.hot"
 }
-#line 201 "interp_spec_v1.hot.cpp"
+#line 203 "interp_spec_v1.hot.cpp"
 #line 4 "interp_spec_v1.hot"
 template <int = 0>
 #line 4 "interp_spec_v1.hot"
@@ -212,7 +214,7 @@ template <int = 0>
     return __h;
 #line 4 "interp_spec_v1.hot"
 }
-#line 216 "interp_spec_v1.hot.cpp"
+#line 218 "interp_spec_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -226,7 +228,7 @@ static std::string Meter__Text__thunk(hot::PlainObject* __a)
     return hot::call<std::string(hot::PlainObject*)>(__self, SLOT_Text);
 #line 8 "interp_spec_v1.hot"
 }
-#line 230 "interp_spec_v1.hot.cpp"
+#line 232 "interp_spec_v1.hot.cpp"
 
 static void* Meter___native__thunk(hot::ShellCore* __s)
 {
@@ -266,7 +268,7 @@ HOT_NODEBUG static hot::Instance Meter_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 4 "interp_spec_v1.hot"
 }
-#line 270 "interp_spec_v1.hot.cpp"
+#line 272 "interp_spec_v1.hot.cpp"
 
 #line 4 "interp_spec_v1.hot"
 HOT_NODEBUG static hot::Instance Meter__make_0([[maybe_unused]] void** __a)
@@ -276,7 +278,7 @@ HOT_NODEBUG static hot::Instance Meter__make_0([[maybe_unused]] void** __a)
     return Meter_create();
 #line 4 "interp_spec_v1.hot"
 }
-#line 280 "interp_spec_v1.hot.cpp"
+#line 282 "interp_spec_v1.hot.cpp"
 
 static const hot::CtorEntry Meter__constructors[] = {
     {hot::ctor_key<>(), &Meter__make_0, hot::ctor_write_mask<>()},
@@ -291,7 +293,7 @@ static const hot::CtorEntry Meter__constructors[] = {
     return state_of(__self)->Text();
 #line 8 "interp_spec_v1.hot"
 }
-#line 295 "interp_spec_v1.hot.cpp"
+#line 297 "interp_spec_v1.hot.cpp"
 #line 8 "interp_spec_v1.hot"
 std::string hot_state_Meter::Text()
 #line 8 "interp_spec_v1.hot"
@@ -318,7 +320,7 @@ std::string hot_state_Meter::Text()
     return std::format("level={:.2f} count={:>4} {{raw}} {}", level, count, count > 2 ? "many" : "few");
 #line 10 "interp_spec_v1.hot"
 }
-#line 322 "interp_spec_v1.hot.cpp"
+#line 324 "interp_spec_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

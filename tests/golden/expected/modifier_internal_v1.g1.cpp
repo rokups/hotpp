@@ -9,10 +9,12 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 6 "modifier_internal_v1.hot"
 #include "Actor.h"
 #line 16 "modifier_internal_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 18 "modifier_internal_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -50,7 +52,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
     }
 #line 8 "modifier_internal_v1.hot"
     ~Gauge_Shell() override { hot::destroy_state(this); }
-#line 54 "modifier_internal_v1.hot.cpp"
+#line 56 "modifier_internal_v1.hot.cpp"
 #line 8 "modifier_internal_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 8 "modifier_internal_v1.hot"
@@ -59,7 +61,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 63 "modifier_internal_v1.hot.cpp"
+#line 65 "modifier_internal_v1.hot.cpp"
 #line 8 "modifier_internal_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 8 "modifier_internal_v1.hot"
@@ -68,7 +70,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 72 "modifier_internal_v1.hot.cpp"
+#line 74 "modifier_internal_v1.hot.cpp"
 #line 8 "modifier_internal_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 8 "modifier_internal_v1.hot"
@@ -77,7 +79,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 81 "modifier_internal_v1.hot.cpp"
+#line 83 "modifier_internal_v1.hot.cpp"
 
 #line 8 "modifier_internal_v1.hot"
     void Tick(float a0) override
@@ -87,7 +89,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 91 "modifier_internal_v1.hot.cpp"
+#line 93 "modifier_internal_v1.hot.cpp"
 
 #line 8 "modifier_internal_v1.hot"
     void TakeDamage(float a0) override
@@ -97,7 +99,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 101 "modifier_internal_v1.hot.cpp"
+#line 103 "modifier_internal_v1.hot.cpp"
 
 #line 8 "modifier_internal_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -107,7 +109,7 @@ struct Gauge_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 111 "modifier_internal_v1.hot.cpp"
+#line 113 "modifier_internal_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -128,7 +130,7 @@ struct hot_state_Gauge {
         return static_cast<Gauge_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 132 "modifier_internal_v1.hot.cpp"
+#line 134 "modifier_internal_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 8 "modifier_internal_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -138,7 +140,7 @@ struct hot_state_Gauge {
         return static_cast<Gauge_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 142 "modifier_internal_v1.hot.cpp"
+#line 144 "modifier_internal_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 8 "modifier_internal_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -148,12 +150,12 @@ struct hot_state_Gauge {
         return static_cast<Gauge_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 8 "modifier_internal_v1.hot"
     }
-#line 152 "modifier_internal_v1.hot.cpp"
+#line 154 "modifier_internal_v1.hot.cpp"
 };
 
 #line 11 "modifier_internal_v1.hot"
 static void Gauge__init___p_Level(void*, void* f) { using T = int32_t; new (f) T(3); }
-#line 157 "modifier_internal_v1.hot.cpp"
+#line 159 "modifier_internal_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -204,7 +206,7 @@ HOT_HIDDEN static auto Gauge__plan()
     return std::make_pair(Gauge__super_args(), std::tuple<>());
 #line 8 "modifier_internal_v1.hot"
 }
-#line 208 "modifier_internal_v1.hot.cpp"
+#line 210 "modifier_internal_v1.hot.cpp"
 using Gauge_SuperArgs = decltype(Gauge__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -229,7 +231,7 @@ HOT_NODEBUG static hot::ShellBase* Gauge__construct(void* mem, const char* key, 
     return nullptr;
 #line 8 "modifier_internal_v1.hot"
 }
-#line 233 "modifier_internal_v1.hot.cpp"
+#line 235 "modifier_internal_v1.hot.cpp"
 
 static const char* const Gauge__construct_keys[] = {typeid(Gauge_SuperArgs).name(), nullptr};
 
@@ -247,7 +249,7 @@ HOT_HIDDEN static Gauge_Shell* Gauge__build([[maybe_unused]] bool __note)
     return __self;
 #line 8 "modifier_internal_v1.hot"
 }
-#line 251 "modifier_internal_v1.hot.cpp"
+#line 253 "modifier_internal_v1.hot.cpp"
 #line 8 "modifier_internal_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Gauge_Shell* Gauge__new()
 #line 8 "modifier_internal_v1.hot"
@@ -256,7 +258,7 @@ HOT_HIDDEN static Gauge_Shell* Gauge__build([[maybe_unused]] bool __note)
     return Gauge__build(true);
 #line 8 "modifier_internal_v1.hot"
 }
-#line 260 "modifier_internal_v1.hot.cpp"
+#line 262 "modifier_internal_v1.hot.cpp"
 #line 8 "modifier_internal_v1.hot"
 template <class __H>
 #line 8 "modifier_internal_v1.hot"
@@ -273,7 +275,7 @@ template <class __H>
     return __h;
 #line 8 "modifier_internal_v1.hot"
 }
-#line 277 "modifier_internal_v1.hot.cpp"
+#line 279 "modifier_internal_v1.hot.cpp"
 #line 8 "modifier_internal_v1.hot"
 template <int = 0>
 #line 8 "modifier_internal_v1.hot"
@@ -288,7 +290,7 @@ template <int = 0>
     return __h;
 #line 8 "modifier_internal_v1.hot"
 }
-#line 292 "modifier_internal_v1.hot.cpp"
+#line 294 "modifier_internal_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -302,7 +304,7 @@ static int32_t Gauge__Secret__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_Secret);
 #line 9 "modifier_internal_v1.hot"
 }
-#line 306 "modifier_internal_v1.hot.cpp"
+#line 308 "modifier_internal_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -316,7 +318,7 @@ static int32_t Gauge__Open__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_Open);
 #line 10 "modifier_internal_v1.hot"
 }
-#line 320 "modifier_internal_v1.hot.cpp"
+#line 322 "modifier_internal_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -330,7 +332,7 @@ static int32_t Gauge__get_Level__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_get_Level);
 #line 11 "modifier_internal_v1.hot"
 }
-#line 334 "modifier_internal_v1.hot.cpp"
+#line 336 "modifier_internal_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -344,7 +346,7 @@ static void Gauge__set_Level__thunk(Actor* __a, int32_t value)
     return hot::call<void(Actor*, int32_t)>(__self, SLOT_set_Level, value);
 #line 11 "modifier_internal_v1.hot"
 }
-#line 348 "modifier_internal_v1.hot.cpp"
+#line 350 "modifier_internal_v1.hot.cpp"
 
 static void* Gauge___native__thunk(hot::ShellCore* __s)
 {
@@ -390,7 +392,7 @@ HOT_NODEBUG static hot::Instance Gauge_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "modifier_internal_v1.hot"
 }
-#line 394 "modifier_internal_v1.hot.cpp"
+#line 396 "modifier_internal_v1.hot.cpp"
 
 #line 8 "modifier_internal_v1.hot"
 HOT_NODEBUG static hot::Instance Gauge__make_0([[maybe_unused]] void** __a)
@@ -400,7 +402,7 @@ HOT_NODEBUG static hot::Instance Gauge__make_0([[maybe_unused]] void** __a)
     return Gauge_create();
 #line 8 "modifier_internal_v1.hot"
 }
-#line 404 "modifier_internal_v1.hot.cpp"
+#line 406 "modifier_internal_v1.hot.cpp"
 
 static const hot::CtorEntry Gauge__constructors[] = {
     {hot::ctor_key<>(), &Gauge__make_0, hot::ctor_write_mask<>()},
@@ -415,7 +417,7 @@ static const hot::CtorEntry Gauge__constructors[] = {
     return state_of(__self)->Secret();
 #line 9 "modifier_internal_v1.hot"
 }
-#line 419 "modifier_internal_v1.hot.cpp"
+#line 421 "modifier_internal_v1.hot.cpp"
 #line 9 "modifier_internal_v1.hot"
 int32_t hot_state_Gauge::Secret()
 #line 9 "modifier_internal_v1.hot"
@@ -442,7 +444,7 @@ int32_t hot_state_Gauge::Secret()
     return 7;
 #line 9 "modifier_internal_v1.hot"
 }
-#line 446 "modifier_internal_v1.hot.cpp"
+#line 448 "modifier_internal_v1.hot.cpp"
 
 #line 10 "modifier_internal_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Gauge__Open(Gauge_Shell* __self)
@@ -452,7 +454,7 @@ int32_t hot_state_Gauge::Secret()
     return state_of(__self)->Open();
 #line 10 "modifier_internal_v1.hot"
 }
-#line 456 "modifier_internal_v1.hot.cpp"
+#line 458 "modifier_internal_v1.hot.cpp"
 #line 10 "modifier_internal_v1.hot"
 int32_t hot_state_Gauge::Open()
 #line 10 "modifier_internal_v1.hot"
@@ -479,7 +481,7 @@ int32_t hot_state_Gauge::Open()
     return Gauge__Secret(__self);
 #line 10 "modifier_internal_v1.hot"
 }
-#line 483 "modifier_internal_v1.hot.cpp"
+#line 485 "modifier_internal_v1.hot.cpp"
 
 #line 11 "modifier_internal_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Gauge__get_Level(Gauge_Shell* __self)
@@ -489,7 +491,7 @@ int32_t hot_state_Gauge::Open()
     return state_of(__self)->get_Level();
 #line 11 "modifier_internal_v1.hot"
 }
-#line 493 "modifier_internal_v1.hot.cpp"
+#line 495 "modifier_internal_v1.hot.cpp"
 #line 11 "modifier_internal_v1.hot"
 int32_t hot_state_Gauge::get_Level()
 #line 11 "modifier_internal_v1.hot"
@@ -516,7 +518,7 @@ int32_t hot_state_Gauge::get_Level()
     return __st->__p_Level;
 #line 11 "modifier_internal_v1.hot"
 }
-#line 520 "modifier_internal_v1.hot.cpp"
+#line 522 "modifier_internal_v1.hot.cpp"
 
 #line 11 "modifier_internal_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Gauge__set_Level(Gauge_Shell* __self, int32_t value)
@@ -526,7 +528,7 @@ int32_t hot_state_Gauge::get_Level()
     return state_of(__self)->set_Level(std::forward<int32_t>(value));
 #line 11 "modifier_internal_v1.hot"
 }
-#line 530 "modifier_internal_v1.hot.cpp"
+#line 532 "modifier_internal_v1.hot.cpp"
 #line 11 "modifier_internal_v1.hot"
 void hot_state_Gauge::set_Level(int32_t const value)
 #line 11 "modifier_internal_v1.hot"
@@ -553,7 +555,7 @@ void hot_state_Gauge::set_Level(int32_t const value)
     __st->__p_Level = value;
 #line 11 "modifier_internal_v1.hot"
 }
-#line 557 "modifier_internal_v1.hot.cpp"
+#line 559 "modifier_internal_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

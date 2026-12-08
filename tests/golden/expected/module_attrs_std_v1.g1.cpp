@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 2 "module_attrs_std_v1.hot"
 #include <vector>
 #line 3 "module_attrs_std_v1.hot"
@@ -19,6 +19,8 @@ using Type = ::hot::Type;
 #line 5 "module_attrs_std_v1.hot"
 #include "StdAlias.h"
 #line 22 "module_attrs_std_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 24 "module_attrs_std_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -52,7 +54,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
     }
 #line 7 "module_attrs_std_v1.hot"
     ~Counter_Shell() override { hot::destroy_state(this); }
-#line 56 "module_attrs_std_v1.hot.cpp"
+#line 58 "module_attrs_std_v1.hot.cpp"
 #line 7 "module_attrs_std_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 7 "module_attrs_std_v1.hot"
@@ -61,7 +63,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 65 "module_attrs_std_v1.hot.cpp"
+#line 67 "module_attrs_std_v1.hot.cpp"
 #line 7 "module_attrs_std_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 7 "module_attrs_std_v1.hot"
@@ -70,7 +72,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 74 "module_attrs_std_v1.hot.cpp"
+#line 76 "module_attrs_std_v1.hot.cpp"
 
 #line 7 "module_attrs_std_v1.hot"
     void Tick(float a0) override
@@ -80,7 +82,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 84 "module_attrs_std_v1.hot.cpp"
+#line 86 "module_attrs_std_v1.hot.cpp"
 
 #line 7 "module_attrs_std_v1.hot"
     void TakeDamage(float a0) override
@@ -90,7 +92,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 94 "module_attrs_std_v1.hot.cpp"
+#line 96 "module_attrs_std_v1.hot.cpp"
 
 #line 7 "module_attrs_std_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -100,7 +102,7 @@ struct Counter_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 104 "module_attrs_std_v1.hot.cpp"
+#line 106 "module_attrs_std_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -119,7 +121,7 @@ struct hot_state_Counter {
         return static_cast<Counter_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 123 "module_attrs_std_v1.hot.cpp"
+#line 125 "module_attrs_std_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 7 "module_attrs_std_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -129,15 +131,15 @@ struct hot_state_Counter {
         return static_cast<Counter_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 7 "module_attrs_std_v1.hot"
     }
-#line 133 "module_attrs_std_v1.hot.cpp"
+#line 135 "module_attrs_std_v1.hot.cpp"
 };
 
 #line 8 "module_attrs_std_v1.hot"
 static void Counter__init_label(void*, void* f) { using T = mystd::string; new (f) T("counter"); }
-#line 138 "module_attrs_std_v1.hot.cpp"
+#line 140 "module_attrs_std_v1.hot.cpp"
 #line 9 "module_attrs_std_v1.hot"
 static void Counter__init_history(void*, void* f) { using T = mystd::vector<int32_t>; new (f) T(mystd::vector<int32_t>()); }
-#line 141 "module_attrs_std_v1.hot.cpp"
+#line 143 "module_attrs_std_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -186,7 +188,7 @@ HOT_HIDDEN static auto Counter__plan()
     return mystd::make_pair(Counter__super_args(), mystd::tuple<>());
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 190 "module_attrs_std_v1.hot.cpp"
+#line 192 "module_attrs_std_v1.hot.cpp"
 using Counter_SuperArgs = decltype(Counter__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -211,7 +213,7 @@ HOT_NODEBUG static hot::ShellBase* Counter__construct(void* mem, const char* key
     return nullptr;
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 215 "module_attrs_std_v1.hot.cpp"
+#line 217 "module_attrs_std_v1.hot.cpp"
 
 static const char* const Counter__construct_keys[] = {typeid(Counter_SuperArgs).name(), nullptr};
 
@@ -229,7 +231,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return __self;
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 233 "module_attrs_std_v1.hot.cpp"
+#line 235 "module_attrs_std_v1.hot.cpp"
 #line 7 "module_attrs_std_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 7 "module_attrs_std_v1.hot"
@@ -238,7 +240,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 242 "module_attrs_std_v1.hot.cpp"
+#line 244 "module_attrs_std_v1.hot.cpp"
 #line 7 "module_attrs_std_v1.hot"
 template <class __H>
 #line 7 "module_attrs_std_v1.hot"
@@ -255,7 +257,7 @@ template <class __H>
     return __h;
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 259 "module_attrs_std_v1.hot.cpp"
+#line 261 "module_attrs_std_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -297,7 +299,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 301 "module_attrs_std_v1.hot.cpp"
+#line 303 "module_attrs_std_v1.hot.cpp"
 
 #line 7 "module_attrs_std_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -307,7 +309,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 7 "module_attrs_std_v1.hot"
 }
-#line 311 "module_attrs_std_v1.hot.cpp"
+#line 313 "module_attrs_std_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
@@ -344,7 +346,7 @@ void hot_state_Counter::Tick(float dt)
     __st->label = mystd::to_string(hot::deref(__st->history).size());
 #line 14 "module_attrs_std_v1.hot"
 }
-#line 348 "module_attrs_std_v1.hot.cpp"
+#line 350 "module_attrs_std_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -9,15 +9,17 @@
 #include <utility>
 
 #include "hot/runtime.h"
-using Type = ::hot::Type;
+
 #line 4 "handle_call_v1.hot"
 #include "Actor.h"
 #line 5 "handle_call_v1.hot"
 #include "Equip.h"
 #line 18 "handle_call_v1.hot.cpp"
+using Type = ::hot::Type;
+#line 20 "handle_call_v1.hot.cpp"
 namespace hot { template <class U> struct weak_ref_traits<U, std::enable_if_t<std::is_same_v<U, ::Blade> && !detail::has_weak_from_this<U>::value>> : hot::shared_weak_ref<U> {}; }
 namespace hot { template <class U> struct weak_ref_traits<U, std::enable_if_t<std::is_same_v<U, ::Charm> && !detail::has_weak_from_this<U>::value>> : hot::shared_weak_ref<U> {}; }
-#line 21 "handle_call_v1.hot.cpp"
+#line 23 "handle_call_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -59,7 +61,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
     }
 #line 10 "handle_call_v1.hot"
     ~Caller_Shell() override { hot::destroy_state(this); }
-#line 63 "handle_call_v1.hot.cpp"
+#line 65 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 10 "handle_call_v1.hot"
@@ -68,7 +70,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Actor::Tick(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 72 "handle_call_v1.hot.cpp"
+#line 74 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 10 "handle_call_v1.hot"
@@ -77,7 +79,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 81 "handle_call_v1.hot.cpp"
+#line 83 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 10 "handle_call_v1.hot"
@@ -86,7 +88,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 10 "handle_call_v1.hot"
     }
-#line 90 "handle_call_v1.hot.cpp"
+#line 92 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG int __hot_base_WearRef(const Charm& a0)
 #line 10 "handle_call_v1.hot"
@@ -95,7 +97,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Wearer::WearRef(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 99 "handle_call_v1.hot.cpp"
+#line 101 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG int __hot_base_WearShared(std::shared_ptr<Charm> a0)
 #line 10 "handle_call_v1.hot"
@@ -104,7 +106,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Wearer::WearShared(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 108 "handle_call_v1.hot.cpp"
+#line 110 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG int __hot_base_WearItem(Item* a0)
 #line 10 "handle_call_v1.hot"
@@ -113,7 +115,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Wearer::WearItem(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 117 "handle_call_v1.hot.cpp"
+#line 119 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG std::shared_ptr<Charm> __hot_base_Spawn()
 #line 10 "handle_call_v1.hot"
@@ -122,7 +124,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Wearer::Spawn();
 #line 10 "handle_call_v1.hot"
     }
-#line 126 "handle_call_v1.hot.cpp"
+#line 128 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG std::shared_ptr<Charm> __hot_base_Make(int a0)
 #line 10 "handle_call_v1.hot"
@@ -131,7 +133,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Wearer::Make(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 135 "handle_call_v1.hot.cpp"
+#line 137 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG Charm* __hot_base_Borrow()
 #line 10 "handle_call_v1.hot"
@@ -140,7 +142,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return Wearer::Borrow();
 #line 10 "handle_call_v1.hot"
     }
-#line 144 "handle_call_v1.hot.cpp"
+#line 146 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     void Tick(float a0) override
@@ -150,7 +152,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 154 "handle_call_v1.hot.cpp"
+#line 156 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     void TakeDamage(float a0) override
@@ -160,7 +162,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 164 "handle_call_v1.hot.cpp"
+#line 166 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -170,7 +172,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 10 "handle_call_v1.hot"
     }
-#line 174 "handle_call_v1.hot.cpp"
+#line 176 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     int WearRaw(Charm* a0) override
@@ -180,7 +182,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<int(Actor*, Charm*)>(this, SLOT_WearRaw, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 184 "handle_call_v1.hot.cpp"
+#line 186 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     int WearRef(const Charm& a0) override
@@ -190,7 +192,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<int(Actor*, const Charm&)>(this, SLOT_WearRef, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 194 "handle_call_v1.hot.cpp"
+#line 196 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     int WearShared(std::shared_ptr<Charm> a0) override
@@ -200,7 +202,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<int(Actor*, std::shared_ptr<Charm>)>(this, SLOT_WearShared, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 204 "handle_call_v1.hot.cpp"
+#line 206 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     int WearItem(Item* a0) override
@@ -210,7 +212,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<int(Actor*, Item*)>(this, SLOT_WearItem, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 214 "handle_call_v1.hot.cpp"
+#line 216 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     int WearBlade(Blade* a0) override
@@ -220,7 +222,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<int(Actor*, Blade*)>(this, SLOT_WearBlade, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 224 "handle_call_v1.hot.cpp"
+#line 226 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     std::shared_ptr<Charm> Spawn() override
@@ -230,7 +232,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<std::shared_ptr<Charm>(Actor*)>(this, SLOT_Spawn);
 #line 10 "handle_call_v1.hot"
     }
-#line 234 "handle_call_v1.hot.cpp"
+#line 236 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     std::shared_ptr<Charm> Make(int a0) override
@@ -240,7 +242,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<std::shared_ptr<Charm>(Actor*, int)>(this, SLOT_Make, a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 244 "handle_call_v1.hot.cpp"
+#line 246 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
     Charm* Borrow() override
@@ -250,7 +252,7 @@ struct Caller_Shell final : Actor, Wearer, hot::ShellBase {
         return hot::call<Charm*(Actor*)>(this, SLOT_Borrow);
 #line 10 "handle_call_v1.hot"
     }
-#line 254 "handle_call_v1.hot.cpp"
+#line 256 "handle_call_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -269,7 +271,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 273 "handle_call_v1.hot.cpp"
+#line 275 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -279,7 +281,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 283 "handle_call_v1.hot.cpp"
+#line 285 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -289,7 +291,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 10 "handle_call_v1.hot"
     }
-#line 293 "handle_call_v1.hot.cpp"
+#line 295 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Wearer.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG int __fwd_WearRef(const Charm& a0)
@@ -299,7 +301,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_WearRef(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 303 "handle_call_v1.hot.cpp"
+#line 305 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Wearer.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG int __fwd_WearShared(std::shared_ptr<Charm> a0)
@@ -309,7 +311,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_WearShared(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 313 "handle_call_v1.hot.cpp"
+#line 315 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Wearer.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG int __fwd_WearItem(Item* a0)
@@ -319,7 +321,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_WearItem(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 323 "handle_call_v1.hot.cpp"
+#line 325 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Wearer.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG std::shared_ptr<Charm> __fwd_Spawn()
@@ -329,7 +331,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_Spawn();
 #line 10 "handle_call_v1.hot"
     }
-#line 333 "handle_call_v1.hot.cpp"
+#line 335 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Wearer.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG std::shared_ptr<Charm> __fwd_Make(int a0)
@@ -339,7 +341,7 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_Make(a0);
 #line 10 "handle_call_v1.hot"
     }
-#line 343 "handle_call_v1.hot.cpp"
+#line 345 "handle_call_v1.hot.cpp"
     // Not overridden: call the implementation of Wearer.
 #line 10 "handle_call_v1.hot"
     HOT_NODEBUG Charm* __fwd_Borrow()
@@ -349,12 +351,12 @@ struct hot_state_Caller {
         return static_cast<Caller_Shell*>(__hot_owner)->__hot_base_Borrow();
 #line 10 "handle_call_v1.hot"
     }
-#line 353 "handle_call_v1.hot.cpp"
+#line 355 "handle_call_v1.hot.cpp"
 };
 
 #line 11 "handle_call_v1.hot"
 static void Caller__init_last(void*, void* f) { using T = std::shared_ptr<Charm>; new (f) T(); }
-#line 358 "handle_call_v1.hot.cpp"
+#line 360 "handle_call_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -401,7 +403,7 @@ HOT_HIDDEN static auto Caller__plan()
     return std::make_pair(Caller__super_args(), std::tuple<>());
 #line 10 "handle_call_v1.hot"
 }
-#line 405 "handle_call_v1.hot.cpp"
+#line 407 "handle_call_v1.hot.cpp"
 using Caller_SuperArgs = decltype(Caller__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -426,7 +428,7 @@ HOT_NODEBUG static hot::ShellBase* Caller__construct(void* mem, const char* key,
     return nullptr;
 #line 10 "handle_call_v1.hot"
 }
-#line 430 "handle_call_v1.hot.cpp"
+#line 432 "handle_call_v1.hot.cpp"
 
 static const char* const Caller__construct_keys[] = {typeid(Caller_SuperArgs).name(), nullptr};
 
@@ -444,7 +446,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "handle_call_v1.hot"
 }
-#line 448 "handle_call_v1.hot.cpp"
+#line 450 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Caller_Shell* Caller__new()
 #line 10 "handle_call_v1.hot"
@@ -453,7 +455,7 @@ HOT_HIDDEN static Caller_Shell* Caller__build([[maybe_unused]] bool __note)
     return Caller__build(true);
 #line 10 "handle_call_v1.hot"
 }
-#line 457 "handle_call_v1.hot.cpp"
+#line 459 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
 template <class __H>
 #line 10 "handle_call_v1.hot"
@@ -470,7 +472,7 @@ template <class __H>
     return __h;
 #line 10 "handle_call_v1.hot"
 }
-#line 474 "handle_call_v1.hot.cpp"
+#line 476 "handle_call_v1.hot.cpp"
 #line 10 "handle_call_v1.hot"
 template <int = 0>
 #line 10 "handle_call_v1.hot"
@@ -485,7 +487,7 @@ template <int = 0>
     return __h;
 #line 10 "handle_call_v1.hot"
 }
-#line 489 "handle_call_v1.hot.cpp"
+#line 491 "handle_call_v1.hot.cpp"
 
 static void* Caller___native__thunk(hot::ShellCore* __s)
 {
@@ -535,7 +537,7 @@ HOT_NODEBUG static hot::Instance Caller_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "handle_call_v1.hot"
 }
-#line 539 "handle_call_v1.hot.cpp"
+#line 541 "handle_call_v1.hot.cpp"
 
 #line 10 "handle_call_v1.hot"
 HOT_NODEBUG static hot::Instance Caller__make_0([[maybe_unused]] void** __a)
@@ -545,7 +547,7 @@ HOT_NODEBUG static hot::Instance Caller__make_0([[maybe_unused]] void** __a)
     return Caller_create();
 #line 10 "handle_call_v1.hot"
 }
-#line 549 "handle_call_v1.hot.cpp"
+#line 551 "handle_call_v1.hot.cpp"
 
 static const hot::CtorEntry Caller__constructors[] = {
     {hot::ctor_key<>(), &Caller__make_0, hot::ctor_write_mask<>()},
@@ -582,7 +584,7 @@ int hot_state_Caller::WearRaw(Charm* c)
     return 1;
 #line 16 "handle_call_v1.hot"
 }
-#line 586 "handle_call_v1.hot.cpp"
+#line 588 "handle_call_v1.hot.cpp"
 
 #line 19 "handle_call_v1.hot"
 int hot_state_Caller::WearBlade(Blade* b)
@@ -676,7 +678,7 @@ int hot_state_Caller::WearBlade(Blade* b)
     return Mixed(hot::star(local));
 #line 41 "handle_call_v1.hot"
 }
-#line 680 "handle_call_v1.hot.cpp"
+#line 682 "handle_call_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
