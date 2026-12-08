@@ -571,6 +571,9 @@ public:
         for (TokenWorker& w : token_workers_)
             if (w.thread.joinable())
                 w.thread.join();
+        for (TokenWorker& w : warm_workers_)
+            if (w.thread.joinable())
+                w.thread.join();
     }
     int run();
 
@@ -820,6 +823,7 @@ private:
         o.resolve_refs = true; // the table of the resolved names (ref_resolver.h)
         o.unknown_marker = kHole; // no header declares the hole word: its probe names need no parse
         o.probe_unit = d.closed_copy ? 0 : 1; // only an open document keeps a probe unit (LRU of 4)
+        o.allow_body_parse = false; // the 2 s bodies parse of the native "stable" fact runs in start_body_warm
         o.split_shell = split_shell_enabled();
         o.import_cache = import_cache_enabled(opt_.import_cache); // session_ keeps the cache
         const Effective e = effective_options(d.path);
@@ -1700,6 +1704,10 @@ private:
     std::mutex token_mutex_;
     std::condition_variable token_cv_;
     std::vector<TokenWorker> token_workers_;
+    // The bodies parse of a document, on a thread. The answer goes to the session for the next analysis.
+    void start_body_warm(const Doc& d);
+    std::vector<TokenWorker> warm_workers_;
+    std::atomic<int> body_warms_{0}; // the finished bodies parses (hot/indexStats)
     std::atomic<int> native_token_requests_{0}; // the requests of tokens to clangd (hot/indexStats)
     int completion_translations_ = 0; // the translations of a completion text (hot/indexStats)
     // HOT-51: the native members of "this" (the answer of clangd for the empty prefix), one entry for each
@@ -3032,6 +3040,8 @@ void Server::update(Doc& d)
     hotc::AnalyzeResult facts =
         timed_translate([&] { return hotc::analyze(d.text.s, translate_options(d), session_); });
     probe_timing_line("live", facts);
+    if (facts.timing.body_unknown > 0)
+        start_body_warm(d);
     const auto post_t0 = std::chrono::steady_clock::now();
     LastUpdate last;
     last.timing = facts.timing;
@@ -7822,6 +7832,38 @@ json Server::on_document_symbol(const Doc& d)
     return out;
 }
 
+void Server::start_body_warm(const Doc& d)
+{
+    warm_workers_.erase(std::remove_if(warm_workers_.begin(), warm_workers_.end(),
+                            [](TokenWorker& w)
+                            {
+                                if (!w.done->load())
+                                    return false;
+                                w.thread.join();
+                                return true;
+                            }),
+        warm_workers_.end());
+    if (!warm_workers_.empty())
+        return; // one warm run at a time: the next analysis asks again
+    hotc::TranslateOptions o = translate_options(d);
+    o.allow_body_parse = true;
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    warm_workers_.push_back({std::thread(
+                                 [this, o = std::move(o), text = d.text.s, done]
+                                 {
+                                     try
+                                     {
+                                         hotc::analyze(text, o, session_);
+                                         ++body_warms_;
+                                     }
+                                     catch (...) // no answer: the next analysis asks again
+                                     {
+                                     }
+                                     done->store(true);
+                                 }),
+        done});
+}
+
 void Server::start_token_worker(const std::string& gen_uri, int version, uint64_t nonce)
 {
     // The worker has its own late answer, so it does not wait for the preamble.
@@ -9296,7 +9338,7 @@ void Server::handle(const json& msg)
             {"holeSpecPrefixEqual", hole_spec_prefix_equal_.load()}, {"holeSpecUsed", hole_spec_used_.load()},
             {"holeSpecDropped", hole_spec_dropped_.load()}, {"readyWaits", ready_waits_.load()}, {"probeUnits", session_.probe_cache_size()},
             {"clangdDiagDocs", clangd_diag_docs_.load()}, {"unversionedDiags", unversioned_diags_.load()},
-            {"tokenRequests", native_token_requests_.load()}, {"translations", translations_.load()},
+            {"tokenRequests", native_token_requests_.load()}, {"bodyWarms", body_warms_.load()}, {"translations", translations_.load()},
             {"liteHits", lite_hits_.load()}, {"liteFallback", lite_fallbacks_.load()}, {"liteMismatch", lite_mismatches_.load()},
             {"translateMs", static_cast<double>(translate_us_.load()) / 1000.0}, {"tableHits", table_hits_},
             {"tableAnalyses", table_analyses_}, {"entryHits", entry_hits_}, {"entryMisses", entry_misses_},

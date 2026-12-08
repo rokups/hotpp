@@ -356,6 +356,28 @@ TEST(LanguageServer, DefinitionOfAScriptMethodIsInTheScript)
 
 // A C++ header is not a script. hot-ls ignores it: no diagnostics, and an empty answer to each
 // feature request. The header text here is not valid Hot++, so any analysis would give an error.
+// The "stable" fact of a getter borrow needs a bodies parse. The live analysis does not wait for it: the
+// diagnostics come at once with no stale error, and a thread answers the fact for the next analysis.
+TEST(LanguageServer, BodiesParseOfAStableFactRunsInTheBackground)
+{
+    const char* header = "struct Skel {\n    const int& GetCount() const { return count_; }\n"
+                         "    void SetNumBones(int n) { count_ = n; }\n    int count_ = 0;\n};\n";
+    const char* script = "using \"skel.h\";\n[native, value] class Skel;\nclass A {\n    public Skel skel;\n"
+                         "    public int T() { out var c = skel.GetCount(); skel.SetNumBones(2); return c; }\n}\n";
+    Session s(false, script, nullptr, nullptr, {{"skel.h", header}});
+    const json d = s.diagnostics([](const json&) { return true; });
+    ASSERT_FALSE(d.is_null());
+    for (const json& e : d["params"]["diagnostics"])
+        EXPECT_NE(e.value("severity", 0), 1) << d.dump();
+    int warms = 0;
+    for (int i = 0; i < 100 && warms < 1; ++i)
+    {
+        warms = s.client->request("hot/indexStats", json::object())["result"].value("bodyWarms", -1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    EXPECT_EQ(warms, 1);
+}
+
 TEST(LanguageServer, CppHeaderIsIgnored)
 {
     Session s(false);

@@ -62,6 +62,9 @@ struct TranslateOptions
     // The libclang unit of the native-fact probe in a session. 0: none, a plain parse with no preamble (hotc, the
     // background index). 1: the session keeps the unit with a preamble, and a new name reparses it (open documents).
     int probe_unit = 0;
+    // False: no second parse with the function bodies for the native "stable" fact. A fact that the session
+    // does not have is unknown, and the stale rule takes it as stable (hot-ls: the build gives the true error).
+    bool allow_body_parse = true;
     std::vector<std::pair<std::string, std::string>> preludes = {}; // name, text
     // The texts of the imported scripts ("using "parent.hot";"), as name and text. The name is
     // the path in the "using" line. A name that is not here is read from the directory of the
@@ -379,6 +382,7 @@ struct TranslateTiming
     int64_t reparse_ns = 0;
     // The parses of the probe with the function bodies, for the "stable" fact of a native borrow, and their time.
     int body_parses = 0;
+    int body_unknown = 0; // the "stable" facts that allow_body_parse = false left unknown
     int64_t body_parse_ns = 0;
     int64_t stamps_ns = 0;
     int64_t root_walks = 0; // the walks of the whole probe unit (a delta of a type miss needs none)

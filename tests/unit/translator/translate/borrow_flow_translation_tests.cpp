@@ -194,6 +194,28 @@ TEST(BorrowFlow, BodiesParseOnlyForANativeBorrow)
     EXPECT_EQ(second.timing.body_parses, 0);
 }
 
+// With "allow_body_parse" off the "stable" fact is unknown: no bodies parse, and no stale error for a getter borrow.
+TEST(BorrowFlow, NoBodiesParseMakesTheStableFactUnknown)
+{
+    TempDir dir;
+    write_file(dir.path() / "u.h", kHeader);
+    hotc::TranslateOptions o = temp_options(dir,
+        "using \"u.h\";\n[native, value] class Skel;\nclass A : Unit {\n    public Skel skel;\n"
+        "    public int T() { out var c = skel.GetCount(); skel.SetNumBones(2); return c; }\n}\n");
+    o.allow_body_parse = false;
+    hotc::TranslatorSession session;
+    const hotc::TranslateResult off = hotc::translate(o, session);
+    EXPECT_TRUE(off.ok) << off.diagnostics;
+    EXPECT_EQ(off.timing.body_parses, 0);
+    EXPECT_EQ(off.timing.body_unknown, 1);
+    o.allow_body_parse = true; // the warm run answers it, the same session
+    const hotc::TranslateResult warm = hotc::translate(o, session);
+    EXPECT_EQ(warm.timing.body_parses, 1);
+    o.allow_body_parse = false;
+    const hotc::TranslateResult later = hotc::translate(o, session);
+    EXPECT_EQ(later.timing.body_unknown, 0);
+}
+
 // The moved local: "std.move(x)" of a whole local or parameter makes it unassigned until "x = e".
 const char* kMoved = "'other' is unassigned after 'std.move(other)' at line 7: assign it before this use";
 

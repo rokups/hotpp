@@ -6605,7 +6605,14 @@ void translate_impl(
     hotc::ParamMemo param_memo; // the parameter analysis of the classes that are done (S25)
     std::map<std::string, std::string> query_answers;
     phases.next(nullptr); // the parse and the lock wait have their own fields
-    const std::map<std::string, BaseInfo> bases = session_bases(session, key, base_names, reqs, query_texts,
+    // Without the bodies parse the "stable" fact is not asked: a cached answer still reaches "facts".
+    std::vector<FactReq> reqs_run = reqs;
+    if (!in.allow_body_parse)
+        for (FactReq& r : reqs_run)
+            r.members.erase(std::remove_if(r.members.begin(), r.members.end(),
+                                [](const std::string& m) { return m.rfind("stable:", 0) == 0; }),
+                r.members.end());
+    const std::map<std::string, BaseInfo> bases = session_bases(session, key, base_names, reqs_run, query_texts,
         [&](std::map<std::string, BaseInfo>& out, std::vector<FileStamp>& files, Hierarchy& h, FactMap& fm,
             std::map<std::string, std::string>& qa, const std::set<std::string>& names_in,
             const std::vector<FactReq>& reqs_in, const std::vector<std::string>& queries_in, bool fresh, bool delta,
@@ -6617,6 +6624,11 @@ void translate_impl(
     },
         hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
         &res.timing, in.unknown_marker);
+    if (!in.allow_body_parse) // the facts that no earlier bodies parse answered: the stale rule takes them as stable
+        for (const FactReq& r : reqs)
+            for (const std::string& m : r.members)
+                if (m.rfind("stable:", 0) == 0 && !facts[r.type].members.count(m))
+                    ++res.timing.body_unknown;
     for (const auto& [bname, bi] : bases)
         for (const NativeVirtual& v : bi.virtuals)
         {
@@ -6696,13 +6708,15 @@ void translate_impl(
                 return 'c';
         return 'w';
     };
-    method_facts.stable = [&facts, facts_of](const std::string& type, const std::string& method)
+    method_facts.stable = [&facts, facts_of, allow_body_parse = in.allow_body_parse](const std::string& type, const std::string& method)
     {
         auto it = facts_of(type);
         if (it == facts.end())
             return false;
         auto m = it->second.members.find("stable:" + method);
-        return m != it->second.members.end() && m->second;
+        if (m == it->second.members.end())
+            return !allow_body_parse; // unknown without the bodies parse: no editor false error
+        return m->second;
     };
     // The second flip: the native bases are known now, so a native class with a handle from its base
     // is the handle too. A bare name gets its namespace from bare_map.
@@ -12926,6 +12940,7 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
         if (res.timing.absent == 0)
             res.timing.first_absent = t.first_absent;
         res.timing.absent += t.absent;
+        res.timing.body_unknown += t.body_unknown;
         res.timing.front_ns += t.front_ns;
         res.timing.lower_ns += t.lower_ns;
         res.timing.check_ns += t.check_ns;
