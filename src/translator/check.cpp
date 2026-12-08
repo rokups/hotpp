@@ -567,7 +567,8 @@ struct Checker
     std::set<std::string> fn_names, field_names;
     std::set<std::string> locals; // parameters and locals of the body in progress
     std::set<std::string> borrowed; // the locals that hold a borrowed pointer or a reference
-    std::set<std::string> out_locals; // the "out" borrows: a write through them is an error
+    std::set<std::string> out_locals; // the live "out" borrows: a write through them is an error
+    std::vector<std::set<std::string>> out_stack = {}; // "out_locals" at the start of each open block
     struct Scope
     {
         std::set<std::string> locals;
@@ -1323,6 +1324,7 @@ struct Checker
         locals.clear();
         borrowed.clear();
         out_locals.clear();
+        out_stack.clear();
         local_types.clear();
         owning_locals.clear();
         owning_stack.clear();
@@ -1358,6 +1360,7 @@ struct Checker
             owning_stack.push_back(owning_locals);
             view_stack.push_back(view_src);
             refs_stack.push_back(refs);
+            out_stack.push_back(out_locals);
         };
         w.block_end = [&]
         {
@@ -1367,6 +1370,8 @@ struct Checker
             view_stack.pop_back();
             refs = std::move(refs_stack.back());
             refs_stack.pop_back();
+            out_locals = std::move(out_stack.back());
+            out_stack.pop_back();
         };
         // The variable of "foreach (ref x in c)" ends with the loop.
         w.stmt_end = [&](const Stmt& st)
@@ -1381,8 +1386,12 @@ struct Checker
             if (const auto* fo = std::get_if<ForOfStmt>(&st.v))
             {
                 refs.erase(fo->name);
+                out_locals.erase(fo->name);
                 for (const std::string& n : fo->names)
+                {
                     refs.erase(n);
+                    out_locals.erase(n);
+                }
                 if (auto it = hidden_refs.find(&st); it != hidden_refs.end())
                 {
                     for (auto& [n, info] : it->second)
@@ -1408,6 +1417,7 @@ struct Checker
     void record_local(const std::string& name, const std::string& type, bool weak = false)
     {
         locals.insert(name);
+        out_locals.erase(name); // a new local hides an "out" local of the same name
         local_types[name] = type;
         if (weak)
             weak_locals.insert(name);

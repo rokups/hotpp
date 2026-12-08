@@ -759,6 +759,23 @@ TEST(OutVarTranslation, WriteThroughTheBorrowIsAnError)
     }
 }
 
+TEST(OutVarTranslation, WriteAfterTheScopeOrToAShadowIsNotAnError)
+{
+    for (const char* body : {"{ out var x = this.n; var y = x; } var x = 0; x = 2;",
+             "out var x = this.n; { var x = 1; x = 2; }", "foreach (out var e in this.xs) { } var e = 0; e = 1;"})
+    {
+        const hotc::TranslateResult r = run_body(body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
+// The call site has no "out" argument: "out var" is a statement form only.
+TEST(OutVarTranslation, OutAsACallArgumentStaysAnError)
+{
+    const hotc::TranslateResult r = run_body("this.Get(out var k);");
+    EXPECT_FALSE(r.ok);
+}
+
 TEST(ForeachOutTranslation, SpellingsGiveTheCppOfTheOldSpelling)
 {
     const hotc::TranslateResult o = run_body("foreach (ref e in this.xs) { this.n = e; }");
