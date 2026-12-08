@@ -289,11 +289,11 @@ The entry script can have a free function with the name `main`. The host calls i
 ```hot
 void main() { }
 int main() { return 0; }
-void main(std.string[] args) { }
-int main(std.string[] args) { return 0; }
+void main(Span<std.string> args) { }
+int main(Span<std.string> args) { return 0; }
 ```
 
-The parameter `args` is a view (`T[]`, see [Views](types.html#views)) of the arguments of the host. The program name is the first value. A `void` function gives the result 0.
+The parameter `args` is a span (`Span<std.string>`, see [Spans](types.html#spans)) of the arguments of the host. The program name is the first value. A `void` function gives the result 0.
 
 Any other `main` is an error. These forms are errors:
 

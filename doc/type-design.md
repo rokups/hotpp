@@ -35,7 +35,9 @@ This page records an approved design for the types of HotScript. It is a design 
 | `Box<S>` (struct) | `std::shared_ptr<S>` | A shared owner of a struct. It can be null. |
 | `T*?` and a handle with `?` | none | Not valid. `T*` and a handle are already nullable. |
 | `T?` | `std::optional<T>` (`ns::optional<T>` with the module attribute `optional("ns")` or `std("ns")`) | Value types only. It is an error on a pointer, a handle or a script class. |
-| `T[]` | `hot::span<T>` (or `std::span<T>` with `HOT_VIEW_TYPE=std`) | A view. It is an error on a field and on a property. A local or a parameter is valid. A return of a local `std.vector<T>` or `T[N]` is an error. A view local of a named owner is a checked path (see "Lifetime of a ref", rule V1). The index is checked. The owning list is the std prelude type `std.vector<T>`. |
+| `T[]` | `std::vector<T>` (the prelude can name another template with `[array("ns::name<$T>", dynamic=true)]`) | The same type as `std.vector<T>`. It is a value: a copy copies the values. It is never null. `T[]?` is an optional. `new T[n]` makes `n` default elements. `Length` is an `int`. The index is checked. |
+| `T[N]` | `std::array<T, N>` | A fixed array. The design names a C array. The index is checked and a literal index is checked at compile time. It converts to a native `T*` or `const T*` as a pointer to the first element. `Length` is an `int`. |
+| `Span<T>`, `ReadOnlySpan<T>` | `hot::span<T>`, `hot::span<const T>` (or `std::span` with `HOT_VIEW_TYPE=std`) | A borrowed view. It is an error on a field, as a container element and as an array element. A local or a parameter is valid. A return of a local owner is an error. A span local is a borrow (see "Lifetime of a ref"). A span across an `await` is an error. The index is checked. `Length` is an `int`. |
 | `T[N]` | `std::array<T, N>` | A fixed array. |
 | `Weak<T>` | The weak template of the rule. The default is `std::weak_ptr<T>`. | A read emits `hot::lock(w)` and gives the handle `T`. |
 | `int` | `int32_t` | |
@@ -63,7 +65,7 @@ Notes on `hot::Value<T>`:
 | `T x` (handle) | `const std::shared_ptr<T>&` |
 | `[byval] T x` (handle) | `std::shared_ptr<T>` by value |
 | `T* p` | `T*` |
-| `T[] xs` | `hot::span<T>` by value (`std::span<T>` with `HOT_VIEW_TYPE=std`) |
+| `Span<T> xs` | `hot::span<T>` by value (`std::span<T>` with `HOT_VIEW_TYPE=std`) |
 
 - `hot::In<T>` is a C++ trait. It is `T` if `T` is trivially copyable and `sizeof(T) <= 16`. Else it is `const T&`.
 - The translator never computes `sizeof`. A script `sizeof(T)` is the C++ `sizeof` (see statements.md).
@@ -134,11 +136,11 @@ Rules:
 
 Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`T`).
 
-Views. A view local with the declared type `T[]` or `std.string_view` and an initializer with a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path.
+Views. A view local with the declared type `Span<T>`, `ReadOnlySpan<T>` or `std.string_view` and an initializer with a named owner (`Span<int> s = v;`, `std.string_view w = this.label;`) is a borrow. The stale rule of a ref applies.
 
-- V1 Path. Each use of the view takes the view of the owner again. A shape change of the owner is safe. A removed element gives `IndexOutOfRangeException`. The view cannot take a new value: declare a new view. A view from a call or of a view parameter is a plain view.
+- V1 Stale. A shape change of the owner ends the borrow. A later use of the view is a compile error at the use. A view of a `T[N]` is stable. A view from a call or of a view parameter has no owner in the local scope. A view across an `await` is an error.
 - V2 Return. A method that returns a view cannot return a local owner, a view local over a local owner, or a temporary vector. Rule R4 covers a `ref` return only.
-- V3 Storage. A field cannot have the type `std.string_view` or `T[]`, also not inside a container type. A string literal as initializer is the exception.
+- V3 Storage. A field cannot have the type `std.string_view`, `Span<T>` or `ReadOnlySpan<T>`, also not inside a container type or an array. A string literal as initializer is the exception.
 
 A view differs from a `ref`: a view can cross a lambda or an `await`, and the checker does not follow it there (see doc/limits.md).
 
@@ -178,7 +180,7 @@ Note: the stale check does not see an alias change. See doc/limits.md.
 - A local that is never assigned after its declaration emits `const`.
 - A parameter of a non-virtual method emits `const` in the body, if the body never writes it.
 - Methods and fields never change.
-- A name that is the source of a `T[]` argument or of a `T[]` local is not `const`: the view can write it.
+- A name that is the source of a `Span<T>` argument or of a `Span<T>` local is not `const`: the span can write it.
 - A `virtual`, `override` or interface method takes its constness from the base.
 - The pass runs after the checker and before emission.
 - A written `const` on a local, a field or a method is the error `const is inferred; remove it`. A cast and a `[native]` stub can still name `const`.
@@ -263,7 +265,7 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `Weapon w = null;` (a bare handle class as a handle) and `[weak] Weapon w;` | `Weapon w = null;` and `Weak<Weapon> w;` | A plain class name is a handle. `Value<C>` is the owning value. A value is never null. |
 | `const` on a local, a field or a script method | Remove it. | The translator infers `const`. A cast and a `[native]` stub still name it. |
 | `new $T(args)` on a script class | `new T(args)` | `new T(args)` gives a handle. A `Value<T>` target takes the new object. |
-| Old owning `T[]` | `std.vector<T>` | `T[]` is now a view (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). The default works with C++17. |
+| Old unsized view `T[]` | `Span<T>`, or `ReadOnlySpan<T>` for a const source | `T[]` is now the same type as `std.vector<T>`. The spans are the borrowed views (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). |
 | A checked pointer in script text | `T*`. It is borrowed and the analyzer treats it as nullable. | The null analysis checks each access at compile time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
 | `--null-errors` | None. A null finding is an error by default.. | The default is the strict form. |
 | An `extern` block | A `[native]` stub or a header import (`using "x.h";`) | `extern` is a reserved word only. It has no syntax. |

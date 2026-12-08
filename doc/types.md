@@ -209,22 +209,56 @@ These rules apply to an array:
 - The size is from 1 to 16777216 (`1 << 24`). `int[0]` and a larger size are errors.
 - `is`, `as` and casts do not take an array type. `x is int[3]`, `x as int[3]` and `(int[3])x` are errors.
 - An index is checked. An index that is negative or not less than the size throws `IndexOutOfRangeException` (see [Runtime errors](statements-errors.html#runtime-errors)). The build option `HOT_RUNTIME_CHECKS=OFF` removes the check. Then an index outside the array is undefined behavior. A custom array type from the module attribute `array` is checked also (see [The array type](native-interop-attributes.html#the-array-type)).
-- `.size()` gives the number of values.
+- `Length` gives the number of values as an `int`. `.size()` gives the same number as a `size_t`.
+- A literal index outside the array is a compile error: `the index 16 is out of range for 'float[16]'`.
+- A `T[N]` argument goes to a native parameter `T*` or `const T*` as a pointer to the first element. Native code must not read past `N` values.
 - A copy of an array copies all values.
 - A reload keeps the values of an array field when the type stays the same.
 - A new size is a new type. For example, `int[3]` becomes `int[4]`. Then the field gets its default value.
+- There is no syntax that copies a `T[N]` to a `T[]` or the other way. Use a loop or a native function.
 
-### Views
+### Dynamic arrays
 
-`T[]` is a view of values of type `T`. The C++ type is `hot::span<T>` by default. It works with C++17. A view does not own the values. See [The view type](#the-view-type) for the option that selects `std::span<T>`.
+`T[]` is a dynamic array of values of type `T`. It is the same type as `std.vector<T>`. The C++ type is `std::vector<T>` by default. A `T[]` is a value: a copy copies all values. It is never null. `T[]?` is an optional.
 
-A view is valid for a parameter, a return type and a local. The owner of the values is a `std.vector<T>`, a `T[N]` or another view. A `std.vector<T>` or a `T[N]` converts to a `T[]` at a call or at a local declaration.
+`new T[n]` makes a `T[]` with `n` default elements. `int[3] a = new int[3]` is an error: `new T[n]` makes a `T[]`.
+
+```hot
+class Stats {
+    public int[] values = new int[3];
+
+    public int Sum() {
+        int sum = 0;
+        foreach (var x in values) {
+            sum += x;
+        }
+        return sum + values.Length;
+    }
+
+    public void Grow(int n) {
+        values = new int[n];
+        values[n - 1] = 4;
+    }
+}
+```
+
+- `Length` gives the number of elements as an `int`.
+- An index is checked. An index that is negative or not less than `Length` throws `IndexOutOfRangeException`.
+- A `T[]` is valid as a field, a parameter, a result, a local and an element of a container or of an array.
+- The prelude sets the C++ type. The attribute `[array("ns::name<$T>", dynamic=true)]` names another template. The rbfx prelude names `ea::vector<$T>`. See [The array type](native-interop-attributes.html#the-array-type).
+- A reload keeps a `T[]` field as it keeps a `std.vector<T>` field. See [Hot reload](hot-reload.html).
+
+### Spans
+
+`Span<T>` and `ReadOnlySpan<T>` are borrowed views of values of type `T`. A `ReadOnlySpan<T>` does not write the values. The C++ type is `hot::span<T>` by default. It works with C++17. A span does not own the values. See [The view type](#the-view-type) for the option that selects `std::span<T>`.
+
+A span is valid for a parameter, a return type and a local. The owner of the values is a `T[]`, a `std.vector<T>`, a `T[N]` or another span. A `T[]`, a `std.vector<T>` or a `T[N]` converts to a `Span<T>` at a call or at a local declaration.
 
 ```hot
 using <vector>;
 
 class Stats {
-    public int Sum(int[] values) {
+    public int Sum(ReadOnlySpan<int> values) {
         int sum = 0;
         foreach (var x in values) {
             sum += x;
@@ -232,16 +266,16 @@ class Stats {
         return sum;
     }
 
-    public void Double(int[] values) {
+    public void Double(Span<int> values) {
         foreach (ref var x in values) {
             x *= 2;
         }
     }
 
     public int Run() {
-        std.vector<int> list = [1, 2, 3];
+        int[] list = new int[3];
         int[3] fixed;
-        int[] head = list;
+        Span<int> head = list;
         Double(head);
         Double(fixed);
         return Sum(list) + Sum(fixed) + head[0];
@@ -249,33 +283,34 @@ class Stats {
 }
 ```
 
-These rules apply to a view:
+These rules apply to a span:
 
-- A view is an error on a field and on a property. The text is `T[] is a view; a field needs std.vector<T> or T[N]`. Use `std.vector<T>` for a list that the object owns. Use `T[N]` for a fixed array.
-- `foreach (var x in s)`, `foreach (ref var x in s)`, `s.size()` and `s.empty()` work on a view.
-- An index is checked as for an array. An index that is negative or not less than `s.size()` throws `IndexOutOfRangeException`. The build option `HOT_RUNTIME_CHECKS=OFF` removes the check.
-- A write through a view changes the values of the owner. A local that is the source of a `T[]` call or local is not `const`.
-- A `T[]` does not accept a const source, for example an `in std.vector<T>` parameter. Take the same `in std.vector<T>` type for the parameter.
-- A view is valid while the owner lives. A method that returns `T[]` or `std.string_view` cannot return a local owner (`std.vector<T>`, `T[N]` or `std.string`), a view local over such an owner, or a temporary vector. This is an error: the local ends at the return. Return a `std.vector<T>` or a `std.string`, or a view that the method got as an argument.
-- A view local of a named owner (`T[] s = v;`, `std.string_view w = this.label;`) names the owner, not the address. Each use takes the view of `v` again. Thus a `push_back` on `v` is safe: a later `s[0]` reads the new buffer, or throws `IndexOutOfRangeException` after `clear()`. Such a view cannot take a new value: declare a new view. A view from a call (`var t = s.subspan(1)`) is a plain view and does not stay valid after a change of the owner size. See [Limits](limits.html).
-- A `std.string_view` or a `T[]` is an error as a field type, and as an element of a container field (`std.vector<std.string_view>`). A field of type `std.string_view` with a string literal as initializer is valid.
+- A span is an error as a field, as an element of a container and as an element of an array. The text is `Span<T> is not valid as a field, a container element or an array element`. Use a `T[]` for a list that the object owns. Use `T[N]` for a fixed array.
+- `foreach (var x in s)`, `foreach (ref var x in s)`, `s.size()` and `s.Length` work on a span.
+- An index is checked as for an array. An index that is negative or not less than the size throws `IndexOutOfRangeException`.
+- A write through a `Span<T>` changes the values of the owner. A local that is the source of a `Span<T>` call or local is not `const`.
+- A `Span<T>` does not accept a const source, for example an `in int[]` parameter. Take `ReadOnlySpan<T>`.
+- A span is valid while the owner lives. A method that returns a span or `std.string_view` cannot return a local owner (`T[]`, `std.vector<T>`, `T[N]` or `std.string`), a span local over such an owner, or a temporary vector. This is an error: the local ends at the return. Return an owner, or a span that the method got as an argument.
+- A span local (`Span<int> s = this.xs;`, `std.string_view w = this.label;`) is a borrow of the owner. A later change of the owner size makes the borrow stale. A use of the stale span is a compile error at the use. A span of a `T[N]` is always stable. See [Type design](type-design.html#lifetime-of-a-ref).
+- A span that lives across an `await` is an error.
+- A `std.string_view` is an error as a field type, and as an element of a container field. A field of type `std.string_view` with a string literal as initializer is valid.
 
 #### The view type
 
-`hot::span<T>` is the default C++ type of `T[]`. It is in `hot/runtime/span.h`. It has these properties:
+`hot::span<T>` is the default C++ type of `Span<T>`. `ReadOnlySpan<T>` is `hot::span<const T>`. It is in `hot/runtime/span.h`. It has these properties:
 
 - It has a dynamic extent only. It has no fixed size in the type.
 - It needs C++17. The build does not need C++20.
 - It holds a pointer and a size. It does not own the values.
 - Its own `operator[]` has no check, as for `std::span`. The index in a script goes through `hot::index`, which throws `IndexOutOfRangeException` for a bad index. `HOT_RUNTIME_CHECKS=OFF` removes the check.
 
-A view converts to a native parameter of type `eastl::span<T>`, `std::span<T>` or `span<const T>`. A `const&` parameter of these types is also valid. The translator writes `hot::span_as(v)`. It gives a span of the same pointer and size. All overloads of the native function must take a span at that position.
+A span converts to a native parameter of type `eastl::span<T>`, `std::span<T>` or `span<const T>`. A `const&` parameter of these types is also valid. The translator writes `hot::span_as(v)`. It gives a span of the same pointer and size. All overloads of the native function must take a span at that position.
 
 You can select `std::span<T>` instead. Use the CMake option `HOT_VIEW_TYPE=std`. These rules apply:
 
 - `std::span` needs C++20. With a lower `CMAKE_CXX_STANDARD`, the configure step stops with an error.
-- The choice is one constant for the whole build. Do not mix the two types in one build. The two types have different C++ names, so a mix breaks the link of a host function with a `T[]` parameter and can break the One Definition Rule.
+- The choice is one constant for the whole build. Do not mix the two types in one build. The two types have different C++ names, so a mix breaks the link of a host function with a `Span<T>` parameter and can break the One Definition Rule.
 - The choice must be the same in `hotc` and in the host. `hotc` has the flag `--view=hot|std`. `hot_add_scripts` sets it. In build mode, a `--view` value that differs from the `hotc` build is an error. `hotc` prints `hotc: error: this hotc is built for --view=..., not --view=...` and exits with code 2. `--view=std` with `--std=c++17` is a translation error.
-- Host code that uses the `T[]` type of a script method sees the selected type. Host code must use the same option as the scripts.
+- Host code that uses the `Span<T>` type of a script method sees the selected type. Host code must use the same option as the scripts.
 
 See [CMake options](cmake-options.html#options) for the option `HOT_VIEW_TYPE`.

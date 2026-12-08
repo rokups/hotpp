@@ -68,12 +68,14 @@ These messages do not exist now. The cases are safe at run time and give a `Scri
 - `'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'` for the old forms `ref x = e;` and `foreach (ref x in c)`. `hotc --migrate` fixes them. A write through an `out` borrow is an error. `ref var x = <value>` is an error.
 - `... changes 'xs' inside 'foreach (ref var x in xs)'` and the other `foreach` change errors. The `foreach` guard throws `ContainerChanged`. See [Change of a container in a foreach](statements-errors.html#change-of-a-container-in-a-foreach).
 - `... can move or remove the elements of 'xs' ...` is gone. A `ref` is a C++ reference now. See "Stale borrows and moved locals".
-- `the view 's' is used after ...`. A view of a named owner is a checked path. A use gives the view of the new buffer or `IndexOutOfRange`.
 
 These messages are new:
 
 - `'ref (a, b)' cannot bind an element or a place behind an owner; ...`. Copy with `var`, or take `ref var p = xs[i];` first.
-- `the view 's' of a named owner cannot take a new value; declare a new view`.
+- `the view 's' is used after ...`. A span local is a borrow. A use after a change of the owner size is a compile error at the use.
+- `Span<T> is not valid as a field, a container element or an array element`.
+- `the index 16 is out of range for 'float[16]'`: a literal index outside a `T[N]`.
+- `'new T[n]' makes a 'T[]'`: `int[3] a = new int[3]` is an error.
 
 ## Null checks
 

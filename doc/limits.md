@@ -24,9 +24,8 @@ This list shows what version 1 does not support.
   - A `var p` from a `T*` return of a value struct is a borrowed pointer. A later shape change of the owner is not seen. A `T*` local gets no compile-time stale error.
   - `ref var r = xs[await Idx()]` is allowed, because the ref starts after its own statement.
 - A read of a moved local (`std.move(x)`) in a lambda is not checked. A field and an element are not tracked.
-- A view local of a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path (B7). Each use takes the view of the owner again. It has these limits:
+- A span local (`Span<int> s = v;`, `std.string_view w = this.label;`) is a borrow with the stale rule (R6): a use after a change of the owner size is a compile error at the use. A span of a `T[N]` is stable. It has these limits:
   - A view from a call (`var t = s.subspan(1)`), a view of a view parameter and a `var` view are plain views. A shape change of the owner can make them point to freed memory.
-  - A view of a named owner cannot take a new value. Declare a new view.
   - The index check of a view follows the table of [run-time checks](#run-time-checks).
   - A view that a lambda captures, a view parameter of an `async` method, and a view that a native function stores are not checked. The translator cannot tell a stored closure from an immediate call (a sort comparator). The owner can end first, and the view then points to freed memory. Copy the values (`std.vector<T>`, `std.string`) in such code.
   - A native function that takes a `ref`, a `T&` or a view can keep it. The checker cannot see this. The `as_ref` check only tests for null at the call.
@@ -130,7 +129,7 @@ These limits come from the type system and the null analysis.
 - The analyzer does not check an argument to a `[nonnull]` parameter.
 - `h.reset(rawptr)` is always an error. A shared pointer cannot come from a raw pointer.
 - `NativeBase b = this;` is an error, unless `enable_shared_from_this` is known for the native base.
-- `T[]` is `hot::span<T>` and works with C++17. The option `HOT_VIEW_TYPE=std` selects `std::span<T>`, which needs C++20. The choice is one constant for the whole build. See [The view type](types.html#the-view-type).
+- `Span<T>` is `hot::span<T>` and works with C++17. The option `HOT_VIEW_TYPE=std` selects `std::span<T>`, which needs C++20. The choice is one constant for the whole build. See [The view type](types.html#the-view-type).
 - AOT code and modules: an importer includes the interface header of each import (`<name>.iface.h`), so a script parent in another unit links. In optimized AOT code (`OPTIMIZED`, `HOT_SCRIPT_MODE=AOT_OPTIMIZED`), an importer calls the exported forwarders of the owner unit (`hot_fn_<unit>__<symbol>`, `hot_mv_<unit>__<name>`). A unit of optimized code has no reload and no revert.
 - A `.cpp` script that imports a `.hot` script: the classes of the import come after the text of the file. So a class of the `.cpp` script cannot have a script parent from the import.
 - The lldb formatters (`tools/lldb/hot_formatters.py`) do not show fields or frames of optimized AOT code (`OPTIMIZED`, `HOT_SCRIPT_MODE=AOT_OPTIMIZED`).

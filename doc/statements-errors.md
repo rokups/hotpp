@@ -127,7 +127,7 @@ The guard has these forms:
 - A temporary range (the result of a call): the body cannot change it. The guard walks it with a plain iterator.
 - `range(a, b)` keeps the plain loop.
 
-A range with a root that can move is evaluated again at each step: an element of a container (`this.rows[0]`), or a field behind a handle (`h.items`). A `ref` local, a view of a named owner and a `ref` loop variable of an outer `foreach` are paths too: the guard walks the path, not an old address. A member of a temporary (`this.Make().items`, `new Q().items`) keeps the temporary alive in the guard during the loop. A named range of a different kind (`std.list`, `std.multimap`) is a compile error: copy the elements to a `std.vector` first. A `ref` variable of a `foreach` is not a C++ reference: each use reads the element through the guard.
+A range with a root that can move is evaluated again at each step: an element of a container (`this.rows[0]`), or a field behind a handle (`h.items`). A `ref` local, a span local and a `ref` loop variable of an outer `foreach` are paths too: the guard walks the path, not an old address. A member of a temporary (`this.Make().items`, `new Q().items`) keeps the temporary alive in the guard during the loop. A named range of a different kind (`std.list`, `std.multimap`) is a compile error: copy the elements to a `std.vector` first. A `ref` variable of a `foreach` is not a C++ reference: each use reads the element through the guard.
 
 ## Checks against crashes
 
@@ -145,7 +145,7 @@ Each row shows how HotScript stops one cause of a crash. The mechanism is a comp
 | Dangling `ref` to a temporary, a local or a `ref` call result | Compile error | None | golden `27`, `28`, `82`-`88`, `94`-`100`, `108` |
 | Use of a stale `ref` or `out` borrow, use of a moved local | Compile error | None | golden `100`, `110`, `111`, `135`, `136`, `151`; `BorrowFlow.*`; `MovedLocal.*` |
 | Dangling view: a return of a local owner, a view field | Compile error | None | golden `106`, `107` |
-| View of a named owner after a shape change | Runtime: a checked path | `IndexOutOfRangeException` | `ViewOfANamedOwnerSeesTheNewBufferOrThrows` |
+| Span local used after a shape change of the owner | Compile error at the use | None | `CheckedPaths`, `Stale` tests |
 | Container change in `foreach` | Runtime, always on | `InvalidOperationException` | `ForeachContainerChangeThrowsContainerChanged`; `foreach_tests.cpp` |
 | Use after reload | A handle stays valid. A task of the old code is cancelled. | `TaskReloadCanceledException` | `AsyncHost.ReloadCancelsTheSuspendedTask`; `TaskReload.*`; `CheckedPtrFieldKeepsItsTargetAcrossReload` |
 | Use after a native free | `CheckedPtr` and handles are checked. A raw `T*` is unchecked. | `NullReferenceException` | `CheckedPtrFieldReadsNullAfterTheTargetDies` |
