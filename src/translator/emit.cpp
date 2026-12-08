@@ -487,7 +487,7 @@ void decl(const VarDeclStmt& d, Emitter& e)
     if (d.fwd_ref)
         e.put("auto&&", d.pos);
     else
-        put_local_type(e, d.type, d.is_ref, d.is_const, d.pos);
+        put_local_type(e, d.type, d.is_ref, d.is_const || d.is_out, d.pos);
     e.space();
     if (!d.names.empty())
         binding_names(d.names, d.name_poss, e);
@@ -634,7 +634,7 @@ struct StmtPrinter
         }
         e.put("for", n.pos);
         open_paren(e);
-        put_local_type(e, n.type, n.is_ref, n.is_const, 0);
+        put_local_type(e, n.type, n.is_ref, n.is_const || n.is_out, 0);
         e.space();
         if (!n.names.empty())
             binding_names(n.names, n.name_poss, e);

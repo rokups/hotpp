@@ -6224,7 +6224,7 @@ struct Lowerer
             NameExpr tmp;
             tmp.parts.push_back("__safe" + std::to_string(safe_count++));
             tmp.pos = tmp.last_pos = pos;
-            VarDeclStmt tv{false, false, tmp.parts[0], std::string(), std::move(m->obj), pos, pos};
+            VarDeclStmt tv{false, false, false, tmp.parts[0], std::string(), std::move(m->obj), pos, pos};
             tv.fwd_ref = true; // binds the receiver in place: a write reaches it
             blk.stmts.push_back(make_stmt(std::move(tv)));
             m->obj = copy_name(tmp);
@@ -6324,7 +6324,7 @@ struct Lowerer
         if (!bd)
             return false;
         auto decl =
-            make_stmt(VarDeclStmt{false, false, bd->name, std::string(), std::move(bd->init), bd->pos, bd->name_pos});
+            make_stmt(VarDeclStmt{false, false, false, bd->name, std::string(), std::move(bd->init), bd->pos, bd->name_pos});
         BlockStmt blk;
         blk.stmts.push_back(std::move(decl));
         if (auto* i = std::get_if<IfStmt>(&s->v))

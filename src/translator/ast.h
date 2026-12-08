@@ -513,6 +513,7 @@ struct VarDeclStmt
     // script never writes "const" on a local. The parser leaves it false.
     bool is_const = false;
     bool is_ref = false; // "ref x = e": a local reference, the C++ text is "auto&"
+    bool is_out = false; // "out var x = e": a read-only borrow, the C++ text is "const auto&". Sets "is_ref".
     std::string name;
     std::string type; // empty: auto
     ExprP init; // may be null
@@ -575,6 +576,7 @@ struct ForOfStmt
     // True for a "ref" target that the body never writes (const_infer.h). The C++ text is "const auto&".
     bool is_const = false;
     bool is_ref = false; // "foreach (ref x in c)": the C++ text is "auto&"
+    bool is_out = false; // "foreach (out x in c)": the C++ text is "const auto&". Sets "is_ref".
     std::string name;
     std::string type; // empty: auto
     // The type is a bare script class: the variable holds a box. The resolution of the value
