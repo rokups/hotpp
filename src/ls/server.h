@@ -34,6 +34,8 @@ bool is_shell_include_diagnostic(bool shell_active, int unit_line);
 
 struct ServerOptions
 {
+    // For the tests: runs on the thread of the bodies parse, before the parse starts (it can hold the parse open).
+    std::function<void()> body_warm_hook;
     std::string clangd = "clangd"; // the clangd binary. Empty: no clangd.
     std::vector<std::string> include_dirs; // for the script imports and for the compile
     std::string resource_dir; // the Clang resource dir (empty: the default)

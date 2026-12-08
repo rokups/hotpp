@@ -7849,11 +7849,21 @@ void Server::start_body_warm(const Doc& d)
     o.allow_body_parse = true;
     auto done = std::make_shared<std::atomic<bool>>(false);
     warm_workers_.push_back({std::thread(
-                                 [this, o = std::move(o), text = d.text.s, done]
+                                 [this, o = std::move(o), text = d.text.s, done]() mutable
                                  {
                                      try
                                      {
+                                         // The analyze only defers the bodies parse. The parse runs with no lock of
+                                         // the session entry, so a request of hot-ls never waits for it.
+                                         hotc::BodyJob job;
+                                         o.body_job = &job;
                                          hotc::analyze(text, o, session_);
+                                         if (job.compute)
+                                         {
+                                             if (opt_.body_warm_hook)
+                                                 opt_.body_warm_hook();
+                                             hotc::store_body_facts(session_, job, job.compute());
+                                         }
                                          ++body_warms_;
                                      }
                                      catch (...) // no answer: the next analysis asks again

@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <map>
 #include <optional>
@@ -23,6 +24,21 @@
 
 namespace hotc
 {
+
+// The "stable" fact of one native member. The parse with the function bodies gives it (hot-ls runs it in a job).
+struct BodyFact
+{
+    std::string type, member;
+    bool value = false;
+};
+
+// The bodies parse that "TranslateOptions::body_job" defers. "compute" holds no lock of the session.
+struct BodyJob
+{
+    std::string key;                 // the entry of the session
+    std::shared_ptr<const void> stamps; // the stamps of the files at the deferral
+    std::function<std::vector<BodyFact>()> compute;
+};
 
 struct TranslateOptions
 {
@@ -65,6 +81,9 @@ struct TranslateOptions
     // False: no second parse with the function bodies for the native "stable" fact. A fact that the session
     // does not have is unknown, and the stale rule takes it as stable (hot-ls: the build gives the true error).
     bool allow_body_parse = true;
+    // Not null (with allow_body_parse): the translate does not parse the bodies, but gives the parse as a job.
+    // The caller runs "compute" with no lock, then calls store_body_facts. A new translate uses the facts.
+    BodyJob* body_job = nullptr;
     std::vector<std::pair<std::string, std::string>> preludes = {}; // name, text
     // The texts of the imported scripts ("using "parent.hot";"), as name and text. The name is
     // the path in the "using" line. A name that is not here is read from the directory of the
@@ -628,8 +647,13 @@ public:
 
 private:
     friend TranslateResult translate(const TranslateOptions&, TranslatorSession&);
+    friend void store_body_facts(TranslatorSession&, const BodyJob&, const std::vector<BodyFact>&);
     std::unique_ptr<Impl> impl_;
 };
+
+// Puts the facts of a deferred bodies parse (BodyJob) into the entry of the session. The entry takes them
+// only when its files are the same as at the deferral. It holds the lock of the entry for this call only.
+void store_body_facts(TranslatorSession& session, const BodyJob& job, const std::vector<BodyFact>& facts);
 
 // Rewrites the text that Clang prints for the generated C++ so that it speaks script names
 // (design 4.2, experiment F2). The function is pure: it has no state and no I/O.

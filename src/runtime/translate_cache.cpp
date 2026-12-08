@@ -72,7 +72,8 @@ constexpr auto field_count(int) -> decltype(T{std::declval<A>()..., std::declval
 //   - unknown_marker: not in the key. The output does not change: the shortcut gives the answer of a parse.
 //   - probe_unit: not in the key. The output does not change: a kept unit gives the facts of a plain parse.
 //   - allow_body_parse: not in the key. Only hot-ls sets it false, and hot-ls has no translate cache.
-static_assert(field_count<hotc::TranslateOptions>(0) == 28,
+//   - body_job: not in the key. A hot-ls job only; it moves the bodies parse out of the translate.
+static_assert(field_count<hotc::TranslateOptions>(0) == 29,
     "TranslateOptions has a new field: decide if it goes into the key of the translate cache");
 
 void add_list(Hash64& h, const std::vector<std::string>& v)

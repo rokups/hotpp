@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdlib>
 #include <filesystem>
+#include <future>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -364,11 +365,27 @@ TEST(LanguageServer, BodiesParseOfAStableFactRunsInTheBackground)
                          "    void SetNumBones(int n) { count_ = n; }\n    int count_ = 0;\n};\n";
     const char* script = "using \"skel.h\";\n[native, value] class Skel;\nclass A {\n    public Skel skel;\n"
                          "    public int T() { out var c = skel.GetCount(); skel.SetNumBones(2); return c; }\n}\n";
-    Session s(false, script, nullptr, nullptr, {{"skel.h", header}});
+    // The hook holds the parse open: a request that arrives meanwhile must answer with no wait.
+    std::promise<void> release;
+    std::shared_future<void> gate = release.get_future().share();
+    std::atomic<bool> held{false};
+    TempDir tmp;
+    hot::ls::ServerOptions o = options(tmp, false);
+    o.body_warm_hook = [&] { held = true; gate.wait(); };
+    Session s(false, script, &o, nullptr, {{"skel.h", header}});
     const json d = s.diagnostics([](const json&) { return true; });
     ASSERT_FALSE(d.is_null());
     for (const json& e : d["params"]["diagnostics"])
         EXPECT_NE(e.value("severity", 0), 1) << d.dump();
+    for (int i = 0; i < 100 && !held; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    ASSERT_TRUE(held);
+    const auto t0 = std::chrono::steady_clock::now();
+    s.client->change(s.uri, 2, std::string(script) + "\n");
+    ASSERT_FALSE(s.diagnostics([](const json&) { return true; }).is_null());
+    EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::milliseconds(800));
+    EXPECT_EQ(s.client->request("hot/indexStats", json::object())["result"].value("bodyWarms", -1), 0);
+    release.set_value();
     int warms = 0;
     for (int i = 0; i < 100 && warms < 1; ++i)
     {

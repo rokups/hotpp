@@ -3723,13 +3723,79 @@ const std::string& probe_main_path()
 
 // Parses the imports with libclang. Reads the base classes in "names" that it finds.
 // Gives the stamps of all files that the parse included.
+// The answer of "const:" or "stable:" for the class of the alias "hotc_cN". A specialization that
+// the probe does not instantiate has the members of its template.
+int member_fact(CXCursor alias, const std::string& name, bool stable, CXCursor* def_out)
+{
+    CXCursor decl = clang_getNullCursor();
+    if (!clang_Cursor_isNull(alias) && !clang_isInvalidDeclaration(alias))
+        decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(alias)));
+    CXCursor def = clang_getCursorDefinition(decl);
+    int v = const_member(def, name, 0, stable);
+    if (v == -1 && !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(decl)))
+    {
+        def = clang_getSpecializedCursorTemplate(decl);
+        v = const_member(def, name, 0, stable);
+    }
+    if (def_out)
+        *def_out = def;
+    return v;
+}
+
+// The "stable" facts of "reqs" from a parse of the probe with the function bodies. It holds no lock of
+// the session. A failed parse gives no fact.
+std::vector<hotc::BodyFact> body_facts(const std::string& full_probe, const std::vector<std::string>& args,
+    const VirtualFiles& virtual_files, const std::vector<FactReq>& reqs)
+{
+    std::vector<hotc::BodyFact> out;
+    const std::string& main_path = probe_main_path();
+    std::vector<const char*> cargs;
+    for (const auto& a : args)
+        cargs.push_back(a.c_str());
+    std::vector<CXUnsavedFile> unsaved;
+    unsaved.push_back({main_path.c_str(), full_probe.c_str(), static_cast<unsigned long>(full_probe.size())});
+    std::deque<std::string> unsaved_names;
+    for (const auto& [vpath, vtext] : virtual_files)
+        for (std::string& name : hotc::clang_spellings(vpath))
+        {
+            unsaved_names.push_back(std::move(name));
+            unsaved.push_back({unsaved_names.back().c_str(), vtext.c_str(), static_cast<unsigned long>(vtext.size())});
+        }
+    CXIndex bidx = clang_createIndex(0, 0);
+    CXTranslationUnit btu = nullptr;
+    if (clang_parseTranslationUnit2(bidx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
+            unsaved.data(), static_cast<unsigned>(unsaved.size()), CXTranslationUnit_None, &btu)
+            == CXError_Success
+        && btu)
+    {
+        const CXFile bfile = clang_getFile(btu, main_path.c_str());
+        for (size_t i = 0; i < reqs.size(); ++i)
+        {
+            // The alias of this unit, not of the first unit.
+            const std::string head = "using hotc_c" + std::to_string(i) + " = ";
+            const size_t at = full_probe.find(head);
+            CXCursor alias = clang_getNullCursor();
+            if (at != std::string::npos && bfile)
+                alias = clang_getCursor(btu, clang_getLocationForOffset(btu, bfile, static_cast<unsigned>(at + 6)));
+            if (clang_getCursorKind(alias) != CXCursor_TypeAliasDecl)
+                alias = clang_getNullCursor();
+            for (const std::string& m : reqs[i].members)
+                if (m.rfind("stable:", 0) == 0)
+                    out.push_back({reqs[i].type, m, member_fact(alias, m.substr(7), true, nullptr) == 1});
+        }
+        clang_disposeTranslationUnit(btu);
+    }
+    clang_disposeIndex(bidx);
+    return out;
+}
+
 void parse_bases(const std::string& script_probe, const std::string& shared_probe, const std::vector<std::string>& args,
     const std::set<std::string>& names,
     const std::set<std::string>& import_paths, std::map<std::string, BaseInfo>& out, std::vector<FileStamp>& files,
     Hierarchy& hierarchy, const std::vector<FactReq>& reqs, FactMap& facts, const std::vector<std::string>& queries,
     std::map<std::string, std::string>& answers, const VirtualFiles& virtual_files, hot::FileSystem* fs,
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
-    hotc::TranslateTiming* timing)
+    hotc::TranslateTiming* timing, hotc::BodyJob* defer)
 {
     const auto since = [](std::chrono::steady_clock::time_point& t)
     {
@@ -4043,24 +4109,6 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         answer_decl_queries(root, queries, answers, use);
         answer_global_queries(root, queries, answers);
         answer_global_type_queries(root, queries, answers);
-        // The answer of "const:" or "stable:" for the class of the alias "hotc_cN". A specialization that
-        // the probe does not instantiate has the members of its template.
-        const auto member_fact = [](CXCursor alias, const std::string& name, bool stable, CXCursor* def_out)
-        {
-            CXCursor decl = clang_getNullCursor();
-            if (!clang_Cursor_isNull(alias) && !clang_isInvalidDeclaration(alias))
-                decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(alias)));
-            CXCursor def = clang_getCursorDefinition(decl);
-            int v = const_member(def, name, 0, stable);
-            if (v == -1 && !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(decl)))
-            {
-                def = clang_getSpecializedCursorTemplate(decl);
-                v = const_member(def, name, 0, stable);
-            }
-            if (def_out)
-                *def_out = def;
-            return v;
-        };
         bool need_bodies = false;
         for (size_t i = 0; i < reqs.size(); ++i)
         {
@@ -4093,41 +4141,27 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         }
         // The "stable" fact reads the inline bodies: a second parse of the probe keeps them. It runs only
         // when a native call initializes a borrow. The facts go into the session entry, so a later
-        // translate of the same imports does not parse again. The unit is not kept.
+        // translate of the same imports does not parse again. The unit is not kept. With "defer", the
+        // caller gets the parse as a job to run outside the lock of the entry (hot-ls).
         if (need_bodies)
         {
-            auto t_body = std::chrono::steady_clock::now();
-            unsaved[0].Contents = full_probe.c_str();
-            unsaved[0].Length = static_cast<unsigned long>(full_probe.size());
-            CXIndex bidx = clang_createIndex(0, 0);
-            CXTranslationUnit btu = nullptr;
-            if (clang_parseTranslationUnit2(bidx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
-                    unsaved.data(), static_cast<unsigned>(unsaved.size()), CXTranslationUnit_None, &btu)
-                    == CXError_Success
-                && btu)
+            if (defer)
             {
-                const CXFile bfile = clang_getFile(btu, main_path.c_str());
-                for (size_t i = 0; i < reqs.size(); ++i)
-                {
-                    // The alias of this unit, not of the first unit ("aliases" holds the cursors of the first).
-                    const std::string head = "using hotc_c" + std::to_string(i) + " = ";
-                    const size_t at = full_probe.find(head);
-                    CXCursor alias = clang_getNullCursor();
-                    if (at != std::string::npos && bfile)
-                        alias = clang_getCursor(btu, clang_getLocationForOffset(btu, bfile, static_cast<unsigned>(at + 6)));
-                    if (clang_getCursorKind(alias) != CXCursor_TypeAliasDecl)
-                        alias = clang_getNullCursor();
-                    for (const std::string& m : reqs[i].members)
-                        if (m.rfind("stable:", 0) == 0)
-                            facts[reqs[i].type].members[m] = member_fact(alias, m.substr(7), true, nullptr) == 1;
-                }
-                clang_disposeTranslationUnit(btu);
+                defer->key = key;
+                defer->stamps = std::make_shared<const std::vector<FileStamp>>(files);
+                defer->compute = [probe = full_probe, args, vf = virtual_files, reqs]
+                { return body_facts(probe, args, vf, reqs); };
             }
-            clang_disposeIndex(bidx);
-            if (timing)
+            else
             {
-                ++timing->body_parses;
-                timing->body_parse_ns += since(t_body);
+                auto t_body = std::chrono::steady_clock::now();
+                for (const hotc::BodyFact& f : body_facts(full_probe, args, virtual_files, reqs))
+                    facts[f.type].members[f.member] = f.value;
+                if (timing)
+                {
+                    ++timing->body_parses;
+                    timing->body_parse_ns += since(t_body);
+                }
             }
         }
     }
@@ -4406,6 +4440,30 @@ void TranslatorSession::clear()
         old_imports.swap(impl_->imports);
     }
     // A parse in progress keeps its entry alive. The old entries die here, outside the lock.
+}
+
+void store_body_facts(TranslatorSession& session, const BodyJob& job, const std::vector<BodyFact>& found)
+{
+    std::shared_ptr<TranslatorSession::Impl::Entry> entry;
+    {
+        std::lock_guard<std::mutex> lock(session.impl_->mutex);
+        const auto it = session.impl_->entries.find(job.key);
+        if (it == session.impl_->entries.end())
+            return;
+        entry = it->second;
+    }
+    std::lock_guard<std::mutex> lock(entry->mutex);
+    // The entry changed (a header changed, a reset): the facts are from the old text.
+    const auto& at_parse = *static_cast<const std::vector<FileStamp>*>(job.stamps.get());
+    if (entry->files.size() != at_parse.size())
+        return;
+    for (size_t i = 0; i < at_parse.size(); ++i)
+        if (entry->files[i].path != at_parse[i].path || entry->files[i].mtime_ns != at_parse[i].mtime_ns
+            || entry->files[i].size != at_parse[i].size)
+            return;
+    for (const BodyFact& f : found)
+        if (const auto it = entry->facts.find(f.type); it != entry->facts.end())
+            it->second.members[f.member] = f.value;
 }
 
 } // namespace hotc
@@ -6620,7 +6678,7 @@ void translate_impl(
     {
         parse_bases(probe, shared_probe, args, names_in, import_paths, out, files, h, reqs_in, fm, queries_in, qa,
             res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
-            &res.timing);
+            &res.timing, in.body_job);
     },
         hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
         &res.timing, in.unknown_marker);
@@ -13579,7 +13637,7 @@ ProbeFactsResult probe_facts(const std::string& head, const std::vector<std::pai
     opt.std_version = "c++17";
     opt.resource_dir = HOT_RESOURCE_DIR;
     parse_bases(head, head, clang_args(opt), {}, {}, out, files, hier, reqs, facts, {}, answers, {}, nullptr, nullptr,
-        std::string(), false, false, index, &timing);
+        std::string(), false, false, index, &timing, nullptr);
     ProbeFactsResult r;
     r.body_parses = timing.body_parses;
     for (const auto& [t, ms] : asks)
