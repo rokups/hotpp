@@ -38,6 +38,7 @@ add_executable(unit_runtime_tests
     task_tests.cpp
     scheduler_tests.cpp
     arith_tests.cpp
+    array_tests.cpp
     span_tests.cpp
     foreach_tests.cpp
     process_tests.cpp
