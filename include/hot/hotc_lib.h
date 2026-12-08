@@ -165,6 +165,8 @@ struct ResolvedRef
     std::string near_file;
     // At a declaration: the Hot++ form of a parameter "readonly T*" or of an "out T" result. Else empty.
     std::string form;
+    // At the declaration of a local or a parameter: its script type, also for "var". Empty when not known.
+    std::string type;
 };
 
 // The file part of a ResolvedRef::id: the absolute, lexically normal path with "/" separators.

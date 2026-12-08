@@ -4587,6 +4587,17 @@ TEST(LanguageServer, BorrowFormsDeclareLocalsAndCompleteMembers)
     EXPECT_TRUE(complete_at(true, kBorrowForms, "g.bo").has("boost"));
 }
 
+// A syntax error in another class: the table still gives the type of a "var" local.
+TEST(LanguageServer, VarLocalTypeSurvivesASyntaxErrorElsewhere)
+{
+    REQUIRE_CLANGD();
+    std::string text = kBorrowForms;
+    text.insert(text.find("class Team"), "class Broken { void f() { int x = ; } }\n");
+    const Completion all = complete_at(true, text, "c.bo");
+    EXPECT_TRUE(all.has("boost"));
+    EXPECT_TRUE(complete_at(true, text, "p.bo").has("boost"));
+}
+
 TEST(LanguageServer, BorrowFormsHaveHoverDefinitionRenameAndKeywordTokens)
 {
     REQUIRE_CLANGD();
