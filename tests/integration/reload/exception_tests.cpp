@@ -2165,65 +2165,7 @@ class Player : Actor {
     EXPECT_TRUE(types.empty());
 }
 
-// B7: a view local of a named owner is a checked path. A shape change of the owner gives the view
-// of the new buffer or IndexOutOfRange. No case reads freed memory.
-TEST_P(BackendTests, ViewOfANamedOwnerSeesTheNewBufferOrThrows)
-{
-    const hot::ScriptSource src = {"view_paths.hot", R"(
-using "Actor.h";
-using <string>;
-using <vector>;
-
-class Player : Actor {
-    public std.vector<int> xs;
-    public std.string label = "ab";
-    public float after_push = 0.0;
-    public float n_clear = 0.0;
-    public float label_size = 0.0;
-    public float local_sum = 0.0;
-
-    public void Grow(ref std.vector<int> v) {
-        for (int k = 0; k < 100; k++) { v.push_back(k); }
-    }
-
-    public override void Tick(float dt) {
-        this.xs.push_back(1);
-        Span<int> s = this.xs;
-        for (int k = 0; k < 100; k++) { this.xs.push_back(k); }
-        s[0] = 7;
-        this.after_push = this.xs[0];
-        this.xs.clear();
-        try { s[0] = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
-        std.string_view w = this.label;
-        for (int k = 0; k < 100; k++) { this.label += "c"; }
-        this.label_size = w.size();
-        std.vector<int> v = [1, 2, 3];
-        Span<int> t = v;
-        this.Grow(v);
-        this.local_sum = t[0] + t[102];
-    }
-
-    public override void TakeDamage(float amount) {}
-    public override void TakeDamage(ref Actor source, float amount) {}
-}
-)"};
-    hot::LoadResult r = backend->load(src, 1);
-    ASSERT_TRUE(r) << r.error;
-    Session s;
-    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Player"));
-    s.commit_at_frame_boundary();
-    HandlerGuard guard;
-    std::vector<std::string> types;
-    hot::set_script_error_handler([&](const hot::ScriptErrorReport& e) { types.push_back(e.type); });
-    s.world.Tick(kDt);
-    EXPECT_EQ(*s.field("after_push"), 7.0f);
-    EXPECT_EQ(*s.field("n_clear"), 1.0f);
-    EXPECT_EQ(*s.field("label_size"), 102.0f);
-    EXPECT_EQ(*s.field("local_sum"), 100.0f);
-    EXPECT_TRUE(types.empty());
-}
-
-// A foreach over a view or a member of a temporary. Each case gives ContainerChanged or a defined
+// A foreach over a member of a temporary. Each case gives ContainerChanged or a defined
 // value. Each case is a separate test: ASan shows each old use after free.
 namespace
 {
@@ -2289,12 +2231,6 @@ class Player : Actor {
         EXPECT_EQ(*s.field("res2"), OUT2);                                                           \
         EXPECT_TRUE(types.empty());                                                                  \
     }
-
-// "s" is a view of a named owner: the loop walks the owner, not a copy of the old span.
-HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
-    "Span<int> s = this.xs;\n"
-    "try { foreach (var x in s) { this.res2 += x; this.Fill(this.xs); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
-    1.0f, 1.0f)
 
 // The guard keeps the new object alive during the loop.
 HOT_PATH_CASE(ForeachOverAMemberOfATemporaryKeepsTheRoot,

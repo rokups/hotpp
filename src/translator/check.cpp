@@ -521,6 +521,7 @@ struct RefInfo
     const void* key = nullptr; // the declaration: a VarDeclStmt or a ForOfStmt
     bool stable = true; // no kill can free the target (design 06, "Stale borrows")
     bool indexed = false; // the place has an element step: an index, an element call or a call that is not stable
+    bool view = false; // a view local ("Span<T> s = v;"): a borrow of the elements of its source
 };
 
 // A ".hot" script has no named casts. Calls "report(pos, message)" when the call is a named cast.
@@ -612,10 +613,13 @@ struct Checker
     std::set<std::string> owning_locals = {}; // the locals and by-value parameters that own their elements
     std::vector<std::set<std::string>> owning_stack = {}; // owning_locals at the start of each open block
     // The view locals ("T[] s = v;", "std.string_view w = t;") and the root of the container that they
-    // view. Rule V2 uses it: a return of "s" is a view of a local owner. A use after a shape change is
-    // safe: the lowering writes the view of the owner again at each use (B7).
+    // view. Rule V2 uses it: a return of "s" is a view of a local owner. The stale rule covers a use after
+    // a shape change (track_view_borrow).
     std::map<std::string, std::string> view_src = {};
     std::vector<std::map<std::string, std::string>> view_stack = {}; // view_src at the start of each open block
+    // The roots of a fixed size "T[N]": the fields "this.f" of the class and the locals of the body. A view
+    // of such a root is stable: its size cannot change.
+    std::set<std::string> fixed_fields = {}, fixed_locals = {};
     std::string method_ret = {}; // the declared return type of the method in progress
     std::map<std::string, std::string> field_types = {}; // the declared type of each field
     std::set<const Expr*> callee_names = {}; // names in the callee place of a call
@@ -1064,6 +1068,30 @@ struct Checker
             view_src[d.name] = r;
     }
 
+    // A fixed size array tree "T[N]": a "[]" is a vector and a span has its own mark.
+    static bool is_fixed_tree(const TypeRef& t)
+    {
+        return !t.marks.empty() && t.marks.back().kind == TypeRef::Mark::Kind::Array && !t.marks.back().span;
+    }
+
+    // A view local of a place ("Span<int> s = this.xs;") is a borrow of the elements of the place (design
+    // 05): a later shape change of the source makes it stale (borrow_flow.h). A view of a "T[N]" is stable.
+    // A view of a call result has no place: it stays a plain view.
+    void track_view_borrow(const VarDeclStmt& d)
+    {
+        Place pl;
+        if (is_cpp || d.is_ref || !d.init || !d.names.empty() || !view_tree(d.type_tree) || !place_of(*d.init, pl))
+            return;
+        pl.element = true; // the view points to the elements, not to the source variable
+        const std::string r = root_name(*d.init);
+        bool stable = !r.empty() && (fixed_fields.count(r) || fixed_locals.count(r));
+        if (const auto* n = std::get_if<NameExpr>(&d.init->v); n && n->parts.size() == 1)
+            if (auto it = refs.find(n->parts[0]); it != refs.end())
+                stable = it->second.stable; // a view of a view
+        stale.borrows.insert(&d);
+        pending_refs[&d].emplace_back(d.name, RefInfo{pl, d.pos, d.type, &d, stable, true, true});
+    }
+
     // True when the object of the outer step of "e" (an index, a member, a method call) is a temporary.
     bool temp_under_step(const Expr& e)
     {
@@ -1473,6 +1501,7 @@ struct Checker
         owning_stack.clear();
         view_src.clear();
         view_stack.clear();
+        fixed_locals.clear();
         refs.clear();
         refs_stack.clear();
         fact_keys.clear();
@@ -1488,6 +1517,8 @@ struct Checker
             if (p.mode == ParamMode::In)
                 in_params.insert(p.name);
             record_local(p.name, p.type, p.weak);
+            if (is_fixed_tree(p.type_tree))
+                fixed_locals.insert(p.name);
             if (!p.weak && !p.value && is_owning_container(p.type))
                 owning_locals.insert(p.name); // a parameter by value owns its copy
             if (is_borrowed_type(p.type))
@@ -1771,6 +1802,11 @@ struct Checker
             }
             record_local(d->name, d->type, d->weak);
             forget_ref(d->name);
+            if (is_fixed_tree(d->type_tree))
+                fixed_locals.insert(d->name);
+            else
+                fixed_locals.erase(d->name);
+            track_view_borrow(*d);
             if (!d->type.empty())
             {
                 script_pointer(d->type, d->pos);
@@ -2510,13 +2546,19 @@ struct Checker
                     error(un->pos, "'await' is only valid inside an 'async' method");
                 else
                     for (const auto& r : refs)
-                        error(un->pos, "the 'ref' '" + r.first
+                        error(un->pos, (r.second.view ? "the view '" : "the 'ref' '") + r.first
                                            + "' is live across 'await': the target can end before the task continues. "
                                              "Copy the value, or put the ref in a block that ends before the await");
             }
         }
         if (auto* as = std::get_if<BinaryExpr>(&e.v); as && as->op == "=" && as->rhs)
             arg_names.insert(as->rhs.get());
+        // A view borrow keeps the place of its source: a new value would need a new borrow record.
+        if (auto* as = std::get_if<BinaryExpr>(&e.v); as && is_assign_op(as->op) && as->lhs && !is_cpp)
+            if (const auto* n = std::get_if<NameExpr>(&as->lhs->v); n && n->parts.size() == 1)
+                if (auto it = refs.find(n->parts[0]); it != refs.end() && it->second.view)
+                    error(as->pos != 0 ? as->pos : n->pos,
+                        "the view '" + n->parts[0] + "' of a named owner cannot take a new value; declare a new view");
         if (auto* c = std::get_if<CallExpr>(&e.v))
         {
             if (!is_cpp)
@@ -2569,7 +2611,7 @@ struct Checker
         };
         make_walker(fe, fs).block(l.body);
         for (const std::string& n : used)
-            if (!declared.count(n) && !is_cpp && (refs.count(n) || ref_params.count(n)))
+            if (!declared.count(n) && !is_cpp && ((refs.count(n) && !refs.at(n).view) || ref_params.count(n)))
                 error(l.pos, "the lambda captures the 'ref' '" + n
                                  + "'. The closure can outlive the target. Copy the value before the lambda, or "
                                    "capture a handle 'T'");
@@ -2740,6 +2782,8 @@ struct Checker
         {
             field_names.insert(f.name);
             field_types[f.name] = f.type;
+            if (is_fixed_tree(f.type_tree))
+                fixed_fields.insert("this." + f.name);
             if (f.weak)
                 weak_fields.insert(f.name);
         }

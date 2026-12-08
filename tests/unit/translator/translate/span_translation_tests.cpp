@@ -22,11 +22,11 @@ bool has(const std::string& text, const std::string& part)
 
 // The default view type is hot (hot::span), which works with C++17.
 hotc::TranslateResult script(
-    const std::string& members, const char* std_version = "c++20", const char* view_type = "hot")
+    const std::string& members, const char* std_version = "c++20", const char* view_type = "hot", const std::string& before = "")
 {
     hotc::TranslateOptions o;
     o.script_name = "t.hot";
-    o.script_text = "class Foo {\n" + members + "}\n";
+    o.script_text = before + "class Foo {\n" + members + "}\n";
     o.generation = 1;
     o.std_version = std_version;
     o.view_type = view_type;
@@ -105,9 +105,9 @@ TEST(SpanTranslation, LocalViewOfVectorAndArray)
         "    }\n"
         "    public void G(Span<int> s) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    // A view of a named owner is a checked path (B7): the declaration only reads the owner.
-    EXPECT_TRUE(has(r.cpp, "(void)(v);")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "(void)(a);")) << r.cpp;
+    // A view local is a real view value, built from its source one time.
+    EXPECT_TRUE(has(r.cpp, "hot::span<int32_t> s = v;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::span<int32_t> t = a;")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const std::vector<int32_t> v")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const std::array<int32_t, 2> a")) << r.cpp;
 }
@@ -335,18 +335,55 @@ TEST(SpanTranslation, ViewOfAnotherContainerSurvivesTheShapeChange)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-// A view of a named owner is a checked path: each use takes the view again (B7).
-TEST(SpanTranslation, ViewAfterAnInnerBlockChangeIsAPath)
+// A view local is a borrow (design 05): a use after a shape change of its source is stale.
+TEST(SpanTranslation, ViewAfterAShapeChangeIsStale)
 {
     const hotc::TranslateResult r = script(
+        "    public std.vector<int> xs;\n"
         "    public int F(bool b) {\n"
         "        std.vector<int> v = [1, 2, 3];\n"
         "        Span<int> s = v;\n"
         "        if (b) { v.clear(); }\n"
         "        return s[0];\n"
+        "    }\n"
+        "    public int G() {\n"
+        "        Span<int> s = this.xs;\n"
+        "        this.xs.resize(10);\n"
+        "        return s[0];\n"
+        "    }\n"
+        "    public int H(std.string t) {\n"
+        "        std.string_view w = t;\n"
+        "        t = \"x\";\n"
+        "        return w.size();\n"
         "    }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "'s' is stale: 'v.clear()' at line")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "'s' is stale: 'this.xs.resize()' at line")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "Copy the value with 'var', or move the use before the call")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "'w' is stale: assignment to 't' at line")) << r.diagnostics;
+}
+
+// A view of a "T[N]" is stable: its size cannot change. A view through a handle pins the handle.
+TEST(SpanTranslation, ViewOfAFixedArrayIsStableAndAViewThroughAHandleIsPinned)
+{
+    const hotc::TranslateResult r = script(
+        "    public int[4] arr;\n"
+        "    public Holder h = new Holder();\n"
+        "    public int F() {\n"
+        "        int[3] a;\n"
+        "        Span<int> s = this.arr;\n"
+        "        Span<int> t = a;\n"
+        "        this.arr.fill(1);\n"
+        "        a.fill(2);\n"
+        "        return s[0] + t[0];\n"
+        "    }\n"
+        "    public int G() {\n"
+        "        Span<int> s = this.h.xs;\n"
+        "        return s[0];\n"
+        "    }\n",
+        "c++20", "hot", "class Holder { public std.vector<int> xs; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::index((hot::span<int32_t>(v)), 0)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "s__pin")) << r.cpp;
 }
 
 TEST(SpanTranslation, ViewReturnedFromARefParameterOrAViewParameterIsValid)
@@ -400,7 +437,8 @@ TEST(SpanTranslation, ViewReadInTheStatementThatChangesTheSourceIsValid)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-TEST(SpanTranslation, ViewUsedAfterTheStatementThatChangesTheSourceIsAPath)
+// The use in the changing statement is valid. A later use is stale.
+TEST(SpanTranslation, ViewUsedAfterTheStatementThatChangesTheSourceIsStale)
 {
     const hotc::TranslateResult r = script(
         "    public int F() {\n"
@@ -409,7 +447,8 @@ TEST(SpanTranslation, ViewUsedAfterTheStatementThatChangesTheSourceIsAPath)
         "        v.push_back(s[0]);\n"
         "        return s[1];\n"
         "    }\n");
-    EXPECT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "t.hot:6:16: error: 's' is stale: 'v.push_back()' at line 5")) << r.diagnostics;
 }
 
 // A block that ends with a jump never reaches the code after it.

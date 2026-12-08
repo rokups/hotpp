@@ -1,5 +1,5 @@
-// Golden: the checked paths of Task 2. A ref to a local is a C++ reference. A ref to an element or
-// behind a handle, and a view of a named owner, write the path again at each use. A foreach has
+// Golden: the borrows of Task 2. A ref is a C++ reference. A view local is a real view value,
+// built from its source one time. A borrow through a counted pointer holds a pin. A foreach has
 // the run-time guard.
 using "Actor.h";
 using <map>;
@@ -52,7 +52,7 @@ class Player : Actor {
         return sum;
     }
 
-    // A path range: a ref local, a view of a named owner, a ref loop variable, a temporary root.
+    // A path range: a ref local, a view local, a ref loop variable, a temporary root.
     public int PathLoops(std.vector<std.vector<int>> rows) {
         int sum = 0;
         ref var row = rows[0];

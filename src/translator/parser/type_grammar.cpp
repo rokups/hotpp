@@ -42,6 +42,13 @@ std::string join(const std::vector<TypeRef>& list, size_t from, bool raw_arrays)
 
 } // namespace
 
+bool view_tree(const TypeRef& t)
+{
+    if (!t.marks.empty())
+        return t.marks.back().kind == TypeRef::Mark::Kind::Array && t.marks.back().span;
+    return t.kind == TypeRef::Kind::Name && type_name(t) == "std::string_view";
+}
+
 std::string type_name(const TypeRef& t)
 {
     std::string out;

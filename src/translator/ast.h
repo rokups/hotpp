@@ -194,6 +194,8 @@ struct TypeRef
 std::string render(const TypeRef& t, bool raw_arrays = false);
 // The name of a Name tree with "::" between the parts: the key of the type model.
 std::string type_name(const TypeRef& t);
+// True for a view tree: "Span<T>", "ReadOnlySpan<T>" or "std.string_view".
+bool view_tree(const TypeRef& t);
 
 // One use of the surface type "Value<inner>" or "Box<inner>". "pos" is the script offset.
 struct SurfaceUse
@@ -306,10 +308,6 @@ struct NameExpr
     // "hot::alive(p, p__g)". An operation that can free the object comes before the read. Empty: a
     // plain read. The lowering gives it to the head of the name.
     std::string alive{};
-    // The lowering: a "ref" local that is a checked path (VarDeclStmt::path). The emitter writes
-    // this expression at each use. Null: the normal name.
-    const Expr* emit_path = nullptr;
-    std::string emit_path_view{}; // a view path (B7): the C++ view type around the path
     std::vector<TypeRef> targ_trees{}; // the trees of template_args, when they parse as types
 };
 struct ThisExpr
@@ -531,11 +529,7 @@ struct VarDeclStmt
     // text is "auto [a, b]". "type" is empty. "ref" sets "is_ref".
     std::vector<std::string> names{};
     std::vector<uint32_t> name_poss{}; // the byte offset of each name in "names"
-    // The lowering: a view local of a named owner is a checked path (B7). "init" is the path. Each
-    // use of the name writes the path again. The emitter writes "pre" and "(void)(path);".
-    bool path = false;
-    // The statements before the declaration: the "const auto __rN_k = i;" index caches of a path,
-    // or the pin of a borrow (design 06, "Pin"): "const auto r__pin = <counted pointer>;".
+    // The statements before the declaration: the pin of a borrow (design 06, "Pin"): "const auto r__pin = <counted pointer>;".
     std::vector<StmtP> pre{};
     // "[weak] T x = e": the local holds a weak handle (task 38). The storage is a weak_ptr.
     bool weak = false;

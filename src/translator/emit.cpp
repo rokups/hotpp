@@ -167,15 +167,6 @@ struct ExprPrinter
             e.put(n.emit_as, n.pos);
             return;
         }
-        if (n.emit_path)
-        { // a "ref" local that is a checked path: the path again (VarDeclStmt::path)
-            e.put("(", n.pos);
-            if (!n.emit_path_view.empty())
-                e.put(n.emit_path_view + "(");
-            emit_expr(*n.emit_path, e);
-            e.put(n.emit_path_view.empty() ? ")" : "))");
-            return;
-        }
         std::string t;
         // A scope "std.x" is the placeholder "\x01std::x" (see std_ns.h).
         const bool std_scope = n.parts.size() >= 2 && n.parts[0] == "std";
@@ -545,16 +536,9 @@ struct StmtPrinter
     void operator()(const VarDeclStmt& n) const
     {
         for (const auto& c : n.pre)
-        { // the index caches of a path, or the pin of a borrow
+        { // the pin of a borrow
             emit_stmt(*c, e);
             e.space();
-        }
-        if (n.path)
-        { // a view path (B7): a check of the path (VarDeclStmt::path)
-            e.put("(void)(", n.pos);
-            emit_expr(*n.init, e);
-            e.put(");");
-            return;
         }
         decl(n, e);
         e.put(";");

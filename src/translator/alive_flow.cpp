@@ -157,7 +157,7 @@ private:
 
     std::string local_ptr(const VarDeclStmt& d) const
     {
-        if (d.is_ref || d.fwd_ref || d.weak || d.value || d.shared || d.path || !d.names.empty()
+        if (d.is_ref || d.fwd_ref || d.weak || d.value || d.shared || !d.names.empty()
             || lambda_written_.count(d.name))
             return {};
         const TypeRef& t = d.type_tree;

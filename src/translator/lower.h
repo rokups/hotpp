@@ -94,8 +94,6 @@ struct RCtx
     std::set<std::string> const_locals;
     // The "foreach" variables that the guard gives at each use: the name and the C++ text.
     std::map<std::string, std::string> path_names;
-    // The view locals that are checked paths (B7): the name, the lowered path and the view type.
-    std::map<std::string, std::pair<const ast::Expr*, std::string>> path_exprs;
     // True when the function that the pass lowers returns a "C" (a bare script class).
     bool ret_value = false;
     bool allow_this = true;

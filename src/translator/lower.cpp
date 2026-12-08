@@ -1896,7 +1896,6 @@ struct Lowerer
     {
         cx.locals.insert(name);
         cx.path_names.erase(name); // a new local hides a "foreach" variable
-        cx.path_exprs.erase(name); // and a "ref" path
         cx.weak_locals.erase(name); // a "[weak]" local adds the name again after this call
         cx.value_locals.erase(name); // a box local adds the name again after this call
         cx.cell_locals.erase(name); // a shared local adds the name again after this call
@@ -4837,12 +4836,6 @@ struct Lowerer
                 n.emit_as = it->second;
                 return;
             }
-            if (auto it = cx.path_exprs.find(n.parts[0]); it != cx.path_exprs.end())
-            {
-                n.emit_path = it->second.first;
-                n.emit_path_view = it->second.second;
-                return;
-            }
         }
         const bool weak = !target && n.parts.size() == 1 && n.template_args.empty() && weak_bare(n.parts[0]);
         name_inner(e, n);
@@ -5259,11 +5252,6 @@ struct Lowerer
         }
         else if (auto* b = std::get_if<BinaryExpr>(&x.v))
         {
-            if (is_assign_op(b->op) && b->lhs)
-                if (const auto* n = std::get_if<NameExpr>(&b->lhs->v); n && n->parts.size() == 1)
-                    if (auto it = cx.path_exprs.find(n->parts[0]); it != cx.path_exprs.end() && !it->second.second.empty())
-                        error(b->pos != 0 ? b->pos : n->pos, "the view '" + n->parts[0]
-                                + "' of a named owner cannot take a new value; declare a new view");
             if (b->lhs && b->rhs && unwrap_operator(b->op))
             {
                 implicit_unwrap(b->lhs);
@@ -5816,61 +5804,6 @@ struct Lowerer
         return make_expr(std::move(c));
     }
 
-    // "front", "back" and "at" are element steps of a path: "cache_indices" caches their arguments.
-    static bool step_call(const CallExpr& c)
-    {
-        auto step = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
-        if (const auto* n = c.callee ? std::get_if<NameExpr>(&c.callee->v) : nullptr)
-            return n->parts.size() >= 2 && step(n->parts.back());
-        const auto* m = c.callee ? std::get_if<MemberExpr>(&c.callee->v) : nullptr;
-        return m && step(m->name);
-    }
-    // "T[] s = xs[i].v": the indices go in "const auto __rN_k" locals. Each use of "s" writes the path.
-    void cache_indices(ExprP& e, VarDeclStmt& d, int& k, const std::string& stem)
-    {
-        if (!e)
-            return;
-        auto cache = [&](ExprP& idx)
-        {
-            if (!idx || std::holds_alternative<NumberExpr>(idx->v))
-                return;
-            const std::string name = stem + "_" + std::to_string(k++);
-            const std::string t = type_of(*idx);
-            auto st = std::make_unique<Stmt>();
-            VarDeclStmt c;
-            c.name = name;
-            c.is_const = true;
-            c.init = std::move(idx);
-            c.pos = d.pos;
-            expr(c.init);
-            st->v = std::move(c);
-            d.pre.push_back(std::move(st));
-            declare(name, t);
-            NameExpr n;
-            n.parts.push_back(name);
-            n.pos = d.pos;
-            idx = make_expr(std::move(n));
-        };
-        if (auto* p = std::get_if<ParenExpr>(&e->v))
-            cache_indices(p->inner, d, k, stem);
-        else if (auto* m = std::get_if<MemberExpr>(&e->v))
-            cache_indices(m->obj, d, k, stem);
-        else if (auto* u = std::get_if<UnaryExpr>(&e->v))
-            cache_indices(u->operand, d, k, stem);
-        else if (auto* ix = std::get_if<IndexExpr>(&e->v))
-        {
-            cache_indices(ix->obj, d, k, stem);
-            cache(ix->index);
-        }
-        else if (auto* c = std::get_if<CallExpr>(&e->v); c && step_call(*c))
-        {
-            if (auto* m = std::get_if<MemberExpr>(&c->callee->v))
-                cache_indices(m->obj, d, k, stem);
-            for (ExprP& a : c->args)
-                cache(a);
-        }
-    }
-
     // True when the type is a counted pointer: a handle of a script class, or a type that the type
     // model holds as a handle (a native handle class). A "T*", a "ref T" and a container are not.
     bool counted_text(const std::string& t) const
@@ -5967,53 +5900,6 @@ struct Lowerer
         declare(pin, t);
     }
 
-    // True for the script or C++ text of a view type: "T[]", a span, "std.string_view".
-    static bool view_type_text(std::string t)
-    {
-        while (!t.empty() && (t.back() == ' ' || t.back() == '\t'))
-            t.pop_back();
-        t.erase(0, t.find_first_not_of(" \t") == std::string::npos ? t.size() : t.find_first_not_of(" \t"));
-        if (!t.empty() && t[0] == '\x01') // the mark of the namespace "std"
-            t.erase(0, 1);
-        return (t.size() >= 2 && t.compare(t.size() - 2, 2, "[]") == 0) || t.rfind("std::span<", 0) == 0
-            || t.rfind("hot::span<", 0) == 0 || t == "std::string_view" || t == "std.string_view" || t == "string_view";
-    }
-    // A place with a name at the root: a name, a member, an element. A call at the root is not.
-    static bool named_owner(const Expr& e)
-    {
-        if (const auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner && named_owner(*p->inner);
-        if (std::holds_alternative<NameExpr>(e.v))
-            return true;
-        if (const auto* m = std::get_if<MemberExpr>(&e.v))
-            return m->obj && !m->safe && (std::holds_alternative<ThisExpr>(m->obj->v) || named_owner(*m->obj));
-        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
-            return ix->obj && named_owner(*ix->obj);
-        return false;
-    }
-
-    // B7: a view local of a named owner ("T[] s = v;", "std.string_view w = this.label;") is a
-    // checked path. Each use writes the view of the owner again, so a shape change of the owner
-    // is safe. A view of a view or of a call result stays a plain view.
-    bool view_path(VarDeclStmt& d)
-    {
-        if (d.is_ref || d.shared || d.weak || d.value || !d.init || !d.names.empty() || !view_type_text(d.type)
-            || !named_owner(*d.init))
-            return false;
-        const std::string src = type_of(*d.init);
-        if (src.empty() || view_type_text(src))
-            return false;
-        const std::string t = d.type;
-        int k = 0;
-        cache_indices(d.init, d, k, "__r" + std::to_string(safe_count++));
-        expr(d.init);
-        d.type = cpp_type(d.type, TypeModel::StorageUse::Local, d.pos);
-        d.path = true;
-        declare(d.name, t);
-        cx.path_exprs[d.name] = {d.init.get(), d.type};
-        return true;
-    }
-
     // "enumerate" or "range" for a call of the global helper, else empty.
     std::string range_helper(const Expr& r) const
     {
@@ -6038,7 +5924,7 @@ struct Lowerer
         if (const auto* p = std::get_if<ParenExpr>(&r.v))
             return p->inner && simple_range(*p->inner);
         if (const auto* n = std::get_if<NameExpr>(&r.v))
-            return n->parts.size() == 1 && !cx.path_names.count(n->parts[0]) && !cx.path_exprs.count(n->parts[0]);
+            return n->parts.size() == 1 && !cx.path_names.count(n->parts[0]);
         if (const auto* m = std::get_if<MemberExpr>(&r.v))
             return m->obj && std::holds_alternative<ThisExpr>(m->obj->v);
         return std::holds_alternative<CallExpr>(r.v);
@@ -6270,19 +6156,6 @@ struct Lowerer
         }
     }
 
-    // A "foreach" over a view of a named owner walks the owner path: a span of the owner is a
-    // copy of the old buffer address.
-    static void path_owner(Expr& r)
-    {
-        if (auto* p = std::get_if<ParenExpr>(&r.v))
-        {
-            if (p->inner)
-                path_owner(*p->inner);
-        }
-        else if (auto* n = std::get_if<NameExpr>(&r.v))
-            n->emit_path_view.clear();
-    }
-
     // The names that the guard gives at each use. They are set after the range is lowered.
     void guard_names(const ForOfStmt& fo)
     {
@@ -6495,7 +6368,6 @@ struct Lowerer
         std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
-        std::map<std::string, std::pair<const Expr*, std::string>> path_exprs;
         explicit ScopeSave(RCtx& c)
             : cx(c)
             , locals(c.locals)
@@ -6507,7 +6379,6 @@ struct Lowerer
             , local_type(c.local_type)
             , path_names(c.path_names)
             , array_locals(c.array_locals)
-            , path_exprs(c.path_exprs)
         {
         }
         ~ScopeSave()
@@ -6521,7 +6392,6 @@ struct Lowerer
             cx.local_type = std::move(local_type);
             cx.array_locals = std::move(array_locals);
             cx.path_names = std::move(path_names);
-            cx.path_exprs = std::move(path_exprs);
         }
     };
 
@@ -6628,10 +6498,9 @@ struct Lowerer
         else if (auto* d = std::get_if<VarDeclStmt>(&x.v))
         {
             method_group(d->init, false);
-            if (d->is_ref && d->init && weak_root(*d->init).empty())
+            // A view local is a borrow too (design 05): "Span<int> s = a.xs;" pins "a".
+            if ((d->is_ref || view_tree(d->type_tree)) && d->init && weak_root(*d->init).empty())
                 pin_place(d->init, d->name, d->pre, d->pos);
-            if (view_path(*d))
-                return;
             if (!d->names.empty())
             { // a structured binding: the names are plain locals
                 for (const std::string& n : d->names)
@@ -6817,8 +6686,6 @@ struct Lowerer
             if (fo->guard_root)
                 expr(fo->guard_root);
             expr(fo->range);
-            if (fo->guard_path)
-                path_owner(*fo->range);
             guard_names(*fo);
             const size_t mark = bindings.size();
             bindings.insert(bindings.end(), fo->names.begin(), fo->names.end());
