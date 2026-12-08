@@ -1,0 +1,3 @@
+151_moved_local_read.hot:5:16: error: 'a' is unassigned after 'std.move(a)' at line 4: assign it before this use
+    5 |         return a.size() + b.size();
+1 error generated.

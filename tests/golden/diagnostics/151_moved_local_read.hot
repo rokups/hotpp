@@ -1,0 +1,7 @@
+class Holder {
+    public std.vector<int> xs;
+    public int F(std.vector<int> a) {
+        var b = std.move(a);
+        return a.size() + b.size();
+    }
+}
