@@ -185,19 +185,19 @@ A class lists the interfaces in its base list. The parent class comes first. The
 ```hot
 class Square : Actor, IShape {
     public float side = 2.0;
-    public float Area() { return side * side; }
-    public std.string Name() { return "square"; }
+    public sealed override float Area() { return side * side; }
+    public sealed override std.string Name() { return "square"; }
 }
 
 class Disc : IShape {
-    public float Area() { return 3.0; }
-    public std.string Name() { return "disc"; }
+    public sealed override float Area() { return 3.0; }
+    public sealed override std.string Name() { return "disc"; }
 }
 ```
 
 ### Implementation
 
-The implementation is implicit. No `override` is needed. A public method implements an interface method. It must have the same name, the same parameters and the same return type. There is no covariance. A method with another signature is an error:
+A public method with `sealed override` implements an interface method. A `virtual` method uses `override`. It must have the same name, the same parameters and the same return type. There is no covariance. A method with another signature is an error:
 
 ```text
 class 'Sq' does not implement 'IShape.Scale(int)': the method 'Scale' has another signature

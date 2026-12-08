@@ -203,7 +203,7 @@ const char* kShapeLib = "interface IShape {\n    float Area();\n}\n";
 TEST(InterfaceTranslation, ScriptInterfaceOfAnImportIsABase)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"a.hot\";\nclass Circle : IShape {\n    public float Area() { return 3.0; }\n}\n", {{"a.hot", kShapeLib}});
+        "using \"a.hot\";\nclass Circle : IShape {\n    public sealed override float Area() { return 3.0; }\n}\n", {{"a.hot", kShapeLib}});
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "not found in the imported headers")) << r.diagnostics;
 }
@@ -212,7 +212,7 @@ TEST(InterfaceTranslation, ScriptInterfaceOfAnImportIsABase)
 TEST(InterfaceTranslation, ScriptInterfaceOfAnImportWithANativeParent)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"w.h\";\nusing \"a.hot\";\nclass Circle : Widget, IShape {\n    public float Area() { return 3.0; }\n}\n",
+        "using \"w.h\";\nusing \"a.hot\";\nclass Circle : Widget, IShape {\n    public sealed override float Area() { return 3.0; }\n}\n",
         {{"a.hot", kShapeLib}});
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -230,7 +230,7 @@ TEST(InterfaceTranslation, ScriptInterfaceOfAnImportChecksTheMethods)
 TEST(InterfaceTranslation, ScriptInterfaceOfAnIndirectImport)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"b.hot\";\nclass Circle : IShape {\n    public float Area() { return 3.0; }\n}\n",
+        "using \"b.hot\";\nclass Circle : IShape {\n    public sealed override float Area() { return 3.0; }\n}\n",
         {{"b.hot", "using \"a.hot\";\nint Twice(int v) { return v * 2; }\n"}, {"a.hot", kShapeLib}});
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -258,7 +258,7 @@ TEST(InterfaceTranslation, TwoImportsDeclareOneInterface)
 TEST(InterfaceTranslation, DiamondImportHasOneInterfaceDefinition)
 {
     const hotc::TranslateResult r = run_imports(
-        "using \"b.hot\";\nusing \"c.hot\";\nclass Circle : IShape {\n    public float Area() { return 3.0; }\n}\n",
+        "using \"b.hot\";\nusing \"c.hot\";\nclass Circle : IShape {\n    public sealed override float Area() { return 3.0; }\n}\n",
         {{"b.hot", "using \"a.hot\";\nint F() { return 1; }\n"},
             {"c.hot", "using \"a.hot\";\nint G() { return 2; }\n"}, {"a.hot", kShapeLib}});
     ASSERT_TRUE(r.ok) << r.diagnostics;

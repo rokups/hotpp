@@ -398,7 +398,7 @@ TEST(ResolvedRefs, ImplementationHasTheIdOfTheInterfaceMethod)
                              "    int Area();\n"
                              "}\n"
                              "class Sq : Widget, IShape {\n"
-                             "    public int Area() { return 4; }\n"
+                             "    public sealed override int Area() { return 4; }\n"
                              "    public int Go(IShape s, Sq q) { return s.Area() + q.Area() + Area(); }\n"
                              "}\n";
     const hotc::AnalyzeResult r = analyze_refs(text);

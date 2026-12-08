@@ -244,9 +244,9 @@ TEST_P(FamilyTests, ScriptInterfaceOfAnImportedUnit)
 {
     const std::string lib = "using \"Actor.h\";\n"
                             "interface IShape {\n    int Area();\n}\n"
-                            "class Sq : Actor, IShape {\n    public int Area() { return 9; }\n}\n";
+                            "class Sq : Actor, IShape {\n    public sealed override int Area() { return 9; }\n}\n";
     const std::string user = "using \"Actor.h\";\nusing \"shape.hot\";\n"
-                             "class Disc : Actor, IShape {\n    public int Area() { return 31; }\n}\n"
+                             "class Disc : Actor, IShape {\n    public sealed override int Area() { return 31; }\n}\n"
                              "class Probe : Actor {\n    public int a = 0;\n    public int b = 0;\n"
                              "    public int Total(IShape s) { return s.Area(); }\n"
                              "    public override void Tick(float dt) {\n"

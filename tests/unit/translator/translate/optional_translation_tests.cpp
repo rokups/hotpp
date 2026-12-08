@@ -147,7 +147,7 @@ TEST(OptionalTranslation, HandleOptionalTargets)
 TEST(OptionalTranslation, OptionalOfOtherHandleForms)
 {
     const hotc::TranslateResult r = translate_text(
-        "interface IShape { int Area(); }\nstruct Pt { public int x; }\nclass Sq : IShape { public int Area() { return 4; } }\n"
+        "interface IShape { int Area(); }\nstruct Pt { public int x; }\nclass Sq : IShape { public sealed override int Area() { return 4; } }\n"
         "class Foo {\n    public int n = 0;\n    public IShape? s = null;\n    public std.shared_ptr<Foo>? p = null;\n"
         "    public Foo? q = null;\n    public Box<Pt>? b = null;\n    public std.unique_ptr<Foo>? u;\n"
         "    public void Run() { n = s.Area() + p.n + b.x; }\n}\n");

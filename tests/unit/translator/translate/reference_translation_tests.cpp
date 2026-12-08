@@ -643,7 +643,7 @@ TEST(ReferenceTranslation, RefArgumentOfAMemberOrStaticCallChangesTheShape)
 TEST(ReferenceTranslation, InterfaceMethodWithARefReturnUsesAReferenceType)
 {
     const hotc::TranslateResult r = translate_text(
-        "interface I { ref int Get(); }\nclass A : I {\n    public int n = 0;\n    public ref int Get() { return this.n; }\n}\n");
+        "interface I { ref int Get(); }\nclass A : I {\n    public int n = 0;\n    public sealed override ref int Get() { return this.n; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "inline int32_t& I__Get(const hot::Iface<I__iface>& h)")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "int32_t& Get();")) << r.cpp;
