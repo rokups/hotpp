@@ -17,7 +17,7 @@ namespace
 
 const std::string kShapes = "interface IDraw { int Draw(); }\n"
                             "class Shape { public int id; }\n"
-                            "class Circle : Shape, IDraw { public int Draw() => 1; }\n"
+                            "class Circle : Shape, IDraw { public sealed override int Draw() => 1; }\n"
                             "class Square : Shape { }\n";
 
 size_t error_count(const std::string& diagnostics)

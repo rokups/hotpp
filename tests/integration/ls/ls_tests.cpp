@@ -6392,8 +6392,8 @@ const char* const kInterfaceScript =
     "}\n" // 5
     "\n" // 6
     "class Square : Actor, IShape {\n" // 7
-    "    public float Area() { return 1.0; }\n" // 8
-    "    public int Scale(int k) { return k; }\n" // 9
+    "    public sealed override float Area() { return 1.0; }\n" // 8
+    "    public sealed override int Scale(int k) { return k; }\n" // 9
     "    public void Use(IShape s) {\n" // 10
     "        @\n" // 11
     "    }\n" // 12
@@ -6498,7 +6498,7 @@ TEST(LanguageServer, RenameOfAnImplementingMethodWorksWithAnInterfaceOfTheSameNa
     const std::string other_path = (s.dir.path() / "sub" / "shapes_v2.hot").string();
     std::filesystem::create_directories(std::filesystem::path(other_path).parent_path());
     write_file(other_path, text);
-    json p = doc_pos(s.uri, 8, 18);
+    json p = doc_pos(s.uri, 8, 34);
     p["newName"] = "Size";
     const json r = s.client->request("textDocument/rename", p);
     ASSERT_TRUE(r.contains("result") && r["result"].contains("changes")) << r.dump();
