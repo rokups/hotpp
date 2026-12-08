@@ -4239,7 +4239,7 @@ TEST(LanguageServer, CompletionOffersTheViewTypesAndLengthOfAnArray)
     const Completion r = complete_at(true, "class C {\n    void F() {\n        @\n    }\n}\n", "ReadO");
     EXPECT_TRUE(r.has("ReadOnlySpan")) << r.result.dump();
     std::string text = kCompleteScript;
-    text.replace(text.find("        @\n"), 10, "        std.vector<int> v;\n        v.@;\n");
+    text.replace(text.find("        @\n"), 10, "        int[] v;\n        v.@;\n");
     const Completion m = complete_at(true, "using <vector>;\n" + text);
     EXPECT_TRUE(m.has("Length")) << m.result.dump();
 }

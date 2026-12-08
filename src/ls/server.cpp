@@ -4719,11 +4719,27 @@ json Server::on_completion(const Doc& d, const json& p)
         }
     }
 
-    // Length of an array, a vector or a span: the members "size" and "data" without "c_str" (a string).
-    // shortcut: any other type with size and data gets it too, when the member list has a receiver type.
-    if (member)
+    // Length of an array T[] or T[N] and of a span: decided by the script type of the receiver, from the
+    // reference table (no clangd request). A receiver with no type there (a field, a call, an index) falls
+    // back to the clangd members "size" and "data" without "c_str".
+    // shortcut: that fallback also offers Length to another type with size and data; upgrade when the table has field types.
+    if (member && after_dot)
     {
-        if (clangd_names.count("size") && clangd_names.count("data") && !clangd_names.count("c_str"))
+        const size_t oe = s >= 2 && (t[s - 2] == '?' || t[s - 2] == '!') ? s - 2 : s - 1;
+        std::string type;
+        if (const auto table = refs_of(d))
+            if (const hotc::ResolvedRef* r = ref_at(*table, static_cast<uint32_t>(oe > 0 ? oe - 1 : 0)))
+            {
+                Text decl_text;
+                const auto decl_table = file_refs(r->decl_file, nullptr, &decl_text);
+                if (const hotc::ResolvedRef* decl = decl_table ? decl_of(*decl_table, r->id) : nullptr)
+                    type = script_type_spelling(decl->type);
+            }
+        auto starts = [&](const char* h) { return type.compare(0, std::strlen(h), h) == 0; };
+        const bool has_length = !type.empty()
+            ? (type.back() == ']' || starts("Span<") || starts("ReadOnlySpan<"))
+            : clangd_names.count("size") && clangd_names.count("data") && !clangd_names.count("c_str");
+        if (has_length)
             add("Length", 10, "int", "1");
     }
 
