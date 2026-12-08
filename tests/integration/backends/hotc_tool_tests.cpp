@@ -1075,7 +1075,7 @@ TEST(HotcTool, ViewOptionSelectsTheViewType)
     const std::string script = scratch.file("hotc_view.hot");
     {
         std::ofstream f(script);
-        f << "class Foo {\n    public int Sum(int[] s) { return s[0]; }\n}\n";
+        f << "class Foo {\n    public int Sum(Span<int> s) { return s[0]; }\n}\n";
     }
     const auto emit = [&](const Args& flags, std::string& text)
     { return run_hotc(cat({{"--emit-cpp"}, flags, {script}, engine_args()}), text); };
@@ -1100,7 +1100,7 @@ TEST(HotcTool, ViewOptionMismatchWithTheBuildIsAnError)
     const std::string script = scratch.file("hotc_view_mismatch.hot");
     {
         std::ofstream f(script);
-        f << "class Foo {\n    public int Sum(int[] s) { return s[0]; }\n}\n";
+        f << "class Foo {\n    public int Sum(Span<int> s) { return s[0]; }\n}\n";
     }
     const std::string other = std::string(hot::view_type_name()) == "hot" ? "std" : "hot";
     std::string text;

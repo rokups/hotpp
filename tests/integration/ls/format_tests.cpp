@@ -939,7 +939,7 @@ TEST(Formatter, BraceStyleKeepsOtherBraces)
     expect_braces_stay("var g = (int x) => {\n"
                        "    h();\n"
                        "};\n"
-                       "int[] a = {\n"
+                       "Span<int> a = {\n"
                        "    1, 2\n"
                        "};\n"
                        "void f() { g(); }\n"

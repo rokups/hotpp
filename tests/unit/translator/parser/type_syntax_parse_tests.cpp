@@ -263,8 +263,8 @@ TEST(TypeSyntaxParse, ForeachRef)
 // A declaration and an expression start alike. The look-ahead decides.
 TEST(TypeSyntaxParse, StatementStartIsADeclaration)
 {
-    for (const char* text : {"Foo? x;", "int? x;", "Foo x;", "int[] x;", "Foo*[] x;", "Foo? x = null;",
-             "Foo x = null;", "int[] x = f();", "std.vector<int>? x;"})
+    for (const char* text : {"Foo? x;", "int? x;", "Foo x;", "Span<int> x;", "Span<Foo*> x;", "Foo? x = null;",
+             "Foo x = null;", "Span<int> x = f();", "std.vector<int>? x;"})
     {
         stmt_test::Parsed p(text);
         EXPECT_EQ(p.diag.items.size(), 0u) << text << "\n" << p.diag.format("t");

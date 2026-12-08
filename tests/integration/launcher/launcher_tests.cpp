@@ -82,7 +82,7 @@ TEST(Launcher, MainReturnsExitCode)
     {
         SCOPED_TRACE(backend);
         const fs::path dir = make_temp_dir();
-        const std::string script = write_file(dir, "entry.hot", "int main(std.string[] args) { return args.size() * 10; }\n");
+        const std::string script = write_file(dir, "entry.hot", "int main(Span<std.string> args) { return args.size() * 10; }\n");
         std::string error;
         auto program = launcher::load(options_for(backend, dir, nullptr), script, error);
         ASSERT_NE(program, nullptr) << error;

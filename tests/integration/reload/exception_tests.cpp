@@ -1590,15 +1590,15 @@ class Player : Actor {
     public float caught = 0.0;
     public float after = 0.0;
 
-    public int Pick(int[] s, int i) { return s[i]; }
+    public int Pick(Span<int> s, int i) { return s[i]; }
 
-    public int Sum(const int[] s) {
+    public int Sum(ReadOnlySpan<int> s) {
         int total = 0;
         foreach (var x in s) { total += x; }
         return total;
     }
 
-    public void Bump(int[] s) {
+    public void Bump(Span<int> s) {
         foreach (ref var x in s) { x += 1; }
     }
 
@@ -2188,7 +2188,7 @@ class Player : Actor {
 
     public override void Tick(float dt) {
         this.xs.push_back(1);
-        int[] s = this.xs;
+        Span<int> s = this.xs;
         for (int k = 0; k < 100; k++) { this.xs.push_back(k); }
         s[0] = 7;
         this.after_push = this.xs[0];
@@ -2198,7 +2198,7 @@ class Player : Actor {
         for (int k = 0; k < 100; k++) { this.label += "c"; }
         this.label_size = w.size();
         std.vector<int> v = [1, 2, 3];
-        int[] t = v;
+        Span<int> t = v;
         this.Grow(v);
         this.local_sum = t[0] + t[102];
     }
@@ -2292,7 +2292,7 @@ class Player : Actor {
 
 // "s" is a view of a named owner: the loop walks the owner, not a copy of the old span.
 HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
-    "int[] s = this.xs;\n"
+    "Span<int> s = this.xs;\n"
     "try { foreach (var x in s) { this.res2 += x; this.Fill(this.xs); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
     1.0f, 1.0f)
 

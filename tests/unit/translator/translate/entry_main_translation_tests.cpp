@@ -61,7 +61,7 @@ TEST(EntryMainTranslation, IntWithoutArguments)
 
 TEST(EntryMainTranslation, VoidWithArguments)
 {
-    const hotc::TranslateResult r = translate_script("void main(std.string[] args) { }\n");
+    const hotc::TranslateResult r = translate_script("void main(Span<std.string> args) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    using Args = hot::span<std::string>;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "        args.emplace_back(argv[i]);\n")) << r.cpp;
@@ -70,7 +70,7 @@ TEST(EntryMainTranslation, VoidWithArguments)
 
 TEST(EntryMainTranslation, IntWithArguments)
 {
-    const hotc::TranslateResult r = translate_script("int main(std.string[] args) { return 0; }\n");
+    const hotc::TranslateResult r = translate_script("int main(Span<std.string> args) { return 0; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp,
         "extern \"C\" HOT_MODULE_EXPORT int32_t hot_main(int32_t argc, const char* const* argv)\n{\n"
@@ -98,21 +98,21 @@ TEST(EntryMainTranslation, BadSignaturesAreErrors)
     expect_main_error("float main() { return 0; }\n");
     expect_main_error("std.string main() { return \"\"; }\n");
     expect_main_error("void main(int x) { }\n");
-    expect_main_error("void main(std.string[] a, int b) { }\n");
-    expect_main_error("void main(int[] a) { }\n");
-    expect_main_error("void main(in std.string[] a) { }\n");
+    expect_main_error("void main(Span<std.string> a, int b) { }\n");
+    expect_main_error("void main(Span<int> a) { }\n");
+    expect_main_error("void main(in Span<std.string> a) { }\n");
     expect_main_error("async void main() { }\n");
     expect_main_error("static void main() { }\n");
     expect_main_error("public void main() { }\n");
     expect_main_error("ref int main() { return 0; }\n");
-    expect_main_error("void main(std.string[] a = null) { }\n");
-    expect_main_error("void main(ref std.string[] a) { }\n");
+    expect_main_error("void main(Span<std.string> a = null) { }\n");
+    expect_main_error("void main(ref Span<std.string> a) { }\n");
 }
 
 TEST(EntryMainTranslation, TwoMainOverloadsAreAnError)
 {
     // Each form alone is valid. The second one gives the overload error of the translator.
-    const hotc::TranslateResult r = translate_script("void main() { }\nint main(std.string[] args) { return 0; }\n");
+    const hotc::TranslateResult r = translate_script("void main() { }\nint main(Span<std.string> args) { return 0; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "function 'main' is declared twice (overloads are not supported)")) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot_main"));

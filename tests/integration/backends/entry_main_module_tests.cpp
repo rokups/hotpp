@@ -38,7 +38,7 @@ TEST(EntryMainModule, ModuleWithMainHasEntryMain)
     {
         auto backend = backend_of(kind);
         SCOPED_TRACE(backend->name());
-        const hot::ScriptSource src{"entry_args.hot", "int main(std.string[] args) { return args.size() * 10; }\n", {}};
+        const hot::ScriptSource src{"entry_args.hot", "int main(Span<std.string> args) { return args.size() * 10; }\n", {}};
         hot::LoadResult r = backend->load(src, 1);
         ASSERT_TRUE(r) << r.error;
         ASSERT_NE(r.module->entry_main, nullptr);
