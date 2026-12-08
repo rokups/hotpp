@@ -1,0 +1,7 @@
+[nodiscard] int Lower() => 1;
+
+[Cpp.NoDiscard] int Prefixed() => 1;
+
+[Gnu.NoInline] int NotInTheTable() => 1;
+
+[NoReturn("x")] void Fail() { throw 1; }

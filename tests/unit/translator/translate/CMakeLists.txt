@@ -39,6 +39,7 @@ add_executable(unit_translator_translate_tests
     operator_lowering_tests.cpp
     script_attribute_translation_tests.cpp
     user_attribute_translation_tests.cpp
+    cpp_attrs_translation_tests.cpp
     import_translation_tests.cpp
     script_import_translation_tests.cpp
     import_stable_text_translation_tests.cpp

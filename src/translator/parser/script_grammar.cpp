@@ -14,6 +14,7 @@
 #include "migrate_marks.h"
 #include "parser.h"
 #include "statement.h"
+#include "../cpp_attrs.h"
 #include "../operator_names.h"
 #include "../std_ns.h"
 #include "../surface_types.h"
@@ -426,6 +427,21 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
                 for (const Annot::Tag& t : a->tags)
                     m.prop.attributes.push_back({t.name, t.args, st.offset(t.pos)});
             }
+            else if (m.kind == Member::IsMethod)
+            {
+                // A C++ attribute (cpp_attrs.h). Other tags are unknown on a method.
+                for (const Annot::Tag& t : a->tags)
+                {
+                    const CppAttr* c = find_cpp_attr(t.name);
+                    if (!c)
+                        st.error(t.pos, "unknown attribute '" + t.name + "'");
+                    else if (static_cast<int>(t.args.size()) > c->max_args)
+                        st.error(t.pos,
+                            "attribute '" + t.name + "' takes " + std::to_string(c->max_args) + " arguments at most");
+                    else
+                        m.method.cpp_attrs.push_back({t.name, t.args, st.offset(t.pos)});
+                }
+            }
             else
                 reject_member_tags(st, *a);
             if (a->has_alias)
@@ -757,10 +773,20 @@ struct attr_args
     static constexpr auto value = lexy::as_list<std::vector<std::string>>;
 };
 
+// The name of an attribute: "Name" or "Vendor.Name" (design 15:47).
+// shortcut: one dot only, extend when a design name has two.
+struct attr_name_p
+{
+    static constexpr auto rule
+        = dsl::p<name_p<e_attr_name>> + dsl::opt(dsl::lit_c<'.'> >> dsl::p<name_p<e_attr_name>>);
+    static constexpr auto value = lexy::callback<std::string>([](std::string&& a, lexy::nullopt) { return std::move(a); },
+        [](std::string&& a, std::string&& b) { return a + "." + b; });
+};
+
 // One attribute in the list: a name and optional strings in parentheses.
 struct attr_p
 {
-    static constexpr auto rule = dsl::position + dsl::p<name_p<e_attr_name>>
+    static constexpr auto rule = dsl::position + dsl::p<attr_name_p>
         + dsl::opt(dsl::peek(dsl::lit_c<'('>) >> (dsl::position + dsl::p<attr_args> + dsl::position));
     static constexpr auto value = lexy::bind(
         lexy::callback<AttrItem>([](const ParseState&, const char* pos, std::string name, lexy::nullopt)
@@ -1596,6 +1622,9 @@ struct ClassAttrs
     const char* pos = nullptr; // the "["
     bool is_native = false, is_value = false, is_self = false, is_checked_index = false, is_nonnull = false;
     std::string handle, default_handle, intrusive_add, intrusive_release;
+    // The items with a C++ attribute name (cpp_attrs.h). A free function takes them. The items are
+    // also in "tags" or "uses": a class keeps the old check (design 15:14).
+    std::vector<ast::FieldTag> cpp;
     std::string weak_handle; // [weak_handle("template")]: valid on a stub only
     std::string factory; // [factory("template")]: valid on a stub only
     std::string raw_pointer; // [raw_pointer("Get")]: valid on a stub only
@@ -1674,6 +1703,8 @@ struct class_attrs_p
             if (dynamic)
                 it.args.pop_back();
             const std::string key = dynamic ? "array(dynamic=true)" : it.name;
+            if (find_cpp_attr(it.name) && !has_expr_arg(it))
+                a.cpp.push_back({it.name, it.args, st.offset(it.pos)});
             const int arity = class_attr_arity(it.name);
             if (arity < 0 && it.has_paren)
             {
@@ -2408,7 +2439,31 @@ struct class_p
     },
                        [](const ParseState& st, const char* pos, const auto& attrs, const auto& mods, Member&& member)
     {
+        ClassAttrs rest; // the attributes that are not C++ attributes
         const ClassAttrs* a = class_attrs_of(attrs);
+        std::vector<ast::FieldTag> cpp;
+        if (a && member.kind == Member::IsMethod)
+        {
+            rest = *a;
+            cpp = std::move(rest.cpp);
+            auto is_cpp = [&](const std::string& n)
+            { return std::any_of(cpp.begin(), cpp.end(), [&](const ast::FieldTag& c) { return c.name == n; }); };
+            rest.tags.erase(std::remove_if(rest.tags.begin(), rest.tags.end(),
+                                [&](const auto& t) { return is_cpp(t.second); }),
+                rest.tags.end());
+            rest.uses.erase(std::remove_if(rest.uses.begin(), rest.uses.end(),
+                                [&](const ast::AttrUse& u) { return is_cpp(u.name); }),
+                rest.uses.end());
+            a = &rest;
+        }
+        for (const ast::FieldTag& c : cpp)
+        {
+            if (static_cast<int>(c.args.size()) > find_cpp_attr(c.name)->max_args)
+                st.error(st.at(c.pos), "attribute '" + c.name + "' takes "
+                        + std::to_string(find_cpp_attr(c.name)->max_args) + " arguments at most");
+            else
+                member.method.cpp_attrs.push_back(c);
+        }
         reject_tags(st, a);
         TopItem t;
         // The attributes are checked here, not in finish_member.

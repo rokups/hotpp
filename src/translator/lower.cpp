@@ -5366,6 +5366,7 @@ struct Lowerer
                     return;
                 }
             }
+            cpp_attr_use(*c, discard);
             call(*c);
         }
         else if (auto* ix = std::get_if<IndexExpr>(&x.v))
@@ -6692,10 +6693,50 @@ struct Lowerer
         return true;
     }
 
+    // The script function with "[NoReturn]" that the statement "f(...);" calls, or null (design 15:69).
+    const Method* noreturn_call(const Stmt& s) const
+    {
+        const auto* es = std::get_if<ExprStmt>(&s.v);
+        const auto* c = es && es->expr ? std::get_if<CallExpr>(&es->expr->v) : nullptr;
+        const Method* fn = c ? callee_fn(*c) : nullptr;
+        return fn && fn->cpp_attr("NoReturn") ? fn : nullptr;
+    }
+
     void stmts(std::vector<StmtP>& v)
     {
+        const Method* stop = nullptr; // an earlier statement calls a "[NoReturn]" function
+        bool warned = false;
         for (StmtP& s : v)
+        {
+            if (s && !std::holds_alternative<EmptyStmt>(s->v))
+            {
+                const uint32_t pos = std::visit([](const auto& n) -> uint32_t { return n.pos; }, s->v);
+                if (stop && !warned && pos != 0)
+                {
+                    diag.warn(pos, *cx.map,
+                        "unreachable code: this statement follows a call of the [NoReturn] function '"
+                            + stop->written_name() + "' and never runs");
+                    warned = true; // one warning for each block, as for "return"
+                }
+                if (!stop)
+                    stop = noreturn_call(*s);
+            }
             stmt(s);
+        }
+    }
+
+    // The analyses of design 15:63-71 at a call of a script function: "[NoDiscard]" and "[Deprecated]".
+    void cpp_attr_use(const CallExpr& c, bool discard)
+    {
+        const Method* fn = callee_fn(c);
+        if (!fn)
+            return;
+        const uint32_t pos = c.callee ? pos_of(*c.callee) : c.pos;
+        if (const FieldTag* d = fn->cpp_attr("Deprecated"))
+            diag.warn(pos, *cx.map,
+                "'" + fn->written_name() + "' is deprecated" + (d->args.empty() ? "" : ": " + d->args[0]));
+        if (discard && fn->cpp_attr("NoDiscard"))
+            diag.warn(pos, *cx.map, "the result of the [NoDiscard] function '" + fn->written_name() + "' is not used");
     }
 
     // A binding name goes out of scope at the end of its block.
