@@ -481,7 +481,7 @@ static const hot::CtorEntry Holder__constructors[] = {
 
 // ---------------------------------------------------------------- function bodies
 #line 17 "handle_override_v1.hot"
-int hot_state_Holder::WearRaw(Charm* __c)
+int hot_state_Holder::WearRaw(Charm* c)
 #line 17 "handle_override_v1.hot"
 {
 #line 17 "handle_override_v1.hot"
@@ -500,23 +500,22 @@ int hot_state_Holder::WearRaw(Charm* __c)
     HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;
 #line 18 "handle_override_v1.hot"
     HOT_TRACE_FRAME("Holder.WearRaw", "handle_override_v1.hot");
-#line 18 "handle_override_v1.hot"
-    std::shared_ptr<Charm> c = hot::bind<std::shared_ptr<Charm>>(std::forward<Charm*>(__c));
+hot::AliveGuard c__g(c);
 #line 18 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 18 "handle_override_v1.hot"
-    __st->last = c;
+    __st->last = hot::handle_from_raw<std::shared_ptr<Charm>>(c);
 #line 19 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 19 "handle_override_v1.hot"
-    __st->worn = __st->worn + hot::deref(c).power;
+    __st->worn = __st->worn + hot::deref(hot::alive(c, c__g)).power;
 #line 20 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 20 "handle_override_v1.hot"
     return 1;
 #line 21 "handle_override_v1.hot"
 }
-#line 520 "handle_override_v1.hot.cpp"
+#line 519 "handle_override_v1.hot.cpp"
 
 #line 23 "handle_override_v1.hot"
 int hot_state_Holder::WearRef(const Charm& __c)
@@ -550,7 +549,7 @@ int hot_state_Holder::WearRef(const Charm& __c)
     return 2;
 #line 26 "handle_override_v1.hot"
 }
-#line 554 "handle_override_v1.hot.cpp"
+#line 553 "handle_override_v1.hot.cpp"
 
 #line 28 "handle_override_v1.hot"
 int hot_state_Holder::WearShared(std::shared_ptr<Charm> __c)
@@ -584,10 +583,10 @@ int hot_state_Holder::WearShared(std::shared_ptr<Charm> __c)
     return 3;
 #line 31 "handle_override_v1.hot"
 }
-#line 588 "handle_override_v1.hot.cpp"
+#line 587 "handle_override_v1.hot.cpp"
 
 #line 33 "handle_override_v1.hot"
-int hot_state_Holder::WearBlade(Blade* __b)
+int hot_state_Holder::WearBlade(Blade* b)
 #line 33 "handle_override_v1.hot"
 {
 #line 33 "handle_override_v1.hot"
@@ -607,18 +606,16 @@ int hot_state_Holder::WearBlade(Blade* __b)
 #line 34 "handle_override_v1.hot"
     HOT_TRACE_FRAME("Holder.WearBlade", "handle_override_v1.hot");
 #line 34 "handle_override_v1.hot"
-    std::shared_ptr<Blade> b = hot::bind<std::shared_ptr<Blade>>(std::forward<Blade*>(__b));
-#line 34 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 34 "handle_override_v1.hot"
-    __st->blade = b;
+    __st->blade = hot::handle_from_raw<std::shared_ptr<Blade>>(b);
 #line 35 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 35 "handle_override_v1.hot"
     return 5;
 #line 36 "handle_override_v1.hot"
 }
-#line 622 "handle_override_v1.hot.cpp"
+#line 619 "handle_override_v1.hot.cpp"
 
 #line 39 "handle_override_v1.hot"
 std::shared_ptr<Charm> hot_state_Holder::Spawn()
@@ -646,7 +643,7 @@ std::shared_ptr<Charm> hot_state_Holder::Spawn()
     return __st->last;
 #line 41 "handle_override_v1.hot"
 }
-#line 650 "handle_override_v1.hot.cpp"
+#line 647 "handle_override_v1.hot.cpp"
 
 #line 43 "handle_override_v1.hot"
 std::shared_ptr<Charm> hot_state_Holder::Make(int32_t power)
@@ -682,10 +679,10 @@ std::shared_ptr<Charm> hot_state_Holder::Make(int32_t power)
     return c;
 #line 47 "handle_override_v1.hot"
 }
-#line 686 "handle_override_v1.hot.cpp"
+#line 683 "handle_override_v1.hot.cpp"
 
 #line 49 "handle_override_v1.hot"
-int hot_state_Holder::WearItem(Item* __i)
+int hot_state_Holder::WearItem(Item* i)
 #line 49 "handle_override_v1.hot"
 {
 #line 49 "handle_override_v1.hot"
@@ -705,18 +702,16 @@ int hot_state_Holder::WearItem(Item* __i)
 #line 50 "handle_override_v1.hot"
     HOT_TRACE_FRAME("Holder.WearItem", "handle_override_v1.hot");
 #line 50 "handle_override_v1.hot"
-    hot::Intrusive<Item, &Item::AddRef, &Item::Release> i = hot::bind<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(std::forward<Item*>(__i));
-#line 50 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 50 "handle_override_v1.hot"
-    __st->kept = i;
+    __st->kept = hot::handle_from_raw<hot::Intrusive<Item, &Item::AddRef, &Item::Release>>(i);
 #line 51 "handle_override_v1.hot"
     HOT_TRACE_LINE();
 #line 51 "handle_override_v1.hot"
     return 4;
 #line 52 "handle_override_v1.hot"
 }
-#line 720 "handle_override_v1.hot.cpp"
+#line 715 "handle_override_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

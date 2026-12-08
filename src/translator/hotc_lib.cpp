@@ -9222,8 +9222,18 @@ void translate_impl(
                 sigs.push_back({nv.name, nv.ptypes, nv.is_const});
             std::vector<std::string> script_ptypes;
             // A "[weak] T" parameter has the weak_ptr type. It matches only a native weak_ptr parameter.
+            // A borrow ("in T", "ref T", "out T") points to the object, not to the handle (design 04):
+            // the tree without the handle mark gives "const T&", the form of the native parameter.
             for (const Param& p : m.params)
-                script_ptypes.push_back(p.weak ? weak_storage_or_fail(types, map, m.pos, p.type) : p.type);
+            {
+                hotc::ast::TypeRef object = p.type_tree;
+                object.handle = false;
+                const bool borrow = p.mode == hotc::ast::ParamMode::In || p.mode == hotc::ast::ParamMode::Ref
+                    || p.mode == hotc::ast::ParamMode::Out;
+                script_ptypes.push_back(p.weak ? weak_storage_or_fail(types, map, m.pos, p.type)
+                        : borrow && p.type_tree.handle ? hotc::ast::render(object)
+                                                       : p.type);
+            }
             // The relaxed pass (handle carriers) is not for a ".cpp" script.
             const hotc::OverrideMatch om = hotc::match_native_virtual(m.name, script_ptypes, sigs, types,
                 hotc::relaxed_override_enabled() && !sc.is_cpp);
@@ -9235,9 +9245,11 @@ void translate_impl(
                 hit = &bi.virtuals[om.hits[0]];
                 // A relaxed match: the slot keeps the native parameter types. The script type is the
                 // type of the body parameter (task 33).
-                if (om.relaxed && om.hits.size() == 1)
+                // A borrow of a handle class ("in T" for "const T&") binds the handle in the body too.
+                if (om.hits.size() == 1)
                     for (size_t k = 0; k < m.params.size() && k < hit->ptypes.size(); ++k)
-                        if (hotc::override_key_norm(m.params[k].type) != hotc::override_key_norm(hit->ptypes[k]))
+                        if ((om.relaxed || (!m.params[k].weak && script_ptypes[k] != m.params[k].type))
+                            && hotc::override_key_norm(m.params[k].type) != hotc::override_key_norm(hit->ptypes[k]))
                             m.params[k].native_type = hit->ptypes[k];
                 if (om.hits.size() > 1)
                 {
@@ -9712,8 +9724,12 @@ void translate_impl(
                     const hotc::ParamUse use = timed_use(m, p.name, param_ctx);
                     p.body_type = types.body_param(
                         p.script_type, use.mutated || use.aliased, use.rebound || use.aliased, use.stored);
-                    p.bind_to = cpp_type_or_fail(
-                        types, map, m.pos, p.script_type, hotc::TypeModel::StorageUse::Return);
+                    // "in T" of a handle class binds the handle "$T", as the plain "T" does.
+                    hotc::ast::TypeRef handle = p.type_tree;
+                    handle.mode = hotc::ast::ParamMode::Plain;
+                    p.bind_to = cpp_type_or_fail(types, map, m.pos,
+                        p.mode != hotc::ast::ParamMode::Plain && p.mode != hotc::ast::ParamMode::ByVal && handle.handle ? hotc::ast::render(handle) : p.script_type,
+                        hotc::TypeModel::StorageUse::Return);
                     p.type = p.native_type;
                 }
                 continue;

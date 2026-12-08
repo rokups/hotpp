@@ -132,14 +132,21 @@ TEST_P(BackendTests, ReloadThatAddsAnInterfaceBaseIsRejected)
     EXPECT_EQ(hot::active_generation, 1u);
 }
 
-// MIGRATION-TEMP: remove after migration (rule "override_sig")
-// An override that writes the plain handle type for a native "Charm*" is the old form: an error now.
-// The golden test HandleOverride keeps the lowering of the old form under the migration guard.
+// An override with the native forms "Charm*" and "in Charm" stores the native parameter in a handle field.
 TEST_P(BackendTests, HandleOverrideBindsTheNativeParameter)
 {
     hot::LoadResult v1 = backend->load(source("handle_override_v1.hot"), 1);
-    ASSERT_FALSE(v1);
-    EXPECT_NE(v1.error.find("write 'Charm* c' (rule 'override_sig')"), std::string::npos) << v1.error;
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Holder"));
+    s.commit_at_frame_boundary();
+    auto* w = dynamic_cast<Wearer*>(s.actor);
+    ASSERT_NE(w, nullptr);
+    auto charm = std::make_shared<Charm>();
+    charm->power = 3;
+    EXPECT_EQ(w->WearRaw(charm.get()), 1);
+    EXPECT_EQ(w->WearRef(*charm), 2);
+    EXPECT_EQ(w->Spawn(), charm); // the field holds the handle of the native parameter
 }
 
 // A handle goes to a native "T*" or "const T&" parameter without "&*" and "*". A null handle gives

@@ -1,4 +1,4 @@
-// Generation 1: an override takes the plain handle type of a native parameter (task 33).
+// Generation 1: an override takes the native form of a native parameter and stores it in a handle field.
 // Charm is a shared handle with shared_from_this. Blade gets it from the base Charm. Item is an intrusive handle.
 // The native methods take "Charm*", "const Charm&", "std::shared_ptr<Charm>" and "Item*".
 using "Actor.h";
@@ -14,13 +14,13 @@ class Holder : Actor, Wearer {
     public Blade blade;
     public int worn;
 
-    public override int WearRaw(Charm c) {
+    public override int WearRaw(Charm* c) {
         this.last = c;
         this.worn = this.worn + c.power;
         return 1;
     }
 
-    public override int WearRef(Charm c) {
+    public override int WearRef(in Charm c) {
         this.worn = this.worn + c.power * 10;
         return 2;
     }
@@ -30,7 +30,7 @@ class Holder : Actor, Wearer {
         return 3;
     }
 
-    public override int WearBlade(Blade b) {
+    public override int WearBlade(Blade* b) {
         this.blade = b;
         return 5;
     }
@@ -46,7 +46,7 @@ class Holder : Actor, Wearer {
         return c;
     }
 
-    public override int WearItem(Item i) {
+    public override int WearItem(Item* i) {
         this.kept = i;
         return 4;
     }
