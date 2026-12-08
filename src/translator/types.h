@@ -229,8 +229,9 @@ public:
     // the canonical script type (a "T[N]" is an array template already). The rules:
     //  - "$C" is the handle form of the rule of C (default "std::shared_ptr<C>"). "$S" on a struct
     //    or a value type is "std::shared_ptr<S>".
-    //  - A bare script class "C" is the box "hot::Value<C>" (see value_storage()). Only "$C" is the
-    //    handle. A class with a native base has no box: the checker reports it.
+    //  - A bare script class "C" is the object "hot::Value<C>" (the script writes "Value<C>"; see
+    //    value_storage()). Only "$C" is the handle (the script writes "C"). A class with a native base
+    //    has no object form: the checker reports it.
     //  - "T*" stays "T*". A field "T*" of a native class with a weak source is "hot::CheckedPtr<T>".
     //  - "T?" is "std::optional<M>", where M is the mapping of T.
     //  - "T[]" is "hot::span<M>", or "std::span<M>" after set_view_type("std").

@@ -163,6 +163,32 @@ TEST(GenericsDiagnostics, ShortFormConstraintsAreErrors)
     EXPECT_EQ(error_count(translate_text(method).diagnostics), 1u) << translate_text(method).diagnostics;
 }
 
+// Design 04 lines 104-110: a type parameter acts as a base type. Design 10 line 13: a base can be a template.
+TEST(GenericsTranslation, TypeParameterIsABaseAndABaseCanBeATemplate)
+{
+    const hotc::TranslateResult r = translate_text(
+        "class Base { public int x; }\n"
+        "class Wrap<T> : T { public int y; }\n"
+        "class Tpl<T> { public int n; public void Take(T o) { } }\n"
+        "class F : Tpl<F> { }\n"
+        "int Use() { var w = new Wrap<Base>(); var f = new F(); return w.y + f.n; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("struct Wrap_G_Base_Shell final : Base_Shell"), std::string::npos);
+    expect_error("struct S { public int a; }\nclass Wrap<T> : T { public int y; }\n"
+                 "int Use() { var w = new Wrap<S>(); return w.y; }\n",
+        "class 'Wrap<S>' cannot derive from the struct 'S'", "t.hot:2:1");
+}
+
+TEST(GenericsTranslation, ValueOfATypeParameterTakesTheArgument)
+{
+    const hotc::TranslateResult r = translate_text(
+        "struct S { public int a; }\n"
+        "class Q<T> { public Value<T> v; public Value<Box<T>> bx; }\n"
+        "int Use() { var q = new Q<S>(); return q.v.a; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("    S v;\n    std::shared_ptr<S> bx;"), std::string::npos) << r.cpp;
+}
+
 TEST(GenericsNames, RunTimeFramesShowTheScriptName)
 {
     const hotc::TranslateResult r = translate_text(
