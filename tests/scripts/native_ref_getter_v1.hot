@@ -13,16 +13,16 @@ class Rig {
 
     public void Step() {
         if (this.anim == null) this.anim = new Animator(1);
-        ref m = this.anim.GetMotion();
+        ref var m = this.anim.GetMotion();
         m.x = m.x + 1;
-        ref k = this.anim.MotionAt(1);
+        ref var k = this.anim.MotionAt(1);
         k.frame = this.frames;
     }
 
     public void Local(Animator a) {
-        ref m = a.GetMotion();
+        ref var m = a.GetMotion();
         m.frame = 2;
-        ref s = Animator.Shared();
+        ref var s = Animator.Shared();
         s.frame = 3;
     }
 }

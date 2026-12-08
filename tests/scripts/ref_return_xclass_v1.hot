@@ -27,18 +27,18 @@ class User {
     public Info mine;
 
     public void Field() {
-        ref r = this.cat.Find(0);
+        ref var r = this.cat.Find(0);
         r.x = 1;
     }
 
     public void Param(ref Catalog c) {
         if (c == null) return;
-        ref r = c.Find(0);
+        ref var r = c.Find(0);
         r.x = 2;
     }
 
     public void Static() {
-        ref p = Catalog.Pick(this.mine);
+        ref var p = Catalog.Pick(this.mine);
         p.x = 3;
     }
 }

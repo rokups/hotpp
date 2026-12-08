@@ -33,7 +33,7 @@ class Caller : Actor {
         if (p == null) return 0;
         Vec3 a;
         Vec3 b;
-        ref r = a;
+        ref var r = a;
         var q = p;
         probe = new Probe(p);
         Probe pb = probe;

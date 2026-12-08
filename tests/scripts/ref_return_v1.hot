@@ -7,7 +7,7 @@ struct Vec3 {
     }
 
     public void Fill() {
-        ref r = this.At(0);
+        ref var r = this.At(0);
         r = 1;
     }
 }
@@ -29,9 +29,9 @@ class Unit {
     }
 
     public void Run() {
-        ref h = this.Hp();
+        ref var h = this.Hp();
         h = 2;
-        ref k = this.Choose(h);
+        ref var k = this.Choose(h);
         k = 3;
     }
 }
