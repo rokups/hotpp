@@ -17,9 +17,9 @@ interface IShape {
 class Square : Actor, IShape {
     public int side = 3;
 
-    public virtual int Area() { return this.side * this.side + 100; }
-    public int Scale(int k) { return this.side * k; }
-    public virtual std.string Name() { return "square"; }
+    public override int Area() { return this.side * this.side + 100; }
+    public sealed override int Scale(int k) { return this.side * k; }
+    public override std.string Name() { return "square"; }
     public bool IsMe(IShape i) { return this == i; }
 }
 
@@ -29,9 +29,9 @@ class Wide : Square {
 }
 
 class Disc : Actor, IShape {
-    public int Area() { return 31; }
-    public int Scale(int k) { return 31 * k; }
-    public std.string Name() { return "disc"; }
+    public sealed override int Area() { return 31; }
+    public sealed override int Scale(int k) { return 31 * k; }
+    public sealed override std.string Name() { return "disc"; }
 }
 
 class Plain : Actor {

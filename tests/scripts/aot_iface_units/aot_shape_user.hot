@@ -7,7 +7,7 @@ using "Actor.h";
 using "aot_shape_lib.hot";
 
 class UserDisc : Actor, IShape {
-    public int Area() { return 31; }
+    public sealed override int Area() { return 31; }
 }
 
 class ShapeProbe : Actor {

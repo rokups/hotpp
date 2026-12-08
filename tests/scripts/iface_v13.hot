@@ -18,8 +18,8 @@ class Pet : Thing, IVal {
     public Pet() : base(9) {
     }
 
-    public int Value() { return value + 1; }
-    public int R() { return Refs(); }
+    public sealed override int Value() { return value + 1; }
+    public sealed override int R() { return Refs(); }
 }
 
 class Keeper : Actor {
