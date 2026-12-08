@@ -111,6 +111,17 @@ The attribute `array("template")` sets the C++ type of a fixed-size array `T[N]`
 - The scope rules are the same as for `std`. A list in a prelude is the default of the host. A list in a script overrides it. A repeat in one file is an error. An imported script uses the value of the main script and cannot set another value.
 - Both attributes can be in one list: `[std("eastl"), array("$std::array<$T, $N>")];`.
 
+The form with `dynamic=true` sets the C++ type of the array `T[]` of a script. The default is `std::vector<T>`.
+
+```
+[array("eastl::vector<$T>", dynamic=true)];
+```
+
+- The template has the form `ns::name<$T>`. `$T` is the element type. `$N` is an error.
+- `T[]` is a value of this template, with the rules of `std.vector<T>`. Give the namespace the attribute `lib` if it is not `std`.
+- The fixed form and the `dynamic=true` form can be in one list. The scope rules are the same as for the fixed form.
+- `dynamic=true` is the only named argument. Another attribute does not take it.
+
 The array template is checked. If the template has the form `Name<$T, $N>` (a plain template-id), the translator writes `template <class T, auto N> struct checked_index< ::Name<T, N>> : std::true_type {};` in the module header, when the headers declare `Name`. The type needs `size()` and `operator[]`. `Name` can be an alias template that passes `T` and `N` straight to the real template, as in `template <class T, std::size_t N> using FixedArray = std::array<T, N>;`. An alias that changes `T` or `N` cannot be deduced, and the C++ compiler rejects the specialization: use the real array type in the module attribute. For another form, such as a nested type `Name<$T, $N>::type`, or the order `Name<$N, $T>`, add a stub `[native, checked_index]` for the real array type (see "Bounds check on an index"). Without it, the type has no check.
 
 The host should also specialize `hot::holds_no_code` for the custom array type, as the runtime does for `std::array`. Without it, a custom array type that is not trivially copyable counts as a type that can hold code. The two traits are separate.

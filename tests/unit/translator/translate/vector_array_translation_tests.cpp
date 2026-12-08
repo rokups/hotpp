@@ -5,6 +5,7 @@
 // Tests for "T[]", the value std.vector<T> (user decision 2026-12-08): the C++ type in each place, and
 // the errors for a view as an element and for "T[N] = new T[n]".
 #include "hot/hotc_lib.h"
+#include "support/translator_test_support.h"
 
 #include <gtest/gtest.h>
 
@@ -81,4 +82,43 @@ TEST(VectorArrayTranslation, FixedArrayFromNewArrayIsAnError)
     const hotc::TranslateResult r = script("    public void F() { int[3] a = new int[3]; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'new T[n]' makes a 'T[]'")) << r.diagnostics;
+}
+
+// [array("ns::name<$T>", dynamic=true)] in a prelude names the template of "T[]".
+static hotc::TranslateResult with_vector_attr(const std::string& attr, const std::string& members)
+{
+    translator_test::TempDir dir;
+    translator_test::write_file(dir.path() / "vec.h",
+        "#include <cstddef>\nnamespace my { template <class T> struct Vec { Vec() {} explicit Vec(int) {} };\n"
+        "template <class T, std::size_t N> struct Fixed { T e[N]; }; }\n");
+    hotc::TranslateOptions o = translator_test::temp_options(dir, "using \"vec.h\";\nclass Foo {\n" + members + "}\n");
+    o.preludes.emplace_back("host.prelude", attr + "\n");
+    return hotc::translate(o);
+}
+
+TEST(VectorArrayTranslation, PreludeNamesTheTemplate)
+{
+    const hotc::TranslateResult r = with_vector_attr("[array(\"my::Fixed<$T, $N>\"), array(\"my::Vec<$T>\", dynamic=true)];",
+        "    public int[] xs;\n    public int[2] fs;\n    public void F() { xs = new int[3]; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t> xs;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "my::Fixed<int32_t, 2> fs;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t>(3)")) << r.cpp;
+}
+
+TEST(VectorArrayTranslation, BadTemplatesAreErrors)
+{
+    const std::pair<const char*, const char*> cases[] = {
+        {"[array(\"my::Vec<$T, $N>\", dynamic=true)];", "takes '$T' (the element type) and no '$N'"},
+        {"[array(\"my::Vec\", dynamic=true)];", "has the form 'ns::name<$T>'"},
+        {"[array(\"1x<$T>\", dynamic=true)];", "is not a C++ template name"},
+        {"[std(\"x\", dynamic=true)];", "only the attribute 'array' takes 'dynamic=true'"},
+        {"[array(\"my::Vec<$T>\")];", "the array template needs '$N' (the size)"},
+    };
+    for (const auto& [attr, msg] : cases)
+    {
+        const hotc::TranslateResult r = with_vector_attr(attr, "    public int[] xs;\n");
+        EXPECT_FALSE(r.ok) << attr;
+        EXPECT_TRUE(has(r.diagnostics, msg)) << attr << "\n" << r.diagnostics;
+    }
 }

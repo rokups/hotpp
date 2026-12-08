@@ -14,6 +14,7 @@
 // so a stub and an override match the native text for each namespace name.
 #pragma once
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <string>
@@ -114,6 +115,39 @@ inline std::string array_type_text(std::string_view tpl, std::string_view elem, 
             out += tpl[i];
     }
     return out;
+}
+
+inline bool valid_std_ns(std::string_view ns);
+
+// The template of "T[]" of a [array("ns::name<$T>", dynamic=true)]: "path" gets the name parts.
+// The form is a qualified C++ name with the one argument "$T". "err" gets the reason of a false result.
+inline bool vector_tpl_path(std::string_view tpl, std::vector<std::string>& path, std::string& err)
+{
+    const std::string_view tail = "<$T>";
+    const size_t open = tpl.find('<');
+    if (tpl.find("$N") != std::string_view::npos)
+        err = "a 'dynamic=true' array template is for 'T[]': it takes '$T' (the element type) and no '$N'";
+    else if (open == std::string_view::npos || tpl.substr(open) != tail)
+        err = "a 'dynamic=true' array template has the form 'ns::name<$T>', for example 'eastl::vector<$T>'";
+    else if (!valid_std_ns(tpl.substr(0, open)))
+        err = "'" + std::string(tpl.substr(0, open)) + "' is not a C++ template name";
+    if (!err.empty())
+        return false;
+    path.clear();
+    for (size_t b = 0, e; b < open; b = e + 2)
+    {
+        e = std::min(tpl.find("::", b), open);
+        path.emplace_back(tpl.substr(b, e - b));
+    }
+    return true;
+}
+
+// The name parts of the template of "T[]" in the current call (default "std", "vector"). The
+// translator sets it from the module attribute lists. map_array_marks() reads it.
+inline std::vector<std::string>& current_vector_path()
+{
+    static thread_local std::vector<std::string> path{"std", "vector"};
+    return path;
 }
 
 // The namespace of the current call (default "std"). The translator sets it when it reads the

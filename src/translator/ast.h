@@ -1041,6 +1041,11 @@ struct ModuleAttrs
     // internal form: the placeholder of std_ns.h stands for "$std::".
     std::string array_tpl = std::string(kDefaultArrayTpl);
     uint32_t array_pos = 0; // the position of the attribute "array"
+    // The attribute [array("ns::name<$T>", dynamic=true)]: the template of "T[]" as the user writes
+    // it, and its name parts ("eastl", "vector"). Without it "T[]" is "std.vector<T>".
+    bool has_vector = false;
+    std::string vector_tpl;
+    std::vector<std::string> vector_path;
     // The attribute [optional("ns")]: the namespace of "T?" ("ns::optional<M>") and of "null" for a "T?"
     // ("ns::nullopt"). Without it the optional is in the standard namespace.
     bool has_opt = false;

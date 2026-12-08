@@ -37,7 +37,7 @@ void map_array_marks(TypeRef& t)
             continue;
         TypeRef vec;
         vec.kind = TypeRef::Kind::Name;
-        vec.path = {"std", "vector"};
+        vec.path = current_vector_path(); // [array("ns::name<$T>", dynamic=true)], default std.vector
         vec.has_args = true;
         vec.pos = t.pos;
         vec.mode = t.mode;

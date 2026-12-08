@@ -730,11 +730,20 @@ struct bad_attr_arg
         lexy::parse_state, lexy::values);
 };
 
+// The one named argument "dynamic=true" of the attribute "array". The value is kDynamicArg.
+constexpr const char* kDynamicArg = "\x02dynamic=true";
+struct dynamic_arg
+{
+    static constexpr auto rule = LEXY_LIT("dynamic") + dsl::lit_c<'='> + LEXY_LIT("true");
+    static constexpr auto value = lexy::callback<std::string>([] { return std::string(kDynamicArg); });
+};
+
 // The strings of an attribute: "(" string { "," string } ")".
 struct attr_args
 {
     static constexpr auto rule = dsl::lit_c<'('>
-        + dsl::list(dsl::peek(dsl::lit_c<'"'>) >> dsl::p<string_value> | dsl::else_ >> dsl::p<bad_attr_arg>,
+        + dsl::list(dsl::peek(dsl::lit_c<'"'>) >> dsl::p<string_value>
+                | dsl::peek(LEXY_LIT("dynamic=")) >> dsl::p<dynamic_arg> | dsl::else_ >> dsl::p<bad_attr_arg>,
             dsl::sep(dsl::lit_c<','>))
         + dsl::lit_c<')'>;
     static constexpr auto value = lexy::as_list<std::vector<std::string>>;
@@ -1562,6 +1571,9 @@ struct ClassAttrs
     std::string array_tpl; // [array("template")]: valid in a module attribute list only
     bool has_array = false;
     const char* array_pos = nullptr; // the "array" name, or null
+    std::string vector_tpl; // [array("template", dynamic=true)]: the template of "T[]"
+    bool has_vector = false;
+    const char* vector_pos = nullptr; // the "array" name of the dynamic form, or null
     std::string opt_ns; // [optional("ns")]: valid in a module attribute list only
     bool has_opt = false;
     const char* opt_pos = nullptr; // the "optional" name, or null
@@ -1607,10 +1619,21 @@ struct class_attrs_p
         a.pos = pos;
         for (AttrItem& it : items)
         {
+            // "dynamic=true" is valid only as the second argument of "array". The dynamic form has its own name.
+            const auto dyn = std::find(it.args.begin(), it.args.end(), std::string(kDynamicArg));
+            const bool dynamic = dyn != it.args.end();
+            if (dynamic && !(it.name == "array" && it.args.size() == 2 && dyn == it.args.begin() + 1))
+            {
+                st.error(it.pos, "only the attribute 'array' takes 'dynamic=true': write [array(\"template\", dynamic=true)]");
+                continue;
+            }
+            if (dynamic)
+                it.args.pop_back();
+            const std::string key = dynamic ? "array(dynamic=true)" : it.name;
             const int arity = class_attr_arity(it.name);
             bool dup = false;
             for (const auto& u : a.used)
-                dup = dup || (u.second == it.name && it.name != "lib"); // "lib" is repeatable
+                dup = dup || (u.second == key && it.name != "lib"); // "lib" is repeatable
             for (const auto& u : a.tags)
                 dup = dup || u.second == it.name;
             if (arity < 0 && it.args.empty() && !dup)
@@ -1639,8 +1662,14 @@ struct class_attrs_p
                 st.error(it.pos, "duplicate attribute '" + it.name + "'");
                 continue;
             }
-            a.used.emplace_back(it.pos, it.name);
-            if (it.name == "native")
+            a.used.emplace_back(it.pos, key);
+            if (dynamic)
+            {
+                a.vector_tpl = std::move(it.args[0]);
+                a.has_vector = true;
+                a.vector_pos = it.pos;
+            }
+            else if (it.name == "native")
                 a.is_native = true;
             else if (it.name == "value")
                 a.is_value = true;
@@ -1907,8 +1936,9 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
                 st.error(u.first, "attribute 'weak' is not allowed on a stub: put it on a field, a parameter or a local");
         if (a->has_std)
             st.error(a->std_pos, "attribute 'std' is valid only on a module attribute list: end the list with ';'");
-        if (a->has_array)
-            st.error(a->array_pos, "attribute 'array' is valid only on a module attribute list: end the list with ';'");
+        if (a->has_array || a->has_vector)
+            st.error(a->has_array ? a->array_pos : a->vector_pos,
+                "attribute 'array' is valid only on a module attribute list: end the list with ';'");
         if (a->has_opt)
             st.error(a->opt_pos, "attribute 'optional' is valid only on a module attribute list: end the list with ';'");
         if (a->has_fn_invoker)
@@ -1946,7 +1976,8 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
 // needs a row here, a field in ast::ModuleAttrs and a branch in make_module_attrs.
 int module_attr_arity(const std::string& name)
 {
-    if (name == "std" || name == "lib" || name == "array" || name == "optional" || name == "fn_invoker")
+    if (name == "std" || name == "lib" || name == "array" || name == "array(dynamic=true)" || name == "optional"
+        || name == "fn_invoker")
         return 1;
     return -1;
 }
@@ -2003,6 +2034,17 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         }
         else
             st.error(a->array_pos, why);
+    }
+    if (a->has_vector)
+    {
+        std::string why;
+        if (vector_tpl_path(a->vector_tpl, m.vector_path, why))
+        {
+            m.has_vector = true;
+            m.vector_tpl = a->vector_tpl;
+        }
+        else
+            st.error(a->vector_pos, why);
     }
     if (a->has_opt)
     {

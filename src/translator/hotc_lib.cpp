@@ -1168,7 +1168,7 @@ std::string module_interface(
     for (const hotc::ast::ModuleAttrs& m : sc.module_attrs)
     {
         shape += "attrs " + std::to_string(m.has_std) + " " + m.std_ns + " " + std::to_string(m.has_array) + " " + m.array_tpl
-            + " " + std::to_string(m.has_opt) + " " + m.opt_ns;
+            + " " + std::to_string(m.has_opt) + " " + m.opt_ns + " " + m.vector_tpl;
         for (const std::string& l : m.libs)
             shape += " " + l;
         shape += "\n";
@@ -1334,7 +1334,7 @@ hotc::ImportView import_view_of(
     for (const hotc::ast::ModuleAttrs& m : sc.module_attrs)
     {
         v += "attrs " + std::to_string(m.has_std) + " " + m.std_ns + " " + std::to_string(m.has_array) + " "
-            + m.array_tpl + " " + std::to_string(m.has_opt) + " " + m.opt_ns;
+            + m.array_tpl + " " + std::to_string(m.has_opt) + " " + m.opt_ns + " " + m.vector_tpl;
         for (const std::string& l : m.libs)
             v += " lib " + l;
         v += "\n";
@@ -4971,9 +4971,15 @@ void translate_impl(
     struct StdNsGuard
     {
         std::string old = hotc::current_std_ns();
-        ~StdNsGuard() { hotc::current_std_ns() = old; }
+        std::vector<std::string> old_vector = hotc::current_vector_path();
+        ~StdNsGuard()
+        {
+            hotc::current_std_ns() = old;
+            hotc::current_vector_path() = old_vector;
+        }
     } std_ns_guard;
     hotc::current_std_ns() = std_ns;
+    hotc::current_vector_path() = {"std", "vector"};
     for (const auto& [pname, ptext] : in.preludes)
     {
         std::set<std::string> module_attrs_seen; // the names in this prelude
@@ -5007,6 +5013,8 @@ void translate_impl(
                 std_ns = m.std_ns;
             if (m.has_array)
                 array_tpl = m.array_tpl;
+            if (m.has_vector)
+                hotc::current_vector_path() = m.vector_path;
             if (m.has_opt)
                 opt_ns = m.opt_ns;
             add_libs(m);
@@ -5094,6 +5102,8 @@ void translate_impl(
                 std_ns = m.std_ns;
             if (m.has_array)
                 array_tpl = m.array_tpl;
+            if (m.has_vector)
+                hotc::current_vector_path() = m.vector_path;
             if (m.has_opt)
                 opt_ns = m.opt_ns;
             add_libs(m);
@@ -5272,7 +5282,12 @@ void translate_impl(
                 if (in.import_cache)
                 {
                     cache_key = file + '\0' + unit + '\0' + std::to_string(base) + '\0' + array_tpl + '\0' + std_ns
-                        + '\0' + std::to_string(hotc::text_hash(text));
+                        + '\0' + [] {
+                        std::string k; // the template of "T[]"
+                        for (const std::string& part : hotc::current_vector_path())
+                            k += part + "::";
+                        return k;
+                    }() + '\0' + std::to_string(hotc::text_hash(text));
                     // A lenient parse with errors has its own key. A strict lookup never sees it.
                     if (in.lenient_imports)
                         cached = session.import_get(cache_key + std::string("\0L", 2), text);
@@ -12831,6 +12846,7 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
     // result expands it.
     std::string module_ns = "std";
     std::string host_array_tpl(kDefaultArrayTpl);
+    std::vector<std::string> vector_path{"std", "vector"};
     for (const auto& [pname, ptext] : options.preludes)
     {
         const LineMap pmap(ptext);
@@ -12841,8 +12857,16 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
                 module_ns = m.std_ns;
             if (m.has_array)
                 host_array_tpl = m.array_tpl;
+            if (m.has_vector)
+                vector_path = m.vector_path;
         }
     }
+    struct VectorPathGuard // the template of "T[]" for this parse
+    {
+        std::vector<std::string> old = current_vector_path();
+        ~VectorPathGuard() { current_vector_path() = old; }
+    } vector_guard;
+    current_vector_path() = vector_path;
     // MIGRATION-TEMP: remove after migration (marks for the migrate rules): only the main text gives marks
     const ast::Script sc = [&] {
         const MigrateMarksMainScope marks_main;
