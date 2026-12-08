@@ -2478,7 +2478,9 @@ struct Lowerer
         if (!e || type.empty() || !cx.types)
             return;
         const std::string cls = handle_class(type);
-        if (cls.empty() || !raw_pointer_source(*e) || has_weak_source(cls) || native_takes_raw(cls))
+        // An intrusive count lives in the object: "T*" converts to "T" and takes a count (design 04).
+        if (cls.empty() || !raw_pointer_source(*e) || has_weak_source(cls) || native_takes_raw(cls)
+            || !cx.types->lookup(cls).intrusive_add.empty())
             return;
         error(pos_of(*e), kRawToSharedError);
     }

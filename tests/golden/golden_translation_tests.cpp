@@ -202,12 +202,10 @@ TEST(GoldenTranslation, Prelude)
     golden_one("prelude_v1");
 }
 
-// An override with the plain handle type for native parameters of the forms T*, const T&,
-// std::shared_ptr<T> and an intrusive T*: the slot keeps the native type and the body binds the handle.
+// An override with the native forms T*, in T, std::shared_ptr<T> and an intrusive T*. The slot keeps
+// the native type. A store of a T* into a handle field takes a count (hot::handle_from_raw).
 TEST(GoldenTranslation, HandleOverride)
 {
-    // MIGRATION-TEMP: remove after migration (the plain handle type for a native "T*" is the old form of rule "override_sig")
-    hotc::OldInteropFormsAllowedScope old;
     golden_one("handle_override_v1");
 }
 
