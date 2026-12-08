@@ -4551,6 +4551,94 @@ TEST(LanguageServer, MemberCompletionOfAForeachVariableUsesItsType)
     EXPECT_TRUE(complete_at(true, text, "po").has("power"));
 }
 
+// The borrow forms "ref var x = e", "out var x = e", "out T x = e" and the foreach forms declare locals.
+namespace
+{
+
+const char* const kBorrowForms = "class Hero {\n"
+                                 "    public int power = 1;\n"
+                                 "    public void boost() { }\n"
+                                 "}\n"
+                                 "class Team {\n"
+                                 "    public void run(std.vector<Hero> team, Hero hh) {\n"
+                                 "        var p = hh;\n"
+                                 "        ref var a = hh;\n"
+                                 "        out var b = hh;\n"
+                                 "        out Hero c = hh;\n"
+                                 "        foreach (ref var f in team) { }\n"
+                                 "        foreach (out Hero g in team) { }\n"
+                                 "        @\n"
+                                 "    }\n"
+                                 "}\n";
+
+} // namespace
+
+TEST(LanguageServer, BorrowFormsDeclareLocalsAndCompleteMembers)
+{
+    REQUIRE_CLANGD();
+    const Completion all = complete_at(true, kBorrowForms, "");
+    for (const char* n : {"a", "b", "c", "f", "g"})
+        EXPECT_TRUE(all.has(n)) << n;
+    // "out var b" and "ref var a" take the type of the value.
+    EXPECT_TRUE(complete_at(true, kBorrowForms, "p.bo").has("boost"));
+    EXPECT_TRUE(complete_at(true, kBorrowForms, "b.bo").has("boost"));
+    EXPECT_TRUE(complete_at(true, kBorrowForms, "a.po").has("power"));
+    EXPECT_TRUE(complete_at(true, kBorrowForms, "c.bo").has("boost"));
+    EXPECT_TRUE(complete_at(true, kBorrowForms, "g.bo").has("boost"));
+}
+
+TEST(LanguageServer, BorrowFormsHaveHoverDefinitionRenameAndKeywordTokens)
+{
+    REQUIRE_CLANGD();
+    std::string text = kBorrowForms;
+    text.replace(text.find('@'), 1, "b.boost();");
+    Session s(true, text);
+    s.diagnostics([](const json&) { return true; });
+    auto line_of = [&](const std::string& l)
+    {
+        return static_cast<int>(std::count(text.begin(), text.begin() + static_cast<long>(text.find(l)), '\n'));
+    };
+    const int decl = line_of("out var b = hh;");
+    const int use = line_of("b.boost();");
+    const int col_decl = static_cast<int>(std::string("        out var ").size());
+    // Hover on the declaration and on the use shows the type.
+    for (const auto& [l, c] : {std::pair{decl, col_decl}, std::pair{use, 8}})
+    {
+        const json h = s.client->request_answered("textDocument/hover", doc_pos(s.uri, l, c));
+        ASSERT_TRUE(h.contains("result") && h["result"].is_object()) << h.dump();
+        EXPECT_NE(h["result"]["contents"].value("value", "").find("Hero"), std::string::npos) << h.dump();
+    }
+    // Definition of the use is the declaration.
+    const json d = s.client->request_answered("textDocument/definition", doc_pos(s.uri, use, 8));
+    ASSERT_TRUE(d.contains("result")) << d.dump();
+    const json loc = d["result"].is_array() ? d["result"][0] : d["result"];
+    EXPECT_EQ(loc["range"]["start"]["line"], decl) << d.dump();
+    EXPECT_EQ(loc["range"]["start"]["character"], col_decl) << d.dump();
+    // Rename changes the declaration and the use.
+    json p = doc_pos(s.uri, decl, col_decl);
+    p["newName"] = "bb";
+    const json r = s.client->request("textDocument/rename", p);
+    ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    std::vector<std::pair<int, int>> at;
+    for (const json& e : r["result"]["changes"][s.uri])
+        at.emplace_back(e["range"]["start"]["line"], e["range"]["start"]["character"]);
+    std::sort(at.begin(), at.end());
+    EXPECT_EQ(at, (std::vector<std::pair<int, int>>{{decl, col_decl}, {use, 8}})) << r.dump();
+    // "ref" and "out" are keywords in a declaration.
+    const json st = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
+    ASSERT_TRUE(st.contains("result")) << st.dump();
+    const auto tokens = decode_tokens(st["result"]["data"]);
+    for (const auto& [l, w] : {std::pair{"ref var a", "ref"}, {"out var b", "out"}, {"out Hero c", "out"},
+             {"foreach (ref var f", "ref"}, {"foreach (out Hero g", "out"}})
+    {
+        const int ln = line_of(l);
+        const int col = static_cast<int>(text.find(w, text.find(l)) - text.rfind('\n', text.find(l)) - 1);
+        EXPECT_NE(std::find(tokens.begin(), tokens.end(), std::make_tuple(ln, col, 3, std::string("keyword"))),
+            tokens.end())
+            << l;
+    }
+}
+
 TEST(LanguageServer, LambdaBodyHasTheFieldsAndLocalsOfTheOuterScope)
 {
     REQUIRE_CLANGD();
