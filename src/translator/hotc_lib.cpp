@@ -7480,6 +7480,13 @@ void translate_impl(
     };
     // True for a position in an imported script.
     auto imported = [&](uint32_t pos) { return !map.file(pos).empty(); };
+    // AOT code: the interface header gets a copy of the text from "begin" to here (a struct, an enum,
+    // an interface). An importer has its own copies, so it defines HOT_IFACE_CLASSES_ONLY.
+    auto header_piece = [&](size_t begin)
+    {
+        if (opt.aot)
+            o.pieces.push_back({"#ifndef HOT_IFACE_CLASSES_ONLY\n", begin, o.s.size(), "#endif\n"});
+    };
     // The "#line" of a declaration without a user expression (see line_of).
     auto shell_line = [&](int line, uint32_t pos) { return line_of(line, esc(file_at(pos)), imported(pos)); };
     // Writes generated code that can run at runtime. A "#line" directive names the script line
@@ -7569,14 +7576,17 @@ void translate_impl(
         std::string ns;
         std::function<void()> write;
         bool keep = false; // the split shell never blanks this body: its return type comes from the body
+        bool header = false; // the body of a public struct: the interface header gets a copy
     };
     // The list of the bodies. "keep_next" is for the next push: a function with a deduced return type.
     struct BodyList : std::vector<DeferredBody>
     {
         bool keep_next = false;
+        bool header = false; // for each push: the body goes to the interface header too
         void push_back(DeferredBody b)
         {
             b.keep = keep_next;
+            b.header = header;
             keep_next = false;
             std::vector<DeferredBody>::push_back(std::move(b));
         }
@@ -7832,6 +7842,7 @@ void translate_impl(
             ec.allow_this = false;
             ec.format_lib = in.format_lib;
             ec.uses_format = &uses_format;
+            const size_t begin = o.s.size();
             o.w("\n#line " + std::to_string(e.line) + " \"" + esc(file_at(e.pos)) + "\"\n");
             o.w("enum class " + e.name + " : " + e.underlying + " {\n");
             for (hotc::ast::Enumerator& m : e.items)
@@ -7862,6 +7873,8 @@ void translate_impl(
             uses_format = true;
             o.w("HOT_ENUM_FORMATTER(" + std::string(in.format_lib == "fmt" ? "fmt" : "std") + ", " + e.name + ")\n");
             reset();
+            if (!e.is_private && !imported(e.pos))
+                header_piece(begin);
         }
     }
 
@@ -7953,9 +7966,12 @@ void translate_impl(
             o.w("\n// ---------------------------------------------------------------- script interfaces\n");
         for (const hotc::ast::InterfaceDef& d : sc.interfaces)
         {
+            const size_t begin = o.s.size();
             o.w("struct " + d.name + "__iface;\n");
             for (const IfaceMethodTypes& t : iface_types[d.name])
                 o.w(helper_head(d.name, t) + ";\n");
+            if (!imported(d.pos))
+                header_piece(begin);
         }
         if (!sc.interfaces.empty())
             reset();
@@ -8903,7 +8919,10 @@ void translate_impl(
             // The split mode: each own body has a begin line and an end line (the language server keeps one body).
             if (mark_bodies)
                 o.w(b.keep ? "// @hot-body-begin keep\n" : "// @hot-body-begin\n");
+            const size_t begin = o.s.size();
             b.write();
+            if (b.header)
+                header_piece(begin);
             if (mark_bodies)
                 o.w("// @hot-body-end\n");
         }
@@ -9200,7 +9219,12 @@ void translate_impl(
         const std::string cn = cd.name;
         if (cd.is_value)
         {
+            const size_t begin = o.s.size();
+            bodies.header = opt.aot && cn != kModuleName && !cd.is_private && !imported(cd.pos);
             emit_value(cd);
+            if (bodies.header)
+                header_piece(begin);
+            bodies.header = false;
             continue;
         }
         // AOT code: the interface header of the owner unit gives the text of an imported class (the
@@ -9209,7 +9233,8 @@ void translate_impl(
         // Optimized AOT code links all units into one program, so a copy gives duplicate symbols.
         const bool from_header = opt.aot && !cd.foreign_unit.empty();
         if (from_header && iface_units.insert(cd.foreign_unit).second)
-            o.w("#include \"" + esc(cd.foreign_iface) + ".iface.h\"\n");
+            o.w(std::string(iface_units.size() == 1 ? "#define HOT_IFACE_CLASSES_ONLY 1\n" : "") + "#include \""
+                + esc(cd.foreign_iface) + ".iface.h\"\n");
         // The block of a class in a namespace is in the nested namespace "hot_gen" of the namespace,
         // so the script text in the class finds the names of the namespace.
         if (!cd.ns.empty())
@@ -12490,6 +12515,8 @@ void translate_impl(
     {
         o.w("// ---------------------------------------------------------------- script interface calls\n");
         for (const hotc::ast::InterfaceDef& d : sc.interfaces)
+        {
+            const size_t begin = o.s.size();
             for (const IfaceMethodTypes& t : iface_types[d.name])
             {
                 std::string sig = t.ret + "(", args;
@@ -12505,6 +12532,9 @@ void translate_impl(
                 o.w(head + ")\n{\n    static std::atomic<uint32_t> site{0};\n    return hot::call_iface<" + sig + ")>(h, site, \""
                     + d.name + "." + t.name + "\"" + args + ");\n}\n\n");
             }
+            if (!imported(d.pos))
+                header_piece(begin);
+        }
         reset();
     }
     // ---- the module variables of the imports (written before the own blocks in the split mode)

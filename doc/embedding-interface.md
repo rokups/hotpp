@@ -205,6 +205,22 @@ Do not write a specialization for a class that already has a stub with `handle` 
 
 `CheckedPtr<T>::get()` gives the borrowed raw pointer, or null when the object is gone. `lock()` gives the strong handle.
 
+## The interface header of AOT code
+
+For each script, `hotc --aot` writes `<stem>.iface.h`. Host C++ code can include it and use the public script types. A target of `hot_add_scripts(... AOT ...)` adds the output directory to the include path of the code that links it. The header holds a copy of the text of the script TU for each kind:
+
+| Kind | Content of the header |
+| --- | --- |
+| Class | The slot numbers, the record declaration, the shell and the state struct. The method bodies stay in the TU. |
+| Struct | The C++ struct, its field table and the bodies of its methods (`static` functions). |
+| Attribute struct (`struct A : Attribute`) | The same as a struct: the fields and their defaults. |
+| Enum | The `enum class`, its name table and `hot_enum_name`. |
+| Interface | The tag `I__iface` and the call helpers `I__M(handle, args)`. A host gets the handle from `hot::to_iface<I__iface>(ptr)`. |
+
+A private type is not in the header. An importer has its own copies of the structs, the enums and the interfaces of an import. It defines `HOT_IFACE_CLASSES_ONLY` before the include, so it gets only the classes from the header.
+
+A body edit of a class method does not change the header. A body edit of a struct method changes it, because the host code compiles the struct methods. A struct method in the header can use only the struct and the C++ headers. A call to a free function or a module variable of the script does not compile in host code.
+
 ## CMake
 
 The page [CMake](cmake.html) describes the targets, the options and the functions `hot_add_host`, `hot_add_scripts` and `hot_script_host`. A complete project is the sample [aot](https://github.com/rokups/hotpp/tree/master/samples/aot).

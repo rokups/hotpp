@@ -22,6 +22,47 @@ using Fighter = Fighter_Shell;
 struct Veteran_Shell;
 using Veteran = Veteran_Shell;
 struct Spawner_Shell;
+#ifndef HOT_IFACE_CLASSES_ONLY
+
+// ---------------------------------------------------------------- struct Tagged
+struct Tagged;
+struct Tagged {
+    int32_t Order;
+#line 8 "aot_demo.hot"
+    Tagged()
+#line 8 "aot_demo.hot"
+        : Order()
+#line 8 "aot_demo.hot"
+ {}
+    template <class S_ = Tagged> bool operator==(const Tagged& o) const { const auto& __o = static_cast<const S_&>(o); return this->Order == __o.Order; }
+    template <class S_ = Tagged> bool operator!=(const Tagged& o) const { return !(*this == static_cast<const S_&>(o)); }
+#line 42 "aot_demo.hot.cpp"
+};
+
+#line 8 "aot_demo.hot"
+static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T(); }
+#line 47 "aot_demo.hot.cpp"
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Winvalid-offsetof"
+#endif
+static const hot::FieldInfo Tagged_fields[] = {
+    {"Order", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Tagged, Order), sizeof(int32_t),
+     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+};
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+[[maybe_unused]] static const hot::StateLayout Tagged_layout = {
+    "Tagged", sizeof(Tagged), alignof(Tagged), 1, Tagged_fields,
+};
+
+#endif
 
 // ---------------------------------------------------------------- class Fighter
 // Slot numbers. Native virtuals come first, in the order of Actor.

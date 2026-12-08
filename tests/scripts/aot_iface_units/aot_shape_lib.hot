@@ -3,12 +3,24 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // The unit with a script interface and a class that implements it. Another unit imports it.
+// The struct, the enum and the attribute struct are in the interface header for host code too.
 using "Actor.h";
+
+struct Mark : Attribute { public int Level; }
+
+enum Tint : int { Red, Blue = 5 }
+
+struct Size {
+    public int W;
+    public int H;
+    public int Area() { return W * H; }
+}
 
 interface IShape {
     int Area();
 }
 
+[Mark(Level = 2)]
 class LibSquare : Actor, IShape {
     public sealed override int Area() { return 9; }
 }
