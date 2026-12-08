@@ -2370,6 +2370,18 @@ void Frontend::make_method(CXCursor c, const ClassInfo* cls, const Where<ast::Me
             m.name = *ident;
         }
     }
+    // The C++ attributes with an analysis at the call (design 15:71). libclang shows no "noreturn".
+    if (has_child(c, CXCursor_WarnUnusedResultAttr))
+        m.cpp_attrs.push_back({"NoDiscard", {}, m.pos});
+    if (clang_getCursorAvailability(c) == CXAvailability_Deprecated)
+    {
+        CXString text{};
+        clang_getCursorPlatformAvailability(c, nullptr, &text, nullptr, nullptr, nullptr, 0);
+        std::string msg;
+        for (const char ch : cxs(text)) // the argument keeps the escapes of a script string
+            msg += ch == '"' || ch == '\\' ? std::string{'\\', ch} : std::string{ch};
+        m.cpp_attrs.push_back({"Deprecated", msg.empty() ? std::vector<std::string>{} : std::vector{msg}, m.pos});
+    }
     if (kind == CXCursor_CXXMethod && !clang_CXXMethod_isStatic(c)) // a static convert hook has no "this"
     {
         m.is_override = has_child(c, CXCursor_CXXOverrideAttr);

@@ -7,6 +7,7 @@
 
 #include "ast_walk.h"
 #include "builtin_types.h"
+#include "cpp_attrs.h"
 #include "const_infer.h"
 #include "lambda_key.h"
 #include "borrow_flow.h"
@@ -3650,6 +3651,13 @@ void check_user_attributes(const ast::Script& sc, const LineMap& map, Diagnostic
         for (const AttrUse& u : us)
         {
             const ClassDef* a = attribute_struct(sc, u.name);
+            if (a && find_cpp_attr(u.name))
+            {
+                diag.add(u.pos, map,
+                    "the attribute '" + u.name
+                        + "' is ambiguous: it names a C++ attribute and a script attribute; rename the script attribute");
+                continue;
+            }
             if (!a)
             {
                 diag.add(u.pos, map,

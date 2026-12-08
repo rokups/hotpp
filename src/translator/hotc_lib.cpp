@@ -31,6 +31,7 @@
 #include "builtin_types.h"
 #include "check.h"
 #include "const_infer.h"
+#include "cpp_attrs.h"
 #include "cpp_form.h"
 #include "alive_flow.h"
 #include "await_ptr.h"
@@ -342,6 +343,23 @@ const std::string kModuleName = hotc::kModuleClassName;
 {
     g_diag.add(pos, map, msg);
     throw TranslateAbort{};
+}
+
+// The C++ attributes of a method (cpp_attrs.h, design 15:61). "after": the attributes that go after
+// the ")" of the declaration. The others go before it. A string argument keeps its script escapes.
+std::string cpp_attr_text(const hotc::ast::Method& m, bool after)
+{
+    std::string r;
+    for (const hotc::ast::FieldTag& a : m.cpp_attrs)
+        if (const hotc::CppAttr* c = hotc::find_cpp_attr(a.name); c && c->after_params == after)
+        {
+            std::string args;
+            for (const std::string& x : a.args)
+                args += (args.empty() ? "\"" : ", \"") + x + "\"";
+            const std::string t = "[[" + std::string(c->cpp) + (args.empty() ? "" : "(" + args + ")") + "]]";
+            r += after ? " " + t : t + " ";
+        }
+    return r;
 }
 
 // ---- class constants (gap G01). The parser moves "static const T Name = v;" of class C to the
@@ -5816,6 +5834,28 @@ void translate_impl(
                 attribute_names.insert(st.name);
         for (const Stub& st : sc.attribute_classes)
             attribute_names.insert(st.name);
+        // A name of a C++ attribute that is also a script attribute is ambiguous (design 15:14, 15:59).
+        auto ambiguous = [&](const std::string& a, uint32_t pos)
+        {
+            if (hotc::find_cpp_attr(a) && (attribute_names.count(a) || hotc::attribute_struct(sc, a)))
+                fail_at(map, pos,
+                    "the attribute '" + a + "' is ambiguous: it names a C++ attribute and a script attribute; rename "
+                        + "the script attribute");
+        };
+        auto method_uses = [&](const std::vector<Method>& ms)
+        {
+            for (const Method& m : ms)
+                for (const hotc::ast::FieldTag& a : m.cpp_attrs)
+                    ambiguous(a.name, a.pos);
+        };
+        method_uses(sc.fns);
+        for (const ClassDef& c : sc.classes)
+        {
+            for (const std::string& a : c.attributes)
+                ambiguous(a, c.pos);
+            method_uses(c.methods);
+            method_uses(c.statics);
+        }
         // A tag "[A]" that names a user attribute struct ("struct A : Attribute") is a use without arguments.
         for (ClassDef& c : sc.classes)
         {
@@ -8970,9 +9010,10 @@ void translate_impl(
                     proto_ns = r.ns;
                 }
                 const LoweredStatic& ls = *r.ls;
-                const std::string decl = "[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " " + ls.symbol + "(" + ls.params_def
-                    + ");\n";
-                o.head_segments(decl, ls.symbol, *ls.method, all_text);
+                const std::string lead = cpp_attr_text(*ls.method, false);
+                const std::string decl = lead + "[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " " + ls.symbol + "("
+                    + ls.params_def + ")" + cpp_attr_text(*ls.method, true) + ";\n";
+                o.head_segments(decl, ls.symbol, *ls.method, all_text, lead.size());
                 o.w(decl);
                 // The forwarder of an overload group (gap G17): one C++ overload of the written name
                 // for each member. C++ selects the member by the argument types.
@@ -10755,14 +10796,15 @@ void translate_impl(
                     for (const Slot& x : slots)
                         if (x.impl == &m)
                             s = &x;
-                    members += "    " + s->nv->ret + " " + s->id + "(" + no_comma(param_decl(m)) + ");\n";
+                    members += "    " + cpp_attr_text(m, false) + s->nv->ret + " " + s->id + "("
+                        + no_comma(param_decl(m)) + ")" + cpp_attr_text(m, true) + ";\n";
                 }
                 else
                 {
                     // The body of a ".cpp" script calls the member directly, so the member has the
                     // defaults. The definition of the member does not repeat them.
-                    members += "    " + fn_ret(m) + " " + m.name + "("
-                        + no_comma(m.raw ? param_decl_def(m) : param_decl(m)) + ");\n";
+                    members += "    " + cpp_attr_text(m, false) + fn_ret(m) + " " + m.name + "("
+                        + no_comma(m.raw ? param_decl_def(m) : param_decl(m)) + ")" + cpp_attr_text(m, true) + ";\n";
                 }
             }
             // The origin of a ".cpp" coroutine: the promise of hot::Task takes it from the object
@@ -11769,7 +11811,8 @@ void translate_impl(
                 : std::string();
             const std::string stale_ret = is_coroutine
                 ? "        throw hot::TaskReloadCancelled(\"task cancelled by reload: " + what + "\");\n"
-                : m.ret_value || (!ret.empty() && ret.back() == '&')
+                // A [[noreturn]] function must not return: a stale call throws.
+                : m.ret_value || (!ret.empty() && ret.back() == '&') || m.cpp_attr("NoReturn")
                     // A hot::Value has no empty state, and a reference has no null: a stale call of a
                     // function that returns one of them throws.
                     ? "        hot::detail::throw_null_reference(\"call of a retired generation: " + what + "\");\n"

@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -846,6 +847,15 @@ struct Method
     // True when the script writes "out T" as the return type: the readonly borrow "const T&". The
     // parser writes the word "ref" into "ret", so the rules of a "ref T" return apply too.
     bool ret_out = false;
+    // The C++ attributes in source order (cpp_attrs.h): "[NoDiscard]", "[Deprecated("text")]".
+    std::vector<FieldTag> cpp_attrs;
+    const FieldTag* cpp_attr(std::string_view n) const
+    {
+        for (const FieldTag& a : cpp_attrs)
+            if (a.name == n)
+                return &a;
+        return nullptr;
+    }
     BlockStmt body; // the statements; the parser fills them from body_span
     // The unit of the module that owns a free function of an import. The function has no body
     // here: the call goes through the function table of that unit (hot::call_fn). Empty: own function.
