@@ -825,6 +825,7 @@ struct Method
     bool expr_body = false;
     int line = 0, end_line = 0;
     uint32_t pos = 0, end_pos = 0;
+    uint32_t virtual_pos = 0; // the byte of the word "virtual", 0: not written (migrate rule "iface_override")
     // For a ".cpp" script. When "raw" is true, the translator uses the raw text and not the AST.
     bool raw = false;
     std::string raw_body; // the edited C++ text between the braces, without the braces
