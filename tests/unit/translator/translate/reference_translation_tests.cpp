@@ -687,3 +687,89 @@ TEST(ReferenceTranslation, RefInALambdaOfAFieldInitializerIsChecked)
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a lambda is not allowed in a field initializer")) << r.diagnostics;
 }
+
+namespace
+{
+
+// The C++ text of a method body of the class Hero. The class has an int field "n" and a vector "xs".
+hotc::TranslateResult run_body(const std::string& body)
+{
+    return translate_text("class Hero {\n    public int n = 0;\n    public std.vector<int> xs;\n    public int Get() { return 1; }\n"
+                          "    public void Run() { " + body + " }\n}\n");
+}
+
+} // namespace
+
+// The old form "ref x" and the new form "ref var x" give the same C++ text.
+TEST(RefVarTranslation, NewSpellingGivesTheCppOfTheOldSpelling)
+{
+    const hotc::TranslateResult o = run_body("ref x = this.n; x = 2;");
+    const hotc::TranslateResult n = run_body("ref var x = this.n; x = 2;");
+    ASSERT_TRUE(o.ok) << o.diagnostics;
+    ASSERT_TRUE(n.ok) << n.diagnostics;
+    EXPECT_EQ(o.cpp, n.cpp);
+    EXPECT_TRUE(has(n.cpp, "auto& x = ")) << n.cpp;
+    EXPECT_TRUE(run_body("ref int x = this.n; x = 2;").ok);
+}
+
+TEST(RefVarTranslation, BindingNewSpellingGivesTheCppOfTheOldSpelling)
+{
+    auto make = [](const std::string& head)
+    {
+        return translate_text("struct Pair { public int a = 0; public int b = 0; }\nclass Hero {\n    public Pair p;\n"
+                              "    public void Run() { " + head + " (a, b) = this.p; }\n}\n");
+    };
+    const hotc::TranslateResult o = make("ref");
+    const hotc::TranslateResult n = make("ref var");
+    ASSERT_TRUE(n.ok) << n.diagnostics;
+    EXPECT_EQ(o.cpp, n.cpp);
+}
+
+TEST(RefVarTranslation, VarWithAValueIsStillAnError)
+{
+    const hotc::TranslateResult r = run_body("ref var x = this.Get();");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "binds to a temporary value")) << r.diagnostics;
+}
+
+TEST(OutVarTranslation, IsAConstReference)
+{
+    for (const char* head : {"out var x = this.n;", "out int x = this.n;"})
+    {
+        const hotc::TranslateResult r = run_body(std::string(head) + " var y = x;");
+        ASSERT_TRUE(r.ok) << head << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "const ") && has(r.cpp, "& x = ")) << r.cpp;
+    }
+}
+
+TEST(OutVarTranslation, ValueResultIsValid)
+{
+    const hotc::TranslateResult r = run_body("out var x = this.Get(); var y = x;");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(OutVarTranslation, WriteThroughTheBorrowIsAnError)
+{
+    for (const char* body : {"out var x = this.n; x = 2;", "out var x = this.n; x += 2;", "out var x = this.n; x++;",
+             "foreach (out var e in this.xs) { e = 1; }"})
+    {
+        const hotc::TranslateResult r = run_body(body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_TRUE(has(r.diagnostics, "is an 'out' borrow")) << body << r.diagnostics;
+    }
+}
+
+TEST(ForeachOutTranslation, SpellingsGiveTheCppOfTheOldSpelling)
+{
+    const hotc::TranslateResult o = run_body("foreach (ref e in this.xs) { this.n = e; }");
+    const hotc::TranslateResult n = run_body("foreach (ref var e in this.xs) { this.n = e; }");
+    ASSERT_TRUE(o.ok) << o.diagnostics;
+    ASSERT_TRUE(n.ok) << n.diagnostics;
+    EXPECT_EQ(o.cpp, n.cpp);
+    for (const char* head : {"foreach (out var e in this.xs)", "foreach (out int e in this.xs)"})
+    {
+        const hotc::TranslateResult r = run_body(std::string(head) + " { this.n = e; }");
+        ASSERT_TRUE(r.ok) << head << r.diagnostics;
+        EXPECT_EQ(r.cpp, o.cpp) << head; // the lowering reads the container with a checked iterator
+    }
+}

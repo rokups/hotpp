@@ -567,6 +567,7 @@ struct Checker
     std::set<std::string> fn_names, field_names;
     std::set<std::string> locals; // parameters and locals of the body in progress
     std::set<std::string> borrowed; // the locals that hold a borrowed pointer or a reference
+    std::set<std::string> out_locals; // the "out" borrows: a write through them is an error
     struct Scope
     {
         std::set<std::string> locals;
@@ -1032,6 +1033,8 @@ struct Checker
         Place pl;
         if (!place_of(*d.init, pl))
         {
+            if (d.is_out)
+                return; // "out var x = value": a temporary that lives for the scope, never stale
             const std::string n = ref_names_text(d.name, d.names);
             error(d.pos, "'ref " + n + "' binds to a temporary value: it ends at the end of the statement. Use 'var " + n
                              + "' to copy the value");
@@ -1319,6 +1322,7 @@ struct Checker
     {
         locals.clear();
         borrowed.clear();
+        out_locals.clear();
         local_types.clear();
         owning_locals.clear();
         owning_stack.clear();
@@ -1591,6 +1595,8 @@ struct Checker
                     forget_ref(n);
                     if (d->is_ref)
                         borrowed.insert(n);
+                    if (d->is_out)
+                        out_locals.insert(n);
                 }
                 if (d->is_ref)
                     track_ref(*d);
@@ -1603,6 +1609,8 @@ struct Checker
                 script_pointer(d->type, d->pos);
                 ref_storage(d->type, d->pos);
             }
+            if (d->is_out)
+                out_locals.insert(d->name);
             if (d->is_ref)
             {
                 borrowed.insert(d->name); // "ref r = x": a local reference
@@ -1648,11 +1656,15 @@ struct Checker
             }
             if (fo->is_ref)
                 borrowed.insert(fo->name);
+            if (fo->is_out)
+                out_locals.insert(fo->name);
             for (const std::string& n : fo->names)
             {
                 record_local(n, std::string());
                 if (fo->is_ref)
                     borrowed.insert(n);
+                if (fo->is_out)
+                    out_locals.insert(n);
             }
         }
         else if (auto* tr = std::get_if<TryStmt>(&s.v))
@@ -1885,8 +1897,37 @@ struct Checker
         named_cast_error(c, [&](uint32_t pos, const std::string& m) { error(pos, m); });
     }
 
+    // A write through an "out" borrow: an assignment, "++" or "--" on the name or on a path from it.
+    void check_out_write(const Expr& e)
+    {
+        const Expr* target = nullptr;
+        if (const auto* b = std::get_if<BinaryExpr>(&e.v); b && is_assign_op(b->op))
+            target = b->lhs.get();
+        else if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && (u->op == "++" || u->op == "--"))
+            target = u->operand.get();
+        while (target)
+        {
+            if (const auto* n = std::get_if<NameExpr>(&target->v))
+            {
+                if (!n->parts.empty() && out_locals.count(n->parts[0]))
+                    error(pos_of(e), "'" + n->parts[0] + "' is an 'out' borrow: it is read-only. Use 'ref' to write");
+                return;
+            }
+            if (const auto* m = std::get_if<MemberExpr>(&target->v))
+                target = m->obj.get();
+            else if (const auto* ix = std::get_if<IndexExpr>(&target->v))
+                target = ix->obj.get();
+            else if (const auto* p = std::get_if<ParenExpr>(&target->v))
+                target = p->inner.get();
+            else
+                return;
+        }
+    }
+
     void on_expr(const Expr& e)
     {
+        if (!is_cpp && !out_locals.empty())
+            check_out_write(e);
         if (!is_cpp && !refs.empty())
             check_invalidation(e);
         if (auto* un = std::get_if<UnaryExpr>(&e.v))

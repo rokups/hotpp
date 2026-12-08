@@ -145,6 +145,7 @@ struct VarHead
     uint32_t pos = 0;
     uint32_t name_pos = 0; // the byte offset of the name
     bool is_ref = false; // "ref name"
+    bool is_out = false; // "out var name" or "out Type name": a borrow that the body cannot write
     std::string name, type;
     ast::TypeRef type_tree;
     std::vector<std::string> names; // "var (a, b)": a structured binding, "name" is empty
@@ -216,6 +217,7 @@ StmtP make_decl(const ParseState& st, DeclParts&& d)
 {
     ast::VarDeclStmt v;
     v.is_ref = d.head.is_ref;
+    v.is_out = d.head.is_out;
     v.name = std::move(d.head.name);
     v.type = std::move(d.head.type);
     v.type_tree = std::move(d.head.type_tree);
@@ -788,21 +790,40 @@ struct RefHead
     VarHead head;
 };
 
-template <DeclEnd E> struct ref_rest
+template <DeclEnd E, bool Out> struct ref_rest
 {
-    static constexpr auto rule = decl_type<E> >> dsl::p<name_p> | dsl::else_ >> dsl::p<decl_names>;
-    static constexpr auto value = lexy::bind(lexy::callback<RefHead>(
-                                                 [](const ParseState& st, const char* b, const char* e, std::string name)
+    // "ref var x", "out var x", "ref Type x" and "out Type x". The old "ref x" has no "var" and no type:
+    // MIGRATION-TEMP: remove after migration (rule "borrow_decl"). The mark is the place of the new "var".
+    static constexpr auto old_form = dsl::position + dsl::p<decl_names>;
+    static constexpr auto rule = kw_var >> dsl::p<var_names> | decl_type<E> >> dsl::p<name_p>
+        | dsl::else_ >> [] {
+              if constexpr (Out)
+                  return dsl::error<e_decl_type>;
+              else
+                  return old_form;
+          }();
+    static RefHead set(const ParseState&, VarHead&& h)
     {
-        RefHead r{make_typed_head(st, st.data, b, e, std::move(name))};
-        r.head.is_ref = true;
-        return r;
-    }, [](const ParseState& st, NameList&& n)
+        h.is_ref = true;
+        h.is_out = Out;
+        return RefHead{std::move(h)};
+    }
+    static constexpr auto value = lexy::bind(
+        lexy::callback<RefHead>(
+            [](const ParseState& st, const char* b, const char* e, std::string name)
+    { return set(st, make_typed_head(st, st.data, b, e, std::move(name))); },
+            [](const ParseState& st, NameList&& n)
     {
-        RefHead r{make_head(st, st.data, std::string())};
-        r.head.is_ref = true;
-        set_names(r.head, std::move(n));
-        return r;
+        VarHead h = make_head(st, st.data, std::string());
+        set_names(h, std::move(n));
+        return set(st, std::move(h));
+    },
+            [](const ParseState& st, const char* at, NameList&& n)
+    {
+        add_migrate_mark(MigrateMarkKind::RefDecl, st.offset(at), 0); // MIGRATION-TEMP: remove after migration
+        VarHead h = make_head(st, st.data, std::string());
+        set_names(h, std::move(n));
+        return set(st, std::move(h));
     }),
         lexy::parse_state, lexy::values);
 };
@@ -829,7 +850,7 @@ template <DeclEnd E> struct const_rest
 template <DeclEnd E> struct var_head
 {
     static constexpr auto rule = dsl::position
-        + (kw_var >> dsl::p<var_names> | kw_ref >> dsl::p<ref_rest<E>> | kw_const >> dsl::p<const_rest<E>>
+        + (kw_var >> dsl::p<var_names> | kw_ref >> dsl::p<ref_rest<E, false>> | kw_out >> dsl::p<ref_rest<E, true>> | kw_const >> dsl::p<const_rest<E>>
             | decl_type<E> >> dsl::p<name_p> | dsl::else_ >> dsl::error<e_decl_type>)+dsl::position;
     // The last argument is the end of the name. White space can come before it, so the name
     // starts "name.size()" bytes before the end, after the white space is removed.
@@ -1277,6 +1298,7 @@ struct foreach_stmt
         ast::ForOfStmt n;
         n.pos = st.offset(pos);
         n.is_ref = h.is_ref;
+        n.is_out = h.is_out;
         n.name = std::move(h.name);
         n.names = std::move(h.names);
         n.name_poss = std::move(h.name_poss);
@@ -1508,7 +1530,7 @@ struct stmt
         | dsl::peek(kw_checked + dsl::whitespace(ws_rule) + dsl::lit_c<'{'>) >> dsl::p<checked_stmt>
         | dsl::peek(kw_unsafe + dsl::whitespace(ws_rule) + dsl::lit_c<'{'>) >> dsl::p<unsafe_stmt>
         | dsl::peek(dsl::lit_c<';'>) >> dsl::p<empty_stmt> | dsl::peek(dsl::eof | dsl::lit_c<'}'>) >> dsl::error<e_stmt>
-        | dsl::peek(kw_extern) >> dsl::error<e_extern_reserved> | dsl::peek(kw_ref) >> dsl::p<decl_stmt>
+        | dsl::peek(kw_extern) >> dsl::error<e_extern_reserved> | dsl::peek(kw_ref) >> dsl::p<decl_stmt> | dsl::peek(kw_out) >> dsl::p<decl_stmt>
         | dsl::peek(kw_goto) >> dsl::error<e_goto> | dsl::peek(kw_void) >> dsl::error<e_local_fn>
         | dsl::peek(dsl::lit_c<'['>) >> dsl::p<attr_decl_stmt> | decl_ahead >> dsl::p<decl_stmt>
         | local_fn_ahead >> dsl::error<e_local_fn>

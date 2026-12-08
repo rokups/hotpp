@@ -42,6 +42,7 @@ enum class MigrateMarkKind
     HandleMark, // the "$" of a handle type
     ConstPtr, // the word "const" of a "const T*"
     CountedPtr, // a part of "SharedPtr<T>" or "WeakPtr<T>" at a top-level type position
+    RefDecl, // the place of the new "var" in an old "ref x = e" or "foreach (ref x in c)"
     OverrideSig, // the type of an override parameter that differs from the native form
     OverrideNote // a finding of the rule "override_sig"
 };
