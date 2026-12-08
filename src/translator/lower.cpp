@@ -2465,8 +2465,8 @@ struct Lowerer
         return cx.types && cx.types->has_shared_from_this(cls);
     }
 
-    // A native class C whose handle takes a raw pointer (TypeModel::handle_takes_raw): "$C x = p" is the
-    // C++ "SharedPtr<C> x = p", as for the spelling "SharedPtr<C>" (design 04, decision 4).
+    // A native class C whose handle takes a raw pointer (TypeModel::handle_takes_raw): "$C x = p" is not an
+    // error (design 04, decision 4). The raw constructor can be explicit, so the value goes through hot::handle_from_raw.
     bool native_takes_raw(const std::string& cls) const
     {
         return !class_named(cls) && cx.types->handle_takes_raw(cls);
@@ -2519,8 +2519,6 @@ struct Lowerer
             }
         const auto* tt = std::get_if<TypeTestExpr>(&e->v);
         const bool as_cast = tt && tt->is_as;
-        if (!as_cast && native_takes_raw(cls))
-            return; // the C++ converts the value as for "SharedPtr<C> x = value"
         const std::string src = type_of(*e);
         if (!as_cast && !src.empty() && !raw_pointer_source(*e))
             return; // a known type: a handle, or a value that the C++ compiler checks
