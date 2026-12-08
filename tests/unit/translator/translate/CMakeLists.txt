@@ -12,6 +12,7 @@ add_executable(unit_translator_translate_tests
     param_form_translation_tests.cpp
     entry_main_translation_tests.cpp
     span_translation_tests.cpp
+    vector_array_translation_tests.cpp
     number_context_translation_tests.cpp
     access_translation_tests.cpp
     alias_translation_tests.cpp

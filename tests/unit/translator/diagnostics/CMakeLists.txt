@@ -19,7 +19,6 @@ add_executable(unit_translator_diagnostics_tests
     migrate_class_tests.cpp
     migrate_interop_tests.cpp
     migrate_borrow_tests.cpp
-    migrate_array_tests.cpp
     operator_diagnostics_tests.cpp
     generics_diagnostics_tests.cpp)
 target_link_libraries(unit_translator_diagnostics_tests PRIVATE hotc_lib GTest::gtest_main)

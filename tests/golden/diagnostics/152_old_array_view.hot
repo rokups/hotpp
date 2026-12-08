@@ -1,9 +1,0 @@
-class Holder {
-    public int Sum(int[] xs) {
-        return 0;
-    }
-    public void F() {
-        Span<int> ys = new std.vector<int>();
-        int[] zs = ys;
-    }
-}

@@ -42,7 +42,6 @@ void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
 // The "$" tokens of a tree (TypeRef::handle_end set) go to the migrate marks and to the surface uses.
 void record_handle_mark(const ast::TypeRef& t, bool in_new);
 void record_handle_marks(const ast::TypeRef& t);
-void record_array_view_marks(const ast::TypeRef& t); // MIGRATION-TEMP: remove after migration (rule "array_view")
 } // namespace hotc
 
 namespace hotc::parser

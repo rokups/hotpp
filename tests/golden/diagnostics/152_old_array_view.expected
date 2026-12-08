@@ -1,5 +1,0 @@
-152_old_array_view.hot:2:20: error: 'T[]' is not a view now: write 'Span<T>' (hotc --migrate, rule 'array_view')
-    2 |     public int Sum(int[] xs) {
-152_old_array_view.hot:7:9: error: 'T[]' is not a view now: write 'Span<T>' (hotc --migrate, rule 'array_view')
-    7 |         int[] zs = ys;
-2 errors generated.

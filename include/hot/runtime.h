@@ -8,7 +8,7 @@
 #pragma once
 #include "hot/module.h"
 #include "hot/runtime/arith.h"
-#include "hot/runtime/array.h"
+#include "hot/runtime/length.h"
 #include "hot/runtime/cell.h"
 #include "hot/runtime/checked_ptr.h"
 #include "hot/runtime/closure.h"

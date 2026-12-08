@@ -177,9 +177,6 @@ struct TypeRef
     std::string array_tpl{}; // the array template of an Array mark (std_ns.h)
     std::string name{};      // a parameter of a Func: the name after the type ("int count"), or empty
     uint32_t pos = 0;        // the script offset of the first token
-    // MIGRATION-TEMP: remove after migration (rule "array_view")
-    // The offset of the word after a leading "const" or "readonly" in the parse. 0: none.
-    uint32_t core_pos = 0;
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
     // A "$" token of the parse: the offset of the "$" and the offset after the name and its arguments.
     // A "handle" from another source (Box<S>, Weak<T>, an alias, the flip) has no token: both stay 0.
@@ -407,6 +404,8 @@ struct NewExpr
     uint32_t pos = 0;
     bool implicit = false; // "T a;" built it: the class must have a constructor without arguments
     TypeRef type_tree{}; // the tree of "type"
+    // "new T[n]": the tree is "std.vector<T>" and "args" holds only the length n.
+    bool array = false;
 };
 
 // The shared part of a parameter with a default value.

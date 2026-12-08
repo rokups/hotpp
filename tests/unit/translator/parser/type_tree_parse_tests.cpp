@@ -137,13 +137,16 @@ TEST(TypeTree, FixedSizeArrays)
     EXPECT_EQ(ast::render(t, true), "int32_t[3][4]");
 }
 
-TEST(TypeTree, ArrayView)
+// "T[]" is the tree "std.vector<T>". The "?" after the "[]" stays on the vector.
+TEST(TypeTree, ArrayIsAVector)
 {
-    const TypeRef t = tree_of("int[] v = x;");
+    const TypeRef t = tree_of("int[]? v = x;");
+    EXPECT_EQ(t.path, path({"std", "vector"}));
+    ASSERT_EQ(t.args.size(), 1u);
+    EXPECT_TRUE(t.args[0].marks.empty());
     ASSERT_EQ(t.marks.size(), 1u);
-    EXPECT_FALSE(t.marks[0].literal);
-    EXPECT_FALSE(t.marks[0].fixed());
-    EXPECT_EQ(ast::render(t), "int32_t[]");
+    EXPECT_EQ(t.marks[0].kind, TypeRef::Mark::Kind::Optional);
+    EXPECT_EQ(ast::render(t), "\x01std::vector<int32_t>?");
 }
 
 TEST(TypeTree, ArraySizeErrors)

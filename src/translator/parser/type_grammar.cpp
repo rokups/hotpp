@@ -352,8 +352,6 @@ TypeRef tree_of(Base&& b)
             t.words.push_back(ast::type_name(part));
         else
             t.path = std::move(part.path);
-        if (i == 0 && !t.words.empty() && t.words[0] == "const" && b.words.size() > 1)
-            t.core_pos = b.words[1].pos; // MIGRATION-TEMP: remove after migration (rule "array_view")
     }
     t.has_args = b.has_args;
     t.args_end = b.args_end; // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
@@ -584,22 +582,12 @@ void check_type_arrays(const ParseState& st, const char* pos, const TypeRef& t, 
             continue;
         const bool view = !m.literal && m.text.empty();
         const bool in_array = i + 1 < t.marks.size() && t.marks[i + 1].kind == Mark::Kind::Array;
-        if (view && !m.span && g_old_array_view_is_error && !g_migrate_marks) // MIGRATION-TEMP: remove after migration
-        {
-            st.error(pos, "'T[]' is not a view now: write 'Span<T>' (hotc --migrate, rule 'array_view')");
-            continue;
-        }
         if (view && m.span && (!view_ok || !span_ok || in_array))
-        {
             st.error(pos, "Span<T> is not valid as a field, a container element or an array element");
-            continue;
-        }
-        if (view && view_ok)
+        if (view) // a counted array "T[]" is valid in each place
             continue;
         if (!m.literal)
-            st.error(pos,
-                m.text.empty() ? "T[] is a view; a field needs std.vector<T> or T[N]"
-                               : "the size of an array must be an integer literal");
+            st.error(pos, "the size of an array must be an integer literal");
         else if (m.size < 1 || m.size > max_array_size)
             st.error(pos,
                 m.size < 1 ? "the size of an array must be at least 1"
@@ -686,7 +674,6 @@ void canonical_tree(const ParseState& st, const char* pos, ast::TypeRef& t)
     // Before the aliases: an alias target has the offsets of its own declaration.
     // shortcut: "$A" of an alias or a generic of a struct gets "A", not Box<A>; upgrade when a script has one.
     record_handle_marks(t);
-    record_array_view_marks(t); // MIGRATION-TEMP: remove after migration (rule "array_view")
     if (st.aliases)
         apply_alias_tree(*st.aliases, t, generic_context());
     // Value<C>, Box<S> and Weak<T> (surface_types.h): the internal forms.

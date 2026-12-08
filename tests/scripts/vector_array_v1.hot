@@ -1,0 +1,53 @@
+using "Actor.h";
+
+// "T[]" is the value std.vector<T>. Tick writes each result into a field.
+class Item {
+    public int v = 0;
+}
+
+class Holder : Actor {
+    public int[] xs;
+    public int[]? maybe;
+    public int sum = 0;
+    public int span_sum = 0;
+    public int index_fault = 0;
+    public int items_sum = 0;
+    public int grid_sum = 0;
+
+    private int Total(Span<int> s) {
+        int t = 0;
+        foreach (var x in s) {
+            t = t + x;
+        }
+        return t;
+    }
+
+    public override void Tick(float dt) {
+        this.xs = new int[4];
+        for (int i = 0; i < 4; i = i + 1) {
+            this.xs[i] = i + 1;
+        }
+        int s = 0;
+        foreach (var x in this.xs) {
+            s = s + x;
+        }
+        this.sum = s;
+        this.span_sum = Total(this.xs);
+        try {
+            this.xs[4] = 0;
+        } catch (IndexOutOfRangeException e) {
+            this.index_fault = 1;
+        }
+        Item[] items = new Item[2];
+        items[0] = new Item();
+        items[0].v = 5;
+        items[1] = new Item();
+        items[1].v = 6;
+        this.items_sum = items[0].v + items[1].v;
+        int[][] grid = new int[2][];
+        grid[0] = new int[1];
+        grid[1] = new int[2];
+        grid[1][1] = 7;
+        this.grid_sum = grid[0][0] + grid[1][1];
+    }
+}

@@ -61,16 +61,16 @@ TEST(SpanTranslation, LocalSpan)
 
 TEST(SpanTranslation, SpanFieldIsAnError)
 {
-    const hotc::TranslateResult r = script("    public int[] s;\n");
+    const hotc::TranslateResult r = script("    public Span<int> s;\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "T[] is a view; a field needs std.vector<T> or T[N]")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "Span<T> is not valid as a field")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, SpanPropertyIsAnError)
 {
-    const hotc::TranslateResult r = script("    public int[] S { get; set; }\n");
+    const hotc::TranslateResult r = script("    public Span<int> S { get; set; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "T[] is a view")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "Span<T> is not valid as a field")) << r.diagnostics;
 }
 
 TEST(SpanTranslation, ForeachAndIndexAndSizeAndEmpty)
@@ -226,17 +226,15 @@ TEST(SpanTranslation, ViewTypeStdGivesStdSpan)
 }
 
 // The surface names Span<T> and ReadOnlySpan<T> are the old view "T[]".
-TEST(SpanTranslation, SpanTypeGivesTheCppOfTheOldView)
+TEST(SpanTranslation, SpanTypeGivesTheView)
 {
     auto make = [](const std::string& ty)
     {
         return script("    public int Sum(" + ty + " s) { return 0; }\n    public " + ty + " Same(" + ty + " s) { " + ty
             + " t = s; return t; }\n");
     };
-    const hotc::TranslateResult old_form = make("int[]"), span = make("Span<int>");
-    ASSERT_TRUE(old_form.ok) << old_form.diagnostics;
+    const hotc::TranslateResult span = make("Span<int>");
     ASSERT_TRUE(span.ok) << span.diagnostics;
-    EXPECT_EQ(span.cpp, old_form.cpp);
     EXPECT_TRUE(has(span.cpp, "hot::span<int32_t> Same(hot::span<int32_t> s);")) << span.cpp;
 }
 

@@ -56,29 +56,21 @@ const Row kTypes[] = {
     {"int*", "int32_t*"},
     {"int?", "int32_t?"},
     {"Foo?", "Foo?"},
-    {"int[]", "int32_t[]"},
-    {"Foo[]", "Foo[]"},
-    {"int*[]", "int32_t*[]"},
-    {"int?[]", "int32_t?[]"},
-    {"int[]?", "int32_t[]?"},
-    {"Foo[]", "Foo[]"},
+    {"int[]", "\x01std::vector<int32_t>"},
+    {"Foo[]", "\x01std::vector<Foo>"},
+    {"int*[]", "\x01std::vector<int32_t*>"},
+    {"int?[]", "\x01std::vector<int32_t?>"},
+    {"int[]?", "\x01std::vector<int32_t>?"},
+    {"int[][]", "\x01std::vector<\x01std::vector<int32_t>>"},
     {"Foo*", "Foo*"},
     {"std.vector<int?>", "\x01std::vector<int32_t?>"},
 };
 
-std::string errors_of_script(const std::string& text)
-{
-    const LineMap map(text);
-    Diagnostics diag;
-    parse_script(text, map, diag);
-    return diag.format("t");
-}
 
 } // namespace
 
 TEST(TypeSyntaxParse, LocalTypeText)
 {
-    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
         EXPECT_EQ(local_type(std::string(r.script) + " x;"), r.text) << r.script;
@@ -90,20 +82,14 @@ TEST(TypeSyntaxParse, LocalTypeText)
 
 TEST(TypeSyntaxParse, FieldParameterAndReturnTypes)
 {
-    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
     {
         const std::string t = r.script;
-        const bool view = t.find("[]") != std::string::npos;
-        // A "T[]" field is an error. The golden test "30_array_without_size" keeps that rule.
-        if (!view)
-        {
-            script_test::StubParsed f("class A : B { public " + t + " v; }\n");
-            ASSERT_EQ(f.diag.items.size(), 0u) << t << "\n" << f.diag.format("t");
-            ASSERT_EQ(f.script.classes[0].fields.size(), 1u) << t;
-            EXPECT_EQ(f.script.classes[0].fields[0].type, r.text) << t;
-        }
+        script_test::StubParsed f("class A : B { public " + t + " v; }\n");
+        ASSERT_EQ(f.diag.items.size(), 0u) << t << "\n" << f.diag.format("t");
+        ASSERT_EQ(f.script.classes[0].fields.size(), 1u) << t;
+        EXPECT_EQ(f.script.classes[0].fields[0].type, r.text) << t;
         script_test::StubParsed m("class A : B { public " + t + " F(" + t + " p, int n) { return p; } }\n");
         ASSERT_EQ(m.diag.items.size(), 0u) << t << "\n" << m.diag.format("t");
         ASSERT_EQ(m.script.classes[0].methods.size(), 1u) << t;
@@ -121,12 +107,6 @@ TEST(TypeSyntaxParse, HandleFieldAndModuleMember)
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     EXPECT_EQ(p.script.classes[0].fields[0].type, "Foo");
     EXPECT_EQ(p.script.classes[0].methods[0].ret, "Foo");
-}
-
-TEST(TypeSyntaxParse, ArrayViewOnFieldStaysAnError)
-{
-    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
-    EXPECT_NE(errors_of_script("class A : B { public int[] v; }\n").find("T[] is a view; a field needs std.vector<T> or T[N]"), std::string::npos);
 }
 
 TEST(TypeSyntaxParse, CastAndNew)
@@ -168,7 +148,6 @@ TEST(TypeSyntaxParse, DollarNeedsAClassType)
 
 TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
 {
-    const hotc::OldArrayViewAllowedScope old_views; // MIGRATION-TEMP: remove after migration
     const std::string msg = "\"?\" cannot follow a pointer or handle; T* and a class handle T are already nullable";
     for (const char* t : {"Foo*?", "Foo**?"})
     {
@@ -184,7 +163,7 @@ TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
     EXPECT_EQ(m.diag.items[0].msg, msg);
     // The check is for the top level of the type only.
     EXPECT_EQ(local_type("std.vector<Foo*> x;"), "\x01std::vector<Foo*>");
-    EXPECT_EQ(local_type("Foo*[] x;"), "Foo*[]");
+    EXPECT_EQ(local_type("Foo*[] x;"), "\x01std::vector<Foo*>");
 }
 
 TEST(TypeSyntaxParse, RefLocal)

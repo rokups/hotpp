@@ -1717,7 +1717,7 @@ struct Checker
                 {
                     const bool text = trim(method_ret).back() != ']';
                     error(r->pos,
-                        std::string("the view '") + (text ? "std.string_view" : "T[]") + "' points into " + target
+                        std::string("the view '") + (text ? "std.string_view" : "Span<T>") + "' points into " + target
                             + ", which ends at the return: return a " + (text ? "std.string" : "std.vector<T>")
                             + " instead");
                 }
@@ -1730,6 +1730,10 @@ struct Checker
                 && (d->type.empty() ? d->init && owning_init(*d->init) : is_owning_container(d->type));
             for (const std::string& n : d->names)
                 owning_locals.erase(n);
+            // design 05: "T[N]" and "T[]" do not convert to each other implicitly.
+            if (const auto* nw = d->init ? std::get_if<NewExpr>(&d->init->v) : nullptr;
+                nw && nw->array && !d->type_tree.marks.empty() && d->type_tree.marks.back().fixed())
+                error(d->pos, "'new T[n]' makes a 'T[]', and a 'T[N]' does not convert from it: write 'new()'");
             track_view(*d);
             if (d->names.empty())
             {
@@ -2755,7 +2759,7 @@ struct Checker
             if (!is_cpp && cd.is_value)
                 check_copyable(f.type, f.pos);
             if (!is_cpp && has_view_word(f.type) && !(f.init && std::holds_alternative<StringExpr>(f.init->v)))
-                error(f.pos, "a view ('T[]' or 'std.string_view') cannot be stored in a field or a container: it can "
+                error(f.pos, "a view ('Span<T>' or 'std.string_view') cannot be stored in a field or a container: it can "
                              "outlive its source. Use std.vector<T> or std.string");
             if (f.init)
             {

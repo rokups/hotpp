@@ -155,6 +155,12 @@ TEST(GoldenTranslation, CheckedPaths)
     golden_one("checked_paths_v1");
 }
 
+// "T[]" is std.vector<T>: "new T[n]", the index, "foreach", a span argument and "T[][]".
+TEST(GoldenTranslation, VectorArray)
+{
+    golden_one("vector_array_v1");
+}
+
 TEST(GoldenTranslation, RefReturn)
 {
     golden_one("ref_return_v1");

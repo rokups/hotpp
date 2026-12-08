@@ -856,26 +856,67 @@ struct name_p
         lexy::parse_state, lexy::values);
 };
 
-// new T(args) or new $T(args). The type is a qualified name with optional template arguments.
+// The part of "new T[n][]" after the "[": the length and the number of "[]" after it.
+struct NewLength
+{
+    ExprP length;
+    std::size_t inner = 0;
+};
+struct new_length_p
+{
+    static constexpr auto empty_pair = dsl::lit_c<'['> + dsl::lit_c<']'>;
+    struct pairs
+    {
+        // One position for each pair: a pair without a value does not reach a counting sink.
+        static constexpr auto rule = dsl::list(dsl::peek(empty_pair) >> (dsl::position + empty_pair));
+        static constexpr auto value = lexy::as_list<std::vector<const char*>>;
+    };
+    static constexpr auto rule =
+        dsl::recurse<expr> + dsl::lit_c<']'> + dsl::opt(dsl::peek(empty_pair) >> dsl::p<pairs>);
+    static constexpr auto value = lexy::callback<NewLength>(
+        [](ExprP&& n, lexy::nullopt) { return NewLength{std::move(n), 0}; },
+        [](ExprP&& n, std::vector<const char*>&& pairs) { return NewLength{std::move(n), pairs.size()}; });
+};
+
+// new T(args), new $T(args) or new T[n]. The type is a qualified name with optional template arguments.
 struct new_p
 {
     static constexpr auto rule = dsl::position + dsl::token(kw_new)
         + dsl::opt(dsl::capture(dsl::lit_c<'$'>)) + dsl::p<qname_tok>
         + (dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_new_paren>
+            | dsl::lit_c<'['> >> dsl::p<new_length_p>
             | dsl::else_ >> (dsl::lit_c<'('> + dsl::p<elems_p<')'>>));
-    static ExprP make(const ParseState& st, const char* pos, const char* mark, Span name, std::vector<ExprP>&& args)
+    static ExprP make(const ParseState& st, const char* pos, const char* mark, Span name, std::vector<ExprP>&& args,
+        NewLength* len = nullptr)
     {
         ast::TypeRef type = name_type(st, name, mark != nullptr, mark ? st.offset(mark) : 0, true);
+        if (len)
+        {
+            // "new T[n][]" is "new std.vector<std.vector<T>>(n)": the element has the "[]" after the length.
+            for (std::size_t i = 0; i <= len->inner; ++i)
+                type.marks.push_back(ast::TypeRef::Mark{ast::TypeRef::Mark::Kind::Array});
+            map_array_marks(type);
+            check_type_arrays(st, pos, type, true, true);
+        }
+        if (len)
+            args.push_back(std::move(len->length));
         ast::NewExpr n{ast::render(type), std::move(args), st.offset(pos)};
         n.type_tree = std::move(type);
+        n.array = len != nullptr;
         return ast::make_expr(std::move(n));
     }
     static constexpr auto value = lexy::bind(
         lexy::callback<ExprP>(
-            [](const ParseState& st, const char* pos, lexy::nullopt, Span name, std::vector<ExprP>&& args)
-    { return make(st, pos, nullptr, name, std::move(args)); },
-            [](const ParseState& st, const char* pos, auto&& mark, Span name, std::vector<ExprP>&& args)
-    { return make(st, pos, mark.begin(), name, std::move(args)); }),
+            [](const ParseState& st, const char* pos, auto&& mark, Span name, auto&& rest)
+    {
+        const char* m = nullptr;
+        if constexpr (!std::is_same_v<std::decay_t<decltype(mark)>, lexy::nullopt>)
+            m = mark.begin();
+        if constexpr (std::is_same_v<std::decay_t<decltype(rest)>, NewLength>)
+            return make(st, pos, m, name, {}, &rest);
+        else
+            return make(st, pos, m, name, std::move(rest), nullptr);
+    }),
         lexy::parse_state, lexy::values);
 };
 

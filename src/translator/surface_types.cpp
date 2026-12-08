@@ -28,6 +28,33 @@ const GenericContext*& surface_generics()
     return gen;
 }
 
+void map_array_marks(TypeRef& t)
+{
+    for (size_t i = 0; i < t.marks.size(); ++i)
+    {
+        const TypeRef::Mark& m = t.marks[i];
+        if (m.kind != TypeRef::Mark::Kind::Array || m.literal || !m.text.empty() || m.span)
+            continue;
+        TypeRef vec;
+        vec.kind = TypeRef::Kind::Name;
+        vec.path = {"std", "vector"};
+        vec.has_args = true;
+        vec.pos = t.pos;
+        vec.mode = t.mode;
+        vec.name = t.name;
+        vec.array_tpl = t.array_tpl;
+        vec.marks.assign(t.marks.begin() + static_cast<std::ptrdiff_t>(i) + 1, t.marks.end());
+        TypeRef elem = std::move(t);
+        elem.marks.resize(i);
+        elem.mode = ParamMode::Plain;
+        elem.name.clear();
+        vec.args.push_back(std::move(elem));
+        t = std::move(vec);
+        map_array_marks(t); // "T[][]": the next "[]" wraps this vector
+        return;
+    }
+}
+
 namespace
 {
 
@@ -78,6 +105,7 @@ void unwrap(TypeRef& outer, TypeRef&& inner)
 
 void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
 {
+    map_array_marks(t);
     for (TypeRef& a : t.args)
         map_tree(a, pos, false, error);
     const GenericContext* gen = surface_generics();
@@ -585,28 +613,6 @@ void record_handle_marks(const TypeRef& t)
     for (const TypeRef& a : t.args)
         record_handle_marks(a);
     record_handle_mark(t, false);
-}
-
-// MIGRATION-TEMP: remove after migration (rule "array_view")
-// An old view "T[]": the start of the type gets "Span<" (or "ReadOnlySpan<" for a leading "const",
-// which the edit replaces) and the "[]" gets ">".
-void record_array_view_marks(const TypeRef& t)
-{
-    for (const TypeRef& a : t.args)
-        record_array_view_marks(a);
-    if (t.kind != TypeRef::Kind::Name)
-        return;
-    for (size_t i = 0; i < t.marks.size(); ++i)
-    {
-        const TypeRef::Mark& m = t.marks[i];
-        if (m.kind != TypeRef::Mark::Kind::Array || m.literal || !m.text.empty() || m.span || !m.pos)
-            continue;
-        const bool readonly = i == 0 && t.core_pos && !t.words.empty() && t.words[0] == "const";
-        add_migrate_mark(MigrateMarkKind::ArrayView, t.pos, readonly ? t.core_pos - t.pos : 0,
-            readonly ? "ReadOnlySpan<" : "Span<");
-        add_migrate_mark(MigrateMarkKind::ArrayView, m.pos, 2, ">");
-        break; // shortcut: "T[][]" (a view of views) is an error anyway, only the first "[]" is marked
-    }
 }
 
 void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)
