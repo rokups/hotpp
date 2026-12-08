@@ -9325,6 +9325,16 @@ void translate_impl(
                                 aowner = a;
                                 break;
                             }
+                    // "override" on a method that implements a script interface method is the same as no
+                    // keyword: the interface slot is not a virtual slot.
+                    if (m.is_override && (!am || am->vslot_owner.empty()))
+                        for (const ClassDef* a = &cd; a && m.is_override; a = script_parent(*a))
+                            for (const std::string& in : a->script_ifaces)
+                                for (const hotc::ast::InterfaceDef& d : sc.interfaces)
+                                    if (d.name == in)
+                                        for (const Method& im : d.methods)
+                                            if (m.is_override && im.name == m.written_name() && im.params.size() == m.params.size())
+                                                m.is_override = m.is_sealed = false;
                     if (m.is_override)
                     {
                         if (!am || am->vslot_owner.empty())

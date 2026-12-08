@@ -698,3 +698,31 @@ TEST(ScriptInterfaceTranslation, InheritedNativeOverloadUsesTheExactSlot)
     ASSERT_EQ(rows.size(), 2u) << r.cpp;
     EXPECT_EQ(rows[0], rows[1]);
 }
+
+// "override" and "sealed override" on a method that implements a script interface method give the
+// same C++ (slot keys and iface hash included) as no keyword.
+TEST(ScriptInterfaceTranslation, OverrideKeywordOnInterfaceMethodGivesSameCpp)
+{
+    auto make = [](const char* kw)
+    {
+        return run(std::string(kShape) + "class Sq : Widget, IShape {\n    public " + kw
+            + " int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+    };
+    const hotc::TranslateResult plain = make("");
+    const hotc::TranslateResult ov = make("override");
+    const hotc::TranslateResult sealed = make("sealed override");
+    ASSERT_TRUE(plain.ok) << plain.diagnostics;
+    ASSERT_TRUE(ov.ok) << ov.diagnostics;
+    ASSERT_TRUE(sealed.ok) << sealed.diagnostics;
+    EXPECT_EQ(plain.cpp, ov.cpp);
+    EXPECT_EQ(plain.cpp, sealed.cpp);
+}
+
+TEST(ScriptInterfaceTranslation, OverrideWithoutInterfaceOrBaseStillFails)
+{
+    const hotc::TranslateResult r = run(std::string(kShape)
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n"
+          "    public override int Other() { return 1; }\n}\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "'override' has no virtual method to override")) << r.diagnostics;
+}
