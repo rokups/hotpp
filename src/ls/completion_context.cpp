@@ -47,6 +47,7 @@ struct Frame
     std::vector<Tok> toks; // the tokens of the current statement in this frame
     bool forDecl = true;
     bool capture = false; // an Index frame that is the capture list of a lambda
+    bool typeofArg = false; // an ExprParen frame that opens after "typeof": it takes a type
     std::string_view angleOf; // an Angle frame: the name before the "<"
 };
 
@@ -205,6 +206,8 @@ struct Scanner
         if (toks.empty() || toks.back().t != Tok::Ident || isStatementWord(toks.back().s))
             return false;
         Fr k = cur().k;
+        if (isWord(toks.back(), "base"))
+            return true; // "base<A>(...)" and "base<A>.M()"
         if (k == Fr::ExprParen || k == Fr::Attr || k == Fr::Index || k == Fr::Call || k == Fr::AttrArg
             || k == Fr::Enum)
             return false;
@@ -392,9 +395,13 @@ struct Scanner
             ++i;
             return;
         case '(':
+        {
+            const bool typeofParen = !cur().toks.empty() && isWord(cur().toks.back(), "typeof");
             push(parenKind());
+            cur().typeofArg = typeofParen;
             ++i;
             return;
+        }
         case ')':
             while (stack.size() > 1 && !isParen(cur().k) && !isBrace(cur().k))
                 stack.pop_back();
@@ -507,9 +514,12 @@ Kind classifyTop(const Frame& f, bool partial, bool& both)
         return Kind::AttributeArg;
     case Fr::Catch:
         return allModifiers(toks) ? Kind::Type : Kind::None;
+    case Fr::ExprParen:
+        if (f.typeofArg && allTypeish(toks))
+            return Kind::Type;
+        return Kind::Expr;
     case Fr::Call:
     case Fr::Index:
-    case Fr::ExprParen:
         return Kind::Expr;
     case Fr::ForParen:
         if (!f.forDecl)

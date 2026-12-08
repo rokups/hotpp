@@ -3830,7 +3830,48 @@ json Server::on_completion(const Doc& d, const json& p)
     // generic list. A type place gives types only. A place of both kinds gives types and expressions.
     const CompletionContext ctx = classify(t, off);
     if (ctx.kind == CompletionContext::Kind::Attribute || ctx.kind == CompletionContext::Kind::AttributeArg)
-        return attribute_completion(t, off, ctx.prefixStart, ctx.kind == CompletionContext::Kind::AttributeArg);
+    {
+        const std::vector<std::string> user = attribute_struct_names(t);
+        return attribute_completion(t, off, ctx.prefixStart, ctx.kind == CompletionContext::Kind::AttributeArg, user);
+    }
+    // The built-in type "Type": its members after "typeof(T)." or after a "Type" variable, and "Types.With".
+    if (after_dot)
+    {
+        const std::string recv = type_receiver(t, s - 1);
+        if (!recv.empty())
+        {
+            json list = json::array();
+            const auto member = [&](const std::string& name, int kind, const std::string& detail, const std::string& snippet)
+            {
+                if (has_prefix(name, prefix))
+                    list.push_back({{"label", name}, {"kind", kind}, {"detail", detail}, {"filterText", name},
+                        {"sortText", "0" + name}, {"insertTextFormat", 2}, {"insertText", snippet}});
+            };
+            if (recv == "Types")
+                member("With", 2, "Type[] With<A>()", "With<$1>()$0");
+            else
+            {
+                member("Name", 10, "string Name", "Name");
+                member("BaseType", 10, "Type BaseType", "BaseType");
+                member("Has", 2, "bool Has<A>()", "Has<$1>()$0");
+                member("Get", 2, "A Get<A>()", "Get<$1>()$0");
+                member("New", 2, "TBase New<TBase>()", "New<$1>()$0");
+            }
+            return {{"isIncomplete", false}, {"items", list}};
+        }
+    }
+    // "base<": the base classes of the class that holds the cursor.
+    if (ctx.angleOf == "base")
+    {
+        json list = json::array();
+        const hotc::AnalyzedClass* cls = nullptr;
+        for (const hotc::AnalyzedClass& c : d.facts.classes)
+            if (c.begin.line < cur.line + 1 || (c.begin.line == cur.line + 1 && c.begin.col <= cur.col + 1))
+                cls = &c;
+        if (cls && !cls->base.empty() && has_prefix(cls->base, prefix))
+            list.push_back({{"label", cls->base}, {"kind", 7}, {"filterText", cls->base}, {"insertText", cls->base}});
+        return {{"isIncomplete", false}, {"items", list}};
+    }
     if (ctx.kind == CompletionContext::Kind::EnumBody)
         return empty;
     const bool type_only = (ctx.kind == CompletionContext::Kind::Type || ctx.kind == CompletionContext::Kind::Base)
@@ -4842,6 +4883,12 @@ json Server::on_hover(const Doc& d, const json& p)
             if (auto h = decl_hover(*at_ref))
                 return *h;
     }
+    // The keyword "typeof" has no symbol: the script gives the text.
+    {
+        const auto [wb, we] = word_at(d, here);
+        if (we > wb && d.text.line(here.line).substr(static_cast<size_t>(wb), static_cast<size_t>(we - wb)) == "typeof")
+            return fenced("Type typeof(T)");
+    }
     // A word in a comment or in a string is not a symbol: no hover.
     {
         const auto [wb, we] = word_at(d, here);
@@ -4898,7 +4945,10 @@ json Server::on_hover(const Doc& d, const json& p)
         return out;
     }
     // A method of a script class that the native side does not know (a call through a handle).
-    if (at_ref && (at_ref->ref.kind == hotc::RefKind::Method || at_ref->ref.kind == hotc::RefKind::Property))
+    // A type name in an attribute use or in "typeof(T)" has no generated C++ place.
+    if (at_ref && (at_ref->ref.kind == hotc::RefKind::Method || at_ref->ref.kind == hotc::RefKind::Property
+                      || at_ref->ref.kind == hotc::RefKind::Class || at_ref->ref.kind == hotc::RefKind::Interface
+                      || at_ref->ref.kind == hotc::RefKind::Enum))
         if (auto h = decl_hover(*at_ref))
             return *h;
     return nullptr;

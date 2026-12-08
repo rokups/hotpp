@@ -28,7 +28,7 @@ syn keyword hotConditional if else switch case default
 syn keyword hotRepeat while do for foreach in
 syn keyword hotStatement return break continue static_assert
 syn keyword hotException try catch finally throw await checked unsafe
-syn keyword hotOperatorWord new delete is as
+syn keyword hotOperatorWord new delete is as typeof where
 syn keyword hotStorage public private protected override virtual abstract sealed readonly internal async const get set ref out
 syn keyword hotStructure class struct enum interface
 syn keyword hotInclude using
@@ -44,7 +44,7 @@ syn keyword hotBuiltin enumerate range
 syn match hotType "\<\%(Value\|Weak\|Box\|Span\|ReadOnlySpan\)\ze\s*<"
 
 " Attributes at the start of a line: [weak], [native, handle("Actor")]
-syn region hotAttributeList start="^\s*\[\ze\s*\h\w*\s*[,\](]" end="\]" contains=hotString,hotNumber,hotBoolean,hotAttributeName
+syn region hotAttributeList start="^\s*\[\ze\s*\h\w*\s*[,\](.]" end="\]" contains=hotString,hotNumber,hotBoolean,hotAttributeName
 syn match hotAttributeName "\<\h\w*\>" contained
 
 " Numbers

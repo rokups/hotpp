@@ -42,6 +42,8 @@ const Case kCases[] = {
     // Attributes
     {"[Refl|", K::Attribute},
     {"[|", K::Attribute},
+    {"class X { void f() { var t = typeof(|", K::Type},
+    {"class X { void f() { var t = typeof(Fo|", K::Type},
     {"[Attr(|", K::AttributeArg},
     {"[Attr(1, |", K::AttributeArg},
     {"[A(1), Re|", K::Attribute},

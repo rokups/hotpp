@@ -24,7 +24,7 @@
   "while" "do" "for" "foreach" "in"
   "return" "break" "continue" "static_assert"
   "try" "catch" "finally" "throw" "await" "checked" "unsafe"
-  "new" "delete" "is" "as"
+  "new" "delete" "is" "as" "typeof" "where"
 ] @keyword
 
 [
@@ -57,11 +57,11 @@
 (function_declaration name: (identifier) @function)
 (field_declaration name: (identifier) @property)
 (type (identifier) @type)
-; The library types Value, Weak, Box, Span and ReadOnlySpan are builtin types.
+; The library types Value, Weak, Box, Span, ReadOnlySpan, Type and Attribute are builtin types.
 ((type (identifier) @type.builtin)
-  (#match? @type.builtin "^(Value|Weak|Box|Span|ReadOnlySpan)$"))
+  (#match? @type.builtin "^(Value|Weak|Box|Span|ReadOnlySpan|Type|Attribute)$"))
 (named_argument name: (identifier) @property)
-(attribute name: (identifier) @attribute)
+(attribute name: (attribute_name (identifier) @attribute))
 (parameter name: (identifier) @variable.parameter)
 
 ; Calls. The names enumerate and range are helpers of the language.

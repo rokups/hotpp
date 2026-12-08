@@ -38,7 +38,8 @@ const AttributeInfo* find_attribute(const std::string& name);
 
 // The completion list at the offset. "arg" is false after "[" (the names) and true inside the
 // parentheses of an attribute (the named arguments). The list is an LSP CompletionList.
-// The names of the attribute classes that the text declares ("[attribute] class Name;") are in it.
-nlohmann::json attribute_completion(std::string_view text, std::size_t offset, std::size_t prefix_start, bool arg);
+// "user" holds the names of the attribute structs of the script. The C++ attribute names are in the list too.
+nlohmann::json attribute_completion(std::string_view text, std::size_t offset, std::size_t prefix_start, bool arg,
+    const std::vector<std::string>& user = {});
 
 } // namespace hot::ls

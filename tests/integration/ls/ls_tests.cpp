@@ -2220,6 +2220,56 @@ TEST(LanguageServer, AttributeCompletionOffersDynamicForArray)
     EXPECT_EQ(r["items"][0]["label"], "dynamic");
 }
 
+TEST(LanguageServer, AttributeCompletionOffersUserAndCppAttributes)
+{
+    const std::string text = "[N];";
+    const auto r = hot::ls::attribute_completion(text, 2, 1, false, {"Note"});
+    std::vector<std::string> labels;
+    for (const auto& i : r["items"])
+        labels.push_back(i["label"]);
+    EXPECT_NE(std::find(labels.begin(), labels.end(), "Note"), labels.end());
+    EXPECT_NE(std::find(labels.begin(), labels.end(), "NoDiscard"), labels.end());
+    EXPECT_NE(std::find(labels.begin(), labels.end(), "NoReturn"), labels.end());
+    EXPECT_EQ(std::find(labels.begin(), labels.end(), "Deprecated"), labels.end());
+}
+
+TEST(LanguageServer, SemanticTokensMarkTypeofAttributesAndBaseTypeArgument)
+{
+    const std::string text =
+        "[Note(Name = 1), Gnu.AlwaysInline]\n"
+        "struct Note : Attribute { }\n"
+        "class C : B {\n"
+        "    C() : base<B>(1) { var t = typeof(C); Type u = t; }\n"
+        "    void f<T>() where T : B { }\n"
+        "}\n";
+    std::vector<std::array<int, 4>> got;
+    for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, hotc::AnalyzeResult{}))
+        got.push_back({t.line, t.col, t.len, t.type});
+    auto has = [&](int line, int col, int len, int type)
+    { return std::find(got.begin(), got.end(), std::array<int, 4>{line, col, len, type}) != got.end(); };
+    // Types: keyword 0, type 1, class 2, property 4, decorator 9.
+    EXPECT_TRUE(has(0, 1, 4, 9)); // Note
+    EXPECT_TRUE(has(0, 6, 4, 4)); // Name
+    EXPECT_TRUE(has(0, 17, 3, 9)); // Gnu
+    EXPECT_TRUE(has(0, 21, 12, 9)); // AlwaysInline
+    EXPECT_TRUE(has(1, 14, 9, 1)); // Attribute
+    EXPECT_TRUE(has(3, 10, 4, 0)); // base
+    EXPECT_TRUE(has(3, 15, 1, 2)); // B
+    EXPECT_TRUE(has(3, 31, 6, 0)); // typeof
+    EXPECT_TRUE(has(3, 38, 1, 2)); // C
+    EXPECT_TRUE(has(3, 42, 4, 1)); // Type
+    EXPECT_TRUE(has(4, 16, 5, 0)); // where
+}
+
+TEST(LanguageServer, TypeReceiverFindsTypeofTypesAndTypeVariables)
+{
+    const std::string text = "Type u = 1; var a = typeof(A).x; Types.y; u.z; w.q;";
+    EXPECT_EQ(hot::ls::type_receiver(text, text.find(".x")), "Type");
+    EXPECT_EQ(hot::ls::type_receiver(text, text.find(".y")), "Types");
+    EXPECT_EQ(hot::ls::type_receiver(text, text.find(".z")), "Type");
+    EXPECT_EQ(hot::ls::type_receiver(text, text.find(".q")), "");
+}
+
 TEST(LanguageServer, SemanticTokensColourTheHolesOfAnInterpolatedString)
 {
     const std::string text =
@@ -2258,8 +2308,9 @@ std::set<std::string> parser_keywords()
     // C++ words that the parser accepts to give a clear error, and "extern", which is reserved.
     const std::set<std::string> not_highlighted = {
         "static", "thread_local", "friend", "mutable", "volatile", "operator", "extern", "goto"};
-    // Keywords that the parser reads without LEXY_KEYWORD.
-    const std::set<std::string> other_parser_words = {"delete"};
+    // Keywords that the parser reads without LEXY_KEYWORD: "typeof" and "where" are words of an expression
+    // and a generic clause.
+    const std::set<std::string> other_parser_words = {"delete", "typeof", "where"};
 
     std::set<std::string> parser;
     const std::regex re("LEXY_KEYWORD\\(\"(\\w+)\"");
@@ -5096,10 +5147,10 @@ TEST(LanguageServer, AttributeNamesOnAFieldAMethodAndAClass)
     EXPECT_TRUE(field.has("alias(\"$1\")$0"));
     const auto method = complete_at(false, "class A {\n    [al@]\n    public void f() { }\n}\n", "");
     EXPECT_TRUE(method.has("alias(\"$1\")$0")) << method.result.dump();
-    const auto cls = complete_at(false, "[attribute] class Tag;\n[@]\nclass A { }\n", "");
+    const auto cls = complete_at(false, "struct Tag : Attribute { }\n[@]\nclass A { }\n", "");
     EXPECT_TRUE(cls.has("Tag$0")) << cls.result.dump().substr(0, 300);
     EXPECT_TRUE(cls.has("native$0"));
-    const auto none = complete_at(false, "[attribute] class Tag;\n[Ta@\nclass A { }\n", "");
+    const auto none = complete_at(false, "struct Tag : Attribute { }\n[Ta@\nclass A { }\n", "");
     ASSERT_EQ(none.names.size(), 1u);
     EXPECT_EQ(none.names[0], "Tag]$0");
 }
@@ -5108,12 +5159,24 @@ TEST(LanguageServer, AttributeClassInCommentOrStringIsNotOffered)
 {
     REQUIRE_CLANGD();
     const auto c = complete_at(false,
-        "// [attribute] class Ghost;\n/* [attribute] class Block; */\nstring s = \"[attribute] class Str;\";\n"
-        "[attribute] class Real;\n[@]\nclass A { }\n", "");
+        "// struct Ghost : Attribute { }\n/* struct Block : Attribute { } */\nstring s = \"struct Str : Attribute { }\";\n"
+        "struct Real : Attribute { }\n[@]\nclass A { }\n", "");
     EXPECT_TRUE(c.has("Real$0")) << c.result.dump().substr(0, 300);
     EXPECT_FALSE(c.has("Ghost$0"));
     EXPECT_FALSE(c.has("Block$0"));
     EXPECT_FALSE(c.has("Str$0"));
+}
+
+TEST(LanguageServer, CompletionOffersTypeMembersTypesWithAndTheBaseOfBaseAngle)
+{
+    REQUIRE_CLANGD();
+    const auto m = complete_at(false, "class A {\n    void f() { var t = typeof(A).@; }\n}\n", "");
+    EXPECT_TRUE(m.has("Name")) << m.result.dump().substr(0, 300);
+    EXPECT_TRUE(m.has("Has<$1>()$0"));
+    EXPECT_TRUE(complete_at(false, "class A {\n    void f() { Types.@; }\n}\n", "").has("With<$1>()$0"));
+    const auto b = complete_at(false, "class B { }\nclass A : B {\n    A() : base<@>() { }\n}\n", "");
+    ASSERT_EQ(b.names.size(), 1u) << b.result.dump().substr(0, 300);
+    EXPECT_EQ(b.names[0], "B");
 }
 
 TEST(LanguageServer, AttributeArgumentsOfferNothingForFreeFormValues)
