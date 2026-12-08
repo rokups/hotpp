@@ -2066,6 +2066,7 @@ struct TypeFacts
     bool is_enum = false; // the type is an enumeration
     bool is_union = false; // the type is a union
     bool shared_like = false; // a shared pointer (the form of hot::is_handle), also through an alias
+    bool stub_handle = false; // a specialization of a stub handle template (FactReq::handle_templates)
     std::map<std::string, bool> members; // for each asked name: "&T::name" is valid
 };
 using FactMap = std::map<std::string, TypeFacts>;
@@ -2075,6 +2076,8 @@ struct FactReq
 {
     std::string type;
     std::vector<std::string> members;
+    // The stub handle templates: TypeFacts::stub_handle tells if the type is a specialization of one.
+    std::vector<std::string> handle_templates{};
 };
 
 // The direct bases of each native class, by qualified name, in declaration order.
@@ -2929,9 +2932,6 @@ const char* const kStdPrelude = "#include <cstddef>\n#include <cstdint>\n#includ
 // that it does not know. The translator does not treat such an error as an error of the imports.
 const char* const kFactsFile = "hotc_facts";
 
-// A member question "tpl:N" of a fact: the type is a specialization of the template N.
-const std::string kTplMember = "tpl:";
-
 // The text that asks libclang for the facts of the types. The section follows the imports.
 // Each fact is one constexpr variable on its own line. The variable "hotc_f<N>" is on the
 // line N of the file "hotc_facts". The traits are in functions with "if constexpr", so a
@@ -3009,8 +3009,8 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
         bool const_query = false;
         for (const std::string& m : reqs[i].members)
         {
-            if (m.rfind("const:", 0) == 0 || m.rfind(kTplMember, 0) == 0)
-            { // a cursor walk answers it (see const_member and template_of)
+            if (m.rfind("const:", 0) == 0)
+            { // a cursor walk answers it (see const_member)
                 const_query = true;
                 continue;
             }
@@ -3022,7 +3022,7 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
             lines.emplace_back(i, "member:" + m);
             body += "constexpr bool hotc_f" + std::to_string(lines.size()) + " = " + fn + "<" + t + ">();\n";
         }
-        if (const_query)
+        if (const_query || !reqs[i].handle_templates.empty()) // a cursor walk reads the alias
             body += "using hotc_c" + std::to_string(i) + " = " + t + ";\n";
     }
     for (size_t i = 0; i < queries.size(); ++i)
@@ -3984,25 +3984,20 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         answer_global_queries(root, queries, answers);
         answer_global_type_queries(root, queries, answers);
         for (size_t i = 0; i < reqs.size(); ++i)
+        {
+            auto it = aliases.find("hotc_c" + std::to_string(i));
+            CXCursor decl = clang_getNullCursor();
+            if (it != aliases.end() && !clang_isInvalidDeclaration(it->second))
+                decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(it->second)));
             for (const std::string& m : reqs[i].members)
-            {
-                const bool tpl = m.rfind(kTplMember, 0) == 0;
-                if (m.rfind("const:", 0) != 0 && !tpl)
-                    continue;
-                auto it = aliases.find("hotc_c" + std::to_string(i));
-                CXCursor decl = clang_getNullCursor();
-                if (it != aliases.end() && !clang_isInvalidDeclaration(it->second))
-                    decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(it->second)));
-                if (tpl)
-                { // the type is a specialization of the template "N" (qualified, or as the stub writes it)
-                    const CXCursor t = clang_getSpecializedCursorTemplate(decl);
-                    const std::string n = m.substr(kTplMember.size());
-                    facts[reqs[i].type].members[m] = !clang_Cursor_isNull(t)
-                        && (qualified_name(t) == n || cxs(clang_getCursorSpelling(t)) == n);
-                }
-                else
+                if (m.rfind("const:", 0) == 0)
                     facts[reqs[i].type].members[m] = const_member(clang_getCursorDefinition(decl), m.substr(6)) == 1;
-            }
+            // The template of the specialization: its qualified name, or the name as the stub writes it.
+            const CXCursor t = clang_getSpecializedCursorTemplate(decl);
+            for (const std::string& n : reqs[i].handle_templates)
+                if (!clang_Cursor_isNull(t) && (qualified_name(t) == n || cxs(clang_getCursorSpelling(t)) == n))
+                    facts[reqs[i].type].stub_handle = true;
+        }
     }
     hierarchy.clear();
     if (!delta) // a delta keeps the hierarchy and the index of the entry: they hold only the headers
@@ -6092,6 +6087,7 @@ void translate_impl(
     fstep(9);
     // ---- the questions for libclang about the types (design 7.10.7 and the stub "class *;")
     std::map<std::string, std::set<std::string>> asked; // type text, member names
+    std::set<std::string> alias_asked; // the types that get the stub handle template question
     auto is_exact = [](const std::string& n) { return n != "*" && n.find('*') == std::string::npos; };
     for (const StubSrc& ss : all_stubs)
     {
@@ -6112,10 +6108,8 @@ void translate_impl(
     for (const std::string& t : hotc::used_type_names(sc))
         if (types.wants_facts(t))
         {
-            // A C++ alias of a stub handle template has its null test (the unsafe gate of operator*).
-            std::set<std::string>& ms = asked[t];
-            for (const std::string& tpl : types.custom_handle_templates())
-                ms.insert(kTplMember + tpl);
+            asked[t];
+            alias_asked.insert(t); // a C++ alias of a stub handle template: the unsafe gate of operator*
         }
     // A pattern stub ("std.vector<*>") gets the 7.10.7 checks for each instantiation that the
     // script writes (S20b). The rule can change after the parse (a base stub wins), so the check
@@ -6398,8 +6392,10 @@ void translate_impl(
                 query_texts.push_back(kDeclQuery + hotc::expand_std(c.name, std_ns));
     }
     std::vector<FactReq> reqs;
+    const std::vector<std::string> handle_tpls = types.custom_handle_templates();
     for (auto& [t, ms] : asked)
-        reqs.push_back({t, std::vector<std::string>(ms.begin(), ms.end())});
+        reqs.push_back({t, std::vector<std::string>(ms.begin(), ms.end()),
+            alias_asked.count(t) ? handle_tpls : std::vector<std::string>()});
 
     fstep(11);
     // ---- libclang: parse the imports and read the native base classes.
@@ -6829,8 +6825,7 @@ void translate_impl(
             c.is_enum = it->second.is_enum;
             c.is_union = it->second.is_union;
             c.shared_like = it->second.shared_like;
-            for (const auto& [m, yes] : it->second.members)
-                c.shared_like = c.shared_like || (yes && m.rfind(kTplMember, 0) == 0);
+            c.shared_like = c.shared_like || it->second.stub_handle;
         }
         return c;
     });

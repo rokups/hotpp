@@ -423,10 +423,6 @@ std::string weak_handle_error(const std::string& script_type);
 // The message for "[weak] I" when "I" is a script interface. The attribute is "weak".
 std::string interface_attribute_error(const std::string& attribute, const std::string& script_type);
 
-// The pointee of "T*" or "const T*" with one star. "is_const" tells if "const" was there.
-// Gives an empty string for any other form.
-std::string single_pointee(const std::string& type, bool& is_const);
-
 // The error texts of the values of a script class (the box "hot::Value<C>") and of "null".
 // The error of a shared pointer that comes from a raw pointer ("$T" rules of the type design).
 inline constexpr const char* kRawToSharedError =

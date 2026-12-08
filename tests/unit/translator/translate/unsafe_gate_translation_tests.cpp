@@ -119,3 +119,18 @@ TEST(UnsafeGate, ErrorHasTheLineAndColumn)
     const hotc::TranslateResult r = run("    public void F(Pt* p, int n) { Pt* q = p + n; }\n");
     EXPECT_TRUE(has(r.diagnostics, "t.hot:6:43: error: pointer arithmetic")) << r.diagnostics;
 }
+
+// Accessor bodies, field initializers and the lambdas in them have the gates too.
+TEST(UnsafeGate, AccessorsAndInitializers)
+{
+    const auto error = [](const std::string& members, const std::string& message)
+    {
+        const hotc::TranslateResult r = run(members);
+        EXPECT_TRUE(has(r.diagnostics, message + " needs an 'unsafe { }' block")) << members << "\n" << r.diagnostics;
+    };
+    error("    public Owned* o;\n    public ~Foo() { o = null; }\n    public Owned* P { get { return o + 1; } }\n",
+        "pointer arithmetic");
+    error("    public int Q { set { Pt* r = (Pt*)value; } }\n", "a pointer cast");
+    error("    public std.function<int(Pt*)> f = (Pt* p) => p[1].x;\n", "a pointer index");
+    safe("    public Owned* o;\n    public ~Foo() { o = null; }\n    public int P { get { unsafe { Owned* q = o + 1; } return 0; } }\n");
+}

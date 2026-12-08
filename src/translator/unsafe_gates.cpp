@@ -179,7 +179,8 @@ struct UnsafeGates
             ++unsafe_depth;
     }
 
-    void body(const std::vector<Param>& params, const BlockStmt& block)
+    // Walks a body or a field initializer ("block" or "init") with the parameters in scope.
+    void body(const std::vector<Param>& params, const BlockStmt* block, const Expr* init = nullptr)
     {
         scopes.assign(1, {});
         for (const Param& p : params)
@@ -200,7 +201,10 @@ struct UnsafeGates
             if (const auto* b = std::get_if<BlockStmt>(&s.v); b && b->is_unsafe)
                 --unsafe_depth;
         };
-        w.block(block);
+        if (block)
+            w.block(*block);
+        if (init)
+            w.expr(*init);
     }
 
     void run()
@@ -209,9 +213,28 @@ struct UnsafeGates
             fields[f.name] = f.type_tree.empty() ? nullptr : &f.type_tree;
         for (const std::vector<Method>* list : {&cd.methods, &cd.statics, &cd.dtors})
             for (const Method& m : *list)
-                body(m.params, m.body);
+                body(m.params, &m.body);
         for (const Ctor& c : cd.ctors)
-            body(c.params, c.body);
+            body(c.params, &c.body);
+        for (const std::vector<Property>* list : {&cd.props, &cd.sprops})
+            for (const Property& p : *list)
+            {
+                if (p.init)
+                    body({}, nullptr, p.init.get());
+                if (p.get_body)
+                    body({}, &*p.get_body);
+                if (p.set_body)
+                {
+                    Param value; // the setter has the implicit parameter "value"
+                    value.name = "value";
+                    value.type_tree = p.type_tree;
+                    body({value}, &*p.set_body);
+                }
+            }
+        for (const std::vector<Field>* list : {&cd.fields, &cd.svars, &cd.consts})
+            for (const Field& f : *list)
+                if (f.init)
+                    body({}, nullptr, f.init.get());
     }
 };
 

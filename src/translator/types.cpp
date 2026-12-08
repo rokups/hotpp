@@ -1027,6 +1027,10 @@ std::string TypeModel::cpp_storage(const std::string& script_type, StorageUse us
     return map_marked(type, use);
 }
 
+namespace
+{
+// The pointee of "T*" or "const T*" with one star. "is_const" tells if "const" was there.
+// Gives an empty string for any other form.
 std::string single_pointee(const std::string& type, bool& is_const)
 {
     is_const = false;
@@ -1043,6 +1047,7 @@ std::string single_pointee(const std::string& type, bool& is_const)
     }
     return t;
 }
+} // namespace
 
 std::string TypeModel::checked_ptr_storage(const std::string& type) const
 {
