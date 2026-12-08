@@ -207,6 +207,33 @@ std::string rewrite_number(
     return n;
 }
 
+// The array form of a type tree: "T[N]", a span ("T[]" is a std.vector by now). Else null.
+static std::optional<RCtx::ArrayInfo> array_info(const ast::TypeRef& t)
+{
+    if (t.kind != ast::TypeRef::Kind::Name)
+        return std::nullopt;
+    ast::TypeRef plain = t;
+    plain.mode = ast::ParamMode::Plain;
+    RCtx::ArrayInfo a;
+    a.text = render(plain, true);
+    if (!t.marks.empty() && t.marks.back().kind == ast::TypeRef::Mark::Kind::Array
+        && (t.marks.back().fixed() || t.marks.back().span))
+    {
+        if (t.marks.back().fixed() && t.marks.size() == 1) // shortcut: "T[N][M]" has no size check
+            a.size = static_cast<int64_t>(t.marks.back().size);
+        plain.marks.pop_back();
+        a.elem = render(plain);
+        return a;
+    }
+    if (t.marks.empty() && t.has_args && t.args.size() >= 1 && t.path.size() == 2 && t.path[0] == "std"
+        && t.path[1] == "vector")
+    {
+        a.elem = render(t.args[0]);
+        return a;
+    }
+    return std::nullopt;
+}
+
 RCtx make_class_ctx(const ast::ClassDef& cd)
 {
     RCtx cx;
@@ -214,6 +241,8 @@ RCtx make_class_ctx(const ast::ClassDef& cd)
     for (const ast::Field& f : cd.fields)
     {
         cx.field_type[f.name] = f.type;
+        if (auto a = array_info(f.type_tree))
+            cx.array_fields[f.name] = *a;
         if (f.weak)
             cx.weak_fields.insert(f.name);
         if (f.value)
@@ -272,6 +301,9 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
             cx.ptr_ref_locals.insert(p.name);
         else
             cx.ptr_ref_locals.erase(p.name);
+        cx.array_locals.erase(p.name);
+        if (auto a = array_info(p.type_tree))
+            cx.array_locals[p.name] = *a;
         const std::string t = object_type(p.script_type.empty() ? p.type : p.script_type);
         if (t.empty())
             cx.local_type.erase(p.name);
@@ -1869,6 +1901,7 @@ struct Lowerer
         cx.value_locals.erase(name); // a box local adds the name again after this call
         cx.cell_locals.erase(name); // a shared local adds the name again after this call
         cx.const_locals.erase(name); // a const local adds the name again after this call
+        cx.array_locals.erase(name); // an array local adds the name again after this call
         if (is_ptr_ref_type(type))
             cx.ptr_ref_locals.insert(name);
         else
@@ -3545,6 +3578,7 @@ struct Lowerer
             CallExpr w;
             w.pos = pos;
             w.callee = raw(forms[i] == 's' ? "hot::span_as"
+                    : forms[i] == 'd'      ? "std::data"
                     : forms[i] == 'p'      ? "hot::as_ptr"
                     : forms[i] == 'o'      ? "hot::as_out_ptr"
                                            : "hot::as_ref",
@@ -3764,6 +3798,18 @@ struct Lowerer
             if (t.empty())
                 continue;
             const std::string r = cx.native_carrier(key, i, c.args.size());
+            // A "T[N]" to a native "T*" or "const T*" parameter: the pointer to the first element.
+            if (const RCtx::ArrayInfo* ai = array_of(*a); ai && ai->size >= 0 && r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
+            {
+                std::string core;
+                for (char ch : canonical_type(ai->elem))
+                    if (ch != ' ' && ch != '\t')
+                        core += ch;
+                const std::string want = r.substr(2);
+                if (core == want || scope_suffix(want, core) || scope_suffix(core, want))
+                    forms[i] = 'd';
+                continue;
+            }
             // A value lvalue to a native "T*" or "const T*" parameter of the same type: "hot::as_ptr(x)".
             if (r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
             {
@@ -3997,6 +4043,30 @@ struct Lowerer
         obj = make_expr(std::move(c));
     }
 
+    // The array form of a local, a field or "this.field", from its type tree. Null: not known or not an array.
+    const RCtx::ArrayInfo* array_of(const Expr& e) const
+    {
+        const std::string* n = simple_name(e);
+        if (!n)
+            if (const MemberExpr* m = this_member(e); m && cx.allow_this)
+            {
+                const auto it = cx.array_fields.find(m->name);
+                return it == cx.array_fields.end() ? nullptr : &it->second;
+            }
+        return n ? array_named(*n) : nullptr;
+    }
+
+    const RCtx::ArrayInfo* array_named(const std::string& name) const
+    {
+        const bool local = cx.locals.count(name);
+        const std::string* n = &name;
+        if (!local && !cx.allow_this)
+            return nullptr;
+        const auto& map = local ? cx.array_locals : cx.array_fields;
+        const auto it = map.find(*n);
+        return it == map.end() ? nullptr : &it->second;
+    }
+
     void member(ExprP& e, MemberExpr& m)
     {
         const bool target = std::exchange(weak_target, false);
@@ -4034,6 +4104,13 @@ struct Lowerer
         {
             error(obj_pos, cx.in_free_fn ? "'base' is not allowed in a free function"
                                          : "'base' is not allowed in a static method");
+            return;
+        }
+        // "Length" of a "T[N]", a vector ("T[]") or a span: hot::length. The type tree of the receiver decides.
+        if (m.name == "Length" && !m.safe && array_of(*m.obj))
+        {
+            expr(m.obj);
+            e = call_of("hot::length", args_of(std::move(m.obj)), obj_pos); // "m" is gone now
             return;
         }
         if (std::holds_alternative<ThisExpr>(m.obj->v))
@@ -4975,6 +5052,10 @@ struct Lowerer
         {
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
+            if (const RCtx::ArrayInfo* a = ix->obj && ix->index ? array_of(*ix->obj) : nullptr; a && a->size >= 0)
+                if (ConstVal v; const_value(*ix->index, v, nullptr) && !v.real && (v.i < 0 || v.i >= a->size))
+                    error(pos_of(*ix->index), "the index " + std::to_string(static_cast<long long>(v.i))
+                            + " is out of range for '" + a->text + "'");
             if (ix->obj && !container_element_type(type_of(*ix->obj), true).empty())
                 implicit_unwrap(ix->index); // the index of a sequence is a number
             // HOT-125: a floating index of a sequence (vector, array, deque) is the cast to an integer.
@@ -5298,6 +5379,17 @@ struct Lowerer
             const bool reset = weak_lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v);
             if (weak_lhs)
                 reject_weak_new(b->rhs);
+            if (b->lhs && b->op.back() == '=' && b->op != "==" && b->op != "!=" && b->op != "<=" && b->op != ">=")
+            { // "Length" of an array is read-only
+                const auto* nm = std::get_if<NameExpr>(&b->lhs->v);
+                const auto* mm = std::get_if<MemberExpr>(&b->lhs->v);
+                if ((nm && nm->parts.size() == 2 && nm->parts[1] == "Length" && array_named(nm->parts[0]))
+                    || (mm && mm->name == "Length" && mm->obj && array_of(*mm->obj)))
+                {
+                    error(pos_of(*b->lhs), "'Length' of an array is read-only: a fixed array has a constant length, and a vector changes it with 'Resize' or 'Add'");
+                    return;
+                }
+            }
             target_next = weak_lhs;
             expr(b->lhs);
             if (reset)
@@ -6402,6 +6494,7 @@ struct Lowerer
         RCtx& cx;
         std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals;
         std::map<std::string, std::string> local_type, path_names;
+        std::map<std::string, RCtx::ArrayInfo> array_locals;
         std::map<std::string, std::pair<const Expr*, std::string>> path_exprs;
         explicit ScopeSave(RCtx& c)
             : cx(c)
@@ -6413,6 +6506,7 @@ struct Lowerer
             , ptr_ref_locals(c.ptr_ref_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
+            , array_locals(c.array_locals)
             , path_exprs(c.path_exprs)
         {
         }
@@ -6425,6 +6519,7 @@ struct Lowerer
             cx.const_locals = std::move(const_locals);
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
             cx.local_type = std::move(local_type);
+            cx.array_locals = std::move(array_locals);
             cx.path_names = std::move(path_names);
             cx.path_exprs = std::move(path_exprs);
         }
@@ -6601,6 +6696,8 @@ struct Lowerer
                 if (const std::string w = weak_root(*d->init); !w.empty())
                     weak_ref_error(d->pos, w);
             declare(d->name, t);
+            if (auto a = array_info(d->type_tree))
+                cx.array_locals[d->name] = *a;
             if (d->is_const)
                 cx.const_locals.insert(d->name);
             if (d->shared && (value_local || d->weak))
