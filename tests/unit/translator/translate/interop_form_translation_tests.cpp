@@ -75,15 +75,15 @@ TEST(InteropForms, UnsafeBlockIsAPlainBlock)
 }
 
 // A "T*" to a plain counted "T" takes a count through the weak source (a dead object gives null at
-// run time). Without a weak source it is an error.
+// run time). An intrusive class takes the count in the object, so it needs no weak source.
 TEST(BorrowToOwner, PointerToPlainUsesTheWeakSource)
 {
     const hotc::TranslateResult r = run("    public void A(Owned* p) { Owned s = p; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "s = hot::handle_from_raw<std::shared_ptr<Owned>>(p);")) << r.cpp;
     const hotc::TranslateResult c = run("    public void C(Rc* p) { Rc s = p; }\n");
-    EXPECT_FALSE(c.ok);
-    EXPECT_TRUE(has(c.diagnostics, "cannot create a shared pointer from a raw pointer")) << c.diagnostics;
+    ASSERT_TRUE(c.ok) << c.diagnostics;
+    EXPECT_TRUE(has(c.cpp, "s = hot::handle_from_raw<")) << c.cpp;
 }
 
 // A "Value<T>" of a native counted class is an error, so it cannot become a plain "T".
