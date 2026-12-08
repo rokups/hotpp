@@ -1,13 +1,13 @@
 class Maker {
-    public int[] ViewLocalOverVector() {
+    public Span<int> ViewLocalOverVector() {
         std.vector<int> v = [1, 2, 3];
-        int[] s = v;
+        Span<int> s = v;
         return s;
     }
 
-    public int[] ViewLocalOverArray() {
+    public Span<int> ViewLocalOverArray() {
         int[3] a = [1, 2, 3];
-        int[] s = a;
+        Span<int> s = a;
         return s;
     }
 
@@ -22,7 +22,7 @@ class Maker {
         return w;
     }
 
-    public int[] Temporary() {
+    public Span<int> Temporary() {
         return std.vector<int>();
     }
 }

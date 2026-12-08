@@ -1,7 +1,7 @@
 using "Actor.h";
 
 class Player : Actor {
-    public int[] scores;
+    public Span<int> scores;
 
     public override void Tick(float dt) { }
 }
