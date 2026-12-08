@@ -550,6 +550,36 @@ void check_default_casts(const ExprP& root, Report&& report)
     make_walker(fe, fs).expr(*root);
 }
 
+// The key of the libclang facts of a local container type (borrow_flow.h). Each plain type argument
+// becomes "int": the probe cannot name a script type, a bare name gets its namespace only after the
+// queries, and the constness of a container member does not depend on the element type. Empty: the
+// type is not a template.
+std::string container_fact_key(TypeRef t)
+{
+    if (t.kind != TypeRef::Kind::Name || !t.has_args || !t.marks.empty())
+        return {};
+    bool changed = false;
+    for (TypeRef& a : t.args)
+        if (a.kind == TypeRef::Kind::Name && !a.has_args && a.marks.empty())
+        {
+            TypeRef i;
+            i.kind = TypeRef::Kind::Name;
+            i.path = {"int"};
+            a = i;
+            changed = true;
+        }
+    t.mode = ParamMode::Plain;
+    t.readonly = false;
+    return changed ? render(t) : std::string();
+}
+
+// The fields of "this" that an own method can change (the stale rule). "all": any field, or not known.
+struct FieldWrites
+{
+    std::set<std::string> fields;
+    bool all = false;
+};
+
 struct Checker
 {
     const ClassDef& cd;
@@ -601,6 +631,7 @@ struct Checker
     const std::vector<ClassDef>* classes = nullptr; // the script classes of the unit, with the imported classes
     const NativeMethodFacts* facts = nullptr; // the libclang facts of native member functions, or null
     StaleInput stale = {}; // the borrows and the kills of the stale rule (borrow_flow.h)
+    std::map<std::string, std::string> fact_keys = {}; // a local: the facts key of its container type
     std::set<std::string> in_params = {}; // the "in" parameters of the body in progress
     bool in_readonly = false; // true while the body of a "readonly" method is in progress
 
@@ -1384,6 +1415,7 @@ struct Checker
         view_stack.clear();
         refs.clear();
         refs_stack.clear();
+        fact_keys.clear();
         ref_params.clear();
         copy_params.clear();
         in_params.clear();
@@ -1654,6 +1686,9 @@ struct Checker
         }
         if (auto* d = std::get_if<VarDeclStmt>(&s.v))
         {
+            fact_keys.erase(d->name);
+            if (const std::string k = container_fact_key(d->type_tree); !k.empty() && d->names.empty())
+                fact_keys[d->name] = k;
             if (!d->names.empty())
             { // a structured binding: plain locals, "ref" borrows
                 for (const std::string& n : d->names)
@@ -1861,16 +1896,148 @@ struct Checker
     }
 
     // A kill of the stale rule: a call of a method that changes the object, for each borrow into the object.
-    void kill_this(const Expr& node, uint32_t pos, const std::string& what)
+    // "fw": the fields that the call can change, or null for any field.
+    void kill_this(const Expr& node, uint32_t pos, const std::string& what, const FieldWrites* fw = nullptr)
     {
+        const bool all = !fw || fw->all;
+        const bool some = all || !fw->fields.empty();
         for (const auto& [n, info] : refs)
         {
-            bool in_this = info.place.any_field;
+            bool in_this = info.place.any_field && some;
             for (const std::string& r : info.place.roots)
-                in_this = in_this || r == "this" || r.rfind("this.", 0) == 0;
+                in_this = in_this || (r == "this" && some)
+                    || (r.rfind("this.", 0) == 0 && (all || fw->fields.count(r.substr(5))));
             if (!info.stable && info.key && info.place.element && in_this)
                 add_kill(node, info.key, what + " at line " + std::to_string(map.line(pos)));
         }
+    }
+
+    std::map<std::string, FieldWrites> field_writes_memo = {};
+
+    // The field at the base of a place in the body of an own method, or empty. "local": a local name.
+    template <class Local>
+    std::string field_base(const Expr* e, Local&& local) const
+    {
+        while (e)
+        {
+            if (const auto* n = std::get_if<NameExpr>(&e->v))
+                return !n->parts.empty() && !local(n->parts[0]) && field_names.count(n->parts[0]) ? n->parts[0]
+                                                                                                  : std::string();
+            if (const auto* m = std::get_if<MemberExpr>(&e->v))
+            {
+                if (m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+                    return m->name;
+                e = m->obj.get();
+            }
+            else if (const auto* ix = std::get_if<IndexExpr>(&e->v))
+                e = ix->obj.get();
+            else if (const auto* p = std::get_if<ParenExpr>(&e->v))
+                e = p->inner.get();
+            else if (const auto* u = std::get_if<UnaryExpr>(&e->v))
+                e = u->operand.get();
+            else
+                return std::string();
+        }
+        return std::string();
+    }
+
+    // The fields that the own method "name" (each overload) can change, through the calls of own methods too.
+    const FieldWrites& own_field_writes(const std::string& name)
+    {
+        if (auto it = field_writes_memo.find(name); it != field_writes_memo.end())
+            return it->second;
+        field_writes_memo[name].all = true; // a cycle: any field
+        FieldWrites fw;
+        for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
+            for (const Method& m : *list)
+            {
+                if (m.written_name() != name)
+                    continue;
+                // shortcut: a name that is a local anywhere in the body hides the field everywhere in it.
+                std::set<std::string> local_names;
+                for (const Param& p : m.params)
+                    local_names.insert(p.name);
+                auto ls = [&](const Stmt& st)
+                {
+                    if (const auto* d = std::get_if<VarDeclStmt>(&st.v))
+                    {
+                        local_names.insert(d->name);
+                        local_names.insert(d->names.begin(), d->names.end());
+                    }
+                    else if (const auto* fo = std::get_if<ForOfStmt>(&st.v))
+                    {
+                        local_names.insert(fo->name);
+                        local_names.insert(fo->names.begin(), fo->names.end());
+                    }
+                };
+                auto le = [&](const Expr& x)
+                {
+                    if (const auto* l = std::get_if<LambdaExpr>(&x.v))
+                        for (const Param& p : l->params)
+                            local_names.insert(p.name);
+                };
+                make_walker(le, ls).block(m.body);
+                const auto local = [&](const std::string& n) { return local_names.count(n) != 0; };
+                const auto add = [&](const Expr* e)
+                {
+                    if (const std::string f = field_base(e, local); !f.empty())
+                        fw.fields.insert(f);
+                };
+                std::set<const Expr*> member_objs;
+                auto fs = [&](const Stmt& st)
+                {
+                    if (const auto* d = std::get_if<VarDeclStmt>(&st.v); d && d->is_ref)
+                        add(d->init.get());
+                    else if (const auto* fo = std::get_if<ForOfStmt>(&st.v); fo && fo->is_ref)
+                        add(fo->range.get());
+                };
+                auto fe = [&](const Expr& x)
+                {
+                    if (const auto* me = std::get_if<MemberExpr>(&x.v))
+                        member_objs.insert(me->obj.get());
+                    else if ((std::holds_alternative<ThisExpr>(x.v) && !member_objs.count(&x))
+                        || std::holds_alternative<BaseExpr>(x.v))
+                        fw.all = true; // "this" leaves the method, or a base member runs
+                    else if (const auto* b = std::get_if<BinaryExpr>(&x.v); b && is_assign_op(b->op))
+                        add(b->lhs.get());
+                    else if (const auto* u = std::get_if<UnaryExpr>(&x.v); u && (u->op == "++" || u->op == "--"))
+                        add(u->operand.get());
+                    else if (const auto* c = std::get_if<CallExpr>(&x.v); c && c->callee)
+                    {
+                        for (const ExprP& a : c->args)
+                            add(a.get()); // a field can go to a "ref" parameter
+                        const auto* cn = std::get_if<NameExpr>(&c->callee->v);
+                        const auto* cm = std::get_if<MemberExpr>(&c->callee->v);
+                        std::string callee;
+                        if (cn && cn->parts.size() == 1 && !local(cn->parts[0]))
+                            callee = cn->parts[0];
+                        else if (cm && cm->obj && std::holds_alternative<ThisExpr>(cm->obj->v))
+                        {
+                            callee = cm->name;
+                            member_objs.insert(cm->obj.get());
+                        }
+                        else if (cn && cn->parts.size() >= 2)
+                            add(c->callee.get());
+                        else if (cm)
+                            add(cm->obj.get());
+                        if (callee.empty())
+                            return;
+                        if (has_own_method(callee))
+                        {
+                            const FieldWrites& o = own_field_writes(callee);
+                            fw.all = fw.all || o.all;
+                            fw.fields.insert(o.fields.begin(), o.fields.end());
+                        }
+                        else if (!cd.base.empty() && !types.is_script_class(fact_type(cd.base)))
+                        { // a native base method, or a module function (no member of the base)
+                            const char f = facts && facts->method ? facts->method(fact_type(cd.base), callee) : '?';
+                            fw.all = fw.all || (f != 'c' && f != 'n');
+                        }
+                    }
+                };
+                make_walker(fe, fs).block(m.body);
+            }
+        return field_writes_memo[name] = fw;
     }
 
     // True when the call "M()" on a receiver of the type can change the receiver: a method of a script
@@ -1960,8 +2127,10 @@ struct Checker
                 && !cd.base.empty() && !types.is_script_class(fact_type(cd.base)) && !has_own_method(own)
                 && (!facts || !facts->method || facts->method(fact_type(cd.base), own) == 'w'
                     || facts->method(fact_type(cd.base), own) == '?');
-            if (!own.empty() && !is_cpp && (own_method_writes(own) || base_call))
+            if (!own.empty() && !is_cpp && base_call)
                 kill_this(e, c->pos, "'" + own + "()'");
+            else if (!own.empty() && !is_cpp && own_method_writes(own))
+                kill_this(e, c->pos, "'" + own + "()'", &own_field_writes(own));
             // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
             if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
@@ -1979,7 +2148,7 @@ struct Checker
                     r = name_root(cn->parts[0]);
                     method = cn->parts.back();
                     if (cn->parts.size() == 2)
-                        type = name_type(cn->parts[0]);
+                        type = fact_keys.count(cn->parts[0]) ? fact_keys[cn->parts[0]] : name_type(cn->parts[0]);
                 }
             }
             else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v))
@@ -1989,7 +2158,9 @@ struct Checker
                 {
                     r = chain_root(*cm->obj);
                     method = cm->name;
-                    type = expr_type(*cm->obj);
+                    const auto* on = std::get_if<NameExpr>(&cm->obj->v);
+                    type = on && on->parts.size() == 1 && fact_keys.count(on->parts[0]) ? fact_keys[on->parts[0]]
+                                                                                        : expr_type(*cm->obj);
                 }
             }
             // An element call reads like an index: it is not a kill.
@@ -3618,6 +3789,7 @@ struct QueryCollector
     std::map<std::string, QType> env = {};
     std::map<std::string, std::string> value_params = {}; // name to the type: the parameters for "methods"
     bool borrow_body = false; // the body in progress has a "ref" or "out" local or "foreach" variable
+    std::map<std::string, std::string> fact_keys = {}; // a local: container_fact_key of its type
     std::set<std::string> param_names = {}; // the by-value parameters of the body in progress
 
     // True when the type text names a script class or a script enum.
@@ -3876,10 +4048,13 @@ struct QueryCollector
         auto it = value_params.find(obj);
         if (it != value_params.end() && !fn.empty())
             out.methods[it->second].insert(fn);
+        else if (borrow_body && !fn.empty() && fact_keys.count(obj))
+            out.methods[fact_keys[obj]].insert(fn);
         else if (borrow_body && !fn.empty() && !obj.empty())
         { // the stale rule asks the receiver of each call in a body with a borrow (borrow_flow.h)
             const QType q = name_type(obj);
-            if (!q.cpp.empty() && q.cpp.rfind("decltype", 0) != 0)
+            // a script type in the text would break the probe of all facts
+            if (!q.cpp.empty() && q.cpp.rfind("decltype", 0) != 0 && !mentions_script(q.cpp))
                 out.methods[without_reference(q.cpp)].insert(fn);
         }
     }
@@ -4009,6 +4184,7 @@ struct QueryCollector
         env.clear();
         value_params.clear();
         param_names.clear();
+        fact_keys.clear();
         borrow_body = false;
         auto be = [](const Expr&) {};
         auto bs = [&](const Stmt& st)
@@ -4061,6 +4237,9 @@ struct QueryCollector
                 if (!d->names.empty())
                     return;
                 value_params.erase(d->name);
+                fact_keys.erase(d->name);
+                if (const std::string k = container_fact_key(d->type_tree); !k.empty())
+                    fact_keys[d->name] = k;
                 if (!d->type.empty())
                 {
                     declare(d->name, of_text(d->type));

@@ -2995,7 +2995,11 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
     size_t member_id = 0;
     for (size_t i = 0; i < reqs.size(); ++i)
     {
-        const std::string& t = reqs[i].type;
+        // A type text that is not C++ (for example "T?") breaks only the alias in its own struct. A
+        // broken top-level declaration hides the cursors of all later lines from clang_getCursor.
+        body += "struct hotc_s" + std::to_string(i) + " { using type = " + reqs[i].type + "; };\nusing hotc_t"
+            + std::to_string(i) + " = hotc_s" + std::to_string(i) + "::type;\n";
+        const std::string t = "hotc_t" + std::to_string(i);
         const char* kinds[] = {"is_class", "copy", "nothrow_move", "polymorphic", "final", "plain", "arrow", "esft", "is_enum", "is_union", "shared_like"};
         for (const char* k : kinds)
         {
@@ -3995,9 +3999,16 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                 const bool st = m.rfind("stable:", 0) == 0;
                 if (st || m.rfind("const:", 0) == 0)
                 {
-                    const int v = const_member(clang_getCursorDefinition(decl), m.substr(st ? 7 : 6), 0, st);
+                    // A specialization that the probe does not instantiate has the members of its template.
+                    CXCursor def = clang_getCursorDefinition(decl);
+                    int v = const_member(def, m.substr(st ? 7 : 6), 0, st);
+                    if (v == -1 && !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(decl)))
+                    {
+                        def = clang_getSpecializedCursorTemplate(decl);
+                        v = const_member(def, m.substr(st ? 7 : 6), 0, st);
+                    }
                     facts[reqs[i].type].members[m] = v == 1;
-                    if (!st) // the stale rule tells a missing member from a member that writes
+                    if (!st && !clang_Cursor_isNull(def)) // the stale rule tells a missing member from a writer
                         facts[reqs[i].type].members["has:" + m.substr(6)] = v != -1;
                 }
             }

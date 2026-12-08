@@ -73,9 +73,7 @@ TEST(BorrowFlow, FieldPathIsStable)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-// The facts parse skips the function bodies (CXTranslationUnit_SkipFunctionBodies in hotc_lib.cpp), so
-// the "stable" fact is never true there yet. Enable the test when the facts parse keeps inline bodies.
-TEST(BorrowFlow, DISABLED_InlineGetterOfAFieldIsStable)
+TEST(BorrowFlow, InlineGetterOfAFieldIsStable)
 {
     const hotc::TranslateResult r = run("out var c = skel.GetCount();\nskel.SetNumBones(2);\nvar k = c;");
     EXPECT_TRUE(r.ok) << r.diagnostics;

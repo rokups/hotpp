@@ -254,7 +254,7 @@ TEST_F(CppForm, ConstCharPointerIsReadonlyChar)
 // ------------------------------------------------------------------ stable getter fact
 namespace
 {
-bool stable_of(const char* method)
+bool stable_of(const char* method, bool skip_bodies = false)
 {
     const std::string text = R"(
 struct Inner { int v; };
@@ -269,6 +269,7 @@ struct Box {
     int Fn() const { return 0; }
     int Two() const { int x = a_; return x; }
     int Out() const;
+    int Next() const { return a_; }
     static int S() { return 0; }
 };
 int Box::Out() const { return a_; }
@@ -276,7 +277,8 @@ int Box::Out() const { return a_; }
     CXIndex index = clang_createIndex(0, 0);
     CXUnsavedFile file{"stable_probe.cpp", text.c_str(), text.size()};
     const char* args[] = {"-x", "c++", "-std=c++17"};
-    CXTranslationUnit tu = clang_parseTranslationUnit(index, "stable_probe.cpp", args, 3, &file, 1, CXTranslationUnit_None);
+    CXTranslationUnit tu = clang_parseTranslationUnit(index, "stable_probe.cpp", args, 3, &file, 1,
+        skip_bodies ? CXTranslationUnit_SkipFunctionBodies : CXTranslationUnit_None);
     struct Hit
     {
         const char* name;
@@ -312,6 +314,15 @@ TEST(StableFact, GetterOfAFieldPathIsStable)
     EXPECT_TRUE(stable_of("Plain"));
     EXPECT_TRUE(stable_of("Path"));
     EXPECT_TRUE(stable_of("ThisArrow"));
+}
+
+// The facts parse skips the function bodies: the test reads the tokens of the body.
+TEST(StableFact, SkippedBodiesGiveTheSameResult)
+{
+    for (const char* m : {"Plain", "Path", "ThisArrow"})
+        EXPECT_TRUE(stable_of(m, true)) << m;
+    for (const char* m : {"Index", "PtrStep", "Call", "Two", "Out", "S"})
+        EXPECT_FALSE(stable_of(m, true)) << m;
 }
 
 TEST(StableFact, OtherBodiesAreNotStable)

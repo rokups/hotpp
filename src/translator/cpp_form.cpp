@@ -298,6 +298,82 @@ CXCursor skip_implicit(CXCursor c)
         c = kids[0];
     }
 }
+// The field "name" of the class "cls" or of one of its bases, or a null cursor.
+CXCursor find_field(CXCursor cls, const std::string& name, int depth = 0)
+{
+    if (clang_Cursor_isNull(cls) || depth > 32)
+        return clang_getNullCursor();
+    for (CXCursor k : child_cursors(cls))
+    {
+        const CXCursorKind kind = clang_getCursorKind(k);
+        if (kind == CXCursor_FieldDecl && cxs(clang_getCursorSpelling(k)) == name)
+            return k;
+        if (kind == CXCursor_CXXBaseSpecifier)
+        {
+            const CXCursor b = find_field(clang_getCursorDefinition(clang_getCursorReferenced(k)), name, depth + 1);
+            if (!clang_Cursor_isNull(b))
+                return b;
+        }
+    }
+    return clang_getNullCursor();
+}
+
+// The stable getter test for a method whose body the parse skipped (CXTranslationUnit_SkipFunctionBodies):
+// the tokens of the body are "{ return [this ->] f (. g)* ; }". Each name is a field, found by cursors:
+// "f" of the class, "g" of the class type of the field before it. A pointer or reference field ends it.
+bool is_stable_getter_tokens(CXCursor method)
+{
+    // The extent of a method with a skipped body ends before the body: the tokens after it, up to the
+    // end of the class, start with the body.
+    CXTranslationUnit tu = clang_Cursor_getTranslationUnit(method);
+    const CXSourceRange own = clang_getCursorExtent(method);
+    const CXSourceRange rest =
+        clang_getRange(clang_getRangeEnd(own), clang_getRangeEnd(clang_getCursorExtent(clang_getCursorLexicalParent(method))));
+    CXToken* toks = nullptr;
+    unsigned n = 0;
+    clang_tokenize(tu, rest, &toks, &n);
+    std::vector<std::string> b;
+    int level = 0;
+    for (unsigned i = 0; i < n; ++i)
+    {
+        const std::string x = cxs(clang_getTokenSpelling(tu, toks[i]));
+        if (b.empty() && (x == ";" || x == "=" || x == ":"))
+            break; // no inline body (or an initializer list: not a plain getter)
+        if (b.empty() && x != "{")
+            continue; // the last token of the declaration
+        b.push_back(x);
+        level += x == "{" ? 1 : x == "}" ? -1 : 0;
+        if (level == 0 || b.size() > 64)
+            break;
+    }
+    clang_disposeTokens(tu, toks, n);
+    if (b.size() < 2 || level != 0)
+        return false;
+    b = std::vector<std::string>(b.begin() + 1, b.end() - 1); // without the braces
+    if (b.size() < 3 || b.front() != "return" || b.back() != ";")
+        return false;
+    size_t i = 1;
+    if (b.size() > 4 && b[1] == "this" && b[2] == "->")
+        i = 3;
+    for (CXCursor k : child_cursors(method))
+        if (clang_getCursorKind(k) == CXCursor_ParmDecl && cxs(clang_getCursorSpelling(k)) == b[i])
+            return false; // a parameter hides the field
+    CXCursor owner = clang_getCursorSemanticParent(method);
+    for (;; i += 2)
+    {
+        const CXCursor f = find_field(owner, b[i]);
+        if (clang_Cursor_isNull(f))
+            return false;
+        if (i + 2 == b.size())
+            return true; // the next token is the ";"
+        if (b[i + 1] != ".")
+            return false;
+        const CXType ft = clang_getCanonicalType(clang_getCursorType(f));
+        if (ft.kind != CXType_Record)
+            return false; // a pointer or a reference step
+        owner = clang_getCursorDefinition(clang_getTypeDeclaration(ft));
+    }
+}
 } // namespace
 
 bool is_stable_getter(CXCursor method)
@@ -306,8 +382,10 @@ bool is_stable_getter(CXCursor method)
         return false;
     const auto body = child_cursors(method);
     if (body.empty() || clang_getCursorKind(body.back()) != CXCursor_CompoundStmt)
-        return false; // no inline body
+            return is_stable_getter_tokens(method); // the parse skipped the body
     const auto stmts = child_cursors(body.back());
+    if (stmts.empty())
+        return is_stable_getter_tokens(method); // a skipped body or an empty body: the tokens tell
     if (stmts.size() != 1 || clang_getCursorKind(stmts[0]) != CXCursor_ReturnStmt)
         return false;
     const auto rets = child_cursors(stmts[0]);
