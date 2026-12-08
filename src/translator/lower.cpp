@@ -3799,12 +3799,15 @@ struct Lowerer
                 continue;
             const std::string r = cx.native_carrier(key, i, c.args.size());
             // A "T[N]" to a native "T*" or "const T*" parameter: the pointer to the first element.
-            if (const RCtx::ArrayInfo* ai = array_of(*a); ai && ai->size >= 0 && r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
+            if (const auto ai = array_of(*a); ai && ai->size >= 0 && r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
             {
-                std::string core;
-                for (char ch : canonical_type(ai->elem))
-                    if (ch != ' ' && ch != '\t')
-                        core += ch;
+                // The element tree gives the C++ name: a builtin "int" is "int32_t", like the native key.
+                const std::optional<ast::TypeRef> et = elem_tree(ai->tree);
+                if (!et || et->kind != ast::TypeRef::Kind::Name || !et->marks.empty() || et->has_args || et->handle
+                    || !et->words.empty())
+                    continue;
+                const char* builtin = et->path.size() == 1 ? builtin_cpp_name(et->path[0]) : nullptr;
+                const std::string core = builtin ? builtin : ast::type_name(*et);
                 const std::string want = r.substr(2);
                 if (core == want || scope_suffix(want, core) || scope_suffix(core, want))
                     forms[i] = 'd';
