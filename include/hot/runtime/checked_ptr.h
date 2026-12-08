@@ -55,6 +55,13 @@ template <class T, class Strong, class Weak> struct custom_weak_ref
     {
         return hot::lock(w);
     }
+    // Only when the weak type has a constructor from "T*" (Urho3D::WeakPtr, for example). The host
+    // contract is the one of OwnerCapW: lock gives a null handle while no handle owns the object.
+    template <class P = T>
+    static auto weak_from_raw(P* p) -> decltype(weak_type(p))
+    {
+        return weak_type(p);
+    }
 };
 
 // A helper base for std::shared_ptr and std::weak_ptr. The program can assign a handle only.

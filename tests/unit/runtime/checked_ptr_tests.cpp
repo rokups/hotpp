@@ -500,4 +500,57 @@ TEST(AliveGuard, AliveRefThrowsWhenGone)
     EXPECT_THROW(hot::alive_ref(r, g), hot::NullReference);
 }
 
+// An intrusive handle pair like Urho3D: the weak pointer has an explicit constructor from "T*".
+struct Sigil
+{
+    int refs = 0;
+    std::shared_ptr<bool> live = std::make_shared<bool>(true);
+    ~Sigil() { *live = false; }
+};
+template <class T> struct SigilShared
+{
+    T* p = nullptr;
+    SigilShared() = default;
+    explicit SigilShared(T* x) : p(x) { if (p) ++p->refs; }
+    SigilShared(const SigilShared& o) : SigilShared(o.p) {}
+    SigilShared& operator=(SigilShared o) { std::swap(p, o.p); return *this; }
+    ~SigilShared() { if (p && --p->refs == 0) delete p; }
+    explicit operator bool() const { return p != nullptr; }
+    T& operator*() const { return *p; }
+};
+template <class T> struct SigilWeak
+{
+    T* p = nullptr;
+    std::shared_ptr<bool> live;
+    SigilWeak() = default;
+    explicit SigilWeak(T* x) : p(x), live(x->live) {}
+    explicit SigilWeak(const SigilShared<T>& s) : SigilWeak(s.p) {}
+    SigilShared<T> Lock() const { return live && *live && p->refs > 0 ? SigilShared<T>(p) : SigilShared<T>(); }
+};
+} // namespace
+
+namespace hot
+{
+template <> struct weak_ref_traits<Sigil> : custom_weak_ref<Sigil, SigilShared<Sigil>, SigilWeak<Sigil>>
+{
+};
+} // namespace hot
+
+namespace
+{
+TEST(AliveGuard, WeakHandleWithRawConstructor)
+{
+    auto* strong = new SigilShared<Sigil>(new Sigil);
+    Sigil* p = strong->p;
+    hot::AliveGuard<Sigil> g(p);
+    EXPECT_EQ(hot::alive(p, g), strong->p);
+    delete strong;
+    EXPECT_EQ(hot::alive(p, g), nullptr);
+    Sigil stack;
+    Sigil* s = &stack;
+    hot::AliveGuard<Sigil> gs(s);
+    EXPECT_FALSE(gs.expired());
+    EXPECT_EQ(hot::alive(s, gs), &stack);
+}
+
 } // namespace

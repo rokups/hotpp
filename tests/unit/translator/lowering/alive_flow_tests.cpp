@@ -248,4 +248,31 @@ TEST(AliveFlow, LambdaCannotCaptureAPointer)
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures 'p', a borrowed pointer or reference")) << r.diagnostics;
 }
 
+// A native stub with a weak handle (Urho3D form): the weak pointer has an explicit constructor from
+// "T*", so the traits make the guard weak from the raw pointer (custom_weak_ref::weak_from_raw).
+TEST(AliveFlow, NativeStubWithRawWeakConstructorIsTracked)
+{
+    TempDir dir;
+    write_file(dir.path() / "u.h",
+        "template <class T> class SharedPtr { public: SharedPtr() {} explicit SharedPtr(T* p) : p_(p) {}\n"
+        "    T* Get() const { return p_; } T* operator->() const { return p_; }\n"
+        "    explicit operator bool() const { return p_; } private: T* p_ = nullptr; };\n"
+        "template <class T> class WeakPtr { public: WeakPtr() {} explicit WeakPtr(T* p) : p_(p) {}\n"
+        "    explicit WeakPtr(const SharedPtr<T>& p) : p_(p.Get()) {}\n"
+        "    T* Get() const { return p_; } SharedPtr<T> Lock() const { return SharedPtr<T>(p_); }\n"
+        "    private: T* p_ = nullptr; };\n"
+        "class Panel { public: virtual ~Panel() {} void Send() {} };\n"
+        "struct Frame { Panel* owner = nullptr; };\n");
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "using \"u.h\";\n"
+        "[native, nonnull, handle(\"SharedPtr<$T>\"), weak_handle(\"WeakPtr<$T>\"), raw_pointer(\"Get\")] class Panel;\n"
+        "class Foo {\n"
+        "    public int Kill() { return 0; }\n"
+        "    public void Run(Frame f, Panel* q) { var p = f.owner; Kill(); p.Send(); }\n"
+        "}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::AliveGuard p__g(p);"), 1u) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::custom_weak_ref<U, ::SharedPtr<U>, ::WeakPtr<U>>")) << r.cpp;
+}
+
 } // namespace
