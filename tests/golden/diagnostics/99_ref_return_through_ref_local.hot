@@ -3,17 +3,17 @@ class Holder {
 
     public ref int Local() {
         int x = 1;
-        ref r = x;
+        ref var r = x;
         return r;
     }
 
     public ref int Param(int a) {
-        ref r = a;
+        ref var r = a;
         return r;
     }
 
     public ref int Field() {
-        ref r = this.n;
+        ref var r = this.n;
         return r;
     }
 }

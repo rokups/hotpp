@@ -9,9 +9,9 @@ class Holder {
     }
 
     public async void F() {
-        ref r = this.n;
+        ref var r = this.n;
         var a = await this.Get();
-        foreach (ref x in this.xs) {
+        foreach (ref var x in this.xs) {
             var b = await this.Get();
         }
     }

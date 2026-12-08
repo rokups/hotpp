@@ -24,10 +24,12 @@
 //  - A catch clause is "catch (Type name)" or "catch (...)". A clause with a type and no
 //    name is an error.
 //  - A try statement has one or more catch clauses, a "finally" block, or both.
-//  - A local declaration is "Type name", "var name", "ref name", "ref Type name", "const Type name",
-//    "const var name" or "const ref name". The "ref" forms are a local reference.
+//  - A local declaration is "Type name", "var name", "ref var name", "out var name",
+//    "ref Type name", "out Type name", "const Type name" or "const var name".
+//    The "ref" and "out" forms are a local reference. The old "ref name" is an error outside
+//    "hotc --migrate" (MIGRATION-TEMP).
 //    The look-ahead rule for "Type name" is in the comment above DeclEnd.
-//  - A foreach statement is "foreach ( (var | ref | ref Type | Type) name in expr ) stmt".
+//  - A foreach statement is "foreach ( (var | ref var | out var | ref Type | out Type | Type) name in expr ) stmt".
 //    Other for statements are classic.
 //  - The init of a classic for is one declaration or a list of expressions.
 //
@@ -821,6 +823,8 @@ template <DeclEnd E, bool Out> struct ref_rest
             [](const ParseState& st, const char* at, NameList&& n)
     {
         add_migrate_mark(MigrateMarkKind::RefDecl, st.offset(at), 0); // MIGRATION-TEMP: remove after migration
+        if (g_old_ref_decl_is_error && !g_migrate_marks) // MIGRATION-TEMP: remove after migration
+            st.error(st.at(st.offset(at)), "'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'");
         VarHead h = make_head(st, st.data, std::string());
         set_names(h, std::move(n));
         return set(st, std::move(h));
@@ -1286,7 +1290,7 @@ struct try_stmt
 };
 
 // ---------------------------------------------------------------- for
-// "foreach ( (var | ref | ref Type | Type) name in expr ) stmt".
+// "foreach ( (var | ref var | out var | ref Type | out Type | Type) name in expr ) stmt".
 struct foreach_stmt
 {
     static constexpr auto rule = dsl::position + kw_foreach + dsl::lit_c<'('> + dsl::p<var_head<DeclEnd::ForEach>>

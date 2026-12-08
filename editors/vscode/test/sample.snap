@@ -162,6 +162,8 @@
 19: "foreach" keyword.control.flow.hot
 19: " (" 
 19: "ref" storage.modifier.hot
+19: " " 
+19: "var" storage.type.hot
 19: " y " 
 19: "in" keyword.control.flow.hot
 19: "this" variable.language.hot

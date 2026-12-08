@@ -1,0 +1,5 @@
+150_ref_decl_without_var.hot:5:13: error: 'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'
+    5 |         ref r = this.n;
+150_ref_decl_without_var.hot:6:22: error: 'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'
+    6 |         foreach (ref e in xs) { }
+2 errors generated.

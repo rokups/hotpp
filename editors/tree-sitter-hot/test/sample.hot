@@ -16,7 +16,7 @@ struct Stats : Actor {
     }
 }
 enum Mode { Idle, Walk }
-void Each() { foreach (ref y in this.items) { y; } }
+void Each() { foreach (ref var y in this.items) { y; } }
 // New syntax: bodies with =>, lambdas, bindings, helpers, switch on strings, literals.
 class Calc : Base {
     int Twice(int a = 1) => a * 2;

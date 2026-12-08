@@ -17,13 +17,13 @@ class Holder {
     }
 
     public void Bad() {
-        ref r = this.Item(0);
+        ref var r = this.Item(0);
         Grow();
         r = 1;
     }
 
     public void Good() {
-        ref r = this.Item(0);
+        ref var r = this.Item(0);
         Count();
         r = 1;
     }
