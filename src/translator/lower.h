@@ -54,6 +54,14 @@ struct RCtx
 {
     const ast::ClassDef* cls = nullptr;
     std::map<std::string, std::string> field_type;
+    // The array forms ("T[N]", "T[]" and the spans) of the fields and the locals, read from the type trees.
+    // "size" is the length of a "T[N]", else -1. "text" is the type as the script writes it, "elem" the element.
+    struct ArrayInfo
+    {
+        int64_t size = -1;
+        std::string text, elem;
+    };
+    std::map<std::string, ArrayInfo> array_fields, array_locals;
     std::set<std::string> fns;
     // The properties of the class. A read becomes a call of get_Name. A write becomes a
     // call of set_Name. The translator makes the accessor fns before the lowering pass.

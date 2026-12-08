@@ -9,6 +9,7 @@ add_executable(unit_translator_translate_tests
     class_scope_translation_tests.cpp
     builtin_call_translation_tests.cpp
     optional_translation_tests.cpp
+    array_length_translation_tests.cpp
     param_form_translation_tests.cpp
     entry_main_translation_tests.cpp
     span_translation_tests.cpp
