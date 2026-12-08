@@ -151,30 +151,15 @@ size_t error_count(const std::string& diagnostics)
     return n;
 }
 
-TEST(GenericsDiagnostics, ConstraintsAreErrors)
+TEST(GenericsDiagnostics, ShortFormConstraintsAreErrors)
 {
-    const std::string what = "a constraint on a type parameter is not supported";
-    const struct
-    {
-        const char* script;
-        const char* where;
-    } cases[] = {
-        {"struct Box<T> where T : Shape { public T v; }\nint F() { Box<int> b; return 0; }\n", "t.hot:1:15"},
-        {"class Bag<T : Shape> { public T v; }\nint F() => 1;\n", "t.hot:1:10"},
-        {"T Pick<T : Shape>(T x) => x;\nint F() => Pick<int>(1);\n", "t.hot:1:7"},
-        {"T Pick<T>(T x) where T : Shape => x;\nint F() => Pick<int>(1);\n", "t.hot:1:16"},
-    };
-    for (const auto& c : cases)
-    {
-        SCOPED_TRACE(c.script);
-        expect_error(c.script, what, c.where);
-        // The scan blanks the constraint: the parse gives no second error.
-        EXPECT_EQ(error_count(translate_text(c.script).diagnostics), 1u);
-    }
-    // A generic method gives one error. A constraint after it gives one more error, and no parse error.
+    // The clause "where T : Shape" is valid (generics_where_tests.cpp). The short form is an error.
+    const std::string what = "a constraint in the type parameter list is not supported";
+    expect_error("class Bag<T : Shape> { public T v; }\nint F() => 1;\n", what, "t.hot:1:10");
+    expect_error("T Pick<T : Shape>(T x) => x;\nint F() => Pick<int>(1);\n", what, "t.hot:1:7");
+    // A generic method gives one error. The scan blanks a constraint after it, so no parse error.
     const std::string method = "class C { public int Get<T>() where T : Shape => 1; }\nint F() => 1;\n";
-    EXPECT_EQ(error_count(translate_text(method).diagnostics), 2u) << translate_text(method).diagnostics;
-    EXPECT_EQ(error_count(translate_text("class C { public int Get<T>() => 1; }\nint F() => 1;\n").diagnostics), 1u);
+    EXPECT_EQ(error_count(translate_text(method).diagnostics), 1u) << translate_text(method).diagnostics;
 }
 
 TEST(GenericsNames, RunTimeFramesShowTheScriptName)

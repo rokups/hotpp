@@ -10,5 +10,5 @@ interface IShape {
 }
 
 class LibSquare : Actor, IShape {
-    public int Area() { return 9; }
+    public sealed override int Area() { return 9; }
 }

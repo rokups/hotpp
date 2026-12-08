@@ -20,7 +20,7 @@ class Square : Actor, IShape {
 
     public virtual int Extra() { return 5; }
     public virtual int Area() { return this.side * this.side + 200; }
-    public int Scale(int k) { return this.side * k; }
+    public sealed override int Scale(int k) { return this.side * k; }
     public virtual std.string Name() { return "square"; }
     public bool IsMe(IShape i) { return this == i; }
 }
@@ -31,16 +31,16 @@ class Wide : Square {
 }
 
 class Disc : Actor, IShape {
-    public int Area() { return 31; }
-    public int Scale(int k) { return 31 * k; }
-    public std.string Name() { return "disc"; }
+    public sealed override int Area() { return 31; }
+    public sealed override int Scale(int k) { return 31 * k; }
+    public sealed override std.string Name() { return "disc"; }
 }
 
 class Plain : Actor, IShape {
     public int unused = 0;
-    public int Area() { return 1; }
-    public int Scale(int k) { return k; }
-    public std.string Name() { return "plain"; }
+    public sealed override int Area() { return 1; }
+    public sealed override int Scale(int k) { return k; }
+    public sealed override std.string Name() { return "plain"; }
 }
 
 class Probe : Actor {

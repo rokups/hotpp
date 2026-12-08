@@ -20,21 +20,21 @@ interface IParams {
 }
 
 class Impl : Actor, IParams {
-    public int ByRef(ref int result) { result = 42; return 1; }
-    public int ByConst(in std.string s) {
+    public sealed override int ByRef(ref int result) { result = 42; return 1; }
+    public sealed override int ByConst(in std.string s) {
         if (s == "abc") return 3;
         return 0;
     }
-    public int Weak(Weak<Pt> p) {
+    public sealed override int Weak(Weak<Pt> p) {
         Pt strong = p;
         if (strong == null) return -1;
         return strong.x;
     }
-    public int Val(Value<Pt> p) {
+    public sealed override int Val(Value<Pt> p) {
         p.x = p.x + 1;
         return p.x;
     }
-    public Pt Handle(Pt p) {
+    public sealed override Pt Handle(Pt p) {
         if (p == null) return null;
         p.x = p.x + 10;
         return p;

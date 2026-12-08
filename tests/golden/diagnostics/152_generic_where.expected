@@ -1,0 +1,3 @@
+152_generic_where.hot:10:17: error: 'Box<int>': 'int' does not derive from 'Shape'
+   10 |     var b = new Box<int>();
+1 error generated.

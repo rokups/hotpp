@@ -7214,6 +7214,25 @@ void translate_impl(
     if (!sc.is_cpp)
     {
         hotc::check_surface_uses(sc, types, map, g_diag);
+        // "where T : A" (doc/generics.md): the type argument is A, or A is a base or an interface of it.
+        for (const GenericConstraintUse& u : sc.generic_constraints)
+        {
+            const std::string arg = render(u.arg), base = render(u.base);
+            // The type model has no script interfaces (ClassDef::script_ifaces): walk the script bases.
+            bool ok = arg == base || types.derives_from(type_name(u.arg), type_name(u.base));
+            int depth = 0; // a cycle of bases stops at 64, as in TypeModel
+            for (std::string cur = type_name(u.arg); !ok && !cur.empty() && depth < 64; ++depth)
+            {
+                const auto cd = std::find_if(sc.classes.begin(), sc.classes.end(), [&](const ClassDef& c) { return c.name == cur; });
+                if (cd == sc.classes.end())
+                    break;
+                ok = std::count(cd->script_ifaces.begin(), cd->script_ifaces.end(), type_name(u.base)) != 0;
+                cur = cd->base == cur ? std::string() : cd->base;
+            }
+            if (!ok)
+                g_diag.add(u.pos, map, "'" + u.inst + "': '" + hotc::show_generic_names(hotc::display_type(arg), g_generic_display)
+                        + "' does not derive from '" + hotc::show_generic_names(hotc::display_type(base), g_generic_display) + "'");
+        }
         hotc::check_operator_vars(sc.vars, map, g_diag);
         hotc::check_named_casts_outside_bodies(sc, map, g_diag);
     }

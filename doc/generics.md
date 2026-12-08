@@ -42,7 +42,7 @@ int Use() {
 
 The translator checks the body of a generic once for each instantiation, with the type arguments in place. An error in the body has the position in the generic. The message names the instantiation as the script writes it: `Box<int>`. A generic with no use has a syntax check only.
 
-There are no constraints (`where T : Shape`). A body can use any member of `T`. The check of each instantiation finds a wrong use.
+A `where` clause after the head gives a constraint: `class Box<T> where T : Shape`, `T Pick<T>(T x) where T : Shape, IDraw => x;`. Write one clause for each constrained parameter: `class Pair<A, B> where A : Shape where B : IDraw`. A named type can be a script class, a script interface, a C++ class or an instantiation (`where T : Base<U>`). The translator checks each instantiation: the type argument is the named type, or the named type is a base or an interface of it. Else the error is at the first use of the instantiation: `'Box<int>': 'int' does not derive from 'Shape'`. The constraint is a check only. A body can use any member of `T`, and the check of each instantiation finds a wrong use.
 
 ## Units and imports
 
@@ -65,7 +65,8 @@ Each item gives an error:
 - A generic method in a class or a struct. Use a generic free function or a generic class.
 - A generic interface and a generic enum.
 - A type argument that the translator must find from the call arguments: `Larger(1, 2)`.
-- A constraint: `struct Box<T> where T : Shape`, `T Pick<T : Shape>(T x)`. The check of each instantiation finds a wrong use of `T`.
+- A constraint in the type parameter list: `T Pick<T : Shape>(T x)`. Write a `where` clause.
+- A constraint kind: `where T : class`, `where T : struct`, `where T : new()`.
 - A generic with no type arguments: `Box b;`.
 - A wrong count of type arguments.
 - A type parameter that is not a plain name (`<int N>`), a duplicate type parameter, or a type parameter with the name of a builtin type.
@@ -89,6 +90,6 @@ Status: version 1 (2026-11-08).
 - Decisions on the other forms (2026-11-08):
   - Type argument inference: not supported. The parser makes the instantiations, before the type check. The argument types are known only after the check (`types.cpp`). Inference needs a second parse and check of the script. The error tells the user to write `Name<...>(...)`.
   - Generic methods: not supported. The class body is read in one pass. A generic method needs a worklist for each class and slot keys for each instantiation of the method. A generic free function or a generic class does the same work.
-  - Constraints: not supported. Each instantiation has a full check, so a wrong use of `T` gives an error at the instantiation. A constraint gives a clear error, and the scan blanks it, so the parse gives no second error.
+  - Constraints (2026-12-08): only the clause `where T : A, B`. The scan keeps the span of each named type and blanks the clause. The parser reads each type as a tree. For each instantiation, it applies the type arguments to the tree (`Script::generic_constraints`). The translator checks the trees with the type model (`TypeModel::derives_from`). The instances stay plain declarations, so reload, slot keys and `iface_hash` do not change.
   - Instantiation by an importer: not supported. Two importers would make two copies of one type in two modules, and `iface_hash` would not cover the generic body. A unit can export a function that uses an instantiation.
 - Modules: the generic is not in the interface text. Instantiation by the importer is an error, so two units never have two copies of one type.

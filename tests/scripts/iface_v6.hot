@@ -11,7 +11,7 @@ interface IThing {
 }
 
 class C : Actor, IThing {
-    public int Get() { return 3; }
+    public sealed override int Get() { return 3; }
 }
 
 class Holder : Actor {

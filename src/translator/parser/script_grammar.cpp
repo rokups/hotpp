@@ -2852,6 +2852,11 @@ ast::Script parse_script(
     }
     // A position is the origin plus the index in the text (ParseState::origin).
     const ParseState st{text.data(), origin, &map, &diag, text.size(), array_tpl};
+    // The trees of the "where" constraints come from the script text: the scan blanks the clauses.
+    const ParseState st_in{text_in.data(), origin, &map, &diag, text_in.size(), array_tpl};
+    for (GenericDecl& d : gen.decls)
+        for (GenericConstraint& c : d.constraints)
+            c.type = parse_type_tree(st_in, Span{c.begin, c.end});
     const auto input = lexy::string_input<Encoding>(text.data(), text.size());
     auto result = parse_with_diag<file_p>(input, st);
     if (result.has_value())
@@ -3172,6 +3177,25 @@ ast::Script parse_script(
         const GenericInst g = gen.insts[gi];
         instantiate(g.decl, &g.arg_trees, g.mangled, g.depth);
         script.generic_display.emplace_back(g.mangled, g.display);
+        // The constraints of the instance. The translator checks them with the type model.
+        const GenericDecl& d = gen.decls[g.decl];
+        if (d.constraints.empty())
+            continue;
+        AliasMap scope = module_aliases;
+        for (size_t i = 0; i < d.params.size() && i < g.arg_trees.size(); ++i)
+            scope[d.params[i]] = g.arg_trees[i];
+        const ParseState stc{text_in.data(), origin, &map, &diag, text_in.size(), array_tpl, &scope};
+        gen.depth = g.depth;
+        for (const GenericConstraint& c : d.constraints)
+        {
+            const size_t i = static_cast<size_t>(std::find(d.params.begin(), d.params.end(), c.param) - d.params.begin());
+            if (c.type.empty() || i >= g.arg_trees.size())
+                continue;
+            ast::TypeRef base = c.type;
+            canonical_tree(stc, stc.at(c.begin), base);
+            script.generic_constraints.push_back({g.display, g.arg_trees[i], std::move(base), g.pos});
+        }
+        gen.depth = 0;
     }
     // An unterminated comment or literal reads to the end of the file. The "unexpected end of
     // file" errors from this place on are not new faults. Drop them.
