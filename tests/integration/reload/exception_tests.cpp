@@ -1575,6 +1575,28 @@ TEST_P(BackendTests, IndexOutOfRangeCaughtInScript)
     EXPECT_EQ(*s.field("after"), 0.0f);
 }
 
+// Design 05: "a[i]" on a "T[N]" and on a "T[]" has a bounds test. A negative index and an index
+// at the size throw IndexOutOfRange, for a read and for a write.
+TEST_P(BackendTests, ArrayIndexOutOfRangeThrows)
+{
+    const hot::ScriptSource src = checks_source("chk_array_index.hot", R"(
+        int[] w = new int[3];
+        int i = -1;
+        try { this.v = this.vals[i]; } catch (IndexOutOfRangeException e) { this.caught = 1.0; }
+        try { w[3] = 1; this.after = 1.0; } catch (IndexOutOfRangeException e) { this.caught2 = 1.0; }
+        try { this.v = w[i]; } catch (IndexOutOfRangeException e) { this.ticks = 1.0; }
+)");
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("caught"), 1.0f);
+    EXPECT_EQ(*s.field("caught2"), 1.0f);
+    EXPECT_EQ(*s.field("ticks"), 1.0f);
+    EXPECT_EQ(*s.field("after"), 0.0f);
+}
+
 // The script type "T[]" is a hot::span<T> (std::span<T> with HOT_VIEW_TYPE=std). A vector and an array convert to it for a call. A
 // write through the view changes the owner. An index past the end throws and does not crash.
 TEST_P(BackendTests, ViewParameterConvertsAndChecksIndex)

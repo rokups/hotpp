@@ -335,6 +335,27 @@ TEST(SpanTranslation, ViewOfAnotherContainerSurvivesTheShapeChange)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// "foreach" walks a "T[N]", a "T[]" and a span with the run-time guard. Each "a[i]" has the bounds test.
+TEST(SpanTranslation, ForeachAndIndexOnEachArrayForm)
+{
+    const hotc::TranslateResult r = script(
+        "    public int[4] a;\n"
+        "    public int[] v = new int[3];\n"
+        "    public int F(int i) {\n"
+        "        Span<int> s = this.v;\n"
+        "        int sum = this.a[i] + this.v[i] + s[i];\n"
+        "        foreach (var x in this.a) { sum += x; }\n"
+        "        foreach (var x in this.v) { sum += x; }\n"
+        "        foreach (var x in s) { sum += x; }\n"
+        "        return sum;\n"
+        "    }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::index(__st->a, i) + hot::index(__st->v, i) + hot::index(s, i)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::iter(__st->a)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::iter(__st->v)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::iter(s)")) << r.cpp;
+}
+
 // A view local is a borrow (design 05): a use after a shape change of its source is stale.
 TEST(SpanTranslation, ViewAfterAShapeChangeIsStale)
 {
