@@ -16,6 +16,7 @@ add_executable(unit_translator_lowering_tests
     member_access_lowering_tests.cpp
     name_resolution_lowering_tests.cpp
     property_lowering_tests.cpp
+    raw_to_handle_tests.cpp
     ref_out_lowering_tests.cpp
     statement_lowering_tests.cpp
     string_interpolation_lowering_tests.cpp)
