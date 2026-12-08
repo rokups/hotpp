@@ -198,6 +198,43 @@ The tags of a field are in its row of the state layout: `FieldInfo::attributes` 
 
 The tags of a property are in the property table of the state layout: `StateLayout::props` and `StateLayout::prop_count`. A property with no tag has no row. A `hot::PropertyInfo` row has the name, the type key, the tags and two thunks. `get(shell, out)` assigns the value to a constructed object of the property type. `set(shell, in)` reads a value of that type. The thunks call the accessors of the current generation, so the host needs no reflection and the table works in an AOT build. The table has the properties of the class itself, not of a script parent.
 
+## C++ attributes
+
+A C++ attribute on a free function, a method or a static method goes on the C++ declaration that the translator writes. Clang gives the effect.
+
+```hot
+class Counter {
+    [NoDiscard] public int Count() { return 1; }
+    [Deprecated("use Count")] public int Size() { return 2; }
+    [Gnu.AlwaysInline] public float Half(float x) => x * 0.5f;
+    [NoReturn] public void Fail() { throw 1; }
+    [Clang.LifetimeBound] public ref int Self() { return this.n; }
+    private int n = 0;
+}
+```
+
+| Script name | C++ form |
+| --- | --- |
+| `NoDiscard` | `[[nodiscard]]`, with an optional reason string |
+| `Deprecated` | `[[deprecated]]`, with an optional text |
+| `NoReturn` | `[[noreturn]]` |
+| `Gnu.AlwaysInline` | `[[gnu::always_inline]]` |
+| `Clang.LifetimeBound` | `[[clang::lifetimebound]]`, after the `)` of the declaration |
+
+- The table in `src/translator/cpp_attrs.h` has the names. Other names are errors: `unknown attribute 'Name'`.
+- The names are case-sensitive. There is no `Cpp` prefix.
+- An argument is a string. The script escapes stay in the C++ text.
+- A name that is also a script attribute (`[attribute] class Name;` or `struct Name : Attribute`) is an error: `the attribute 'Name' is ambiguous`.
+- A class, a field, a property and a parameter do not take a C++ attribute yet.
+
+The translator also does three analyses at the call of a script function:
+
+- `NoDiscard`: a call that ignores the result gives a warning.
+- `Deprecated`: each call gives a warning with the text.
+- `NoReturn`: the first statement after the call gives the warning `unreachable code`. A stale call of the function throws and does not return.
+
+A `.cpp` script method with `[[nodiscard]]` or `[[deprecated]]` gets the same analyses. libclang does not show `[[noreturn]]`, so a `.cpp` method has no `NoReturn` analysis.
+
 ## `[nonnull]`
 
 A `[nonnull]` stub tells the analyzer that a native return of that class is not null. `[nonnull] class *;` sets the default for all stubs. The attribute works on a whole class only. A stub has no members, so `[nonnull]` on a method return, a parameter or a property is not possible in a stub. The members of a native class come from the C++ header (libclang). A contract for a member needs a mark in the header, for example `[[clang::annotate(...)]]`. The frontend already reads annotations for script attributes. This is not done yet.
