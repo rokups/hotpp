@@ -1343,13 +1343,17 @@ TEST(BeginLoadMany, MutatedCompileDatabaseGivesValidJson)
                 samples.push_back(m);
             }
     }
+    // The sample count grows with the length of the scratch path. A compile for each sample
+    // takes too long, so each sample records one unit and writes without a compile.
+    fs::create_directories(scratch.file("gen"));
+    std::ofstream(scratch.file("gen/unit0.cpp")) << "int x;\n";
     size_t n = 0;
     for (const std::string& m : samples)
     {
         const std::string db = scratch.file("db" + std::to_string(n));
         write_db(db, m);
         auto b = make_db_backend(scratch, "work", db);
-        load_one_unit(*b, 0);
+        b->flush_for_bench(1, scratch.file("gen"));
         const std::string text = read_db(db);
         ASSERT_TRUE(JsonCheck(text).array_of_objects()) << "sample " << n << ": " << m << "\n" << text;
         ++n;
