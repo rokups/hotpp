@@ -18,6 +18,15 @@ namespace hotc
 
 // A generic declaration at file level: "struct Box<T> { }", "class Stack<T> { }" or
 // "T first<T>(T a, T b) { }". The scan removes the parameter list from the parse text.
+// One named type of a clause "where T : Shape, IDraw" (doc/generics.md). The scan keeps the span
+// of the type in the script. The parser reads the tree from it. Each instantiation is checked.
+struct GenericConstraint
+{
+    std::string param;
+    ast::TypeRef type;
+    uint32_t begin = 0, end = 0; // the span of the type
+};
+
 struct GenericDecl
 {
     enum class Kind
@@ -29,6 +38,7 @@ struct GenericDecl
     Kind kind = Kind::Struct;
     std::string name;
     std::vector<std::string> params;
+    std::vector<GenericConstraint> constraints;
     uint32_t item_begin = 0, item_end = 0; // the byte range of the whole declaration
     uint32_t name_pos = 0;
 };

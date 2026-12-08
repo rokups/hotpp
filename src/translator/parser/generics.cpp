@@ -3,6 +3,7 @@
 
 #include "../builtin_types.h"
 
+#include <algorithm>
 #include <cctype>
 #include <utility>
 
@@ -214,7 +215,57 @@ size_t where_clause(const std::vector<Tok>& ts, size_t k, size_t& body)
 }
 
 const char* const kNoConstraints =
-    "a constraint on a type parameter is not supported. Remove it: the check of each instantiation finds a wrong use";
+    "a constraint in the type parameter list is not supported. Write a clause after the head: 'where T : Shape'";
+
+// The clauses "where T : A, B where U : C" from the token "w" up to the body token "body". Each
+// named type gives one constraint with the span of its tokens in "text".
+std::vector<GenericConstraint> where_constraints(const std::vector<Tok>& ts, size_t w, size_t body, const std::string& text,
+    uint32_t origin, const std::vector<std::string>& params, const GenericContext& err)
+{
+    std::vector<GenericConstraint> out;
+    size_t k = w;
+    while (k < body)
+    {
+        if (ts[k].text != "where" || k + 3 >= body || !ts[k + 1].word || ts[k + 2].text != ":")
+        {
+            err.error(ts[k].pos, "a constraint has the form 'where T : Shape, IDraw'");
+            return out;
+        }
+        const std::string& param = ts[k + 1].text;
+        if (std::find(params.begin(), params.end(), param) == params.end())
+            err.error(ts[k + 1].pos, "'" + param + "' in the 'where' clause is not a type parameter of the generic");
+        for (k += 3; k < body; ++k)
+        {
+            const size_t first = k;
+            for (int angles = 0; k < body; ++k)
+            {
+                const std::string& x = ts[k].text;
+                if (x == "<")
+                    ++angles;
+                else if (x == ">")
+                    --angles;
+                else if (angles == 0 && (x == "," || (x == "where" && ts[k].word)))
+                    break;
+            }
+            const std::string& head = ts[first].text;
+            if (k == first)
+                err.error(ts[first].pos, "a constraint has the form 'where T : Shape, IDraw'");
+            else if (head == "new" || ((head == "class" || head == "struct") && k == first + 1))
+                err.error(ts[first].pos, "the constraint kind '" + (head == "new" ? std::string("new()") : head)
+                        + "' is not supported. Name a base class or an interface: 'where T : Shape'");
+            else
+            {
+                uint32_t end = ts[k].pos;
+                while (end > ts[first].pos && std::isspace(static_cast<unsigned char>(text[end - origin - 1])))
+                    --end;
+                out.push_back({param, {}, ts[first].pos, end});
+            }
+            if (k >= body || ts[k].text != ",")
+                break;
+        }
+    }
+    return out;
+}
 
 bool is_keyword_before_call(const std::string& w)
 {
@@ -451,15 +502,19 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
         in_init = false;
         item_begin = end;
     };
-    // A "where" clause gives an error. The scan blanks it, so the parse goes on without a second error.
-    auto blank_where = [&](size_t from)
+    // The "where" clauses. The scan keeps their constraints and blanks them for the parse. A
+    // clause of a generic method ("params" null) goes without a second error.
+    auto take_where = [&](size_t from, const std::vector<std::string>* params)
     {
+        std::vector<GenericConstraint> out;
         size_t body = 0;
         if (const size_t w = where_clause(ts, from, body))
         {
-            err.error(ts[w].pos, kNoConstraints);
+            if (params)
+                out = where_constraints(ts, w, body, text, origin, *params, err);
             blank(text, origin, ts[w].pos, ts[body].pos);
         }
+        return out;
     };
     for (size_t k = 0; k < ts.size(); ++k)
     {
@@ -531,7 +586,7 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
                 err.error(ts[k + 2].pos, "a type parameter of a generic is a plain name: 'struct Box<T>'");
                 continue;
             }
-            blank_where(after);
+            std::vector<GenericConstraint> constraints = take_where(after, &params);
             if (after < ts.size() && ts[after].text == ";")
             {
                 err.error(name.pos, "a generic class needs a body");
@@ -541,6 +596,7 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
             d.kind = t.text == "struct" ? GenericDecl::Kind::Struct : GenericDecl::Kind::Class;
             d.name = name.text;
             d.params = std::move(params);
+            d.constraints = std::move(constraints);
             d.item_begin = item_begin;
             d.name_pos = name.pos;
             blank(text, origin, ts[k + 2].pos, ts[after - 1].pos + 1);
@@ -563,7 +619,7 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
         }
         if (after >= ts.size() || ts[after].text != "(")
             continue;
-        blank_where(after);
+        std::vector<GenericConstraint> constraints = take_where(after, braces == 1 ? nullptr : &params);
         if (braces == 1)
         {
             err.error(t.pos, "a generic method is not supported. Use a generic free function or a generic class");
@@ -580,6 +636,7 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
         d.kind = GenericDecl::Kind::Fn;
         d.name = t.text;
         d.params = std::move(params);
+        d.constraints = std::move(constraints);
         d.item_begin = item_begin;
         d.name_pos = t.pos;
         blank(text, origin, ts[k + 1].pos, ts[after - 1].pos + 1);

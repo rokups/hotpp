@@ -1,0 +1,12 @@
+class Shape {
+    public int id;
+}
+
+class Box<T> where T : Shape {
+    public T value;
+}
+
+int Use() {
+    var b = new Box<int>();
+    return 0;
+}
