@@ -8,7 +8,7 @@ using "xmod_ref_lib.hot";
 class Reader {
     public void Touch() {
         Shelf shelf = new Shelf();
-        ref s = shelf.At(0);
+        ref var s = shelf.At(0);
         s.x = 1;
     }
 }

@@ -22,19 +22,19 @@ class Player : Actor {
 
     public int Local() {
         int n = 1;
-        ref r = n;
+        ref var r = n;
         r = 2;
         return n;
     }
 
     public void Element(int i) {
-        ref r = this.xs[i];
+        ref var r = this.xs[i];
         r = 3;
     }
 
     public void Owner(Shared s) {
         if (s == null) { return; }
-        ref hp = s.hp;
+        ref var hp = s.hp;
         hp = 4;
     }
 
@@ -54,11 +54,11 @@ class Player : Actor {
     // A path range: a ref local, a view of a named owner, a ref loop variable, a temporary root.
     public int PathLoops(std.vector<std.vector<int>> rows) {
         int sum = 0;
-        ref row = rows[0];
+        ref var row = rows[0];
         foreach (var x in row) { sum += x; }
         int[] s = this.xs;
         foreach (var x in s) { sum += x; }
-        foreach (ref r in rows) { foreach (var y in r) { sum += y; } }
+        foreach (ref var r in rows) { foreach (var y in r) { sum += y; } }
         foreach (var x in new Q().items) { sum += x; }
         return sum;
     }
