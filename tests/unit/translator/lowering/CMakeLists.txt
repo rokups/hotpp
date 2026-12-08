@@ -19,7 +19,8 @@ add_executable(unit_translator_lowering_tests
     raw_to_handle_tests.cpp
     ref_out_lowering_tests.cpp
     statement_lowering_tests.cpp
-    string_interpolation_lowering_tests.cpp)
+    string_interpolation_lowering_tests.cpp
+    weak_get_lowering_tests.cpp)
 target_link_libraries(unit_translator_lowering_tests PRIVATE hotc_lib GTest::gtest_main)
 target_include_directories(unit_translator_lowering_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/translator ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(unit_translator_lowering_tests PRIVATE HOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

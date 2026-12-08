@@ -3233,6 +3233,49 @@ struct Lowerer
         e = make_expr(std::move(c));
     }
 
+    // "w.Get()" on a weak handle "w", where "Get" is the raw pointer member of the handle ([raw_pointer],
+    // else "get"): the member of the weak pointer, not of the object. It is the read "hot::lock(w)", a
+    // nullable strong handle. A script class with its own method of that name keeps the method call.
+    bool weak_get_call(ExprP& e, CallExpr& c)
+    {
+        if (!c.args.empty() || !cx.types)
+            return false;
+        ExprP obj;
+        std::string name;
+        if (auto* m = std::get_if<MemberExpr>(&c.callee->v))
+        {
+            if (!m->obj || !is_weak_handle(*m->obj))
+                return false;
+            name = m->name;
+            obj = std::move(m->obj);
+        }
+        else if (auto* nm = std::get_if<NameExpr>(&c.callee->v); nm && nm->parts.size() >= 2 && nm->template_args.empty())
+        {
+            NameExpr head;
+            head.parts.assign(nm->parts.begin(), nm->parts.end() - 1);
+            head.pos = nm->pos;
+            obj = make_expr(std::move(head));
+            if (!is_weak_handle(*obj))
+                return false;
+            name = nm->parts.back();
+        }
+        else
+            return false;
+        std::string cls = object_type(type_of(*obj));
+        if (!cls.empty() && cls[0] == '$')
+            cls.erase(0, 1);
+        const ClassDef* d = class_named(cls);
+        if (name != cx.types->raw_pointer_member(cls) || (d && find_fn(*d, name)))
+        {
+            if (std::holds_alternative<MemberExpr>(c.callee->v))
+                std::get<MemberExpr>(c.callee->v).obj = std::move(obj);
+            return false;
+        }
+        e = std::move(obj);
+        expr(e);
+        return true;
+    }
+
     // "e.ToString()" and "e.HasFlag(f)" on a script enum.
     bool enum_member_call(CallExpr& c)
     {
@@ -4906,6 +4949,8 @@ struct Lowerer
                 lower_clone(e, el);
                 return;
             }
+            if (weak_get_call(e, *c))
+                return;
             // "int(f)" and "static_cast<int>(f)" are casts too.
             std::string to = functional_int_cast(*c);
             if (!to.empty())
