@@ -116,4 +116,50 @@ TEST(BorrowFlow, RefVarOfAReadonlySourceIsAnError)
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
 
+// The moved local: "std.move(x)" of a whole local or parameter makes it unassigned until "x = e".
+const char* kMoved = "'other' is unassigned after 'std.move(other)' at line 7: assign it before this use";
+
+TEST(MovedLocal, ReadAfterMoveIsAnError)
+{
+    const hotc::TranslateResult r = run("var a = std.move(other);\nvar n = other.size();");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, kMoved)) << r.diagnostics;
+    const hotc::TranslateResult l = run("std.vector<int> v;\nvar a = std.move(v);\nvar n = v.size();");
+    EXPECT_TRUE(has(l.diagnostics, "'v' is unassigned after 'std.move(v)' at line 8")) << l.diagnostics;
+}
+
+TEST(MovedLocal, AssignmentMakesItValidAgain)
+{
+    const hotc::TranslateResult r = run("var a = std.move(other);\nother = a;\nvar n = other.size();");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(MovedLocal, MoveOnOneBranchReachesTheRead)
+{
+    const hotc::TranslateResult r = run("if (n > 0) { var a = std.move(other); }\nvar k = other.size();");
+    EXPECT_TRUE(has(r.diagnostics, kMoved)) << r.diagnostics;
+    const hotc::TranslateResult ok = run("if (n > 0) { var a = std.move(other); return; }\nvar k = other.size();");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics; // the moving path returns
+}
+
+TEST(MovedLocal, MoveInALoopReachesTheNextRound)
+{
+    const hotc::TranslateResult r = run("while (n < 3) {\n    var a = std.move(other);\n    n += 1;\n}");
+    EXPECT_TRUE(has(r.diagnostics, "'other' is unassigned after")) << r.diagnostics;
+    const hotc::TranslateResult ok = run("while (n < 3) {\n    var a = std.move(other);\n    other = a;\n}");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+TEST(MovedLocal, WholeNameArgumentIsAnOutAssignment)
+{
+    const hotc::TranslateResult r = run("var a = std.move(other);\nxs.push_back(1);\nReset();\nvar k = a.size();");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(MovedLocal, FieldIsNotTracked)
+{
+    const hotc::TranslateResult r = run("var a = std.move(this.xs);\nvar k = xs.size();");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
 } // namespace

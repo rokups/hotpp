@@ -18,6 +18,7 @@ using namespace ast;
 struct State
 {
     std::map<const void*, const std::string*> stale;
+    std::map<std::string, uint32_t> moved; // a local or parameter after "std.move(x)": the position of the move
     bool dead = false;
 };
 
@@ -29,6 +30,7 @@ State join(const State& a, const State& b)
         return a;
     State r = a;
     r.stale.insert(b.stale.begin(), b.stale.end());
+    r.moved.insert(b.moved.begin(), b.moved.end());
     return r;
 }
 
@@ -64,8 +66,35 @@ private:
 
     void declare(const std::string& name, const void* borrow) { names_[name] = borrow; }
 
+    // True for "std.move" (the namespace mark "\x01std" is the lowered form of "std").
+    static bool is_std_move(const CallExpr& c)
+    {
+        const auto* n = c.callee ? std::get_if<NameExpr>(&c.callee->v) : nullptr;
+        return n && n->parts.size() == 2 && (n->parts[0] == "std" || n->parts[0] == "\x01std") && n->parts[1] == "move";
+    }
+
+    // The name of a whole local or parameter: "x". A member or an element is not tracked.
+    static const std::string* whole_name(const ExprP& e)
+    {
+        const auto* n = e ? std::get_if<NameExpr>(&e->v) : nullptr;
+        return n && n->parts.size() == 1 && n->template_args.empty() ? &n->parts[0] : nullptr;
+    }
+
+    // A read of a moved name is an error. A lambda body is another function: it does not see the moves.
+    void use_moved(const std::string& name, uint32_t pos, State& st)
+    {
+        auto m = st.moved.find(name);
+        if (m == st.moved.end() || st.dead)
+            return;
+        const uint32_t line = in_.line_of ? in_.line_of(m->second) : 0;
+        out_.emplace_back(pos, "'" + name + "' is unassigned after 'std.move(" + name + ")' at line " + std::to_string(line)
+                + ": assign it before this use");
+        st.moved.erase(m); // one error for each move
+    }
+
     void use(const std::string& name, uint32_t pos, State& st)
     {
+        use_moved(name, pos, st);
         auto n = names_.find(name);
         if (n == names_.end() || !n->second || st.dead)
             return;
@@ -101,8 +130,18 @@ private:
         else if (const auto* c = std::get_if<CallExpr>(&x.v))
         {
             expr(c->callee, st);
+            const bool mv = is_std_move(*c);
             for (const ExprP& a : c->args)
-                expr(a, st);
+            {
+                // The call site does not show "out": a whole name argument can bind to one, so it is assigned.
+                if (const std::string* w = !mv ? whole_name(a) : nullptr)
+                    st.moved.erase(*w);
+                else
+                    expr(a, st);
+            }
+            if (mv && c->args.size() == 1)
+                if (const std::string* w = whole_name(c->args[0]))
+                    st.moved.emplace(*w, c->pos);
         }
         else if (const auto* ix = std::get_if<IndexExpr>(&x.v))
         {
@@ -119,6 +158,15 @@ private:
                 State r = st;
                 expr(b->rhs, r);
                 st = join(st, r);
+            }
+            else if (const std::string* w = b->op == "=" ? whole_name(b->lhs) : nullptr)
+            { // "x = e" gives the local a new value: the target is no read of a moved local
+                const auto was = st.moved;
+                st.moved.erase(*w);
+                expr(b->lhs, st);
+                st.moved = was;
+                expr(b->rhs, st);
+                st.moved.erase(*w);
             }
             else if (b->op.size() > 1 && b->op.back() == '=' && b->op != "==" && b->op != "!=" && b->op != "<="
                 && b->op != ">=")
@@ -201,6 +249,9 @@ private:
         {
             expr(d->init, st);
             const void* borrow = in_.borrows.count(d) ? d : nullptr;
+            st.moved.erase(d->name);
+            for (const std::string& n : d->names)
+                st.moved.erase(n);
             if (borrow)
                 st.stale.erase(borrow);
             if (d->names.empty())
@@ -312,6 +363,7 @@ private:
                 State h = handler;
                 const auto names = names_;
                 declare(c.name, nullptr);
+                h.moved.erase(c.name);
                 block(c.block, h);
                 names_ = names;
                 out = join(out, h);
@@ -334,8 +386,7 @@ private:
 std::vector<std::pair<uint32_t, std::string>> find_stale_uses(const BlockStmt& body, const StaleInput& in)
 {
     std::vector<std::pair<uint32_t, std::string>> out;
-    if (!in.borrows.empty())
-        Analyzer(in, out).run(body);
+    Analyzer(in, out).run(body);
     return out;
 }
 

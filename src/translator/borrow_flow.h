@@ -9,11 +9,17 @@
 // can reach is an error. A kill without a later use is no error. The head of a "foreach" is a
 // use of its borrow: a kill in the body that reaches the next step is an error.
 //
+// The same walk finds the reads of a moved local: "std.move(x)" of a whole local or parameter makes
+// "x" unassigned until the next "x = e" (or a call that gets "x" as a whole argument, which can be "out").
+// A field or an element is not tracked. A lambda body is checked alone: a read of a moved local in
+// a lambda is not found.
+//
 // The pass does not change the AST. A lambda body is another function: the pass checks it alone.
 #pragma once
 
 #include "ast.h"
 
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -30,6 +36,8 @@ struct StaleInput
     // For each call or assignment node: the borrows that it can make stale, and the cause text, for
     // example "'skeleton.SetNumBones()' at line 12".
     std::map<const ast::Expr*, std::vector<std::pair<const void*, std::string>>> kills;
+    // The line of a position, for the message of a moved local.
+    std::function<uint32_t(uint32_t)> line_of;
 };
 
 // The errors (position, message) of the uses of stale borrows in one body.

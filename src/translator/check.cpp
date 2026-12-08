@@ -1434,6 +1434,7 @@ struct Checker
                 add_borrowed(p.name);
         }
         walk_block(block);
+        stale.line_of = [this](uint32_t p) { return map.line(p); };
         for (const auto& [pos, msg] : find_stale_uses(block, stale))
             error(pos, msg);
     }
