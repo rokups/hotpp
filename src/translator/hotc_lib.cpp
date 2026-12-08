@@ -4043,27 +4043,42 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         answer_decl_queries(root, queries, answers, use);
         answer_global_queries(root, queries, answers);
         answer_global_type_queries(root, queries, answers);
+        // The answer of "const:" or "stable:" for the class of the alias "hotc_cN". A specialization that
+        // the probe does not instantiate has the members of its template.
+        const auto member_fact = [](CXCursor alias, const std::string& name, bool stable, CXCursor* def_out)
+        {
+            CXCursor decl = clang_getNullCursor();
+            if (!clang_Cursor_isNull(alias) && !clang_isInvalidDeclaration(alias))
+                decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(alias)));
+            CXCursor def = clang_getCursorDefinition(decl);
+            int v = const_member(def, name, 0, stable);
+            if (v == -1 && !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(decl)))
+            {
+                def = clang_getSpecializedCursorTemplate(decl);
+                v = const_member(def, name, 0, stable);
+            }
+            if (def_out)
+                *def_out = def;
+            return v;
+        };
+        bool need_bodies = false;
         for (size_t i = 0; i < reqs.size(); ++i)
         {
             auto it = aliases.find("hotc_c" + std::to_string(i));
+            const CXCursor alias = it != aliases.end() ? it->second : clang_getNullCursor();
             CXCursor decl = clang_getNullCursor();
             if (it != aliases.end() && !clang_isInvalidDeclaration(it->second))
                 decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(it->second)));
             for (const std::string& m : reqs[i].members)
             {
-                const bool st = m.rfind("stable:", 0) == 0;
-                if (st || m.rfind("const:", 0) == 0)
+                if (m.rfind("stable:", 0) == 0)
+                    need_bodies = true; // this unit has no bodies (SkipFunctionBodies): see below
+                else if (m.rfind("const:", 0) == 0)
                 {
-                    // A specialization that the probe does not instantiate has the members of its template.
-                    CXCursor def = clang_getCursorDefinition(decl);
-                    int v = const_member(def, m.substr(st ? 7 : 6), 0, st);
-                    if (v == -1 && !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(decl)))
-                    {
-                        def = clang_getSpecializedCursorTemplate(decl);
-                        v = const_member(def, m.substr(st ? 7 : 6), 0, st);
-                    }
+                    CXCursor def = clang_getNullCursor();
+                    const int v = member_fact(alias, m.substr(6), false, &def);
                     facts[reqs[i].type].members[m] = v == 1;
-                    if (!st && !clang_Cursor_isNull(def)) // the stale rule tells a missing member from a writer
+                    if (!clang_Cursor_isNull(def)) // the stale rule tells a missing member from a writer
                     {
                         facts[reqs[i].type].members["has:" + m.substr(6)] = v != -1;
                         facts[reqs[i].type].members["twin:" + m.substr(6)] = const_twin(def, m.substr(6)) == 1;
@@ -4075,6 +4090,45 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             for (const std::string& n : reqs[i].handle_templates)
                 if (!clang_Cursor_isNull(t) && (qualified_name(t) == n || cxs(clang_getCursorSpelling(t)) == n))
                     facts[reqs[i].type].stub_handle = true;
+        }
+        // The "stable" fact reads the inline bodies: a second parse of the probe keeps them. It runs only
+        // when a native call initializes a borrow. The facts go into the session entry, so a later
+        // translate of the same imports does not parse again. The unit is not kept.
+        if (need_bodies)
+        {
+            auto t_body = std::chrono::steady_clock::now();
+            unsaved[0].Contents = full_probe.c_str();
+            unsaved[0].Length = static_cast<unsigned long>(full_probe.size());
+            CXIndex bidx = clang_createIndex(0, 0);
+            CXTranslationUnit btu = nullptr;
+            if (clang_parseTranslationUnit2(bidx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
+                    unsaved.data(), static_cast<unsigned>(unsaved.size()), CXTranslationUnit_None, &btu)
+                    == CXError_Success
+                && btu)
+            {
+                const CXFile bfile = clang_getFile(btu, main_path.c_str());
+                for (size_t i = 0; i < reqs.size(); ++i)
+                {
+                    // The alias of this unit, not of the first unit ("aliases" holds the cursors of the first).
+                    const std::string head = "using hotc_c" + std::to_string(i) + " = ";
+                    const size_t at = full_probe.find(head);
+                    CXCursor alias = clang_getNullCursor();
+                    if (at != std::string::npos && bfile)
+                        alias = clang_getCursor(btu, clang_getLocationForOffset(btu, bfile, static_cast<unsigned>(at + 6)));
+                    if (clang_getCursorKind(alias) != CXCursor_TypeAliasDecl)
+                        alias = clang_getNullCursor();
+                    for (const std::string& m : reqs[i].members)
+                        if (m.rfind("stable:", 0) == 0)
+                            facts[reqs[i].type].members[m] = member_fact(alias, m.substr(7), true, nullptr) == 1;
+                }
+                clang_disposeTranslationUnit(btu);
+            }
+            clang_disposeIndex(bidx);
+            if (timing)
+            {
+                ++timing->body_parses;
+                timing->body_parse_ns += since(t_body);
+            }
         }
     }
     hierarchy.clear();
@@ -6222,10 +6276,11 @@ void translate_impl(
     hotc::NativeQueries native_q = hotc::collect_native_queries(sc);
     for (const auto& [t, ms] : native_q.methods)
         for (const std::string& m : ms)
-        {
             asked[t].insert("const:" + m);
+    // The "stable" fact needs the bodies: a second parse answers it (parse_bases), only for a borrow.
+    for (const auto& [t, ms] : native_q.stable_methods)
+        for (const std::string& m : ms)
             asked[t].insert("stable:" + m);
-        }
     std::vector<std::string> query_texts;
     {
         std::set<std::string> uniq;
@@ -6321,10 +6376,10 @@ void translate_impl(
                     asked[q];
                 if (auto m = native_q.methods.find(n); m != native_q.methods.end())
                     for (const std::string& name : m->second)
-                    {
                         asked[q].insert("const:" + name);
+                if (auto m = native_q.stable_methods.find(n); m != native_q.stable_methods.end())
+                    for (const std::string& name : m->second)
                         asked[q].insert("stable:" + name);
-                    }
             }
         }
     }
@@ -9496,14 +9551,6 @@ void translate_impl(
                 if (it == facts.end())
                     return false;
                 auto m = it->second.members.find("const:" + method);
-                return m != it->second.members.end() && m->second;
-            };
-            ctx.stable_method = [&facts](const std::string& type, const std::string& method)
-            {
-                auto it = facts.find(type);
-                if (it == facts.end())
-                    return false;
-                auto m = it->second.members.find("stable:" + method);
                 return m != it->second.members.end() && m->second;
             };
             ctx.call_target = [&native_q](const hotc::ast::CallExpr& c) -> const hotc::CallTarget*
@@ -13501,26 +13548,31 @@ SlotCarry carry_slots(const std::string& slots_in, const std::vector<std::string
     return c;
 }
 
-std::map<std::string, bool> probe_known_types(const std::vector<std::string>& types)
+ProbeFactsResult probe_facts(const std::string& head, const std::vector<std::pair<std::string, std::vector<std::string>>>& asks)
 {
     std::vector<FactReq> reqs;
-    for (const std::string& t : types)
-        reqs.push_back({t, {}});
+    for (const auto& [t, ms] : asks)
+        reqs.push_back({t, ms});
     std::map<std::string, BaseInfo> out;
     std::vector<FileStamp> files;
     Hierarchy hier;
     FactMap facts;
     std::map<std::string, std::string> answers;
     ProbeIndex index;
-    const std::string probe = "#include <memory>\n#include <string>\n#include <type_traits>\n#include <utility>\n";
+    TranslateTiming timing;
     Options opt;
     opt.std_version = "c++17";
     opt.resource_dir = HOT_RESOURCE_DIR;
-    parse_bases(probe, probe, clang_args(opt), {}, {}, out, files, hier, reqs, facts, {}, answers, {}, nullptr,
-        nullptr, std::string(), false, false, index, nullptr);
-    std::map<std::string, bool> r;
-    for (const std::string& t : types)
-        r[t] = facts[t].known;
+    parse_bases(head, head, clang_args(opt), {}, {}, out, files, hier, reqs, facts, {}, answers, {}, nullptr, nullptr,
+        std::string(), false, false, index, &timing);
+    ProbeFactsResult r;
+    r.body_parses = timing.body_parses;
+    for (const auto& [t, ms] : asks)
+    {
+        r.facts[t] = facts[t].known;
+        for (const std::string& m : ms)
+            r.facts[t + "|" + m] = facts[t].members[m];
+    }
     return r;
 }
 

@@ -4059,6 +4059,38 @@ struct QueryCollector
             env.erase(name);
     }
 
+    // The call "o.M()" that initializes a "ref" or "out" local: the stale rule asks if "M" is stable.
+    void note_stable(const Expr& init)
+    {
+        const Expr* e = &init;
+        while (const auto* p = std::get_if<ParenExpr>(&e->v))
+            if (!(e = p->inner.get()))
+                return;
+        const auto* c = std::get_if<CallExpr>(&e->v);
+        if (!c || !c->callee)
+            return;
+        std::string obj, fn;
+        if (const auto* n = std::get_if<NameExpr>(&c->callee->v); n && n->parts.size() == 2)
+        {
+            obj = n->parts[0];
+            fn = n->parts[1];
+        }
+        else if (const auto* m = std::get_if<MemberExpr>(&c->callee->v); m && m->obj)
+        {
+            const std::string* r = simple_name_of(*m->obj);
+            if (!r)
+                return;
+            obj = *r;
+            fn = m->name;
+        }
+        if (fn.empty())
+            return;
+        if (auto k = fact_keys.find(obj); k != fact_keys.end())
+            out.stable_methods[k->second].insert(fn);
+        else if (const QType q = name_type(obj); !q.cpp.empty() && q.cpp.rfind("decltype", 0) != 0 && !mentions_script(q.cpp))
+            out.stable_methods[without_reference(q.cpp)].insert(fn);
+    }
+
     // The member function "p.M()" on a value parameter "p".
     void note_method_call(const CallExpr& c)
     {
@@ -4276,6 +4308,8 @@ struct QueryCollector
                 fact_keys.erase(d->name);
                 if (const std::string k = container_fact_key(d->type_tree); !k.empty())
                     fact_keys[d->name] = k;
+                if (d->is_ref && d->init)
+                    note_stable(*d->init);
                 if (!d->type.empty())
                 {
                     declare(d->name, of_text(d->type));

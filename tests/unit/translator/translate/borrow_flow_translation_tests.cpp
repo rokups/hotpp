@@ -77,6 +77,7 @@ TEST(BorrowFlow, InlineGetterOfAFieldIsStable)
 {
     const hotc::TranslateResult r = run("out var c = skel.GetCount();\nskel.SetNumBones(2);\nvar k = c;");
     EXPECT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(r.timing.body_parses, 1);
 }
 
 TEST(BorrowFlow, OutOfAValueIsNeverStale)
@@ -172,6 +173,25 @@ TEST(BorrowFlow, KillInALoopConditionReachesTheExit)
 {
     const hotc::TranslateResult r = run("ref var e = xs[0];\nwhile (xs.empty() || xs.erase(xs.begin()) == xs.end()) { return; }\ne = 1;");
     EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.erase()' at line 8")) << r.diagnostics;
+}
+
+// The bodies parse runs only for a native call that initializes a borrow, and a session keeps its answer.
+TEST(BorrowFlow, BodiesParseOnlyForANativeBorrow)
+{
+    const hotc::TranslateResult plain = run("ref var e = xs[0];\ne = 1;");
+    EXPECT_TRUE(plain.ok) << plain.diagnostics;
+    EXPECT_EQ(plain.timing.body_parses, 0);
+    TempDir dir;
+    write_file(dir.path() / "u.h", kHeader);
+    const hotc::TranslateOptions o = temp_options(dir,
+        "using \"u.h\";\n[native, value] class Skel;\nclass A : Unit {\n    public Skel skel;\n"
+        "    public int T() { out var c = skel.GetCount(); return c; }\n}\n");
+    hotc::TranslatorSession session;
+    const hotc::TranslateResult first = hotc::translate(o, session);
+    const hotc::TranslateResult second = hotc::translate(o, session);
+    EXPECT_TRUE(first.ok) << first.diagnostics;
+    EXPECT_EQ(first.timing.body_parses, 1);
+    EXPECT_EQ(second.timing.body_parses, 0);
 }
 
 // The moved local: "std.move(x)" of a whole local or parameter makes it unassigned until "x = e".

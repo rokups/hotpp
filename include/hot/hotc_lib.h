@@ -354,8 +354,15 @@ struct ImportFacts
 // The facts of the script "text", parsed with the array template "array_tpl" of the importer.
 ImportFacts analyze_imports(const std::string& text, const std::string& array_tpl);
 
-// For tests: the "known" fact of each type text, from one probe parse that includes <string>.
-std::map<std::string, bool> probe_known_types(const std::vector<std::string>& types);
+// For tests: one probe parse of the C++ text "head" with fact requests (a type text, member names such
+// as "const:F" or "stable:F"). "facts" maps a type to "known" and "type|member" to the fact.
+struct ProbeFactsResult
+{
+    std::map<std::string, bool> facts;
+    int body_parses = 0;
+};
+ProbeFactsResult probe_facts(
+    const std::string& head, const std::vector<std::pair<std::string, std::vector<std::string>>>& asks);
 
 // Where the time of one translate call goes, in nanoseconds of std::chrono::steady_clock. The
 // numbers are for the measurement only. A cache hit gives zeros. They are not in any cache key.
@@ -370,6 +377,9 @@ struct TranslateTiming
     // The parts of parse_ns and the stamp check (HOT-57). "reparse_ns" is the libclang parse or reparse,
     // "stamps_ns" the stamp check of the entry and the stamps of the parse, "walk_ns" the cursor walk.
     int64_t reparse_ns = 0;
+    // The parses of the probe with the function bodies, for the "stable" fact of a native borrow, and their time.
+    int body_parses = 0;
+    int64_t body_parse_ns = 0;
     int64_t stamps_ns = 0;
     int64_t root_walks = 0; // the walks of the whole probe unit (a delta of a type miss needs none)
     int64_t walk_ns = 0;

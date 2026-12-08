@@ -198,8 +198,6 @@ struct ParamContext
     using ScriptMethods = std::map<std::string, std::vector<const ast::ClassDef*>>;
     std::shared_ptr<const ScriptMethods> script_methods = std::make_shared<const ScriptMethods>();
     std::function<bool(const std::string& type, const std::string& method)> const_method;
-    // True when each native method of the name is an inline getter that returns a field path of this.
-    std::function<bool(const std::string& type, const std::string& method)> stable_method;
     std::function<const CallTarget*(const ast::CallExpr&)> call_target;
     std::function<char(const std::string& key, size_t arg, size_t argc)> native_arg;
     std::function<const ParamContext&(const ast::ClassDef&)> for_class;
@@ -224,6 +222,9 @@ struct NativeQueries
     std::map<std::string, std::set<std::string>> methods;
     std::map<const ast::CallExpr*, CallTarget> calls;
     std::set<std::string> fn_keys;
+    // For each native type: the methods whose call initializes a "ref" or "out" local. The stale rule
+    // asks if they are stable getters (check.cpp, stable_call).
+    std::map<std::string, std::set<std::string>> stable_methods;
 };
 NativeQueries collect_native_queries(ast::Script& sc);
 

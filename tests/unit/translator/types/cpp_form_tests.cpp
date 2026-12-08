@@ -317,13 +317,34 @@ TEST(StableFact, GetterOfAFieldPathIsStable)
     EXPECT_TRUE(stable_of("ThisArrow"));
 }
 
-// The facts parse skips the function bodies: the test reads the tokens of the body.
-TEST(StableFact, SkippedBodiesGiveTheSameResult)
+// A parse without the bodies (the facts parse) has no stable getter.
+TEST(StableFact, SkippedBodyGivesFalse)
 {
-    for (const char* m : {"Plain", "Path", "ThisArrow"})
-        EXPECT_TRUE(stable_of(m, true)) << m;
-    for (const char* m : {"Index", "PtrStep", "Call", "Two", "Out", "S"})
+    for (const char* m : {"Plain", "Path", "ThisArrow", "Index", "PtrStep", "Call", "Two", "Out", "S"})
         EXPECT_FALSE(stable_of(m, true)) << m;
+}
+
+// The facts probe parses the bodies again for a "stable:" request, and only then.
+TEST(StableFact, BodyParseOfTheProbeAnswersStable)
+{
+    const std::string head = "struct Inner { int v = 0; };\nint Fn();\n"
+                             "struct Box {\n    int a_ = 0; Inner in_; Inner* p_ = nullptr; int items_[4] = {};\n"
+                             "    const int& Plain() const { return a_; }\n    const int& Path() const { return in_.v; }\n"
+                             "    const int& ThisArrow() const { return this->a_; }\n"
+                             "    const int& Index(int i) const { return items_[i]; }\n"
+                             "    const int& PtrStep() const { return p_->v; }\n    int Call() const { return Fn(); }\n"
+                             "    int Two() const { int x = a_; return x; }\n    int Out() const;\n"
+                             "    static int S() { return 0; }\n};\n";
+    std::vector<std::string> ms;
+    for (const char* m : {"Plain", "Path", "ThisArrow", "Index", "PtrStep", "Call", "Two", "Out", "S"})
+        ms.push_back(std::string("stable:") + m);
+    const hotc::ProbeFactsResult r = hotc::probe_facts(head, {{"Box", ms}});
+    EXPECT_EQ(r.body_parses, 1);
+    for (const char* m : {"Plain", "Path", "ThisArrow"})
+        EXPECT_TRUE(r.facts.at(std::string("Box|stable:") + m)) << m;
+    for (const char* m : {"Index", "PtrStep", "Call", "Two", "Out", "S"})
+        EXPECT_FALSE(r.facts.at(std::string("Box|stable:") + m)) << m;
+    EXPECT_EQ(hotc::probe_facts(head, {{"Box", {"const:Plain"}}}).body_parses, 0);
 }
 
 TEST(StableFact, OtherBodiesAreNotStable)
@@ -339,7 +360,7 @@ TEST(StableFact, OtherBodiesAreNotStable)
 // A type text that is not C++ is not known, and it does not hide the facts of a later type.
 TEST(NativeFactsProbe, InvalidTypeTextIsNotKnown)
 {
-    const std::map<std::string, bool> k = hotc::probe_known_types({"Foo?", "std::string"});
-    EXPECT_FALSE(k.at("Foo?"));
-    EXPECT_TRUE(k.at("std::string"));
+    const hotc::ProbeFactsResult r = hotc::probe_facts("#include <string>\n", {{"Foo?", {}}, {"std::string", {}}});
+    EXPECT_FALSE(r.facts.at("Foo?"));
+    EXPECT_TRUE(r.facts.at("std::string"));
 }
