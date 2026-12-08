@@ -67,6 +67,15 @@ TEST(BorrowFlow, UseAfterAnAssignmentIsStale)
     EXPECT_TRUE(has(r.diagnostics, "'e' is stale: assignment to 'xs' at line 8")) << r.diagnostics;
 }
 
+// The guard reads the range at each step: a kill in the body is a use of a borrow at the root.
+TEST(BorrowFlow, KillInALoopOverABorrowIsStale)
+{
+    const hotc::TranslateResult r = run("ref var e = this.skels[0];\nforeach (var x in e.bones_) { skels.push_back(e); }");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'skels.push_back()' at line 8")) << r.diagnostics;
+    const hotc::TranslateResult c = run("ref var e = this.xs;\nforeach (var x in e) { n = x; }");
+    EXPECT_TRUE(c.ok) << c.diagnostics;
+}
+
 TEST(BorrowFlow, FieldPathIsStable)
 {
     const hotc::TranslateResult r = run("ref var c = this.n;\nReset();\nxs.push_back(1);\nc = 1;");

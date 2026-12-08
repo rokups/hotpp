@@ -1,0 +1,55 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 1 of the pin test (design 06, "Pin"). "Use" holds a "ref" local into the Box of
+// "s.box" and sets "shelf.box" (the same field) to null. The pin keeps the Box alive to the end
+// of the scope. The checker does not see the alias, so the use after it is not an error.
+// The accessors give the AOT test the fields: an optimized AOT class has no field layout.
+// Generation 2 adds a field (a shape change) and adds 100 to the result.
+using "Actor.h";
+
+int dead = 0;
+
+class Box {
+    public int hp = 0;
+
+    public ~Box() {
+        dead = dead + 1;
+    }
+}
+
+class Shelf {
+    public Box box = null;
+}
+
+class Holder : Actor {
+    public int phase = 0;
+    public int result = 0;
+    public int seen = -1;
+    public Shelf shelf = new Shelf();
+
+    public void SetPhase(int p) { phase = p; }
+    public int Result() { return result; }
+    public int Seen() { return seen; }
+    public int Dead() { return dead; }
+
+    public int Use() {
+        Shelf s = shelf;
+        ref var hp = s.box.hp;
+        hp = hp + 1;
+        shelf.box = null; // through another root: the checker does not see the alias
+        seen = dead;
+        hp = hp + 10;
+        return hp + 0;
+    }
+
+    public override void Tick(float dt) {
+        if (phase == 1) {
+            shelf.box = new Box();
+            shelf.box.hp = 5;
+            result = Use();
+        }
+        phase = 0;
+    }
+}

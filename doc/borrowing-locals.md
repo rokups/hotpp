@@ -13,7 +13,7 @@ The borrow forms are `ref var x = e;`, `ref T x = e;`, `out var x = e;`, `out T 
 
 A native method with an inline body that is one `return` of a field path of `this` is a stable getter. The translator infers it.
 
-A `ref` local has more rules about its lifetime. A `ref` cannot bind to a temporary. A `ref` to a container element is a checked path. A shape change of the container, such as `push_back`, is safe. A `ref` from a `ref` call must not live over a shape change of its root. A `ref` cannot cross an `await`. A `ref` return must return a place that outlives the call. These rules are always errors. See "Lifetime of a ref" in [Type design](type-design.html#lifetime-of-a-ref).
+A `ref` local has more rules about its lifetime. A `ref` cannot bind to a temporary. A `ref` local is a C++ reference. A use after a shape change of its root, such as `push_back`, is an error. A `ref` through a handle keeps the object alive (the pin). A `ref` from a `ref` call must not live over a shape change of its root. A `ref` cannot cross an `await`. A `ref` return must return a place that outlives the call. These rules are always errors. See "Lifetime of a ref" in [Type design](type-design.html#lifetime-of-a-ref).
 
 ```hot
 using "Actor.h"; using "Armory.h";

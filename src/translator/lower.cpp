@@ -1868,6 +1868,7 @@ struct Lowerer
         cx.weak_locals.erase(name); // a "[weak]" local adds the name again after this call
         cx.value_locals.erase(name); // a box local adds the name again after this call
         cx.cell_locals.erase(name); // a shared local adds the name again after this call
+        cx.const_locals.erase(name); // a const local adds the name again after this call
         if (is_ptr_ref_type(type))
             cx.ptr_ref_locals.insert(name);
         else
@@ -5721,11 +5722,7 @@ struct Lowerer
         return make_expr(std::move(c));
     }
 
-    // "foreach (ref x in enumerate(xs))": the range gives temporary values, so a reference
-    // cannot bind to them.
-    // B3 (doc/type-design.md): a "ref" local with a root that can move is a checked path. A simple
-    // root is a local, a parameter, a module variable, or "this" through fields of script structs.
-    // A call of a "ref" method gives a C++ reference (B5), but "front", "back" and "at" are steps.
+    // "front", "back" and "at" are element steps of a path: "cache_indices" caches their arguments.
     static bool step_call(const CallExpr& c)
     {
         auto step = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
@@ -5734,48 +5731,7 @@ struct Lowerer
         const auto* m = c.callee ? std::get_if<MemberExpr>(&c.callee->v) : nullptr;
         return m && step(m->name);
     }
-    bool other_call(const Expr& e) const
-    {
-        if (const auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner && other_call(*p->inner);
-        if (const auto* m = std::get_if<MemberExpr>(&e.v))
-            return m->obj && other_call(*m->obj);
-        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
-            return ix->obj && other_call(*ix->obj);
-        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
-            return u->operand && other_call(*u->operand);
-        if (const auto* c = std::get_if<CallExpr>(&e.v))
-        {
-            if (!step_call(*c))
-                return true;
-            const auto* m = std::get_if<MemberExpr>(&c->callee->v);
-            return m && m->obj && other_call(*m->obj);
-        }
-        return false;
-    }
-    bool value_holder(const Expr& obj) const
-    {
-        if (std::holds_alternative<ThisExpr>(obj.v))
-            return true;
-        if (ref_path(obj))
-            return false;
-        const ClassDef* c = class_named(object_type(type_of(obj)));
-        return c && c->is_value && !is_value_ref(obj);
-    }
-    bool ref_path(const Expr& e) const
-    {
-        if (const auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner && ref_path(*p->inner);
-        if (const auto* n = std::get_if<NameExpr>(&e.v))
-            return n->parts.size() != 1 || cx.path_names.count(n->parts[0]) || cx.path_exprs.count(n->parts[0]);
-        if (std::holds_alternative<ThisExpr>(e.v))
-            return false;
-        if (const auto* m = std::get_if<MemberExpr>(&e.v))
-            return !m->obj || m->safe || !value_holder(*m->obj);
-        return true;
-    }
-
-    // "ref r = xs[i]": the indices go in "const auto __rN_k" locals. Each use of "r" writes the path.
+    // "T[] s = xs[i].v": the indices go in "const auto __rN_k" locals. Each use of "s" writes the path.
     void cache_indices(ExprP& e, VarDeclStmt& d, int& k, const std::string& stem)
     {
         if (!e)
@@ -5794,7 +5750,7 @@ struct Lowerer
             c.pos = d.pos;
             expr(c.init);
             st->v = std::move(c);
-            d.path_caches.push_back(std::move(st));
+            d.pre.push_back(std::move(st));
             declare(name, t);
             NameExpr n;
             n.parts.push_back(name);
@@ -5821,29 +5777,106 @@ struct Lowerer
         }
     }
 
-    bool path_ref(VarDeclStmt& d)
+    // True when the type text is a counted pointer: a script class handle, a native handle class or
+    // a shared pointer. A "T*" and a "ref T" ("T&") are borrowed pointers: they get no pin.
+    bool counted_text(const std::string& t) const
     {
-        if (!d.is_ref || !d.init || is_value_ref(*d.init) || !ref_path(*d.init) || other_call(*d.init))
+        if (t.empty() || t.find_first_of("*&") != std::string::npos)
             return false;
-        if (!d.names.empty())
+        const std::string o = t[0] == '$' ? t.substr(1) : t;
+        if (const ClassDef* c = class_named(o))
+            return !c->is_value;
+        std::string low = o;
+        std::transform(low.begin(), low.end(), low.begin(), [](unsigned char ch) { return std::tolower(ch); });
+        return low.find("sharedptr<") != std::string::npos || low.find("shared_ptr<") != std::string::npos
+            || (cx.types && cx.types->is_handle(o));
+    }
+    // True when the object "e" of a step needs a pin: a counted pointer that is not "this" and not a
+    // local that the body never writes (design 06, "Pin").
+    bool pin_object(const Expr& e) const
+    {
+        if (std::holds_alternative<ThisExpr>(e.v))
+            return false;
+        const auto* n = std::get_if<NameExpr>(&e.v);
+        if (n && n->parts.size() == 1 && cx.const_locals.count(n->parts[0]))
+            return false;
+        // shortcut: a native base field has no type here ("this.held"), so it gets no pin; add the
+        // native field types to RCtx when a game needs a borrow through one.
+        return counted_text(type_of(e));
+    }
+    // Design 06, "Pin": a borrow of the place "e" through a counted pointer holds a strong copy of
+    // the deepest such pointer for its scope. The copy goes into "pre" as "const auto <pin> = p;"
+    // and "e" names the pin in its place, so the pointer is evaluated one time.
+    void pin_place(ExprP& e, const std::string& name, std::vector<StmtP>& pre, uint32_t pos)
+    {
+        auto pin_name = [&] { return name.empty() ? "__pin" + std::to_string(safe_count++) : name + "__pin"; };
+        std::string pin;
+        ExprP sub;
+        for (ExprP* at = &e; *at && !sub;)
         {
-            error(d.pos, "'ref (a, b)' cannot bind an element or a place behind an owner; copy with 'var', or take "
-                         "'ref p = ...' first");
-            return true;
+            ExprP* obj = nullptr;
+            if (auto* p = std::get_if<ParenExpr>(&(*at)->v))
+            {
+                at = &p->inner;
+                continue;
+            }
+            if (auto* m = std::get_if<MemberExpr>(&(*at)->v); m && !m->safe)
+                obj = &m->obj;
+            else if (auto* ix = std::get_if<IndexExpr>(&(*at)->v))
+                obj = &ix->obj;
+            else if (auto* c = std::get_if<CallExpr>(&(*at)->v); c && c->callee)
+            {
+                if (auto* cm = std::get_if<MemberExpr>(&c->callee->v); cm && !cm->safe)
+                    obj = &cm->obj;
+                else if (std::holds_alternative<NameExpr>(c->callee->v))
+                { // "a.b.F()": the heads of the callee name are the objects
+                    at = &c->callee;
+                    continue;
+                }
+            }
+            else if (auto* n = std::get_if<NameExpr>(&(*at)->v); n && n->template_args.empty())
+            { // "a.b.c": the heads "a.b", then "a"
+                for (size_t i = n->parts.size() - 1; i >= 1 && !sub; --i)
+                {
+                    Expr head = NameExprView(*n, i);
+                    if (!pin_object(head))
+                        continue;
+                    NameExpr hn = std::move(std::get<NameExpr>(head.v));
+                    hn.pos = n->pos;
+                    sub = make_expr(std::move(hn));
+                    n->parts.erase(n->parts.begin(), n->parts.begin() + static_cast<std::ptrdiff_t>(i));
+                    n->parts.insert(n->parts.begin(), pin = pin_name());
+                    if (n->part_pos.size() > i)
+                        n->part_pos.erase(n->part_pos.begin() + 1, n->part_pos.begin() + static_cast<std::ptrdiff_t>(i));
+                    else
+                        n->part_pos.clear();
+                }
+            }
+            if (!obj || !*obj)
+                break;
+            if (pin_object(**obj))
+            {
+                sub = std::move(*obj);
+                NameExpr n;
+                n.parts = {pin = pin_name()};
+                n.pos = pos_of(*sub);
+                *obj = make_expr(std::move(n));
+            }
+            at = obj;
         }
-        if (const std::string w = weak_root(*d.init); !w.empty())
-        {
-            weak_ref_error(d.pos, w);
-            return true;
-        }
-        const std::string t = type_of(*d.init);
-        int k = 0;
-        cache_indices(d.init, d, k, "__r" + std::to_string(safe_count++));
-        expr(d.init);
-        d.path = true;
-        declare(d.name, t);
-        cx.path_exprs[d.name] = {d.init.get(), std::string()};
-        return true;
+        if (!sub)
+            return;
+        const std::string t = type_of(*sub);
+        VarDeclStmt c;
+        c.name = pin;
+        c.is_const = true;
+        c.init = std::move(sub);
+        c.pos = pos;
+        expr(c.init);
+        auto st = std::make_unique<Stmt>();
+        st->v = std::move(c);
+        pre.push_back(std::move(st));
+        declare(pin, t);
     }
 
     // True for the script or C++ text of a view type: "T[]", a span, "std.string_view".
@@ -6371,7 +6404,7 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, ptr_ref_locals;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, std::pair<const Expr*, std::string>> path_exprs;
         explicit ScopeSave(RCtx& c)
@@ -6380,6 +6413,7 @@ struct Lowerer
             , weak_locals(c.weak_locals)
             , value_locals(c.value_locals)
             , cell_locals(c.cell_locals)
+            , const_locals(c.const_locals)
             , ptr_ref_locals(c.ptr_ref_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
@@ -6392,6 +6426,7 @@ struct Lowerer
             cx.weak_locals = std::move(weak_locals);
             cx.value_locals = std::move(value_locals);
             cx.cell_locals = std::move(cell_locals);
+            cx.const_locals = std::move(const_locals);
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
             cx.local_type = std::move(local_type);
             cx.path_names = std::move(path_names);
@@ -6502,7 +6537,9 @@ struct Lowerer
         else if (auto* d = std::get_if<VarDeclStmt>(&x.v))
         {
             method_group(d->init, false);
-            if (path_ref(*d) || view_path(*d))
+            if (d->is_ref && d->init && weak_root(*d->init).empty())
+                pin_place(d->init, d->name, d->pre, d->pos);
+            if (view_path(*d))
                 return;
             if (!d->names.empty())
             { // a structured binding: the names are plain locals
@@ -6568,6 +6605,8 @@ struct Lowerer
                 if (const std::string w = weak_root(*d->init); !w.empty())
                     weak_ref_error(d->pos, w);
             declare(d->name, t);
+            if (d->is_const)
+                cx.const_locals.insert(d->name);
             if (d->shared && (value_local || d->weak))
                 d->shared = false;
             if (d->shared)
@@ -6652,6 +6691,8 @@ struct Lowerer
                 if (const std::string weak = weak_root(*fo->range); !weak.empty())
                     weak_ref_error(pos_of(*fo->range), weak);
             const ScopeSave scope(cx);
+            if (fo->is_ref && fo->range && weak_root(*fo->range).empty())
+                pin_place(fo->range, fo->name, fo->pre, fo->pos);
             // The type of the variable: the declared script class, else the element of a container.
             std::string elem;
             if (fo->range && fo->name.size())

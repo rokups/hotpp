@@ -107,14 +107,11 @@ A `ref` names a place. A place has a root. The checker finds the root in the ini
 Rules:
 
 - R1 Bind. A `ref` local or `ref` loop variable needs a root with a lifetime. A temporary is an error.
-- R2 Element. A `ref` local with an element or a replaceable owner on its path is a checked path.
-  - An element is `c[i]`, `c.front()`, `c.back()` or `c.at(k)`. A replaceable owner is a handle `T`, a pointer `T*`, a `T?` or a `Value<T>`.
-  - The translator writes the path again at each use of the `ref`. It evaluates each index one time, at the `ref` statement. Thus `ref var r = xs[i]; i = 1;` keeps the element 0.
-  - A shape change of `c` or a new owner is safe. A later use reads the element of the new buffer or the field of the new owner.
-  - A removed element gives `IndexOutOfRangeException`, or `std::out_of_range` from `at`. A `null` owner gives `NullReferenceException`. The index check needs `HOT_RUNTIME_CHECKS`.
-  - `ref var (a, b) = c[0];` is an error. Copy with `var`, or take `ref var p = c[0];` first.
-  - `foreach (ref var x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html).
-  - A `ref` that takes the result of a `ref` call (rule R5) is a C++ reference. For it, a shape change of a root while the `ref` lives is an error. The list of shape changes is in rule R5.
+- R2 Reference. A `ref` local is a C++ reference (`auto&`). An `out` local is `const auto&`. The translator evaluates the place one time.
+  - A shape change or a new owner of a root while the borrow lives makes it stale. A use of a stale borrow is an error (design 06, "Stale").
+  - Pin. A place with a step through a counted pointer (a script class handle, a native shared pointer) gets a hidden copy of that pointer: `const auto r__pin = p;`. The copy keeps the object alive to the end of the scope of the borrow.
+  - A step through `this`, through a local that the body never writes, through a `T*` or through a `ref T` gets no pin.
+  - `foreach (ref var x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html). The pin of its range comes before the loop.
 - R3 Escape. A `ref` cannot leave its block. It cannot go into a field, module variable, container element, `T?`, tuple, handle or lambda. It cannot cross an `await`. A type with `ref` inside is an error.
 - R4 Return. A method with a `ref T` return type returns a place.
   - Each root of the place is `this`, a field, a module variable, a `ref` or `out` parameter, or a `ref` local with such roots.

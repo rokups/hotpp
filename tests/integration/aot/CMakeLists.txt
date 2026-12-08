@@ -138,6 +138,21 @@ set_target_properties(integration_aot_alive_tests PROPERTIES ENABLE_EXPORTS ON)
 hot_gtest(integration_aot_alive_tests PROPERTIES LABELS aot)
 endif()
 
+# The pin of a borrow: the object of a "ref" local lives for the scope (design 06, "Pin").
+if(TARGET hot_backend)
+hot_add_scripts(TARGET aot_pin_scripts AOT
+    SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/borrow_ref_v1.hot
+    INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
+    DEPENDS ${HOT_HEADERS})
+add_executable(integration_aot_pin_tests aot_pin_tests.cpp
+    ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+    ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
+target_include_directories(integration_aot_pin_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/tests/engine)
+target_link_libraries(integration_aot_pin_tests PRIVATE aot_pin_scripts hot_backend GTest::gtest_main)
+set_target_properties(integration_aot_pin_tests PROPERTIES ENABLE_EXPORTS ON)
+hot_gtest(integration_aot_pin_tests PROPERTIES LABELS aot)
+endif()
+
 # Optimized AOT (MODE AOT OPTIMIZED): the same scripts, built with "hotc --aot-optimized". The
 # optimized libraries have no slots, so the loader cannot override or reload them.
 # aot_demo_opt runs the demo like aot_demo. The parity test compares the two outputs.

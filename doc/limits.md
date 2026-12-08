@@ -14,9 +14,9 @@ This list shows what version 1 does not support.
 - An exception struct (a struct with the base `Exception`) as the type of a field, a module variable or an element of a container. Use it only for `throw` and `catch`. A `.cpp` script has no exception struct. The only base of an exception struct is `Exception` (or another exception struct). See [Script exception types](statements-errors.html#script-exception-types).
 - Reload while a worker thread runs script code, in the default `StopTheWorld` mode. The commit waits for the frame boundary. The `EntryCounters` mode allows it (see [Internals](internals.html)).
 - A stored `ref` parameter, `ref` local or `T*`. A borrowed value cannot go to a field. The option `--no-strict-borrowed` makes this a warning for `T*`. A stored `ref` is always an error. See [Borrowing](borrowing.html).
-- A `ref` with an element or an owner on its path is a checked path (rule R2 in [Type design](type-design.html#lifetime-of-a-ref)). It has these limits:
-  - The index check of the path follows the table of [run-time checks](#run-time-checks). A use after `clear()` is undefined behavior when that check is off.
-  - The path is evaluated at each use. A use costs one index check or one null check for each step.
+- A `ref` local is a C++ reference (rule R2 in [Type design](type-design.html#lifetime-of-a-ref)). It has these limits:
+  - The stale rule does not see a change through an alias (another name for the same container or owner). A use after such a change is undefined behavior.
+  - A `ref` through a field of a native base class gets no pin: the translator does not know the type of that field.
 - The static check of a `ref` call result (rule R5 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
   - It sees these changes: a call of a method name from the shape list (also on a callee with 3 or more name parts, such as `p.items.push_back(x)`, which counts for its root `p`), an assignment, a bare name passed to a `ref` or `out` parameter, and a call of an own method that changes the object (`Grow();` or `this.Grow();`). The error tells you to take the `ref` again after the call.
   - A method of the class changes the object by the rules of the const inference. A native or inherited method is not known and does not end the `ref`.

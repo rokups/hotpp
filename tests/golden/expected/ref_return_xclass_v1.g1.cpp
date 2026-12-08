@@ -690,7 +690,7 @@ void hot_state_User::Field()
 #line 30 "ref_return_xclass_v1.hot"
     HOT_TRACE_LINE();
 #line 30 "ref_return_xclass_v1.hot"
-    auto& r = Catalog__Find(hot::shell_of<Catalog_Shell>(__st->cat, "Catalog"), 0);
+    const auto r__pin = __st->cat; auto& r = Catalog__Find(hot::shell_of<Catalog_Shell>(r__pin, "Catalog"), 0);
 #line 31 "ref_return_xclass_v1.hot"
     HOT_TRACE_LINE();
 #line 31 "ref_return_xclass_v1.hot"
@@ -735,7 +735,7 @@ void hot_state_User::Param(std::shared_ptr<Catalog>& c)
 #line 36 "ref_return_xclass_v1.hot"
     HOT_TRACE_LINE();
 #line 36 "ref_return_xclass_v1.hot"
-    auto& r = Catalog__Find(hot::shell_of<Catalog_Shell>(c, "Catalog"), 0);
+    const auto r__pin = c; auto& r = Catalog__Find(hot::shell_of<Catalog_Shell>(r__pin, "Catalog"), 0);
 #line 37 "ref_return_xclass_v1.hot"
     HOT_TRACE_LINE();
 #line 37 "ref_return_xclass_v1.hot"

@@ -339,7 +339,7 @@ void hot_state_Rig::Step()
 #line 16 "native_ref_getter_v1.hot"
     HOT_TRACE_LINE();
 #line 16 "native_ref_getter_v1.hot"
-    auto& m = hot::deref(__st->anim).GetMotion();
+    const auto m__pin = __st->anim; auto& m = hot::deref(m__pin).GetMotion();
 #line 17 "native_ref_getter_v1.hot"
     HOT_TRACE_LINE();
 #line 17 "native_ref_getter_v1.hot"
@@ -347,7 +347,7 @@ void hot_state_Rig::Step()
 #line 18 "native_ref_getter_v1.hot"
     HOT_TRACE_LINE();
 #line 18 "native_ref_getter_v1.hot"
-    auto& k = hot::deref(__st->anim).MotionAt(1);
+    const auto k__pin = __st->anim; auto& k = hot::deref(k__pin).MotionAt(1);
 #line 19 "native_ref_getter_v1.hot"
     HOT_TRACE_LINE();
 #line 19 "native_ref_getter_v1.hot"
@@ -388,7 +388,7 @@ void hot_state_Rig::Local(const std::shared_ptr<Animator>& a)
 #line 23 "native_ref_getter_v1.hot"
     HOT_TRACE_LINE();
 #line 23 "native_ref_getter_v1.hot"
-    auto& m = hot::deref(a).GetMotion();
+    const auto m__pin = a; auto& m = hot::deref(m__pin).GetMotion();
 #line 24 "native_ref_getter_v1.hot"
     HOT_TRACE_LINE();
 #line 24 "native_ref_getter_v1.hot"
