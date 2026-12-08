@@ -135,6 +135,15 @@ public:
     ~ContainerChanged() override;
 };
 
+// A member is not available: "type.New<TBase>(...)" found no constructor for the arguments, the
+// type is not a class, or the module of the type is unloaded.
+class HOT_EXPORT MissingMethod : public ScriptError
+{
+public:
+    using ScriptError::ScriptError;
+    ~MissingMethod() override;
+};
+
 // The names of the exceptions in a script. They are the same types as the names above.
 using Exception = ScriptError;
 using NullReferenceException = NullReference;
@@ -147,6 +156,7 @@ using IndexOutOfRangeException = IndexOutOfRange;
 using InvalidOperationException = ContainerChanged;
 using OverflowException = Overflow;
 using StackOverflowException = StackOverflow;
+using MissingMethodException = MissingMethod;
 // A failed memory allocation is the C++ exception itself.
 using OutOfMemoryException = std::bad_alloc;
 

@@ -135,6 +135,8 @@ AotRegistry::AotRegistry(const AotTable& table)
             }
             for (const auto& [key, t] : reg.thunks())
                 registry_.add_thunk(t);
+            for (const TypeRecord* t : reg.types())
+                types_add(t, reg.live_flag()); // the AOT code stays loaded for the session
             Unit& unit = units_[script.name];
             unit.fns = std::make_unique<FnTable>();
             unit.fns->entries = reg.fn_table().entries;

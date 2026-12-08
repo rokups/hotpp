@@ -48,6 +48,7 @@ add_executable(unit_runtime_tests
     iface_compat_tests.cpp
     embedded_script_tests.cpp
     run_compiles_tests.cpp
+    type_record_tests.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Object.cpp)
 target_link_libraries(unit_runtime_tests PRIVATE hot_runtime engine_harness GTest::gtest_main)
 target_include_directories(unit_runtime_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)

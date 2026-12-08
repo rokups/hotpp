@@ -340,4 +340,29 @@ struct ClassRecord
     std::shared_ptr<ShellBase> (*clone)(const ShellBase* src) = nullptr;
 };
 
+// One user attribute value of a type (design 15, user attributes). "key" is the type key of the
+// attribute struct. "value" points to the constant value of the struct in the module.
+struct TypeAttr
+{
+    const char* key;
+    const void* value;
+};
+
+// The type record of a script class, struct or enum (design 15, type records). The module keeps it
+// as a constant and adds it with Registry::add_type. The text and the tables live in the module.
+// The session copies "name" and "base", so a Type value never points into the module.
+struct TypeRecord
+{
+    const char* name = nullptr; // the full name of the type
+    // The name of the base type, or null. type_base finds the live record with this name.
+    const char* base = nullptr;
+    // The type keys of the type and of all its base types (also native bases), ending with nullptr.
+    // type_new compares the key of TBase with them.
+    const char* const* supers = nullptr;
+    // The attribute values, ending with a null key. Null: no attribute.
+    const TypeAttr* attrs = nullptr;
+    // The class record for New. Null for a struct or an enum.
+    ClassRecord* cls = nullptr;
+};
+
 } // namespace hot

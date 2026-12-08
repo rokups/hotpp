@@ -776,6 +776,8 @@ ReloadResult Loader::load_unit(Module module, Registry* code_out)
         }
     for (const auto& [key, l] : code.lambdas())
         registry_.add_lambda(l);
+    for (const TypeRecord* t : code.types())
+        types_add(t, code.live_flag());
     refresh_slot_keys();
     const uint32_t gen = registry_.max_generation();
     if (!have_core)
@@ -817,6 +819,7 @@ void Loader::switch_live(const std::string& unit, const Registry& code, const Re
         if (std::find(flags.begin(), flags.end(), f) == flags.end())
         {
             registry_.drop_lambdas(f);
+            types_drop(f);
             if (rebind)
                 lambda_rebind_module(f, find, &registry_, defer);
             else
@@ -827,7 +830,10 @@ void Loader::switch_live(const std::string& unit, const Registry& code, const Re
 void Loader::detach_lambdas(const Gen& g)
 {
     for (const uint32_t* f : g.live_flags)
+    {
         lambda_detach_module(f);
+        types_drop(f); // the records point into the code
+    }
 }
 
 // Remembers which module holds each record of a registry.
@@ -1337,6 +1343,8 @@ ReloadResult Loader::revert_unit(const std::string& unit, Backend& backend)
         for (const auto& [key, t] : au->second.reg.thunks())
             st.add_thunk(t);
         st.set_live_flag(au->second.reg.live_flag());
+        for (const TypeRecord* t : au->second.reg.types())
+            st.add_type(t);
         if (const ModuleStateInfo& ms = au->second.reg.module_state(); ms.layout)
             st.set_module_state(ms.layout, ms.slot);
         for (const auto& [name, e] : au->second.reg.entries())
@@ -1941,8 +1949,12 @@ ReloadResult Loader::commit_locked()
         // and the old module is still loaded.
         for (const Registry* r : {&bw.u->staged, bw.u->have_core ? &bw.u->core_reg : nullptr})
             if (r)
+            {
                 for (const auto& [key, l] : r->lambdas())
                     registry_.add_lambda(l);
+                for (const TypeRecord* t : r->types())
+                    types_add(t, r->live_flag());
+            }
         switch_live(unit, bw.u->staged, bw.u->have_core ? &bw.u->core_reg : nullptr, true,
             &deferred);
         set_link(bw.u->module, bw.u->staged);

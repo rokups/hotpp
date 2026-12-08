@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace hot
 {
@@ -102,6 +103,9 @@ public:
     // Removes the records of the module with the live flag "live" (a retired module).
     void drop_lambdas(const uint32_t* live);
     const std::unordered_map<std::string, LambdaRecord>& lambdas() const { return lambdas_; }
+    // A type record of the module (design 15). The loader adds it to the session at the commit.
+    void add_type(const TypeRecord* record) { types_.push_back(record); }
+    const std::vector<const TypeRecord*>& types() const { return types_; }
     const FnEntry* find_fn(const std::string& name) const { return fns_.find(name); }
     const FnTable& fn_table() const { return fns_; }
     const ClassEntry* find(const std::string& name) const;
@@ -135,7 +139,45 @@ private:
     std::unordered_map<std::string, std::string> lambda_aliases_; // an alias key to the key
     ModuleStateInfo module_state_;
     uint32_t* live_flag_ = nullptr;
+    std::vector<const TypeRecord*> types_;
 };
+
+// A handle to a type record of the session (design 15, "Type"). "id" is the index of the session
+// entry plus 1; 0 is the null Type. The entry of a name stays for the session and never points
+// into a module, so a Type stays valid across a reload. When no live module has the type, the
+// entry is dropped: type_name and type_base still work, and type_has, type_get and type_new throw
+// MissingMethod.
+struct Type
+{
+    uint32_t id = 0;
+    explicit operator bool() const { return id != 0; }
+    friend bool operator==(Type a, Type b) { return a.id == b.id; }
+    friend bool operator!=(Type a, Type b) { return a.id != b.id; }
+};
+
+// The type records of the session. A single mutex guards them, so any thread can call these.
+// The loader adds the records of a module at the commit. "live" is the live flag of the module.
+// A later record with the same name replaces the earlier one.
+HOT_EXPORT void types_add(const TypeRecord* record, const uint32_t* live);
+// The loader drops the records of a retired or unloaded module.
+HOT_EXPORT void types_drop(const uint32_t* live);
+// Types.With<A>(): the live types that have the attribute with the key "attr_key".
+HOT_EXPORT std::vector<Type> types_with(const char* attr_key);
+// typeof(T): the Type of the name, or a null Type when the session has no entry for it.
+HOT_EXPORT Type type_of(const char* name);
+// type.Name. The text lives for the session. A null Type throws NullReference.
+HOT_EXPORT const std::string& type_name(Type type);
+// type.BaseType: the live entry of the base type, or a null Type.
+HOT_EXPORT Type type_base(Type type);
+// type.Has<A>() and type.Get<A>(). type_get gives the constant value of the attribute, or null.
+HOT_EXPORT bool type_has(Type type, const char* attr_key);
+HOT_EXPORT const void* type_get(Type type, const char* attr_key);
+// type.New<TBase>(args): "base_key" is the type key of TBase. "key", "args", "count" and
+// "const_mask" are as in detail::construct_raw. It throws InvalidCast when the type does not
+// derive from TBase, and MissingMethod when the type is not a class or no constructor matches.
+// The result has the ownership of a "new".
+HOT_EXPORT ShellCore* type_new(
+    Type type, const char* base_key, const char* key, void** args, size_t count, uint64_t const_mask);
 
 // The slot of a call site of call_fn: the function that the site found, and the id of the table it
 // came from. The site is a static variable of the generated code. Worker threads share it. One

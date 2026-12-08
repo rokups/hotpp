@@ -763,7 +763,8 @@ HOT_NODEBUG HOT_EXPORT ClassRecord* resolve_class(const char* name);
 HOT_NODEBUG HOT_EXPORT UnitInfo resolve_unit(const char* name);
 // Makes an object with the constructor of "cls" whose key is "key". "args" has one pointer for each
 // parameter. "const_mask" has bit i set when argument i is const. With no argument and no constructor
-// with the key, it uses ClassRecord::new_default. The result has the ownership of a "new".
+// with the key, it uses ClassRecord::new_default. The result has the ownership of a "new". A missing
+// constructor throws MissingMethod.
 HOT_NODEBUG HOT_EXPORT ShellCore* construct_raw(
     const ClassRef& cls, const char* key, void** args, size_t count, uint64_t const_mask);
 template <class... Args> constexpr uint64_t arg_const_mask()

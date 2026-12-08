@@ -59,6 +59,7 @@ ContainerChanged::ContainerChanged()
 {
 }
 ContainerChanged::~ContainerChanged() = default;
+MissingMethod::~MissingMethod() = default;
 
 namespace
 {

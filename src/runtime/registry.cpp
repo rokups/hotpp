@@ -10,6 +10,8 @@
 
 #include <atomic>
 #include <cstdio>
+#include <cstring>
+#include <deque>
 #include <mutex>
 #include <set>
 #include <unordered_map>
@@ -40,7 +42,129 @@ detail::ClassResolver g_class_resolver = nullptr;
 detail::UnitResolver g_unit_resolver = nullptr;
 std::unordered_map<std::string, ClassRecord*> g_class_cache;
 std::atomic<uint64_t> g_fn_table_id{0};
+
+// The type records of the session (types_add). An entry never goes, so a Type id stays valid.
+// "rec" and "live" are null when the entry is dropped. The deque keeps each "name" at its address.
+struct TypeSlot
+{
+    std::string name;
+    std::string base;
+    const TypeRecord* rec = nullptr;
+    const uint32_t* live = nullptr;
+};
+std::mutex g_types_mutex;
+std::deque<TypeSlot> g_types;
+std::unordered_map<std::string, uint32_t> g_type_ids; // the name to the Type id
+
+TypeSlot& type_slot(Type type) // the caller holds g_types_mutex
+{
+    if (type.id == 0 || type.id > g_types.size())
+        detail::throw_null_reference("Type");
+    return g_types[type.id - 1];
+}
+
+// The live record of the type. A dropped entry throws MissingMethod.
+const TypeRecord& live_type(Type type) // the caller holds g_types_mutex
+{
+    const TypeSlot& s = type_slot(type);
+    if (!s.rec)
+        throw MissingMethod("the type " + s.name + " is not loaded");
+    return *s.rec;
+}
+
+const void* find_attr(const TypeRecord& rec, const char* key)
+{
+    if (rec.attrs)
+        for (const TypeAttr* a = rec.attrs; a->key; ++a)
+            if (std::strcmp(a->key, key) == 0)
+                return a->value;
+    return nullptr;
+}
 } // namespace
+
+void types_add(const TypeRecord* record, const uint32_t* live)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    auto [it, fresh] = g_type_ids.emplace(record->name, static_cast<uint32_t>(g_types.size() + 1));
+    if (fresh)
+        g_types.push_back(TypeSlot{record->name, {}, nullptr, nullptr});
+    TypeSlot& s = g_types[it->second - 1];
+    s.base = record->base ? record->base : "";
+    s.rec = record;
+    s.live = live;
+}
+
+void types_drop(const uint32_t* live)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    for (TypeSlot& s : g_types)
+        if (s.rec && s.live == live)
+            s.rec = nullptr, s.live = nullptr;
+}
+
+std::vector<Type> types_with(const char* attr_key)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::vector<Type> out;
+    for (uint32_t i = 0; i < g_types.size(); ++i)
+        if (g_types[i].rec && find_attr(*g_types[i].rec, attr_key))
+            out.push_back(Type{i + 1});
+    return out;
+}
+
+Type type_of(const char* name)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    const auto it = g_type_ids.find(name);
+    return it == g_type_ids.end() ? Type{} : Type{it->second};
+}
+
+const std::string& type_name(Type type)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    return type_slot(type).name; // the name of an entry never changes
+}
+
+Type type_base(Type type)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    const TypeSlot& s = type_slot(type);
+    const auto it = s.base.empty() ? g_type_ids.end() : g_type_ids.find(s.base);
+    return it == g_type_ids.end() || !g_types[it->second - 1].rec ? Type{} : Type{it->second};
+}
+
+bool type_has(Type type, const char* attr_key)
+{
+    return type_get(type, attr_key) != nullptr;
+}
+
+const void* type_get(Type type, const char* attr_key)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    return find_attr(live_type(type), attr_key);
+}
+
+ShellCore* type_new(Type type, const char* base_key, const char* key, void** args, size_t count, uint64_t const_mask)
+{
+    ClassRecord* cls = nullptr;
+    std::string name;
+    {
+        std::lock_guard<std::mutex> lock(g_types_mutex);
+        const TypeRecord& rec = live_type(type);
+        name = rec.name;
+        bool derives = false;
+        if (rec.supers)
+            for (const char* const* b = rec.supers; *b && !derives; ++b)
+                derives = std::strcmp(*b, base_key) == 0;
+        if (!derives)
+            throw InvalidCast("the type " + name + " does not derive from " + base_key);
+        cls = rec.cls;
+    }
+    if (!cls)
+        throw MissingMethod("the type " + name + " is not a class and has no constructor");
+    // The constructor runs without the lock: it is script code.
+    return detail::construct_raw(ClassRef{cls->name, cls}, key, args, count, const_mask);
+}
 
 void note_removed_call()
 {
@@ -283,7 +407,7 @@ ShellCore* construct_raw(const ClassRef& cls, const char* key, void** args, size
     {
         if (count == 0 && rec->new_default)
             return rec->new_default();
-        throw ScriptError(std::string("class ") + rec->name + " has no constructor for the arguments (" +
+        throw MissingMethod(std::string("class ") + rec->name + " has no constructor for the arguments (" +
             key + ")");
     }
     if (found->write_mask & const_mask)
