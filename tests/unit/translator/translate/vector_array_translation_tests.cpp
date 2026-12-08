@@ -122,3 +122,32 @@ TEST(VectorArrayTranslation, BadTemplatesAreErrors)
         EXPECT_TRUE(has(r.diagnostics, msg)) << attr << "\n" << r.diagnostics;
     }
 }
+
+// The template of "T[]" comes only from a prelude: the script and its imports see one template.
+TEST(VectorArrayTranslation, DynamicArrayAttributeInAScriptIsAnError)
+{
+    translator_test::TempDir dir;
+    translator_test::write_file(dir.path() / "vec.h", "namespace my { template <class T> struct Vec {}; }\n");
+    const hotc::TranslateResult r = hotc::translate(translator_test::temp_options(dir,
+        "using \"vec.h\";\n[array(\"my::Vec<$T>\", dynamic=true)];\nclass Foo { public int[] xs; }\n"));
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "'dynamic=true' is valid only in a prelude")) << r.diagnostics;
+}
+
+// "readonly int[]" is a const vector: "std::vector<const T>" is not valid C++.
+TEST(VectorArrayTranslation, ReadonlyVectorIsConst)
+{
+    const hotc::TranslateResult r = script("    public int F(readonly int[] v) { return v.Length; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "const std::vector<int32_t>")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "std::vector<const")) << r.cpp;
+}
+
+// Mixed forms: design 05 gives the order of "T[N][M]" only. The code reads "[]" over the part to its left.
+TEST(VectorArrayTranslation, MixedFixedAndVectorForms)
+{
+    const hotc::TranslateResult r = script("    public int[4][] a;\n    public int[][4] b;\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::vector<std::array<int32_t, 4>> a;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::array<std::vector<int32_t>, 4> b;")) << r.cpp;
+}

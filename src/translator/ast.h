@@ -1041,6 +1041,7 @@ struct ModuleAttrs
     bool has_vector = false;
     std::string vector_tpl;
     std::vector<std::string> vector_path;
+    uint32_t vector_pos = 0; // the position of the attribute "array" of the dynamic form
     // The attribute [optional("ns")]: the namespace of "T?" ("ns::optional<M>") and of "null" for a "T?"
     // ("ns::nullopt"). Without it the optional is in the standard namespace.
     bool has_opt = false;
