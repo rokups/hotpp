@@ -544,13 +544,13 @@ struct StmtPrinter
     }
     void operator()(const VarDeclStmt& n) const
     {
+        for (const auto& c : n.pre)
+        { // the index caches of a path, or the pin of a borrow
+            emit_stmt(*c, e);
+            e.space();
+        }
         if (n.path)
-        { // "ref r = xs[i]": the index caches, then a check of the path (VarDeclStmt::path)
-            for (const auto& c : n.path_caches)
-            {
-                emit_stmt(*c, e);
-                e.space();
-            }
+        { // a view path (B7): a check of the path (VarDeclStmt::path)
             e.put("(void)(", n.pos);
             emit_expr(*n.init, e);
             e.put(");");
@@ -626,6 +626,22 @@ struct StmtPrinter
         sub_stmt(*n.body, e);
     }
     void operator()(const ForOfStmt& n) const
+    {
+        if (n.pre.empty())
+            return loop(n);
+        // "{ const auto x__pin = p; for (...) ... }": the pin lives for the loop
+        e.put("{");
+        e.space();
+        for (const auto& c : n.pre)
+        {
+            emit_stmt(*c, e);
+            e.space();
+        }
+        loop(n);
+        e.space();
+        e.put("}");
+    }
+    void loop(const ForOfStmt& n) const
     {
         if (!n.guard.empty())
         {

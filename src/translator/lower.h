@@ -82,10 +82,12 @@ struct RCtx
     // The shared cells (G06): the locals with "VarDeclStmt::shared". A lambda that uses such a
     // name binds "auto& x = *__cell_x;" at the start of its body.
     std::set<std::string> cell_locals;
+    // The locals that the body never writes (VarDeclStmt::is_const). A borrow through one needs no pin.
+    std::set<std::string> const_locals;
     // The "foreach" variables that the guard gives at each use: the name and the C++ text.
     std::map<std::string, std::string> path_names;
-    // The "ref" locals that are checked paths: the name and the lowered path (VarDeclStmt::path).
-    std::map<std::string, std::pair<const ast::Expr*, std::string>> path_exprs; // the path, the view type (B7)
+    // The view locals that are checked paths (B7): the name, the lowered path and the view type.
+    std::map<std::string, std::pair<const ast::Expr*, std::string>> path_exprs;
     // True when the function that the pass lowers returns a "C" (a bare script class).
     bool ret_value = false;
     bool allow_this = true;

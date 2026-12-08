@@ -621,7 +621,8 @@ TEST(ReferenceTranslation, ForeachVariableThatHidesARefGivesItBack)
         "using <vector>;\nclass A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n"
         "    public void T() { ref var r = xs[0]; foreach (var r in ys) { } r = 2; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "(hot::index(xs, 0)) = 2;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "auto& r = hot::index(xs, 0);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "HOT_TRACE_LINE(); r = 2;")) << r.cpp;
 }
 
 // A "ref" argument of a call through "this" or the class name can change the shape of the container.

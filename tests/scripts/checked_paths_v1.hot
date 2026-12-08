@@ -19,6 +19,7 @@ class Player : Actor {
     public std.map<int, int> m;
     public std.string label;
     public Shared shared;
+    public Q q;
 
     public int Local() {
         int n = 1;
@@ -60,6 +61,18 @@ class Player : Actor {
         foreach (var x in s) { sum += x; }
         foreach (ref var r in rows) { foreach (var y in r) { sum += y; } }
         foreach (var x in new Q().items) { sum += x; }
+        return sum;
+    }
+
+    // Design 06, "Pin": a borrow through a counted pointer holds a copy of the pointer for the scope.
+    // A local that the body never writes needs no pin.
+    public int Pins() {
+        ref var hp = this.shared.hp;
+        hp = 5;
+        Shared c = this.shared;
+        out var chp = c.hp;
+        int sum = chp;
+        foreach (ref var x in this.q.items) { sum += x; }
         return sum;
     }
 

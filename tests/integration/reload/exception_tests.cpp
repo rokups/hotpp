@@ -2108,7 +2108,6 @@ class Player : Actor {
     public std.vector<std.vector<int>> rows = [[1, 2], [3]];
     public std.map<std.string, int> m = ["a": 1, "b": 2];
     public float n_push = 0.0;
-    public float n_ref_write = 0.0;
     public float n_map_same_size = 0.0;
     public float n_local_clear = 0.0;
     public float n_path = 0.0;
@@ -2125,8 +2124,6 @@ class Player : Actor {
 
     public override void Tick(float dt) {
         try { foreach (var x in this.v) { this.v.push_back(x); } } catch (InvalidOperationException e) { this.n_push = 1.0; }
-        this.Reset();
-        try { foreach (ref var x in this.v) { this.v.push_back(1); x = 2; } } catch (InvalidOperationException e) { this.n_ref_write = 1.0; }
         this.Reset();
         try {
             foreach (var (k, val) in this.m) { this.m.erase(k); this.m[k + "z"] = val; }
@@ -2162,91 +2159,9 @@ class Player : Actor {
     hot::set_script_error_handler([&](const hot::ScriptErrorReport& e) { types.push_back(e.type); });
     s.world.Tick(kDt);
     for (const char* name :
-        {"n_push", "n_ref_write", "n_map_same_size", "n_local_clear", "n_path", "n_enumerate", "n_base"})
+        {"n_push", "n_map_same_size", "n_local_clear", "n_path", "n_enumerate", "n_base"})
         EXPECT_EQ(*s.field(name), 1.0f) << name;
     EXPECT_EQ(*s.field("sum"), 9.0f);
-    EXPECT_TRUE(types.empty());
-}
-
-// B3 and B4: a "ref" to an element or behind an owner is a checked path. A shape change gives the
-// new element or a ScriptError. No case crashes.
-TEST_P(BackendTests, RefCheckedPathsGiveANewElementOrAScriptError)
-{
-    const hot::ScriptSource src = {"ref_paths.hot", R"(
-using "Actor.h";
-using <unordered_map>;
-using <vector>;
-
-class Q {
-    public int hp = 0;
-}
-
-class Player : Actor {
-    public std.vector<int> v;
-    public std.unordered_map<int, int> m;
-    public float after_push = 0.0;
-    public float n_clear = 0.0;
-    public float n_null = 0.0;
-    public float other_hp = 0.0;
-    public float n_back = 0.0;
-    public float after_rehash = 0.0;
-    public float index_cached = 0.0;
-
-    public override void Tick(float dt) {
-        this.v.push_back(1);
-        this.v.push_back(2);
-        ref var r = this.v[0];
-        for (int k = 0; k < 100; k++) { this.v.push_back(k); }
-        r = 7;
-        this.after_push = this.v[0];
-        ref var e = this.v[101];
-        this.v.clear();
-        try { e = 1; } catch (IndexOutOfRangeException x) { this.n_clear = 1.0; }
-        Q h = new Q();
-        ref var hp = h.hp;
-        Q o = new Q();
-        o.hp = 5;
-        h = o;
-        this.other_hp = hp;
-        h = null;
-        try { hp = 1; } catch (NullReferenceException x) { this.n_null = 1.0; }
-        this.v.push_back(3);
-        ref var b = this.v.back();
-        this.v.pop_back();
-        try { b = 1; } catch (IndexOutOfRangeException x) { this.n_back = 1.0; }
-        this.m[1] = 10;
-        ref var at = this.m.at(1);
-        this.m.rehash(1024);
-        at = 11;
-        this.after_rehash = this.m[1];
-        this.v.push_back(4);
-        this.v.push_back(5);
-        int i = 0;
-        ref var c = this.v[i];
-        i = 1;
-        this.index_cached = c;
-    }
-
-    public override void TakeDamage(float amount) {}
-    public override void TakeDamage(ref Actor source, float amount) {}
-}
-)"};
-    hot::LoadResult r = backend->load(src, 1);
-    ASSERT_TRUE(r) << r.error;
-    Session s;
-    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Player"));
-    s.commit_at_frame_boundary();
-    HandlerGuard guard;
-    std::vector<std::string> types;
-    hot::set_script_error_handler([&](const hot::ScriptErrorReport& e) { types.push_back(e.type); });
-    s.world.Tick(kDt);
-    EXPECT_EQ(*s.field("after_push"), 7.0f);
-    EXPECT_EQ(*s.field("n_clear"), 1.0f);
-    EXPECT_EQ(*s.field("other_hp"), 5.0f);
-    EXPECT_EQ(*s.field("n_null"), 1.0f);
-    EXPECT_EQ(*s.field("n_back"), 1.0f);
-    EXPECT_EQ(*s.field("after_rehash"), 11.0f);
-    EXPECT_EQ(*s.field("index_cached"), 4.0f);
     EXPECT_TRUE(types.empty());
 }
 
@@ -2308,9 +2223,8 @@ class Player : Actor {
     EXPECT_TRUE(types.empty());
 }
 
-// A foreach over a checked path, a view, a ref loop variable or a member of a temporary. The
-// deleted cases of goldens 91 and 101. Each case gives ContainerChanged or a defined value. Each
-// case is a separate test: ASan shows each old use after free.
+// A foreach over a view or a member of a temporary. Each case gives ContainerChanged or a defined
+// value. Each case is a separate test: ASan shows each old use after free.
 namespace
 {
 std::string paths_script(const std::string& tick)
@@ -2376,20 +2290,6 @@ class Player : Actor {
         EXPECT_TRUE(types.empty());                                                                  \
     }
 
-// "row" is a checked path: the guard sees the new buffer of "rows".
-HOT_PATH_CASE(ForeachOverARefPathThrowsContainerChanged,
-    "ref var row = this.rows[0];\n"
-    "foreach (var x in row) { this.res2 += x; }\n"
-    "try { foreach (var x in row) { this.Grow(); } } catch (InvalidOperationException e) { this.res = 1.0; }\n",
-    1.0f, 3.0f)
-
-// The inner range is the "ref" variable of the outer loop.
-HOT_PATH_CASE(NestedForeachOverARefLoopVariableThrowsContainerChanged,
-    "try {\n"
-    "    foreach (ref var r2 in this.rows) { foreach (var y in r2) { this.res2 += y; this.Grow(); } }\n"
-    "} catch (InvalidOperationException e) { this.res = 1.0; }\n",
-    1.0f, 1.0f)
-
 // "s" is a view of a named owner: the loop walks the owner, not a copy of the old span.
 HOT_PATH_CASE(ForeachOverAViewLocalThrowsContainerChanged,
     "int[] s = this.xs;\n"
@@ -2402,30 +2302,5 @@ HOT_PATH_CASE(ForeachOverAMemberOfATemporaryKeepsTheRoot,
     "foreach (ref var x in this.xs) { x += 1; }\n"
     "this.res2 = this.xs[0];\n",
     3.0f, 2.0f)
-
-// Golden 91: a new value of the owner and a call that changes the owner.
-HOT_PATH_CASE(RefPathAfterAnAssignmentOfTheOwnerUsesTheNewElement,
-    "ref var e1 = this.xs[0];\n"
-    "this.xs = this.other;\n"
-    "e1 = 1;\n"
-    "this.res = this.xs[0];\n"
-    "this.res2 = this.other[0];\n",
-    1.0f, 5.0f)
-HOT_PATH_CASE(RefPathAfterACallThatGrowsTheOwnerUsesTheNewElement,
-    "ref var f = this.xs[1];\n"
-    "this.Fill(this.xs);\n"
-    "f = 7;\n"
-    "this.res = this.xs[1];\n"
-    "this.res2 = this.xs[2];\n",
-    7.0f, 0.0f)
-
-// Golden 101: a new value of the struct owner. A null "T?" owner is a static error.
-HOT_PATH_CASE(RefPathAfterANewStructOwnerUsesTheNewField,
-    "ref var hp = this.p.hp;\n"
-    "this.p = new Q();\n"
-    "hp = 9;\n"
-    "this.res = this.p.hp;\n"
-    "this.res2 = this.p.items.size();\n",
-    9.0f, 2.0f)
 
 #undef HOT_PATH_CASE

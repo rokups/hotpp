@@ -527,12 +527,12 @@ struct VarDeclStmt
     // text is "auto [a, b]". "type" is empty. "ref" sets "is_ref".
     std::vector<std::string> names{};
     std::vector<uint32_t> name_poss{}; // the byte offset of each name in "names"
-    // The lowering: "ref r = xs[i]" is a checked path (doc/type-design.md, "Lifetime of a ref").
-    // "init" is the path. Each use of the name writes the path again. "path_caches" are the
-    // "const auto __rN_k = i;" locals of the indices. The emitter writes the caches and
-    // "(void)(path);" for the check at the declaration.
+    // The lowering: a view local of a named owner is a checked path (B7). "init" is the path. Each
+    // use of the name writes the path again. The emitter writes "pre" and "(void)(path);".
     bool path = false;
-    std::vector<StmtP> path_caches{};
+    // The statements before the declaration: the "const auto __rN_k = i;" index caches of a path,
+    // or the pin of a borrow (design 06, "Pin"): "const auto r__pin = <counted pointer>;".
+    std::vector<StmtP> pre{};
     // "[weak] T x = e": the local holds a weak handle (task 38). The storage is a weak_ptr.
     bool weak = false;
     uint32_t weak_pos = 0; // the byte offset of "weak" (0: not known)
@@ -597,6 +597,8 @@ struct ForOfStmt
     ExprP guard_root{};
     std::string guard_root_name{};
     std::vector<uint32_t> name_poss{};
+    // The pin of a "ref" or "out" loop (design 06, "Pin"). The emitter writes it and the loop in braces.
+    std::vector<StmtP> pre{};
     TypeRef type_tree{}; // the tree of "type"
 };
 struct ReturnStmt

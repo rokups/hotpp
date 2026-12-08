@@ -28,6 +28,7 @@ add_executable(integration_reload_tests
     method_overload_tests.cpp
     native_ptr_field_tests.cpp
     weak_local_tests.cpp
+    borrow_ref_tests.cpp
     property_tag_tests.cpp
     template_handle_tests.cpp
     using_alias_tests.cpp

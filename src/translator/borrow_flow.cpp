@@ -309,6 +309,24 @@ private:
                     use(fo->name.empty() && !fo->names.empty() ? fo->names[0] : fo->name, fo->pos, x);
                     if (borrow)
                         x.stale.erase(borrow);
+                    // The guard reads the range at each step: a borrow at its root is in use in the loop.
+                    for (const Expr* r = fo->range.get(); r;)
+                    {
+                        if (const auto* n = std::get_if<NameExpr>(&r->v))
+                        {
+                            if (!n->parts.empty())
+                                use(n->parts[0], n->pos, x);
+                            break;
+                        }
+                        if (const auto* m = std::get_if<MemberExpr>(&r->v))
+                            r = m->obj.get();
+                        else if (const auto* ix = std::get_if<IndexExpr>(&r->v))
+                            r = ix->obj.get();
+                        else if (const auto* p = std::get_if<ParenExpr>(&r->v))
+                            r = p->inner.get();
+                        else
+                            break;
+                    }
                     stmt(fo->body, x);
                 });
             names_ = names;

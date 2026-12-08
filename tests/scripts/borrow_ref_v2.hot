@@ -1,0 +1,53 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2 of the pin test. The new field "extra" changes the shape of Holder. "Use" still
+// holds a "ref" local through a pin and adds 100 to the result.
+using "Actor.h";
+
+int dead = 0;
+
+class Box {
+    public int hp = 0;
+
+    public ~Box() {
+        dead = dead + 1;
+    }
+}
+
+class Shelf {
+    public Box box = null;
+}
+
+class Holder : Actor {
+    public int phase = 0;
+    public int result = 0;
+    public int seen = -1;
+    public Shelf shelf = new Shelf();
+    public int extra = 100;
+
+    public void SetPhase(int p) { phase = p; }
+    public int Result() { return result; }
+    public int Seen() { return seen; }
+    public int Dead() { return dead; }
+
+    public int Use() {
+        Shelf s = shelf;
+        ref var hp = s.box.hp;
+        hp = hp + 1;
+        shelf.box = null; // through another root: the checker does not see the alias
+        seen = dead;
+        hp = hp + 10;
+        return hp + extra;
+    }
+
+    public override void Tick(float dt) {
+        if (phase == 1) {
+            shelf.box = new Box();
+            shelf.box.hp = 5;
+            result = Use();
+        }
+        phase = 0;
+    }
+}
