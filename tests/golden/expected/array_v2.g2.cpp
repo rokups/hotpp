@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "array_v2.hot"
 #include "Actor.h"
 #line 3 "array_v2.hot"
@@ -491,6 +491,9 @@ extern "C" void script_register(hot::Registry& reg)
     Grid_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Grid_record, &Grid_create);
+    static const char* const hot_tsupers_Grid[] = {"Grid", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Grid{"Grid", nullptr, hot_tsupers_Grid, nullptr, &Grid_record, &Grid___native__thunk};
+    reg.add_type(&hot_trec_Grid);
     Grid_record.construct_keys = Grid__construct_keys;
     Grid_record.ctors = Grid__constructors;
     reg.add_thunk("Grid::__native", reinterpret_cast<void*>(&Grid___native__thunk));

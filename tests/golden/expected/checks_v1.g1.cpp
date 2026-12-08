@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "checks_v1.hot"
 #include "Actor.h"
 #line 16 "checks_v1.hot.cpp"
@@ -652,6 +652,9 @@ extern "C" void script_register(hot::Registry& reg)
     Checks_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Checks_record, &Checks_create);
+    static const char* const hot_tsupers_Checks[] = {"Checks", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Checks{"Checks", nullptr, hot_tsupers_Checks, nullptr, &Checks_record, &Checks___native__thunk};
+    reg.add_type(&hot_trec_Checks);
     Checks_record.construct_keys = Checks__construct_keys;
     Checks_record.ctors = Checks__constructors;
     reg.add_thunk("Checks::at", reinterpret_cast<void*>(&Checks__at__thunk));

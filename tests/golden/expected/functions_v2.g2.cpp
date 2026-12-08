@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 7 "functions_v2.hot"
 #include "Actor.h"
 #line 16 "functions_v2.hot.cpp"
@@ -871,6 +871,15 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add_fn("Add", typeid(decltype(hot_fn_Add)).name(), reinterpret_cast<void*>(&hot_fn_Add));
     reg.add_fn("Fact", typeid(decltype(hot_fn_Fact)).name(), reinterpret_cast<void*>(&hot_fn_Fact));
     reg.add_fn("Scale", typeid(decltype(hot_fn_Scale)).name(), reinterpret_cast<void*>(&hot_fn_Scale));
+    static const char* const hot_tsupers_Vec[] = {"Vec", nullptr};
+    static const hot::TypeRecord hot_trec_Vec{"Vec", nullptr, hot_tsupers_Vec, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Vec);
+    static const char* const hot_tsupers_Hero[] = {"Hero", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Hero{"Hero", nullptr, hot_tsupers_Hero, nullptr, &Hero_record, &Hero___native__thunk};
+    reg.add_type(&hot_trec_Hero);
+    static const char* const hot_tsupers_Helper[] = {"Helper", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Helper{"Helper", nullptr, hot_tsupers_Helper, nullptr, &Helper_record, &Helper___native__thunk};
+    reg.add_type(&hot_trec_Helper);
     Hero_record.construct_keys = Hero__construct_keys;
     Hero_record.ctors = Hero__constructors;
     Helper_record.construct_keys = Helper__construct_keys;

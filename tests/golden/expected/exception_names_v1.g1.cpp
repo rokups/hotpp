@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "exception_names_v1.hot"
 #include "Actor.h"
 #line 16 "exception_names_v1.hot.cpp"
@@ -574,6 +574,12 @@ extern "C" void script_register(hot::Registry& reg)
     Names_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Names_record, &Names_create);
+    static const char* const hot_tsupers_AppError[] = {"AppError", nullptr};
+    static const hot::TypeRecord hot_trec_AppError{"AppError", nullptr, hot_tsupers_AppError, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_AppError);
+    static const char* const hot_tsupers_Names[] = {"Names", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Names{"Names", nullptr, hot_tsupers_Names, nullptr, &Names_record, &Names___native__thunk};
+    reg.add_type(&hot_trec_Names);
     Names_record.construct_keys = Names__construct_keys;
     Names_record.ctors = Names__constructors;
     reg.add_thunk("Names::run", reinterpret_cast<void*>(&Names__run__thunk));

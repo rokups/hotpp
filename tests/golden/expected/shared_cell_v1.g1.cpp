@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "shared_cell_v1.hot"
 #include "Actor.h"
 #line 16 "shared_cell_v1.hot.cpp"
@@ -656,6 +656,9 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Counter_record, &Counter_create);
     hot::flush_lambdas(reg);
+    static const char* const hot_tsupers_Counter[] = {"Counter", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Counter{"Counter", nullptr, hot_tsupers_Counter, nullptr, &Counter_record, &Counter___native__thunk};
+    reg.add_type(&hot_trec_Counter);
     Counter_record.construct_keys = Counter__construct_keys;
     Counter_record.ctors = Counter__constructors;
     reg.add_thunk("Counter::count", reinterpret_cast<void*>(&Counter__count__thunk));

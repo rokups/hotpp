@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 14 "ref_return_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
@@ -543,6 +543,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Unit_record, &Unit_create);
     reg.add_fn("Unit::Pick", typeid(decltype(Unit__s_Pick)).name(), reinterpret_cast<void*>(&Unit__s_Pick));
+    static const char* const hot_tsupers_Vec3[] = {"Vec3", nullptr};
+    static const hot::TypeRecord hot_trec_Vec3{"Vec3", nullptr, hot_tsupers_Vec3, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Vec3);
+    static const char* const hot_tsupers_Unit[] = {"Unit", nullptr};
+    static const hot::TypeRecord hot_trec_Unit{"Unit", nullptr, hot_tsupers_Unit, nullptr, &Unit_record, &Unit___native__thunk};
+    reg.add_type(&hot_trec_Unit);
     Unit_record.construct_keys = Unit__construct_keys;
     Unit_record.ctors = Unit__constructors;
     reg.add_thunk("Unit::Hp", reinterpret_cast<void*>(&Unit__Hp__thunk));

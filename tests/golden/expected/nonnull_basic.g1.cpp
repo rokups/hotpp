@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "nonnull_basic.hot"
 #include "Actor.h"
 #line 16 "nonnull_basic.hot.cpp"
@@ -825,6 +825,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Node_record, &Node_create);
     reg.add(&Holder_record, &Holder_create);
     hot::flush_lambdas(reg);
+    static const char* const hot_tsupers_Node[] = {"Node", nullptr};
+    static const hot::TypeRecord hot_trec_Node{"Node", nullptr, hot_tsupers_Node, nullptr, &Node_record, &Node___native__thunk};
+    reg.add_type(&hot_trec_Node);
+    static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    reg.add_type(&hot_trec_Holder);
     Node_record.construct_keys = Node__construct_keys;
     Node_record.ctors = Node__constructors;
     Holder_record.construct_keys = Holder__construct_keys;

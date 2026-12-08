@@ -4914,6 +4914,22 @@ std::vector<std::string> clang_args(const Options& opt)
     return args;
 }
 
+// The C++ text of a constant argument of a user attribute. check_user_attributes accepts only these forms.
+static std::string attr_constant(const hotc::ast::Expr& e)
+{
+    using namespace hotc::ast;
+    if (const auto* n = std::get_if<NumberExpr>(&e.v))
+        return n->text;
+    if (const auto* c = std::get_if<CharExpr>(&e.v))
+        return c->text;
+    if (const auto* s = std::get_if<StringExpr>(&e.v))
+        return s->text;
+    if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && u->operand)
+        return "-" + attr_constant(*u->operand);
+    const auto& nm = std::get<NameExpr>(e.v);
+    return nm.parts.size() == 2 ? nm.parts[0] + "::" + nm.parts[1] : nm.parts[0];
+}
+
 void translate_impl(
     const hotc::TranslateOptions& in, hotc::TranslatorSession::Impl& session, hotc::TranslateResult& res)
 {
@@ -5800,6 +5816,17 @@ void translate_impl(
                 attribute_names.insert(st.name);
         for (const Stub& st : sc.attribute_classes)
             attribute_names.insert(st.name);
+        // A tag "[A]" that names a user attribute struct ("struct A : Attribute") is a use without arguments.
+        for (ClassDef& c : sc.classes)
+        {
+            std::vector<std::string> tags;
+            for (std::string& a : c.attributes)
+                if (attribute_names.count(a) || !hotc::attribute_struct(sc, a))
+                    tags.push_back(std::move(a));
+                else
+                    c.uses.push_back({a, c.pos, {}, {}});
+            c.attributes = std::move(tags);
+        }
         for (const ClassDef& c : sc.classes)
             for (const std::string& a : c.attributes)
                 if (!attribute_names.count(a))
@@ -7275,7 +7302,7 @@ void translate_impl(
                         + "' does not derive from '" + hotc::show_generic_names(hotc::display_type(base), g_generic_display) + "'");
         }
         hotc::check_operator_vars(sc.vars, map, g_diag);
-        hotc::check_attributes_unsupported(sc, map, g_diag);
+        hotc::check_user_attributes(sc, map, g_diag);
         hotc::check_named_casts_outside_bodies(sc, map, g_diag);
     }
     if (!g_diag.items.empty())
@@ -7350,7 +7377,16 @@ void translate_impl(
     // The blank line below is a place for the include of the format library. A line stays a line,
     // so the line numbers do not change.
     const size_t format_include_pos = o.s.size();
-    o.w("\n#include \"hot/runtime.h\"\n\n");
+    {
+        // The built-in value type "Type" of design 15. A script type with the name hides it. The
+        // alias takes the place of the blank line, so the line numbers do not change.
+        bool own = false;
+        for (const ClassDef& c : sc.classes)
+            own = own || c.name == "Type";
+        for (const hotc::ast::EnumDef& en : sc.enums)
+            own = own || en.name == "Type";
+        o.w(own || sc.is_cpp ? "\n#include \"hot/runtime.h\"\n\n" : "\n#include \"hot/runtime.h\"\nusing Type = ::hot::Type;\n");
+    }
     auto reset = [&] { o.w("#line " + std::to_string(o.lines + 2) + " \"" + esc(opt.output) + "\"\n"); };
     // The "#line" of a declaration. "gen" is true for a declaration of an import that holds no user
     // expression: it gets the line of the generated file. A body edit of the import moves the
@@ -12557,6 +12593,65 @@ void translate_impl(
                     if (auto it = lowered_statics.find(m.name); it != lowered_statics.end())
                         o.w("    { auto hot_inv = " + invoker + "(" + it->second.symbol + "); reg.add_fn(\"" + m.name
                             + "@call\", typeid(hot_inv).name(), reinterpret_cast<void*>(hot_inv)); }\n");
+        }
+    }
+    // The type records of design 15: each public class, struct and enum of the unit. The tables are
+    // statics of this function, so a static of another unit never reads them before they are made.
+    if (!sc.is_cpp)
+    {
+        std::set<std::string> registered;
+        for (const auto& r : registers)
+            registered.insert(r.first);
+        auto attrs = [&](const std::string& id, const std::vector<hotc::ast::AttrUse>& uses)
+        {
+            std::string rows;
+            for (const hotc::ast::AttrUse& u : uses)
+            {
+                const ClassDef* a = hotc::attribute_struct(sc, u.name);
+                if (!a)
+                    continue;
+                const std::string v = "hot_attr_" + id + "_" + a->name;
+                o.w("    static const " + a->name + " " + v + " = [] {\n        " + a->name + " v{};\n");
+                for (const hotc::AttrValue& f : hotc::attr_values(*a, u))
+                    if (f.arg)
+                        o.w("        v." + f.field->name + " = " + attr_constant(*f.arg) + ";\n");
+                o.w("        return v;\n    }();\n");
+                rows += "{\"" + a->key_name() + "\", &" + v + "}, ";
+            }
+            if (rows.empty())
+                return std::string("nullptr");
+            o.w("    static const hot::TypeAttr hot_tattrs_" + id + "[] = {" + rows + "{nullptr, nullptr}};\n");
+            return "hot_tattrs_" + id;
+        };
+        for (const ClassDef& cd : sc.classes)
+        {
+            if (!cd.foreign_unit.empty() || cd.is_private || cd.iface_parent || imported(cd.pos))
+                continue;
+            const std::string id = cd.name;
+            const std::string at = attrs(id, cd.uses);
+            // The keys of the class and its bases: a script name, or the typeid of the native root base.
+            std::string supers;
+            const ClassDef* c = &cd;
+            for (; c; c = script_parent(*c))
+                supers += "\"" + c->key_name() + "\", ";
+            if (!cd.is_value && !script_root(cd)->base.empty())
+                supers += "typeid(" + script_root(cd)->base + ").name(), ";
+            const ClassDef* par = script_parent(cd);
+            o.w("    static const char* const hot_tsupers_" + id + "[] = {" + supers + "nullptr};\n");
+            o.w("    static const hot::TypeRecord hot_trec_" + id + "{\"" + cd.key_name() + "\", "
+                + (par ? "\"" + par->key_name() + "\"" : std::string("nullptr")) + ", hot_tsupers_" + id + ", " + at
+                + ", " + (registered.count(cd.name) ? "&" + cd.name + "_record, &" + cd.name + "___native__thunk" : std::string("nullptr, nullptr")) + "};\n");
+            o.w("    reg.add_type(&hot_trec_" + id + ");\n");
+        }
+        for (const hotc::ast::EnumDef& en : sc.enums)
+        {
+            if (en.is_private || imported(en.pos))
+                continue;
+            const std::string at = attrs(en.name, en.uses);
+            o.w("    static const char* const hot_tsupers_" + en.name + "[] = {\"" + en.name + "\", nullptr};\n");
+            o.w("    static const hot::TypeRecord hot_trec_" + en.name + "{\"" + en.name + "\", nullptr, hot_tsupers_"
+                + en.name + ", " + at + ", nullptr};\n");
+            o.w("    reg.add_type(&hot_trec_" + en.name + ");\n");
         }
     }
     for (const auto& t : flag_regs)

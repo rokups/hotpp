@@ -363,6 +363,8 @@ struct TypeRecord
     const TypeAttr* attrs = nullptr;
     // The class record for New. Null for a struct or an enum.
     ClassRecord* cls = nullptr;
+    // The native root base of an object of the class from its shell ("Cls::__native"). Null for a struct or an enum.
+    void* (*native)(ShellCore* shell) = nullptr;
 };
 
 } // namespace hot

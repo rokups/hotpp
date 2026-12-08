@@ -9,7 +9,7 @@
 #include <utility>
 #include <format>
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 14 "xmod_lib.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
@@ -850,6 +850,18 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Box_record, &Box_create);
     reg.add_fn("Box::unit", typeid(decltype(Box__s_unit)).name(), reinterpret_cast<void*>(&Box__s_unit));
     reg.add_fn("twice", typeid(decltype(hot_fn_twice)).name(), reinterpret_cast<void*>(&hot_fn_twice));
+    static const char* const hot_tsupers_Pt[] = {"Pt", nullptr};
+    static const hot::TypeRecord hot_trec_Pt{"Pt", nullptr, hot_tsupers_Pt, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_Pt);
+    static const char* const hot_tsupers_Box[] = {"Box", nullptr};
+    static const hot::TypeRecord hot_trec_Box{"Box", nullptr, hot_tsupers_Box, nullptr, &Box_record, &Box___native__thunk};
+    reg.add_type(&hot_trec_Box);
+    static const char* const hot_tsupers_HotModule[] = {"HotModule", nullptr};
+    static const hot::TypeRecord hot_trec_HotModule{"HotModule", nullptr, hot_tsupers_HotModule, nullptr, nullptr, nullptr};
+    reg.add_type(&hot_trec_HotModule);
+    static const char* const hot_tsupers_Kind[] = {"Kind", nullptr};
+    static const hot::TypeRecord hot_trec_Kind{"Kind", nullptr, hot_tsupers_Kind, nullptr, nullptr};
+    reg.add_type(&hot_trec_Kind);
     Box_record.construct_keys = Box__construct_keys;
     reg.add_fn("Box::ctor()", typeid(void(hot::ShellBase*)).name(), reinterpret_cast<void*>(&Box__ctor_export0));
     reg.add_fn("Box::ctor(int32_t)", typeid(void(hot::ShellBase*, int32_t)).name(), reinterpret_cast<void*>(&Box__ctor_export1));

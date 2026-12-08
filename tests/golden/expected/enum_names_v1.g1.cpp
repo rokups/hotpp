@@ -9,7 +9,7 @@
 #include <utility>
 #include <format>
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "enum_names_v1.hot"
 #include <string>
 #line 16 "enum_names_v1.hot.cpp"
@@ -371,6 +371,15 @@ extern "C" void script_register(hot::Registry& reg)
     Probe_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Probe_record, &Probe_create);
+    static const char* const hot_tsupers_Probe[] = {"Probe", nullptr};
+    static const hot::TypeRecord hot_trec_Probe{"Probe", nullptr, hot_tsupers_Probe, nullptr, &Probe_record, &Probe___native__thunk};
+    reg.add_type(&hot_trec_Probe);
+    static const char* const hot_tsupers_Mode[] = {"Mode", nullptr};
+    static const hot::TypeRecord hot_trec_Mode{"Mode", nullptr, hot_tsupers_Mode, nullptr, nullptr};
+    reg.add_type(&hot_trec_Mode);
+    static const char* const hot_tsupers_Access[] = {"Access", nullptr};
+    static const hot::TypeRecord hot_trec_Access{"Access", nullptr, hot_tsupers_Access, nullptr, nullptr};
+    reg.add_type(&hot_trec_Access);
     Probe_record.construct_keys = Probe__construct_keys;
     Probe_record.ctors = Probe__constructors;
     reg.add_thunk("Probe::Text", reinterpret_cast<void*>(&Probe__Text__thunk));

@@ -451,7 +451,7 @@ struct TypeTestExpr
     TypeRef type_tree{}; // the tree of "type"
 };
 
-// "typeof(T)" (design 15:104). PHASE8-TEMP: the check reports "not supported yet".
+// "typeof(T)" (design 15:104). The lowering gives hot::type_of.
 struct TypeofExpr
 {
     std::string type; // the C++ text of the type

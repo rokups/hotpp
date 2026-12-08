@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 2 "module_attrs_override_v1.hot"
 #include <vector>
 #line 3 "module_attrs_override_v1.hot"
@@ -352,6 +352,9 @@ extern "C" void script_register(hot::Registry& reg)
     Counter_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Counter_record, &Counter_create);
+    static const char* const hot_tsupers_Counter[] = {"Counter", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Counter{"Counter", nullptr, hot_tsupers_Counter, nullptr, &Counter_record, &Counter___native__thunk};
+    reg.add_type(&hot_trec_Counter);
     Counter_record.construct_keys = Counter__construct_keys;
     Counter_record.ctors = Counter__constructors;
     reg.add_thunk("Counter::__native", reinterpret_cast<void*>(&Counter___native__thunk));

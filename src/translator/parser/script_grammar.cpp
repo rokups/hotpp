@@ -2375,8 +2375,7 @@ struct class_p
         c.is_value = is_struct;
         c.is_abstract = abstract_at != nullptr && !is_struct;
         c.is_sealed = sealed_at != nullptr && !is_struct;
-        // "struct A : Attribute": the name is the built-in only in a base list. PHASE8-TEMP: the check
-        // reports "not supported yet".
+        // "struct A : Attribute": the name is the built-in only in a base list.
         if (is_struct && c.base_tree.kind == ast::TypeRef::Kind::Name && c.base_tree.words.empty()
             && c.base_tree.marks.empty() && !c.base_tree.handle && c.base == "Attribute")
         {
@@ -3112,7 +3111,7 @@ ast::Script parse_script(
     }
     // The span-then-call step: parse each body and each initializer.
     ParseInput in{text, origin, &map, array_tpl, &module_aliases};
-    // PHASE8-TEMP: the check reports each use as "not supported yet".
+    // The arguments of the attribute uses (check_user_attributes checks them).
     for (ast::EnumDef& e : script.enums)
         for (ast::AttrUse& u : e.uses)
             u.args = parse_expression_list(in, u.args_span, diag);

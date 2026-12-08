@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "async_basic.hot"
 #include <cstdio>
 #line 16 "async_basic.hot.cpp"
@@ -682,6 +682,9 @@ extern "C" void script_register(hot::Registry& reg)
     Worker_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Worker_record, &Worker_create);
+    static const char* const hot_tsupers_Worker[] = {"Worker", nullptr};
+    static const hot::TypeRecord hot_trec_Worker{"Worker", nullptr, hot_tsupers_Worker, nullptr, &Worker_record, &Worker___native__thunk};
+    reg.add_type(&hot_trec_Worker);
     Worker_record.construct_keys = Worker__construct_keys;
     Worker_record.ctors = Worker__constructors;
     reg.add_thunk("Worker::Double", reinterpret_cast<void*>(&Worker__Double__thunk));

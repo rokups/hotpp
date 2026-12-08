@@ -9,7 +9,7 @@
 #include <utility>
 #include <format>
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 14 "xmod_use.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
@@ -643,6 +643,9 @@ extern "C" void script_register(hot::Registry& reg)
     User_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&User_record, &User_create);
+    static const char* const hot_tsupers_User[] = {"User", nullptr};
+    static const hot::TypeRecord hot_trec_User{"User", nullptr, hot_tsupers_User, nullptr, &User_record, &User___native__thunk};
+    reg.add_type(&hot_trec_User);
     User_record.construct_keys = User__construct_keys;
     reg.add_fn("User::ctor()", typeid(void(hot::ShellBase*)).name(), reinterpret_cast<void*>(&User__ctor_export0));
     User_record.ctors = User__constructors;

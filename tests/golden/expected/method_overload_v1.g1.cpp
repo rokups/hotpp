@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 7 "method_overload_v1.hot"
 #include "Actor.h"
 #line 16 "method_overload_v1.hot.cpp"
@@ -960,6 +960,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Ov_record, &Ov_create);
     reg.add(&OvChild_record, &OvChild_create);
+    static const char* const hot_tsupers_Ov[] = {"Ov", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Ov{"Ov", nullptr, hot_tsupers_Ov, nullptr, &Ov_record, &Ov___native__thunk};
+    reg.add_type(&hot_trec_Ov);
+    static const char* const hot_tsupers_OvChild[] = {"OvChild", "Ov", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_OvChild{"OvChild", "Ov", hot_tsupers_OvChild, nullptr, &OvChild_record, &OvChild___native__thunk};
+    reg.add_type(&hot_trec_OvChild);
     Ov_record.construct_keys = Ov__construct_keys;
     Ov_record.shares_this = true;
     Ov_record.ctors = Ov__constructors;

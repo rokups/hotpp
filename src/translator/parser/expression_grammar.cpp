@@ -1331,7 +1331,7 @@ struct cast_array_p
             lexy::parse_state, lexy::values);
 };
 
-// typeof(T) (design 15:104). PHASE8-TEMP: the check reports "not supported yet".
+// typeof(T) (design 15:104).
 // shortcut: a plain literal, not a keyword, so the editor word lists stay as they are. Add it with the editor step.
 constexpr auto kw_typeof = LEXY_LIT("typeof");
 struct typeof_p

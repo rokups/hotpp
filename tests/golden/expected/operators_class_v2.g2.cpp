@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 7 "operators_class_v2.hot"
 #include "Actor.h"
 #line 16 "operators_class_v2.hot.cpp"
@@ -925,6 +925,12 @@ extern "C" void script_register(hot::Registry& reg)
     hot::set_value_generation(GEN);
     reg.add(&Money_record, &Money_create);
     reg.add(&Holder_record, &Holder_create);
+    static const char* const hot_tsupers_Money[] = {"Money", nullptr};
+    static const hot::TypeRecord hot_trec_Money{"Money", nullptr, hot_tsupers_Money, nullptr, &Money_record, &Money___native__thunk};
+    reg.add_type(&hot_trec_Money);
+    static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    reg.add_type(&hot_trec_Holder);
     Money_record.construct_keys = Money__construct_keys;
     reg.add_fn("Money::ctor(int32_t)", typeid(void(hot::ShellBase*, int32_t)).name(), reinterpret_cast<void*>(&Money__ctor_export0));
     Money_record.ctors = Money__constructors;

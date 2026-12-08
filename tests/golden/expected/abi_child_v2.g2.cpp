@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "abi_child_v2.hot"
 #include "Actor.h"
 #line 5 "abi_child_v2.hot"
@@ -905,6 +905,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Base_record, &Base_create);
     reg.add(&Kid_record, &Kid_create);
+    static const char* const hot_tsupers_Base[] = {"Base", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Base{"Base", nullptr, hot_tsupers_Base, nullptr, &Base_record, &Base___native__thunk};
+    reg.add_type(&hot_trec_Base);
+    static const char* const hot_tsupers_Kid[] = {"Kid", "Base", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Kid{"Kid", "Base", hot_tsupers_Kid, nullptr, &Kid_record, &Kid___native__thunk};
+    reg.add_type(&hot_trec_Kid);
     Base_record.construct_keys = Base__construct_keys;
     Base_record.shares_this = true;
     Base_record.ctors = Base__constructors;

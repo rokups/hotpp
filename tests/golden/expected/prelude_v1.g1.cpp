@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "prelude_v1.hot"
 #include "Actor.h"
 #line 4 "prelude_v1.hot"
@@ -648,6 +648,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Smith_record, &Smith_create);
     reg.add(&Tool_record, &Tool_create);
+    static const char* const hot_tsupers_Smith[] = {"Smith", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Smith{"Smith", nullptr, hot_tsupers_Smith, nullptr, &Smith_record, &Smith___native__thunk};
+    reg.add_type(&hot_trec_Smith);
+    static const char* const hot_tsupers_Tool[] = {"Tool", typeid(Object).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Tool{"Tool", nullptr, hot_tsupers_Tool, nullptr, &Tool_record, &Tool___native__thunk};
+    reg.add_type(&hot_trec_Tool);
     Smith_record.construct_keys = Smith__construct_keys;
     Smith_record.ctors = Smith__constructors;
     Tool_record.construct_keys = Tool__construct_keys;

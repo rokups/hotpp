@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 3 "native_std_v2.hot"
 #include <vector>
 #line 4 "native_std_v2.hot"
@@ -437,6 +437,9 @@ extern "C" void script_register(hot::Registry& reg)
     Tracker_record.generation = GEN;
     reg.set_live_flag(&hot_live);
     reg.add(&Tracker_record, &Tracker_create);
+    static const char* const hot_tsupers_Tracker[] = {"Tracker", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Tracker{"Tracker", nullptr, hot_tsupers_Tracker, nullptr, &Tracker_record, &Tracker___native__thunk};
+    reg.add_type(&hot_trec_Tracker);
     Tracker_record.construct_keys = Tracker__construct_keys;
     Tracker_record.ctors = Tracker__constructors;
     reg.add_thunk("Tracker::__native", reinterpret_cast<void*>(&Tracker___native__thunk));

@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "hot/runtime.h"
-
+using Type = ::hot::Type;
 #line 4 "checked_paths_v1.hot"
 #include "Actor.h"
 #line 5 "checked_paths_v1.hot"
@@ -1340,6 +1340,15 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Shared_record, &Shared_create);
     reg.add(&Q_record, &Q_create);
     reg.add(&Player_record, &Player_create);
+    static const char* const hot_tsupers_Shared[] = {"Shared", nullptr};
+    static const hot::TypeRecord hot_trec_Shared{"Shared", nullptr, hot_tsupers_Shared, nullptr, &Shared_record, &Shared___native__thunk};
+    reg.add_type(&hot_trec_Shared);
+    static const char* const hot_tsupers_Q[] = {"Q", nullptr};
+    static const hot::TypeRecord hot_trec_Q{"Q", nullptr, hot_tsupers_Q, nullptr, &Q_record, &Q___native__thunk};
+    reg.add_type(&hot_trec_Q);
+    static const char* const hot_tsupers_Player[] = {"Player", typeid(Actor).name(), nullptr};
+    static const hot::TypeRecord hot_trec_Player{"Player", nullptr, hot_tsupers_Player, nullptr, &Player_record, &Player___native__thunk};
+    reg.add_type(&hot_trec_Player);
     Shared_record.construct_keys = Shared__construct_keys;
     Shared_record.ctors = Shared__constructors;
     Q_record.construct_keys = Q__construct_keys;
