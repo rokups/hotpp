@@ -680,10 +680,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Base_record, &Base_create);
     reg.add(&Mid_record, &Mid_create);
     static const char* const hot_tsupers_Base[] = {"Base", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Base{"Base", nullptr, hot_tsupers_Base, nullptr, &Base_record, &Base___native__thunk};
+    static void* (*const hot_tcasts_Base[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Base_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Base{"Base", nullptr, hot_tsupers_Base, nullptr, &Base_record, hot_tcasts_Base};
     reg.add_type(&hot_trec_Base);
     static const char* const hot_tsupers_Mid[] = {"Mid", "Base", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Mid{"Mid", "Base", hot_tsupers_Mid, nullptr, &Mid_record, &Mid___native__thunk};
+    static void* (*const hot_tcasts_Mid[])(hot::ShellCore*) = {nullptr, nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Mid_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Mid{"Mid", "Base", hot_tsupers_Mid, nullptr, &Mid_record, hot_tcasts_Mid};
     reg.add_type(&hot_trec_Mid);
     Base_record.construct_keys = Base__construct_keys;
     Base_record.shares_this = true;

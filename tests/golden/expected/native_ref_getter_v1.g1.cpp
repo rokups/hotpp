@@ -412,7 +412,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Rig_record, &Rig_create);
     static const char* const hot_tsupers_Rig[] = {"Rig", nullptr};
-    static const hot::TypeRecord hot_trec_Rig{"Rig", nullptr, hot_tsupers_Rig, nullptr, &Rig_record, &Rig___native__thunk};
+    static void* (*const hot_tcasts_Rig[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Rig{"Rig", nullptr, hot_tsupers_Rig, nullptr, &Rig_record, hot_tcasts_Rig};
     reg.add_type(&hot_trec_Rig);
     Rig_record.construct_keys = Rig__construct_keys;
     Rig_record.ctors = Rig__constructors;

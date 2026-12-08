@@ -653,7 +653,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Checks_record, &Checks_create);
     static const char* const hot_tsupers_Checks[] = {"Checks", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Checks{"Checks", nullptr, hot_tsupers_Checks, nullptr, &Checks_record, &Checks___native__thunk};
+    static void* (*const hot_tcasts_Checks[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Checks_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Checks{"Checks", nullptr, hot_tsupers_Checks, nullptr, &Checks_record, hot_tcasts_Checks};
     reg.add_type(&hot_trec_Checks);
     Checks_record.construct_keys = Checks__construct_keys;
     Checks_record.ctors = Checks__constructors;

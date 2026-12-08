@@ -394,7 +394,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Aliases_record, &Aliases_create);
     static const char* const hot_tsupers_Aliases[] = {"Aliases", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Aliases{"Aliases", nullptr, hot_tsupers_Aliases, nullptr, &Aliases_record, &Aliases___native__thunk};
+    static void* (*const hot_tcasts_Aliases[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Aliases_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Aliases{"Aliases", nullptr, hot_tsupers_Aliases, nullptr, &Aliases_record, hot_tcasts_Aliases};
     reg.add_type(&hot_trec_Aliases);
     Aliases_record.construct_keys = Aliases__construct_keys;
     Aliases_record.ctors = Aliases__constructors;

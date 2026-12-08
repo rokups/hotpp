@@ -382,7 +382,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Meter_record, &Meter_create);
     static const char* const hot_tsupers_Meter[] = {"Meter", nullptr};
-    static const hot::TypeRecord hot_trec_Meter{"Meter", nullptr, hot_tsupers_Meter, nullptr, &Meter_record, &Meter___native__thunk};
+    static void* (*const hot_tcasts_Meter[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Meter{"Meter", nullptr, hot_tsupers_Meter, nullptr, &Meter_record, hot_tcasts_Meter};
     reg.add_type(&hot_trec_Meter);
     Meter_record.construct_keys = Meter__construct_keys;
     Meter_record.ctors = Meter__constructors;

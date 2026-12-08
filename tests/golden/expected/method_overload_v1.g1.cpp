@@ -961,10 +961,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Ov_record, &Ov_create);
     reg.add(&OvChild_record, &OvChild_create);
     static const char* const hot_tsupers_Ov[] = {"Ov", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Ov{"Ov", nullptr, hot_tsupers_Ov, nullptr, &Ov_record, &Ov___native__thunk};
+    static void* (*const hot_tcasts_Ov[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Ov_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Ov{"Ov", nullptr, hot_tsupers_Ov, nullptr, &Ov_record, hot_tcasts_Ov};
     reg.add_type(&hot_trec_Ov);
     static const char* const hot_tsupers_OvChild[] = {"OvChild", "Ov", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_OvChild{"OvChild", "Ov", hot_tsupers_OvChild, nullptr, &OvChild_record, &OvChild___native__thunk};
+    static void* (*const hot_tcasts_OvChild[])(hot::ShellCore*) = {nullptr, nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<OvChild_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_OvChild{"OvChild", "Ov", hot_tsupers_OvChild, nullptr, &OvChild_record, hot_tcasts_OvChild};
     reg.add_type(&hot_trec_OvChild);
     Ov_record.construct_keys = Ov__construct_keys;
     Ov_record.shares_this = true;

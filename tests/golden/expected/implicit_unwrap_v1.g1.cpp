@@ -1031,10 +1031,12 @@ extern "C" void script_register(hot::Registry& reg)
     static const hot::TypeRecord hot_trec_Pt{"Pt", nullptr, hot_tsupers_Pt, nullptr, nullptr, nullptr};
     reg.add_type(&hot_trec_Pt);
     static const char* const hot_tsupers_Item[] = {"Item", nullptr};
-    static const hot::TypeRecord hot_trec_Item{"Item", nullptr, hot_tsupers_Item, nullptr, &Item_record, &Item___native__thunk};
+    static void* (*const hot_tcasts_Item[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Item{"Item", nullptr, hot_tsupers_Item, nullptr, &Item_record, hot_tcasts_Item};
     reg.add_type(&hot_trec_Item);
     static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    static void* (*const hot_tcasts_Holder[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Holder_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, hot_tcasts_Holder};
     reg.add_type(&hot_trec_Holder);
     Item_record.construct_keys = Item__construct_keys;
     Item_record.ctors = Item__constructors;

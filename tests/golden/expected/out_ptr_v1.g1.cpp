@@ -332,7 +332,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Parser_record, &Parser_create);
     static const char* const hot_tsupers_Parser[] = {"Parser", nullptr};
-    static const hot::TypeRecord hot_trec_Parser{"Parser", nullptr, hot_tsupers_Parser, nullptr, &Parser_record, &Parser___native__thunk};
+    static void* (*const hot_tcasts_Parser[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Parser{"Parser", nullptr, hot_tsupers_Parser, nullptr, &Parser_record, hot_tcasts_Parser};
     reg.add_type(&hot_trec_Parser);
     Parser_record.construct_keys = Parser__construct_keys;
     Parser_record.ctors = Parser__constructors;

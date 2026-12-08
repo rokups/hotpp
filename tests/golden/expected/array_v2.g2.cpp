@@ -492,7 +492,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Grid_record, &Grid_create);
     static const char* const hot_tsupers_Grid[] = {"Grid", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Grid{"Grid", nullptr, hot_tsupers_Grid, nullptr, &Grid_record, &Grid___native__thunk};
+    static void* (*const hot_tcasts_Grid[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Grid_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Grid{"Grid", nullptr, hot_tsupers_Grid, nullptr, &Grid_record, hot_tcasts_Grid};
     reg.add_type(&hot_trec_Grid);
     Grid_record.construct_keys = Grid__construct_keys;
     Grid_record.ctors = Grid__constructors;

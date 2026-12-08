@@ -644,7 +644,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&User_record, &User_create);
     static const char* const hot_tsupers_User[] = {"User", nullptr};
-    static const hot::TypeRecord hot_trec_User{"User", nullptr, hot_tsupers_User, nullptr, &User_record, &User___native__thunk};
+    static void* (*const hot_tcasts_User[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_User{"User", nullptr, hot_tsupers_User, nullptr, &User_record, hot_tcasts_User};
     reg.add_type(&hot_trec_User);
     User_record.construct_keys = User__construct_keys;
     reg.add_fn("User::ctor()", typeid(void(hot::ShellBase*)).name(), reinterpret_cast<void*>(&User__ctor_export0));

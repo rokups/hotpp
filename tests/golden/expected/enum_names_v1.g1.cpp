@@ -372,7 +372,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Probe_record, &Probe_create);
     static const char* const hot_tsupers_Probe[] = {"Probe", nullptr};
-    static const hot::TypeRecord hot_trec_Probe{"Probe", nullptr, hot_tsupers_Probe, nullptr, &Probe_record, &Probe___native__thunk};
+    static void* (*const hot_tcasts_Probe[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Probe{"Probe", nullptr, hot_tsupers_Probe, nullptr, &Probe_record, hot_tcasts_Probe};
     reg.add_type(&hot_trec_Probe);
     static const char* const hot_tsupers_Mode[] = {"Mode", nullptr};
     static const hot::TypeRecord hot_trec_Mode{"Mode", nullptr, hot_tsupers_Mode, nullptr, nullptr};

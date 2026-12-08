@@ -720,7 +720,8 @@ extern "C" void script_register(hot::Registry& reg)
     reg.set_live_flag(&hot_live);
     reg.add(&Holder_record, &Holder_create);
     static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    static void* (*const hot_tcasts_Holder[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Holder_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, hot_tcasts_Holder};
     reg.add_type(&hot_trec_Holder);
     Holder_record.construct_keys = Holder__construct_keys;
     Holder_record.ctors = Holder__constructors;

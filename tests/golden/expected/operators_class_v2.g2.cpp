@@ -926,10 +926,12 @@ extern "C" void script_register(hot::Registry& reg)
     reg.add(&Money_record, &Money_create);
     reg.add(&Holder_record, &Holder_create);
     static const char* const hot_tsupers_Money[] = {"Money", nullptr};
-    static const hot::TypeRecord hot_trec_Money{"Money", nullptr, hot_tsupers_Money, nullptr, &Money_record, &Money___native__thunk};
+    static void* (*const hot_tcasts_Money[])(hot::ShellCore*) = {nullptr, nullptr};
+    static const hot::TypeRecord hot_trec_Money{"Money", nullptr, hot_tsupers_Money, nullptr, &Money_record, hot_tcasts_Money};
     reg.add_type(&hot_trec_Money);
     static const char* const hot_tsupers_Holder[] = {"Holder", typeid(Actor).name(), nullptr};
-    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, &Holder___native__thunk};
+    static void* (*const hot_tcasts_Holder[])(hot::ShellCore*) = {nullptr, [](hot::ShellCore* s) -> void* { return static_cast<Actor*>(static_cast<Holder_Shell*>(s)); }, nullptr};
+    static const hot::TypeRecord hot_trec_Holder{"Holder", nullptr, hot_tsupers_Holder, nullptr, &Holder_record, hot_tcasts_Holder};
     reg.add_type(&hot_trec_Holder);
     Money_record.construct_keys = Money__construct_keys;
     reg.add_fn("Money::ctor(int32_t)", typeid(void(hot::ShellBase*, int32_t)).name(), reinterpret_cast<void*>(&Money__ctor_export0));

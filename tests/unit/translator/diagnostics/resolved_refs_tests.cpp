@@ -850,3 +850,23 @@ TEST(ResolvedRefs, NoClassRefInComparisonStringOrComment)
             EXPECT_TRUE(line.find("class ") == 0 || line.find("n < Max && Gun") != std::string::npos) << line;
         }
 }
+
+// A rename of the attribute struct "Info" edits each ref with its id: the uses "[Info(...)]",
+// "typeof(Info)" and "Get<Info>()" too (design 15).
+TEST(ResolvedRefs, AttributeStructHasRefsAtItsUses)
+{
+    const std::string text = "using \"w.h\";\n"
+                             "enum Kind { Low, High }\n"
+                             "struct Info : Attribute { public int Order; public Kind Level; }\n"
+                             "[Info(Order = 2, Level = Kind.High)] class Foo : Widget { }\n"
+                             "[Info(3)] enum Mode { Walk }\n"
+                             "class Bar : Widget { public void Run() {\n"
+                             "    Type t = typeof(Info);\n"
+                             "    Info i = typeof(Foo).Get<Info>();\n"
+                             "    bool h = t.Has<Info>();\n"
+                             "} }\n";
+    const hotc::AnalyzeResult r = analyze_refs(text);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(uses_of(r, "Info"), all_of(text, "Info"));
+    EXPECT_EQ(decl_of(r, text, "High", 1), "Kind.High");
+}
