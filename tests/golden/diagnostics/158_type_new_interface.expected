@@ -1,0 +1,3 @@
+158_type_new_interface.hot:11:30: error: 'New' takes a class, not the interface 'IUnit': name the class or its native root base
+   11 |         var u = typeof(Unit).New<IUnit>();
+1 error generated.

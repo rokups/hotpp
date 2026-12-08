@@ -959,7 +959,8 @@ struct Lowerer
         if (t.empty())
             return {};
         const ClassDef* d = class_named(t);
-        return (d && !d->is_value) || iface_named(t) || !container_element_type(t).empty() ? t : std::string();
+        return (d && !d->is_value) || iface_named(t) || is_type_text(t) || !container_element_type(t).empty() ? t
+                                                                                                              : std::string();
     }
 
     // ---- script interfaces (design 41b)
@@ -3318,14 +3319,22 @@ struct Lowerer
     static bool is_type_text(const std::string& t) { return t == "Type" || t == "hot::Type"; }
 
     // The receiver, the member name and the type arguments of "recv.member<targs>". A dotted name
-    // keeps the head in one NameExpr; a MemberExpr with type arguments is not a Type API form.
+    // keeps the head in one NameExpr. "targs" are the trees of the type arguments.
     struct TypeApiParts
     {
         ExprP recv;
         std::string member;
-        const std::vector<ExprP>* targs = nullptr;
+        const std::vector<TypeRef>* targs = nullptr;
         uint32_t pos = 0;
     };
+    // The one plain type argument "<T>", or null.
+    static const TypeRef* one_targ(const std::vector<TypeRef>* t)
+    {
+        if (!t || t->size() != 1)
+            return nullptr;
+        const TypeRef& r = (*t)[0];
+        return r.kind == TypeRef::Kind::Name && !r.path.empty() && !r.has_args && r.marks.empty() && !r.handle ? &r : nullptr;
+    }
     static std::optional<TypeApiParts> type_api_parts(const Expr& x)
     {
         if (const auto* nm = std::get_if<NameExpr>(&x.v); nm && nm->parts.size() >= 2)
@@ -3335,10 +3344,10 @@ struct Lowerer
             head.part_pos.assign(nm->part_pos.begin(), nm->part_pos.begin() + std::min(nm->part_pos.size(), head.parts.size()));
             head.pos = nm->pos;
             const uint32_t at = nm->part_pos.size() == nm->parts.size() ? nm->part_pos.back() : nm->pos;
-            return TypeApiParts{make_expr(std::move(head)), nm->parts.back(), &nm->targ_exprs, at};
+            return TypeApiParts{make_expr(std::move(head)), nm->parts.back(), &nm->targ_trees, at};
         }
-        if (const auto* m = std::get_if<MemberExpr>(&x.v); m && m->obj && !m->safe && m->name.find('<') == std::string::npos)
-            return TypeApiParts{nullptr, m->name, nullptr, m->name_pos ? m->name_pos : m->pos};
+        if (const auto* m = std::get_if<MemberExpr>(&x.v); m && m->obj && !m->safe)
+            return TypeApiParts{nullptr, m->bare.empty() ? m->name : m->bare, &m->targ_trees, m->name_pos ? m->name_pos : m->pos};
         return std::nullopt;
     }
     const Expr& type_api_recv(const Expr& x, const TypeApiParts& p) const
@@ -3346,30 +3355,45 @@ struct Lowerer
         return p.recv ? *p.recv : *std::get<MemberExpr>(x.v).obj;
     }
 
-    // The script type of a Type API expression ("Type", "string", "bool", "A?"), or empty.
+    // The script type of a Type API expression ("Type", "string", "bool", "A?", the list of Type), or empty.
     std::string type_api_type(const Expr& x) const
     {
         if (std::holds_alternative<TypeofExpr>(x.v))
             return "Type";
         const auto* c = std::get_if<CallExpr>(&x.v);
         const auto p = type_api_parts(c ? *c->callee : x);
+        if (p && c && p->member == "With" && p->recv && types_name(*p->recv))
+        { // the tree of "std.vector<Type>"
+            TypeRef list, elem;
+            list.kind = elem.kind = TypeRef::Kind::Name;
+            list.path = {"std", "vector"};
+            elem.path = {"Type"};
+            list.has_args = true;
+            list.args.push_back(std::move(elem));
+            return render(list);
+        }
         if (!p || !is_type_text(type_of(type_api_recv(c ? *c->callee : x, *p))))
             return {};
         if (!c)
             return p->member == "Name" ? "string" : p->member == "BaseType" ? "Type" : std::string();
         if (p->member == "Has")
             return "bool";
-        if (p->member == "Get" && p->targs && p->targs->size() == 1)
-            if (const auto* a = std::get_if<NameExpr>(&(*p->targs)[0]->v); a && a->parts.size() == 1)
-                return a->parts[0] + "?";
+        if (const TypeRef* a = p->member == "Get" ? one_targ(p->targs) : nullptr)
+            return type_name(*a) + "?";
         return {};
+    }
+    // "Types": the built-in name unless a local or a member has it.
+    bool types_name(const Expr& e) const
+    {
+        const auto* tn = std::get_if<NameExpr>(&e.v);
+        return tn && tn->parts.size() == 1 && tn->parts[0] == "Types" && !cx.locals.count("Types") && !is_this_member("Types");
     }
 
     // The type key of the attribute struct in "<A>" (the key of its record), or empty after an error.
-    std::string attr_key(const std::vector<ExprP>* targs, uint32_t at)
+    std::string attr_key(const std::vector<TypeRef>* targs, uint32_t at)
     {
-        const auto* a = targs && targs->size() == 1 ? std::get_if<NameExpr>(&(*targs)[0]->v) : nullptr;
-        const ClassDef* d = a && a->parts.size() == 1 ? class_named(a->parts[0]) : nullptr;
+        const TypeRef* a = one_targ(targs);
+        const ClassDef* d = a ? class_named(type_name(*a)) : nullptr;
         if (!d || !d->is_attribute_struct)
         {
             error(at, "the type argument must be an attribute: a 'struct A : Attribute'");
@@ -3401,8 +3425,7 @@ struct Lowerer
         if (!p)
             return false;
         // "Types.With<A>()": "Types" is the built-in name unless a local or a member has it.
-        if (const auto* tn = p->recv ? std::get_if<NameExpr>(&p->recv->v) : nullptr; c && p->member == "With"
-            && tn && tn->parts.size() == 1 && tn->parts[0] == "Types" && !cx.locals.count("Types") && !is_this_member("Types"))
+        if (c && p->member == "With" && p->recv && types_name(*p->recv))
         {
             if (!c->args.empty())
                 error(p->pos, "'Types.With<A>()' takes no arguments");
@@ -3434,25 +3457,29 @@ struct Lowerer
                 return true;
             std::vector<ExprP> args = args_of(std::move(p->recv));
             args.push_back(raw("\"" + key + "\"", p->pos));
-            const auto* a = std::get_if<NameExpr>(&(*p->targs)[0]->v);
-            e = call_of(p->member == "Has" ? "hot::type_has" : "hot::type_get_value<" + cpp_type(a->parts[0], TypeModel::StorageUse::Local, p->pos) + ">",
+            const TypeRef* a = one_targ(p->targs);
+            e = call_of(p->member == "Has" ? "hot::type_has" : "hot::type_get_value<" + cpp_type(type_name(*a), TypeModel::StorageUse::Local, p->pos) + ">",
                 std::move(args), p->pos);
             return true;
         }
         // "New<TBase>(args)": the key of a script TBase is its name, the key of a native TBase is its typeid.
-        const auto* b = p->targs && p->targs->size() == 1 ? std::get_if<NameExpr>(&(*p->targs)[0]->v) : nullptr;
-        if (!b || b->parts.empty())
+        const TypeRef* b = one_targ(p->targs);
+        if (!b)
         {
             error(p->pos, "'New' takes one type argument: type.New<TBase>(args)");
             return true;
         }
-        std::string text;
-        for (const std::string& part : b->parts)
-            text += (text.empty() ? "" : ".") + part;
+        const std::string text = type_name(*b);
         const ClassDef* d = class_named(text);
         if (d && d->is_value)
         {
             error(p->pos, "'New' makes an object of a class: '" + text + "' is a struct");
+            return true;
+        }
+        // shortcut: a record knows the script bases and the native root base only. Add the interfaces to the supers to allow one.
+        if (iface_named(text))
+        {
+            error(p->pos, "'New' takes a class, not the interface '" + text + "': name the class or its native root base");
             return true;
         }
         const std::string cpp = cpp_type(canonical_type(text), TypeModel::StorageUse::Local, p->pos);

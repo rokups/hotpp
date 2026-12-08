@@ -1,0 +1,13 @@
+using "Actor.h";
+
+interface IUnit { int Hp(); }
+
+class Unit : Actor, IUnit {
+    public override int Hp() => 1;
+}
+
+class Maker : Actor {
+    public override void Tick(float dt) {
+        var u = typeof(Unit).New<IUnit>();
+    }
+}

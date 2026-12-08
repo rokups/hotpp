@@ -38,7 +38,7 @@ class Probe : Actor
     public override void Tick(float dt)
     {
         count = 0;
-        foreach (Type t in Types.With<Info>())
+        foreach (var t in Types.With<Info>())
             if (t.Has<Info>())
                 count = count + 1;
 
@@ -48,6 +48,6 @@ class Probe : Actor
         category = i.Category;
         high = i.Level == Kind.High;
         var a = kept.New<Actor>();
-        made = a != null;
+        made = a != null && typeof(Follower).Has<Info>() && typeof(Follower).Name == kept.Name;
     }
 }

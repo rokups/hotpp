@@ -335,6 +335,8 @@ struct MemberName
 {
     std::string name;
     uint32_t pos = 0;
+    std::string bare{}; // the name without "<...>", when it has them
+    std::vector<ast::TypeRef> trees{};
 };
 template <char C0, char C1, char C2> struct Pre
 { // a prefix operator; it keeps the position of the operator
@@ -493,7 +495,10 @@ struct Builder
     template <char C0, char C1, char C2> ExprP operator()(const ParseState&, ExprP o, Member<C0, C1, C2>, MemberName&& name) const
     {
         const uint32_t pos = ast::pos_of(*o);
-        return ast::make_expr(ast::MemberExpr{std::move(o), std::move(name.name), pos, name.pos});
+        ast::MemberExpr m{std::move(o), std::move(name.name), pos, name.pos};
+        m.bare = std::move(name.bare);
+        m.targ_trees = std::move(name.trees);
+        return ast::make_expr(std::move(m));
     }
 };
 
@@ -775,7 +780,7 @@ struct member_name_p
             return MemberName{std::string(t), sp.begin};
         std::vector<ast::TypeRef> trees;
         const std::string targs = template_args_of(st, Span{sp.begin + static_cast<uint32_t>(lt), sp.end}, trees);
-        return MemberName{std::string(t.substr(0, lt)) + targs, sp.begin};
+        return MemberName{std::string(t.substr(0, lt)) + targs, sp.begin, std::string(t.substr(0, lt)), std::move(trees)};
     },
                        [](const ParseState& st, const char* pos)
     {

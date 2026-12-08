@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 
 using namespace translator_test;
@@ -94,5 +96,30 @@ TEST(UserAttributeTranslation, NewNeedsAClass)
         + "class Bar : Widget { public void Run() { Type t = typeof(Foo); var p = t.New<Plain>(); } }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'New' makes an object of a class: 'Plain' is a struct")) << r.diagnostics;
+}
+
+TEST(UserAttributeTranslation, TypeofResultAndVarListAreTypeValues)
+{
+    const hotc::TranslateResult r = attr_translate(std::string(kInfo) + kUses
+        + "class Bar : Widget { public void Run() {\n"
+          "    std.string n = typeof(Foo).Name;\n"
+          "    bool h = typeof(Foo).Has<Info>();\n"
+          "    Info i = typeof(Foo).Get<Info>();\n"
+          "    Type b = typeof(Foo).BaseType;\n"
+          "    var w = typeof(Foo).New<Widget>(3);\n"
+          "    var all = Types.With<Info>();\n"
+          "    foreach (var y in Types.With<Info>()) { std.string m = y.Name; }\n"
+          "    foreach (var z in all) { bool k = z.Has<Info>(); }\n"
+          "} }\n");
+    if (std::getenv("HOT_DUMP"))
+        std::fprintf(stderr, "%s\n", r.cpp.c_str());
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::type_name(hot::type_of(\"Foo\"))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::type_has(hot::type_of(\"Foo\"), \"Info\")")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::type_get_value<Info>(hot::type_of(\"Foo\"), \"Info\")")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::type_base(hot::type_of(\"Foo\"))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::type_new_as<std::shared_ptr<Widget>>(hot::type_of(\"Foo\")")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::type_name(y)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::type_has(z, \"Info\")")) << r.cpp;
 }
 

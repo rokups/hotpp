@@ -359,6 +359,9 @@ struct MemberExpr
     uint32_t pos = 0;
     uint32_t name_pos = 0; // the byte offset where the name starts (or would start)
     bool safe = false; // "obj?.name": the lowering writes hot::safe_access, or an "if" at the start of a statement
+    // "obj.name<T>": the name without the arguments and the trees of the arguments. Empty without "<...>".
+    std::string bare{};
+    std::vector<TypeRef> targ_trees{};
 };
 struct CallExpr
 {
