@@ -60,6 +60,7 @@ struct RCtx
     {
         int64_t size = -1;
         std::string text, elem;
+        ast::TypeRef tree; // the full tree: the element tree comes from it
     };
     std::map<std::string, ArrayInfo> array_fields, array_locals;
     std::set<std::string> fns;

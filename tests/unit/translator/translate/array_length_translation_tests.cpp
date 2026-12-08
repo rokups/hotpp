@@ -84,4 +84,42 @@ TEST(ArrayLengthTranslation, FixedArrayToNativePointer)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "Set(std::data(m))")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "Fill(std::data(m), 16)")) << r.cpp;
+    // The element "int" is "int32_t", and the native spelling is "int".
+    write_file(dir.path() / "w.h", "inline void SetI(const int* m) {}\n");
+    const hotc::TranslateResult i = hotc::translate(temp_options(dir,
+        "using \"w.h\";\nclass Foo { public void F() { int[4] a; SetI(a); } }\n"));
+    ASSERT_TRUE(i.ok) << i.diagnostics;
+    EXPECT_TRUE(has(i.cpp, "SetI(std::data(a))")) << i.cpp;
+}
+
+// The receiver of "Length" can be any expression with an array type tree.
+static const char* kLengthMembers =
+    "    public int[] xs = new int[2];\n    public int[][] grid;\n    public Foo other;\n    public int[]? maybe;\n"
+    "    public int[] Get() { return xs; }\n"
+    "    public int F() {\n"
+    "        var a = new int[3];\n        int n = a.Length + other.xs.Length + grid[0].Length + Get().Length;\n"
+    "        foreach (var row in grid) { n += row.Length; }\n"
+    "        int? m = maybe?.Length;\n        return n;\n    }\n";
+
+TEST(ArrayLengthTranslation, LengthOfAnyExpression)
+{
+    const hotc::TranslateResult r = script(kLengthMembers);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, ".Length")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::length(a)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::length(row)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::length(hot::deref(__safe")) << r.cpp;
+}
+
+TEST(ArrayLengthTranslation, LengthWithACustomVectorTemplate)
+{
+    TempDir dir;
+    write_file(dir.path() / "vec.h", "namespace my { template <class T> struct Vec { Vec() {} explicit Vec(int) {} }; }\n");
+    hotc::TranslateOptions o = temp_options(dir, "using \"vec.h\";\nclass Foo {\n" + std::string(kLengthMembers) + "}\n");
+    o.preludes.emplace_back("host.prelude", "[array(\"my::Vec<$T>\", dynamic=true)];\n");
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t> xs")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, ".Length")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::length(a)")) << r.cpp;
 }
