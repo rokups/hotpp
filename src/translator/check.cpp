@@ -8,6 +8,7 @@
 #include "ast_walk.h"
 #include "builtin_types.h"
 #include "cpp_attrs.h"
+#include "cpp_form.h"
 #include "const_infer.h"
 #include "lambda_key.h"
 #include "borrow_flow.h"
@@ -3632,7 +3633,7 @@ void check_user_attributes(const ast::Script& sc, const LineMap& map, Diagnostic
                     + "' must be a constant: a number, 'true', 'false', a text literal or an enum member");
         else if (want && (k != want || (k == 'e' && en != attr_field_enum(sc, f))))
             diag.add(pos_of(e), map,
-                "the value does not convert to the type of the attribute field '" + a.name + "." + f.name + "'");
+                "the value does not convert to the type '" + form_text(f.type_tree) + "' of the attribute field '" + a.name + "." + f.name + "'");
     };
     // An attribute is constant data (design 15:15, 15:75): it has no code.
     for (const ClassDef& a : sc.classes)

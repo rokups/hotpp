@@ -1,8 +1,8 @@
-157_user_attribute_rules.hot:7:20: error: the field 'Info.Bad' of an attribute must have a number, 'bool', enum or 'string' type
+157_user_attribute_rules.hot:7:20: error: the field 'Info.Bad' of an attribute must have a number, 'bool', enum or 'std.string' type
     7 |     public float[] Bad;
 157_user_attribute_rules.hot:12:15: error: the value of the attribute field 'Info.Order' must be a constant: a number, 'true', 'false', a text literal or an enum member
    12 | [Info(Order = Seed())]
-157_user_attribute_rules.hot:15:7: error: the value does not convert to the type 'std::string' of the attribute field 'Info.Category'
+157_user_attribute_rules.hot:15:7: error: the value does not convert to the type 'std.string' of the attribute field 'Info.Category'
    15 | [Info(1, 2)]
 157_user_attribute_rules.hot:18:18: error: a value without a name cannot follow 'Name = value'
    18 | [Info(Order = 1, "x")]
