@@ -143,7 +143,7 @@ Each row shows how HotScript stops one cause of a crash. The mechanism is a comp
 | Missing key in a map | Runtime, `at` and a read of `m[k]`, always on | `KeyNotFoundException` | `MissingMapKeyThrowsKeyNotFoundForEachKeyType`; `MapIndexReadThrowsAndOnlyAssignmentInserts`; `ContainerOps.AtOnAMapThrowsKeyNotFoundForEachKeyType` |
 | Empty `front`, `back`, `pop` | Runtime, always on | `IndexOutOfRangeException` | `EmptyContainerOperationsAndNativeExceptionsAreCatchable`; `container_ops_tests.cpp` |
 | Dangling `ref` to a temporary, a local or a `ref` call result | Compile error | None | golden `27`, `28`, `82`-`88`, `94`-`100`, `108` |
-| `ref` to an element or behind an owner after a shape change | Runtime: a checked path | `IndexOutOfRangeException` or `NullReferenceException` | `RefCheckedPathsGiveANewElementOrAScriptError` |
+| Use of a stale `ref` or `out` borrow, use of a moved local | Compile error | None | golden `100`, `110`, `111`, `135`, `136`, `151`; `BorrowFlow.*`; `MovedLocal.*` |
 | Dangling view: a return of a local owner, a view field | Compile error | None | golden `106`, `107` |
 | View of a named owner after a shape change | Runtime: a checked path | `IndexOutOfRangeException` | `ViewOfANamedOwnerSeesTheNewBufferOrThrows` |
 | Container change in `foreach` | Runtime, always on | `InvalidOperationException` | `ForeachContainerChangeThrowsContainerChanged`; `foreach_tests.cpp` |

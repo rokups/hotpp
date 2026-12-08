@@ -80,6 +80,7 @@ Notes on `hot::Value<T>`:
 - `var x = null;` is an error.
 - `ref var r = x;` gives `auto& r = x;`. See "Lifetime of a ref".
 - `foreach (ref var x in c)` is the loop form of `ref`.
+- `ref` gives `auto&`. `out` gives `const auto&`. `out var x = <value>` extends the temporary to the end of the scope. A view local keeps its checked path.
 - The global rule: `var` is always a value and `ref` is always a reference. This holds for a local, a `foreach` variable and a parameter. No alias exists without the word `ref`.
 - `null` lowers by the target type:
   - `nullptr` for `T*`.
@@ -119,10 +120,17 @@ Rules:
   - `T` is a builtin, struct or native value type. A class type or a handle type is an error: return the handle `T` by value.
   - An `async` method cannot return `ref`.
 - R4p was removed. The prefix `&` is valid only as a call argument, so a method cannot return `&place`. A method returns `ref T` (rule R4) or `T?` for a value struct. A `T*` return of a value struct can give `null` or a pointer that the method got from its caller. A caller `var p = c.Find(0);` is a borrowed pointer. It cannot go into a field, a container element or a lambda.
-- R5 Call. The result of a `ref` call is a place (see the table). Rule R3 applies to each of its roots. A shape change of a root while the `ref` lives is an error:
-  - A call on the root of one of these methods: push_back, emplace_back, pop_back, push_front, pop_front, emplace_front, emplace, emplace_hint, insert, insert_or_assign, try_emplace, erase, clear, resize, reserve, shrink_to_fit, assign, swap, rehash, merge, extract, append, replace, remove, remove_if or splice.
-  - An assignment to the root, or the root as a `ref` or `out` argument. This includes `F(c)`, `this.F(c)` and `Class.F(c)`.
-  - The result of `this.F(...)` can be an element of any field of the object. A shape change of any container, string, array or replaceable field of the object (`this.xs.push_back(2)`, `this.xs = other`, `xs.clear()`) ends the `ref`. A change of a scalar field does not.
+- R5 Call. The result of a `ref` call is a place (see the table). Rule R3 applies to each of its roots.
+- R6 Stale. A `ref` or `out` borrow (also a `foreach` variable) goes stale after one of these events on its source:
+  - A call of a member that is not `readonly` on the source. A call with no facts counts as not readonly.
+  - An assignment to the source. An assignment to a builtin scalar is not an event.
+  - The root passed as a `ref` argument.
+  - A call of a module function, or of an own method that does not write the borrowed field, is not an event.
+  - The error is at the use of the stale borrow, not at the event. The text is in [Diagnostics](diagnostics.html#stale-borrows-and-moved-locals).
+  - A stable borrow stays valid: a field path, or an inline getter that returns one field path of `this`, with no element step in the receiver. An assignment of a new handle to the owner ends the stable borrows below it.
+  - A `var` copy never goes stale. A `T*` local has no compile-time stale error: the alive check covers it.
+  - Run-time guards stay: the `foreach` guard and the checked path of a view.
+  - hot-ls decides the stable fact of a native getter with a lazy parse of the body. The first request can treat it as stable. The build is the truth.
 
 Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`T`).
 
@@ -134,7 +142,7 @@ Views. A view local with the declared type `T[]` or `std.string_view` and an ini
 
 A view differs from a `ref`: a view can cross a lambda or an `await`, and the checker does not follow it there (see doc/limits.md).
 
-Note: the check sees direct mutation only. See doc/limits.md.
+Note: the stale check does not see an alias change. See doc/limits.md.
 
 ## new forms
 

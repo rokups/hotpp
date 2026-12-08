@@ -27,6 +27,8 @@ class Hero : Actor {
 }
 ```
 
+The stale rule, the pin and the moved-local rule are in [Borrowed locals](borrowing-locals.html#stale-borrows).
+
 ## Where borrowing is allowed
 
 | Position | Example | Allowed |

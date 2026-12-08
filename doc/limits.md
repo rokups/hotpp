@@ -17,22 +17,13 @@ This list shows what version 1 does not support.
 - A `ref` local is a C++ reference (rule R2 in [Type design](type-design.html#lifetime-of-a-ref)). It has these limits:
   - The stale rule does not see a change through an alias (another name for the same container or owner). A use after such a change is undefined behavior.
   - A `ref` through a field of a native base class gets no pin: the translator does not know the type of that field.
-- The static check of a `ref` call result (rule R5 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
-  - It sees these changes: a call of a method name from the shape list (also on a callee with 3 or more name parts, such as `p.items.push_back(x)`, which counts for its root `p`), an assignment, a bare name passed to a `ref` or `out` parameter, and a call of an own method that changes the object (`Grow();` or `this.Grow();`). The error tells you to take the `ref` again after the call.
-  - A method of the class changes the object by the rules of the const inference. A native or inherited method is not known and does not end the `ref`.
-  - The set of writing methods means "changes the object". It does not see which field. A call of `Bump()` with `this.n++` ends a `ref` to an element of another field.
-  - A writing method that the class inherits from a base class does not end a `ref`. The analysis sees the methods of the class itself.
-  - The same rule covers `c.Grow()` on a local `c` of a script class or struct of the unit.
-  - A `ref` into a field of another object with 3 or more name parts, such as `ref var r = a.b.c`, uses the root `a` only.
-  - A field of a type that is not a builtin scalar (a struct, an enum, a native type) counts as able to change shape after a `ref` call. This can give a false error.
-  - After a call of a `ref` method, a shape change of any reshapeable field ends the `ref`, even a field that the method does not touch. This is a false error.
-  - The message for a replaced owner says "elements of" the owner, also when the owner is a handle or a `T?`.
-  - It does not see mutation by another method of the same class, `std.swap(a, b)`, or a free function that takes the container.
-  - A native call on a native receiver (`ref var m = o.GetMotion();`) gives a place that is an element of the receiver. The checker does not know the real owner of the reference. A receiver of an unknown type (a `var` local, a longer chain) counts as native. When the method returns a value, the C++ compile fails.
-  - A `var p` from a `T*` return of a value struct is a borrowed pointer. A later shape change of the owner is not seen: `var p = c.Find(0); c.items.push_back(x); p.x = 1;` can use a freed element. A typed local `Info* p` of a script struct is not allowed: use `var`.
-  - After `ref var r = o.F();` on an object `o` of another script class, an assignment to `o` or a use of `o` as a `ref` or `out` argument ends the ref. A call of another method on `o` is not seen.
-  - `ref var r = xs[await Idx()]` is allowed, because the ref starts after its own statement. Another live ref gives the error about that ref.
-  - A `.cpp` script keeps C++ semantics and has no `ref` lifetime rules.
+- The stale rule (rule R6 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
+  - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check.
+  - A kill is the call of a member that is not `readonly` on the source. A call on a type with no facts counts as a kill. This can give a false error.
+  - Interim kill rule: an assignment of a new handle to the owner ends the stable borrows below it, also with a pin, because the borrow names the old object.
+  - A `var p` from a `T*` return of a value struct is a borrowed pointer. A later shape change of the owner is not seen. A `T*` local gets no compile-time stale error.
+  - `ref var r = xs[await Idx()]` is allowed, because the ref starts after its own statement.
+- A read of a moved local (`std.move(x)`) in a lambda is not checked. A field and an element are not tracked.
 - A view local of a named owner (`T[] s = v;`, `std.string_view w = this.label;`) is a checked path (B7). Each use takes the view of the owner again. It has these limits:
   - A view from a call (`var t = s.subspan(1)`), a view of a view parameter and a `var` view are plain views. A shape change of the owner can make them point to freed memory.
   - A view of a named owner cannot take a new value. Declare a new view.

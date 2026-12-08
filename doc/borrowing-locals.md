@@ -13,7 +13,7 @@ The borrow forms are `ref var x = e;`, `ref T x = e;`, `out var x = e;`, `out T 
 
 A native method with an inline body that is one `return` of a field path of `this` is a stable getter. The translator infers it.
 
-A `ref` local has more rules about its lifetime. A `ref` cannot bind to a temporary. A `ref` local is a C++ reference. A use after a shape change of its root, such as `push_back`, is an error. A `ref` through a handle keeps the object alive (the pin). A `ref` from a `ref` call must not live over a shape change of its root. A `ref` cannot cross an `await`. A `ref` return must return a place that outlives the call. These rules are always errors. See "Lifetime of a ref" in [Type design](type-design.html#lifetime-of-a-ref).
+A `ref` local has more rules about its lifetime. A `ref` cannot bind to a temporary. A `ref` local is a C++ reference. A use after a stale event of its source is an error (see "Stale borrows" below). A `ref` through a handle keeps the object alive (the pin). A `ref` from a `ref` call must not live over a shape change of its root. A `ref` cannot cross an `await`. A `ref` return must return a place that outlives the call. These rules are always errors. See "Lifetime of a ref" in [Type design](type-design.html#lifetime-of-a-ref).
 
 ```hot
 using "Actor.h"; using "Armory.h";
@@ -28,6 +28,28 @@ class Scan : Actor {
 ```
 
 Known gaps of the checker: a call can still store its borrowed argument in a collection that a field holds, for example `items.push_back(p)` where `items` is a field of a pointer collection type and `p` is a `T*` parameter. The checker does not follow a native call into the callee. a lambda that captures an iterator (`var it = xs.begin();`) or an `std.optional<T&>` is not found.
+
+## Stale borrows
+
+A `ref` or `out` borrow (also a `foreach` variable) goes stale in three cases:
+
+- A call of a member that is not `readonly` on its source. A call with no facts counts as not readonly.
+- An assignment to the source. A builtin scalar is the exception.
+- The root passed as a `ref` argument.
+
+A module function call, or an own method that does not write the borrowed field, is not a kill. The error is at the use of the stale borrow: `'r' is stale: 'xs.clear()' at line 25 can free its target. Copy the value with 'var', or move the use before the call`. A `var` copy never goes stale. A `T*` local gets no compile-time stale error.
+
+A stable borrow stays valid: a field path, or an inline getter that returns one field path of `this`. A receiver with an element step is not stable. Assigning a new handle to the owner ends the stable borrows below it.
+
+## Pin and references
+
+A `ref` is `auto&`. An `out` is `const auto&`. `out var x = <value>` extends the temporary to the end of the scope.
+
+A place with a step through a counted pointer gets a hidden strong copy `<name>__pin`. It lives to the end of the scope. A `foreach` range gets the same pin before the loop, and the run-time guard stays. No pin is made for `this`, a const local that the body never writes, `T*`, `ref T` and a `[weak]` handle. A `ref` through a weak handle is an error.
+
+## Moved locals
+
+`std.move(x)` of a whole local or parameter makes `x` unassigned until an assignment. A read in this state is an error: `'a' is unassigned after 'std.move(a)' at line 4: assign it before this use`. A whole-name call argument counts as an assignment, because it can bind to `out`. A field and an element are not tracked. A lambda read is not checked.
 
 ## Borrowed values in calls
 
@@ -80,7 +102,7 @@ class Probe {
 | `a field`, `a return value`, `a collection element` | A value `T`, a handle, or a copy such as `std.string`. For a field of a native class: add a weak source (`enable_shared_from_this` or a stub with `handle`) and keep `T*` |
 | `'&' is valid only as a call argument` | Pass the value: `F(x)` or `F(&x)`. Write `ref var r = x;` for a local reference. Write `(T*)h` for the pointer of a handle |
 | `binds to a temporary value` | `var r = ...;` to copy the value |
-| `can move or remove the elements` | `var r = ...;`, or end the ref before the call |
+| `is stale:` | `var r = ...;`, or end the ref before the call |
 | `is live across 'await'` | Copy the value before the `await` |
 | `the lambda captures` | Copy first: `var c = r;`, then use `c` |
 | `a struct field of move-only type` | A class: a class field of a move-only type moves across a reload |
