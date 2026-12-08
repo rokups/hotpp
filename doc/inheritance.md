@@ -47,34 +47,35 @@ A script method can call a protected member of the native base, virtual or not. 
 
 These rules apply to the bases:
 
-- The first base gets the constructor arguments.
-- Each other base needs a default constructor.
+- `base(...)` gives the arguments of the first base. `base<B>(...)` gives the arguments of a later base `B` (see below).
+- A later base without `base<B>(...)` needs a default constructor.
 - A signature in two bases is an error.
 - A method pair `F()` and `F() const` takes the non-const method. See below.
 - Only the root class of a family can have interface bases. A child class gets them from the root.
 
 ### Select a base
 
-`base<A>` names one base `A` of the class. `base<A>.M()` calls the version of `A` without virtual dispatch. A plain `base.M()` is valid when only one base has `M` with this number of arguments.
+`base<A>` names one base `A` of the class. `base<A>.M()` calls the version of `A` without virtual dispatch. A plain `base.M()` is valid when only one base has a member with the name `M`.
 
 ```hot
-class Boss : Actor, IDamageable, ITagged {
-    public Boss() : base<Actor>(), base<ITagged>() { }
+class Boss : Actor, IDamageable, INumbered {
+    public Boss() : base<Actor>(), base<INumbered>(42) { }
 
     public int Armor2() { return base<IDamageable>.Armor() * 2; }
 }
 ```
 
-In the constructor list, each base has one entry at most. `base<A>(args)` with `A` the first base is `base(args)`. A later base gets no arguments: `base<B>()`. You can omit it. With a script parent `P`, `base<P>.M()` is `base.M()`.
+In the constructor list, each base has one entry at most. `base<A>(args)` with `A` the first base is `base(args)`. `base<B>(args)` gives the arguments to the constructor of a later native base `B`. You can omit a base that has a constructor without parameters. With a script parent `P`, `base<P>.M()` is `base.M()`.
 
 | Use | Error |
 |---|---|
 | `base<X>` where `X` is not a base of the class `C` | `'X' is not a base of 'C'` |
-| `base.M()` where two bases have `M` | `'base.M' is ambiguous: the bases 'A' and 'B' have 'M'; write 'base<A>.M()'` |
+| `base.M()` where two bases have a member `M` | `'base.M' is ambiguous: the bases 'A' and 'B' have 'M'; write 'base<A>.M()'` |
 | `base<A>.M()` of a pure virtual method | `cannot call the abstract method 'M' through 'base'` |
 | `base<IShape>.M()` of a script interface | `cannot call the abstract method 'M' through 'base<IShape>': an interface method has no body` |
 | `: base<A>(x), base<A>(y)` | `'base<A>(...)' is listed twice` |
-| `: base<B>(x)` with `B` a later base | `'base<B>(...)' cannot have arguments: only the first base 'A' gets constructor arguments` |
+| `: base<IShape>(x)` with `IShape` a script interface | `the interface 'IShape' has no constructor: remove the arguments of 'base<IShape>(...)'` |
+| A later base `B` without a default constructor, and a constructor without `base<B>(...)` | `interface base 'B' has no default constructor: give its arguments with 'base<B>(...)' in each constructor` |
 
 ### Const methods
 

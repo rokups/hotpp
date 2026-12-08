@@ -924,12 +924,15 @@ struct new_p
 struct base_p
 {
     static constexpr auto rule = dsl::position + dsl::token(kw_base)
-        + dsl::opt(dsl::lit_c<'<'> >> (dsl::p<qname_tok> + dsl::lit_c<'>'>));
+        + dsl::opt(dsl::peek(dsl::lit_c<'<'>) >> (dsl::position + dsl::p<targs_tok> + dsl::position));
     static constexpr auto value = lexy::bind(lexy::callback<ExprP>(
         [](const ParseState& st, const char* pos, lexy::nullopt)
     { return ast::make_expr(ast::BaseExpr{st.offset(pos)}); },
-        [](const ParseState& st, const char* pos, Span name)
-    { return ast::make_expr(ast::BaseExpr{st.offset(pos), name_type(st, name, false, 0, false)}); }),
+        [](const ParseState& st, const char* pos, const char* b, const char* e)
+    { // "<A>": the type is between the brackets
+        const Span name{st.offset(b) + 1, st.offset(e) - 1};
+        return ast::make_expr(ast::BaseExpr{st.offset(pos), name_type(st, name, false, 0, false)});
+    }),
         lexy::parse_state, lexy::values);
 };
 

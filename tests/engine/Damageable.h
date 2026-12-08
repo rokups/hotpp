@@ -25,6 +25,19 @@ public:
     virtual int Tag() { return 7; }
 };
 
+// A later base with no default constructor: a script class gives the argument with
+// "base<INumbered>(n)" (design 10).
+class HOT_RTTI INumbered
+{
+public:
+    explicit INumbered(int n) : number_(n) {}
+    virtual ~INumbered() = default;
+    virtual int Number() const { return number_; }
+
+private:
+    int number_;
+};
+
 // Native code that knows only the interface. It calls the virtuals through the interface.
 inline int HitThrough(IDamageable& target, int amount)
 {

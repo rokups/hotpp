@@ -6,12 +6,12 @@
 using "Actor.h";
 using "Damageable.h";
 
-class Boss : Actor, IDamageable, ITagged {
+class Boss : Actor, IDamageable, ITagged, INumbered {
     public int hp = 50;
     public int base_armor = 0;
     public int base_tag = 0;
 
-    public Boss() : base<ITagged>() { }
+    public Boss() : base<ITagged>(), base<INumbered>(40 + 2) { }
 
     public override void Tick(float dt) {
         this.base_armor = base<IDamageable>.Armor();

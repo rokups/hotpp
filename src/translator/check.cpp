@@ -3280,7 +3280,8 @@ void check_ctors(const ClassDef& cd, const LineMap& map, Diagnostics& diag)
             if (!params.insert(p.name).second)
                 diag.add(c.pos, map, "constructor parameter '" + p.name + "' is declared twice");
         }
-        if (c.base_args.empty())
+        if (c.base_args.empty() && std::all_of(c.base_inits.begin(), c.base_inits.end(),
+                [](const Ctor::BaseInit& b) { return b.exprs.empty(); }))
             continue;
         const std::string rule = "the arguments of 'base(...)' may use the constructor parameters only";
         std::set<std::pair<uint32_t, std::string>> seen;
@@ -3307,6 +3308,9 @@ void check_ctors(const ClassDef& cd, const LineMap& map, Diagnostics& diag)
         auto w = make_walker(fe, fs);
         for (const ExprP& a : c.base_args)
             w.expr(a);
+        for (const Ctor::BaseInit& b : c.base_inits)
+            for (const ExprP& a : b.exprs)
+                w.expr(a);
     }
 }
 
@@ -3462,6 +3466,9 @@ void check_operators(const ClassDef& cd, const LineMap& map, Diagnostics& diag)
         w.block(c.body);
         for (const ExprP& a : c.base_args)
             w.expr(a);
+        for (const Ctor::BaseInit& b : c.base_inits)
+            for (const ExprP& a : b.exprs)
+                w.expr(a);
     }
     for (const Property& p : cd.props)
     {
@@ -4752,8 +4759,13 @@ std::set<std::string> block_new_targets(const ClassDef& cd)
     for (const Field& f : cd.fields)
         w.expr(f.init);
     for (const Ctor& c : cd.ctors)
+    {
         for (const ExprP& a : c.base_args)
             w.expr(a);
+        for (const Ctor::BaseInit& b : c.base_inits)
+            for (const ExprP& a : b.exprs)
+                w.expr(a);
+    }
     return out;
 }
 
@@ -4782,6 +4794,9 @@ std::set<std::string> new_targets(const Script& sc)
             w.block(c.body);
             for (const ExprP& a : c.base_args)
                 w.expr(a);
+            for (const Ctor::BaseInit& b : c.base_inits)
+                for (const ExprP& a : b.exprs)
+                    w.expr(a);
         }
         for (const Property& p : cd.props)
         {

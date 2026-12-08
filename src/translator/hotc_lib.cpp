@@ -1094,6 +1094,15 @@ std::string module_interface(
                     base += (i ? ", " : "") + hotc::ast::print(*k.base_args[i]);
                 base += ")";
             }
+            for (const hotc::ast::Ctor::BaseInit& b : k.base_inits)
+            {
+                if (b.exprs.empty())
+                    continue;
+                base += (base.empty() ? " : base<" : ", base<") + hotc::ast::render(b.type) + ">(";
+                for (size_t i = 0; i < b.exprs.size(); ++i)
+                    base += (i ? ", " : "") + hotc::ast::print(*b.exprs[i]);
+                base += ")";
+            }
             copied += base + "\n";
             member(c.name, std::string("  ") + access(k.access) + "ctor(" + params(k.params) + ")" + base
                 + body(c.is_value, k.body_span) + "\n");
@@ -6231,10 +6240,19 @@ void translate_impl(
                 }
             }
     for (const ClassDef& cd : sc.classes)
+    {
+        for (const hotc::ast::Ctor& c : cd.ctors)
+            for (const hotc::ast::Ctor::BaseInit& b : c.base_inits)
+                if (!b.exprs.empty()
+                    && std::find(cd.script_ifaces.begin(), cd.script_ifaces.end(), hotc::ast::render(b.type))
+                        != cd.script_ifaces.end())
+                    fail_at(map, b.pos, "the interface '" + hotc::ast::render(b.type)
+                            + "' has no constructor: remove the arguments of 'base<" + hotc::ast::render(b.type) + ">(...)'");
         if (cd.base.empty() && !cd.is_value)
             for (const hotc::ast::Ctor& c : cd.ctors)
                 if (c.has_base_call)
                     fail_at(map, c.pos, "class '" + cd.name + "' has no base class: remove 'base(...)'");
+    }
 
     fstep(8);
     // ---- script inheritance (design 4.5). A base that is a script class of this script is a
@@ -9135,8 +9153,17 @@ void translate_impl(
             const BaseInfo& ib = it->second;
             if (ib.final_cls)
                 fail_at(map, root.pos, "interface base '" + iname + "' is final");
-            if (ib.any_ctor && !ib.default_ctor)
-                fail_at(map, root.pos, "interface base '" + iname + "' has no default constructor");
+            // Each constructor of the root must then give the arguments with "base<I>(args)".
+            const bool all_pass = !root.ctors.empty()
+                && std::all_of(root.ctors.begin(), root.ctors.end(), [&](const hotc::ast::Ctor& c)
+                {
+                    return std::any_of(c.base_inits.begin(), c.base_inits.end(), [&](const hotc::ast::Ctor::BaseInit& b)
+                        { return !b.exprs.empty() && hotc::ast::render(b.type) == iname; });
+                });
+            if (ib.any_ctor && !ib.default_ctor && !all_pass)
+                fail_at(map, root.pos,
+                    "interface base '" + iname + "' has no default constructor: give its arguments with 'base<" + iname
+                        + ">(...)' in each constructor");
             for (NativeVirtual v : ib.virtuals)
             {
                 v.from = iname;
@@ -9161,6 +9188,12 @@ void translate_impl(
         bool root_super = false;
         for (const hotc::ast::Ctor& c : root.ctors)
             root_super = root_super || c.has_base_call;
+        // A constructor of the root passes arguments to a later native base: "base<B>(y)". Then the
+        // base arguments are one tuple for each native base, after std::piecewise_construct.
+        bool piecewise = false;
+        for (const hotc::ast::Ctor& c : root.ctors)
+            for (const hotc::ast::Ctor::BaseInit& b : c.base_inits)
+                piecewise = piecewise || !b.exprs.empty();
         std::string ctor_args;
         if (bi.ctor_kind == 1)
             ctor_args = ", \x01std::string(\"" + cd.key_name() + "\")";
@@ -10124,7 +10157,14 @@ void translate_impl(
         // A pure native method that the parent chain does not implement has no body for "base.M()".
         for (const auto& nv : bi.virtuals)
             if (nv.prot)
+            {
                 base_cx.protected_natives.insert(nv.name);
+                base_cx.base_protected[nv.from].insert(nv.name);
+            }
+        if (!root.base.empty())
+            base_cx.base_members[root.base] = bases.at(root.base).members;
+        for (const std::string& n : root.interfaces)
+            base_cx.base_members[n] = bases.at(n).members;
         for (const auto& nv : bi.virtuals)
             if (nv.pure && !nv.host && !(pinfo && pinfo->overridden_natives.count(nv.key())))
             {
@@ -10289,6 +10329,35 @@ void translate_impl(
                 mapped("    template <class... A>\n    explicit " + shell + "(hot::ConstructChild c, A&&... a) : "
                         + par->name + "_Shell(c, \x01std::forward<A>(a)...)\n    {\n    }\n",
                     cd.line, cd.pos);
+        }
+        else if (piecewise)
+        {
+            // One tuple of arguments for each native base (see "piecewise"). The private constructor
+            // with the tag __hot_pw unpacks the tuples with index sequences.
+            std::vector<std::string> nbases{B};
+            nbases.insert(nbases.end(), root.interfaces.begin(), root.interfaces.end());
+            std::string tparams, isizes, fparams, targs, seqs, iparams, inits;
+            for (size_t i = 0; i < nbases.size(); ++i)
+            {
+                const std::string n = std::to_string(i), sep = i ? ", " : "";
+                tparams += sep + "class T" + n;
+                isizes += ", \x01std::size_t... I" + n;
+                fparams += ", T" + n + "&& t" + n;
+                targs += ", t" + n;
+                seqs += ", \x01std::make_index_sequence<\x01std::tuple_size_v<\x01std::remove_reference_t<T" + n + ">>>{}";
+                iparams += ", \x01std::index_sequence<I" + n + "...>";
+                inits += sep + nbases[i] + "(\x01std::get<I" + n + ">(t" + n + ")...)";
+            }
+            std::string text = "    struct __hot_pw {};\n    template <" + tparams + isizes + ">\n    " + shell
+                + "(__hot_pw" + fparams + iparams + ") : " + inits + "\n    {\n    }\n";
+            const std::string outer = "    template <" + tparams + ">\n    explicit " + shell;
+            const std::string tail = ", const \x01std::piecewise_construct_t&" + fparams + ") : " + shell + "(__hot_pw{}"
+                + targs + seqs + ")\n    {\n";
+            text += outer + "(hot::Construct" + tail + "        " + own_init + "\n    }\n    ~" + shell + "() override { "
+                + own_dtor + " }\n";
+            if (child_shell)
+                text += outer + "(hot::ConstructChild" + tail + "    }\n";
+            mapped(text, cd.line, cd.pos);
         }
         else
         {
@@ -11221,17 +11290,16 @@ void translate_impl(
                 const bool has_base_call = ctor && ctor->has_base_call;
                 const int sup_line = ctor ? ctor->line : cd.line;
                 if (has_base_call && ctor->raw)
-                {
                     sup_text = ctor->raw_base_args;
-                }
-                else if (has_base_call)
+                // The lowered text of the arguments of one base initializer.
+                auto lower_args = [&](std::vector<ExprP>& args)
                 {
                     RCtx fc = base_cx;
                     fc.allow_this = false;
                     fc.where = cd.key_name() + "::" + last_component(cd.key_name());
                     hotc::add_params(fc, cm.params);
                     std::vector<std::string> parts;
-                    for (ExprP& a : cd.ctors[k].base_args)
+                    for (ExprP& a : args)
                     {
                         // The bare name of a "T&" parameter of this constructor binds by reference.
                         bool bind_ref = false;
@@ -11247,12 +11315,23 @@ void translate_impl(
                             throw TranslateAbort{};
                         parts.push_back(bind_ref ? "\x01std::ref(" + hotc::ast::print(*a) + ")" : hotc::ast::print(*a));
                     }
-                    sup_text = str_join(parts, ", ");
-                }
-                else if (!ctor_args.empty())
-                {
+                    return str_join(parts, ", ");
+                };
+                if (has_base_call && !ctor->raw)
+                    sup_text = lower_args(cd.ctors[k].base_args);
+                else if (!has_base_call && !ctor_args.empty())
                     sup_text = ctor_args.substr(2);
-                }
+                // The tuple of the native base arguments. With "piecewise": std::piecewise_construct,
+                // then one tuple for each native base. "later(i)" gives the tuple of the later base i.
+                auto first_tuple = [&](const std::string& primary, const std::function<std::string(size_t)>& later)
+                {
+                    if (!piecewise)
+                        return "\x01std::make_tuple(" + primary + ")";
+                    std::string t = "\x01std::make_tuple(\x01std::piecewise_construct, \x01std::make_tuple(" + primary + ")";
+                    for (size_t i = 0; i < root.interfaces.size(); ++i)
+                        t += ", " + later(i);
+                    return t + ")";
+                };
                 // The plan of a construction evaluates each "base(...)" argument of the chain one
                 // time. "first" is the tuple of the native base arguments. "second" is the chain: a
                 // pair of the constructor arguments of the parent and the chain of the parent. The
@@ -11261,8 +11340,16 @@ void translate_impl(
                 std::string plan_text;
                 if (!par)
                 {
+                    auto later = [&](size_t i)
+                    {
+                        if (ctor)
+                            for (hotc::ast::Ctor::BaseInit& b : cd.ctors[k].base_inits)
+                                if (!b.type.empty() && hotc::ast::render(b.type) == root.interfaces[i])
+                                    return "\x01std::make_tuple(" + lower_args(b.exprs) + ")";
+                        return std::string("\x01std::make_tuple()");
+                    };
                     plan_text += "[[maybe_unused]] HOT_HIDDEN static auto " + P + "super_args(" + pd_unused
-                        + ")\n{\n    return \x01std::make_tuple(" + sup_text + ");\n}\n";
+                        + ")\n{\n    return " + first_tuple(sup_text, later) + ";\n}\n";
                     plan_text += "HOT_HIDDEN static auto " + P + "plan(" + pd + ")\n{\n    return \x01std::make_pair(" + P
                         + "super_args(" + names + "), \x01std::tuple<>());\n}\n";
                 }
@@ -11277,7 +11364,8 @@ void translate_impl(
                         + ");\n    auto __pp = \x01std::apply([](auto&... x) { return " + PP
                         + "plan(x...); }, __up);\n    return \x01std::make_pair("
                         + (own_base
-                                ? "\x01std::make_tuple(" + (ctor_args.empty() ? std::string() : ctor_args.substr(2)) + ")"
+                                ? first_tuple(ctor_args.empty() ? std::string() : ctor_args.substr(2),
+                                      [](size_t i) { return "\x01std::get<" + std::to_string(i + 2) + ">(\x01std::move(__pp.first))"; })
                                 : std::string("\x01std::move(__pp.first)"))
                         + ", \x01std::make_pair(\x01std::move(__up), \x01std::move(__pp.second)));\n}\n";
                 }

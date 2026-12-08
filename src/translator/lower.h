@@ -181,6 +181,9 @@ struct RCtx
     // The same two sets for each native base that declares the virtual: the base name to the method
     // name to the parameter counts. "base<A>.M()" and the check for a plain "base.M()" in two bases use them.
     std::map<std::string, std::map<std::string, std::set<size_t>>> base_abstract, base_concrete;
+    // The native base name to the names of its members (all kinds, also the inherited ones) and to
+    // the names of its protected virtuals. A plain "base.M" with M in two bases is an error.
+    std::map<std::string, std::set<std::string>> base_members, base_protected;
     // The names of the members of the native bases (methods, fields, static members). A bare
     // name of this set, which no local, field, property or script fn hides, names a member of
     // the native base: "Move(1)" means "this.Move(1)".

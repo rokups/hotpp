@@ -20,7 +20,16 @@ const char* kHeader =
     "class Widget { public: Widget() {} Widget(int) {} virtual ~Widget() {} virtual int Size() { return 1; } };\n"
     "class IPing { public: virtual ~IPing() {} virtual int Ping(int n) = 0; };\n"
     "class IName { public: virtual ~IName() {} virtual int Id() const { return 3; } };\n"
-    "class IConst { public: virtual ~IConst() {} virtual int Size() const { return 2; } };\n";
+    "class IConst { public: virtual ~IConst() {} virtual int Size() const { return 2; } };\n"
+    "class Hitter { public: virtual ~Hitter() {} virtual void Hit(int) {} int Name() { return 1; } };\n"
+    "class IHit { public: virtual ~IHit() {} virtual void Hit(int, int) {} int Name() { return 2; } };\n"
+    "class INum { public: explicit INum(int n) {} virtual ~INum() {} };\n"
+    "template <class T> class Tmpl { public: virtual ~Tmpl() {} virtual int M() { return 1; } };\n"
+    "class Root { public: virtual ~Root() {} int R() { return 1; } };\n"
+    "class Left : public Root { };\n"
+    "class Right : public Root { };\n"
+    "class Pub { public: virtual ~Pub() {} virtual int P() { return 1; } };\n"
+    "class IProt { public: virtual ~IProt() {} protected: virtual int P(int k) { return k; } };\n";
 
 hotc::TranslateResult run(const std::string& classes)
 {
@@ -117,9 +126,71 @@ TEST(BaseSelectTranslation, ConstructorListErrors)
     EXPECT_TRUE(has(twice.diagnostics, "'base<Widget>(...)' is listed twice")) << twice.diagnostics;
     const hotc::TranslateResult other = run("class Foo : Widget {\n    public Foo(int x) : base<IName>() { }\n}\n");
     EXPECT_TRUE(has(other.diagnostics, "'IName' is not a base of 'Foo'")) << other.diagnostics;
-    const hotc::TranslateResult args =
-        run("class Foo : Widget, IName {\n    public Foo(int x) : base<IName>(x) { }\n}\n");
-    EXPECT_TRUE(has(args.diagnostics,
-        "'base<IName>(...)' cannot have arguments: only the first base 'Widget' gets constructor arguments"))
-        << args.diagnostics;
+    const hotc::TranslateResult iface = run("interface IShape {\n    int Area();\n}\n"
+                                            "class Foo : Widget, IShape {\n    public Foo(int x) : base<IShape>(x) { }\n"
+                                            "    public sealed override int Area() { return 1; }\n}\n");
+    EXPECT_TRUE(has(iface.diagnostics, "the interface 'IShape' has no constructor")) << iface.diagnostics;
+    const hotc::TranslateResult missing = run("class Foo : Widget, INum {\n    public Foo(int x) : base(x) { }\n}\n");
+    EXPECT_TRUE(has(missing.diagnostics, "interface base 'INum' has no default constructor: give its arguments"))
+        << missing.diagnostics;
+}
+
+// "base<B>(y)" of a later base: the base arguments are one tuple for each native base, and the
+// shell gives each tuple to its base.
+TEST(BaseSelectTranslation, ConstructorListPassesArgumentsToALaterBase)
+{
+    const hotc::TranslateResult r =
+        run("class Foo : Widget, IName, INum {\n    public Foo(int x) : base<Widget>(x), base<INum>(x + 1) { }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::make_tuple(std::piecewise_construct, std::make_tuple(x), std::make_tuple(), "
+                           "std::make_tuple(x + 1))"))
+        << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Widget(std::get<I0>(t0)...), IName(std::get<I1>(t1)...), INum(std::get<I2>(t2)...)")) << r.cpp;
+}
+
+// A plain "base.M" is an error when a member named M is in two bases: any kind and any arity.
+TEST(BaseSelectTranslation, NameInTwoBasesIsAmbiguous)
+{
+    const hotc::TranslateResult hit = run("class Foo : Hitter, IHit {\n    public void F() { base.Hit(1); }\n}\n");
+    EXPECT_TRUE(has(hit.diagnostics, "'base.Hit' is ambiguous: the bases 'Hitter' and 'IHit' have 'Hit'")) << hit.diagnostics;
+    const hotc::TranslateResult name = run("class Foo : Hitter, IHit {\n    public int F() { return base.Name(); }\n}\n");
+    EXPECT_TRUE(has(name.diagnostics, "'base.Name' is ambiguous")) << name.diagnostics;
+    const hotc::TranslateResult sel = run("class Foo : Hitter, IHit {\n    public int F() { return base<IHit>.Name(); }\n}\n");
+    ASSERT_TRUE(sel.ok) << sel.diagnostics;
+    EXPECT_TRUE(has(sel.cpp, "__self->IHit::Name()")) << sel.cpp;
+}
+
+// A template base: "base<Tmpl<int>>" closes two lists with ">>".
+TEST(BaseSelectTranslation, TemplateBase)
+{
+    const hotc::TranslateResult r = run("class Foo : Tmpl<int> {\n    public int F() { return base<Tmpl<int>>.M(); }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "__self->Tmpl<int32_t>::M()")) << r.cpp;
+}
+
+// Root is a base of Left and of Right. It is not a direct base, and "base.R" is in two bases.
+TEST(BaseSelectTranslation, DiamondGivesScriptErrors)
+{
+    const hotc::TranslateResult sel = run("class Foo : Left, Right {\n    public int F() { return base<Root>.R(); }\n}\n");
+    EXPECT_TRUE(has(sel.diagnostics, "'Root' is not a base of 'Foo'")) << sel.diagnostics;
+    const hotc::TranslateResult plain = run("class Foo : Left, Right {\n    public int F() { return base.R(); }\n}\n");
+    EXPECT_TRUE(has(plain.diagnostics, "'base.R' is ambiguous: the bases 'Left' and 'Right' have 'R'")) << plain.diagnostics;
+}
+
+// P is public in the first base and protected in a later base: "base<Pub>.P()" is a direct call.
+TEST(BaseSelectTranslation, ProtectedInALaterBaseDoesNotUseTheForwarder)
+{
+    const hotc::TranslateResult r = run("class Foo : Pub, IProt {\n    public int F() { return base<Pub>.P(); }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "__self->Pub::P()")) << r.cpp;
+}
+
+// An alias of the base selects the base.
+TEST(BaseSelectTranslation, AliasSelectsTheBase)
+{
+    const hotc::TranslateResult r = run("using W = Widget;\nclass Foo : Widget, IName {\n"
+                                        "    public Foo(int x) : base<W>(x) { }\n"
+                                        "    public int F() { return base<W>.Size(); }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "__self->Widget::Size()")) << r.cpp;
 }

@@ -69,7 +69,7 @@ TEST(InterfaceTranslation, ShellDerivesFromAllBasesWithOneSlotForEachVirtual)
 TEST(InterfaceTranslation, OverrideAndSuperCallOfAnInterfaceVirtual)
 {
     const hotc::TranslateResult r =
-        run("class Foo : Widget, IPing, IName {\n    public override int Ping(int n) { return base.Id() + base.Size(); }\n"
+        run("class Foo : Widget, IPing, IName {\n    public override int Ping(int n) { return base.Id() + base<Widget>.Size(); }\n"
             "    public override int Id() { return 9; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "__self->IName::Id()")) << r.cpp;

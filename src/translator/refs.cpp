@@ -286,6 +286,15 @@ private:
         return true;
     }
 
+    // The script type names of a type tree: each name of one part, at its position.
+    void types_of(const ast::TypeRef& t)
+    {
+        if (t.kind == ast::TypeRef::Kind::Name && t.path.size() == 1 && t.pos)
+            add_type(t.pos, t.path[0]);
+        for (const ast::TypeRef& a : t.args)
+            types_of(a);
+    }
+
     // The type names in the text [begin, end) of the main script. A name after a "." is a part of a
     // qualified name, not a script type.
     void types_in(uint32_t begin, uint32_t end)
@@ -549,6 +558,12 @@ private:
             declare_params(k.params);
             for (const ExprP& a : k.base_args)
                 eval(a);
+            for (const Ctor::BaseInit& b : k.base_inits)
+            {
+                types_of(b.type);
+                for (const ExprP& a : b.exprs)
+                    eval(a);
+            }
             block(k.body);
             end_body();
         }
@@ -837,10 +852,13 @@ private:
                         v.type = cls_->name;
                     return v;
                 },
-                [&](const BaseExpr&)
+                [&](const BaseExpr& b)
                 {
                     Value v;
-                    if (cls_)
+                    types_of(b.type);
+                    if (!b.type.empty())
+                        v.type = ast::render(b.type);
+                    else if (cls_)
                         v.type = cls_->base;
                     return v;
                 },

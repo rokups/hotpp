@@ -873,13 +873,15 @@ struct Ctor
     bool has_base_call = false;
     std::vector<ExprP> base_args;
     Span base_span; // the raw text between the parentheses of "base(...)"
-    // Each entry of the list ": base<A>(x), base<B>()" (or ": base(x)"), in source order. The parse
+    // Each entry of the list ": base<A>(x), base<B>(y)" (or ": base(x)"), in source order. The parse
     // gives the entry of the first base to "has_base_call", "base_args", "base_span" and "base_pos".
+    // An entry of a later base keeps its arguments in "exprs".
     struct BaseInit
     {
         TypeRef type{}; // "A"; empty for a plain "base(...)"
         Span args;
         uint32_t pos = 0; // the "base" word
+        std::vector<ExprP> exprs; // the arguments of a later base
     };
     std::vector<BaseInit> base_inits;
     BlockStmt body; // the statements; the parser fills them from body_span
