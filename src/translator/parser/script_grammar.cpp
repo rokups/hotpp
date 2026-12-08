@@ -1524,7 +1524,7 @@ struct base_p
         ast::TypeRef t = name_tree(std::move(parts));
         t.has_args = parse_type_args(st, args, t.args);
         canonical_tree(st, st.at(args.begin), t);
-        check_type_arrays(st, st.at(args.begin), t, true);
+        check_type_arrays(st, st.at(args.begin), t, true, false);
         return t;
     }),
         lexy::parse_state, lexy::values);

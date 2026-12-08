@@ -153,7 +153,8 @@ const std::vector<MigrateRule>& migrate_rules()
         migrate_const_ptr, // MIGRATION-TEMP: remove after migration (rule "const_ptr")
         migrate_counted_ptr_type, // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
         migrate_override_sig, // MIGRATION-TEMP: remove after migration (rule "override_sig")
-        migrate_borrow_decl}; // MIGRATION-TEMP: remove after migration (rule "borrow_decl")
+        migrate_borrow_decl, // MIGRATION-TEMP: remove after migration (rule "borrow_decl")
+        migrate_array_view}; // MIGRATION-TEMP: remove after migration (rule "array_view")
     return rules;
 }
 

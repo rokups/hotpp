@@ -43,6 +43,9 @@ void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
 void record_handle_mark(const ast::TypeRef& t, bool in_new);
 // Each node of the tree with a "$" token.
 void record_handle_marks(const ast::TypeRef& t);
+// MIGRATION-TEMP: remove after migration (rule "array_view")
+// Each old view "T[]" of the tree.
+void record_array_view_marks(const ast::TypeRef& t);
 
 // The pass on the parsed script. It moves a Weak<T> of a field, a parameter or a local to the
 // weak flag and "$T". A Weak<T> at any other place is an error.
