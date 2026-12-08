@@ -94,9 +94,12 @@ module.exports = grammar({
     // [weak] and [native, handle("Actor")] at the start of a member.
     attribute: ($) => prec(5, seq(
       '[',
-      sep1(seq(field('name', $.identifier), optional(seq('(', repeat(choice($.string, $.number, $.identifier, ',')), ')'))), ','),
+      sep1(seq(field('name', $.identifier), optional(seq('(', repeat(choice($.string, $.number, $.named_argument, $.identifier, ',')), ')'))), ','),
       ']',
     )),
+
+    // dynamic=true in [array("ns::name<$T>", dynamic=true)]
+    named_argument: ($) => seq(field('name', $.identifier), '=', choice($.identifier, $.number, $.string)),
 
     // void Name(  and  int Name(  and  Type Name(
     function_declaration: ($) => prec.dynamic(3, prec(3, seq(

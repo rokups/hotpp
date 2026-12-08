@@ -24,7 +24,7 @@ struct AttributeInfo
     std::string doc;
     // The count of string arguments. An argument is free-form text.
     int arity = 0;
-    // The names of the named arguments. The parser has no named argument now, so each row is empty.
+    // The names of the named arguments. Only "array" has one: "dynamic".
     std::vector<std::string> named;
     // The place where the attribute is valid, for the detail text.
     std::string where;

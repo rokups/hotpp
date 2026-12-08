@@ -86,6 +86,15 @@ const std::vector<std::string>& script_helpers();
 const std::vector<std::string>& builtin_generic_names();
 bool is_builtin_generic(std::string_view word);
 const std::vector<std::string>& builtin_type_names();
+// The view types Span<T> and ReadOnlySpan<T>. They are types when "<" follows, like the generics.
+const std::vector<std::string>& view_type_names();
+bool is_view_type(std::string_view word);
+// A C++ type text of the generated code (after hotc::rewrite_generated_names) in the script
+// spelling: "hot.span<const int>" is "ReadOnlySpan<int>" and "std.vector<int>" is "int[]".
+// shortcut: the vector is the default std.vector, a prelude template such as ea.vector stays, when the LS reads the prelude.
+std::string script_type_spelling(const std::string& text);
+// hotc::rewrite_generated_names, then script_type_spelling.
+std::string script_names(const std::string& text);
 
 // How a variable declaration holds its type, for a hover. "name_off" is the byte offset of the
 // declared name. The tokens before it give the type: a plain name in "classes" is a handle that

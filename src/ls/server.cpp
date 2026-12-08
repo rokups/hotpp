@@ -3839,6 +3839,7 @@ json Server::on_completion(const Doc& d, const json& p)
     const bool member = after_dot || after_scope;
     json items = json::array();
     std::set<std::string> names;
+    std::set<std::string> clangd_names; // every name that clangd gave, before the filters
     // In "Weak<", "Value<" and "Box<" only one kind of type fits: a class (or an interface for
     // Weak), or a struct for Box. The completion kinds are 7 class, 8 interface and 22 struct.
     std::set<int> angle_kinds;
@@ -4668,6 +4669,7 @@ json Server::on_completion(const Doc& d, const json& p)
             if (name.empty())
                 name = it.value("insertText", it.value("label", std::string()));
             const int kind = it.value("kind", 1);
+            clangd_names.insert(name);
             // The names of the generated code and of the shell are not script names.
             if (name.empty() || name.find(kHole) != std::string::npos || is_generated_name(name) || is_generated_class_name(d, name)
                 || name.compare(0, 8, "operator") == 0 || name[0] == '~' || kind == 4
@@ -4709,12 +4711,20 @@ json Server::on_completion(const Doc& d, const json& p)
                 continue;
             if (!names.insert(name).second)
                 continue;
-            json item = {{"label", hotc::rewrite_generated_names(label)}, {"kind", kind}, {"insertText", insert},
+            json item = {{"label", script_names(label)}, {"kind", kind}, {"insertText", insert},
                 {"filterText", name}, {"sortText", "2" + it.value("sortText", name)}};
             if (it.contains("detail"))
-                item["detail"] = hotc::rewrite_generated_names(it.value("detail", std::string()));
+                item["detail"] = script_names(it.value("detail", std::string()));
             items.push_back(std::move(item));
         }
+    }
+
+    // Length of an array, a vector or a span: the members "size" and "data" without "c_str" (a string).
+    // shortcut: any other type with size and data gets it too, when the member list has a receiver type.
+    if (member)
+    {
+        if (clangd_names.count("size") && clangd_names.count("data") && !clangd_names.count("c_str"))
+            add("Length", 10, "int", "1");
     }
 
     // ---- the keywords and the builtin types
@@ -4738,6 +4748,8 @@ json Server::on_completion(const Doc& d, const json& p)
             add(k, 25, "builtin type", "3");
         for (const std::string& k : builtin_generic_names())
             add(k, 25, "builtin generic type", "3");
+        for (const std::string& k : view_type_names())
+            add(k, 25, "view type", "3");
     }
     return {{"isIncomplete", incomplete}, {"items", items}};
 }
@@ -4845,9 +4857,9 @@ json Server::on_hover(const Doc& d, const json& p)
             continue;
         json c = (*r)["contents"];
         if (c.is_object() && c.contains("value"))
-            c["value"] = hotc::rewrite_generated_names(c.value("value", std::string()));
+            c["value"] = script_names(c.value("value", std::string()));
         else if (c.is_string())
-            c = hotc::rewrite_generated_names(c.get<std::string>());
+            c = script_names(c.get<std::string>());
         // A field, a local or a parameter: say how its declared type holds the value.
         if (c.is_object() && c.contains("value") && at_ref)
             if (const std::string note = type_note(*at_ref); !note.empty())
@@ -5138,12 +5150,12 @@ json Server::on_signature_help(const Doc& d, const json& p)
     json out = *r;
     for (json& sig : out["signatures"])
     {
-        sig["label"] = hotc::rewrite_generated_names(sig.value("label", std::string()));
+        sig["label"] = script_names(sig.value("label", std::string()));
         sig.erase("activeParameter");
         if (sig.contains("parameters"))
             for (json& prm : sig["parameters"])
                 if (prm.contains("label") && prm["label"].is_string())
-                    prm["label"] = hotc::rewrite_generated_names(prm["label"].get<std::string>());
+                    prm["label"] = script_names(prm["label"].get<std::string>());
     }
     out["activeParameter"] = call->commas;
     return out;
