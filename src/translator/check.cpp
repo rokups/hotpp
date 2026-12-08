@@ -3633,6 +3633,18 @@ void check_user_attributes(const ast::Script& sc, const LineMap& map, Diagnostic
             diag.add(pos_of(e), map,
                 "the value does not convert to the type of the attribute field '" + a.name + "." + f.name + "'");
     };
+    // An attribute is constant data (design 15:15, 15:75): it has no code.
+    for (const ClassDef& a : sc.classes)
+        if (a.is_attribute_struct && a.foreign_unit.empty())
+        {
+            for (const Ctor& c : a.ctors)
+                diag.add(c.pos ? c.pos : a.pos, map,
+                    "the attribute '" + a.name + "' has a constructor: an attribute holds constants only; give the values as 'Name = value'");
+            for (const auto* ms : {&a.methods, &a.statics})
+                for (const Method& m : *ms)
+                    diag.add(m.pos ? m.pos : a.pos, map,
+                        "the attribute '" + a.name + "' has the method '" + m.name + "': an attribute holds constants only");
+        }
     for (const ClassDef& a : sc.classes)
         if (a.is_attribute_struct && a.foreign_unit.empty())
             for (const Field& f : a.fields)

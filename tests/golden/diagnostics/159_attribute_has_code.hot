@@ -1,0 +1,8 @@
+struct Info : Attribute {
+    public int Order;
+    public Info(int order) { Order = order; }
+    public int Twice() => Order * 2;
+}
+
+[Info(Order = 1)]
+struct A { }

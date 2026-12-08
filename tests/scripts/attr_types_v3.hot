@@ -4,6 +4,7 @@
 
 // Generation 3: the class Spawner is gone.
 using "Actor.h";
+using "ProtBase.h";
 
 enum Kind { Low, High }
 
@@ -21,6 +22,13 @@ class Follower : Actor
 }
 
 [Info] enum Mode { Walk }
+
+// No attribute. New<Actor> reaches Actor, a native base that is not the root ProtBase.
+class Pro : ProtBase
+{
+    public std.string tag = "";
+    public Pro(std.string t) { tag = t; }
+}
 
 [Info(Category = "Extra")]
 class Extra : Actor { }
@@ -48,6 +56,7 @@ class Probe : Actor
         category = i.Category;
         high = i.Level == Kind.High;
         var a = kept.New<Actor>();
-        made = a != null && typeof(Follower).Has<Info>() && typeof(Follower).Name == kept.Name;
+        var p = typeof(Pro).New<Actor>("x");
+        made = p != null && a != null && typeof(Follower).Has<Info>() && typeof(Follower).Name == kept.Name;
     }
 }

@@ -1551,6 +1551,9 @@ struct BaseInfo
     bool any_ctor = false; // the class declares a constructor
     bool final_cls = false; // the class is "final": no class can derive from it
     bool too_deep = false; // the chain of bases has more than 32 levels (a recursive template)
+    // The public bases of the class and of its bases, as C++ names. A type record lists them (design 15:111).
+    std::vector<std::string> bases;
+    bool walk_public = true; // the walk: the path from the class to the current base is public
 };
 
 // The class that a base specifier names. The type declaration is the right one for a template
@@ -1944,6 +1947,20 @@ void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int d
         if (k == CXCursor_CXXBaseSpecifier)
         {
             CXCursor def = base_definition(c);
+            const bool was_public = info.walk_public;
+            info.walk_public = was_public && clang_getCXXAccessSpecifier(c) == CX_CXXPublic;
+            if (info.walk_public && sub.empty())
+            {
+                const std::string b = cxs(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(c))));
+                if (b.find("type-parameter") == std::string::npos)
+                    info.bases.push_back(b);
+            }
+            struct Restore
+            {
+                bool& flag;
+                bool value;
+                ~Restore() { flag = value; }
+            } restore{info.walk_public, was_public};
             if (clang_Cursor_isNull(def) || clang_getCursorKind(def) == CXCursor_NoDeclFound)
             {
             }
@@ -5816,6 +5833,12 @@ void translate_impl(
                 attribute_names.insert(st.name);
         for (const Stub& st : sc.attribute_classes)
             attribute_names.insert(st.name);
+        // A name of a script attribute class and of a user attribute struct is ambiguous (design 15:14).
+        for (const ClassDef& c : sc.classes)
+            if (c.is_attribute_struct && attribute_names.count(c.name))
+                fail_at(map, c.pos,
+                    "the attribute name '" + c.name + "' is ambiguous: it is '[attribute] class " + c.name
+                        + ";' and 'struct " + c.name + " : Attribute'");
         // A tag "[A]" that names a user attribute struct ("struct A : Attribute") is a use without arguments.
         for (ClassDef& c : sc.classes)
         {
@@ -12625,27 +12648,43 @@ void translate_impl(
         };
         for (const ClassDef& cd : sc.classes)
         {
-            if (!cd.foreign_unit.empty() || cd.is_private || cd.iface_parent || imported(cd.pos))
+            if (!cd.foreign_unit.empty() || cd.iface_parent || imported(cd.pos))
                 continue;
             const std::string id = cd.name;
             const std::string at = attrs(id, cd.uses);
             // The keys of the class and its bases: a script name, or the typeid of the native root base.
-            std::string supers;
+            // Each native base of the chain has a cast from the shell (design 15:111). A base that is
+            // two times in the tree is ambiguous: it has no entry.
+            std::string supers, casts;
             const ClassDef* c = &cd;
             for (; c; c = script_parent(*c))
-                supers += "\"" + c->key_name() + "\", ";
-            if (!cd.is_value && !script_root(cd)->base.empty())
-                supers += "typeid(" + script_root(cd)->base + ").name(), ";
+                supers += "\"" + c->key_name() + "\", ", casts += "nullptr, ";
+            const bool cls = registered.count(cd.name) && !cd.is_value;
+            if (cls && !script_root(cd)->base.empty())
+            {
+                std::vector<std::string> natives{script_root(cd)->base};
+                if (auto it = bases.find(script_root(cd)->base); it != bases.end())
+                    natives.insert(natives.end(), it->second.bases.begin(), it->second.bases.end());
+                for (const std::string& b : natives)
+                    if (std::count(natives.begin(), natives.end(), b) == 1)
+                    {
+                        supers += "typeid(" + b + ").name(), ";
+                        casts += "[](hot::ShellCore* s) -> void* { return static_cast<" + b + "*>(static_cast<" + cd.name
+                            + "_Shell*>(s)); }, ";
+                    }
+            }
             const ClassDef* par = script_parent(cd);
             o.w("    static const char* const hot_tsupers_" + id + "[] = {" + supers + "nullptr};\n");
+            if (cls)
+                o.w("    static void* (*const hot_tcasts_" + id + "[])(hot::ShellCore*) = {" + casts + "nullptr};\n");
             o.w("    static const hot::TypeRecord hot_trec_" + id + "{\"" + cd.key_name() + "\", "
                 + (par ? "\"" + par->key_name() + "\"" : std::string("nullptr")) + ", hot_tsupers_" + id + ", " + at
-                + ", " + (registered.count(cd.name) ? "&" + cd.name + "_record, &" + cd.name + "___native__thunk" : std::string("nullptr, nullptr")) + "};\n");
+                + ", " + (cls ? "&" + cd.name + "_record, hot_tcasts_" + id : std::string("nullptr, nullptr")) + "};\n");
             o.w("    reg.add_type(&hot_trec_" + id + ");\n");
         }
         for (const hotc::ast::EnumDef& en : sc.enums)
         {
-            if (en.is_private || imported(en.pos))
+            if (imported(en.pos))
                 continue;
             const std::string at = attrs(en.name, en.uses);
             o.w("    static const char* const hot_tsupers_" + en.name + "[] = {\"" + en.name + "\", nullptr};\n");

@@ -52,7 +52,8 @@ struct TypeSlot
     const TypeRecord* rec = nullptr;
     const uint32_t* live = nullptr;
 };
-std::mutex g_types_mutex;
+// Recursive: type_new holds it while the script constructor runs, and the constructor can use the Type API.
+std::recursive_mutex g_types_mutex;
 std::deque<TypeSlot> g_types;
 std::unordered_map<std::string, uint32_t> g_type_ids; // the name to the Type id
 
@@ -84,7 +85,7 @@ const void* find_attr(const TypeRecord& rec, const char* key)
 
 void types_add(const TypeRecord* record, const uint32_t* live)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     auto [it, fresh] = g_type_ids.emplace(record->name, static_cast<uint32_t>(g_types.size() + 1));
     if (fresh)
         g_types.push_back(TypeSlot{record->name, {}, nullptr, nullptr});
@@ -96,7 +97,7 @@ void types_add(const TypeRecord* record, const uint32_t* live)
 
 void types_drop(const uint32_t* live)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     for (TypeSlot& s : g_types)
         if (s.rec && s.live == live)
             s.rec = nullptr, s.live = nullptr;
@@ -104,7 +105,7 @@ void types_drop(const uint32_t* live)
 
 std::vector<Type> types_with(const char* attr_key)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     std::vector<Type> out;
     for (uint32_t i = 0; i < g_types.size(); ++i)
         if (g_types[i].rec && find_attr(*g_types[i].rec, attr_key))
@@ -114,20 +115,20 @@ std::vector<Type> types_with(const char* attr_key)
 
 Type type_of(const char* name)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     const auto it = g_type_ids.find(name);
     return it == g_type_ids.end() ? Type{} : Type{it->second};
 }
 
 const std::string& type_name(Type type)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     return type_slot(type).name; // the name of an entry never changes
 }
 
 Type type_base(Type type)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     const TypeSlot& s = type_slot(type);
     const auto it = s.base.empty() ? g_type_ids.end() : g_type_ids.find(s.base);
     return it == g_type_ids.end() || !g_types[it->second - 1].rec ? Type{} : Type{it->second};
@@ -140,37 +141,43 @@ bool type_has(Type type, const char* attr_key)
 
 const void* type_get(Type type, const char* attr_key)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     return find_attr(live_type(type), attr_key);
 }
 
-ShellCore* type_new(Type type, const char* base_key, const char* key, void** args, size_t count, uint64_t const_mask)
+bool type_get_copy(Type type, const char* attr_key, void (*copy)(const void* value, void* out), void* out)
 {
-    ClassRecord* cls = nullptr;
-    std::string name;
-    {
-        std::lock_guard<std::mutex> lock(g_types_mutex);
-        const TypeRecord& rec = live_type(type);
-        name = rec.name;
-        bool derives = false;
-        if (rec.supers)
-            for (const char* const* b = rec.supers; *b && !derives; ++b)
-                derives = std::strcmp(*b, base_key) == 0;
-        if (!derives)
-            throw InvalidCast("the type " + name + " does not derive from " + base_key);
-        cls = rec.cls;
-    }
-    if (!cls)
-        throw MissingMethod("the type " + name + " is not a class and has no constructor");
-    // The constructor runs without the lock: it is script code.
-    return detail::construct_raw(ClassRef{cls->name, cls}, key, args, count, const_mask);
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex); // the value is in the module: copy it before a drop
+    const void* v = find_attr(live_type(type), attr_key);
+    if (v)
+        copy(v, out);
+    return v != nullptr;
 }
 
-void* type_native(Type type, ShellCore* made)
+ShellCore* type_new(
+    Type type, const char* base_key, const char* key, void** args, size_t count, uint64_t const_mask, void** base_out)
 {
-    std::lock_guard<std::mutex> lock(g_types_mutex);
+    // The lock stays while the constructor runs: the record and the class are in the module, and
+    // the loader drops them under the same lock.
+    std::lock_guard<std::recursive_mutex> lock(g_types_mutex);
     const TypeRecord& rec = live_type(type);
-    return made && rec.native ? rec.native(made) : nullptr;
+    size_t at = 0;
+    bool derives = false;
+    if (rec.supers)
+        for (; rec.supers[at]; ++at)
+            if (std::strcmp(rec.supers[at], base_key) == 0)
+            {
+                derives = true;
+                break;
+            }
+    if (!derives)
+        throw InvalidCast(std::string("the type ") + rec.name + " does not derive from " + base_key);
+    if (!rec.cls)
+        throw MissingMethod(std::string("the type ") + rec.name + " is not a class and has no constructor");
+    ShellCore* made = detail::construct_raw(ClassRef{rec.cls->name, rec.cls}, key, args, count, const_mask);
+    if (base_out)
+        *base_out = rec.casts && rec.casts[at] ? rec.casts[at](made) : made;
+    return made;
 }
 
 void note_removed_call()
