@@ -53,6 +53,29 @@ These rules apply to the bases:
 - A method pair `F()` and `F() const` takes the non-const method. See below.
 - Only the root class of a family can have interface bases. A child class gets them from the root.
 
+### Select a base
+
+`base<A>` names one base `A` of the class. `base<A>.M()` calls the version of `A` without virtual dispatch. A plain `base.M()` is valid when only one base has `M` with this number of arguments.
+
+```hot
+class Boss : Actor, IDamageable, ITagged {
+    public Boss() : base<Actor>(), base<ITagged>() { }
+
+    public int Armor2() { return base<IDamageable>.Armor() * 2; }
+}
+```
+
+In the constructor list, each base has one entry at most. `base<A>(args)` with `A` the first base is `base(args)`. A later base gets no arguments: `base<B>()`. You can omit it. With a script parent `P`, `base<P>.M()` is `base.M()`.
+
+| Use | Error |
+|---|---|
+| `base<X>` where `X` is not a base of the class `C` | `'X' is not a base of 'C'` |
+| `base.M()` where two bases have `M` | `'base.M' is ambiguous: the bases 'A' and 'B' have 'M'; write 'base<A>.M()'` |
+| `base<A>.M()` of a pure virtual method | `cannot call the abstract method 'M' through 'base'` |
+| `base<IShape>.M()` of a script interface | `cannot call the abstract method 'M' through 'base<IShape>': an interface method has no body` |
+| `: base<A>(x), base<A>(y)` | `'base<A>(...)' is listed twice` |
+| `: base<B>(x)` with `B` a later base | `'base<B>(...)' cannot have arguments: only the first base 'A' gets constructor arguments` |
+
 ### Const methods
 
 Two native bases can have `F()` and `F() const` as virtual methods. A script method never has `const` after the parameters. The error is `const is inferred; remove it`.

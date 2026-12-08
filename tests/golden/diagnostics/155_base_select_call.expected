@@ -1,0 +1,5 @@
+155_base_select_call.hot:10:48: error: cannot call the abstract method 'Area' through 'base<IShape>': an interface method has no body
+   10 |     public sealed override int Area() { return base<IShape>.Area(); }
+155_base_select_call.hot:11:39: error: 'Tower' is not a base of 'Square'
+   11 |     public override int Hp() { return base<Tower>.Hp(); }
+2 errors generated.

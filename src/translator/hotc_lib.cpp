@@ -10126,9 +10126,15 @@ void translate_impl(
                 base_cx.protected_natives.insert(nv.name);
         for (const auto& nv : bi.virtuals)
             if (nv.pure && !nv.host && !(pinfo && pinfo->overridden_natives.count(nv.key())))
+            {
                 base_cx.abstract_natives[nv.name].insert(nv.ptypes.size());
+                base_cx.base_abstract[nv.from][nv.name].insert(nv.ptypes.size());
+            }
             else
+            {
                 base_cx.concrete_natives[nv.name].insert(nv.ptypes.size());
+                base_cx.base_concrete[nv.from][nv.name].insert(nv.ptypes.size());
+            }
         if (!root.base.empty())
             base_cx.native_members = bi.members;
         // "base.F()" names a base by the name F only. A name of the primary base keeps the

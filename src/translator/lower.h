@@ -178,6 +178,9 @@ struct RCtx
     // argument types, so a call with a count that both sets have is not an error.
     std::map<std::string, std::set<size_t>> abstract_natives;
     std::map<std::string, std::set<size_t>> concrete_natives;
+    // The same two sets for each native base that declares the virtual: the base name to the method
+    // name to the parameter counts. "base<A>.M()" and the check for a plain "base.M()" in two bases use them.
+    std::map<std::string, std::map<std::string, std::set<size_t>>> base_abstract, base_concrete;
     // The names of the members of the native bases (methods, fields, static members). A bare
     // name of this set, which no local, field, property or script fn hides, names a member of
     // the native base: "Move(1)" means "this.Move(1)".

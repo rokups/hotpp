@@ -107,6 +107,7 @@ struct AttrItem
 struct BaseCall
 {
     const char* pos = nullptr; // the "base" word
+    Span type; // "<A>" of "base<A>(args)", with the brackets. Empty for a plain "base(args)".
     Span args; // the text between the parentheses
 };
 
@@ -114,8 +115,8 @@ struct MethodRest
 {
     std::string name;
     std::vector<ast::Param> params;
-    const char* base_pos = nullptr; // the "base" word of a base call, or null
-    Span base_args;
+    const char* base_pos = nullptr; // the "base" word of the first base call, or null
+    std::vector<BaseCall> bases; // each entry of ": base<A>(x), base<B>(y)"
     Span body;
     bool expr_body = false; // "=> e;": the body is the span of "e"
     bool is_const = false; // "F() const": the marker after the parameters. It is an error.
@@ -945,13 +946,26 @@ struct static_assert_top_p
     });
 };
 
-// ": base(args)". The args stay a raw span. The call is valid in a constructor only.
+// One entry "base(args)" or "base<A>(args)". The type and the args stay raw spans.
+struct base_init_p
+{
+    struct type_p
+    {
+        static constexpr auto rule = dsl::position + dsl::p<type_item> + dsl::position;
+        static constexpr auto value = span_value;
+    };
+    static constexpr auto rule = dsl::position + (kw_base | dsl::else_ >> dsl::error<e_base>)
+        + dsl::opt(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<type_p>) + dsl::p<scan_until<paren_cfg>> + dsl::lit_c<')'>;
+    static constexpr auto value = lexy::callback<BaseCall>(
+        [](const char* pos, lexy::nullopt, Span args) { return BaseCall{pos, Span{}, args}; },
+        [](const char* pos, Span type, Span args) { return BaseCall{pos, type, args}; });
+};
+
+// ": base(args)" or ": base<A>(x), base<B>(y)". The call is valid in a constructor only.
 struct base_call_p
 {
-    static constexpr auto rule = dsl::lit_c<':'>
-        + dsl::position + (kw_base | dsl::else_ >> dsl::error<e_base>)+dsl::p<scan_until<paren_cfg>> + dsl::lit_c<')'>;
-    static constexpr auto value =
-        lexy::callback<BaseCall>([](const char* pos, Span args) { return BaseCall{pos, args}; });
+    static constexpr auto rule = dsl::lit_c<':'> + dsl::list(dsl::p<base_init_p>, dsl::sep(dsl::lit_c<','>));
+    static constexpr auto value = lexy::as_list<std::vector<BaseCall>>;
 };
 
 // "=> e;" is the body of a method or of a property getter. The value is the span of "e".
@@ -1022,8 +1036,8 @@ struct method_tail
             r.params = std::move(params);
         if constexpr (!std::is_same_v<std::decay_t<decltype(sup)>, lexy::nullopt>)
         {
-            r.base_pos = sup.pos;
-            r.base_args = sup.args;
+            r.base_pos = sup.front().pos;
+            r.bases = std::move(sup);
         }
         r.body = body;
         return r;
@@ -1287,11 +1301,15 @@ struct typed_member
             c.line = st.map->line(c.pos);
             c.end_pos = rest.no_body_pos ? st.offset(rest.no_body_pos) : rest.body.end;
             c.end_line = st.map->line(c.end_pos);
-            if (rest.base_pos)
+            for (const BaseCall& b : rest.bases)
             {
-                c.has_base_call = true;
-                c.base_span = rest.base_args;
-                c.base_pos = st.offset(rest.base_pos);
+                ast::Ctor::BaseInit bi;
+                // The span of "<A>" has the brackets.
+                if (b.type.end > b.type.begin + 1)
+                    bi.type = type_of(st, Span{b.type.begin + 1, b.type.end - 1});
+                bi.args = b.args;
+                bi.pos = st.offset(b.pos);
+                c.base_inits.push_back(std::move(bi));
             }
             return m;
         }
@@ -3071,6 +3089,32 @@ ast::Script parse_script(
         method_body(m);
     for (ast::Method& m : script.fns)
         method_body(m);
+    // The entry of the first base ("base(x)" or "base<A>(x)" with A the first base) gives the
+    // constructor arguments. Another entry names a later base: it has no arguments (design 10).
+    auto select_base_inits = [&](const ast::ClassDef& c, ast::Ctor& k)
+    {
+        std::set<std::string> seen;
+        for (const ast::Ctor::BaseInit& b : k.base_inits)
+        {
+            const std::string a = b.type.empty() ? c.base : ast::render(b.type);
+            const char* at = st.at(b.pos);
+            const bool first = b.type.empty() || a == c.base;
+            if (!first && std::find(c.interfaces.begin(), c.interfaces.end(), a) == c.interfaces.end())
+                st.error(at, "'" + a + "' is not a base of '" + c.name + "'");
+            else if (!seen.insert(a).second)
+                st.error(at, b.type.empty() ? std::string("'base(...)' is listed twice")
+                                            : "'base<" + a + ">(...)' is listed twice");
+            else if (first)
+            {
+                k.has_base_call = true;
+                k.base_span = b.args;
+                k.base_pos = b.pos;
+            }
+            else if (!parse_expression_list(in, b.args, diag).empty())
+                st.error(at, "'base<" + a + ">(...)' cannot have arguments: only the first base '" + c.base
+                        + "' gets constructor arguments");
+        }
+    };
     auto class_bodies = [&](ast::ClassDef& c, const AliasMap& scope)
     {
         in.aliases = &scope;
@@ -3084,6 +3128,7 @@ ast::Script parse_script(
         {
             parse_defaults(k.params);
             k.body = parse_block(in, k.body_span, diag);
+            select_base_inits(c, k);
             if (k.has_base_call)
                 k.base_args = parse_expression_list(in, k.base_span, diag);
         }

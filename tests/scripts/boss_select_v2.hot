@@ -1,0 +1,30 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2 of the Boss of boss_select_v1.hot. The new overrides of Armor and Tag do not
+// change "base<A>.M()": it calls the native code of the base A.
+using "Actor.h";
+using "Damageable.h";
+
+class Boss : Actor, IDamageable, ITagged {
+    public int hp = 50;
+    public int base_armor = 0;
+    public int base_tag = 0;
+
+    public Boss() : base<ITagged>() { }
+
+    public override void Tick(float dt) {
+        this.base_armor = base<IDamageable>.Armor() + 100;
+        this.base_tag = base<ITagged>.Tag() + 100;
+    }
+
+    public override int Absorb(int amount) {
+        this.hp = this.hp - amount;
+        return this.hp;
+    }
+
+    public override int Armor() { return 5; }
+
+    public override int Tag() { return 70; }
+}

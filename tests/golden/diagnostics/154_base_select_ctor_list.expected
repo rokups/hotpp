@@ -1,0 +1,5 @@
+154_base_select_ctor_list.hot:6:44: error: 'base<Unit>(...)' is listed twice
+    6 |     public Grunt(int hp) : base<Unit>(hp), base<Unit>(hp + 1) { }
+154_base_select_ctor_list.hot:7:22: error: 'Tower' is not a base of 'Grunt'
+    7 |     public Grunt() : base<Tower>(1) { }
+2 errors generated.
