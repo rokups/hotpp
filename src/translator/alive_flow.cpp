@@ -56,6 +56,7 @@ struct Ptr
     std::set<BinaryExpr*> rearm; // the assignments that reach a checked read
     VarDeclStmt* decl = nullptr;
     Param* param = nullptr;
+    StmtP* for_slot = nullptr; // a pointer of a "for" init: the place of the "for" statement
 };
 
 // A local name in scope: a tracked pointer (ptr >= 0), or another local.
@@ -96,7 +97,7 @@ public:
                 x.ref = ref;
                 x.owner = &m.body;
                 x.param = &p;
-                declare(x, st);
+                declare(x, st, &p);
             }
             else
                 names_[p.name] = {-1, p.mode == ParamMode::Plain || p.mode == ParamMode::ByVal ? owner_tree(p.type_tree) : false};
@@ -116,6 +117,9 @@ private:
     std::map<BinaryExpr*, size_t> assign_at;          // an assignment: the index in the owner block
     std::set<std::string> lambda_written_;
     int for_init_ = 0;
+    StmtP* for_slot_ = nullptr; // the "for" statement of the init in progress
+    StmtP* slot_ = nullptr;            // the place of the statement in progress
+    std::map<const void*, int> ids_;   // one id for each declaration: a loop body runs twice
     const BlockStmt* direct_ = nullptr; // the block whose statements run now; null in a "case"
     struct Ctx
     {
@@ -153,7 +157,7 @@ private:
 
     std::string local_ptr(const VarDeclStmt& d) const
     {
-        if (d.is_ref || d.fwd_ref || d.weak || d.value || d.shared || d.path || !d.names.empty() || for_init_ > 0
+        if (d.is_ref || d.fwd_ref || d.weak || d.value || d.shared || d.path || !d.names.empty()
             || lambda_written_.count(d.name))
             return {};
         const TypeRef& t = d.type_tree;
@@ -208,13 +212,14 @@ private:
         return kNone;
     }
 
-    void declare(Ptr x, State& st)
+    // "key": the declaration. A second run of a loop body finds the same pointer.
+    void declare(Ptr x, State& st, const void* key)
     {
-        const int id = static_cast<int>(ptrs_.size());
-        if (x.decl)
-            x.decl_at = index_in(x.owner);
+        auto [it, added] = ids_.emplace(key, static_cast<int>(ptrs_.size()));
+        const int id = it->second;
         names_[x.name] = {id, false};
-        ptrs_.push_back(std::move(x));
+        if (added)
+            ptrs_.push_back(std::move(x));
         live_.push_back(id);
         st.stale.erase(id);
         st.defs[id] = {nullptr};
@@ -388,6 +393,7 @@ private:
 
     void stmt(StmtP& s, State& st)
     {
+        slot_ = &s;
         if (s)
             stmt(*s, st);
     }
@@ -436,9 +442,12 @@ private:
             {
                 Ptr x;
                 x.name = d->name;
-                x.owner = pos_.back().first;
                 x.decl = d;
-                declare(x, st);
+                if (for_init_ > 0)
+                    x.for_slot = for_slot_; // finish() puts the init into a block before the "for"
+                else
+                    x.owner = pos_.back().first;
+                declare(x, st, d);
             }
             else
             {
@@ -465,7 +474,9 @@ private:
         else if (auto* f = std::get_if<ForStmt>(&s.v))
         {
             const Scope sc = open();
-            ++for_init_; // shortcut: a pointer of the init is not tracked, the guard has no scope there
+            StmtP* const slot = slot_;
+            ++for_init_;
+            for_slot_ = slot;
             for (StmtP& x : f->init)
                 stmt(x, st);
             --for_init_;
@@ -482,9 +493,25 @@ private:
         {
             expr(fo->range, st);
             const Scope sc = open();
-            names_[fo->name] = {-1, !fo->is_ref};
-            owners_ += fo->is_ref ? 0 : 1;
-            loop(st, [&](State& x) { stmt(fo->body, x); });
+            // A "T*" variable: one value for each step, the guard comes into the body.
+            auto* body = fo->body ? std::get_if<BlockStmt>(&fo->body->v) : nullptr;
+            const TypeRef& t = fo->type_tree;
+            const bool track = body && !fo->is_ref && !fo->value && fo->names.empty() && !lambda_written_.count(fo->name)
+                && t.kind == TypeRef::Kind::Name && t.mode == ParamMode::Plain && t.marks.size() == 1
+                && t.marks[0].kind == TypeRef::Mark::Kind::Pointer && types_.tracked(render(t));
+            names_[fo->name] = {-1, !fo->is_ref && !track};
+            owners_ += fo->is_ref || track ? 0 : 1;
+            loop(st, [&](State& x)
+                {
+                    if (track && !x.dead)
+                    {
+                        Ptr p;
+                        p.name = fo->name;
+                        p.owner = body;
+                        declare(p, x, fo);
+                    }
+                    stmt(fo->body, x);
+                });
             close(sc, st);
         }
         else if (auto* r = std::get_if<ReturnStmt>(&s.v))
@@ -558,7 +585,11 @@ private:
                 f.dead = false;
                 block(*tr->finally_block, f);
                 if (!out.dead)
+                {
                     out.stale.insert(f.stale.begin(), f.stale.end());
+                    for (const auto& [id, d] : f.defs)
+                        out.defs[id].insert(d.begin(), d.end());
+                }
             }
             st = out;
         }
@@ -567,6 +598,32 @@ private:
     // The guards and the re-arms of the pointers with a checked read.
     void finish()
     {
+        // A checked pointer of a "for" init: "{ init; for (; c; s) body }". The guard comes before the
+        // "for", after the init. This comes before the inserts below: they move the places.
+        std::map<StmtP*, BlockStmt*> wrapped;
+        for (Ptr& p : ptrs_)
+        {
+            if (!p.marked || !p.for_slot)
+                continue;
+            auto it = wrapped.find(p.for_slot);
+            if (it == wrapped.end())
+            {
+                StmtP& slot = *p.for_slot;
+                ForStmt& f = std::get<ForStmt>(slot->v);
+                BlockStmt b;
+                b.pos = f.pos;
+                for (StmtP& x : f.init)
+                    b.stmts.push_back(std::move(x));
+                f.init.clear();
+                b.stmts.push_back(std::move(slot));
+                slot = make_stmt(std::move(b));
+                it = wrapped.emplace(p.for_slot, &std::get<BlockStmt>(slot->v)).first;
+            }
+            p.owner = it->second;
+            p.first_kill = p.owner->stmts.size() - 1; // the "for"
+            for (BinaryExpr* b : p.rearm)
+                assign_at[b] = p.first_kill; // each assignment is in the "for"
+        }
         std::vector<const Ptr*> order;
         for (Ptr& p : ptrs_)
         {
