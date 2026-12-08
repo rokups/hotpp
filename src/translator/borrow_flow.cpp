@@ -61,6 +61,7 @@ private:
         }
     };
     std::vector<Ctx> ctx_;
+    std::vector<State*> tries_; // the open try blocks: each kill in them reaches the handlers
 
     void declare(const std::string& name, const void* borrow) { names_[name] = borrow; }
 
@@ -83,7 +84,11 @@ private:
         if (k == in_.kills.end() || st.dead)
             return;
         for (const auto& [borrow, cause] : k->second)
+        {
             st.stale.emplace(borrow, &cause);
+            for (State* t : tries_)
+                t->stale.emplace(borrow, &cause);
+        }
     }
 
     void expr(const ExprP& e, State& st)
@@ -174,6 +179,9 @@ private:
         names_ = names;
     }
 
+    // The exit of a loop when its condition is false: the state after the condition.
+    void exit(const State& x) { ctx_.back().exit = join(ctx_.back().exit, x); }
+
     // The body of a loop runs twice: the second run sees the state of the back edge.
     template <class Run> void loop(State& st, Run&& run)
     {
@@ -217,9 +225,9 @@ private:
             st = join(a, b);
         }
         else if (const auto* w = std::get_if<WhileStmt>(&s->v))
-            loop(st, [&](State& x) { expr(w->cond, x); stmt(w->body, x); });
+            loop(st, [&](State& x) { expr(w->cond, x); exit(x); stmt(w->body, x); });
         else if (const auto* dw = std::get_if<DoWhileStmt>(&s->v))
-            loop(st, [&](State& x) { stmt(dw->body, x); expr(dw->cond, x); });
+            loop(st, [&](State& x) { stmt(dw->body, x); expr(dw->cond, x); exit(x); });
         else if (const auto* f = std::get_if<ForStmt>(&s->v))
         {
             const auto names = names_;
@@ -228,6 +236,7 @@ private:
             loop(st, [&](State& x)
                 {
                     expr(f->cond, x);
+                    exit(x);
                     stmt(f->body, x);
                     for (const ExprP& e : f->step)
                         expr(e, x);
@@ -302,9 +311,12 @@ private:
         else if (const auto* tr = std::get_if<TryStmt>(&s->v))
         {
             State t = st;
+            State any = st; // the kills of the try block on any path, also on a path that returns
+            tries_.push_back(&any);
             block(tr->block, t);
+            tries_.pop_back();
             // A handler can start after any operation of the try block.
-            State handler = join(st, t);
+            State handler = join(any, t);
             handler.dead = false;
             State out = t;
             for (const CatchClause& c : tr->catches)

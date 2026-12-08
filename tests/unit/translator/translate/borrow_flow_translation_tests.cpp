@@ -39,7 +39,7 @@ hotc::TranslateResult run(const std::string& body)
     write_file(dir.path() / "u.h", kHeader);
     return hotc::translate(temp_options(dir,
         "using \"u.h\";\nusing <vector>;\n[native, value] class Skel;\nclass A : Unit {\n"
-        "    public Skel skel; public std.vector<int> xs; public int n = 0;\n"
+        "    public Skel skel; public std.vector<int> xs; public int n = 0; public std.vector<Skel> skels;\n"
         "    public void T(std.vector<int> other) {\n"
             + body + "\n    }\n    public int Count() { return this.n; }\n}\n"));
 }
@@ -114,6 +114,64 @@ TEST(BorrowFlow, RefVarOfAReadonlySourceIsAnError)
     EXPECT_TRUE(has(r.diagnostics, "'ref var c' needs a source that permits writes: use 'out var c'")) << r.diagnostics;
     const hotc::TranslateResult ok = run("}\n    public int G(in int k) {\nout var c = k;\nreturn c;");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+// A stable getter on an element of a container is not stable: the change of the container ends it.
+TEST(BorrowFlow, StableGetterOnAnElementIsNotStable)
+{
+    const hotc::TranslateResult r = run("ref var s = skels[0];\nout var c = s.GetCount();\nskels.resize(8);\nvar k = c;");
+    EXPECT_TRUE(has(r.diagnostics, "'c' is stale: 'skels.resize()' at line 9")) << r.diagnostics;
+}
+
+// A read accessor with a const twin ("begin", "end", "data", "at") is not a kill.
+TEST(BorrowFlow, ConstTwinAccessorIsARead)
+{
+    for (const char* body : {"ref var e = xs[0];\nvar it = xs.begin();\ne = 1;", "ref var e = xs[0];\nvar it = xs.end();\ne = 1;",
+             "ref var e = xs[0];\nvar p = xs.data();\ne = 1;", "ref var e = xs[0];\nvar v = xs.at(1);\ne = 1;"})
+    {
+        const hotc::TranslateResult r = run(body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
+TEST(BorrowFlow, WhileBackEdgeCarriesTheKill)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\nwhile (n < 3) {\n    e = 1;\n    xs.push_back(1);\n}");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.push_back()' at line 10")) << r.diagnostics;
+}
+
+TEST(BorrowFlow, IfElseJoinsTheKills)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\nif (n > 0) { xs.clear(); } else { n = 1; }\ne = 1;");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.clear()' at line 8")) << r.diagnostics;
+    const hotc::TranslateResult ok = run("ref var e = xs[0];\nif (n > 0) { e = 2; xs.clear(); return; }\ne = 1;");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+TEST(BorrowFlow, ContinueReachesTheNextStep)
+{
+    const hotc::TranslateResult r = run("foreach (ref var e in xs) {\n    if (e == 0) { xs.clear(); continue; }\n}");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.clear()' at line 8")) << r.diagnostics;
+}
+
+TEST(BorrowFlow, SwitchCaseKillReachesTheEnd)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\nswitch (n) {\ncase 1: xs.clear(); break;\ndefault: break;\n}\ne = 1;");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.clear()' at line 9")) << r.diagnostics;
+}
+
+// A kill in a try block reaches the "finally", also when the try block returns.
+TEST(BorrowFlow, TryKillReachesTheFinally)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\ntry { xs.clear(); Count(); return; } finally { e = 1; }");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.clear()' at line 8")) << r.diagnostics;
+}
+
+// A kill in a loop condition reaches the code after the loop, also when each body pass ends.
+TEST(BorrowFlow, KillInALoopConditionReachesTheExit)
+{
+    const hotc::TranslateResult r = run("ref var e = xs[0];\nwhile (xs.empty() || xs.erase(xs.begin()) == xs.end()) { return; }\ne = 1;");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'xs.erase()' at line 8")) << r.diagnostics;
 }
 
 } // namespace

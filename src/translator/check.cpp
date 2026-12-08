@@ -518,6 +518,7 @@ struct RefInfo
     std::string type = {}; // the declared type of the initializer, or empty when not known
     const void* key = nullptr; // the declaration: a VarDeclStmt or a ForOfStmt
     bool stable = true; // no kill can free the target (design 06, "Stale borrows")
+    bool indexed = false; // the place has an element step: an index, an element call or a call that is not stable
 };
 
 // A ".hot" script has no named casts. Calls "report(pos, message)" when the call is a named cast.
@@ -1083,9 +1084,9 @@ struct Checker
             error(d.pos, "'ref var " + ref_names_text(d.name, d.names)
                     + "' needs a source that permits writes: use 'out var " + ref_names_text(d.name, d.names) + "'");
         // The ref starts after its own statement, so the call in its initializer does not hit it.
-        RefInfo info{pl, d.pos, d.type.empty() ? expr_type(*d.init) : d.type, &d, !pl.element || stable_call(*d.init)};
-        if (!info.stable)
-            stale.borrows.insert(&d);
+        RefInfo info{pl, d.pos, d.type.empty() ? expr_type(*d.init) : d.type, &d, !pl.element || stable_call(*d.init),
+            has_element_step(*d.init)};
+        stale.borrows.insert(&d); // a stable borrow too: the interim rule of kill_root can end it
         auto& pending = pending_refs[&d];
         if (!d.name.empty())
             pending.emplace_back(d.name, info);
@@ -1120,6 +1121,28 @@ struct Checker
 
     // True when the result of the call is stable (design 06): a script "ref" method that returns a
     // field path of "this", or a native inline getter that returns a field path of "this".
+    // True when the place of the expression has an element step: an index, a call that is not a stable
+    // getter, or a "ref" local with such a step. A field step and a step through a handle are not.
+    bool has_element_step(const Expr& e) const
+    {
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return !p->inner || has_element_step(*p->inner);
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return !u->operand || (!is_bang(*u) && u->op != "*") || has_element_step(*u->operand);
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+        {
+            auto it = n->parts.empty() ? refs.end() : refs.find(n->parts[0]);
+            return it != refs.end() && it->second.indexed;
+        }
+        if (std::holds_alternative<ThisExpr>(e.v))
+            return false;
+        if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            return m->safe || !m->obj || has_element_step(*m->obj);
+        if (std::holds_alternative<CallExpr>(e.v))
+            return !stable_call(e);
+        return true; // an index or any other expression
+    }
+
     bool stable_call(const Expr& e) const
     {
         if (const auto* p = std::get_if<ParenExpr>(&e.v))
@@ -1135,6 +1158,13 @@ struct Checker
             own = cn->parts.size() == 1;
             if (cn->parts.size() == 2)
                 type = name_type(cn->parts[0]);
+            // the receiver "a" of "a.F()": a field path of a stable getter is stable only on a stable receiver
+            if (!own && !cn->parts.empty())
+            {
+                auto it = refs.find(cn->parts[0]);
+                if (it != refs.end() && it->second.indexed)
+                    return false;
+            }
         }
         else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v); cm && !cm->safe && cm->obj)
         {
@@ -1142,6 +1172,8 @@ struct Checker
             own = std::holds_alternative<ThisExpr>(cm->obj->v);
             if (!own)
                 type = expr_type(*cm->obj);
+            if (!own && has_element_step(*cm->obj))
+                return false;
         }
         if (own)
         {
@@ -1748,7 +1780,7 @@ struct Checker
             if (placed || (fo->is_ref && !is_cpp && fo->range && !std::holds_alternative<CallExpr>(fo->range->v)))
             { // The "await" rule sees the variable. The run-time guard checks the shape (foreach.h).
                 range.element = true; // an element of the range is never stable
-                RefInfo info{range, fo->pos, std::string(), fo, !placed};
+                RefInfo info{range, fo->pos, std::string(), fo, !placed, true};
                 if (placed)
                     stale.borrows.insert(fo);
                 if (!fo->name.empty())
@@ -1799,8 +1831,10 @@ struct Checker
     // A kill of the stale rule (borrow_flow.h): the operation "node" can change the shape of the root "r"
     // while a borrow points to an element of it. "what" names the operation in the message.
     // A change through a "ref" local goes to its place, and does not end the "ref" itself ("except").
+    // "replace": the operation replaces a handle or pointer root. Until the pin of a counted pointer
+    // exists (phase 5 step 8), it ends the stable borrows below the root too: the old object can end.
     void kill_root(const Expr& node, uint32_t pos, const std::string& r, const std::string& what,
-        const void* except = nullptr)
+        const void* except = nullptr, bool replace = false)
     {
         if (auto it = refs.find(r); it != refs.end())
         {
@@ -1814,7 +1848,7 @@ struct Checker
         const std::string t = root_text(r);
         for (const auto& [n, info] : refs)
         {
-            if (info.stable || !info.key || info.key == except)
+            if ((info.stable && !(replace && info.place.element)) || !info.key || info.key == except)
                 continue;
             // The result of a call of a "ref" method can be inside any field of the object that can change.
             bool hit = info.place.shape_root(r);
@@ -2178,7 +2212,8 @@ struct Checker
                 const std::string t = direct.empty() ? std::string() : name_type(root_text(direct));
                 // A write through a whole "ref" local writes the element: the shape stays.
                 if (!r.empty() && !(refs.count(r) && direct == r) && (t.empty() || can_reshape(t)))
-                    kill_root(e, b->pos, r, "assignment to '" + root_text(r) + "'");
+                    kill_root(e, b->pos, r, "assignment to '" + root_text(r) + "'", nullptr,
+                        direct == r && is_replaceable_type(t));
             }
         }
     }

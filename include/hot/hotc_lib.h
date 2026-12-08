@@ -354,6 +354,9 @@ struct ImportFacts
 // The facts of the script "text", parsed with the array template "array_tpl" of the importer.
 ImportFacts analyze_imports(const std::string& text, const std::string& array_tpl);
 
+// For tests: the "known" fact of each type text, from one probe parse that includes <string>.
+std::map<std::string, bool> probe_known_types(const std::vector<std::string>& types);
+
 // Where the time of one translate call goes, in nanoseconds of std::chrono::steady_clock. The
 // numbers are for the measurement only. A cache hit gives zeros. They are not in any cache key.
 struct TranslateTiming

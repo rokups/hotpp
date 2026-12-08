@@ -5,6 +5,7 @@
 // Tests for the reverse mapper (src/translator/cpp_form.h): one test for each row of the table
 // "Result for each C++ type" in design 04. A probe file gives the clang types.
 #include "cpp_form.h"
+#include "hot/hotc_lib.h"
 #include "support/type_model_test_support.h"
 
 #include <gtest/gtest.h>
@@ -333,4 +334,12 @@ TEST(StableFact, OtherBodiesAreNotStable)
     EXPECT_FALSE(stable_of("Two"));
     EXPECT_FALSE(stable_of("Out"));
     EXPECT_FALSE(stable_of("S"));
+}
+
+// A type text that is not C++ is not known, and it does not hide the facts of a later type.
+TEST(NativeFactsProbe, InvalidTypeTextIsNotKnown)
+{
+    const std::map<std::string, bool> k = hotc::probe_known_types({"Foo?", "std::string"});
+    EXPECT_FALSE(k.at("Foo?"));
+    EXPECT_TRUE(k.at("std::string"));
 }

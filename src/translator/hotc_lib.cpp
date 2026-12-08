@@ -3595,6 +3595,55 @@ int const_member(CXCursor cls, const std::string& name, int depth = 0, bool stab
     return r;
 }
 
+// 1: each member function "name" that is not const has a const twin with the same parameters, as
+// "begin()", "find(const K&)" and "data()" of a container. 0: one has no twin. -1: the class has none. A
+// class without one asks its bases. A name in the class hides the bases.
+int const_twin(CXCursor cls, const std::string& name, int depth = 0)
+{
+    if (clang_Cursor_isNull(cls) || depth > 32)
+        return -1;
+    std::set<std::string> consts;
+    std::vector<std::string> writers;
+    std::vector<CXCursor> bases;
+    visit(cls, [&](CXCursor c)
+    {
+        const CXCursorKind k = clang_getCursorKind(c);
+        if ((k == CXCursor_CXXMethod || k == CXCursor_FunctionTemplate) && cxs(clang_getCursorSpelling(c)) == name)
+        {
+            // the display name has the parameter types and no "const" of the method
+            const std::string sig = cxs(clang_getCursorDisplayName(c));
+            if (clang_CXXMethod_isConst(c) || clang_CXXMethod_isStatic(c))
+                consts.insert(sig);
+            else
+                writers.push_back(sig);
+        }
+        else if (k == CXCursor_CXXBaseSpecifier)
+        {
+            CXCursor def = base_definition(c);
+            CXCursor pat = implicit_pattern(def);
+            bases.push_back(clang_Cursor_isNull(pat) ? def : pat);
+        }
+        return CXChildVisit_Continue;
+    });
+    if (!consts.empty() || !writers.empty())
+    {
+        for (const std::string& w : writers)
+            if (!consts.count(w))
+                return 0;
+        return 1;
+    }
+    int r = -1;
+    for (CXCursor b : bases)
+    {
+        const int v = const_twin(b, name, depth + 1);
+        if (v == 0)
+            return 0;
+        if (v == 1)
+            r = 1;
+    }
+    return r;
+}
+
 // True when a value of the type can hold a code pointer (S26): a function pointer, a member
 // function pointer, or an array of them. A class type holds code when one of its fields or
 // bases does. A pointer to data, a data member pointer and a scalar do not.
@@ -3941,7 +3990,13 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             const std::string& k = fact_lines[n].second;
             if (k == "is_class")
             {
-                f.known = v >= 0;
+                // A type text that is not C++ can recover as another type in clang: the alias is invalid then.
+                const std::string head = "struct hotc_s" + std::to_string(fact_lines[n].first) + " { using ";
+                const size_t at = full_probe.find(head);
+                const CXCursor alias = at == std::string::npos || !main_file ? clang_getNullCursor()
+                    : clang_getCursor(tu, clang_getLocationForOffset(tu, main_file, static_cast<unsigned>(at + head.size())));
+                const bool valid = clang_getCursorKind(alias) == CXCursor_TypeAliasDecl && !clang_isInvalidDeclaration(alias);
+                f.known = v >= 0 && valid;
                 f.is_class = v == 1;
             }
             else if (k == "copy")
@@ -4009,7 +4064,10 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                     }
                     facts[reqs[i].type].members[m] = v == 1;
                     if (!st && !clang_Cursor_isNull(def)) // the stale rule tells a missing member from a writer
+                    {
                         facts[reqs[i].type].members["has:" + m.substr(6)] = v != -1;
+                        facts[reqs[i].type].members["twin:" + m.substr(6)] = const_twin(def, m.substr(6)) == 1;
+                    }
                 }
             }
             // The template of the specialization: its qualified name, or the name as the stub writes it.
@@ -6575,8 +6633,13 @@ void translate_impl(
             return '?';
         if (!has->second)
             return 'n';
-        auto c = it->second.members.find("const:" + method);
-        return c != it->second.members.end() && c->second ? 'c' : 'w';
+        // A writer with a const twin ("begin", "find", "data") is a read accessor: the stale rule takes
+        // the call as a read on each receiver. The non-const twin gives write access, but it does not
+        // change the shape.
+        for (const char* k : {"const:", "twin:"})
+            if (auto c = it->second.members.find(k + method); c != it->second.members.end() && c->second)
+                return 'c';
+        return 'w';
     };
     method_facts.stable = [&facts, facts_of](const std::string& type, const std::string& method)
     {
@@ -13436,6 +13499,29 @@ SlotCarry carry_slots(const std::string& slots_in, const std::vector<std::string
             c.relative += "\x01" + line + "\n";
     }
     return c;
+}
+
+std::map<std::string, bool> probe_known_types(const std::vector<std::string>& types)
+{
+    std::vector<FactReq> reqs;
+    for (const std::string& t : types)
+        reqs.push_back({t, {}});
+    std::map<std::string, BaseInfo> out;
+    std::vector<FileStamp> files;
+    Hierarchy hier;
+    FactMap facts;
+    std::map<std::string, std::string> answers;
+    ProbeIndex index;
+    const std::string probe = "#include <memory>\n#include <string>\n#include <type_traits>\n#include <utility>\n";
+    Options opt;
+    opt.std_version = "c++17";
+    opt.resource_dir = HOT_RESOURCE_DIR;
+    parse_bases(probe, probe, clang_args(opt), {}, {}, out, files, hier, reqs, facts, {}, answers, {}, nullptr,
+        nullptr, std::string(), false, false, index, nullptr);
+    std::map<std::string, bool> r;
+    for (const std::string& t : types)
+        r[t] = facts[t].known;
+    return r;
 }
 
 } // namespace hotc
