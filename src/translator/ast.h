@@ -209,6 +209,15 @@ struct SurfaceUse
     bool handle_mark = false, in_new = false;
 };
 
+// One check of "where T : A" for one instantiation (doc/generics.md). "arg" is the type argument
+// of T, "base" is A after the aliases of the instantiation. "pos" is the first use of the instance.
+struct GenericConstraintUse
+{
+    std::string inst; // the name in messages: "Box<int>"
+    TypeRef arg, base;
+    uint32_t pos = 0;
+};
+
 struct Param
 {
     // The parser keeps the modifier in "mode" and writes the C++ form of it into "type": "const T&"
@@ -1121,6 +1130,8 @@ struct Script
     // The uses of "Value<C>" and "Box<S>" in the types of the script (surface_types.h). The parser
     // writes the internal form in the type text. The check of the uses needs the type model.
     std::vector<SurfaceUse> surface_uses;
+    // The constraint checks of the instantiations. The check needs the type model.
+    std::vector<GenericConstraintUse> generic_constraints;
     // True when the script is a ".cpp" file. The bodies are then raw C++ text.
     bool is_cpp = false;
     // One part of the output of a ".cpp" script. The translator writes the chunks in source order.
