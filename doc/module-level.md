@@ -303,7 +303,7 @@ Any other `main` is an error. These forms are errors:
 - a `ref` return type
 - the word `async`, `static` or an access word
 
-A `main` in an imported script is also an error. A second `main` is an error too. The error is `the function 'main' must be 'void main()', 'int main()', 'void main(std.string[] args)' or 'int main(std.string[] args)'`.
+A `main` in an imported script is also an error. A second `main` is an error too. The error is `the function 'main' must be 'void main()', 'int main()', 'void main(Span<std.string> args)' or 'int main(Span<std.string> args)'`.
 
 For a valid `main` the translator writes this symbol next to `script_register`:
 

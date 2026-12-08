@@ -300,7 +300,7 @@ struct LoweredStatic
 };
 
 // Checks the signature of the entry function "main". The allowed forms are "void main()", "int main()",
-// "void main(std.string[] args)" and "int main(std.string[] args)". "takes_args" and "returns_int" tell
+// "void main(Span<std.string> args)" and "int main(Span<std.string> args)". "takes_args" and "returns_int" tell
 // which one it is. The result is false for any other form.
 bool entry_main_shape(const hotc::ast::Method& f, bool& takes_args, bool& returns_int)
 {

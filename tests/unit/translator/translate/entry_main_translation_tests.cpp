@@ -15,8 +15,8 @@ using namespace translator_test;
 namespace
 {
 
-const char* kMainError = "the function 'main' must be 'void main()', 'int main()', 'void main(std.string[] args)' or "
-                         "'int main(std.string[] args)'";
+const char* kMainError = "the function 'main' must be 'void main()', 'int main()', 'void main(Span<std.string> args)' or "
+                         "'int main(Span<std.string> args)'";
 
 bool has(const std::string& text, const std::string& part)
 {
