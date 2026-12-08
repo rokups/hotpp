@@ -221,10 +221,16 @@ class Disc : IShape {
 
 ### Implementation
 
-A public method with `sealed override` implements an interface method. A `virtual` method uses `override`. It must have the same name, the same parameters and the same return type. There is no covariance. A method with another signature is an error:
+A public method with `override` or `sealed override` implements an interface method. `sealed override` ends the chain. A method with `override` only stays replaceable: a child class can override it again. It must have the same name, the same parameters and the same return type. There is no covariance. A method with another signature is an error:
 
 ```text
 class 'Sq' does not implement 'IShape.Scale(int)': the method 'Scale' has another signature
+```
+
+A method that implements an interface method without `override` is an error. The message has a hint to the migration rule:
+
+```text
+'Area' implements an interface method: write 'override' (hotc --migrate, rule 'iface_override')
 ```
 
 A missing method is also an error: `class 'Sq' does not implement 'IShape.Scale'`. These rules also apply:
@@ -233,6 +239,7 @@ A missing method is also an error: `class 'Sq' does not implement 'IShape.Scale'
 - A private method, a static method and an `async` method do not implement an interface method.
 - An `abstract` method implements an interface method. An `abstract class` does not need all methods. Its child classes must implement them.
 - A native virtual method that a script overrides implements an interface method only when the C++ types are equal. Otherwise add a script method that calls it.
+- A class has at most one counted base. A second counted base is an error: `class 'C' has two counted bases, 'A' and 'B': a class has one counted base at most. Make 'B' an interface`.
 - A struct cannot implement an interface.
 - An interface cannot have a parent interface or a base list. It cannot have generics.
 - An interface has methods only. It cannot have fields, properties, constructors or default methods.

@@ -198,6 +198,42 @@ The tags of a field are in its row of the state layout: `FieldInfo::attributes` 
 
 The tags of a property are in the property table of the state layout: `StateLayout::props` and `StateLayout::prop_count`. A property with no tag has no row. A `hot::PropertyInfo` row has the name, the type key, the tags and two thunks. `get(shell, out)` assigns the value to a constructed object of the property type. `set(shell, in)` reads a value of that type. The thunks call the accessors of the current generation, so the host needs no reflection and the table works in an AOT build. The table has the properties of the class itself, not of a script parent.
 
+## User attributes and Type
+
+An attribute struct derives from `Attribute`. It has constants only: no constructor and no method. A field is a number, `bool`, an enum or `string` type.
+
+```hot
+enum Kind { Low, High }
+
+struct Info : Attribute {
+    public std.string Category = "General";
+    public int Order;
+    public Kind Level;
+}
+
+[Info("AI", Order = 2, Level = Kind.High)]
+class Follower : Actor { }
+
+[Info(Category = "Extra")]
+class Extra : Actor { }
+
+[Info] enum Mode { Walk }
+```
+
+- A tag goes on a class, a struct or an enum. A type has one tag of each attribute type.
+- Positional values fill the fields in order. `Name = value` sets one field. A positional value cannot follow `Name = value`.
+- Each value is a constant: a number, `true`, `false`, a text literal or an enum member.
+- At run time, `typeof(Follower).Get<Info>()` gives the values. See [Type objects](types.html#type-objects).
+
+```hot
+foreach (var t in Types.With<Info>()) {
+    Info i = t.Get<Info>();
+    var a = t.New<Actor>();
+}
+```
+
+The errors are in [Diagnostics](diagnostics.html#attributes-and-types). An attribute struct with a constructor is an error: `the attribute 'Info' has a constructor: an attribute holds constants only; give the values as 'Name = value'`.
+
 ## C++ attributes
 
 A C++ attribute on a free function, a method or a static method goes on the C++ declaration that the translator writes. Clang gives the effect.

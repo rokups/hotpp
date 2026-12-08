@@ -55,6 +55,8 @@ class Counter : Actor {
 }
 ```
 
+`override` marks a method that replaces a parent method or implements an interface method. A method that implements a script interface method needs `override` or `sealed override`. See [Interface implementation](inheritance.html#implementation).
+
 For `sealed`, see [Inheritance](inheritance.html#sealed-methods).
 
 ## Short bodies and default values

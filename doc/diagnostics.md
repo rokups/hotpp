@@ -46,6 +46,26 @@ A value that has no formatter in a `$"{...}"` string, for example a native `enum
     6 |         return $"weather: {current_weather()}";
 ```
 
+## Attributes and types
+
+These errors come from the checks of classes, generics and attributes.
+
+```
+the attribute 'Info' has the method 'Twice': an attribute holds constants only
+the attribute 'Info' has no field 'Missing'
+the attribute 'Info' is on 'E' two times: a type has one attribute of each attribute type
+unknown attribute 'Nope' on 'F': declare it as 'struct Nope : Attribute'
+the value of the attribute field 'Info.Order' must be a constant: a number, 'true', 'false', a text literal or an enum member
+'New' takes a class, not the interface 'IUnit': name the class or its native root base
+class 'C' has two counted bases, 'A' and 'B': a class has one counted base at most. Make 'B' an interface
+'Area' implements an interface method: write 'override' (hotc --migrate, rule 'iface_override')
+'Box<int>': 'int' does not derive from 'Shape'
+cannot infer 'T' for 'Pick': arguments give 'int' and 'std.string'; write 'Pick<int>(...)'
+'base.M' is ambiguous: the bases 'A' and 'B' have 'M'; write 'base<A>.M()'
+'base<Unit>(...)' is listed twice
+'Tower' is not a base of 'Square'
+```
+
 ## Stale borrows and moved locals
 
 The error is at the use of the stale borrow or the moved local:

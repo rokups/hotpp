@@ -110,6 +110,24 @@ class Names {
 
 The names of the C++ types without a fixed width are also builtin: `c_long`, `c_ulong`, `c_longlong`, `c_ulonglong`, `c_longdouble`, `char32`, `wchar_t`, `char8_t`, `char16_t` and `char32_t`. They map to the C++ type of the same meaning, for example `c_long` to `long`.
 
+## Type objects
+
+`typeof(T)` gives a `Type` for a script class, struct or enum `T`. A `Type` has these members:
+
+- `Name`: the name of the type.
+- `BaseType`: the `Type` of the base, or null.
+- `Has<A>()`: true when the type has the user attribute `A`.
+- `Get<A>()`: the attribute `A` of the type.
+- `New<TBase>(args)`: makes an object of the type as a `TBase`.
+
+`Types.With<A>()` lists each type that has the attribute `A`. `Has<A>()`, `Get<A>()` and `New<TBase>()` throw `MissingMethodException` when the type is no longer live or has no matching constructor. `New<TBase>()` throws `InvalidCastException` when the type does not derive from `TBase`. `TBase` is a class or its native root base, not an interface. See [User attributes and Type](native-interop-attributes.html#user-attributes-and-type).
+
+```hot
+foreach (var t in Types.With<Info>())
+    Log(t.Name);
+var a = typeof(Follower).New<Actor>();
+```
+
 ## Type aliases
 
 `using Name = type;` names a type (see [Module level](module-level.html#type-aliases)). An alias is the type that it names. `using Soldier = Recruit;` is a handle. `using Soldier = Value<Recruit>;` is a value.
