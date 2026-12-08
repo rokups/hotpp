@@ -3825,7 +3825,7 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     Hierarchy& hierarchy, const std::vector<FactReq>& reqs, FactMap& facts, const std::vector<std::string>& queries,
     std::map<std::string, std::string>& answers, const VirtualFiles& virtual_files, hot::FileSystem* fs,
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
-    hotc::TranslateTiming* timing, hotc::BodyJob* defer)
+    hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes = {})
 {
     const auto since = [](std::chrono::steady_clock::time_point& t)
     {
@@ -3852,7 +3852,18 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         if (name.find('<') != std::string::npos)
         {
             if (instance_aliases.empty())
+            {
                 base_probe += "#include <cstdint>\n";
+                // A template base can name the derived script class ("Crtp<F>"): the class is declared only.
+                // The namespace keeps the names out of the check for a name that a header declares.
+                if (!script_classes.empty())
+                {
+                    base_probe += "namespace hotc_fwd {\n";
+                    for (const std::string& c : script_classes)
+                        base_probe += "class " + c + ";\n";
+                    base_probe += "}\nusing namespace hotc_fwd;\n";
+                }
+            }
             const std::string alias = "hotc_b" + std::to_string(instance_aliases.size());
             base_probe += "using " + alias + " = " + name + ";\nstatic_assert(sizeof(" + alias + ") > 0);\n";
             instance_aliases.emplace_back(alias, name);
@@ -6323,6 +6334,11 @@ void translate_impl(
             continue;
         if (const ClassDef* par = script_parent(cd))
         {
+            for (const std::string& i : cd.interfaces)
+                if (class_by_name.count(i))
+                    fail_at(map, cd.pos, "class '" + cd.name + "' has two counted bases, '" + par->name + "' and '" + i
+                                             + "': a class has one counted base at most. Make '" + i
+                                             + "' an interface");
             const ClassDef* root = par;
             for (int depth = 0; script_parent(*root) && depth < 64; ++depth)
                 root = script_parent(*root);
@@ -6744,6 +6760,9 @@ void translate_impl(
         for (const auto& v : res.virtual_files)
             key += "@" + v.first + "\n";
     }
+    std::vector<std::string> script_class_names;
+    for (const ClassDef& cd : sc.classes)
+        script_class_names.push_back(cd.name);
     Hierarchy hier; // must outlive every use of "types"
     FactMap facts;
     hotc::ParamMemo param_memo; // the parameter analysis of the classes that are done (S25)
@@ -6764,7 +6783,7 @@ void translate_impl(
     {
         parse_bases(probe, shared_probe, args, names_in, import_paths, out, files, h, reqs_in, fm, queries_in, qa,
             res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
-            &res.timing, in.body_job);
+            &res.timing, in.body_job, script_class_names);
     },
         hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
         &res.timing, in.unknown_marker);
