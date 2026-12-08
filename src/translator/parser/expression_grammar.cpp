@@ -920,6 +920,19 @@ struct new_p
         lexy::parse_state, lexy::values);
 };
 
+// "base" or "base<A>": "A" selects one base of the class (design 10).
+struct base_p
+{
+    static constexpr auto rule = dsl::position + dsl::token(kw_base)
+        + dsl::opt(dsl::lit_c<'<'> >> (dsl::p<qname_tok> + dsl::lit_c<'>'>));
+    static constexpr auto value = lexy::bind(lexy::callback<ExprP>(
+        [](const ParseState& st, const char* pos, lexy::nullopt)
+    { return ast::make_expr(ast::BaseExpr{st.offset(pos)}); },
+        [](const ParseState& st, const char* pos, Span name)
+    { return ast::make_expr(ast::BaseExpr{st.offset(pos), name_type(st, name, false, 0, false)}); }),
+        lexy::parse_state, lexy::values);
+};
+
 // ---------------------------------------------------------------- collection literal
 // "[a, b]" or "[k: v, ...]". An entry is an expression, with an optional ": value" after it.
 // A ternary key needs no parentheses: its own ":" is read first.
@@ -1335,7 +1348,7 @@ template <bool Full> struct expr_g : lexy::expression_production
         | dsl::peek(dsl::lit_c<'{'>) >> dsl::error<e_brace_init> | dsl::peek(dsl::p<lambda_attr_skip>) >> dsl::p<attr_lambda_p>
         | dsl::peek(dsl::lit_c<'['>) >> dsl::p<coll_p>
         | dsl::peek(kw_this) >> dsl::p<kw_p<ast::ThisExpr, std::remove_cv_t<decltype(kw_this)>>>
-        | dsl::peek(kw_base) >> dsl::p<kw_p<ast::BaseExpr, std::remove_cv_t<decltype(kw_base)>>>
+        | dsl::peek(kw_base) >> dsl::p<base_p>
         | dsl::peek(kw_null) >> dsl::p<kw_p<ast::NullExpr, std::remove_cv_t<decltype(kw_null)>>>
         | dsl::peek(kw_new) >> dsl::p<new_p> | dsl::peek(LEXY_LIT("::")) >> dsl::error<e_use_dot_colons>
         | dsl::peek(id_r) >> dsl::p<name_p> | dsl::else_ >> dsl::error<e_expected_expr>;

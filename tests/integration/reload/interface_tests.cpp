@@ -83,6 +83,33 @@ TEST_P(BackendTests, ReloadAddsOverridesOfInterfaceVirtuals)
     EXPECT_EQ(*fld<int>(s, "absorbed"), 2);
 }
 
+// "base<A>.M()" calls the native code of the base A (design 10). A reload of the class that adds
+// overrides of Armor and Tag keeps these calls on the native code.
+TEST_P(BackendTests, SelectedBaseCallSurvivesAReload)
+{
+    hot::LoadResult v1 = backend->load(source("boss_select_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load(source("boss_select_v2.hot"), 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Boss"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "base_armor"), 2);
+    EXPECT_EQ(*fld<int>(s, "base_tag"), 7);
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    s.world.Tick(kDt); // the commit happens at the end of this frame
+    ASSERT_FALSE(s.commit_failed);
+    EXPECT_EQ(hot::active_generation, 2u);
+    auto* dmg = dynamic_cast<IDamageable*>(s.actor);
+    ASSERT_NE(dmg, nullptr);
+    EXPECT_EQ(dmg->Armor(), 5); // the new override
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "base_armor"), 102); // the body of generation 2, the native Armor
+    EXPECT_EQ(*fld<int>(s, "base_tag"), 107);
+}
+
 // A reload that removes an interface base changes the shell (design 5.3: RECONSTRUCT). The
 // loader rejects it. The old generation stays.
 TEST_P(BackendTests, ReloadThatRemovesAnInterfaceBaseIsRejected)

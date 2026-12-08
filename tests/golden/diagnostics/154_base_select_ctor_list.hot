@@ -1,0 +1,8 @@
+class Unit {
+    public Unit(int hp) { }
+}
+
+class Grunt : Unit {
+    public Grunt(int hp) : base<Unit>(hp), base<Unit>(hp + 1) { }
+    public Grunt() : base<Tower>(1) { }
+}

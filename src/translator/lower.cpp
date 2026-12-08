@@ -3422,18 +3422,43 @@ struct Lowerer
                 return;
             }
         }
+        // A plain "base.M(args)" with M (and this number of arguments) in two native bases does not
+        // select one (design 10). The pass has no argument types, so the count decides.
+        if (auto* am = std::get_if<MemberExpr>(&c.callee->v); am && cx.cls && cx.allow_this && !parent_of(*cx.cls))
+            if (const auto* be = std::get_if<BaseExpr>(&am->obj->v); be && be->type.empty())
+            {
+                std::vector<std::string> owners;
+                for (const auto* by_base : {&cx.base_abstract, &cx.base_concrete})
+                    for (const auto& [b, names] : *by_base)
+                        if (const auto it = names.find(am->name); it != names.end() && it->second.count(c.args.size())
+                            && std::find(owners.begin(), owners.end(), b) == owners.end())
+                            owners.push_back(b);
+                if (owners.size() > 1)
+                {
+                    error(be->pos, "'base." + am->name + "' is ambiguous: the bases '" + owners[0] + "' and '"
+                            + owners[1] + "' have '" + am->name + "'; write 'base<" + owners[0] + ">." + am->name + "()'");
+                    return;
+                }
+            }
         // "base.M(args)" in a class with a native base only: a pure method has no body to call.
         if (auto* bm = std::get_if<MemberExpr>(&c.callee->v);
             bm && std::holds_alternative<BaseExpr>(bm->obj->v) && cx.cls && cx.allow_this && !parent_of(*cx.cls)
-            && abstract_base_call(bm->name, c.args.size()))
+            && [&]
+        {
+            const BaseExpr& be = std::get<BaseExpr>(bm->obj->v);
+            if (be.type.empty())
+                return abstract_base_call(bm->name, c.args.size());
+            const std::string sel = base_of(be);
+            return !sel.empty() && abstract_base_call(bm->name, c.args.size(), sel);
+        }())
         {
             error(pos_of(*bm->obj), "cannot call the abstract method '" + bm->name + "' through 'base'");
             return;
         }
         // "base.M(args)" in a class with a script parent P (design 4.5): the implementation
         // that P sees, with a direct call. A native virtual M uses the helper "P__base_M".
-        if (auto* sm = std::get_if<MemberExpr>(&c.callee->v);
-            sm && std::holds_alternative<BaseExpr>(sm->obj->v) && cx.cls && cx.allow_this)
+        if (auto* sm = std::get_if<MemberExpr>(&c.callee->v); sm && std::holds_alternative<BaseExpr>(sm->obj->v)
+            && cx.cls && cx.allow_this && base_of(std::get<BaseExpr>(sm->obj->v)) == cx.cls->base)
         {
             if (const ClassDef* par = parent_of(*cx.cls))
             {
@@ -3872,13 +3897,35 @@ struct Lowerer
 
     // True when "base.name(args)" with this number of arguments can only be a pure native method.
     // The pass has no argument types. A pure F(int) next to a concrete F(string) passes here and traps at run time.
-    bool abstract_base_call(const std::string& name, size_t argc) const
+    // "base" is the name of the base of "base<A>": then only the virtuals of that base count.
+    bool abstract_base_call(const std::string& name, size_t argc, const std::string& base = {}) const
     {
-        const auto a = cx.abstract_natives.find(name);
-        if (a == cx.abstract_natives.end() || !a->second.count(argc))
+        static const std::map<std::string, std::set<size_t>> none;
+        auto of = [&](const auto& by_base, const auto& all) -> const std::map<std::string, std::set<size_t>>&
+        {
+            if (base.empty())
+                return all;
+            const auto it = by_base.find(base);
+            return it == by_base.end() ? none : it->second;
+        };
+        const auto& abs = of(cx.base_abstract, cx.abstract_natives);
+        const auto& con = of(cx.base_concrete, cx.concrete_natives);
+        const auto a = abs.find(name);
+        if (a == abs.end() || !a->second.count(argc))
             return false;
-        const auto c = cx.concrete_natives.find(name);
-        return c == cx.concrete_natives.end() || !c->second.count(argc);
+        const auto c = con.find(name);
+        return c == con.end() || !c->second.count(argc);
+    }
+
+    // The base that "base<A>" names: "A", or the first base for a plain "base". Empty when "A" is
+    // not a C++ base of the class (no error here: the member access reports it).
+    std::string base_of(const BaseExpr& b) const
+    {
+        if (b.type.empty())
+            return cx.cls->base;
+        const std::string a = render(b.type);
+        const auto& ifs = cx.cls->interfaces;
+        return a == cx.cls->base || std::find(ifs.begin(), ifs.end(), a) != ifs.end() ? a : std::string();
     }
 
     // "new C(args)" of a script class. The constructors that take this number of arguments are
@@ -4215,16 +4262,38 @@ struct Lowerer
             }
             return;
         }
-        if (std::holds_alternative<BaseExpr>(m.obj->v))
+        if (const auto* be = std::get_if<BaseExpr>(&m.obj->v))
         {
+            const std::string sel = base_of(*be);
+            if (!be->type.empty() && sel.empty())
+            {
+                const std::string a = render(be->type);
+                const auto& sif = cx.cls->script_ifaces;
+                if (std::find(sif.begin(), sif.end(), a) != sif.end())
+                    error(obj_pos, "cannot call the abstract method '" + m.name + "' through 'base<" + a
+                            + ">': an interface method has no body");
+                else
+                    error(obj_pos, "'" + a + "' is not a base of '" + cx.cls->name + "'");
+                return;
+            }
             if (cx.cls->base.empty())
             {
                 error(obj_pos, "'base' needs a base class: '" + cx.cls->name + "' has none");
                 return;
             }
-            if (cx.abstract_natives.count(m.name) && !cx.concrete_natives.count(m.name))
+            const auto abs = cx.base_abstract.find(sel);
+            const auto con = cx.base_concrete.find(sel);
+            if (be->type.empty() ? cx.abstract_natives.count(m.name) && !cx.concrete_natives.count(m.name)
+                                 : abs != cx.base_abstract.end() && abs->second.count(m.name)
+                                       && (con == cx.base_concrete.end() || !con->second.count(m.name)))
             {
                 error(obj_pos, "cannot call the abstract method '" + m.name + "' through 'base'");
+                return;
+            }
+            if (!be->type.empty() && !parent_of(*cx.cls))
+            {
+                const bool prot = sel == cx.cls->base && cx.protected_natives.count(m.name);
+                e = raw(prot ? "__self->__hot_base_" + m.name : "__self->" + sel + "::" + m.name, obj_pos);
                 return;
             }
             // With a script parent, the member is a member of the native base of the root.

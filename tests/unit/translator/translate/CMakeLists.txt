@@ -54,6 +54,7 @@ add_executable(unit_translator_translate_tests
     module_decl_translation_tests.cpp
     static_function_translation_tests.cpp
     override_translation_tests.cpp
+    base_select_translation_tests.cpp
     inheritance_translation_tests.cpp
     interface_translation_tests.cpp
     script_interface_translation_tests.cpp

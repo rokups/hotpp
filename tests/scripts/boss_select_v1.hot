@@ -1,0 +1,25 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 1 of a Boss that selects its bases with "base<A>" (design 10).
+using "Actor.h";
+using "Damageable.h";
+
+class Boss : Actor, IDamageable, ITagged {
+    public int hp = 50;
+    public int base_armor = 0;
+    public int base_tag = 0;
+
+    public Boss() : base<ITagged>() { }
+
+    public override void Tick(float dt) {
+        this.base_armor = base<IDamageable>.Armor();
+        this.base_tag = base<ITagged>.Tag();
+    }
+
+    public override int Absorb(int amount) {
+        this.hp = this.hp - amount;
+        return this.hp;
+    }
+}

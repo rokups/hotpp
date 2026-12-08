@@ -327,6 +327,7 @@ struct ThisExpr
 struct BaseExpr
 {
     uint32_t pos = 0;
+    TypeRef type{}; // "base<A>": the selected base A. Empty for a plain "base".
 };
 struct NullExpr
 {
@@ -854,6 +855,15 @@ struct Ctor
     bool has_base_call = false;
     std::vector<ExprP> base_args;
     Span base_span; // the raw text between the parentheses of "base(...)"
+    // Each entry of the list ": base<A>(x), base<B>()" (or ": base(x)"), in source order. The parse
+    // gives the entry of the first base to "has_base_call", "base_args", "base_span" and "base_pos".
+    struct BaseInit
+    {
+        TypeRef type{}; // "A"; empty for a plain "base(...)"
+        Span args;
+        uint32_t pos = 0; // the "base" word
+    };
+    std::vector<BaseInit> base_inits;
     BlockStmt body; // the statements; the parser fills them from body_span
     Span body_span; // the raw text between the braces
     int line = 0, end_line = 0;

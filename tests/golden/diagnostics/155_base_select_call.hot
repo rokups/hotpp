@@ -1,0 +1,12 @@
+interface IShape {
+    int Area();
+}
+
+class Unit {
+    public virtual int Hp() { return 1; }
+}
+
+class Square : Unit, IShape {
+    public sealed override int Area() { return base<IShape>.Area(); }
+    public override int Hp() { return base<Tower>.Hp(); }
+}
