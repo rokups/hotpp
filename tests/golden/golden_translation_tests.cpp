@@ -555,7 +555,7 @@ TEST(GoldenTranslation, CrossModuleRefCall)
                              "class Reader {\n"
                              "    public void Touch() {\n"
                              "        Shelf shelf = new Shelf();\n"
-                             "        ref s = shelf.At(0);\n"
+                             "        ref var s = shelf.At(0);\n"
                              "        shelf = new Shelf();\n"
                              "        s.x = 1;\n"
                              "    }\n"

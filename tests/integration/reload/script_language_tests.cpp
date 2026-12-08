@@ -107,16 +107,16 @@ class Player : Actor {
 
     public override void Tick(float dt) {
         {
-            ref h = this.Hp();
+            ref var h = this.Hp();
             h = h + 2;
         }
         this.xs.push_back(1);
-        ref r = this.Item(0);
+        ref var r = this.Item(0);
         r = 9;
         this.Hp() = this.Hp() + 1;
         var a = 0;
         var b = 3;
-        ref p = Player.Pick(a, b);
+        ref var p = Player.Pick(a, b);
         p = 11;
         this.seen = a + b;
     }

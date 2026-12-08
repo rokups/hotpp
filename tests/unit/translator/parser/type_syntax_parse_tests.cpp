@@ -186,7 +186,7 @@ TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
 TEST(TypeSyntaxParse, RefLocal)
 {
     {
-        stmt_test::Parsed p("ref r = x;");
+        stmt_test::Parsed p("ref var r = x;");
         ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
         const ast::VarDeclStmt* d = decl_of(p);
         ASSERT_NE(d, nullptr);
@@ -205,9 +205,9 @@ TEST(TypeSyntaxParse, RefLocal)
         EXPECT_EQ(d->name, "r");
         EXPECT_EQ(d->type, "Vec3");
     }
-    EXPECT_EQ(stmt_test::round_trip("ref r = this.pos;"), "auto& r = this.pos;");
+    EXPECT_EQ(stmt_test::round_trip("ref var r = this.pos;"), "auto& r = this.pos;");
     EXPECT_EQ(stmt_test::round_trip("ref (a, b) = x;"), "auto& [a, b] = x;");
-    EXPECT_EQ(stmt_test::round_trip("var v = 1; ref r = v;"), "auto v = 1; auto& r = v;");
+    EXPECT_EQ(stmt_test::round_trip("var v = 1; ref var r = v;"), "auto v = 1; auto& r = v;");
     EXPECT_FALSE(stmt_test::Parsed("ref r;").diag.items.empty());
     EXPECT_FALSE(stmt_test::Parsed("ref Vec3 r;").diag.items.empty());
 }
@@ -226,7 +226,7 @@ TEST(TypeSyntaxParse, VarAmpersandIsRemoved)
 TEST(TypeSyntaxParse, ForeachRef)
 {
     {
-        stmt_test::Parsed p("foreach (ref x in c) f(x);");
+        stmt_test::Parsed p("foreach (ref var x in c) f(x);");
         ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
         ASSERT_EQ(p.block.stmts.size(), 1u);
         const auto* f = std::get_if<ast::ForOfStmt>(&p.block.stmts[0]->v);
@@ -243,7 +243,7 @@ TEST(TypeSyntaxParse, ForeachRef)
         EXPECT_TRUE(f->is_ref);
         EXPECT_EQ(f->type, "Vec3");
     }
-    EXPECT_EQ(stmt_test::round_trip("foreach (ref x in xs) f(x);"), "for (auto& x : xs) f(x);");
+    EXPECT_EQ(stmt_test::round_trip("foreach (ref var x in xs) f(x);"), "for (auto& x : xs) f(x);");
     EXPECT_EQ(stmt_test::round_trip("foreach (ref (k, v) in m) f(k, v);"), "for (auto& [k, v] : m) f(k, v);");
     {
         stmt_test::Parsed p("foreach (var x in c) f(x);");

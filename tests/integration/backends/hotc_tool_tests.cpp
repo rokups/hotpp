@@ -467,10 +467,10 @@ TEST(HotcTool, ScriptClassReferenceCompiles)
         "        Make(this.wp);\n"
         "        Weapon l = this.wp;\n"
         "        ref Weapon r = l;\n"
-        "        ref q = this.n;\n"
+        "        ref var q = this.n;\n"
         "        q = Peek(r);\n"
-        "        foreach (ref x in std.vector<int>()) { x = 1; }\n"
-        "        foreach (ref x in std.vector<int>()) { this.n = x; }\n"
+        "        foreach (ref var x in std.vector<int>()) { x = 1; }\n"
+        "        foreach (ref var x in std.vector<int>()) { this.n = x; }\n"
         "    }\n}\n",
         f);
     std::fclose(f);
@@ -740,7 +740,7 @@ void expect_script_compiles(TestScratch& scratch, const char* name, const char* 
     EXPECT_EQ(run_cxx(cat({{"-std=c++20", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
-// "ref r = p;" and "foreach (ref e in p)" write through a value parameter: the generated
+// "ref var r = p;" and "foreach (ref var e in p)" write through a value parameter: the generated
 // function must not take it as "const T&".
 TEST(HotcTool, VarReferenceToAValueParameterCompiles)
 {
@@ -748,9 +748,9 @@ TEST(HotcTool, VarReferenceToAValueParameterCompiles)
     expect_script_compiles(scratch, "hotc_param_ref.hot",
         "using \"Actor.h\";\nusing <vector>;\n\n"
         "class Hero : Actor {\n"
-        "    public void A(std.vector<int> p) { ref r = p; r.clear(); }\n"
-        "    public void B(std.vector<int> p) { foreach (ref e in p) { e = 0; } }\n"
-        "    public int C(std.vector<int> p) { int s = 0; foreach (ref e in p) { s += e; } return s; }\n"
+        "    public void A(std.vector<int> p) { ref var r = p; r.clear(); }\n"
+        "    public void B(std.vector<int> p) { foreach (ref var e in p) { e = 0; } }\n"
+        "    public int C(std.vector<int> p) { int s = 0; foreach (ref var e in p) { s += e; } return s; }\n"
         "}\n");
 }
 

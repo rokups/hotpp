@@ -387,7 +387,7 @@ TEST(NullCheck, FieldNarrowingSurvivesACall)
 
 TEST(NullCheck, RefAliasOfAFieldIsAnErrorAndLeavesOtherBodiesAlone)
 {
-    const hotc::TranslateResult r = translate_real(script("if (f == null) return; ref r = f; f.hp = 1;",
+    const hotc::TranslateResult r = translate_real(script("if (f == null) return; ref var r = f; f.hp = 1;",
         "    public void other() { if (f != null) { f.hp = 2; } }\n"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("a ref cannot bind to a nullable field"), std::string::npos) << r.diagnostics;
@@ -488,18 +488,18 @@ TEST(NullCheck, UnknownCalleeCanStoreThroughANameArgument)
 // ---- ref
 TEST(NullCheck, RefToANullableNameDisablesTheNarrowing)
 {
-    EXPECT_EQ(warns("if (p == null) return; ref r = p; p.hp = 1;"), 0);
-    EXPECT_EQ(warns("if (p == null) return; ref r = p; r.hp = 1;"), 0);
-    EXPECT_EQ(warns("ref r = p; if (r != null) { r.hp = 1; }"), 0);
-    EXPECT_EQ(warns("var n = 1; ref r = n; r = 2;"), 0);
+    EXPECT_EQ(warns("if (p == null) return; ref var r = p; p.hp = 1;"), 0);
+    EXPECT_EQ(warns("if (p == null) return; ref var r = p; r.hp = 1;"), 0);
+    EXPECT_EQ(warns("ref var r = p; if (r != null) { r.hp = 1; }"), 0);
+    EXPECT_EQ(warns("var n = 1; ref var r = n; r = 2;"), 0);
 }
 
 TEST(NullCheck, RefToANullableFieldIsAnError)
 {
-    const hotc::TranslateResult r = translate_real(script("ref r = this.f;"));
+    const hotc::TranslateResult r = translate_real(script("ref var r = this.f;"));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("a ref cannot bind to a nullable field"), std::string::npos) << r.diagnostics;
-    const hotc::TranslateResult r2 = translate_real(script("if (p == null) return; ref r = p.next;"));
+    const hotc::TranslateResult r2 = translate_real(script("if (p == null) return; ref var r = p.next;"));
     EXPECT_NE(r2.diagnostics.find("a ref cannot bind to a nullable field"), std::string::npos) << r2.diagnostics;
 }
 
