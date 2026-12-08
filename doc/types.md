@@ -233,7 +233,7 @@ class Stats {
     }
 
     public void Double(int[] values) {
-        foreach (ref x in values) {
+        foreach (ref var x in values) {
             x *= 2;
         }
     }
@@ -252,7 +252,7 @@ class Stats {
 These rules apply to a view:
 
 - A view is an error on a field and on a property. The text is `T[] is a view; a field needs std.vector<T> or T[N]`. Use `std.vector<T>` for a list that the object owns. Use `T[N]` for a fixed array.
-- `foreach (var x in s)`, `foreach (ref x in s)`, `s.size()` and `s.empty()` work on a view.
+- `foreach (var x in s)`, `foreach (ref var x in s)`, `s.size()` and `s.empty()` work on a view.
 - An index is checked as for an array. An index that is negative or not less than `s.size()` throws `IndexOutOfRangeException`. The build option `HOT_RUNTIME_CHECKS=OFF` removes the check.
 - A write through a view changes the values of the owner. A local that is the source of a `T[]` call or local is not `const`.
 - A `T[]` does not accept a const source, for example an `in std.vector<T>` parameter. Take the same `in std.vector<T>` type for the parameter.

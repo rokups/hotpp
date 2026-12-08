@@ -50,13 +50,14 @@ A value that has no formatter in a `$"{...}"` string, for example a native `enum
 
 These messages do not exist now. The cases are safe at run time and give a `ScriptError`:
 
-- `... changes 'xs' inside 'foreach (ref x in xs)'` and the other `foreach` change errors. The `foreach` guard throws `ContainerChanged`. See [Change of a container in a foreach](statements-errors.html#change-of-a-container-in-a-foreach).
-- `... can move or remove the elements of 'xs' while the 'ref' 'r' points to one` for `ref r = xs[i]` and for a `ref` behind a handle, a pointer or a `T?`. The `ref` is a checked path. A use gives the new element, `IndexOutOfRange` or `NullReference`. The message stays for a `ref` that takes the result of a `ref` call.
+- `'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'` for the old forms `ref x = e;` and `foreach (ref x in c)`. `hotc --migrate` fixes them. A write through an `out` borrow is an error. `ref var x = <value>` is an error.
+- `... changes 'xs' inside 'foreach (ref var x in xs)'` and the other `foreach` change errors. The `foreach` guard throws `ContainerChanged`. See [Change of a container in a foreach](statements-errors.html#change-of-a-container-in-a-foreach).
+- `... can move or remove the elements of 'xs' while the 'ref' 'r' points to one` for `ref var r = xs[i]` and for a `ref` behind a handle, a pointer or a `T?`. The `ref` is a checked path. A use gives the new element, `IndexOutOfRange` or `NullReference`. The message stays for a `ref` that takes the result of a `ref` call.
 - `the view 's' is used after ...`. A view of a named owner is a checked path. A use gives the view of the new buffer or `IndexOutOfRange`.
 
 These messages are new:
 
-- `'ref (a, b)' cannot bind an element or a place behind an owner; ...`. Copy with `var`, or take `ref p = xs[i];` first.
+- `'ref (a, b)' cannot bind an element or a place behind an owner; ...`. Copy with `var`, or take `ref var p = xs[i];` first.
 - `the view 's' of a named owner cannot take a new value; declare a new view`.
 
 ## Null checks
@@ -94,8 +95,8 @@ Other rules:
 - A lambda body starts with no narrowing. A lambda that assigns a captured name removes its narrowing.
 - A loop keeps the narrowing from the entry. It drops the narrowing of each name that the loop assigns.
 - The narrowing from a `try` body does not hold in `catch`.
-- `ref r = p;` to a nullable name disables the narrowing of both names.
-- `ref r = this.f;` to a nullable field is always an error: `a ref cannot bind to a nullable field`. Copy the field to a local first.
+- `ref var r = p;` to a nullable name disables the narrowing of both names.
+- `ref var r = this.f;` to a nullable field is always an error: `a ref cannot bind to a nullable field`. Copy the field to a local first.
 
 Limits: a stub has no members, so `[nonnull]` works on a whole class only. A bare call to a native base method has an unknown type. A native `ref` or `out` argument does not clear the narrowing.
 
