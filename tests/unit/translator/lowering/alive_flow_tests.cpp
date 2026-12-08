@@ -34,6 +34,11 @@ hotc::TranslateResult translate(const std::string& members)
         "using \"n.h\";\nclass Foo {\n    public int n;\n    public int Kill() { return 0; }\n" + members + "\n}\n"));
 }
 
+bool has(const std::string& text, const std::string& part)
+{
+    return text.find(part) != std::string::npos;
+}
+
 size_t count(const std::string& text, const std::string& part)
 {
     size_t n = 0;
@@ -173,6 +178,74 @@ TEST(AliveFlow, PointerOfACaseIsNotTracked)
         "public int A(int k, Node* q) { switch (k) { case 1: Node* p = q; Kill(); return p.v; } return 0; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(count(r.cpp, "p__g"), 0u) << r.cpp;
+}
+
+// A loop body runs twice in the pass: one pointer, one guard.
+TEST(AliveFlow, LocalInALoopHasOneGuard)
+{
+    const hotc::TranslateResult r = translate(
+        "public int A(int k) { int s = 0; while (s < k) { Node* p = FindNode(); s += p.Get(1); s += p.v; } return s; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::AliveGuard p__g(p);"), 1u) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "hot::alive(p, p__g)"), 1u) << r.cpp;
+}
+
+TEST(AliveFlow, LocalInANestedLoopHasOneGuard)
+{
+    const hotc::TranslateResult r = translate("public int A(int k) { int s = 0; int a = 0; while (a < k) { "
+                                              "while (s < k) { Node* p = FindNode(); s += p.Get(1); s += p.v; } a += 1; } "
+                                              "return s; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::AliveGuard p__g(p);"), 1u) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "hot::alive(p, p__g)"), 1u) << r.cpp;
+}
+
+// The kill of one step reaches the read of "q" in the next step. "p" is new in each step.
+TEST(AliveFlow, KillReachesTheNextStep)
+{
+    const hotc::TranslateResult r =
+        translate("public int A(Node* q, int k) { int s = 0; while (s < k) { Node* p = q; s += p.v; Kill(); } return s; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::AliveGuard q__g(q);"), 1u) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "hot::alive(q, q__g)"), 1u) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "p__g"), 0u) << r.cpp;
+}
+
+TEST(AliveFlow, AssignmentInFinallyRearms)
+{
+    const hotc::TranslateResult r =
+        translate("public int A(Node* p, Node* o) { try { Kill(); } finally { p = o; } return p.v; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::rearm(p = "), 1u) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "hot::alive(p, p__g)"), 1u) << r.cpp;
+}
+
+// The init of the "for" moves into a block, the guard comes before the "for".
+TEST(AliveFlow, PointerOfAForInitIsChecked)
+{
+    const hotc::TranslateResult r = translate(
+        "public int A(Node* q, int k) { int s = 0; for (Node* p = q; s < k; s += 1) { s += p.Get(1); s += p.v; } return s; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::AliveGuard p__g(p);"), 1u) << r.cpp;
+    EXPECT_TRUE(before(r.cpp, "hot::AliveGuard p__g(p);", "for (")) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "hot::alive(p, p__g)"), 2u) << r.cpp; // the next step reads "p" after "Get"
+}
+
+TEST(AliveFlow, ForeachPointerIsChecked)
+{
+    const hotc::TranslateResult r = translate(
+        "public int A(in std.vector<Node*> nodes) { int s = 0; foreach (Node* n in nodes) { s += n.Get(1); s += n.v; } return s; }");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(count(r.cpp, "hot::AliveGuard n__g(n);"), 1u) << r.cpp;
+    EXPECT_EQ(count(r.cpp, "hot::alive(n, n__g)"), 1u) << r.cpp;
+}
+
+// A lambda body has no check: a lambda cannot capture a borrowed pointer (design 06).
+TEST(AliveFlow, LambdaCannotCaptureAPointer)
+{
+    const hotc::TranslateResult r = translate("public int A(Node* p) { var f = () => p.v; Kill(); return f(); }");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "the lambda captures 'p', a borrowed pointer or reference")) << r.diagnostics;
 }
 
 } // namespace

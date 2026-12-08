@@ -15,8 +15,9 @@
 // A pointer without a checked read gives the same C++ as before.
 //
 // Limits: the pass sees names, not types. A user operator, a property and an index are not calls.
-// In "p.A(Kill())" the read of "p" comes before "Kill()": it is not checked. A pointer in the
-// init of a "for", a lambda body and a pointer that a lambda writes are not checked.
+// In "p.A(Kill())" the read of "p" comes before "Kill()": it is not checked. A checked pointer of
+// a "for" init moves the init into a block before the "for". A pointer declared directly in a
+// "case" and a pointer that a lambda writes are not checked. A lambda cannot capture a pointer.
 #pragma once
 
 #include "ast.h"
