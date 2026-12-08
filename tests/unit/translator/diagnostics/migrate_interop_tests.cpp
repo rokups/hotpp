@@ -160,6 +160,18 @@ TEST(MigrateOverrideSig, CarrierParameterGetsTheNativeForm)
     EXPECT_EQ(m.findings[0].message, "the parameter 'w' of the override 'HitR' has the native form 'in Weapon': write it");
 }
 
+// The form of a finding is a form that the virtual matcher accepts: "in Weapon" overrides "const Weapon&".
+TEST(MigrateOverrideSig, FindingFormMatchesTheVirtual)
+{
+    const Migrated m = migrated("class Foo : Widget {\n    public override void HitR(Weapon w) { }\n}\n", false);
+    ASSERT_EQ(m.findings.size(), 1u);
+    const std::string fixed = "class Foo : Widget {\n    public override void HitR(in Weapon w) { int d = w.dmg; }\n}\n";
+    const hotc::TranslateOptions o = options(fixed);
+    const std::string cpp = cpp_of(o, o.script_text);
+    EXPECT_NE(cpp.find("void HitR(const Weapon& a0) override"), std::string::npos) << cpp;
+    EXPECT_TRUE(migrated(fixed).findings.empty());
+}
+
 TEST(MigrateInterop, RulesTogether)
 {
     EXPECT_EQ(migrated("class Foo : Widget {\n    public void F(const Item* a) { }\n    public SharedPtr<Node> b;\n"

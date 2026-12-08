@@ -20,7 +20,7 @@ class Holder : Actor, Wearer {
         return 1;
     }
 
-    public override int WearRef(Charm c) {
+    public override int WearRef(in Charm c) {
         this.worn = this.worn + c.power * 10;
         return 2;
     }
