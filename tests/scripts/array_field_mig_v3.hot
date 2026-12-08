@@ -1,0 +1,30 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 3: the element type of "xs" changes from int to float. The hook converts it.
+using "Actor.h";
+
+class Holder : Actor {
+    public float[] xs = new float[4];
+    public int[3] fixed = [1, 2, 3];
+    public int count = 0;
+    public int extra = 5;
+
+    public float[] convert_xs(int[] old) {
+        float[] r = new float[(int)old.size()];
+        for (int i = 0; i < (int)old.size(); i = i + 1) {
+            r[i] = old[i] * 0.5f;
+        }
+        return r;
+    }
+
+    private int Bump() {
+        return 0; // kept so the slots stay
+    }
+
+    public override void Tick(float dt) {
+        this.xs[2] += 1.0f;
+        this.count++;
+    }
+}

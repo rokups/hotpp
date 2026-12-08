@@ -1,0 +1,23 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 2: both array types stay. The class gets a new field and a new method.
+using "Actor.h";
+
+class Holder : Actor {
+    public int[] xs = new int[4];
+    public int[3] fixed = [1, 2, 3];
+    public int count = 0;
+    public int extra = 5;
+
+    private int Bump() {
+        return (int)this.xs.size() + 1;
+    }
+
+    public override void Tick(float dt) {
+        this.xs[1] += this.Bump();
+        this.fixed[0] += 1000;
+        this.count++;
+    }
+}

@@ -1,0 +1,19 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 1: a vector field "xs" (T[] is std.vector<T>) and a fixed-size array "fixed".
+using "Actor.h";
+
+class Holder : Actor {
+    public int[] xs = new int[4];
+    public int[3] fixed = [1, 2, 3];
+    public int count = 0;
+
+    public override void Tick(float dt) {
+        this.xs[0] += 10;
+        this.xs[3] = this.count;
+        this.fixed[2] += 100;
+        this.count++;
+    }
+}

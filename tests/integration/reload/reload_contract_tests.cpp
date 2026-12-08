@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -175,6 +176,82 @@ TEST_P(BackendTests, ArrayFieldMigratesAndResetsOnSizeChange)
     ASSERT_NE(a4, nullptr);
     EXPECT_EQ(*a4, (Four{7, 8, 9, 10}));
     EXPECT_EQ(*int_field(s, "count"), 5);
+    ASSERT_FALSE(s.commit_failed);
+}
+
+// A T[] field is a std::vector. The values move when the type stays. A convert hook runs when
+// the element type changes. Without a hook the field resets with a warning.
+TEST_P(BackendTests, ArrayFieldVectorMigrates)
+{
+    hot::LoadResult v[5];
+    for (int i = 1; i <= 4; ++i)
+    {
+        v[i] = backend->load(source(("array_field_mig_v" + std::to_string(i) + ".hot").c_str()), i);
+        ASSERT_TRUE(v[i]) << v[i].error;
+    }
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v[1].module), "Holder"));
+    s.commit_at_frame_boundary();
+    using Ints = std::vector<int32_t>;
+    using Three = std::array<int, 3>;
+    Ints* xs = hot::field_ptr<Ints>(s.inst.shell, "xs");
+    ASSERT_NE(xs, nullptr);
+    EXPECT_EQ(*xs, (Ints{0, 0, 0, 0}));
+    s.world.Tick(kDt);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*xs, (Ints{20, 0, 0, 1}));
+    EXPECT_EQ(*hot::field_ptr<Three>(s.inst.shell, "fixed"), (Three{1, 2, 203}));
+
+    // A new field and a new method: both arrays keep their values. The old generation unloads
+    // while the live vector stays.
+    reload(s, v[2]);
+    s.world.Tick(kDt);
+    xs = hot::field_ptr<Ints>(s.inst.shell, "xs");
+    ASSERT_NE(xs, nullptr);
+    EXPECT_EQ(*xs, (Ints{30, 5, 0, 2})); // Tick of generation 2 adds size + 1
+    EXPECT_EQ(*hot::field_ptr<Three>(s.inst.shell, "fixed"), (Three{1001, 2, 303}));
+    EXPECT_EQ(*int_field(s, "extra"), 5);
+    EXPECT_EQ(*int_field(s, "count"), 4);
+
+    // The element type changes: the hook converts every element.
+    reload(s, v[3]);
+    using Floats = std::vector<float>;
+    EXPECT_EQ(hot::field_ptr<Ints>(s.inst.shell, "xs"), nullptr);
+    Floats* fs = hot::field_ptr<Floats>(s.inst.shell, "xs");
+    ASSERT_NE(fs, nullptr);
+    EXPECT_EQ(*fs, (Floats{15.0f, 5.0f, 0.0f, 1.0f})); // converted values
+    EXPECT_EQ(*hot::field_ptr<Three>(s.inst.shell, "fixed"), (Three{2001, 2, 303}));
+
+    // No hook: the field resets to its default value and the loader warns.
+    const std::string log = reload(s, v[4]);
+    EXPECT_NE(log.find("field xs"), std::string::npos) << log;
+    using Doubles = std::vector<double>;
+    Doubles* ds = hot::field_ptr<Doubles>(s.inst.shell, "xs");
+    ASSERT_NE(ds, nullptr);
+    EXPECT_EQ(*ds, (Doubles{0.0, 0.0}));
+    EXPECT_EQ(*int_field(s, "count"), 6);
+    ASSERT_FALSE(s.commit_failed);
+}
+
+// A T[] of a script value class is a vector of that class. A changed layout resets it.
+TEST_P(BackendTests, ArrayFieldOfValueClassResetsOnLayoutChange)
+{
+    hot::LoadResult v1 = backend->load(source("array_field_item_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load(source("array_field_item_v2.hot"), 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Bag"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*int_field(s, "count"), 2);
+
+    const std::string log = reload(s, v2);
+    EXPECT_NE(log.find("field items"), std::string::npos) << log;
+    EXPECT_NE(log.find("container resets"), std::string::npos) << log;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*int_field(s, "count"), 4); // other fields move
     ASSERT_FALSE(s.commit_failed);
 }
 

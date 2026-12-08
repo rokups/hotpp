@@ -1,0 +1,21 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Generation 4: the element type changes again and there is no hook. The field resets.
+using "Actor.h";
+
+class Holder : Actor {
+    public double[] xs = new double[2];
+    public int[3] fixed = [1, 2, 3];
+    public int count = 0;
+    public int extra = 5;
+
+    private int Bump() {
+        return 0; // kept so the slots stay
+    }
+
+    public override void Tick(float dt) {
+        this.count++;
+    }
+}
