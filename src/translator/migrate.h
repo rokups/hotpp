@@ -107,6 +107,8 @@ void migrate_const_ptr(const MigrateInput&, MigrateOutput&);
 void migrate_counted_ptr_type(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "override_sig")
 void migrate_override_sig(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "borrow_decl")
+void migrate_borrow_decl(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();
