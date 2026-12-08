@@ -41,6 +41,17 @@ struct OldRefDeclAllowedScope
     OldRefDeclAllowedScope() { g_old_ref_decl_is_error = false; }
     ~OldRefDeclAllowedScope() { g_old_ref_decl_is_error = was; }
 };
+// MIGRATION-TEMP: remove after migration (rule "iface_override": a method that implements an interface method has no "override")
+// True: a normal compile reports it. "hotc --migrate" ignores it.
+inline thread_local bool g_old_iface_form_is_error = true;
+// MIGRATION-TEMP: remove after migration
+// A test that reads the old interface form on purpose holds this. It restores the switch at the end.
+struct OldIfaceFormAllowedScope
+{
+    bool was = g_old_iface_form_is_error;
+    OldIfaceFormAllowedScope() { g_old_iface_form_is_error = false; }
+    ~OldIfaceFormAllowedScope() { g_old_iface_form_is_error = was; }
+};
 // MIGRATION-TEMP: remove after migration (the old forms of rules "const_ptr" and "override_sig" are errors)
 // True: a normal compile reports "const T*" and an override in a form that is not the native form.
 // "hotc --migrate" ignores it.

@@ -63,11 +63,11 @@ TEST(ScriptInterfaceTranslation, ParentInterfaceNeedsMethodsOfTheChild)
     // The child inherits the interface of the parent. The parent is abstract, so it passes.
     const hotc::TranslateResult ok = run(std::string(kShape)
         + "abstract class Base : Widget, IShape {\n}\n"
-          "class Sq : Base {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+          "class Sq : Base {\n    public sealed override int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const hotc::TranslateResult bad = run(std::string(kShape)
         + "abstract class Base : Widget, IShape {\n}\n"
-          "class Sq : Base {\n    public int Area() { return 4; }\n}\n");
+          "class Sq : Base {\n    public sealed override int Area() { return 4; }\n}\n");
     EXPECT_FALSE(bad.ok);
     EXPECT_TRUE(has(bad.diagnostics, "class 'Sq' does not implement 'IShape.Scale'")) << bad.diagnostics;
 }
@@ -118,7 +118,7 @@ TEST(ScriptInterfaceTranslation, MissingMethodIsAnError)
 TEST(ScriptInterfaceTranslation, OtherParameterTypeIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(float k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    public void Scale(float k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Scale(int)': the method 'Scale' has another signature"))
         << r.diagnostics;
@@ -127,7 +127,7 @@ TEST(ScriptInterfaceTranslation, OtherParameterTypeIsAnError)
 TEST(ScriptInterfaceTranslation, OtherParameterFormIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(ref int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    public void Scale(ref int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "another signature")) << r.diagnostics;
 }
@@ -135,7 +135,7 @@ TEST(ScriptInterfaceTranslation, OtherParameterFormIsAnError)
 TEST(ScriptInterfaceTranslation, OtherReturnTypeIsAnError)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public float Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public sealed override float Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Area()': the method 'Area' has another signature"))
         << r.diagnostics;
@@ -144,7 +144,7 @@ TEST(ScriptInterfaceTranslation, OtherReturnTypeIsAnError)
 TEST(ScriptInterfaceTranslation, PrivateMethodDoesNotConform)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    private void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    private sealed override void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Scale'")) << r.diagnostics;
 }
@@ -266,18 +266,18 @@ TEST(ScriptInterfaceTranslation, AliasInInterfaceAndClassConforms)
 {
     const hotc::TranslateResult r = run(
         "using Count = int;\ninterface ICount {\n    Count Get(Count k);\n}\n"
-        "class C : Widget, ICount {\n    public int Get(int k) { return k; }\n}\n");
+        "class C : Widget, ICount {\n    public sealed override int Get(int k) { return k; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     const hotc::TranslateResult r2 = run(
         "interface ICount {\n    int Get(int k);\n}\n"
-        "class C : Widget, ICount {\n    public using Count = int;\n    public Count Get(Count k) { return k; }\n}\n");
+        "class C : Widget, ICount {\n    public using Count = int;\n    public sealed override Count Get(Count k) { return k; }\n}\n");
     EXPECT_TRUE(r2.ok) << r2.diagnostics;
 }
 
 TEST(ScriptInterfaceTranslation, OverloadWithOtherSignatureDoesNotHideTheMatch)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public void Scale(int k) { }\n"
+        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n"
           "    public void Scale(float k) { }\n}\n");
     // The overload with the interface signature implements the interface method (gap G17).
     EXPECT_TRUE(r.ok) << r.diagnostics;
@@ -303,7 +303,7 @@ TEST(ScriptInterfaceTranslation, StaticMethodDoesNotConform)
 {
     // A static method is not in "methods", so it cannot satisfy an interface method.
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public static int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public static int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Area'")) << r.diagnostics;
 }
@@ -311,7 +311,7 @@ TEST(ScriptInterfaceTranslation, StaticMethodDoesNotConform)
 TEST(ScriptInterfaceTranslation, AsyncMethodDoesNotConform)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public async int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+        + "class Sq : Widget, IShape {\n    public async int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "class 'Sq' does not implement 'IShape.Area': the method 'Area' is async"))
         << r.diagnostics;
@@ -675,7 +675,7 @@ TEST(ScriptInterfaceTranslation, StructCannotConvert)
 TEST(ScriptInterfaceTranslation, NativeOverrideWithEqualTypesImplements)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Nat, IShape {\n    public override int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+        + "class Sq : Nat, IShape {\n    public override int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "{\"IShape\", \"Area\", "));
 }
@@ -706,25 +706,22 @@ TEST(ScriptInterfaceTranslation, OverrideKeywordOnInterfaceMethodGivesSameCpp)
     auto make = [](const char* kw)
     {
         return run(std::string(kShape) + "class Sq : Widget, IShape {\n    public " + kw
-            + " int Area() { return 4; }\n    public void Scale(int k) { }\n}\n");
+            + " int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
     };
-    const hotc::TranslateResult plain = make("");
-    const hotc::TranslateResult virt = make("virtual");
+    // MIGRATION-TEMP: remove after migration: the old forms are errors.
+    EXPECT_FALSE(make("").ok);
+    EXPECT_FALSE(make("virtual").ok);
     const hotc::TranslateResult ov = make("override");
     const hotc::TranslateResult sealed = make("sealed override");
-    ASSERT_TRUE(plain.ok) << plain.diagnostics;
-    ASSERT_TRUE(virt.ok) << virt.diagnostics;
     ASSERT_TRUE(ov.ok) << ov.diagnostics;
     ASSERT_TRUE(sealed.ok) << sealed.diagnostics;
-    EXPECT_EQ(virt.cpp, ov.cpp);
-    EXPECT_EQ(plain.cpp, sealed.cpp);
 }
 
 // A child replaces an interface implementer that is "override": the child "override" works.
 TEST(ScriptInterfaceTranslation, ChildOverridesInterfaceOverride)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public override int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+        + "class Sq : Widget, IShape {\n    public override int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n"
           "class Wide : Sq {\n    public override int Area() { return 5; }\n}\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -733,7 +730,7 @@ TEST(ScriptInterfaceTranslation, ChildOverridesInterfaceOverride)
 TEST(ScriptInterfaceTranslation, ChildOfSealedInterfaceOverrideFails)
 {
     const hotc::TranslateResult r = run(std::string(kShape)
-        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    public void Scale(int k) { }\n}\n"
+        + "class Sq : Widget, IShape {\n    public sealed override int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n"
           "class Wide : Sq {\n    public override int Area() { return 5; }\n}\n");
     EXPECT_FALSE(r.ok);
 }
@@ -745,4 +742,15 @@ TEST(ScriptInterfaceTranslation, OverrideWithoutInterfaceOrBaseStillFails)
           "    public override int Other() { return 1; }\n}\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'override' has no virtual method to override")) << r.diagnostics;
+}
+
+// MIGRATION-TEMP: remove after migration (rule "iface_override")
+TEST(ScriptInterfaceTranslation, MethodWithoutOverrideIsAnError)
+{
+    const hotc::TranslateResult r = run(std::string(kShape)
+        + "class Sq : Widget, IShape {\n    public int Area() { return 4; }\n    public sealed override void Scale(int k) { }\n}\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics,
+        "'Area' implements an interface method: write 'override' (hotc --migrate, rule 'iface_override')"))
+        << r.diagnostics;
 }

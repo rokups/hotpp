@@ -1,0 +1,7 @@
+interface IShape {
+    int Area();
+}
+
+class Square : IShape {
+    public int Area() { return 4; }
+}

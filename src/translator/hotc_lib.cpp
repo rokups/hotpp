@@ -1471,6 +1471,27 @@ std::string method_sig(const hotc::ast::Method& m)
 // The unique key of an overload "name" with the signature "sig" (see Method::src_name).
 std::string overload_key(const std::string& name, const std::string& sig) { return name + "__ov_" + sig; }
 
+// True when a script interface of a class in "chain" has a method with the name and the parameter
+// types of "m": "m" then implements it (design 10).
+bool implements_iface_method(const std::vector<hotc::ast::InterfaceDef>& ifaces, const std::vector<const ClassDef*>& chain, const Method& m)
+{
+    auto pt = [](const Param& p) { return p.script_type.empty() ? p.type : p.script_type; };
+    for (const ClassDef* a : chain)
+        for (const auto* list : {&a->interfaces, &a->script_ifaces}) // the overload step runs before the move
+            for (const std::string& in : *list)
+                for (const hotc::ast::InterfaceDef& d : ifaces)
+                    if (d.name == in)
+                        for (const Method& im : d.methods)
+                        {
+                            bool same = im.name == m.written_name() && im.params.size() == m.params.size();
+                            for (size_t k = 0; same && k < m.params.size(); ++k)
+                                same = pt(im.params[k]) == pt(m.params[k]);
+                            if (same)
+                                return true;
+                        }
+    return false;
+}
+
 struct NativeVirtual
 {
     std::string name, ret, owner;
@@ -5935,8 +5956,10 @@ void translate_impl(
                 if (ms.size() < 2)
                     continue;
                 bool native = false; // overrides of native overloads keep their names
+                std::vector<const ClassDef*> chain{&cd};
+                chain.insert(chain.end(), anc.begin(), anc.end());
                 for (const Method* m : ms)
-                    native |= m->is_override;
+                    native |= m->is_override && !implements_iface_method(sc.interfaces, chain, *m);
                 if (native)
                     continue;
                 std::set<std::string> keys;
@@ -9348,21 +9371,21 @@ void translate_impl(
                     // "virtual": the method has a virtual slot. "sealed override" is the old plain method.
                     // MIGRATION-TEMP: remove after migration (rule "iface_override"): the migrate run marks a
                     // method that implements an interface method and has no "override".
-                    if ((m.is_override || (hotc::g_migrate_marks && !m.is_new && !m.is_abstract)) && !am)
+                    if ((m.is_override || (!m.is_new && !m.is_abstract)) && !am)
                     {
-                        bool impl = false;
-                        for (const ClassDef* a = &cd; a && !impl; a = script_parent(*a))
-                            for (const std::string& in : a->script_ifaces)
-                                for (const hotc::ast::InterfaceDef& d : sc.interfaces)
-                                    if (d.name == in)
-                                        for (const Method& im : d.methods)
-                                            impl = impl || (im.name == m.written_name() && im.params.size() == m.params.size());
+                        std::vector<const ClassDef*> chain;
+                        for (const ClassDef* a = &cd; a; a = script_parent(*a))
+                            chain.push_back(a);
+                        const bool impl = implements_iface_method(sc.interfaces, chain, m);
                         if (impl && m.is_override)
                         {
                             m.is_virtual = !m.is_sealed;
                             m.is_override = m.is_sealed = false;
                         }
-                        else if (impl)
+                        else if (impl && !m.is_async && !hotc::g_migrate_marks && hotc::g_old_iface_form_is_error)
+                            fail_at(map, m.pos,
+                                "'" + m.name + "' implements an interface method: write 'override' (hotc --migrate, rule 'iface_override')");
+                        else if (impl && hotc::g_migrate_marks)
                             hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::IfaceOverride,
                                 m.is_virtual ? m.virtual_pos : m.pos, m.is_virtual ? "override" : "sealed override ",
                                 m.is_virtual ? 7 : 0);

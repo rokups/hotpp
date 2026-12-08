@@ -1,0 +1,3 @@
+153_iface_method_without_override.hot:6:12: error: 'Area' implements an interface method: write 'override' (hotc --migrate, rule 'iface_override')
+    6 |     public int Area() { return 4; }
+1 error generated.
