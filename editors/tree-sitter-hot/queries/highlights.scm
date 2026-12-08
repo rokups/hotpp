@@ -57,9 +57,10 @@
 (function_declaration name: (identifier) @function)
 (field_declaration name: (identifier) @property)
 (type (identifier) @type)
-; The library types Value, Weak and Box are builtin types.
+; The library types Value, Weak, Box, Span and ReadOnlySpan are builtin types.
 ((type (identifier) @type.builtin)
-  (#match? @type.builtin "^(Value|Weak|Box)$"))
+  (#match? @type.builtin "^(Value|Weak|Box|Span|ReadOnlySpan)$"))
+(named_argument name: (identifier) @property)
 (attribute name: (identifier) @attribute)
 (parameter name: (identifier) @variable.parameter)
 

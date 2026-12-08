@@ -17,7 +17,7 @@
       'class struct enum var void new delete is as using',
     type:
       'bool sbyte int8 byte uint8 short int16 ushort uint16 int int32 uint uint32 ' +
-      'long int64 ulong uint64 nint intptr nuint uintptr float double char wchar char16',
+      'long int64 ulong uint64 nint intptr nuint uintptr float double char wchar char16 Span ReadOnlySpan',
     literal: 'true false null',
     'variable.language': 'this base',
     built_in: 'enumerate range'

@@ -2183,6 +2183,43 @@ TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)
     EXPECT_TRUE(class_token);
 }
 
+// Span and ReadOnlySpan are types when "<" follows. "dynamic" before "=" is a property token.
+TEST(LanguageServer, SemanticTokensMarkTheViewTypesAndTheNamedArgument)
+{
+    const std::string text =
+        "[array(\"eastl::vector<$T>\", dynamic=true)];\n"
+        "void F(Span<int> a, ReadOnlySpan<int> b, int Span) {}\n";
+    std::vector<std::array<int, 4>> got;
+    for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, hotc::AnalyzeResult{}))
+        got.push_back({t.line, t.col, t.len, t.type});
+    auto has = [&](int line, int col, int len, int type)
+    { return std::find(got.begin(), got.end(), std::array<int, 4>{line, col, len, type}) != got.end(); };
+    EXPECT_TRUE(has(1, 7, 4, 1)); // Span
+    EXPECT_TRUE(has(1, 20, 12, 1)); // ReadOnlySpan
+    EXPECT_FALSE(has(1, 45, 4, 1)); // the parameter Span
+    EXPECT_TRUE(has(0, 28, 7, 4)); // dynamic: property 4
+}
+
+// The hover and completion text uses the script spelling of the generated C++ types.
+TEST(LanguageServer, ScriptSpellingOfArrayAndViewTypes)
+{
+    using hot::ls::script_type_spelling;
+    EXPECT_EQ(script_type_spelling("std.vector<int>"), "int[]");
+    EXPECT_EQ(script_type_spelling("std.vector<float, std.allocator<float>> &"), "float[] &");
+    EXPECT_EQ(script_type_spelling("hot.span<int>"), "Span<int>");
+    EXPECT_EQ(script_type_spelling("hot.span<const Foo>"), "ReadOnlySpan<Foo>");
+    EXPECT_EQ(script_type_spelling("std.span<std.vector<int>>"), "Span<int[]>");
+    EXPECT_EQ(script_type_spelling("std.map<int, int>"), "std.map<int, int>");
+}
+
+TEST(LanguageServer, AttributeCompletionOffersDynamicForArray)
+{
+    const std::string text = "[array(\"x\", d)];";
+    const auto r = hot::ls::attribute_completion(text, 13, 12, true);
+    ASSERT_EQ(r["items"].size(), 1u);
+    EXPECT_EQ(r["items"][0]["label"], "dynamic");
+}
+
 TEST(LanguageServer, SemanticTokensColourTheHolesOfAnInterpolatedString)
 {
     const std::string text =
@@ -2665,7 +2702,7 @@ TEST(LanguageServer, PlainClassInATemplateArgumentKeepsHoverAndToken)
         return r.contains("result") && r["result"].is_object() ? r["result"]["contents"].value("value", "") : "";
     };
     const std::string field = hover(4, 30);
-    EXPECT_NE(field.find("std.vector<std.shared_ptr<Thing>> all"), std::string::npos) << field;
+    EXPECT_NE(field.find("std.shared_ptr<Thing>[] all"), std::string::npos) << field;
     const std::string arg = hover(4, 24);
     EXPECT_FALSE(arg.empty());
     EXPECT_EQ(arg, hover(5, 13));
@@ -4192,6 +4229,19 @@ TEST(LanguageServer, CompletionListsLocalsParametersAndModuleVariables)
     EXPECT_TRUE(c.has("current")) << c.result.dump();
     EXPECT_TRUE(c.has("speed")) << c.result.dump(); // a parameter
     EXPECT_TRUE(c.has("total")) << c.result.dump(); // a module variable
+}
+
+TEST(LanguageServer, CompletionOffersTheViewTypesAndLengthOfAnArray)
+{
+    REQUIRE_CLANGD();
+    const Completion t = complete_at(true, "class C {\n    void F() {\n        @\n    }\n}\n", "Spa");
+    EXPECT_TRUE(t.has("Span")) << t.result.dump();
+    const Completion r = complete_at(true, "class C {\n    void F() {\n        @\n    }\n}\n", "ReadO");
+    EXPECT_TRUE(r.has("ReadOnlySpan")) << r.result.dump();
+    std::string text = kCompleteScript;
+    text.replace(text.find("        @\n"), 10, "        std.vector<int> v;\n        v.@;\n");
+    const Completion m = complete_at(true, "using <vector>;\n" + text);
+    EXPECT_TRUE(m.has("Length")) << m.result.dump();
 }
 
 TEST(LanguageServer, CompletionListsEnumsAndEnumMembers)

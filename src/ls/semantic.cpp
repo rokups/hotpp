@@ -264,6 +264,10 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 type = ClassName;
             else if (is_builtin_generic(w) && next_char_is(text, e, '<'))
                 type = TypeName; // Value<C>, Weak<T> and Box<S>
+            else if (is_view_type(w) && next_char_is(text, e, '<'))
+                type = TypeName; // Span<T> and ReadOnlySpan<T>
+            else if (w == "dynamic" && next_char_is(text, e, '=') && text.compare(text.find('=', e), 2, "==") != 0)
+                type = Property; // the named argument of [array("...", dynamic=true)]
             else if (methods.count(w))
                 type = Method;
             else if (properties.count(w))
@@ -298,6 +302,86 @@ const std::vector<std::string>& builtin_generic_names()
 {
     static const std::vector<std::string> n = {"Value", "Weak", "Box"};
     return n;
+}
+
+const std::vector<std::string>& view_type_names()
+{
+    static const std::vector<std::string> n = {"Span", "ReadOnlySpan"};
+    return n;
+}
+
+bool is_view_type(std::string_view word)
+{
+    const auto& n = view_type_names();
+    return std::find(n.begin(), n.end(), word) != n.end();
+}
+
+namespace
+{
+// Splits "a, b<c, d>" at the commas of depth 0.
+std::vector<std::string> split_args(const std::string& s)
+{
+    std::vector<std::string> r(1);
+    int depth = 0;
+    for (const char c : s)
+    {
+        depth += c == '<' ? 1 : c == '>' ? -1 : 0;
+        if (c == ',' && depth == 0)
+            r.emplace_back();
+        else
+            r.back() += c;
+    }
+    for (std::string& a : r)
+        a.erase(0, a.find_first_not_of(' ')), a.erase(a.find_last_not_of(' ') + 1);
+    return r;
+}
+} // namespace
+
+std::string script_type_spelling(const std::string& text)
+{
+    std::string out;
+    for (size_t i = 0; i < text.size();)
+    {
+        if (!is_id_char(text[i]))
+        {
+            out += text[i++];
+            continue;
+        }
+        size_t e = i;
+        while (e < text.size() && (is_id_char(text[e]) || text[e] == '.'))
+            ++e;
+        const std::string w = text.substr(i, e - i);
+        const bool span = w == "hot.span" || w == "std.span", vec = w == "std.vector";
+        size_t close = e;
+        if ((span || vec) && e < text.size() && text[e] == '<')
+            for (int depth = 0; close < text.size(); ++close)
+            {
+                depth += text[close] == '<' ? 1 : text[close] == '>' ? -1 : 0;
+                if (depth == 0)
+                    break;
+            }
+        if (close >= text.size() || close == e)
+        {
+            out += w;
+            i = e;
+            continue;
+        }
+        // The first argument is the element. A second one is the allocator or the extent.
+        std::string elem = script_type_spelling(split_args(text.substr(e + 1, close - e - 1))[0]);
+        if (vec)
+            out += elem + "[]";
+        else if (elem.compare(0, 6, "const ") == 0)
+            out += "ReadOnlySpan<" + elem.substr(6) + ">";
+        else
+            out += "Span<" + elem + ">";
+        i = close + 1;
+    }
+    return out;
+}
+
+std::string script_names(const std::string& text)
+{
+    return script_type_spelling(hotc::rewrite_generated_names(text));
 }
 
 bool is_builtin_generic(std::string_view word)

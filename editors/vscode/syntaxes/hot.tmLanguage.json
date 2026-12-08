@@ -184,7 +184,7 @@
     },
     "library-types": {
       "name": "storage.type.builtin.hot",
-      "match": "\\b(?:Value|Weak|Box)\\b(?=\\s*<)"
+      "match": "\\b(?:Value|Weak|Box|Span|ReadOnlySpan)\\b(?=\\s*<)"
     },
     "function-call": {
       "match": "\\b([A-Za-z_]\\w*)\\s*(?=\\()",
