@@ -1,3 +1,3 @@
-158_two_counted_bases.hot:4:1: error: class 'C' has two counted bases, 'A' and 'B': a class has one counted base at most. Make 'B' an interface
+170_two_counted_bases.hot:4:1: error: class 'C' has two counted bases, 'A' and 'B': a class has one counted base at most. Make 'B' an interface
     4 | class C : A, B { }
 1 error generated.
