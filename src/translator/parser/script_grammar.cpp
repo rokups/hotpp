@@ -520,7 +520,11 @@ Member finish_member(const ParseState& st, const Ann& ann, const ModsT& mods_in,
             if (t.word == "async")
                 m.async_pos = t.pos;
             else
+            {
                 m.kind_words.emplace_back(t.pos, t.word);
+                if (t.word == "virtual")
+                    m.method.virtual_pos = st.offset(t.pos);
+            }
         if (is_op)
         {
             // An operator has no modifier of the kind. The word is an error, the flags stay false.
