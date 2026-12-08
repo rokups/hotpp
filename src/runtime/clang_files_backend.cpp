@@ -398,13 +398,27 @@ std::string pch_header_text(const std::string& prefix)
 // The PCH build: the compile command of the unit without "-c", with the header as a C++ header.
 // The flags are the same as the flags of the unit, so clang accepts the PCH for the unit.
 // "-fpch-instantiate-templates" does the template instantiations of the headers in the PCH.
+// "-fpch-codegen": the inline functions of the PCH go into one object (pch_codegen_command), not
+// into each object of a unit.
 std::vector<std::string> pch_build_command(const ClangFilesOptions& opt, const std::string& header,
-    const std::string& out, const std::string& dep, const std::string& script_dir)
+    const std::string& out, const std::string& dep, const std::string& script_dir, bool codegen = false)
 {
     std::vector<std::string> cmd = compile_object_command(opt, header, out, dep, script_dir);
     cmd.erase(std::find(cmd.begin(), cmd.end(), "-c"));
     // The command ends with "<input> -o <output>".
     cmd.insert(cmd.end() - 3, {"-fpch-instantiate-templates", "-x", "c++-header"});
+    if (codegen)
+        cmd.insert(cmd.end() - 3, "-fpch-codegen");
+    return cmd;
+}
+
+// The compile of a "-fpch-codegen" PCH (the file name must end in ".pch") to its codegen object.
+// One section for each function: the link of a module keeps only the functions that it uses.
+std::vector<std::string> pch_codegen_command(const ClangFilesOptions& opt, const std::string& pch,
+    const std::string& out, const std::string& dep, const std::string& script_dir)
+{
+    std::vector<std::string> cmd = compile_object_command(opt, pch, out, dep, script_dir);
+    cmd.insert(cmd.end() - 3, {"-ffunction-sections", "-fdata-sections", "-Wno-unused-command-line-argument"});
     return cmd;
 }
 
@@ -992,12 +1006,13 @@ static std::vector<std::string> parse_driver_line(const std::string& line)
 // link (an other linker, an other target, more than one command, or HOT_DIRECT_LINK=0). The caller
 // runs the driver when the direct link fails.
 static std::vector<std::string> direct_link_command(
-    const ClangFilesOptions& opt, const std::string& obj, const std::string& so)
+    const ClangFilesOptions& opt, const std::string& obj, const std::string& so, const std::string& pch_object)
 {
 #ifdef _WIN32
     (void)opt;
     (void)obj;
     (void)so;
+    (void)pch_object;
     return {};
 #else
     const char* off = std::getenv("HOT_DIRECT_LINK");
@@ -1008,7 +1023,8 @@ static std::vector<std::string> direct_link_command(
     static std::mutex mutex;
     static std::map<std::string, std::vector<std::string>> known;
     const std::string placeholder = "/dev/null"; // the driver wants an input that exists
-    std::vector<std::string> probe = link_module_command(opt, placeholder, "@so@");
+    // The codegen object has a fixed path for its key: the command (and the key) has the path.
+    std::vector<std::string> probe = link_module_command(opt, placeholder, "@so@", pch_object);
     std::string key;
     for (const std::string& w : probe)
         key += w + '\n';
@@ -1056,11 +1072,11 @@ static std::vector<std::string> direct_link_command(
 // Runs the link of a module. When the link with the linker flag (lld) fails, it runs once more
 // with the default linker, so a broken lld never fails a reload. HOT_TIMING logs the retry.
 static int run_link(const ClangFilesOptions& opt, const std::string& obj, const std::string& so,
-    std::string& output, bool timing)
+    std::string& output, bool timing, const std::string& pch_object = std::string())
 {
     // The linker alone (without the driver) when its command is known. A failure runs the driver.
     int rc = 1;
-    const std::vector<std::string> direct = direct_link_command(opt, obj, so);
+    const std::vector<std::string> direct = direct_link_command(opt, obj, so, pch_object);
     if (timing)
         std::fprintf(stderr, "hot: direct link %s\n", direct.empty() ? "off" : direct[0].c_str());
     if (!direct.empty())
@@ -1074,13 +1090,13 @@ static int run_link(const ClangFilesOptions& opt, const std::string& obj, const 
         }
     }
     if (rc != 0)
-        rc = run_command(link_module_command(opt, obj, so), output);
+        rc = run_command(link_module_command(opt, obj, so, pch_object), output);
     if (rc != 0 && !opt.linker_flag.empty())
     {
         ClangFilesOptions plain = opt;
         plain.linker_flag.clear();
         std::string retry_output;
-        const int retry_rc = run_command(link_module_command(plain, obj, so), retry_output);
+        const int retry_rc = run_command(link_module_command(plain, obj, so, pch_object), retry_output);
         if (timing)
             std::fprintf(stderr, "hot: the link with %s failed; the link with the default linker %s\n",
                 opt.linker_flag.c_str(), retry_rc == 0 ? "works" : "fails too");
@@ -1111,8 +1127,8 @@ static bool use_lld_by_default(const ClangFilesOptions& opt)
 #endif
 }
 
-std::vector<std::string> link_module_command(
-    const ClangFilesOptions& opt, const std::string& obj_path, const std::string& out_so)
+std::vector<std::string> link_module_command(const ClangFilesOptions& opt, const std::string& obj_path,
+    const std::string& out_so, const std::string& pch_object)
 {
     const bool mingw = is_mingw_triple(opt.target_triple);
     std::vector<std::string> cmd = {mingw ? cxx_driver(opt.compiler) : opt.compiler, "-shared",
@@ -1139,6 +1155,11 @@ std::vector<std::string> link_module_command(
     // The extra flags can have compile flags (-D, -O2). The link does not use them.
     cmd.push_back("-Wno-unused-command-line-argument");
     cmd.push_back(obj_path);
+    if (!pch_object.empty())
+    {
+        cmd.push_back(pch_object);
+        cmd.push_back(darwin_target(opt) ? "-Wl,-dead_strip" : "-Wl,--gc-sections");
+    }
     // The library goes after the object, so the link resolves the module's host references.
     if (!opt.host_import_library.empty())
         cmd.push_back(opt.host_import_library);
@@ -2258,6 +2279,46 @@ std::string ClangFilesBackend::pch_marker(const ObjectCache::Key& key, const cha
     return (fs::path(opt_.cache_dir) / "pch" / (key.hex() + ext)).string();
 }
 
+bool ClangFilesBackend::pch_codegen() const
+{
+#ifdef _WIN32
+    return false; // the link of a Windows host has no codegen object: the plain PCH path
+#else
+    const char* env = std::getenv("HOT_PCH_CODEGEN");
+    if (pch_codegen_off_ || (env && std::strcmp(env, "0") == 0) || is_mingw_triple(opt_.target_triple))
+        return false;
+    std::error_code ec;
+    const auto t = fs::last_write_time(fs::path(opt_.cache_dir) / "pch" / "codegen.off", ec);
+    return ec || fs::file_time_type::clock::now() - t >= std::chrono::hours(24);
+#endif
+}
+
+bool ClangFilesBackend::disable_pch_codegen(const std::string& why, bool timing)
+{
+    if (pch_codegen_off_.exchange(true))
+        return false;
+    const fs::path dir = fs::path(opt_.cache_dir) / "pch";
+    write_text((dir / "codegen.off").string(), why);
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+    {
+        std::error_code fec;
+        if (it->path().extension() == ".cgo")
+            fs::remove(it->path(), fec);
+    }
+    if (timing)
+        std::fprintf(stderr, "hot: pch codegen off, the plain PCH path is used: %.400s\n", why.c_str());
+    return true;
+}
+
+std::string ClangFilesBackend::codegen_object(const ObjectCache::Key& key) const
+{
+    for (const std::string& h : cache_->headers(key))
+        if (fs::path(h).extension() == ".cgo")
+            return h;
+    return std::string();
+}
+
 namespace
 {
 
@@ -2339,12 +2400,14 @@ ClangFilesBackend::PchPlan ClangFilesBackend::make_pch_plan(
     // path: with the same include guard, the old PCH would hide it. The shadow hash sees it.
     ObjectCache::KeyInputs inputs;
     inputs.cpp_text = "pch\n" + (shared ? "salt " + shared_pch_salt() + "\n" : std::string()) + text;
+    const bool codegen = pch_codegen();
     inputs.args = ObjectCache::normalize_args(
-        pch_build_command(opt_, "@hdr@", "@pch@", "@dep@", script_dir), opt_.work_dir);
+        pch_build_command(opt_, "@hdr@", "@pch@", "@dep@", script_dir, codegen), opt_.work_dir);
     inputs.compiler_id = compiler_id_;
     inputs.shadow_hash = shadow_hash;
     PchPlan plan;
     plan.own_fmt = fmt_header_only(opt_);
+    plan.codegen = codegen;
     plan.key = ObjectCache::make_key(inputs);
     plan.prefix = text;
     plan.header = pch_marker(plan.key, ".h");
@@ -3816,11 +3879,13 @@ bool ClangFilesBackend::build_pch(const PchPlan& plan, const std::string& script
     if (pch_build_hook_)
         pch_build_hook_();
     const std::string base = (fs::path(opt_.work_dir) / plan.key.hex()).string();
-    const std::string tmp = base + ".pch.tmp" + std::to_string(hot::detail::process_id());
+    // The ".pch" end: the compile of the codegen object knows the file type by it.
+    const std::string tmp = base + ".tmp" + std::to_string(hot::detail::process_id()) + ".pch";
     const std::string dep = base + ".pchd.tmp" + std::to_string(hot::detail::process_id());
     std::error_code ec;
     std::string output;
-    const int rc = run_command(pch_build_command(with_fmt_choice(opt_, plan.own_fmt), plan.header, tmp, dep, script_dir), output);
+    const int rc = run_command(
+        pch_build_command(with_fmt_choice(opt_, plan.own_fmt), plan.header, tmp, dep, script_dir, plan.codegen), output);
     std::string dep_text;
     if (rc == 0)
         read_text(dep, dep_text);
@@ -3848,6 +3913,27 @@ bool ClangFilesBackend::build_pch(const PchPlan& plan, const std::string& script
             bad = true;
             error = "the PCH reads the file '" + d + "' of the work directory";
         }
+    // The codegen object is ready before the PCH is in the cache: a unit that finds the PCH finds it.
+    if (ok && plan.codegen)
+    {
+        const std::string cg_tmp = base + ".cgo.tmp" + std::to_string(hot::detail::process_id());
+        std::string cg_output;
+        const int cg_rc = run_command(
+            pch_codegen_command(with_fmt_choice(opt_, plan.own_fmt), tmp, cg_tmp, dep, script_dir), cg_output);
+        fs::remove(dep, ec);
+        // The fixed old time: the object of a unit can store it as a header at once (the young header rule).
+        if (cg_rc == 0 && set_fixed_pch_time(cg_tmp))
+            fs::rename(cg_tmp, pch_marker(plan.key, ".cgo"), ec);
+        else
+            ec = std::make_error_code(std::errc::io_error);
+        if (cg_rc != 0 || ec)
+        {
+            fs::remove(cg_tmp, ec);
+            ok = false;
+            error = "the codegen object of the PCH failed; the plain PCH path is used now: " + cg_output.substr(0, 400);
+            disable_pch_codegen(error, false);
+        }
+    }
     if (ok && !pch_cache_->store(plan.key, tmp, dep_text, opt_.work_dir, started, error))
         ok = false;
     fs::remove(tmp, ec);
@@ -3918,10 +4004,16 @@ void ClangFilesBackend::trim_pch()
                     fs::remove(p, fec);
                 continue;
             }
-            if (ext != ".seen" && ext != ".bad" && ext != ".noshared" && ext != ".h")
+            if (ext != ".seen" && ext != ".bad" && ext != ".noshared" && ext != ".h" && ext != ".cgo")
                 continue;
             if (fs::exists(obj / (p.stem().string() + ".json"), fec))
                 continue; // the PCH is in the cache
+            if (ext == ".cgo")
+            {
+                // Its PCH is gone. An object that links it has it as a header: the object is a miss now.
+                fs::remove(p, fec);
+                continue;
+            }
             if (ext == ".h")
             {
                 headers.push_back(p);
@@ -4396,14 +4488,20 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
         const ObjectCache::Key key = ObjectCache::make_key(inputs);
         job.mark("key");
         std::optional<ObjectCache::Hit> hit = cache_->lookup(key);
+        // An object of a "-fpch-codegen" PCH links the codegen object of the PCH.
+        std::string pch_object = hit ? codegen_object(key) : std::string();
         job.mark("obj_lookup");
         cache_note = hit ? ", cache hit" : ", cache miss";
         // The key of the linked module: the object key, the link command and the host library.
-        std::optional<ObjectCache::Key> module_key;
-        if (link_cache_)
-            module_key = ObjectCache::make_module_key(key,
-                ObjectCache::normalize_args(link_module_command(opt_, "@obj@", "@so@"), opt_.work_dir),
+        const auto make_module_key = [&]() -> std::optional<ObjectCache::Key>
+        {
+            if (!link_cache_)
+                return std::nullopt;
+            return ObjectCache::make_module_key(key,
+                ObjectCache::normalize_args(link_module_command(opt_, "@obj@", "@so@", pch_object), opt_.work_dir),
                 compiler_id_, library_stamp(opt_.host_import_library));
+        };
+        std::optional<ObjectCache::Key> module_key = make_module_key();
         bool module_cached = false;
         // The module key has no header data. Only the object lookup checks the header stamps, so
         // a module hit needs an object hit. Else a changed header can load an old module.
@@ -4444,6 +4542,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                 const std::string base = (fs::path(opt_.work_dir) / key.hex()).string();
                 const std::string suffix = std::to_string(hot::detail::process_id()) + "." + std::to_string(job.seq);
                 const std::string tmp = base + ".o.tmp" + suffix;
+                pch_object.clear();
                 const std::string dep = base + ".d.tmp" + suffix;
                 fs::remove(tmp, ec);
                 fs::remove(dep, ec);
@@ -4868,6 +4967,13 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                 }
                 if (used_pch)
                     dep_text += "\n" + depfile_rule(pch_cache_->headers(pch->key));
+                // The codegen object is a header of the object: when a trim or the fallback removes
+                // it, the object is a miss.
+                if (used_pch && pch->codegen)
+                {
+                    pch_object = pch_marker(pch->key, ".cgo");
+                    dep_text += "\n" + depfile_rule({pch_object});
+                }
                 if (rc != 0)
                 {
                     fs::remove(tmp, ec);
@@ -4894,13 +5000,14 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                     temp_object = tmp;
                 }
             }
-            link_rc = run_link(opt_, object, out_so, output, timing);
+            link_rc = run_link(opt_, object, out_so, output, timing, pch_object);
             job.built_object = temp_object.empty() ? object : obj_path;
             if (!temp_object.empty())
                 fs::remove(temp_object, ec);
             if (link_rc == 0)
             {
                 // A module entry needs a valid object entry (see the module lookup above).
+                module_key = make_module_key(); // a compile can change the codegen object
                 if (module_key && temp_object.empty())
                 {
                     std::string store_error;
@@ -4911,11 +5018,22 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                 break;
             }
             cache_->remove(key); // a bad object must not stay in the cache
+            if (!pch_object.empty()
+                && disable_pch_codegen("the link with the codegen object failed: " + output.substr(0, 400), timing))
+            {
+                hit.reset(); // compile once more with the plain PCH path
+                continue;
+            }
             if (!hit || retried)
                 break;
             // The cached object does not link (a damaged file). Compile it once more.
             hit.reset();
             retried = true;
+        }
+        if (link_rc == 0 && !pch_object.empty())
+        {
+            std::lock_guard<std::mutex> lock(pch_mutex_);
+            codegen_modules_.insert(out_so);
         }
     }
     if (timing)
@@ -5053,6 +5171,25 @@ LoadResult ClangFilesBackend::complete_load(const ScriptSource& source, uint32_t
     r = module_from_library(so);
     open_us_ += std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - open_start)
                     .count();
+    bool codegen_module = false;
+    {
+        std::lock_guard<std::mutex> lock(pch_mutex_);
+        codegen_module = codegen_modules_.erase(so) > 0;
+    }
+    // A module with the codegen object that does not load for a missing symbol (a host with fewer
+    // features): the fallback turns codegen off and builds once more. It happens one time only.
+    if (!r.module && codegen_module
+        && (r.error.find("undefined symbol") != std::string::npos
+            || r.error.find("symbol not found") != std::string::npos)
+        && disable_pch_codegen("a module with the codegen object does not load: " + r.error,
+            std::getenv("HOT_TIMING") != nullptr))
+    {
+        if (cached_module && cache_)
+            cache_->remove_module(*cached_module);
+        std::error_code rm_ec;
+        fs::remove(so, rm_ec);
+        return load_impl(source, generation, mode, false);
+    }
     if (!r.module && cached_module && cache_)
     {
         // The cached .so does not load (a damaged file). Remove the entry and link once more.

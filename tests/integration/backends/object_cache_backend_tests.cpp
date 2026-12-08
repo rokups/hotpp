@@ -572,6 +572,12 @@ size_t count_runs(const std::string& log, const std::string& what)
     return count_text(read_file(log), what);
 }
 
+// The compiles of units: the compile of the codegen object of a PCH ("-fdata-sections") is no unit.
+size_t unit_compiles(const std::string& log)
+{
+    return count_runs(log, " -c ") - count_runs(log, "-fdata-sections");
+}
+
 // A new backend on the same cache directory copies the linked module: no compile and no link
 // process runs. The wrapper log shows only the "--version" runs.
 TEST(ObjectCacheBackend, ModuleHitRunsNoLinkProcess)
@@ -588,13 +594,13 @@ TEST(ObjectCacheBackend, ModuleHitRunsNoLinkProcess)
         EXPECT_EQ(count_modules(cache), 1u);
     }
     EXPECT_EQ(count_runs(log, "-shared"), 1u);
-    EXPECT_EQ(count_runs(log, " -c "), 1u);
+    EXPECT_EQ(unit_compiles(log), 1u);
     auto backend = make_wrapped_backend(scratch, "work_b", cache, cxx);
     EXPECT_EQ(load_and_run(*backend, kCalc7), 7.0f);
     EXPECT_EQ(backend->cache_stats().module_hits, 1u);
     EXPECT_EQ(backend->cache_stats().module_misses, 0u);
     EXPECT_EQ(count_runs(log, "-shared"), 1u); // no new link
-    EXPECT_EQ(count_runs(log, " -c "), 1u); // no new compile
+    EXPECT_EQ(unit_compiles(log), 1u); // no new compile
     EXPECT_EQ(count_modules(cache), 1u);
 }
 
@@ -645,7 +651,7 @@ TEST(ObjectCacheBackend, LinkCacheEnvironmentTurnsOnlyThatLevelOff)
     EXPECT_EQ(backend->cache_stats().module_misses, 0u);
     EXPECT_EQ(count_modules(cache), 0u);
     EXPECT_EQ(count_runs(log, "-shared"), 2u);
-    EXPECT_EQ(count_runs(log, " -c "), 1u);
+    EXPECT_EQ(unit_compiles(log), 1u);
 }
 #endif
 

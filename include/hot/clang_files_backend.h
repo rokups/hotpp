@@ -344,6 +344,8 @@ private:
         std::string why;
         // The fmt choice at plan time (the key has its flags). The build uses it, not a later value.
         bool own_fmt = false;
+        // The codegen choice at plan time (the key has "-fpch-codegen"). See pch_codegen().
+        bool codegen = false;
     };
     // The PCH plan for the translated text. No value: the compile does not use a PCH.
     // "mirror_files": the compile reads mirror files of the host file system.
@@ -399,6 +401,20 @@ private:
     void trim_pch();
     // The path of a marker file of the PCH entry ("seen" or "bad").
     std::string pch_marker(const ObjectCache::Key& key, const char* ext) const;
+    // True when a new base PCH gets "-fpch-codegen". Its inline functions then compile once into
+    // "<hex>.cgo" beside the PCH, and each module that used the PCH links that object.
+    // Off for Windows hosts and MinGW targets, with HOT_PCH_CODEGEN=0, and after a fallback.
+    bool pch_codegen() const;
+    // The fallback: codegen stays off for this backend and (marker "pch/codegen.off") for one day.
+    // It removes the codegen objects, so a cached object that needs one is a miss. Gives true
+    // only for the first call: the caller then tries once more.
+    bool disable_pch_codegen(const std::string& why, bool timing);
+    // The codegen object that the cached object "key" links, or an empty string.
+    std::string codegen_object(const ObjectCache::Key& key) const;
+    std::atomic<bool> pch_codegen_off_{false};
+    // The modules that link a codegen object (under "pch_mutex_"). A load error of one of them
+    // with an undefined symbol starts the fallback.
+    std::set<std::string> codegen_modules_;
 
     // The shape PCH of a .hot unit. The text of a unit before its "function bodies" banner is the
     // shape: includes, types, declarations and tables. It stays the same when an edit changes only a
@@ -545,8 +561,9 @@ std::vector<std::string> compile_object_command(const ClangFilesOptions& options
 
 // The link command of the backend: it makes the module "out_so" from the object file "obj_path".
 // It adds the import library of the host (host_import_library) after the object file.
-std::vector<std::string> link_module_command(
-    const ClangFilesOptions& options, const std::string& obj_path, const std::string& out_so);
+// "pch_object": the codegen object of the PCH (see pch_codegen()), linked with dead section removal.
+std::vector<std::string> link_module_command(const ClangFilesOptions& options, const std::string& obj_path,
+    const std::string& out_so, const std::string& pch_object = std::string());
 
 // The text of compile_commands.json. One entry takes 6 lines. The strings are escaped.
 std::string compile_commands_json(const std::vector<CompileCommandEntry>& entries);

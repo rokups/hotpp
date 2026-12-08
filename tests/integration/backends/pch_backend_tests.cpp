@@ -82,6 +82,7 @@ struct CleanEnv
     EnvGuard link_cache{"HOT_LINK_CACHE", "1"};
     EnvGuard max_mb{"HOT_CACHE_MAX_MB", nullptr};
     EnvGuard pch{"HOT_PCH", nullptr};
+    EnvGuard codegen{"HOT_PCH_CODEGEN", nullptr};
     // These tests count the PCH builds of the shared PCH. The shape PCH has its own test.
     EnvGuard shape{"HOT_SHAPE_PCH", "0"};
 };
@@ -1377,5 +1378,89 @@ TEST(LibraryPathBackend, SecondBackendInSameWorkDirRunsNewCode)
     s1.world.Tick(kDt);
     s2.world.Tick(kDt);
     EXPECT_EQ(*s2.field("result") - *s1.field("result"), 1.0f);
+}
+
+namespace
+{
+
+// The codegen objects ("<hex>.cgo") of the PCH entries.
+std::vector<fs::path> codegen_files(const fs::path& cache)
+{
+    std::vector<fs::path> r;
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(cache / "pch", ec))
+        if (e.path().extension() == ".cgo")
+            r.push_back(e.path());
+    return r;
+}
+
+// The number of object entries whose headers have the codegen object "cgo".
+size_t objects_with(const fs::path& cache, const fs::path& cgo)
+{
+    size_t n = 0;
+    std::error_code ec;
+    for (const auto& e : fs::recursive_directory_iterator(cache / "obj", ec))
+        if (e.path().extension() == ".json" && read_file(e.path()).find(cgo.string()) != std::string::npos)
+            ++n;
+    return n;
+}
+
+} // namespace
+
+// A clang PCH has "-fpch-codegen". Its codegen object compiles once, beside the PCH, and the
+// objects of two scripts with the same includes both link it (it is a header of each object).
+TEST(PchBackend, CodegenObjectIsSharedByTwoScripts)
+{
+    Fixture f;
+    EXPECT_EQ(f.run(1, "", "calc.hot", 1), 5.0f);
+    EXPECT_EQ(count_text(read_file(f.log), "-fpch-codegen"), 1u);
+    const std::vector<fs::path> cgo = codegen_files(f.cache);
+    ASSERT_EQ(cgo.size(), 1u);
+    EXPECT_EQ(f.run(2, "", "calc.hot", 1), 6.0f);
+    EXPECT_EQ(f.run(3, "", "third.hot", 5), 7.0f);
+    EXPECT_EQ(f.pch_compiles(), 2u);
+    EXPECT_EQ(count_text(read_file(f.log), "-fdata-sections"), 1u); // one codegen object compile
+    EXPECT_EQ(objects_with(f.cache, cgo[0]), 2u);
+    EXPECT_EQ(f.run(3, "", "third.hot", 5), 7.0f); // an object hit links the codegen object too
+}
+
+// The codegen choice is in the PCH key: with HOT_PCH_CODEGEN=0 the same includes get an other
+// (plain) PCH entry with no codegen object.
+TEST(PchBackend, CodegenChoiceIsInThePchKey)
+{
+    Fixture f;
+    EXPECT_EQ(f.run(1), 5.0f);
+    EXPECT_EQ(codegen_files(f.cache).size(), 1u);
+    {
+        EnvGuard off("HOT_PCH_CODEGEN", "0");
+        EXPECT_EQ(f.run(2), 6.0f);
+        EXPECT_EQ(f.pch_builds(), 2u);
+        EXPECT_EQ(count_text(read_file(f.log), "-fpch-codegen"), 1u);
+        EXPECT_EQ(f.run(3), 7.0f);
+        EXPECT_EQ(f.pch_compiles(), 1u); // the plain PCH
+    }
+    EXPECT_EQ(pch_files(f.cache).size(), 2u);
+}
+
+// A codegen object that does not link: the backend turns codegen off once (marker
+// "pch/codegen.off"), removes the codegen objects, compiles again and gives the right result.
+// The next miss builds a plain PCH. No loop.
+TEST(PchBackend, BadCodegenObjectFallsBackToThePlainPch)
+{
+    Fixture f;
+    EXPECT_EQ(f.run(1), 5.0f);
+    const std::vector<fs::path> cgo = codegen_files(f.cache);
+    ASSERT_EQ(cgo.size(), 1u);
+    const auto time = fs::last_write_time(cgo[0]);
+    std::ofstream(cgo[0], std::ios::binary | std::ios::trunc) << "not an object";
+    fs::last_write_time(cgo[0], time);
+    EXPECT_EQ(f.run(2), 6.0f);
+    EXPECT_TRUE(fs::exists(fs::path(f.cache) / "pch" / "codegen.off"));
+    EXPECT_TRUE(codegen_files(f.cache).empty());
+    EXPECT_EQ(f.run(3), 7.0f);
+    EXPECT_EQ(f.pch_builds(), 2u); // the plain PCH
+    EXPECT_EQ(count_text(read_file(f.log), "-fpch-codegen"), 1u);
+    EXPECT_EQ(f.run(4), 8.0f);
+    EXPECT_TRUE(codegen_files(f.cache).empty());
 }
 #endif
