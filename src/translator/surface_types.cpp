@@ -39,6 +39,7 @@ void map_array_marks(TypeRef& t)
         vec.kind = TypeRef::Kind::Name;
         vec.path = current_vector_path(); // [array("ns::name<$T>", dynamic=true)], default std.vector
         vec.has_args = true;
+        vec.vector = true;
         vec.pos = t.pos;
         vec.mode = t.mode;
         vec.name = t.name;
@@ -48,6 +49,13 @@ void map_array_marks(TypeRef& t)
         elem.marks.resize(i);
         elem.mode = ParamMode::Plain;
         elem.name.clear();
+        if (i == 0 && elem.readonly)
+        { // "readonly int[]": the vector is const, not its elements ("std::vector<const T>" is not valid C++)
+            elem.readonly = false;
+            elem.words.erase(elem.words.begin());
+            vec.readonly = true;
+            vec.words.insert(vec.words.begin(), "const");
+        }
         vec.args.push_back(std::move(elem));
         t = std::move(vec);
         map_array_marks(t); // "T[][]": the next "[]" wraps this vector

@@ -5102,8 +5102,11 @@ void translate_impl(
                 std_ns = m.std_ns;
             if (m.has_array)
                 array_tpl = m.array_tpl;
+            // The parse of the script and of its imports already used the template of "T[]".
             if (m.has_vector)
-                hotc::current_vector_path() = m.vector_path;
+                fail_at(map, m.vector_pos,
+                    "attribute 'array' with 'dynamic=true' is valid only in a prelude: each script and import must see "
+                    "the same template of 'T[]'");
             if (m.has_opt)
                 opt_ns = m.opt_ns;
             add_libs(m);

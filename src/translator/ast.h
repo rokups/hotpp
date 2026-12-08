@@ -175,6 +175,7 @@ struct TypeRef
     std::vector<TypeRef> args;
     std::vector<Mark> marks;
     std::string array_tpl{}; // the array template of an Array mark (std_ns.h)
+    bool vector = false;     // a written "T[]": map_array_marks made this vector node
     std::string name{};      // a parameter of a Func: the name after the type ("int count"), or empty
     uint32_t pos = 0;        // the script offset of the first token
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
@@ -1040,6 +1041,7 @@ struct ModuleAttrs
     bool has_vector = false;
     std::string vector_tpl;
     std::vector<std::string> vector_path;
+    uint32_t vector_pos = 0; // the position of the attribute "array" of the dynamic form
     // The attribute [optional("ns")]: the namespace of "T?" ("ns::optional<M>") and of "null" for a "T?"
     // ("ns::nullopt"). Without it the optional is in the standard namespace.
     bool has_opt = false;

@@ -2042,6 +2042,7 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         {
             m.has_vector = true;
             m.vector_tpl = a->vector_tpl;
+            m.vector_pos = st.offset(a->vector_pos);
         }
         else
             st.error(a->vector_pos, why);

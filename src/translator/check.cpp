@@ -1080,8 +1080,15 @@ struct Checker
     void track_view_borrow(const VarDeclStmt& d)
     {
         Place pl;
-        if (is_cpp || d.is_ref || !d.init || !d.names.empty() || !view_tree(d.type_tree) || !place_of(*d.init, pl))
+        if (is_cpp || d.is_ref || !d.init || !d.names.empty() || !view_tree(d.type_tree))
             return;
+        if (!place_of(*d.init, pl))
+        {
+            if (temp_under_step(*d.init) || owning_temp(*d.init))
+                error(d.pos, "the view '" + d.name + "' binds to a temporary value: it ends at the end of the statement. "
+                                 "Put the value in a local first");
+            return;
+        }
         pl.element = true; // the view points to the elements, not to the source variable
         const std::string r = root_name(*d.init);
         bool stable = !r.empty() && (fixed_fields.count(r) || fixed_locals.count(r));
@@ -1090,6 +1097,26 @@ struct Checker
                 stable = it->second.stable; // a view of a view
         stale.borrows.insert(&d);
         pending_refs[&d].emplace_back(d.name, RefInfo{pl, d.pos, d.type, &d, stable, true, true});
+    }
+
+    // True when "e" makes a new value that owns its elements: "new T[n]", or a call of a method of this
+    // class that returns a value and not a view. A view result ("Span<T> Get()") has no owner here.
+    bool owning_temp(const Expr& e) const
+    {
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && owning_temp(*p->inner);
+        if (std::holds_alternative<NewExpr>(e.v))
+            return true;
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        const Method* m = nullptr;
+        if (const auto* n = c && c->callee ? std::get_if<NameExpr>(&c->callee->v) : nullptr;
+            n && n->parts.size() == 1 && !locals.count(n->parts[0]))
+            m = own_method(n->parts[0]);
+        else if (const auto* mm = c && c->callee ? std::get_if<MemberExpr>(&c->callee->v) : nullptr;
+                 mm && mm->obj && !mm->safe && std::holds_alternative<ThisExpr>(mm->obj->v))
+            m = own_method(mm->name);
+        return m && !m->ret_tree.empty() && (m->ret_tree.marks.empty() || is_fixed_tree(m->ret_tree)) && !view_tree(m->ret_tree)
+            && m->ret_tree.mode == ParamMode::Plain && !m->ret_tree.handle;
     }
 
     // True when the object of the outer step of "e" (an index, a member, a method call) is a temporary.
@@ -1484,7 +1511,10 @@ struct Checker
         for (const Param& p : m.params)
         {
             std::string base;
-            if (is_borrowed_form(p.type, base))
+            if (view_tree(p.type_tree))
+                error(m.pos, "'async' method '" + m.name + "' cannot take the view parameter '" + p.name
+                                 + "': the caller's elements can end before the task continues. Use 'T[]' or 'std.string'");
+            else if (is_borrowed_form(p.type, base))
                 error(m.pos, "'async' method '" + m.name + "' cannot take parameter '" + p.name
                                  + "' by reference: the caller's object can end before the task continues");
         }
@@ -2546,9 +2576,11 @@ struct Checker
                     error(un->pos, "'await' is only valid inside an 'async' method");
                 else
                     for (const auto& r : refs)
-                        error(un->pos, (r.second.view ? "the view '" : "the 'ref' '") + r.first
-                                           + "' is live across 'await': the target can end before the task continues. "
-                                             "Copy the value, or put the ref in a block that ends before the await");
+                        error(un->pos, r.second.view
+                                ? "the view '" + r.first + "' is live across 'await': the elements can end before the "
+                                  "task continues. Copy the elements, or put the view in a block that ends before the await"
+                                : "the 'ref' '" + r.first + "' is live across 'await': the target can end before the task "
+                                  "continues. Copy the value, or put the ref in a block that ends before the await");
             }
         }
         if (auto* as = std::get_if<BinaryExpr>(&e.v); as && as->op == "=" && as->rhs)
@@ -2611,7 +2643,10 @@ struct Checker
         };
         make_walker(fe, fs).block(l.body);
         for (const std::string& n : used)
-            if (!declared.count(n) && !is_cpp && ((refs.count(n) && !refs.at(n).view) || ref_params.count(n)))
+            if (!declared.count(n) && !is_cpp && refs.count(n) && refs.at(n).view)
+                error(l.pos, "the lambda captures the view '" + n
+                                 + "'. The closure can outlive the elements. Copy the elements before the lambda");
+            else if (!declared.count(n) && !is_cpp && (refs.count(n) || ref_params.count(n)))
                 error(l.pos, "the lambda captures the 'ref' '" + n
                                  + "'. The closure can outlive the target. Copy the value before the lambda, or "
                                    "capture a handle 'T'");

@@ -527,3 +527,55 @@ TEST(SpanTranslation, ViewToNativeSpanParameter)
     EXPECT_TRUE(has(r.cpp, "SumC(hot::span_as(v))")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "SumR(hot::span_as(v))")) << r.cpp;
 }
+
+// A view local is a borrow: a lambda cannot capture it (design 06, "No escape").
+TEST(SpanTranslation, LambdaCannotCaptureAView)
+{
+    const hotc::TranslateResult r = script(
+        "    public int[] xs = new int[3];\n    public Action cb;\n    public std.string name;\n"
+        "    public void F() { Span<int> s = this.xs; this.cb = () => Print(s[0]); }\n"
+        "    public void G() { std.string_view v = this.name; this.cb = () => Print(v); }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "the lambda captures the view 's'")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "the lambda captures the view 'v'")) << r.diagnostics;
+}
+
+// A view of a temporary value ends with the statement.
+TEST(SpanTranslation, ViewOfATemporaryIsAnError)
+{
+    const char* cases[] = {
+        "ReadOnlySpan<int> s = MakeList(); return s[0];",
+        "std.string_view v = MakeString(); return (int)v.size();",
+        "ReadOnlySpan<int> s = Get().xs; return s[0];",
+    };
+    for (const char* body : cases)
+    {
+        const hotc::TranslateResult r = script(
+            "    public int[] xs = new int[3];\n    public std.string name;\n"
+            "    public int[] MakeList() { return new int[2]; }\n    public std.string MakeString() { return name; }\n"
+            "    public Foo Get() { return this; }\n"
+            "    public int F() { " + std::string(body) + " }\n");
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_TRUE(has(r.diagnostics, "binds to a temporary value")) << body << "\n" << r.diagnostics;
+    }
+    const hotc::TranslateResult ok = script(
+        "    public int[] xs = new int[3];\n    public Span<int> View() { return this.xs; }\n"
+        "    public int F() { Span<int> s = View(); return s[0]; }\n");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+// An async method cannot take a view: the task outlives the elements of the caller.
+TEST(SpanTranslation, AsyncViewParameterAndAwait)
+{
+    const hotc::TranslateResult p = script(
+        "    public async int F(Span<int> s) { return s[0]; }\n    public async int G(std.string_view v) { return 0; }\n");
+    EXPECT_FALSE(p.ok);
+    EXPECT_TRUE(has(p.diagnostics, "cannot take the view parameter 's'")) << p.diagnostics;
+    EXPECT_TRUE(has(p.diagnostics, "cannot take the view parameter 'v'")) << p.diagnostics;
+    const hotc::TranslateResult a = script(
+        "    public int[] xs = new int[3];\n    public async int H() { return 1; }\n"
+        "    public async int F() { Span<int> s = this.xs; int n = await H(); return s[0] + n; }\n");
+    EXPECT_FALSE(a.ok);
+    EXPECT_TRUE(has(a.diagnostics, "the view 's' is live across 'await'")) << a.diagnostics;
+    EXPECT_FALSE(has(a.diagnostics, "put the ref")) << a.diagnostics;
+}

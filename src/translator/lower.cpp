@@ -216,6 +216,7 @@ static std::optional<RCtx::ArrayInfo> array_info(const ast::TypeRef& t)
     plain.mode = ast::ParamMode::Plain;
     RCtx::ArrayInfo a;
     a.text = render(plain, true);
+    a.tree = t;
     if (!t.marks.empty() && t.marks.back().kind == ast::TypeRef::Mark::Kind::Array
         && (t.marks.back().fixed() || t.marks.back().span))
     {
@@ -225,8 +226,8 @@ static std::optional<RCtx::ArrayInfo> array_info(const ast::TypeRef& t)
         a.elem = render(plain);
         return a;
     }
-    if (t.marks.empty() && t.has_args && t.args.size() >= 1 && t.path.size() == 2 && t.path[0] == "std"
-        && t.path[1] == "vector")
+    if (t.marks.empty() && t.has_args && t.args.size() >= 1
+        && (t.vector || (t.path.size() == 2 && t.path[0] == "std" && t.path[1] == "vector")))
     {
         a.elem = render(t.args[0]);
         return a;
@@ -3798,12 +3799,15 @@ struct Lowerer
                 continue;
             const std::string r = cx.native_carrier(key, i, c.args.size());
             // A "T[N]" to a native "T*" or "const T*" parameter: the pointer to the first element.
-            if (const RCtx::ArrayInfo* ai = array_of(*a); ai && ai->size >= 0 && r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
+            if (const auto ai = array_of(*a); ai && ai->size >= 0 && r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')
             {
-                std::string core;
-                for (char ch : canonical_type(ai->elem))
-                    if (ch != ' ' && ch != '\t')
-                        core += ch;
+                // The element tree gives the C++ name: a builtin "int" is "int32_t", like the native key.
+                const std::optional<ast::TypeRef> et = elem_tree(ai->tree);
+                if (!et || et->kind != ast::TypeRef::Kind::Name || !et->marks.empty() || et->has_args || et->handle
+                    || !et->words.empty())
+                    continue;
+                const char* builtin = et->path.size() == 1 ? builtin_cpp_name(et->path[0]) : nullptr;
+                const std::string core = builtin ? builtin : ast::type_name(*et);
                 const std::string want = r.substr(2);
                 if (core == want || scope_suffix(want, core) || scope_suffix(core, want))
                     forms[i] = 'd';
@@ -4042,17 +4046,76 @@ struct Lowerer
         obj = make_expr(std::move(c));
     }
 
-    // The array form of a local, a field or "this.field", from its type tree. Null: not known or not an array.
-    const RCtx::ArrayInfo* array_of(const Expr& e) const
+    // The array form of an expression, from its type tree. Null: not known or not an array.
+    std::optional<RCtx::ArrayInfo> array_of(const Expr& e) const
     {
-        const std::string* n = simple_name(e);
-        if (!n)
-            if (const MemberExpr* m = this_member(e); m && cx.allow_this)
-            {
-                const auto it = cx.array_fields.find(m->name);
-                return it == cx.array_fields.end() ? nullptr : &it->second;
-            }
-        return n ? array_named(*n) : nullptr;
+        const std::optional<ast::TypeRef> t = tree_of(e);
+        return t ? array_info(*t) : std::nullopt;
+    }
+
+    // The element tree of an array tree: the argument of a vector, else the tree without its last mark.
+    static std::optional<ast::TypeRef> elem_tree(const ast::TypeRef& t)
+    {
+        if (!array_info(t))
+            return std::nullopt;
+        if (t.marks.empty())
+            return t.args[0];
+        ast::TypeRef e = t;
+        // "T[2][3]" is two arrays of three (design 05): the element drops the first size of the last run.
+        size_t first = e.marks.size() - 1;
+        while (first > 0 && e.marks.back().fixed() && e.marks[first - 1].fixed())
+            --first;
+        e.marks.erase(e.marks.begin() + static_cast<std::ptrdiff_t>(first));
+        e.mode = ast::ParamMode::Plain;
+        e.name.clear();
+        return e;
+    }
+
+    // The tree of the field "name" of the script class of the type text "owner".
+    std::optional<ast::TypeRef> field_tree(const std::string& owner, const std::string& name) const
+    {
+        const ClassDef* c = class_named(object_type(owner));
+        const Field* f = c ? find_field(*c, name) : nullptr;
+        return f && !f->type_tree.empty() ? std::optional<ast::TypeRef>(f->type_tree) : std::nullopt;
+    }
+
+    // The type tree of an expression before its lowering: a local, a field, a member, an element, a
+    // call of a script method, or "new T[n]". Empty: not known.
+    std::optional<ast::TypeRef> tree_of(const Expr& e) const
+    {
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? tree_of(*p->inner) : std::nullopt;
+        if (const auto* nw = std::get_if<NewExpr>(&e.v))
+            return nw->array ? std::optional<ast::TypeRef>(nw->type_tree) : std::nullopt;
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+        {
+            const std::optional<ast::TypeRef> t = ix->obj ? tree_of(*ix->obj) : std::nullopt;
+            return t ? elem_tree(*t) : std::nullopt;
+        }
+        if (const std::string* n = simple_name(e))
+        {
+            if (const RCtx::ArrayInfo* a = array_named(*n))
+                return a->tree;
+            return !cx.locals.count(*n) && cx.allow_this && cx.cls ? field_tree(cx.cls->name, *n) : std::nullopt;
+        }
+        if (const MemberExpr* m = this_member(e))
+            return cx.allow_this && cx.cls ? field_tree(cx.cls->name, m->name) : std::nullopt;
+        if (const auto* m = std::get_if<MemberExpr>(&e.v); m && m->obj && !m->safe)
+            return field_tree(type_of(*m->obj), m->name);
+        if (const auto* nm = std::get_if<NameExpr>(&e.v); nm && nm->parts.size() >= 2)
+            return field_tree(type_of(NameExprView(*nm, nm->parts.size() - 1)), nm->parts.back());
+        if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
+        {
+            const ClassDef* owner = nullptr;
+            std::string fn;
+            if (const std::string* n = simple_name(*c->callee))
+                owner = cx.cls, fn = *n;
+            else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v); cm && cm->obj && !cm->safe)
+                owner = class_named(object_type(type_of(*cm->obj))), fn = cm->name;
+            const Method* m = owner ? find_fn(*owner, fn) : nullptr;
+            return m && !m->ret_tree.empty() ? std::optional<ast::TypeRef>(m->ret_tree) : std::nullopt;
+        }
+        return std::nullopt;
     }
 
     const RCtx::ArrayInfo* array_named(const std::string& name) const
@@ -4108,7 +4171,11 @@ struct Lowerer
         // "Length" of a "T[N]", a vector ("T[]") or a span: hot::length. The type tree of the receiver decides.
         if (m.name == "Length" && !m.safe && array_of(*m.obj))
         {
+            const std::string* n = simple_name(*m.obj);
+            const bool opt = n && safe_opt_arrays.count(*n);
             expr(m.obj);
+            if (opt)
+                deref(m.obj);
             e = call_of("hot::length", args_of(std::move(m.obj)), obj_pos); // "m" is gone now
             return;
         }
@@ -5045,7 +5112,7 @@ struct Lowerer
         {
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
-            if (const RCtx::ArrayInfo* a = ix->obj && ix->index ? array_of(*ix->obj) : nullptr; a && a->size >= 0)
+            if (const auto a = ix->obj && ix->index ? array_of(*ix->obj) : std::nullopt; a && a->size >= 0)
                 if (ConstVal v; const_value(*ix->index, v, nullptr) && !v.real && (v.i < 0 || v.i >= a->size))
                     error(pos_of(*ix->index), "the index " + std::to_string(static_cast<long long>(v.i))
                             + " is out of range for '" + a->text + "'");
@@ -6243,6 +6310,7 @@ struct Lowerer
         return true;
     }
     int safe_count = 0;
+    std::set<std::string> safe_opt_arrays; // the receivers "__safeN" of "a?.Length" for an "a" of type "T[]?"
 
     // "a?.b" and "a?.f(x)" inside an expression. The receiver "a" is the first argument of
     // "hot::safe_access". The second argument is a lambda that has the receiver as its parameter, so
@@ -6283,6 +6351,13 @@ struct Lowerer
             return false;
         const uint32_t pos = m->pos;
         std::string recv_type = type_of(*m->obj);
+        // "maybe?.Length" of a "T[]?": the receiver in the lambda is the array without the "?"
+        std::optional<ast::TypeRef> recv_tree = tree_of(*m->obj);
+        const bool opt_tree =
+            recv_tree && !recv_tree->marks.empty() && recv_tree->marks.back().kind == ast::TypeRef::Mark::Kind::Optional;
+        if (opt_tree)
+            recv_tree->marks.pop_back();
+        const std::optional<RCtx::ArrayInfo> recv_array = recv_tree ? array_info(*recv_tree) : std::nullopt;
         // "?." on a handle "T?" tests the outer level. The handle in it gets the check of ".".
         const bool handle_opt = is_handle_optional(recv_type);
         if (!handle_opt && !recv_type.empty() && recv_type.back() == '?')
@@ -6298,6 +6373,10 @@ struct Lowerer
         {
             const ScopeSave scope(cx);
             declare(tmp, recv_type);
+            if (recv_array)
+                cx.array_locals[tmp] = *recv_array;
+            if (recv_array && opt_tree)
+                safe_opt_arrays.insert(tmp); // the lambda gets the optional: "Length" reads hot::deref of it
             if (handle_opt)
                 implicit_unwrap(m->obj);
             ++lazy_depth; // the code is in a lambda: it cannot hold an "await"
@@ -6510,6 +6589,9 @@ struct Lowerer
                 return;
             }
             std::string t = d->type;
+            // "var a = new int[3]": the tree of the initializer, before its lowering
+            const std::optional<ast::TypeRef> tree =
+                d->type_tree.empty() && d->init ? tree_of(*d->init) : std::optional<ast::TypeRef>(d->type_tree);
             if (t.empty() && d->init)
                 t = type_of(*d->init); // "var x = new C()"
             // "C x" and "var x = valueExpr" hold a hot::Value. "var x = valueExpr" copies it.
@@ -6565,7 +6647,7 @@ struct Lowerer
                 if (const std::string w = weak_root(*d->init); !w.empty())
                     weak_ref_error(d->pos, w);
             declare(d->name, t);
-            if (auto a = array_info(d->type_tree))
+            if (auto a = tree ? array_info(*tree) : std::nullopt)
                 cx.array_locals[d->name] = *a;
             if (d->is_const)
                 cx.const_locals.insert(d->name);
@@ -6662,6 +6744,13 @@ struct Lowerer
             if (!fo->type.empty())
                 elem = class_named(object_type(fo->type)) ? fo->type : std::string();
             declare(fo->name, elem);
+            if (fo->range && fo->names.empty())
+            { // "foreach (var row in grid)": the element tree of the range
+                const std::optional<ast::TypeRef> rt = fo->type_tree.empty() ? tree_of(*fo->range) : std::nullopt;
+                const std::optional<ast::TypeRef> et = rt ? elem_tree(*rt) : std::optional<ast::TypeRef>(fo->type_tree);
+                if (auto a = et ? array_info(*et) : std::nullopt)
+                    cx.array_locals[fo->name] = *a;
+            }
             // Each pass copies an element that is a class value: "ref x" borrows it.
             if (!fo->is_ref && fo->names.empty() && fo->range
                 && (fo->value || (fo->type.empty() && !elem.empty() && elem[0] != '$' && !clone_error_free(elem))))
