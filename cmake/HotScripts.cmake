@@ -361,6 +361,8 @@ function(hot_add_scripts)
             VERBATIM)
         # The interface headers are sources too, so the library depends on them.
         add_library(${A_TARGET} STATIC ${sources} ${registry} ${iface_headers})
+        # Host code that links the library can include the interface headers (<stem>.iface.h).
+        target_include_directories(${A_TARGET} INTERFACE ${A_OUT_DIR})
         # The library needs only the core. The program picks hot::aot (no loader) or the loader
         # (hot::backend; Loader::load_aot takes hot::aot_table). It never links both.
         # RUNTIME_TARGET: a program that already links the shared runtime gets no second copy.

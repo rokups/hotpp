@@ -525,7 +525,8 @@ struct TranslateResult
     // The unit name of the script: TranslateOptions::unit_name, or the stem of the script name.
     std::string unit;
     // AOT code only (TranslateOptions::aot): the C++ text of "<stem>.iface.h" (the stem of the script file). It holds the shell
-    // and the state struct of each public class, as copies of the text in "cpp". The importers
+    // and the state struct of each public class, and each public struct, enum and interface, as copies of the text in
+    // "cpp" (doc/embedding-interface.md). The importers
     // include it. The TU in "cpp" does not include it, so each TU has one definition of a class.
     std::string iface_header;
     // The searches for the imported scripts, in the order of the translation. Valid when ok.

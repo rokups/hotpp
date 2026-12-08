@@ -531,6 +531,27 @@ TEST(GoldenTranslation, AotDemoOptimized)
     golden_aot("aot_demo_opt.g1.cpp", "aot_demo.g1.opt.iface.h", true);
 }
 
+// The interface header has each public type: a struct, an enum, an interface and an attribute struct.
+// A body edit of a class method does not change the header, so the host code does not compile again.
+TEST(GoldenTranslation, AotIfaceHeaderHasAllPublicTypes)
+{
+    hotc::TranslateOptions o = engine_options("aot_iface_units/aot_shape_lib.hot", 1);
+    o.aot = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    const std::string& h = r.iface_header;
+    for (const char* part : {"struct Size {", "static int32_t Size__Area(Size* __self)\n", "enum class Tint",
+             "struct Mark {", "struct IShape__iface;", "inline int32_t IShape__Area(", "#ifndef HOT_IFACE_CLASSES_ONLY"})
+        EXPECT_NE(h.find(part), std::string::npos) << part << "\n" << h;
+    const size_t at = o.script_text.find("return 9;");
+    ASSERT_NE(at, std::string::npos);
+    o.script_text.replace(at, 9, "return 7;");
+    const hotc::TranslateResult r2 = hotc::translate(o);
+    ASSERT_TRUE(r2.ok) << r2.diagnostics;
+    EXPECT_NE(r2.cpp, r.cpp);
+    EXPECT_EQ(r2.iface_header, h);
+}
+
 // Cross-module access (modules step 3). "xmod_use.hot" imports "xmod_lib.hot". The owner registers
 // its free functions and static methods (Registry::add_fn). The importer calls them through
 // hot::call_fn and reads and writes the module variable through hot::mod_var. A method and a

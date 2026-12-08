@@ -272,7 +272,8 @@ if(NOT HOT_SCRIPT_AOT_OPTIMIZED)
                 ${PROJECT_SOURCE_DIR}/tests/scripts/aot_iface_units/aot_shape_user.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
-    add_executable(integration_aot_iface_units_tests aot_iface_units_tests.cpp
+    # aot_iface_header_tests.cpp is host code: it includes aot_shape_lib.iface.h and uses its types.
+    add_executable(integration_aot_iface_units_tests aot_iface_units_tests.cpp aot_iface_header_tests.cpp
         ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
         ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
     target_include_directories(integration_aot_iface_units_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)
