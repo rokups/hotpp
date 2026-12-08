@@ -5,7 +5,8 @@
 // Generation 1 of the alive check test. "Use" reads the raw pointer after a call that can free
 // the object: the read is checked (hot::alive). A freed object throws NullReferenceException.
 // Generation 2 adds 0 to the result. Phase 3 reads a member through a null std.unique_ptr: it throws
-// NullReferenceException (the contract test of std::unique_ptr).
+// NullReferenceException (the contract test of std::unique_ptr). The accessors give the AOT test
+// the fields: an optimized AOT class has no field layout.
 using "Actor.h";
 using "Equip.h";
 
@@ -16,6 +17,9 @@ class Keeper : Actor, Vault {
     public std.unique_ptr<std.string> text;
 
     public void Drop() { this.DropHeld(); }
+    public void SetPhase(int p) { phase = p; }
+    public int Caught() { return caught; }
+    public int Result() { return result; }
 
     public int Use(Charm* c) {
         int a = c.power;

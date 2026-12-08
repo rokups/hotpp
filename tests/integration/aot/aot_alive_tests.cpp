@@ -34,10 +34,17 @@ protected:
         ASSERT_NE(vault, nullptr);
     }
     void TearDown() override { delete actor; }
-    int& field(const char* name) { return *hot::field_ptr<int>(inst.shell, name); }
-    void run(int phase)
+    // The thunks work in plain and optimized AOT code. An optimized class has no field layout.
+    template <class R, class... A> R call(const char* name, A... args)
     {
-        field("phase") = phase;
+        void* fn = loader.thunk(name);
+        EXPECT_NE(fn, nullptr) << name;
+        return reinterpret_cast<R (*)(Actor*, A...)>(fn)(actor, args...);
+    }
+    int field(const char* getter) { return call<int32_t>(getter); }
+    void run(int32_t phase)
+    {
+        call<void>("Keeper::SetPhase", phase);
         actor->Tick(0.016f);
     }
     hot::Loader loader;
@@ -53,7 +60,7 @@ TEST_F(AotAlive, ReadOfAFreedObjectThrowsInTheScript)
     vault->held->power = 5;
     run(1);
     EXPECT_EQ(vault->held, nullptr);
-    EXPECT_EQ(field("caught"), 1);
+    EXPECT_EQ(field("Keeper::Caught"), 1);
 }
 
 TEST_F(AotAlive, ObjectWithoutAnOwnerDoesNotThrow)
@@ -63,8 +70,8 @@ TEST_F(AotAlive, ObjectWithoutAnOwnerDoesNotThrow)
     vault->loose = &stack;
     run(2);
     vault->loose = nullptr;
-    EXPECT_EQ(field("caught"), 0);
-    EXPECT_EQ(field("result"), 6);
+    EXPECT_EQ(field("Keeper::Caught"), 0);
+    EXPECT_EQ(field("Keeper::Result"), 6);
 }
 
 } // namespace

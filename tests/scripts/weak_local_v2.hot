@@ -14,6 +14,9 @@ class Keeper : Actor, Vault {
     public int caught = 0;
 
     public void Drop() { this.DropHeld(); }
+    public void SetPhase(int p) { phase = p; }
+    public int Caught() { return caught; }
+    public int Result() { return result; }
 
     public int Use(Charm* c) {
         int a = c.power;
