@@ -99,8 +99,19 @@ void check_ctors(const ast::ClassDef& cd, const LineMap& map, Diagnostics& diag)
 // type and the ordering pairs ("<" needs ">"). Each error goes to the diagnostics.
 void check_operators(const ast::ClassDef& cd, const LineMap& map, Diagnostics& diag);
 // Reports a call by the identifier of an operator ("a.op_add(b)") in the initializers of the module variables.
-// PHASE8-TEMP: reports each use of a user attribute and each 'typeof' as not supported yet.
-void check_attributes_unsupported(const ast::Script& sc, const LineMap& map, Diagnostics& diag);
+// User attributes (design 15). The rules: the fields of "struct A : Attribute" hold numbers, bool,
+// enums or strings; a use "[A(args)]" gives constants, in field order, then "Name = value"; a type has
+// each attribute one time. The base checks reject an attribute as a base (it is a struct).
+void check_user_attributes(const ast::Script& sc, const LineMap& map, Diagnostics& diag);
+// The attribute struct with the name, or null.
+const ast::ClassDef* attribute_struct(const ast::Script& sc, const std::string& name);
+// One field of an attribute use and its argument. A null "arg": the field keeps its initializer.
+struct AttrValue
+{
+    const ast::Field* field;
+    const ast::Expr* arg;
+};
+std::vector<AttrValue> attr_values(const ast::ClassDef& attr, const ast::AttrUse& use);
 void check_operator_vars(const std::vector<ast::Field>& vars, const LineMap& map, Diagnostics& diag);
 // Reports the named casts of a ".hot" script in the places that no body walk reaches: the default
 // arguments, the arguments of "base(...)", the constants, the enum values and the static_assert items.

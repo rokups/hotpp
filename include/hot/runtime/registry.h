@@ -12,6 +12,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -178,6 +180,31 @@ HOT_EXPORT const void* type_get(Type type, const char* attr_key);
 // The result has the ownership of a "new".
 HOT_EXPORT ShellCore* type_new(
     Type type, const char* base_key, const char* key, void** args, size_t count, uint64_t const_mask);
+
+// The native root base of an object that type_new made for "type", or null.
+HOT_EXPORT void* type_native(Type type, ShellCore* made);
+
+// The script form "type.Get<A>()": a copy of the constant value, or null.
+template <class A> std::optional<A> type_get_value(Type type, const char* attr_key)
+{
+    const void* v = type_get(type, attr_key);
+    return v ? std::optional<A>(*static_cast<const A*>(v)) : std::nullopt;
+}
+
+// The script form "type.New<TBase>(args)". "TBase" is the C++ type of a TBase owner. The script
+// constructor runs with the decayed types of "args" as the key (ctor_key).
+template <class TBase, class... Args> HOT_HIDDEN TBase type_new_as(Type type, const char* base_key, Args&&... args)
+{
+    void* ptrs[sizeof...(Args) + 1] = {
+        const_cast<void*>(static_cast<const volatile void*>(std::addressof(args)))..., nullptr};
+    ShellCore* made = type_new(
+        type, base_key, ctor_key<Args...>(), ptrs, sizeof...(Args), detail::arg_const_mask<Args...>());
+    using E = typename std::pointer_traits<TBase>::element_type;
+    if constexpr (std::is_base_of_v<ShellCore, E>)
+        return TBase(static_cast<E*>(made)); // a script shell: the layout of each generation fits (as construct)
+    else // the supers of a record name only the native root base, so E is that base
+        return TBase(static_cast<E*>(type_native(type, made)));
+}
 
 // The slot of a call site of call_fn: the function that the site found, and the id of the table it
 // came from. The site is a static variable of the generated code. Worker threads share it. One

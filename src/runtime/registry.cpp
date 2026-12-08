@@ -166,6 +166,13 @@ ShellCore* type_new(Type type, const char* base_key, const char* key, void** arg
     return detail::construct_raw(ClassRef{cls->name, cls}, key, args, count, const_mask);
 }
 
+void* type_native(Type type, ShellCore* made)
+{
+    std::lock_guard<std::mutex> lock(g_types_mutex);
+    const TypeRecord& rec = live_type(type);
+    return made && rec.native ? rec.native(made) : nullptr;
+}
+
 void note_removed_call()
 {
     g_removed_calls.fetch_add(1, std::memory_order_relaxed);

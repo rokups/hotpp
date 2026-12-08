@@ -3528,39 +3528,189 @@ void check_named_casts_outside_bodies(const ast::Script& sc, const LineMap& map,
             check_default_casts(e, report);
 }
 
-// PHASE8-TEMP: the lowering of the user attributes is missing. Each use gives an error.
-void check_attributes_unsupported(const ast::Script& sc, const LineMap& map, Diagnostics& diag)
+const ClassDef* attribute_struct(const ast::Script& sc, const std::string& name)
 {
-    auto fe = [&](const Expr& e)
+    for (const ClassDef& cd : sc.classes)
+        if (cd.is_attribute_struct && cd.name == name)
+            return &cd;
+    return nullptr;
+}
+
+static const EnumDef* attr_field_enum(const ast::Script& sc, const Field& f)
+{
+    const TypeRef& t = f.type_tree;
+    if (t.kind != TypeRef::Kind::Name || t.path.empty() || t.has_args || !t.marks.empty() || t.handle)
+        return nullptr;
+    for (const EnumDef& en : sc.enums)
+        if (en.name == t.path.back())
+            return &en;
+    return nullptr;
+}
+
+// The kind of value that a field of an attribute holds (design 15:78), or 0 for a bad type:
+// 'n' a number, 'b' bool, 's' string, 'e' an enum.
+static char attr_field_kind(const ast::Script& sc, const Field& f)
+{
+    const TypeRef& t = f.type_tree;
+    if (t.kind != TypeRef::Kind::Name || t.path.empty() || !t.words.empty() || t.has_args || !t.marks.empty()
+        || t.handle)
+        return 0;
+    if (t.path.size() == 2 && t.path[0] == "std" && t.path[1] == "string")
+        return 's';
+    if (t.path.size() != 1)
+        return attr_field_enum(sc, f) ? 'e' : 0;
+    if (t.path[0] == "bool")
+        return 'b';
+    if (t.path[0] == "string")
+        return 's';
+    if (builtin_cpp_name(t.path[0]))
+        return 'n';
+    for (const BuiltinType& b : builtin_types()) // an earlier pass can give the C++ name
+        if (t.path[0] == b.cpp)
+            return 'n';
+    return attr_field_enum(sc, f) ? 'e' : 0;
+}
+
+// The kind of a constant argument ('n', 'b', 's', 'e' as above), or 0 when it is not a constant.
+// "en" gets the enum of an enum member.
+static char attr_arg_kind(const ast::Script& sc, const Expr& e, const EnumDef** en)
+{
+    if (std::holds_alternative<NumberExpr>(e.v) || std::holds_alternative<CharExpr>(e.v))
+        return 'n';
+    if (auto* u = std::get_if<UnaryExpr>(&e.v); u && !u->postfix && u->op == "-" && u->operand)
+        return std::holds_alternative<NumberExpr>(u->operand->v) ? 'n' : 0;
+    if (std::holds_alternative<StringExpr>(e.v))
+        return 's';
+    auto* nm = std::get_if<NameExpr>(&e.v);
+    if (!nm || !nm->template_args.empty())
+        return 0;
+    if (nm->parts.size() == 1 && (nm->parts[0] == "true" || nm->parts[0] == "false"))
+        return 'b';
+    if (nm->parts.size() == 2)
+        for (const EnumDef& d : sc.enums)
+            if (d.name == nm->parts[0])
+                for (const Enumerator& it : d.items)
+                    if (it.name == nm->parts[1])
+                        return *en = &d, 'e';
+    return 0;
+}
+
+std::vector<AttrValue> attr_values(const ClassDef& a, const AttrUse& u)
+{
+    std::vector<AttrValue> out;
+    for (const Field& f : a.fields)
+        out.push_back({&f, nullptr});
+    size_t next = 0;
+    for (const ExprP& arg : u.args)
     {
-        if (auto* t = std::get_if<TypeofExpr>(&e.v))
-            diag.add(t->pos, map, "'typeof' is not supported yet");
+        const auto* b = arg ? std::get_if<BinaryExpr>(&arg->v) : nullptr;
+        const auto* lhs = b && b->op == "=" && b->lhs ? std::get_if<NameExpr>(&b->lhs->v) : nullptr;
+        if (lhs && lhs->parts.size() == 1)
+        {
+            for (AttrValue& v : out)
+                if (v.field->name == lhs->parts[0])
+                    v.arg = b->rhs.get();
+        }
+        else if (next < out.size())
+            out[next++].arg = arg.get();
+    }
+    return out;
+}
+
+void check_user_attributes(const ast::Script& sc, const LineMap& map, Diagnostics& diag)
+{
+    // The arguments: constants that convert to the fields, in order, then "Name = value".
+    auto value = [&](const ClassDef& a, const Field& f, const Expr& e)
+    {
+        const EnumDef* en = nullptr;
+        const char k = attr_arg_kind(sc, e, &en);
+        const char want = attr_field_kind(sc, f);
+        if (!k)
+            diag.add(pos_of(e), map,
+                "the value of the attribute field '" + a.name + "." + f.name
+                    + "' must be a constant: a number, 'true', 'false', a text literal or an enum member");
+        else if (want && (k != want || (k == 'e' && en != attr_field_enum(sc, f))))
+            diag.add(pos_of(e), map,
+                "the value does not convert to the type of the attribute field '" + a.name + "." + f.name + "'");
     };
-    auto fs = [](const Stmt&) {};
-    auto w = make_walker(fe, fs);
-    auto uses = [&](const std::vector<AttrUse>& us)
+    for (const ClassDef& a : sc.classes)
+        if (a.is_attribute_struct && a.foreign_unit.empty())
+            for (const Field& f : a.fields)
+            {
+                if (!attr_field_kind(sc, f))
+                    diag.add(f.pos, map,
+                        "the field '" + a.name + "." + f.name
+                            + "' of an attribute must have a number, 'bool', enum or 'std.string' type");
+                else if (f.init)
+                    value(a, f, *f.init);
+            }
+    auto uses = [&](const std::vector<AttrUse>& us, const std::string& target)
     {
+        std::set<std::string> seen;
         for (const AttrUse& u : us)
-            diag.add(u.pos, map, "the attribute '" + u.name + "' on a type is not supported yet");
+        {
+            const ClassDef* a = attribute_struct(sc, u.name);
+            if (!a)
+            {
+                diag.add(u.pos, map,
+                    "unknown attribute '" + u.name + "' on '" + target + "': declare it as 'struct " + u.name
+                        + " : Attribute'");
+                continue;
+            }
+            if (!seen.insert(u.name).second)
+                diag.add(u.pos, map,
+                    "the attribute '" + u.name + "' is on '" + target
+                        + "' two times: a type has one attribute of each attribute type");
+            size_t positional = 0;
+            bool named = false;
+            std::set<std::string> given;
+            for (const ExprP& arg : u.args)
+            {
+                if (!arg)
+                    continue;
+                const auto* b = std::get_if<BinaryExpr>(&arg->v);
+                const auto* lhs = b && b->op == "=" && b->lhs ? std::get_if<NameExpr>(&b->lhs->v) : nullptr;
+                if (lhs && lhs->parts.size() == 1)
+                {
+                    named = true;
+                    const Field* f = nullptr;
+                    for (const Field& x : a->fields)
+                        if (x.name == lhs->parts[0])
+                            f = &x;
+                    if (!f)
+                        diag.add(lhs->pos, map, "the attribute '" + u.name + "' has no field '" + lhs->parts[0] + "'");
+                    else if (!given.insert(f->name).second)
+                        diag.add(lhs->pos, map, "the attribute field '" + u.name + "." + f->name + "' has two values");
+                    else if (b->rhs)
+                        value(*a, *f, *b->rhs);
+                    continue;
+                }
+                if (named)
+                {
+                    diag.add(pos_of(*arg), map, "a value without a name cannot follow 'Name = value'");
+                    continue;
+                }
+                if (positional >= a->fields.size())
+                {
+                    diag.add(pos_of(*arg), map,
+                        "the attribute '" + u.name + "' has " + std::to_string(a->fields.size())
+                            + " fields: the value has no field");
+                    continue;
+                }
+                const Field& f = a->fields[positional++];
+                given.insert(f.name);
+                value(*a, f, *arg);
+            }
+        }
     };
     for (const ClassDef& cd : sc.classes)
     {
-        uses(cd.uses);
-        if (cd.is_attribute_struct)
-            diag.add(cd.pos, map, "'struct " + cd.name + " : Attribute' is not supported yet");
-        for (const Field& f : cd.fields)
-            w.expr(f.init);
-        for (const Method& m : cd.methods)
-            w.block(m.body);
-        for (const Method& m : cd.statics)
-            w.block(m.body);
-        for (const Ctor& c : cd.ctors)
-            w.block(c.body);
+        if (!cd.foreign_unit.empty())
+            continue;
+        uses(cd.uses, cd.name);
     }
     for (const EnumDef& en : sc.enums)
-        uses(en.uses);
-    for (const Method& m : sc.fns)
-        w.block(m.body);
+        uses(en.uses, en.name);
 }
 
 void check_operator_vars(const std::vector<ast::Field>& vars, const LineMap& map, Diagnostics& diag)
