@@ -6,7 +6,7 @@ class Holder {
     }
 
     public void F(std.vector<int> xs) {
-        ref r = Value();
-        ref n = xs.size();
+        ref var r = Value();
+        ref var n = xs.size();
     }
 }

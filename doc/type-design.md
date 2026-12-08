@@ -78,8 +78,8 @@ Notes on `hot::Value<T>`:
 
 - `var x = e;` gives `auto x = e;`. After const inference it gives `const auto x = e;`.
 - `var x = null;` is an error.
-- `ref r = x;` gives `auto& r = x;`. See "Lifetime of a ref".
-- `foreach (ref x in c)` is the loop form of `ref`.
+- `ref var r = x;` gives `auto& r = x;`. See "Lifetime of a ref".
+- `foreach (ref var x in c)` is the loop form of `ref`.
 - The global rule: `var` is always a value and `ref` is always a reference. This holds for a local, a `foreach` variable and a parameter. No alias exists without the word `ref`.
 - `null` lowers by the target type:
   - `nullptr` for `T*`.
@@ -109,11 +109,11 @@ Rules:
 - R1 Bind. A `ref` local or `ref` loop variable needs a root with a lifetime. A temporary is an error.
 - R2 Element. A `ref` local with an element or a replaceable owner on its path is a checked path.
   - An element is `c[i]`, `c.front()`, `c.back()` or `c.at(k)`. A replaceable owner is a handle `T`, a pointer `T*`, a `T?` or a `Value<T>`.
-  - The translator writes the path again at each use of the `ref`. It evaluates each index one time, at the `ref` statement. Thus `ref r = xs[i]; i = 1;` keeps the element 0.
+  - The translator writes the path again at each use of the `ref`. It evaluates each index one time, at the `ref` statement. Thus `ref var r = xs[i]; i = 1;` keeps the element 0.
   - A shape change of `c` or a new owner is safe. A later use reads the element of the new buffer or the field of the new owner.
   - A removed element gives `IndexOutOfRangeException`, or `std::out_of_range` from `at`. A `null` owner gives `NullReferenceException`. The index check needs `HOT_RUNTIME_CHECKS`.
-  - `ref (a, b) = c[0];` is an error. Copy with `var`, or take `ref p = c[0];` first.
-  - `foreach (ref x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html).
+  - `ref var (a, b) = c[0];` is an error. Copy with `var`, or take `ref var p = c[0];` first.
+  - `foreach (ref var x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html).
   - A `ref` that takes the result of a `ref` call (rule R5) is a C++ reference. For it, a shape change of a root while the `ref` lives is an error. The list of shape changes is in rule R5.
 - R3 Escape. A `ref` cannot leave its block. It cannot go into a field, module variable, container element, `T?`, tuple, handle or lambda. It cannot cross an `await`. A type with `ref` inside is an error.
 - R4 Return. A method with a `ref T` return type returns a place.
@@ -254,8 +254,7 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `T& x` parameter | `ref T x`. Use `out T x` when the body only assigns it. | `&` is not a type suffix. The keyword shows the intent. |
 | `const T& x` parameter | `in T x` | `in` is the read only form. `const` is inferred. |
 | `T x` parameter that must stay a copy | `[byval] T x` | A plain parameter is read only and the translator picks the C++ form. |
-| `ref var r = x;` | `ref r = x;` | `ref` replaces the pair of words. |
-| `var& r = x;` and `foreach (var& x in c)` | `ref r = x;` and `foreach (ref x in c)` | Same reason: `&` is not a type suffix. |
+| `var& r = x;` and `foreach (var& x in c)` | `ref var r = x;` and `foreach (ref var x in c)` | Same reason: `&` is not a type suffix. |
 | `Weapon w = null;` (a bare handle class as a handle) and `[weak] Weapon w;` | `Weapon w = null;` and `Weak<Weapon> w;` | A plain class name is a handle. `Value<C>` is the owning value. A value is never null. |
 | `const` on a local, a field or a script method | Remove it. | The translator infers `const`. A cast and a `[native]` stub still name it. |
 | `new $T(args)` on a script class | `new T(args)` | `new T(args)` gives a handle. A `Value<T>` target takes the new object. |

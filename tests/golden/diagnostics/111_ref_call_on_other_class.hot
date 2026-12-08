@@ -26,23 +26,23 @@ class User {
     public void Take(ref Catalog c) { }
 
     public void Replace() {
-        ref r = this.cat.Find(0);
+        ref var r = this.cat.Find(0);
         this.cat = new Catalog();
         r.x = 1;
     }
 
     public void Temporary() {
-        ref r = Make().Find(0);
+        ref var r = Make().Find(0);
         r.x = 1;
     }
 
     public void Passed(Catalog c) {
-        ref r = c.Find(0);
+        ref var r = c.Find(0);
         Take(c);
         r.x = 1;
     }
 
     public void Value() {
-        ref n = this.cat.Count();
+        ref var n = this.cat.Count();
     }
 }

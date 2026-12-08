@@ -11,7 +11,7 @@ struct Box {
 class Holder {
     public void Bad() {
         Box c;
-        ref r = c.Item(0);
+        ref var r = c.Item(0);
         c.items.push_back(1);
         r = 1;
     }

@@ -32,8 +32,8 @@ class Hero : Actor {
 | Position | Example | Allowed |
 |---|---|---|
 | Parameter | `void F(ref Vec3 v)`, `void F(Vec3* v)` | yes |
-| Local | `ref r = x;`, `Vec3* p = a.Best();`, `var p = a.Best();` | yes |
-| `catch`, lambda parameter, `foreach` | `catch (std.exception e)`, `(ref Vec3 v) => ...`, `foreach (ref x in xs)` | yes |
+| Local | `out var r = x;`, `ref var r = x;`, `Vec3* p = a.Best();`, `var p = a.Best();` | yes |
+| `catch`, lambda parameter, `foreach` | `catch (std.exception e)`, `(ref Vec3 v) => ...`, `foreach (ref var x in xs)` | yes |
 | A value lvalue in a call to a native `T*` parameter | `Nudge(x)`, `Nudge(&x)`, `Peek(this.pos)` | yes: the call writes `hot::as_ptr(x)`. The marker `&x` is optional and works for any callee |
 | A `T*` parameter passed on in a call, `new` or `base(...)` | `f(p)`, `new Hero(p)` | yes |
 | Field of a native class with a weak source | `Weapon* last;` | yes: stored as a checked pointer (see "Pointer fields") |
@@ -49,8 +49,8 @@ class Hero {
         catch (std.exception e) { Show(pos); }   // catch
         var f = (ref Vec3 v) => { Show(v); };        // lambda parameter
         std.vector<int> xs = std.vector<int>();
-        foreach (ref x in xs) x = x + 1;              // foreach
-        ref r = total;                                // local reference
+        foreach (ref var x in xs) x = x + 1;              // foreach
+        ref var r = total;                                // local reference
         var h = new Hero(null);                        // null for a T* parameter
     }
 }
@@ -109,7 +109,7 @@ An override can take a native `Weapon*` or `Weapon&` as the plain handle `Weapon
 
 A `Weapon*` field is not a finding when `Weapon` has a weak source. The field is a checked pointer (see "Pointer fields"). A `Weapon*` field of a class with no weak source is a finding. `Hero*` of a script class is always an error. The `this` error shows after the other errors are fixed.
 
-A weak handle `Weak<T> x` does not keep its object alive, so it breaks a cycle of handles. Each read locks it for one statement. So `ref r = x.hp` is an error: the reference dangles. See "Weak handles" in `types-handles.md`.
+A weak handle `Weak<T> x` does not keep its object alive, so it breaks a cycle of handles. Each read locks it for one statement. So `ref var r = x.hp` is an error: the reference dangles. See "Weak handles" in `types-handles.md`.
 
 ```hot
 // error

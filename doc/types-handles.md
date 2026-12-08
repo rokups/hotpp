@@ -65,7 +65,7 @@ These are the rules:
 - A stub with another handle template can name its weak template with `weak_handle` (see "Custom handles" below).
 - Assign a strong handle to set it. `x = null` clears it. A `null` argument or the default `= null` gives an empty weak handle.
 - `Weapon w = x;` copies a strong handle out. A lambda that uses `x` captures the weak handle, and each read in the body locks it.
-- A reference into the object is an error, for example `ref r = x.hp` or `foreach (var i in x.items)`. The lock ends with the statement, so the reference dangles. Copy the handle to a local first: `Node h = x;`.
+- A reference into the object is an error, for example `ref var r = x.hp` or `foreach (var i in x.items)`. The lock ends with the statement, so the reference dangles. Copy the handle to a local first: `Node h = x;`.
 - A weak handle takes a strong handle, `this`, another weak handle, `null` or the result of a call. It cannot take a `new` object: see "A new object in a weak handle" below.
 - A reload that changes a field from strong to weak, or from weak to strong, resets the field to `null`.
 
@@ -197,7 +197,7 @@ A copy of a class value needs a mark in the text. An implicit copy is a compile 
 - A class with no native base can define `T Clone()` (no parameter, not static, returns `Value<T>`). It replaces the default field copy for each copy of the class: `a.Clone()`, a box copy and a copy of a box field. A box of a base class that holds a derived object calls the `Clone()` of the real class. A child of a class with `Clone()` must define its own `Clone()`, else it is an error: `class 'Sub' must define Clone(): its base 'Base' defines Clone()`. A `Clone()` that returns another type is an error. The default copy shares a lambda field: the lambda of the clone still calls the source object, and it is a stale call after the source dies. A user `Clone()` makes the clone with `new T()`: the constructor makes new lambdas for the clone. `return this.Clone();` inside `Clone()` recurses without end. Optimized AOT code calls a written `Clone()` as a plain method.
 - `Value<Pt> b = a;`, `Value<Pt> hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
 - A call result is not copied: `Value<Pt> a = Make();` is valid. `return param;` and `return local;` are moves. `return r;` of a `ref` local is a copy, so it is an error.
-- `foreach (Value<Pt> p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref p in v)` to borrow the element.
+- `foreach (Value<Pt> p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref var p in v)` to borrow the element.
 - `Pt h2 = h;` shares the object when `h` is a handle.
 - `Value<Pt> f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.
 - A lambda that uses a value local is an error: the capture would copy it. Capture a handle (`Pt`) instead.
@@ -255,7 +255,7 @@ An `out T x` parameter must have a value on every path. The body assigns it befo
 
 The prefix `&` (address-of) is an optional marker. It is valid only as a whole call argument, also in `new`. It is not allowed in `base(...)`: a constructor parameter ends with the constructor. Pass a value lvalue `x` to a native `T*` parameter as `f(x)` or `f(&x)`: the call writes `hot::as_ptr(x)`. This also holds for a field, `this.x` and a native type in a namespace. The pointer is the address of the real field, not of a copy. Write `&x` when the callee is not a known native `T*`: a `void*`, a template, a script function or an unknown callee. The call then gets the raw address `std::addressof(x)`. `&x` of a `T` gives `T*`. `&p` of a `T*` gives `T**`. `var p = &x;` is an error: a pointer that the callee keeps to a field is not valid after a reload, because the state block moves. A pointer to a local or a parameter is valid until the function returns: a native callee or a native constructor must not keep it. `*e` reads through an iterator, an `std.optional`, a smart pointer or a handle. [Native interop](native-interop.html) shows the forms for a handle.
 
-`ref r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a `Value<C>` of a script class it is an error: write `var r = x.Clone();`.
+`ref var r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a `Value<C>` of a script class it is an error: write `var r = x.Clone();`.
 
 ```hot
 using "Actor.h";
@@ -281,12 +281,12 @@ class Mover : Actor {
         Split(dt, h, calls);                              // no marker
         Make(shot);
 
-        ref r = n;                                       // a reference, not a copy
+        ref var r = n;                                       // a reference, not a copy
         r = 2;
         var copy = n;
         std.vector<int> xs = std.vector<int>();
-        foreach (ref x in xs) x = x + copy;
-        foreach (ref x in xs) calls += x;
+        foreach (ref var x in xs) x = x + copy;
+        foreach (ref var x in xs) calls += x;
     }
 }
 ```

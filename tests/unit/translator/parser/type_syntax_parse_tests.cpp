@@ -206,7 +206,7 @@ TEST(TypeSyntaxParse, RefLocal)
         EXPECT_EQ(d->type, "Vec3");
     }
     EXPECT_EQ(stmt_test::round_trip("ref var r = this.pos;"), "auto& r = this.pos;");
-    EXPECT_EQ(stmt_test::round_trip("ref (a, b) = x;"), "auto& [a, b] = x;");
+    EXPECT_EQ(stmt_test::round_trip("ref var (a, b) = x;"), "auto& [a, b] = x;");
     EXPECT_EQ(stmt_test::round_trip("var v = 1; ref var r = v;"), "auto v = 1; auto& r = v;");
     EXPECT_FALSE(stmt_test::Parsed("ref r;").diag.items.empty());
     EXPECT_FALSE(stmt_test::Parsed("ref Vec3 r;").diag.items.empty());
@@ -244,7 +244,7 @@ TEST(TypeSyntaxParse, ForeachRef)
         EXPECT_EQ(f->type, "Vec3");
     }
     EXPECT_EQ(stmt_test::round_trip("foreach (ref var x in xs) f(x);"), "for (auto& x : xs) f(x);");
-    EXPECT_EQ(stmt_test::round_trip("foreach (ref (k, v) in m) f(k, v);"), "for (auto& [k, v] : m) f(k, v);");
+    EXPECT_EQ(stmt_test::round_trip("foreach (ref var (k, v) in m) f(k, v);"), "for (auto& [k, v] : m) f(k, v);");
     {
         stmt_test::Parsed p("foreach (var x in c) f(x);");
         const auto* f = std::get_if<ast::ForOfStmt>(&p.block.stmts[0]->v);

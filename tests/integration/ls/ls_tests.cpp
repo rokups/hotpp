@@ -2365,7 +2365,7 @@ TEST(LanguageServer, BindingsAreLocals)
     EXPECT_EQ(locals["c"], "Circle"); // "s is Circle c"
     EXPECT_EQ(locals["a"], ""); // no type is written
 
-    const std::string ref = "class A { public void F() { ref (x, y) = G(); if (o is std.vector<int> list) { @ } } }";
+    const std::string ref = "class A { public void F() { ref var (x, y) = G(); if (o is std.vector<int> list) { @ } } }";
     const size_t p = ref.find('@');
     const hot::ls::ScriptScope s2 = hot::ls::scan_scope(ref, p, p);
     std::set<std::string> names;

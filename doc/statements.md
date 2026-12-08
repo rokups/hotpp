@@ -74,7 +74,7 @@ class Speed {
 
 ## `foreach`
 
-`foreach` walks a container. `var x` and `T x` copy each element. `ref x` binds a reference to the element. A `ref x` that the body never writes is a const reference. A write to the copy is a compile error: an assignment to `x` or to its field or element, `++`, `--`, a call of a method that changes the container (`x.push_back(1)`), or `x` as the argument of a `ref` or `out` parameter of a script function. A name that the body declares again (a local, an inner `foreach`, a lambda parameter) turns the check off for that loop. A path through a handle, or through a value of an unknown type, is valid. Write `foreach (ref x in xs)` to change the element, or `var y = x;` for a copy that you want to change. An element that is a handle stays valid for `x.f = v`, but `x = other` is an error.
+`foreach` walks a container. `var x` and `T x` copy each element. `ref var x` or `ref T x` binds a reference to the element. `out var x` or `out T x` binds a read only reference (`const auto&`). A `ref var x` that the body never writes is a const reference. A write to the copy is a compile error: an assignment to `x` or to its field or element, `++`, `--`, a call of a method that changes the container (`x.push_back(1)`), or `x` as the argument of a `ref` or `out` parameter of a script function. A name that the body declares again (a local, an inner `foreach`, a lambda parameter) turns the check off for that loop. A path through a handle, or through a value of an unknown type, is valid. Write `foreach (ref var x in xs)` to change the element, or `var y = x;` for a copy that you want to change. An element that is a handle stays valid for `x.f = v`, but `x = other` is an error.
 
 ```hot
 using <map>;
@@ -84,12 +84,12 @@ class Sum {
         int sum = 0;
         foreach (var x in xs) sum += x;
         foreach (int y in xs) sum += y;
-        foreach (ref z in xs) sum += z;           // no copy
+        foreach (ref var z in xs) sum += z;           // no copy
         return sum;
     }
 
     public void Double(ref std.vector<int> xs) {
-        foreach (ref x in xs) x = x * 2;          // changes the element
+        foreach (ref var x in xs) x = x * 2;          // changes the element
     }
 
     public int Pairs(ref std.map<std.string, int> m, ref std.vector<int> xs) {
@@ -117,7 +117,7 @@ class Split {
 
     public void Run() {
         var (a, b) = Make();       // copies
-        ref (c, d) = pair;        // references into the field
+        ref var (c, d) = pair;        // references into the field
         c = a + 1;
     }
 }

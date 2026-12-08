@@ -4,6 +4,6 @@ struct Vec3 {
 
 class Holder {
     public void F() {
-        ref v = new Vec3();
+        ref var v = new Vec3();
     }
 }

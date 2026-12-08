@@ -1,9 +1,9 @@
 111_ref_call_on_other_class.hot:31:9: error: 'r' is stale: assignment to 'cat' at line 30 can free its target. Copy the value with 'var', or move the use before the call
    31 |         r.x = 1;
 111_ref_call_on_other_class.hot:35:9: error: 'ref r' binds to a temporary value: it ends at the end of the statement. Use 'var r' to copy the value
-   35 |         ref r = Make().Find(0);
+   35 |         ref var r = Make().Find(0);
 111_ref_call_on_other_class.hot:42:9: error: 'r' is stale: 'c' passed by 'ref' at line 41 can free its target. Copy the value with 'var', or move the use before the call
    42 |         r.x = 1;
 111_ref_call_on_other_class.hot:46:9: error: 'ref n' binds to a temporary value: it ends at the end of the statement. Use 'var n' to copy the value
-   46 |         ref n = this.cat.Count();
+   46 |         ref var n = this.cat.Count();
 4 errors generated.

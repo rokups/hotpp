@@ -34,7 +34,7 @@ The runtime checks a pointer, a handle and an index of an array, a `std::vector`
 - `NullReferenceException`: the script used a null pointer or a null handle, for example `p.x` or `*p`. A null handle, a null `T*` or an expired `CheckedPtr` passed to a native `T&` or `const T&` parameter also throws it. This check is always on, also with `HOT_RUNTIME_CHECKS=0`. A freed object that a `T*` or `ref T` local or parameter of a counted class names also throws it. See [Limits](limits.html).
 - `IndexOutOfRangeException`: an index is negative or not less than the size of an array, a `std::vector` or a checked native container.
 - `DivideByZeroException`: an integer `/`, `%`, `/=` or `%=` had a zero divisor. The message is `integer divide by zero` or `integer modulo by zero`. The check is always on, also with `HOT_RUNTIME_CHECKS=0`. `INT_MIN / -1` does not throw: it wraps to `INT_MIN`, and `INT_MIN % -1` is `0`. A float divide by zero gives `inf` or `nan` and does not throw.
-- `KeyNotFoundException`: `m.at(k)` or a read of `m[k]` on a map has no element for the key. Only the plain assignment `m[k] = v` inserts; `m[k]++`, `m[k] += x`, `m[k].f = v` and `ref r = m[k]` read. Only the outermost target inserts: `m[a][b] = v` throws `KeyNotFoundException` when `a` is missing. The rule uses the container kind, not the key type. The message is `key not found: <key>`. The error derives from `Exception`. An index of a vector or an array throws `IndexOutOfRangeException`. The check is always on.
+- `KeyNotFoundException`: `m.at(k)` or a read of `m[k]` on a map has no element for the key. Only the plain assignment `m[k] = v` inserts; `m[k]++`, `m[k] += x`, `m[k].f = v` and `ref var r = m[k]` read. Only the outermost target inserts: `m[a][b] = v` throws `KeyNotFoundException` when `a` is missing. The rule uses the container kind, not the key type. The message is `key not found: <key>`. The error derives from `Exception`. An index of a vector or an array throws `IndexOutOfRangeException`. The check is always on.
 - `InvalidCastException`: a handle cast `(C)h` met an object of another class. The message is `cannot cast 'From' to 'To'`. A null source gives null. `h as C` gives null instead. The check is always on.
 - `OverflowException`: an arithmetic operation in a `checked { ... }` block has a result that does not fit the type. The message is `integer overflow`. Outside a `checked` block, signed overflow wraps.
 - A shift does not throw. The shift count wraps to `n & (bits - 1)`. A right shift of a negative value copies the sign bit.
@@ -115,8 +115,9 @@ A `foreach` loop has a run-time guard. A change of the shape of the container in
 
 ```
 foreach (var x in xs) { xs.push_back(x); }          // InvalidOperationException at the next step
-foreach (ref x in xs) { xs.push_back(1); x = 2; }   // InvalidOperationException at "x = 2"
-foreach (ref x in xs) { x = x + 1; }                // allowed
+foreach (ref var x in xs) { xs.push_back(1); x = 2; }   // InvalidOperationException at "x = 2"
+foreach (ref var x in xs) { x = x + 1; }                // allowed
+// foreach (ref x in xs) {}                           // error: 'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'
 ```
 
 The guard has these forms:

@@ -105,6 +105,7 @@ Or add the same flags to the entry of the script in `compile_commands.json`:
 
 - `"${x:spec}"` becomes `$"{x:spec}"`. A literal brace doubles.
 - An old exception name becomes the new name: for example `ArithmeticError` becomes `DivideByZeroException`, and `ScriptError` becomes `Exception`.
+- A borrow local without `var` or a type becomes `ref var`: `ref x = e;` becomes `ref var x = e;` and `foreach (ref x in c)` becomes `foreach (ref var x in c)`. The rule name is `borrow_decl`. MIGRATION-TEMP: remove the rule when no script uses the old form.
 - A name that is now a reserved word (`unsafe`, `checked`, `readonly`, `internal`, `sealed`, `string`, `object`, `typeof`, `where`) gets a report. A person picks the new name.
 
 `--check` changes no file. It prints each finding and exits with 1 when a script needs an edit or has a finding. `hot_add_scripts` adds the target `<name>_migrate`, which runs `hotc --migrate --check` on the scripts. The target is not part of `all`.

@@ -7,18 +7,18 @@ class Rig {
     public Weak<Animator> seen = null;
 
     public void Replace() {
-        ref m = this.anim.GetMotion();
+        ref var m = this.anim.GetMotion();
         this.anim = new Animator();
         m.x = 1;
     }
 
     public void Weak() {
-        ref m = this.seen.GetMotion();
+        ref var m = this.seen.GetMotion();
         m.x = 1;
     }
 
     public void WeakParam(Weak<Animator> w) {
-        ref m = w.GetMotion();
+        ref var m = w.GetMotion();
         m.x = 1;
     }
 }

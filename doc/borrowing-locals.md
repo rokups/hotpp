@@ -7,7 +7,11 @@ group: Hot script
 
 ## Borrowed locals
 
-A local is borrowed when it is `ref r = x;`, a typed `T*` or a `ref T r` local, or a `var` that takes a native pointer from a call. The prefix `&` is valid only as a call argument: write `ref r = x;` for a local reference. A native pointer to a handle type is not borrowed. A pointer field of a native class with a weak source is a checked pointer, not a borrowed value (see "Pointer fields" in `borrowing.md`). A lambda that uses a borrowed local gives the capture error.
+A local is borrowed when it is `ref var r = x;`, a typed `T*` or a `ref T r` local, or a `var` that takes a native pointer from a call. The prefix `&` is valid only as a call argument: write `ref var r = x;` for a local reference. A native pointer to a handle type is not borrowed. A pointer field of a native class with a weak source is a checked pointer, not a borrowed value (see "Pointer fields" in `borrowing.md`). A lambda that uses a borrowed local gives the capture error.
+
+The borrow forms are `ref var x = e;`, `ref T x = e;`, `out var x = e;`, `out T x = e;` and `ref var (a, b) = e;`. The `foreach` forms are `foreach (ref var x in c)`, `foreach (ref T x in c)`, `foreach (out var x in c)` and `foreach (out T x in c)`. An `out` borrow is read only: a write through it is an error. The translator emits `const auto&`. `out var x = <value>` is valid. `ref var x = <value>` is an error. The old forms `ref x = e;` and `foreach (ref x in c)` are an error: `'ref x' needs 'var' or a type: write 'ref var x' or 'out var x'`. `hotc --migrate` rewrites them (rule `borrow_decl`).
+
+A native method with an inline body that is one `return` of a field path of `this` is a stable getter. The translator infers it.
 
 A `ref` local has more rules about its lifetime. A `ref` cannot bind to a temporary. A `ref` to a container element is a checked path. A shape change of the container, such as `push_back`, is safe. A `ref` from a `ref` call must not live over a shape change of its root. A `ref` cannot cross an `await`. A `ref` return must return a place that outlives the call. These rules are always errors. See "Lifetime of a ref" in [Type design](type-design.html#lifetime-of-a-ref).
 
@@ -15,7 +19,7 @@ A `ref` local has more rules about its lifetime. A `ref` cannot bind to a tempor
 using "Actor.h"; using "Armory.h";
 class Scan : Actor {
     public void Run(ref Armory a, ref Vec3 pos) {
-        ref r = pos.x;                  // borrowed: reference
+        ref var r = pos.x;                  // borrowed: reference
         var best = a.Best();             // borrowed: native Weapon*
         var copy = r;                    // a value ...
         var ok = () => { var v = copy; };  // ... so a lambda can capture it
@@ -74,7 +78,7 @@ class Probe {
 | `a field cannot hold a pointer to the value type` | A value `T`, or a pointer to the object that owns it |
 | `a pointer field is already a weak reference` | Remove `[weak]` |
 | `a field`, `a return value`, `a collection element` | A value `T`, a handle, or a copy such as `std.string`. For a field of a native class: add a weak source (`enable_shared_from_this` or a stub with `handle`) and keep `T*` |
-| `'&' is valid only as a call argument` | Pass the value: `F(x)` or `F(&x)`. Write `ref r = x;` for a local reference. Write `(T*)h` for the pointer of a handle |
+| `'&' is valid only as a call argument` | Pass the value: `F(x)` or `F(&x)`. Write `ref var r = x;` for a local reference. Write `(T*)h` for the pointer of a handle |
 | `binds to a temporary value` | `var r = ...;` to copy the value |
 | `can move or remove the elements` | `var r = ...;`, or end the ref before the call |
 | `is live across 'await'` | Copy the value before the `await` |
