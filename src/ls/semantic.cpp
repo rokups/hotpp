@@ -620,6 +620,27 @@ ScriptScope scan_scope(const std::string& text, size_t at, size_t typed_begin)
         std::string type = by_type && prev->id ? prev->s : std::string();
         if (type == "var" || type == "ref")
             type.clear();
+        // "var x = new T(...)" or "var x = y" (a local or a parameter with a type): the type of the value.
+        if (type.empty() && next->s == "=" && i + 2 < toks.size() && (toks[i + 2].s == "new" || is_name(toks[i + 2])))
+        {
+            const size_t v = toks[i + 2].s == "new" && i + 3 < toks.size() ? i + 3 : i + 2;
+            const bool plain = v == i + 3 || (v + 1 < toks.size() && toks[v + 1].s == ";");
+            if (plain && is_name(toks[v]))
+            {
+                type = toks[v].s;
+                if (v == i + 2)
+                {
+                    type.clear();
+                    for (auto f = stack.rbegin(); f != stack.rend() && type.empty(); ++f)
+                        for (const ScopeName& n : f->locals)
+                            if (n.name == toks[v].s)
+                                type = n.type;
+                    for (const ScopeName& n : params)
+                        if (type.empty() && n.name == toks[v].s)
+                            type = n.type;
+                }
+            }
+        }
         if (at_module && par == 0)
         {
             r.module_vars.push_back({t.s, type, "module variable"});
