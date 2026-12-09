@@ -26,8 +26,18 @@ TEST(StdEntries, DefaultsGiveTheStdNames)
     EXPECT_EQ(out, "std::map<int, bool>");
     ASSERT_TRUE(t.text(StdTypes::Format, {}, out, err));
     EXPECT_EQ(out, "std::format");
-    ASSERT_TRUE(t.text(StdTypes::Helpers, {}, out, err));
-    EXPECT_EQ(out, "std");
+    // The helper members: each default is the std function, written with no placeholder.
+    const std::pair<StdTypes, const char*> helpers[] = {{StdTypes::Get, "std::get"}, {StdTypes::MakeTuple, "std::make_tuple"},
+        {StdTypes::MakePair, "std::make_pair"}, {StdTypes::Apply, "std::apply"}, {StdTypes::Move, "std::move"},
+        {StdTypes::Forward, "std::forward"}, {StdTypes::Addressof, "std::addressof"}, {StdTypes::Data, "std::data"}};
+    for (const auto& [m, name] : helpers)
+    {
+        ASSERT_TRUE(t.text(m, {}, out, err)) << err;
+        EXPECT_EQ(out, name);
+        EXPECT_TRUE(StdEntries::allowed_placeholders(m).empty());
+    }
+    EXPECT_EQ(t.head(StdTypes::Addressof), "<memory>");
+    EXPECT_EQ(kStdTypesNames.size(), 27u);
     EXPECT_EQ(t.head(StdTypes::Vector), "<vector>");
 }
 
@@ -63,9 +73,9 @@ TEST(StdEntries, UserFormRoundTrip)
 {
     const StdPlaceholders ph = StdEntries::allowed_placeholders(StdTypes::Array);
     bool old_form = false;
-    const std::string in = "{std}::array<{T}, {N}> {Q}";
+    const std::string in = "std::array<{T}, {N}> {Q}";
     const std::string internal = std_from_user(in, ph, &old_form);
-    EXPECT_EQ(internal, std::string(kStdPlaceholder) + "array<$T, $N> {Q}");
+    EXPECT_EQ(internal, "std::array<$T, $N> {Q}");
     EXPECT_FALSE(old_form);
     EXPECT_EQ(std_to_user(internal, ph), in);
 }
@@ -74,7 +84,10 @@ TEST(StdEntries, OldFormIsFlagged)
 {
     const StdPlaceholders ph = {"T"};
     bool old_form = false;
-    EXPECT_EQ(std_from_user("$std::vector<$T>", ph, &old_form), std::string(kStdPlaceholder) + "vector<$T>");
+    EXPECT_EQ(std_from_user("$std::vector<$T>", ph, &old_form), "std::vector<$T>");
+    EXPECT_TRUE(old_form);
+    old_form = false; // the removed "{std}::" is a literal "std::" now
+    EXPECT_EQ(std_from_user("{std}::vector<{T}>", ph, &old_form), "std::vector<$T>");
     EXPECT_TRUE(old_form);
     old_form = false;
     EXPECT_EQ(std_from_user("v<$Tag>", ph, &old_form), "v<$Tag>");

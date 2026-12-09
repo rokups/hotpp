@@ -386,7 +386,7 @@ static void User__init_mine(void*, void* f) { using T = Info; new (f) T(); }
 static_assert(offsetof(hot_state_User, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo User_fields[] = {
     {"cat", nullptr, typeid(hot::typekey_t<hot::Value<Catalog>>).name(), offsetof(hot_state_User, cat), sizeof(hot::Value<Catalog>),
-     alignof(hot::Value<Catalog>), hot::field_flags<hot::Value<Catalog>>(), User__init_cat, hot::move_field<hot::Value<Catalog>>, hot::field_destroyer<hot::Value<Catalog>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Catalog>>(), nullptr, 9102825230272454655ull},
+     alignof(hot::Value<Catalog>), hot::field_flags<hot::Value<Catalog>>(), User__init_cat, hot::move_field<hot::Value<Catalog>>, hot::field_destroyer<hot::Value<Catalog>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Catalog>>(), nullptr, 686387650587140236ull},
     {"mine", nullptr, typeid(hot::typekey_t<Info>).name(), offsetof(hot_state_User, mine), sizeof(Info),
      alignof(Info), hot::value_field_flags<Info>(), User__init_mine, hot::move_field<Info>, hot::field_destroyer<Info>(), nullptr, nullptr, &Info_layout, hot::field_copy<Info>(), nullptr, 1469598103934665603ull},
 };

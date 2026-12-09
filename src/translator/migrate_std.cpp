@@ -7,6 +7,7 @@
 // (migrate.h). A rule replaces the range of a mark with its "name". The rules "lib_ns" and
 // "ptr_args_stub" also move the new stub out of the module attribute list.
 #include "migrate.h"
+#include "std_entries.h"
 
 #include <algorithm>
 #include <map>
@@ -94,10 +95,15 @@ void migrate_stub_moves(const MigrateInput& in, MigrateOutput& out)
 }
 
 // MIGRATION-TEMP: remove after migration
-// Rule "std_helpers": [std("ns")] becomes [lib(StdTypes.Helpers, type="ns")].
-void migrate_std_helpers(const MigrateInput& in, MigrateOutput& out)
+// Rule "std_ns": the removed [std("ns")] has no edit. The finding lists the entry members.
+void migrate_std_ns(const MigrateInput& in, MigrateOutput& out)
 {
-    replace_marks(in, out, MigrateMarkKind::StdNs);
+    std::string members;
+    for (std::string_view n : kStdTypesNames)
+        members += (members.empty() ? "" : ", ") + std::string(n);
+    for (const MigrateMark& mk : in.marks)
+        if (mk.kind == MigrateMarkKind::StdNs && mk.offset <= in.text.size())
+            add_finding(in, out, mk, "std(\"" + mk.name + "\") is removed: write one lib(StdTypes.X, type=\"...\", header=\"...\") entry per feature; the members are " + members);
 }
 
 // MIGRATION-TEMP: remove after migration

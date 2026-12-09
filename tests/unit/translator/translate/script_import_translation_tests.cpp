@@ -245,14 +245,14 @@ TEST(ScriptImportTranslation, DefinesReachTheHeaderParse)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-// The unit of an import has the entries of the preludes and of its own file. Another Helpers entry
+// The unit of an import has the entries of the preludes and of its own file. Another helper entry
 // does not change a struct layout: it is valid.
-TEST(ScriptImportTranslation, ImportWithAnotherStdNamespaceIsValid)
+TEST(ScriptImportTranslation, ImportWithAnotherHelperEntryIsValid)
 {
     TempDir dir;
     write_file(dir.path() / "ns.h", "#include <utility>\nnamespace other_std = std;\n");
     hotc::TranslateOptions o =
-        options(dir, std::string("[lib(StdTypes.Helpers, type=\"other_std\")];\nusing \"ns.h\";\n") + kParent);
+        options(dir, std::string("[lib(StdTypes.Move, type=\"other_std::move\")];\nusing \"ns.h\";\n") + kParent);
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -318,16 +318,6 @@ TEST(ScriptImportTranslation, ImportWithTheSameArrayTemplateIsValid)
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("my::Fixed<int32_t, 2> hp;"), std::string::npos) << r.cpp;
-}
-
-// The byte 0x01 is the internal placeholder of the standard namespace. An import cannot hold it.
-TEST(ScriptImportTranslation, TheByte0x01IsAnErrorInAnImport)
-{
-    TempDir dir;
-    const hotc::TranslateResult r = hotc::translate(options(dir, std::string(kParent) + "// a\x01 b\n"));
-    EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("the byte 0x01 is not allowed in a script"), std::string::npos) << r.diagnostics;
-    EXPECT_NE(r.diagnostics.find("base.hot"), std::string::npos) << r.diagnostics;
 }
 
 // Errors: a missing script, module variables in an import, and a class in two modules.

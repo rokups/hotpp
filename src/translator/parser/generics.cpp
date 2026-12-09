@@ -328,11 +328,6 @@ std::string display_type(const std::string& t)
     std::string out;
     for (size_t i = 0; i < t.size();)
     {
-        if (t[i] == '\x01')
-        {
-            ++i;
-            continue;
-        }
         if (t.compare(i, 2, "::") == 0)
         {
             out += '.';

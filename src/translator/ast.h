@@ -940,8 +940,7 @@ struct Property
     TypeRef type_tree{}; // the tree of "type"
 };
 
-// "using ns.sub;": the C++ "using namespace ns::sub;". The name is C++ text. A name that starts with
-// "std" uses the std placeholder (std_ns.h); the name "std" alone is the text "std".
+// "using ns.sub;": the C++ "using namespace ns::sub;". The name is C++ text.
 struct UsingNs
 {
     std::string name;
@@ -1100,17 +1099,14 @@ struct StdEntryAttr
 // ("module_attr_arity" in script_grammar.cpp).
 struct ModuleAttrs
 {
-    // MIGRATION-TEMP: remove after migration. The old fields of std, array and optional: the parser
+    // MIGRATION-TEMP: remove after migration. The old fields of array and optional: the parser
     // fills them and also gives an entry for each. The translator reads the entries only.
-    bool has_std = false; // the attribute [std("name")]
-    std::string std_ns = "std"; // the namespace of the standard library names
     std::vector<std::pair<std::string, uint32_t>> used; // the attribute names and their positions
     int line = 0;
     uint32_t pos = 0;
-    uint32_t std_pos = 0; // the position of the attribute "std"
     bool has_array = false; // the attribute [array("template")]
     // The template of the type "T[N]": "$T" is the element type and "$N" is the size. It is the
-    // internal form: the placeholder of std_ns.h stands for "$std::".
+    // internal form (std_ns.h).
     std::string array_tpl = std::string(kDefaultArrayTpl);
     uint32_t array_pos = 0; // the position of the attribute "array"
     // The attribute [array("ns::name<$T>", dynamic=true)]: the template of "T[]" as the user writes

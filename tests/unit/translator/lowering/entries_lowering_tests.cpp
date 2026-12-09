@@ -37,7 +37,7 @@ TEST(EntriesLowering, NulloptFollowsTheEntry)
     const TypeModel types = ea_model();
     Fixture f;
     f.cx.types = &types;
-    EXPECT_EQ(f.body("int? x = null;"), "\x01std::optional<int32_t> x = ea::nullopt;");
+    EXPECT_EQ(f.body("int? x = null;"), "std::optional<int32_t> x = ea::nullopt;");
 }
 
 TEST(EntriesLowering, FormatFollowsTheEntry)
@@ -58,7 +58,7 @@ TEST(EntriesLowering, FunctionNullTestFollowsTheEntry)
     Fixture g; // the entry is ea: "std.function" is not a function entry
     g.cx.types = &types;
     EXPECT_EQ(g.body("std.function<void()> cb; bool b = cb == null;"),
-        "\x01std::function<void()> cb = \x01std::function<void()>(); bool b = cb == nullptr;");
+        "std::function<void()> cb = std::function<void()>(); bool b = cb == nullptr;");
 }
 
 TEST(EntriesLowering, ExceptionFollowsTheEntry)
@@ -70,17 +70,25 @@ TEST(EntriesLowering, ExceptionFollowsTheEntry)
         "try {} catch (const ::ea::exception& e) { auto m = hot::exception_message(e); }");
 }
 
-TEST(EntriesLowering, HelpersUsePlaceholders)
+TEST(EntriesLowering, AddressofFollowsTheEntry)
 {
     Fixture f;
-    EXPECT_EQ(f.expr("foo(&this.n)"), "foo(\x01std::addressof(__st->n))");
+    EXPECT_EQ(f.expr("foo(&this.n)"), "foo(std::addressof(__st->n))");
+    TypeModel types = ea_model();
+    StdEntries e = types.entries();
+    e.entry[static_cast<size_t>(StdTypes::Addressof)].type = std_entries_detail::name_ref({"eastl", "addressof"});
+    types.set_entries(e);
+    Fixture g;
+    g.cx.types = &types;
+    EXPECT_EQ(g.expr("foo(&this.n)"), "foo(eastl::addressof(__st->n))");
+    EXPECT_TRUE(types.entries().used[static_cast<size_t>(StdTypes::Addressof)]);
 }
 
 TEST(EntriesLowering, InferredFunctionLocalGetsTheNullTest)
 {
     Fixture f;
     EXPECT_EQ(f.body("std.function<void()> g; var h = g; bool a = h == null; bool b = h != null;"),
-        "\x01std::function<void()> g = \x01std::function<void()>(); auto h = g; bool a = !h; bool b = static_cast<bool>(h);");
+        "std::function<void()> g = std::function<void()>(); auto h = g; bool a = !h; bool b = static_cast<bool>(h);");
     const TypeModel types = ea_model();
     Fixture e;
     e.cx.types = &types;

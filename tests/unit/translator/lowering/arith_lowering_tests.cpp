@@ -187,7 +187,7 @@ TEST(ShiftLowering, UnknownAndNonIntegerOperands)
     EXPECT_EQ(f.expr("k >> i"), "hot::shr(k, i)");
     EXPECT_EQ(f.expr("f << 1"), "f << 1");
     EXPECT_EQ(f.expr("i << f"), "i << f");
-    EXPECT_EQ(f.expr("k << std.endl"), "k << \x01" "std::endl"); // a stream manipulator is a function template
+    EXPECT_EQ(f.expr("k << std.endl"), "k << std::endl"); // a stream manipulator is a function template
     EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
 }
 

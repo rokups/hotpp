@@ -50,20 +50,20 @@ struct Row
 const Row kTypes[] = {
     {"Foo", "Foo"},
     {"$ Foo", "$Foo"},
-    {"std.string", "\x01std::string"},
+    {"std.string", "std::string"},
     {"Foo*", "Foo*"},
     {"Foo**", "Foo**"},
     {"int*", "int32_t*"},
     {"int?", "int32_t?"},
     {"Foo?", "Foo?"},
-    {"int[]", "\x01std::vector<int32_t>"},
-    {"Foo[]", "\x01std::vector<Foo>"},
-    {"int*[]", "\x01std::vector<int32_t*>"},
-    {"int?[]", "\x01std::vector<int32_t?>"},
-    {"int[]?", "\x01std::vector<int32_t>?"},
-    {"int[][]", "\x01std::vector<\x01std::vector<int32_t>>"},
+    {"int[]", "std::vector<int32_t>"},
+    {"Foo[]", "std::vector<Foo>"},
+    {"int*[]", "std::vector<int32_t*>"},
+    {"int?[]", "std::vector<int32_t?>"},
+    {"int[]?", "std::vector<int32_t>?"},
+    {"int[][]", "std::vector<std::vector<int32_t>>"},
     {"Foo*", "Foo*"},
-    {"std.vector<int?>", "\x01std::vector<int32_t?>"},
+    {"std.vector<int?>", "std::vector<int32_t?>"},
 };
 
 
@@ -74,7 +74,7 @@ TEST(TypeSyntaxParse, LocalTypeText)
     const hotc::OldHandleFormsAllowedScope old_forms; // MIGRATION-TEMP: remove after migration
     for (const Row& r : kTypes)
         EXPECT_EQ(local_type(std::string(r.script) + " x;"), r.text) << r.script;
-    EXPECT_EQ(local_type("int[3] x;"), "\x01std::array<int32_t, 3>");
+    EXPECT_EQ(local_type("int[3] x;"), "std::array<int32_t, 3>");
     EXPECT_EQ(local_type("Foo x = null;"), "Foo");
     EXPECT_EQ(local_type("Foo x = null;"), "Foo");
     EXPECT_EQ(local_type("int? x = null;"), "int32_t?");
@@ -118,7 +118,7 @@ TEST(TypeSyntaxParse, CastAndNew)
     EXPECT_EQ(expr_test::round_trip("(int)x"), "(int32_t)x");
     EXPECT_EQ(expr_test::round_trip("new Foo(1, 2)"), "new Foo(1, 2)");
     EXPECT_EQ(expr_test::round_trip("new Foo(1)"), "new Foo(1)");
-    EXPECT_EQ(expr_test::round_trip("new std.vector<int>()"), "new \x01std::vector<int32_t>()");
+    EXPECT_EQ(expr_test::round_trip("new std.vector<int>()"), "new std::vector<int32_t>()");
 }
 
 TEST(TypeSyntaxParse, DollarNeedsAClassType)
@@ -162,8 +162,8 @@ TEST(TypeSyntaxParse, QuestionCannotFollowPointerOrHandle)
     ASSERT_EQ(m.diag.items.size(), 1u) << m.diag.format("t");
     EXPECT_EQ(m.diag.items[0].msg, msg);
     // The check is for the top level of the type only.
-    EXPECT_EQ(local_type("std.vector<Foo*> x;"), "\x01std::vector<Foo*>");
-    EXPECT_EQ(local_type("Foo*[] x;"), "\x01std::vector<Foo*>");
+    EXPECT_EQ(local_type("std.vector<Foo*> x;"), "std::vector<Foo*>");
+    EXPECT_EQ(local_type("Foo*[] x;"), "std::vector<Foo*>");
 }
 
 TEST(TypeSyntaxParse, RefLocal)
@@ -281,7 +281,7 @@ TEST(TypeSyntaxParse, ExpressionsKeepTheirMeaning)
     EXPECT_EQ(expr_test::round_trip("(a * b)"), "(a * b)");
     EXPECT_EQ(expr_test::round_trip("f<int>(x)"), "f<int32_t>(x)");
     EXPECT_EQ(expr_test::round_trip("std.vector<std.vector<int>>()"),
-        "\x01std::vector<\x01std::vector<int32_t>>()");
+        "std::vector<std::vector<int32_t>>()");
     EXPECT_EQ(expr_test::round_trip("a ? (b) : (c)"), "a ? (b) : (c)");
 }
 

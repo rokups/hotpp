@@ -101,18 +101,13 @@ public:
     StdEntries& entries() const { return entries_; }
     // True when the head path of the type is the head path of the entry. The template arguments do not count.
     bool is_entry(StdTypes m, const ast::TypeRef& t) const;
-    // The C++ head of the entry, for example "\x01std::optional". A leading "std" is the placeholder of std_ns.h.
+    // The C++ head of the entry, for example "std::optional", written exactly as the entry gives it.
     // It sets the used bit of the member.
     std::string entry_head(StdTypes m) const;
-
-    // The namespace of the standard library names (module attribute std, std_ns.h). The text of a
-    // stub with a plain "std::" matches the native text for this name only. The default is "std".
-    void set_std_ns(std::string ns) { std_ns_ = std::move(ns); }
 
     // The view type of "T[]": "hot" (hot::span, the default) or "std" (std::span). The head of the
     // C++ type is set one time. The std head has no std mark.
     void set_view_type(const std::string& view) { view_head_ = view == "std" ? "std::span<" : "hot::span<"; }
-    const std::string& std_ns() const { return std_ns_; }
 
     // The namespace of "T?" and of "null" for a "T?": the entries Optional and Nullopt.
     std::string optional_ns() const;
@@ -303,8 +298,7 @@ public:
     bool is_nullable(const std::string& type) const;
 
     // The handle templates of the stubs that have the plain form "Name<$T>" and are not
-    // "std::shared_ptr". The result is the qualified "Name" (the std placeholder expanded is not
-    // done). The module header specializes hot::is_handle for each one.
+    // "std::shared_ptr". The result is the qualified "Name". The module header specializes hot::is_handle for each one.
     std::vector<std::string> custom_handle_templates() const;
 
     // True for the last word of a template that holds a class as its handle: "shared_ptr",
@@ -411,10 +405,9 @@ private:
     std::string default_handle_;
     bool default_nonnull_ = false; // the stub "class *;" has [nonnull]
     std::string default_weak_; // the weak_handle of "class *"
-    std::string std_ns_ = "std"; // see set_std_ns()
     mutable StdEntries entries_ = StdEntries::defaults(); // see set_entries()
     std::string view_head_ = "hot::span<"; // see set_view_type()
-    // The namespace prefix of a shared pointer template: "\x01std::", "std::", "L::" or empty.
+    // The namespace prefix of a shared pointer template: "std::", "L::" or empty.
     std::string shared_prefix(const std::string& tpl) const;
     // The head of the weak or make template (WeakPtr or MakeShared) for the prefix of shared_prefix().
     std::string shared_family(const std::string& pre, StdTypes m, const char* word) const;

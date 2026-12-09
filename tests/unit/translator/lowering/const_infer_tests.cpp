@@ -78,7 +78,7 @@ TEST(ConstInfer, MethodCallOnTheLocalMakesItWritable)
     const hotc::TranslateResult r =
         run("    public void Run() { std.vector<int> v = std.vector<int>(); v.push_back(1); }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_FALSE(has(r.cpp, "const \x01std::vector")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "const std::vector")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "const std::vector<int32_t> v")) << r.cpp;
 }
 

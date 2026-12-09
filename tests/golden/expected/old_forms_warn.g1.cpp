@@ -51,7 +51,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
 #line 15 "old_forms_warn.hot"
     template <class... A>
 #line 15 "old_forms_warn.hot"
-    explicit Grid_Shell(hot::Construct, A&&... a) : Actor(mystd::forward<A>(a)...)
+    explicit Grid_Shell(hot::Construct, A&&... a) : Actor(std::forward<A>(a)...)
 #line 15 "old_forms_warn.hot"
     {
 #line 15 "old_forms_warn.hot"
@@ -206,7 +206,7 @@ HOT_HIDDEN hot_state_Grid* state_of(Grid_Shell* __self)
 #line 15 "old_forms_warn.hot"
 {
 #line 15 "old_forms_warn.hot"
-    return mystd::make_tuple(mystd::string("Grid"));
+    return std::make_tuple(std::string("Grid"));
 #line 15 "old_forms_warn.hot"
 }
 #line 15 "old_forms_warn.hot"
@@ -214,7 +214,7 @@ HOT_HIDDEN static auto Grid__plan()
 #line 15 "old_forms_warn.hot"
 {
 #line 15 "old_forms_warn.hot"
-    return mystd::make_pair(Grid__super_args(), mystd::tuple<>());
+    return std::make_pair(Grid__super_args(), std::tuple<>());
 #line 15 "old_forms_warn.hot"
 }
 #line 221 "old_forms_warn.hot.cpp"
@@ -231,7 +231,7 @@ HOT_NODEBUG static hot::ShellBase* Grid__construct(void* mem, const char* key, c
 #line 15 "old_forms_warn.hot"
         const auto& t = *static_cast<const Grid_SuperArgs*>(args);
 #line 15 "old_forms_warn.hot"
-        return mystd::apply([mem](auto&... x) -> hot::ShellBase* {
+        return std::apply([mem](auto&... x) -> hot::ShellBase* {
 #line 15 "old_forms_warn.hot"
             return mem ? ::new (mem) Grid_Shell(hot::Construct{}, x...) : new Grid_Shell(hot::Construct{}, x...);
 #line 15 "old_forms_warn.hot"
@@ -287,6 +287,21 @@ template <class __H>
 #line 15 "old_forms_warn.hot"
 }
 #line 290 "old_forms_warn.hot.cpp"
+#line 15 "old_forms_warn.hot"
+template <int = 0>
+#line 15 "old_forms_warn.hot"
+[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<Grid_Shell> Grid__new_shared()
+#line 15 "old_forms_warn.hot"
+{
+#line 15 "old_forms_warn.hot"
+    auto __plan = Grid__plan();
+#line 15 "old_forms_warn.hot"
+    auto __h = hot::make_shared_shell<Grid_Shell>(&Grid_record, typeid(Grid_SuperArgs).name(), &__plan.first);
+#line 15 "old_forms_warn.hot"
+    return __h;
+#line 15 "old_forms_warn.hot"
+}
+#line 305 "old_forms_warn.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -323,12 +338,12 @@ HOT_NODEBUG static hot::Instance Grid_create()
 #line 15 "old_forms_warn.hot"
     (void)hot::claim_owner();
 #line 15 "old_forms_warn.hot"
-    auto* p = new Grid_Shell(hot::Construct{}, mystd::string("Grid"));
+    auto* p = new Grid_Shell(hot::Construct{}, std::string("Grid"));
 #line 15 "old_forms_warn.hot"
     return {static_cast<Actor*>(p), p};
 #line 15 "old_forms_warn.hot"
 }
-#line 332 "old_forms_warn.hot.cpp"
+#line 347 "old_forms_warn.hot.cpp"
 
 #line 15 "old_forms_warn.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -338,7 +353,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 15 "old_forms_warn.hot"
 }
-#line 342 "old_forms_warn.hot.cpp"
+#line 357 "old_forms_warn.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},

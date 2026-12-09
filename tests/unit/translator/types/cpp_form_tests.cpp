@@ -82,10 +82,7 @@ std::string show(ast::TypeRef r)
     static const char* const modes[] = {"", "in ", "ref ", "out ", ""};
     const ast::ParamMode mode = r.mode;
     r.mode = ast::ParamMode::Plain; // render() writes the C++ reference of a mode
-    std::string t = ast::render(r);
-    if (!t.empty() && t[0] == '\x01')
-        t.erase(0, 1);
-    return modes[static_cast<int>(mode)] + t;
+    return modes[static_cast<int>(mode)] + ast::render(r);
 }
 
 class CppForm : public ::testing::Test

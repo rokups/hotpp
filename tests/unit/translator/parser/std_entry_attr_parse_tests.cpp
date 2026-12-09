@@ -76,21 +76,21 @@ TEST(ModuleAttrStdEntryParse, EntryWithHeader)
 
 TEST(ModuleAttrStdEntryParse, RepeatableWithoutHeader)
 {
-    MarkedParse p("[lib(StdTypes.Vector, type=\"eastl::vector<{T}>\"), lib(StdTypes.Helpers, type=\"eastl\")];\n");
+    MarkedParse p("[lib(StdTypes.Vector, type=\"eastl::vector<{T}>\"), lib(StdTypes.Move, type=\"eastl::move\")];\n");
     ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
     ASSERT_EQ(p.attrs().entries.size(), 2u);
     EXPECT_EQ(p.attrs().entries[0].member, "Vector");
     EXPECT_EQ(p.attrs().entries[0].header, "");
-    EXPECT_EQ(p.attrs().entries[1].member, "Helpers");
-    EXPECT_EQ(p.attrs().entries[1].tree.path, (std::vector<std::string>{"eastl"}));
+    EXPECT_EQ(p.attrs().entries[1].member, "Move");
+    EXPECT_EQ(p.attrs().entries[1].tree.path, (std::vector<std::string>{"eastl", "move"}));
 }
 
 // A newline, a comment or a blank line before the last "]" is whitespace (HOT-157).
 TEST(ModuleAttrStdEntryParse, NewlineBeforeTheEndOfTheList)
 {
-    for (const char* text : {"[lib(StdTypes.Vector, type=\"x\"),\n lib(StdTypes.Helpers, type=\"eastl\")\n];\n",
-             "[\n  lib(StdTypes.Vector, type=\"x\"), // one\n\n  lib(StdTypes.Helpers, type=\"eastl\") // two\n\n  /* end */\n];\n",
-             "[lib(StdTypes.Vector, type=\"x\"), lib(StdTypes.Helpers, type=\"eastl\") ];\n"})
+    for (const char* text : {"[lib(StdTypes.Vector, type=\"x\"),\n lib(StdTypes.Move, type=\"eastl::move\")\n];\n",
+             "[\n  lib(StdTypes.Vector, type=\"x\"), // one\n\n  lib(StdTypes.Move, type=\"eastl::move\") // two\n\n  /* end */\n];\n",
+             "[lib(StdTypes.Vector, type=\"x\"), lib(StdTypes.Move, type=\"eastl::move\") ];\n"})
     {
         MarkedParse p(text);
         ASSERT_EQ(p.p->diag.items.size(), 0u) << text << p.p->diag.format("t");
@@ -124,18 +124,13 @@ TEST(ModuleAttrStdEntryParse, StringLibIsError)
     EXPECT_EQ(p.count(MigrateMarkKind::LibNs), 1u);
 }
 
-TEST(ModuleAttrStdEntryParse, OldStdWarns)
+TEST(ModuleAttrStdEntryParse, StdIsRemoved)
 {
     MarkedParse p("[std(\"eastl\")];\n");
-    ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
-    EXPECT_EQ(p.p->diag.warnings.size(), 1u);
-    EXPECT_EQ(p.marks.size(), 1u);
+    EXPECT_TRUE(p.has_error("removed: write one lib(StdTypes.X, ...) entry per feature")) << p.p->diag.format("t");
     ASSERT_EQ(p.count(MigrateMarkKind::StdNs), 1u);
-    EXPECT_EQ(p.marks[0].name, "lib(StdTypes.Helpers, type=\"eastl\")");
-    EXPECT_EQ(p.attrs().std_ns, "eastl");
-    ASSERT_EQ(p.attrs().entries.size(), 1u);
-    EXPECT_EQ(p.attrs().entries[0].member, "Helpers");
-    EXPECT_EQ(p.attrs().entries[0].type, "eastl");
+    EXPECT_EQ(p.marks[0].name, "eastl");
+    EXPECT_TRUE(p.attrs().entries.empty());
 }
 
 TEST(ModuleAttrStdEntryParse, OldArrayWarns)
@@ -216,7 +211,7 @@ TEST(StubNoteParse, BareStubs)
     EXPECT_EQ(p.p->script.stubs[0].name, "ea::vector");
     EXPECT_TRUE(p.p->script.stubs[0].bare);
     EXPECT_TRUE(p.p->script.stubs[0].checked_index);
-    EXPECT_EQ(p.p->script.stubs[1].name, "\x01std::get");
+    EXPECT_EQ(p.p->script.stubs[1].name, "std::get");
     EXPECT_TRUE(p.p->script.stubs[1].bare);
     EXPECT_TRUE(p.p->script.stubs[1].ptr_args);
 }

@@ -38,13 +38,13 @@ StdEntries eastl_entries()
 TEST(TypeModelEntries, DefaultsKeepTheStdTexts)
 {
     Fixture f;
-    f.add({stub("Weapon", "\x01std::shared_ptr<$T>")});
-    EXPECT_EQ(f.model.optional_head(), "\x01std::optional<");
-    EXPECT_EQ(f.model.nullopt_text(), "\x01std::nullopt");
-    EXPECT_EQ(f.model.optional_ns(), "\x01std");
+    f.add({stub("Weapon", "std::shared_ptr<$T>")});
+    EXPECT_EQ(f.model.optional_head(), "std::optional<");
+    EXPECT_EQ(f.model.nullopt_text(), "std::nullopt");
+    EXPECT_EQ(f.model.optional_ns(), "std");
     EXPECT_FALSE(f.model.optional_custom());
-    EXPECT_EQ(f.model.make("Weapon", "1"), "\x01std::make_shared<Weapon>(1)");
-    EXPECT_EQ(f.model.weak_storage("Weapon"), "\x01std::weak_ptr<Weapon>");
+    EXPECT_EQ(f.model.make("Weapon", "1"), "std::make_shared<Weapon>(1)");
+    EXPECT_EQ(f.model.weak_storage("Weapon"), "std::weak_ptr<Weapon>");
 }
 
 TEST(TypeModelEntries, OverrideChangesTheOptionalAndTheSharedHandle)
@@ -65,7 +65,7 @@ TEST(TypeModelEntries, EntryHeadSetsTheUsedBit)
 {
     TypeModel m;
     EXPECT_FALSE(m.entries().used[static_cast<size_t>(StdTypes::WeakPtr)]);
-    EXPECT_EQ(m.entry_head(StdTypes::WeakPtr), "\x01std::weak_ptr");
+    EXPECT_EQ(m.entry_head(StdTypes::WeakPtr), "std::weak_ptr");
     EXPECT_TRUE(m.entries().used[static_cast<size_t>(StdTypes::WeakPtr)]);
     EXPECT_FALSE(m.entries().used[static_cast<size_t>(StdTypes::Map)]);
 }
@@ -108,6 +108,8 @@ TEST(TypeModelEntries, ArrayMarkUsesTheVectorEntry)
 TEST(TypeModelEntries, StdTypesMemberLookup)
 {
     EXPECT_EQ(std_types_member("Map"), StdTypes::Map);
-    EXPECT_EQ(std_types_member("Helpers"), StdTypes::Helpers);
+    EXPECT_EQ(std_types_member("Get"), StdTypes::Get);
+    EXPECT_EQ(std_types_member("Data"), StdTypes::Data);
+    EXPECT_FALSE(std_types_member("Helpers").has_value());
     EXPECT_FALSE(std_types_member("map").has_value());
 }

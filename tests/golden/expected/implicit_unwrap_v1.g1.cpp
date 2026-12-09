@@ -481,15 +481,15 @@ static void Holder__init_it(void*, void* f) { using T = std::optional<std::share
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"o", nullptr, typeid(hot::typekey_t<std::optional<int32_t>>).name(), offsetof(hot_state_Holder, o), sizeof(std::optional<int32_t>),
-     alignof(std::optional<int32_t>), hot::field_flags<std::optional<int32_t>>(), Holder__init_o, hot::move_field<std::optional<int32_t>>, hot::field_destroyer<std::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<int32_t>>(), nullptr, 7307218678331850131ull},
+     alignof(std::optional<int32_t>), hot::field_flags<std::optional<int32_t>>(), Holder__init_o, hot::move_field<std::optional<int32_t>>, hot::field_destroyer<std::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<int32_t>>(), nullptr, 4632549291958952238ull},
     {"p", nullptr, hot::layout_keyed(typeid(hot::typekey_t<std::optional<Pt>>).name(), "84059b7e8cf15e03"), offsetof(hot_state_Holder, p), sizeof(std::optional<Pt>),
-     alignof(std::optional<Pt>), hot::field_flags<std::optional<Pt>>(), Holder__init_p, hot::move_field<std::optional<Pt>>, hot::field_destroyer<std::optional<Pt>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<Pt>>(), nullptr, 7307218678331850131ull},
+     alignof(std::optional<Pt>), hot::field_flags<std::optional<Pt>>(), Holder__init_p, hot::move_field<std::optional<Pt>>, hot::field_destroyer<std::optional<Pt>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<Pt>>(), nullptr, 4632549291958952238ull},
     {"arr", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Holder, arr), sizeof(std::vector<int32_t>),
      alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Holder__init_arr, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
     {"n", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, n), sizeof(int32_t),
      alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"it", nullptr, typeid(hot::typekey_t<std::optional<std::shared_ptr<Item>>>).name(), offsetof(hot_state_Holder, it), sizeof(std::optional<std::shared_ptr<Item>>),
-     alignof(std::optional<std::shared_ptr<Item>>), hot::field_flags<std::optional<std::shared_ptr<Item>>>(), Holder__init_it, hot::move_field<std::optional<std::shared_ptr<Item>>>, hot::field_destroyer<std::optional<std::shared_ptr<Item>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<std::shared_ptr<Item>>>(), nullptr, 7307218678331850131ull},
+     alignof(std::optional<std::shared_ptr<Item>>), hot::field_flags<std::optional<std::shared_ptr<Item>>>(), Holder__init_it, hot::move_field<std::optional<std::shared_ptr<Item>>>, hot::field_destroyer<std::optional<std::shared_ptr<Item>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<std::shared_ptr<Item>>>(), nullptr, 4632549291958952238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

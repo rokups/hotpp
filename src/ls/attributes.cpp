@@ -37,7 +37,7 @@ const std::vector<AttributeInfo>& attribute_table()
         {"alias", "The old key of a renamed member, class or lambda.", 1, {}, "class, member, lambda"},
         {"cpp_prelude", "C++ text for this class only.", 1, {}, "class, stub"},
         {"cpp_overrides", "The names of the native virtuals that the prelude overrides.", 1, {}, "stub"},
-        {"std", "The name of the standard namespace.", 1, {}, "module", true},
+        {"std", "Removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint.", 1, {}, "module", true},
         {"lib", "A STL entry: lib(StdTypes.Member, type=\"...\", header=\"...\").", 0, {"type", "header"}, "module"},
         {"ptr_args", "The function template takes types: a plain counted class is the counted pointer. Use: [native, ptr_args] ns.name;", 0, {}, "stub"},
         {"array", "The C++ template of an array type. dynamic=true: the template of T[].", 1, {"dynamic"}, "module", true},

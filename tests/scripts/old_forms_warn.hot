@@ -6,7 +6,7 @@ using "ArrayAlias.h";
 using "FakeOptional.h";
 using "CheckedTypes.h";
 
-[std("mystd")];
+// The old std("ns") is an error now (ModuleAttrsTranslation.TheStdAttributeIsAnError).
 [array("hostns::FixedArray<$T, $N>")];
 [optional("fake")];
 [native, checked_index] class hostns2.Plain;

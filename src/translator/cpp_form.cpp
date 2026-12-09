@@ -167,9 +167,7 @@ TypeRef value_form(CXType t, Ctx ctx, const Types& types)
     if (a0.kind == CXType_Invalid)
         return named(t);
     const std::string head = path.back();
-    std::string optional_ns = types.optional_ns();
-    if (!optional_ns.empty() && optional_ns[0] == '\x01')
-        optional_ns.erase(0, 1); // the placeholder of the configurable standard namespace
+    const std::string optional_ns = types.optional_ns();
     if (ast::type_name(name_of(path)) == optional_ns + "::optional")
     {
         TypeRef r = value_form(a0, Ctx::ByValue, types);
@@ -214,9 +212,7 @@ ast::TypeRef with_model(ast::TypeRef r, const Types& types)
         return r;
     if (!r.has_args)
         return types.is_handle(ast::type_name(r)) ? wrap("Value", std::move(r)) : r;
-    std::string optional_ns = types.optional_ns();
-    if (!optional_ns.empty() && optional_ns[0] == '\x01')
-        optional_ns.erase(0, 1);
+    const std::string optional_ns = types.optional_ns();
     const std::string head = r.path.back();
     if (r.args.size() != 1 || r.args[0].kind != TypeRef::Kind::Name)
         return r;

@@ -520,11 +520,11 @@ static void Holder__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0)
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, a), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_a, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 14358331997644218535ull},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_a, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 1548344107015731724ull},
     {"b", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, b), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_b, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 5848040465429750679ull},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_b, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 7258729088708333084ull},
     {"c", nullptr, typeid(hot::typekey_t<hot::Value<Money>>).name(), offsetof(hot_state_Holder, c), sizeof(hot::Value<Money>),
-     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_c, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 14358331997644218535ull},
+     alignof(hot::Value<Money>), hot::field_flags<hot::Value<Money>>(), Holder__init_c, hot::move_field<hot::Value<Money>>, hot::field_destroyer<hot::Value<Money>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::Value<Money>>(), nullptr, 1548344107015731724ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, ticks), sizeof(int32_t),
      alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };

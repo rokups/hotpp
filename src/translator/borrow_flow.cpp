@@ -67,11 +67,11 @@ private:
 
     void declare(const std::string& name, const void* borrow) { names_[name] = borrow; }
 
-    // True for "std.move" (the namespace mark "\x01std" is the lowered form of "std").
+    // True for "std.move".
     static bool is_std_move(const CallExpr& c)
     {
         const auto* n = c.callee ? std::get_if<NameExpr>(&c.callee->v) : nullptr;
-        return n && n->parts.size() == 2 && (n->parts[0] == "std" || n->parts[0] == "\x01std") && n->parts[1] == "move";
+        return n && n->parts.size() == 2 && n->parts[0] == "std" && n->parts[1] == "move";
     }
 
     // The name of a whole local or parameter: "x". A member or an element is not tracked.

@@ -321,8 +321,6 @@ bool entry_main_shape(const hotc::ast::Method& f, bool& takes_args, bool& return
     for (char c : p.type)
         if (!std::isspace(static_cast<unsigned char>(c)))
             type += c;
-    if (const size_t at = type.find(hotc::kStdPlaceholder); at != std::string::npos)
-        type.replace(at, hotc::kStdPlaceholder.size(), "std::");
     if (type != "std::string[]" || p.mode != hotc::ast::ParamMode::Plain || p.def || p.weak || p.value)
         return false;
     takes_args = true;
@@ -968,13 +966,11 @@ Script parse_structure(const std::string& text, uint32_t origin, const hotc::Lin
     return sc;
 }
 
-// The template of "T[N]" (the internal form of std_ns.h) for the Array entry. A leading "std" of the
-// head is the placeholder, as in TypeModel::entry_head(): the default entry gives kDefaultArrayTpl.
+// The template of "T[N]" (the internal "$T" form of std_ns.h) for the Array entry: the default entry gives
+// kDefaultArrayTpl.
 std::string array_tpl_of(const hotc::StdEntry& entry)
 {
-    const std::string tpl = hotc::std_from_user(entry.text, {"T", "N"});
-    const auto& path = entry.type.path;
-    return path.size() > 1 && path[0] == "std" ? std::string(hotc::kStdPlaceholder) + tpl.substr(tpl.find("std::") + 5) : tpl;
+    return hotc::std_from_user(entry.text, {"T", "N"});
 }
 
 // Sets the entries of one file in "entries", in order. "err" (not null) reports a member that
@@ -1428,8 +1424,7 @@ std::string tidy(std::string s)
         for (size_t p; (p = s.find(q)) != std::string::npos;)
             s.erase(p, 1);
     }
-    // The native text has the real namespace; the translator keeps the placeholder (std_ns.h).
-    return hotc::unexpand_std(s);
+    return s;
 }
 
 // The text of a type of the method "context". A class in a namespace can spell the types of its
@@ -1477,8 +1472,7 @@ std::string key_norm(const std::string& s)
 // signatures. The pass mode ("ref", "in") is not a part: C++ cannot select an overload by it.
 // The form is injective: a letter or a digit stays, and "_" starts an escape of two characters
 // with an upper-case code ("_U" for "_", "_S" for "::", "_L" "<", "_G" ">", "_C" ",", "_P" "*",
-// "_H" "$", "_A" "[", "_B" "]"). Another character is "_X" and two hex digits. The std marker
-// byte of std_ns.h is not a part: the program has one std namespace. "_N" separates
+// "_H" "$", "_A" "[", "_B" "]"). Another character is "_X" and two hex digits. "_N" separates
 // two parameters, and "_V" is the empty list. So no two lists of types give one signature, and a
 // signature has no "__" and no "_" before a lower-case letter (the suffixes "_virt", "__thunk").
 std::string method_sig(const hotc::ast::Method& m)
@@ -1496,8 +1490,8 @@ std::string method_sig(const hotc::ast::Method& m)
             const unsigned char c = static_cast<unsigned char>(t[i]);
             if (std::isalnum(c))
                 id += static_cast<char>(c);
-            else if (c == '&' || c == 0x01)
-                continue; // a reference is a pass mode; 0x01 marks the std namespace (std_ns.h)
+            else if (c == '&')
+                continue; // a reference is a pass mode
             else if (c == ':' && i + 1 < t.size() && t[i + 1] == ':')
             {
                 id += "_S";
@@ -2632,11 +2626,12 @@ std::string mangle_type(const std::string& t)
     return ptr ? r + "P" : r;
 }
 
-std::string arg_expr(const std::string& type, const std::string& name)
+// The argument text of a parameter: an rvalue reference moves with the Move entry.
+std::string arg_expr(const hotc::TypeModel& types, const std::string& type, const std::string& name)
 {
     std::string n = norm(type);
     if (n.size() > 2 && n.compare(n.size() - 2, 2, "&&") == 0)
-        return "\x01std::move(" + name + ")";
+        return types.entry_head(hotc::StdTypes::Move) + "(" + name + ")";
     return name;
 }
 
@@ -2985,12 +2980,6 @@ bool is_code_query(const std::string& q)
 // declared name only, and it reports a stub that does not fit the kind of its name.
 const char* const kDeclQuery = "@decl:";
 
-// The C++ name of the namespace of "using ns;". The name "std" is the configurable standard namespace.
-// Another name has the placeholder of the standard namespace where it needs one (std_ns.h).
-std::string using_ns_text(const std::string& name, const std::string& std_ns)
-{
-    return name == "std" ? std_ns : name;
-}
 // Calls "fn(identifier, begin, end)" for each identifier of a type text that is not the part of a
 // qualified name after "::" or ".". A bare name of "using ns;" is such an identifier.
 template <class F> void for_each_bare_ident(const std::string& t, F fn)
@@ -3096,7 +3085,7 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
         "else return false; }\n"
         "template <class T> constexpr bool hotc_plain() { if constexpr (hotc_complete<T>()) return "
         "std::is_trivially_copyable_v<T> && std::is_standard_layout_v<T>; else return false; }\n"
-        "template <class U> std::true_type hotc_esft_f(const \x01std::enable_shared_from_this<U>*);\n"
+        "template <class U> std::true_type hotc_esft_f(const std::enable_shared_from_this<U>*);\n"
         "std::false_type hotc_esft_f(...);\n"
         "template <class T> constexpr bool hotc_esft() { if constexpr (hotc_complete<T>()) return "
         "decltype(hotc_esft_f(static_cast<T*>(nullptr)))::value; else return false; }\n"
@@ -3209,7 +3198,7 @@ std::string function_param_types(CXCursor fn)
     {
         if (clang_getCursorKind(c) == CXCursor_ParmDecl)
         {
-            const std::string t = hotc::unexpand_std(cxs(clang_getTypeSpelling(clang_getCursorType(c))));
+            const std::string t = cxs(clang_getTypeSpelling(clang_getCursorType(c)));
             if (t.find("...") != std::string::npos)
                 pack = true;
             r += (r.empty() ? "" : "\t") + t;
@@ -4089,13 +4078,12 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             base_probe += "using " + alias + " = " + name + ";\nstatic_assert(sizeof(" + alias + ") > 0);\n";
             instance_aliases.emplace_back(alias, name);
         }
-    // The facts and the queries hold the placeholder of the standard namespace (std_ns.h).
     // The "#line" keeps the name "hotc_probe.cpp" in the messages (see probe_main_path).
     const std::string facts_part = reqs.empty() && queries.empty() ? std::string() : facts_text(reqs, fact_lines, queries);
     const auto probe_text = [&](const std::string& head)
     {
         std::string b = head + base_probe.substr(probe.size()); // the instance aliases follow the head
-        return "#line 1 \"hotc_probe.cpp\"\n" + hotc::expand_std(b + facts_part, hotc::current_std_ns());
+        return "#line 1 \"hotc_probe.cpp\"\n" + b + facts_part;
     };
     std::string full_probe = probe_text(probe);
     const std::string& main_path = probe_main_path();
@@ -5239,31 +5227,21 @@ void translate_impl(
     };
     std::deque<PreludeData> prelude_data; // the addresses must stay
     // The STL entries (std_entries.h). The preludes, the script and its imports set them in order:
-    // a later file overrides the member. The Helpers entry is the namespace of the placeholder
-    // (std_ns.h), and the Array entry is the template of "T[N]".
+    // a later file overrides the member. The Array entry is the template of "T[N]".
     hotc::StdEntries entries = hotc::StdEntries::defaults(in.format_lib, in.view_type);
-    std::string std_ns = "std";
     std::string array_tpl(hotc::kDefaultArrayTpl);
     // Applies the entries of one file (apply_file_entries) and sets the values that come from them.
     auto apply_entries = [&](const Script& file, const std::function<void(uint32_t, const std::string&)>& err)
     {
         apply_file_entries(entries, file, err);
-        std_ns = entries.entry[static_cast<size_t>(hotc::StdTypes::Helpers)].text;
         array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(hotc::StdTypes::Array)]);
-        hotc::current_std_ns() = std_ns;
     };
-    // The namespace and the entries of this call. The guard restores the old values at each exit.
-    struct StdNsGuard
+    // The entries of this call. The guard restores the old value at each exit.
+    struct EntriesGuard
     {
-        std::string old = hotc::current_std_ns();
         hotc::StdEntries* old_entries = hotc::surface_entries();
-        ~StdNsGuard()
-        {
-            hotc::current_std_ns() = old;
-            hotc::surface_entries() = old_entries;
-        }
-    } std_ns_guard;
-    hotc::current_std_ns() = std_ns;
+        ~EntriesGuard() { hotc::surface_entries() = old_entries; }
+    } entries_guard;
     hotc::surface_entries() = &entries;
     for (const auto& [pname, ptext] : in.preludes)
     {
@@ -5271,11 +5249,7 @@ void translate_impl(
         const hotc::LineMap pmap(ptext);
         hotc::Diagnostics pd;
         Script ps;
-        // The byte 0x01 is the internal placeholder of the standard namespace (std_ns.h).
-        if (const size_t bad = ptext.find('\x01'); bad != std::string::npos)
-            pd.add(static_cast<uint32_t>(bad), pmap, "the byte 0x01 is not allowed in a script");
-        else
-            ps = hotc::parse_script_array(ptext, pmap, pd, array_tpl); // the template of the earlier preludes
+        ps = hotc::parse_script_array(ptext, pmap, pd, array_tpl); // the template of the earlier preludes
         if (pd.items.empty() && !ps.classes.empty())
         {
             const ClassDef& pc = ps.classes.front();
@@ -5313,9 +5287,6 @@ void translate_impl(
 
     hotc::LineMap map(in.script_text);
     map.main_file = in.script_name;
-    // The byte 0x01 is the internal placeholder of the standard namespace (std_ns.h).
-    if (const size_t bad = in.script_text.find('\x01'); bad != std::string::npos)
-        fail_at(map, static_cast<uint32_t>(bad), "the byte 0x01 is not allowed in a script");
     // An attribute name is valid once in the script.
     auto check_repeats = [&map](const Script& file)
     {
@@ -5552,12 +5523,6 @@ void translate_impl(
                     fail_at(map, im.pos, "the imported scripts are too large");
                 const uint32_t base = next_base;
                 next_base += static_cast<uint32_t>(text.size()) + 1;
-                // The byte 0x01 is the internal placeholder of the standard namespace (std_ns.h).
-                if (const size_t bad = text.find('\x01'); bad != std::string::npos)
-                {
-                    map.add_file(base, text, file);
-                    fail_at(map, base + static_cast<uint32_t>(bad), "the byte 0x01 is not allowed in a script");
-                }
                 map.add_file(base, text, file);
                 imported_files.push_back({base, file, text});
                 res.imports.emplace_back(file, text);
@@ -5571,7 +5536,7 @@ void translate_impl(
                 Script is;
                 if (in.import_cache)
                 {
-                    cache_key = file + '\0' + unit + '\0' + std::to_string(base) + '\0' + array_tpl + '\0' + std_ns
+                    cache_key = file + '\0' + unit + '\0' + std::to_string(base) + '\0' + array_tpl
                         + '\0' + entries.entry[static_cast<size_t>(hotc::StdTypes::Vector)].text // the template of "T[]"
                         + '\0' + std::to_string(hotc::text_hash(text));
                     // A lenient parse with errors has its own key. A strict lookup never sees it.
@@ -6020,20 +5985,20 @@ void translate_impl(
     fstep(2);
     // ---- the type model: the preludes first, then the stubs of the script
     hotc::TypeModel types;
-    types.set_std_ns(std_ns);
     types.set_view_type(in.view_type);
     types.set_entries(entries);
-    // The text of an entry for the generated code (StdEntries::text). It sets the used bit. A leading
-    // "std" of the head is the placeholder of std_ns.h, as in TypeModel::entry_head().
+    // The text of an entry for the generated code (StdEntries::text), written exactly as the entry
+    // gives it. It sets the used bit.
     auto entry_text = [&types](hotc::StdTypes m,
                           std::initializer_list<std::pair<std::string_view, std::string_view>> args) -> std::string
     {
         std::string out, err;
         if (!types.entries().text(m, args, out, err))
             fail(0, err);
-        const auto& path = types.entries().entry[static_cast<size_t>(m)].type.path;
-        return path.size() > 1 && path[0] == "std" ? std::string(hotc::kStdPlaceholder) + out.substr(out.find("std::") + 5) : out;
+        return out;
     };
+    // The Forward entry for the forwarding of the parameters of a script function or method.
+    auto forward_head = [&entry_text] { return entry_text(hotc::StdTypes::Forward, {}); };
     // A stub with the place that holds it. The checks of the stubs (7.10.7) report there.
     struct StubSrc
     {
@@ -6072,7 +6037,7 @@ void translate_impl(
         all_stubs.push_back({st, origin.first, origin.second});
     }
     // The function templates that take types as their template arguments: the stubs with the note
-    // ptr_args and the built-in default stubs. The names keep the placeholder of std_ns.h.
+    // ptr_args and the built-in default stubs.
     std::set<std::string> ptr_args;
     for (const Stub& st : default_stubs().stubs)
         if (st.ptr_args)
@@ -6822,7 +6787,7 @@ void translate_impl(
             for (const std::string& q : quals)
             {
                 if (uniq.insert(q).second)
-                    query_texts.push_back(kDeclQuery + hotc::expand_std(q, std_ns));
+                    query_texts.push_back(kDeclQuery + q);
                 if (types.wants_facts(q))
                     asked[q];
                 if (auto m = native_q.methods.find(n); m != native_q.methods.end())
@@ -6841,10 +6806,10 @@ void translate_impl(
         std::string joined;
         for (const std::string& p : parts)
             joined += (joined.empty() ? "" : "::") + p;
-        std::vector<std::string> out{hotc::expand_std(joined, std_ns)};
+        std::vector<std::string> out{joined};
         if (parts.size() == 1)
             for (const auto& u : sc.using_ns)
-                out.push_back(hotc::expand_std(u.name + "::" + joined, std_ns));
+                out.push_back(u.name + "::" + joined);
         return out;
     };
     for (const std::vector<std::string>& parts : targ_callees)
@@ -6879,8 +6844,7 @@ void translate_impl(
                 query_texts.push_back(kGlobalTypeQuery + e.name);
     }
     // Task 37: the types with a bounds test for "a[i]". A stub with [checked] and the entries Vector
-    // and Array give a specialization of hot::checked_index. The text keeps the placeholder
-    // of the standard namespace. The module header gets it only when the headers declare the
+    // and Array give a specialization of hot::checked_index. The module header gets it only when the headers declare the
     // name (the query "@decl:"): the name of a stub can be a type that the script does not include.
     struct CheckedSpec
     {
@@ -6895,19 +6859,18 @@ void translate_impl(
     std::vector<CheckedSpec> checked_specs;
     // The key of a "@head:" query for a head path, and "the entry is not the default".
     const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
-    // A leading "std" is the namespace of std_ns.h, as in TypeModel::entry_head() and the type grammar.
-    auto head_key = [&std_ns](const std::vector<std::string>& path)
+    auto head_key = [](const std::vector<std::string>& path)
     {
         std::string key;
         for (size_t i = 0; i < path.size(); ++i)
-            key += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std_ns : path[i]);
+            key += (i ? "::" : "") + path[i];
         return key;
     };
     // The entries that name a type, not a value, a function or a namespace.
     auto entry_is_type = [](hotc::StdTypes m)
     {
         using M = hotc::StdTypes;
-        return m != M::Nullopt && m != M::MakeShared && m != M::Format && m != M::Helpers;
+        return m != M::Nullopt && m != M::MakeShared && m != M::Format && (m < M::Get || m > M::Data); // Get to Data: the helper functions
     };
     auto entry_moved = [&](hotc::StdTypes m)
     {
@@ -7000,7 +6963,7 @@ void translate_impl(
         }
         std::set<std::string> uniq;
         for (const CheckedSpec& c : checked_specs)
-            if (const std::string q = c.entry >= 0 ? kHeadQuery + c.name : kDeclQuery + hotc::expand_std(c.name, std_ns);
+            if (const std::string q = c.entry >= 0 ? kHeadQuery + c.name : kDeclQuery + c.name;
                 uniq.insert(q).second)
                 query_texts.push_back(q);
         // The heads of the moved entries, of their defaults and of the written types: a written type
@@ -7017,7 +6980,7 @@ void translate_impl(
             }
         for (const StubSrc& ss : all_stubs)
             if (ss.stub->ptr_args && uniq.insert(ss.stub->name).second)
-                query_texts.push_back(kDeclQuery + hotc::expand_std(ss.stub->name, std_ns));
+                query_texts.push_back(kDeclQuery + ss.stub->name);
     }
     std::vector<FactReq> reqs;
     const std::vector<std::string> handle_tpls = types.custom_handle_templates();
@@ -7058,8 +7021,8 @@ void translate_impl(
     for (const auto& u : sc.using_ns)
     {
         probe += "#line " + std::to_string(u.line) + " \"" + esc(file_at(u.pos)) + "\"\nusing namespace "
-            + using_ns_text(u.name, std_ns) + ";\n";
-        shared_probe += "using namespace " + using_ns_text(u.name, std_ns) + ";\n";
+            + u.name + ";\n";
+        shared_probe += "using namespace " + u.name + ";\n";
     }
     // No error limit. The facts file can have many errors (one for each unknown type). The default
     // limit of 20 gives a "too many errors" fatal error, and this is not an error of the imports.
@@ -7087,7 +7050,7 @@ void translate_impl(
     for (const auto& p : import_paths)
         key += "#" + p + "\n";
     for (const auto& u : sc.using_ns)
-        key += "using " + using_ns_text(u.name, std_ns) + "\n";
+        key += "using " + u.name + "\n";
     // A host file system gives other files than the disk. Another file system, or another set of
     // virtual headers, is another key. The stamps of the entry then check the versions.
     hot::FileSystem* fs = in.fs.get();
@@ -7169,7 +7132,7 @@ void translate_impl(
                 continue; // the global name wins, as in C++
             std::vector<std::string> hits;
             for (const std::string& q : quals)
-                if (declared(hotc::expand_std(q, std_ns)))
+                if (declared(q))
                     hits.push_back(q);
             if (hits.size() == 1)
                 bare_map[n] = hits[0];
@@ -7249,7 +7212,7 @@ void translate_impl(
             {
                 const std::string& k = query_answers[kDeclQuery + q];
                 for (const std::string& p : ptr_args)
-                    if (hotc::expand_std(p, std_ns) == q)
+                    if (p == q)
                         return 't';
                 if (!k.empty() && k != "0" && k != "f")
                     return 't';
@@ -7323,7 +7286,7 @@ void translate_impl(
     {
         std::set<std::string> declared;
         for (const hotc::TypeModel::StubWeakSource& w : types.stub_weak_sources())
-            if (query_answers[kDeclQuery + hotc::expand_std(w.name, std_ns)] == "1")
+            if (query_answers[kDeclQuery + w.name] == "1")
                 declared.insert(w.name);
         types.set_declared_weak_sources(std::move(declared));
     }
@@ -7607,7 +7570,7 @@ void translate_impl(
     {
         if (!c.src || (c.src->stub->bare && c.pattern))
             continue; // a bare stub has two specs: one message
-        const std::string user = hotc::expand_std(c.name, std_ns);
+        const std::string user = c.name;
         const std::string kind = query_answers[kDeclQuery + user];
         const std::string shown = user + (c.pattern ? "<*>" : "");
         std::string msg;
@@ -7634,7 +7597,7 @@ void translate_impl(
     {
         if (!ss.stub->ptr_args)
             continue;
-        const std::string user = hotc::expand_std(ss.stub->name, std_ns);
+        const std::string user = ss.stub->name;
         if (const std::string& kind = query_answers[kDeclQuery + user]; kind == "1" || kind == "t" || kind == "o")
         {
             g_diag.add(ss.stub->pos, *ss.map, "'ptr_args' on '" + user + "': it is a type, not a function template; "
@@ -7839,7 +7802,7 @@ void translate_impl(
     for (const auto& u : sc.using_ns)
     {
         o.w(shell_line(u.line, u.pos));
-        o.w("using namespace " + using_ns_text(u.name, std_ns) + ";\n");
+        o.w("using namespace " + u.name + ";\n");
     }
     // The built-in value type "Type" of design 15. A script type with the name hides it. The alias
     // comes after the includes: the include prefix stays the PCH text of the files backend.
@@ -8048,7 +8011,7 @@ void translate_impl(
                     c.text.replace(at, 1, head.substr(1));
             }
             else
-                kind = query_answers[kDeclQuery + hotc::expand_std(c.name, std_ns)];
+                kind = query_answers[kDeclQuery + c.name];
             if (kind != "0" && !kind.empty()
                 && (!c.kind.empty() ? kind == c.kind : c.handle ? kind == "t" : (c.src || kind != "1"))
                 && written.insert(c.text).second)
@@ -8647,11 +8610,11 @@ void translate_impl(
             inits.push_back(init);
             earlier.insert(f.name);
         }
-        auto arg_names = [](const std::vector<hotc::ast::Param>& ps)
+        auto arg_names = [&types](const std::vector<hotc::ast::Param>& ps)
         {
             std::string r;
             for (size_t i = 0; i < ps.size(); ++i)
-                r += (i ? ", " : "") + arg_expr(ps[i].type, ps[i].name);
+                r += (i ? ", " : "") + arg_expr(types, ps[i].type, ps[i].name);
             return r;
         };
         auto fn_ret = [](const Method& m) { return m.ret.empty() ? std::string("void") : m.ret; };
@@ -9410,7 +9373,7 @@ void translate_impl(
                 {
                     std::string as;
                     for (const hotc::ast::Param& p : ls.method->params)
-                        as += std::string(as.empty() ? "" : ", ") + "\x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                        as += std::string(as.empty() ? "" : ", ") + forward_head() + "<decltype(" + p.name + ")>(" + p.name + ")";
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " "
                         + hotc::static_fn_symbol(ls.owner, ls.method->src_name) + "(" + ls.params_def + ")\n{\n    return "
                         + ls.symbol + "(" + as + ");\n}\n");
@@ -9437,7 +9400,7 @@ void translate_impl(
                                                                        : m.foreign_unit) + "__" + ls.symbol;
                 bodies.keep_next = deduced_ret(m.ret);
                 bodies.push_back({r.ns,
-                    [&o, &all_text, &reset, &line_of, gen, &write_stmts, h = body_head(m), ls, file, end_line, first_line, fwd_fn]
+                    [&o, &all_text, &reset, &line_of, gen, &write_stmts, h = body_head(m), ls, file, end_line, first_line, fwd_fn, &forward_head]
                     {
                         auto line_at = [&](int l) { return line_of(l, file, gen); };
                         const std::string head = "[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " " + ls.symbol + "(" + ls.params;
@@ -9448,7 +9411,7 @@ void translate_impl(
                         o.w("{\n");
                         std::string fargs;
                         for (const hotc::ast::Param& p : ls.method->params)
-                            fargs += std::string(fargs.empty() ? "" : ", ") + "\x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                            fargs += std::string(fargs.empty() ? "" : ", ") + forward_head() + "<decltype(" + p.name + ")>(" + p.name + ")";
                         if (!ls.method->foreign_unit.empty() && !fwd_fn.empty())
                         {
                             // Optimized AOT code: a plain call of the forwarder of the owner unit.
@@ -9464,7 +9427,7 @@ void translate_impl(
                             // its unit. The signature key is the type of this declaration.
                             std::string args;
                             for (const hotc::ast::Param& p : ls.method->params)
-                                args += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                                args += ", " + forward_head() + "<decltype(" + p.name + ")>(" + p.name + ")";
                             o.w("    static hot::FnSite __site;\n");
                             o.w("    return hot::call_fn<decltype(" + ls.symbol + ")>(hot::unit_ref(\"" + esc(ls.method->foreign_unit)
                                 + "\"), __site, \"" + (ls.owner.empty() ? "" : ls.owner + "::") + ls.method->name + "\"" + args
@@ -10587,7 +10550,7 @@ void translate_impl(
                     {
                         const std::string a = "__a" + std::to_string(i);
                         decl += ", " + name_in_type(m.params[i].type, a);
-                        args += ", " + arg_expr(m.params[i].type, a);
+                        args += ", " + arg_expr(types, m.params[i].type, a);
                     }
                     return "[](" + shell + "* __r" + decl + ") -> " + ret + " { return " + P + m.name + "(__r" + args
                         + "); }";
@@ -10793,13 +10756,13 @@ void translate_impl(
         {
             mapped("    template <class... A>\n    explicit " + shell
                     + "(hot::Construct, A&&... a)\n        : " + par->name
-                    + "_Shell(hot::ConstructChild{}, \x01std::forward<A>(a)...)\n    {\n        " + own_init
+                    + "_Shell(hot::ConstructChild{}, std::forward<A>(a)...)\n    {\n        " + own_init
                     + "\n    }\n"
                     + (opt.aot_optimized ? "    ~" + shell + "() override { " + own_dtor + " }\n" : std::string()),
                 cd.line, cd.pos);
             if (child_shell)
                 mapped("    template <class... A>\n    explicit " + shell + "(hot::ConstructChild c, A&&... a) : "
-                        + par->name + "_Shell(c, \x01std::forward<A>(a)...)\n    {\n    }\n",
+                        + par->name + "_Shell(c, std::forward<A>(a)...)\n    {\n    }\n",
                     cd.line, cd.pos);
         }
         else if (piecewise)
@@ -10813,17 +10776,17 @@ void translate_impl(
             {
                 const std::string n = std::to_string(i), sep = i ? ", " : "";
                 tparams += sep + "class T" + n;
-                isizes += ", \x01std::size_t... I" + n;
+                isizes += ", std::size_t... I" + n;
                 fparams += ", T" + n + "&& t" + n;
                 targs += ", t" + n;
-                seqs += ", \x01std::make_index_sequence<\x01std::tuple_size_v<\x01std::remove_reference_t<T" + n + ">>>{}";
-                iparams += ", \x01std::index_sequence<I" + n + "...>";
-                inits += sep + nbases[i] + "(\x01std::get<I" + n + ">(t" + n + ")...)";
+                seqs += ", std::make_index_sequence<std::tuple_size_v<std::remove_reference_t<T" + n + ">>>{}";
+                iparams += ", std::index_sequence<I" + n + "...>";
+                inits += sep + nbases[i] + "(std::get<I" + n + ">(t" + n + ")...)";
             }
             std::string text = "    struct __hot_pw {};\n    template <" + tparams + isizes + ">\n    " + shell
                 + "(__hot_pw" + fparams + iparams + ") : " + inits + "\n    {\n    }\n";
             const std::string outer = "    template <" + tparams + ">\n    explicit " + shell;
-            const std::string tail = ", const \x01std::piecewise_construct_t&" + fparams + ") : " + shell + "(__hot_pw{}"
+            const std::string tail = ", const std::piecewise_construct_t&" + fparams + ") : " + shell + "(__hot_pw{}"
                 + targs + seqs + ")\n    {\n";
             text += outer + "(hot::Construct" + tail + "        " + own_init + "\n    }\n    ~" + shell + "() override { "
                 + own_dtor + " }\n";
@@ -10834,12 +10797,12 @@ void translate_impl(
         else
         {
             mapped("    template <class... A>\n    explicit " + shell + "(hot::Construct, A&&... a) : " + B
-                    + "(\x01std::forward<A>(a)...)\n    {\n        " + own_init + "\n    }\n    ~" + shell
+                    + "(std::forward<A>(a)...)\n    {\n        " + own_init + "\n    }\n    ~" + shell
                     + "() override { " + own_dtor + " }\n",
                 cd.line, cd.pos);
             if (child_shell)
                 mapped("    template <class... A>\n    explicit " + shell + "(hot::ConstructChild, A&&... a) : " + B
-                        + "(\x01std::forward<A>(a)...)\n    {\n    }\n",
+                        + "(std::forward<A>(a)...)\n    {\n    }\n",
                     cd.line, cd.pos);
         }
         // The clone constructor (design 5.3, box). It exists for a shell with no native base. It
@@ -10879,7 +10842,7 @@ void translate_impl(
                 {
                     const std::string t = p.value ? "const " + p.script_type + "&" : p.type;
                     ps += (ps.empty() ? "" : ", ") + name_in_type(t, p.name);
-                    as += ", " + (p.value ? "hot::borrow_value(" + p.name + ")" : arg_expr(p.type, p.name));
+                    as += ", " + (p.value ? "hot::borrow_value(" + p.name + ")" : arg_expr(types, p.type, p.name));
                     sig_ps += ", " + p.type;
                 }
                 ops += "    " + ret + " " + hotc::cxx_member_name(m) + "(" + ps + ")" + (is_const ? " const" : "")
@@ -10891,7 +10854,7 @@ void translate_impl(
                 const std::string value_ret = "hot::Value<" + cn + ">";
                 if (!sc.is_cpp && m.params.size() == 1 && hotc::is_binary_op_ident(m.name) && ret == value_ret)
                     ops += "    " + shell + "& operator" + m.op + "=(" + ps + ")\n    {\n        hot::assign_value(*this, (*this "
-                        + m.op + " " + arg_expr(m.params[0].type, m.params[0].name) + "));\n        return *this;\n    }\n";
+                        + m.op + " " + arg_expr(types, m.params[0].type, m.params[0].name) + "));\n        return *this;\n    }\n";
             }
             if (has_eq && !sc.is_cpp)
                 ops += "    bool operator!=(const " + cn + "& o) const { return !(*this == o); }\n";
@@ -10912,7 +10875,7 @@ void translate_impl(
             for (size_t k = 0; k < nv.ptypes.size(); ++k)
             {
                 ps += (k ? ", " : "") + nv.ptypes[k] + " a" + std::to_string(k);
-                as += (k ? ", " : "") + arg_expr(nv.ptypes[k], "a" + std::to_string(k));
+                as += (k ? ", " : "") + arg_expr(types, nv.ptypes[k], "a" + std::to_string(k));
             }
             // A pure virtual method has no body to call: the base call is a trap (hot::abstract_called).
             std::string base_body = "return " + nv.from + "::" + nv.name + "(" + as + ");";
@@ -10969,7 +10932,7 @@ void translate_impl(
             {
                 ps.push_back(nv.ptypes[k] + " a" + std::to_string(k));
                 sig.push_back(nv.ptypes[k]);
-                as.push_back(arg_expr(nv.ptypes[k], "a" + std::to_string(k)));
+                as.push_back(arg_expr(types, nv.ptypes[k], "a" + std::to_string(k)));
             }
             const std::string quals = std::string(nv.is_const ? " const" : "") + (nv.no_except ? " noexcept" : "");
             if (opt.aot_optimized)
@@ -11222,7 +11185,7 @@ void translate_impl(
                 for (size_t k = 0; k < nv.ptypes.size(); ++k)
                 {
                     ps += (k ? ", " : "") + nv.ptypes[k] + " a" + std::to_string(k);
-                    as += (k ? ", " : "") + arg_expr(nv.ptypes[k], "a" + std::to_string(k));
+                    as += (k ? ", " : "") + arg_expr(types, nv.ptypes[k], "a" + std::to_string(k));
                 }
                 o.w("    // Not overridden: call the implementation of " + nv.from + ".\n");
                 mapped("    HOT_NODEBUG " + nv.ret + " __fwd_" + sl.id + "(" + ps
@@ -11425,11 +11388,11 @@ void translate_impl(
                 r += ", " + p.type;
             return r;
         };
-        auto arg_list = [](const Method& m)
+        auto arg_list = [&types](const Method& m)
         {
             std::string r;
             for (const Param& p : m.params)
-                r += ", " + arg_expr(p.type, p.name);
+                r += ", " + arg_expr(types, p.type, p.name);
             return r;
         };
 
@@ -11460,12 +11423,12 @@ void translate_impl(
         auto shared_this_base = [&](bool shares) -> std::string
         {
             const std::string storage = types.cpp_storage("$" + cn, hotc::TypeModel::StorageUse::Local);
-            const bool placeholder = storage.rfind("\x01std::shared_ptr<", 0) == 0;
+            const bool placeholder = storage.rfind("std::shared_ptr<", 0) == 0;
             const bool cross_child = par && par->foreign_unit != cd.foreign_unit && !sc.is_cpp;
             if (!shares || (par && !cross_child) || root.base.empty() || from_header
                 || !(placeholder || storage.rfind("std::shared_ptr<", 0) == 0))
                 return {};
-            return !par ? std::string(placeholder ? ", \x01std::" : ", std::") + "enable_shared_from_this<" + shell + ">"
+            return !par ? std::string(placeholder ? ", std::" : ", std::") + "enable_shared_from_this<" + shell + ">"
                         : ", hot::share_this_base<" + par->name + "_Shell, " + shell + ">";
         };
         loop_timer.sub(30);
@@ -11481,11 +11444,11 @@ void translate_impl(
             reset();
             o.w("// ---------------------------------------------------------------- interface of " + cn + " (unit "
                 + esc(cd.foreign_unit) + ")\n");
-            auto fwd_args = [](const std::vector<Param>& ps)
+            auto fwd_args = [&forward_head](const std::vector<Param>& ps)
             {
                 std::string r;
                 for (const Param& p : ps)
-                    r += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                    r += ", " + forward_head() + "<decltype(" + p.name + ")>(" + p.name + ")";
                 return r;
             };
             // Optimized AOT code: a method is a member of the shell in the header. The owner unit
@@ -11495,7 +11458,7 @@ void translate_impl(
                 {
                     std::string as;
                     for (const Param& p : m.params)
-                        as += (as.empty() ? "" : ", ") + arg_expr(p.type, p.name);
+                        as += (as.empty() ? "" : ", ") + arg_expr(types, p.type, p.name);
                     for (const std::string& sfx : {std::string(), std::string("_virt")})
                         if (sfx.empty() || (m.vslot_owner == cn && !m.is_override))
                             o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.name + sfx + "(" + shell
@@ -11561,7 +11524,7 @@ void translate_impl(
                     for (const Param& p : ps)
                     {
                         nodef += std::string(nodef.empty() ? "" : ", ") + name_in_type(p.type, p.name);
-                        as += std::string(as.empty() ? "" : ", ") + arg_expr(p.type, p.name);
+                        as += std::string(as.empty() ? "" : ", ") + arg_expr(types, p.type, p.name);
                     }
                     const std::string fn = "hot_fn_" + unit_symbol(cd.foreign_unit) + "__" + P;
                     o.w(shell + "* " + fn + "new(" + nodef + ");\n");
@@ -11639,7 +11602,7 @@ void translate_impl(
                 // The shell holds the virtual function "__b_<m>".
                 std::string as;
                 for (const Param& p : m.params)
-                    as += (as.empty() ? "" : ", ") + arg_expr(p.type, p.name);
+                    as += (as.empty() ? "" : ", ") + arg_expr(types, p.type, p.name);
                 o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.name + "_virt(" + shell + "* __self"
                     + param_decl(m) + ")\n{\n    return __self->" + body_member(m) + "(" + as + ");\n}\n\n");
                 continue;
@@ -11657,7 +11620,7 @@ void translate_impl(
                 continue;
             std::string as;
             for (const Param& p : m.params)
-                as += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                as += ", " + forward_head() + "<decltype(" + p.name + ")>(" + p.name + ")";
             o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.src_name + "(" + shell + "* __self"
                 + param_decl_def(m) + ")\n{\n    return " + P + m.name + (m.vslot_owner == cn ? "_virt" : "")
                 + "(__self" + as + ");\n}\n\n");
@@ -11674,7 +11637,7 @@ void translate_impl(
                         continue;
                     std::string as;
                     for (const Param& p : m.params)
-                        as += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                        as += ", " + forward_head() + "<decltype(" + p.name + ")>(" + p.name + ")";
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.src_name + "__ovbase(" + shell
                         + "* __self" + param_decl_def(m) + ")\n{\n    return " + a->name + "__" + m.name + "(__self" + as
                         + ");\n}\n\n");
@@ -11722,7 +11685,7 @@ void translate_impl(
                 }
                 if (vars)
                     locals += "    std::decay_t<" + p.type + "> " + v + " = " + init + ";\n";
-                r += (i ? ", " : "") + (vars ? arg_expr(p.type, v) : init);
+                r += (i ? ", " : "") + (vars ? arg_expr(types, p.type, v) : init);
             }
             return r;
         };
@@ -11786,7 +11749,7 @@ void translate_impl(
                         hotc::lower_base_arg(a, fc, g_diag);
                         if (!g_diag.items.empty())
                             throw TranslateAbort{};
-                        parts.push_back(bind_ref ? "\x01std::ref(" + hotc::ast::print(*a) + ")" : hotc::ast::print(*a));
+                        parts.push_back(bind_ref ? "std::ref(" + hotc::ast::print(*a) + ")" : hotc::ast::print(*a));
                     }
                     return str_join(parts, ", ");
                 };
@@ -11799,8 +11762,8 @@ void translate_impl(
                 auto first_tuple = [&](const std::string& primary, const std::function<std::string(size_t)>& later)
                 {
                     if (!piecewise)
-                        return "\x01std::make_tuple(" + primary + ")";
-                    std::string t = "\x01std::make_tuple(\x01std::piecewise_construct, \x01std::make_tuple(" + primary + ")";
+                        return "std::make_tuple(" + primary + ")";
+                    std::string t = "std::make_tuple(std::piecewise_construct, std::make_tuple(" + primary + ")";
                     for (size_t i = 0; i < root.interfaces.size(); ++i)
                         t += ", " + later(i);
                     return t + ")";
@@ -11818,13 +11781,13 @@ void translate_impl(
                         if (ctor)
                             for (hotc::ast::Ctor::BaseInit& b : cd.ctors[k].base_inits)
                                 if (!b.type.empty() && hotc::ast::render(b.type) == root.interfaces[i])
-                                    return "\x01std::make_tuple(" + lower_args(b.exprs) + ")";
-                        return std::string("\x01std::make_tuple()");
+                                    return "std::make_tuple(" + lower_args(b.exprs) + ")";
+                        return std::string("std::make_tuple()");
                     };
                     plan_text += "[[maybe_unused]] HOT_HIDDEN static auto " + P + "super_args(" + pd_unused
                         + ")\n{\n    return " + first_tuple(sup_text, later) + ";\n}\n";
-                    plan_text += "HOT_HIDDEN static auto " + P + "plan(" + pd + ")\n{\n    return \x01std::make_pair(" + P
-                        + "super_args(" + names + "), " + entry_text(hotc::StdTypes::Tuple, {{"Args", ""}}) + "());\n}\n";
+                    plan_text += "HOT_HIDDEN static auto " + P + "plan(" + pd + ")\n{\n    return std::make_pair(" + P
+                        + "super_args(" + names + "), std::tuple<>());\n}\n";
                 }
                 else
                 {
@@ -11832,15 +11795,15 @@ void translate_impl(
                     // class when no class of the chain calls "base(...)" with arguments.
                     const bool own_base = (has_base_call ? (ctor->raw ? ctor->raw_base_args.size() : ctor->base_args.size()) : 0) == 0
                         && !root_super;
-                    plan_text += "HOT_HIDDEN static auto " + P + "plan(" + pd + ")\n{\n    auto __up = \x01std::make_tuple("
+                    plan_text += "HOT_HIDDEN static auto " + P + "plan(" + pd + ")\n{\n    auto __up = std::make_tuple("
                         + (has_base_call ? sup_text : std::string())
-                        + ");\n    auto __pp = \x01std::apply([](auto&... x) { return " + PP
-                        + "plan(x...); }, __up);\n    return \x01std::make_pair("
+                        + ");\n    auto __pp = std::apply([](auto&... x) { return " + PP
+                        + "plan(x...); }, __up);\n    return std::make_pair("
                         + (own_base
                                 ? first_tuple(ctor_args.empty() ? std::string() : ctor_args.substr(2),
-                                      [](size_t i) { return "\x01std::get<" + std::to_string(i + 2) + ">(\x01std::move(__pp.first))"; })
-                                : std::string("\x01std::move(__pp.first)"))
-                        + ", \x01std::make_pair(\x01std::move(__up), \x01std::move(__pp.second)));\n}\n";
+                                      [](size_t i) { return "std::get<" + std::to_string(i + 2) + ">(std::move(__pp.first))"; })
+                                : std::string("std::move(__pp.first)"))
+                        + ", std::make_pair(std::move(__up), std::move(__pp.second)));\n}\n";
                 }
                 if (has_entry)
                 {
@@ -11849,8 +11812,8 @@ void translate_impl(
                     plan_text += "template <class Chain>\nHOT_HIDDEN static void " + P + "ctor_chain(" + shell
                         + "* __self, [[maybe_unused]] Chain& __chain" + param_decl(cm) + ")\n{\n";
                     if (pinfo && !pinfo->ctor_entry.empty())
-                        plan_text += "    \x01std::apply([&](auto&&... x) { " + pinfo->ctor_entry +
-                                     "(__self, __chain.second, \x01std::forward<decltype(x)>(x)...); }, \x01std::move(__chain.first));\n";
+                        plan_text += "    std::apply([&](auto&&... x) { " + pinfo->ctor_entry +
+                                     "(__self, __chain.second, std::forward<decltype(x)>(x)...); }, std::move(__chain.first));\n";
                     if (ctor)
                         plan_text += "    " + P + "ctor(__self" + ctor_fwd + ");\n";
                     plan_text += "}\n";
@@ -11870,7 +11833,7 @@ void translate_impl(
                 for (size_t k = 0; k < ctor_ms.size(); ++k)
                     construct_text += "    if (key == typeid(" + sa_name(k) + ").name() || std::strcmp(key, typeid("
                         + sa_name(k) + ").name()) == 0) {\n        const auto& t = *static_cast<const " + sa_name(k)
-                        + "*>(args);\n        return \x01std::apply([mem](auto&... x) -> hot::ShellBase* {\n"
+                        + "*>(args);\n        return std::apply([mem](auto&... x) -> hot::ShellBase* {\n"
                         + "            return mem ? ::new (mem) " + shell + "(hot::Construct{}, x...) : new " + shell
                         + "(hot::Construct{}, x...);\n        }, t);\n    }\n";
                 if (has_clone)
@@ -11912,7 +11875,7 @@ void translate_impl(
                     + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
                 // The optimized code has one generation: the shell is a plain "new" of the class.
                 if (opt.aot_optimized)
-                    create += "    auto* __self = \x01std::apply([](auto&... x) { return new " + shell
+                    create += "    auto* __self = std::apply([](auto&... x) { return new " + shell
                         + "(hot::Construct{}, x...); }, __plan.first);\n";
                 else
                     create += "    auto* __self = static_cast<" + shell + "*>(hot::construct_shell(&" + cn
@@ -11937,7 +11900,7 @@ void translate_impl(
                     for (const Param& p : cm.params)
                     {
                         ptypes += ", " + p.type;
-                        fwd += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                        fwd += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                     }
                     iface_make = "hot::construct<" + shell + ptypes + ">(hot::class_ref(\"" + cd.key_name() + "\")" + fwd + ")";
                 }
@@ -11971,14 +11934,13 @@ void translate_impl(
                 // no such function: the body does not depend on the template, so it must compile.
                 // The text is std::shared_ptr: make_shared_shell gives it.
                 const std::string own_storage = types.cpp_storage("$" + cn, hotc::TypeModel::StorageUse::Local);
-                const bool std_shared = own_storage.rfind("std::shared_ptr<", 0) == 0
-                    || (own_storage.rfind("\x01std::shared_ptr<", 0) == 0 && types.std_ns() == "std");
+                const bool std_shared = own_storage.rfind("std::shared_ptr<", 0) == 0;
                 std::string shared_text = "template <int = 0>\n[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<"
                     + shell + "> " + P + "new_shared(" + pd_def + ")\n{\n";
                 shared_text += "    auto __plan = " + P + "plan("
                     + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
                 if (opt.aot_optimized)
-                    shared_text += "    auto __h = \x01std::apply([](auto&... x) { return hot::make_shared_plain<" + shell
+                    shared_text += "    auto __h = std::apply([](auto&... x) { return hot::make_shared_plain<" + shell
                         + ">(x...); }, __plan.first);\n";
                 else
                     shared_text += "    auto __h = hot::make_shared_shell<" + shell + ">(&" + cn + "_record, typeid("
@@ -12075,7 +12037,7 @@ void translate_impl(
             {
                 std::string fwd;
                 for (const Param& p : m.params)
-                    fwd += std::string(fwd.empty() ? "" : ", ") + "\x01std::forward<"
+                    fwd += std::string(fwd.empty() ? "" : ", ") + forward_head() + "<"
                         + (p.body_type.empty() ? p.type : p.body_type) + ">(" + p.name + ")";
                 whead = "[[maybe_unused]] HOT_HIDDEN static " + ret + " " + sym + "(" + shell + "* __self" + body_decl(m);
                 // A direct call of the member: no virtual dispatch, so "base.f()" reaches this class.
@@ -12105,7 +12067,7 @@ void translate_impl(
                 for (const Param& p : m.params)
                 {
                     co_head += ", " + name_in_type(coroutine_param_type(p.type), p.name);
-                    co_call += ", \x01std::forward<" + p.type + ">(" + (p.body_type.empty() ? "" : "__") + p.name + ")";
+                    co_call += ", " + forward_head() + "<" + p.type + ">(" + (p.body_type.empty() ? "" : "__") + p.name + ")";
                 }
                 co_head += ")\n";
                 co_call += ");\n";
@@ -12132,9 +12094,9 @@ void translate_impl(
                     continue;
                 if (conv && !p.bind_to.empty())
                     body_locals += "    " + body_const(p, p.body_type) + " " + p.name + " = hot::bind<" + p.bind_to
-                        + ">(\x01std::forward<" + p.type + ">(__" + p.name + "));\n";
+                        + ">(" + forward_head() + "<" + p.type + ">(__" + p.name + "));\n";
                 else if (conv)
-                    body_locals += "    " + body_const(p, p.body_type) + " " + p.name + " = \x01std::forward<" + p.type
+                    body_locals += "    " + body_const(p, p.body_type) + " " + p.name + " = " + forward_head() + "<" + p.type
                         + ">(__" + p.name + ");\n";
             }
             const std::string mhead = ret + " " + (opt.aot_optimized ? shell : S) + "::" + bmember + "(" + params;
@@ -12161,7 +12123,7 @@ void translate_impl(
                 for (const Param& p : m.params)
                 {
                     types_text += (types_text.empty() ? "" : ", ") + p.type;
-                    fwd += ", \x01std::forward<" + p.type + ">(" + (p.body_type.empty() ? "" : "__") + p.name + ")";
+                    fwd += ", " + forward_head() + "<" + p.type + ">(" + (p.body_type.empty() ? "" : "__") + p.name + ")";
                 }
                 if (member == "ctor" || member == "dtor")
                 {
@@ -12175,7 +12137,7 @@ void translate_impl(
                     {
                         std::string wfwd;
                         for (const Param& p : m.params)
-                            wfwd += ", \x01std::forward<" + (p.body_type.empty() ? p.type : p.body_type) + ">(" + p.name + ")";
+                            wfwd += ", " + forward_head() + "<" + (p.body_type.empty() ? p.type : p.body_type) + ">(" + p.name + ")";
                         wbody = "{\n" + call + "__self" + wfwd + ");\n}\n";
                     }
                 }
@@ -12193,7 +12155,7 @@ void translate_impl(
                     {
                         std::string wfwd;
                         for (const Param& p : m.params)
-                            wfwd += ", \x01std::forward<" + (p.body_type.empty() ? p.type : p.body_type) + ">(" + p.name + ")";
+                            wfwd += ", " + forward_head() + "<" + (p.body_type.empty() ? p.type : p.body_type) + ">(" + p.name + ")";
                         wbody = "{\n" + call + "state_of(__self), " + slot + wfwd + ");\n}\n";
                     }
                 }
@@ -12397,7 +12359,7 @@ void translate_impl(
                 {
                     decl += ", " + name_in_type(p.type, p.name);
                     types_text += (types_text.empty() ? "" : ", ") + p.type;
-                    fwd += ", \x01std::forward<" + p.type + ">(" + p.name + ")";
+                    fwd += ", std::forward<" + p.type + ">(" + p.name + ")";
                 }
                 const std::string sym = P + what + "_export" + std::to_string(k);
                 o.w("[[maybe_unused]] HOT_HIDDEN static void " + sym + "(hot::ShellBase* __s" + decl + ")\n{\n    " + P + what
@@ -12441,7 +12403,7 @@ void translate_impl(
                 for (size_t k = 0; k < nv.ptypes.size(); ++k)
                 {
                     ps += ", " + nv.ptypes[k] + " a" + std::to_string(k);
-                    as += (k ? ", " : "") + arg_expr(nv.ptypes[k], "a" + std::to_string(k));
+                    as += (k ? ", " : "") + arg_expr(types, nv.ptypes[k], "a" + std::to_string(k));
                 }
                 // An interface parent of plain AOT code: the owner unit defines the implementation. The
                 // helper calls the slot of the canonical record, so a reload of the owner applies.
@@ -12476,7 +12438,7 @@ void translate_impl(
             // A changed signature of an earlier function gets a new thunk with a signature key
             // (design 5.3). The thunk of the old signature detaches. The same signature emits nothing.
             // The slot file holds the real namespace, so the compare uses it too.
-            const std::string sig = hotc::expand_std(fn_ret(m) + "(" + B + "*" + type_list(m) + ")", std_ns);
+            const std::string sig = fn_ret(m) + "(" + B + "*" + type_list(m) + ")";
             sig_lines.push_back("sig " + cd.key_name() + "::" + m.name + " " + sig + "\n");
             bool changed = false;
             if (slots[i].intro_gen != opt.gen)
@@ -12506,7 +12468,7 @@ void translate_impl(
                 o.w("// The thunk calls the script function directly (optimized AOT code).\n");
                 std::string as;
                 for (const Param& p : m.params)
-                    as += (as.empty() ? "" : ", ") + arg_expr(p.type, p.name);
+                    as += (as.empty() ? "" : ", ") + arg_expr(types, p.type, p.name);
                 const std::string call = "__self->" + body_member(m);
                 mapped(std::string((cd.iface_parent ? "[[maybe_unused]] " : "")) + "static " + fn_ret(m) + " " + P + m.name + "__thunk(" + B + "* __a" + param_decl(m)
                         + ")\n{\n    HOT_NODEBUG_LOCAL auto* __self = static_cast<" + shell
@@ -12856,7 +12818,7 @@ void translate_impl(
                     const std::string a = "a" + std::to_string(i);
                     sig += (i ? ", " : "") + t.params[i];
                     head += ", " + name_in_type(t.params[i], a);
-                    args += ", \x01std::forward<" + t.params[i] + ">(" + a + ")";
+                    args += ", " + forward_head() + "<" + t.params[i] + ">(" + a + ")";
                 }
                 o.w(head + ")\n{\n    static std::atomic<uint32_t> site{0};\n    return hot::call_iface<" + sig + ")>(h, site, \""
                     + d.name + "." + t.name + "\"" + args + ");\n}\n\n");
@@ -13156,15 +13118,13 @@ void translate_impl(
         if (!text.empty())
             o.insert(format_include_pos, text);
     }
-    // The placeholder of the standard namespace becomes the name of the config (std_ns.h). The
-    // segments move with the text.
-    res.cpp = hotc::expand_std(o.s, std_ns, o.segs);
+    res.cpp = o.s;
     if (opt.aot)
     {
         std::string iface;
         for (const Out::Piece& p : o.pieces)
             iface += p.before + o.s.substr(p.begin, p.end - p.begin) + p.after;
-        res.iface_header = hotc::expand_std(iface, std_ns);
+        res.iface_header = iface;
     }
     // A segment of an imported script holds a position of the map. It becomes the file number
     // and the offset in the text of that file.
@@ -13593,9 +13553,7 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
     AnalyzeResult res;
     const LineMap map(text);
     Diagnostics diag;
-    // The standard namespace and the array template of the module: the default of the preludes,
-    // then the script. The type text of the parser holds the placeholder of the namespace, so the
-    // result expands it.
+    // The entries and the array template of the module: the default of the preludes, then the script.
     StdEntries entries = StdEntries::defaults(options.format_lib, options.view_type);
     for (const auto& [pname, ptext] : options.preludes)
     {
@@ -13603,7 +13561,6 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
         Diagnostics pd;
         apply_file_entries(entries, parse_script(ptext, pmap, pd));
     }
-    std::string module_ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
     const std::string host_array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(StdTypes::Array)]);
     struct EntriesGuard // the template of "T[]" for this parse
     {
@@ -13623,7 +13580,6 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
         res.completion_points.push_back(src_pos(map, h));
 
     apply_file_entries(entries, sc);
-    module_ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
 
     // The ranges of the members, as (begin, end) byte offsets. The class facts and the map use them.
     std::vector<std::pair<size_t, size_t>> ranges;
@@ -13634,7 +13590,7 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
     {
         AnalyzedClass ac;
         ac.name = c.name;
-        ac.base = expand_std(c.base, module_ns);
+        ac.base = c.base;
         ac.begin = src_pos(map, c.pos);
         ac.attributes = c.attributes;
         auto add = [&](const char* kind, const std::string& name, uint32_t begin, uint32_t end, bool body,
@@ -14257,11 +14213,8 @@ ImportFacts analyze_imports(const std::string& text, const std::string& array_tp
     hotc::Diagnostics diag;
     const hotc::LineMap map(text);
     const Script sc = hotc::parse_script_array(text, map, diag, array_tpl);
-    StdEntries entries = StdEntries::defaults();
-    apply_file_entries(entries, sc);
-    const std::string ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
     auto ty = [&](const std::string& script_type, const std::string& type)
-    { return expand_std(script_type.empty() ? type : script_type, ns); };
+    { return script_type.empty() ? type : script_type; };
     auto sig = [&](const std::vector<ast::Param>& ps)
     {
         std::string r = "(";
@@ -14277,7 +14230,7 @@ ImportFacts analyze_imports(const std::string& text, const std::string& array_tp
             continue;
         ImportClass ic;
         ic.name = c.name;
-        ic.base = expand_std(c.base, ns);
+        ic.base = c.base;
         ic.is_struct = c.is_value;
         for (const ast::Field& f : c.fields)
             if (f.access == ast::Access::Public)

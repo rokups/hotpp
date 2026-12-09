@@ -258,7 +258,7 @@ std::string spelling(CXCursor c)
 
 std::string type_text(CXType t)
 {
-    return unexpand_std(cxs(clang_getTypeSpelling(t))); // the placeholder of the namespace (std_ns.h)
+    return cxs(clang_getTypeSpelling(t));
 }
 
 // A unit with a preamble gives the directives of the preamble (the "#include" lines and the
@@ -2729,7 +2729,7 @@ void Frontend::read_member_inits(
                 const std::string v = trim(t);
                 const std::string end = v.find("//") == std::string::npos ? close : "\n" + close;
                 where()[index].raw_pre[k].text = "{ decltype(" + field + ") __hot_mi" + (v.empty() ? "{}" : open + v + end) +
-                    "; " + field + " = \x01std::move(__hot_mi); }";
+                    "; " + field + " = std::move(__hot_mi); }";
             });
     }
 }

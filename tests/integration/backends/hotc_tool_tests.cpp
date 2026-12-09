@@ -512,8 +512,8 @@ TEST(HotcTool, ClassesThatUseEachOtherBuildALibrary)
     expect_compiles_as_cxx17(copy);
 }
 
-// The entries Helpers and String in a prelude: the generated C++ names the library "mystd".
-// The header StdAlias.h has "namespace mystd = std;", so the C++ compiles as C++17.
+// The helper entries and String in a prelude name the library "mystd". A script name "std.x" stays
+// "std::x". The header StdAlias.h has "namespace mystd = std;", so the C++ compiles as C++17.
 TEST(HotcTool, ModuleAttributeStdCompiles)
 {
     TestScratch scratch;
@@ -521,7 +521,7 @@ TEST(HotcTool, ModuleAttributeStdCompiles)
     const std::string script = scratch.file("hotc_module_attrs.hot");
     const std::string out = scratch.file("hotc_module_attrs.cpp");
     {
-        std::ofstream(prelude) << "[lib(StdTypes.Helpers, type=\"mystd\"), lib(StdTypes.String, type=\"mystd::string\")];\n";
+        std::ofstream(prelude) << "[lib(StdTypes.Forward, type=\"mystd::forward\"), lib(StdTypes.Move, type=\"mystd::move\"), lib(StdTypes.String, type=\"mystd::string\")];\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"StdAlias.h\";\nusing <vector>;\n\n"
                                  "class Counter : Actor {\n    public std.string label = \"c\";\n"
                                  "    public std.vector<int> history = std.vector<int>();\n"
@@ -532,8 +532,8 @@ TEST(HotcTool, ModuleAttributeStdCompiles)
     std::string log;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--prelude", prelude, "-o", out, script}, engine_args()}), log), 0) << log;
     const std::string cpp = read_file(out);
-    EXPECT_NE(cpp.find("mystd::string"), std::string::npos);
-    EXPECT_EQ(cpp.find("\x01std::"), std::string::npos);
+    EXPECT_NE(cpp.find("std::string label"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find("mystd::string label"), std::string::npos) << cpp;
     std::string cc;
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
@@ -548,7 +548,7 @@ TEST(HotcTool, ModuleAttributeOptionalCompiles)
     const std::string out = scratch.file("hotc_module_optional.cpp");
     {
         std::ofstream(prelude) << "[lib(StdTypes.Optional, type=\"fake::optional<{T}>\"), lib(StdTypes.Nullopt, type=\"fake::nullopt\")];\n"
-                                  "[native, default_handle(\"{std}::shared_ptr<{T}>\")] class *;\n";
+                                  "[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"FakeOptional.h\";\n\n"
                                  "struct Box { public int v; }\nclass Node { public int v; }\n"
                                  "class Counter : Actor {\n    public int? last;\n    public Box? box;\n"
@@ -855,13 +855,13 @@ TEST(HotcTool, CppPreludeBraceInitStaysAndPlaceholderSubstitutes)
     EXPECT_NE(cpp.find("int x{ N };"), std::string::npos) << cpp;
 }
 
-// The Helpers entry redirects "get<i>" of a destructured loop variable.
-TEST(HotcTool, HelpersEntryRedirectsGetOfALoopBinding)
+// The Get entry redirects "get<i>" of a destructured loop variable.
+TEST(HotcTool, GetEntryRedirectsGetOfALoopBinding)
 {
     TestScratch scratch;
     const std::string cpp = emit_entries_script(scratch, "hotc_helpers_get",
         "using \"Actor.h\";\nusing \"StdAlias.h\";\nusing <vector>;\nusing <utility>;\n\n"
-        "[lib(StdTypes.Helpers, type=\"mystd\")];\n\n"
+        "[lib(StdTypes.Get, type=\"mystd::get\")];\n\n"
         "class Sum : Actor {\n    public std.vector<std.pair<int, int>> pairs;\n"
         "    public override void Tick(float dt) {\n"
         "        foreach (ref var (k, v) in this.pairs) { v = k; }\n    }\n}\n");

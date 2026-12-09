@@ -735,10 +735,8 @@ struct Checker
     }
 
     // True when the type is a type of the prelude of std or eastl: "std.vector<int>", "eastl::string".
-    // A lowered type starts with the mark of the namespace "std" (std_ns.h).
-    static bool is_prelude_container(const std::string& type)
+    static bool is_prelude_container(const std::string& t)
     {
-        const std::string t = !type.empty() && type[0] == '\x01' ? type.substr(1) : type;
         for (const char* p : {"std.", "std::", "eastl.", "eastl::"})
             if (t.rfind(p, 0) == 0)
                 return true;
@@ -1403,7 +1401,7 @@ struct Checker
         std::string t = trim(type);
         if (t.compare(0, 5, "const") == 0 && t.size() > 5 && t[5] == ' ')
             t = trim(t.substr(6));
-        for (const char* q : {"std.unique_ptr", "std::unique_ptr", "\x01std::unique_ptr"})
+        for (const char* q : {"std.unique_ptr", "std::unique_ptr", "std::unique_ptr"})
         {
             const size_t n = std::string(q).size();
             if (t.compare(0, n, q) == 0 && (t.size() == n || t[n] == '<' || t[n] == ' '))
@@ -1641,9 +1639,7 @@ struct Checker
     // True for the type "T[]" (a view): the text of the script or the C++ text.
     static bool is_view_type(const std::string& type)
     {
-        std::string t = trim(type);
-        if (!t.empty() && t[0] == '\x01') // the mark of the namespace "std"
-            t.erase(0, 1);
+        const std::string t = trim(type);
         return (t.size() >= 2 && t.compare(t.size() - 2, 2, "[]") == 0) || t.rfind("std::span<", 0) == 0 ||
             t.rfind("hot::span<", 0) == 0 || t == "std::string_view";
     }
@@ -1654,8 +1650,6 @@ struct Checker
         std::string t = trim(type);
         if (t.rfind("const ", 0) == 0)
             t = trim(t.substr(6));
-        if (!t.empty() && t[0] == '\x01') // the mark of the namespace "std"
-            t.erase(0, 1);
         if (t == "std::string")
             return true;
         // A pointer "std::vector<T>*" and a reference "std::vector<T>&" do not own the elements.
@@ -1690,7 +1684,7 @@ struct Checker
             if (auto* n = std::get_if<NameExpr>(&c->callee->v))
             {
                 if (n->parts.size() == 2 && (n->parts[1] == "vector" || n->parts[1] == "array")
-                    && (n->parts[0] == "std" || n->parts[0] == "\x01std"))
+                    && n->parts[0] == "std")
                     return true;
                 if (n->parts.size() == 1 && n->template_args.empty() && !locals.count(n->parts[0]))
                     m = own_method(n->parts[0]);
@@ -4444,7 +4438,7 @@ struct QueryCollector
             return {};
         std::string r;
         for (size_t i = 0; i < n; ++i)
-            r += (i ? "::" : "") + (i == 0 && n >= 2 && parts[0] == "std" ? std::string("\x01std") : parts[i]);
+            r += (i ? "::" : "") + parts[i];
         return r;
     }
 

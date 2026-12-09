@@ -4,7 +4,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Each test checks the new text and a second run that changes nothing. The rules are "lib_ns",
-// "ptr_args_stub", "std_helpers", "array_entry", "optional_entry", "checked_note" and
+// "ptr_args_stub", "std_ns", "array_entry", "optional_entry", "checked_note" and
 // "placeholder_braces".
 #include "migrate.h"
 #include "support/translator_test_support.h"
@@ -62,9 +62,16 @@ TEST(MigrateStd, PtrArgsStub)
     EXPECT_EQ(migrated("[ptr_args(\"std::get\")];\n").text, "[native, ptr_args] std.get;\n");
 }
 
-TEST(MigrateStd, StdHelpers)
+// The removed std("ns") has no edit: the finding lists the entry members.
+TEST(MigrateStd, StdNsFinding)
 {
-    EXPECT_EQ(migrated("[std(\"eastl\")];\n").text, "[lib(StdTypes.Helpers, type=\"eastl\")];\n");
+    const Migrated m = migrated("[std(\"eastl\")];\n");
+    EXPECT_EQ(m.text, "[std(\"eastl\")];\n");
+    ASSERT_EQ(m.findings.size(), 1u);
+    EXPECT_NE(m.findings[0].message.find("std(\"eastl\") is removed: write one lib(StdTypes.X"), std::string::npos)
+        << m.findings[0].message;
+    EXPECT_NE(m.findings[0].message.find("Vector, Array, Span"), std::string::npos) << m.findings[0].message;
+    EXPECT_NE(m.findings[0].message.find("Addressof, Data"), std::string::npos) << m.findings[0].message;
 }
 
 TEST(MigrateStd, ArrayEntry)
@@ -99,10 +106,10 @@ TEST(MigrateStd, PlaceholderBraces)
 TEST(MigrateStd, SeveralMarksInOneList)
 {
     EXPECT_EQ(migrated("using \"s.h\";\n[lib(\"eastl\"), std(\"eastl\"), ptr_args(\"std::get\")];\n").text,
-        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n"
+        "using \"s.h\";\n[std(\"eastl\")];\n[native, checked] eastl.vector;\n"
         "[native, ptr_args] std.get;\n");
     EXPECT_EQ(migrated("using \"s.h\";\n[std(\"eastl\"), lib(\"eastl\")];\n").text,
-        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n");
+        "using \"s.h\";\n[std(\"eastl\")];\n[native, checked] eastl.vector;\n");
     EXPECT_EQ(migrated("using \"s.h\";\n[ptr_args(\"std::get\"), lib(\"eastl\")];\n").text,
         "using \"s.h\";\n[native, ptr_args] std.get;\n[native, checked] eastl.vector;\n");
 }

@@ -31,14 +31,16 @@ namespace hotc
 enum class StdTypes : uint8_t
 {
     Vector, Array, Span, Optional, Nullopt, String, Function, Tuple, Pair, Map, UnorderedMap, Deque, List,
-    SharedPtr, WeakPtr, MakeShared, Format, Formatter, Exception, Helpers
+    SharedPtr, WeakPtr, MakeShared, Format, Formatter, Exception, Get, MakeTuple, MakePair, Apply, Move, Forward,
+    Addressof, Data
 };
 
-inline constexpr size_t kStdTypesCount = 20;
+inline constexpr size_t kStdTypesCount = 27;
 
 inline constexpr std::array<std::string_view, kStdTypesCount> kStdTypesNames = {"Vector", "Array", "Span",
     "Optional", "Nullopt", "String", "Function", "Tuple", "Pair", "Map", "UnorderedMap", "Deque", "List",
-    "SharedPtr", "WeakPtr", "MakeShared", "Format", "Formatter", "Exception", "Helpers"};
+    "SharedPtr", "WeakPtr", "MakeShared", "Format", "Formatter", "Exception", "Get", "MakeTuple", "MakePair", "Apply",
+    "Move", "Forward", "Addressof", "Data"};
 
 inline std::string_view std_types_name(StdTypes m) { return kStdTypesNames[static_cast<size_t>(m)]; }
 
@@ -108,7 +110,14 @@ inline std::vector<std::string_view> StdEntries::allowed_placeholders(StdTypes m
     case StdTypes::String:
     case StdTypes::Format:
     case StdTypes::Exception:
-    case StdTypes::Helpers: return {};
+    case StdTypes::Get:
+    case StdTypes::MakeTuple:
+    case StdTypes::MakePair:
+    case StdTypes::Apply:
+    case StdTypes::Move:
+    case StdTypes::Forward:
+    case StdTypes::Addressof:
+    case StdTypes::Data: return {};
     default: return {"T"};
     }
 }
@@ -208,7 +217,15 @@ inline StdEntries StdEntries::defaults(std::string_view format_lib, std::string_
         set(StdTypes::Formatter, "std::formatter<{T}>", tpl("std", "formatter", {ph("T")}), "<format>");
     }
     set(StdTypes::Exception, "std::exception", name_ref({"std", "exception"}), "<exception>");
-    set(StdTypes::Helpers, "std", name_ref({"std"}), "<utility>");
+    // The helper functions: "type=" is the full C++ name of the function.
+    set(StdTypes::Get, "std::get", name_ref({"std", "get"}), "<tuple>");
+    set(StdTypes::MakeTuple, "std::make_tuple", name_ref({"std", "make_tuple"}), "<tuple>");
+    set(StdTypes::MakePair, "std::make_pair", name_ref({"std", "make_pair"}), "<utility>");
+    set(StdTypes::Apply, "std::apply", name_ref({"std", "apply"}), "<tuple>");
+    set(StdTypes::Move, "std::move", name_ref({"std", "move"}), "<utility>");
+    set(StdTypes::Forward, "std::forward", name_ref({"std", "forward"}), "<utility>");
+    set(StdTypes::Addressof, "std::addressof", name_ref({"std", "addressof"}), "<memory>");
+    set(StdTypes::Data, "std::data", name_ref({"std", "data"}), "<iterator>");
     return t;
 }
 

@@ -646,7 +646,7 @@ struct alias_term
     static constexpr auto term = dsl::lit_c<';'>;
 };
 
-// A name with optional "." parts. The text joins the parts with "::" (a "std" part is the std placeholder).
+// A name with optional "." parts. The text joins the parts with "::".
 struct using_name_p
 {
     static constexpr auto rule = dsl::list(dsl::p<name_p<e_import_name>>, dsl::sep(dsl::lit_c<'.'>));
@@ -1688,7 +1688,7 @@ int class_attr_arity(const std::string& name)
     return -1;
 }
 
-// The placeholders of the attribute strings (HOT-157 plan, assumption 9). "{std}::" is valid in each.
+// The placeholders of the attribute strings (HOT-157 plan, assumption 9). A literal "std::" is plain text.
 const StdPlaceholders kTypePh = {"T"};
 const StdPlaceholders kArrayPh = {"T", "N"};
 const StdPlaceholders kPreludePh = {"T", "N", "B"};
@@ -1721,7 +1721,7 @@ std::vector<std::string> attr_strings(const ParseState& st, const AttrItem& it, 
     }
     if (old)
     {
-        st.warn(it.pos, "the '$' placeholders of attribute '" + it.name + "' are an old form for one release: write (" + text
+        st.warn(it.pos, "attribute '" + it.name + "' has an old placeholder form ('$X', '$std::' or '{std}::') for one release: write (" + text
                 + "); run hotc --migrate");
         add_migrate_mark(MigrateMarkKind::Placeholder, it.paren.begin, it.paren.end - it.paren.begin, text);
     }
@@ -2306,16 +2306,8 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
     const uint32_t list_pos = st.offset(a->pos);
     if (a->has_std)
     {
-        m.has_std = true;
-        m.std_ns = a->std_ns;
-        m.std_pos = st.offset(a->std_pos);
-        if (!valid_std_ns(m.std_ns))
-            st.error(a->std_pos, "'" + m.std_ns + "' is not a C++ namespace name");
-        else
-        {
-            old_warn(a->std_pos, MigrateMarkKind::StdNs, "lib(StdTypes.Helpers, type=" + quoted(m.std_ns) + ")");
-            m.entries.push_back(old_entry(StdTypes::Helpers, m.std_ns, list_pos));
-        }
+        st.error(a->std_pos, "removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint");
+        old_mark(a->std_pos, MigrateMarkKind::StdNs, a->std_ns); // the rule "std_ns" gives the finding
     }
     if (a->has_array)
     {

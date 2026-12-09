@@ -503,7 +503,7 @@ TypeRule TypeModel::lookup_stub(const std::string& cpp_type) const
         TypeRule r;
         r.owner = cpp_type;
         r.kind = Kind::Handle;
-        r.handle_tpl = "\x01std::shared_ptr<$T>";
+        r.handle_tpl = "std::shared_ptr<$T>";
         return r;
     }
     // Breadth first walk of the bases. The visited set stops a cycle.
@@ -561,7 +561,7 @@ TypeRule TypeModel::lookup_stub(const std::string& cpp_type) const
             }
         }
         r.kind = Kind::Handle;
-        r.handle_tpl = "\x01std::shared_ptr<$T>";
+        r.handle_tpl = "std::shared_ptr<$T>";
         return r;
     }
     auto it = exact_.find(cpp_type);
@@ -1005,7 +1005,7 @@ std::string TypeModel::map_marked(const std::string& type, StorageUse use) const
             || base.find('*') != std::string::npos)
             return map_plain(base, use); // the parser rejects these
         // A struct or a value type: the shared pointer owns a copy.
-        const std::string h = "\x01std::shared_ptr<" + targ_storage(base) + ">";
+        const std::string h = "std::shared_ptr<" + targ_storage(base) + ">";
         return use == StorageUse::Param ? "const " + h + "&" : h;
     }
     return map_plain(type, use);
@@ -1127,8 +1127,7 @@ std::string TypeModel::value_storage(const std::string& type_in) const
     if (it == script_.end() || it->second.is_value || !script_native_base(type).empty())
         return {};
     const std::string h = storage(type);
-    const bool shared = h.rfind("std::shared_ptr<", 0) == 0
-        || (h.rfind("\x01std::shared_ptr<", 0) == 0 && std_ns() == "std");
+    const bool shared = h.rfind("std::shared_ptr<", 0) == 0;
     return shared ? "hot::Value<" + type + ">" : std::string();
 }
 
@@ -1157,7 +1156,7 @@ static std::string stub_template_head(const std::string& tpl)
         return {};
     const std::string head = t.substr(0, lt);
     for (char ch : head)
-        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_' && ch != ':' && ch != '\x01')
+        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_' && ch != ':')
             return {};
     return head;
 }
@@ -1168,7 +1167,7 @@ std::vector<std::string> TypeModel::custom_handle_templates() const
     auto add = [&](const std::string& tpl)
     {
         const std::string head = stub_template_head(tpl);
-        if (head.empty() || head == "\x01std::shared_ptr" || head == "std::shared_ptr")
+        if (head.empty() || head == "std::shared_ptr")
             return;
         out.insert(head);
     };
@@ -1253,7 +1252,7 @@ std::vector<TypeModel::StubWeakSource> TypeModel::stub_weak_sources() const
             weak = shared_family(pre, StdTypes::WeakPtr, "weak_ptr") + "<$T>";
         }
         std::string text;
-        if (rule.weak_tpl.empty() && (pre == "std::" || (pre == "\x01std::" && std_ns_ == "std")))
+        if (rule.weak_tpl.empty() && pre == "std::")
             text = "hot::shared_weak_ref<$T>";
         else
             text = "hot::custom_weak_ref<$T, " + global_scope(rule.handle_tpl) + ", " + global_scope(weak) + ">";
@@ -1312,13 +1311,10 @@ std::string TypeModel::body_param(const std::string& type_in, bool mutated, bool
     return mutated ? targ_storage(type) : param(type);
 }
 
-// The prefix of the shared pointer template "\x01std::shared_ptr<$T>" or "std::shared_ptr<$T>" (the
-// text of a stub keeps its own form): "\x01std::" or "std::". The template of the entry SharedPtr
+// The prefix of the shared pointer template "std::shared_ptr<$T>": "std::". The template of the entry SharedPtr
 // ("L::shared_ptr<$T>") gives its namespace "L::". Empty for any other template.
 std::string TypeModel::shared_prefix(const std::string& tpl) const
 {
-    if (tpl == "\x01std::shared_ptr<$T>")
-        return "\x01std::";
     if (tpl == "std::shared_ptr<$T>")
         return "std::";
     const std::string head = entry_head(StdTypes::SharedPtr);
@@ -1332,17 +1328,17 @@ std::string TypeModel::shared_prefix(const std::string& tpl) const
 
 std::string TypeModel::shared_family(const std::string& pre, StdTypes m, const char* word) const
 {
-    return pre == "\x01std::" || pre == "std::" ? pre + word : entry_head(m);
+    return pre == "std::" ? pre + word : entry_head(m);
 }
 
 namespace
 {
-// The C++ text of the first "count" parts of the path. A leading "std" is the placeholder of std_ns.h.
+// The C++ text of the first "count" parts of the path, written exactly as the entry gives it.
 std::string path_text(const std::vector<std::string>& path, size_t count)
 {
     std::string out;
     for (size_t i = 0; i < count && i < path.size(); ++i)
-        out += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std::string("\x01std") : path[i]);
+        out += (i ? "::" : "") + path[i];
     return out;
 }
 } // namespace
@@ -1367,8 +1363,7 @@ std::string TypeModel::optional_ns() const
 
 bool TypeModel::optional_custom() const
 {
-    return entries_.entry[static_cast<size_t>(StdTypes::Optional)].type.path != std::vector<std::string>{"std", "optional"}
-        || std_ns_ != "std";
+    return entries_.entry[static_cast<size_t>(StdTypes::Optional)].type.path != std::vector<std::string>{"std", "optional"};
 }
 
 std::string TypeModel::make(const std::string& type_in, const std::string& args) const
@@ -1444,9 +1439,8 @@ char TypeModel::carrier_form(const std::string& native_param_type) const
 std::string TypeModel::carrier_parse(const std::string& native_param_type, char& form) const
 {
     form = 0;
-    // Work on the canonical text with single spaces. A plain "std::" or "<ns>::" of the text and
-    // of the stub templates is the placeholder "\x01std::" (std_ns.h), so the two forms match.
-    std::string t = unexpand_std(canonical_type(native_param_type, nullptr, true), std_ns_);
+    // Work on the canonical text with single spaces.
+    std::string t = canonical_type(native_param_type, nullptr, true);
     auto trim = [](std::string& x)
     {
         const size_t b = x.find_first_not_of(" \t");
@@ -1496,7 +1490,7 @@ std::string TypeModel::carrier_parse(const std::string& native_param_type, char&
     auto native_storage = [&](const std::string& type)
     {
         const TypeRule rule = lookup(type);
-        return unexpand_std(replace_all(rule.handle_tpl, "$T", type), std_ns_);
+        return replace_all(rule.handle_tpl, "$T", type);
     };
     auto strip = [](const std::string& x)
     {
@@ -1527,7 +1521,7 @@ std::string TypeModel::carrier_parse(const std::string& native_param_type, char&
     auto add_tpl = [&](const std::string& tpl)
     {
         if (tpl.find("$T") != std::string::npos)
-            templates.insert(strip(unexpand_std(tpl, std_ns_)));
+            templates.insert(strip(tpl));
     };
     for (const auto& e : exact_)
         add_tpl(e.second.handle_tpl);
@@ -1536,7 +1530,7 @@ std::string TypeModel::carrier_parse(const std::string& native_param_type, char&
     for (const auto& e : patterns_)
         add_tpl(e.second.handle_tpl);
     add_tpl(default_handle_);
-    add_tpl("\x01std::shared_ptr<$T>");
+    add_tpl("std::shared_ptr<$T>");
     for (const std::string& tpl : templates)
     {
         const size_t at = tpl.find("$T");

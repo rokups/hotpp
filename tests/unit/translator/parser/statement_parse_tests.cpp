@@ -56,7 +56,7 @@ TEST(StatementParse, For)
     // foreach
     EXPECT_EQ(round_trip("foreach (var x in xs) f(x);"), "for (auto x : xs) f(x);");
     EXPECT_EQ(round_trip("foreach (Actor* x in actors) f(x);"), "for (Actor* x : actors) f(x);");
-    EXPECT_EQ(round_trip("foreach (std.vector<int> x in g()) f(x);"), "for (\x01std::vector<int32_t> x : g()) f(x);");
+    EXPECT_EQ(round_trip("foreach (std.vector<int> x in g()) f(x);"), "for (std::vector<int32_t> x : g()) f(x);");
     // A name that has "in" inside is not the keyword.
     EXPECT_EQ(round_trip("foreach (Din x in xs) f(x);"), "for (Din x : xs) f(x);");
     EXPECT_EQ(round_trip("foreach (var of in xs) f(of);"), "for (auto of : xs) f(of);");

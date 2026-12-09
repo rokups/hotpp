@@ -134,8 +134,8 @@ void migrate_iface_override(const MigrateInput&, MigrateOutput&);
 
 // MIGRATION-TEMP: remove after migration (the rules "lib_ns" and "ptr_args_stub", one pass)
 void migrate_stub_moves(const MigrateInput&, MigrateOutput&);
-// MIGRATION-TEMP: remove after migration (rule "std_helpers")
-void migrate_std_helpers(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "std_ns")
+void migrate_std_ns(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "array_entry")
 void migrate_array_entry(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "optional_entry")

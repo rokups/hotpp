@@ -38,7 +38,7 @@ TEST(ScriptClassType, ShellClassUsesTheDefaultHandle)
     Fixture f;
     f.model.add_script_classes(one("Squad", "Unit"));
     EXPECT_EQ(f.model.lookup("Squad").kind, Kind::Handle);
-    EXPECT_EQ(f.model.storage("Squad"), "\x01std::shared_ptr<Squad>");
+    EXPECT_EQ(f.model.storage("Squad"), "std::shared_ptr<Squad>");
     EXPECT_FALSE(f.model.is_script_value("Squad"));
 }
 
@@ -55,7 +55,7 @@ TEST(ScriptClassType, PlainClassIsAHandle)
 {
     Fixture f;
     f.model.add_script_classes(one("Counter", ""));
-    EXPECT_EQ(f.model.storage("Counter"), "\x01std::shared_ptr<Counter>");
+    EXPECT_EQ(f.model.storage("Counter"), "std::shared_ptr<Counter>");
 }
 
 TEST(ScriptClassType, ValueClassIsStoredInline)
@@ -80,7 +80,7 @@ TEST(ScriptClassTemplateArg, VectorOfScriptClassHoldsHandles)
 {
     Fixture f;
     f.model.add_script_classes(one("Child", ""));
-    const std::string h = "\x01std::shared_ptr<Child>";
+    const std::string h = "std::shared_ptr<Child>";
     EXPECT_EQ(f.model.storage("std::vector<$Child>"), "std::vector<" + h + ">");
     EXPECT_EQ(f.model.storage("std::vector<$Child>"), f.model.targ_storage("std::vector<$Child>"));
     EXPECT_EQ(f.model.storage("std.vector<$Child>"), "std.vector<" + h + ">");
@@ -97,7 +97,7 @@ TEST(ScriptClassTemplateArg, NestedAndMultipleArguments)
 {
     Fixture f;
     f.model.add_script_classes(one("Child", ""));
-    const std::string h = "\x01std::shared_ptr<Child>";
+    const std::string h = "std::shared_ptr<Child>";
     EXPECT_EQ(f.model.storage("std::map<int, std::vector<$Child>>"), "std::map<int, std::vector<" + h + ">>");
     EXPECT_EQ(f.model.storage("std::map<$Child, $Child>"), "std::map<" + h + ", " + h + ">");
     EXPECT_EQ(f.model.storage("std::vector<std::vector<$Child>>"), "std::vector<std::vector<" + h + ">>");
@@ -107,7 +107,7 @@ TEST(ScriptClassTemplateArg, ParametersKeepTheirReferenceForm)
 {
     Fixture f;
     f.model.add_script_classes(one("Child", ""));
-    const std::string v = "std::vector<\x01std::shared_ptr<Child>>";
+    const std::string v = "std::vector<std::shared_ptr<Child>>";
     EXPECT_EQ(f.model.param("std::vector<$Child>"), "hot::In<" + v + ">");
     EXPECT_EQ(f.model.param("const std::vector<$Child>&"), "const " + v + "&");
     EXPECT_EQ(f.model.body_param("std::vector<$Child>", false, false, false), "hot::In<" + v + ">");
@@ -154,7 +154,7 @@ TEST(ScriptClassTemplateArg, FunctionTypeArgumentsAreRewritten)
 {
     Fixture f;
     f.model.add_script_classes(one("Child", ""));
-    const std::string h = "\x01std::shared_ptr<Child>";
+    const std::string h = "std::shared_ptr<Child>";
     EXPECT_EQ(f.model.storage("std::function<void($Child)>"), "std::function<void(" + h + ")>");
     EXPECT_EQ(f.model.storage("std::function<$Child()>"), "std::function<" + h + "()>");
     EXPECT_EQ(f.model.storage("std::function<$Child(int, $Child, const $Child&)>"),

@@ -2,8 +2,9 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Tests for the module attribute list "[std(\"name\")];" (the standard namespace of the host).
+// Tests for the module attribute list: the STL entries, the removed "std" attribute and the old forms.
 #include "hot/hotc_lib.h"
+#include "std_entries.h"
 #include "support/check_translate_test_support.h"
 
 #include <gtest/gtest.h>
@@ -20,22 +21,9 @@ using namespace check_translate_test;
 namespace
 {
 
-const char* kMystd = "[std(\"mystd\")];\n";
 const char* kDefaultHandle = "[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
 
 } // namespace
-
-TEST(ModuleAttrsTranslation, TheNamespaceReplacesStdInTheGeneratedText)
-{
-    const hotc::TranslateResult r = check_translate("",
-        "    public std.string s;\n    public std.vector<int> v;\n    public void F() { this.s = std.to_string(3); }\n",
-        {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::string s;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "mystd::vector<int32_t> v;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "mystd::to_string(3)")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "\x01std::")) << r.cpp;
-}
 
 TEST(ModuleAttrsTranslation, WithoutTheListTheNamespaceIsStd)
 {
@@ -44,83 +32,43 @@ TEST(ModuleAttrsTranslation, WithoutTheListTheNamespaceIsStd)
     EXPECT_TRUE(has(r.cpp, "std::string s;")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, ANestedNamespaceIsValid)
-{
-    const hotc::TranslateResult r =
-        check_translate("", "    public std.string s;\n", {{"host.prelude", "[std(\"my::eastl\")];\n"}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "my::eastl::string s;")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, TheHandleStubUsesTheNamespace)
-{
-    const hotc::TranslateResult r = check_translate("", "    public Mesh m;\n    public void Make() { this.m = new Mesh(); }\n",
-        {{"host.prelude", std::string(kMystd) + kDefaultHandle}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::shared_ptr<Mesh> m;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "mystd::make_shared<Mesh>()")) << r.cpp;
-}
-
 TEST(ModuleAttrsTranslation, PlainStdInAStubStaysLiteral)
 {
     const hotc::TranslateResult r = check_translate("", "    public Mesh m;\n",
-        {{"host.prelude", std::string(kMystd) + "[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n"}});
+        {{"host.prelude", "[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Mesh> m;")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, ALaterPreludeOverridesTheStdOfAnEarlierOne)
-{
-    const hotc::TranslateResult r = check_translate(
-        "", "    public std.string s;\n", {{"a.prelude", "[std(\"other\")];\n"}, {"b.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, ASecondStdInOnePreludeIsAnError)
-{
-    const hotc::TranslateResult r =
-        check_translate("", "    public int x;\n", {{"a.prelude", std::string(kMystd) + "[std(\"mystd\")];\n"}});
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'std' is given twice")) << r.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheListInAScriptSetsTheNamespaceOfTheScript)
-{
-    const hotc::TranslateResult r = check_translate(kMystd, "    public std.string s;\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::string s;")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, TheListInTheScriptOverridesThePreludeDefault)
-{
-    const hotc::TranslateResult r = check_translate("[std(\"my::eastl\")];\n", "    public std.string s;\n",
-        {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "my::eastl::string s;")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "mystd::")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, ARepeatedAttributeInOneScriptIsAnError)
-{
-    const hotc::TranslateResult r = check_translate(std::string(kMystd) + kMystd, "    public int x;\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'std' is given twice in one file")) << r.diagnostics;
-}
-
 TEST(ModuleAttrsTranslation, ABareSemicolonDoesNothing)
 {
-    const hotc::TranslateResult r = check_translate(";\n", "    public std.string s;\n", {{"host.prelude", ";\n" + std::string(kMystd)}});
+    const hotc::TranslateResult r = check_translate(";\n", "    public std.string s;\n", {{"host.prelude", ";\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::string s;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::string s;")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, ABadNamespaceIsAnError)
+// The attribute std("ns") is removed: each feature has its own entry.
+TEST(ModuleAttrsTranslation, TheStdAttributeIsAnError)
 {
-    const hotc::TranslateResult r =
-        check_translate("", "    public int x;\n", {{"host.prelude", "[std(\"not a name\")];\n"}});
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "'not a name' is not a C++ namespace name")) << r.diagnostics;
+    for (const char* text : {"[std(\"mystd\")];\n", "[std(\"not a name\")];\n"})
+    {
+        const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", text}});
+        EXPECT_FALSE(r.ok);
+        EXPECT_TRUE(has(r.diagnostics, "removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint"))
+            << r.diagnostics;
+    }
+}
+
+// A script name "std.x" is always the C++ name "std::x".
+TEST(ModuleAttrsTranslation, ScriptStdIsAlwaysStd)
+{
+    const hotc::TranslateResult r = check_translate("using std;\n", "    public std.string s;\n    public void F() { this.s = std.to_string(3); }\n",
+        {{"host.prelude", "[lib(StdTypes.String, type=\"mystd::string\"), lib(StdTypes.Move, type=\"mystd::move\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::string s;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::to_string(3)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "using namespace std;\n")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "mystd::string s;")) << r.cpp;
 }
 
 TEST(ModuleAttrsTranslation, AnOtherAttributeIsAnError)
@@ -172,64 +120,16 @@ TEST(ModuleAttrsTranslation, ALiteralWithDollarStdKeepsItsTextInTheDefaultMode)
     expect_literal_is_kept({});
 }
 
-TEST(ModuleAttrsTranslation, ALiteralWithDollarStdKeepsItsTextWithAnotherNamespace)
-{
-    expect_literal_is_kept({{"host.prelude", kMystd}});
-    const hotc::TranslateResult r = check_translate(kMystd, "    public void F() { std.string s = \"cost $std::x\"; }\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::string s = \"cost $std::x\"")) << r.cpp;
-}
-
 TEST(ModuleAttrsTranslation, ACppScriptStringWithDollarStdKeepsItsText)
 {
     TempDir dir;
-    write_file(dir.path() / "w.h", std::string("#include <string>\nnamespace mystd = std;\n") + kHeaderV1);
+    write_file(dir.path() / "w.h", std::string("#include <string>\n") + kHeaderV1);
     hotc::TranslateOptions o = temp_options(dir, "#include \"w.h\"\n"
                                                  "class A : public Widget { public: const char* s = \"cost $std::x\"; };\n");
     o.script_name = "t.cpp";
-    o.preludes.emplace_back("host.prelude", kMystd);
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "\"cost $std::x\"")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, TheSourceMapStaysExactWithAnotherNamespace)
-{
-    const hotc::TranslateResult r = check_translate("",
-        "    public std.vector<std.string> v;\n    public int n = 7;\n    public void F() { std.string t = std.to_string(this.n); this.n = 9; }\n",
-        {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    // Script line 5: "    void F() { std.string t = std.to_string(this.n); this.n = 9; }".
-    // "this.n = 9" starts at column 55. The names before it grow in the generated text.
-    const SourcePos g = pos_of(r.cpp, "9;");
-    ASSERT_GT(g.line, 0) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_generated(5, 70), g) << r.cpp;
-    EXPECT_EQ(r.source_map.map_to_script(g.line, g.col), (SourcePos{5, 70})) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, AnOverrideMatchesAParameterWithAnotherNamespace)
-{
-    const hotc::TranslateResult r = check_translate(
-        "class Snk : SinkBase {\n    public override void Take(std.vector<int> v) { }\n}\n", "    public int x;\n",
-        {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::vector<int32_t>")) << r.cpp;
-}
-
-// The byte 0x01 is the internal placeholder of the standard namespace. A script cannot hold it.
-TEST(ModuleAttrsTranslation, TheByte0x01IsAnErrorInTheMainScript)
-{
-    const hotc::TranslateResult r = check_translate("", "    public std.string s = \"a\x01 b\";\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "the byte 0x01 is not allowed in a script")) << r.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheByte0x01IsAnErrorInAPrelude)
-{
-    const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", "// a\x01 b\n"}});
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "the byte 0x01 is not allowed in a script")) << r.diagnostics;
-    EXPECT_TRUE(has(r.diagnostics, "host.prelude")) << r.diagnostics;
 }
 
 // ---- the module attribute array: the template of the type "T[N]".
@@ -302,28 +202,12 @@ TEST(ModuleAttrsTranslation, ANameThatStartsWithDollarTIsAnError)
     EXPECT_TRUE(has(n.diagnostics, "unknown '$' name")) << n.diagnostics;
 }
 
-TEST(ModuleAttrsTranslation, DollarStdInTheArrayTemplateFollowsTheNamespace)
+// The old "$std::" of an attribute string is a literal "std::".
+TEST(ModuleAttrsTranslation, DollarStdInTheArrayTemplateIsLiteralStd)
 {
-    const hotc::TranslateResult r = check_translate("[array(\"$std::array<$T, $N>\")];\n", "    public int[3] a;\n",
-        {{"host.prelude", kMystd}});
+    const hotc::TranslateResult r = check_translate("[array(\"$std::array<$T, $N>\")];\n", "    public int[3] a;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::array<int32_t, 3> a;")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "\x01std::")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, TheDefaultArrayTemplateFollowsTheNamespace)
-{
-    const hotc::TranslateResult r = check_translate("", "    public int[3] a;\n", {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::array<int32_t, 3> a;")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, TheArrayAndTheStdAttributeShareOneList)
-{
-    const hotc::TranslateResult r =
-        check_translate("[std(\"mystd\"), array(\"$std::array<$T, $N>\")];\n", "    public int[3] a;\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::array<int32_t, 3> a;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::array<int32_t, 3> a;")) << r.cpp;
 }
 
 TEST(ModuleAttrsTranslation, ARepeatedArrayAttributeIsAnError)
@@ -542,40 +426,6 @@ TEST(ModuleAttrsTranslation, NoteThatDoesNotFitTheKindIsAnError)
     EXPECT_TRUE(has(o.diagnostics, "use the entry StdTypes.Array")) << o.diagnostics;
 }
 
-// The Helpers entry is the namespace of make_tuple, make_pair and the other helpers.
-TEST(ModuleAttrsTranslation, HelpersEntryRedirectsTheHelpers)
-{
-    const hotc::TranslateResult r = check_translate("", "    public int a;\n",
-        {{"host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n"}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::make_tuple(")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "return std::make_tuple(")) << r.cpp;
-}
-
-// The capture tuple of a lambda is read with the get of the Helpers namespace.
-TEST(ModuleAttrsTranslation, HelpersEntryRedirectsTheLambdaCaptureGet)
-{
-    const char* body = "    public int a;\n    public void Run() { var f = () => { a = 1; }; f(); }\n";
-    const hotc::TranslateResult d = check_translate("", body);
-    ASSERT_TRUE(d.ok) << d.diagnostics;
-    EXPECT_TRUE(has(d.cpp, "= std::get<0>(__c)")) << d.cpp;
-    const hotc::TranslateResult r = check_translate("", body, {{"host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n"}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "= mystd::get<0>(__c)")) << r.cpp;
-}
-
-// The forwarding of the parameters of an overload follows the Helpers entry.
-TEST(ModuleAttrsTranslation, HelpersEntryRedirectsForward)
-{
-    const char* body = "    public int Score(int x) { return x; }\n    public int Score(float x) { return 1; }\n";
-    const hotc::TranslateResult d = check_translate("", body);
-    ASSERT_TRUE(d.ok) << d.diagnostics;
-    EXPECT_TRUE(has(d.cpp, "(__self, std::forward<decltype(x)>(x))")) << d.cpp;
-    const hotc::TranslateResult r = check_translate("", body, {{"host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n"}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "(__self, mystd::forward<decltype(x)>(x))")) << r.cpp;
-}
-
 // The entries Format and Formatter: an interpolated string and the formatter of an enum.
 TEST(ModuleAttrsTranslation, FormatAndFormatterEntries)
 {
@@ -592,15 +442,6 @@ TEST(ModuleAttrsTranslation, FormatAndFormatterEntries)
     EXPECT_FALSE(has(r.cpp, "#include <format>")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "HOT_ENUM_FORMATTER_AS(myfmt::formatter<Mode>, myfmt::formatter<std::string_view>, Mode)"))
         << r.cpp;
-}
-
-// "using std;" is "using namespace <the configured namespace>;".
-TEST(ModuleAttrsTranslation, UsingStdUsesTheConfiguredNamespace)
-{
-    const hotc::TranslateResult r = check_translate("using std;\n", "    public int a;\n", {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "using namespace mystd;\n")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "using namespace std;")) << r.cpp;
 }
 
 // ---- the module attribute optional: the namespace of "T?" and "null" for a "T?".
@@ -633,17 +474,6 @@ TEST(ModuleAttrsTranslation, TheOptionalTypeIsStdOptionalByDefault)
     EXPECT_FALSE(has(r.cpp, "hot::safe_access<")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, TheStdNamespaceGivesTheOptionalNamespace)
-{
-    const hotc::TranslateResult r = check_translate(opt_head(""), kOptBody, {{"host.prelude", kMystd}});
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "mystd::optional<int32_t> o;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::In<mystd::optional<int32_t>> p")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "o = mystd::nullopt;")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::safe_access<mystd::optional>(n, ")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, " std::optional")) << r.cpp;
-}
-
 TEST(ModuleAttrsTranslation, TheOptionalAttributeSetsTheNamespace)
 {
     const hotc::TranslateResult r = check_translate(opt_head(kFake), kOptBody);
@@ -655,10 +485,10 @@ TEST(ModuleAttrsTranslation, TheOptionalAttributeSetsTheNamespace)
     EXPECT_TRUE(has(r.cpp, "hot::safe_access<fake::optional>(n, ")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, TheOptionalAttributeBeatsTheStdNamespace)
+TEST(ModuleAttrsTranslation, TheOptionalAttributeInAPrelude)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    public int? o;\n", {{"host.prelude", std::string(kMystd) + "[optional(\"ea\")];\n"}});
+        check_translate("", "    public int? o;\n", {{"host.prelude", "[optional(\"ea\")];\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "ea::optional<int32_t> o;")) << r.cpp;
 }
@@ -729,4 +559,85 @@ TEST(ModuleAttrsTranslation, ANameOptionalStaysAVariableAndAType)
     EXPECT_TRUE(has(r.cpp, "fake::optional<int32_t> o")) << r.cpp;
     const hotc::TranslateResult t = check_translate("struct optional { public int x; }\n", "    public optional v;\n    public optional? w;\n");
     ASSERT_TRUE(t.ok) << t.diagnostics;
+}
+
+// ---- the helper entries (Get, MakeTuple, MakePair, Apply, Move, Forward, Addressof, Data)
+
+namespace
+{
+
+// "eastl" and "mock" are aliases of std, so the probe compiles the redirected names.
+const char* kHelpersHeader =
+    "#include <array>\n#include <deque>\n#include <exception>\n#include <format>\n#include <functional>\n"
+    "#include <iterator>\n#include <list>\n#include <map>\n#include <memory>\n#include <optional>\n#include <span>\n"
+    "#include <string>\n#include <tuple>\n#include <unordered_map>\n#include <utility>\n#include <vector>\n"
+    "namespace eastl = std;\nnamespace mock = std;\n"
+    "struct Taker { virtual ~Taker() {} virtual void Take(std::string&& s) {} };\n";
+const char* kHelpersScript =
+    "using \"w.h\";\nclass A : Taker {\n    public std.map<int, int> m;\n"
+    "    public int Score(int x) { return x; }\n    public int Score(float x) { return 1; }\n"
+    "    public void F() { foreach (ref var (k, v) in this.m) v += 1; var g = () => { this.m.clear(); }; g(); }\n}\n"
+    "class B : A {\n    public B() : base() { }\n}\n";
+
+hotc::TranslateResult translate_helpers(const std::string& prelude)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHelpersHeader);
+    hotc::TranslateOptions o = temp_options(dir, kHelpersScript);
+    if (!prelude.empty())
+        o.preludes = {{"host.prelude", prelude}};
+    return hotc::translate(o);
+}
+
+} // namespace
+
+// The default helper text is the std function.
+TEST(ModuleAttrsTranslation, HelperEntriesDefaultToStd)
+{
+    const hotc::TranslateResult r = translate_helpers("");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "(__self, std::forward<decltype(x)>(x))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::get<1>(__it")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Taker::Take(std::move(a0))")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "eastl::")) << r.cpp;
+}
+
+// The user-visible helper text follows the entries.
+TEST(ModuleAttrsTranslation, HelperEntriesRedirectTheHelpers)
+{
+    const hotc::TranslateResult r = translate_helpers(
+        "[lib(StdTypes.Move, type=\"eastl::move\"), lib(StdTypes.Get, type=\"eastl::get\"), "
+        "lib(StdTypes.Forward, type=\"eastl::forward\"), lib(StdTypes.Tuple, type=\"eastl::tuple<{Args}>\"), "
+        "lib(StdTypes.Pair, type=\"eastl::pair<{A}, {B}>\")];\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "(__self, eastl::forward<decltype(x)>(x))")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "eastl::get<1>(__it")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Taker::Take(eastl::move(a0))")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "std::forward<decltype(x)>(x)")) << r.cpp;
+}
+
+// The runtime-internal code (the capture block of a lambda, the shell construction and the plan
+// of the super arguments) matches the std types of the runtime. It stays literal "std::" when all
+// 27 entries name another library.
+TEST(ModuleAttrsTranslation, RuntimeInternalCodeStaysStd)
+{
+    const hotc::StdEntries defaults = hotc::StdEntries::defaults();
+    std::string prelude = "[";
+    for (size_t i = 0; i < hotc::kStdTypesCount; ++i)
+    {
+        std::string type = defaults.entry[i].text;
+        type = type.rfind("std::", 0) == 0 ? "mock::" + type.substr(5) : "mock::span<{T}>"; // Span: hot::span
+        prelude += std::string(i ? ", " : "") + "lib(StdTypes." + std::string(hotc::kStdTypesNames[i]) + ", type=\"" + type + "\")";
+    }
+    const hotc::TranslateResult r = translate_helpers(prelude + "];\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "mock::forward<decltype(x)>(x)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "= std::get<0>(__c)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "return std::make_pair(")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::apply(")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::forward<A>(a)...")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "mock::tuple<>")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "mock::make_pair")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "mock::make_tuple")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "mock::apply")) << r.cpp;
 }

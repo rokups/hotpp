@@ -194,7 +194,7 @@ TEST(HandleLowering, AddressMarkerAsCallArgument)
 
     carrier = "v:Vec3";
     EXPECT_EQ(f.body("Vec3 v; Nudge(&v);"), "Vec3 v = Vec3(); Nudge(hot::as_ptr(v));");
-    EXPECT_EQ(f.body("Vec3 v; Nudge((&v));"), "Vec3 v = Vec3(); Nudge((\x01std::addressof(v)));");
+    EXPECT_EQ(f.body("Vec3 v; Nudge((&v));"), "Vec3 v = Vec3(); Nudge((std::addressof(v)));");
     carrier = "o:char*";
     EXPECT_EQ(f.body("char* end = null; Nudge(&end);"), "char* end = nullptr; Nudge(hot::as_out_ptr(end));");
     // The scope of the parameter type differs from the script type.
@@ -204,11 +204,11 @@ TEST(HandleLowering, AddressMarkerAsCallArgument)
     EXPECT_EQ(f.body("Urho3D.Vec3* p = null; Nudge(p);"), "Urho3D::Vec3* p = nullptr; Nudge(hot::as_out_ptr(p));");
     // "void*" (no known "T*"), another type, and a field "T**": the raw address.
     carrier = "";
-    EXPECT_EQ(f.body("Vec3 v; Nudge(&v);"), "Vec3 v = Vec3(); Nudge(\x01std::addressof(v));");
+    EXPECT_EQ(f.body("Vec3 v; Nudge(&v);"), "Vec3 v = Vec3(); Nudge(std::addressof(v));");
     carrier = "v:float";
-    EXPECT_EQ(f.body("Vec3 v; Nudge(&v);"), "Vec3 v = Vec3(); Nudge(\x01std::addressof(v));");
+    EXPECT_EQ(f.body("Vec3 v; Nudge(&v);"), "Vec3 v = Vec3(); Nudge(std::addressof(v));");
     carrier = "v:Vec3";
-    EXPECT_EQ(f.body("Vec3 v; Vec3 w; Nudge(&v.x);"), "Vec3 v = Vec3(); Vec3 w = Vec3(); Nudge(\x01std::addressof(hot::deref(v).x));");
+    EXPECT_EQ(f.body("Vec3 v; Vec3 w; Nudge(&v.x);"), "Vec3 v = Vec3(); Vec3 w = Vec3(); Nudge(std::addressof(hot::deref(v).x));");
 }
 
 TEST(HandleLowering, AddressMarkerErrors)

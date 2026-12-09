@@ -87,8 +87,6 @@ std::string render(const TypeRef& t, bool raw_arrays)
         {
             if (i)
                 s += "::";
-            else if (t.path.size() > 1 && t.path[0] == "std")
-                s += '\x01'; // the configurable standard namespace (std_ns.h)
             s += t.path[i];
         }
         if (t.has_args)

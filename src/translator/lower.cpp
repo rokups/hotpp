@@ -3255,7 +3255,7 @@ struct Lowerer
         }
     }
 
-    // "&place" lowers to the raw address of the addressof call in the Helpers namespace. A native "T*" parameter takes the
+    // "&place" lowers to the raw address of the call of the Addressof entry. A native "T*" parameter takes the
     // marker as a form of native_arg_forms before this point.
     // The marker node of an argument "&x" that the pass accepted (no parentheses), else null.
     UnaryExpr* amp_marker(const Expr& a) const
@@ -3276,7 +3276,7 @@ struct Lowerer
         expr(u.operand);
         CallExpr c;
         c.pos = pos;
-        c.callee = raw("\x01std::addressof", pos);
+        c.callee = raw(head(StdTypes::Addressof), pos);
         c.args.push_back(std::move(u.operand));
         e = make_expr(std::move(c));
     }
@@ -3785,8 +3785,8 @@ struct Lowerer
             const uint32_t pos = pos_of(*c.args[i]);
             CallExpr w;
             w.pos = pos;
-            w.callee = raw(forms[i] == 's' ? "hot::span_as"
-                    : forms[i] == 'd'      ? "\x01std::data"
+            w.callee = raw(forms[i] == 's' ? std::string("hot::span_as")
+                    : forms[i] == 'd'      ? head(StdTypes::Data)
                     : forms[i] == 'p'      ? "hot::as_ptr"
                     : forms[i] == 'o'      ? "hot::as_out_ptr"
                                            : "hot::as_ref",
@@ -4214,12 +4214,12 @@ struct Lowerer
             }
             // A script class is a handle (design 7.10.1): "H(Name__new(args))". A std::shared_ptr
             // handle uses "H(Name__new_shared(args))": one block for the shell and the control block.
-            // make_shared_shell gives a std::shared_ptr. So the shared pointer of another standard
-            // namespace (the module attribute "std") uses "H(Name__new(args))".
+            // make_shared_shell gives a std::shared_ptr. Another shared pointer
+            // uses "H(Name__new(args))".
             const std::string h = cx.types ? cx.types->cpp_storage("$" + type, TypeModel::StorageUse::Local) : type;
             const bool box = !handle_new && cx.types && !cx.types->is_handle_value(type);
-            const bool shared = h.rfind("std::shared_ptr<", 0) == 0
-                || (h.rfind("\x01std::shared_ptr<", 0) == 0 && (!cx.types || cx.types->std_ns() == "std"));
+            const bool shared = h.rfind("std::shared_ptr<", 0) == 0;
+
             // Another handle owns the shell before the body runs: "Name__new_as<H>(args)".
             const bool owned = !shared && cx.types && h != type;
             c.callee = raw(owned ? n.type + "__new_as<" + h + ">" : n.type + (shared ? "__new_shared" : "__new"), pos);
@@ -4744,11 +4744,12 @@ struct Lowerer
             l.body = BlockStmt{};
             l.body.pos = inner.pos;
             l.body.end_pos = inner.end_pos;
+            // The capture block is the std::tuple of the runtime (hot::caps): a literal std::get.
             for (size_t i = 0; i < names.size(); ++i)
                 l.body.stmts.push_back(make_stmt(RawStmt{
                     names[i] == "__self" && owner_cap
-                        ? "[[maybe_unused]] auto* __self = \x01std::get<" + std::to_string(i) + ">(__c).raw;"
-                        : "[[maybe_unused]] auto& " + names[i] + " = \x01std::get<" + std::to_string(i) + ">(__c);",
+                        ? "[[maybe_unused]] auto* __self = std::get<" + std::to_string(i) + ">(__c).raw;"
+                        : "[[maybe_unused]] auto& " + names[i] + " = std::get<" + std::to_string(i) + ">(__c);",
                     0}));
             l.body.stmts.push_back(make_stmt(std::move(inner)));
         }
@@ -5470,7 +5471,7 @@ struct Lowerer
                 const bool checked = !upcast && !same && class_named(to) != nullptr;
                 expr(u->operand);
                 u->op = "(" + h + ")";
-                for (const char* sp : {"\x01std::shared_ptr<", "std::shared_ptr<"})
+                for (const char* sp : {"std::shared_ptr<", "std::shared_ptr<"})
                     if (h.rfind(sp, 0) == 0 && h.back() == '>')
                     { // a shared handle
                         CallExpr c;
@@ -6535,7 +6536,7 @@ struct Lowerer
         if (fo.names.empty())
             cx.path_names[fo.name] = ref;
         for (size_t i = 0; i < fo.names.size(); ++i)
-            cx.path_names[fo.names[i]] = "\x01std::get<" + std::to_string(i) + ">(" + ref + ")";
+            cx.path_names[fo.names[i]] = head(StdTypes::Get) + "<" + std::to_string(i) + ">(" + ref + ")";
     }
 
     void check_ref_range(const ForOfStmt& fo)

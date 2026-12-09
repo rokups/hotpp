@@ -77,7 +77,7 @@ TEST(TypeTree, NestedTemplates)
     EXPECT_EQ(t.args[1].path, path({"std", "vector"}));
     ASSERT_EQ(t.args[1].args.size(), 1u);
     EXPECT_EQ(t.args[1].args[0].path, path({"Foo"}));
-    EXPECT_EQ(ast::render(t), "\x01std::map<int32_t, \x01std::vector<Foo>>");
+    EXPECT_EQ(ast::render(t), "std::map<int32_t, std::vector<Foo>>");
 }
 
 TEST(TypeTree, FunctionTypeArgument)
@@ -89,7 +89,7 @@ TEST(TypeTree, FunctionTypeArgument)
     ASSERT_EQ(f.args.size(), 3u);
     EXPECT_EQ(f.args[0].path, path({"int32_t"}));
     EXPECT_EQ(f.args[2].path, path({"float"}));
-    EXPECT_EQ(ast::render(t), "\x01std::function<int32_t(int32_t, float)>");
+    EXPECT_EQ(ast::render(t), "std::function<int32_t(int32_t, float)>");
 }
 
 TEST(TypeTree, NumberArgument)
@@ -133,7 +133,7 @@ TEST(TypeTree, FixedSizeArrays)
     EXPECT_TRUE(t.marks[0].fixed());
     EXPECT_EQ(t.marks[0].size, 3u);
     EXPECT_EQ(t.marks[1].size, 4u);
-    EXPECT_EQ(ast::render(t), "\x01std::array<\x01std::array<int32_t, 4>, 3>");
+    EXPECT_EQ(ast::render(t), "std::array<std::array<int32_t, 4>, 3>");
     EXPECT_EQ(ast::render(t, true), "int32_t[3][4]");
 }
 
@@ -146,7 +146,7 @@ TEST(TypeTree, ArrayIsAVector)
     EXPECT_TRUE(t.args[0].marks.empty());
     ASSERT_EQ(t.marks.size(), 1u);
     EXPECT_EQ(t.marks[0].kind, TypeRef::Mark::Kind::Optional);
-    EXPECT_EQ(ast::render(t), "\x01std::vector<int32_t>?");
+    EXPECT_EQ(ast::render(t), "std::vector<int32_t>?");
 }
 
 TEST(TypeTree, ArraySizeErrors)
@@ -169,7 +169,7 @@ TEST(TypeTree, ValueInsideTemplate)
     const TypeRef t = tree_of("std.vector<Value<C>> list;");
     ASSERT_EQ(t.args.size(), 1u);
     EXPECT_TRUE(t.args[0].is("Value"));
-    EXPECT_EQ(ast::render(t), "\x01std::vector<Value<C>>");
+    EXPECT_EQ(ast::render(t), "std::vector<Value<C>>");
 }
 
 TEST(TypeTree, BoxIsTheHandleOfTheStruct)

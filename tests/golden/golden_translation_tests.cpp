@@ -371,24 +371,24 @@ TEST(GoldenTranslation, CppConstexprFunction)
     golden_one("cpp_constexpr", ".cpp");
 }
 
-// The Helpers entry "mystd" in a prelude. The text has "mystd::" for each standard name.
+// The helper entries "mystd::..." in a prelude. A script name "std.x" stays "std::x".
 TEST(GoldenTranslation, ModuleAttrsStd)
 {
     hotc::TranslateOptions o = engine_options("module_attrs_std_v1.hot", 1);
     o.script_name = "module_attrs_std_v1.hot";
-    o.preludes.emplace_back("module.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n");
+    o.preludes.emplace_back("module.prelude", "[lib(StdTypes.Forward, type=\"mystd::forward\"), lib(StdTypes.Move, type=\"mystd::move\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden("module_attrs_std_v1.g1.cpp", r.cpp);
     check_golden("module_attrs_std_v1.g1.slots", r.slots_out);
 }
 
-// The Helpers entry of the script overrides the entry of the prelude for the script.
+// The helper entry of the script overrides the entry of the prelude for the script.
 TEST(GoldenTranslation, ModuleAttrsOverride)
 {
     hotc::TranslateOptions o = engine_options("module_attrs_override_v1.hot", 1);
     o.script_name = "module_attrs_override_v1.hot";
-    o.preludes.emplace_back("module.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n");
+    o.preludes.emplace_back("module.prelude", "[lib(StdTypes.Forward, type=\"mystd::forward\"), lib(StdTypes.Move, type=\"mystd::move\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden("module_attrs_override_v1.g1.cpp", r.cpp);
@@ -427,7 +427,7 @@ TEST(GoldenTranslation, OptionalAttrDiagnostics)
     check_golden("optional_attr_bad.diag", r.diagnostics);
 }
 
-// Old forms on purpose: std("ns"), array(...), optional("ns"), the note checked_index and the "$"
+// Old forms on purpose: array(...), optional("ns"), the note checked_index and the "$"
 // placeholders each give a warning. The translation is ok.
 TEST(GoldenTranslation, OldFormsWarn)
 {

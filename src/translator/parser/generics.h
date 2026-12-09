@@ -110,7 +110,7 @@ std::vector<GenericDecl> scan_generics(std::string& text, uint32_t origin, const
 // The positions of each use "name<" in a ".hot" text, outside comments and literals.
 std::vector<uint32_t> find_generic_uses(const std::string& text, uint32_t origin, const std::string& name);
 
-// The display form of a canonical type text: "\x01std::string" gives "std.string".
+// The display form of a canonical type text: "std::string" gives "std.string".
 std::string display_type(const std::string& t);
 
 } // namespace hotc

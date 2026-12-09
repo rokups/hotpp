@@ -1,10 +1,10 @@
-// Generation 1: the Helpers entry of the script overrides the entry of the prelude for this script.
+// Generation 1: the Forward entry of the script overrides the entry of the prelude for this script.
 using <vector>;
 using <string>;
 using "Actor.h";
 using "StdAlias.h";
 
-[lib(StdTypes.Helpers, type="other_std")];
+[lib(StdTypes.Forward, type="other_std::forward")];
 
 class Counter : Actor {
     public std.string label = "counter";

@@ -1,5 +1,4 @@
-old_forms_warn.hot:9:2: warning: an old form for one release: write lib(StdTypes.Helpers, type="mystd"); run hotc --migrate
 old_forms_warn.hot:10:2: warning: an old form for one release: write lib(StdTypes.Array, type="hostns::FixedArray<{T}, {N}>"); run hotc --migrate
 old_forms_warn.hot:11:2: warning: an old form for one release: write lib(StdTypes.Optional, type="fake::optional<{T}>"), lib(StdTypes.Nullopt, type="fake::nullopt"); run hotc --migrate
 old_forms_warn.hot:12:10: warning: 'checked_index' is an old name for one release: write 'checked'; run hotc --migrate
-old_forms_warn.hot:13:10: warning: the '$' placeholders of attribute 'default_handle' are an old form for one release: write ("{std}::shared_ptr<{T}>"); run hotc --migrate
+old_forms_warn.hot:13:10: warning: attribute 'default_handle' has an old placeholder form ('$X', '$std::' or '{std}::') for one release: write ("std::shared_ptr<{T}>"); run hotc --migrate

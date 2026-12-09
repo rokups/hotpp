@@ -23,8 +23,7 @@ inline thread_local bool g_accept_new_reserved = false;
 // The function adds each error to the diagnostics. It never throws for a bad script.
 // The map must belong to the same text. The offsets in the errors are positions: the "origin" plus the
 // index of the byte in the text. The text of an import has the origin of its file in the map.
-// "array_tpl" is the template of the type "T[N]" (the module attribute "array", std_ns.h). It is the
-// internal form: the standard namespace is the placeholder.
+// "array_tpl" is the template of the type "T[N]" (the Array entry) in the internal "$T" form of std_ns.h.
 ast::Script parse_script(std::string_view text, const LineMap& map, Diagnostics& diag,
     std::string_view array_tpl = kDefaultArrayTpl, uint32_t origin = 0);
 

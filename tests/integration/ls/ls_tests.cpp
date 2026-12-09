@@ -2237,6 +2237,25 @@ TEST(LanguageServer, AttributeCompletionOffersTheStdTypesMembersAndTheLibArgumen
     EXPECT_NE(hot::ls::attribute_hover(*hot::ls::find_attribute("checked_index")).find("hotc --migrate"), std::string::npos);
 }
 
+// The completion after "StdTypes." lists the 27 members, also the 8 helper functions. A helper has no placeholder.
+TEST(LanguageServer, StdTypesCompletionListsTheHelperMembers)
+{
+    const std::string text = "[lib(StdTypes.)];";
+    const auto r = hot::ls::attribute_completion(text, 14, 14, true);
+    std::vector<std::string> labels;
+    for (const auto& i : r["items"])
+        labels.push_back(i["label"]);
+    ASSERT_EQ(labels.size(), 27u);
+    for (const char* n : {"Get", "MakeTuple", "MakePair", "Apply", "Move", "Forward", "Addressof", "Data"})
+        EXPECT_NE(std::find(labels.begin(), labels.end(), n), labels.end()) << n;
+    EXPECT_EQ(std::find(labels.begin(), labels.end(), "Helpers"), labels.end());
+    const std::string move = hot::ls::std_types_hover("Move");
+    EXPECT_NE(move.find("`std::move`"), std::string::npos) << move;
+    EXPECT_NE(move.find("Placeholders: none."), std::string::npos) << move;
+    EXPECT_NE(hot::ls::std_types_hover("Data").find("<iterator>"), std::string::npos);
+    EXPECT_TRUE(hot::ls::std_types_hover("Helpers").empty());
+}
+
 TEST(LanguageServer, AttributeCompletionOffersUserAndCppAttributes)
 {
     const std::string text = "[N];";
