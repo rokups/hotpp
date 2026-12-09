@@ -301,6 +301,21 @@ TEST(ModuleAttrsTranslation, BareCheckedStubAndArrayEntryGiveTheBoundsCheck)
     EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::array<T, N>>")) << r.cpp;
 }
 
+// The trait of a bare stub that names the type of an entry needs the header of the entry: the unit
+// gets it also when the script does not use the entry (a vector only as a native return type).
+TEST(ModuleAttrsTranslation, BareCheckedStubOfAnEntryTypeIncludesTheEntryHeader)
+{
+    TempDir dir;
+    write_file(dir.path() / "lib4.h", "#include <vector>\nnamespace lib4 { template <class T> struct vector : std::vector<T> {}; }\n");
+    hotc::TranslateOptions o = temp_options(dir, "class Foo {\n    public int n;\n}\n");
+    o.preludes = {{"host.prelude", "[lib(StdTypes.Vector, type=\"lib4::vector<{T}>\", header=\"<lib4.h>\")];\n"
+                                   "[native, checked] lib4.vector;\n"}};
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib4::vector<A...>>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "#include <lib4.h>")) << r.cpp;
+}
+
 TEST(ModuleAttrsTranslation, BareCheckedStubWithoutTheDeclarationsWritesNoSpec)
 {
     const hotc::TranslateResult r = translate_lib2("[native, checked] nolib.vector;\nclass Foo {\n    public int n;\n}\n");

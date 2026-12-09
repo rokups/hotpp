@@ -6963,9 +6963,14 @@ void translate_impl(
         }
         std::set<std::string> uniq;
         for (const CheckedSpec& c : checked_specs)
+        {
             if (const std::string q = c.entry >= 0 ? kHeadQuery + c.name : kDeclQuery + c.name;
                 uniq.insert(q).second)
                 query_texts.push_back(q);
+            // The head of a bare stub: a stub of an entry type needs the header of the entry (see the end).
+            if (c.src && c.src->stub->bare && uniq.insert(kHeadQuery + c.name).second)
+                query_texts.push_back(kHeadQuery + c.name);
+        }
         // The heads of the moved entries, of their defaults and of the written types: a written type
         // uses an entry when both have the same head (see the end).
         for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
@@ -7727,6 +7732,7 @@ void translate_impl(
     // so the line numbers do not change.
     const size_t format_include_pos = o.s.size();
     std::vector<std::pair<const CheckedSpec*, size_t>> entry_specs; // the entry traits and their blank lines
+    std::vector<std::string> stub_spec_heads; // the probe heads of the written traits of bare stubs
     o.w("\n#include \"hot/runtime.h\"\n\n");
     auto reset = [&] { o.w("#line " + std::to_string(o.lines + 2) + " \"" + esc(opt.output) + "\"\n"); };
     // The "#line" of a declaration. "gen" is true for a declaration of an import that holds no user
@@ -8019,6 +8025,8 @@ void translate_impl(
                 // An entry spec gets a blank line now. The end fills it when the unit uses the entry.
                 if (c.entry >= 0)
                     entry_specs.push_back({&c, o.s.size()});
+                else if (c.src && c.src->stub->bare)
+                    stub_spec_heads.push_back(query_answers[kHeadQuery + c.name]);
                 o.w(c.entry >= 0 ? "\n" : "namespace hot { " + c.text + " }\n");
             }
         }
@@ -13092,8 +13100,12 @@ void translate_impl(
         for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
             if (const std::string& head = query_answers[kHeadQuery + head_key(entries.entry[m].type.path)];
                 !head.empty() && entry_moved(static_cast<hotc::StdTypes>(m)))
+            {
                 for (const std::vector<std::string>& path : entries.heads)
                     entries.used[m] = entries.used[m] || query_answers[kHeadQuery + head_key(path)] == head;
+                // The trait of a bare stub "[native, checked] eastl.vector;" names the type of the entry.
+                entries.used[m] = entries.used[m] || std::find(stub_spec_heads.begin(), stub_spec_heads.end(), head) != stub_spec_heads.end();
+            }
         // The trait of an entry needs the header: it fills its blank line only for a used entry.
         for (auto it = entry_specs.rbegin(); it != entry_specs.rend(); ++it)
             if (const size_t m = static_cast<size_t>(it->first->entry); now.used[m] || entries.used[m])
