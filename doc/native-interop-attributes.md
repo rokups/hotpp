@@ -20,18 +20,19 @@ The attributes apply to the module (the file) that holds the list. A bare `;` is
 An entry `lib(StdTypes.Member, type="...", header="...")` sets one C++ type for one internal feature of the translator. The internal features are the types of `T[]`, `T[N]`, `T?`, `null`, a string, an interpolated string, a lambda and so on.
 
 - The entries configure the STL types for the internal features only. A script can write `ea.vector<>` or `std.vector<>` at any time.
+- The entries serve the user-visible features: the code of the script, its parameters and its values. The runtime-internal C++ (the shell construction with `std::piecewise_construct` and `std::tuple`, the plan of the super arguments, the capture block of a lambda, `size_t`, `std::shared_ptr` of the runtime, `std::enable_shared_from_this`, `std::unique_ptr`, `std::ref`, `std::index_sequence`) always writes a literal `std::`. It never reads an entry, because it must match the `std` types of the runtime.
 - In a script, `std.x` is always C++ `std::x`. A script that writes `std.string` gets `std::string`, also when an entry sets another string.
-- `type=` is the C++ type. It can hold placeholders (see "Placeholders"). A missing or an unknown placeholder is an error.
+- `type=` is the C++ type. The translator writes it exactly as you give it: a leading `std` is not changed. It can hold placeholders (see "Placeholders"). A missing or an unknown placeholder is an error.
 - `header=` is optional. It names the header with the type, for example `"<EASTL/unordered_map.h>"`. The generated C++ includes only the headers of the entries that the script uses.
 - The built-in default table gives `std`. A script with no prelude entry uses the `std` types.
 - A list in a prelude is the default for each module of the host. A list in a script overrides the entry of the prelude.
 - The preludes are an ordered list. A later prelude overrides the entry of an earlier prelude.
 - One member is valid one time in one file. A repeat is an error.
 - An imported script is also a unit of its own. Its own entries are the entries of the preludes and of its own file.
-- An entry that changes a struct layout or the ABI must have the same value in the main script and in each import: Vector, Array, Span, Optional, String, Function, Tuple, Pair, Map, UnorderedMap, Deque, List, SharedPtr and WeakPtr. A difference is an error that names the import and the member. A different Nullopt, MakeShared, Format, Formatter, Exception or Helpers entry is valid.
+- An entry that changes a struct layout or the ABI must have the same value in the main script and in each import: Vector, Array, Span, Optional, String, Function, Tuple, Pair, Map, UnorderedMap, Deque, List, SharedPtr and WeakPtr. A difference is an error that names the import and the member. A different Nullopt, MakeShared, Format, Formatter, Exception, Get, MakeTuple, MakePair, Apply, Move, Forward, Addressof or Data entry is valid.
 - A written type uses an entry when the probe gives both the same class template. Thus `ea.string` uses the entry `eastl::string`, because `ea` is an alias of `eastl`. The generated C++ then has the traits and the header of the entry.
 
-The table has 20 members. The default `type=` of each member is the `std` type:
+The table has 27 members. The default `type=` of each member is the `std` type:
 
 | Member | Placeholders | Default type |
 |---|---|---|
@@ -54,9 +55,23 @@ The table has 20 members. The default `type=` of each member is the `std` type:
 | `Format` | none | `std::format` |
 | `Formatter` | `{T}` | `std::formatter<{T}>` |
 | `Exception` | none | `std::exception` |
-| `Helpers` | none | `std` |
+| `Get` | none | `std::get` |
+| `MakeTuple` | none | `std::make_tuple` |
+| `MakePair` | none | `std::make_pair` |
+| `Apply` | none | `std::apply` |
+| `Move` | none | `std::move` |
+| `Forward` | none | `std::forward` |
+| `Addressof` | none | `std::addressof` |
+| `Data` | none | `std::data` |
 
-`Helpers` is special. Its `type=` is a namespace, not a type. The translator uses it for `make_tuple`, `make_pair`, `apply`, `move`, `forward`, `addressof`, `data`, `get<i>` and the text `{std}::`.
+The last eight members are helper functions. Their `type=` is the full C++ name of the function, for example `eastl::move`. The default headers are `<tuple>` (Get, MakeTuple, Apply), `<utility>` (MakePair, Move, Forward), `<memory>` (Addressof) and `<iterator>` (Data). The translator uses them for user-visible code only:
+
+- `Get`: `get<i>` of a destructured `foreach` variable (a tuple, a pair or an array element).
+- `Move`: an rvalue reference parameter that a generated call passes on.
+- `Forward`: the parameters of a script function or method that a generated wrapper passes on (an overload group, a call into another unit, an interface method, a coroutine).
+- `Addressof`: the raw address `&x` of a call argument.
+- `Data`: the pointer of a view argument for a native pointer parameter.
+- `MakeTuple`, `MakePair` and `Apply`: the generated code uses them only in runtime-internal code, which writes a literal `std::`. The entries are for the configuration of a complete library.
 
 `Format` and `Formatter` set the format function and the formatter template. The default follows the runtime build (`include/hot/config.h`). The option `--format` gets a warning and has no effect after one release.
 
@@ -68,16 +83,15 @@ The host must declare the C++ namespace of each entry. For a test, `namespace my
 
 ### Placeholders
 
-A string in an attribute can hold a placeholder. The placeholders are `{T}`, `{N}`, `{B}` and `{std}::`.
+A string in an attribute can hold a placeholder. The placeholders are `{T}`, `{N}` and `{B}`.
 
 ```
-[native, default_handle("{std}::shared_ptr<{T}>")] class *;
+[native, default_handle("std::shared_ptr<{T}>")] class *;
 ```
 
 - `{T}` is the generated C++ type that gets the text, or the element type of an entry.
 - `{N}` is the name of the script class, or the size of an array entry.
 - `{B}` is the direct C++ base of a shell.
-- `{std}::` is the namespace of the `Helpers` entry, with the two colons.
 - Only the exact names above substitute. Other text in braces stays as you write it.
 - There is no escape form.
 - A C++ brace initializer writes a space after the brace: `Foo x{ N };`.
@@ -120,13 +134,15 @@ Limits:
 
 These forms still work for one release. Each gives a warning, and `hotc migrate` rewrites them:
 
-- `std("ns")`, `array(...)`, `optional("ns")`, the stub note `checked_index`, the `$` placeholders (`$T`, `$N`, `$B`, `$std::`) and the option `--format`.
+- `array(...)`, `optional("ns")`, the stub note `checked_index`, the `$` placeholders (`$T`, `$N`, `$B`), the old `$std::` and `{std}::` (both become a literal `std::`) and the option `--format`.
 - The migration of `lib("eastl")` writes `[native, checked] eastl.vector;`. It gives the finding "add a StdTypes.Array entry for eastl::array", because a stub cannot name the alias `eastl::array`.
 
 These forms are an error. The text says `run hotc migrate`:
 
 - `lib("ns")` with a string argument.
 - The module attribute `ptr_args("...")`.
+- `std("ns")`. The text is "removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint". `hotc migrate` does not change the text: its finding lists the entry members.
+
 ### Function invokers
 
 The attribute `fn_invoker("MACRO")` gives the host a typed call entry for each free function of the script.

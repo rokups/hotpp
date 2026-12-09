@@ -73,7 +73,7 @@ These are the rules:
 
 | Place | Fix |
 | --- | --- |
-| An intrusive stub, a value, a builtin type, or a script class with a native base that is not a `std::shared_ptr` | Remove `Weak<T>`, or give the class the handle `"{std}::shared_ptr<{T}>"` |
+| An intrusive stub, a value, a builtin type, or a script class with a native base that is not a `std::shared_ptr` | Remove `Weak<T>`, or give the class the handle `"std::shared_ptr<{T}>"` |
 | `var x`, `ref x` or a structured binding as a weak handle | Write the type: `Weak<T> x` |
 | A `for` initializer, a `foreach` variable or a lambda parameter | Use a local before the loop or the lambda |
 | A method, a stub or a module variable | Put it on a field, a parameter or a local |
@@ -142,7 +142,7 @@ A host writes the `weak_ref_traits` specialization before the first use of `hot:
 
 All modules must use the same handle stub for one class. Each module header has its own `weak_ref_traits` for the class. Two different stubs for one class break the one-definition rule.
 
-With a module attribute `std` other than `std`, a script class without a native base uses `{std}::shared_ptr`. Then `new` makes the object and the control block in two blocks. `this` as a handle in such a class is not supported: `hot::PlainObject` has `std::enable_shared_from_this`.
+With a `SharedPtr` entry other than `std::shared_ptr`, a script class without a native base uses the shared pointer of the entry. Then `new` makes the object and the control block in two blocks. `this` as a handle in such a class is not supported: `hot::PlainObject` has `std::enable_shared_from_this`.
 
 ## Value uses
 
