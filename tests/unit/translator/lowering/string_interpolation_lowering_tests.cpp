@@ -17,7 +17,7 @@ TEST(StringInterpolationLowering, StdFormatByDefault)
     Fixture f;
     bool used = false;
     f.cx.uses_format = &used;
-    EXPECT_EQ(f.expr("$\"hp = {this.n}, h {this.health}\""), "std::format(\"hp = {}, h {}\", __st->n, __st->health)");
+    EXPECT_EQ(f.expr("$\"hp = {this.n}, h {this.health}\""), "\x01std::format(\"hp = {}, h {}\", __st->n, __st->health)");
     EXPECT_TRUE(used);
     EXPECT_EQ(f.diag.items.size(), 0u);
 }
@@ -32,7 +32,7 @@ TEST(StringInterpolationLowering, FmtFormat)
 TEST(StringInterpolationLowering, SpecAndBraces)
 {
     Fixture f;
-    EXPECT_EQ(f.expr("$\"{{a}} {this.health:.2f} }}b\""), "std::format(\"{{a}} {:.2f} }}b\", __st->health)");
+    EXPECT_EQ(f.expr("$\"{{a}} {this.health:.2f} }}b\""), "\x01std::format(\"{{a}} {:.2f} }}b\", __st->health)");
 }
 
 TEST(StringInterpolationLowering, DoubleBraces)
@@ -44,7 +44,7 @@ TEST(StringInterpolationLowering, DoubleBraces)
     EXPECT_EQ(f.expr("$\"cost {{x}}\""), "\"cost {x}\"");
     EXPECT_FALSE(used);
     // With an argument: the braces double again.
-    EXPECT_EQ(f.expr("$\"{{x}} {this.n}\""), "std::format(\"{{x}} {}\", __st->n)");
+    EXPECT_EQ(f.expr("$\"{{x}} {this.n}\""), "\x01std::format(\"{{x}} {}\", __st->n)");
     EXPECT_TRUE(used);
 }
 
@@ -85,7 +85,7 @@ TEST(StringInterpolationLowering, NameHoleIsPositionalWithStd)
     Fixture f;
     f.param("x");
     // known limit: std::format has no named arguments
-    EXPECT_EQ(f.expr("$\"{x:.2f}\""), "std::format(\"{:.2f}\", x)");
+    EXPECT_EQ(f.expr("$\"{x:.2f}\""), "\x01std::format(\"{:.2f}\", x)");
 }
 
 TEST(StringInterpolationLowering, UnknownNameIsAnExpressionHole)
@@ -99,7 +99,7 @@ TEST(StringInterpolationLowering, ArgumentIsLowered)
 {
     Fixture f;
     EXPECT_EQ(
-        f.expr("$\"{this.health > 1 ? \"hi\" : \"lo\"}\""), "std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
+        f.expr("$\"{this.health > 1 ? \"hi\" : \"lo\"}\""), "\x01std::format(\"{}\", __st->health > 1 ? \"hi\" : \"lo\")");
 }
 
 // A hole of a "T?" unwraps: fmt cannot format an optional.
@@ -107,7 +107,7 @@ TEST(StringInterpolationLowering, OptionalHoleUnwraps)
 {
     Fixture f;
     const std::string out = f.body("int? n = 1; string t = $\"a {n}\";");
-    EXPECT_NE(out.find("std::format(\"a {}\", hot::nonnull(n, "), std::string::npos) << out;
+    EXPECT_NE(out.find("\x01std::format(\"a {}\", hot::nonnull(n, "), std::string::npos) << out;
     Fixture g;
     g.cx.format_lib = "fmt";
     const std::string named = g.body("int? n = 1; int k = 2; string t = $\"{n} {k}\";");

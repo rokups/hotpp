@@ -284,6 +284,12 @@ static bool is_ptr_ref_type(const std::string& type)
     return p != std::string::npos && type[p] == '*';
 }
 
+// True when the tree is the entry type. Without a type model the entries are the default table.
+bool is_entry_type(const RCtx& cx, StdTypes m, const ast::TypeRef& t)
+{
+    return cx.types ? cx.types->is_entry(m, t) : TypeModel().is_entry(m, t);
+}
+
 void add_params(RCtx& cx, const std::vector<ast::Param>& params)
 {
     for (const ast::Param& p : params)
@@ -303,6 +309,9 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
         else
             cx.ptr_ref_locals.erase(p.name);
         cx.array_locals.erase(p.name);
+        cx.function_locals.erase(p.name);
+        if (is_entry_type(cx, StdTypes::Function, p.type_tree))
+            cx.function_locals.insert(p.name);
         if (auto a = array_info(p.type_tree))
             cx.array_locals[p.name] = *a;
         const std::string t = object_type(p.script_type.empty() ? p.type : p.script_type);
@@ -651,22 +660,22 @@ struct Lowerer
         return it == cx.classes.end() ? nullptr : it->second;
     }
 
-    // True when the script type text is "T?": an optional. A "const" prefix and a "&" suffix do not count.
-    // "std.function<R(A)>" (or "std::function<...>"), a reference or a const form too. The null test
-    // of such a value is a test of its bool conversion.
-    static bool is_function_type(const std::string& type)
+    // The C++ head text of an entry. Without a type model it is the default table.
+    std::string head(StdTypes m) const { return cx.types ? cx.types->entry_head(m) : TypeModel().entry_head(m); }
+
+    bool is_entry(StdTypes m, const ast::TypeRef& t) const { return is_entry_type(cx, m, t); }
+
+    // True when the expression has the type of the Function entry, a reference or a const form too. The
+    // null test of such a value is a test of its bool conversion.
+    bool is_function_expr(const Expr& e) const
     {
-        std::string t;
-        for (char ch : type)
-            if (ch > ' ')
-                t += ch;
-        if (t.compare(0, 5, "const") == 0)
-            t.erase(0, 5);
-        while (!t.empty() && t.back() == '&')
-            t.pop_back();
-        return t.compare(0, 13, "std.function<") == 0 || t.compare(0, 14, "std::function<") == 0;
+        if (const std::string* n = simple_name(e); n && cx.locals.count(*n))
+            return cx.function_locals.count(*n) > 0;
+        const std::optional<ast::TypeRef> t = tree_of(e);
+        return t && is_entry(StdTypes::Function, *t);
     }
 
+    // True when the script type text is "T?": an optional. A "const" prefix and a "&" suffix do not count.
     static bool is_optional(const std::string& type)
     {
         std::string t = type;
@@ -1905,6 +1914,7 @@ struct Lowerer
         cx.cell_locals.erase(name); // a shared local adds the name again after this call
         cx.const_locals.erase(name); // a const local adds the name again after this call
         cx.array_locals.erase(name); // an array local adds the name again after this call
+        cx.function_locals.erase(name);
         if (is_ptr_ref_type(type))
             cx.ptr_ref_locals.insert(name);
         else
@@ -2728,7 +2738,7 @@ struct Lowerer
         narrow_implicit(e, type);
         if (e && is_optional(type) && std::holds_alternative<NullExpr>(e->v))
         { // "null" for a "T?" is the empty optional
-            e = raw(cx.types ? cx.types->nullopt_text() : "std::nullopt", pos_of(*e));
+            e = raw(head(StdTypes::Nullopt), pos_of(*e));
             return;
         }
         if (e && std::holds_alternative<NullExpr>(e->v) && type.compare(0, 1, "$") != 0)
@@ -3245,7 +3255,7 @@ struct Lowerer
         }
     }
 
-    // "&place" lowers to the raw address "std::addressof(place)". A native "T*" parameter takes the
+    // "&place" lowers to the raw address of the addressof call in the Helpers namespace. A native "T*" parameter takes the
     // marker as a form of native_arg_forms before this point.
     // The marker node of an argument "&x" that the pass accepted (no parentheses), else null.
     UnaryExpr* amp_marker(const Expr& a) const
@@ -3266,7 +3276,7 @@ struct Lowerer
         expr(u.operand);
         CallExpr c;
         c.pos = pos;
-        c.callee = raw("std::addressof", pos);
+        c.callee = raw("\x01std::addressof", pos);
         c.args.push_back(std::move(u.operand));
         e = make_expr(std::move(c));
     }
@@ -3776,7 +3786,7 @@ struct Lowerer
             CallExpr w;
             w.pos = pos;
             w.callee = raw(forms[i] == 's' ? "hot::span_as"
-                    : forms[i] == 'd'      ? "std::data"
+                    : forms[i] == 'd'      ? "\x01std::data"
                     : forms[i] == 'p'      ? "hot::as_ptr"
                     : forms[i] == 'o'      ? "hot::as_out_ptr"
                                            : "hot::as_ref",
@@ -4372,7 +4382,7 @@ struct Lowerer
         // "e.Message" of a catch variable of std::exception type is what() (design 08).
         if (m.name == "Message")
             if (const std::string* v = simple_name(*m.obj))
-                if (auto it = cx.local_type.find(*v); it != cx.local_type.end() && it->second == "std::exception")
+                if (auto it = cx.local_type.find(*v); it != cx.local_type.end() && it->second == head(StdTypes::Exception))
                 {
                     e = raw("hot::exception_message(" + *v + ")", m.pos);
                     return;
@@ -5632,9 +5642,9 @@ struct Lowerer
             if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
             {
                 ExprP* fn = nullptr;
-                if (std::holds_alternative<NullExpr>(b->rhs->v) && is_function_type(type_of(*b->lhs)))
+                if (std::holds_alternative<NullExpr>(b->rhs->v) && is_function_expr(*b->lhs))
                     fn = &b->lhs;
-                else if (std::holds_alternative<NullExpr>(b->lhs->v) && is_function_type(type_of(*b->rhs)))
+                else if (std::holds_alternative<NullExpr>(b->lhs->v) && is_function_expr(*b->rhs))
                     fn = &b->rhs;
                 if (fn)
                 {
@@ -5936,7 +5946,7 @@ struct Lowerer
             *cx.uses_format = true;
         CallExpr c;
         c.pos = pos;
-        c.callee = raw(cx.format_lib == "fmt" ? "fmt::format" : "std::format", pos);
+        c.callee = raw(cx.format_lib == "fmt" ? "fmt::format" : head(StdTypes::Format) /* MIGRATION-TEMP: format_lib */, pos);
         c.args.push_back(raw(std::move(f), pos));
         // The positional arguments come first: "{}" counts the named arguments too. fmt takes one
         // named argument for each name.
@@ -6522,7 +6532,7 @@ struct Lowerer
         if (fo.names.empty())
             cx.path_names[fo.name] = ref;
         for (size_t i = 0; i < fo.names.size(); ++i)
-            cx.path_names[fo.names[i]] = "std::get<" + std::to_string(i) + ">(" + ref + ")";
+            cx.path_names[fo.names[i]] = "\x01std::get<" + std::to_string(i) + ">(" + ref + ")";
     }
 
     void check_ref_range(const ForOfStmt& fo)
@@ -6764,7 +6774,7 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
         explicit ScopeSave(RCtx& c)
@@ -6775,6 +6785,7 @@ struct Lowerer
             , cell_locals(c.cell_locals)
             , const_locals(c.const_locals)
             , ptr_ref_locals(c.ptr_ref_locals)
+            , function_locals(c.function_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
             , array_locals(c.array_locals)
@@ -6788,6 +6799,7 @@ struct Lowerer
             cx.cell_locals = std::move(cell_locals);
             cx.const_locals = std::move(const_locals);
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
+            cx.function_locals = std::move(function_locals);
             cx.local_type = std::move(local_type);
             cx.array_locals = std::move(array_locals);
             cx.path_names = std::move(path_names);
@@ -6912,6 +6924,9 @@ struct Lowerer
             // "var a = new int[3]": the tree of the initializer, before its lowering
             const std::optional<ast::TypeRef> tree =
                 d->type_tree.empty() && d->init ? tree_of(*d->init) : std::optional<ast::TypeRef>(d->type_tree);
+            // "var g = f" with a function value "f" has the same type, before the lowering of the init
+            const bool fn_local = d->type.empty() && d->init ? is_function_expr(*d->init)
+                                                             : is_entry(StdTypes::Function, d->type_tree);
             if (t.empty() && d->init)
                 t = type_of(*d->init); // "var x = new C()"
             // "C x" and "var x = valueExpr" hold a hot::Value. "var x = valueExpr" copies it.
@@ -6969,6 +6984,8 @@ struct Lowerer
             declare(d->name, t);
             if (auto a = tree ? array_info(*tree) : std::nullopt)
                 cx.array_locals[d->name] = *a;
+            if (fn_local)
+                cx.function_locals.insert(d->name);
             if (d->is_const)
                 cx.const_locals.insert(d->name);
             if (d->shared && (value_local || d->weak))
@@ -7193,8 +7210,8 @@ struct Lowerer
                     if (c.type == "const hot::Exception&" || c.type == "const hot::OutOfMemoryException&")
                     {
                         if (c.type == "const hot::Exception&")
-                            c.type = "const ::std::exception&";
-                        cx.local_type[c.name] = "std::exception";
+                            c.type = "const ::" + head(StdTypes::Exception) + "&";
+                        cx.local_type[c.name] = head(StdTypes::Exception);
                     }
                 }
                 if (!taken_by.empty())
@@ -7203,7 +7220,7 @@ struct Lowerer
                     error(c.pos, "this catch clause cannot run: the clause for Exception before it takes '" + bare + "'");
                 if (c.is_all)
                     taken_by = "'...'";
-                else if (bare == "std.exception" || bare == "std::exception")
+                else if (is_entry(StdTypes::Exception, c.type_tree))
                     taken_by = "'std.exception'";
                 else if (is_script_error_name(bare))
                     seen_script_error = true;
