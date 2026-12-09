@@ -43,8 +43,8 @@ const char* kHeader =
     "    virtual std::shared_ptr<Weapon> Spawn() { return nullptr; }\n"
     "};\n";
 
-const char* kStubs = "[native, handle(\"SharedPtr<$T>\"), weak_handle(\"WeakPtr<$T>\")] class Node;\n"
-                     "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n";
+const char* kStubs = "[native, handle(\"SharedPtr<{T}>\"), weak_handle(\"WeakPtr<{T}>\")] class Node;\n"
+                     "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n";
 
 hotc::TranslateOptions options(const std::string& body)
 {

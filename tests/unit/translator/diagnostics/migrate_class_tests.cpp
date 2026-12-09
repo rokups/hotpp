@@ -36,7 +36,7 @@ hotc::TranslateOptions options(const std::string& body)
     if (!dir)
         dir = new TempDir();
     write_file(dir->path() / "w.h", kWeaponHeader);
-    return temp_options(*dir, "using \"w.h\";\n" + std::string(kWeaponStub) + kClasses + body);
+    return temp_options(*dir, "using \"w.h\";\n" + std::string("[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n") + kClasses + body);
 }
 
 // The C++ without the "#line" lines: a rule can remove a line of the script.

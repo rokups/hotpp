@@ -122,6 +122,19 @@ void migrate_borrow_decl(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "iface_override")
 void migrate_iface_override(const MigrateInput&, MigrateOutput&);
 
+// MIGRATION-TEMP: remove after migration (the rules "lib_ns" and "ptr_args_stub", one pass)
+void migrate_stub_moves(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "std_helpers")
+void migrate_std_helpers(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "array_entry")
+void migrate_array_entry(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "optional_entry")
+void migrate_optional_entry(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "checked_note")
+void migrate_checked_note(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "placeholder_braces")
+void migrate_placeholder_braces(const MigrateInput&, MigrateOutput&);
+
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();
 
