@@ -25,6 +25,8 @@ inline constexpr CppAttr kCppAttrs[] = {
     {"Deprecated", "deprecated", 1, false}, // design 15:53, 15:68
     {"NoReturn", "noreturn", 0, false}, // design 15:57, 15:69
     {"Gnu.AlwaysInline", "gnu::always_inline", 0, false}, // design 15:47, 15:54
+    {"Gnu.NoInline", "gnu::noinline", 0, false},
+    {"Clang.NoDebug", "clang::nodebug", 0, false},
     {"Clang.LifetimeBound", "clang::lifetimebound", 0, true}, // design 15:57
 };
 

@@ -2,8 +2,8 @@
     1 | [nodiscard] int Lower() => 1;
 159_cpp_attribute_rules.hot:3:2: error: unknown attribute 'Cpp.NoDiscard'
     3 | [Cpp.NoDiscard] int Prefixed() => 1;
-159_cpp_attribute_rules.hot:5:2: error: unknown attribute 'Gnu.NoInline'
-    5 | [Gnu.NoInline] int NotInTheTable() => 1;
+159_cpp_attribute_rules.hot:5:2: error: unknown attribute 'Gnu.Cold'
+    5 | [Gnu.Cold] int NotInTheTable() => 1;
 159_cpp_attribute_rules.hot:7:2: error: attribute 'NoReturn' takes 0 arguments at most
     7 | [NoReturn("x")] void Fail() { throw 1; }
 4 errors generated.

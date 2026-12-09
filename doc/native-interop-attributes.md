@@ -243,6 +243,8 @@ class Counter {
     [NoDiscard] public int Count() { return 1; }
     [Deprecated("use Count")] public int Size() { return 2; }
     [Gnu.AlwaysInline] public float Half(float x) => x * 0.5f;
+    [Gnu.NoInline] public int Slow() { return 3; }
+    [Clang.NoDebug] public int Quiet() { return 4; }
     [NoReturn] public void Fail() { throw 1; }
     [Clang.LifetimeBound] public ref int Self() { return this.n; }
     private int n = 0;
@@ -255,6 +257,8 @@ class Counter {
 | `Deprecated` | `[[deprecated]]`, with an optional text |
 | `NoReturn` | `[[noreturn]]` |
 | `Gnu.AlwaysInline` | `[[gnu::always_inline]]` |
+| `Gnu.NoInline` | `[[gnu::noinline]]` |
+| `Clang.NoDebug` | `[[clang::nodebug]]` |
 | `Clang.LifetimeBound` | `[[clang::lifetimebound]]`, after the `)` of the declaration |
 
 - The table in `src/translator/cpp_attrs.h` has the names. Other names are errors: `unknown attribute 'Name'`.

@@ -29,6 +29,8 @@ const char* const kClass = "class Foo : Widget {\n"
                            "    [NoDiscard] public int Count() { return 1; }\n"
                            "    [Deprecated(\"use Count\")] public int Size() { return 2; }\n"
                            "    [Gnu.AlwaysInline] public float Half(float x) => x * 0.5f;\n"
+                           "    [Gnu.NoInline] public int Slow() { return 3; }\n"
+                           "    [Clang.NoDebug] public int Quiet() { return 4; }\n"
                            "    [NoReturn] public void Fail() { throw 1; }\n"
                            "    [Clang.LifetimeBound] public ref int Self() { return this.n; }\n"
                            "    private int n = 0;\n";
@@ -43,8 +45,15 @@ TEST(CppAttrTranslation, AttributesGoOnTheDeclaration)
     EXPECT_TRUE(has(r.cpp, "[[nodiscard]] int32_t Count(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "[[deprecated(\"use Count\")]] int32_t Size(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "[[gnu::always_inline]] float Half(")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "[[gnu::noinline]] int32_t Slow(")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "[[clang::nodebug]] int32_t Quiet(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "[[noreturn]] void Fail(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, ") [[clang::lifetimebound]];")) << r.cpp;
+    const hotc::TranslateResult f = cpp_attr_translate(
+        "[Gnu.NoInline] int Slow() => 1;\n[Clang.NoDebug] int Quiet() => 2;\n");
+    ASSERT_TRUE(f.ok) << f.diagnostics;
+    EXPECT_TRUE(has(f.cpp, "[[gnu::noinline]]")) << f.cpp;
+    EXPECT_TRUE(has(f.cpp, "[[clang::nodebug]]")) << f.cpp;
     EXPECT_TRUE(has(r.cpp, "[[nodiscard]] [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Twice(")) << r.cpp;
 }
 
@@ -64,7 +73,7 @@ TEST(CppAttrTranslation, MisuseIsAnError)
     const std::pair<const char*, const char*> cases[] = {
         {"[nodiscard] int F() => 1;\n", "unknown attribute 'nodiscard'"},
         {"[Cpp.NoDiscard] int F() => 1;\n", "unknown attribute 'Cpp.NoDiscard'"},
-        {"[Gnu.NoInline] int F() => 1;\n", "unknown attribute 'Gnu.NoInline'"},
+        {"[Gnu.Cold] int F() => 1;\n", "unknown attribute 'Gnu.Cold'"},
         {"[NoReturn(\"x\")] void F() { throw 1; }\n", "attribute 'NoReturn' takes 0 arguments at most"},
         {"[attribute] class NoDiscard;\n[NoDiscard] int F() => 1;\n", "the attribute 'NoDiscard' is ambiguous"},
         {"struct Deprecated : Attribute { }\n[Deprecated] class Foo : Widget { }\n",
