@@ -3619,12 +3619,12 @@ bool reserve_compile_place()
 }
 
 // The number of body objects for a bodies part of "bytes". HOT_BODY_OBJECTS=1 is one object, a
-// number N forces N, else one object for each 20 KB of bodies (at most 8, one below two of them).
+// number N forces N, else one object for each 12 KB of bodies (at most 8, one below two of them).
 // Each object pays a fixed cost of about 0.1 s (the shape PCH code that it emits); the sweep of
 // WeaponHolder (86 KB) is fastest with 4 objects, and a part below 40 KB gains nothing.
 size_t body_object_count(size_t bytes)
 {
-    constexpr size_t kChunkBytes = 20 * 1024, kMaxObjects = 8;
+    constexpr size_t kChunkBytes = 12 * 1024, kMaxObjects = 8;
     if (const char* e = std::getenv("HOT_BODY_OBJECTS"); e && *e)
         return static_cast<size_t>(std::clamp(std::strtol(e, nullptr, 10), 1L, 64L));
     return bytes < 2 * kChunkBytes ? 1 : std::min(kMaxObjects, bytes / kChunkBytes);

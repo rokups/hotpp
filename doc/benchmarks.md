@@ -771,3 +771,10 @@ A body edit does not change the record and entry file. The backend now keeps its
 |---|---|---|---|---|
 | master | 401 | 406 | 409 | 322 |
 | kept record object | 335 | 340 | 342 | 255 |
+
+With the record object kept, the body chunks are the critical path. The chunk size is now 12 KB (at most 8, one object below 24 KB). WeaponHolder (about 105 KB of bodies) gets 8 body objects. The extra chunks cost CPU (about 100 ms each at the floor), so a busy machine gets fewer of them (the compile places of `HOT_JOBS`).
+
+| Arm | Min | Q1 | Median | Compile |
+|---|---|---|---|---|
+| chunks of 20 KB | 333 | 337 | 340 | 254 |
+| chunks of 12 KB | 308 | 312 | 313 | 224 |
