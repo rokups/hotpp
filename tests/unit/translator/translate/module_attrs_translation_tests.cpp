@@ -626,9 +626,32 @@ TEST(ModuleAttrsTranslation, HelperEntriesRedirectTheHelpers)
         "lib(StdTypes.Pair, type=\"eastl::pair<{A}, {B}>\")];\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "(__self, eastl::forward<decltype(x)>(x))")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "eastl::get<1>(__it")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::get<1>(__it")) << r.cpp; // the range is a std.map: see the next test
     EXPECT_TRUE(has(r.cpp, "Taker::Take(eastl::move(a0))")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::forward<decltype(x)>(x)")) << r.cpp;
+}
+
+// A "ref" destructure of a std element writes literal "std::get": the Get entry does not take a std
+// pair. An element of another library reads the Get entry.
+TEST(ModuleAttrsTranslation, RefDestructureGetFollowsTheElementLibrary)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", "#include <map>\n#include <tuple>\n#include <vector>\nnamespace eastl = std;\n");
+    hotc::TranslateOptions o = temp_options(dir,
+        "using \"w.h\";\nclass A {\n    public std.map<int, int> m;\n    public eastl.map<int, int> e;\n"
+        "    public void F(std.vector<std.tuple<int, int>> p) {\n"
+        "        foreach (ref var (k, v) in this.m) v += 1;\n"
+        "        foreach (ref var (k, v) in this.e) v += 2;\n"
+        "        foreach (ref var (k, v) in p) v += 3;\n"
+        "        eastl.map<int, int> loc = this.e;\n"
+        "        foreach (ref var (k, v) in loc) v += 4;\n    }\n}\n");
+    o.preludes = {{"host.prelude", "[lib(StdTypes.Get, type=\"eastl::get\")];\n"}};
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "std::get<1>(__it0.ref()) += 1")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "eastl::get<1>(__it1.ref()) += 2")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::get<1>(__it2.ref()) += 3")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "eastl::get<1>(__it3.ref()) += 4")) << r.cpp;
 }
 
 // The runtime-internal code (the capture block of a lambda, the shell construction and the plan

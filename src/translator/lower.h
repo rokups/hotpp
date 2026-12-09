@@ -73,6 +73,7 @@ struct RCtx
     std::map<std::string, PropInfo> props;
     std::set<std::string> locals; // parameters and declared locals
     std::set<std::string> function_locals; // the locals with the type of the Function entry
+    std::set<std::string> std_get_locals;  // the locals of a container of std tuples or pairs (std_get_tree)
     // Weak handles (task 38). "weak_fields" has the "[weak]" fields of the class. "weak_locals" has
     // the "[weak]" parameters and locals. A read of such a name becomes "hot::lock(name)". The
     // statement "name = null;" becomes "name.reset();". A field of a script parent and a field of

@@ -290,6 +290,16 @@ bool is_entry_type(const RCtx& cx, StdTypes m, const ast::TypeRef& t)
     return cx.types ? cx.types->is_entry(m, t) : TypeModel().is_entry(m, t);
 }
 
+// A container tree whose element is a std tuple or pair: a "ref" destructure writes literal "std::get",
+// as the Get entry (for example "eastl::get") does not take a std type. The element is the argument of
+// a one-argument container ("T[]" with a mark keeps the head of T). Else the container names the library
+// of its pair (a map).
+static bool std_get_tree(const ast::TypeRef& t)
+{
+    const ast::TypeRef& el = !t.marks.empty() || t.args.size() != 1 ? t : t.args[0];
+    return el.kind == ast::TypeRef::Kind::Name && !el.path.empty() && el.path[0] == "std";
+}
+
 void add_params(RCtx& cx, const std::vector<ast::Param>& params)
 {
     for (const ast::Param& p : params)
@@ -312,6 +322,9 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
         cx.function_locals.erase(p.name);
         if (is_entry_type(cx, StdTypes::Function, p.type_tree))
             cx.function_locals.insert(p.name);
+        cx.std_get_locals.erase(p.name);
+        if (std_get_tree(p.type_tree))
+            cx.std_get_locals.insert(p.name);
         if (auto a = array_info(p.type_tree))
             cx.array_locals[p.name] = *a;
         const std::string t = object_type(p.script_type.empty() ? p.type : p.script_type);
@@ -1915,6 +1928,7 @@ struct Lowerer
         cx.const_locals.erase(name); // a const local adds the name again after this call
         cx.array_locals.erase(name); // an array local adds the name again after this call
         cx.function_locals.erase(name);
+        cx.std_get_locals.erase(name);
         if (is_ptr_ref_type(type))
             cx.ptr_ref_locals.insert(name);
         else
@@ -4318,6 +4332,14 @@ struct Lowerer
         return e;
     }
 
+    bool std_get_range(const Expr& range) const
+    {
+        if (const std::string* n = simple_name(range); n && cx.locals.count(*n))
+            return cx.std_get_locals.count(*n) > 0;
+        const std::optional<ast::TypeRef> t = tree_of(range);
+        return t && std_get_tree(*t);
+    }
+
     // The tree of the field "name" of the script class of the type text "owner".
     std::optional<ast::TypeRef> field_tree(const std::string& owner, const std::string& name) const
     {
@@ -5471,8 +5493,8 @@ struct Lowerer
                 const bool checked = !upcast && !same && class_named(to) != nullptr;
                 expr(u->operand);
                 u->op = "(" + h + ")";
-                for (const char* sp : {"std::shared_ptr<", "std::shared_ptr<"})
-                    if (h.rfind(sp, 0) == 0 && h.back() == '>')
+                static constexpr const char* sp = "std::shared_ptr<";
+                if (h.rfind(sp, 0) == 0 && h.back() == '>')
                     { // a shared handle
                         CallExpr c;
                         c.pos = u->pos;
@@ -6518,7 +6540,7 @@ struct Lowerer
     }
 
     // The names that the guard gives at each use. They are set after the range is lowered.
-    void guard_names(const ForOfStmt& fo)
+    void guard_names(const ForOfStmt& fo, bool std_get)
     {
         if (fo.guard.empty())
             return;
@@ -6536,7 +6558,7 @@ struct Lowerer
         if (fo.names.empty())
             cx.path_names[fo.name] = ref;
         for (size_t i = 0; i < fo.names.size(); ++i)
-            cx.path_names[fo.names[i]] = head(StdTypes::Get) + "<" + std::to_string(i) + ">(" + ref + ")";
+            cx.path_names[fo.names[i]] = (std_get ? std::string("std::get") : head(StdTypes::Get)) + "<" + std::to_string(i) + ">(" + ref + ")";
     }
 
     void check_ref_range(const ForOfStmt& fo)
@@ -6778,7 +6800,8 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals,
+            std_get_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
         explicit ScopeSave(RCtx& c)
@@ -6790,6 +6813,7 @@ struct Lowerer
             , const_locals(c.const_locals)
             , ptr_ref_locals(c.ptr_ref_locals)
             , function_locals(c.function_locals)
+            , std_get_locals(c.std_get_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
             , array_locals(c.array_locals)
@@ -6804,6 +6828,7 @@ struct Lowerer
             cx.const_locals = std::move(const_locals);
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
             cx.function_locals = std::move(function_locals);
+            cx.std_get_locals = std::move(std_get_locals);
             cx.local_type = std::move(local_type);
             cx.array_locals = std::move(array_locals);
             cx.path_names = std::move(path_names);
@@ -6990,6 +7015,8 @@ struct Lowerer
                 cx.array_locals[d->name] = *a;
             if (fn_local)
                 cx.function_locals.insert(d->name);
+            if (tree && std_get_tree(*tree))
+                cx.std_get_locals.insert(d->name);
             if (d->is_const)
                 cx.const_locals.insert(d->name);
             if (d->shared && (value_local || d->weak))
@@ -7112,11 +7139,13 @@ struct Lowerer
                 fo->type = cpp_type(fo->type, TypeModel::StorageUse::Local, fo->pos);
             check_value_loop_writes(*fo, fo->type.empty() ? elem : fo->type);
             check_ref_range(*fo);
+            // Before the lowering: the range tree names the library of the element.
+            const bool std_get = fo->range && std_get_range(*fo->range);
             guard_foreach(*fo);
             if (fo->guard_root)
                 expr(fo->guard_root);
             expr(fo->range);
-            guard_names(*fo);
+            guard_names(*fo, std_get);
             const size_t mark = bindings.size();
             bindings.insert(bindings.end(), fo->names.begin(), fo->names.end());
             const bool value_loop = !fo->is_ref && fo->names.empty() && !fo->name.empty() && fo->body

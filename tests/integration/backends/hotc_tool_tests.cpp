@@ -862,11 +862,14 @@ TEST(HotcTool, GetEntryRedirectsGetOfALoopBinding)
     const std::string cpp = emit_entries_script(scratch, "hotc_helpers_get",
         "using \"Actor.h\";\nusing \"StdAlias.h\";\nusing <vector>;\nusing <utility>;\n\n"
         "[lib(StdTypes.Get, type=\"mystd::get\")];\n\n"
-        "class Sum : Actor {\n    public std.vector<std.pair<int, int>> pairs;\n"
+        "class Sum : Actor {\n    public std.vector<mystd.pair<int, int>> pairs;\n"
+        "    public std.vector<std.pair<int, int>> std_pairs;\n"
         "    public override void Tick(float dt) {\n"
-        "        foreach (ref var (k, v) in this.pairs) { v = k; }\n    }\n}\n");
-    EXPECT_NE(cpp.find("mystd::get<0>("), std::string::npos) << cpp;
-    EXPECT_EQ(cpp.find(" std::get<0>(__it"), std::string::npos) << cpp; // no plain "std::" form
+        "        foreach (ref var (k, v) in this.pairs) { v = k; }\n"
+        "        foreach (ref var (k, v) in this.std_pairs) { v = k; }\n    }\n}\n");
+    EXPECT_NE(cpp.find("mystd::get<0>(__it0"), std::string::npos) << cpp;
+    // A std element writes literal "std::get": another get does not take a std pair.
+    EXPECT_NE(cpp.find(" std::get<0>(__it1"), std::string::npos) << cpp;
 }
 
 #if __has_include(<fmt/format.h>)

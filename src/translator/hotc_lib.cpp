@@ -337,6 +337,22 @@ const std::string kModuleName = hotc::kModuleClassName;
 }
 
 // An error at a byte offset of the script. The diagnostic has a line and a column.
+// True when the two trees have the same structure: the arguments and the marks. "heads" compares the
+// head path of the root too. The positions and the spelling of the source do not count.
+bool same_tree(const hotc::ast::TypeRef& a, const hotc::ast::TypeRef& b, bool heads = true)
+{
+    if (a.kind != b.kind || a.has_args != b.has_args || a.mode != b.mode || (heads && a.path != b.path)
+        || a.args.size() != b.args.size() || a.marks.size() != b.marks.size())
+        return false;
+    for (size_t i = 0; i < a.marks.size(); ++i)
+        if (a.marks[i].kind != b.marks[i].kind || a.marks[i].text != b.marks[i].text)
+            return false;
+    for (size_t i = 0; i < a.args.size(); ++i)
+        if (!same_tree(a.args[i], b.args[i]))
+            return false;
+    return true;
+}
+
 [[noreturn]] void fail_at(const hotc::LineMap& map, uint32_t pos, const std::string& msg)
 {
     g_diag.add(pos, map, msg);
@@ -3656,102 +3672,161 @@ std::string qualified_decl_name(CXCursor c)
     return qn;
 }
 
-// The answer of one "@head:" query for the parts of the name (see kHeadQuery). "depth" stops a loop
-// of aliases.
-std::string head_answer(CXCursor root, std::vector<std::string> parts, int depth = 0)
+// The answer of a "@head:" query for its declaration (see kHeadQuery): a typedef gives the class
+// (template) of its canonical type. Empty: not a type.
+std::string head_decl_answer(CXCursor d)
 {
-    if (parts.empty() || depth > 8)
-        return {};
-    std::string found;
-    // The declaration of the type: a typedef gives the class (template) of its canonical type.
-    auto finish = [&](CXCursor d) -> std::string
+    CXCursorKind k = clang_getCursorKind(d);
+    if (k == CXCursor_TypedefDecl || k == CXCursor_TypeAliasDecl)
     {
-        CXCursorKind k = clang_getCursorKind(d);
-        if (k == CXCursor_TypedefDecl || k == CXCursor_TypeAliasDecl)
-        {
-            d = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(d)));
-            if (clang_Cursor_isNull(d) || clang_getCursorKind(d) == CXCursor_NoDeclFound)
-                return {};
-            if (CXCursor t = clang_getSpecializedCursorTemplate(d); !clang_Cursor_isNull(t))
-                d = t;
-            k = clang_getCursorKind(d);
-        }
-        if (k == CXCursor_ClassTemplatePartialSpecialization)
-        {
-            d = clang_getSpecializedCursorTemplate(d);
-            k = clang_getCursorKind(d);
-        }
-        char kind = '1';
-        if (k == CXCursor_TypeAliasTemplateDecl)
-            kind = 'o';
-        else if (k == CXCursor_ClassTemplate)
-        {
-            kind = 't';
-            visit(d, [&](CXCursor child)
-            {
-                const CXCursorKind pk = clang_getCursorKind(child);
-                if (pk == CXCursor_NonTypeTemplateParameter || pk == CXCursor_TemplateTemplateParameter)
-                    kind = 'o';
-                return CXChildVisit_Continue;
-            });
-        }
-        else if (k != CXCursor_ClassDecl && k != CXCursor_StructDecl && k != CXCursor_EnumDecl)
+        d = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(d)));
+        if (clang_Cursor_isNull(d) || clang_getCursorKind(d) == CXCursor_NoDeclFound)
             return {};
-        return std::string(1, kind) + qualified_decl_name(d);
+        if (CXCursor t = clang_getSpecializedCursorTemplate(d); !clang_Cursor_isNull(t))
+            d = t;
+        k = clang_getCursorKind(d);
+    }
+    if (k == CXCursor_ClassTemplatePartialSpecialization)
+    {
+        d = clang_getSpecializedCursorTemplate(d);
+        k = clang_getCursorKind(d);
+    }
+    char kind = '1';
+    if (k == CXCursor_TypeAliasTemplateDecl)
+        kind = 'o';
+    else if (k == CXCursor_ClassTemplate)
+    {
+        kind = 't';
+        visit(d, [&](CXCursor child)
+        {
+            const CXCursorKind pk = clang_getCursorKind(child);
+            if (pk == CXCursor_NonTypeTemplateParameter || pk == CXCursor_TemplateTemplateParameter)
+                kind = 'o';
+            return CXChildVisit_Continue;
+        });
+    }
+    else if (k != CXCursor_ClassDecl && k != CXCursor_StructDecl && k != CXCursor_EnumDecl)
+        return {};
+    return std::string(1, kind) + qualified_decl_name(d);
+}
+
+// The answers of the "@head:" queries for the parts of their names, in one walk of the scopes. The
+// answer of a name is the first match in the walk order with an answer. An alias of a namespace or a
+// using declaration names another scope: its name is a query of the next walk. "depth" stops a loop
+// of aliases.
+std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vector<std::string>>& names, int depth = 0)
+{
+    std::vector<std::string> out(names.size());
+    if (depth > 8)
+        return out;
+    // The matches of each name in the walk order: an answer, or (alias) the name in another scope.
+    struct Match
+    {
+        std::string answer;
+        std::vector<std::string> next;
+        bool alias = false;
     };
-    // Walks the scopes of "parent" for parts[i]. An inline namespace is a part of the outer scope.
-    std::function<void(CXCursor, size_t)> walk = [&](CXCursor parent, size_t i)
+    std::vector<std::vector<Match>> matches(names.size());
+    std::vector<size_t> all;
+    for (size_t q = 0; q < names.size(); ++q)
+        if (!names[q].empty())
+            all.push_back(q);
+    // Walks the scopes of "parent" for part i of the names "active". An inline namespace is a part of the
+    // outer scope.
+    std::function<void(CXCursor, size_t, const std::vector<size_t>&)> walk =
+        [&](CXCursor parent, size_t i, const std::vector<size_t>& active)
     {
         visit(parent, [&](CXCursor c)
         {
-            if (!found.empty())
-                return CXChildVisit_Break;
             const CXCursorKind k = clang_getCursorKind(c);
             if (k == CXCursor_Namespace && clang_Cursor_isInlineNamespace(c))
-                walk(c, i);
-            if (!found.empty() || cxs(clang_getCursorSpelling(c)) != parts[i])
-                return CXChildVisit_Continue;
-            const bool last = i + 1 == parts.size();
-            if (k == CXCursor_NamespaceAlias || k == CXCursor_UsingDeclaration)
+                walk(c, i, active);
+            const std::string spelling = cxs(clang_getCursorSpelling(c));
+            std::vector<size_t> deeper;
+            std::optional<std::vector<std::string>> target; // the scope of an alias, read once
+            for (size_t q : active)
             {
-                // The alias names another scope: the name with that scope.
-                CXCursor to = clang_getCursorReferenced(c);
-                if (k == CXCursor_NamespaceAlias)
-                    visit(c, [&](CXCursor r)
-                    {
-                        if (clang_getCursorKind(r) == CXCursor_NamespaceRef)
-                            to = clang_getCursorReferenced(r);
-                        return CXChildVisit_Continue;
-                    });
-                if (clang_Cursor_isNull(to) || clang_equalCursors(to, c))
-                    return CXChildVisit_Continue;
-                std::vector<std::string> next;
-                std::string qn = qualified_decl_name(to);
-                for (size_t b = 0, e; b <= qn.size(); b = e + 2)
+                if (spelling != names[q][i])
+                    continue;
+                const bool last = i + 1 == names[q].size();
+                if (k == CXCursor_NamespaceAlias || k == CXCursor_UsingDeclaration)
                 {
-                    e = std::min(qn.find("::", b), qn.size());
-                    next.push_back(qn.substr(b, e - b));
+                    if (!target)
+                    {
+                        target.emplace();
+                        CXCursor to = clang_getCursorReferenced(c);
+                        if (k == CXCursor_NamespaceAlias)
+                            visit(c, [&](CXCursor r)
+                            {
+                                if (clang_getCursorKind(r) == CXCursor_NamespaceRef)
+                                    to = clang_getCursorReferenced(r);
+                                return CXChildVisit_Continue;
+                            });
+                        if (!clang_Cursor_isNull(to) && !clang_equalCursors(to, c))
+                        {
+                            const std::string qn = qualified_decl_name(to);
+                            for (size_t b = 0, e; b <= qn.size(); b = e + 2)
+                            {
+                                e = std::min(qn.find("::", b), qn.size());
+                                target->push_back(qn.substr(b, e - b));
+                            }
+                        }
+                    }
+                    if (target->empty())
+                        continue;
+                    Match m{{}, *target, true};
+                    m.next.insert(m.next.end(), names[q].begin() + static_cast<std::ptrdiff_t>(i) + 1, names[q].end());
+                    matches[q].push_back(std::move(m));
                 }
-                next.insert(next.end(), parts.begin() + static_cast<std::ptrdiff_t>(i) + 1, parts.end());
-                found = head_answer(root, std::move(next), depth + 1);
+                else if (k == CXCursor_Namespace || (!last && (k == CXCursor_ClassDecl || k == CXCursor_StructDecl
+                                                               || k == CXCursor_ClassTemplate)))
+                {
+                    if (!last)
+                        deeper.push_back(q);
+                }
+                else if (last)
+                {
+                    if (std::string a = head_decl_answer(c); !a.empty())
+                        matches[q].push_back({std::move(a), {}, false});
+                }
             }
-            else if (k == CXCursor_Namespace || (!last && (k == CXCursor_ClassDecl || k == CXCursor_StructDecl
-                                                           || k == CXCursor_ClassTemplate)))
-            {
-                if (!last)
-                    walk(c, i + 1);
-            }
-            else if (last)
-                found = finish(c);
-            return found.empty() ? CXChildVisit_Continue : CXChildVisit_Break;
+            if (!deeper.empty())
+                walk(c, i + 1, deeper);
+            return CXChildVisit_Continue;
         });
     };
-    walk(root, 0);
-    return found;
+    walk(root, 0, all);
+    // The alias names before the first answer of each name go to one walk of the next depth.
+    std::vector<std::vector<std::string>> next;
+    for (const std::vector<Match>& ms : matches)
+        for (const Match& m : ms)
+        {
+            if (!m.alias)
+                break;
+            next.push_back(m.next);
+        }
+    const std::vector<std::string> next_out = next.empty() ? std::vector<std::string>() : head_answers(root, next, depth + 1);
+    size_t at = 0;
+    for (size_t q = 0; q < names.size(); ++q)
+        for (const Match& m : matches[q])
+        {
+            if (!m.alias)
+            {
+                if (out[q].empty())
+                    out[q] = m.answer;
+                break;
+            }
+            if (out[q].empty())
+                out[q] = next_out[at];
+            ++at;
+        }
+    return out;
 }
 
 void answer_head_queries(CXCursor root, const std::vector<std::string>& queries, std::map<std::string, std::string>& answers)
 {
+    std::vector<std::string> asked;
+    std::vector<std::vector<std::string>> names;
     for (const std::string& q : queries)
         if (is_head_query(q))
         {
@@ -3761,8 +3836,14 @@ void answer_head_queries(CXCursor root, const std::vector<std::string>& queries,
                 e = std::min(q.find("::", b), q.size());
                 parts.push_back(q.substr(b, e - b));
             }
-            answers[q] = head_answer(root, std::move(parts));
+            asked.push_back(q);
+            names.push_back(std::move(parts));
         }
+    if (names.empty())
+        return;
+    const std::vector<std::string> out = head_answers(root, names);
+    for (size_t i = 0; i < asked.size(); ++i)
+        answers[asked[i]] = out[i];
 }
 
 void answer_decl_queries(CXCursor root, const std::vector<std::string>& queries,
@@ -5287,6 +5368,15 @@ void translate_impl(
 
     hotc::LineMap map(in.script_text);
     map.main_file = in.script_name;
+    // A layout entry of an import with another head than the program: the probe tells if the two
+    // heads name one class ("ea::vector" and "eastl::vector"). Else the error "msg" at "pos".
+    struct LayoutHeads
+    {
+        std::vector<std::string> mine, now;
+        uint32_t pos;
+        std::string msg;
+    };
+    std::vector<LayoutHeads> layout_heads;
     // An attribute name is valid once in the script.
     auto check_repeats = [&map](const Script& file)
     {
@@ -5627,11 +5717,15 @@ void translate_impl(
                     {
                         const hotc::StdEntry& mine = own.entry[static_cast<size_t>(m)];
                         const hotc::StdEntry& now = entries.entry[static_cast<size_t>(m)];
-                        if (mine.text != now.text)
-                            fail_at(map, mine.from_user && mine.pos >= base ? mine.pos : im.pos,
-                                "the imported script '" + file + "' has the entry StdTypes."
-                                    + std::string(hotc::std_types_name(m)) + " '" + mine.text
-                                    + "' but the program uses '" + now.text + "': the struct layouts differ");
+                        if (same_tree(mine.type, now.type))
+                            continue;
+                        const uint32_t at = mine.from_user && mine.pos >= base ? mine.pos : im.pos;
+                        const std::string msg = "the imported script '" + file + "' has the entry StdTypes."
+                            + std::string(hotc::std_types_name(m)) + " '" + mine.text + "' but the program uses '"
+                            + now.text + "': the struct layouts differ";
+                        if (sc.is_cpp || !same_tree(mine.type, now.type, false))
+                            fail_at(map, at, msg);
+                        layout_heads.push_back({mine.type.path, now.type.path, at, msg});
                     }
                 }
                 for (const Method& f : is.fns)
@@ -6986,6 +7080,10 @@ void translate_impl(
         for (const StubSrc& ss : all_stubs)
             if (ss.stub->ptr_args && uniq.insert(ss.stub->name).second)
                 query_texts.push_back(kDeclQuery + ss.stub->name);
+        for (const LayoutHeads& l : layout_heads)
+            for (const std::vector<std::string>* path : {&l.mine, &l.now})
+                if (uniq.insert(kHeadQuery + head_key(*path)).second)
+                    query_texts.push_back(kHeadQuery + head_key(*path));
     }
     std::vector<FactReq> reqs;
     const std::vector<std::string> handle_tpls = types.custom_handle_templates();
@@ -7092,6 +7190,10 @@ void translate_impl(
     },
         hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
         &res.timing, in.unknown_marker);
+    for (const LayoutHeads& l : layout_heads) // no answer: the heads differ
+        if (const std::string& h = query_answers[kHeadQuery + head_key(l.mine)];
+            h.empty() || h != query_answers[kHeadQuery + head_key(l.now)])
+            fail_at(map, l.pos, l.msg);
     if (!in.allow_body_parse) // the facts that no earlier bodies parse answered: the stale rule takes them as stable
         for (const FactReq& r : reqs)
             for (const std::string& m : r.members)

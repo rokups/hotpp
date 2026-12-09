@@ -257,6 +257,23 @@ TEST(ScriptImportTranslation, ImportWithAnotherHelperEntryIsValid)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// The own helper entries of an import have no effect on the program: the entries of the main script
+// apply to the generated code of the import too.
+TEST(ScriptImportTranslation, HelperEntriesOfTheMainScriptApplyToTheImport)
+{
+    TempDir dir;
+    write_file(dir.path() / "ns.h", "#include <string>\n#include <utility>\nnamespace other_std = std;\n"
+                                    "struct Taker { virtual ~Taker() {} virtual void Take(std::string&& s) {} };\n");
+    hotc::TranslateOptions o = options(dir,
+        std::string("[lib(StdTypes.Move, type=\"other_std::move\")];\nusing \"ns.h\";\n") + kParent
+            + "class T : Taker { }\n");
+    o.script_text = "using \"ns.h\";\n" + o.script_text + "class K : T { }\n";
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("Take(std::move(a0))"), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("other_std::"), std::string::npos) << r.cpp;
+}
+
 // Another Format entry does not change a struct layout either.
 TEST(ScriptImportTranslation, ImportWithAnotherFormatEntryIsValid)
 {
@@ -276,6 +293,37 @@ TEST(ScriptImportTranslation, VectorEntryOnlyInTheMainScriptIsAnError)
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.diagnostics.find("the imported script 'base.hot' has the entry StdTypes.Vector 'std::vector<{T}>' but "
                                  "the program uses 'my::Vec<{T}>': the struct layouts differ"),
+        std::string::npos)
+        << r.diagnostics;
+}
+
+// The layout check compares the trees and the probe heads, not the text: another spacing and an alias
+// of the same class template are the same layout.
+TEST(ScriptImportTranslation, ImportWithAnAliasOfTheVectorEntryIsValid)
+{
+    TempDir dir;
+    write_file(dir.path() / "v.h", "namespace my { template <class T> struct Vec { T* p; }; }\nnamespace al = my;\n");
+    hotc::TranslateOptions o = options(dir,
+        std::string("[lib(StdTypes.Vector, type=\"al::Vec< {T} >\")];\nusing \"v.h\";\n") + kParent
+            + "struct Data { public int[] items; }\n");
+    o.script_text = "[lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\nusing \"v.h\";\n" + o.script_text;
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// Two class templates with the same arguments are two layouts.
+TEST(ScriptImportTranslation, ImportWithAnotherVectorClassIsAnError)
+{
+    TempDir dir;
+    write_file(dir.path() / "v.h",
+        "namespace my { template <class T> struct Vec { T* p; }; template <class T> struct Other { T* p; }; }\n");
+    hotc::TranslateOptions o = options(dir,
+        std::string("[lib(StdTypes.Vector, type=\"my::Other<{T}>\")];\nusing \"v.h\";\n") + kParent
+            + "struct Data { public int[] items; }\n");
+    o.script_text = "[lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\nusing \"v.h\";\n" + o.script_text;
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("has the entry StdTypes.Vector 'my::Other<{T}>' but the program uses 'my::Vec<{T}>'"),
         std::string::npos)
         << r.diagnostics;
 }
