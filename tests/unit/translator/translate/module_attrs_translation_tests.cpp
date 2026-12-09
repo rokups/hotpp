@@ -552,6 +552,18 @@ TEST(ModuleAttrsTranslation, HelpersEntryRedirectsTheLambdaCaptureGet)
     EXPECT_TRUE(has(r.cpp, "= mystd::get<0>(__c)")) << r.cpp;
 }
 
+// The forwarding of the parameters of an overload follows the Helpers entry.
+TEST(ModuleAttrsTranslation, HelpersEntryRedirectsForward)
+{
+    const char* body = "    public int Score(int x) { return x; }\n    public int Score(float x) { return 1; }\n";
+    const hotc::TranslateResult d = check_translate("", body);
+    ASSERT_TRUE(d.ok) << d.diagnostics;
+    EXPECT_TRUE(has(d.cpp, "(__self, std::forward<decltype(x)>(x))")) << d.cpp;
+    const hotc::TranslateResult r = check_translate("", body, {{"host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "(__self, mystd::forward<decltype(x)>(x))")) << r.cpp;
+}
+
 // The entries Format and Formatter: an interpolated string and the formatter of an enum.
 TEST(ModuleAttrsTranslation, FormatAndFormatterEntries)
 {

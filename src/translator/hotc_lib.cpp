@@ -9199,7 +9199,7 @@ void translate_impl(
                 {
                     std::string as;
                     for (const hotc::ast::Param& p : ls.method->params)
-                        as += std::string(as.empty() ? "" : ", ") + "std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                        as += std::string(as.empty() ? "" : ", ") + "\x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " "
                         + hotc::static_fn_symbol(ls.owner, ls.method->src_name) + "(" + ls.params_def + ")\n{\n    return "
                         + ls.symbol + "(" + as + ");\n}\n");
@@ -9237,7 +9237,7 @@ void translate_impl(
                         o.w("{\n");
                         std::string fargs;
                         for (const hotc::ast::Param& p : ls.method->params)
-                            fargs += std::string(fargs.empty() ? "" : ", ") + "std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                            fargs += std::string(fargs.empty() ? "" : ", ") + "\x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                         if (!ls.method->foreign_unit.empty() && !fwd_fn.empty())
                         {
                             // Optimized AOT code: a plain call of the forwarder of the owner unit.
@@ -9253,7 +9253,7 @@ void translate_impl(
                             // its unit. The signature key is the type of this declaration.
                             std::string args;
                             for (const hotc::ast::Param& p : ls.method->params)
-                                args += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                                args += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                             o.w("    static hot::FnSite __site;\n");
                             o.w("    return hot::call_fn<decltype(" + ls.symbol + ")>(hot::unit_ref(\"" + esc(ls.method->foreign_unit)
                                 + "\"), __site, \"" + (ls.owner.empty() ? "" : ls.owner + "::") + ls.method->name + "\"" + args
@@ -11274,7 +11274,7 @@ void translate_impl(
             {
                 std::string r;
                 for (const Param& p : ps)
-                    r += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                    r += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                 return r;
             };
             // Optimized AOT code: a method is a member of the shell in the header. The owner unit
@@ -11446,7 +11446,7 @@ void translate_impl(
                 continue;
             std::string as;
             for (const Param& p : m.params)
-                as += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                as += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
             o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.src_name + "(" + shell + "* __self"
                 + param_decl_def(m) + ")\n{\n    return " + P + m.name + (m.vslot_owner == cn ? "_virt" : "")
                 + "(__self" + as + ");\n}\n\n");
@@ -11463,7 +11463,7 @@ void translate_impl(
                         continue;
                     std::string as;
                     for (const Param& p : m.params)
-                        as += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                        as += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                     o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.src_name + "__ovbase(" + shell
                         + "* __self" + param_decl_def(m) + ")\n{\n    return " + a->name + "__" + m.name + "(__self" + as
                         + ");\n}\n\n");
@@ -11726,7 +11726,7 @@ void translate_impl(
                     for (const Param& p : cm.params)
                     {
                         ptypes += ", " + p.type;
-                        fwd += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
+                        fwd += ", \x01std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                     }
                     iface_make = "hot::construct<" + shell + ptypes + ">(hot::class_ref(\"" + cd.key_name() + "\")" + fwd + ")";
                 }
@@ -12645,7 +12645,7 @@ void translate_impl(
                     const std::string a = "a" + std::to_string(i);
                     sig += (i ? ", " : "") + t.params[i];
                     head += ", " + name_in_type(t.params[i], a);
-                    args += ", std::forward<" + t.params[i] + ">(" + a + ")";
+                    args += ", \x01std::forward<" + t.params[i] + ">(" + a + ")";
                 }
                 o.w(head + ")\n{\n    static std::atomic<uint32_t> site{0};\n    return hot::call_iface<" + sig + ")>(h, site, \""
                     + d.name + "." + t.name + "\"" + args + ");\n}\n\n");
