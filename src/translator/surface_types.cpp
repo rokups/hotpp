@@ -297,9 +297,12 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
     if (t.has_args)
     {
         if (!native && !t.handle && t.is("Value") && t.args.size() == 1)
-        {
+        { // "Value<C>" of a class with a box is the box "C". "Value<X>" of another type is X ("Value<int>" is int).
             TypeRef inner = std::move(t.args[0]);
+            const bool box = inner.kind == TypeRef::Kind::Name && !inner.handle && !inner.has_args && inner.marks.empty()
+                && !types.value_storage(type_name(inner)).empty();
             unwrap(t, std::move(inner));
+            t.value_box = box;
         }
         else
         {
@@ -325,7 +328,7 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         }
         return;
     }
-    if (t.handle)
+    if (t.handle || t.value_box)
         return;
     const std::string word = type_name(t);
     // "I?" of an interface is the optional of the handle ("$I?"), as "T?" of a class.
@@ -664,7 +667,8 @@ void surface_types(Script& sc, const LineMap& map, Diagnostics& diag)
         pass.none(f.type_tree, f.pos);
 }
 
-void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap& map, Diagnostics& diag)
+void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap& map, Diagnostics& diag,
+    const std::function<std::string(const std::string&)>* qualify)
 {
     std::set<std::tuple<uint32_t, bool, std::string>> seen;
     for (const SurfaceUse& u : sc.surface_uses)
@@ -687,7 +691,8 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
         }
         if (u.is_ptr)
         {
-            if (!types.is_handle_value(u.inner) && types.value_storage(u.inner).empty() && !types.is_script_interface(u.inner))
+            const std::string inner = qualify ? (*qualify)(u.inner) : u.inner;
+            if (!types.is_handle_value(inner) && types.value_storage(inner).empty() && !types.is_script_interface(inner))
                 diag.add(u.pos, map, "Ptr<T> needs a counted class: '" + u.inner + "' has no counted pointer");
             continue;
         }
@@ -696,14 +701,11 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
             if (!types.is_script_value(u.inner))
                 diag.add(u.pos, map, "Box<S> needs a struct of the script: '" + u.inner + "' is not one");
         }
-        else if (types.value_storage(u.inner).empty())
-        {
-            diag.add(u.pos, map,
-                types.is_script_value(u.inner)
-                    ? "Value<C> needs a script class: '" + u.inner + "' is a struct. Write '" + u.inner
-                        + "' for the value, or 'Box<" + u.inner + ">' for a box"
-                    : "Value<C> needs a script class with no native base: '" + u.inner + "' is not one");
-        }
+        // "Value<X>" of a struct or a builtin is X. A counted class with no box is an error.
+        else if (const std::string inner = qualify ? (*qualify)(u.inner) : u.inner; types.value_storage(inner).empty()
+                 && (types.is_handle_value(inner) || (types.is_script_class(inner) && !types.is_script_value(inner))
+                     || types.is_script_interface(inner)))
+            diag.add(u.pos, map, "Value<C> needs a script class with no native base: '" + u.inner + "' is not one");
     }
 }
 

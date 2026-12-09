@@ -201,11 +201,15 @@ TEST(SurfaceTypes, WeakNeedsTheTopLevel)
     expect_error("class H { public void F() { var x = new std.vector<Weak<Node>>(); } }\n", msg);
 }
 
-TEST(SurfaceTypes, ValueNeedsAScriptClass)
+// Value<X> of a struct or a builtin is X. A script class keeps the box.
+TEST(SurfaceTypes, ValueOfAnyTypeIsTheTypeOrTheBox)
 {
-    expect_error("class H { public Value<Stats> s; }\n", "Value<C> needs a script class: 'Stats' is a struct");
-    expect_error("class H { public Value<int> s; }\n", "Value<C> needs a script class with no native base: 'int32_t' is not one");
-    expect_error("class H { public void F() { Value<Stats> s; } }\n", "Value<C> needs a script class: 'Stats' is a struct");
+    const hotc::TranslateResult r = run("class H {\n    public Value<Stats> s;\n    public Value<int> x;\n    public Value<Pt> p;\n"
+                                        "    public void F() { Value<Stats> l = s; Value<int> i = x; }\n}\n"
+                                        "class Gen<T> { public Value<T> v; }\nclass U {\n    public Gen<Stats> a;\n    public Gen<Pt> b;\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"Stats s;", "int32_t x;", "hot::Value<Pt> p;", "Stats v;", "hot::Value<Pt> v;"})
+        EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
 }
 
 TEST(SurfaceTypes, BoxNeedsAStruct)
@@ -224,10 +228,10 @@ TEST(SurfaceTypes, AnalyzeGivesTheSameErrors)
     const hotc::AnalyzeResult weak = hotc::analyze(o.script_text, o);
     ASSERT_FALSE(weak.errors.empty());
     EXPECT_NE(weak.errors[0].message.find("Weak<T> is valid only as the full type"), std::string::npos);
-    o.script_text = std::string(kDecls) + "class H { public Value<Stats> s; }\n";
-    const hotc::AnalyzeResult value = hotc::analyze(o.script_text, o);
-    EXPECT_NE(value.diagnostics.find("Value<C> needs a script class: 'Stats' is a struct"), std::string::npos)
-        << value.diagnostics;
+    o.script_text = std::string(kDecls) + "class H { public Box<Pt> s; }\n";
+    const hotc::AnalyzeResult box = hotc::analyze(o.script_text, o);
+    EXPECT_NE(box.diagnostics.find("Box<S> needs a struct of the script: 'Pt' is not one"), std::string::npos)
+        << box.diagnostics;
 }
 
 TEST(SurfaceTypes, GenericDeclarationWithTheSameNameWins)
@@ -279,6 +283,8 @@ const char* kNativeHeader =
     "class Node { public: virtual ~Node() {} int id = 0; template <class T> int Count2() { return 0; } };\n"
     "template <class T> T* Find() { return nullptr; }\n"
     "template <class T> int Count() { return 0; }\n"
+    "template <class T, int N> int CountN() { return N; }\n"
+    "namespace Urho3D { class StaticModel { public: virtual ~StaticModel() {} }; }\n"
     "template <class T> SharedPtr<T> MakeShared() { return SharedPtr<T>(new T()); }\n";
 
 hotc::TranslateResult run_native(const std::string& body)
@@ -440,4 +446,30 @@ TEST(SurfaceTypesTemplateArgs, PtrOfATypeWithNoCountIsAnError)
         EXPECT_FALSE(r.ok) << body;
         EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << body << "\n" << r.diagnostics;
     }
+}
+
+// HOT-156 review: a box stays a box in a call, a constant argument keeps the class rule, and the
+// template arguments of a type map one by one.
+TEST(SurfaceTypesTemplateArgs, BoxAndConstantArgumentsInACall)
+{
+    const hotc::TranslateResult r = run_native("const int kN = 3;\nclass H {\n    public void F() {\n"
+                                               "        var y = std.vector<Value<Pt>>();\n"
+                                               "        var z = std.vector<std.vector<Value<Pt>>>();\n"
+                                               "        int c = Count<Value<Pt>>();\n        int d = CountN<Pt, kN>();\n"
+                                               "        var a = std.array<int, 3>();\n        var m = std.map<std.string, Node>();\n"
+                                               "    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"std::vector<hot::Value<Pt>>()", "std::vector<std::vector<hot::Value<Pt>>>()", "Count<hot::Value<Pt>>()",
+             "CountN<Pt, ", "std::array<int32_t, 3>()", "std::map<std::string, SharedPtr<Node>>()"})
+        EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
+    EXPECT_EQ(r.cpp.find("CountN<hot::Value"), std::string::npos) << r.cpp;
+}
+
+// A bare native name of "using Urho3D;" in Ptr<T> is the counted class.
+TEST(SurfaceTypesTemplateArgs, PtrOfABareNativeName)
+{
+    const hotc::TranslateResult r = run_native("[native, handle(\"SharedPtr<$T>\")] class Urho3D.StaticModel;\nusing Urho3D;\n"
+                                               "class H { public Ptr<StaticModel> m; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_NE(r.cpp.find("SharedPtr<Urho3D::StaticModel> m;"), std::string::npos) << r.cpp;
 }

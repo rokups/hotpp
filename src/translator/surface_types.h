@@ -61,9 +61,9 @@ void surface_types(ast::Script& sc, const LineMap& map, Diagnostics& diag);
 // "native" is the second pass: the first pass does not know the native bases yet, so a native class
 // with a handle from its base ("class : RefCounted") stays. The predicate names such a class.
 // "type_callee" (second pass) tells what the callee "parts" of "X<A>(...)" names: 't' a type or a function
-// template with the note [ptr_args], 'f' a C++ function template, '?' a name that the probe does not know.
-// A 't' callee ("std.vector<C>()") flips a top-level counted class as a declaration does. An 'f' callee
-// keeps the class. A '?' callee flips only a script class.
+// template with the note [ptr_args], 'f' another name (a C++ function template, or a name that the probe
+// does not declare), '?' no probe answer. A 't' callee ("std.vector<C>()") flips a top-level counted class
+// as a declaration does. An 'f' callee keeps the class. A '?' callee flips only a script class.
 // "callees" (first pass) gets the callee names that have template arguments, for the probe.
 using NativeHandleFn = std::function<bool(const std::string&)>;
 using TypeCalleeFn = std::function<char(const std::vector<std::string>&)>;
@@ -79,7 +79,9 @@ void flip_counted_types(ast::Script& sc, const TypeModel& types, bool old_meanin
 // The flip of one module variable of another unit.
 void flip_counted_field(ast::Field& f, const TypeModel& types, bool old_meaning, const NativeHandleFn* native = nullptr);
 
-// Checks the uses of Value<C> and Box<S> of the script against the type model.
-void check_surface_uses(const ast::Script& sc, const TypeModel& types, const LineMap& map, Diagnostics& diag);
+// Checks the uses of Value<C>, Box<S> and Ptr<T> of the script against the type model. "qualify" gives
+// the qualified name of a bare native name ("using Urho3D;"), or null.
+void check_surface_uses(const ast::Script& sc, const TypeModel& types, const LineMap& map, Diagnostics& diag,
+    const std::function<std::string(const std::string&)>* qualify = nullptr);
 
 } // namespace hotc

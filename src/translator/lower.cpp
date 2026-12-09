@@ -5013,22 +5013,28 @@ struct Lowerer
     // The template arguments that are expressions get the same lowering as other expressions.
     // The text changes only when the lowering changes an argument. So a type keeps its text.
     // The parser already wrote the type text with "::" for each scope.
-    void targs(NameExpr& n)
+    // The result has the lowered text of each argument that the lowering changed (a constant), else "".
+    std::vector<std::string> targs(NameExpr& n)
     {
         if (!n.targ_parsed)
-            return;
-        auto joined = [&]
-        {
-            std::string r;
-            for (const ExprP& a : n.targ_exprs)
-                r += (r.empty() ? "" : ", ") + print(*a);
-            return r;
-        };
-        const std::string before = joined();
+            return {};
+        std::vector<std::string> before, lowered;
+        for (const ExprP& a : n.targ_exprs)
+            before.push_back(print(*a));
         exprs(n.targ_exprs);
-        const std::string after = joined();
-        if (after != before)
-            n.template_args = "<" + canonical_type(after) + ">";
+        std::string after;
+        bool changed = false;
+        for (size_t i = 0; i < n.targ_exprs.size(); ++i)
+        {
+            const std::string t = print(*n.targ_exprs[i]);
+            after += (i ? ", " : "") + t;
+            lowered.push_back(t == before[i] ? std::string() : t);
+            changed = changed || !lowered.back().empty();
+        }
+        if (!changed)
+            return {};
+        n.template_args = "<" + canonical_type(after) + ">";
+        return lowered;
     }
 
     // The explicit template arguments of a native function template (gap G09): "obj.F<C>()",
@@ -5058,26 +5064,28 @@ struct Lowerer
 
     // The C++ of the template arguments, from the trees. The flip (surface_types.cpp) has made each
     // counted pointer the handle "$C", so a plain script class at the top is the class: "make_shared<C>".
-    // A list that targs() has rewritten (a constant argument) maps as one text.
-    void handle_targs(NameExpr& n)
+    // "lowered" (targs()) has the text of each constant argument that the lowering changed: it stays.
+    void handle_targs(NameExpr& n, const std::vector<std::string>& lowered = {})
     {
         if (!cx.types || n.template_args.empty() || n.parts.empty() || n.parts[0] == "hot")
             return;
         const std::string& last = n.parts.back();
-        TypeRef list;
-        list.kind = TypeRef::Kind::Name;
-        list.has_args = true;
-        list.args = n.targ_trees;
-        if (n.targ_trees.empty() || render(list) != n.template_args)
+        if (n.targ_trees.empty() || (!lowered.empty() && lowered.size() != n.targ_trees.size()))
         {
             n.template_args = cpp_type(last + n.template_args, TypeModel::StorageUse::Local, n.pos).substr(last.size());
             return;
         }
         std::string out;
-        for (const TypeRef& a : n.targ_trees)
+        for (size_t i = 0; i < n.targ_trees.size(); ++i)
         {
-            const bool cls = a.kind == TypeRef::Kind::Name && !a.handle && !a.has_args && a.marks.empty() && a.words.empty()
-                && cx.types->is_script_class(type_name(a));
+            const TypeRef& a = n.targ_trees[i];
+            if (!lowered.empty() && !lowered[i].empty())
+            {
+                out += (out.empty() ? "" : ", ") + canonical_type(lowered[i]);
+                continue;
+            }
+            const bool cls = a.kind == TypeRef::Kind::Name && !a.handle && !a.value_box && !a.has_args && a.marks.empty()
+                && a.words.empty() && cx.types->is_script_class(type_name(a));
             // A native class keeps its name as the argument of a template ("Find<Node>"), not its handle.
             const std::string t = cls ? std::string() : cpp_type(last + "<" + render(a) + ">", TypeModel::StorageUse::Local, n.pos);
             out += (out.empty() ? "" : ", ") + (cls ? type_name(a) : t.substr(last.size() + 1, t.size() - last.size() - 2));
@@ -5194,13 +5202,13 @@ struct Lowerer
                 error(n.pos, msg);
                 return;
             }
-        targs(n);
+        const std::vector<std::string> lowered = targs(n);
         // A bare member template of the native base ("GetSubsystem<C>()") takes the plain class C,
         // as the form "this.GetSubsystem<C>()" does.
         if (n.parts.size() == 1 && is_native_member(n.parts[0]))
             plain_class_targs(n);
         else
-            handle_targs(n);
+            handle_targs(n, lowered);
         const bool bare = n.parts.size() == 1 && !cx.locals.count(n.parts[0]);
         // A function name that is not a call. A script function has no address (a reload replaces it).
         if ((bare && !is_this_member(n.parts[0]) && !is_module_var(n.parts[0]) && bare_function(n.parts[0]))

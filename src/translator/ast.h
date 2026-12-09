@@ -167,6 +167,8 @@ struct TypeRef
     };
     Kind kind = Kind::None;
     bool handle = false; // "$T"
+    // "Value<C>" of a script class: the flip made the bare box "C". A later flip keeps it: it is no class.
+    bool value_box = false;
     // "readonly T*": the words start with "const", so the C++ text is the same as for "const T*".
     bool readonly = false;
     ParamMode mode = ParamMode::Plain; // In gives "const T&", Ref and Out give "T&"

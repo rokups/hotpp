@@ -5063,13 +5063,15 @@ void translate_impl(
     std::vector<std::string> libs;
     // The function templates of the module attribute "ptr_args". The std templates of a variant and of
     // std::any take types: they are built in.
-    std::set<std::string> ptr_args = {"std::get", "std::get_if", "std::holds_alternative", "std::any_cast"};
+    // The names keep the placeholder of the standard namespace (std_ns.h): the comparison expands it.
+    std::set<std::string> ptr_args = {"\x01std::get", "\x01std::get_if", "\x01std::holds_alternative", "\x01std::any_cast"};
     auto add_libs = [&libs, &ptr_args](const hotc::ast::ModuleAttrs& m)
     {
         for (const std::string& l : m.libs)
             if (std::find(libs.begin(), libs.end(), l) == libs.end())
                 libs.push_back(l);
-        ptr_args.insert(m.ptr_args.begin(), m.ptr_args.end());
+        for (const std::string& p : m.ptr_args)
+            ptr_args.insert(hotc::std_from_user(p));
     };
     // The namespace of this call. The guard restores the old value at each exit.
     struct StdNsGuard
@@ -6980,13 +6982,23 @@ void translate_impl(
         {
             if (parts.size() == 1 && (types.is_script_class(parts[0]) || std::find(sc.generic_names.begin(), sc.generic_names.end(), parts[0]) != sc.generic_names.end()))
                 return 't';
+            // A name that the probe answers as not declared ("0") is a function call too: the design default.
+            // '?' is for no answer at all (no probe) and for an undeclared std or library name.
             char kind = '?';
             for (const std::string& q : callee_names(parts))
             {
                 const std::string& k = query_answers[kDeclQuery + q];
-                if (ptr_args.count(q) || (!k.empty() && k != "0" && k != "f"))
+                for (const std::string& p : ptr_args)
+                    if (hotc::expand_std(p, std_ns) == q)
+                        return 't';
+                if (!k.empty() && k != "0" && k != "f")
                     return 't';
-                if (k == "f")
+                // The runtime headers declare std names that the script does not include ("std.vector<C>()"
+                // with no "using <vector>;"): an undeclared std or library name keeps the '?' rule.
+                bool lib = q.rfind(std_ns + "::", 0) == 0;
+                for (const std::string& l : libs)
+                    lib = lib || q.rfind(l + "::", 0) == 0;
+                if (k == "f" || (k == "0" && !lib))
                     kind = 'f';
             }
             return kind;
@@ -7381,7 +7393,12 @@ void translate_impl(
     hotc::check_value_uses(sc.classes, types, map, g_diag);
     if (!sc.is_cpp)
     {
-        hotc::check_surface_uses(sc, types, map, g_diag);
+        const std::function<std::string(const std::string&)> qualify = [&bare_map](const std::string& n)
+        {
+            const auto it = bare_map.find(n);
+            return it == bare_map.end() ? n : it->second;
+        };
+        hotc::check_surface_uses(sc, types, map, g_diag, &qualify);
         // "where T : A" (doc/generics.md): the type argument is A, or A is a base or an interface of it.
         for (const GenericConstraintUse& u : sc.generic_constraints)
         {

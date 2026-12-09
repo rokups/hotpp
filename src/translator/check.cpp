@@ -5121,6 +5121,16 @@ void edit_type_texts(Script& sc, const std::function<void(std::string&)>& fn,
                 n->targ_exprs.clear();
                 n->targ_parsed = false;
             }
+            // The trees follow: the lowering maps the arguments from them. A name of one part is one type name.
+            std::function<void(TypeRef&)> tree = [&](TypeRef& t)
+            {
+                if (t.kind == TypeRef::Kind::Name && t.path.size() == 1)
+                    fn(t.path[0]);
+                for (TypeRef& a : t.args)
+                    tree(a);
+            };
+            for (TypeRef& t : n->targ_trees)
+                tree(t);
         }
     };
     auto fs = [&](const Stmt& s)
