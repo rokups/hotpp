@@ -1,0 +1,3 @@
+175_old_lib_namespace_form.hot:1:2: error: 'lib("eastl")' is removed: write [native, checked] eastl.vector; and eastl.array; then entries [lib(StdTypes.X, type="...")]; run hotc --migrate
+    1 | [lib("eastl")];
+1 error generated.

@@ -1,0 +1,3 @@
+177_entry_unknown_placeholder.hot:1:2: error: unknown placeholder '{K}' in the entry StdTypes.Vector
+    1 | [lib(StdTypes.Vector, type="eastl::vector<{K}>")];
+1 error generated.

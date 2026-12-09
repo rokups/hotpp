@@ -1,0 +1,19 @@
+// Old forms on purpose: each form gives a warning for one release. The translation is ok and
+// gives the same entries as the new forms.
+using "Actor.h";
+using "StdAlias.h";
+using "ArrayAlias.h";
+using "FakeOptional.h";
+using "CheckedTypes.h";
+
+[std("mystd")];
+[array("hostns::FixedArray<$T, $N>")];
+[optional("fake")];
+[native, checked_index] class hostns2.Plain;
+[native, default_handle("$std::shared_ptr<$T>")] class *;
+
+class Grid : Actor {
+    public int[4] cells;
+    public int? last;
+    public hostns2.Plain plain;
+}

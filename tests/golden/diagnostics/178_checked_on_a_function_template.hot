@@ -1,0 +1,6 @@
+using <variant>;
+
+[native, checked] std.get;
+
+class C {
+}

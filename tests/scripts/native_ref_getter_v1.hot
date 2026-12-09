@@ -5,7 +5,7 @@
 // A native "T&" getter binds to a "ref" local. The place is an element of the receiver.
 using "Motion.h";
 
-[native, handle("std::shared_ptr<$T>")] class Animator;
+[native, handle("std::shared_ptr<{T}>")] class Animator;
 
 class Rig {
     public Animator anim = null;

@@ -5,7 +5,7 @@
 // Generation 2 of the host type test. The host rule gives each shell below TypedActor its own type tag.
 using "TypedActor.h";
 
-[cpp_prelude("HOT_TEST_TYPED($N, $B);"), cpp_overrides("GetTag")] class : TypedActor;
+[cpp_prelude("HOT_TEST_TYPED({N}, {B});"), cpp_overrides("GetTag")] class : TypedActor;
 
 class Scout : TypedActor {
     public int ticks = 0;

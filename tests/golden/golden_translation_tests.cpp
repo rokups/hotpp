@@ -371,31 +371,31 @@ TEST(GoldenTranslation, CppConstexprFunction)
     golden_one("cpp_constexpr", ".cpp");
 }
 
-// The module attribute list "[std(\"mystd\")];" in a prelude. The text has "mystd::" for each standard name.
+// The Helpers entry "mystd" in a prelude. The text has "mystd::" for each standard name.
 TEST(GoldenTranslation, ModuleAttrsStd)
 {
     hotc::TranslateOptions o = engine_options("module_attrs_std_v1.hot", 1);
     o.script_name = "module_attrs_std_v1.hot";
-    o.preludes.emplace_back("module.prelude", "[std(\"mystd\")];\n");
+    o.preludes.emplace_back("module.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden("module_attrs_std_v1.g1.cpp", r.cpp);
     check_golden("module_attrs_std_v1.g1.slots", r.slots_out);
 }
 
-// The module attribute std of the script overrides the default of the prelude for the script.
+// The Helpers entry of the script overrides the entry of the prelude for the script.
 TEST(GoldenTranslation, ModuleAttrsOverride)
 {
     hotc::TranslateOptions o = engine_options("module_attrs_override_v1.hot", 1);
     o.script_name = "module_attrs_override_v1.hot";
-    o.preludes.emplace_back("module.prelude", "[std(\"mystd\")];\n");
+    o.preludes.emplace_back("module.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden("module_attrs_override_v1.g1.cpp", r.cpp);
     check_golden("module_attrs_override_v1.g1.slots", r.slots_out);
 }
 
-// The module attribute array of the script: the text has the template of the host for "T[N]".
+// The Array entry of the script: the text has the template of the host for "T[N]".
 TEST(GoldenTranslation, ModuleAttrsArray)
 {
     hotc::TranslateOptions o = engine_options("module_attrs_array_v1.hot", 1);
@@ -406,7 +406,7 @@ TEST(GoldenTranslation, ModuleAttrsArray)
     check_golden("module_attrs_array_v1.g1.slots", r.slots_out);
 }
 
-// The module attribute optional of the script: "T?" and "null" use the namespace of the attribute.
+// The entries Optional and Nullopt of the script: "T?" and "null" use the types of the entries.
 TEST(GoldenTranslation, OptionalAttr)
 {
     hotc::TranslateOptions o = engine_options("optional_attr_v1.hot", 1);
@@ -417,7 +417,7 @@ TEST(GoldenTranslation, OptionalAttr)
     check_golden("optional_attr_v1.g1.slots", r.slots_out);
 }
 
-// An empty name and a second attribute optional in one file are errors.
+// Old form: an empty name and a second attribute optional in one file are errors.
 TEST(GoldenTranslation, OptionalAttrDiagnostics)
 {
     hotc::TranslateOptions o = engine_options("optional_attr_bad.hot", 1);
@@ -427,7 +427,19 @@ TEST(GoldenTranslation, OptionalAttrDiagnostics)
     check_golden("optional_attr_bad.diag", r.diagnostics);
 }
 
-// A stub with checked_index and the custom array template give a specialization of
+// Old forms on purpose: std("ns"), array(...), optional("ns"), the note checked_index and the "$"
+// placeholders each give a warning. The translation is ok.
+TEST(GoldenTranslation, OldFormsWarn)
+{
+    hotc::TranslateOptions o = engine_options("old_forms_warn.hot", 1);
+    o.script_name = "old_forms_warn.hot";
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    check_golden("old_forms_warn.warnings", r.warnings);
+    check_golden("old_forms_warn.g1.cpp", r.cpp);
+}
+
+// A stub with checked and the Array entry give a specialization of
 // hot::checked_index. A name that the headers do not declare gets none.
 TEST(GoldenTranslation, CheckedIndexStubs)
 {

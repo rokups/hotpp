@@ -391,15 +391,28 @@ std::string write_interp_script(const TestScratch& scratch, const std::string& n
     return script;
 }
 
+// The prelude text with the Format and Formatter entries of fmt.
+const char* const kFmtEntries =
+    "[lib(StdTypes.Format, type=\"fmt::format\", header=\"<fmt/format.h>\"), "
+    "lib(StdTypes.Formatter, type=\"fmt::formatter<{T}>\", header=\"<fmt/format.h>\")];\n";
+
+// Writes the prelude with the fmt entries next to "path" and gives the hotc arguments.
+Args fmt_prelude(const std::string& path)
+{
+    const std::string prelude = path + ".fmt.prelude";
+    std::ofstream(prelude) << kFmtEntries;
+    return {"--prelude", prelude};
+}
+
 // Translates the script and compiles the C++ with -std=c++17. A script with "${...}" uses
-// --format=fmt, because std::format is C++20. Without the fmt headers, such a script is not checked.
+// the fmt entries, because std::format is C++20. Without the fmt headers, such a script is not checked.
 void expect_compiles_as_cxx17(const std::string& script)
 {
     Args format, defines;
     if (read_file(script).find("$\"") != std::string::npos)
     {
 #if __has_include(<fmt/format.h>)
-        format = {"--format=fmt"};
+        format = fmt_prelude(script);
         defines = {"-DFMT_HEADER_ONLY"};
 #else
         return;
@@ -499,7 +512,7 @@ TEST(HotcTool, ClassesThatUseEachOtherBuildALibrary)
     expect_compiles_as_cxx17(copy);
 }
 
-// The module attribute std in a prelude: the generated C++ names the standard library "mystd".
+// The entries Helpers and String in a prelude: the generated C++ names the library "mystd".
 // The header StdAlias.h has "namespace mystd = std;", so the C++ compiles as C++17.
 TEST(HotcTool, ModuleAttributeStdCompiles)
 {
@@ -508,7 +521,7 @@ TEST(HotcTool, ModuleAttributeStdCompiles)
     const std::string script = scratch.file("hotc_module_attrs.hot");
     const std::string out = scratch.file("hotc_module_attrs.cpp");
     {
-        std::ofstream(prelude) << "[std(\"mystd\")];\n";
+        std::ofstream(prelude) << "[lib(StdTypes.Helpers, type=\"mystd\"), lib(StdTypes.String, type=\"mystd::string\")];\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"StdAlias.h\";\nusing <vector>;\n\n"
                                  "class Counter : Actor {\n    public std.string label = \"c\";\n"
                                  "    public std.vector<int> history = std.vector<int>();\n"
@@ -525,7 +538,7 @@ TEST(HotcTool, ModuleAttributeStdCompiles)
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
-// The module attribute optional in a prelude: the generated C++ uses "fake::optional" and "fake::nullopt" and never
+// The entries Optional and Nullopt in a prelude: the generated C++ uses "fake::optional" and "fake::nullopt" and never
 // "std::optional". The header FakeOptional.h has an optional that is not std::optional.
 TEST(HotcTool, ModuleAttributeOptionalCompiles)
 {
@@ -534,7 +547,8 @@ TEST(HotcTool, ModuleAttributeOptionalCompiles)
     const std::string script = scratch.file("hotc_module_optional.hot");
     const std::string out = scratch.file("hotc_module_optional.cpp");
     {
-        std::ofstream(prelude) << "[optional(\"fake\")];\n[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
+        std::ofstream(prelude) << "[lib(StdTypes.Optional, type=\"fake::optional<{T}>\"), lib(StdTypes.Nullopt, type=\"fake::nullopt\")];\n"
+                                  "[native, default_handle(\"{std}::shared_ptr<{T}>\")] class *;\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"FakeOptional.h\";\n\n"
                                  "struct Box { public int v; }\nclass Node { public int v; }\n"
                                  "class Counter : Actor {\n    public int? last;\n    public Box? box;\n"
@@ -560,7 +574,7 @@ TEST(HotcTool, ModuleAttributeOptionalCompiles)
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
-// The module attribute array in a prelude: the generated C++ names the host array template. The header
+// The Array entry in a prelude: the generated C++ names the host array template. The header
 // ArrayAlias.h has the alias template, so the C++ compiles as C++17.
 TEST(HotcTool, ModuleAttributeArrayCompiles)
 {
@@ -569,7 +583,7 @@ TEST(HotcTool, ModuleAttributeArrayCompiles)
     const std::string script = scratch.file("hotc_module_array.hot");
     const std::string out = scratch.file("hotc_module_array.cpp");
     {
-        std::ofstream(prelude) << "[array(\"hostns::FixedArray<$T, $N>\")];\n";
+        std::ofstream(prelude) << "[lib(StdTypes.Array, type=\"hostns::FixedArray<{T}, {N}>\")];\n";
         std::ofstream(script) << "using \"Actor.h\";\nusing \"ArrayAlias.h\";\n\n"
                                  "class Grid : Actor {\n    public int[4] cells;\n    public float[2][3] weights;\n"
                                  "    public override void Tick(float dt) {\n"
@@ -586,9 +600,9 @@ TEST(HotcTool, ModuleAttributeArrayCompiles)
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
-// The stubs with checked_index and the custom array template: the generated C++ has the
-// specializations of hot::checked_index and compiles as C++17. The stub of a type that the
-// headers do not declare gives none.
+// The stubs with checked and the Array entry: the generated C++ has the specializations of
+// hot::checked_index and compiles as C++17. The stub of a type that the headers do not declare
+// gives none. The bare stub and the form "class Name<*>" give the same specialization.
 TEST(HotcTool, CheckedIndexStubsCompile)
 {
     TestScratch scratch;
@@ -596,13 +610,13 @@ TEST(HotcTool, CheckedIndexStubsCompile)
     const std::string out = scratch.file("hotc_checked_index.cpp");
     {
         std::ofstream(script) << "using \"Actor.h\";\nusing \"CheckedTypes.h\";\nusing <deque>;\n\n"
-                                 "[array(\"hostns2::Fixed<$T, $N>\")];\n"
-                                 "[native, checked_index] class hostns2.Ring<*>;\n"
-                                 "[native, checked_index] class hostns2.Plain;\n"
-                                 "[native, checked_index] class hostns2.Missing<*>;\n"
-                                 "[native, checked_index] class std.deque<*>;\n"
-                                 "[native, checked_index] class hostns2.__detail.Deep<*>;\n"
-                                 "[native, checked_index] class hostns2.Versioned<*>;\n\n"
+                                 "[lib(StdTypes.Array, type=\"hostns2::Fixed<{T}, {N}>\")];\n"
+                                 "[native, checked] class hostns2.Ring<*>;\n"
+                                 "[native, checked] hostns2.Plain;\n"
+                                 "[native, checked] hostns2.Missing;\n"
+                                 "[native, checked] std.deque;\n"
+                                 "[native, checked] class hostns2.__detail.Deep<*>;\n"
+                                 "[native, checked] hostns2.Versioned;\n\n"
                                  "class Grid : Actor {\n    public int[4] cells;\n    public hostns2.Ring<int> ring;\n"
                                  "    public hostns2.Plain plain;\n"
                                  "    public override void Tick(float dt) {\n"
@@ -623,7 +637,7 @@ TEST(HotcTool, CheckedIndexStubsCompile)
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
-// The module attribute array with the alias template FixedArray of ArrayAlias.h: the partial
+// The Array entry with the alias template FixedArray of ArrayAlias.h: the partial
 // specialization through the alias compiles as C++17.
 TEST(HotcTool, ArrayAliasCheckedIndexCompiles)
 {
@@ -638,7 +652,7 @@ TEST(HotcTool, ArrayAliasCheckedIndexCompiles)
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
-// A stub with checked_index must fit the kind of its name. The message gives the fix.
+// A stub with checked must fit the kind of its name. The message gives the fix.
 void expect_checked_index_error(const char* name, const char* stub, const char* message)
 {
     TestScratch scratch;
@@ -656,32 +670,34 @@ void expect_checked_index_error(const char* name, const char* stub, const char* 
 
 TEST(HotcTool, CheckedIndexOnAClassTemplateNeedsThePattern)
 {
-    expect_checked_index_error("exact_tpl", "[native, checked_index] class hostns2.Ring;",
-        "'checked_index' on 'hostns2::Ring': it is a class template; write 'hostns2::Ring<*>'");
+    expect_checked_index_error("exact_tpl", "[native, checked] class hostns2.Ring;",
+        "'checked' on 'hostns2::Ring': it is a class template; write 'hostns2::Ring<*>' or the bare stub");
 }
 
 TEST(HotcTool, CheckedIndexPatternOnAPlainClassIsAnError)
 {
-    expect_checked_index_error("pattern_plain", "[native, checked_index] class hostns2.Plain<*>;",
+    expect_checked_index_error("pattern_plain", "[native, checked] class hostns2.Plain<*>;",
         "'hostns2::Plain' is not a class template; write it as 'hostns2::Plain'");
 }
 
 TEST(HotcTool, CheckedIndexPatternOnAnAliasTemplateIsAnError)
 {
-    expect_checked_index_error("pattern_alias", "[native, checked_index] class hostns.FixedArray<*>;",
-        "is an alias template or has a non-type parameter. For an array type use the module attribute 'array'");
+    expect_checked_index_error("pattern_alias", "[native, checked] class hostns.FixedArray<*>;",
+        "is an alias template or has a non-type parameter; a stub cannot name it. For an array type use the entry "
+        "StdTypes.Array");
 }
 
 TEST(HotcTool, CheckedIndexPatternOnATemplateWithASizeParameterIsAnError)
 {
-    expect_checked_index_error("pattern_nttp", "[native, checked_index] class hostns2.Fixed<*>;",
-        "is an alias template or has a non-type parameter. For an array type use the module attribute 'array'");
+    expect_checked_index_error("pattern_nttp", "[native, checked] class hostns2.Fixed<*>;",
+        "is an alias template or has a non-type parameter; a stub cannot name it. For an array type use the entry "
+        "StdTypes.Array");
 }
 
 TEST(HotcTool, CheckedIndexExactNameOnATemplateWithASizeParameterIsAnError)
 {
-    expect_checked_index_error("exact_nttp", "[native, checked_index] class hostns2.Fixed;",
-        "'checked_index' on 'hostns2::Fixed': it is an alias template or has a non-type parameter");
+    expect_checked_index_error("exact_nttp", "[native, checked] class hostns2.Fixed;",
+        "'checked' on 'hostns2::Fixed': 'hostns2::Fixed' is an alias template or has a non-type parameter");
 }
 
 // With HOT_RUNTIME_CHECKS=0 hot::index of a checked container has no test. The program defines
@@ -723,6 +739,125 @@ TEST(HotcTool, CheckedIndexHasNoTestWithoutRuntimeChecks)
     ASSERT_EQ(run_cxx(compile, log), 0) << log;
     EXPECT_EQ(run_command({exe}, log), 0) << log;
 }
+
+// Writes the script, translates it with the arguments and gives the C++ text. The C++ compiles
+// as C++17 when "compile" is true.
+std::string emit_entries_script(TestScratch& scratch, const std::string& name, const std::string& text,
+    const Args& flags = {}, bool compile = true)
+{
+    const std::string script = scratch.file(name + ".hot");
+    const std::string out = scratch.file(name + ".cpp");
+    std::ofstream(script) << text;
+    std::string log;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp"}, flags, {"-o", out, script}, engine_args()}), log), 0) << log;
+    const std::string cpp = read_file(out);
+    if (compile)
+    {
+        std::string cc;
+        EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << name << "\n" << cc;
+    }
+    return cpp;
+}
+
+// The Vector entry of the script overrides the entry of the prelude. The C++ includes only the
+// header of the entry that the script uses.
+TEST(HotcTool, EntryOverrideIncludesOnlyTheUsedHeaders)
+{
+    TestScratch scratch;
+    const std::string prelude = scratch.file("hotc_entries.prelude");
+    // The probe reads the headers of all entries. The generated C++ includes only the used ones.
+    std::ofstream(prelude) << "[lib(StdTypes.Vector, type=\"hostns::FixedArray<{T}, 2>\", header=\"<ArrayAlias.h>\"), "
+                              "lib(StdTypes.Deque, type=\"std::deque<{T}>\", header=\"<deque>\")];\n";
+    const std::string cpp = emit_entries_script(scratch, "hotc_entries",
+        "using \"Actor.h\";\n\n"
+        "[lib(StdTypes.Vector, type=\"mocklib::vector<{T}>\", header=\"<MockLib.h>\")];\n\n"
+        "class Bag : Actor {\n    public int[] xs;\n}\n",
+        {"--prelude", prelude});
+    EXPECT_NE(cpp.find("mocklib::vector<int32_t> xs"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("#include <MockLib.h>"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find("ArrayAlias.h"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find("#include <deque>"), std::string::npos) << cpp;
+}
+
+// A vector of a library that the user writes has no bounds check without a stub. The bare stub
+// "[native, checked] mocklib.vector;" gives it one.
+TEST(HotcTool, CheckedStubGivesALibraryVectorTheBoundsCheck)
+{
+    TestScratch scratch;
+    const std::string body = "class Bag : Actor {\n    public mocklib.vector<int> b;\n"
+                             "    public int First() { return this.b[0]; }\n}\n";
+    const std::string head = "using \"Actor.h\";\nusing \"MockLib.h\";\n\n";
+    const std::string trait = "checked_index< ::mocklib::vector<A...>>";
+    const std::string plain = emit_entries_script(scratch, "hotc_lib_unchecked", head + body);
+    EXPECT_EQ(plain.find(trait), std::string::npos) << plain;
+    const std::string checked =
+        emit_entries_script(scratch, "hotc_lib_checked", head + "[native, checked] mocklib.vector;\n\n" + body);
+    EXPECT_NE(checked.find(trait), std::string::npos) << checked;
+}
+
+// The bare stubs with ptr_args: "std.get<Node>" and the user function template "userns.pick<Node>"
+// read the pointer of the script class in the variant. The C++ compiles.
+TEST(HotcTool, PtrArgsBareStubsReadThePointer)
+{
+    TestScratch scratch;
+    const std::string cpp = emit_entries_script(scratch, "hotc_ptr_args",
+        "using \"Actor.h\";\nusing <variant>;\nusing \"PtrArgsFn.h\";\n\n"
+        "[native, ptr_args] std.get;\n[native, ptr_args] userns.pick;\n\n"
+        "class Node {\n    public int hp = 3;\n}\n\n"
+        "class Camp : Actor {\n    public std.variant<Node, int> slot;\n"
+        "    public override void Tick(float dt) {\n"
+        "        this.slot = new Node();\n"
+        "        Node a = std.get<Node>(this.slot);\n"
+        "        Node b = userns.pick<Node>(this.slot);\n    }\n}\n");
+    EXPECT_NE(cpp.find("userns::pick<"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find("userns::pick<Node>"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find("std::get<Node>"), std::string::npos) << cpp;
+}
+
+// cpp_prelude: "{N}" is the name of the script class. "{ N }" with spaces stays as written.
+TEST(HotcTool, CppPreludeBraceInitStaysAndPlaceholderSubstitutes)
+{
+    TestScratch scratch;
+    const std::string cpp = emit_entries_script(scratch, "hotc_cpp_prelude",
+        "using \"Actor.h\";\n\n"
+        "[cpp_prelude(\"using Self{N} = int; int N = 2; int x{ N };\")]\n"
+        "class Foo : Actor {\n}\n");
+    EXPECT_NE(cpp.find("using SelfFoo = int;"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("int x{ N };"), std::string::npos) << cpp;
+}
+
+// The Helpers entry redirects "get<i>" of a destructured loop variable.
+TEST(HotcTool, HelpersEntryRedirectsGetOfALoopBinding)
+{
+    TestScratch scratch;
+    const std::string cpp = emit_entries_script(scratch, "hotc_helpers_get",
+        "using \"Actor.h\";\nusing \"StdAlias.h\";\nusing <vector>;\nusing <utility>;\n\n"
+        "[lib(StdTypes.Helpers, type=\"mystd\")];\n\n"
+        "class Sum : Actor {\n    public std.vector<std.pair<int, int>> pairs;\n"
+        "    public override void Tick(float dt) {\n"
+        "        foreach (ref var (k, v) in this.pairs) { v = k; }\n    }\n}\n");
+    EXPECT_NE(cpp.find("mystd::get<0>("), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find(" std::get<0>(__it"), std::string::npos) << cpp; // no plain "std::" form
+}
+
+#if __has_include(<fmt/format.h>)
+// The Formatter entry of fmt gives the formatter of a script enum.
+TEST(HotcTool, FormatterEntryOfFmtFormatsAnEnum)
+{
+    TestScratch scratch;
+    const std::string script = scratch.file("hotc_fmt_enum.hot");
+    const std::string out = scratch.file("hotc_fmt_enum.cpp");
+    std::ofstream(script) << "using \"Actor.h\";\n\nenum Mood { Calm, Angry }\n\n"
+                             "class Face : Actor {\n    public Mood m = Mood.Calm;\n"
+                             "    public override void Tick(float dt) { this.Name = $\"{this.m}\"; }\n}\n";
+    std::string log;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp"}, fmt_prelude(script), {"-o", out, script}, engine_args()}), log), 0) << log;
+    const std::string cpp = read_file(out);
+    EXPECT_NE(cpp.find("HOT_ENUM_FORMATTER_AS(fmt::formatter<"), std::string::npos) << cpp;
+    std::string cc;
+    EXPECT_EQ(run_cxx(cat({kCxx17Flags, {"-DFMT_HEADER_ONLY"}, include_args(), {out}}), cc), 0) << cc;
+}
+#endif
 
 // Translates the script text and compiles the C++ with -fsyntax-only.
 void expect_script_compiles(TestScratch& scratch, const char* name, const char* text)
@@ -986,8 +1121,8 @@ TEST(HotcTool, HandleAddressOfDereferenceAndThisCompile)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <memory>;\nusing \"Actor.h\";\nusing \"Weapon.h\";\nusing \"Object.h\";\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
-        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n\n"
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n"
+        "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n\n"
         "class Hero : Actor {\n"
         "    public void TakeW(Weapon* w) { }\n    public void RefW(ref Weapon w) { }\n"
         "    public void TakeI(Item* i) { }\n    public void RefI(ref Item i) { }\n"
@@ -1043,26 +1178,31 @@ TEST(HotcTool, MoveOnlyFieldOfAClassCompilesAndOfAStructIsAnError)
         << log;
 }
 
-// --format=fmt only changes the text. The default is std::format.
-TEST(HotcTool, FormatOptionSelectsTheFormatFunction)
+// The Format and Formatter entries select the format function. The default follows the build
+// (hot::format_lib_name()). The old option --format is a warning with no effect.
+TEST(HotcTool, FormatEntriesSelectTheFormatFunction)
 {
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_text.hot");
-    std::string std_text, fmt_text, bad;
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", script}, engine_args()}), std_text), 0) << std_text;
-    EXPECT_NE(std_text.find("#include <format>"), std::string::npos) << std_text;
-    EXPECT_NE(std_text.find("std::format(\"hp = {}, name {}, r {:.2f} {{x}} {}\""), std::string::npos)
-        << std_text;
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=fmt", script}, engine_args()}), fmt_text), 0) << fmt_text;
+    const std::string lib = hot::format_lib_name();
+    std::string def_text, fmt_text, old_text;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", script}, engine_args()}), def_text), 0) << def_text;
+    EXPECT_NE(def_text.find(lib + "::format(\"hp = {}, name {}, r {:.2f} {{x}} {}\""), std::string::npos)
+        << def_text;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp"}, fmt_prelude(script), {script}, engine_args()}), fmt_text), 0) << fmt_text;
     EXPECT_NE(fmt_text.find("#include <fmt/format.h>"), std::string::npos) << fmt_text;
     EXPECT_NE(fmt_text.find("fmt::format(\"hp = {}"), std::string::npos) << fmt_text;
     EXPECT_EQ(fmt_text.find("std::format"), std::string::npos) << fmt_text;
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=printf", script}, engine_args()}), bad), 2);
+    EXPECT_EQ(fmt_text.find("#include <format>"), std::string::npos) << fmt_text;
+    const std::string other = lib == "fmt" ? "std" : "fmt";
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=" + other, script}, engine_args()}), old_text), 0) << old_text;
+    EXPECT_NE(old_text.find("has no effect"), std::string::npos) << old_text;
+    EXPECT_NE(old_text.find(lib + "::format(\"hp = {}"), std::string::npos) << old_text;
 #if __has_include(<fmt/format.h>)
     // fmt is installed: the generated text compiles.
     const std::string out = scratch.file("hotc_interp_fmt.cpp");
     std::string log;
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=fmt", "-o", out, script}, engine_args()}), log), 0) << log;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp"}, fmt_prelude(script), {"-o", out, script}, engine_args()}), log), 0) << log;
     std::string cc;
     EXPECT_EQ(run_cxx(cat({{"-std=c++20", "-fsyntax-only", "-DFMT_HEADER_ONLY"}, include_args(), {out}}), cc), 0) << cc;
 #endif
@@ -1113,34 +1253,38 @@ TEST(HotcTool, ViewOptionMismatchWithTheBuildIsAnError)
 }
 
 #if __has_include(<fmt/format.h>)
-// The text of --format=fmt compiles as C++17. This is the format of a C++17 build.
+// The text of the fmt entries compiles as C++17. This is the format of a C++17 build.
 TEST(HotcTool, FormatFmtOutputCompilesAsCxx17)
 {
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_fmt17.hot");
     const std::string out = scratch.file("hotc_interp_fmt17.cpp");
     std::string log, cc;
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=fmt", "-o", out, script}, engine_args()}), log), 0) << log;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp"}, fmt_prelude(script), {"-o", out, script}, engine_args()}), log), 0) << log;
     EXPECT_EQ(run_cxx(cat({kCxx17Flags, {"-DFMT_HEADER_ONLY"}, include_args(), {out}}), cc), 0) << cc;
 }
 #endif
 
 #if __has_include(<format>)
-// The text of --format=std compiles as C++20. This is the format of a C++20 build.
+// The text of the default std entries compiles as C++20. This is the format of a C++20 build.
 TEST(HotcTool, FormatStdOutputCompilesAsCxx20)
 {
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_std20.hot");
     const std::string out = scratch.file("hotc_interp_std20.cpp");
     std::string log, cc;
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=std", "-o", out, script}, engine_args()}), log), 0) << log;
+    std::ofstream(out + ".std.prelude") << "[lib(StdTypes.Format, type=\"std::format\", header=\"<format>\"), "
+                                           "lib(StdTypes.Formatter, type=\"std::formatter<{T}>\", header=\"<format>\")];\n";
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--prelude", out + ".std.prelude", "-o", out, script}, engine_args()}), log),
+        0)
+        << log;
     EXPECT_EQ(run_cxx(cat({{"-std=c++20", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 #endif
 
-// The build of hotc fixes the format library (include/hot/config.h). In build mode, a
-// different --format is an error.
-TEST(HotcTool, BuildModeRejectsAFormatThatTheBuildDoesNotUse)
+// Old form: in build mode, the option --format is a warning with no effect. The entries Format and
+// Formatter follow the build (include/hot/config.h) or a prelude.
+TEST(HotcTool, OldFormFormatOptionInBuildModeIsAWarning)
 {
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_mismatch.hot");
@@ -1150,9 +1294,9 @@ TEST(HotcTool, BuildModeRejectsAFormatThatTheBuildDoesNotUse)
         run_hotc(cat({{script}, engine_args(),
                      {"-o", module_file(scratch.path(), "hotc_interp_mismatch"), std::string("--format=") + other}}),
             log),
-        2)
+        0)
         << log;
-    EXPECT_NE(log.find("this hotc is built for --format="), std::string::npos) << log;
+    EXPECT_NE(log.find("--format=" + other + " has no effect"), std::string::npos) << log;
 }
 
 // "x ?? y" runs y only when x is false.
@@ -1198,7 +1342,7 @@ TEST(HotcTool, CoalesceInVarKeepsTheOperandType)
     ASSERT_NE(f, nullptr);
     std::fputs(
         "using <string>;\nusing \"Actor.h\";\nusing \"Weapon.h\";\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n"
         "class Pick {\n"
         "    public int v = 1;\n"
         "    public int F() { return v; }\n"
@@ -1479,7 +1623,7 @@ TEST(HotcTool, AotRegistryHasTheSourceHashAndTheEnvironmentHash)
     const std::string src = read_file(dir + "/h.hot");
     const std::string want_src = std::to_string(hot::hash_text(src)) + "ull";
     EXPECT_NE(registry_row(reg1, "h").find(want_src), std::string::npos) << registry_row(reg1, "h") << " " << want_src;
-    const std::string want_env = std::to_string(hot::aot_env_hash({}, "std", hot::view_type_name(), "")) + "ull";
+    const std::string want_env = std::to_string(hot::aot_env_hash({}, hot::format_lib_name(), hot::view_type_name(), "")) + "ull";
     EXPECT_NE(reg1.find(want_env + "};"), std::string::npos) << want_env << "\n" << reg1;
     // A changed script changes the source hash, not the environment hash.
     write_text(dir + "/h.hot", "class H {\n    public int a = 2;\n}\n");

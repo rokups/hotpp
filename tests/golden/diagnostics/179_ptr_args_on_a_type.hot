@@ -1,0 +1,6 @@
+using <vector>;
+
+[native, ptr_args] std.vector;
+
+class C {
+}

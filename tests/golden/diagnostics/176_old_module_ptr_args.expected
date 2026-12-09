@@ -1,0 +1,3 @@
+176_old_module_ptr_args.hot:1:2: error: the module attribute 'ptr_args("std::get")' is removed: write [native, ptr_args] std.get; run hotc --migrate
+    1 | [ptr_args("std::get")];
+1 error generated.

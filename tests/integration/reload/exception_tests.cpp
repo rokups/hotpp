@@ -1070,7 +1070,7 @@ TEST_P(BackendTests, NullHandleToNativeReferenceParameterIsCatchable)
 using "Actor.h";
 using "Equip.h";
 
-[native, handle("std::shared_ptr<$T>")] class Charm;
+[native, handle("std::shared_ptr<{T}>")] class Charm;
 
 class Boss : Actor {
     public Charm last;
@@ -1111,7 +1111,7 @@ TEST_P(BackendTests, NullCallResultInAPlainHandleStaysNull)
 using "Actor.h";
 using "Equip.h";
 
-[native, handle("std::shared_ptr<$T>")] class Charm;
+[native, handle("std::shared_ptr<{T}>")] class Charm;
 
 class Boss : Actor, Vault {
     public float n = 0.0;
@@ -1184,7 +1184,7 @@ const char* const kChecksHead = R"(
 using "Actor.h";
 using "Weapon.h";
 
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 
 class Player : Actor {
     public Weapon weapon = null;
@@ -1733,7 +1733,7 @@ TEST_P(BackendTests, UnhandledReportHasTheScriptTraceback)
 using "Actor.h";
 using "Weapon.h";
 
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 
 class Player : Actor {
     public Weapon weapon = null;

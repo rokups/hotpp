@@ -22,7 +22,7 @@ inline const char* kWeaponHeader =
     "struct Vec3 { float x, y, z; };\n"
     "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n";
 
-inline const char* kWeaponStub = "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n";
+inline const char* kWeaponStub = "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n";
 
 inline std::string weapon_script(const std::string& stub, const std::string& members, const std::string& base = "Widget")
 {
@@ -61,9 +61,9 @@ inline const char* kHierHeader =
     "template <class T> class Fb : public Object { T t; };\n"
     "class TplKid : public Fb<int> {};\n";
 
-inline const char* kIntrusiveStub = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n";
+inline const char* kIntrusiveStub = "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n";
 
-inline const char* kSharedStub = "[native, handle(\"std::shared_ptr<$T>\")] class Object;\n";
+inline const char* kSharedStub = "[native, handle(\"std::shared_ptr<{T}>\")] class Object;\n";
 
 inline const std::string kIntr = "hot::Intrusive<Item, &Object::AddRef, &Object::Release>";
 

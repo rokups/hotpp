@@ -87,8 +87,8 @@ TEST_P(BackendTests, HostTypeTagStaysAcrossReload)
     EXPECT_EQ(tag_of(fresh_ranger), rtag);
 }
 
-// The module attribute "lib": "mocklib.vector" and "mocklib.array" work next to "std.vector" and
-// have the bounds check of std. Sum: 2 + 3 (the loop), 100 and 1000 (the checks), 1 and 3.
+// The entries Vector and Array name "mocklib.vector" and "mocklib.array". They work next to
+// "std.vector" and have the bounds check of std. Sum: 2 + 3 (the loop), 100 and 1000 (the checks), 1 and 3.
 TEST_P(BackendTests, LibraryNamespaceWorksNextToStd)
 {
     hot::LoadResult v1 = backend->load(source("lib_ns_v1.hot"), 1);
@@ -99,7 +99,7 @@ TEST_P(BackendTests, LibraryNamespaceWorksNextToStd)
     EXPECT_EQ(s.actor->Name, "1109");
 }
 
-// The containers of "mocklib" with plain elements are free of code, as the std ones are
+// The containers of "mocklib" that the entries name are free of code, as the std ones are
 // (hot::holds_no_code). So the state of LibUser does not block the unload of a generation.
 TEST_P(BackendTests, LibraryContainersHoldNoCode)
 {

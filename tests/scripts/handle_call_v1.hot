@@ -4,8 +4,8 @@
 using "Actor.h";
 using "Equip.h";
 
-[native, handle("std::shared_ptr<$T>")] class Charm;
-[native, handle("std::shared_ptr<$T>")] class Blade;
+[native, handle("std::shared_ptr<{T}>")] class Charm;
+[native, handle("std::shared_ptr<{T}>")] class Blade;
 
 class Caller : Actor, Wearer {
     public Charm last;

@@ -1,8 +1,8 @@
-// Generation 1: the module attribute array gives the type of "T[N]" in a script.
+// Generation 1: the Array entry gives the type of "T[N]" in a script.
 using "Actor.h";
 using "ArrayAlias.h";
 
-[array("hostns::FixedArray<$T, $N>")];
+[lib(StdTypes.Array, type="hostns::FixedArray<{T}, {N}>")];
 
 class Grid : Actor {
     public int[4] cells;

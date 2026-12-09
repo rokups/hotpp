@@ -72,6 +72,6 @@ inline bool has(const std::string& text, const std::string& part)
     return text.find(part) != std::string::npos;
 }
 
-inline const char* kDefaultShared = "[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n";
+inline const char* kDefaultShared = "[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n";
 
 } // namespace check_translate_test

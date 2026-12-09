@@ -9,7 +9,7 @@ using "Actor.h";
 using "Equip.h";
 using <functional>;
 
-[native, handle("std::shared_ptr<$T>")] class Charm;
+[native, handle("std::shared_ptr<{T}>")] class Charm;
 
 Charm* g_other = null;
 

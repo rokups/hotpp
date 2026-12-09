@@ -23,7 +23,7 @@ hotc::TranslateOptions options(const std::string& body)
     static TempDir* dir = nullptr;
     if (!dir)
         dir = new TempDir();
-    write_file(dir->path() / "s.h", "#include <memory>\nstruct Weapon { int dmg = 0; };\n");
+    write_file(dir->path() / "s.h", "#include <memory>\nnamespace eastl = std;\nstruct Weapon { int dmg = 0; };\n");
     return temp_options(*dir, body);
 }
 
@@ -95,13 +95,13 @@ TEST(MigrateStd, PlaceholderBraces)
 // Several old items in one list: each removal takes one comma, the other items stay, the stubs follow the list.
 TEST(MigrateStd, SeveralMarksInOneList)
 {
-    EXPECT_EQ(migrated("[lib(\"eastl\"), std(\"eastl\"), ptr_args(\"std::get\")];\n").text,
-        "[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n"
+    EXPECT_EQ(migrated("using \"s.h\";\n[lib(\"eastl\"), std(\"eastl\"), ptr_args(\"std::get\")];\n").text,
+        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n"
         "[native, ptr_args] std.get;\n");
-    EXPECT_EQ(migrated("[std(\"eastl\"), lib(\"eastl\")];\n").text,
-        "[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
-    EXPECT_EQ(migrated("[ptr_args(\"std::get\"), lib(\"eastl\")];\n").text,
-        "[native, ptr_args] std.get;\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
+    EXPECT_EQ(migrated("using \"s.h\";\n[std(\"eastl\"), lib(\"eastl\")];\n").text,
+        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
+    EXPECT_EQ(migrated("using \"s.h\";\n[ptr_args(\"std::get\"), lib(\"eastl\")];\n").text,
+        "using \"s.h\";\n[native, ptr_args] std.get;\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
 }
 
 // A bracket in an earlier string of the list does not confuse the spans. The parser rejects a trailing comma.

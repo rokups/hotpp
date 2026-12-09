@@ -1,9 +1,13 @@
-// Generation 1: the library namespace "mocklib" (the module attribute "lib") next to std.
+// Generation 1: the library "mocklib" next to std. The entries name the mocklib types, so they get
+// the bounds check and the free-of-code trait.
 using <vector>;
 using "Actor.h";
 using "MockLib.h";
 
-[lib("mocklib")];
+[lib(StdTypes.Vector, type="mocklib::vector<{T}>"),
+ lib(StdTypes.Array, type="mocklib::array<{T}, {N}>"),
+ lib(StdTypes.String, type="mocklib::string"),
+ lib(StdTypes.Map, type="mocklib::map<{K}, {V}>")];
 
 class LibUser : Actor {
     public std.vector<int> a = std.vector<int>();

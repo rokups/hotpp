@@ -2,7 +2,7 @@
 // classes in the file does not matter. Only a cycle of structs held by value is an error.
 using "Object.h";
 
-[native, handle("$T*"), intrusive("AddRef", "Release")] class Object;
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
 
 // A parent holds its child strongly. The child holds the parent weakly, so the pair is not a
 // cycle of owners.

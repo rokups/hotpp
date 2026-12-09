@@ -1,0 +1,4 @@
+[ptr_args("std::get")];
+
+class C {
+}

@@ -1,0 +1,4 @@
+[lib("eastl")];
+
+class C {
+}

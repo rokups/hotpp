@@ -8,7 +8,7 @@
 using "Actor.h";
 using "Equip.h";
 
-[native, weak_source("hot::registered_weak_ref<$T>")] class Rune;
+[native, weak_source("hot::registered_weak_ref<{T}>")] class Rune;
 
 class Holder : Actor, Vault {
     public Rune* target = null;

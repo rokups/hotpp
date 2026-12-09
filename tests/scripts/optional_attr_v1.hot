@@ -1,8 +1,8 @@
-// Generation 1: the module attribute optional gives the namespace of "T?" and "null" for a "T?".
+// Generation 1: the entries Optional and Nullopt give the type of "T?" and "null" for a "T?".
 using "Actor.h";
 using "StdAlias.h";
 
-[optional("fake")];
+[lib(StdTypes.Optional, type="fake::optional<{T}>"), lib(StdTypes.Nullopt, type="fake::nullopt")];
 
 struct Point {
     public int x;

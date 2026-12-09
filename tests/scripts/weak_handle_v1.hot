@@ -2,7 +2,7 @@
 // A Node holds its child strongly and its parent weakly, so the pair is not a cycle of owners.
 using "Weapon.h";
 
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 
 // A script struct with a weak field. A read through the struct locks the handle too.
 struct Rack {
