@@ -98,6 +98,10 @@ The check sees only a direct `new`. A `new` inside a longer expression, for exam
 
 `SharedPtr<T>` is the same type as plain `T`, and it stays valid. `WeakPtr<T>` is `Weak<T>`.
 
+`Ptr<T>` is the counted pointer of `T` at each place: a field, a local, a parameter, a template argument and a function type. `Ptr<Node>` is the same type as plain `Node` in a declaration and as `SharedPtr<Node>`. A script class with no native base gets its script handle. `Ptr<T>` of a type with no counted pointer (`Ptr<int>`) is an error.
+
+In a type, a plain counted class in a template argument is the counted pointer: `std.vector<Node>` holds pointers. In a call of a C++ function template, a top-level template argument is the class: `GetComponent<StaticModel>()`, `MakeShared<Node>()` and `std.make_shared<Hawk>()` take the class. A nested argument is a type again: `F<std.vector<Node>>()` holds pointers. Write `F<Ptr<Node>>()` for the pointer. A function template with the module attribute `ptr_args` takes types: `std.get<Node>(v)` is `std::get<SharedPtr<Node>>(v)`. The translator gives the note to `std::get`, `std::get_if`, `std::holds_alternative` and `std::any_cast`. A prelude adds a template with `[ptr_args("ns::F")];`. The attribute can come more than one time and is valid in a module attribute list only.
+
 A `Weak<T>` parameter does not match a native virtual method with a strong handle parameter. The override then gives the usual "hides" error.
 
 ### Custom handles

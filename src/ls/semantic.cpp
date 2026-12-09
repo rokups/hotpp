@@ -342,7 +342,7 @@ const std::vector<std::string>& script_helpers()
 
 const std::vector<std::string>& builtin_generic_names()
 {
-    static const std::vector<std::string> n = {"Value", "Weak", "Box"};
+    static const std::vector<std::string> n = {"Value", "Weak", "Box", "Ptr"};
     return n;
 }
 
@@ -1125,7 +1125,7 @@ std::string declared_type_note(const std::string& text, size_t name_off, const s
     for (size_t k = lt - 1; k < at; ++k)
         type += toks[k].s;
     const std::string& head = toks[lt - 1].s;
-    return "`" + type + "` (" + (head == "Value" ? "box, never null" : head == "Weak" ? "weak handle, can be null" : "boxed struct") + ")";
+    return "`" + type + "` (" + (head == "Value" ? "box, never null" : head == "Weak" ? "weak handle, can be null" : head == "Ptr" ? "counted pointer, can be null" : "boxed struct") + ")";
 }
 
 } // namespace hot::ls
