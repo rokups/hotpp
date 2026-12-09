@@ -235,9 +235,6 @@ function(hot_add_scripts)
     endforeach()
 
     set(format_args --std=c++${std_num})
-    if(format_lib STREQUAL "fmt")
-        list(APPEND format_args --format=fmt)
-    endif()
     # The view type of "T[]". The default "hot" needs no flag.
     if(HOT_VIEW_TYPE STREQUAL "std")
         list(APPEND format_args --view=std)

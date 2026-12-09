@@ -175,11 +175,11 @@ TEST(NativeStubParse, CheckedIndexInvalidPlaces)
     {
         StubParsed p(text);
         ASSERT_EQ(p.diag.items.size(), 1u) << text << p.diag.format("t");
-        EXPECT_EQ(p.diag.items[0].msg, "'checked_index' is valid only on an exact name or on 'Name<*>'");
+        EXPECT_EQ(p.diag.items[0].msg, "'checked' is valid only on an exact name or on 'Name<*>'");
     }
     StubParsed d("[native, checked_index] class : Base;\n");
     ASSERT_EQ(d.diag.items.size(), 1u) << d.diag.format("t");
-    EXPECT_EQ(d.diag.items[0].msg, "'checked_index' is not allowed on 'class : Base': name the type itself");
+    EXPECT_EQ(d.diag.items[0].msg, "'checked' is not allowed on 'class : Base': name the type itself");
     StubParsed st("[checked_index] struct *;\n");
     ASSERT_GE(st.diag.items.size(), 1u);
     EXPECT_EQ(st.diag.items[0].msg, "'struct *' accepts only 'cpp_prelude'");

@@ -4747,8 +4747,8 @@ struct Lowerer
             for (size_t i = 0; i < names.size(); ++i)
                 l.body.stmts.push_back(make_stmt(RawStmt{
                     names[i] == "__self" && owner_cap
-                        ? "[[maybe_unused]] auto* __self = std::get<" + std::to_string(i) + ">(__c).raw;"
-                        : "[[maybe_unused]] auto& " + names[i] + " = std::get<" + std::to_string(i) + ">(__c);",
+                        ? "[[maybe_unused]] auto* __self = \x01std::get<" + std::to_string(i) + ">(__c).raw;"
+                        : "[[maybe_unused]] auto& " + names[i] + " = \x01std::get<" + std::to_string(i) + ">(__c);",
                     0}));
             l.body.stmts.push_back(make_stmt(std::move(inner)));
         }

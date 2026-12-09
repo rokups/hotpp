@@ -2213,9 +2213,9 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
             const bool tpl = s.name.size() > 3 && s.name.compare(s.name.size() - 3, 3, "<*>") == 0;
             const std::string base = tpl ? s.name.substr(0, s.name.size() - 3) : s.name;
             if (derived)
-                st.error(a->pos, "'checked_index' is not allowed on 'class : Base': name the type itself");
+                st.error(a->pos, "'checked' is not allowed on 'class : Base': name the type itself");
             else if (base.find('*') != std::string::npos)
-                st.error(a->pos, "'checked_index' is valid only on an exact name or on 'Name<*>'");
+                st.error(a->pos, "'checked' is valid only on an exact name or on 'Name<*>'");
         }
     }
     if (is_struct && (derived || !star))

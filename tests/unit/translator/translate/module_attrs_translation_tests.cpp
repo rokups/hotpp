@@ -540,6 +540,18 @@ TEST(ModuleAttrsTranslation, HelpersEntryRedirectsTheHelpers)
     EXPECT_FALSE(has(r.cpp, "return std::make_tuple(")) << r.cpp;
 }
 
+// The capture tuple of a lambda is read with the get of the Helpers namespace.
+TEST(ModuleAttrsTranslation, HelpersEntryRedirectsTheLambdaCaptureGet)
+{
+    const char* body = "    public int a;\n    public void Run() { var f = () => { a = 1; }; f(); }\n";
+    const hotc::TranslateResult d = check_translate("", body);
+    ASSERT_TRUE(d.ok) << d.diagnostics;
+    EXPECT_TRUE(has(d.cpp, "= std::get<0>(__c)")) << d.cpp;
+    const hotc::TranslateResult r = check_translate("", body, {{"host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "= mystd::get<0>(__c)")) << r.cpp;
+}
+
 // The entries Format and Formatter: an interpolated string and the formatter of an enum.
 TEST(ModuleAttrsTranslation, FormatAndFormatterEntries)
 {
