@@ -39,7 +39,7 @@ const GenericContext*& surface_generics();
 void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
 
 // The STL entries of the current call, or null. map_array_marks() reads the entry Vector and sets
-// the used bits of Vector and Array.
+// the used bits of Vector and Array, and of each entry whose head a written type names.
 StdEntries*& surface_entries();
 
 // Each written "T[]" of the node becomes the head path of the entry Vector of surface_entries(), or

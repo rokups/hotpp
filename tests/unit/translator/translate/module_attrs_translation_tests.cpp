@@ -470,6 +470,18 @@ TEST(ModuleAttrsTranslation, OnlyTheHeadersOfUsedEntriesAreIncluded)
     EXPECT_TRUE(has(used.cpp, "\n#line " + std::to_string(line) + " \"")) << used.cpp;
 }
 
+// The trait of an entry needs the header of the entry. The generated file writes the trait only
+// when the script uses the entry, because only then it includes the header (HOT-157).
+TEST(ModuleAttrsTranslation, OnlyUsedEntriesGiveTraits)
+{
+    const std::vector<std::pair<std::string, std::string>> prelude = {
+        {"a.prelude", "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\"), lib(StdTypes.Optional, type=\"lib3::vector<{T}>\")];\n"}};
+    const hotc::TranslateResult r = translate_lib2("class Foo {\n    public int[] xs;\n}\n", prelude);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "lib3")) << r.cpp;
+}
+
 TEST(ModuleAttrsTranslation, SharedPtrEntriesGiveTheWeakPtrAndMakeShared)
 {
     const hotc::TranslateResult r = check_translate(

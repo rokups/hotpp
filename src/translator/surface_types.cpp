@@ -36,6 +36,10 @@ StdEntries*& surface_entries()
 
 void map_array_marks(TypeRef& t)
 {
+    // A written type with the head of an entry uses the entry: its trait needs the header (HOT-157).
+    if (StdEntries* e = surface_entries(); e && t.kind == TypeRef::Kind::Name && !t.path.empty())
+        for (size_t m = 0; m < kStdTypesCount; ++m)
+            e->used[m] = e->used[m] || e->entry[m].type.path == t.path;
     for (size_t i = 0; i < t.marks.size(); ++i)
     {
         const TypeRef::Mark& m = t.marks[i];

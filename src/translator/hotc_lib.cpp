@@ -6728,6 +6728,7 @@ void translate_impl(
         bool pattern = false; // the stub is "Name<*>"
         bool handle = false; // a hot::is_handle specialization: written for a class template only
         std::string kind = {}; // not empty: the spec is written only for this kind of the name
+        int entry = -1; // the StdTypes member of an entry spec: written only when the unit uses the entry
     };
     std::vector<CheckedSpec> checked_specs;
     if (!sc.is_cpp)
@@ -6779,6 +6780,7 @@ void translate_impl(
             spec.text = pre + " ::" + head + args + "> : " + base + " {};";
             spec.kind = handle ? "" : kind;
             spec.handle = handle;
+            spec.entry = static_cast<int>(m);
             checked_specs.push_back(std::move(spec));
         };
         using M = hotc::StdTypes;
@@ -7573,6 +7575,7 @@ void translate_impl(
     // The blank line below is a place for the include of the format library. A line stays a line,
     // so the line numbers do not change.
     const size_t format_include_pos = o.s.size();
+    std::vector<std::pair<const CheckedSpec*, size_t>> entry_specs; // the entry traits and their blank lines
     o.w("\n#include \"hot/runtime.h\"\n\n");
     auto reset = [&] { o.w("#line " + std::to_string(o.lines + 2) + " \"" + esc(opt.output) + "\"\n"); };
     // The "#line" of a declaration. "gen" is true for a declaration of an import that holds no user
@@ -7847,7 +7850,12 @@ void translate_impl(
                 kind != "0" && !kind.empty()
                 && (!c.kind.empty() ? kind == c.kind : c.handle ? kind == "t" : (c.src || kind != "1"))
                 && written.insert(c.text).second)
-                o.w("namespace hot { " + c.text + " }\n");
+            {
+                // An entry spec gets a blank line now. The end fills it when the unit uses the entry.
+                if (c.entry >= 0)
+                    entry_specs.push_back({&c, o.s.size()});
+                o.w(c.entry >= 0 ? "\n" : "namespace hot { " + c.text + " }\n");
+            }
         if (!written.empty())
             reset();
     }
@@ -12914,6 +12922,10 @@ void translate_impl(
     // so the line numbers after it do not change.
     {
         const hotc::StdEntries& now = types.entries();
+        // The trait of an entry needs the header: it fills its blank line only for a used entry.
+        for (auto it = entry_specs.rbegin(); it != entry_specs.rend(); ++it)
+            if (const size_t m = static_cast<size_t>(it->first->entry); now.used[m] || entries.used[m])
+                o.insert(it->second, "namespace hot { " + it->first->text + " }");
         std::vector<std::string> heads;
         auto add = [&heads](const std::string& h)
         {
