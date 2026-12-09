@@ -4892,6 +4892,25 @@ json Server::on_hover(const Doc& d, const json& p)
         if (we > wb && d.text.line(here.line).substr(static_cast<size_t>(wb), static_cast<size_t>(we - wb)) == "typeof")
             return fenced("Type typeof(T)");
     }
+    // An attribute name and a member of StdTypes: the table gives the text.
+    {
+        const auto [wb, we] = word_at(d, here);
+        if (we > wb)
+        {
+            const std::string_view line = d.text.line(here.line);
+            const std::string word(line.substr(static_cast<size_t>(wb), static_cast<size_t>(we - wb)));
+            std::string text;
+            if (wb >= 9 && line.substr(static_cast<size_t>(wb) - 9, 9) == "StdTypes.")
+                text = std_types_hover(word);
+            else if (classify(d.text.s, d.text.starts[static_cast<size_t>(here.line)] + static_cast<size_t>(wb)).kind
+                == CompletionContext::Kind::Attribute)
+                if (const AttributeInfo* a = find_attribute(word))
+                    text = attribute_hover(*a);
+            if (!text.empty())
+                return json{{"contents", {{"kind", "markdown"}, {"value", text}}},
+                    {"range", script_range(d, {here.line, wb}, {here.line, we})}};
+        }
+    }
     // A word in a comment or in a string is not a symbol: no hover.
     {
         const auto [wb, we] = word_at(d, here);

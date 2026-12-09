@@ -53,7 +53,11 @@ abstract class Shape { abstract float Area(); }
 interface IShape { float Area(); }
 class Sq : Shape, IShape { float Area() { return 1.0; } }
 // Arrays and views: T[] is a vector, Span and ReadOnlySpan are views.
-[array("eastl::vector<$T>", dynamic=true)];
+[array("eastl::vector<{T}>", dynamic=true)];
+// STL entries and bare stubs.
+[lib(StdTypes.Vector, type="eastl::vector<{T}>", header="<EASTL/vector.h>")];
+[native, checked] ea.vector;
+[native, ptr_args] std.get;
 class Buf {
     int[] xs = new int[4];
     int Sum(Span<int> v, ReadOnlySpan<float> w) { return xs.Length + v.Length; }

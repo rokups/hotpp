@@ -742,7 +742,7 @@ const char* const kNativeScript =
     "using \"Weapon.h\";\n"
     "using \"natives.h\";\n"
     "\n"
-    "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"
+    "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n"
     "\n"
     "class Hero : Boss {\n"
     "    public Counter counter;\n"
@@ -2187,7 +2187,7 @@ TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)
 TEST(LanguageServer, SemanticTokensMarkTheViewTypesAndTheNamedArgument)
 {
     const std::string text =
-        "[array(\"eastl::vector<$T>\", dynamic=true)];\n"
+        "[array(\"eastl::vector<{T}>\", dynamic=true)];\n"
         "void F(Span<int> a, ReadOnlySpan<int> b, int Span) {}\n";
     std::vector<std::array<int, 4>> got;
     for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, hotc::AnalyzeResult{}))
@@ -2197,7 +2197,7 @@ TEST(LanguageServer, SemanticTokensMarkTheViewTypesAndTheNamedArgument)
     EXPECT_TRUE(has(1, 7, 4, 1)); // Span
     EXPECT_TRUE(has(1, 20, 12, 1)); // ReadOnlySpan
     EXPECT_FALSE(has(1, 45, 4, 1)); // the parameter Span
-    EXPECT_TRUE(has(0, 28, 7, 4)); // dynamic: property 4
+    EXPECT_TRUE(has(0, 29, 7, 4)); // dynamic: property 4
 }
 
 // The hover and completion text uses the script spelling of the generated C++ types.
@@ -2218,6 +2218,23 @@ TEST(LanguageServer, AttributeCompletionOffersDynamicForArray)
     const auto r = hot::ls::attribute_completion(text, 13, 12, true);
     ASSERT_EQ(r["items"].size(), 1u);
     EXPECT_EQ(r["items"][0]["label"], "dynamic");
+}
+
+TEST(LanguageServer, AttributeCompletionOffersTheStdTypesMembersAndTheLibArguments)
+{
+    const std::string text = "[lib(StdTypes.Map)];";
+    const auto r = hot::ls::attribute_completion(text, 17, 14, true);
+    std::vector<std::string> labels;
+    for (const auto& i : r["items"])
+        labels.push_back(i["label"]);
+    EXPECT_EQ(labels, (std::vector<std::string>{"Map"}));
+    EXPECT_NE(hot::ls::std_types_hover("Map").find("`{K}`, `{V}`"), std::string::npos);
+    EXPECT_NE(hot::ls::std_types_hover("Map").find("std::map<{K}, {V}>"), std::string::npos);
+    const std::string args = "[lib(StdTypes.Map, t)];";
+    const auto n = hot::ls::attribute_completion(args, 20, 19, true);
+    ASSERT_EQ(n["items"].size(), 1u);
+    EXPECT_EQ(n["items"][0]["label"], "type");
+    EXPECT_NE(hot::ls::attribute_hover(*hot::ls::find_attribute("checked_index")).find("hotc --migrate"), std::string::npos);
 }
 
 TEST(LanguageServer, AttributeCompletionOffersUserAndCppAttributes)
@@ -2338,7 +2355,7 @@ TEST(LanguageServer, TheKeywordsMatchTheParser)
     const std::vector<std::string>& attrs = hotc::class_attribute_names();
     std::set<std::string> ls;
     for (const std::string& w : hot::ls::script_keywords())
-        if (std::find(attrs.begin(), attrs.end(), w) == attrs.end())
+        if (std::find(attrs.begin(), attrs.end(), w) == attrs.end() || parser.count(w))
             ls.insert(w);
 
     for (const std::string& w : parser)
@@ -2409,6 +2426,7 @@ TEST(LanguageServer, EditorKeywordListsMatchTheParser)
     EXPECT_NE(std::find(helpers.begin(), helpers.end(), "enumerate"), helpers.end());
     EXPECT_NE(std::find(helpers.begin(), helpers.end(), "range"), helpers.end());
     std::set<std::string> extra_allowed(helpers.begin(), helpers.end());
+    extra_allowed.insert("StdTypes"); // the entry names of [lib(...)]
     for (const std::string& a : hotc::class_attribute_names())
         extra_allowed.insert(a);
 
@@ -6426,8 +6444,8 @@ TEST(LanguageServer, OpenPreludeFileHasNoErrors)
     TempDir dir;
     const std::string prelude = (dir.path() / "game.prelude.hot").string();
     const std::string text = "[attribute] class Tagged;\n"
-                             "[native, handle(\"Ref<$T>\"), weak_handle(\"Weak<$T>\")] class Actor;\n"
-                             "[cpp_prelude(\"// $N\"), cpp_overrides(\"Tick\")] class : Actor;\n";
+                             "[native, handle(\"Ref<{T}>\"), weak_handle(\"Weak<{T}>\")] class Actor;\n"
+                             "[cpp_prelude(\"// {N}\"), cpp_overrides(\"Tick\")] class : Actor;\n";
     write_file(prelude, text);
     hot::ls::ServerOptions o = options(dir, false);
     o.preludes = {prelude};

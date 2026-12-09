@@ -41,6 +41,7 @@ syn keyword hotType float double char wchar char16
 syn keyword hotType c_long c_ulong c_longlong c_ulonglong c_longdouble char32 wchar_t char8_t char16_t char32_t
 syn keyword hotBuiltin enumerate range
 " The library types Value<T>, Weak<T>, Ptr<T>, Box<T>, Span<T> and ReadOnlySpan<T>.
+syn match hotType "\<StdTypes\ze\."
 syn match hotType "\<\%(Value\|Weak\|Ptr\|Box\|Span\|ReadOnlySpan\)\ze\s*<"
 
 " Attributes at the start of a line: [weak], [native, handle("Actor")]

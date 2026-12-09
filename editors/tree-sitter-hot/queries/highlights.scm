@@ -61,6 +61,8 @@
 ((type (identifier) @type.builtin)
   (#match? @type.builtin "^(Value|Weak|Ptr|Box|Span|ReadOnlySpan|Type|Attribute)$"))
 (named_argument name: (identifier) @property)
+; StdTypes names the STL entries of [lib(StdTypes.Map, ...)].
+((identifier) @type.builtin (#eq? @type.builtin "StdTypes"))
 (attribute name: (attribute_name (identifier) @attribute))
 (parameter name: (identifier) @variable.parameter)
 

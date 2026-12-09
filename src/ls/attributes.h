@@ -28,6 +28,8 @@ struct AttributeInfo
     std::vector<std::string> named;
     // The place where the attribute is valid, for the detail text.
     std::string where;
+    // An old form: the hover tells to run "hotc --migrate".
+    bool deprecated = false;
 };
 
 // All attributes of the parser, in a fixed order.
@@ -35,6 +37,10 @@ const std::vector<AttributeInfo>& attribute_table();
 
 // The row of a name, or null.
 const AttributeInfo* find_attribute(const std::string& name);
+
+// The hover text of an attribute row, or of "StdTypes.<member>" when "member" is not empty. Empty: no text.
+std::string attribute_hover(const AttributeInfo& a);
+std::string std_types_hover(std::string_view member);
 
 // The completion list at the offset. "arg" is false after "[" (the names) and true inside the
 // parentheses of an attribute (the named arguments). The list is an LSP CompletionList.
