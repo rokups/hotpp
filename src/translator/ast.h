@@ -1089,7 +1089,8 @@ struct StdEntryAttr
 {
     std::string member; // "Vector", "Map", ...
     std::string type;
-    Span type_span;
+    Span type_span; // empty for an entry that the parser builds from an old attribute
+    TypeRef tree; // "type" as a tree: "{T}" is a one-part name
     std::string header;
     uint32_t pos = 0;
 };

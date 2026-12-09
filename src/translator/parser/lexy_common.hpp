@@ -64,11 +64,15 @@ struct ParseState
     std::string_view array_tpl = kDefaultArrayTpl;
     // The type aliases in scope, or null (see AliasMap).
     const AliasMap* aliases = nullptr;
+    // True: the type grammar reads a C++ type of an entry "type=": "::" separates the parts and
+    // "{Name}" is a placeholder leaf.
+    bool cpp_type = false;
 
     uint32_t offset(const char* p) const { return origin + static_cast<uint32_t>(p - data); }
     // The byte at a position.
     const char* at(uint32_t pos) const { return data + (pos - origin); }
     void error(const char* p, std::string msg) const { diag->add(offset(p), *map, std::move(msg)); }
+    void warn(const char* p, std::string msg) const { diag->warn(offset(p), *map, std::move(msg)); }
 };
 
 // The input is bytes. No byte is wrong: the old lexer accepted any byte.

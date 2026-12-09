@@ -157,7 +157,11 @@ struct tg_colons
 {
     static constexpr auto rule = dsl::position + LEXY_LIT("::");
     static constexpr auto value = lexy::bind(
-        lexy::callback<void>([](const ParseState& st, const char* p) { st.error(p, e_use_dot_colons::name); }),
+        lexy::callback<void>([](const ParseState& st, const char* p)
+    {
+        if (!st.cpp_type)
+            st.error(p, e_use_dot_colons::name);
+    }),
         lexy::parse_state, lexy::values);
 };
 
@@ -175,10 +179,25 @@ struct tg_part : lexy::token_production
         lexy::callback<Part>([](auto lexeme, const char* e) { return Part{std::string(lexeme.begin(), lexeme.end()), e}; });
 };
 
+// The placeholder "{Name}" of an entry type: one part. The script type grammar reports it.
+struct tg_brace_part
+{
+    static constexpr auto rule
+        = dsl::position + dsl::lit_c<'{'> + dsl::p<tg_ident> + dsl::lit_c<'}'> + dsl::position;
+    static constexpr auto value = lexy::bind(
+        lexy::callback<Part>([](const ParseState& st, const char* p, std::string&& name, const char* e)
+    {
+        if (!st.cpp_type)
+            st.error(p, e_expected_type::name);
+        return Part{"{" + name + "}", e};
+    }),
+        lexy::parse_state, lexy::values);
+};
+
 struct tg_qname
 {
     static constexpr auto rule = dsl::list(
-        dsl::p<tg_part>, dsl::sep(dsl::lit_c<'.'> | dsl::peek(LEXY_LIT("::")) >> dsl::p<tg_colons>));
+        dsl::peek(dsl::lit_c<'{'>) >> dsl::p<tg_brace_part> | dsl::p<tg_part>, dsl::sep(dsl::lit_c<'.'> | dsl::peek(LEXY_LIT("::")) >> dsl::p<tg_colons>));
     static constexpr auto value = lexy::as_list<std::vector<Part>>;
 };
 
@@ -205,7 +224,7 @@ struct tg_word
 
 struct tg_words
 {
-    static constexpr auto rule = dsl::list(dsl::peek(dsl::ascii::alpha_underscore / dsl::lit_c<'$'>) >> dsl::p<tg_word>);
+    static constexpr auto rule = dsl::list(dsl::peek(dsl::ascii::alpha_underscore / dsl::lit_c<'$'> / dsl::lit_c<'{'>) >> dsl::p<tg_word>);
     static constexpr auto value = lexy::as_list<std::vector<Word>>;
 };
 
@@ -371,7 +390,7 @@ TypeRef tree_of(Base&& b)
 struct tg_base
 {
     static constexpr auto rule = dsl::position
-        + (dsl::peek(dsl::ascii::alpha_underscore / dsl::lit_c<'$'>) >> dsl::p<tg_words> | dsl::error<e_expected_type>)
+        + (dsl::peek(dsl::ascii::alpha_underscore / dsl::lit_c<'$'> / dsl::lit_c<'{'>) >> dsl::p<tg_words> | dsl::error<e_expected_type>)
         + dsl::opt(dsl::peek(dsl::lit_c<'<'>) >> dsl::p<tg_targs>) + dsl::position + dsl::p<tg_marks>;
     static constexpr auto value = lexy::bind(lexy::callback<Base>([](const ParseState& st, const char* p,
                                                  std::vector<Word>&& words, auto&& targs, const char* e, std::vector<Mark>&& marks)
