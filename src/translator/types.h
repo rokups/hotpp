@@ -96,14 +96,15 @@ public:
 
     // The table of the STL types for the internal features (std_entries.h, HOT-157). The default is
     // StdEntries::defaults(). The optional, the shared handle family and "T[]" read it.
+    // entries() is mutable: StdEntries::text() and entry_head() set the used bit of a member.
     void set_entries(const StdEntries& e) { entries_ = e; }
-    const StdEntries& entries() const { return entries_; }
+    StdEntries& entries() const { return entries_; }
     // True when the head path of the type is the head path of the entry. The template arguments do not count.
     bool is_entry(StdTypes m, const ast::TypeRef& t) const;
     // The C++ head of the entry, for example "\x01std::optional". A leading "std" is the placeholder of std_ns.h.
+    // It sets the used bit of the member.
     std::string entry_head(StdTypes m) const;
 
-    // MIGRATION-TEMP: the old module attribute std. hotc_lib.cpp calls it until the entries replace it.
     // The namespace of the standard library names (module attribute std, std_ns.h). The text of a
     // stub with a plain "std::" matches the native text for this name only. The default is "std".
     void set_std_ns(std::string ns) { std_ns_ = std::move(ns); }
@@ -113,20 +114,12 @@ public:
     void set_view_type(const std::string& view) { view_head_ = view == "std" ? "std::span<" : "hot::span<"; }
     const std::string& std_ns() const { return std_ns_; }
 
-    // MIGRATION-TEMP: the old module attribute "optional". It sets the entries Optional and Nullopt
-    // to "ns::optional" and "ns::nullopt". Empty: the default entries.
-    void set_optional_ns(const std::string& ns);
     // The namespace of "T?" and of "null" for a "T?": the entries Optional and Nullopt.
     std::string optional_ns() const;
     std::string optional_head() const { return entry_head(StdTypes::Optional) + "<"; }
     std::string nullopt_text() const { return entry_head(StdTypes::Nullopt); }
     // True when the optional is not "std::optional": the explicit template argument of hot::safe_access is needed.
     bool optional_custom() const;
-
-    // MIGRATION-TEMP: the old module attribute "lib". The first namespace L sets the entries
-    // SharedPtr, WeakPtr and MakeShared to "L::shared_ptr", "L::weak_ptr" and "L::make_shared".
-    // shortcut: only the first namespace counts, the entries replace the list in step 6.
-    void set_libs(std::vector<std::string> libs);
 
     // True when a native call that returns the type gives a non null value: the stub of the type has
     // [nonnull], or the stub "class *;" has it (the library default). The nullability analyzer reads it.
@@ -419,9 +412,8 @@ private:
     bool default_nonnull_ = false; // the stub "class *;" has [nonnull]
     std::string default_weak_; // the weak_handle of "class *"
     std::string std_ns_ = "std"; // see set_std_ns()
-    StdEntries entries_ = StdEntries::defaults(); // see set_entries()
+    mutable StdEntries entries_ = StdEntries::defaults(); // see set_entries()
     std::string view_head_ = "hot::span<"; // see set_view_type()
-    std::vector<std::string> libs_; // MIGRATION-TEMP: see set_libs(), nothing reads it
     // The namespace prefix of a shared pointer template: "\x01std::", "std::", "L::" or empty.
     std::string shared_prefix(const std::string& tpl) const;
     // The head of the weak or make template (WeakPtr or MakeShared) for the prefix of shared_prefix().

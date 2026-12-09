@@ -123,15 +123,15 @@ TEST(VectorArrayTranslation, BadTemplatesAreErrors)
     }
 }
 
-// The template of "T[]" comes only from a prelude: the script and its imports see one template.
-TEST(VectorArrayTranslation, DynamicArrayAttributeInAScriptIsAnError)
+// A Vector entry in a script overrides the prelude: "T[]" of the script uses it.
+TEST(VectorArrayTranslation, VectorEntryInAScriptOverridesThePrelude)
 {
     translator_test::TempDir dir;
     translator_test::write_file(dir.path() / "vec.h", "namespace my { template <class T> struct Vec {}; }\n");
     const hotc::TranslateResult r = hotc::translate(translator_test::temp_options(dir,
-        "using \"vec.h\";\n[array(\"my::Vec<$T>\", dynamic=true)];\nclass Foo { public int[] xs; }\n"));
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "'dynamic=true' is valid only in a prelude")) << r.diagnostics;
+        "using \"vec.h\";\n[lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\nclass Foo { public int[] xs; }\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t> xs")) << r.cpp;
 }
 
 // "readonly int[]" is a const vector: "std::vector<const T>" is not valid C++.

@@ -28,9 +28,9 @@ const GenericContext*& surface_generics()
     return gen;
 }
 
-const StdEntries*& surface_entries()
+StdEntries*& surface_entries()
 {
-    thread_local const StdEntries* entries = nullptr;
+    thread_local StdEntries* entries = nullptr;
     return entries;
 }
 
@@ -39,13 +39,17 @@ void map_array_marks(TypeRef& t)
     for (size_t i = 0; i < t.marks.size(); ++i)
     {
         const TypeRef::Mark& m = t.marks[i];
+        const bool fixed = m.kind == TypeRef::Mark::Kind::Array && !m.span && (m.literal || !m.text.empty());
+        if (fixed && surface_entries())
+            surface_entries()->used[static_cast<size_t>(StdTypes::Array)] = true; // "T[N]": the generated file needs the header
         if (m.kind != TypeRef::Mark::Kind::Array || m.literal || !m.text.empty() || m.span)
             continue;
+        if (surface_entries())
+            surface_entries()->used[static_cast<size_t>(StdTypes::Vector)] = true;
         TypeRef vec;
         vec.kind = TypeRef::Kind::Name;
-        // MIGRATION-TEMP: current_vector_path() is the old [array(.., dynamic=true)] until the translator sets the entries.
         vec.path = surface_entries() ? surface_entries()->entry[static_cast<size_t>(StdTypes::Vector)].type.path
-                                     : current_vector_path();
+                                     : std::vector<std::string>{"std", "vector"};
         vec.has_args = true;
         vec.vector = true;
         vec.pos = t.pos;

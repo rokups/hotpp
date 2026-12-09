@@ -968,6 +968,37 @@ Script parse_structure(const std::string& text, uint32_t origin, const hotc::Lin
     return sc;
 }
 
+// The template of "T[N]" (the internal form of std_ns.h) for the text of the Array entry. A leading
+// "std::" is the placeholder, as in TypeModel::entry_head(): the default entry gives kDefaultArrayTpl.
+std::string array_tpl_of(const std::string& entry_text)
+{
+    const std::string tpl = hotc::std_from_user(entry_text, {"T", "N"});
+    return tpl.rfind("std::", 0) == 0 ? std::string(hotc::kStdPlaceholder) + tpl.substr(5) : tpl;
+}
+
+// Sets the entries of one file in "entries", in order. "err" (not null) reports a member that
+// comes twice in the file.
+void apply_file_entries(hotc::StdEntries& entries, const Script& file,
+    const std::function<void(uint32_t, const std::string&)>& err = {})
+{
+    std::set<std::string> seen;
+    for (const ModuleAttrs& m : file.module_attrs)
+        for (const StdEntryAttr& a : m.entries)
+        {
+            const auto it = std::find(hotc::kStdTypesNames.begin(), hotc::kStdTypesNames.end(), a.member);
+            if (it == hotc::kStdTypesNames.end())
+                continue; // the parser reports it
+            if (!seen.insert(a.member).second && err)
+                err(a.pos, "the entry StdTypes." + a.member + " is given twice in one file");
+            hotc::StdEntry& e = entries.entry[static_cast<size_t>(it - hotc::kStdTypesNames.begin())];
+            e.text = a.type;
+            e.type = a.tree;
+            e.header = a.header;
+            e.pos = a.pos;
+            e.from_user = true;
+        }
+}
+
 // The interface text of one module (modules step 1): the declarations that importers see or copy.
 // A class has no body, so a body change of a class keeps the text. A struct has its bodies. The order is the source order:
 // a field order change changes the layout and the text. An importer copies the module aliases, the
@@ -1179,7 +1210,8 @@ std::string module_interface(
     {
         shape += "stub " + st.name + " " + std::to_string(st.is_native) + std::to_string(st.is_value)
             + std::to_string(st.derived) + std::to_string(st.is_self) + std::to_string(st.is_struct)
-            + std::to_string(st.checked_index) + std::to_string(st.nonnull) + std::to_string(st.is_attribute);
+            + std::to_string(st.checked_index) + std::to_string(st.nonnull) + std::to_string(st.is_attribute)
+            + (st.bare ? " bare" : "") + (st.ptr_args ? " ptr_args" : "");
         for (const std::string* t : {&st.handle, &st.default_handle, &st.weak_handle, &st.factory, &st.raw_pointer, &st.weak_source,
                  &st.intrusive_add, &st.intrusive_release, &st.cpp_prelude, &st.cpp_overrides})
         {
@@ -1194,12 +1226,9 @@ std::string module_interface(
         shape += "attribute " + st.name + "\n";
     for (const hotc::ast::ModuleAttrs& m : sc.module_attrs)
     {
-        shape += "attrs " + std::to_string(m.has_std) + " " + m.std_ns + " " + std::to_string(m.has_array) + " " + m.array_tpl
-            + " " + std::to_string(m.has_opt) + " " + m.opt_ns + " " + m.vector_tpl;
-        for (const std::string& l : m.libs)
-            shape += " " + l;
-        for (const std::string& l : m.ptr_args)
-            shape += " ptr_args " + l;
+        shape += "attrs";
+        for (const hotc::ast::StdEntryAttr& e : m.entries)
+            shape += " entry " + e.member + " [" + e.type + "] [" + e.header + "]";
         shape += "\n";
     }
     hot::IfaceInfo r;
@@ -1362,12 +1391,9 @@ hotc::ImportView import_view_of(
     v += "array " + std::string(array_tpl) + "\n";
     for (const hotc::ast::ModuleAttrs& m : sc.module_attrs)
     {
-        v += "attrs " + std::to_string(m.has_std) + " " + m.std_ns + " " + std::to_string(m.has_array) + " "
-            + m.array_tpl + " " + std::to_string(m.has_opt) + " " + m.opt_ns + " " + m.vector_tpl;
-        for (const std::string& l : m.libs)
-            v += " lib " + l;
-        for (const std::string& l : m.ptr_args)
-            v += " ptr_args " + l;
+        v += "attrs";
+        for (const hotc::ast::StdEntryAttr& e : m.entries)
+            v += " entry " + e.member + " [" + e.type + "] [" + e.header + "]";
         v += "\n";
     }
     for (const std::string& g : sc.generic_names)
@@ -2996,6 +3022,21 @@ bool is_decl_query(const std::string& q)
 const char* const kStdPrelude = "#include <cstddef>\n#include <cstdint>\n#include <cstdio>\n"
                                 "#include <new>\n#include <string>\n#include <type_traits>\n#include <typeinfo>\n"
                                 "#include <utility>\n";
+// The built-in default stubs. They come before the preludes. The runtime checks std::vector and
+// std::array without a specialization (deref.h), so the two checked stubs give no trait text.
+const char* const kDefaultStubs = "[native, checked] std.vector;\n[native, checked] std.array;\n"
+                                  "[native, ptr_args] std.get;\n[native, ptr_args] std.get_if;\n"
+                                  "[native, ptr_args] std.holds_alternative;\n[native, ptr_args] std.any_cast;\n";
+const Script& default_stubs()
+{
+    static const Script s = []
+    {
+        const hotc::LineMap m(kDefaultStubs);
+        hotc::Diagnostics d;
+        return hotc::parse_script(kDefaultStubs, m, d);
+    }();
+    return s;
+}
 // The std headers that hot/runtime.h adds to the generated file. The probe includes them too, so a
 // std name that the script does not include ("std.make_shared<C>()") gets a real answer.
 const char* const kProbeRuntimeStd = "#include <array>\n#include <functional>\n#include <memory>\n#include <mutex>\n"
@@ -5060,37 +5101,33 @@ void translate_impl(
         hotc::LineMap map;
     };
     std::deque<PreludeData> prelude_data; // the addresses must stay
+    // The STL entries (std_entries.h). The preludes, the script and its imports set them in order:
+    // a later file overrides the member. The Helpers entry is the namespace of the placeholder
+    // (std_ns.h), and the Array entry is the template of "T[N]".
+    hotc::StdEntries entries = hotc::StdEntries::defaults(in.format_lib, in.view_type);
     std::string std_ns = "std";
-    std::string array_tpl(hotc::kDefaultArrayTpl); // the template of the type "T[N]"
-    std::string opt_ns; // the namespace of "T?" (the attribute "optional"); empty: the standard namespace
-    // The standard-like library namespaces (the module attribute "lib"). The preludes, the script
-    // and its imports add to one set.
-    std::vector<std::string> libs;
-    // The function templates of the module attribute "ptr_args". The std templates of a variant and of
-    // std::any take types: they are built in.
-    // The names keep the placeholder of the standard namespace (std_ns.h): the comparison expands it.
-    std::set<std::string> ptr_args = {"\x01std::get", "\x01std::get_if", "\x01std::holds_alternative", "\x01std::any_cast"};
-    auto add_libs = [&libs, &ptr_args](const hotc::ast::ModuleAttrs& m)
+    std::string array_tpl(hotc::kDefaultArrayTpl);
+    // Applies the entries of one file (apply_file_entries) and sets the values that come from them.
+    auto apply_entries = [&](const Script& file, const std::function<void(uint32_t, const std::string&)>& err)
     {
-        for (const std::string& l : m.libs)
-            if (std::find(libs.begin(), libs.end(), l) == libs.end())
-                libs.push_back(l);
-        for (const std::string& p : m.ptr_args)
-            ptr_args.insert(hotc::std_from_user(p));
+        apply_file_entries(entries, file, err);
+        std_ns = entries.entry[static_cast<size_t>(hotc::StdTypes::Helpers)].text;
+        array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(hotc::StdTypes::Array)].text);
+        hotc::current_std_ns() = std_ns;
     };
-    // The namespace of this call. The guard restores the old value at each exit.
+    // The namespace and the entries of this call. The guard restores the old values at each exit.
     struct StdNsGuard
     {
         std::string old = hotc::current_std_ns();
-        std::vector<std::string> old_vector = hotc::current_vector_path();
+        hotc::StdEntries* old_entries = hotc::surface_entries();
         ~StdNsGuard()
         {
             hotc::current_std_ns() = old;
-            hotc::current_vector_path() = old_vector;
+            hotc::surface_entries() = old_entries;
         }
     } std_ns_guard;
     hotc::current_std_ns() = std_ns;
-    hotc::current_vector_path() = {"std", "vector"};
+    hotc::surface_entries() = &entries;
     for (const auto& [pname, ptext] : in.preludes)
     {
         std::set<std::string> module_attrs_seen; // the names in this prelude
@@ -5120,16 +5157,9 @@ void translate_impl(
             for (const auto& [aname, apos] : m.used)
                 if (!module_attrs_seen.insert(aname).second)
                     pd.add(apos, pmap, "attribute '" + aname + "' is given twice in one file");
-            if (m.has_std)
-                std_ns = m.std_ns;
-            if (m.has_array)
-                array_tpl = m.array_tpl;
-            if (m.has_vector)
-                hotc::current_vector_path() = m.vector_path;
-            if (m.has_opt)
-                opt_ns = m.opt_ns;
-            add_libs(m);
         }
+        if (pd.items.empty())
+            apply_entries(ps, [&](uint32_t at, const std::string& msg) { pd.add(at, pmap, msg); });
         if (!pd.items.empty())
         {
             for (auto& d : pd.items)
@@ -5141,13 +5171,21 @@ void translate_impl(
         }
         prelude_data.push_back({pname, std::move(ps), pmap});
     }
-    hotc::current_std_ns() = std_ns;
 
     hotc::LineMap map(in.script_text);
     map.main_file = in.script_name;
     // The byte 0x01 is the internal placeholder of the standard namespace (std_ns.h).
     if (const size_t bad = in.script_text.find('\x01'); bad != std::string::npos)
         fail_at(map, static_cast<uint32_t>(bad), "the byte 0x01 is not allowed in a script");
+    // An attribute name is valid once in the script.
+    auto check_repeats = [&map](const Script& file)
+    {
+        std::set<std::string> seen;
+        for (const hotc::ast::ModuleAttrs& m : file.module_attrs)
+            for (const auto& [aname, apos] : m.used)
+                if (!seen.insert(aname).second)
+                    fail_at(map, apos, "attribute '" + aname + "' is given twice in one file");
+    };
     const bool is_cpp_script = opt.input.size() > 4 && opt.input.compare(opt.input.size() - 4, 4, ".cpp") == 0;
     Script sc;
     if (is_cpp_script)
@@ -5195,34 +5233,28 @@ void translate_impl(
     }
     else
     {
+        const size_t display_mark = g_generic_display.size();
         sc = parse_structure(in.script_text, 0, map, array_tpl);
+        check_repeats(sc);
+        // The entries Vector and Array of the script change the types "T[]" and "T[N]" of its own parse.
+        const std::string vector_before = entries.entry[static_cast<size_t>(hotc::StdTypes::Vector)].text;
+        const std::string array_before = array_tpl;
+        apply_entries(sc, [&](uint32_t at, const std::string& msg) { fail_at(map, at, msg); });
+        if (entries.entry[static_cast<size_t>(hotc::StdTypes::Vector)].text != vector_before || array_tpl != array_before)
+        {
+            g_generic_display.resize(display_mark);
+            sc = parse_structure(in.script_text, 0, map, array_tpl);
+        }
         // The header import would copy the C++ text of the script: plain classes with no hot reload.
         for (const Import& im : sc.imports)
             if (im.path.size() > 4 && im.path.compare(im.path.size() - 4, 4, ".cpp") == 0)
                 fail_at(map, im.pos, "a .hot script cannot import a .cpp script; put the shared code in a header");
     }
     // The module attributes of the script override the defaults of the preludes.
+    if (is_cpp_script)
     {
-        std::set<std::string> seen;
-        for (const hotc::ast::ModuleAttrs& m : sc.module_attrs)
-        {
-            for (const auto& [aname, apos] : m.used)
-                if (!seen.insert(aname).second)
-                    fail_at(map, apos, "attribute '" + aname + "' is given twice in one file");
-            if (m.has_std)
-                std_ns = m.std_ns;
-            if (m.has_array)
-                array_tpl = m.array_tpl;
-            // The parse of the script and of its imports already used the template of "T[]".
-            if (m.has_vector)
-                fail_at(map, m.vector_pos,
-                    "attribute 'array' with 'dynamic=true' is valid only in a prelude: each script and import must see "
-                    "the same template of 'T[]'");
-            if (m.has_opt)
-                opt_ns = m.opt_ns;
-            add_libs(m);
-        }
-        hotc::current_std_ns() = std_ns;
+        check_repeats(sc);
+        apply_entries(sc, [&](uint32_t at, const std::string& msg) { fail_at(map, at, msg); });
     }
 
     // The interface of the main script, before the merge with the imports.
@@ -5396,12 +5428,8 @@ void translate_impl(
                 if (in.import_cache)
                 {
                     cache_key = file + '\0' + unit + '\0' + std::to_string(base) + '\0' + array_tpl + '\0' + std_ns
-                        + '\0' + [] {
-                        std::string k; // the template of "T[]"
-                        for (const std::string& part : hotc::current_vector_path())
-                            k += part + "::";
-                        return k;
-                    }() + '\0' + std::to_string(hotc::text_hash(text));
+                        + '\0' + entries.entry[static_cast<size_t>(hotc::StdTypes::Vector)].text // the template of "T[]"
+                        + '\0' + std::to_string(hotc::text_hash(text));
                     // A lenient parse with errors has its own key. A strict lookup never sees it.
                     if (in.lenient_imports)
                         cached = session.import_get(cache_key + std::string("\0L", 2), text);
@@ -5463,20 +5491,18 @@ void translate_impl(
                         for (const auto& [aname, apos] : m.used)
                             if (!seen_attrs.insert(aname).second)
                                 fail_at(map, apos, "attribute '" + aname + "' is given twice in one file");
-                        add_libs(m);
-                        if (m.has_std && m.std_ns != std_ns)
-                            fail_at(map, m.std_pos,
-                                "the imported script '" + file + "' sets the namespace '" + m.std_ns
-                                    + "' but the program uses '" + std_ns + "'");
-                        if (m.has_array && m.array_tpl != array_tpl)
-                            fail_at(map, m.array_pos,
-                                "the imported script '" + file + "' sets the array template '"
-                                    + hotc::std_to_user(m.array_tpl) + "' but the program uses '"
-                                    + hotc::std_to_user(array_tpl) + "'");
-                        if (m.has_opt && m.opt_ns != opt_ns)
-                            fail_at(map, m.opt_pos,
-                                "the imported script '" + file + "' sets the optional namespace '" + m.opt_ns
-                                    + "' but the program uses '" + opt_ns + "'");
+                        // An imported script uses the entries of the main script.
+                        for (const hotc::ast::StdEntryAttr& e : m.entries)
+                        {
+                            const auto it = std::find(hotc::kStdTypesNames.begin(), hotc::kStdTypesNames.end(), e.member);
+                            if (it == hotc::kStdTypesNames.end())
+                                continue;
+                            const hotc::StdEntry& now = entries.entry[static_cast<size_t>(it - hotc::kStdTypesNames.begin())];
+                            if (e.type != now.text || e.header != now.header)
+                                fail_at(map, e.pos,
+                                    "the imported script '" + file + "' sets the entry StdTypes." + e.member + " to '"
+                                        + e.type + "' but the program uses '" + now.text + "'");
+                        }
                     }
                 }
                 for (const Method& f : is.fns)
@@ -5831,9 +5857,18 @@ void translate_impl(
     // ---- the type model: the preludes first, then the stubs of the script
     hotc::TypeModel types;
     types.set_std_ns(std_ns);
-    types.set_optional_ns(opt_ns);
     types.set_view_type(in.view_type);
-    types.set_libs(libs);
+    types.set_entries(entries);
+    // The text of an entry for the generated code (StdEntries::text). It sets the used bit. A leading
+    // "std::" is the placeholder of std_ns.h, as in TypeModel::entry_head().
+    auto entry_text = [&types](hotc::StdTypes m,
+                          std::initializer_list<std::pair<std::string_view, std::string_view>> args) -> std::string
+    {
+        std::string out, err;
+        if (!types.entries().text(m, args, out, err))
+            fail(0, err);
+        return out.rfind("std::", 0) == 0 ? std::string(hotc::kStdPlaceholder) + out.substr(5) : out;
+    };
     // A stub with the place that holds it. The checks of the stubs (7.10.7) report there.
     struct StubSrc
     {
@@ -5871,6 +5906,15 @@ void translate_impl(
         const auto& origin = stub_origin.at(hotc::TypeModel::stub_key(*st));
         all_stubs.push_back({st, origin.first, origin.second});
     }
+    // The function templates that take types as their template arguments: the stubs with the note
+    // ptr_args and the built-in default stubs. The names keep the placeholder of std_ns.h.
+    std::set<std::string> ptr_args;
+    for (const Stub& st : default_stubs().stubs)
+        if (st.ptr_args)
+            ptr_args.insert(st.name);
+    for (const StubSrc& ss : all_stubs)
+        if (ss.stub->ptr_args)
+            ptr_args.insert(ss.stub->name);
     fstep(3);
     // ---- script attributes. A tag "[Name]" on a script class needs "[attribute] class Name;" in a
     // prelude, in the script or in an imported script.
@@ -6669,18 +6713,18 @@ void translate_impl(
             if (uniq.insert(e.name).second)
                 query_texts.push_back(kGlobalTypeQuery + e.name);
     }
-    // Task 37: the types with a bounds test for "a[i]". A stub with [checked_index] and the custom
-    // array template give a specialization of hot::checked_index. The text keeps the placeholder
+    // Task 37: the types with a bounds test for "a[i]". A stub with [checked] and the entries Vector
+    // and Array give a specialization of hot::checked_index. The text keeps the placeholder
     // of the standard namespace. The module header gets it only when the headers declare the
     // name (the query "@decl:"): the name of a stub can be a type that the script does not include.
     struct CheckedSpec
     {
         std::string name; // the qualified name with the placeholder, no arguments
         std::string text; // the specialization
-        const StubSrc* src = nullptr; // the stub, or null for the array template
+        const StubSrc* src = nullptr; // the stub, or null for an entry
         bool pattern = false; // the stub is "Name<*>"
         bool handle = false; // a hot::is_handle specialization: written for a class template only
-        std::string kind = {}; // not empty: the spec is written only for this kind of the name (a "lib" type)
+        std::string kind = {}; // not empty: the spec is written only for this kind of the name
     };
     std::vector<CheckedSpec> checked_specs;
     if (!sc.is_cpp)
@@ -6695,57 +6739,64 @@ void translate_impl(
                 continue;
             const bool pattern = name.size() > 3 && name.compare(name.size() - 3, 3, "<*>") == 0;
             const std::string base = pattern ? name.substr(0, name.size() - 3) : name;
-            checked_specs.push_back({base,
-                pattern ? "template <class... A> struct checked_index< ::" + base + "<A...>> : std::true_type {};"
-                        : "template <> struct checked_index< ::" + base + "> : std::true_type {};",
-                src, pattern});
+            const std::string plain = "template <> struct checked_index< ::" + base + "> : std::true_type {};";
+            const std::string tpl = "template <class... A> struct checked_index< ::" + base + "<A...>> : std::true_type {};";
+            if (src->stub->bare)
+            {
+                // The probe tells a class ("1") from a class template ("t").
+                checked_specs.push_back({base, plain, src, false, false, "1"});
+                checked_specs.push_back({base, tpl, src, true, false, "t"});
+            }
+            else
+                checked_specs.push_back({base, pattern ? tpl : plain, src, pattern});
         }
-        // The array template "Name<$T, $N>" is a template-id: a partial specialization names it.
-        // Another form needs a stub with [checked_index] on the array type.
-        if (array_tpl != hotc::kDefaultArrayTpl)
+        // The traits of the entries (std_entries.h) for the probe kind of the head: "t" type
+        // parameters only, "o" a non-type parameter, "1" a class. The runtime has the traits of the
+        // std types (deref.h, state.h, handles.h), so an entry with the default head gives no text.
+        // The allocator, the hash and the order of a container count as free of code.
+        const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
+        // The head of the entry. A leading "std" is the placeholder, as in TypeModel::entry_head().
+        auto head_of = [&](hotc::StdTypes m)
         {
-            std::string t;
-            for (char ch : array_tpl)
-                if (ch != ' ')
-                    t += ch;
-            const size_t lt = t.find('<');
-            const std::string head = lt == std::string::npos ? std::string() : t.substr(0, lt);
-            const bool plain = !head.empty() && t.compare(lt, std::string::npos, "<$T,$N>") == 0
-                && std::all_of(head.begin(), head.end(), [](char ch)
-                    { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == ':' || ch == '\x01'; });
-            if (plain)
-                checked_specs.push_back(
-                    {head, "template <class T, auto N> struct checked_index< ::" + head + "<T, N>> : std::true_type {};"});
-        }
-        // A library namespace L (the module attribute "lib") gets the traits that the runtime has for
-        // std, when the headers declare the name with the same kind of template ("t": type
-        // parameters only, "o": a non-type parameter). "L::vector" and "L::array" have the bounds
-        // check. The containers are free of code when their elements are (hot::holds_no_code). The
-        // allocator, the hash and the order of a library container count as free of code.
-        auto lib_spec = [&checked_specs](const std::string& name, const char* kind, std::string text)
+            const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
+            std::string head;
+            for (size_t i = 0; i < path.size(); ++i)
+                head += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std::string("\x01std") : path[i]);
+            return head;
+        };
+        auto entry_spec = [&](hotc::StdTypes m, const char* kind, const std::string& pre, const std::string& args,
+                              const std::string& base, bool handle = false)
         {
+            const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
+            if (path.empty() || path == std_defaults.entry[static_cast<size_t>(m)].type.path)
+                return;
+            const std::string head = head_of(m);
             CheckedSpec spec;
-            spec.name = name;
-            spec.text = std::move(text);
-            spec.kind = kind;
+            spec.name = head;
+            spec.text = pre + " ::" + head + args + "> : " + base + " {};";
+            spec.kind = handle ? "" : kind;
+            spec.handle = handle;
             checked_specs.push_back(std::move(spec));
         };
-        for (const std::string& l : libs)
-        {
-            const std::string p = " ::" + l + "::";
-            lib_spec(l + "::vector", "t", "template <class... A> struct checked_index<" + p + "vector<A...>> : std::true_type {};");
-            lib_spec(l + "::array", "o", "template <class T, auto N> struct checked_index<" + p + "array<T, N>> : std::true_type {};");
-            lib_spec(l + "::vector", "t",
-                "template <class T, class... R> struct holds_no_code<" + p + "vector<T, R...>> : holds_no_code<T> {};");
-            lib_spec(l + "::array", "o",
-                "template <class T, auto N> struct holds_no_code<" + p + "array<T, N>> : holds_no_code<T> {};");
-            lib_spec(l + "::basic_string", "t",
-                "template <class... R> struct holds_no_code<" + p + "basic_string<R...>> : std::true_type {};");
-            for (const char* m : {"map", "unordered_map"})
-                lib_spec(l + "::" + m, "t",
-                    "template <class K, class V, class... R> struct holds_no_code<" + p + m
-                        + "<K, V, R...>> : std::bool_constant<holds_no_code<K>::value && holds_no_code<V>::value> {};");
-        }
+        using M = hotc::StdTypes;
+        entry_spec(M::Vector, "t", "template <class... A> struct checked_index<", "<A...>", "std::true_type");
+        entry_spec(M::Array, "o", "template <class T, auto N> struct checked_index<", "<T, N>", "std::true_type");
+        // The pack "<A...>" fits a template with one parameter too. The element types come from the members.
+        auto member_of = [&](M m, const char* member) { return "typename ::" + head_of(m) + "<A...>::" + member; };
+        for (M m : {M::Vector, M::Optional})
+            entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
+                "holds_no_code<" + member_of(m, "value_type") + ">");
+        // shortcut: no holds_no_code for the Array entry. The probe answer "o" does not tell an alias of
+        // std::array (a second specialization is ambiguous) from a class; the default trait covers a
+        // trivially copyable array. Add an alias answer to the probe if a host needs it.
+        entry_spec(M::String, "t", "template <class... R> struct holds_no_code<", "<R...>", "std::true_type");
+        entry_spec(M::String, "1", "template <> struct holds_no_code<", "", "std::true_type");
+        for (M m : {M::Map, M::UnorderedMap})
+            entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
+                "std::bool_constant<holds_no_code<" + member_of(m, "key_type") + ">::value && holds_no_code<"
+                    + member_of(m, "mapped_type") + ">::value>");
+        entry_spec(M::Function, "t", "template <class... A> struct holds_no_code<", "<A...>", "std::false_type");
+        entry_spec(M::SharedPtr, "t", "template <class T> struct is_handle<", "<T>", "std::true_type", true);
         // A custom handle template "Name<$T>" of a stub, for example an intrusive smart pointer of
         // the host: hot::is_handle is true for it, so "h.x" reads through the handle.
         for (const std::string& head : types.custom_handle_templates())
@@ -6771,6 +6822,9 @@ void translate_impl(
         for (const CheckedSpec& c : checked_specs)
             if (uniq.insert(c.name).second)
                 query_texts.push_back(kDeclQuery + hotc::expand_std(c.name, std_ns));
+        for (const StubSrc& ss : all_stubs)
+            if (ss.stub->ptr_args && uniq.insert(ss.stub->name).second)
+                query_texts.push_back(kDeclQuery + hotc::expand_std(ss.stub->name, std_ns));
     }
     std::vector<FactReq> reqs;
     const std::vector<std::string> handle_tpls = types.custom_handle_templates();
@@ -6792,7 +6846,15 @@ void translate_impl(
     // includes them too. Then a type such as "std.string" is complete in the facts as in the output.
     // "shared_probe" has no "#line" of the script: a kept unit (probe_unit) then has the same preamble for
     // all scripts with the same imports. Its messages come from a plain parse of "probe" (see parse_bases).
-    std::string probe = std::string(kStdPrelude) + kProbeRuntimeStd, shared_probe = probe;
+    std::string probe = std::string(kStdPrelude) + kProbeRuntimeStd;
+    // The headers of the entries that a file sets. The probe then knows the head of each entry.
+    {
+        std::set<std::string> heads;
+        for (const hotc::StdEntry& e : entries.entry)
+            if (e.from_user && !e.header.empty() && heads.insert(e.header).second)
+                probe += "#include " + e.header + "\n";
+    }
+    std::string shared_probe = probe;
     for (const auto& im : sc.imports)
     {
         probe +=
@@ -6988,7 +7050,7 @@ void translate_impl(
             if (parts.size() == 1 && (types.is_script_class(parts[0]) || std::find(sc.generic_names.begin(), sc.generic_names.end(), parts[0]) != sc.generic_names.end()))
                 return 't';
             // A name that the probe answers as not declared ("0") is a function call too: the design default.
-            // '?' is for no answer at all (no probe) and for an undeclared library name.
+            // '?' is for no answer at all (no probe).
             char kind = '?';
             for (const std::string& q : callee_names(parts))
             {
@@ -6998,12 +7060,7 @@ void translate_impl(
                         return 't';
                 if (!k.empty() && k != "0" && k != "f")
                     return 't';
-                // The headers of a library can come with the host and not with the script: an undeclared
-                // library name keeps the '?' rule. The probe has the std headers of the runtime.
-                bool lib = false;
-                for (const std::string& l : libs)
-                    lib = lib || q.rfind(l + "::", 0) == 0;
-                if (k == "f" || (k == "0" && !lib))
+                if (k == "f" || k == "0")
                     kind = 'f';
             }
             return kind;
@@ -7351,31 +7408,45 @@ void translate_impl(
             g_diag.warnings.back().file = ss.file;
         }
     }
-    // A stub with [checked_index] must fit the kind of its name: "Name" a class, "Name<*>" a class
-    // template with type parameters only. The message gives the fix.
+    // A stub with [checked] must fit the kind of its name: "Name" a class, "Name<*>" a class
+    // template with type parameters only. The bare form "Name" is either. The message gives the fix.
     for (const CheckedSpec& c : checked_specs)
     {
-        if (!c.src)
-            continue;
+        if (!c.src || (c.src->stub->bare && c.pattern))
+            continue; // a bare stub has two specs: one message
         const std::string user = hotc::expand_std(c.name, std_ns);
         const std::string kind = query_answers[kDeclQuery + user];
+        const std::string shown = user + (c.pattern ? "<*>" : "");
         std::string msg;
-        if (!c.pattern && kind == "t")
-            msg = "'checked_index' on '" + user + "': it is a class template; write '" + user + "<*>'";
-        else if (!c.pattern && kind == "o")
-            msg = "'checked_index' on '" + user + "': it is an alias template or has a non-type parameter; "
-                  "a stub cannot name it. For an array type use the module attribute 'array'";
-        else if (c.pattern && kind == "1")
-            msg = "'checked_index' on '" + user + "<*>': '" + user + "' is not a class template; write it as '"
-                + user + "'";
-        else if (c.pattern && kind == "o")
-            msg = "'checked_index' on '" + user + "<*>': '" + user + "' is an alias template or has a non-type "
-                  "parameter. For an array type use the module attribute 'array'. Else name the real class "
+        if (kind == "f")
+            msg = "'checked' on '" + shown + "': it is a function template, not a type; for a function template write "
+                  "[native, ptr_args] " + user;
+        else if (!c.src->stub->bare && !c.pattern && kind == "t")
+            msg = "'checked' on '" + user + "': it is a class template; write '" + user + "<*>' or the bare stub '"
+                + user + ";'";
+        else if (kind == "o")
+            msg = "'checked' on '" + shown + "': '" + user + "' is an alias template or has a non-type parameter; "
+                  "a stub cannot name it. For an array type use the entry StdTypes.Array. Else name the real class "
                   "of the alias in a stub";
+        else if (c.pattern && kind == "1")
+            msg = "'checked' on '" + user + "<*>': '" + user + "' is not a class template; write it as '" + user + "'";
         if (!msg.empty())
         {
             g_diag.add(c.src->stub->pos, *c.src->map, msg);
             g_diag.items.back().file = c.src->file;
+        }
+    }
+    // A stub with [ptr_args] names a function template, not a type.
+    for (const StubSrc& ss : all_stubs)
+    {
+        if (!ss.stub->ptr_args)
+            continue;
+        const std::string user = hotc::expand_std(ss.stub->name, std_ns);
+        if (const std::string& kind = query_answers[kDeclQuery + user]; kind == "1" || kind == "t" || kind == "o")
+        {
+            g_diag.add(ss.stub->pos, *ss.map, "'ptr_args' on '" + user + "': it is a type, not a function template; "
+                "for a container type write [native, checked] " + user);
+            g_diag.items.back().file = ss.file;
         }
     }
     if (!g_diag.items.empty())
@@ -7910,7 +7981,11 @@ void translate_impl(
                 o.w("HOT_FLAGS_ENUM(" + e.name + ")\n");
             // The formatter needs the format header: the enum sets the flag even if no string prints it.
             uses_format = true;
-            o.w("HOT_ENUM_FORMATTER(" + std::string(in.format_lib == "fmt" ? "fmt" : "std") + ", " + e.name + ")\n");
+            if (entries.entry[static_cast<size_t>(hotc::StdTypes::Formatter)].from_user)
+                o.w("HOT_ENUM_FORMATTER_AS(" + entry_text(hotc::StdTypes::Formatter, {{"T", e.name}}) + ", "
+                    + entry_text(hotc::StdTypes::Formatter, {{"T", "std::string_view"}}) + ", " + e.name + ")\n");
+            else
+                o.w("HOT_ENUM_FORMATTER(" + std::string(in.format_lib == "fmt" ? "fmt" : "std") + ", " + e.name + ")\n");
             reset();
             if (!e.is_private && !imported(e.pos))
                 header_piece(begin);
@@ -9379,7 +9454,7 @@ void translate_impl(
                 piecewise = piecewise || !b.exprs.empty();
         std::string ctor_args;
         if (bi.ctor_kind == 1)
-            ctor_args = ", \x01std::string(\"" + cd.key_name() + "\")";
+            ctor_args = ", " + entry_text(hotc::StdTypes::String, {}) + "(\"" + cd.key_name() + "\")";
         else if (bi.ctor_kind == 2)
             ctor_args = ", \"" + cd.key_name() + "\"";
         else if (!bi.default_ctor && !root_super)
@@ -11535,7 +11610,7 @@ void translate_impl(
                     plan_text += "[[maybe_unused]] HOT_HIDDEN static auto " + P + "super_args(" + pd_unused
                         + ")\n{\n    return " + first_tuple(sup_text, later) + ";\n}\n";
                     plan_text += "HOT_HIDDEN static auto " + P + "plan(" + pd + ")\n{\n    return \x01std::make_pair(" + P
-                        + "super_args(" + names + "), \x01std::tuple<>());\n}\n";
+                        + "super_args(" + names + "), " + entry_text(hotc::StdTypes::Tuple, {{"Args", ""}}) + "());\n}\n";
                 }
                 else
                 {
@@ -11680,10 +11755,11 @@ void translate_impl(
                 // through the handle. A template, so a class without such a "new" does not compile it.
                 // A class with another handle, or the shared_ptr of another standard namespace, has
                 // no such function: the body does not depend on the template, so it must compile.
+                // The text is std::shared_ptr: make_shared_shell gives it.
                 const std::string own_storage = types.cpp_storage("$" + cn, hotc::TypeModel::StorageUse::Local);
                 const bool std_shared = own_storage.rfind("std::shared_ptr<", 0) == 0
                     || (own_storage.rfind("\x01std::shared_ptr<", 0) == 0 && types.std_ns() == "std");
-                std::string shared_text = "template <int = 0>\n[[maybe_unused]] HOT_HIDDEN static \x01std::shared_ptr<"
+                std::string shared_text = "template <int = 0>\n[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<"
                     + shell + "> " + P + "new_shared(" + pd_def + ")\n{\n";
                 shared_text += "    auto __plan = " + P + "plan("
                     + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
@@ -11697,8 +11773,8 @@ void translate_impl(
                     shared_text += "    " + entry + "(__h.get(), __plan.second" + ctor_fwd + ");\n";
                 shared_text += "    return __h;\n}\n";
                 if (!iface_make.empty())
-                    shared_text = "template <int = 0>\n[[maybe_unused]] HOT_HIDDEN static \x01std::shared_ptr<" + shell + "> "
-                        + P + "new_shared(" + pd_def + ")\n{\n    return \x01std::shared_ptr<" + shell + ">(" + iface_make
+                    shared_text = "template <int = 0>\n[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<" + shell + "> "
+                        + P + "new_shared(" + pd_def + ")\n{\n    return std::shared_ptr<" + shell + ">(" + iface_make
                         + ");\n}\n";
                 if (std_shared)
                     mapped(shared_text, cline, cpos);
@@ -11710,7 +11786,7 @@ void translate_impl(
                     const std::string as = ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2);
                     o.w(shell + "* " + fn + "new(" + pd + ")\n{\n    return " + P + "new(" + as + ");\n}\n");
                     if (std_shared)
-                        o.w("\x01std::shared_ptr<" + shell + "> " + fn + "new_shared(" + pd + ")\n{\n    return " + P
+                        o.w("std::shared_ptr<" + shell + "> " + fn + "new_shared(" + pd + ")\n{\n    return " + P
                             + "new_shared(" + as + ");\n}\n");
                 }
                 o.w("\n");
@@ -12830,8 +12906,31 @@ void translate_impl(
         o.w(t);
     o.w("}\n");
 
-    if (uses_format)
-        o.insert(format_include_pos, in.format_lib == "fmt" ? "#include <fmt/format.h>" : "#include <format>");
+    // The headers of the used entries go to the blank line (format_include_pos). The default entries
+    // need no line: the generated file has their headers. A second header needs a "#line" after it,
+    // so the line numbers after it do not change.
+    {
+        const hotc::StdEntries& now = types.entries();
+        std::vector<std::string> heads;
+        auto add = [&heads](const std::string& h)
+        {
+            if (!h.empty() && std::find(heads.begin(), heads.end(), h) == heads.end())
+                heads.push_back(h);
+        };
+        if (uses_format)
+            add(now.head(hotc::StdTypes::Format));
+        for (size_t i = 0; i < hotc::kStdTypesCount; ++i)
+            if ((now.used[i] || entries.used[i]) && now.entry[i].from_user)
+                add(now.entry[i].header);
+        std::string text;
+        for (const std::string& h : heads)
+            text += (text.empty() ? "" : "\n") + std::string("#include ") + h;
+        if (heads.size() > 1)
+            text += "\n#line " + std::to_string(std::count(o.s.begin(), o.s.begin() + format_include_pos, '\n') + 2)
+                + " \"" + esc(opt.output) + "\"";
+        if (!text.empty())
+            o.insert(format_include_pos, text);
+    }
     // The placeholder of the standard namespace becomes the name of the config (std_ns.h). The
     // segments move with the text.
     res.cpp = hotc::expand_std(o.s, std_ns, o.segs);
@@ -13272,29 +13371,21 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
     // The standard namespace and the array template of the module: the default of the preludes,
     // then the script. The type text of the parser holds the placeholder of the namespace, so the
     // result expands it.
-    std::string module_ns = "std";
-    std::string host_array_tpl(kDefaultArrayTpl);
-    std::vector<std::string> vector_path{"std", "vector"};
+    StdEntries entries = StdEntries::defaults(options.format_lib, options.view_type);
     for (const auto& [pname, ptext] : options.preludes)
     {
         const LineMap pmap(ptext);
         Diagnostics pd;
-        for (const ast::ModuleAttrs& m : parse_script(ptext, pmap, pd).module_attrs)
-        {
-            if (m.has_std)
-                module_ns = m.std_ns;
-            if (m.has_array)
-                host_array_tpl = m.array_tpl;
-            if (m.has_vector)
-                vector_path = m.vector_path;
-        }
+        apply_file_entries(entries, parse_script(ptext, pmap, pd));
     }
-    struct VectorPathGuard // the template of "T[]" for this parse
+    std::string module_ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
+    const std::string host_array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(StdTypes::Array)].text);
+    struct EntriesGuard // the template of "T[]" for this parse
     {
-        std::vector<std::string> old = current_vector_path();
-        ~VectorPathGuard() { current_vector_path() = old; }
-    } vector_guard;
-    current_vector_path() = vector_path;
+        StdEntries* old = surface_entries();
+        ~EntriesGuard() { surface_entries() = old; }
+    } entries_guard;
+    surface_entries() = &entries;
     // MIGRATION-TEMP: remove after migration (marks for the migrate rules): only the main text gives marks
     const ast::Script sc = [&] {
         const MigrateMarksMainScope marks_main;
@@ -13306,9 +13397,8 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
     for (uint32_t h : diag.member_holes)
         res.completion_points.push_back(src_pos(map, h));
 
-    for (const ast::ModuleAttrs& m : sc.module_attrs)
-        if (m.has_std)
-            module_ns = m.std_ns;
+    apply_file_entries(entries, sc);
+    module_ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
 
     // The ranges of the members, as (begin, end) byte offsets. The class facts and the map use them.
     std::vector<std::pair<size_t, size_t>> ranges;
@@ -13942,10 +14032,9 @@ ImportFacts analyze_imports(const std::string& text, const std::string& array_tp
     hotc::Diagnostics diag;
     const hotc::LineMap map(text);
     const Script sc = hotc::parse_script_array(text, map, diag, array_tpl);
-    std::string ns = "std";
-    for (const ast::ModuleAttrs& m : sc.module_attrs)
-        if (m.has_std)
-            ns = m.std_ns;
+    StdEntries entries = StdEntries::defaults();
+    apply_file_entries(entries, sc);
+    const std::string ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
     auto ty = [&](const std::string& script_type, const std::string& type)
     { return expand_std(script_type.empty() ? type : script_type, ns); };
     auto sig = [&](const std::vector<ast::Param>& ps)

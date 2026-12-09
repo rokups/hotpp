@@ -38,11 +38,12 @@ const GenericContext*& surface_generics();
 // Value<C> and Box<S> goes to the sink, with "pos" as its place.
 void map_surface_types(ast::TypeRef& t, uint32_t pos, std::string* error);
 
-// The STL entries of the current call, or null. map_array_marks() reads the entry Vector.
-const StdEntries*& surface_entries();
+// The STL entries of the current call, or null. map_array_marks() reads the entry Vector and sets
+// the used bits of Vector and Array.
+StdEntries*& surface_entries();
 
 // Each written "T[]" of the node becomes the head path of the entry Vector of surface_entries(), or
-// of current_vector_path() (std_ns.h) when it is null. The default is "std.vector<T>" (a value). The marks after the "[]" stay
+// "std.vector" when it is null. The default is "std.vector<T>" (a value). The marks after the "[]" stay
 // on the vector. The view of a "Span<T>" is not such a mark. map_surface_types() calls it.
 void map_array_marks(ast::TypeRef& t);
 

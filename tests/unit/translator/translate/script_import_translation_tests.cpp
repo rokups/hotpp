@@ -245,27 +245,30 @@ TEST(ScriptImportTranslation, DefinesReachTheHeaderParse)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-// An imported script uses the namespace of the main script. Another value is an error.
+// An imported script uses the entries of the main script. Another Helpers entry is an error.
 TEST(ScriptImportTranslation, ImportWithAnotherStdNamespaceIsAnError)
 {
     TempDir dir;
-    hotc::TranslateOptions o = options(dir, std::string("[std(\"other_std\")];\n") + kParent);
-    o.preludes.emplace_back("host.prelude", "[std(\"mystd\")];\n");
+    hotc::TranslateOptions o = options(dir, std::string("[lib(StdTypes.Helpers, type=\"other_std\")];\n") + kParent);
+    o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("sets the namespace 'other_std' but the program uses 'mystd'"), std::string::npos)
+    EXPECT_NE(r.diagnostics.find("sets the entry StdTypes.Helpers to 'other_std' but the program uses 'mystd'"),
+        std::string::npos)
         << r.diagnostics;
 }
 
-// An imported script uses the array template of the main script. Another value is an error.
+// Another Array entry in an imported script is an error.
 TEST(ScriptImportTranslation, ImportWithAnotherArrayTemplateIsAnError)
 {
     TempDir dir;
-    hotc::TranslateOptions o = options(dir, std::string("[array(\"other::Arr<$T, $N>\")];\n") + kParent);
-    o.preludes.emplace_back("host.prelude", "[array(\"my::Fixed<$T, $N>\")];\n");
+    hotc::TranslateOptions o =
+        options(dir, std::string("[lib(StdTypes.Array, type=\"other::Arr<{T}, {N}>\")];\n") + kParent);
+    o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("sets the array template 'other::Arr<$T, $N>' but the program uses 'my::Fixed<$T, $N>'"),
+    EXPECT_NE(r.diagnostics.find("sets the entry StdTypes.Array to 'other::Arr<{T}, {N}>' but the program uses "
+                                 "'my::Fixed<{T}, {N}>'"),
         std::string::npos)
         << r.diagnostics;
 }
