@@ -2284,9 +2284,10 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
     };
     for (const auto& [lpos, ns] : a->libs)
     {
-        st.error(lpos, "'lib(\"" + ns + "\")' is removed: write [native, checked] " + ns + ".vector; and " + ns
-                + ".array; then entries [lib(StdTypes.X, type=\"...\")]; run hotc --migrate");
-        old_mark(lpos, MigrateMarkKind::LibNs, "[native, checked] " + ns + ".vector;\n[native, checked] " + ns + ".array;");
+        st.error(lpos, "'lib(\"" + ns + "\")' is removed: write [native, checked] " + ns
+                + ".vector; then entries [lib(StdTypes.X, type=\"...\")], for example StdTypes.Array for " + ns
+                + "::array; run hotc --migrate");
+        old_mark(lpos, MigrateMarkKind::LibNs, ns); // the rule "lib_ns" writes the stub and the finding
     }
     for (const auto& [ppos, f] : a->ptr_args)
     {

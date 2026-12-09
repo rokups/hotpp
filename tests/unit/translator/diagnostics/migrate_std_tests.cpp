@@ -51,7 +51,10 @@ Migrated migrated(const std::string& body)
 
 TEST(MigrateStd, LibNs)
 {
-    EXPECT_EQ(migrated("[lib(\"eastl\")];\n").text, "[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
+    const Migrated m = migrated("[lib(\"eastl\")];\n");
+    EXPECT_EQ(m.text, "[native, checked] eastl.vector;\n");
+    ASSERT_EQ(m.findings.size(), 1u);
+    EXPECT_EQ(m.findings[0].message, "add a StdTypes.Array entry for eastl::array");
 }
 
 TEST(MigrateStd, PtrArgsStub)
@@ -96,18 +99,18 @@ TEST(MigrateStd, PlaceholderBraces)
 TEST(MigrateStd, SeveralMarksInOneList)
 {
     EXPECT_EQ(migrated("using \"s.h\";\n[lib(\"eastl\"), std(\"eastl\"), ptr_args(\"std::get\")];\n").text,
-        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n"
+        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n"
         "[native, ptr_args] std.get;\n");
     EXPECT_EQ(migrated("using \"s.h\";\n[std(\"eastl\"), lib(\"eastl\")];\n").text,
-        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
+        "using \"s.h\";\n[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n");
     EXPECT_EQ(migrated("using \"s.h\";\n[ptr_args(\"std::get\"), lib(\"eastl\")];\n").text,
-        "using \"s.h\";\n[native, ptr_args] std.get;\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
+        "using \"s.h\";\n[native, ptr_args] std.get;\n[native, checked] eastl.vector;\n");
 }
 
 // A bracket in an earlier string of the list does not confuse the spans. The parser rejects a trailing comma.
 TEST(MigrateStd, BracketInString)
 {
-    const std::string stubs = "[native, checked] eastl.vector;\n[native, checked] eastl.array;\n";
+    const std::string stubs = "[native, checked] eastl.vector;\n";
     // One run only: the new entry with such a type text is not a valid type.
     for (const char* t : {"a[b]<{T}, {N}>", "a]<{T}, {N}>"})
         EXPECT_EQ(hotc::migrate(options(std::string("[array(\"") + t + "\"), lib(\"eastl\")];\n")).text,

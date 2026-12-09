@@ -119,7 +119,7 @@ Limits:
 These forms still work for one release. Each gives a warning, and `hotc migrate` rewrites them:
 
 - `std("ns")`, `array(...)`, `optional("ns")`, the stub note `checked_index`, the `$` placeholders (`$T`, `$N`, `$B`, `$std::`) and the option `--format`.
-- The migration of `lib("eastl")` writes `[native, checked] eastl.vector;` and `eastl.array;`.
+- The migration of `lib("eastl")` writes `[native, checked] eastl.vector;`. It gives the finding "add a StdTypes.Array entry for eastl::array", because a stub cannot name the alias `eastl::array`.
 
 These forms are an error. The text says `run hotc migrate`:
 

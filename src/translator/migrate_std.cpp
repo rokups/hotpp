@@ -26,25 +26,28 @@ void replace_marks(const MigrateInput& in, MigrateOutput& out, MigrateMarkKind k
 }
 
 // MIGRATION-TEMP: remove after migration
+// The finding at a mark.
+void add_finding(const MigrateInput& in, MigrateOutput& out, const MigrateMark& mk, std::string msg)
+{
+    SourcePos pos{1, 1};
+    for (size_t i = 0; i < mk.offset; ++i)
+        in.text[i] == '\n' ? (++pos.line, pos.col = 1) : ++pos.col;
+    out.findings.push_back({pos, std::move(msg)});
+}
+
 // The finding "add header=" at each mark of the kind.
 void header_findings(const MigrateInput& in, MigrateOutput& out, MigrateMarkKind kind)
 {
     for (const MigrateMark& mk : in.marks)
-    {
-        if (mk.kind != kind || mk.offset > in.text.size())
-            continue;
-        SourcePos pos{1, 1};
-        for (size_t i = 0; i < mk.offset; ++i)
-            in.text[i] == '\n' ? (++pos.line, pos.col = 1) : ++pos.col;
-        out.findings.push_back({pos, "add header= to the entry"});
-    }
+        if (mk.kind == kind && mk.offset <= in.text.size())
+            add_finding(in, out, mk, "add header= to the entry");
 }
 
 } // namespace
 
 // MIGRATION-TEMP: remove after migration
 // The rules "lib_ns" and "ptr_args_stub" (one pass for both, because one list can hold both).
-// It removes each old item from its module attribute list with one comma. The stubs (the "name"
+// It removes each old item from its module attribute list with one comma. The stubs (from the "name"
 // of the marks) go on their own lines after the list. An empty list goes away. The edits do not
 // touch the other items, so the other rules work in the same list. The marks give the spans.
 void migrate_stub_moves(const MigrateInput& in, MigrateOutput& out)
@@ -63,7 +66,11 @@ void migrate_stub_moves(const MigrateInput& in, MigrateOutput& out)
         std::vector<bool> gone(n);
         for (const MigrateMark* m : ms)
         {
-            stubs += (stubs.empty() ? "" : "\n") + m->name;
+            // The name of a LibNs mark is the namespace. A stub cannot name the array alias: it needs an entry.
+            const bool lib = m->kind == MigrateMarkKind::LibNs;
+            if (lib)
+                add_finding(in, out, *m, "add a StdTypes.Array entry for " + m->name + "::array");
+            stubs += (stubs.empty() ? "" : "\n") + (lib ? "[native, checked] " + m->name + ".vector;" : m->name);
             for (size_t i = 0; i < n; ++i)
                 gone[i] = gone[i] || items[i].first == m->offset;
         }
