@@ -16,6 +16,7 @@
 #include "statement.h"
 #include "../cpp_attrs.h"
 #include "../operator_names.h"
+#include "../std_entries.h"
 #include "../std_ns.h"
 #include "../surface_types.h"
 
@@ -1637,12 +1638,16 @@ struct ClassAttrs
     std::string std_ns; // [std("name")]: valid in a module attribute list only
     bool has_std = false;
     const char* std_pos = nullptr; // the "std" name, or null
-    // [lib("name")]: a standard-like library namespace. Valid in a module attribute list only. The
-    // attribute can come more than one time, with one namespace each time.
+    // [lib(StdTypes.X, type="...", header="...")]: valid in a module attribute list only. Repeatable.
+    std::vector<ast::StdEntryAttr> entries;
+    const char* entries_pos = nullptr; // the first "lib" entry, or null
+    // MIGRATION-TEMP: remove after migration (the old [lib("name")] is an error with a mark)
     std::vector<std::pair<const char*, std::string>> libs;
-    // [ptr_args("ns::f")]: the C++ function template takes types as its template arguments. Valid in a
-    // module attribute list only. The attribute can come more than one time, with one name each time.
+    // MIGRATION-TEMP: remove after migration (the old module form [ptr_args("ns::f")] is an error with a mark)
     std::vector<std::pair<const char*, std::string>> ptr_args;
+    bool is_ptr_args = false; // the stub note [ptr_args]
+    // MIGRATION-TEMP: remove after migration (the ranges of the old module attributes for the marks)
+    std::vector<std::pair<const char*, uint32_t>> item_ends; // the name and the offset after the ")"
     std::string array_tpl; // [array("template")]: valid in a module attribute list only
     bool has_array = false;
     const char* array_pos = nullptr; // the "array" name, or null
@@ -1670,7 +1675,7 @@ struct ClassAttr
     const char* name;
     int arity;
 };
-constexpr ClassAttr kClassAttrs[] = {{"native", 0}, {"value", 0}, {"self", 0}, {"checked_index", 0}, {"nonnull", 0}, {"weak", 0},
+constexpr ClassAttr kClassAttrs[] = {{"native", 0}, {"value", 0}, {"self", 0}, {"checked", 0}, {"checked_index", 0}, {"nonnull", 0}, {"weak", 0},
     {"attribute", 0}, {"handle", 1}, {"default_handle", 1}, {"weak_handle", 1}, {"weak_source", 1}, {"factory", 1}, {"raw_pointer", 1}, {"alias", 1}, {"cpp_prelude", 1},
     {"cpp_overrides", 1}, {"std", 1}, {"lib", 1}, {"ptr_args", 1}, {"array", 1}, {"optional", 1}, {"fn_invoker", 1}, {"intrusive", 2}};
 
@@ -1681,6 +1686,143 @@ int class_attr_arity(const std::string& name)
         if (name == a.name)
             return a.arity;
     return -1;
+}
+
+// The placeholders of the attribute strings (HOT-157 plan, assumption 9). "{std}::" is valid in each.
+const StdPlaceholders kTypePh = {"T"};
+const StdPlaceholders kArrayPh = {"T", "N"};
+const StdPlaceholders kPreludePh = {"T", "N", "B"};
+
+// A C++ string literal of the text.
+std::string quoted(std::string_view s)
+{
+    std::string out = "\"";
+    for (const char c : s)
+    {
+        if (c == '"' || c == '\\')
+            out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
+// The strings of an attribute in the internal form. An old "$" form gives a warning and one
+// Placeholder mark: the range is the text in the parentheses, "name" is the new text.
+// MIGRATION-TEMP: remove the "$" forms after migration.
+std::vector<std::string> attr_strings(const ParseState& st, const AttrItem& it, const StdPlaceholders& allowed)
+{
+    std::vector<std::string> out;
+    std::string text;
+    bool old = false;
+    for (const std::string& s : it.args)
+    {
+        out.push_back(std_from_user(s, allowed, &old));
+        text += (text.empty() ? "" : ", ") + quoted(std_to_user(out.back(), allowed));
+    }
+    if (old)
+    {
+        st.warn(it.pos, "the '$' placeholders of attribute '" + it.name + "' are an old form for one release: write (" + text
+                + "); run hotc --migrate");
+        add_migrate_mark(MigrateMarkKind::Placeholder, it.paren.begin, it.paren.end - it.paren.begin, text);
+    }
+    return out;
+}
+
+// The parts of "a.b.c" (a name or a member chain), or empty.
+std::vector<std::string> dotted_parts(const ast::Expr& e)
+{
+    if (const auto* n = std::get_if<ast::NameExpr>(&e.v))
+        return n->template_args.empty() ? n->parts : std::vector<std::string>{};
+    const auto* m = std::get_if<ast::MemberExpr>(&e.v);
+    if (!m || !m->obj || !m->bare.empty() || m->safe)
+        return {};
+    std::vector<std::string> p = dotted_parts(*m->obj);
+    if (!p.empty())
+        p.push_back(m->name);
+    return p;
+}
+
+// The text of a string literal without the quotes and its span in the script.
+// shortcut: no escape sequence in an entry string, upgrade when a header path needs one.
+bool string_arg(const ast::Expr& e, std::string& text, Span& span)
+{
+    const auto* s = std::get_if<ast::StringExpr>(&e.v);
+    if (!s || s->text.size() < 2 || s->text.front() != '"')
+        return false;
+    text = s->text.substr(1, s->text.size() - 2);
+    span = Span{s->pos + 1, s->pos + 1 + static_cast<uint32_t>(text.size())};
+    return true;
+}
+
+// The entry "lib(StdTypes.Member, type="...", header="...")". The arguments are the expressions
+// in the parentheses. False: the diagnostics have the error.
+bool std_entry_of(const ParseState& st, const AttrItem& it, ast::StdEntryAttr& e)
+{
+    e.pos = st.offset(it.pos);
+    const ParseInput in{std::string_view(st.data, st.size), st.origin, st.map, st.array_tpl, st.aliases};
+    const size_t errors = st.diag->items.size();
+    const std::vector<ast::ExprP> args = parse_expression_list(in, it.paren, *st.diag);
+    if (st.diag->items.size() != errors)
+        return false;
+    const std::vector<std::string> m = !args.empty() && args[0] ? dotted_parts(*args[0]) : std::vector<std::string>{};
+    const auto name = std::find(kStdTypesNames.begin(), kStdTypesNames.end(), m.size() == 2 ? m[1] : "");
+    if (m.size() != 2 || m[0] != "StdTypes" || name == kStdTypesNames.end())
+    {
+        st.error(it.pos, "unknown member: the first argument of 'lib' is a member of StdTypes, for example StdTypes.Vector");
+        return false;
+    }
+    e.member = m[1];
+    bool has_type = false;
+    for (size_t i = 1; i < args.size(); ++i)
+    {
+        const auto* b = args[i] ? std::get_if<ast::BinaryExpr>(&args[i]->v) : nullptr;
+        const std::vector<std::string> key = b && b->op == "=" && b->lhs ? dotted_parts(*b->lhs) : std::vector<std::string>{};
+        std::string value;
+        Span span{};
+        if (key.size() != 1 || (key[0] != "type" && key[0] != "header") || !b->rhs || !string_arg(*b->rhs, value, span))
+        {
+            st.error(it.pos, "an argument of 'lib' after the member is type=\"...\" or header=\"...\"");
+            return false;
+        }
+        if (key[0] == "header")
+            e.header = std::move(value);
+        else
+        {
+            has_type = true;
+            e.type = std::move(value);
+            e.type_span = span;
+        }
+    }
+    std::string err;
+    if (!has_type)
+        err = "the entry StdTypes." + e.member + " needs 'type=\"...\"'";
+    else
+        StdEntries::check_text(static_cast<StdTypes>(name - kStdTypesNames.begin()), e.type, err);
+    if (!err.empty())
+    {
+        st.error(it.pos, err);
+        return false;
+    }
+    ParseState cpp = st;
+    cpp.cpp_type = true;
+    e.tree = parse_type_tree(cpp, e.type_span);
+    return true;
+}
+
+// MIGRATION-TEMP: remove after migration (the entries of the old module attributes)
+// An entry from an old attribute. The old attribute checked the text. The tree has no script offsets.
+ast::StdEntryAttr old_entry(StdTypes m, std::string text, uint32_t pos)
+{
+    ast::StdEntryAttr e;
+    e.member = std::string(std_types_name(m));
+    e.type = std::move(text);
+    e.pos = pos;
+    const LineMap map(e.type);
+    Diagnostics scratch;
+    ParseState cpp{e.type.data(), 0, &map, &scratch, e.type.size()};
+    cpp.cpp_type = true;
+    e.tree = parse_type_tree(cpp, Span{0, static_cast<uint32_t>(e.type.size())});
+    return e;
 }
 
 // "[" attribute { "," attribute } "]" before "class".
@@ -1705,10 +1847,21 @@ struct class_attrs_p
             }
             if (dynamic)
                 it.args.pop_back();
+            if (it.has_paren)
+                a.item_ends.emplace_back(it.pos, it.paren.end + 1);
+            if (it.name == "lib" && it.has_paren && (it.args.empty() || it.args[0][0] == kExprArg[0]))
+            {
+                ast::StdEntryAttr e;
+                if (std_entry_of(st, it, e))
+                    a.entries.push_back(std::move(e));
+                a.entries_pos = a.entries_pos ? a.entries_pos : it.pos;
+                continue;
+            }
             const std::string key = dynamic ? "array(dynamic=true)" : it.name;
             if (find_cpp_attr(it.name) && !has_expr_arg(it))
                 a.cpp.push_back({it.name, it.args, st.offset(it.pos)});
-            const int arity = class_attr_arity(it.name);
+            // The stub note [ptr_args] has no argument. The old module form has one.
+            const int arity = it.name == "ptr_args" && !it.has_paren ? 0 : class_attr_arity(it.name);
             if (arity < 0 && it.has_paren)
             {
                 a.uses.push_back({it.name, st.offset(it.pos), it.paren, {}});
@@ -1753,7 +1906,7 @@ struct class_attrs_p
             a.used.emplace_back(it.pos, key);
             if (dynamic)
             {
-                a.vector_tpl = std::move(it.args[0]);
+                a.vector_tpl = std_from_user(it.args[0], kTypePh); // the old form warns as a whole
                 a.has_vector = true;
                 a.vector_pos = it.pos;
             }
@@ -1763,15 +1916,21 @@ struct class_attrs_p
                 a.is_value = true;
             else if (it.name == "self")
                 a.is_self = true;
-            else if (it.name == "checked_index")
+            else if (it.name == "checked")
                 a.is_checked_index = true;
+            else if (it.name == "checked_index")
+            { // MIGRATION-TEMP: remove after migration (the old name of the note "checked")
+                a.is_checked_index = true;
+                st.warn(it.pos, "'checked_index' is an old name for one release: write 'checked'; run hotc --migrate");
+                add_migrate_mark(MigrateMarkKind::CheckedNote, st.offset(it.pos), it.name.size(), "checked");
+            }
             else if (it.name == "nonnull")
                 a.is_nonnull = true;
             else if (it.name == "attribute")
                 a.is_attribute = true;
             else if (it.name == "cpp_prelude")
             {
-                a.cpp_prelude = std_from_user(it.args[0]);
+                a.cpp_prelude = attr_strings(st, it, kPreludePh)[0];
                 a.has_prelude = true;
             }
             else if (it.name == "cpp_overrides")
@@ -1789,11 +1948,13 @@ struct class_attrs_p
             }
             else if (it.name == "lib")
                 a.libs.emplace_back(it.pos, std::move(it.args[0]));
+            else if (it.name == "ptr_args" && it.args.empty())
+                a.is_ptr_args = true;
             else if (it.name == "ptr_args")
                 a.ptr_args.emplace_back(it.pos, std::move(it.args[0]));
             else if (it.name == "array")
             {
-                a.array_tpl = std_from_user(it.args[0]);
+                a.array_tpl = std_from_user(it.args[0], kArrayPh); // the old form warns as a whole
                 a.has_array = true;
                 a.array_pos = it.pos;
             }
@@ -1811,17 +1972,17 @@ struct class_attrs_p
             }
             else if (it.name == "handle")
             {
-                a.handle = std_from_user(it.args[0]);
+                a.handle = attr_strings(st, it, kTypePh)[0];
                 a.handle_pos = it.pos;
             }
             else if (it.name == "default_handle")
-                a.default_handle = std_from_user(it.args[0]);
+                a.default_handle = attr_strings(st, it, kTypePh)[0];
             else if (it.name == "weak_handle")
-                a.weak_handle = std_from_user(it.args[0]);
+                a.weak_handle = attr_strings(st, it, kTypePh)[0];
             else if (it.name == "weak_source")
-                a.weak_source = std_from_user(it.args[0]);
+                a.weak_source = attr_strings(st, it, kTypePh)[0];
             else if (it.name == "factory")
-                a.factory = std_from_user(it.args[0]);
+                a.factory = attr_strings(st, it, kTypePh)[0];
             else if (it.name == "raw_pointer")
                 a.raw_pointer = it.args[0];
             else if (it.name == "weak")
@@ -1830,8 +1991,9 @@ struct class_attrs_p
             }
             else
             {
-                a.intrusive_add = std_from_user(it.args[0]);
-                a.intrusive_release = std_from_user(it.args[1]);
+                const std::vector<std::string> s = attr_strings(st, it, kTypePh);
+                a.intrusive_add = s[0];
+                a.intrusive_release = s[1];
             }
         }
         return a;
@@ -2007,6 +2169,7 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
         s.is_value = a->is_value;
         s.is_self = a->is_self;
         s.checked_index = a->is_checked_index;
+        s.ptr_args = a->is_ptr_args;
         s.nonnull = a->is_nonnull;
         s.handle = a->handle;
         s.default_handle = a->default_handle;
@@ -2038,6 +2201,8 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
             st.error(a->fn_invoker_pos, "attribute 'fn_invoker' is valid only on a module attribute list: end the list with ';'");
         for (const auto& l : a->libs)
             st.error(l.first, "attribute 'lib' is valid only on a module attribute list: end the list with ';'");
+        if (a->entries_pos)
+            st.error(a->entries_pos, "attribute 'lib' is valid only on a module attribute list: end the list with ';'");
         for (const auto& l : a->ptr_args)
             st.error(l.first, "attribute 'ptr_args' is valid only on a module attribute list: end the list with ';'");
         if (a->is_self && (derived || s.name.find('*') != std::string::npos))
@@ -2101,17 +2266,42 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         else if (u.second != "lib" && u.second != "ptr_args") // repeatable: not in the list of the names that come once
             m.used.emplace_back(u.second, st.offset(u.first));
     }
+    m.entries = a->entries;
+    if (a->is_ptr_args)
+        st.error(a->pos, "the note 'ptr_args' is valid only on a stub: write [native, ptr_args] ns.f;");
+    // MIGRATION-TEMP: remove after migration (the old module attributes: an error or a warning, and a mark)
+    // The mark covers the attribute from its name to the ")". "name" is the new text.
+    auto old_mark = [&](const char* p, MigrateMarkKind kind, std::string text)
+    {
+        const uint32_t at = st.offset(p);
+        uint32_t end = at;
+        for (const auto& [ip, e] : a->item_ends)
+            end = ip == p ? e : end;
+        add_migrate_mark(kind, at, end - at, std::move(text));
+    };
     for (const auto& [lpos, ns] : a->libs)
     {
-        if (!valid_std_ns(ns))
-            st.error(lpos, "'" + ns + "' is not a C++ namespace name");
-        else if (ns == "std")
-            st.error(lpos, "'lib(\"std\")' has no effect: the standard namespace is always a library namespace");
-        else if (std::find(m.libs.begin(), m.libs.end(), ns) == m.libs.end())
-            m.libs.push_back(ns);
+        st.error(lpos, "'lib(\"" + ns + "\")' is removed: write [native, checked] " + ns + ".vector; and " + ns
+                + ".array; then entries [lib(StdTypes.X, type=\"...\")]; run hotc --migrate");
+        old_mark(lpos, MigrateMarkKind::LibNs, "[native, checked] " + ns + ".vector;\n[native, checked] " + ns + ".array;");
     }
-    for (const auto& u : a->ptr_args)
-        m.ptr_args.push_back(u.second);
+    for (const auto& [ppos, f] : a->ptr_args)
+    {
+        // Step 6 reads the field until the translator reads the stub notes.
+        m.ptr_args.push_back(f);
+        std::string dotted = f;
+        for (size_t i; (i = dotted.find("::")) != std::string::npos;)
+            dotted.replace(i, 2, ".");
+        st.error(ppos, "the module attribute 'ptr_args(\"" + f + "\")' is removed: write [native, ptr_args] " + dotted
+                + "; run hotc --migrate");
+        old_mark(ppos, MigrateMarkKind::PtrArgsAttr, "[native, ptr_args] " + dotted + ";");
+    }
+    auto old_warn = [&](const char* p, MigrateMarkKind kind, std::string text)
+    {
+        st.warn(p, "an old form for one release: write " + text + "; run hotc --migrate");
+        old_mark(p, kind, std::move(text));
+    };
+    const uint32_t list_pos = st.offset(a->pos);
     if (a->has_std)
     {
         m.has_std = true;
@@ -2119,6 +2309,11 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         m.std_pos = st.offset(a->std_pos);
         if (!valid_std_ns(m.std_ns))
             st.error(a->std_pos, "'" + m.std_ns + "' is not a C++ namespace name");
+        else
+        {
+            old_warn(a->std_pos, MigrateMarkKind::StdNs, "lib(StdTypes.Helpers, type=" + quoted(m.std_ns) + ")");
+            m.entries.push_back(old_entry(StdTypes::Helpers, m.std_ns, list_pos));
+        }
     }
     if (a->has_array)
     {
@@ -2128,6 +2323,9 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
             m.has_array = true;
             m.array_tpl = a->array_tpl;
             m.array_pos = st.offset(a->array_pos);
+            const std::string text = std_to_user(m.array_tpl, kArrayPh);
+            old_warn(a->array_pos, MigrateMarkKind::ArrayAttr, "lib(StdTypes.Array, type=" + quoted(text) + ")");
+            m.entries.push_back(old_entry(StdTypes::Array, text, list_pos));
         }
         else
             st.error(a->array_pos, why);
@@ -2140,6 +2338,9 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
             m.has_vector = true;
             m.vector_tpl = a->vector_tpl;
             m.vector_pos = st.offset(a->vector_pos);
+            const std::string text = std_to_user(m.vector_tpl, kTypePh);
+            old_warn(a->vector_pos, MigrateMarkKind::ArrayAttr, "lib(StdTypes.Vector, type=" + quoted(text) + ")");
+            m.entries.push_back(old_entry(StdTypes::Vector, text, list_pos));
         }
         else
             st.error(a->vector_pos, why);
@@ -2151,6 +2352,12 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
             m.has_opt = true;
             m.opt_ns = a->opt_ns;
             m.opt_pos = st.offset(a->opt_pos);
+            const std::string& ns = a->opt_ns;
+            old_warn(a->opt_pos, MigrateMarkKind::OptionalAttr,
+                "lib(StdTypes.Optional, type=" + quoted(ns + "::optional<{T}>") + "), lib(StdTypes.Nullopt, type="
+                    + quoted(ns + "::nullopt") + ")");
+            m.entries.push_back(old_entry(StdTypes::Optional, ns + "::optional<{T}>", list_pos));
+            m.entries.push_back(old_entry(StdTypes::Nullopt, ns + "::nullopt", list_pos));
         }
         else
             st.error(a->opt_pos, "'" + a->opt_ns + "' is not a C++ namespace name");
@@ -2332,6 +2539,20 @@ struct modded_interface_p
         lexy::parse_state, lexy::values);
 };
 
+// A bare stub "[native, checked] ea.vector;": a dotted name and ";", no "class" and no "<*>".
+struct BareStub
+{
+    const char* pos;
+    std::string name;
+};
+constexpr auto bare_stub_ahead = id.pattern() + dsl::while_(dsl::lit_c<'.'> >> id.pattern()) + dsl::whitespace(ws_rule) + dsl::lit_c<';'>;
+struct bare_stub_p
+{
+    static constexpr auto rule = dsl::position + dsl::p<stub_dotted> + dsl::lit_c<';'>;
+    static constexpr auto value
+        = lexy::callback<BareStub>([](const char* p, std::string&& name) { return BareStub{p, std::move(name)}; });
+};
+
 struct class_p
 {
     static constexpr auto rule = dsl::position + dsl::opt(dsl::peek(dsl::lit_c<'['>) >> dsl::p<class_attrs_p>)
@@ -2342,6 +2563,7 @@ struct class_p
                         | dsl::else_ >> (dsl::must(dsl::peek(class_or_struct)).error<e_abstract_target>
                             + dsl::capture(class_or_struct) + class_rest)))
             | dsl::peek(dsl::lit_c<';'>) >> dsl::p<module_attrs_end_p>
+            | dsl::peek(bare_stub_ahead) >> dsl::p<bare_stub_p>
             | dsl::else_ >> (dsl::opt(dsl::peek(modifier_set) >> dsl::p<mods_p>) + dsl::p<typed_member>));
     static constexpr auto value =
         lexy::bind(lexy::callback<TopItem>(
@@ -2439,6 +2661,12 @@ struct class_p
                             u.second == "value" ? std::string(kValueRemoved)
                                             : "attribute '" + u.second + "' is not allowed on a script class");
         add_members(st, c, std::move(members));
+        return t;
+    },
+                       [](const ParseState& st, const char* pos, const auto& attrs, BareStub&& b)
+    {
+        TopItem t = make_stub(st, pos, class_attrs_of(attrs), false, std::move(b.name), false);
+        t.stub.bare = true;
         return t;
     },
                        [](const ParseState& st, const char*, const auto& attrs, ModuleAttrsMark mark)

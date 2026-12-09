@@ -95,7 +95,7 @@ TEST(DefaultHandleTranslation, TwoConflictingStubsInOneFileAreAnError)
 // A later stub with the same key merges into the rule. A new storage replaces the old one silently.
 TEST(DefaultHandleTranslation, ScriptStubReplacesTheStorageOfAPreludeStub)
 {
-    const hotc::TranslateResult r = check_translate("[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n",
+    const hotc::TranslateResult r = check_translate("[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n",
         "    public Weapon w;\n", {{"engine.prelude", "[native, value] class Weapon;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.diagnostics.empty()) << r.diagnostics;
@@ -106,7 +106,7 @@ TEST(DefaultHandleTranslation, ScriptStubReplacesTheStorageOfAPreludeStub)
 TEST(DefaultHandleTranslation, ScriptStarOverridesTheDefaultHandleOfAPrelude)
 {
     const hotc::TranslateResult r = check_translate(
-        "[native, default_handle(\"Arrow<$T>\")] class *;\n", "    public Mesh m;\n", {{"engine.prelude", kDefaultShared}});
+        "[native, default_handle(\"Arrow<{T}>\")] class *;\n", "    public Mesh m;\n", {{"engine.prelude", kDefaultShared}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Mesh> m;\n")) << r.cpp;
