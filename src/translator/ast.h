@@ -1125,8 +1125,6 @@ struct ModuleAttrs
     std::string opt_ns;
     uint32_t opt_pos = 0; // the position of the attribute "optional"
     std::vector<StdEntryAttr> entries; // the attributes [lib(StdTypes.X, type=, header=)]
-    // MIGRATION-TEMP: the old module form [ptr_args("ns::f")], an error. The parser fills it, nothing reads it.
-    std::vector<std::string> ptr_args;
     // The attribute [fn_invoker("MACRO")]: the unit registers "<name>@call" for each public free
     // function without overloads. The pointer is MACRO(hot_fn_<name>).
     bool has_fn_invoker = false;

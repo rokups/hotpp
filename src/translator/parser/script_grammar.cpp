@@ -2291,8 +2291,6 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
     }
     for (const auto& [ppos, f] : a->ptr_args)
     {
-        // Step 6 reads the field until the translator reads the stub notes.
-        m.ptr_args.push_back(f);
         std::string dotted = f;
         for (size_t i; (i = dotted.find("::")) != std::string::npos;)
             dotted.replace(i, 2, ".");

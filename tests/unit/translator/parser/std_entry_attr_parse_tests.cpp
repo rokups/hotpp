@@ -184,7 +184,6 @@ TEST(ModuleAttrStdEntryParse, ModulePtrArgsIsError)
     EXPECT_TRUE(p.has_error("run hotc --migrate")) << p.p->diag.format("t");
     EXPECT_EQ(p.marks.size(), 1u);
     EXPECT_EQ(p.count(MigrateMarkKind::PtrArgsAttr), 1u);
-    EXPECT_EQ(p.attrs().ptr_args, (std::vector<std::string>{"std::get"}));
 }
 
 TEST(StubNoteParse, Checked)

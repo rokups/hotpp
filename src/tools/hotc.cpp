@@ -305,7 +305,7 @@ Args parse_args(int argc, char** argv)
             r.compile_commands = next();
             r.has_build_only = true;
         }
-        else if (a == "--format=std" || a == "--format=fmt")
+        else if (a == "--format=std" || a == "--format=fmt") // MIGRATION-TEMP: remove the warning after one release
             std::fprintf(stderr, "hotc: warning: %s has no effect: the entries Format and Formatter follow this "
                 "build (--format=%s) or a prelude; remove the flag\n", a.c_str(), hot::format_lib_name());
         else if (a == "--view=hot")
