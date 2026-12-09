@@ -59,7 +59,6 @@ module.exports = grammar({
       $.call,
       $.block,
       $.string,
-      $.raw_string,
       $.char,
       $.number,
       $.identifier,
@@ -94,19 +93,24 @@ module.exports = grammar({
     // [weak] and [native, handle("Actor")] at the start of a member.
     attribute: ($) => prec(5, seq(
       '[',
-      sep1(seq(field('name', $.attribute_name), optional(seq('(', repeat(choice($.string, $.number, $.named_argument, $.identifier, '.', ',')), ')'))), ','),
+      sep1(seq(field('name', $.attribute_name), optional($.attribute_arguments)), ','),
       ']',
     )),
+    // The parser accepts an expression as an argument: [Info(Order = Seed())].
+    attribute_arguments: ($) => seq('(', repeat($._attribute_argument), ')'),
+    _attribute_argument: ($) => choice(
+      $.named_argument, $.attribute_arguments, $.call, $.string, $.char, $.number, $.identifier,
+      $._keyword, $._primitive, $.operator, '.', ',', '[', ']',
+    ),
 
     // Gnu.AlwaysInline: a dotted C++ attribute name.
-
     attribute_name: ($) => sep1($.identifier, '.'),
     // type="..." in [lib(StdTypes.Map, type="...", header="...")] and dynamic=true
     named_argument: ($) => prec.right(seq(field('name', $.identifier), '=', sep1(choice($.identifier, $.number, $.string), '.'))),
 
     // void Name(  and  int Name(  and  Type Name(
     function_declaration: ($) => prec.dynamic(3, prec(3, seq(
-      field('type', choice($.type, 'void', 'var')),
+      field('type', choice($.type, 'void')),
       field('name', $.identifier),
       optional(seq('<', sep1($.identifier, ','), '>')), // Run<T>(...)
       '(',
@@ -130,7 +134,8 @@ module.exports = grammar({
       choice(seq($.identifier, repeat(seq('.', $.identifier))), $._primitive),
       optional($.type_arguments),
     )),
-    type_arguments: ($) => seq('<', repeat1(choice($.type, ',', $.number, '[', ']')), '>'),
+    // The parts of the type grammar: std.function<void(int)>, Ptr<$Weapon>, Map<int?, float[3]>, std.vector<int*>.
+    type_arguments: ($) => seq('<', repeat1(choice($.type, 'void', ',', $.number, '[', ']', '(', ')', '*', '?', '$')), '>'),
 
     call: ($) => prec(1, seq(field('function', $.identifier), '(')),
 
@@ -147,14 +152,11 @@ module.exports = grammar({
     escape_sequence: () => token.immediate(/\\./),
     interpolation: ($) => seq(token.immediate('{'), repeat($._item), '}'),
 
-    // R"(text)" without a delimiter.
-    raw_string: () => token(seq('R"(', repeat(choice(/[^)]/, /\)[^"]/)), ')"')),
-
     char: () => token(/'([^'\\\n]|\\.)*'/),
 
+    // The parser reads a number as a digit and then word characters and dots, and a sign after an "e".
     number: () => token(choice(
-      /0[xX][0-9a-fA-F]+[uUlL]*/,
-      /\d+(\.\d*)?([eE][+-]?\d+)?[fFuUlL]*/,
+      /\d([\w.]|[eE][+-])*/,
       /\.\d+([eE][+-]?\d+)?[fF]?/,
     )),
 

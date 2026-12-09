@@ -1,0 +1,756 @@
+================================================================================
+using: an include, a namespace and an alias
+================================================================================
+
+using "Actor.h";
+using <vector>;
+using Urho3D;
+using Vec = std.vector<int>;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (string
+    (string_content))
+  (punctuation)
+  (operator)
+  (identifier)
+  (operator)
+  (punctuation)
+  (identifier)
+  (punctuation)
+  (identifier)
+  (operator)
+  (identifier)
+  (punctuation)
+  (identifier)
+  (operator)
+  (operator)
+  (punctuation))
+
+================================================================================
+native stub declarations
+================================================================================
+
+[native, checked] Urho3D.*;
+[native] std.vector<*>;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (attribute
+    (attribute_name
+      (identifier))
+    (attribute_name
+      (identifier)))
+  (identifier)
+  (punctuation)
+  (operator)
+  (punctuation)
+  (attribute
+    (attribute_name
+      (identifier)))
+  (identifier)
+  (punctuation)
+  (identifier)
+  (operator)
+  (operator)
+  (operator)
+  (punctuation))
+
+================================================================================
+attribute with named arguments
+================================================================================
+
+[lib(StdTypes.Map, type="std::map", header="<map>")]
+[array(dynamic=true)]
+[Gnu.AlwaysInline]
+struct S { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (attribute
+    (attribute_name
+      (identifier))
+    (attribute_arguments
+      (identifier)
+      (identifier)
+      (named_argument
+        (identifier)
+        (string
+          (string_content)))
+      (named_argument
+        (identifier)
+        (string
+          (string_content)))))
+  (attribute
+    (attribute_name
+      (identifier))
+    (attribute_arguments
+      (named_argument
+        (identifier)
+        (identifier))))
+  (attribute
+    (attribute_name
+      (identifier)
+      (identifier)))
+  (class_declaration
+    (identifier)
+    (class_body)))
+
+================================================================================
+attribute with an expression argument
+================================================================================
+
+[Info(Order = Seed(), 1 + 2)]
+struct A { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (attribute
+    (attribute_name
+      (identifier))
+    (attribute_arguments
+      (named_argument
+        (identifier)
+        (identifier))
+      (attribute_arguments)
+      (number)
+      (operator)
+      (number)))
+  (class_declaration
+    (identifier)
+    (class_body)))
+
+================================================================================
+enum with a base type and values
+================================================================================
+
+[Flags]
+enum Mask : uint8 { None = 0, A = 1 << 0, B = 0x2u }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (attribute
+    (attribute_name
+      (identifier)))
+  (enum_declaration
+    (identifier)
+    (type)
+    (enum_body
+      (enumerator)
+      (operator)
+      (number)
+      (punctuation)
+      (enumerator)
+      (operator)
+      (number)
+      (operator)
+      (operator)
+      (number)
+      (punctuation)
+      (enumerator)
+      (operator)
+      (number))))
+
+================================================================================
+interface, abstract class and generic constraint
+================================================================================
+
+interface IRun { void Run(); }
+abstract class Base<T> : Object, IRun where T : class { }
+sealed class C : Base<int> { override void Run() { } }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (function_declaration
+        (identifier))
+      (punctuation)
+      (punctuation)))
+  (class_declaration
+    (identifier))
+  (operator)
+  (identifier)
+  (operator)
+  (operator)
+  (identifier)
+  (punctuation)
+  (identifier)
+  (identifier)
+  (operator)
+  (class_declaration
+    (class_body))
+  (class_declaration
+    (identifier)
+    (type
+      (identifier)
+      (type_arguments
+        (type)))
+    (class_body
+      (function_declaration
+        (identifier))
+      (punctuation)
+      (block))))
+
+================================================================================
+wrapper types
+================================================================================
+
+class W {
+    Ptr<Node> a;
+    Weak<Node> b;
+    Value<Foo> c;
+    Box<Vec3> d;
+    Span<int> e;
+    ReadOnlySpan<float> f;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (field_declaration
+        (type
+          (identifier)
+          (type_arguments
+            (type
+              (identifier))))
+        (identifier))
+      (field_declaration
+        (type
+          (identifier)
+          (type_arguments
+            (type
+              (identifier))))
+        (identifier))
+      (field_declaration
+        (type
+          (identifier)
+          (type_arguments
+            (type
+              (identifier))))
+        (identifier))
+      (field_declaration
+        (type
+          (identifier)
+          (type_arguments
+            (type
+              (identifier))))
+        (identifier))
+      (field_declaration
+        (type
+          (identifier)
+          (type_arguments
+            (type)))
+        (identifier))
+      (field_declaration
+        (type
+          (identifier)
+          (type_arguments
+            (type)))
+        (identifier)))))
+
+================================================================================
+type forms of the type grammar
+================================================================================
+
+std.function<void(int)> cb;
+Ptr<$Weapon> w;
+std.vector<int*> v;
+std.map<int?, float[3]> m;
+int[] arr;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (field_declaration
+    (type
+      (identifier)
+      (identifier)
+      (type_arguments
+        (type)))
+    (identifier))
+  (field_declaration
+    (type
+      (identifier)
+      (type_arguments
+        (type
+          (identifier))))
+    (identifier))
+  (field_declaration
+    (type
+      (identifier)
+      (identifier)
+      (type_arguments
+        (type)))
+    (identifier))
+  (field_declaration
+    (type
+      (identifier)
+      (identifier)
+      (type_arguments
+        (type)
+        (type)
+        (number)))
+    (identifier))
+  (punctuation)
+  (punctuation)
+  (identifier)
+  (punctuation))
+
+================================================================================
+properties and expression bodies
+================================================================================
+
+class P {
+    public int Count { get; private set; } = 3;
+    float Speed => 1.5f;
+    int Twice(int a) => a * 2;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (identifier)
+      (block
+        (punctuation)
+        (punctuation))
+      (operator)
+      (number)
+      (punctuation)
+      (field_declaration
+        (type)
+        (identifier))
+      (operator)
+      (number)
+      (punctuation)
+      (function_declaration
+        (type)
+        (identifier))
+      (parameter
+        (type)
+        (identifier))
+      (operator)
+      (operator)
+      (identifier)
+      (operator)
+      (number)
+      (punctuation))))
+
+================================================================================
+constructor, destructor, base call and operator member
+================================================================================
+
+class V {
+    V() : base(1) { }
+    ~V() { }
+    public static V operator+(V a, V b) => a;
+    static_assert(sizeof(int) == 4, "int");
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (call
+        (identifier))
+      (punctuation)
+      (operator)
+      (punctuation)
+      (number)
+      (punctuation)
+      (block)
+      (operator)
+      (call
+        (identifier))
+      (punctuation)
+      (block)
+      (identifier)
+      (identifier)
+      (identifier)
+      (operator)
+      (punctuation)
+      (parameter
+        (type
+          (identifier))
+        (identifier))
+      (parameter
+        (type
+          (identifier))
+        (identifier))
+      (operator)
+      (operator)
+      (identifier)
+      (punctuation)
+      (punctuation)
+      (call
+        (identifier))
+      (punctuation)
+      (operator)
+      (number)
+      (punctuation)
+      (string
+        (string_content))
+      (punctuation)
+      (punctuation))))
+
+================================================================================
+ref, in and out parameters and locals
+================================================================================
+
+void Go(ref int a, in Vec3 b, out float c) {
+    ref var r = ref a;
+    out var o = Get();
+    const var k = 1;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier))
+  (parameter
+    (type)
+    (identifier))
+  (parameter
+    (type
+      (identifier))
+    (identifier))
+  (parameter
+    (type)
+    (identifier))
+  (block
+    (identifier)
+    (operator)
+    (identifier)
+    (punctuation)
+    (identifier)
+    (operator)
+    (call
+      (identifier))
+    (punctuation)
+    (punctuation)
+    (identifier)
+    (operator)
+    (number)
+    (punctuation)))
+
+================================================================================
+lambdas
+================================================================================
+
+void L() {
+    var f = (int x, float y) => x + y;
+    var g = x => { return x * 2; };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier))
+  (punctuation)
+  (block
+    (identifier)
+    (operator)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (operator)
+    (operator)
+    (identifier)
+    (operator)
+    (identifier)
+    (punctuation)
+    (identifier)
+    (operator)
+    (identifier)
+    (operator)
+    (operator)
+    (block
+      (identifier)
+      (operator)
+      (number)
+      (punctuation))
+    (punctuation)))
+
+================================================================================
+foreach with destructuring and references
+================================================================================
+
+void F() {
+    foreach (var (k, v) in map) { }
+    foreach (ref var e in arr) { }
+    foreach (out Vec3 e in list) { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier))
+  (punctuation)
+  (block
+    (punctuation)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (block)
+    (punctuation)
+    (identifier)
+    (identifier)
+    (punctuation)
+    (block)
+    (punctuation)
+    (identifier)
+    (identifier)
+    (identifier)
+    (punctuation)
+    (block)))
+
+================================================================================
+statements
+================================================================================
+
+void St() {
+    unsafe { int* p = null; }
+    checked { a = a + 1; }
+    try { throw new Exception("x"); } catch (Exception ex) { } catch (...) { } finally { }
+    switch (a) { case 1: break; default: break; }
+    for (int i = 0; i < 10; ++i) { continue; }
+    while (true) { break; }
+    do { } while (false);
+    if (a is Foo foo && b as Bar != null) { } else { delete p; }
+    await Wait(typeof(Base<int>));
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier))
+  (punctuation)
+  (block
+    (block
+      (operator)
+      (identifier)
+      (operator)
+      (punctuation))
+    (block
+      (identifier)
+      (operator)
+      (identifier)
+      (operator)
+      (number)
+      (punctuation))
+    (block
+      (call
+        (identifier))
+      (string
+        (string_content))
+      (punctuation)
+      (punctuation))
+    (punctuation)
+    (identifier)
+    (identifier)
+    (punctuation)
+    (block)
+    (punctuation)
+    (punctuation)
+    (punctuation)
+    (punctuation)
+    (punctuation)
+    (block)
+    (block)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (block
+      (number)
+      (operator)
+      (punctuation)
+      (operator)
+      (punctuation))
+    (punctuation)
+    (identifier)
+    (operator)
+    (number)
+    (punctuation)
+    (identifier)
+    (operator)
+    (number)
+    (punctuation)
+    (operator)
+    (identifier)
+    (punctuation)
+    (block
+      (punctuation))
+    (punctuation)
+    (punctuation)
+    (block
+      (punctuation))
+    (block)
+    (punctuation)
+    (punctuation)
+    (punctuation)
+    (punctuation)
+    (identifier)
+    (identifier)
+    (identifier)
+    (operator)
+    (identifier)
+    (identifier)
+    (operator)
+    (punctuation)
+    (block)
+    (block
+      (identifier)
+      (punctuation))
+    (call
+      (identifier))
+    (punctuation)
+    (identifier)
+    (operator)
+    (operator)
+    (punctuation)
+    (punctuation)
+    (punctuation)))
+
+================================================================================
+async method with modifiers
+================================================================================
+
+class M {
+    public virtual async Task Go() { return; }
+    protected internal readonly int x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (function_declaration
+        (type
+          (identifier))
+        (identifier))
+      (punctuation)
+      (block
+        (punctuation))
+      (field_declaration
+        (type)
+        (identifier)))))
+
+================================================================================
+literals
+================================================================================
+
+void Lit() {
+    var a = 0xFFul + 1.5e+3 + .5f + 0b1010 + 2u;
+    char c = '\n';
+    var s = "plain {0} \"q\"";
+    var t = $"v={a:F2} {{x}} {Name("q")}";
+    var n = null ?? this?.x;
+    bool b = true || false;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier))
+  (punctuation)
+  (block
+    (identifier)
+    (operator)
+    (number)
+    (operator)
+    (number)
+    (operator)
+    (number)
+    (operator)
+    (number)
+    (operator)
+    (number)
+    (punctuation)
+    (identifier)
+    (operator)
+    (char)
+    (punctuation)
+    (identifier)
+    (operator)
+    (string
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence))
+    (punctuation)
+    (identifier)
+    (operator)
+    (string
+      (string_content)
+      (interpolation
+        (identifier)
+        (operator)
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (interpolation
+        (call
+          (identifier))
+        (string
+          (string_content))
+        (punctuation)))
+    (punctuation)
+    (identifier)
+    (operator)
+    (operator)
+    (operator)
+    (punctuation)
+    (identifier)
+    (punctuation)
+    (identifier)
+    (operator)
+    (operator)
+    (punctuation)))
+
+================================================================================
+comments
+================================================================================
+
+// line
+/* block */
+int x;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (comment)
+  (field_declaration
+    (type)
+    (identifier)))

@@ -7,7 +7,6 @@
   (string_content)
   (string)
   (char)
-  (raw_string)
 ] @string
 
 (escape_sequence) @string.escape

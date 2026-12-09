@@ -1,12 +1,13 @@
 # tree-sitter-hot
 
-A loose tree-sitter grammar for Hot++ scripts (`.hot`). It is for highlighting only. It does not check the language. It finds comments, strings with `${}`, raw strings (`R"(text)"` without a delimiter), numbers, keywords, builtin types, declarations (class, struct, interface, enum, function, field, parameter), attributes and calls.
+A loose tree-sitter grammar for Hot++ scripts (`.hot`). It is for highlighting only. It does not check the language. It finds comments, interpolated strings (`$"text {x:F2}"`), chars, numbers, keywords, builtin types, declarations (class, struct, interface, enum, function, field, parameter), attributes and calls.
 
 Files:
 
 - `grammar.js` is the grammar. The lists `KEYWORDS` and `TYPES` follow the parser.
 - `queries/highlights.scm` is the highlight query.
 - `test/check.js` generates the parser and parses the example scripts.
+- `test/corpus/constructs.txt` has one sample for each construct of the core grammar. `tree-sitter test` reads it.
 
 The repository has no generated parser. Generate it with the `tree-sitter` tool:
 
@@ -38,5 +39,5 @@ Run `:TSInstall hot`. Copy `queries/highlights.scm` to `queries/hot/highlights.s
 
 ## Tests
 
-- `test/check.js` needs `node` and `tree-sitter`. It exits with the code 77 (CTest shows "Skipped") when `tree-sitter` does not run. CTest runs it as `TreeSitterGrammar`.
+- `test/check.js` needs `node` and `tree-sitter`. It exits with the code 77 (CTest shows "Skipped") when `tree-sitter` does not run. It parses every `.hot` file under `tests/` and runs the corpus test. CTest runs it as `TreeSitterGrammar`.
 - The test `LanguageServer.EditorKeywordListsMatchTheParser` compares the lists in `grammar.js` and `queries/highlights.scm` with the keywords of the parser.
