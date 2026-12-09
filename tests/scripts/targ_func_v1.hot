@@ -2,7 +2,8 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// A script class in a function type and in a variant is a handle (task 48).
+// A script class in a function type and in a variant is a handle (task 48). "std.get<C>" takes types
+// (the note ptr_args), and Ptr<C> is the same handle (HOT-156).
 using "Actor.h";
 using <functional>;
 using <variant>;
@@ -27,7 +28,8 @@ class Camp : Actor {
         this.slot = r;
         if (std.holds_alternative<Recruit>(this.slot)) {
             Recruit g = std.get<Recruit>(this.slot);
-            if (g == null) return;
+            Ptr<Recruit> p = std.get<Ptr<Recruit>>(this.slot);
+            if (g == null || p != g) return;
             this.varres = g.hp;
         }
     }

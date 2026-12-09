@@ -1,0 +1,3 @@
+174_ptr_of_uncounted_type.hot:5:12: error: Ptr<T> needs a counted class: 'int32_t' has no counted pointer
+    5 |     public Ptr<int> b;
+1 error generated.

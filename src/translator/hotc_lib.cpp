@@ -1198,6 +1198,8 @@ std::string module_interface(
             + " " + std::to_string(m.has_opt) + " " + m.opt_ns + " " + m.vector_tpl;
         for (const std::string& l : m.libs)
             shape += " " + l;
+        for (const std::string& l : m.ptr_args)
+            shape += " ptr_args " + l;
         shape += "\n";
     }
     hot::IfaceInfo r;
@@ -1364,6 +1366,8 @@ hotc::ImportView import_view_of(
             + m.array_tpl + " " + std::to_string(m.has_opt) + " " + m.opt_ns + " " + m.vector_tpl;
         for (const std::string& l : m.libs)
             v += " lib " + l;
+        for (const std::string& l : m.ptr_args)
+            v += " ptr_args " + l;
         v += "\n";
     }
     for (const std::string& g : sc.generic_names)
@@ -3528,6 +3532,7 @@ void answer_code_queries(CXTranslationUnit tu, CXCursor root, const std::vector<
 //   "t": a class template with type parameters only (a pack too).
 //   "o": another template: an alias template, or a template with a non-type parameter or a
 //        template template parameter.
+//   "f": a function template (also a member function template), when no type has the name.
 // A template wins over a class of the same name (an explicit specialization).
 std::map<std::string, char> collect_declared(CXCursor root)
 {
@@ -3536,7 +3541,7 @@ std::map<std::string, char> collect_declared(CXCursor root)
     auto note = [&](const std::string& name, char kind)
     {
         char& k = declared[name];
-        if (k == 0 || (k == '1' && kind != '1') || (k == 't' && kind == 'o'))
+        if (k == 0 || k == 'f' || (k == '1' && kind != '1' && kind != 'f') || (k == 't' && kind == 'o'))
             k = kind;
     };
     std::function<CXChildVisitResult(CXCursor)> walk = [&](CXCursor c)
@@ -3553,6 +3558,7 @@ std::map<std::string, char> collect_declared(CXCursor root)
         case CXCursor_TypedefDecl:
         case CXCursor_EnumDecl:
         case CXCursor_TypeAliasDecl:
+        case CXCursor_FunctionTemplate:
         {
             std::string qn;
             for (CXCursor p = clang_getCursorSemanticParent(c);
@@ -3564,7 +3570,9 @@ std::map<std::string, char> collect_declared(CXCursor root)
                     qn = n + "::" + qn;
             }
             char kind = '1';
-            if (ck == CXCursor_TypeAliasTemplateDecl)
+            if (ck == CXCursor_FunctionTemplate)
+                kind = 'f';
+            else if (ck == CXCursor_TypeAliasTemplateDecl)
                 kind = 'o';
             else if (ck == CXCursor_ClassTemplate)
             {
@@ -5053,11 +5061,15 @@ void translate_impl(
     // The standard-like library namespaces (the module attribute "lib"). The preludes, the script
     // and its imports add to one set.
     std::vector<std::string> libs;
-    auto add_libs = [&libs](const hotc::ast::ModuleAttrs& m)
+    // The function templates of the module attribute "ptr_args". The std templates of a variant and of
+    // std::any take types: they are built in.
+    std::set<std::string> ptr_args = {"std::get", "std::get_if", "std::holds_alternative", "std::any_cast"};
+    auto add_libs = [&libs, &ptr_args](const hotc::ast::ModuleAttrs& m)
     {
         for (const std::string& l : m.libs)
             if (std::find(libs.begin(), libs.end(), l) == libs.end())
                 libs.push_back(l);
+        ptr_args.insert(m.ptr_args.begin(), m.ptr_args.end());
     };
     // The namespace of this call. The guard restores the old value at each exit.
     struct StdNsGuard
@@ -6889,7 +6901,7 @@ void translate_impl(
             auto declared = [&](const std::string& q)
             {
                 const std::string k = query_answers[kDeclQuery + q];
-                return !k.empty() && k != "0";
+                return !k.empty() && k != "0" && k != "f";
             };
             if (declared(n))
                 continue; // the global name wins, as in C++
@@ -6967,11 +6979,17 @@ void translate_impl(
         const hotc::TypeCalleeFn type_callee = [&](const std::vector<std::string>& parts)
         {
             if (parts.size() == 1 && (types.is_script_class(parts[0]) || std::find(sc.generic_names.begin(), sc.generic_names.end(), parts[0]) != sc.generic_names.end()))
-                return true;
+                return 't';
+            char kind = '?';
             for (const std::string& q : callee_names(parts))
-                if (const std::string& k = query_answers[kDeclQuery + q]; !k.empty() && k != "0")
-                    return true;
-            return false;
+            {
+                const std::string& k = query_answers[kDeclQuery + q];
+                if (ptr_args.count(q) || (!k.empty() && k != "0" && k != "f"))
+                    return 't';
+                if (k == "f")
+                    kind = 'f';
+            }
+            return kind;
         };
         const hotc::HandleRoleFn roles = [&](const std::string& head, const std::string& word)
         {

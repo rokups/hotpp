@@ -5056,26 +5056,33 @@ struct Lowerer
         t = out;
     }
 
-    // A script class in the template arguments of a type name is a handle (task 48): the text
-    // "std.vector<Child>" becomes "std::vector<H>", where H is the storage of Child. A function
-    // template that takes a type (a cast, "make_shared") keeps its argument.
+    // The C++ of the template arguments, from the trees. The flip (surface_types.cpp) has made each
+    // counted pointer the handle "$C", so a plain script class at the top is the class: "make_shared<C>".
+    // A list that targs() has rewritten (a constant argument) maps as one text.
     void handle_targs(NameExpr& n)
     {
-        if (!cx.types || n.template_args.empty() || n.parts.empty())
+        if (!cx.types || n.template_args.empty() || n.parts.empty() || n.parts[0] == "hot")
             return;
-        static const std::set<std::string> kKeep = {"make_shared", "make_unique", "allocate_shared",
-            "static_pointer_cast", "dynamic_pointer_cast", "const_pointer_cast", "reinterpret_pointer_cast",
-            "static_cast", "dynamic_cast", "const_cast", "reinterpret_cast", "sizeof", "alignof", "typeid", "declval",
-            "as", "is", "is_same", "is_same_v", "MakeShared"};
         const std::string& last = n.parts.back();
-        if (n.parts[0] == "hot")
-            return;
-        if (kKeep.count(last))
+        TypeRef list;
+        list.kind = TypeRef::Kind::Name;
+        list.has_args = true;
+        list.args = n.targ_trees;
+        if (n.targ_trees.empty() || render(list) != n.template_args)
         {
-            plain_class_targs(n);
+            n.template_args = cpp_type(last + n.template_args, TypeModel::StorageUse::Local, n.pos).substr(last.size());
             return;
         }
-        n.template_args = cpp_type(last + n.template_args, TypeModel::StorageUse::Local, n.pos).substr(last.size());
+        std::string out;
+        for (const TypeRef& a : n.targ_trees)
+        {
+            const bool cls = a.kind == TypeRef::Kind::Name && !a.handle && !a.has_args && a.marks.empty() && a.words.empty()
+                && cx.types->is_script_class(type_name(a));
+            // A native class keeps its name as the argument of a template ("Find<Node>"), not its handle.
+            const std::string t = cls ? std::string() : cpp_type(last + "<" + render(a) + ">", TypeModel::StorageUse::Local, n.pos);
+            out += (out.empty() ? "" : ", ") + (cls ? type_name(a) : t.substr(last.size() + 1, t.size() - last.size() - 2));
+        }
+        n.template_args = "<" + out + ">";
     }
 
     // A bare name. A property of the class becomes a call of the getter.

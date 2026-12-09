@@ -172,7 +172,7 @@ const std::vector<Case> kCases = {
     {"BaseListImported", "base list with an import", Wrap::Module, "class K2 : LibB@ { }", {"LibBase"}, {}},
     {"TemplateArgument", "template argument GetComponent<", Wrap::Body, "node.GetComponent<@", {"Base", "Hero"}, {}},
     {"WeakAttributeStays", "the weak attribute is still offered", Wrap::Member, "[we@", {"weak"}, {}},
-    {"BuiltinGenerics", "Value, Weak and Box in a field type place", Wrap::Member, "private @", {"Value", "Weak", "Box"}, {}},
+    {"BuiltinGenerics", "Value, Weak, Ptr and Box in a field type place", Wrap::Member, "private @", {"Value", "Weak", "Ptr", "Box"}, {}},
     {"BuiltinGenericPrefix", "built-in generic with a prefix", Wrap::Body, "We@", {"Weak"}, {"Value", "Box"}},
     {"WeakArgument", "class names after Weak<", Wrap::Member, "private Weak<@", {"Base", "Hero", "Counter"}, {"Point", "Mode", "int", "Value", "Box"}},
     {"WeakArgumentLocal", "class names after Weak< in a body", Wrap::Body, "Weak<Ba@", {"Base"}, {"Point", "Hero"}},

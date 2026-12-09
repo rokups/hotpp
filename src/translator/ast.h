@@ -208,6 +208,7 @@ struct SurfaceUse
     // MIGRATION-TEMP: remove after migration (rule "handle_mark")
     // An old handle mark "$inner": "pos" is the "$". "in_new": the mark of "new $T(".
     bool handle_mark = false, in_new = false;
+    bool is_ptr = false; // "Ptr<inner>": the counted pointer of inner
 };
 
 // One check of "where T : A" for one instantiation (doc/generics.md). "arg" is the type argument

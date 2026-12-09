@@ -1,0 +1,6 @@
+class C { public int y; }
+
+class User {
+    public Ptr<C> a;
+    public Ptr<int> b;
+}

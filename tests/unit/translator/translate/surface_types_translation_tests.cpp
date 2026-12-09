@@ -276,8 +276,10 @@ const char* kNativeHeader =
     "    T* Get() const { return p_; } private: T* p_ = nullptr; };\n"
     "template <class T> class WeakPtr { public: WeakPtr() {} WeakPtr(T* p) : p_(p) {} T* Get() const { return p_; }\n"
     "    private: T* p_ = nullptr; };\n"
-    "class Node { public: virtual ~Node() {} int id = 0; };\n"
-    "template <class T> T* Find() { return nullptr; }\n";
+    "class Node { public: virtual ~Node() {} int id = 0; template <class T> int Count2() { return 0; } };\n"
+    "template <class T> T* Find() { return nullptr; }\n"
+    "template <class T> int Count() { return 0; }\n"
+    "template <class T> SharedPtr<T> MakeShared() { return SharedPtr<T>(new T()); }\n";
 
 hotc::TranslateResult run_native(const std::string& body)
 {
@@ -370,6 +372,69 @@ TEST(SurfaceTypesTemplateArgs, ValueOfANativeClassIsAnError)
     const std::string msg = "Value<C> needs a script class with no native base: 'Node' is not one";
     for (const char* body :
         {"class H { public std.vector<Value<Node>> v; }\n", "class G<T> { public T v; }\nclass H { public G<Value<Node>> g; }\n"})
+    {
+        const hotc::TranslateResult r = run_native(body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+}
+
+// HOT-156: a type reads a plain counted class as the counted pointer. A C++ function call reads a top-level
+// template argument as the class. The note [ptr_args] ("std.get") and Ptr<T> give the counted pointer.
+TEST(SurfaceTypesTemplateArgs, FunctionCallReadsTheClassAndPtrIsThePointer)
+{
+    const hotc::TranslateResult r = run_native("int Size<T>() => 1;\n"
+                                               "class H {\n"
+                                               "    public std.vector<Node> a;\n    public std.vector<Pt> b;\n"
+                                               "    public std.variant<Node, int> v;\n    public std.variant<Pt, int> w;\n"
+                                               "    public Ptr<Node> pn;\n    public Ptr<Pt> pp;\n"
+                                               "    public std.vector<Ptr<Node>> vn;\n    public std.vector<std.vector<Ptr<Pt>>> vv;\n"
+                                               "    public void F(Node n) {\n"
+                                               "        var g = std.get<Node>(v);\n        var h = std.get<Pt>(w);\n"
+                                               "        bool b1 = std.holds_alternative<Pt>(w);\n"
+                                               "        Node* p = Find<Node>();\n        int c1 = Count<Pt>();\n"
+                                               "        int c2 = Count<std.vector<Pt>>();\n        int c3 = Count<std.vector<Node>>();\n"
+                                               "        int c4 = Count<Ptr<Node>>();\n        int c5 = Count<Ptr<Pt>>();\n"
+                                               "        var m = MakeShared<Node>();\n        var s = std.make_shared<Pt>();\n"
+                                               "        int k = n.Count2<Pt>();\n        int k2 = n.Count2<Node>();\n"
+                                               "        var x = std.vector<Node>();\n        var y = std.vector<Pt>();\n"
+                                               "        int z = Size<Pt>() + Size<Node>();\n"
+                                               "    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"std::vector<SharedPtr<Node>> a;", "std::vector<std::shared_ptr<Pt>> b;",
+             "std::variant<SharedPtr<Node>, int32_t> v;", "std::variant<std::shared_ptr<Pt>, int32_t> w;",
+             "SharedPtr<Node> pn;", "std::shared_ptr<Pt> pp;", "std::vector<SharedPtr<Node>> vn;",
+             "std::vector<std::vector<std::shared_ptr<Pt>>> vv;", "std::get<SharedPtr<Node>>(", "std::get<std::shared_ptr<Pt>>(",
+             "std::holds_alternative<std::shared_ptr<Pt>>(", "Find<Node>()", "Count<Pt>()",
+             "Count<std::vector<std::shared_ptr<Pt>>>()", "Count<std::vector<SharedPtr<Node>>>()", "Count<SharedPtr<Node>>()",
+             "Count<std::shared_ptr<Pt>>()", "MakeShared<Node>()", "std::make_shared<Pt>()", "Count2<Pt>()", "Count2<Node>()",
+             "std::vector<SharedPtr<Node>>()", "std::vector<std::shared_ptr<Pt>>()", "Size_G_Pt()", "Size_G_Node()"})
+        EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
+}
+
+// Ptr<T> is the same type as the plain counted class and as SharedPtr<T>.
+TEST(SurfaceTypesTemplateArgs, PtrIsTheSameTypeAsThePlainClass)
+{
+    const auto body = [](const std::string& n, const std::string& p)
+    {
+        return "class H {\n    public " + n + " a;\n    public " + p + " b;\n    public std.vector<" + n + "> c;\n"
+            + "    public void F(" + n + " x, " + p + " y) { " + n + " l = x; " + p + " m = y; }\n}\n";
+    };
+    const hotc::TranslateResult a = run_native(body("Node", "Pt"));
+    const hotc::TranslateResult b = run_native(body("Ptr<Node>", "Ptr<Pt>"));
+    const hotc::TranslateResult c = run_native(body("SharedPtr<Node>", "Ptr<Pt>"));
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    ASSERT_TRUE(b.ok) << b.diagnostics;
+    ASSERT_TRUE(c.ok) << c.diagnostics;
+    EXPECT_EQ(a.cpp, b.cpp);
+    EXPECT_EQ(a.cpp, c.cpp);
+}
+
+TEST(SurfaceTypesTemplateArgs, PtrOfATypeWithNoCountIsAnError)
+{
+    const std::string msg = "Ptr<T> needs a counted class: 'int32_t' has no counted pointer";
+    for (const char* body : {"class H { public Ptr<int> v; }\n", "class H { public std.vector<Ptr<int>> v; }\n",
+             "class H { public void F() { int c = Count<Ptr<int>>(); } }\n"})
     {
         const hotc::TranslateResult r = run_native(body);
         EXPECT_FALSE(r.ok) << body;

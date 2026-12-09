@@ -130,8 +130,25 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
         unwrap(t, std::move(inner));
         return;
     }
-    if (t.handle || !(t.is("Value") || t.is("Weak") || t.is("Box")) || (gen && gen->find(t.path[0])))
+    if (t.handle || !(t.is("Value") || t.is("Weak") || t.is("Box") || t.is("Ptr")) || (gen && gen->find(t.path[0])))
         return;
+    // "Ptr<T>" is the counted pointer of T at each place: the handle "$T". check_surface_uses() checks T.
+    if (t.path[0] == "Ptr")
+    {
+        if (t.args.size() != 1)
+            return;
+        std::vector<SurfaceUse>* sink = surface_use_sink();
+        if (sink && (!gen || (gen->record && !has_type_param(*gen, t.args))))
+        {
+            SurfaceUse u{false, render(t.args[0], true), pos};
+            u.is_ptr = true;
+            sink->push_back(std::move(u));
+        }
+        TypeRef inner = std::move(t.args[0]);
+        inner.handle = true;
+        unwrap(t, std::move(inner));
+        return;
+    }
     if (t.path[0] == "Weak")
     {
         if (!(whole && t.words.empty() && t.marks.empty()) && error && error->empty())
@@ -436,7 +453,7 @@ struct FlipPass
             callees->insert(n->parts);
         const std::string word = type_name(t);
         const bool type = types.is_script_class(word) || types.is_handle_value(word) || (native && (*native)(word))
-            || script_types.count(word) || !types.lookup(word).owner.empty() || (type_callee && (*type_callee)(n->parts));
+            || script_types.count(word) || !types.lookup(word).owner.empty() || (type_callee && (*type_callee)(n->parts) == 't');
         if (!type)
             return;
         // The operand keeps its group: "($C)(x)" reads "(x)" as a group too.
@@ -459,22 +476,26 @@ struct FlipPass
         else if (const auto* call = std::get_if<CallExpr>(&x.v))
             class_call_to_cast(const_cast<Expr&>(x), *const_cast<CallExpr*>(call));
         else if (const auto* nm = std::get_if<NameExpr>(&x.v); nm && !nm->targ_trees.empty())
-        { // "std.vector<C>()", "Make<C>()": a script class in the arguments is the handle, as in a declaration.
-            // A native class flips in the second pass when the callee is a type: a native function
-            // template ("GetComponent<T>") reads the class.
+        { // "X<A>()": a nested type argument flips as in a declaration in both passes. A top-level counted
+            // class flips in the second pass, when the callee is a type ("std.vector<C>()") or has the note
+            // [ptr_args] ("std.get<C>(v)"). A C++ function template ("GetComponent<C>()") reads the class.
+            // A callee that the probe does not answer keeps the old rule: only a script class flips.
             auto* n = const_cast<NameExpr*>(nm);
             if (callees)
                 callees->insert(n->parts);
-            if (native && !(type_callee && (*type_callee)(n->parts)))
-                return;
+            const char kind = native && type_callee ? (*type_callee)(n->parts) : 'f';
             TypeRef list;
             list.kind = TypeRef::Kind::Name;
             list.has_args = true;
             list.args = n->targ_trees;
-            const bool handle_tpl = native && !n->parts.empty() && types.is_handle_template(n->parts.back());
+            const bool handle_tpl = !n->parts.empty() && types.is_handle_template(n->parts.back());
             const std::string before = render(list);
             for (TypeRef& a : list.args)
-                flip(a, types, true, old_meaning, 1, native ? handle_tpl : true, native, nullptr, !native);
+            {
+                if (native && kind != 'f')
+                    flip(a, types, true, old_meaning, 1, true, nullptr, nullptr, true);
+                flip(a, types, true, old_meaning, 1, kind == 't' ? handle_tpl : true, native);
+            }
             if (std::string after = render(list); after != before)
             {
                 n->template_args = std::move(after);
@@ -662,6 +683,12 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
             diag.add(u.pos, map, "write '" + fix + "' for '" + written + "': "
                 + (box ? "a box of a struct is Box<S> (rule 'box_struct')" : "a class name is the handle (rule 'handle_mark')")
                 + ": run hotc --migrate");
+            continue;
+        }
+        if (u.is_ptr)
+        {
+            if (!types.is_handle_value(u.inner) && types.value_storage(u.inner).empty() && !types.is_script_interface(u.inner))
+                diag.add(u.pos, map, "Ptr<T> needs a counted class: '" + u.inner + "' has no counted pointer");
             continue;
         }
         if (u.is_box)
