@@ -3652,6 +3652,39 @@ std::string shape_hash(const std::string& text)
 
 } // namespace
 
+// The kept record and entry objects of a shape PCH: "<pch stem>-<hash>.sho" (see compile_stage_once).
+static void remove_kept_shape_objects(const fs::path& pch, const fs::path& except = {})
+{
+    const std::string prefix = pch.stem().string() + "-";
+    std::error_code ec;
+    fs::directory_iterator it(pch.parent_path(), ec), end;
+    for (; !ec && it != end; it.increment(ec))
+    {
+        const fs::path& p = it->path();
+        std::error_code rm_ec;
+        if (p.extension() == ".sho" && p.filename().string().rfind(prefix, 0) == 0 && p != except)
+            fs::remove(p, rm_ec);
+    }
+}
+
+// Keeps a copy of the object at "kept" (a temp file and a rename) and removes the older copies of
+// the same shape PCH: a body edit that moves the lines of the record makes a new text.
+static void keep_shape_object(const std::string& object, const std::string& kept)
+{
+    std::error_code ec;
+    const std::string tmp = kept + ".tmp" + std::to_string(hot::detail::process_id());
+    if (fs::copy_file(object, tmp, fs::copy_options::overwrite_existing, ec))
+        fs::rename(tmp, kept, ec);
+    if (ec)
+    {
+        fs::remove(tmp, ec);
+        return;
+    }
+    const fs::path k(kept);
+    const std::string name = k.filename().string();
+    remove_kept_shape_objects(k.parent_path() / (name.substr(0, name.rfind('-')) + ".pch"), k);
+}
+
 void evict_shape_files(const std::string& dir_name, const std::string& unit_id, size_t keep_unit, size_t keep_all)
 {
     const fs::path dir(dir_name);
@@ -3681,8 +3714,11 @@ void evict_shape_files(const std::string& dir_name, const std::string& unit_id, 
     {
         const bool mine = !unit_id.empty() && files[i].second.filename().string().rfind(unit_id + "-", 0) == 0;
         if ((mine && ++unit_seen > keep_unit) || i >= keep_all)
+        {
             for (const char* ext : {".pch", ".h", ".nosplit"}) // unlink: a reader keeps its handle on ELF
                 fs::remove(fs::path(files[i].second).replace_extension(ext), ec);
+            remove_kept_shape_objects(files[i].second);
+        }
     }
 }
 
@@ -4648,8 +4684,17 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                             cmd2[cmd2.size() - 1] = obj_shape;
                             cmd2[cmd2.size() - 4] = dep_shape;
                             cmd2 = with_pch(std::move(cmd2), shape.pch);
+                            // A body edit does not change the record and entry file: the object of an
+                            // earlier compile (same text, same command) is kept next to the shape PCH.
+                            std::string kept_material = shape.second_text;
+                            for (const std::string& w : cmd2)
+                                if (w != second_path && w != obj_shape && w != dep_shape)
+                                    kept_material += "\n" + w;
+                            const std::string kept_shape = fs::path(shape.pch).replace_extension().string() + "-"
+                                + shape_hash(kept_material).substr(0, 16) + ".sho";
+                            const bool kept_hit = fs::exists(kept_shape, ec);
                             std::string out_a, out_b;
-                            int rc_a = 1, rc_b = -1; // -1: not run yet
+                            int rc_a = 1, rc_b = kept_hit ? 0 : -1; // -1: not run yet
                             bool io_error = false;
                             TempFiles temp{{obj_main, obj_shape, dep_shape, second_path}};
                             // The extra body chunks: objects 2 to N, with the chunk files and the objects.
@@ -4727,7 +4772,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                             --g_running_compiles; // no thread: the compile runs here
                                         }
                                     };
-                                    start(0, shape_place, [&] { rc_b = run_command(cmd2, out_b); });
+                                    start(0, shape_place && !kept_hit, [&] { rc_b = run_command(cmd2, out_b); });
                                     for (size_t c = 0; c < extra; ++c)
                                         start(c + 1, true, [&, c] { x_rc[c] = run_command(x_cmd[c], x_out[c]); });
                                     rc_a = run_counted(cmd, out_a);
@@ -4752,7 +4797,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                 // The guard: no copy of the unit state in two objects.
                                 const auto guard_start = std::chrono::steady_clock::now();
                                 std::set<std::string> seen;
-                                std::vector<std::string> all_objs = {obj_shape, obj_main};
+                                std::vector<std::string> all_objs = {kept_hit ? kept_shape : obj_shape, obj_main};
                                 all_objs.insert(all_objs.end(), x_obj.begin(), x_obj.end());
                                 for (const std::string& o : all_objs)
                                 {
@@ -4775,7 +4820,11 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                         why = "the join of the objects failed: " + link_out;
                                     else
                                         why = merged_object_problem(tmp, shape.fns);
+                                    if (why.empty() && !kept_hit)
+                                        keep_shape_object(obj_shape, kept_shape);
                                 }
+                                if (!why.empty() && kept_hit)
+                                    fs::remove(kept_shape, ec); // the next build compiles it again
                                 if (timing)
                                     std::fprintf(stderr, "hot: %s split guard %.1f ms, guard and join %.1f ms (%zu body objects)\n", unit.c_str(),
                                         std::chrono::duration<double, std::milli>(guard_done - guard_start).count(),
@@ -4813,8 +4862,8 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                             {
                                 fs::last_write_time(shape_pch_path, fs::file_time_type::clock::now(), ec);
                                 if (timing)
-                                    std::fprintf(stderr, "hot: %s shape pch hit, two objects (key %.8s)\n",
-                                        unit.c_str(), shape.key.c_str());
+                                    std::fprintf(stderr, "hot: %s shape pch hit, two objects (key %.8s)%s\n",
+                                        unit.c_str(), shape.key.c_str(), kept_hit ? ", kept record object" : "");
                             }
                             else
                             {

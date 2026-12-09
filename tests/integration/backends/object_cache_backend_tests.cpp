@@ -1292,6 +1292,9 @@ TEST(ObjectCacheBackend, ErrorInABodyDoesNotDisableTheShapePch)
     EXPECT_EQ(count_ext(shape_dir, ".nosplit"), 0u);
     EXPECT_EQ(count_ext(shape_dir, ".pch"), 1u);
     EXPECT_GE(count_text_in(log, "shape pch hit"), 2u) << log;
+    // A body edit reuses the record and entry object. One copy stays for each shape PCH.
+    EXPECT_GE(count_text_in(log, "kept record object"), 2u) << log;
+    EXPECT_EQ(count_ext(shape_dir, ".sho"), 1u);
 #else
     GTEST_SKIP() << "ELF only";
 #endif
@@ -1353,6 +1356,8 @@ TEST(ObjectCacheBackend, ShapePchEvictionIsPerScriptAndByLastUse)
             make("u" + std::to_string(u) + "-k" + std::to_string(k), std::chrono::hours(1 + u * 3 + k));
     std::ofstream(dir / "u0-old.nosplit") << "x";
     fs::last_write_time(dir / "u0-old.nosplit", now - std::chrono::hours(30));
+    std::ofstream(dir / "u11-k0-1234.sho") << "x"; // a kept record object goes with its PCH
+    std::ofstream(dir / "u11-k2-1234.sho") << "x";
     std::ofstream(dir / "x.pch.tmp") << "x";
     fs::last_write_time(dir / "x.pch.tmp", now - std::chrono::hours(3));
     hot::evict_shape_files(dir.string(), "u11", 2, 100);
@@ -1361,6 +1366,8 @@ TEST(ObjectCacheBackend, ShapePchEvictionIsPerScriptAndByLastUse)
     EXPECT_TRUE(fs::exists(dir / "u11-k1.pch"));
     EXPECT_FALSE(fs::exists(dir / "u11-k2.pch"));
     EXPECT_FALSE(fs::exists(dir / "u11-k2.h"));
+    EXPECT_TRUE(fs::exists(dir / "u11-k0-1234.sho"));
+    EXPECT_FALSE(fs::exists(dir / "u11-k2-1234.sho"));
     EXPECT_FALSE(fs::exists(dir / "u0-old.nosplit"));
     EXPECT_FALSE(fs::exists(dir / "x.pch.tmp"));
     hot::evict_shape_files(dir.string(), "u0", 2, 8); // the global limit: the 8 newest remain

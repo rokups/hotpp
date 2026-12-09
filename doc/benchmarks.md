@@ -758,3 +758,16 @@ Final A/B against master (90264057), RelWithDebInfo. The machine was never quiet
 - WeaponHolder: the ratio of the minima is 0.78, and the median of the paired run medians is 0.79 (about 137 ms less at the minimum).
 - GameCore: the ratio of the minima is 1.02 (the limit is 1.03), the ratio of Q1 is 0.94 and the median of the paired run medians is 0.92. GameCore is 93 KB of bodies, so it has 3 or 4 chunks now. The gain is small because other work keeps all places busy.
 - Warm start: the test `ParallelBuild.SecondBackendHitsAll` (4 units, all cache hits, 6 alternating runs) takes 2015 to 2300 ms on master and 2005 to 2364 ms on this tree. The two are the same. A BiteSizedWarHot build with 87 units is not measured.
+
+## HOT-144 small-unit reload
+
+**Method.** `bench_reload.py --kind hot --reps 12` with WeaponHolder, RelWithDebInfo, clang 23. The arms alternate in each round. Each arm has 4 runs (48 reps). The load average (1 min) was below 3 before each run.
+
+A clang wrapper that logs the time of each process found the critical path. The record and entry object (`shape.o`, 12.6 KB of source) took 273 ms. The body chunks took 114 to 206 ms. So the number of chunks had no effect (median 406 to 414 ms for K = 3 to 8). An empty file with the shape PCH takes 100 ms (about 30 ms of it is the process start).
+
+A body edit does not change the record and entry file. The backend now keeps its object next to the shape PCH (`<pch stem>-<hash>.sho`). The hash has the text of the file and the compile command. A later compile with the same hash does not run the record compile. A failed guard or join removes the kept object. The eviction of a shape PCH removes its kept objects.
+
+| Arm | Min | Q1 | Median | Compile |
+|---|---|---|---|---|
+| master | 401 | 406 | 409 | 322 |
+| kept record object | 335 | 340 | 342 | 255 |
