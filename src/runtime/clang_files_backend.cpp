@@ -2279,13 +2279,25 @@ std::string ClangFilesBackend::pch_marker(const ObjectCache::Key& key, const cha
     return (fs::path(opt_.cache_dir) / "pch" / (key.hex() + ext)).string();
 }
 
+std::optional<ObjectCache::Hit> ClangFilesBackend::pch_lookup(const PchPlan& plan)
+{
+    std::error_code ec;
+    if (plan.codegen && !fs::exists(pch_marker(plan.key, ".cgo"), ec))
+    {
+        pch_cache_->remove(plan.key); // the fallback or a trim removed the codegen object
+        return std::nullopt;
+    }
+    return pch_cache_->lookup(plan.key);
+}
+
 bool ClangFilesBackend::pch_codegen() const
 {
-#ifdef _WIN32
-    return false; // the link of a Windows host has no codegen object: the plain PCH path
+#ifndef __linux__
+    return false; // tested on Linux only (ELF, lld): the other hosts use the plain PCH path
 #else
     const char* env = std::getenv("HOT_PCH_CODEGEN");
-    if (pch_codegen_off_ || (env && std::strcmp(env, "0") == 0) || is_mingw_triple(opt_.target_triple))
+    if (pch_codegen_off_ || (env && std::strcmp(env, "0") == 0) || is_mingw_triple(opt_.target_triple)
+        || !(opt_.target_triple.empty() || opt_.target_triple.find("linux") != std::string::npos))
         return false;
     std::error_code ec;
     const auto t = fs::last_write_time(fs::path(opt_.cache_dir) / "pch" / "codegen.off", ec);
@@ -2454,7 +2466,7 @@ std::optional<ClangFilesBackend::PchPlan> ClangFilesBackend::plan_pch(
     const bool exact_bad = pch_is_bad(plan);
     if (!exact_bad)
     {
-        if (const std::optional<ObjectCache::Hit> hit = pch_cache_->lookup(plan.key))
+        if (const std::optional<ObjectCache::Hit> hit = pch_lookup(plan))
         {
             plan.pch = hit->object.string();
             return plan;
@@ -2502,7 +2514,7 @@ std::optional<ClangFilesBackend::PchPlan> ClangFilesBackend::plan_pch(
                 plan.why = "shared pch has the bad marker";
             else if (pch_is_bad(plan, ".noshared"))
                 plan.why = "noshared marker";
-            else if (const std::optional<ObjectCache::Hit> hit = pch_cache_->lookup(sp.key))
+            else if (const std::optional<ObjectCache::Hit> hit = pch_lookup(sp))
             {
                 sp.pch = hit->object.string();
                 return sp;
@@ -2788,7 +2800,7 @@ void ClangFilesBackend::prewarm_pch(const std::vector<const BuildJob*>& jobs, bo
     const bool same = text == old_text;
     if (pch_is_bad(plan))
         return;
-    if (pch_cache_->lookup(plan.key))
+    if (pch_lookup(plan))
     {
         if (!same)
         {
@@ -3672,7 +3684,8 @@ static void remove_kept_shape_objects(const fs::path& pch, const fs::path& excep
 static void keep_shape_object(const std::string& object, const std::string& kept)
 {
     std::error_code ec;
-    const std::string tmp = kept + ".tmp" + std::to_string(hot::detail::process_id());
+    static std::atomic<unsigned> counter{0}; // two backends of one process can keep the same file
+    const std::string tmp = kept + "." + std::to_string(hot::detail::process_id()) + "." + std::to_string(counter++) + ".tmp";
     if (fs::copy_file(object, tmp, fs::copy_options::overwrite_existing, ec))
         fs::rename(tmp, kept, ec);
     if (ec)
@@ -4711,8 +4724,9 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                                     unsigned n = 0;
                                     ~Pending() { g_running_compiles -= n; }
                                 } held;
-                                const bool shape_place = reserve_compile_place();
-                                held.n += shape_place ? 1 : 0;
+                                // A kept record object needs no place: the body chunks use all places.
+                                const bool shape_place = kept_hit || reserve_compile_place();
+                                held.n += shape_place && !kept_hit ? 1 : 0;
                                 size_t extra = 0;
                                 const size_t want = one_body_object ? 1 : body_object_count(shape.main_text.size());
                                 while (shape_place && extra + 1 < want && reserve_compile_place())
@@ -5067,7 +5081,15 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                 break;
             }
             cache_->remove(key); // a bad object must not stay in the cache
-            if (!pch_object.empty()
+            const bool codegen_object_gone = !pch_object.empty() && !fs::exists(pch_object, ec);
+            if (codegen_object_gone && !retried)
+            {
+                // A trim or an other process removed it after the lookup: compile again, keep codegen on.
+                hit.reset();
+                retried = true;
+                continue;
+            }
+            if (!pch_object.empty() && !codegen_object_gone
                 && disable_pch_codegen("the link with the codegen object failed: " + output.substr(0, 400), timing))
             {
                 hit.reset(); // compile once more with the plain PCH path

@@ -401,6 +401,8 @@ private:
     void trim_pch();
     // The path of a marker file of the PCH entry ("seen" or "bad").
     std::string pch_marker(const ObjectCache::Key& key, const char* ext) const;
+    // The PCH lookup. A codegen PCH without its codegen object is a miss: the entry goes.
+    std::optional<ObjectCache::Hit> pch_lookup(const PchPlan& plan);
     // True when a new base PCH gets "-fpch-codegen". Its inline functions then compile once into
     // "<hex>.cgo" beside the PCH, and each module that used the PCH links that object.
     // Off for Windows hosts and MinGW targets, with HOT_PCH_CODEGEN=0, and after a fallback.

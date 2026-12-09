@@ -1463,4 +1463,45 @@ TEST(PchBackend, BadCodegenObjectFallsBackToThePlainPch)
     EXPECT_EQ(f.run(4), 8.0f);
     EXPECT_TRUE(codegen_files(f.cache).empty());
 }
+
+// A codegen object that is gone (a trim, an other process) while its PCH entry stays: the PCH is a
+// miss and builds again with its codegen object. Codegen stays on.
+TEST(PchBackend, MissingCodegenObjectRebuildsThePch)
+{
+    Fixture f;
+    EXPECT_EQ(f.run(1), 5.0f);
+    const std::vector<fs::path> cgo = codegen_files(f.cache);
+    ASSERT_EQ(cgo.size(), 1u);
+    fs::remove(cgo[0]);
+    EXPECT_EQ(f.run(2), 6.0f);
+    EXPECT_FALSE(fs::exists(fs::path(f.cache) / "pch" / "codegen.off"));
+    EXPECT_EQ(codegen_files(f.cache).size(), 1u);
+    EXPECT_EQ(f.pch_builds(), 2u);
+    EXPECT_EQ(f.run(3), 7.0f);
+}
+
+// A module that links and does not load for a missing symbol of the codegen object: the backend
+// turns codegen off once and loads the module of the plain PCH (load_impl again).
+TEST(PchBackend, CodegenObjectWithAnUndefinedSymbolFallsBack)
+{
+    Fixture f;
+    EXPECT_EQ(f.run(1), 5.0f);
+    const std::vector<fs::path> cgo = codegen_files(f.cache);
+    ASSERT_EQ(cgo.size(), 1u);
+    const auto time = fs::last_write_time(cgo[0]);
+    EnvGuard timing("HOT_TIMING", "1");
+    const fs::path src = f.scratch.file("missing.c");
+    std::ofstream(src) << "extern int hot_test_missing_symbol(void);\n"
+                          "int hot_test_user(void) { return hot_test_missing_symbol(); }\n";
+    const std::string cmd = "/usr/bin/env clang -c -fPIC " + src.string() + " -o " + cgo[0].string();
+    if (std::system(cmd.c_str()) != 0)
+        GTEST_SKIP() << "no clang for the fake codegen object";
+    fs::last_write_time(cgo[0], time);
+    testing::internal::CaptureStderr();
+    EXPECT_EQ(f.run(2), 6.0f);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("does not load"), std::string::npos) << log;
+    EXPECT_TRUE(fs::exists(fs::path(f.cache) / "pch" / "codegen.off"));
+    EXPECT_EQ(f.run(3), 7.0f);
+}
 #endif
