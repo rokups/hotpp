@@ -5883,7 +5883,10 @@ struct Lowerer
         // A name-only hole ({x}, {x:.2f}) of a local, a parameter or a field stays in the text with
         // fmt: the argument is fmt::arg("x", x). A name that the lowering changes (a conversion, a
         // prefix) is an expression hole. known limit: std::format has no named arguments.
-        const bool named_ok = cx.format_lib == "fmt";
+        // The Format entry gives the function. A lowering without a type model keeps format_lib.
+        const std::string format_fn = cx.types || cx.format_lib != "fmt" ? head(StdTypes::Format)
+                                                                         : "fmt::format"; // MIGRATION-TEMP: format_lib
+        const bool named_ok = format_fn == "fmt::format";
         std::vector<std::string> hole(n.args.size()); // the name of a named hole, else empty
         for (size_t i = 0; i < n.args.size(); ++i)
         {
@@ -5946,7 +5949,7 @@ struct Lowerer
             *cx.uses_format = true;
         CallExpr c;
         c.pos = pos;
-        c.callee = raw(cx.format_lib == "fmt" ? "fmt::format" : head(StdTypes::Format) /* MIGRATION-TEMP: format_lib */, pos);
+        c.callee = raw(format_fn, pos);
         c.args.push_back(raw(std::move(f), pos));
         // The positional arguments come first: "{}" counts the named arguments too. fmt takes one
         // named argument for each name.
