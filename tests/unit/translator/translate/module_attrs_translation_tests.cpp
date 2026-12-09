@@ -288,10 +288,13 @@ hotc::TranslateResult translate_lib2(const std::string& script, const std::vecto
     {
         dir = new TempDir();
         write_file(dir->path() / "lib2.h",
-            "#include <array>\n#include <cstddef>\n#include <vector>\n"
+            "#include <array>\n#include <cstddef>\n#include <map>\n#include <vector>\n"
             "namespace lib2 { template <class T, class A = std::allocator<T>> struct vector : std::vector<T, A> {};\n"
             "template <class T, std::size_t N> struct array : std::array<T, N> {};\n"
-            "template <class T> void pick() {} }\n"
+            "template <class T> void pick() {}\ninline vector<int> items() { return {}; }\n"
+            "struct Holder { vector<int> items; };\ninline Holder holder() { return {}; }\n"
+            "inline std::map<int, vector<int>> table() { return {}; } }\n"
+            "namespace lib5 { using namespace lib2; }\n"
             "namespace lib3 { template <class T> struct vector : std::vector<T> {}; }\n");
     }
     hotc::TranslateOptions o = temp_options(*dir, "using <vector>;\nusing \"lib2.h\";\n" + script);
@@ -393,6 +396,52 @@ TEST(ModuleAttrsTranslation, OnlyUsedEntriesGiveTraits)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "lib3")) << r.cpp;
+}
+
+// A "var" local from a native call has no written type. The probe gives the head of its type, so
+// a vector of the entry type uses the entry and keeps the bounds check (HOT-161).
+TEST(ModuleAttrsTranslation, InferredLocalOfTheEntryTypeUsesTheEntry)
+{
+    const hotc::TranslateResult r = translate_lib2("class Foo {\n"
+        "    public int F() { var v = lib2.items(); return v[0]; }\n}\n",
+        {{"a.prelude", "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\", header=\"<list>\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "#include <list>")) << r.cpp;
+}
+
+// An index or a foreach directly on a native expression has no written type either. The probe gives
+// the head of the receiver, so the entry keeps the bounds check (HOT-161).
+TEST(ModuleAttrsTranslation, NativeReceiverOfAnIndexOrAForeachUsesTheEntry)
+{
+    const std::vector<std::pair<std::string, std::string>> prelude = {
+        {"a.prelude", "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\", header=\"<list>\")];\n"}};
+    for (const char* body : {"return lib2.items()[0];", "var h = lib2.holder(); return h.items[0];",
+             "int n = 0; foreach (var x in lib2.items()) { n += x; } return n;",
+             "var m = lib2.table(); return m[1][0];"})
+    {
+        const hotc::TranslateResult r =
+            translate_lib2(std::string("class Foo {\n    public int F() { ") + body + " }\n}\n", prelude);
+        ASSERT_TRUE(r.ok) << body << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << body << r.cpp;
+        EXPECT_TRUE(has(r.cpp, "#include <list>")) << body << r.cpp;
+    }
+}
+
+// The head of a written type follows "using ns;" of the script and a C++ "using namespace" (HOT-161).
+TEST(ModuleAttrsTranslation, WrittenTypeAfterAUsingDirectiveUsesTheEntry)
+{
+    const std::vector<std::pair<std::string, std::string>> prelude = {
+        {"a.prelude", "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\", header=\"<list>\")];\n"}};
+    for (const char* script : {"using lib2;\nclass Foo {\n    public vector<int> b;\n"
+                               "    public int F() { return this.b[0]; }\n}\n",
+             "class Foo {\n    public lib5.vector<int> b;\n    public int F() { return this.b[0]; }\n}\n"})
+    {
+        const hotc::TranslateResult r = translate_lib2(script, prelude);
+        ASSERT_TRUE(r.ok) << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << script << r.cpp;
+        EXPECT_TRUE(has(r.cpp, "#include <list>")) << script << r.cpp;
+    }
 }
 
 TEST(ModuleAttrsTranslation, SharedPtrEntriesGiveTheWeakPtrAndMakeShared)

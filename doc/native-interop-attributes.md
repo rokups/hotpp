@@ -33,6 +33,9 @@ An entry `lib(StdTypes.Member, type="...", header="...")` sets one C++ type for 
 - The other entries of an import (Nullopt, MakeShared, Format, Formatter, Exception, Get, MakeTuple, MakePair, Apply, Move, Forward, Addressof and Data) have no effect on the program.
 - A `ref` destructure of a `std` element (for example of `std.map`) writes `std::get`. The Get entry applies to the elements of other libraries.
 - A written type uses an entry when the probe gives both the same class template. Thus `ea.string` uses the entry `eastl::string`, because `ea` is an alias of `eastl`. The generated C++ then has the traits and the header of the entry.
+- The head follows a `using ns;` of the script and a C++ `using namespace` directive. Thus `vector<int>` after `using ea;` uses the entry `eastl::vector`.
+- A `var` local from a native call has no written type. The probe gives the class template of its C++ type, and the same rule applies. Thus `var v = native.GetItems();` uses the entry Vector when `GetItems()` returns an `eastl::vector`.
+- A unit with an index or a `foreach` uses the entries Vector and Array, because their traits give the bounds check. Thus `native.GetItems()[i]` and `m[1][0]` keep the check also when no type names the vector.
 
 The table has 27 members. The default `type=` of each member is the `std` type:
 

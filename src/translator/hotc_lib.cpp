@@ -3032,6 +3032,13 @@ bool is_head_query(const std::string& q)
 {
     return q.compare(0, 6, kHeadQuery) == 0;
 }
+// A query "@vhead:T" asks for the head of the C++ type T in the form of a "@head:" answer (HOT-161). T is
+// the type query of a "var" local (NativeQueries::vars): a local with no written type can use an entry.
+const char* const kVarHeadQuery = "@vhead:";
+bool is_vhead_query(const std::string& q)
+{
+    return q.compare(0, 7, kVarHeadQuery) == 0;
+}
 
 // The standard headers that the generated file includes before the imports. The probe of the
 // imports includes the same headers first.
@@ -3166,7 +3173,7 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
             || is_decl_query(queries[i]) || is_head_query(queries[i]) || is_global_query(queries[i])
             || is_global_type_query(queries[i]))
             continue; // a cursor walk answers it
-        body += "using hotc_q" + std::to_string(i) + " = " + queries[i] + ";\n";
+        body += "using hotc_q" + std::to_string(i) + " = " + queries[i].substr(is_vhead_query(queries[i]) ? 7 : 0) + ";\n";
     }
     return head + "#line 1 \"" + kFactsFile + "\"\n" + body;
 }
@@ -3679,7 +3686,8 @@ std::string head_decl_answer(CXCursor d)
     CXCursorKind k = clang_getCursorKind(d);
     if (k == CXCursor_TypedefDecl || k == CXCursor_TypeAliasDecl)
     {
-        d = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(d)));
+        // A reference (the return type of a getter, "@vhead:") has the head of the referenced type.
+        d = clang_getTypeDeclaration(clang_getNonReferenceType(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(d))));
         if (clang_Cursor_isNull(d) || clang_getCursorKind(d) == CXCursor_NoDeclFound)
             return {};
         if (CXCursor t = clang_getSpecializedCursorTemplate(d); !clang_Cursor_isNull(t))
@@ -3712,8 +3720,9 @@ std::string head_decl_answer(CXCursor d)
 
 // The answers of the "@head:" queries for the parts of their names, in one walk of the scopes. The
 // answer of a name is the first match in the walk order with an answer. An alias of a namespace or a
-// using declaration names another scope: its name is a query of the next walk. "depth" stops a loop
-// of aliases.
+// using declaration names another scope: its name is a query of the next walk. A using directive
+// gives the rest of each name in its namespace: a query of the next walk too, but only for a name
+// with no other match. "depth" stops a loop of aliases.
 std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vector<std::string>>& names, int depth = 0)
 {
     std::vector<std::string> out(names.size());
@@ -3725,6 +3734,7 @@ std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vect
         std::string answer;
         std::vector<std::string> next;
         bool alias = false;
+        bool directive = false; // "using namespace": only when the name has no other match
     };
     std::vector<std::vector<Match>> matches(names.size());
     std::vector<size_t> all;
@@ -3733,6 +3743,29 @@ std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vect
             all.push_back(q);
     // Walks the scopes of "parent" for part i of the names "active". An inline namespace is a part of the
     // outer scope.
+    // The parts of the qualified name of the scope that an alias, a using declaration or a using directive names.
+    auto target_of = [](CXCursor c, CXCursorKind k)
+    {
+        std::vector<std::string> target;
+        CXCursor to = clang_getCursorReferenced(c);
+        if (k == CXCursor_NamespaceAlias || k == CXCursor_UsingDirective)
+            visit(c, [&](CXCursor r)
+            {
+                if (clang_getCursorKind(r) == CXCursor_NamespaceRef)
+                    to = clang_getCursorReferenced(r);
+                return CXChildVisit_Continue;
+            });
+        if (!clang_Cursor_isNull(to) && !clang_equalCursors(to, c))
+        {
+            const std::string qn = qualified_decl_name(to);
+            for (size_t b = 0, e; b <= qn.size(); b = e + 2)
+            {
+                e = std::min(qn.find("::", b), qn.size());
+                target.push_back(qn.substr(b, e - b));
+            }
+        }
+        return target;
+    };
     std::function<void(CXCursor, size_t, const std::vector<size_t>&)> walk =
         [&](CXCursor parent, size_t i, const std::vector<size_t>& active)
     {
@@ -3741,6 +3774,21 @@ std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vect
             const CXCursorKind k = clang_getCursorKind(c);
             if (k == CXCursor_Namespace && clang_Cursor_isInlineNamespace(c))
                 walk(c, i, active);
+            // The names of a later depth are fully qualified: the directives of the file scope do not apply.
+            // Without this rule each depth multiplies the names by the directives.
+            if (k == CXCursor_UsingDirective)
+            {
+                const std::vector<std::string> target = depth > 0 && i == 0 ? std::vector<std::string>() : target_of(c, k);
+                if (!target.empty())
+                    for (size_t q : active)
+                    {
+                        Match m{{}, target, true, true};
+                        m.next.insert(m.next.end(), names[q].begin() + static_cast<std::ptrdiff_t>(i), names[q].end());
+                        if (std::none_of(matches[q].begin(), matches[q].end(), [&](const Match& o) { return o.next == m.next; }))
+                            matches[q].push_back(std::move(m));
+                    }
+                return CXChildVisit_Continue;
+            }
             const std::string spelling = cxs(clang_getCursorSpelling(c));
             std::vector<size_t> deeper;
             std::optional<std::vector<std::string>> target; // the scope of an alias, read once
@@ -3752,26 +3800,7 @@ std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vect
                 if (k == CXCursor_NamespaceAlias || k == CXCursor_UsingDeclaration)
                 {
                     if (!target)
-                    {
-                        target.emplace();
-                        CXCursor to = clang_getCursorReferenced(c);
-                        if (k == CXCursor_NamespaceAlias)
-                            visit(c, [&](CXCursor r)
-                            {
-                                if (clang_getCursorKind(r) == CXCursor_NamespaceRef)
-                                    to = clang_getCursorReferenced(r);
-                                return CXChildVisit_Continue;
-                            });
-                        if (!clang_Cursor_isNull(to) && !clang_equalCursors(to, c))
-                        {
-                            const std::string qn = qualified_decl_name(to);
-                            for (size_t b = 0, e; b <= qn.size(); b = e + 2)
-                            {
-                                e = std::min(qn.find("::", b), qn.size());
-                                target->push_back(qn.substr(b, e - b));
-                            }
-                        }
-                    }
+                        target = target_of(c, k);
                     if (target->empty())
                         continue;
                     Match m{{}, *target, true};
@@ -3796,6 +3825,9 @@ std::vector<std::string> head_answers(CXCursor root, const std::vector<std::vect
         });
     };
     walk(root, 0, all);
+    for (std::vector<Match>& ms : matches) // a declaration in the scope hides the names of a using directive
+        if (std::any_of(ms.begin(), ms.end(), [](const Match& m) { return !m.directive; }))
+            ms.erase(std::remove_if(ms.begin(), ms.end(), [](const Match& m) { return m.directive; }), ms.end());
     // The alias names before the first answer of each name go to one walk of the next depth.
     std::vector<std::vector<std::string>> next;
     for (const std::vector<Match>& ms : matches)
@@ -4433,7 +4465,9 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             if (!is_fn_query(queries[i]) && !is_fnp_query(queries[i]) && !is_code_query(queries[i])
                 && !is_decl_query(queries[i]) && !is_head_query(queries[i]) && !is_global_query(queries[i])
                 && !is_global_type_query(queries[i]))
-                answers[queries[i]] = it == aliases.end() ? std::string() : alias_type(it->second);
+                answers[queries[i]] = it == aliases.end()    ? std::string()
+                    : is_vhead_query(queries[i]) ? head_decl_answer(it->second)
+                                                 : alias_type(it->second);
         }
         const ProbeIndex* use = delta && index.ready ? &index : nullptr;
         answer_function_queries(root, queries, answers);
@@ -6796,7 +6830,10 @@ void translate_impl(
         std::set<std::string> uniq;
         for (const auto& [d, q] : native_q.vars)
             if (uniq.insert(q).second)
+            {
                 query_texts.push_back(q);
+                query_texts.push_back(kVarHeadQuery + q);
+            }
         for (const std::string& k : native_q.fn_keys)
         {
             query_texts.push_back(kFnQuery + k);
@@ -13206,6 +13243,40 @@ void translate_impl(
     // so the line numbers after it do not change.
     {
         const hotc::StdEntries& now = types.entries();
+        // An index or a foreach of the unit can read a native vector that no written type names, for
+        // example "native.GetItems()[i]": then the unit uses the entries with a bounds check (HOT-161).
+        bool checked_access = false;
+        {
+            auto fe = [&](const hotc::ast::Expr& e) { checked_access = checked_access || std::holds_alternative<hotc::ast::IndexExpr>(e.v); };
+            auto fs = [&](const hotc::ast::Stmt& st) { checked_access = checked_access || std::holds_alternative<hotc::ast::ForOfStmt>(st.v); };
+            auto w = hotc::walk::make_walker(fe, fs);
+            auto fields = [&](const std::vector<hotc::ast::Field>& fs_) { for (const auto& f : fs_) w.expr(f.init); };
+            auto methods = [&](const std::vector<hotc::ast::Method>& ms) { for (const auto& m : ms) w.block(m.body); };
+            fields(sc.consts);
+            fields(sc.vars);
+            methods(sc.fns);
+            methods(sc.var_hooks);
+            for (const hotc::ast::ClassDef& c : sc.classes)
+            {
+                fields(c.fields);
+                methods(c.methods);
+                methods(c.statics);
+                methods(c.dtors);
+                for (const auto& k : c.ctors)
+                    w.block(k.body);
+                for (const auto& p : c.props)
+                {
+                    if (p.get_body)
+                        w.block(*p.get_body);
+                    if (p.set_body)
+                        w.block(*p.set_body);
+                }
+            }
+        }
+        if (checked_access)
+            for (hotc::StdTypes m : {hotc::StdTypes::Vector, hotc::StdTypes::Array})
+                if (!query_answers[kHeadQuery + head_key(entries.entry[static_cast<size_t>(m)].type.path)].empty() && entry_moved(m))
+                    entries.used[static_cast<size_t>(m)] = true;
         // A written type uses an entry when the probe gives both the same head: "ea.string" uses
         // the entry "eastl::string", because "ea" is an alias of "eastl" (HOT-157).
         for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
@@ -13214,6 +13285,9 @@ void translate_impl(
             {
                 for (const std::vector<std::string>& path : entries.heads)
                     entries.used[m] = entries.used[m] || query_answers[kHeadQuery + head_key(path)] == head;
+                // A "var" local from a native call has no written type: the probe gives its head (HOT-161).
+                for (const auto& [d, q] : native_q.vars)
+                    entries.used[m] = entries.used[m] || query_answers[kVarHeadQuery + q] == head;
                 // The trait of a bare stub "[native, checked] eastl.vector;" names the type of the entry.
                 entries.used[m] = entries.used[m] || std::find(stub_spec_heads.begin(), stub_spec_heads.end(), head) != stub_spec_heads.end();
             }

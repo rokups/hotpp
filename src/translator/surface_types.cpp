@@ -42,8 +42,9 @@ void map_array_marks(TypeRef& t)
     {
         for (size_t m = 0; m < kStdTypesCount; ++m)
             e->used[m] = e->used[m] || e->entry[m].type.path == t.path;
-        if (t.path.size() > 1) // the probe tells the entry of an alias ("ea.string") at the end of the translation
-            e->heads.insert(t.path);
+        // The probe tells the entry of an alias ("ea.string") or of a bare name after "using ea;" at the end
+        // of the translation.
+        e->heads.insert(t.path);
     }
     for (size_t i = 0; i < t.marks.size(); ++i)
     {
