@@ -9,7 +9,6 @@
 #include "migrate.h"
 
 #include <algorithm>
-#include <cctype>
 #include <map>
 
 namespace hotc
@@ -47,86 +46,43 @@ void header_findings(const MigrateInput& in, MigrateOutput& out, MigrateMarkKind
 // The rules "lib_ns" and "ptr_args_stub" (one pass for both, because one list can hold both).
 // It removes each old item from its module attribute list with one comma. The stubs (the "name"
 // of the marks) go on their own lines after the list. An empty list goes away. The edits do not
-// touch the other items, so the other rules work in the same list.
-// shortcut: "[" is the last "[" before the first old item, and a "]" in a string is skipped only
-// after that item. A "[" in an earlier string of the list needs a person.
+// touch the other items, so the other rules work in the same list. The marks give the spans.
 void migrate_stub_moves(const MigrateInput& in, MigrateOutput& out)
 {
-    const std::string& t = in.text;
     std::map<size_t, std::vector<const MigrateMark*>> lists; // the offset of "[" gives the marks
     for (const MigrateMark& mk : in.marks)
         if ((mk.kind == MigrateMarkKind::LibNs || mk.kind == MigrateMarkKind::PtrArgsAttr)
-            && mk.offset + mk.length <= t.size())
-            if (const size_t open = t.rfind('[', mk.offset); open != std::string::npos)
-                lists[open].push_back(&mk);
-    const auto space = [&](size_t i) { return std::isspace(static_cast<unsigned char>(t[i])) != 0; };
+            && mk.list.semi < in.text.size())
+            lists[mk.list.open].push_back(&mk);
     for (const auto& [open, ms] : lists)
     {
-        size_t close = ms.back()->offset + ms.back()->length;
-        for (; close < t.size() && t[close] != ']'; ++close)
-            if (t[close] == '"')
-                for (++close; close < t.size() && t[close] != '"'; ++close)
-                    if (t[close] == '\\')
-                        ++close;
-        size_t semi = close + 1;
-        while (semi < t.size() && space(semi))
-            ++semi;
-        if (close >= t.size() || semi >= t.size() || t[semi] != ';')
-            continue; // not a module attribute list: the parser error stays
+        const MigrateList& list = ms[0]->list;
+        const auto& items = list.items;
+        const size_t n = items.size();
         std::string stubs;
+        std::vector<bool> gone(n);
         for (const MigrateMark* m : ms)
+        {
             stubs += (stubs.empty() ? "" : "\n") + m->name;
-        const size_t b = open + 1, n = close - b;
-        std::vector<bool> del(n);
-        for (const MigrateMark* m : ms)
-            for (size_t i = m->offset - b; i < m->offset + m->length - b; ++i)
-                del[i] = true;
-        for (const MigrateMark* m : ms) // one comma for each item: the one before, or else the one after
-        {
-            const size_t from = m->offset - b, to = from + m->length;
-            size_t p = from;
-            while (p > 0 && (del[p - 1] || space(b + p - 1)))
-                --p;
-            if (p > 0 && t[b + p - 1] == ',')
-                std::fill(del.begin() + (p - 1), del.begin() + from, true);
-            else
-            {
-                size_t q = to;
-                while (q < n && space(b + q))
-                    ++q;
-                if (q < n && t[b + q] == ',')
-                    for (++q; q < n && space(b + q); ++q)
-                        ; // the blanks after the comma go too
-                if (q < n && q > to)
-                    std::fill(del.begin() + to, del.begin() + q, true);
-            }
+            for (size_t i = 0; i < n; ++i)
+                gone[i] = gone[i] || items[i].first == m->offset;
         }
-        size_t first = 0, last = n; // the range of the items that stay
-        while (first < n && (del[first] || space(b + first)))
-            ++first;
-        while (last > first && (del[last - 1] || space(b + last - 1)))
-            --last;
-        if (first == n)
+        if (std::count(gone.begin(), gone.end(), true) == static_cast<ptrdiff_t>(n))
         {
-            out.edits.push_back({static_cast<uint32_t>(open), static_cast<uint32_t>(semi + 1 - open), stubs});
+            out.edits.push_back({static_cast<uint32_t>(open), static_cast<uint32_t>(list.semi + 1 - open), stubs});
             continue;
         }
-        std::fill(del.begin(), del.begin() + first, true);
-        std::fill(del.begin() + last, del.end(), true);
-        for (size_t i = 0; i < n;)
+        for (size_t i = 0, j; i < n; i = j) // a run of old items goes with the comma after it, or at the end with the comma before it
         {
-            if (!del[i])
-            {
-                ++i;
+            for (j = i + 1; gone[i] && j < n && gone[j]; ++j)
+                ;
+            if (!gone[i])
                 continue;
-            }
-            size_t j = i;
-            while (j < n && del[j])
-                ++j;
-            out.edits.push_back({static_cast<uint32_t>(b + i), static_cast<uint32_t>(j - i), ""});
-            i = j;
+            const size_t from = j < n ? items[i].first : items[i - 1].second;
+            const size_t to = j < n ? items[j].first : items[j - 1].second;
+            out.edits.push_back({static_cast<uint32_t>(from), static_cast<uint32_t>(to - from), ""});
         }
-        out.edits.push_back({static_cast<uint32_t>(semi + 1), 0, "\n" + stubs});
+        out.edits.push_back({static_cast<uint32_t>(list.semi + 1), 0, "\n" + stubs});
     }
 }
 

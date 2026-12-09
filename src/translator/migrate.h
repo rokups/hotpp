@@ -71,12 +71,22 @@ enum class MigrateMarkKind
 // OverrideSig: a range to replace with "name": the type and the blanks before the parameter name.
 // OverrideNote: offset is the method, length is 0, "name" is the message.
 // IfaceOverride: a range to replace with "name": "virtual" gives "override", else "sealed override " goes before the type.
+// MIGRATION-TEMP: remove after migration
+// The module attribute list of a LibNs or PtrArgsAttr mark: the offsets of "[" and ";" and the
+// range of each item (the name to the ")") in order. The rule "lib_ns" and "ptr_args_stub" read it.
+struct MigrateList
+{
+    size_t open = 0, semi = 0;
+    std::vector<std::pair<size_t, size_t>> items; // begin and end
+};
+
 struct MigrateMark
 {
     MigrateMarkKind kind;
     size_t offset;
     size_t length;
     std::string name{};
+    MigrateList list{}; // MIGRATION-TEMP: only the marks LibNs and PtrArgsAttr
 };
 
 struct MigrateInput

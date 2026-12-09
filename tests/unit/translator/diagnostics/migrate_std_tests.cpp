@@ -38,7 +38,7 @@ Migrated migrated(const std::string& body)
 {
     const hotc::TranslateOptions o = options(body);
     const hotc::MigrateResult r = hotc::migrate(o);
-    EXPECT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(r.ok) << r.diagnostics << body;
     hotc::TranslateOptions again = o;
     again.script_text = r.text;
     const hotc::MigrateResult second = hotc::migrate(again);
@@ -102,4 +102,14 @@ TEST(MigrateStd, SeveralMarksInOneList)
         "[lib(StdTypes.Helpers, type=\"eastl\")];\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
     EXPECT_EQ(migrated("[ptr_args(\"std::get\"), lib(\"eastl\")];\n").text,
         "[native, ptr_args] std.get;\n[native, checked] eastl.vector;\n[native, checked] eastl.array;\n");
+}
+
+// A bracket in an earlier string of the list does not confuse the spans. The parser rejects a trailing comma.
+TEST(MigrateStd, BracketInString)
+{
+    const std::string stubs = "[native, checked] eastl.vector;\n[native, checked] eastl.array;\n";
+    // One run only: the new entry with such a type text is not a valid type.
+    for (const char* t : {"a[b]<{T}, {N}>", "a]<{T}, {N}>"})
+        EXPECT_EQ(hotc::migrate(options(std::string("[array(\"") + t + "\"), lib(\"eastl\")];\n")).text,
+            std::string("[lib(StdTypes.Array, type=\"") + t + "\")];\n" + stubs);
 }
