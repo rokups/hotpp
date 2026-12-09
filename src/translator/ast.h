@@ -1106,6 +1106,9 @@ struct ModuleAttrs
     // The attributes [lib("name")]: the standard-like library namespaces, for example "eastl". A
     // script names their types with the namespace ("eastl.vector<int>"), next to "std.vector<int>".
     std::vector<std::string> libs;
+    // The attributes [ptr_args("ns::f")]: the C++ function templates that take types as their template
+    // arguments. A plain counted class there is the counted pointer: "std.get<Node>(v)".
+    std::vector<std::string> ptr_args;
     // The attribute [fn_invoker("MACRO")]: the unit registers "<name>@call" for each public free
     // function without overloads. The pointer is MACRO(hot_fn_<name>).
     bool has_fn_invoker = false;

@@ -1640,6 +1640,9 @@ struct ClassAttrs
     // [lib("name")]: a standard-like library namespace. Valid in a module attribute list only. The
     // attribute can come more than one time, with one namespace each time.
     std::vector<std::pair<const char*, std::string>> libs;
+    // [ptr_args("ns::f")]: the C++ function template takes types as its template arguments. Valid in a
+    // module attribute list only. The attribute can come more than one time, with one name each time.
+    std::vector<std::pair<const char*, std::string>> ptr_args;
     std::string array_tpl; // [array("template")]: valid in a module attribute list only
     bool has_array = false;
     const char* array_pos = nullptr; // the "array" name, or null
@@ -1669,7 +1672,7 @@ struct ClassAttr
 };
 constexpr ClassAttr kClassAttrs[] = {{"native", 0}, {"value", 0}, {"self", 0}, {"checked_index", 0}, {"nonnull", 0}, {"weak", 0},
     {"attribute", 0}, {"handle", 1}, {"default_handle", 1}, {"weak_handle", 1}, {"weak_source", 1}, {"factory", 1}, {"raw_pointer", 1}, {"alias", 1}, {"cpp_prelude", 1},
-    {"cpp_overrides", 1}, {"std", 1}, {"lib", 1}, {"array", 1}, {"optional", 1}, {"fn_invoker", 1}, {"intrusive", 2}};
+    {"cpp_overrides", 1}, {"std", 1}, {"lib", 1}, {"ptr_args", 1}, {"array", 1}, {"optional", 1}, {"fn_invoker", 1}, {"intrusive", 2}};
 
 // The expected count of arguments of a class attribute, or -1 for an unknown name.
 int class_attr_arity(const std::string& name)
@@ -1713,7 +1716,7 @@ struct class_attrs_p
             }
             bool dup = false;
             for (const auto& u : a.used)
-                dup = dup || (u.second == key && it.name != "lib"); // "lib" is repeatable
+                dup = dup || (u.second == key && it.name != "lib" && it.name != "ptr_args"); // repeatable
             for (const auto& u : a.tags)
                 dup = dup || u.second == it.name;
             if (arity < 0 && it.args.empty() && !dup)
@@ -1786,6 +1789,8 @@ struct class_attrs_p
             }
             else if (it.name == "lib")
                 a.libs.emplace_back(it.pos, std::move(it.args[0]));
+            else if (it.name == "ptr_args")
+                a.ptr_args.emplace_back(it.pos, std::move(it.args[0]));
             else if (it.name == "array")
             {
                 a.array_tpl = std_from_user(it.args[0]);
@@ -2033,6 +2038,8 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
             st.error(a->fn_invoker_pos, "attribute 'fn_invoker' is valid only on a module attribute list: end the list with ';'");
         for (const auto& l : a->libs)
             st.error(l.first, "attribute 'lib' is valid only on a module attribute list: end the list with ';'");
+        for (const auto& l : a->ptr_args)
+            st.error(l.first, "attribute 'ptr_args' is valid only on a module attribute list: end the list with ';'");
         if (a->is_self && (derived || s.name.find('*') != std::string::npos))
             st.error(a->pos, "'self' is valid only on a stub with an exact name");
         if (a->is_checked_index && !is_struct)
@@ -2064,7 +2071,7 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
 // needs a row here, a field in ast::ModuleAttrs and a branch in make_module_attrs.
 int module_attr_arity(const std::string& name)
 {
-    if (name == "std" || name == "lib" || name == "array" || name == "array(dynamic=true)" || name == "optional"
+    if (name == "std" || name == "lib" || name == "ptr_args" || name == "array" || name == "array(dynamic=true)" || name == "optional"
         || name == "fn_invoker")
         return 1;
     return -1;
@@ -2091,7 +2098,7 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
     {
         if (module_attr_arity(u.second) < 0)
             st.error(u.first, "attribute '" + u.second + "' is not allowed in a module attribute list");
-        else if (u.second != "lib") // repeatable: not in the list of the names that come once
+        else if (u.second != "lib" && u.second != "ptr_args") // repeatable: not in the list of the names that come once
             m.used.emplace_back(u.second, st.offset(u.first));
     }
     for (const auto& [lpos, ns] : a->libs)
@@ -2103,6 +2110,8 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         else if (std::find(m.libs.begin(), m.libs.end(), ns) == m.libs.end())
             m.libs.push_back(ns);
     }
+    for (const auto& u : a->ptr_args)
+        m.ptr_args.push_back(u.second);
     if (a->has_std)
     {
         m.has_std = true;
