@@ -286,10 +286,14 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 type = TypeName;
             else if (w == "Types")
                 type = ClassName;
+            else if (w == "StdTypes" && attr_depth > 0)
+                type = TypeName; // the entry names of [lib(StdTypes.Map, ...)]
             else if (is_builtin_generic(w) && next_char_is(text, e, '<'))
                 type = TypeName; // Value<C>, Weak<T> and Box<S>
             else if (is_view_type(w) && next_char_is(text, e, '<'))
                 type = TypeName; // Span<T> and ReadOnlySpan<T>
+            else if ((w == "type" || w == "header") && attr_depth > 0 && next_char_is(text, e, '='))
+                type = Property; // the named arguments of [lib(StdTypes.X, type="...", header="...")]
             else if (w == "dynamic" && next_char_is(text, e, '=') && text.compare(text.find('=', e), 2, "==") != 0)
                 type = Property; // the named argument of [array("...", dynamic=true)]
             else if (methods.count(w))
