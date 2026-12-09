@@ -20,6 +20,7 @@ add_executable(unit_translator_diagnostics_tests
     migrate_interop_tests.cpp
     migrate_borrow_tests.cpp
     migrate_iface_tests.cpp
+    migrate_std_tests.cpp
     operator_diagnostics_tests.cpp
     generics_diagnostics_tests.cpp
     generics_where_tests.cpp

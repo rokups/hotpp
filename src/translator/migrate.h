@@ -71,12 +71,22 @@ enum class MigrateMarkKind
 // OverrideSig: a range to replace with "name": the type and the blanks before the parameter name.
 // OverrideNote: offset is the method, length is 0, "name" is the message.
 // IfaceOverride: a range to replace with "name": "virtual" gives "override", else "sealed override " goes before the type.
+// MIGRATION-TEMP: remove after migration
+// The module attribute list of a LibNs or PtrArgsAttr mark: the offsets of "[" and ";" and the
+// range of each item (the name to the ")") in order. The rule "lib_ns" and "ptr_args_stub" read it.
+struct MigrateList
+{
+    size_t open = 0, semi = 0;
+    std::vector<std::pair<size_t, size_t>> items; // begin and end
+};
+
 struct MigrateMark
 {
     MigrateMarkKind kind;
     size_t offset;
     size_t length;
     std::string name{};
+    MigrateList list{}; // MIGRATION-TEMP: only the marks LibNs and PtrArgsAttr
 };
 
 struct MigrateInput
@@ -121,6 +131,19 @@ void migrate_override_sig(const MigrateInput&, MigrateOutput&);
 void migrate_borrow_decl(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "iface_override")
 void migrate_iface_override(const MigrateInput&, MigrateOutput&);
+
+// MIGRATION-TEMP: remove after migration (the rules "lib_ns" and "ptr_args_stub", one pass)
+void migrate_stub_moves(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "std_helpers")
+void migrate_std_helpers(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "array_entry")
+void migrate_array_entry(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "optional_entry")
+void migrate_optional_entry(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "checked_note")
+void migrate_checked_note(const MigrateInput&, MigrateOutput&);
+// MIGRATION-TEMP: remove after migration (rule "placeholder_braces")
+void migrate_placeholder_braces(const MigrateInput&, MigrateOutput&);
 
 // The rules in the order of the run. A later step adds a rule here.
 const std::vector<MigrateRule>& migrate_rules();

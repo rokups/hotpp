@@ -1647,7 +1647,7 @@ struct ClassAttrs
     std::vector<std::pair<const char*, std::string>> ptr_args;
     bool is_ptr_args = false; // the stub note [ptr_args]
     // MIGRATION-TEMP: remove after migration (the ranges of the old module attributes for the marks)
-    std::vector<std::pair<const char*, uint32_t>> item_ends; // the name and the offset after the ")"
+    std::vector<std::pair<const char*, uint32_t>> item_ends; // the name and the offset after the item, for each item
     std::string array_tpl; // [array("template")]: valid in a module attribute list only
     bool has_array = false;
     const char* array_pos = nullptr; // the "array" name, or null
@@ -1837,6 +1837,8 @@ struct class_attrs_p
         a.pos = pos;
         for (AttrItem& it : items)
         {
+            // MIGRATION-TEMP: remove after migration (the span of each item for the migrate rules)
+            a.item_ends.emplace_back(it.pos, it.has_paren ? it.paren.end + 1 : st.offset(it.pos) + it.name.size());
             // "dynamic=true" is valid only as the second argument of "array". The dynamic form has its own name.
             const auto dyn = std::find(it.args.begin(), it.args.end(), std::string(kDynamicArg));
             const bool dynamic = dyn != it.args.end();
@@ -1847,8 +1849,6 @@ struct class_attrs_p
             }
             if (dynamic)
                 it.args.pop_back();
-            if (it.has_paren)
-                a.item_ends.emplace_back(it.pos, it.paren.end + 1);
             if (it.name == "lib" && it.has_paren && (it.args.empty() || it.args[0][0] == kExprArg[0]))
             {
                 ast::StdEntryAttr e;
@@ -2277,7 +2277,10 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         uint32_t end = at;
         for (const auto& [ip, e] : a->item_ends)
             end = ip == p ? e : end;
-        add_migrate_mark(kind, at, end - at, std::move(text));
+        MigrateList list{st.offset(a->pos), st.offset(pos), {}}; // "[" and ";"
+        for (const auto& [ip, e] : a->item_ends)
+            list.items.emplace_back(st.offset(ip), e);
+        add_migrate_mark(kind, at, end - at, std::move(text), std::move(list));
     };
     for (const auto& [lpos, ns] : a->libs)
     {
