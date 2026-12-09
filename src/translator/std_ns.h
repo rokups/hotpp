@@ -26,18 +26,62 @@ namespace hotc
 
 inline constexpr std::string_view kStdPlaceholder = "\x01std::";
 
-// Converts the "$std::" of a stub string (the user form) to the internal placeholder. Call it
-// where the translator reads the string, and nowhere else.
-inline std::string std_from_user(std::string_view text)
+// The names that an attribute string may write in braces: "{T}", "{N}", "{B}" and so on.
+using StdPlaceholders = std::vector<std::string_view>;
+
+namespace std_ns_detail
+{
+inline bool word_char(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
+// The name of "{name}" or "$name" at the start of the text (after the first char), or empty.
+inline std::string_view word_at(std::string_view text, size_t from)
+{
+    size_t e = from;
+    while (e < text.size() && word_char(text[e]))
+        ++e;
+    return text.substr(from, e - from);
+}
+inline bool listed(const StdPlaceholders& names, std::string_view n)
+{
+    return !n.empty() && std::find(names.begin(), names.end(), n) != names.end();
+}
+} // namespace std_ns_detail
+
+// Converts the user form of a stub string to the internal form. "{X}" of an allowed name X becomes
+// "$X", and "{std}::" becomes the placeholder. Other brace text stays. The old forms "$std::" and
+// "$X" of an allowed name X are accepted: "old_form" gets true for each one. Call it where the
+// translator reads the string, and nowhere else.
+// MIGRATION-TEMP: remove the old forms and "old_form" after migration (the "$" forms).
+inline std::string std_from_user(std::string_view text, const StdPlaceholders& allowed = {}, bool* old_form = nullptr)
 {
     std::string out;
     out.reserve(text.size());
     for (size_t i = 0; i < text.size();)
     {
+        const std::string_view name = std_ns_detail::word_at(text, i + 1);
         if (text.compare(i, 6, "$std::") == 0)
         {
             out += kStdPlaceholder;
             i += 6;
+            if (old_form)
+                *old_form = true;
+        }
+        else if (text.compare(i, 7, "{std}::") == 0)
+        {
+            out += kStdPlaceholder;
+            i += 7;
+        }
+        else if (text[i] == '{' && std_ns_detail::listed(allowed, name) && text.compare(i + 1 + name.size(), 1, "}") == 0)
+        {
+            out += '$';
+            out += name;
+            i += name.size() + 2;
+        }
+        else if (text[i] == '$' && std_ns_detail::listed(allowed, name))
+        {
+            out += text.substr(i, name.size() + 1);
+            i += name.size() + 1;
+            if (old_form)
+                *old_form = true;
         }
         else
             out += text[i++];
@@ -45,17 +89,26 @@ inline std::string std_from_user(std::string_view text)
     return out;
 }
 
-// Converts the internal placeholder back to the "$std::" of the user form. A message uses it.
-inline std::string std_to_user(std::string_view text)
+// Converts the internal form back to the user form: the placeholder becomes "{std}::" and "$X" of
+// an allowed name X becomes "{X}". A message uses it.
+inline std::string std_to_user(std::string_view text, const StdPlaceholders& allowed = {})
 {
     std::string out;
     out.reserve(text.size());
     for (size_t i = 0; i < text.size();)
     {
+        const std::string_view name = std_ns_detail::word_at(text, i + 1);
         if (text.compare(i, kStdPlaceholder.size(), kStdPlaceholder) == 0)
         {
-            out += "$std::";
+            out += "{std}::";
             i += kStdPlaceholder.size();
+        }
+        else if (text[i] == '$' && std_ns_detail::listed(allowed, name))
+        {
+            out += '{';
+            out += name;
+            out += '}';
+            i += name.size() + 1;
         }
         else
             out += text[i++];

@@ -45,7 +45,15 @@ enum class MigrateMarkKind
     RefDecl, // the place of the new "var" in an old "ref x = e" or "foreach (ref x in c)"
     OverrideSig, // the type of an override parameter that differs from the native form
     OverrideNote, // a finding of the rule "override_sig"
-    IfaceOverride // a range to replace with "name": the rule "iface_override"
+    IfaceOverride, // a range to replace with "name": the rule "iface_override"
+    // HOT-157 marks. The parser (step 2) sets them, the rules of step 7 read them. "name" is the new text.
+    LibNs, // the old attribute [lib("ns")]
+    StdNs, // the old attribute [std("ns")]
+    ArrayAttr, // the old attribute [array(...)]
+    OptionalAttr, // the old attribute [optional("ns")]
+    Placeholder, // an old "$T", "$N", "$B" or "$std::" in an attribute string
+    CheckedNote, // the old note [checked_index]
+    PtrArgsAttr // the old module attribute [ptr_args("...")]
 };
 
 // MIGRATION-TEMP: remove after migration (the marks for the migrate rules)

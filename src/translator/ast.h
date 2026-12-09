@@ -1059,7 +1059,13 @@ struct Stub
     bool derived = false;
     bool is_self = false; // the attribute [self]: the rule is for this type only, not subclasses
     bool is_struct = false; // "struct *;": only "cpp_prelude" is valid
-    bool checked_index = false; // the attribute [checked_index]: "a[i]" has a bounds test for the type
+    // The stub note [checked]: "a[i]" has a bounds test for the type.
+    // MIGRATION-TEMP: the rename to "checked" is open (step 2, step 6): the field has the old name,
+    // because the parser, types.cpp and hotc_lib.cpp use it (script_grammar.cpp:2009, types.cpp:150,
+    // hotc_lib.cpp:1182 and 6691).
+    bool checked_index = false;
+    bool bare = false; // "[native] name;": no "class" and no "<*>"; the probe tells a type from a function
+    bool ptr_args = false; // the stub note [ptr_args]: the function template takes types as arguments
     // The attribute [nonnull]: a native call that returns the type gives a non null value. On "class *"
     // it is the default of the library.
     bool nonnull = false;
@@ -1074,6 +1080,17 @@ struct Stub
     // only these attributes into the rule (TypeModel::add_stubs).
     std::vector<std::string> attrs;
     int line = 0;
+    uint32_t pos = 0;
+};
+
+// One entry "[lib(StdTypes.Member, type="...", header="...")]" of a module attribute list.
+// "type_span" is the range of the type string in the script.
+struct StdEntryAttr
+{
+    std::string member; // "Vector", "Map", ...
+    std::string type;
+    Span type_span;
+    std::string header;
     uint32_t pos = 0;
 };
 
@@ -1109,6 +1126,7 @@ struct ModuleAttrs
     // The attributes [lib("name")]: the standard-like library namespaces, for example "eastl". A
     // script names their types with the namespace ("eastl.vector<int>"), next to "std.vector<int>".
     std::vector<std::string> libs;
+    std::vector<StdEntryAttr> entries; // the attributes [lib(StdTypes.X, type=, header=)]
     // The attributes [ptr_args("ns::f")]: the C++ function templates that take types as their template
     // arguments. A plain counted class there is the counted pointer: "std.get<Node>(v)".
     std::vector<std::string> ptr_args;
