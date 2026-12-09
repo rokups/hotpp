@@ -4900,7 +4900,8 @@ json Server::on_hover(const Doc& d, const json& p)
             const std::string_view line = d.text.line(here.line);
             const std::string word(line.substr(static_cast<size_t>(wb), static_cast<size_t>(we - wb)));
             std::string text;
-            if (wb >= 9 && line.substr(static_cast<size_t>(wb) - 9, 9) == "StdTypes.")
+            const std::vector<std::string> toks = script_token_texts(std::string(line.substr(0, static_cast<size_t>(wb))));
+            if (toks.size() >= 2 && toks[toks.size() - 2] == "StdTypes" && toks.back() == ".")
                 text = std_types_hover(word);
             else if (classify(d.text.s, d.text.starts[static_cast<size_t>(here.line)] + static_cast<size_t>(wb)).kind
                 == CompletionContext::Kind::Attribute)

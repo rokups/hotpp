@@ -5,6 +5,7 @@
 #include "attributes.h"
 
 #include "cpp_attrs.h"
+#include "semantic.h"
 #include "std_entries.h"
 #include "types.h"
 
@@ -136,7 +137,9 @@ nlohmann::json attribute_completion(std::string_view text, std::size_t offset, s
                 --a;
             const AttributeInfo* info = find_attribute(std::string(text.substr(a, b - a)));
             // The members of the entry names, after "StdTypes.".
-            if (info && info->name == "lib" && prefix_start >= 9 && text.substr(prefix_start - 9, 9) == "StdTypes.")
+            const std::vector<std::string> toks = script_token_texts(std::string(text.substr(open, prefix_start - open)));
+            const bool after_std_types = toks.size() >= 2 && toks[toks.size() - 2] == "StdTypes" && toks.back() == ".";
+            if (info && info->name == "lib" && after_std_types)
             {
                 const std::string prefix(text.substr(prefix_start, offset - prefix_start));
                 for (std::string_view n : hotc::kStdTypesNames)
@@ -153,7 +156,7 @@ nlohmann::json attribute_completion(std::string_view text, std::size_t offset, s
                         items.push_back({{"label", n}, {"kind", 5}, {"filterText", n}, {"sortText", "0" + n},
                             {"insertText", n + " = "}});
                 if (info->name == "lib" && prefix.size() <= 8 && std::string_view("StdTypes").compare(0, prefix.size(), prefix) == 0
-                    && text.substr(open, prefix_start - open).find("StdTypes") == std::string_view::npos)
+                    && std::find(toks.begin(), toks.end(), "StdTypes") == toks.end())
                     items.push_back({{"label", "StdTypes"}, {"kind", 7}, {"filterText", "StdTypes"}, {"sortText", "0"},
                         {"insertText", "StdTypes."}});
             }

@@ -29,6 +29,9 @@ struct SemanticToken
 // comments. The names come from the facts of analyze(). A token never spans two lines.
 std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::AnalyzeResult& facts);
 
+// The texts of the identifier and punctuation tokens of a script piece. Comments and strings are left out.
+std::vector<std::string> script_token_texts(const std::string& text);
+
 // A parameter-name hint: "label" (the name and ":") goes before the byte offset "off".
 struct ParamHint
 {
