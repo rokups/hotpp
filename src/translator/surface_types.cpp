@@ -28,6 +28,12 @@ const GenericContext*& surface_generics()
     return gen;
 }
 
+const StdEntries*& surface_entries()
+{
+    thread_local const StdEntries* entries = nullptr;
+    return entries;
+}
+
 void map_array_marks(TypeRef& t)
 {
     for (size_t i = 0; i < t.marks.size(); ++i)
@@ -37,7 +43,9 @@ void map_array_marks(TypeRef& t)
             continue;
         TypeRef vec;
         vec.kind = TypeRef::Kind::Name;
-        vec.path = current_vector_path(); // [array("ns::name<$T>", dynamic=true)], default std.vector
+        // MIGRATION-TEMP: current_vector_path() is the old [array(.., dynamic=true)] until the translator sets the entries.
+        vec.path = surface_entries() ? surface_entries()->entry[static_cast<size_t>(StdTypes::Vector)].type.path
+                                     : current_vector_path();
         vec.has_args = true;
         vec.vector = true;
         vec.pos = t.pos;

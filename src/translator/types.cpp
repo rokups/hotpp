@@ -1113,7 +1113,7 @@ std::string TypeModel::weak_storage(const std::string& type_in) const
     const std::string pre = shared_prefix(rule.handle_tpl);
     if (pre.empty())
         return {};
-    return pre + "weak_ptr<" + type + ">";
+    return shared_family(pre, StdTypes::WeakPtr, "weak_ptr") + "<" + type + ">";
 }
 
 std::string TypeModel::value_storage(const std::string& type_in) const
@@ -1250,7 +1250,7 @@ std::vector<TypeModel::StubWeakSource> TypeModel::stub_weak_sources() const
         {
             if (pre.empty())
                 continue;
-            weak = pre + "weak_ptr<$T>";
+            weak = shared_family(pre, StdTypes::WeakPtr, "weak_ptr") + "<$T>";
         }
         std::string text;
         if (rule.weak_tpl.empty() && (pre == "std::" || (pre == "\x01std::" && std_ns_ == "std")))
@@ -1313,30 +1313,117 @@ std::string TypeModel::body_param(const std::string& type_in, bool mutated, bool
 }
 
 // The prefix of the shared pointer template "\x01std::shared_ptr<$T>" or "std::shared_ptr<$T>" (the
-// text of a stub keeps its own form): "\x01std::" or "std::". A library namespace L (set_libs)
-// gives "L::" for "L::shared_ptr<$T>". Empty for any other template.
+// text of a stub keeps its own form): "\x01std::" or "std::". The template of the entry SharedPtr
+// ("L::shared_ptr<$T>") gives its namespace "L::". Empty for any other template.
 std::string TypeModel::shared_prefix(const std::string& tpl) const
 {
     if (tpl == "\x01std::shared_ptr<$T>")
         return "\x01std::";
     if (tpl == "std::shared_ptr<$T>")
         return "std::";
-    for (const std::string& l : libs_)
-        if (tpl == l + "::shared_ptr<$T>")
-            return l + "::";
+    const std::string head = entry_head(StdTypes::SharedPtr);
+    if (tpl == head + "<$T>")
+    {
+        const size_t colon = head.rfind("::");
+        return colon == std::string::npos ? "::" : head.substr(0, colon + 2); // "::": a head with no namespace
+    }
     return {};
+}
+
+std::string TypeModel::shared_family(const std::string& pre, StdTypes m, const char* word) const
+{
+    return pre == "\x01std::" || pre == "std::" ? pre + word : entry_head(m);
+}
+
+namespace
+{
+// The C++ text of the first "count" parts of the path. A leading "std" is the placeholder of std_ns.h.
+std::string path_text(const std::vector<std::string>& path, size_t count)
+{
+    std::string out;
+    for (size_t i = 0; i < count && i < path.size(); ++i)
+        out += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std::string("\x01std") : path[i]);
+    return out;
+}
+
+// The name parts of "ns::word" for the namespace text of an old module attribute.
+std::vector<std::string> ns_path(const std::string& ns, const char* word)
+{
+    std::vector<std::string> path;
+    for (size_t b = 0, e; b <= ns.size(); b = e + 2)
+    {
+        e = std::min(ns.find("::", b), ns.size());
+        path.push_back(ns.substr(b, e - b));
+    }
+    path.emplace_back(word);
+    return path;
+}
+} // namespace
+
+std::string TypeModel::entry_head(StdTypes m) const
+{
+    const auto& path = entries_.entry[static_cast<size_t>(m)].type.path;
+    return path_text(path, path.size());
+}
+
+bool TypeModel::is_entry(StdTypes m, const ast::TypeRef& t) const
+{
+    return t.kind == ast::TypeRef::Kind::Name && t.path == entries_.entry[static_cast<size_t>(m)].type.path;
+}
+
+std::string TypeModel::optional_ns() const
+{
+    const auto& path = entries_.entry[static_cast<size_t>(StdTypes::Optional)].type.path;
+    return path_text(path, path.empty() ? 0 : path.size() - 1);
+}
+
+bool TypeModel::optional_custom() const
+{
+    return entries_.entry[static_cast<size_t>(StdTypes::Optional)].type.path != std::vector<std::string>{"std", "optional"}
+        || std_ns_ != "std";
+}
+
+void TypeModel::set_optional_ns(const std::string& ns)
+{
+    const StdEntries d = StdEntries::defaults();
+    for (StdTypes m : {StdTypes::Optional, StdTypes::Nullopt})
+        entries_.entry[static_cast<size_t>(m)] = d.entry[static_cast<size_t>(m)];
+    if (ns.empty())
+        return;
+    StdEntry& o = entries_.entry[static_cast<size_t>(StdTypes::Optional)];
+    o.type.path = ns_path(ns, "optional");
+    o.text = ns + "::optional<{T}>";
+    StdEntry& n = entries_.entry[static_cast<size_t>(StdTypes::Nullopt)];
+    n.type.path = ns_path(ns, "nullopt");
+    n.text = ns + "::nullopt";
+}
+
+void TypeModel::set_libs(std::vector<std::string> libs)
+{
+    libs_ = std::move(libs);
+    const StdEntries d = StdEntries::defaults();
+    for (auto [m, word] : {std::pair{StdTypes::SharedPtr, "shared_ptr"}, std::pair{StdTypes::WeakPtr, "weak_ptr"},
+             std::pair{StdTypes::MakeShared, "make_shared"}})
+    {
+        StdEntry& e = entries_.entry[static_cast<size_t>(m)];
+        e = d.entry[static_cast<size_t>(m)];
+        if (libs_.empty())
+            continue;
+        e.type.path = ns_path(libs_[0], word);
+        e.text = libs_[0] + "::" + word + "<{T}>";
+    }
 }
 
 std::string TypeModel::make(const std::string& type_in, const std::string& args) const
 {
     const std::string type = unmark(type_in);
     if (!is_handle(type))
-        return (type_in != type ? "\x01std::make_shared<" + type + ">(" : type + "(") + args + ")";
+        return (type_in != type ? entry_head(StdTypes::MakeShared) + "<" + type + ">(" : type + "(") + args + ")";
     const TypeRule rule = lookup(type);
     if (!rule.factory_tpl.empty())
         return replace_all(rule.factory_tpl, "$T", type) + "(" + args + ")";
     if (const std::string pre = shared_prefix(rule.handle_tpl); !pre.empty())
-        return pre + "make_shared<" + type + ">(" + args + ")";
+        return shared_family(pre, StdTypes::MakeShared, "make_shared") + "<" + type + ">(" + args + ")";
     return storage(type) + "(new " + type + "(" + args + "))";
 }
 
@@ -1344,12 +1431,12 @@ TypeModel::Callee TypeModel::make_callee(const std::string& type_in) const
 {
     const std::string type = unmark(type_in);
     if (!is_handle(type))
-        return type_in != type ? Callee{"\x01std::make_shared<" + type + ">", false} : Callee{type, false};
+        return type_in != type ? Callee{entry_head(StdTypes::MakeShared) + "<" + type + ">", false} : Callee{type, false};
     const TypeRule rule = lookup(type);
     if (!rule.factory_tpl.empty())
         return {replace_all(rule.factory_tpl, "$T", type), false};
     if (const std::string pre = shared_prefix(rule.handle_tpl); !pre.empty())
-        return {pre + "make_shared<" + type + ">", false};
+        return {shared_family(pre, StdTypes::MakeShared, "make_shared") + "<" + type + ">", false};
     return {storage(type), true};
 }
 

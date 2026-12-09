@@ -7,6 +7,7 @@ add_executable(unit_translator_types_tests
     carrier_override_tests.cpp
     cpp_form_tests.cpp
     default_handle_type_tests.cpp
+    entries_type_model_tests.cpp
     inherited_handle_type_tests.cpp
     intrusive_handle_type_tests.cpp
     scoped_rule_type_tests.cpp
