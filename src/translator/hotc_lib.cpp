@@ -2996,6 +2996,11 @@ bool is_decl_query(const std::string& q)
 const char* const kStdPrelude = "#include <cstddef>\n#include <cstdint>\n#include <cstdio>\n"
                                 "#include <new>\n#include <string>\n#include <type_traits>\n#include <typeinfo>\n"
                                 "#include <utility>\n";
+// The std headers that hot/runtime.h adds to the generated file. The probe includes them too, so a
+// std name that the script does not include ("std.make_shared<C>()") gets a real answer.
+const char* const kProbeRuntimeStd = "#include <array>\n#include <functional>\n#include <memory>\n#include <mutex>\n"
+                                     "#include <optional>\n#include <stdexcept>\n#include <tuple>\n#include <unordered_map>\n"
+                                     "#include <vector>\n";
 
 // The name of the probe section with the facts. libclang reports an error in it for a type
 // that it does not know. The translator does not treat such an error as an error of the imports.
@@ -6787,7 +6792,7 @@ void translate_impl(
     // includes them too. Then a type such as "std.string" is complete in the facts as in the output.
     // "shared_probe" has no "#line" of the script: a kept unit (probe_unit) then has the same preamble for
     // all scripts with the same imports. Its messages come from a plain parse of "probe" (see parse_bases).
-    std::string probe = kStdPrelude, shared_probe = kStdPrelude;
+    std::string probe = std::string(kStdPrelude) + kProbeRuntimeStd, shared_probe = probe;
     for (const auto& im : sc.imports)
     {
         probe +=
@@ -6983,7 +6988,7 @@ void translate_impl(
             if (parts.size() == 1 && (types.is_script_class(parts[0]) || std::find(sc.generic_names.begin(), sc.generic_names.end(), parts[0]) != sc.generic_names.end()))
                 return 't';
             // A name that the probe answers as not declared ("0") is a function call too: the design default.
-            // '?' is for no answer at all (no probe) and for an undeclared std or library name.
+            // '?' is for no answer at all (no probe) and for an undeclared library name.
             char kind = '?';
             for (const std::string& q : callee_names(parts))
             {
@@ -6993,9 +6998,9 @@ void translate_impl(
                         return 't';
                 if (!k.empty() && k != "0" && k != "f")
                     return 't';
-                // The runtime headers declare std names that the script does not include ("std.vector<C>()"
-                // with no "using <vector>;"): an undeclared std or library name keeps the '?' rule.
-                bool lib = q.rfind(std_ns + "::", 0) == 0;
+                // The headers of a library can come with the host and not with the script: an undeclared
+                // library name keeps the '?' rule. The probe has the std headers of the runtime.
+                bool lib = false;
                 for (const std::string& l : libs)
                     lib = lib || q.rfind(l + "::", 0) == 0;
                 if (k == "f" || (k == "0" && !lib))

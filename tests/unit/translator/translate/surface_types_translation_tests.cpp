@@ -377,7 +377,8 @@ TEST(SurfaceTypesTemplateArgs, ValueOfANativeClassIsAnError)
 {
     const std::string msg = "Value<C> needs a script class with no native base: 'Node' is not one";
     for (const char* body :
-        {"class H { public std.vector<Value<Node>> v; }\n", "class G<T> { public T v; }\nclass H { public G<Value<Node>> g; }\n"})
+        {"class H { public std.vector<Value<Node>> v; }\n", "class G<T> { public T v; }\nclass H { public G<Value<Node>> g; }\n",
+            "class Q<T> { public Value<T> v; }\nclass H { public Q<Node> q; }\n"})
     {
         const hotc::TranslateResult r = run_native(body);
         EXPECT_FALSE(r.ok) << body;
@@ -455,12 +456,12 @@ TEST(SurfaceTypesTemplateArgs, BoxAndConstantArgumentsInACall)
     const hotc::TranslateResult r = run_native("const int kN = 3;\nclass H {\n    public void F() {\n"
                                                "        var y = std.vector<Value<Pt>>();\n"
                                                "        var z = std.vector<std.vector<Value<Pt>>>();\n"
-                                               "        int c = Count<Value<Pt>>();\n        int d = CountN<Pt, kN>();\n"
+                                               "        int c = Count<Value<Pt>>();\n        int d = CountN<Pt, kN>();\n        int e = CountN<std.vector<Node>, kN>();\n"
                                                "        var a = std.array<int, 3>();\n        var m = std.map<std.string, Node>();\n"
                                                "    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     for (const char* s : {"std::vector<hot::Value<Pt>>()", "std::vector<std::vector<hot::Value<Pt>>>()", "Count<hot::Value<Pt>>()",
-             "CountN<Pt, ", "std::array<int32_t, 3>()", "std::map<std::string, SharedPtr<Node>>()"})
+             "CountN<Pt, ", "CountN<std::vector<SharedPtr<Node>>, ", "std::array<int32_t, 3>()", "std::map<std::string, SharedPtr<Node>>()"})
         EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
     EXPECT_EQ(r.cpp.find("CountN<hot::Value"), std::string::npos) << r.cpp;
 }
@@ -472,4 +473,19 @@ TEST(SurfaceTypesTemplateArgs, PtrOfABareNativeName)
                                                "class H { public Ptr<StaticModel> m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("SharedPtr<Urho3D::StaticModel> m;"), std::string::npos) << r.cpp;
+}
+
+// The probe knows the std headers of the runtime: a std function template with no "using <memory>;"
+// takes the class, and a bare "vector" of "using std;" is a type.
+TEST(SurfaceTypesTemplateArgs, StdNamesOfTheRuntimeHeaders)
+{
+    const hotc::TranslateResult r = run("class H {\n    public void F() {\n        var s = std.make_shared<Pt>();\n"
+                                        "        Pt a = s;\n        var b = std.static_pointer_cast<Pt>(a);\n"
+                                        "        var c = std.dynamic_pointer_cast<Pt>(a);\n    }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"std::make_shared<Pt>()", "std::static_pointer_cast<Pt>(", "std::dynamic_pointer_cast<Pt>("})
+        EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
+    const hotc::TranslateResult v = run("using std;\nclass H {\n    public void F() { var v = vector<Pt>(); }\n}\n");
+    ASSERT_TRUE(v.ok) << v.diagnostics;
+    EXPECT_NE(v.cpp.find("vector<std::shared_ptr<Pt>>()"), std::string::npos) << v.cpp;
 }
