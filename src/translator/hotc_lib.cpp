@@ -5234,6 +5234,7 @@ void translate_impl(
     else
     {
         const size_t display_mark = g_generic_display.size();
+        const size_t items_mark = g_diag.items.size(), warnings_mark = g_diag.warnings.size();
         sc = parse_structure(in.script_text, 0, map, array_tpl);
         check_repeats(sc);
         // The entries Vector and Array of the script change the types "T[]" and "T[N]" of its own parse.
@@ -5243,6 +5244,8 @@ void translate_impl(
         if (entries.entry[static_cast<size_t>(hotc::StdTypes::Vector)].text != vector_before || array_tpl != array_before)
         {
             g_generic_display.resize(display_mark);
+            g_diag.items.resize(items_mark); // the parse again gives the same diagnostics
+            g_diag.warnings.resize(warnings_mark);
             sc = parse_structure(in.script_text, 0, map, array_tpl);
         }
         // The header import would copy the C++ text of the script: plain classes with no hot reload.
