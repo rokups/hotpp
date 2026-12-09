@@ -75,3 +75,15 @@ TEST(EntriesLowering, HelpersUsePlaceholders)
     Fixture f;
     EXPECT_EQ(f.expr("foo(&this.n)"), "foo(\x01std::addressof(__st->n))");
 }
+
+TEST(EntriesLowering, InferredFunctionLocalGetsTheNullTest)
+{
+    Fixture f;
+    EXPECT_EQ(f.body("std.function<void()> g; var h = g; bool a = h == null; bool b = h != null;"),
+        "\x01std::function<void()> g = \x01std::function<void()>(); auto h = g; bool a = !h; bool b = static_cast<bool>(h);");
+    const TypeModel types = ea_model();
+    Fixture e;
+    e.cx.types = &types;
+    EXPECT_EQ(e.body("ea.function<void()> g; var h = g; bool a = h == null;"),
+        "ea::function<void()> g = ea::function<void()>(); auto h = g; bool a = !h;");
+}

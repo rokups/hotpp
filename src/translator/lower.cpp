@@ -6924,6 +6924,9 @@ struct Lowerer
             // "var a = new int[3]": the tree of the initializer, before its lowering
             const std::optional<ast::TypeRef> tree =
                 d->type_tree.empty() && d->init ? tree_of(*d->init) : std::optional<ast::TypeRef>(d->type_tree);
+            // "var g = f" with a function value "f" has the same type, before the lowering of the init
+            const bool fn_local = d->type.empty() && d->init ? is_function_expr(*d->init)
+                                                             : is_entry(StdTypes::Function, d->type_tree);
             if (t.empty() && d->init)
                 t = type_of(*d->init); // "var x = new C()"
             // "C x" and "var x = valueExpr" hold a hot::Value. "var x = valueExpr" copies it.
@@ -6981,7 +6984,7 @@ struct Lowerer
             declare(d->name, t);
             if (auto a = tree ? array_info(*tree) : std::nullopt)
                 cx.array_locals[d->name] = *a;
-            if (is_entry(StdTypes::Function, d->type_tree))
+            if (fn_local)
                 cx.function_locals.insert(d->name);
             if (d->is_const)
                 cx.const_locals.insert(d->name);
