@@ -143,6 +143,7 @@ Command line of the AOT mode. The tool translates generation 1 of each script. I
          [--format=std|fmt] [--resource-dir dir] [-D<name>[=value]]... [-U<name>]...
          [--defines-file file] [--includes-file file] [--scripts-file file] [--jobs N]
 
+- `--format=std|fmt` gives a warning and has no effect. The defaults of the `Format` and `Formatter` entries follow the build of `hotc` (`include/hot/config.h`). A prelude entry can set another format library (see [Standard type entries](native-interop-attributes.html#standard-type-entries)).
 - `-D` and `-U` set the macros of the parse of the native headers. `--defines-file` has one define for each line (`NAME`, `NAME=value`, or a line with `-D` or `-U`). `--includes-file` has one include directory for each line, like `-I`. A missing list file is an error. Only the AOT mode accepts these options.
 - `--scripts-file` has one script for each line: `PATH`, or `PATH<TAB>UNIT_NAME`. The TAB form sets the unit name of the script, like `--unit-name`. `--scripts-file` and `--unit-name` do not work together (exit code 1). A missing list file is an error (exit code 1).
 - `--jobs N` (1 to 4096) sets how many threads translate scripts. Without it, `HOT_JOBS` sets the count. Else the count is the number of cores, capped at 16. `--jobs 0` is a usage error (exit code 2).
