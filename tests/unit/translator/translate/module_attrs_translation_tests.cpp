@@ -71,6 +71,20 @@ TEST(ModuleAttrsTranslation, ScriptStdIsAlwaysStd)
     EXPECT_FALSE(has(r.cpp, "mystd::string s;")) << r.cpp;
 }
 
+// The enum string helper returns the String entry type.
+TEST(ModuleAttrsTranslation, EnumStringFollowsTheStringEntry)
+{
+    const hotc::TranslateResult r = check_translate("enum Mode { A, B }\n", "    public int x;\n",
+        {{"host.prelude", "[lib(StdTypes.String, type=\"mock::string\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "static mock::string hot_enum_str(Mode v)")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "const auto r = hot::enum_string(")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "return mock::string(r.data(), r.size());")) << r.cpp;
+    const hotc::TranslateResult d = check_translate("enum Mode { A, B }\n", "    public int x;\n");
+    ASSERT_TRUE(d.ok) << d.diagnostics;
+    EXPECT_TRUE(has(d.cpp, "static std::string hot_enum_str(Mode v)")) << d.cpp;
+}
+
 TEST(ModuleAttrsTranslation, AnOtherAttributeIsAnError)
 {
     const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", "[native];\n"}});

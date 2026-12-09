@@ -92,6 +92,12 @@ template <template <class...> class F, class T, class... R, class U> struct rebi
 template <class F, class U> using rebind_first_t = typename rebind_first<F, U>::type;
 } // namespace detail
 
+namespace detail
+{
+// A view of the text of "hot_enum_str". The String entry can be a non-std string (for example eastl::string).
+template <class S> std::string_view enum_view(const S& s) { return {s.data(), s.size()}; }
+} // namespace detail
+
 } // namespace hot
 
 // The formatter of a script enum for the format library "NS" (std or fmt). It uses the function
@@ -102,7 +108,7 @@ template <class F, class U> using rebind_first_t = typename rebind_first<F, U>::
     { \
         using U = std::underlying_type_t<E>; \
         mutable NS::formatter<U> n_; \
-        mutable NS::formatter<std::string> s_; \
+        mutable NS::formatter<std::string_view> s_; \
         bool num_ = false; \
         template <class C> constexpr auto parse(C& ctx) \
         { \
@@ -111,7 +117,7 @@ template <class F, class U> using rebind_first_t = typename rebind_first<F, U>::
         } \
         template <class C> auto format(E v, C& ctx) const \
         { \
-            return num_ ? n_.format(static_cast<U>(v), ctx) : s_.format(hot_enum_str(v), ctx); \
+            return num_ ? n_.format(static_cast<U>(v), ctx) : s_.format(hot::detail::enum_view(hot_enum_str(v)), ctx); \
         } \
     };
 
@@ -134,7 +140,7 @@ template <class F, class U> using rebind_first_t = typename rebind_first<F, U>::
         } \
         template <class C> auto format(E v, C& ctx) const \
         { \
-            return num_ ? n_.format(static_cast<U>(v), ctx) : s_.format(hot_enum_str(v), ctx); \
+            return num_ ? n_.format(static_cast<U>(v), ctx) : s_.format(hot::detail::enum_view(hot_enum_str(v)), ctx); \
         } \
     };
 

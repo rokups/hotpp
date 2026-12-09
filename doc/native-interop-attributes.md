@@ -128,6 +128,7 @@ Do not write a `hot::checked_index` or `hot::holds_no_code` specialization by ha
 Limits:
 
 - An interpolated string `$"{x}"` uses the `Format` entry and gives the `String` entry type.
+- The text of an enum (`e.ToString()` and `$"{e}"`) gives the `String` entry type. The runtime builds a `std::string` and copies it with `String(data, size)`.
 - A script class without a native base uses the `SharedPtr` entry.
 - `this` as a handle needs `enable_shared_from_this` in the shell. The translator adds it only for the `std::shared_ptr`.
 - The traits are for the entries above. For another container, add a stub with `checked`, or write a `hot::holds_no_code` specialization in the host.

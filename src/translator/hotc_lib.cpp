@@ -8262,8 +8262,17 @@ void translate_impl(
                 o.w("{static_cast<int64_t>(" + e.name + "::" + m.name + "), \"" + m.name + "\"}, ");
             o.w("{0, nullptr}};\n");
             o.w("[[maybe_unused]] static constexpr std::string_view hot_enum_name(" + e.name + " v)\n{\n    return hot::enum_name(static_cast<int64_t>(v), hot_enum_names_" + e.name + ");\n}\n");
-            o.w("[[maybe_unused]] static std::string hot_enum_str(" + e.name + " v)\n{\n    return hot::enum_string(static_cast<int64_t>(v), hot_enum_names_" + e.name + ", "
-                + std::string(e.is_flags ? "true" : "false") + ");\n}\n");
+            const std::string enum_call = "hot::enum_string(static_cast<int64_t>(v), hot_enum_names_" + e.name + ", "
+                + std::string(e.is_flags ? "true" : "false") + ")";
+            if (entries.entry[static_cast<size_t>(hotc::StdTypes::String)].from_user)
+            {
+                // The runtime gives std::string. Copy it into the String entry type.
+                const std::string str = entry_text(hotc::StdTypes::String, {});
+                o.w("[[maybe_unused]] static " + str + " hot_enum_str(" + e.name + " v)\n{\n    const auto r = " + enum_call
+                    + ";\n    return " + str + "(r.data(), r.size());\n}\n");
+            }
+            else
+                o.w("[[maybe_unused]] static std::string hot_enum_str(" + e.name + " v)\n{\n    return " + enum_call + ";\n}\n");
             if (e.is_flags)
                 o.w("HOT_FLAGS_ENUM(" + e.name + ")\n");
             // The formatter needs the format header: the enum sets the flag even if no string prints it.
