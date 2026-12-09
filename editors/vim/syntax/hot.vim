@@ -49,8 +49,8 @@ syn region hotAttributeList start="^\s*\[\ze\s*\h\w*\s*[,\](.]" end="\]" contain
 syn match hotAttributeName "\<\h\w*\>" contained
 
 " Numbers
-syn match hotNumber "\<0[xX]\x\+[uUlL]*\>"
-syn match hotNumber "\<\d\+\(\.\d*\)\=\([eE][-+]\=\d\+\)\=[fFuUlL]*\>"
+" A digit, then word characters and dots, and a sign after e or E: 0b1010 0xFFu 1.5f 1e-3.
+syn match hotNumber "\<\d\%([eE][-+]\|[[:alnum:]_.]\)*"
 syn match hotNumber "\.\d\+\([eE][-+]\=\d\+\)\=[fF]\=\>"
 
 " Strings and characters. A string $"{expression}" doubles a brace: {{ and }}.
@@ -60,7 +60,6 @@ syn region hotInterpBraces contained start="{" end="}" contains=hotInterpBraces,
 syn match  hotEscape contained "{{\|}}"
 syn region hotString start=+"+ skip=+\\\\\|\\"+ end=+"\|$+ contains=hotEscape,@Spell
 syn region hotString start=+\$"+ skip=+\\\\\|\\"+ end=+"\|$+ contains=hotEscape,hotInterp,@Spell
-syn region hotRawString start=+R"(+ end=+)"+
 syn region hotChar start=+'+ skip=+\\\\\|\\'+ end=+'\|$+ contains=hotEscape
 
 " Declarations: the name after class, struct, interface and enum
@@ -87,7 +86,6 @@ hi def link hotNumber Number
 hi def link hotEscape SpecialChar
 hi def link hotInterpDelim Delimiter
 hi def link hotString String
-hi def link hotRawString String
 hi def link hotChar Character
 hi def link hotTypeName Type
 hi def link hotFunctionCall Function

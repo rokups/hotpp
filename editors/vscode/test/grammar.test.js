@@ -85,6 +85,16 @@ for (const w of types) if (!covered(w)) fail(`builtin type not in the grammar: $
 for (const w of ['function', 'let', 'import', 'super'])
   if (covered(w)) fail(`removed word is in the grammar: ${w}`);
 
+// Numbers: a digit, then word characters and dots, and a sign after e or E. No raw string rule.
+const numberRule = grammar.repository.number.patterns[0].match;
+for (const n of ['0b1010', '0xFFu', '1.5f', '1e-3'])
+  if (new RegExp(numberRule).exec(n)?.[0] !== n) fail(`the number rule does not match all of ${n}`);
+if (/R"\(|raw/i.test(JSON.stringify(grammar.repository))) fail('the grammar has a raw string rule');
+const vim = fs.readFileSync(path.join(repo, 'editors', 'vim', 'syntax', 'hot.vim'), 'utf8');
+if (/RawString/.test(vim)) fail('the vim syntax has a raw string rule');
+const vimNumber = /^syn match hotNumber "(\\<\\d[^"]*)"/m.exec(vim);
+if (!vimNumber || !vimNumber[1].includes('[eE][-+]')) fail('the vim number rule is not wide');
+
 // ---- part 2: tokenizer
 let textmate, oniguruma;
 try {

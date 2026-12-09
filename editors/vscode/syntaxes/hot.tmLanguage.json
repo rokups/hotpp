@@ -23,7 +23,7 @@
     },
     "attribute": {
       "name": "meta.attribute.hot",
-      "begin": "^\\s*(\\[)(?=\\s*[A-Za-z_]\\w*\\s*[,\\](.])",
+      "begin": "(?:^|(?<=[;{}]))\\s*(\\[)(?=\\s*[A-Za-z_]\\w*\\s*[,\\](.])",
       "beginCaptures": { "1": { "name": "punctuation.definition.attribute.begin.hot" } },
       "end": "\\]",
       "endCaptures": { "0": { "name": "punctuation.definition.attribute.end.hot" } },
@@ -207,16 +207,12 @@
     "number": {
       "patterns": [
         {
-          "name": "constant.numeric.hex.hot",
-          "match": "\\b0[xX][0-9a-fA-F]+(?:[uU]?[lL]{0,2})\\b"
+          "name": "constant.numeric.hot",
+          "match": "\\b\\d(?:[eE][+-]|[\\w.])*"
         },
         {
-          "name": "constant.numeric.float.hot",
-          "match": "(?:\\b\\d+\\.\\d*|\\B\\.\\d+|\\b\\d+(?=[eE]))(?:[eE][+-]?\\d+)?[fF]?\\b|\\b\\d+[fF]\\b"
-        },
-        {
-          "name": "constant.numeric.integer.hot",
-          "match": "\\b\\d+(?:[uU]?[lL]{0,2})\\b"
+          "name": "constant.numeric.hot",
+          "match": "\\B\\.\\d+(?:[eE][+-]?\\d+)?[fF]?\\b"
         }
       ]
     },

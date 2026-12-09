@@ -23,12 +23,12 @@
 7: "float" storage.type.builtin.hot
 7: " hp " 
 7: "=" keyword.operator.assignment.hot
-7: "1.5f" constant.numeric.float.hot
+7: "1.5f" constant.numeric.hot
 7: ";" punctuation.terminator.statement.hot
 8: "ulong" storage.type.builtin.hot
 8: " big " 
 8: "=" keyword.operator.assignment.hot
-8: "0xFFul" constant.numeric.hex.hot
+8: "0xFFul" constant.numeric.hot
 8: ";" punctuation.terminator.statement.hot
 9: "int" storage.type.builtin.hot
 9: " Level { " 
@@ -39,7 +39,7 @@
 9: ";" punctuation.terminator.statement.hot
 9: " } " 
 9: "=" keyword.operator.assignment.hot
-9: "1" constant.numeric.integer.hot
+9: "1" constant.numeric.hot
 9: ";" punctuation.terminator.statement.hot
 10: "override" storage.modifier.hot
 10: "void" storage.type.hot
@@ -64,10 +64,10 @@
 11: "(a" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
 11: "," string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot punctuation.separator.comma.hot
 11: "{" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
-11: "1" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot constant.numeric.integer.hot
+11: "1" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot constant.numeric.hot
 11: "}" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
 11: "[" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
-11: "0" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot constant.numeric.integer.hot
+11: "0" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot constant.numeric.hot
 11: "])" string.quoted.double.hot meta.interpolation.hot meta.embedded.expression.hot
 11: "}" string.quoted.double.hot meta.interpolation.hot punctuation.section.interpolation.end.hot
 11: "{{" string.quoted.double.hot constant.character.escape.hot
@@ -87,9 +87,9 @@
 12: "." punctuation.accessor.hot
 12: "items) { x " 
 12: "+=" keyword.operator.assignment.hot
-12: "1e-3" constant.numeric.float.hot
+12: "1e-3" constant.numeric.hot
 12: "+" keyword.operator.arithmetic.hot
-12: "2u" constant.numeric.integer.hot
+12: "2u" constant.numeric.hot
 12: ";" punctuation.terminator.statement.hot
 12: " }" 
 13: "try" keyword.control.exception.hot
@@ -137,7 +137,7 @@
 15: "." punctuation.accessor.hot
 15: "n " 
 15: ">" keyword.operator.comparison.hot
-15: "1" constant.numeric.integer.hot
+15: "1" constant.numeric.hot
 15: ") { " 
 15: "var" storage.type.hot
 15: " q " 
@@ -182,12 +182,12 @@
 22: "int" storage.type.builtin.hot
 22: " a " 
 22: "=" keyword.operator.assignment.hot
-22: "1" constant.numeric.integer.hot
+22: "1" constant.numeric.hot
 22: ") " 
 22: "=>" storage.type.function.arrow.hot
 22: " a " 
 22: "*" keyword.operator.arithmetic.hot
-22: "2" constant.numeric.integer.hot
+22: "2" constant.numeric.hot
 22: ";" punctuation.terminator.statement.hot
 23: "int" storage.type.builtin.hot
 23: " Total " 
@@ -204,7 +204,7 @@
 24: "int" storage.type.builtin.hot
 24: " sum " 
 24: "=" keyword.operator.assignment.hot
-24: "0" constant.numeric.integer.hot
+24: "0" constant.numeric.hot
 24: ";" punctuation.terminator.statement.hot
 25: "    List" 
 25: "<" keyword.operator.comparison.hot
@@ -213,11 +213,11 @@
 25: " xs " 
 25: "=" keyword.operator.assignment.hot
 25: "[" meta.collection-literal.hot punctuation.definition.collection.begin.hot
-25: "1" meta.collection-literal.hot constant.numeric.integer.hot
+25: "1" meta.collection-literal.hot constant.numeric.hot
 25: "," meta.collection-literal.hot punctuation.separator.comma.hot
-25: "2" meta.collection-literal.hot constant.numeric.integer.hot
+25: "2" meta.collection-literal.hot constant.numeric.hot
 25: "," meta.collection-literal.hot punctuation.separator.comma.hot
-25: "3" meta.collection-literal.hot constant.numeric.integer.hot
+25: "3" meta.collection-literal.hot constant.numeric.hot
 25: "]" meta.collection-literal.hot punctuation.definition.collection.end.hot
 25: ";" punctuation.terminator.statement.hot
 26: "    Map" 
@@ -233,13 +233,13 @@
 26: "a" meta.collection-literal.hot string.quoted.double.hot
 26: "\"" meta.collection-literal.hot string.quoted.double.hot
 26: ":" meta.collection-literal.hot keyword.operator.ternary.hot
-26: "1" meta.collection-literal.hot constant.numeric.integer.hot
+26: "1" meta.collection-literal.hot constant.numeric.hot
 26: "," meta.collection-literal.hot punctuation.separator.comma.hot
 26: "\"" meta.collection-literal.hot string.quoted.double.hot
 26: "b" meta.collection-literal.hot string.quoted.double.hot
 26: "\"" meta.collection-literal.hot string.quoted.double.hot
 26: ":" meta.collection-literal.hot keyword.operator.ternary.hot
-26: "2" meta.collection-literal.hot constant.numeric.integer.hot
+26: "2" meta.collection-literal.hot constant.numeric.hot
 26: "]" meta.collection-literal.hot punctuation.definition.collection.end.hot
 26: ";" punctuation.terminator.statement.hot
 27: "void" storage.type.hot
@@ -276,7 +276,7 @@
 28: "=>" storage.type.function.arrow.hot
 28: " x " 
 28: "*" keyword.operator.arithmetic.hot
-28: "2" constant.numeric.integer.hot
+28: "2" constant.numeric.hot
 28: ";" punctuation.terminator.statement.hot
 29: "var" storage.type.hot
 29: "(" punctuation.definition.binding.begin.hot
@@ -388,9 +388,9 @@
 39: "in" keyword.control.flow.hot
 39: "range" support.function.builtin.hot
 39: "(" 
-39: "0" constant.numeric.integer.hot
+39: "0" constant.numeric.hot
 39: "," punctuation.separator.comma.hot
-39: "3" constant.numeric.integer.hot
+39: "3" constant.numeric.hot
 39: ")) { " 
 39: "&" keyword.operator.arithmetic.hot
 39: "i" 
@@ -405,7 +405,7 @@
 40: "?." punctuation.accessor.safe.hot
 40: "Tick" entity.name.function.hot
 40: "(" 
-40: "1.0f" constant.numeric.float.hot
+40: "1.0f" constant.numeric.hot
 40: ")" 
 40: ";" punctuation.terminator.statement.hot
 41: "bool" storage.type.builtin.hot
@@ -425,7 +425,7 @@
 42: "=" keyword.operator.assignment.hot
 42: " a " 
 42: "+" keyword.operator.arithmetic.hot
-42: "1" constant.numeric.integer.hot
+42: "1" constant.numeric.hot
 42: ";" punctuation.terminator.statement.hot
 42: " }" 
 43: "if" keyword.control.flow.hot
@@ -438,7 +438,7 @@
 43: "." punctuation.accessor.hot
 43: "r " 
 43: ">" keyword.operator.comparison.hot
-43: "0" constant.numeric.integer.hot
+43: "0" constant.numeric.hot
 43: ") { " 
 43: "var" storage.type.hot
 43: " sq " 
@@ -528,6 +528,6 @@
 56: "Area" entity.name.function.hot
 56: "() { " 
 56: "return" keyword.control.flow.hot
-56: "1.0" constant.numeric.float.hot
+56: "1.0" constant.numeric.hot
 56: ";" punctuation.terminator.statement.hot
 56: " } }" 
