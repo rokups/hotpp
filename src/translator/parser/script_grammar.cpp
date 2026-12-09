@@ -763,14 +763,14 @@ struct dynamic_arg
     static constexpr auto value = lexy::callback<std::string>([] { return std::string(kDynamicArg); });
 };
 
-// The strings of an attribute: "(" string { "," string } ")".
+// The strings of an attribute: "(" string { "," string }. The caller reads the ")" after a position:
+// the whitespace after ")" is not in the span of the arguments.
 struct attr_args
 {
     static constexpr auto rule = dsl::lit_c<'('>
         + dsl::list(dsl::peek(dsl::lit_c<'"'>) >> dsl::p<string_value>
                 | dsl::peek(LEXY_LIT("dynamic=")) >> dsl::p<dynamic_arg> | dsl::else_ >> dsl::p<bad_attr_arg>,
-            dsl::sep(dsl::lit_c<','>))
-        + dsl::lit_c<')'>;
+            dsl::sep(dsl::lit_c<','>));
     static constexpr auto value = lexy::as_list<std::vector<std::string>>;
 };
 
@@ -788,13 +788,13 @@ struct attr_name_p
 struct attr_p
 {
     static constexpr auto rule = dsl::position + dsl::p<attr_name_p>
-        + dsl::opt(dsl::peek(dsl::lit_c<'('>) >> (dsl::position + dsl::p<attr_args> + dsl::position));
+        + dsl::opt(dsl::peek(dsl::lit_c<'('>) >> (dsl::position + dsl::p<attr_args> + dsl::position + dsl::lit_c<')'>));
     static constexpr auto value = lexy::bind(
         lexy::callback<AttrItem>([](const ParseState&, const char* pos, std::string name, lexy::nullopt)
     { return AttrItem{pos, std::move(name), {}}; },
             [](const ParseState& st, const char* pos, std::string name, const char* b, std::vector<std::string>&& args,
                 const char* e)
-    { return AttrItem{pos, std::move(name), std::move(args), true, Span{st.offset(b) + 1, st.offset(e) - 1}}; }),
+    { return AttrItem{pos, std::move(name), std::move(args), true, Span{st.offset(b) + 1, st.offset(e)}}; }),
         lexy::parse_state, lexy::values);
 };
 

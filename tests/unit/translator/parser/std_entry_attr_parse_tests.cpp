@@ -85,6 +85,19 @@ TEST(ModuleAttrStdEntryParse, RepeatableWithoutHeader)
     EXPECT_EQ(p.attrs().entries[1].tree.path, (std::vector<std::string>{"eastl"}));
 }
 
+// A newline, a comment or a blank line before the last "]" is whitespace (HOT-157).
+TEST(ModuleAttrStdEntryParse, NewlineBeforeTheEndOfTheList)
+{
+    for (const char* text : {"[lib(StdTypes.Vector, type=\"x\"),\n lib(StdTypes.Helpers, type=\"eastl\")\n];\n",
+             "[\n  lib(StdTypes.Vector, type=\"x\"), // one\n\n  lib(StdTypes.Helpers, type=\"eastl\") // two\n\n  /* end */\n];\n",
+             "[lib(StdTypes.Vector, type=\"x\"), lib(StdTypes.Helpers, type=\"eastl\") ];\n"})
+    {
+        MarkedParse p(text);
+        ASSERT_EQ(p.p->diag.items.size(), 0u) << text << p.p->diag.format("t");
+        EXPECT_EQ(p.attrs().entries.size(), 2u) << text;
+    }
+}
+
 TEST(ModuleAttrStdEntryParse, FunctionEntry)
 {
     MarkedParse p("[lib(StdTypes.Function, type=\"eastl::function<{R}({Args})>\")];\n");
