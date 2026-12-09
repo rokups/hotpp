@@ -230,7 +230,7 @@ TEST(ReferenceHole, ReferenceFieldOfANativeHandleIsAFinding)
 TEST(ReferenceHole, IntrusivePointerFieldIsTheHandle)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    public Counted* c;\n");
+        "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n", "    public Counted* c;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
 }

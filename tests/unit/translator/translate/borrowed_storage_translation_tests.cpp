@@ -14,7 +14,7 @@ using namespace check_translate_test;
 
 namespace
 {
-const char* kHandleStubs = "[native, handle(\"Arrow<$T>\")] class Handled;\n";
+const char* kHandleStubs = "[native, handle(\"Arrow<{T}>\")] class Handled;\n";
 }
 
 TEST(BorrowedStorage, RawPointerFieldIsAnErrorInStrictMode)
