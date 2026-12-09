@@ -263,7 +263,7 @@ class Stats {
 - `Length` gives the number of elements as an `int`.
 - An index is checked. An index that is negative or not less than `Length` throws `IndexOutOfRangeException`.
 - A `T[]` is valid as a field, a parameter, a result, a local and an element of a container or of an array.
-- The prelude sets the C++ type. The attribute `[array("ns::name<$T>", dynamic=true)]` names another template. The rbfx prelude names `ea::vector<$T>`. See [The array type](native-interop-attributes.html#the-array-type).
+- The `Vector` entry sets the C++ type (see [Standard type entries](native-interop-attributes.html#standard-type-entries)). The rbfx prelude names `ea::vector<{T}>`.
 - A reload keeps a `T[]` field as it keeps a `std.vector<T>` field. See [Hot reload](hot-reload.html).
 
 ### Spans

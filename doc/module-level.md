@@ -321,7 +321,7 @@ A stub tells the translator how a native type behaves. `handle` makes it a share
 using "Actor.h";
 using "Weapon.h";
 
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 [native, value] class std.string;
 ```
 

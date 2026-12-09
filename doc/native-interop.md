@@ -93,7 +93,7 @@ struct Armory {
 using "Actor.h";
 using "Armory.h";
 
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 
 class Shop : Actor {
     public int total = 0;
@@ -127,12 +127,12 @@ Pass `h` for a handle parameter, or for a native `T*` or `T&` parameter. The con
 
 ## Fallback handle
 
-`[native, default_handle("std::shared_ptr<$T>")] class *;` sets the handle for every native class that has no stub of its own.
+`[native, default_handle("std::shared_ptr<{T}>")] class *;` sets the handle for every native class that has no stub of its own.
 
 ```hot
 using "Weapon.h";
 
-[native, default_handle("std::shared_ptr<$T>")] class *;
+[native, default_handle("std::shared_ptr<{T}>")] class *;
 
 class Smith {
     public Weapon w = null;      // Weapon has no stub: it gets the fallback handle

@@ -97,7 +97,7 @@ Or add the same flags to the entry of the script in `compile_commands.json`:
 
 ## `hotc` format flag
 
-`hotc --format=std|fmt` picks the format library for `$"{}"` in the C++ text. The default is `std`. The flag is for build systems: `hot_add_scripts` sets it. `fmt` output also compiles as C++17. In build mode (without `--emit-cpp` and `--aot`), the build of `hotc` fixes the library, and a different `--format` is an error. See [CMake](cmake-options.html#the-format-library).
+`hotc --format=std|fmt` is an old option. It gives a warning and has no effect after one release. The `Format` and `Formatter` entries set the format library for `$"{}"` in the C++ text. Their default follows the runtime build (`include/hot/config.h`). See [Standard type entries](native-interop-attributes.html#standard-type-entries) and [CMake](cmake-options.html#the-format-library).
 
 ## `hotc --migrate`
 

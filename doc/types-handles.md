@@ -19,7 +19,7 @@ With a `std::shared_ptr` handle, `new` puts the object and the control block of 
 using "Actor.h";
 using "Weapon.h";
 
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 
 class Knight : Actor {
     public Weapon weapon = null;
@@ -60,7 +60,7 @@ The two classes use each other, and the order in the file does not matter. See [
 
 These are the rules:
 
-- The type is a handle with a `std::shared_ptr` handle template. A script class without a native base is one. A native class needs a stub such as `[native, handle("std::shared_ptr<$T>")] class Weapon;`.
+- The type is a handle with a `std::shared_ptr` handle template. A script class without a native base is one. A native class needs a stub such as `[native, handle("std::shared_ptr<{T}>")] class Weapon;`.
 - The storage is `std::weak_ptr<T>`. Each read locks it and gives the strong handle. When the object is gone, the read gives `null`.
 - A stub with another handle template can name its weak template with `weak_handle` (see "Custom handles" below).
 - Assign a strong handle to set it. `x = null` clears it. A `null` argument or the default `= null` gives an empty weak handle.
@@ -73,7 +73,7 @@ These are the rules:
 
 | Place | Fix |
 | --- | --- |
-| An intrusive stub, a value, a builtin type, or a script class with a native base that is not a `std::shared_ptr` | Remove `Weak<T>`, or give the class the handle `"$std::shared_ptr<$T>"` |
+| An intrusive stub, a value, a builtin type, or a script class with a native base that is not a `std::shared_ptr` | Remove `Weak<T>`, or give the class the handle `"{std}::shared_ptr<{T}>"` |
 | `var x`, `ref x` or a structured binding as a weak handle | Write the type: `Weak<T> x` |
 | A `for` initializer, a `foreach` variable or a lambda parameter | Use a local before the loop or the lambda |
 | A method, a stub or a module variable | Put it on a field, a parameter or a local |
@@ -111,18 +111,18 @@ A lambda in a method holds a weak reference to its owner (HOT-116). For a custom
 A host can use its own smart pointer, for example an intrusive pointer of an engine. The stub gives the handle template and the weak template:
 
 ```
-[native, handle("Urho3D::SharedPtr<$T>"), weak_handle("Urho3D::WeakPtr<$T>"), raw_pointer("Get")] class Urho3D.RefCounted;
+[native, handle("Urho3D::SharedPtr<{T}>"), weak_handle("Urho3D::WeakPtr<{T}>"), raw_pointer("Get")] class Urho3D.RefCounted;
 ```
 
 - The rule is for the class and for all its subclasses. A script class with such a native base uses the same handle.
 - `new T(args)` gives `H(new T(args))`. The handle must take the ownership of a new raw pointer, as an intrusive pointer does.
-- `weak_handle` is valid on a stub with a `handle` other than `"$T*"`, and on `class *` with a `default_handle`. The template must hold `$T`.
-- `factory("std::make_shared<$T>")` sets the callee of `new $T(args)` on a native class. `$T` is the class. The text `(args)` follows the template. An intrusive stub with no `factory` emits `H(new T(args))`. A `std::shared_ptr` handle with no `factory` emits `std::make_shared<T>(args)`.
+- `weak_handle` is valid on a stub with a `handle` other than `"{T}*"`, and on `class *` with a `default_handle`. The template must hold `{T}`.
+- `factory("std::make_shared<{T}>")` sets the callee of `new {T}(args)` on a native class. `{T}` is the class. The text `(args)` follows the template. An intrusive stub with no `factory` emits `H(new T(args))`. A `std::shared_ptr` handle with no `factory` emits `std::make_shared<T>(args)`.
 - A handle cannot come from a raw pointer. This applies to `this`, to a `T*` value and to `h.reset(p)`. The error text is `cannot create a shared pointer from a raw pointer; use new T(...)`. The exception is a class with a weak source: a script class, or a native class with `std::enable_shared_from_this`. The form `h.reset(p)` is always an error.
 - `Derived` converts to `Base`. The reverse needs a cast.
 - A read of a `Weak<T>` value calls `lock()` or `Lock()` of the weak pointer.
 - The handle needs `operator->`, `operator*` and a test against `nullptr`. The raw pointer comes from the member that the stub names with `raw_pointer("Name")`. The default is `get`. A handle with only `Get()` needs `raw_pointer("Get")`. The cast `(T*)h` writes `h.Name()`. A wrong name gives a C++ compile error at that name.
-- For a template of the form `Name<$T>`, the module header specializes `hot::is_handle`. For another form, the host specializes `hot::is_handle` in a header that the script includes.
+- For a template of the form `Name<{T}>`, the module header specializes `hot::is_handle`. For another form, the host specializes `hot::is_handle` in a header that the script includes.
 
 A stub with a non-intrusive handle is also a weak source for pointer fields (see "Pointer fields" below). The module header writes a `hot::weak_ref_traits` specialization for each such stub. The specialization is guarded: it does not apply to a class with `weak_from_this()`. A host can write the specialization by hand for a smart pointer that the stub does not describe:
 
@@ -142,7 +142,7 @@ A host writes the `weak_ref_traits` specialization before the first use of `hot:
 
 All modules must use the same handle stub for one class. Each module header has its own `weak_ref_traits` for the class. Two different stubs for one class break the one-definition rule.
 
-With a module attribute `std` other than `std`, a script class without a native base uses `$std::shared_ptr`. Then `new` makes the object and the control block in two blocks. `this` as a handle in such a class is not supported: `hot::PlainObject` has `std::enable_shared_from_this`.
+With a module attribute `std` other than `std`, a script class without a native base uses `{std}::shared_ptr`. Then `new` makes the object and the control block in two blocks. `this` as a handle in such a class is not supported: `hot::PlainObject` has `std::enable_shared_from_this`.
 
 ## Value uses
 
@@ -306,7 +306,7 @@ A field or a module variable `T*` of a native class is stored as `hot::CheckedPt
 | Weak source | Raw `T*` assignment | Handle assignment |
 |---|---|---|
 | A class with `std::enable_shared_from_this` | yes (`NullReferenceException` if no `shared_ptr` owns the object) | yes |
-| A stub with `handle("std::shared_ptr<$T>")` and no `enable_shared_from_this` | no | yes |
+| A stub with `handle("std::shared_ptr<{T}>")` and no `enable_shared_from_this` | no | yes |
 | A stub with `handle` and `weak_handle` (see "Custom handles") | no | yes |
 | A `hot::weak_ref_traits<T>` specialization of the host | only with `from_raw` | yes |
 

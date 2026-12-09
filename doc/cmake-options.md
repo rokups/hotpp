@@ -13,7 +13,7 @@ Hot++ has these options that select what the build adds. They are `ON` by defaul
 |---|---|---|
 | `HOT_BUILD_TESTS` | main project: `ON` | Build the Hot++ tests. They need GoogleTest. It adds `tests/`, `editors/vscode` and `tools/bench`. It also adds the test engine dir `tests/engine` to the default include dirs of the backends. |
 | `HOT_BUILD_SAMPLES` | main project: `ON` | Build the samples in `samples/`. The targets start with `sample_`. |
-| `HOT_RUNTIME_CHECKS` | `ON` | Check the bounds of an index (array, `std::vector`, a type with `checked_index`) and an empty `T?` in scripts. A failed check throws `IndexOutOfRange` or `NullReference`. The null check of a pointer and a handle is always on. `OFF` removes the index check and the `T?` check (table in [Limits](limits.html#run-time-checks)): the runtime library defines `HOT_RUNTIME_CHECKS=0` for the host, and the backends pass `-DHOT_RUNTIME_CHECKS=0` to the compile of the scripts. See [Error reports](embedding-rules.html#error-reports). |
+| `HOT_RUNTIME_CHECKS` | `ON` | Check the bounds of an index (array, `std::vector`, a type with the stub note `checked`) and an empty `T?` in scripts. A failed check throws `IndexOutOfRange` or `NullReference`. The null check of a pointer and a handle is always on. `OFF` removes the index check and the `T?` check (table in [Limits](limits.html#run-time-checks)): the runtime library defines `HOT_RUNTIME_CHECKS=0` for the host, and the backends pass `-DHOT_RUNTIME_CHECKS=0` to the compile of the scripts. See [Error reports](embedding-rules.html#error-reports). |
 | `HOT_THREAD_SAFE` | `ON` | `ON`: any thread can create and destroy script objects. `OFF`: only one thread at a time does this, and the runtime has no lock. `OFF` defines `HOT_THREAD_SAFE=0` for the host, and the backends pass `-DHOT_THREAD_SAFE=0` to the compile of the scripts. See [Thread safety](#thread-safety). |
 | `HOT_TRACEBACK` | `OFF` (`ON` by default in rbfx-script) | Record the script call stack. A `ScriptError` keeps it, and `ScriptErrorReport::traceback` gives it. `ON` defines `HOT_TRACEBACK=1` for the host, and the backends pass `-DHOT_TRACEBACK=1` to the compile of the scripts. See [Traceback](embedding-rules.html#traceback). |
 | `HOT_VIEW_TYPE` | `hot` | The view type of `Span<T>` and `ReadOnlySpan<T>`. `hot`: the type is `hot::span<T>` and it works with C++17. `std`: the type is `std::span<T>`. `std` needs C++20, and the configure step fails with a lower `CMAKE_CXX_STANDARD`. `std` defines `HOT_VIEW_STD=1` for the host, and the backends pass `-DHOT_VIEW_STD=1` to the compile of the scripts. `hot_add_scripts` passes `--view=std` to `hotc`. The value is one constant for the whole build. |
@@ -99,23 +99,23 @@ The standard is then fixed to 17, 20 or 23. A value of 21 or 22 gives 20. A smal
 
 The format library follows from the standard and from `HOT_USE_FMT`:
 
-| `CMAKE_CXX_STANDARD` in your project | `HOT_USE_FMT` | Standard of the scripts | Format library | Flag for `hotc` |
-|---|---|---|---|---|
-| not set | `OFF` or `ON` | 17 | fmt | `--format=fmt` |
-| 17 | `OFF` or `ON` | 17 | fmt | `--format=fmt` |
-| 20 | `OFF` | 20 | `std::format` | none |
-| 20 | `ON` | 20 | fmt | `--format=fmt` |
-| 21 or 22 | `OFF` | 20 | `std::format` | none |
-| 23 | `OFF` | 23 | `std::format` | none |
-| 23 | `ON` | 23 | fmt | `--format=fmt` |
-| less than 17 | any | 17 | fmt | `--format=fmt` |
-| more than 23 | `OFF` | 23 | `std::format` | none |
+| `CMAKE_CXX_STANDARD` in your project | `HOT_USE_FMT` | Standard of the scripts | Format library |
+|---|---|---|---|
+| not set | `OFF` or `ON` | 17 | fmt |
+| 17 | `OFF` or `ON` | 17 | fmt |
+| 20 | `OFF` | 20 | `std::format` |
+| 20 | `ON` | 20 | fmt |
+| 21 or 22 | `OFF` | 20 | `std::format` |
+| 23 | `OFF` | 23 | `std::format` |
+| 23 | `ON` | 23 | fmt |
+| less than 17 | any | 17 | fmt |
+| more than 23 | `OFF` | 23 | `std::format` |
 
 `std::format` needs C++20, so a standard below 20 always selects fmt. When the build uses fmt, an AOT library links `hot_fmt`. A default-mode compile gets `-DFMT_HEADER_ONLY` and, if needed, `-I<fmt include dir>`.
 
 Your own targets keep the default of the compiler when you set no standard. Set `CMAKE_CXX_STANDARD` before `add_subdirectory`. Then your host code, the runtime and the scripts use the same standard.
 
-If you set `CMAKE_CXX_STANDARD` after `add_subdirectory`, the runtime and `hotc` are already built for the old value. Then `hot_add_scripts` can ask `hotc` for another format library. `hotc` stops with the error "`this hotc is built for --format=...`". See the troubleshooting table.
+If you set `CMAKE_CXX_STANDARD` after `add_subdirectory`, the runtime and `hotc` are already built for the old value. Then the `Format` entry of `hotc` can differ from the runtime build. Build `hotc` and the runtime with the same standard.
 
 The default standard is 17, so string interpolation uses fmt by default. To use `std::format`, set `CMAKE_CXX_STANDARD` to 20 or 23 before `add_subdirectory`. `hotc`, the language server and the tests build with the same standard as the rest. The header `include/hot/config.h` has the macros `HOT_USE_FMT` and `HOT_CXX_STANDARD`.
 

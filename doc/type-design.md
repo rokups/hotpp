@@ -34,9 +34,9 @@ This page records an approved design for the types of HotScript. It is a design 
 | `T` (script class) | The handle form of the type rule. The default is `std::shared_ptr<T>`. | A shared owner. It can be null. A field with no initializer is null. |
 | `Box<S>` (struct) | `std::shared_ptr<S>` | A shared owner of a struct. It can be null. |
 | `T*?` and a handle with `?` | none | Not valid. `T*` and a handle are already nullable. |
-| `T?` | `std::optional<T>` (`ns::optional<T>` with the module attribute `optional("ns")` or `std("ns")`) | Value types only. It is an error on a pointer, a handle or a script class. |
-| `T[]` | `std::vector<T>` (the prelude can name another template with `[array("ns::name<$T>", dynamic=true)]`) | The same type as `std.vector<T>`. It is a value: a copy copies the values. It is never null. `T[]?` is an optional. `new T[n]` makes `n` default elements. `Length` is an `int`. The index is checked. |
-| `T[N]` | `std::array<T, N>` | A fixed array. The design names a C array. The index is checked and a literal index is checked at compile time. It converts to a native `T*` or `const T*` as a pointer to the first element. `Length` is an `int`. |
+| `T?` | `std::optional<T>` (the type of the `Optional` entry) | Value types only. It is an error on a pointer, a handle or a script class. |
+| `T[]` | `std::vector<T>` (the type of the `Vector` entry) | The same type as `std.vector<T>`. It is a value: a copy copies the values. It is never null. `T[]?` is an optional. `new T[n]` makes `n` default elements. `Length` is an `int`. The index is checked. |
+| `T[N]` | `std::array<T, N>` (the type of the `Array` entry) | A fixed array. The design names a C array. The index is checked and a literal index is checked at compile time. It converts to a native `T*` or `const T*` as a pointer to the first element. `Length` is an `int`. |
 | `Span<T>`, `ReadOnlySpan<T>` | `hot::span<T>`, `hot::span<const T>` (or `std::span` with `HOT_VIEW_TYPE=std`) | A borrowed view. It is an error on a field, as a container element and as an array element. A local or a parameter is valid. A return of a local owner is an error. A span local is a borrow (see "Lifetime of a ref"). A span across an `await` is an error. The index is checked. `Length` is an `int`. |
 | `T[N]` | `std::array<T, N>` | A fixed array. |
 | `Weak<T>` | The weak template of the rule. The default is `std::weak_ptr<T>`. | A read emits `hot::lock(w)` and gives the handle `T`. |
@@ -161,7 +161,7 @@ Note: the stale check does not see an alias change. See doc/limits.md.
 
 `T__new_as<H>` makes the shell and the handle `H` first. Then it runs the constructor body. So a handle owns the object in the body: an intrusive count is 1 and a weak reference to the owner works. An exception in the body releases the handle, and the handle destroys the object one time. The `std::shared_ptr` form (`T__new_shared`) does the same. A class of another unit (an import) still builds the object in the owner unit, so its handle comes after the body. The factory of the host gets the same result with `ClassEntry::construct_owned` (see "Embedding interface").
 
-- A native class can use the factory of its stub rule. Example: the attribute `factory("std::make_shared<$T>")`.
+- A native class can use the factory of its stub rule. Example: the attribute `factory("std::make_shared<{T}>")`.
 - The `[value]` attribute is removed.
 
 ## Handle rules
@@ -264,7 +264,7 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `var& r = x;` and `foreach (var& x in c)` | `ref var r = x;` and `foreach (ref var x in c)` | Same reason: `&` is not a type suffix. |
 | `Weapon w = null;` (a bare handle class as a handle) and `[weak] Weapon w;` | `Weapon w = null;` and `Weak<Weapon> w;` | A plain class name is a handle. `Value<C>` is the owning value. A value is never null. |
 | `const` on a local, a field or a script method | Remove it. | The translator infers `const`. A cast and a `[native]` stub still name it. |
-| `new $T(args)` on a script class | `new T(args)` | `new T(args)` gives a handle. A `Value<T>` target takes the new object. |
+| `new {T}(args)` on a script class | `new T(args)` | `new T(args)` gives a handle. A `Value<T>` target takes the new object. |
 | Old unsized view `T[]` | `Span<T>`, or `ReadOnlySpan<T>` for a const source | `T[]` is now the same type as `std.vector<T>`. The spans are the borrowed views (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). |
 | A checked pointer in script text | `T*`. It is borrowed and the analyzer treats it as nullable. | The null analysis checks each access at compile time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
 | `--null-errors` | None. A null finding is an error by default.. | The default is the strict form. |

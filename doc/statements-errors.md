@@ -29,7 +29,7 @@ class Safe {
 
 ## Runtime errors
 
-The runtime checks a pointer, a handle and an index of an array, a `std::vector` or any type with the stub attribute `checked_index` (see [Native interop](native-interop-checks.html#checks-on-a-stub)). A failed check throws one of these builtin types:
+The runtime checks a pointer, a handle and an index of an array, a `std::vector` or any type with the stub note `checked` (see [Native interop](native-interop-checks.html#checks-on-a-stub)). A failed check throws one of these builtin types:
 
 - `NullReferenceException`: the script used a null pointer or a null handle, for example `p.x` or `*p`. A null handle, a null `T*` or an expired `CheckedPtr` passed to a native `T&` or `const T&` parameter also throws it. This check is always on, also with `HOT_RUNTIME_CHECKS=0`. A freed object that a `T*` or `ref T` local or parameter of a counted class names also throws it. See [Limits](limits.html).
 - `IndexOutOfRangeException`: an index is negative or not less than the size of an array, a `std::vector` or a checked native container.

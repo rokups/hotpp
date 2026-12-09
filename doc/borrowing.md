@@ -91,8 +91,8 @@ a struct field of move-only type 'std::unique_ptr<Vec3>' is not supported: a cop
 
 ```hot
 using "Actor.h"; using "Weapon.h"; using "Armory.h"; using "Object.h";
-[native, handle("std::shared_ptr<$T>")] class Weapon;
-[native, handle("$T*"), intrusive("AddRef", "Release")] class Object;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
 
 class Hero : Actor {
     public Hero buddy = null;
@@ -117,7 +117,7 @@ A weak handle `Weak<T> x` does not keep its object alive, so it breaks a cycle o
 // error
 using "Actor.h"; using "Mesh.h"; using "Armory.h";
 [native] class Mesh;
-[native, handle("std::shared_ptr<$T>")] class Weapon;
+[native, handle("std::shared_ptr<{T}>")] class Weapon;
 
 class Hero : Actor {
     public Mesh* last;
@@ -178,7 +178,7 @@ A weak source is one of these:
 - The class derives from `std::enable_shared_from_this`.
 - A stub gives the class a non-intrusive `handle` or `weak_handle`.
 - The host specializes `hot::weak_ref_traits<T>` (see "Custom handles" in `types-handles.md`).
-- A stub has the attribute `weak_source("Base<$T>")` (see "A class that no handle owns").
+- A stub has the attribute `weak_source("Base<{T}>")` (see "A class that no handle owns").
 
 ```hot
 using "Actor.h"; using "Equip.h";
@@ -210,10 +210,10 @@ A pointer to a script class is still an error. Use the handle `Hero`.
 
 ### A class that no handle owns
 
-Some native classes have no owner that a script can see. They do not derive from `RefCounted`, no `std::shared_ptr` owns them, and a stub with a handle does not fit. Examples are `ImFont` and `ConnectionCloser`. A raw pointer to such an object can dangle. The attribute `weak_source` marks the class as a weak source. The class has no `handle`, `intrusive` or `value`. The text is the base of `hot::weak_ref_traits<T>` and has `$T`. The module header writes the traits.
+Some native classes have no owner that a script can see. They do not derive from `RefCounted`, no `std::shared_ptr` owns them, and a stub with a handle does not fit. Examples are `ImFont` and `ConnectionCloser`. A raw pointer to such an object can dangle. The attribute `weak_source` marks the class as a weak source. The class has no `handle`, `intrusive` or `value`. The text is the base of `hot::weak_ref_traits<T>` and has `{T}`. The module header writes the traits.
 
 ```
-[native, weak_source("hot::registered_weak_ref<$T>")] class ImFont;
+[native, weak_source("hot::registered_weak_ref<{T}>")] class ImFont;
 ```
 
 The runtime has `hot::registered_weak_ref<T>` and `hot::weak_registry<T>` (`hot/runtime/weak_registry.h`). The host calls `hot::weak_registry<T>::add(p)` when an object starts to live. The host calls `remove(p)` before it dies. A field `T*` is then a checked pointer. It reads null after `remove(p)`. A new object at the same address does not revive an old pointer. A raw pointer that the host did not add throws `NullReference` at the assignment.
@@ -224,6 +224,6 @@ The rules:
 - The registry is one for each class in the whole process. Its storage is in the host runtime, so a script module reads the same registry as the host. Rebuild a module that you built with an older header. `add` and `remove` can run on any thread.
 - A host that reads the field with `hot::field_ptr<hot::CheckedPtr<T>>` writes the same specialization: `template <> struct hot::weak_ref_traits<T> : hot::registered_weak_ref<T> {};`
 - A different base is possible for a class with its own token: the base needs `strong_type`, `weak_type`, `to_weak`, `lock` and, for an assignment from `T*`, `from_raw` (see `checked_ptr.h`).
-- `weak_source` is an error on a stub with `handle`, `intrusive` or `value`, on `class *`, and without `$T`.
+- `weak_source` is an error on a stub with `handle`, `intrusive` or `value`, on `class *`, and without `{T}`.
 
 A pointer field of a class with a weak source still needs the destructor rule above.

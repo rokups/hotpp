@@ -10,73 +10,121 @@ group: Hot script
 A module attribute list is an attribute list that ends with `;` and has no item.
 
 ```
-[std("eastl")];
+[lib(StdTypes.Map, type="eastl::unordered_map<{K}, {V}>", header="<EASTL/unordered_map.h>")];
 ```
 
 The attributes apply to the module (the file) that holds the list. A bare `;` is valid and does nothing.
 
-The attribute `std("name")` sets the name of the standard namespace. The default is `std`. A host that uses another library, such as EASTL, sets it one time in a prelude. The generated C++ then writes `eastl::string`, `eastl::vector`, `eastl::shared_ptr` and so on.
+### Standard type entries
 
-- A list in a prelude is the default for each module of the host.
-- A list in a script overrides the default for that script only.
-- One attribute name is valid one time in one file. A repeat is an error. The attribute `lib` is an exception (see "Library namespaces").
-- The preludes are an ordered list. A later prelude overrides the `std` and `array` of an earlier prelude. The attribute `lib` adds up.
-- An imported script uses the namespace of the main script. It can set only that same namespace.
+An entry `lib(StdTypes.Member, type="...", header="...")` sets one C++ type for one internal feature of the translator. The internal features are the types of `T[]`, `T[N]`, `T?`, `null`, a string, an interpolated string, a lambda and so on.
 
-In a script, `std.x` is the name `x` in the configured namespace. A script that writes `std.string` gets `eastl::string`.
+- The entries configure the STL types for the internal features only. A script can write `ea.vector<>` or `std.vector<>` at any time.
+- In a script, `std.x` is always C++ `std::x`. A script that writes `std.string` gets `std::string`, also when an entry sets another string.
+- `type=` is the C++ type. It can hold placeholders (see "Placeholders"). A missing or an unknown placeholder is an error.
+- `header=` is optional. It names the header with the type, for example `"<EASTL/unordered_map.h>"`. The generated C++ includes only the headers of the entries that the script uses.
+- The built-in default table gives `std`. A script with no prelude entry uses the `std` types.
+- A list in a prelude is the default for each module of the host. A list in a script overrides the entry of the prelude.
+- The preludes are an ordered list. A later prelude overrides the entry of an earlier prelude.
+- One member is valid one time in one file. A repeat is an error.
+- An imported script uses the entries of the main script. It cannot set another entry.
 
-With a namespace other than `std`, the script cannot name the real `std`. The name `std.x` always means `x` in the configured namespace. To use a second library next to the real `std`, use the attribute `lib` instead (see "Library namespaces").
+The table has 20 members. The default `type=` of each member is the `std` type:
 
-An interpolated string does not follow the configured namespace. It uses `std::format` or `fmt::format` (the `--format` option) and gives a `std::string`.
+| Member | Placeholders | Default type |
+|---|---|---|
+| `Vector` | `{T}` | `std::vector<{T}>` |
+| `Array` | `{T}`, `{N}` | `std::array<{T}, {N}>` |
+| `Span` | `{T}` | `std::span<{T}>` (follows `--view=hot` or `--view=std`) |
+| `Optional` | `{T}` | `std::optional<{T}>` |
+| `Nullopt` | none | `std::nullopt` |
+| `String` | none | `std::string` |
+| `Function` | `{R}`, `{Args}` | `std::function<{R}({Args})>` |
+| `Tuple` | `{Args}` | `std::tuple<{Args}>` |
+| `Pair` | `{A}`, `{B}` | `std::pair<{A}, {B}>` |
+| `Map` | `{K}`, `{V}` | `std::map<{K}, {V}>` |
+| `UnorderedMap` | `{K}`, `{V}` | `std::unordered_map<{K}, {V}>` |
+| `Deque` | `{T}` | `std::deque<{T}>` |
+| `List` | `{T}` | `std::list<{T}>` |
+| `SharedPtr` | `{T}` | `std::shared_ptr<{T}>` |
+| `WeakPtr` | `{T}` | `std::weak_ptr<{T}>` |
+| `MakeShared` | none | `std::make_shared` |
+| `Format` | none | `std::format` |
+| `Formatter` | `{T}` | `std::formatter<{T}>` |
+| `Exception` | none | `std::exception` |
+| `Helpers` | none | `std` |
 
-A string in a stub can use `$std::` for the configured namespace:
+`Helpers` is special. Its `type=` is a namespace, not a type. The translator uses it for `make_tuple`, `make_pair`, `apply`, `move`, `forward`, `addressof`, `data`, `get<i>` and the text `{std}::`.
 
-```
-[std("eastl")];
-[native, default_handle("$std::shared_ptr<$T>")] class *;
-```
+`Format` and `Formatter` set the format function and the formatter template. The default follows the runtime build (`include/hot/config.h`). The option `--format` gets a warning and has no effect after one release.
 
 A host gives its preludes to the translator in `hotc::TranslateOptions::preludes`. A run-time host gives them in `hot::DefaultBackendOptions::preludes`, as a list of name and text. When a prelude file changes, the host calls `Backend::set_preludes` with the new list and loads its scripts again. It must not call it during a load.
 
-Plain `std::` in a stub string stays as you write it. The names of `<type_traits>`, `size_t` and the C functions always use `std::`.
+The names of `<type_traits>`, `size_t` and the C functions always use `std::`.
 
-The host must declare the namespace. For a test, `namespace mystd = std;` is enough. Use the same namespace in the C++ text that `libclang` reads.
+The host must declare the C++ namespace of each entry. For a test, `namespace mystd = std;` is enough. Use the same namespace in the C++ text that `libclang` reads.
+
+### Placeholders
+
+A string in an attribute can hold a placeholder. The placeholders are `{T}`, `{N}`, `{B}` and `{std}::`.
+
+```
+[native, default_handle("{std}::shared_ptr<{T}>")] class *;
+```
+
+- `{T}` is the generated C++ type that gets the text, or the element type of an entry.
+- `{N}` is the name of the script class, or the size of an array entry.
+- `{B}` is the direct C++ base of a shell.
+- `{std}::` is the namespace of the `Helpers` entry, with the two colons.
+- Only the exact names above substitute. Other text in braces stays as you write it.
+- There is no escape form.
+- A C++ brace initializer writes a space after the brace: `Foo x{ N };`.
+- The attributes `array`, `handle`, `default_handle`, `weak_handle`, `weak_source`, `factory`, `intrusive` and `cpp_prelude` take the placeholders.
+
+Plain `std::` in a stub string stays as you write it.
 
 ### Library namespaces
 
-The attribute `lib("name")` declares a standard-like library namespace, for example EASTL. The standard namespace does not change. So a script uses the two libraries side by side:
-
-```
-[lib("eastl")];
-```
+The standard namespace does not change. A script uses two libraries side by side, because `std.x` is always `std::x`:
 
 ```
 std.vector<int> a = std.vector<int>();     // std::vector<int>
 eastl.vector<int> b = eastl.vector<int>(); // eastl::vector<int>
 ```
 
-- A script names a type of the library with its namespace: `eastl.vector<int>`. A namespace alias such as `ea` also names the same types. Put the real namespace in `lib`.
-- The attribute can come more than one time, also in one list: `[lib("eastl"), lib("other")];`. The preludes, the script and its imports add to one set.
-- The attribute is valid in a module attribute list only. `lib("std")` is an error.
+- A script names a type of a library with its namespace: `eastl.vector<int>`. A namespace alias such as `ea` also names the same types.
+- The host declares the namespace in a header or a stub. No other declaration is needed.
+- The attribute `lib` with a string, for example `lib("eastl")`, is an error. The text says `run hotc migrate`.
 
-The translator gives each library namespace `L` the traits that the runtime has for std. The module header gets a trait only when the headers declare the name with the expected kind of template:
+The bounds check and the free-of-code trait follow the entries and the stubs. They do not follow a namespace name:
 
-- `L::vector` and `L::array<T, N>` have the bounds check of an index (`hot::checked_index`), as `std::vector` and `std::array` have.
-- `L::vector`, `L::array`, `L::basic_string`, `L::map` and `L::unordered_map` are free of code when their elements are (`hot::holds_no_code`). The allocator, the hash and the order of these containers count as free of code. So a field of such a type does not block the unload of an old generation.
-- A stub handle template `L::shared_ptr<$T>` gets the weak handle `L::weak_ptr<T>` for `Weak<T>`, and `new` uses `L::make_shared`.
+- `T[]` is checked through the `Vector` entry. `T[N]` is checked through the `Array` entry. The check is always on.
+- A C++ type that the user writes is checked only when a stub has the note `checked` (see "Bounds check on an index"). The bare stub `[native, checked] ea.vector;` makes `ea::vector` checked.
+- `hot::holds_no_code` follows the entries `Vector`, `Array`, `String`, `Map`, `UnorderedMap`, `Optional` and `Function`. The allocator, the hash and the order of these containers count as free of code. So a field of such a type does not block the unload of an old generation.
+- A stub handle template `L::shared_ptr<{T}>` gets the weak handle `L::weak_ptr<T>` for `Weak<T>`, and `new` uses `L::make_shared`.
 
 The other parts of a script do not depend on the namespace: `foreach`, an index, a member call, a string literal for a parameter or a field, and `using` of a header.
 
-Do not write a `hot::checked_index` or `hot::holds_no_code` specialization by hand for these types: the two definitions are a redefinition. A stub `[native, checked_index] class eastl.vector<*>;` is permitted, because it gives the same text.
+Do not write a `hot::checked_index` or `hot::holds_no_code` specialization by hand for these types: the two definitions are a redefinition.
 
 Limits:
 
-- An interpolated string `$"{x}"` is always a `std::string`. For a string of the library, write `eastl.string s = $"{x}".c_str();`.
-- A script class without a native base uses the `shared_ptr` of the standard namespace (the attribute `std`).
-- `this` as a handle needs `enable_shared_from_this` in the shell. The translator adds it only for the `shared_ptr` of the standard namespace.
-- A fixed-size array `T[N]` uses the array template (the attribute `array`), not `L::array`.
-- The traits are for the names above only. For another container, add a stub with `checked_index`, or write a `hot::holds_no_code` specialization in the host.
+- An interpolated string `$"{x}"` uses the `Format` entry and gives the `String` entry type.
+- A script class without a native base uses the `SharedPtr` entry.
+- `this` as a handle needs `enable_shared_from_this` in the shell. The translator adds it only for the `std::shared_ptr`.
+- The traits are for the entries above. For another container, add a stub with `checked`, or write a `hot::holds_no_code` specialization in the host.
 
+### Old forms
+
+These forms still work for one release. Each gives a warning, and `hotc migrate` rewrites them:
+
+- `std("ns")`, `array(...)`, `optional("ns")`, the stub note `checked_index`, the `$` placeholders (`$T`, `$N`, `$B`, `$std::`) and the option `--format`.
+- The migration of `lib("eastl")` writes `[native, checked] eastl.vector;` and `eastl.array;`.
+
+These forms are an error. The text says `run hotc migrate`:
+
+- `lib("ns")` with a string argument.
+- The module attribute `ptr_args("...")`.
 ### Function invokers
 
 The attribute `fn_invoker("MACRO")` gives the host a typed call entry for each free function of the script.
@@ -95,53 +143,6 @@ int Add(int a, int b) { return a + b; }
 - The attribute is valid in a script only. In a prelude it is an error. A repeat in one file is an error. A stub cannot have it.
 - `hotc --aot` writes the entries. Optimized AOT code (`--aot-optimized`) has no function table, except for a unit with this attribute. That unit keeps its function table with the plain entries and the `@call` entries. The unit stays optimized. Other units of the build keep an empty table. `hotc` prints the line `hotc: optimized AOT keeps the function table of <N> unit(s): <unit>, ...`.
 - A unit without the attribute has the same output as before.
-
-### The array type
-
-The attribute `array("template")` sets the C++ type of a fixed-size array `T[N]` of a script. The default is `$std::array<$T, $N>`.
-
-```
-[array("my::Fixed<$T, $N>")];
-```
-
-- `$T` is the element type. `$N` is the size.
-- The template must hold both `$T` and `$N`. Another `$` name is an error.
-- `$std::` is the configured standard namespace. With `[std("eastl")]`, the default is `eastl::array<T, N>`.
-- A multi-dimension array nests the template. `int[2][3]` becomes `my::Fixed<my::Fixed<int32_t, 3>, 2>`.
-- The scope rules are the same as for `std`. A list in a prelude is the default of the host. A list in a script overrides it. A repeat in one file is an error. An imported script uses the value of the main script and cannot set another value.
-- Both attributes can be in one list: `[std("eastl"), array("$std::array<$T, $N>")];`.
-
-The form with `dynamic=true` sets the C++ type of the array `T[]` of a script. The default is `std::vector<T>`.
-
-```
-[array("eastl::vector<$T>", dynamic=true)];
-```
-
-- The template has the form `ns::name<$T>`. `$T` is the element type. `$N` is an error.
-- `T[]` is a value of this template, with the rules of `std.vector<T>`. Give the namespace the attribute `lib` if it is not `std`.
-- The fixed form and the `dynamic=true` form can be in one list. The scope rules are the same as for the fixed form.
-- `dynamic=true` is the only named argument. Another attribute does not take it.
-
-The array template is checked. If the template has the form `Name<$T, $N>` (a plain template-id), the translator writes `template <class T, auto N> struct checked_index< ::Name<T, N>> : std::true_type {};` in the module header, when the headers declare `Name`. The type needs `size()` and `operator[]`. `Name` can be an alias template that passes `T` and `N` straight to the real template, as in `template <class T, std::size_t N> using FixedArray = std::array<T, N>;`. An alias that changes `T` or `N` cannot be deduced, and the C++ compiler rejects the specialization: use the real array type in the module attribute. For another form, such as a nested type `Name<$T, $N>::type`, or the order `Name<$N, $T>`, add a stub `[native, checked_index]` for the real array type (see "Bounds check on an index"). Without it, the type has no check.
-
-The host should also specialize `hot::holds_no_code` for the custom array type, as the runtime does for `std::array`. Without it, a custom array type that is not trivially copyable counts as a type that can hold code. The two traits are separate.
-
-A stub in a prelude can name an array type only in the base of a stub such as `class : Wrap<int[3]>;`. That type uses the template of the earlier preludes and of the same prelude.
-
-### The optional type
-
-The attribute `optional("ns")` sets the C++ namespace of the optional type. The script type `T?` becomes `ns::optional<M>`, and `null` for a `T?` becomes `ns::nullopt`.
-
-```
-[optional("ea")];
-```
-
-- Without the attribute, the optional is in the standard namespace. With `[std("eastl")]`, the host gets `eastl::optional` and `eastl::nullopt`.
-- The attribute `optional` has priority over `std` for the optional only.
-- The name is a C++ namespace name, as in `std`. An empty name is an error.
-- The scope rules are the same as for `std` and `array`. A list in a prelude is the default of the host. A list in a script overrides it. A repeat in one file is an error. An imported script cannot set another value.
-- The attribute is not valid on a stub.
-- A safe access `a?.b` of a value member uses `hot::safe_access`. With a namespace set by `optional` or a changed `std`, the translator writes `hot::safe_access<ns::optional>(...)`. Without it, the text is `hot::safe_access(...)`.
 
 ## Script attributes
 
