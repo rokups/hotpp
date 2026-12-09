@@ -3881,11 +3881,11 @@ json Server::on_completion(const Doc& d, const json& p)
     json items = json::array();
     std::set<std::string> names;
     std::set<std::string> clangd_names; // every name that clangd gave, before the filters
-    // In "Weak<", "Ptr<", "Value<" and "Box<" only one kind of type fits: a class (or an interface for
-    // Weak and Ptr), or a struct for Box. The completion kinds are 7 class, 8 interface and 22 struct.
+    // In "Weak<", "Ptr<" and "Box<" only one kind of type fits: a class (or an interface), or a struct
+    // for Box. "Value<" takes each type. The completion kinds are 7 class, 8 interface and 22 struct.
     std::set<int> angle_kinds;
-    if (type_only && is_builtin_generic(ctx.angleOf))
-        angle_kinds = ctx.angleOf == "Box" ? std::set<int>{22} : ctx.angleOf == "Weak" || ctx.angleOf == "Ptr" ? std::set<int>{7, 8} : std::set<int>{7};
+    if (type_only && is_builtin_generic(ctx.angleOf) && ctx.angleOf != "Value")
+        angle_kinds = ctx.angleOf == "Box" ? std::set<int>{22} : std::set<int>{7, 8};
     auto add = [&](const std::string& name, int kind, const std::string& detail, const std::string& sort,
                    const std::string& label = std::string())
     {
