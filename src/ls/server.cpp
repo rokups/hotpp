@@ -4879,7 +4879,10 @@ json Server::on_hover(const Doc& d, const json& p)
         const hotc::RefKind k = at_ref->ref.kind;
         const bool is_static = k == hotc::RefKind::StaticMethod || k == hotc::RefKind::StaticField
             || (k == hotc::RefKind::Const && at_ref->ref.decl.find('.') != std::string::npos);
-        if (is_static)
+        // A type name: the script declaration gives the hover, also where no C++ place maps to the
+        // name (a cast, an attribute, "typeof(T)"). The answer does not depend on the clangd time.
+        const bool is_type = k == hotc::RefKind::Class || k == hotc::RefKind::Interface || k == hotc::RefKind::Enum;
+        if (is_static || is_type)
             if (auto h = decl_hover(*at_ref))
                 return *h;
     }
@@ -4945,10 +4948,7 @@ json Server::on_hover(const Doc& d, const json& p)
         return out;
     }
     // A method of a script class that the native side does not know (a call through a handle).
-    // A type name in an attribute use or in "typeof(T)" has no generated C++ place.
-    if (at_ref && (at_ref->ref.kind == hotc::RefKind::Method || at_ref->ref.kind == hotc::RefKind::Property
-                      || at_ref->ref.kind == hotc::RefKind::Class || at_ref->ref.kind == hotc::RefKind::Interface
-                      || at_ref->ref.kind == hotc::RefKind::Enum))
+    if (at_ref && (at_ref->ref.kind == hotc::RefKind::Method || at_ref->ref.kind == hotc::RefKind::Property))
         if (auto h = decl_hover(*at_ref))
             return *h;
     return nullptr;
