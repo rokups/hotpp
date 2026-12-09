@@ -80,6 +80,18 @@ constexpr bool enum_spec_is_number(It b, It e)
     return false;
 }
 
+namespace detail
+{
+// The same class template with the first argument U: rebind_first_t<fmt::formatter<E>, int> is
+// fmt::formatter<int>. HOT_ENUM_FORMATTER_AS uses it for the underlying integer.
+template <class F, class U> struct rebind_first;
+template <template <class...> class F, class T, class... R, class U> struct rebind_first<F<T, R...>, U>
+{
+    using type = F<U, R...>;
+};
+template <class F, class U> using rebind_first_t = typename rebind_first<F, U>::type;
+} // namespace detail
+
 } // namespace hot
 
 // The formatter of a script enum for the format library "NS" (std or fmt). It uses the function
@@ -91,6 +103,29 @@ constexpr bool enum_spec_is_number(It b, It e)
         using U = std::underlying_type_t<E>; \
         mutable NS::formatter<U> n_; \
         mutable NS::formatter<std::string> s_; \
+        bool num_ = false; \
+        template <class C> constexpr auto parse(C& ctx) \
+        { \
+            num_ = hot::enum_spec_is_number(ctx.begin(), ctx.end()); \
+            return num_ ? n_.parse(ctx) : s_.parse(ctx); \
+        } \
+        template <class C> auto format(E v, C& ctx) const \
+        { \
+            return num_ ? n_.format(static_cast<U>(v), ctx) : s_.format(hot_enum_str(v), ctx); \
+        } \
+    };
+
+// The formatter of a script enum for the Formatter entry (std_entries.h). SPEC is the entry text
+// for the enum, for example "fmt::formatter<E>". BASE is the entry text for std::string_view: it
+// prints the name. The integer formatter is SPEC with the underlying type. Use it like
+// HOT_ENUM_FORMATTER.
+// shortcut: a comma in SPEC or BASE splits the macro argument; wrap the text in a macro if a library needs it.
+#define HOT_ENUM_FORMATTER_AS(SPEC, BASE, E) \
+    template <> struct SPEC \
+    { \
+        using U = std::underlying_type_t<E>; \
+        mutable hot::detail::rebind_first_t<SPEC, U> n_; \
+        mutable BASE s_; \
         bool num_ = false; \
         template <class C> constexpr auto parse(C& ctx) \
         { \

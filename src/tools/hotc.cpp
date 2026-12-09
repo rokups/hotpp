@@ -52,8 +52,8 @@
 // hot_add_scripts with AOT builds a static library from these files. The program links the
 // library and hot_aot. It has no loader.
 //
-// The flag --format=std|fmt is a flag for build systems. In build mode the build of hotc fixes
-// the format library (include/hot/config.h), and a different --format is an error (exit code 2).
+// The flag --format=std|fmt gives a warning and has no effect. The build of hotc fixes the default
+// of the Format and Formatter entries (include/hot/config.h). A prelude entry can set another one.
 //
 // The flag --view=hot|std is also a flag for build systems. It names the view type of "T[]"
 // (hot::span or std::span). In build mode the build of hotc fixes the view type, and a different
@@ -182,10 +182,9 @@ struct Args
     bool has_aot_only = false; // -D, -U, --defines-file, --includes-file
     std::vector<std::string> defines; // "-DNAME[=value]" and "-UNAME", in the order of the command line
     bool bad_list_file = false; // a --defines-file, --includes-file or --scripts-file that cannot be read
-    std::string format_lib = "std"; // --format=std|fmt
+    std::string format_lib = hot::format_lib_name(); // the default of the Format and Formatter entries
     std::string view_type = hot::view_type_name(); // --view=hot|std (default: the view type of this build)
     bool view_given = false; // the flag --view is present
-    bool format_given = false; // the flag --format is present
     bool strict_borrowed = true; // --no-strict-borrowed turns it off
     bool raw_diagnostics = false; // --raw-diagnostics: the compiler text as it is
     std::string compile_commands; // --compile-commands: the directory of compile_commands.json
@@ -306,16 +305,9 @@ Args parse_args(int argc, char** argv)
             r.compile_commands = next();
             r.has_build_only = true;
         }
-        else if (a == "--format=std")
-        {
-            r.format_lib = "std";
-            r.format_given = true;
-        }
-        else if (a == "--format=fmt")
-        {
-            r.format_lib = "fmt";
-            r.format_given = true;
-        }
+        else if (a == "--format=std" || a == "--format=fmt")
+            std::fprintf(stderr, "hotc: warning: %s has no effect: the entries Format and Formatter follow this "
+                "build (--format=%s) or a prelude; remove the flag\n", a.c_str(), hot::format_lib_name());
         else if (a == "--view=hot")
         {
             r.view_type = "hot";
@@ -1060,16 +1052,8 @@ int run_build(const Args& args)
     if (single_so && args.inputs.size() != 1)
         usage();
 
-    // Build mode uses the format library that the build of hotc selected (include/hot/config.h).
-    // The flag --format must agree with it. This catches a build system that mixes two choices.
-    if (args.format_given && args.format_lib != hot::format_lib_name())
-    {
-        std::fprintf(stderr, "hotc: error: this hotc is built for --format=%s, not --format=%s\n",
-            hot::format_lib_name(), args.format_lib.c_str());
-        return 2;
-    }
-
-    // The same rule holds for the view type of "T[]" (--view=hot|std).
+    // Build mode uses the view type of "T[]" that the build of hotc selected (--view=hot|std). The
+    // flag --view must agree with it. This catches a build system that mixes two choices.
     if (args.view_given && args.view_type != hot::view_type_name())
     {
         std::fprintf(stderr, "hotc: error: this hotc is built for --view=%s, not --view=%s\n", hot::view_type_name(),

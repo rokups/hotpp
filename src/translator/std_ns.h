@@ -195,14 +195,6 @@ inline bool vector_tpl_path(std::string_view tpl, std::vector<std::string>& path
     return true;
 }
 
-// The name parts of the template of "T[]" in the current call (default "std", "vector"). The
-// translator sets it from the module attribute lists. map_array_marks() reads it.
-inline std::vector<std::string>& current_vector_path()
-{
-    static thread_local std::vector<std::string> path{"std", "vector"};
-    return path;
-}
-
 // The namespace of the current call (default "std"). The translator sets it when it reads the
 // module attribute list of the preludes. The libclang readers use it to map the native text.
 inline std::string& current_std_ns()

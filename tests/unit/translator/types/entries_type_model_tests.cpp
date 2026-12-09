@@ -61,17 +61,13 @@ TEST(TypeModelEntries, OverrideChangesTheOptionalAndTheSharedHandle)
     EXPECT_EQ(f.model.weak_storage("Weapon"), "eastl::weak_ptr<Weapon>");
 }
 
-TEST(TypeModelEntries, OldSettersChangeTheEntries)
+TEST(TypeModelEntries, EntryHeadSetsTheUsedBit)
 {
     TypeModel m;
-    m.set_optional_ns("a::b");
-    EXPECT_EQ(m.entries().entry[static_cast<size_t>(StdTypes::Optional)].type.path,
-        (std::vector<std::string>{"a", "b", "optional"}));
-    EXPECT_EQ(m.optional_head(), "a::b::optional<");
-    m.set_optional_ns("");
-    EXPECT_EQ(m.optional_head(), "\x01std::optional<");
-    m.set_libs({"mocklib"});
-    EXPECT_EQ(m.entry_head(StdTypes::WeakPtr), "mocklib::weak_ptr");
+    EXPECT_FALSE(m.entries().used[static_cast<size_t>(StdTypes::WeakPtr)]);
+    EXPECT_EQ(m.entry_head(StdTypes::WeakPtr), "\x01std::weak_ptr");
+    EXPECT_TRUE(m.entries().used[static_cast<size_t>(StdTypes::WeakPtr)]);
+    EXPECT_FALSE(m.entries().used[static_cast<size_t>(StdTypes::Map)]);
 }
 
 TEST(TypeModelEntries, IsEntryComparesTheHeadPath)
@@ -99,7 +95,7 @@ TEST(TypeModelEntries, ArrayMarkUsesTheVectorEntry)
     ast::TypeRef t = array_of_int();
     map_array_marks(t);
     EXPECT_EQ(t.path, (std::vector<std::string>{"std", "vector"}));
-    const StdEntries e = eastl_entries();
+    StdEntries e = eastl_entries();
     surface_entries() = &e;
     t = array_of_int();
     map_array_marks(t);

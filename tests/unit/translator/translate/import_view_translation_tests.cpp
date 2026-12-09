@@ -192,7 +192,8 @@ TEST(ImportViewTranslation, NewGenericNameChangesTheView)
 
 TEST(ImportViewTranslation, AttributeEditChangesTheView)
 {
-    expect_other_view(kLib, "[lib(\"foo\")];\n" + std::string(kLib));
+    // The entry has the text of the program: an import cannot set another one.
+    expect_other_view(kLib, "[lib(StdTypes.Map, type=\"std::map<{K}, {V}>\", header=\"<map>\")];\n" + std::string(kLib));
 }
 
 TEST(ImportViewTranslation, HookConstructorAndBaseArgumentEditChangesTheView)

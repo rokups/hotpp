@@ -94,9 +94,11 @@ struct TranslateOptions
     // type that is not a handle. True (the default): a violation is an error. False: it is a
     // warning (hotc --no-strict-borrowed).
     bool strict_borrowed = true;
-    // The function for string interpolation $"{expr}" (DECISIONS item 10): "std" lowers to
-    // std::format and adds <format>. "fmt" lowers to fmt::format and adds <fmt/format.h>. The
-    // user supplies the fmt header. Any other value is an error.
+    // The default of the entries Format and Formatter (std_entries.h) for string interpolation
+    // $"{expr}" and the enum formatter: "std" gives std::format and <format>. "fmt" gives
+    // fmt::format and <fmt/format.h>. A prelude entry overrides it. The user supplies the fmt
+    // header. Any other value is an error. A host gives the value of its runtime build
+    // (hot::format_lib_name() in include/hot/config.h).
     std::string format_lib = "std";
     // The view type of "T[]" (hotc --view): "hot" lowers to hot::span<T> (C++17 or newer). "std"
     // lowers to std::span<T> and needs C++20. Any other value is an error.

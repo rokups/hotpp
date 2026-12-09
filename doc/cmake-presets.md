@@ -82,7 +82,7 @@ The first column has the text as it appears in the source. A text with `...` has
 
 | Message | Cause | Fix |
 |---|---|---|
-| `hotc: error: this hotc is built for --format=std, not --format=fmt` (or the other way) | `hot_add_scripts` chose another format library than the one `hotc` has. The standard in your scope differed from the standard when Hot++ was configured. | Set `CMAKE_CXX_STANDARD` and `HOT_USE_FMT` before `add_subdirectory`. Do not change them later. Configure again in a new build folder. |
+| `hotc: warning: --format=... has no effect: ...` | A build system gives the old flag `--format`. The entries `Format` and `Formatter` follow the build of `hotc` (`include/hot/config.h`) or a prelude. | Remove the flag. To use another format library, set the entries `Format` and `Formatter` in a prelude. |
 | `HOT_ENABLE_JIT must be AUTO, ON or OFF. It is: ...` | The cache variable has another value. | Use `AUTO`, `ON` or `OFF`. |
 | `HOT_ENABLE_JIT=ON needs the LLVM and Clang CMake packages. CMake does not find them.` | You asked for the JIT backend, and the packages are missing. | Install the LLVM and Clang development packages, add them to `CMAKE_PREFIX_PATH`, or use `AUTO` or `OFF`. |
 | `hot_add_host: MODE HOT_RELOAD needs a backend` (or `AOT_RELOAD`) | Hot++ has no run-time backend: `HOT_ENABLE_CLANG_FILES` and `HOT_ENABLE_JIT` are both off. | Use `MODE AOT` or `PRECOMPILED`, or turn on a backend. |

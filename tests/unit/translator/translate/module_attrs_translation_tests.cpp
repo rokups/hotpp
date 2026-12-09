@@ -378,7 +378,7 @@ TEST(ModuleAttrsTranslation, TheAttributeArrayIsValidOnlyInTheList)
     EXPECT_TRUE(has(r.diagnostics, "attribute 'array' is valid only on a module attribute list")) << r.diagnostics;
 }
 
-// The module attribute "lib": a standard-like library namespace next to std.
+// The entries and the bare stubs: a second library next to std.
 namespace
 {
 // A script with a second library "lib2" in its header. A namespace alias does not work here: the
@@ -392,7 +392,8 @@ hotc::TranslateResult translate_lib2(const std::string& script, const std::vecto
         write_file(dir->path() / "lib2.h",
             "#include <array>\n#include <cstddef>\n#include <vector>\n"
             "namespace lib2 { template <class T, class A = std::allocator<T>> struct vector : std::vector<T, A> {};\n"
-            "template <class T, std::size_t N> struct array : std::array<T, N> {}; }\n"
+            "template <class T, std::size_t N> struct array : std::array<T, N> {};\n"
+            "template <class T> void pick() {} }\n"
             "namespace lib3 { template <class T> struct vector : std::vector<T> {}; }\n");
     }
     hotc::TranslateOptions o = temp_options(*dir, "using <vector>;\nusing \"lib2.h\";\n" + script);
@@ -401,9 +402,12 @@ hotc::TranslateResult translate_lib2(const std::string& script, const std::vecto
 }
 } // namespace
 
-TEST(ModuleAttrsTranslation, LibNamespaceGetsTheBoundsCheckOfStd)
+// A bare stub with the note "checked" gives the bounds check of a type that the user writes. The
+// Array entry gives the check of an array template with a non-type parameter.
+TEST(ModuleAttrsTranslation, BareCheckedStubAndArrayEntryGiveTheBoundsCheck)
 {
-    const hotc::TranslateResult r = translate_lib2("[lib(\"lib2\")];\nclass Foo {\n"
+    const hotc::TranslateResult r = translate_lib2("[lib(StdTypes.Array, type=\"lib2::array<{T}, {N}>\")];\n"
+        "[native, checked] lib2.vector;\nclass Foo {\n"
         "    public std.vector<int> a;\n    public lib2.vector<int> b;\n    public lib2.array<int, 2> c;\n"
         "    public int F() { return this.b[0] + this.a[0] + this.c[1]; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -413,61 +417,145 @@ TEST(ModuleAttrsTranslation, LibNamespaceGetsTheBoundsCheckOfStd)
     EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::array<T, N>>")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, LibWithoutTheDeclarationsWritesNoSpec)
+TEST(ModuleAttrsTranslation, BareCheckedStubWithoutTheDeclarationsWritesNoSpec)
 {
-    const hotc::TranslateResult r = translate_lib2("[lib(\"nolib\")];\nclass Foo {\n    public int n;\n}\n");
+    const hotc::TranslateResult r = translate_lib2("[native, checked] nolib.vector;\nclass Foo {\n    public int n;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "nolib")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, WithoutLibAnOtherVectorHasNoSpec)
+TEST(ModuleAttrsTranslation, WithoutAStubAnOtherVectorHasNoSpec)
 {
     const hotc::TranslateResult r = translate_lib2("class Foo {\n    public lib2.vector<int> b;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "checked_index< ::lib2")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, LibIsRepeatableInThePreludesAndTheScript)
+// A later prelude overrides an earlier one, and the script overrides the preludes. The entry
+// Vector gives "T[]", the bounds check and the free-of-code trait.
+TEST(ModuleAttrsTranslation, EntryInTheScriptOverridesThePreludes)
 {
-    const hotc::TranslateResult r = translate_lib2("[lib(\"lib2\"), lib(\"lib3\")];\nclass Foo {\n    public int n;\n}\n",
-        {{"a.prelude", "[lib(\"lib3\")];\n"}, {"b.prelude", "[lib(\"lib2\")];\n"}});
+    const hotc::TranslateResult r = translate_lib2(
+        "[lib(StdTypes.Vector, type=\"lib3::vector<{T}>\")];\nclass Foo {\n    public int[] xs;\n}\n",
+        {{"a.prelude", "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\")];\n"},
+            {"b.prelude", "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\")];\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "lib3::vector<int32_t> xs")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib3::vector<A...>>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct holds_no_code< ::lib3::vector<A...>> : holds_no_code<typename ::lib3::vector<A...>::value_type>"))
+        << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "lib2::vector")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, LibSharedPtrHandleHasTheWeakPtrAndMakeShared)
+// The generated file includes the header of an entry only when the script uses the entry.
+TEST(ModuleAttrsTranslation, OnlyTheHeadersOfUsedEntriesAreIncluded)
+{
+    const std::vector<std::pair<std::string, std::string>> prelude = {{"a.prelude",
+        "[lib(StdTypes.Vector, type=\"lib2::vector<{T}>\", header=\"<list>\"), "
+        "lib(StdTypes.Deque, type=\"lib2::deque<{T}>\", header=\"<forward_list>\"), "
+        "lib(StdTypes.Optional, type=\"std::optional<{T}>\", header=\"<deque>\")];\n"}};
+    const hotc::TranslateResult used =
+        translate_lib2("class Foo {\n    public int[] xs;\n    public int? o;\n}\n", prelude);
+    ASSERT_TRUE(used.ok) << used.diagnostics;
+    EXPECT_TRUE(has(used.cpp, "#include <list>")) << used.cpp;
+    EXPECT_TRUE(has(used.cpp, "#include <deque>")) << used.cpp;
+    EXPECT_FALSE(has(used.cpp, "<forward_list>")) << used.cpp;
+    const hotc::TranslateResult unused = translate_lib2("class Foo {\n    public int n;\n}\n", prelude);
+    ASSERT_TRUE(unused.ok) << unused.diagnostics;
+    EXPECT_FALSE(has(unused.cpp, "#include <list>")) << unused.cpp;
+    EXPECT_FALSE(has(unused.cpp, "<forward_list>")) << unused.cpp;
+    // Two headers need a "#line" after them: the line of the runtime include does not change.
+    const std::string rt = "\n#include \"hot/runtime.h\"";
+    const size_t line = std::count(unused.cpp.begin(), unused.cpp.begin() + unused.cpp.find(rt), '\n') + 2;
+    EXPECT_TRUE(has(used.cpp, "\n#line " + std::to_string(line) + " \"")) << used.cpp;
+}
+
+TEST(ModuleAttrsTranslation, SharedPtrEntriesGiveTheWeakPtrAndMakeShared)
 {
     const hotc::TranslateResult r = check_translate(
-        "[lib(\"mystd\")];\n[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n",
+        "[lib(StdTypes.SharedPtr, type=\"mystd::shared_ptr<{T}>\"), lib(StdTypes.WeakPtr, type=\"mystd::weak_ptr<{T}>\"), "
+        "lib(StdTypes.MakeShared, type=\"mystd::make_shared<{T}>\")];\n[native, handle(\"mystd::shared_ptr<{T}>\")] class Mesh;\n",
         "    public Weak<Mesh> w;\n    public Mesh m;\n    public void Make() { this.m = new Mesh(); this.w = this.m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mystd::weak_ptr<Mesh> w;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "mystd::make_shared<Mesh>()")) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, WithoutLibAnOtherSharedPtrHasNoWeakHandle)
+TEST(ModuleAttrsTranslation, WithoutEntriesAnOtherSharedPtrHasNoWeakHandle)
 {
     const hotc::TranslateResult r = check_translate(
         "[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n", "    public Weak<Mesh> w;\n");
     EXPECT_FALSE(r.ok) << r.cpp;
 }
 
-TEST(ModuleAttrsTranslation, LibErrors)
+TEST(ModuleAttrsTranslation, EntryErrors)
 {
     struct Case
     {
         const char* stubs;
         const char* msg;
     };
-    for (const Case& c : {Case{"[lib(\"std\")];\n", "'lib(\"std\")' has no effect"},
-             Case{"[lib(\"1x\")];\n", "'1x' is not a C++ namespace name"},
-             Case{"[native, lib(\"mystd\")] class Mesh;\n", "attribute 'lib' is valid only on a module attribute list"}})
+    for (const Case& c : {Case{"[lib(\"eastl\")];\n", "'lib(\"eastl\")' is removed"},
+             Case{"[ptr_args(\"std::get\")];\n", "run hotc --migrate"},
+             Case{"[lib(StdTypes.Vector, type=\"my::Vec<{X}>\")];\n", "unknown placeholder '{X}'"},
+             Case{"[lib(StdTypes.Vector, type=\"my::Vec<{T}>\"), lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\n",
+                 "the entry StdTypes.Vector is given twice in one file"}})
     {
         const hotc::TranslateResult r = check_translate(c.stubs, "    public int n;\n");
         EXPECT_FALSE(r.ok) << c.stubs;
         EXPECT_TRUE(has(r.diagnostics, c.msg)) << r.diagnostics;
     }
+}
+
+// A bare stub with the note "ptr_args" names a function template that takes types: a plain
+// counted class there is the counted pointer.
+TEST(ModuleAttrsTranslation, BarePtrArgsStubMakesAFunctionTemplateTakeTypes)
+{
+    const hotc::TranslateResult r = translate_lib2(
+        "[native, ptr_args] lib2.pick;\nclass Node { }\nclass Foo {\n    public void F() { lib2.pick<Node>(); }\n}\n");
+    EXPECT_FALSE(has(r.diagnostics, "is a type, not a function template")) << r.diagnostics;
+}
+
+// The note must fit the kind of the name that the probe finds.
+TEST(ModuleAttrsTranslation, NoteThatDoesNotFitTheKindIsAnError)
+{
+    const hotc::TranslateResult t = translate_lib2("[native, ptr_args] lib2.vector;\nclass Foo {\n    public int n;\n}\n");
+    EXPECT_FALSE(t.ok);
+    EXPECT_TRUE(has(t.diagnostics, "'ptr_args' on 'lib2::vector': it is a type, not a function template")) << t.diagnostics;
+    const hotc::TranslateResult f = translate_lib2("[native, checked] lib2.pick;\nclass Foo {\n    public int n;\n}\n");
+    EXPECT_FALSE(f.ok);
+    EXPECT_TRUE(has(f.diagnostics, "'checked' on 'lib2::pick': it is a function template, not a type")) << f.diagnostics;
+    const hotc::TranslateResult o = translate_lib2("[native, checked] lib2.array;\nclass Foo {\n    public int n;\n}\n");
+    EXPECT_FALSE(o.ok);
+    EXPECT_TRUE(has(o.diagnostics, "use the entry StdTypes.Array")) << o.diagnostics;
+}
+
+// The Helpers entry is the namespace of make_tuple, make_pair and the other helpers.
+TEST(ModuleAttrsTranslation, HelpersEntryRedirectsTheHelpers)
+{
+    const hotc::TranslateResult r = check_translate("", "    public int a;\n",
+        {{"host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "mystd::make_tuple(")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "return std::make_tuple(")) << r.cpp;
+}
+
+// The entries Format and Formatter: an interpolated string and the formatter of an enum.
+TEST(ModuleAttrsTranslation, FormatAndFormatterEntries)
+{
+    TempDir dir;
+    write_file(dir.path() / "myfmt.h",
+        "namespace myfmt { template <class T> struct formatter {}; template <class... A> int format(A&&...) { return 0; } }\n");
+    hotc::TranslateOptions o = temp_options(dir,
+        "enum Mode { A, B }\nclass Foo {\n    public string F(Mode m) { return $\"{m}\"; }\n}\n");
+    o.preludes = {{"host.prelude", "[lib(StdTypes.Format, type=\"myfmt::format\", header=\"<myfmt.h>\"), "
+                                   "lib(StdTypes.Formatter, type=\"myfmt::formatter<{T}>\", header=\"<myfmt.h>\")];\n"}};
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "#include <myfmt.h>")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "#include <format>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "HOT_ENUM_FORMATTER_AS(myfmt::formatter<Mode>, myfmt::formatter<std::string_view>, Mode)"))
+        << r.cpp;
 }
 
 // "using std;" is "using namespace <the configured namespace>;".

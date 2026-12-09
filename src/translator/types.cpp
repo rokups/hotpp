@@ -1345,23 +1345,11 @@ std::string path_text(const std::vector<std::string>& path, size_t count)
         out += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std::string("\x01std") : path[i]);
     return out;
 }
-
-// The name parts of "ns::word" for the namespace text of an old module attribute.
-std::vector<std::string> ns_path(const std::string& ns, const char* word)
-{
-    std::vector<std::string> path;
-    for (size_t b = 0, e; b <= ns.size(); b = e + 2)
-    {
-        e = std::min(ns.find("::", b), ns.size());
-        path.push_back(ns.substr(b, e - b));
-    }
-    path.emplace_back(word);
-    return path;
-}
 } // namespace
 
 std::string TypeModel::entry_head(StdTypes m) const
 {
+    entries_.used[static_cast<size_t>(m)] = true;
     const auto& path = entries_.entry[static_cast<size_t>(m)].type.path;
     return path_text(path, path.size());
 }
@@ -1381,37 +1369,6 @@ bool TypeModel::optional_custom() const
 {
     return entries_.entry[static_cast<size_t>(StdTypes::Optional)].type.path != std::vector<std::string>{"std", "optional"}
         || std_ns_ != "std";
-}
-
-void TypeModel::set_optional_ns(const std::string& ns)
-{
-    const StdEntries d = StdEntries::defaults();
-    for (StdTypes m : {StdTypes::Optional, StdTypes::Nullopt})
-        entries_.entry[static_cast<size_t>(m)] = d.entry[static_cast<size_t>(m)];
-    if (ns.empty())
-        return;
-    StdEntry& o = entries_.entry[static_cast<size_t>(StdTypes::Optional)];
-    o.type.path = ns_path(ns, "optional");
-    o.text = ns + "::optional<{T}>";
-    StdEntry& n = entries_.entry[static_cast<size_t>(StdTypes::Nullopt)];
-    n.type.path = ns_path(ns, "nullopt");
-    n.text = ns + "::nullopt";
-}
-
-void TypeModel::set_libs(std::vector<std::string> libs)
-{
-    libs_ = std::move(libs);
-    const StdEntries d = StdEntries::defaults();
-    for (auto [m, word] : {std::pair{StdTypes::SharedPtr, "shared_ptr"}, std::pair{StdTypes::WeakPtr, "weak_ptr"},
-             std::pair{StdTypes::MakeShared, "make_shared"}})
-    {
-        StdEntry& e = entries_.entry[static_cast<size_t>(m)];
-        e = d.entry[static_cast<size_t>(m)];
-        if (libs_.empty())
-            continue;
-        e.type.path = ns_path(libs_[0], word);
-        e.text = libs_[0] + "::" + word + "<{T}>";
-    }
 }
 
 std::string TypeModel::make(const std::string& type_in, const std::string& args) const
