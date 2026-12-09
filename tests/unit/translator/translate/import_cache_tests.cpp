@@ -272,4 +272,27 @@ TEST(ImportCache, TwoThreadsHitOneEntry)
         expect_same_output(i % 2 ? want2 : want1, got[i]);
 }
 
+// An import that uses an entry sets the used bit of the entry also on a hit of the cache: the
+// trait of the entry is in both outputs (HOT-157).
+TEST(ImportCache, HitKeepsTheUsedEntriesOfTheImport)
+{
+    TempDir dir;
+    write_file(dir.path() / "lib.h", "#include <vector>\nnamespace mylib { template <class T> struct vec : std::vector<T> {}; }\n");
+    auto go = [&](hotc::TranslatorSession& s)
+    {
+        hotc::TranslateOptions o = temp_options(dir, "using \"lib.h\";\nusing \"a.hot\";\nclass Kid {\n    public int n;\n}\n");
+        o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Vector, type=\"mylib::vec<{T}>\")];\n");
+        o.modules.emplace_back("a.hot", "struct Data {\n    public int[] items;\n}\n");
+        o.import_cache = true;
+        return hotc::translate(o, s);
+    };
+    hotc::TranslatorSession s;
+    const hotc::TranslateResult miss = go(s);
+    const hotc::TranslateResult hit = go(s);
+    ASSERT_TRUE(miss.ok) << miss.diagnostics;
+    EXPECT_EQ(hit.timing.import_cache_hits, 1);
+    EXPECT_NE(miss.cpp.find("struct checked_index< ::mylib::vec<A...>>"), std::string::npos) << miss.cpp;
+    EXPECT_EQ(miss.cpp, hit.cpp);
+}
+
 } // namespace

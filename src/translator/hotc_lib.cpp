@@ -968,12 +968,13 @@ Script parse_structure(const std::string& text, uint32_t origin, const hotc::Lin
     return sc;
 }
 
-// The template of "T[N]" (the internal form of std_ns.h) for the text of the Array entry. A leading
-// "std::" is the placeholder, as in TypeModel::entry_head(): the default entry gives kDefaultArrayTpl.
-std::string array_tpl_of(const std::string& entry_text)
+// The template of "T[N]" (the internal form of std_ns.h) for the Array entry. A leading "std" of the
+// head is the placeholder, as in TypeModel::entry_head(): the default entry gives kDefaultArrayTpl.
+std::string array_tpl_of(const hotc::StdEntry& entry)
 {
-    const std::string tpl = hotc::std_from_user(entry_text, {"T", "N"});
-    return tpl.rfind("std::", 0) == 0 ? std::string(hotc::kStdPlaceholder) + tpl.substr(5) : tpl;
+    const std::string tpl = hotc::std_from_user(entry.text, {"T", "N"});
+    const auto& path = entry.type.path;
+    return path.size() > 1 && path[0] == "std" ? std::string(hotc::kStdPlaceholder) + tpl.substr(tpl.find("std::") + 5) : tpl;
 }
 
 // Sets the entries of one file in "entries", in order. "err" (not null) reports a member that
@@ -3017,6 +3018,16 @@ bool is_decl_query(const std::string& q)
     return q.compare(0, 6, kDeclQuery) == 0;
 }
 
+// A query "@head:NAME" asks for the declaration that the qualified name NAME (no arguments) gives
+// after the namespace aliases, the using declarations and the typedefs (HOT-157). The answer is
+// the kind letter of answer_decl_queries and the qualified name of the class or the class
+// template: "ea::string" gives "teastl::basic_string". Empty: the headers do not declare NAME.
+const char* const kHeadQuery = "@head:";
+bool is_head_query(const std::string& q)
+{
+    return q.compare(0, 6, kHeadQuery) == 0;
+}
+
 // The standard headers that the generated file includes before the imports. The probe of the
 // imports includes the same headers first.
 const char* const kStdPrelude = "#include <cstddef>\n#include <cstdint>\n#include <cstdio>\n"
@@ -3147,7 +3158,8 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
     for (size_t i = 0; i < queries.size(); ++i)
     {
         if (is_fn_query(queries[i]) || is_fnp_query(queries[i]) || is_code_query(queries[i])
-            || is_decl_query(queries[i]) || is_global_query(queries[i]) || is_global_type_query(queries[i]))
+            || is_decl_query(queries[i]) || is_head_query(queries[i]) || is_global_query(queries[i])
+            || is_global_type_query(queries[i]))
             continue; // a cursor walk answers it
         body += "using hotc_q" + std::to_string(i) + " = " + queries[i] + ";\n";
     }
@@ -3642,6 +3654,126 @@ std::map<std::string, char> collect_declared(CXCursor root)
     };
     visit(root, walk);
     return declared;
+}
+
+// The qualified name of a declaration. An inline namespace is not part of it.
+std::string qualified_decl_name(CXCursor c)
+{
+    std::string qn = cxs(clang_getCursorSpelling(c));
+    for (CXCursor p = clang_getCursorSemanticParent(c);
+        !clang_Cursor_isNull(p) && !clang_isTranslationUnit(clang_getCursorKind(p)); p = clang_getCursorSemanticParent(p))
+        if (!(clang_getCursorKind(p) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(p)))
+            qn = cxs(clang_getCursorSpelling(p)) + "::" + qn;
+    return qn;
+}
+
+// The answer of one "@head:" query for the parts of the name (see kHeadQuery). "depth" stops a loop
+// of aliases.
+std::string head_answer(CXCursor root, std::vector<std::string> parts, int depth = 0)
+{
+    if (parts.empty() || depth > 8)
+        return {};
+    std::string found;
+    // The declaration of the type: a typedef gives the class (template) of its canonical type.
+    auto finish = [&](CXCursor d) -> std::string
+    {
+        CXCursorKind k = clang_getCursorKind(d);
+        if (k == CXCursor_TypedefDecl || k == CXCursor_TypeAliasDecl)
+        {
+            d = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(d)));
+            if (clang_Cursor_isNull(d) || clang_getCursorKind(d) == CXCursor_NoDeclFound)
+                return {};
+            if (CXCursor t = clang_getSpecializedCursorTemplate(d); !clang_Cursor_isNull(t))
+                d = t;
+            k = clang_getCursorKind(d);
+        }
+        if (k == CXCursor_ClassTemplatePartialSpecialization)
+        {
+            d = clang_getSpecializedCursorTemplate(d);
+            k = clang_getCursorKind(d);
+        }
+        char kind = '1';
+        if (k == CXCursor_TypeAliasTemplateDecl)
+            kind = 'o';
+        else if (k == CXCursor_ClassTemplate)
+        {
+            kind = 't';
+            visit(d, [&](CXCursor child)
+            {
+                const CXCursorKind pk = clang_getCursorKind(child);
+                if (pk == CXCursor_NonTypeTemplateParameter || pk == CXCursor_TemplateTemplateParameter)
+                    kind = 'o';
+                return CXChildVisit_Continue;
+            });
+        }
+        else if (k != CXCursor_ClassDecl && k != CXCursor_StructDecl && k != CXCursor_EnumDecl)
+            return {};
+        return std::string(1, kind) + qualified_decl_name(d);
+    };
+    // Walks the scopes of "parent" for parts[i]. An inline namespace is a part of the outer scope.
+    std::function<void(CXCursor, size_t)> walk = [&](CXCursor parent, size_t i)
+    {
+        visit(parent, [&](CXCursor c)
+        {
+            if (!found.empty())
+                return CXChildVisit_Break;
+            const CXCursorKind k = clang_getCursorKind(c);
+            if (k == CXCursor_Namespace && clang_Cursor_isInlineNamespace(c))
+                walk(c, i);
+            if (!found.empty() || cxs(clang_getCursorSpelling(c)) != parts[i])
+                return CXChildVisit_Continue;
+            const bool last = i + 1 == parts.size();
+            if (k == CXCursor_NamespaceAlias || k == CXCursor_UsingDeclaration)
+            {
+                // The alias names another scope: the name with that scope.
+                CXCursor to = clang_getCursorReferenced(c);
+                if (k == CXCursor_NamespaceAlias)
+                    visit(c, [&](CXCursor r)
+                    {
+                        if (clang_getCursorKind(r) == CXCursor_NamespaceRef)
+                            to = clang_getCursorReferenced(r);
+                        return CXChildVisit_Continue;
+                    });
+                if (clang_Cursor_isNull(to) || clang_equalCursors(to, c))
+                    return CXChildVisit_Continue;
+                std::vector<std::string> next;
+                std::string qn = qualified_decl_name(to);
+                for (size_t b = 0, e; b <= qn.size(); b = e + 2)
+                {
+                    e = std::min(qn.find("::", b), qn.size());
+                    next.push_back(qn.substr(b, e - b));
+                }
+                next.insert(next.end(), parts.begin() + static_cast<std::ptrdiff_t>(i) + 1, parts.end());
+                found = head_answer(root, std::move(next), depth + 1);
+            }
+            else if (k == CXCursor_Namespace || (!last && (k == CXCursor_ClassDecl || k == CXCursor_StructDecl
+                                                           || k == CXCursor_ClassTemplate)))
+            {
+                if (!last)
+                    walk(c, i + 1);
+            }
+            else if (last)
+                found = finish(c);
+            return found.empty() ? CXChildVisit_Continue : CXChildVisit_Break;
+        });
+    };
+    walk(root, 0);
+    return found;
+}
+
+void answer_head_queries(CXCursor root, const std::vector<std::string>& queries, std::map<std::string, std::string>& answers)
+{
+    for (const std::string& q : queries)
+        if (is_head_query(q))
+        {
+            std::vector<std::string> parts;
+            for (size_t b = 6, e; b <= q.size(); b = e + 2)
+            {
+                e = std::min(q.find("::", b), q.size());
+                parts.push_back(q.substr(b, e - b));
+            }
+            answers[q] = head_answer(root, std::move(parts));
+        }
 }
 
 void answer_decl_queries(CXCursor root, const std::vector<std::string>& queries,
@@ -4230,13 +4362,15 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         {
             auto it = aliases.find("hotc_q" + std::to_string(i));
             if (!is_fn_query(queries[i]) && !is_fnp_query(queries[i]) && !is_code_query(queries[i])
-                && !is_decl_query(queries[i]) && !is_global_query(queries[i]) && !is_global_type_query(queries[i]))
+                && !is_decl_query(queries[i]) && !is_head_query(queries[i]) && !is_global_query(queries[i])
+                && !is_global_type_query(queries[i]))
                 answers[queries[i]] = it == aliases.end() ? std::string() : alias_type(it->second);
         }
         const ProbeIndex* use = delta && index.ready ? &index : nullptr;
         answer_function_queries(root, queries, answers);
         answer_code_queries(tu, root, queries, answers, use);
         answer_decl_queries(root, queries, answers, use);
+        answer_head_queries(root, queries, answers);
         answer_global_queries(root, queries, answers);
         answer_global_type_queries(root, queries, answers);
         bool need_bodies = false;
@@ -4485,6 +4619,9 @@ struct TranslatorSession::Impl
         std::string diag_text;
         std::vector<std::string> lost; // see TranslateResult::import_lost
         uint64_t used = 0;
+        // The entry bits and the written heads that the parse sets (map_array_marks). A hit adds them.
+        std::array<bool, hotc::kStdTypesCount> entry_used{};
+        std::set<std::vector<std::string>> heads;
     };
     static constexpr size_t kImportCacheMax = 256;
     std::mutex import_mutex;
@@ -5112,7 +5249,7 @@ void translate_impl(
     {
         apply_file_entries(entries, file, err);
         std_ns = entries.entry[static_cast<size_t>(hotc::StdTypes::Helpers)].text;
-        array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(hotc::StdTypes::Array)].text);
+        array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(hotc::StdTypes::Array)]);
         hotc::current_std_ns() = std_ns;
     };
     // The namespace and the entries of this call. The guard restores the old values at each exit.
@@ -5171,6 +5308,8 @@ void translate_impl(
         }
         prelude_data.push_back({pname, std::move(ps), pmap});
     }
+    // An import is also a unit of its own: its entries are these plus the entries of its own file.
+    const hotc::StdEntries prelude_entries = entries;
 
     hotc::LineMap map(in.script_text);
     map.main_file = in.script_name;
@@ -5427,6 +5566,8 @@ void translate_impl(
                 std::shared_ptr<const hotc::TranslatorSession::Impl::ImportValue> cached;
                 std::string lenient_diag;
                 std::vector<std::string> lost;
+                std::array<bool, hotc::kStdTypesCount> import_used{};
+                std::set<std::vector<std::string>> import_heads;
                 Script is;
                 if (in.import_cache)
                 {
@@ -5453,13 +5594,26 @@ void translate_impl(
                     res.import_diagnostics += cached->diag_text;
                     lenient_diag = cached->diag_text;
                     lost = cached->lost;
+                    for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
+                        entries.used[m] = entries.used[m] || cached->entry_used[m];
+                    entries.heads.insert(cached->heads.begin(), cached->heads.end());
                 }
                 else
                 {
                     const auto t_parse = std::chrono::steady_clock::now();
                     std::vector<uint32_t> lost_at;
+                    // The parse of the import alone sets these: the cache keeps them for a hit.
+                    const auto used_before = std::exchange(entries.used, {});
+                    auto heads_before = std::move(entries.heads);
+                    entries.heads.clear();
                     is = parse_structure(imported_files.back().text, base, map, array_tpl,
                         in.lenient_imports ? &lenient_diag : nullptr, &lost_at);
+                    import_used = entries.used;
+                    std::swap(import_heads, entries.heads);
+                    for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
+                        entries.used[m] = used_before[m] || import_used[m];
+                    entries.heads = std::move(heads_before);
+                    entries.heads.insert(import_heads.begin(), import_heads.end());
                     if (!lost_at.empty())
                         lost = lost_classes(is, imported_files.back().text, base, lost_at);
                     res.import_diagnostics += lenient_diag;
@@ -5483,6 +5637,8 @@ void translate_impl(
                     fresh->text = text;
                     fresh->diag_text = lenient_diag;
                     fresh->lost = lost;
+                    fresh->entry_used = import_used;
+                    fresh->heads = import_heads;
                     const hotc::ast::CloneDefaults clone_defaults;
                     fresh->script = std::make_shared<const Script>(is);
                 }
@@ -5494,18 +5650,23 @@ void translate_impl(
                         for (const auto& [aname, apos] : m.used)
                             if (!seen_attrs.insert(aname).second)
                                 fail_at(map, apos, "attribute '" + aname + "' is given twice in one file");
-                        // An imported script uses the entries of the main script.
-                        for (const hotc::ast::StdEntryAttr& e : m.entries)
-                        {
-                            const auto it = std::find(hotc::kStdTypesNames.begin(), hotc::kStdTypesNames.end(), e.member);
-                            if (it == hotc::kStdTypesNames.end())
-                                continue;
-                            const hotc::StdEntry& now = entries.entry[static_cast<size_t>(it - hotc::kStdTypesNames.begin())];
-                            if (e.type != now.text || e.header != now.header)
-                                fail_at(map, e.pos,
-                                    "the imported script '" + file + "' sets the entry StdTypes." + e.member + " to '"
-                                        + e.type + "' but the program uses '" + now.text + "'");
-                        }
+                    }
+                    // The unit of the import has the entries of the preludes and of its own file. An
+                    // entry that changes a struct layout or the ABI must be equal to the entry of the
+                    // main script: the two copies of a struct must have the same layout.
+                    hotc::StdEntries own = prelude_entries;
+                    apply_file_entries(own, is);
+                    using M = hotc::StdTypes;
+                    for (M m : {M::Vector, M::Array, M::Optional, M::String, M::Map, M::UnorderedMap, M::Function,
+                             M::Tuple, M::Pair, M::Span, M::Deque, M::List, M::SharedPtr, M::WeakPtr})
+                    {
+                        const hotc::StdEntry& mine = own.entry[static_cast<size_t>(m)];
+                        const hotc::StdEntry& now = entries.entry[static_cast<size_t>(m)];
+                        if (mine.text != now.text)
+                            fail_at(map, mine.from_user && mine.pos >= base ? mine.pos : im.pos,
+                                "the imported script '" + file + "' has the entry StdTypes."
+                                    + std::string(hotc::std_types_name(m)) + " '" + mine.text
+                                    + "' but the program uses '" + now.text + "': the struct layouts differ");
                     }
                 }
                 for (const Method& f : is.fns)
@@ -5863,14 +6024,15 @@ void translate_impl(
     types.set_view_type(in.view_type);
     types.set_entries(entries);
     // The text of an entry for the generated code (StdEntries::text). It sets the used bit. A leading
-    // "std::" is the placeholder of std_ns.h, as in TypeModel::entry_head().
+    // "std" of the head is the placeholder of std_ns.h, as in TypeModel::entry_head().
     auto entry_text = [&types](hotc::StdTypes m,
                           std::initializer_list<std::pair<std::string_view, std::string_view>> args) -> std::string
     {
         std::string out, err;
         if (!types.entries().text(m, args, out, err))
             fail(0, err);
-        return out.rfind("std::", 0) == 0 ? std::string(hotc::kStdPlaceholder) + out.substr(5) : out;
+        const auto& path = types.entries().entry[static_cast<size_t>(m)].type.path;
+        return path.size() > 1 && path[0] == "std" ? std::string(hotc::kStdPlaceholder) + out.substr(out.find("std::") + 5) : out;
     };
     // A stub with the place that holds it. The checks of the stubs (7.10.7) report there.
     struct StubSrc
@@ -6731,6 +6893,27 @@ void translate_impl(
         int entry = -1; // the StdTypes member of an entry spec: written only when the unit uses the entry
     };
     std::vector<CheckedSpec> checked_specs;
+    // The key of a "@head:" query for a head path, and "the entry is not the default".
+    const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
+    // A leading "std" is the namespace of std_ns.h, as in TypeModel::entry_head() and the type grammar.
+    auto head_key = [&std_ns](const std::vector<std::string>& path)
+    {
+        std::string key;
+        for (size_t i = 0; i < path.size(); ++i)
+            key += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std_ns : path[i]);
+        return key;
+    };
+    // The entries that name a type, not a value, a function or a namespace.
+    auto entry_is_type = [](hotc::StdTypes m)
+    {
+        using M = hotc::StdTypes;
+        return m != M::Nullopt && m != M::MakeShared && m != M::Format && m != M::Helpers;
+    };
+    auto entry_moved = [&](hotc::StdTypes m)
+    {
+        const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
+        return !path.empty() && path != std_defaults.entry[static_cast<size_t>(m)].type.path;
+    };
     if (!sc.is_cpp)
     {
         std::map<std::string, const StubSrc*> checked; // a later stub of the same name wins
@@ -6759,25 +6942,17 @@ void translate_impl(
         // std types (deref.h, state.h, handles.h), so an entry with the default head gives no text.
         // The allocator, the hash and the order of a container count as free of code.
         const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
-        // The head of the entry. A leading "std" is the placeholder, as in TypeModel::entry_head().
-        auto head_of = [&](hotc::StdTypes m)
-        {
-            const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
-            std::string head;
-            for (size_t i = 0; i < path.size(); ++i)
-                head += (i ? "::" : "") + (i == 0 && path[0] == "std" && path.size() > 1 ? std::string("\x01std") : path[i]);
-            return head;
-        };
+        // The text of an entry spec has the marker "\x02" for the head. The head is the answer of the
+        // query "@head:" for the written head: an alias ("ea::vector") or a typedef ("eastl::string")
+        // gives the real class template ("eastl::vector", "eastl::basic_string").
         auto entry_spec = [&](hotc::StdTypes m, const char* kind, const std::string& pre, const std::string& args,
                               const std::string& base, bool handle = false)
         {
-            const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
-            if (path.empty() || path == std_defaults.entry[static_cast<size_t>(m)].type.path)
+            if (!entry_moved(m))
                 return;
-            const std::string head = head_of(m);
             CheckedSpec spec;
-            spec.name = head;
-            spec.text = pre + " ::" + head + args + "> : " + base + " {};";
+            spec.name = head_key(entries.entry[static_cast<size_t>(m)].type.path);
+            spec.text = pre + " ::\x02" + args + "> : " + base + " {};";
             spec.kind = handle ? "" : kind;
             spec.handle = handle;
             spec.entry = static_cast<int>(m);
@@ -6787,7 +6962,7 @@ void translate_impl(
         entry_spec(M::Vector, "t", "template <class... A> struct checked_index<", "<A...>", "std::true_type");
         entry_spec(M::Array, "o", "template <class T, auto N> struct checked_index<", "<T, N>", "std::true_type");
         // The pack "<A...>" fits a template with one parameter too. The element types come from the members.
-        auto member_of = [&](M m, const char* member) { return "typename ::" + head_of(m) + "<A...>::" + member; };
+        auto member_of = [&](M, const char* member) { return std::string("typename ::\x02<A...>::") + member; };
         for (M m : {M::Vector, M::Optional})
             entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
                 "holds_no_code<" + member_of(m, "value_type") + ">");
@@ -6825,8 +7000,21 @@ void translate_impl(
         }
         std::set<std::string> uniq;
         for (const CheckedSpec& c : checked_specs)
-            if (uniq.insert(c.name).second)
-                query_texts.push_back(kDeclQuery + hotc::expand_std(c.name, std_ns));
+            if (const std::string q = c.entry >= 0 ? kHeadQuery + c.name : kDeclQuery + hotc::expand_std(c.name, std_ns);
+                uniq.insert(q).second)
+                query_texts.push_back(q);
+        // The heads of the moved entries, of their defaults and of the written types: a written type
+        // uses an entry when both have the same head (see the end).
+        for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
+            if (entry_moved(static_cast<hotc::StdTypes>(m)) && entry_is_type(static_cast<hotc::StdTypes>(m)))
+            {
+                for (const std::vector<std::string>* path : {&std::as_const(entries.entry[m].type.path), &std_defaults.entry[m].type.path})
+                    if (uniq.insert(kHeadQuery + head_key(*path)).second)
+                        query_texts.push_back(kHeadQuery + head_key(*path));
+                for (const std::vector<std::string>& path : entries.heads)
+                    if (uniq.insert(kHeadQuery + head_key(path)).second)
+                        query_texts.push_back(kHeadQuery + head_key(path));
+            }
         for (const StubSrc& ss : all_stubs)
             if (ss.stub->ptr_args && uniq.insert(ss.stub->name).second)
                 query_texts.push_back(kDeclQuery + hotc::expand_std(ss.stub->name, std_ns));
@@ -7845,9 +8033,23 @@ void translate_impl(
         // One specialization of a type comes once. Another module header in another translation
         // unit has the same definition.
         std::set<std::string> written;
-        for (const CheckedSpec& c : checked_specs)
-            if (const std::string kind = query_answers[kDeclQuery + hotc::expand_std(c.name, std_ns)];
-                kind != "0" && !kind.empty()
+        for (CheckedSpec& c : checked_specs)
+        {
+            std::string kind;
+            if (c.entry >= 0)
+            {
+                // The real head of the entry. The runtime has the traits of the default head.
+                const std::string head = query_answers[kHeadQuery + c.name];
+                const auto m = static_cast<size_t>(c.entry);
+                if (head.empty() || head == query_answers[kHeadQuery + head_key(std_defaults.entry[m].type.path)])
+                    continue;
+                kind = head.substr(0, 1);
+                for (size_t at; (at = c.text.find('\x02')) != std::string::npos;)
+                    c.text.replace(at, 1, head.substr(1));
+            }
+            else
+                kind = query_answers[kDeclQuery + hotc::expand_std(c.name, std_ns)];
+            if (kind != "0" && !kind.empty()
                 && (!c.kind.empty() ? kind == c.kind : c.handle ? kind == "t" : (c.src || kind != "1"))
                 && written.insert(c.text).second)
             {
@@ -7856,6 +8058,7 @@ void translate_impl(
                     entry_specs.push_back({&c, o.s.size()});
                 o.w(c.entry >= 0 ? "\n" : "namespace hot { " + c.text + " }\n");
             }
+        }
         if (!written.empty())
             reset();
     }
@@ -12922,6 +13125,13 @@ void translate_impl(
     // so the line numbers after it do not change.
     {
         const hotc::StdEntries& now = types.entries();
+        // A written type uses an entry when the probe gives both the same head: "ea.string" uses
+        // the entry "eastl::string", because "ea" is an alias of "eastl" (HOT-157).
+        for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
+            if (const std::string& head = query_answers[kHeadQuery + head_key(entries.entry[m].type.path)];
+                !head.empty() && entry_moved(static_cast<hotc::StdTypes>(m)))
+                for (const std::vector<std::string>& path : entries.heads)
+                    entries.used[m] = entries.used[m] || query_answers[kHeadQuery + head_key(path)] == head;
         // The trait of an entry needs the header: it fills its blank line only for a used entry.
         for (auto it = entry_specs.rbegin(); it != entry_specs.rend(); ++it)
             if (const size_t m = static_cast<size_t>(it->first->entry); now.used[m] || entries.used[m])
@@ -13394,7 +13604,7 @@ AnalyzeResult analyze(const std::string& text, const TranslateOptions& options, 
         apply_file_entries(entries, parse_script(ptext, pmap, pd));
     }
     std::string module_ns = entries.entry[static_cast<size_t>(StdTypes::Helpers)].text;
-    const std::string host_array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(StdTypes::Array)].text);
+    const std::string host_array_tpl = array_tpl_of(entries.entry[static_cast<size_t>(StdTypes::Array)]);
     struct EntriesGuard // the template of "T[]" for this parse
     {
         StdEntries* old = surface_entries();

@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <initializer_list>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -54,6 +55,7 @@ struct StdEntries
 {
     std::array<StdEntry, kStdTypesCount> entry;
     std::array<bool, kStdTypesCount> used{}; // text() sets the bit of the member
+    std::set<std::vector<std::string>> heads; // the qualified head paths of the written types (map_array_marks)
 
     // The standard table. "format_lib" is "std" or "fmt" (Format, Formatter). "view_type" is "hot" or
     // "std" (Span).

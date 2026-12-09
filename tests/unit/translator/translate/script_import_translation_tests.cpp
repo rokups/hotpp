@@ -245,15 +245,37 @@ TEST(ScriptImportTranslation, DefinesReachTheHeaderParse)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
-// An imported script uses the entries of the main script. Another Helpers entry is an error.
-TEST(ScriptImportTranslation, ImportWithAnotherStdNamespaceIsAnError)
+// The unit of an import has the entries of the preludes and of its own file. Another Helpers entry
+// does not change a struct layout: it is valid.
+TEST(ScriptImportTranslation, ImportWithAnotherStdNamespaceIsValid)
 {
     TempDir dir;
-    hotc::TranslateOptions o = options(dir, std::string("[lib(StdTypes.Helpers, type=\"other_std\")];\n") + kParent);
-    o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Helpers, type=\"mystd\")];\n");
+    write_file(dir.path() / "ns.h", "#include <utility>\nnamespace other_std = std;\n");
+    hotc::TranslateOptions o =
+        options(dir, std::string("[lib(StdTypes.Helpers, type=\"other_std\")];\nusing \"ns.h\";\n") + kParent);
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// Another Format entry does not change a struct layout either.
+TEST(ScriptImportTranslation, ImportWithAnotherFormatEntryIsValid)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = options(dir, std::string("[lib(StdTypes.Format, type=\"fmt::format\")];\n") + kParent);
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// The main script sets the Vector entry and the import does not: "int[]" has two layouts. That is an error.
+TEST(ScriptImportTranslation, VectorEntryOnlyInTheMainScriptIsAnError)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = options(dir, std::string(kParent) + "struct Data { public int[] items; }\n");
+    o.script_text = "[lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\n" + o.script_text;
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("sets the entry StdTypes.Helpers to 'other_std' but the program uses 'mystd'"),
+    EXPECT_NE(r.diagnostics.find("the imported script 'base.hot' has the entry StdTypes.Vector 'std::vector<{T}>' but "
+                                 "the program uses 'my::Vec<{T}>': the struct layouts differ"),
         std::string::npos)
         << r.diagnostics;
 }
@@ -267,22 +289,22 @@ TEST(ScriptImportTranslation, ImportWithAnotherArrayTemplateIsAnError)
     o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("sets the entry StdTypes.Array to 'other::Arr<{T}, {N}>' but the program uses "
-                                 "'my::Fixed<{T}, {N}>'"),
+    EXPECT_NE(r.diagnostics.find("has the entry StdTypes.Array 'other::Arr<{T}, {N}>' but the program uses "
+                                 "'my::Fixed<{T}, {N}>': the struct layouts differ"),
         std::string::npos)
         << r.diagnostics;
 }
 
-// The same value in the import is valid, and the import uses the template of the main script.
-TEST(ScriptImportTranslation, ImportUsesTheArrayTemplateOfTheProgram)
+// The main script sets the Array entry and the import does not: "int[2]" has two layouts. That is an error.
+TEST(ScriptImportTranslation, ArrayEntryOnlyInTheMainScriptIsAnError)
 {
     TempDir dir;
     hotc::TranslateOptions o = options(dir,
         "using \"w.h\";\nclass Base : Widget {\n    public int[2] hp;\n    public virtual int Power() { return 1; }\n}\n");
-    o.script_text = "[array(\"my::Fixed<$T, $N>\")];\n" + o.script_text;
+    o.script_text = "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\n" + o.script_text;
     const hotc::TranslateResult r = hotc::translate(o);
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("my::Fixed<int32_t, 2> hp;"), std::string::npos) << r.cpp;
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("has the entry StdTypes.Array"), std::string::npos) << r.diagnostics;
 }
 
 // An import that sets the same template as the main script is valid.

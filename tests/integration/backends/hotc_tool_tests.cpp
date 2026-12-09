@@ -574,6 +574,35 @@ TEST(HotcTool, ModuleAttributeOptionalCompiles)
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }
 
+// The entries name the types through a namespace alias and a typedef. The probe gives the real
+// class templates: a written "al.str" uses the String entry, so the free-of-code trait is in the
+// file. The checked stub and the Vector entry name the same template: one specialization only.
+TEST(HotcTool, EntriesThroughAnAliasCompile)
+{
+    TestScratch scratch;
+    const std::string prelude = scratch.file("hotc_entry_alias.prelude");
+    const std::string script = scratch.file("hotc_entry_alias.hot");
+    const std::string out = scratch.file("hotc_entry_alias.cpp");
+    {
+        std::ofstream(prelude) << "[lib(StdTypes.Vector, type=\"al::vec<{T}>\", header=\"<AliasLib.h>\"), "
+                                  "lib(StdTypes.String, type=\"aliaslib::str\", header=\"<AliasLib.h>\")];\n"
+                                  "[native, checked] aliaslib.vec;\n";
+        std::ofstream(script) << "using \"AliasLib.h\";\n\n"
+                                 "class Bag {\n    public int[] xs;\n    public al.str name;\n"
+                                 "    public void Tick(float dt) { this.xs[0] = 1; }\n}\n";
+    }
+    std::string log;
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--prelude", prelude, "-o", out, script}, engine_args()}), log), 0) << log;
+    const std::string cpp = read_file(out);
+    const std::string checked = "struct checked_index< ::aliaslib::vec<A...>>";
+    EXPECT_NE(cpp.find(checked), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find(checked), cpp.rfind(checked)) << cpp;
+    EXPECT_NE(cpp.find("struct holds_no_code< ::aliaslib::basic_str<R...>>"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find(":: al::"), std::string::npos) << cpp;
+    std::string cc;
+    EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
+}
+
 // The Array entry in a prelude: the generated C++ names the host array template. The header
 // ArrayAlias.h has the alias template, so the C++ compiles as C++17.
 TEST(HotcTool, ModuleAttributeArrayCompiles)

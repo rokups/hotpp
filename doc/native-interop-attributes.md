@@ -27,7 +27,9 @@ An entry `lib(StdTypes.Member, type="...", header="...")` sets one C++ type for 
 - A list in a prelude is the default for each module of the host. A list in a script overrides the entry of the prelude.
 - The preludes are an ordered list. A later prelude overrides the entry of an earlier prelude.
 - One member is valid one time in one file. A repeat is an error.
-- An imported script uses the entries of the main script. It cannot set another entry.
+- An imported script is also a unit of its own. Its own entries are the entries of the preludes and of its own file.
+- An entry that changes a struct layout or the ABI must have the same value in the main script and in each import: Vector, Array, Span, Optional, String, Function, Tuple, Pair, Map, UnorderedMap, Deque, List, SharedPtr and WeakPtr. A difference is an error that names the import and the member. A different Nullopt, MakeShared, Format, Formatter, Exception or Helpers entry is valid.
+- A written type uses an entry when the probe gives both the same class template. Thus `ea.string` uses the entry `eastl::string`, because `ea` is an alias of `eastl`. The generated C++ then has the traits and the header of the entry.
 
 The table has 20 members. The default `type=` of each member is the `std` type:
 
