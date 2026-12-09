@@ -73,6 +73,77 @@ inline const char* builtin_cpp_name(std::string_view word)
     return nullptr;
 }
 
+// The wrapper types of the script: "Name<T>". Each reader of a wrapper name reads this table.
+// A script generic of the same name shadows a wrapper (map_tree in surface_types.cpp).
+// A new name needs one row here. The editor grammars and the cast rule keep manual copies, so add
+// the name there too: editors/vscode/syntaxes/hot.tmLanguage.json, editors/vim/syntax/hot.vim,
+// editors/tree-sitter-hot/queries/highlights.scm and cast_s in parser/expression_grammar.cpp (Box, Value).
+enum class WrapperKind
+{
+    None,
+    Value,
+    Weak,
+    Box,
+    Ptr,
+    Span,
+    ReadOnlySpan,
+};
+
+// The types that the argument T can be.
+enum class WrapperArg
+{
+    Any,
+    Class, // a class or an interface
+    Struct,
+};
+
+struct WrapperType
+{
+    std::string_view name;
+    WrapperKind kind;
+    WrapperArg arg;
+    std::string_view hover; // empty for a view: the hover shows only the other wrappers
+};
+
+// The order is the order of the completion items.
+inline constexpr WrapperType kWrapperTypes[] = {
+    {"Value", WrapperKind::Value, WrapperArg::Any, "box, never null"},
+    {"Weak", WrapperKind::Weak, WrapperArg::Class, "weak handle, can be null"},
+    {"Box", WrapperKind::Box, WrapperArg::Struct, "boxed struct"},
+    {"Ptr", WrapperKind::Ptr, WrapperArg::Class, "counted pointer, can be null"},
+    {"Span", WrapperKind::Span, WrapperArg::Any, ""},
+    {"ReadOnlySpan", WrapperKind::ReadOnlySpan, WrapperArg::Any, ""},
+};
+
+// The row of a wrapper name. Gives nullptr for any other name.
+constexpr const WrapperType* wrapper_type(std::string_view name)
+{
+    for (const WrapperType& w : kWrapperTypes)
+        if (w.name == name)
+            return &w;
+    return nullptr;
+}
+
+constexpr WrapperKind wrapper_kind(std::string_view name)
+{
+    const WrapperType* w = wrapper_type(name);
+    return w ? w->kind : WrapperKind::None;
+}
+
+constexpr std::string_view wrapper_name(WrapperKind kind)
+{
+    for (const WrapperType& w : kWrapperTypes)
+        if (w.kind == kind)
+            return w.name;
+    return {};
+}
+
+// True for "Span" and "ReadOnlySpan": the view "T[]".
+constexpr bool is_view_wrapper(WrapperKind kind)
+{
+    return kind == WrapperKind::Span || kind == WrapperKind::ReadOnlySpan;
+}
+
 namespace builtin_detail
 {
 

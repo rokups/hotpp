@@ -5,6 +5,7 @@
 // Tests for hot-ls (S14b, design M12 to M14). One test for each feature. The tests that need
 // clangd are skipped when CMake did not find clangd.
 #include "attributes.h"
+#include "builtin_types.h"
 #include "clangd_process.h"
 #include "hosts.h"
 #include "integration/ls/ls_client.h"
@@ -13345,4 +13346,21 @@ TEST(LanguageServer, ANonAsciiRootAndScriptNameGetAShardAndResolveTheImport)
     for (const auto& e : fs::directory_iterator(root / ".cache" / "hot" / "index"))
         shards += e.path().extension() == ".idx";
     EXPECT_GT(shards, 0);
+}
+
+// HOT-158: the completion names and the hover of a wrapper come from hotc::kWrapperTypes.
+TEST(LanguageServer, WrapperNamesAndHoverReadTheTable)
+{
+    const auto& generics = hot::ls::builtin_generic_names();
+    const auto& views = hot::ls::view_type_names();
+    for (const hotc::WrapperType& w : hotc::kWrapperTypes)
+    {
+        const std::string name(w.name);
+        const bool view = hotc::is_view_wrapper(w.kind);
+        EXPECT_EQ(std::count(generics.begin(), generics.end(), name), view ? 0 : 1) << name;
+        EXPECT_EQ(std::count(views.begin(), views.end(), name), view ? 1 : 0) << name;
+        const std::string text = name + "<C> x;";
+        const std::string note = hot::ls::declared_type_note(text, text.rfind('x'), {});
+        EXPECT_EQ(note, view ? "" : "`" + name + "<C>` (" + std::string(w.hover) + ")") << name;
+    }
 }

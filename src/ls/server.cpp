@@ -5,6 +5,7 @@
 #include "server.h"
 
 #include "attributes.h"
+#include "builtin_types.h"
 #include "clangd_process.h"
 #include "completion_context.h"
 #include "format.h"
@@ -3884,8 +3885,10 @@ json Server::on_completion(const Doc& d, const json& p)
     // In "Weak<", "Ptr<" and "Box<" only one kind of type fits: a class (or an interface), or a struct
     // for Box. "Value<" takes each type. The completion kinds are 7 class, 8 interface and 22 struct.
     std::set<int> angle_kinds;
-    if (type_only && is_builtin_generic(ctx.angleOf) && ctx.angleOf != "Value")
-        angle_kinds = ctx.angleOf == "Box" ? std::set<int>{22} : std::set<int>{7, 8};
+    const hotc::WrapperType* angle =
+        type_only && is_builtin_generic(ctx.angleOf) ? hotc::wrapper_type(ctx.angleOf) : nullptr;
+    if (angle && angle->arg != hotc::WrapperArg::Any)
+        angle_kinds = angle->arg == hotc::WrapperArg::Struct ? std::set<int>{22} : std::set<int>{7, 8};
     auto add = [&](const std::string& name, int kind, const std::string& detail, const std::string& sort,
                    const std::string& label = std::string())
     {

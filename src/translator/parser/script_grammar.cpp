@@ -14,6 +14,7 @@
 #include "migrate_marks.h"
 #include "parser.h"
 #include "statement.h"
+#include "../builtin_types.h"
 #include "../cpp_attrs.h"
 #include "../operator_names.h"
 #include "../std_entries.h"
@@ -3089,7 +3090,8 @@ struct AliasRewriter
             value_uses(a);
         const GenericContext* gen = surface_generics();
         std::vector<ast::SurfaceUse>* sink = surface_use_sink();
-        if (sink && gen && gen->record && gen->depth > 0 && !t.handle && t.is("Value") && t.args.size() == 1 && !gen->find("Value"))
+        if (sink && gen && gen->record && gen->depth > 0 && !t.handle && t.is(wrapper_name(WrapperKind::Value))
+            && t.args.size() == 1 && !gen->find(std::string(wrapper_name(WrapperKind::Value))))
             sink->push_back({false, ast::render(t.args[0], true), t.pos});
     }
     void params(std::vector<ast::Param>& ps) const

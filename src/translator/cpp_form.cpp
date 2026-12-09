@@ -5,6 +5,8 @@
 // The reverse mapper from a clang type to a Hot++ form. See cpp_form.h and design 04.
 #include "cpp_form.h"
 
+#include "builtin_types.h"
+
 #include <map>
 #include <string>
 #include <vector>
@@ -31,10 +33,10 @@ TypeRef name_of(std::vector<std::string> path)
     return r;
 }
 
-// "Head<args>" with the given argument trees.
-TypeRef wrap(std::string head, TypeRef arg)
+// The wrapper "Head<arg>" (builtin_types.h).
+TypeRef wrap(WrapperKind kind, TypeRef arg)
 {
-    TypeRef r = name_of({std::move(head)});
+    TypeRef r = name_of({std::string(wrapper_name(kind))});
     r.has_args = true;
     r.args.push_back(std::move(arg));
     return r;
@@ -161,7 +163,7 @@ TypeRef value_form(CXType t, Ctx ctx, const Types& types)
     if (clang_Type_getNumTemplateArguments(c) <= 0)
     {
         const std::string key = ast::type_name(name_of(path));
-        return ctx == Ctx::ByValue && types.is_handle(key) ? wrap("Value", named(c)) : named(t);
+        return ctx == Ctx::ByValue && types.is_handle(key) ? wrap(WrapperKind::Value, named(c)) : named(t);
     }
     const CXType a0 = clang_Type_getTemplateArgumentAsType(c, 0);
     if (a0.kind == CXType_Invalid)
@@ -189,7 +191,7 @@ TypeRef value_form(CXType t, Ctx ctx, const Types& types)
     if (std_shared)
         role = !key.empty() && types.has_shared_from_this(key) ? 's' : 0;
     if (role == 'w')
-        return wrap("Weak", named(a0));
+        return wrap(WrapperKind::Weak, named(a0));
     if (role == 's' && ctx == Ctx::ByValue)
         return named(a0);
     return named(t); // a counted pointer under a "&", or not a pointer of a counted class
@@ -211,7 +213,7 @@ ast::TypeRef with_model(ast::TypeRef r, const Types& types)
     if (!r.marks.empty())
         return r;
     if (!r.has_args)
-        return types.is_handle(ast::type_name(r)) ? wrap("Value", std::move(r)) : r;
+        return types.is_handle(ast::type_name(r)) ? wrap(WrapperKind::Value, std::move(r)) : r;
     const std::string optional_ns = types.optional_ns();
     const std::string head = r.path.back();
     if (r.args.size() != 1 || r.args[0].kind != TypeRef::Kind::Name)
@@ -228,7 +230,7 @@ ast::TypeRef with_model(ast::TypeRef r, const Types& types)
     const char role = r.path == std::vector<std::string>{"std", "shared_ptr"} ? (types.has_shared_from_this(key) ? 's' : 0)
                                                                               : types.handle_role(head, key);
     if (role == 'w')
-        return wrap("Weak", std::move(r.args[0]));
+        return wrap(WrapperKind::Weak, std::move(r.args[0]));
     return role == 's' ? std::move(r.args[0]) : r;
 }
 

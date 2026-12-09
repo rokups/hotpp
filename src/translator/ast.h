@@ -191,7 +191,10 @@ struct TypeRef
 
     bool empty() const { return kind == Kind::None; }
     // True for "name<...>" with a name of one part, for example the wrapper "Value", "Weak" or "Box".
-    bool is(const char* name) const { return kind == Kind::Name && has_args && path.size() == 1 && path[0] == name; }
+    bool is(std::string_view name) const
+    {
+        return kind == Kind::Name && has_args && path.size() == 1 && path[0] == name;
+    }
 };
 
 // The type text of a tree. A valid "T[N]" becomes the array template, unless "raw_arrays" is true.

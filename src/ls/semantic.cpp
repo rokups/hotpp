@@ -344,22 +344,36 @@ const std::vector<std::string>& script_helpers()
     return h;
 }
 
+namespace
+{
+
+// The names of the wrapper rows (hotc::kWrapperTypes) that are views or that are not views.
+std::vector<std::string> wrapper_names(bool view)
+{
+    std::vector<std::string> n;
+    for (const hotc::WrapperType& w : hotc::kWrapperTypes)
+        if (hotc::is_view_wrapper(w.kind) == view)
+            n.emplace_back(w.name);
+    return n;
+}
+
+} // namespace
+
 const std::vector<std::string>& builtin_generic_names()
 {
-    static const std::vector<std::string> n = {"Value", "Weak", "Box", "Ptr"};
+    static const std::vector<std::string> n = wrapper_names(false);
     return n;
 }
 
 const std::vector<std::string>& view_type_names()
 {
-    static const std::vector<std::string> n = {"Span", "ReadOnlySpan"};
+    static const std::vector<std::string> n = wrapper_names(true);
     return n;
 }
 
 bool is_view_type(std::string_view word)
 {
-    const auto& n = view_type_names();
-    return std::find(n.begin(), n.end(), word) != n.end();
+    return hotc::is_view_wrapper(hotc::wrapper_kind(word));
 }
 
 namespace
@@ -432,8 +446,8 @@ std::string script_names(const std::string& text)
 
 bool is_builtin_generic(std::string_view word)
 {
-    const auto& n = builtin_generic_names();
-    return std::find(n.begin(), n.end(), word) != n.end();
+    const hotc::WrapperKind k = hotc::wrapper_kind(word);
+    return k != hotc::WrapperKind::None && !hotc::is_view_wrapper(k);
 }
 
 const std::vector<std::string>& builtin_type_names()
@@ -1136,8 +1150,7 @@ std::string declared_type_note(const std::string& text, size_t name_off, const s
     std::string type;
     for (size_t k = lt - 1; k < at; ++k)
         type += toks[k].s;
-    const std::string& head = toks[lt - 1].s;
-    return "`" + type + "` (" + (head == "Value" ? "box, never null" : head == "Weak" ? "weak handle, can be null" : head == "Ptr" ? "counted pointer, can be null" : "boxed struct") + ")";
+    return "`" + type + "` (" + std::string(hotc::wrapper_type(toks[lt - 1].s)->hover) + ")";
 }
 
 } // namespace hot::ls

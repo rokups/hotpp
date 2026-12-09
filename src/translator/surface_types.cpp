@@ -5,6 +5,7 @@
 #include "surface_types.h"
 
 #include "ast_walk.h"
+#include "builtin_types.h"
 #include "parser/generics.h"
 #include "parser/migrate_marks.h"
 
@@ -92,6 +93,13 @@ constexpr const char* kWeakPlace = "Weak<T> is valid only as the full type of a 
 
 using ast::TypeRef;
 
+// The wrapper of a tree "Name<...>" (builtin_types.h). A handle is no wrapper.
+WrapperKind tree_wrapper(const TypeRef& t)
+{
+    return !t.handle && t.kind == TypeRef::Kind::Name && t.has_args && t.path.size() == 1 ? wrapper_kind(t.path[0])
+                                                                                          : WrapperKind::None;
+}
+
 // True when a name of the trees is a type parameter of a generic declaration. The use is then not
 // known yet: the instantiation reads the declaration again with the real type.
 bool has_type_param(const GenericContext& gen, const std::vector<TypeRef>& list)
@@ -137,12 +145,16 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
     for (TypeRef& a : t.args)
         map_tree(a, pos, false, error);
     const GenericContext* gen = surface_generics();
+    const WrapperKind kind = tree_wrapper(t);
+    if (kind == WrapperKind::None || (gen && gen->find(t.path[0])))
+        return;
     // "Span<T>" and "ReadOnlySpan<T>" are the view "T[]" (const elements for ReadOnlySpan): the type model is the same.
-    if (!t.handle && (t.is("Span") || t.is("ReadOnlySpan")) && t.args.size() == 1 && t.args[0].kind == TypeRef::Kind::Name
-        && !(gen && gen->find(t.path[0])))
+    if (is_view_wrapper(kind))
     {
+        if (t.args.size() != 1 || t.args[0].kind != TypeRef::Kind::Name)
+            return;
         TypeRef inner = std::move(t.args[0]);
-        if (t.path[0] == "ReadOnlySpan")
+        if (kind == WrapperKind::ReadOnlySpan)
             inner.words.insert(inner.words.begin(), "const");
         TypeRef::Mark view{TypeRef::Mark::Kind::Array};
         view.span = true;
@@ -150,10 +162,8 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
         unwrap(t, std::move(inner));
         return;
     }
-    if (t.handle || !(t.is("Value") || t.is("Weak") || t.is("Box") || t.is("Ptr")) || (gen && gen->find(t.path[0])))
-        return;
     // "Ptr<T>" is the counted pointer of T at each place: the handle "$T". check_surface_uses() checks T.
-    if (t.path[0] == "Ptr")
+    if (kind == WrapperKind::Ptr)
     {
         if (t.args.size() != 1)
             return;
@@ -169,13 +179,13 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
         unwrap(t, std::move(inner));
         return;
     }
-    if (t.path[0] == "Weak")
+    if (kind == WrapperKind::Weak)
     {
         if (!(whole && t.words.empty() && t.marks.empty()) && error && error->empty())
             *error = kWeakPlace;
         return;
     }
-    const bool box = t.path[0] == "Box";
+    const bool box = kind == WrapperKind::Box;
     if (!box && !t.marks.empty() && t.marks[0].kind == TypeRef::Mark::Kind::Optional && error && error->empty())
         *error = kValueOptional;
     std::vector<SurfaceUse>* sink = surface_use_sink();
@@ -198,7 +208,7 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
 // True when the tree has a "Weak<T>".
 bool has_weak(const TypeRef& t)
 {
-    if (!t.handle && t.is("Weak"))
+    if (tree_wrapper(t) == WrapperKind::Weak)
         return true;
     for (const TypeRef& a : t.args)
         if (has_weak(a))
@@ -218,7 +228,7 @@ struct WeakPass
     {
         if (!has_weak(tree))
             return;
-        if (!plain || tree.handle || !tree.is("Weak") || tree.args.size() != 1 || !tree.words.empty()
+        if (!plain || tree_wrapper(tree) != WrapperKind::Weak || tree.args.size() != 1 || !tree.words.empty()
             || !tree.marks.empty() || tree.mode != ParamMode::Plain)
             return bad(pos);
         TypeRef inner = std::move(tree.args[0]);
@@ -316,7 +326,7 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         depth += m.fixed();
     if (t.has_args)
     {
-        if (!native && !t.handle && t.is("Value") && t.args.size() == 1)
+        if (!native && tree_wrapper(t) == WrapperKind::Value && t.args.size() == 1)
         { // "Value<C>" of a class with a box is the box "C". "Value<X>" of another type is X ("Value<int>" is int).
             TypeRef inner = std::move(t.args[0]);
             const bool box = inner.kind == TypeRef::Kind::Name && !inner.handle && !inner.has_args && inner.marks.empty()

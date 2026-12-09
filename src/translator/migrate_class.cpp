@@ -5,6 +5,7 @@
 
 // The migrate rules for the surface type names Value<C>, Weak<T> and Box<S>. Each rule keeps the
 // generated C++ the same. The rules read the text with the comments and the literals blanked.
+#include "builtin_types.h"
 #include "migrate.h"
 
 #include <algorithm>
@@ -322,7 +323,8 @@ void migrate_class_value(const MigrateInput& in, MigrateOutput& out)
         {
             const size_t open = before - 1;
             const std::string g = word_before(m, skip_back(m, open));
-            if (g == "Value" || g == "Box" || g == "Weak")
+            if (const WrapperKind k = wrapper_kind(g);
+                k == WrapperKind::Value || k == WrapperKind::Box || k == WrapperKind::Weak)
                 continue;
         }
         if (prev == '(' && word_before(m, skip_back(m, before - 1)) == "nameof")
