@@ -1,0 +1,5 @@
+172_value_type_argument_not_counted.hot:5:12: error: Value<C> needs a script class: 'S' is a struct. Write 'S' for the value, or 'Box<S>' for a box
+    5 |     public Value<T> v;
+172_value_type_argument_not_counted.hot:5:12: error: Value<C> needs a script class with no native base: 'int32_t' is not one
+    5 |     public Value<T> v;
+2 errors generated.

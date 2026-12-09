@@ -2847,7 +2847,19 @@ struct AliasRewriter
         if (tree.empty())
             return;
         apply_alias_tree(map, tree, generic_context());
+        value_uses(tree);
         t = ast::render(tree);
+    }
+    // "Value<T>" in the body of a generic: the type argument is known only now, so the use is
+    // recorded here for check_surface_uses (surface_types.h).
+    void value_uses(const ast::TypeRef& t) const
+    {
+        for (const ast::TypeRef& a : t.args)
+            value_uses(a);
+        const GenericContext* gen = surface_generics();
+        std::vector<ast::SurfaceUse>* sink = surface_use_sink();
+        if (sink && gen && gen->record && gen->depth > 0 && !t.handle && t.is("Value") && t.args.size() == 1 && !gen->find("Value"))
+            sink->push_back({false, ast::render(t.args[0], true), t.pos});
     }
     void params(std::vector<ast::Param>& ps) const
     {

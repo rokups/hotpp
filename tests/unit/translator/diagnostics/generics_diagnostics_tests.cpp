@@ -182,11 +182,11 @@ TEST(GenericsTranslation, TypeParameterIsABaseAndABaseCanBeATemplate)
 TEST(GenericsTranslation, ValueOfATypeParameterTakesTheArgument)
 {
     const hotc::TranslateResult r = translate_text(
-        "struct S { public int a; }\n"
-        "class Q<T> { public Value<T> v; public Value<Box<T>> bx; }\n"
-        "int Use() { var q = new Q<S>(); return q.v.a; }\n");
+        "class K { public int a; }\n"
+        "class Q<T> { public Value<T> v; }\n"
+        "int Use() { var q = new Q<K>(); return q.v.a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("    S v;\n    std::shared_ptr<S> bx;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::Value<K> v;"), std::string::npos) << r.cpp;
 }
 
 TEST(GenericsNames, RunTimeFramesShowTheScriptName)
