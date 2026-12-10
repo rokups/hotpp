@@ -29,6 +29,8 @@ TEST(AotValue, ValueObjectsHaveNoOwnerAndTheirTasksEnd)
     // "this" as a handle is a ScriptError in a local and in a field.
     EXPECT_FLOAT_EQ(runner->Position.x, -1.0f);
     EXPECT_FLOAT_EQ(runner->Position.y, -1.0f);
+    // The constructor of "bad" starts a task and throws. The task ends with the object.
+    EXPECT_FLOAT_EQ(runner->Position.z, -2.0f);
     // The two Gem objects died with the scope and the Case object. No task kept a count.
     EXPECT_EQ(RefBase::live, live);
     EXPECT_EQ(RefBase::refs_at_death, 0);

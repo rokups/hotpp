@@ -360,6 +360,8 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
 #line 13 "cpp_array_v2.cpp"
     } catch (...) {
 #line 13 "cpp_array_v2.cpp"
+        hot::end_value_tasks(__self);
+#line 13 "cpp_array_v2.cpp"
         __self->~Buf_Shell();
 #line 13 "cpp_array_v2.cpp"
         throw;
@@ -369,7 +371,7 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
     return __self;
 #line 13 "cpp_array_v2.cpp"
 }
-#line 373 "cpp_array_v2.cpp.cpp"
+#line 375 "cpp_array_v2.cpp.cpp"
 #line 13 "cpp_array_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static Buf_Shell* Buf__new()
 #line 13 "cpp_array_v2.cpp"
@@ -378,7 +380,7 @@ HOT_HIDDEN static Buf_Shell* Buf__build([[maybe_unused]] bool __note)
     return Buf__build(true);
 #line 13 "cpp_array_v2.cpp"
 }
-#line 382 "cpp_array_v2.cpp.cpp"
+#line 384 "cpp_array_v2.cpp.cpp"
 #line 13 "cpp_array_v2.cpp"
 template <class __H>
 #line 13 "cpp_array_v2.cpp"
@@ -397,7 +399,7 @@ template <class __H>
     return __h;
 #line 13 "cpp_array_v2.cpp"
 }
-#line 401 "cpp_array_v2.cpp.cpp"
+#line 403 "cpp_array_v2.cpp.cpp"
 #line 13 "cpp_array_v2.cpp"
 template <int = 0>
 #line 13 "cpp_array_v2.cpp"
@@ -414,7 +416,7 @@ template <int = 0>
     return __h;
 #line 13 "cpp_array_v2.cpp"
 }
-#line 418 "cpp_array_v2.cpp.cpp"
+#line 420 "cpp_array_v2.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -426,7 +428,7 @@ HOT_NODEBUG static hot::ShellCore* Buf__new_default()
     return Buf__build(false);
 #line 13 "cpp_array_v2.cpp"
 }
-#line 430 "cpp_array_v2.cpp.cpp"
+#line 432 "cpp_array_v2.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Buf__ctor_export0(hot::ShellBase* __s)
 {
@@ -485,7 +487,7 @@ HOT_NODEBUG static hot::Instance Buf_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "cpp_array_v2.cpp"
 }
-#line 489 "cpp_array_v2.cpp.cpp"
+#line 491 "cpp_array_v2.cpp.cpp"
 
 #line 13 "cpp_array_v2.cpp"
 HOT_NODEBUG static hot::Instance Buf__make_0([[maybe_unused]] void** __a)
@@ -499,7 +501,7 @@ HOT_NODEBUG static hot::Instance Buf__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 13 "cpp_array_v2.cpp"
 }
-#line 503 "cpp_array_v2.cpp.cpp"
+#line 505 "cpp_array_v2.cpp.cpp"
 #line 13 "cpp_array_v2.cpp"
 HOT_NODEBUG static hot::ShellCore* Buf__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 13 "cpp_array_v2.cpp"
@@ -510,7 +512,7 @@ HOT_NODEBUG static hot::ShellCore* Buf__make_at_0([[maybe_unused]] void* __mem, 
     return static_cast<Buf_Shell* (*)(void*)>(&Buf__build_value)(__mem);
 #line 13 "cpp_array_v2.cpp"
 }
-#line 514 "cpp_array_v2.cpp.cpp"
+#line 516 "cpp_array_v2.cpp.cpp"
 
 static const hot::CtorEntry Buf__constructors[] = {
     {hot::ctor_key<>(), &Buf__make_0, hot::ctor_write_mask<>(), &Buf__make_at_0},
@@ -525,7 +527,7 @@ static const hot::CtorEntry Buf__constructors[] = {
     return state_of(__self)->ctor();
 #line 13 "cpp_array_v2.cpp"
 }
-#line 529 "cpp_array_v2.cpp.cpp"
+#line 531 "cpp_array_v2.cpp.cpp"
 #line 13 "cpp_array_v2.cpp"
 void hot_state_Buf::ctor()
 #line 13 "cpp_array_v2.cpp"
@@ -550,7 +552,7 @@ void hot_state_Buf::ctor()
  names[0] = "first"; 
 #line 13 "cpp_array_v2.cpp"
 }
-#line 554 "cpp_array_v2.cpp.cpp"
+#line 556 "cpp_array_v2.cpp.cpp"
 
 #line 15 "cpp_array_v2.cpp"
 void hot_state_Buf::Tick(float dt)
@@ -584,7 +586,7 @@ void hot_state_Buf::Tick(float dt)
     
 #line 24 "cpp_array_v2.cpp"
 }
-#line 588 "cpp_array_v2.cpp.cpp"
+#line 590 "cpp_array_v2.cpp.cpp"
 
 #line 26 "cpp_array_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Buf__sum(Buf_Shell* __self)
@@ -594,7 +596,7 @@ void hot_state_Buf::Tick(float dt)
     return state_of(__self)->sum();
 #line 26 "cpp_array_v2.cpp"
 }
-#line 598 "cpp_array_v2.cpp.cpp"
+#line 600 "cpp_array_v2.cpp.cpp"
 #line 26 "cpp_array_v2.cpp"
 int hot_state_Buf::sum()
 #line 26 "cpp_array_v2.cpp"
@@ -624,7 +626,7 @@ int hot_state_Buf::sum()
     
 #line 32 "cpp_array_v2.cpp"
 }
-#line 628 "cpp_array_v2.cpp.cpp"
+#line 630 "cpp_array_v2.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

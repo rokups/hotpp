@@ -325,6 +325,8 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 31 "cpp_freefn.cpp"
     } catch (...) {
 #line 31 "cpp_freefn.cpp"
+        hot::end_value_tasks(__self);
+#line 31 "cpp_freefn.cpp"
         __self->~Counter_Shell();
 #line 31 "cpp_freefn.cpp"
         throw;
@@ -334,7 +336,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return __self;
 #line 31 "cpp_freefn.cpp"
 }
-#line 338 "cpp_freefn.cpp.cpp"
+#line 340 "cpp_freefn.cpp.cpp"
 #line 31 "cpp_freefn.cpp"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 31 "cpp_freefn.cpp"
@@ -343,7 +345,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 31 "cpp_freefn.cpp"
 }
-#line 347 "cpp_freefn.cpp.cpp"
+#line 349 "cpp_freefn.cpp.cpp"
 #line 31 "cpp_freefn.cpp"
 template <class __H>
 #line 31 "cpp_freefn.cpp"
@@ -362,7 +364,7 @@ template <class __H>
     return __h;
 #line 31 "cpp_freefn.cpp"
 }
-#line 366 "cpp_freefn.cpp.cpp"
+#line 368 "cpp_freefn.cpp.cpp"
 #line 31 "cpp_freefn.cpp"
 template <int = 0>
 #line 31 "cpp_freefn.cpp"
@@ -379,7 +381,7 @@ template <int = 0>
     return __h;
 #line 31 "cpp_freefn.cpp"
 }
-#line 383 "cpp_freefn.cpp.cpp"
+#line 385 "cpp_freefn.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -391,7 +393,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__new_default()
     return Counter__build(false);
 #line 31 "cpp_freefn.cpp"
 }
-#line 395 "cpp_freefn.cpp.cpp"
+#line 397 "cpp_freefn.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Counter__ctor_export0(hot::ShellBase* __s)
 {
@@ -409,7 +411,7 @@ static int Counter__Peek__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, SLOT_Peek);
 #line 41 "cpp_freefn.cpp"
 }
-#line 413 "cpp_freefn.cpp.cpp"
+#line 415 "cpp_freefn.cpp.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -464,7 +466,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 26 "cpp_freefn.cpp"
 }
-#line 468 "cpp_freefn.cpp.cpp"
+#line 470 "cpp_freefn.cpp.cpp"
 
 #line 31 "cpp_freefn.cpp"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -478,7 +480,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 31 "cpp_freefn.cpp"
 }
-#line 482 "cpp_freefn.cpp.cpp"
+#line 484 "cpp_freefn.cpp.cpp"
 #line 31 "cpp_freefn.cpp"
 HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 31 "cpp_freefn.cpp"
@@ -489,7 +491,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __m
     return static_cast<Counter_Shell* (*)(void*)>(&Counter__build_value)(__mem);
 #line 31 "cpp_freefn.cpp"
 }
-#line 493 "cpp_freefn.cpp.cpp"
+#line 495 "cpp_freefn.cpp.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>(), &Counter__make_at_0},
@@ -504,7 +506,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->ctor();
 #line 31 "cpp_freefn.cpp"
 }
-#line 508 "cpp_freefn.cpp.cpp"
+#line 510 "cpp_freefn.cpp.cpp"
 #line 31 "cpp_freefn.cpp"
 void hot_state_Counter::ctor()
 #line 31 "cpp_freefn.cpp"
@@ -529,7 +531,7 @@ void hot_state_Counter::ctor()
 
 #line 31 "cpp_freefn.cpp"
 }
-#line 533 "cpp_freefn.cpp.cpp"
+#line 535 "cpp_freefn.cpp.cpp"
 
 #line 33 "cpp_freefn.cpp"
 void hot_state_Counter::Tick(float dt)
@@ -559,7 +561,7 @@ void hot_state_Counter::Tick(float dt)
     
 #line 38 "cpp_freefn.cpp"
 }
-#line 563 "cpp_freefn.cpp.cpp"
+#line 565 "cpp_freefn.cpp.cpp"
 
 #line 41 "cpp_freefn.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Counter__Peek(Counter_Shell* __self)
@@ -569,7 +571,7 @@ void hot_state_Counter::Tick(float dt)
     return state_of(__self)->Peek();
 #line 41 "cpp_freefn.cpp"
 }
-#line 573 "cpp_freefn.cpp.cpp"
+#line 575 "cpp_freefn.cpp.cpp"
 #line 41 "cpp_freefn.cpp"
 int hot_state_Counter::Peek()
 #line 41 "cpp_freefn.cpp"
@@ -594,7 +596,7 @@ int hot_state_Counter::Peek()
  return read_total(); 
 #line 41 "cpp_freefn.cpp"
 }
-#line 598 "cpp_freefn.cpp.cpp"
+#line 600 "cpp_freefn.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

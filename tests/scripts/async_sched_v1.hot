@@ -17,6 +17,16 @@ class Mote {
 class Walker : Actor {
     public int n = 0;
 
+    public Walker() { }
+
+    // Starts a task on the new object, then throws when "fail" is true. The task ends with the object.
+    public Walker(int k, bool fail) {
+        hot.spawn(this.Walk(k));
+        if (fail) {
+            throw hot.Exception("walker failed");
+        }
+    }
+
     public async void Walk(int k) {
         try {
             for (int i = 0; i < k; i = i + 1) {
@@ -65,6 +75,16 @@ class SchedRunner : Actor {
     public hot.TaskHandle SpawnKept(int k) {
         Kennel kp = new Kennel();
         return hot.spawn(kp.w.Walk(k));
+    }
+
+    // 1 when the constructor of the value object throws.
+    public int BuildFails(int k) {
+        try {
+            Value<Walker> w = new Walker(k, true);
+            return 0;
+        } catch (hot.Exception ex) {
+            return 1;
+        }
     }
 
     public hot.TaskHandle StartLong() {

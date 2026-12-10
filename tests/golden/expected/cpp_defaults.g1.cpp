@@ -293,6 +293,8 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note, in
 #line 17 "cpp_defaults.cpp"
     } catch (...) {
 #line 17 "cpp_defaults.cpp"
+        hot::end_value_tasks(__self);
+#line 17 "cpp_defaults.cpp"
         __self->~Counter_Shell();
 #line 17 "cpp_defaults.cpp"
         throw;
@@ -302,7 +304,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note, in
     return __self;
 #line 17 "cpp_defaults.cpp"
 }
-#line 306 "cpp_defaults.cpp.cpp"
+#line 308 "cpp_defaults.cpp.cpp"
 #line 17 "cpp_defaults.cpp"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new(int start = kStep * 3)
 #line 17 "cpp_defaults.cpp"
@@ -311,7 +313,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note, in
     return Counter__build(true, start);
 #line 17 "cpp_defaults.cpp"
 }
-#line 315 "cpp_defaults.cpp.cpp"
+#line 317 "cpp_defaults.cpp.cpp"
 #line 17 "cpp_defaults.cpp"
 template <class __H>
 #line 17 "cpp_defaults.cpp"
@@ -330,7 +332,7 @@ template <class __H>
     return __h;
 #line 17 "cpp_defaults.cpp"
 }
-#line 334 "cpp_defaults.cpp.cpp"
+#line 336 "cpp_defaults.cpp.cpp"
 #line 17 "cpp_defaults.cpp"
 template <int = 0>
 #line 17 "cpp_defaults.cpp"
@@ -347,7 +349,7 @@ template <int = 0>
     return __h;
 #line 17 "cpp_defaults.cpp"
 }
-#line 351 "cpp_defaults.cpp.cpp"
+#line 353 "cpp_defaults.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -359,7 +361,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__new_default()
     return Counter__build(false, kStep * 3);
 #line 17 "cpp_defaults.cpp"
 }
-#line 363 "cpp_defaults.cpp.cpp"
+#line 365 "cpp_defaults.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Counter__ctor_export0(hot::ShellBase* __s, int start)
 {
@@ -377,7 +379,7 @@ static int Counter__Add__thunk(Actor* __a, int a, int b, int c)
     return hot::call<int(Actor*, int, int, int)>(__self, SLOT_Add, a, b, c);
 #line 23 "cpp_defaults.cpp"
 }
-#line 381 "cpp_defaults.cpp.cpp"
+#line 383 "cpp_defaults.cpp.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -432,7 +434,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "cpp_defaults.cpp"
 }
-#line 436 "cpp_defaults.cpp.cpp"
+#line 438 "cpp_defaults.cpp.cpp"
 
 #line 17 "cpp_defaults.cpp"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -446,7 +448,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 17 "cpp_defaults.cpp"
 }
-#line 450 "cpp_defaults.cpp.cpp"
+#line 452 "cpp_defaults.cpp.cpp"
 #line 17 "cpp_defaults.cpp"
 HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 17 "cpp_defaults.cpp"
@@ -457,7 +459,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __m
     return static_cast<Counter_Shell* (*)(void*, int)>(&Counter__build_value)(__mem, hot::ctor_arg<int>(__a[0]));
 #line 17 "cpp_defaults.cpp"
 }
-#line 461 "cpp_defaults.cpp.cpp"
+#line 463 "cpp_defaults.cpp.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<int>(), &Counter__make_0, hot::ctor_write_mask<int>(), &Counter__make_at_0},
@@ -472,7 +474,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->ctor(std::forward<int>(start));
 #line 17 "cpp_defaults.cpp"
 }
-#line 476 "cpp_defaults.cpp.cpp"
+#line 478 "cpp_defaults.cpp.cpp"
 #line 17 "cpp_defaults.cpp"
 void hot_state_Counter::ctor([[maybe_unused]] int start)
 #line 17 "cpp_defaults.cpp"
@@ -499,7 +501,7 @@ void hot_state_Counter::ctor([[maybe_unused]] int start)
     
 #line 20 "cpp_defaults.cpp"
 }
-#line 503 "cpp_defaults.cpp.cpp"
+#line 505 "cpp_defaults.cpp.cpp"
 
 #line 23 "cpp_defaults.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Counter__Add(Counter_Shell* __self, int a, int b, int c)
@@ -509,7 +511,7 @@ void hot_state_Counter::ctor([[maybe_unused]] int start)
     return state_of(__self)->Add(std::forward<int>(a), std::forward<int>(b), std::forward<int>(c));
 #line 23 "cpp_defaults.cpp"
 }
-#line 513 "cpp_defaults.cpp.cpp"
+#line 515 "cpp_defaults.cpp.cpp"
 #line 23 "cpp_defaults.cpp"
 int hot_state_Counter::Add(int a, int b, int c)
 #line 23 "cpp_defaults.cpp"
@@ -537,7 +539,7 @@ int hot_state_Counter::Add(int a, int b, int c)
     
 #line 27 "cpp_defaults.cpp"
 }
-#line 541 "cpp_defaults.cpp.cpp"
+#line 543 "cpp_defaults.cpp.cpp"
 
 #line 29 "cpp_defaults.cpp"
 void hot_state_Counter::Tick(float dt)
@@ -567,7 +569,7 @@ void hot_state_Counter::Tick(float dt)
     
 #line 34 "cpp_defaults.cpp"
 }
-#line 571 "cpp_defaults.cpp.cpp"
+#line 573 "cpp_defaults.cpp.cpp"
 
 #line 37 "cpp_defaults.cpp"
 void hot_state_Counter::TakeDamage_f(float amount)
@@ -595,7 +597,7 @@ void hot_state_Counter::TakeDamage_f(float amount)
     
 #line 40 "cpp_defaults.cpp"
 }
-#line 599 "cpp_defaults.cpp.cpp"
+#line 601 "cpp_defaults.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

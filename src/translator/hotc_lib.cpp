@@ -12208,7 +12208,7 @@ void translate_impl(
                     iface_make = "hot::construct<" + shell + ptypes + ">(hot::class_ref(\"" + cd.key_name() + "\")" + fwd + ")";
                 }
                 // HOT-159: a value object of a class with a native base is built in "mem" (inline_value.h).
-                // It has no owner, so no hook. An exception destroys it in place.
+                // It has no owner, so no hook. An exception ends its tasks and destroys it in place.
                 if (value_able && iface_make.empty())
                 {
                     std::string v = "[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "build_value(void* __mem"
@@ -12222,7 +12222,7 @@ void translate_impl(
                         v += "    auto* __self = hot::construct_value<" + shell + ">(&" + cn + "_record, typeid(" + sa_name(k)
                             + ").name(), &__plan.first, __mem);\n";
                     if (has_entry)
-                        v += "    try {\n        " + entry + "(__self, __plan.second" + ctor_fwd + ");\n    } catch (...) {\n        __self->~"
+                        v += "    try {\n        " + entry + "(__self, __plan.second" + ctor_fwd + ");\n    } catch (...) {\n        hot::end_value_tasks(__self);\n        __self->~"
                             + shell + "();\n        throw;\n    }\n";
                     mapped(v + "    return __self;\n}\n", cline, cpos);
                 }

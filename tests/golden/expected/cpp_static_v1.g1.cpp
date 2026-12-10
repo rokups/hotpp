@@ -333,6 +333,8 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 #line 11 "cpp_static_v1.cpp"
     } catch (...) {
 #line 11 "cpp_static_v1.cpp"
+        hot::end_value_tasks(__self);
+#line 11 "cpp_static_v1.cpp"
         __self->~Counter_Shell();
 #line 11 "cpp_static_v1.cpp"
         throw;
@@ -342,7 +344,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return __self;
 #line 11 "cpp_static_v1.cpp"
 }
-#line 346 "cpp_static_v1.cpp.cpp"
+#line 348 "cpp_static_v1.cpp.cpp"
 #line 11 "cpp_static_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 11 "cpp_static_v1.cpp"
@@ -351,7 +353,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 11 "cpp_static_v1.cpp"
 }
-#line 355 "cpp_static_v1.cpp.cpp"
+#line 357 "cpp_static_v1.cpp.cpp"
 #line 11 "cpp_static_v1.cpp"
 template <class __H>
 #line 11 "cpp_static_v1.cpp"
@@ -370,7 +372,7 @@ template <class __H>
     return __h;
 #line 11 "cpp_static_v1.cpp"
 }
-#line 374 "cpp_static_v1.cpp.cpp"
+#line 376 "cpp_static_v1.cpp.cpp"
 #line 11 "cpp_static_v1.cpp"
 template <int = 0>
 #line 11 "cpp_static_v1.cpp"
@@ -387,7 +389,7 @@ template <int = 0>
     return __h;
 #line 11 "cpp_static_v1.cpp"
 }
-#line 391 "cpp_static_v1.cpp.cpp"
+#line 393 "cpp_static_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -399,7 +401,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__new_default()
     return Counter__build(false);
 #line 11 "cpp_static_v1.cpp"
 }
-#line 403 "cpp_static_v1.cpp.cpp"
+#line 405 "cpp_static_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Counter__ctor_export0(hot::ShellBase* __s)
 {
@@ -417,7 +419,7 @@ static int Counter__Peek__thunk(Actor* __a)
     return hot::call<int(Actor*)>(__self, SLOT_Peek);
 #line 23 "cpp_static_v1.cpp"
 }
-#line 421 "cpp_static_v1.cpp.cpp"
+#line 423 "cpp_static_v1.cpp.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -472,7 +474,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "cpp_static_v1.cpp"
 }
-#line 476 "cpp_static_v1.cpp.cpp"
+#line 478 "cpp_static_v1.cpp.cpp"
 
 #line 11 "cpp_static_v1.cpp"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -486,7 +488,7 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 11 "cpp_static_v1.cpp"
 }
-#line 490 "cpp_static_v1.cpp.cpp"
+#line 492 "cpp_static_v1.cpp.cpp"
 #line 11 "cpp_static_v1.cpp"
 HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 11 "cpp_static_v1.cpp"
@@ -497,7 +499,7 @@ HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __m
     return static_cast<Counter_Shell* (*)(void*)>(&Counter__build_value)(__mem);
 #line 11 "cpp_static_v1.cpp"
 }
-#line 501 "cpp_static_v1.cpp.cpp"
+#line 503 "cpp_static_v1.cpp.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
     {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>(), &Counter__make_at_0},
@@ -512,7 +514,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->ctor();
 #line 11 "cpp_static_v1.cpp"
 }
-#line 516 "cpp_static_v1.cpp.cpp"
+#line 518 "cpp_static_v1.cpp.cpp"
 #line 11 "cpp_static_v1.cpp"
 void hot_state_Counter::ctor()
 #line 11 "cpp_static_v1.cpp"
@@ -537,7 +539,7 @@ void hot_state_Counter::ctor()
 
 #line 11 "cpp_static_v1.cpp"
 }
-#line 541 "cpp_static_v1.cpp.cpp"
+#line 543 "cpp_static_v1.cpp.cpp"
 
 #line 13 "cpp_static_v1.cpp"
 void hot_state_Counter::Tick(float dt)
@@ -569,7 +571,7 @@ void hot_state_Counter::Tick(float dt)
     
 #line 20 "cpp_static_v1.cpp"
 }
-#line 573 "cpp_static_v1.cpp.cpp"
+#line 575 "cpp_static_v1.cpp.cpp"
 
 #line 23 "cpp_static_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Counter__Peek(Counter_Shell* __self)
@@ -579,7 +581,7 @@ void hot_state_Counter::Tick(float dt)
     return state_of(__self)->Peek();
 #line 23 "cpp_static_v1.cpp"
 }
-#line 583 "cpp_static_v1.cpp.cpp"
+#line 585 "cpp_static_v1.cpp.cpp"
 #line 23 "cpp_static_v1.cpp"
 int hot_state_Counter::Peek()
 #line 23 "cpp_static_v1.cpp"
@@ -607,13 +609,13 @@ int hot_state_Counter::Peek()
     
 #line 27 "cpp_static_v1.cpp"
 }
-#line 611 "cpp_static_v1.cpp.cpp"
+#line 613 "cpp_static_v1.cpp.cpp"
 
 
 #line 29 "cpp_static_v1.cpp"
 int Counter__s_scale(int v) { return v * Counter__s_kFactor; }
 
-#line 617 "cpp_static_v1.cpp.cpp"
+#line 619 "cpp_static_v1.cpp.cpp"
 
 #line 46 "cpp_static_v1.cpp"
 int tally()
@@ -621,7 +623,7 @@ int tally()
     return Counter__s_scale(hot_mod()->Counter__s_count) + hot_mod()->Counter__s_hits;
 }
 
-#line 625 "cpp_static_v1.cpp.cpp"
+#line 627 "cpp_static_v1.cpp.cpp"
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();

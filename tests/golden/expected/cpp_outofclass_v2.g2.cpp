@@ -319,6 +319,8 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
 #line 11 "cpp_outofclass_v2.cpp"
     } catch (...) {
 #line 11 "cpp_outofclass_v2.cpp"
+        hot::end_value_tasks(__self);
+#line 11 "cpp_outofclass_v2.cpp"
         __self->~Fighter_Shell();
 #line 11 "cpp_outofclass_v2.cpp"
         throw;
@@ -328,7 +330,7 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
     return __self;
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 332 "cpp_outofclass_v2.cpp.cpp"
+#line 334 "cpp_outofclass_v2.cpp.cpp"
 #line 11 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static Fighter_Shell* Fighter__new()
 #line 11 "cpp_outofclass_v2.cpp"
@@ -337,7 +339,7 @@ HOT_HIDDEN static Fighter_Shell* Fighter__build([[maybe_unused]] bool __note)
     return Fighter__build(true);
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 341 "cpp_outofclass_v2.cpp.cpp"
+#line 343 "cpp_outofclass_v2.cpp.cpp"
 #line 11 "cpp_outofclass_v2.cpp"
 template <class __H>
 #line 11 "cpp_outofclass_v2.cpp"
@@ -356,7 +358,7 @@ template <class __H>
     return __h;
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 360 "cpp_outofclass_v2.cpp.cpp"
+#line 362 "cpp_outofclass_v2.cpp.cpp"
 #line 11 "cpp_outofclass_v2.cpp"
 template <int = 0>
 #line 11 "cpp_outofclass_v2.cpp"
@@ -373,7 +375,7 @@ template <int = 0>
     return __h;
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 377 "cpp_outofclass_v2.cpp.cpp"
+#line 379 "cpp_outofclass_v2.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -385,7 +387,7 @@ HOT_NODEBUG static hot::ShellCore* Fighter__new_default()
     return Fighter__build(false);
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 389 "cpp_outofclass_v2.cpp.cpp"
+#line 391 "cpp_outofclass_v2.cpp.cpp"
 
 #line 12 "cpp_outofclass_v2.cpp"
 static void Fighter__dtor_slot(hot::ShellCore* s)
@@ -395,7 +397,7 @@ static void Fighter__dtor_slot(hot::ShellCore* s)
     Fighter__dtor(static_cast<Fighter_Shell*>(s));
 #line 12 "cpp_outofclass_v2.cpp"
 }
-#line 399 "cpp_outofclass_v2.cpp.cpp"
+#line 401 "cpp_outofclass_v2.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Fighter__ctor_export0(hot::ShellBase* __s)
 {
@@ -459,7 +461,7 @@ HOT_NODEBUG static hot::Instance Fighter_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "cpp_outofclass_v2.cpp"
 }
-#line 463 "cpp_outofclass_v2.cpp.cpp"
+#line 465 "cpp_outofclass_v2.cpp.cpp"
 
 #line 11 "cpp_outofclass_v2.cpp"
 HOT_NODEBUG static hot::Instance Fighter__make_0([[maybe_unused]] void** __a)
@@ -473,7 +475,7 @@ HOT_NODEBUG static hot::Instance Fighter__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 477 "cpp_outofclass_v2.cpp.cpp"
+#line 479 "cpp_outofclass_v2.cpp.cpp"
 #line 11 "cpp_outofclass_v2.cpp"
 HOT_NODEBUG static hot::ShellCore* Fighter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 11 "cpp_outofclass_v2.cpp"
@@ -484,7 +486,7 @@ HOT_NODEBUG static hot::ShellCore* Fighter__make_at_0([[maybe_unused]] void* __m
     return static_cast<Fighter_Shell* (*)(void*)>(&Fighter__build_value)(__mem);
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 488 "cpp_outofclass_v2.cpp.cpp"
+#line 490 "cpp_outofclass_v2.cpp.cpp"
 
 static const hot::CtorEntry Fighter__constructors[] = {
     {hot::ctor_key<>(), &Fighter__make_0, hot::ctor_write_mask<>(), &Fighter__make_at_0},
@@ -517,7 +519,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
     }
 #line 23 "cpp_outofclass_v2.cpp"
     ~Marker_Shell() override { hot::destroy_state(this); }
-#line 521 "cpp_outofclass_v2.cpp.cpp"
+#line 523 "cpp_outofclass_v2.cpp.cpp"
 #line 23 "cpp_outofclass_v2.cpp"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 23 "cpp_outofclass_v2.cpp"
@@ -526,7 +528,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 530 "cpp_outofclass_v2.cpp.cpp"
+#line 532 "cpp_outofclass_v2.cpp.cpp"
 #line 23 "cpp_outofclass_v2.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 23 "cpp_outofclass_v2.cpp"
@@ -535,7 +537,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 539 "cpp_outofclass_v2.cpp.cpp"
+#line 541 "cpp_outofclass_v2.cpp.cpp"
 #line 23 "cpp_outofclass_v2.cpp"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 23 "cpp_outofclass_v2.cpp"
@@ -544,7 +546,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 548 "cpp_outofclass_v2.cpp.cpp"
+#line 550 "cpp_outofclass_v2.cpp.cpp"
 
 #line 23 "cpp_outofclass_v2.cpp"
     void Tick(float a0) override
@@ -554,7 +556,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Marker_SLOT_Tick, a0);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 558 "cpp_outofclass_v2.cpp.cpp"
+#line 560 "cpp_outofclass_v2.cpp.cpp"
 
 #line 23 "cpp_outofclass_v2.cpp"
     void TakeDamage(float a0) override
@@ -564,7 +566,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Marker_SLOT_TakeDamage_f, a0);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 568 "cpp_outofclass_v2.cpp.cpp"
+#line 570 "cpp_outofclass_v2.cpp.cpp"
 
 #line 23 "cpp_outofclass_v2.cpp"
     void TakeDamage(Actor& a0, float a1) override
@@ -574,7 +576,7 @@ struct Marker_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Marker_SLOT_TakeDamage_Af, a0, a1);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 578 "cpp_outofclass_v2.cpp.cpp"
+#line 580 "cpp_outofclass_v2.cpp.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -592,7 +594,7 @@ struct hot_state_Marker {
         return static_cast<Marker_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 596 "cpp_outofclass_v2.cpp.cpp"
+#line 598 "cpp_outofclass_v2.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 23 "cpp_outofclass_v2.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -602,7 +604,7 @@ struct hot_state_Marker {
         return static_cast<Marker_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 606 "cpp_outofclass_v2.cpp.cpp"
+#line 608 "cpp_outofclass_v2.cpp.cpp"
     // Not overridden: call the implementation of Actor.
 #line 23 "cpp_outofclass_v2.cpp"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -612,12 +614,12 @@ struct hot_state_Marker {
         return static_cast<Marker_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 23 "cpp_outofclass_v2.cpp"
     }
-#line 616 "cpp_outofclass_v2.cpp.cpp"
+#line 618 "cpp_outofclass_v2.cpp.cpp"
 };
 
 #line 27 "cpp_outofclass_v2.cpp"
 static void Marker__init_n(void*, void* f) { using T = int; new (f) T(0); }
-#line 621 "cpp_outofclass_v2.cpp.cpp"
+#line 623 "cpp_outofclass_v2.cpp.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -675,7 +677,7 @@ HOT_HIDDEN static void Marker__ctor_chain(Marker_Shell* __self, [[maybe_unused]]
     Marker__ctor(__self);
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 679 "cpp_outofclass_v2.cpp.cpp"
+#line 681 "cpp_outofclass_v2.cpp.cpp"
 using Marker_SuperArgs = decltype(Marker__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -700,7 +702,7 @@ HOT_NODEBUG static hot::ShellBase* Marker__construct(void* mem, const char* key,
     return nullptr;
 #line 23 "cpp_outofclass_v2.cpp"
 }
-#line 704 "cpp_outofclass_v2.cpp.cpp"
+#line 706 "cpp_outofclass_v2.cpp.cpp"
 
 static const char* const Marker__construct_keys[] = {typeid(Marker_SuperArgs).name(), nullptr};
 
@@ -734,7 +736,7 @@ HOT_HIDDEN static Marker_Shell* Marker__build([[maybe_unused]] bool __note)
     return __self;
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 738 "cpp_outofclass_v2.cpp.cpp"
+#line 740 "cpp_outofclass_v2.cpp.cpp"
 #line 26 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static Marker_Shell* Marker__build_value(void* __mem)
 #line 26 "cpp_outofclass_v2.cpp"
@@ -750,6 +752,8 @@ HOT_HIDDEN static Marker_Shell* Marker__build([[maybe_unused]] bool __note)
 #line 26 "cpp_outofclass_v2.cpp"
     } catch (...) {
 #line 26 "cpp_outofclass_v2.cpp"
+        hot::end_value_tasks(__self);
+#line 26 "cpp_outofclass_v2.cpp"
         __self->~Marker_Shell();
 #line 26 "cpp_outofclass_v2.cpp"
         throw;
@@ -759,7 +763,7 @@ HOT_HIDDEN static Marker_Shell* Marker__build([[maybe_unused]] bool __note)
     return __self;
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 763 "cpp_outofclass_v2.cpp.cpp"
+#line 767 "cpp_outofclass_v2.cpp.cpp"
 #line 26 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static Marker_Shell* Marker__new()
 #line 26 "cpp_outofclass_v2.cpp"
@@ -768,7 +772,7 @@ HOT_HIDDEN static Marker_Shell* Marker__build([[maybe_unused]] bool __note)
     return Marker__build(true);
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 772 "cpp_outofclass_v2.cpp.cpp"
+#line 776 "cpp_outofclass_v2.cpp.cpp"
 #line 26 "cpp_outofclass_v2.cpp"
 template <class __H>
 #line 26 "cpp_outofclass_v2.cpp"
@@ -787,7 +791,7 @@ template <class __H>
     return __h;
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 791 "cpp_outofclass_v2.cpp.cpp"
+#line 795 "cpp_outofclass_v2.cpp.cpp"
 #line 26 "cpp_outofclass_v2.cpp"
 template <int = 0>
 #line 26 "cpp_outofclass_v2.cpp"
@@ -804,7 +808,7 @@ template <int = 0>
     return __h;
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 808 "cpp_outofclass_v2.cpp.cpp"
+#line 812 "cpp_outofclass_v2.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -816,7 +820,7 @@ HOT_NODEBUG static hot::ShellCore* Marker__new_default()
     return Marker__build(false);
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 820 "cpp_outofclass_v2.cpp.cpp"
+#line 824 "cpp_outofclass_v2.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Marker__ctor_export0(hot::ShellBase* __s)
 {
@@ -874,7 +878,7 @@ HOT_NODEBUG static hot::Instance Marker_create()
     return {static_cast<Actor*>(p), p};
 #line 23 "cpp_outofclass_v2.cpp"
 }
-#line 878 "cpp_outofclass_v2.cpp.cpp"
+#line 882 "cpp_outofclass_v2.cpp.cpp"
 
 #line 26 "cpp_outofclass_v2.cpp"
 HOT_NODEBUG static hot::Instance Marker__make_0([[maybe_unused]] void** __a)
@@ -888,7 +892,7 @@ HOT_NODEBUG static hot::Instance Marker__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 892 "cpp_outofclass_v2.cpp.cpp"
+#line 896 "cpp_outofclass_v2.cpp.cpp"
 #line 26 "cpp_outofclass_v2.cpp"
 HOT_NODEBUG static hot::ShellCore* Marker__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 26 "cpp_outofclass_v2.cpp"
@@ -899,7 +903,7 @@ HOT_NODEBUG static hot::ShellCore* Marker__make_at_0([[maybe_unused]] void* __me
     return static_cast<Marker_Shell* (*)(void*)>(&Marker__build_value)(__mem);
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 903 "cpp_outofclass_v2.cpp.cpp"
+#line 907 "cpp_outofclass_v2.cpp.cpp"
 
 static const hot::CtorEntry Marker__constructors[] = {
     {hot::ctor_key<>(), &Marker__make_0, hot::ctor_write_mask<>(), &Marker__make_at_0},
@@ -914,7 +918,7 @@ static const hot::CtorEntry Marker__constructors[] = {
     return state_of(__self)->ctor();
 #line 11 "cpp_outofclass_v2.cpp"
 }
-#line 918 "cpp_outofclass_v2.cpp.cpp"
+#line 922 "cpp_outofclass_v2.cpp.cpp"
 #line 11 "cpp_outofclass_v2.cpp"
 void hot_state_Fighter::ctor()
 #line 11 "cpp_outofclass_v2.cpp"
@@ -941,7 +945,7 @@ void hot_state_Fighter::ctor()
 
 #line 33 "cpp_outofclass_v2.cpp"
 }
-#line 945 "cpp_outofclass_v2.cpp.cpp"
+#line 949 "cpp_outofclass_v2.cpp.cpp"
 
 #line 12 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Fighter__dtor(Fighter_Shell* __self)
@@ -951,7 +955,7 @@ void hot_state_Fighter::ctor()
     return state_of(__self)->dtor();
 #line 12 "cpp_outofclass_v2.cpp"
 }
-#line 955 "cpp_outofclass_v2.cpp.cpp"
+#line 959 "cpp_outofclass_v2.cpp.cpp"
 #line 12 "cpp_outofclass_v2.cpp"
 void hot_state_Fighter::dtor()
 #line 12 "cpp_outofclass_v2.cpp"
@@ -976,7 +980,7 @@ void hot_state_Fighter::dtor()
 
 #line 38 "cpp_outofclass_v2.cpp"
 }
-#line 980 "cpp_outofclass_v2.cpp.cpp"
+#line 984 "cpp_outofclass_v2.cpp.cpp"
 
 #line 14 "cpp_outofclass_v2.cpp"
 void hot_state_Fighter::Tick(float dt)
@@ -1007,7 +1011,7 @@ void hot_state_Fighter::Tick(float dt)
 
 #line 46 "cpp_outofclass_v2.cpp"
 }
-#line 1011 "cpp_outofclass_v2.cpp.cpp"
+#line 1015 "cpp_outofclass_v2.cpp.cpp"
 
 #line 16 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Fighter__hit(Fighter_Shell* __self, int damage, int factor)
@@ -1017,7 +1021,7 @@ void hot_state_Fighter::Tick(float dt)
     return state_of(__self)->hit(std::forward<int>(damage), std::forward<int>(factor));
 #line 16 "cpp_outofclass_v2.cpp"
 }
-#line 1021 "cpp_outofclass_v2.cpp.cpp"
+#line 1025 "cpp_outofclass_v2.cpp.cpp"
 #line 16 "cpp_outofclass_v2.cpp"
 int hot_state_Fighter::hit(int damage, int factor)
 #line 16 "cpp_outofclass_v2.cpp"
@@ -1045,7 +1049,7 @@ int hot_state_Fighter::hit(int damage, int factor)
 
 #line 53 "cpp_outofclass_v2.cpp"
 }
-#line 1049 "cpp_outofclass_v2.cpp.cpp"
+#line 1053 "cpp_outofclass_v2.cpp.cpp"
 
 #line 17 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Fighter__get(Fighter_Shell* __self)
@@ -1055,7 +1059,7 @@ int hot_state_Fighter::hit(int damage, int factor)
     return state_of(__self)->get();
 #line 17 "cpp_outofclass_v2.cpp"
 }
-#line 1059 "cpp_outofclass_v2.cpp.cpp"
+#line 1063 "cpp_outofclass_v2.cpp.cpp"
 #line 17 "cpp_outofclass_v2.cpp"
 int hot_state_Fighter::get()
 #line 17 "cpp_outofclass_v2.cpp"
@@ -1082,7 +1086,7 @@ int hot_state_Fighter::get()
 
 #line 58 "cpp_outofclass_v2.cpp"
 }
-#line 1086 "cpp_outofclass_v2.cpp.cpp"
+#line 1090 "cpp_outofclass_v2.cpp.cpp"
 
 #line 26 "cpp_outofclass_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Marker__ctor(Marker_Shell* __self)
@@ -1092,7 +1096,7 @@ int hot_state_Fighter::get()
     return state_of(__self)->ctor();
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 1096 "cpp_outofclass_v2.cpp.cpp"
+#line 1100 "cpp_outofclass_v2.cpp.cpp"
 #line 26 "cpp_outofclass_v2.cpp"
 void hot_state_Marker::ctor()
 #line 26 "cpp_outofclass_v2.cpp"
@@ -1117,7 +1121,7 @@ void hot_state_Marker::ctor()
 
 #line 26 "cpp_outofclass_v2.cpp"
 }
-#line 1121 "cpp_outofclass_v2.cpp.cpp"
+#line 1125 "cpp_outofclass_v2.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

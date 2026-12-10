@@ -596,6 +596,18 @@ TEST_P(AsyncHost, TaskOfADeadValueObjectEnds)
     EXPECT_TRUE(reports.empty());
 }
 
+// A constructor of a value object starts a task on the object and then throws. The object dies
+// in its storage, and its task ends: it does not resume on the dead object.
+TEST_P(AsyncHost, TaskOfAFailedValueConstructorEnds)
+{
+    Host h;
+    ASSERT_NO_FATAL_FAILURE(start(h, "async_sched_v1.hot", "SchedRunner"));
+    EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::BuildFails", int32_t(3)), 1);
+    hot::scheduler().tick();
+    h.loader.frame_boundary();
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+}
+
 TEST_P(AsyncHost, CancelReleasesTheObjectOfTheTask)
 {
     Host h;

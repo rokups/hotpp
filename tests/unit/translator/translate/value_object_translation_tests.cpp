@@ -71,6 +71,9 @@ TEST(ValueObjectTranslation, LocalFieldAndContainer)
              "hot::CellValue<Toy_Shell>(Toy__value(4))", "Toy__build_value(void* __mem, ", "hot::construct_value<Toy_Shell>(",
              "__self->~Toy_Shell();", "template <> struct hot::value_default<Pet_Shell>"})
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    // An exception of the constructor ends the tasks of the object before it dies.
+    const size_t end = r.cpp.find("hot::end_value_tasks(__self);");
+    EXPECT_TRUE(end != std::string::npos && end < r.cpp.find("__self->~Toy_Shell();")) << r.cpp;
     // Toy has no constructor without arguments: no default.
     EXPECT_FALSE(has(r.cpp, "hot::value_default<Toy_Shell>")) << r.cpp;
 }
