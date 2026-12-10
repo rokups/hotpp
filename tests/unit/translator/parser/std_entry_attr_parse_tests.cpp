@@ -212,3 +212,14 @@ TEST(StubNoteParse, StdPrefixPlaceholdersAreErrors)
              "[native, handle(\"{std}::shared_ptr<{T}>\")] class Weapon;\n"})
         EXPECT_TRUE(MarkedParse(text).has_error("removed placeholder form")) << text;
 }
+
+TEST(ModuleAttrStdEntryParse, RemovedPlaceholderFormsAreErrors)
+{
+    for (const char* type : {"std::array<$T, $N>", "$std::array<{T}, {N}>", "{std}::array<{T}, {N}>"})
+    {
+        MarkedParse p(std::string("[lib(StdTypes.Array, type=\"") + type + "\")];\n");
+        EXPECT_TRUE(p.has_error("removed placeholder form")) << type;
+        EXPECT_TRUE(p.has_error("write (\"std::array<{T}, {N}>\")")) << type;
+        EXPECT_TRUE(p.p->script.module_attrs.empty() || p.attrs().entries.empty()) << type;
+    }
+}

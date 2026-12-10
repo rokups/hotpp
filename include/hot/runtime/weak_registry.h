@@ -5,7 +5,7 @@
 // hot::weak_registry<T>: a weak source for a native class that no handle owns.
 // The host calls add(p) when the object starts to live and remove(p) before it dies.
 // A script pointer field "T*" is then a hot::CheckedPtr<T>. It reads null after remove(p).
-// A stub marks the class: [native, weak_source("hot::registered_weak_ref<$T>")] class T;
+// A stub marks the class: [native, weak_source("hot::registered_weak_ref<{T}>")] class T;
 // Each class has one registry for the whole process. The host calls add and remove for each object.
 #pragma once
 #include "hot/runtime/checked_ptr.h"

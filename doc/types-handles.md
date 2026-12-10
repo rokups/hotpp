@@ -194,7 +194,7 @@ A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object.
 
 ### Copy rules
 
-A copy of a class value needs a mark in the text. An implicit copy is a compile error. The message names `Clone()` and `$T`.
+A copy of a class value needs a mark in the text. An implicit copy is a compile error. The message names `Clone()` and the type that shares the object.
 
 - `new Pt()` is not copied. The new object goes into the box.
 - `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Value<Pt> b = a.Clone();` and `Value<Pt> hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.

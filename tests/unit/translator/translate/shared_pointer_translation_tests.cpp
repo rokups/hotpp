@@ -181,7 +181,7 @@ TEST(SharedPointerFactory, FactoryNeedsAPlaceholder)
     const hotc::TranslateResult r = shape_translate("",
         "[native, handle(\"std::shared_ptr<{T}>\"), factory(\"std::make_shared\")] class Shape;\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "'factory' needs a template with '$T'")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "'factory' needs a template with '{T}'")) << r.diagnostics;
 }
 
 // A raw pointer of a script class from a native call becomes a handle at run time (hot::handle_from_raw).

@@ -368,6 +368,17 @@ TEST(ScriptImportTranslation, ImportWithTheSameArrayTemplateIsValid)
     EXPECT_NE(r.cpp.find("my::Fixed<int32_t, 2> hp;"), std::string::npos) << r.cpp;
 }
 
+// A prelude does not accept a removed placeholder form in an entry.
+TEST(ScriptImportTranslation, PreludeEntryWithARemovedPlaceholderIsAnError)
+{
+    TempDir dir;
+    hotc::TranslateOptions o = options(dir, kParent);
+    o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Array, type=\"std::array<$T, $N>\")];\n");
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.diagnostics.find("removed placeholder form"), std::string::npos) << r.diagnostics;
+}
+
 // Errors: a missing script, module variables in an import, and a class in two modules.
 TEST(ScriptImportTranslation, ImportErrors)
 {

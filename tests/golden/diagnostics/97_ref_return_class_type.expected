@@ -1,5 +1,5 @@
-97_ref_return_class_type.hot:9:12: error: 'ref $Weapon' return is not allowed for a class type: return the handle '$Weapon'
+97_ref_return_class_type.hot:9:12: error: 'ref Weapon' return is not allowed for a class type: return the handle 'Weapon'
     9 |     public ref Weapon ByClass() {
-97_ref_return_class_type.hot:13:12: error: 'ref $Weapon' return is not allowed for a class type: return the handle '$Weapon'
+97_ref_return_class_type.hot:13:12: error: 'ref Weapon' return is not allowed for a class type: return the handle 'Weapon'
    13 |     public ref Weapon ByHandle() {
 2 errors generated.

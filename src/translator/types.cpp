@@ -189,23 +189,23 @@ std::string check_rule(const ast::Stub& s)
         if (!s.factory.empty() || !s.raw_pointer.empty())
             return "'class *' accepts only 'native', 'default_handle' and 'weak_handle'";
         if (!s.weak_handle.empty() && (s.default_handle.empty() || s.weak_handle.find("$T") == std::string::npos))
-            return "'weak_handle' needs a 'default_handle' and a template with '$T'";
+            return "'weak_handle' needs a 'default_handle' and a template with '{T}'";
         return {};
     }
     if (!s.default_handle.empty())
         return "'default_handle' is valid only on 'class *'";
     if (!s.factory.empty() && s.factory.find("$T") == std::string::npos)
-        return "'factory' needs a template with '$T'. Example: factory(\"std::make_shared<$T>\")";
+        return "'factory' needs a template with '{T}'. Example: factory(\"std::make_shared<{T}>\")";
     if (!s.raw_pointer.empty() && s.is_value)
         return "'raw_pointer' needs a handle. 'value' and 'raw_pointer' are exclusive";
     if (!s.factory.empty() && s.is_value)
         return "'factory' needs a handle. 'value' and 'factory' are exclusive";
     if (!s.weak_handle.empty() && (s.handle.empty() || s.handle == "$T*" || s.weak_handle.find("$T") == std::string::npos))
-        return "'weak_handle' needs a 'handle' template other than \"$T*\" and a template with '$T'";
+        return "'weak_handle' needs a 'handle' template other than \"{T}*\" and a template with '{T}'";
     if (!s.weak_source.empty())
     {
         if (s.weak_source.find("$T") == std::string::npos)
-            return "'weak_source' needs a template with '$T'. Example: weak_source(\"hot::registered_weak_ref<$T>\")";
+            return "'weak_source' needs a template with '{T}'. Example: weak_source(\"hot::registered_weak_ref<{T}>\")";
         if (!s.handle.empty() || !s.intrusive_add.empty() || !s.intrusive_release.empty() || s.is_value)
             return "'weak_source' is for a class with no 'handle', 'intrusive' or 'value': those give their own weak form";
     }
@@ -215,7 +215,7 @@ std::string check_rule(const ast::Stub& s)
     if (intrusive && s.is_value)
         return "'value' and 'intrusive' are exclusive";
     if (intrusive && !s.handle.empty() && s.handle != "$T*")
-        return "'intrusive' needs handle(\"$T*\")";
+        return "'intrusive' needs handle(\"{T}*\")";
     return {};
 }
 
@@ -1396,7 +1396,7 @@ TypeModel::Callee TypeModel::make_callee(const std::string& type_in) const
 std::string weak_handle_error(const std::string& script_type)
 {
     return "[weak] needs a std::shared_ptr handle type, and '" + script_type
-        + "' is not one. Remove '[weak]', or give the class the handle(\"$std::shared_ptr<$T>\")";
+        + "' is not one. Remove '[weak]', or give the class the handle(\"std::shared_ptr<{T}>\")";
 }
 
 std::string interface_attribute_error(const std::string& attribute, const std::string& script_type)

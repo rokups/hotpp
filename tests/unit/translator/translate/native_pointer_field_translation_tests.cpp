@@ -174,7 +174,7 @@ TEST(NativePointerField, HotWeakSourceNeedsATemplateWithT)
     const hotc::TranslateResult r =
         hot_field("[native, weak_source(\"hot::registered_weak_ref<Mesh>\")] class Mesh;\n", "int n;");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "'weak_source' needs a template with '$T'")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "'weak_source' needs a template with '{T}'")) << r.diagnostics;
 }
 
 TEST(NativePointerField, HotWeakSourceAndHandleAreExclusive)

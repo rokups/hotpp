@@ -63,7 +63,7 @@ TEST(InteropForms, OutReturnIsConstReference)
     // The rules of a "ref" return apply: a class type is an error.
     const hotc::TranslateResult c = run("    public Owned o;\n    public out Owned P() => this.o;\n");
     EXPECT_FALSE(c.ok);
-    EXPECT_TRUE(has(c.diagnostics, "'out $Owned' return is not allowed")) << c.diagnostics;
+    EXPECT_TRUE(has(c.diagnostics, "'out Owned' return is not allowed")) << c.diagnostics;
 }
 
 // "unsafe { ... }" emits a plain C++ block.

@@ -2576,7 +2576,7 @@ struct Lowerer
                 if (src && !src->is_value && !related)
                     error(pos_of(*e),
                         "'" + cn->parts.back() + "<" + arg + ">' gives a '" + arg + "', and '" + arg
-                            + "' is not '" + d->name + "' or a script child of it: the value cannot become '$"
+                            + "' is not '" + d->name + "' or a script child of it: the value cannot become '"
                             + d->name + "'");
             }
         const auto* tt = std::get_if<TypeTestExpr>(&e->v);

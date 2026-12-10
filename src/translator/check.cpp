@@ -1446,7 +1446,7 @@ struct Checker
             return false;
         if (is_cpp)
             return true;
-        error(pos, "a pointer to the script class '" + base + "' is not allowed: use '$" + base + "' (a handle)");
+        error(pos, "a pointer to the script class '" + base + "' is not allowed: use '" + base + "' (a handle)");
         return true;
     }
 
@@ -1738,7 +1738,7 @@ struct Checker
         if ((types.is_script_class(base) && !types.is_script_value(base)) || types.is_handle(base))
         {
             const std::string t = !base.empty() && base[0] == '$' ? base.substr(1) : base;
-            error(m.pos, (m.ret_out ? "'out " : "'ref ") + base + "' return is not allowed for a class type: return the handle '$" + t + "'");
+            error(m.pos, (m.ret_out ? "'out " : "'ref ") + t + "' return is not allowed for a class type: return the handle '" + t + "'");
         }
     }
 
@@ -3042,7 +3042,7 @@ struct ValueUseChecker
     void weak_value(const std::string& type, bool weak, uint32_t pos)
     {
         if (weak && types.is_handle_value(type))
-            diag.add(pos, map, "a weak reference needs a handle: write [weak] $" + trim(type));
+            diag.add(pos, map, "a weak reference needs a handle: write 'Weak<" + trim(type) + ">'");
     }
 
     void locals(const BlockStmt& body)

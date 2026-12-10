@@ -1765,7 +1765,16 @@ bool std_entry_of(const ParseState& st, const AttrItem& it, ast::StdEntryAttr& e
     if (!has_type)
         err = "the entry StdTypes." + e.member + " needs 'type=\"...\"'";
     else
-        StdEntries::check_text(static_cast<StdTypes>(name - kStdTypesNames.begin()), e.type, err);
+    {
+        const StdTypes member = static_cast<StdTypes>(name - kStdTypesNames.begin());
+        AttrItem text = it;
+        text.args = {e.type};
+        const size_t before = st.diag->items.size();
+        attr_strings(st, text, StdEntries::allowed_placeholders(member)); // rejects the removed forms
+        if (st.diag->items.size() != before)
+            return false;
+        StdEntries::check_text(member, e.type, err);
+    }
     if (!err.empty())
     {
         st.error(it.pos, err);
