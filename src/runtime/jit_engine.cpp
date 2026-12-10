@@ -33,6 +33,7 @@
 #include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
+#include <llvm/Support/DynamicLibrary.h>
 #include <llvm/Support/Error.h>
 #include <llvm/Support/MemoryBuffer.h>
 #include <llvm/Support/TargetSelect.h>
@@ -407,6 +408,26 @@ void import_coff_data(llvm::Module& m)
     }
 }
 
+// A mutable variable with weak linkage (an inline variable, a static local of an inline function)
+// that the host exports must have one copy. The dynamic linker of a shared module uses the copy
+// of the host. ORC links the weak definition of the module before it searches the process. So
+// the definition becomes a declaration, and the module uses the copy of the host.
+void use_host_weak_data(llvm::Module& m)
+{
+    if (m.getTargetTriple().isOSBinFormatCOFF())
+        return;
+    for (llvm::GlobalVariable& g : m.globals())
+        if (!g.isDeclaration() && !g.isConstant() && g.isWeakForLinker()
+            && g.hasDefaultVisibility() && !g.isThreadLocal()
+            && llvm::sys::DynamicLibrary::SearchForAddressOfSymbol(g.getName().str()))
+        {
+            g.setInitializer(nullptr);
+            g.setComdat(nullptr);
+            g.setLinkage(llvm::GlobalValue::ExternalLinkage);
+            g.setDSOLocal(false);
+        }
+}
+
 #ifdef _MSC_VER
 // The search of the process symbols for JIT code on Windows. The process search of LLVM takes
 // the first loaded module with the name. That can be another C runtime: msvcrt.dll ("fflush") or
@@ -594,7 +615,7 @@ char* hot_jit_target_id(void)
     init_llvm_once();
     // Change the format number when the engine changes the objects that it makes, for example
     // the init transform or the link preparation of hot_jit_add.
-    std::string id = "hot-jit-object 1; clang " + clang::getClangFullVersion() + "; llvm " LLVM_VERSION_STRING;
+    std::string id = "hot-jit-object 2; clang " + clang::getClangFullVersion() + "; llvm " LLVM_VERSION_STRING;
     // LLJIT makes its target machine with detectHost too. It changes only the code model and the
     // relocation model, and these follow from the triple and the LLVM version.
     auto jtmb = llvm::orc::JITTargetMachineBuilder::detectHost();
@@ -656,6 +677,7 @@ char* hot_jit_ir_link_text(const hot_jit_ir* ir)
 {
     std::unique_ptr<llvm::Module> copy = llvm::CloneModule(*ir->module);
     import_coff_data(*copy);
+    use_host_weak_data(*copy);
     std::string text;
     llvm::raw_string_ostream os(text);
     copy->print(os, nullptr);
@@ -764,6 +786,7 @@ hot_jit_dylib* hot_jit_add(hot_jit_engine* engine, const char* id, hot_jit_ir* i
         return nullptr;
     llvm::orc::LLJIT& jit = *engine->jit;
     import_coff_data(*owned->module);
+    use_host_weak_data(*owned->module);
     // The name of the object buffer and of the initializer function (__orc_init_func.<id>)
     // comes from the module identifier. The id of a live dylib is unique in the engine.
     owned->module->setModuleIdentifier(id);
