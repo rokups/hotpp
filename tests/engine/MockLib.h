@@ -39,4 +39,25 @@ public:
     }
 };
 using string = basic_string<char>;
+
+// A pair of the library and its own get. The get does not take a std pair, and std::get does not take this pair.
+template <class A, class B> struct pair
+{
+    A first;
+    B second;
+};
+template <std::size_t I, class A, class B> auto& get(pair<A, B>& p)
+{
+    if constexpr (I == 0)
+        return p.first;
+    else
+        return p.second;
+}
+template <class K, class V> class flat_map : public std::vector<pair<K, V>>
+{
+};
+
+// Native functions that return a map: the script has no type tree for the result.
+inline std::map<int, int> std_map() { return {{1, 2}}; }
+inline flat_map<int, int> own_map() { return {}; }
 } // namespace mocklib

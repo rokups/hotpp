@@ -678,6 +678,8 @@ struct StmtPrinter
         close_paren(e);
         e.put("{");
         e.space();
+        if (n.adl_get)
+            e.put("using std::get; ");
         if (n.guard_enum)
         {
             if (n.names.size() == 2)

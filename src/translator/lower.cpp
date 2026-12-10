@@ -323,8 +323,8 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
         if (is_entry_type(cx, StdTypes::Function, p.type_tree))
             cx.function_locals.insert(p.name);
         cx.std_get_locals.erase(p.name);
-        if (std_get_tree(p.type_tree))
-            cx.std_get_locals.insert(p.name);
+        if (!p.type_tree.empty())
+            cx.std_get_locals[p.name] = std_get_tree(p.type_tree);
         if (auto a = array_info(p.type_tree))
             cx.array_locals[p.name] = *a;
         const std::string t = object_type(p.script_type.empty() ? p.type : p.script_type);
@@ -4332,12 +4332,16 @@ struct Lowerer
         return e;
     }
 
-    bool std_get_range(const Expr& range) const
+    // Null: the range has no tree (a native call), so the library of the element is not known.
+    std::optional<bool> std_get_range(const Expr& range) const
     {
         if (const std::string* n = simple_name(range); n && cx.locals.count(*n))
-            return cx.std_get_locals.count(*n) > 0;
+        {
+            const auto it = cx.std_get_locals.find(*n);
+            return it != cx.std_get_locals.end() ? std::optional<bool>(it->second) : std::nullopt;
+        }
         const std::optional<ast::TypeRef> t = tree_of(range);
-        return t && std_get_tree(*t);
+        return t ? std::optional<bool>(std_get_tree(*t)) : std::nullopt;
     }
 
     // The tree of the field "name" of the script class of the type text "owner".
@@ -4345,7 +4349,10 @@ struct Lowerer
     {
         const ClassDef* c = class_named(object_type(owner));
         const Field* f = c ? find_field(*c, name) : nullptr;
-        return f && !f->type_tree.empty() ? std::optional<ast::TypeRef>(f->type_tree) : std::nullopt;
+        // A "var" field has the type of its initializer: no tree.
+        return f && !f->type_tree.empty() && f->type_tree.path != std::vector<std::string>{"var"}
+            ? std::optional<ast::TypeRef>(f->type_tree)
+            : std::nullopt;
     }
 
     // The type tree of an expression before its lowering: a local, a field, a member, an element, a
@@ -6540,7 +6547,7 @@ struct Lowerer
     }
 
     // The names that the guard gives at each use. They are set after the range is lowered.
-    void guard_names(const ForOfStmt& fo, bool std_get)
+    void guard_names(ForOfStmt& fo, std::optional<bool> std_get)
     {
         if (fo.guard.empty())
             return;
@@ -6557,8 +6564,15 @@ struct Lowerer
             return;
         if (fo.names.empty())
             cx.path_names[fo.name] = ref;
+        std::string get = std_get.value_or(false) ? "std::get" : head(StdTypes::Get);
+        // An unknown element library: "using std::get;" and an unqualified "get", so the argument lookup picks the get.
+        if (!std_get && get != "std::get" && !fo.names.empty())
+        {
+            fo.adl_get = true;
+            get = "get";
+        }
         for (size_t i = 0; i < fo.names.size(); ++i)
-            cx.path_names[fo.names[i]] = (std_get ? std::string("std::get") : head(StdTypes::Get)) + "<" + std::to_string(i) + ">(" + ref + ")";
+            cx.path_names[fo.names[i]] = get + "<" + std::to_string(i) + ">(" + ref + ")";
     }
 
     void check_ref_range(const ForOfStmt& fo)
@@ -6800,8 +6814,8 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals,
-            std_get_locals;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals;
+        std::map<std::string, bool> std_get_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
         explicit ScopeSave(RCtx& c)
@@ -7015,8 +7029,8 @@ struct Lowerer
                 cx.array_locals[d->name] = *a;
             if (fn_local)
                 cx.function_locals.insert(d->name);
-            if (tree && std_get_tree(*tree))
-                cx.std_get_locals.insert(d->name);
+            if (tree)
+                cx.std_get_locals[d->name] = std_get_tree(*tree);
             if (d->is_const)
                 cx.const_locals.insert(d->name);
             if (d->shared && (value_local || d->weak))
@@ -7140,7 +7154,7 @@ struct Lowerer
             check_value_loop_writes(*fo, fo->type.empty() ? elem : fo->type);
             check_ref_range(*fo);
             // Before the lowering: the range tree names the library of the element.
-            const bool std_get = fo->range && std_get_range(*fo->range);
+            const std::optional<bool> std_get = fo->range ? std_get_range(*fo->range) : std::optional<bool>(false);
             guard_foreach(*fo);
             if (fo->guard_root)
                 expr(fo->guard_root);

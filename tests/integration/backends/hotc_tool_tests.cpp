@@ -872,6 +872,29 @@ TEST(HotcTool, GetEntryRedirectsGetOfALoopBinding)
     EXPECT_NE(cpp.find(" std::get<0>(__it1"), std::string::npos) << cpp;
 }
 
+// A native function result has no type tree: "get<i>" is unqualified after "using std::get;", so
+// the argument lookup picks the get of the element library. The C++ compiles for both maps, also
+// through an inferred "var" local and an inferred "var" field.
+TEST(HotcTool, GetOfANativeResultFollowsTheElementLibrary)
+{
+    TestScratch scratch;
+    const std::string cpp = emit_entries_script(scratch, "hotc_native_get",
+        "using \"Actor.h\";\nusing \"MockLib.h\";\n\n"
+        "[lib(StdTypes.Get, type=\"mocklib::get\")];\n\n"
+        "class Sum : Actor {\n    public int n = 0;\n"
+        "    public override void Tick(float dt) {\n"
+        "        foreach (ref var (k, v) in mocklib.std_map()) { this.n += v; }\n"
+        "        foreach (ref var (k, v) in mocklib.own_map()) { v = k; }\n"
+        "        var m = mocklib.std_map();\n"
+        "        foreach (ref var (k, v) in m) { this.n += v; }\n"
+        "        foreach (ref var (k, v) in this.fm) { this.n += v; }\n    }\n"
+        "    public var fm = mocklib.std_map();\n}\n");
+    EXPECT_NE(cpp.find("using std::get; "), std::string::npos) << cpp;
+    for (const char* it : {" get<1>(__it0", " get<1>(__it1", " get<1>(__it2", " get<1>(__it3"})
+        EXPECT_NE(cpp.find(it), std::string::npos) << it << "\n" << cpp;
+    EXPECT_EQ(cpp.find("mocklib::get<"), std::string::npos) << cpp;
+}
+
 #if __has_include(<fmt/format.h>)
 // The Formatter entry of fmt gives the formatter of a script enum.
 TEST(HotcTool, FormatterEntryOfFmtFormatsAnEnum)

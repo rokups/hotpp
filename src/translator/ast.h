@@ -619,6 +619,7 @@ struct ForOfStmt
     std::string guard{};
     bool guard_path = false; // the range is a checked path: "hot::iter_path" evaluates it again
     bool guard_enum = false; // "enumerate(c)": the range is "c", the binding is (index, element)
+    bool adl_get = false; // the body starts with "using std::get;": the "get<i>" of a "ref" binding is unqualified
     // A call or a "new" at the root of the range ("this.Make().items"). The guard keeps the
     // value alive. The range uses the name "guard_root_name" in its place ("hot::iter_root").
     ExprP guard_root{};
