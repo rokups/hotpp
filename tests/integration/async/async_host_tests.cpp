@@ -619,6 +619,7 @@ TEST_P(AsyncHost, NewObjectInAValueObjectStorage)
     h.loader.frame_boundary();
     EXPECT_EQ(hot::scheduler().size(), 0u);
     EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::KeptN"), 6);
+    EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::NativeUse"), 1);
     EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::RenewFails"), -1);
     hot::scheduler().tick();
     h.loader.frame_boundary();

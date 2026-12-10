@@ -1,6 +1,7 @@
 // Generation 1 of the SchedRunner class (tests/integration/async).
 // The scripts spawn tasks, step them and wait for them with the scheduler.
 using "Actor.h";
+using "Util.h";
 
 class Mote {
     public int n = 0;
@@ -90,6 +91,19 @@ class SchedRunner : Actor {
         std.vector<Value<Walker>> vs = new std.vector<Value<Walker>>(2);
         vs[1] = new Walker(vs[1].n + 300);
         return kept.n + kp.w.n + vs[1].n;
+    }
+
+    // HOT-159: members of the native base and native parameters take a value object: 1 when each works.
+    public int NativeUse() {
+        Value<Walker> w = new Walker(3);
+        w.Name = "w";
+        w.Position.x = 2;
+        this.kept.Name = "k";
+        this.kept.Position.x = 5;
+        Util.Probe(w, 0.0f);
+        Util.Probe(kept, 0.0f);
+        std.string a = Util.Describe(w) + Util.Describe(kept);
+        return a == "w@(2, 0, 0)k@(5, 0, 0)" ? 1 : 0;
     }
 
     public int KeptN() {

@@ -196,6 +196,8 @@ A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object.
 - `Value<Base>` holds exactly a `Base`: `Value<Base> b = new Derived();` is an error.
 - `in Value<C>` is a parameter that takes the object: a value object or a counted pointer.
 - `x = new C(args);` gives a new object to a value object: a local, a field, `this.f`, `a.b.f` or an element `vs[i]`. First the arguments are copied, so `x = new C(x.n)` reads the old object. Then the old object dies: its tasks end and its weak references expire. Then the constructor builds the new object at the same address.
+- After `x = new C(args);`, each `ref` local and each `foreach (ref ...)` variable that points into an object is stale: a use is an error. A `ref` to a whole local stays valid.
+- A member of the native base (`f.Refs()`, `f.Name`) and a native `B*` or `B&` parameter take the value object, as for `C foo;` in C++.
 - If that constructor throws, the storage stays empty. A later use throws `NullReference`, and the end of the storage destroys nothing. The next `x = new C(args);` fills it again.
 - A constructor with a `ref`, `out` or `in Value<C>` parameter is an error in `x = new C(args);`: such an argument is not a copy. `p = new C();` on an `in Value<C>` parameter is an error too.
 - Do not write `x = new C(args);` in a method of the object `x` itself. The method continues on the new object, and a local reference to the old object is not valid. In an `async` method of that object, the process stops: the task cannot end while it runs.

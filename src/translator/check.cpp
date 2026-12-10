@@ -524,6 +524,7 @@ struct RefInfo
     bool stable = true; // no kill can free the target (design 06, "Stale borrows")
     bool indexed = false; // the place has an element step: an index, an element call or a call that is not stable
     bool view = false; // a view local ("Span<T> s = v;"): a borrow of the elements of its source
+    bool whole = false; // "ref x = y" names the whole local "y" (not a ref): it is in no object
 };
 
 // A ".hot" script has no named casts. Calls "report(pos, message)" when the call is a named cast.
@@ -1169,6 +1170,9 @@ struct Checker
         // The ref starts after its own statement, so the call in its initializer does not hit it.
         RefInfo info{pl, d.pos, d.type.empty() ? expr_type(*d.init) : d.type, &d, !pl.element || stable_call(*d.init),
             has_element_step(*d.init)};
+        const auto* whole = std::get_if<NameExpr>(&d.init->v);
+        info.whole = whole && whole->parts.size() == 1 && !refs.count(whole->parts[0]) && !fixed_fields.count(whole->parts[0])
+            && local_types.count(whole->parts[0]);
         stale.borrows.insert(&d); // a stable borrow too: the interim rule of kill_root can end it
         auto& pending = pending_refs[&d];
         if (!d.name.empty())
@@ -1957,6 +1961,32 @@ struct Checker
         }
     }
 
+    // HOT-159: "x = new C(...)" on a value object destroys the old object in place. Any ref into an
+    // object can point into it (also through a base or a derived class), so each such ref is stale.
+    // shortcut: the checker does not know the class of each object on the path of a ref, so it ends
+    // each ref that is not a whole local; use the classes when the checker knows the path types.
+    void kill_value_rebuild(const Expr& node, const BinaryExpr& b)
+    {
+        const auto* nw = b.op == "=" && b.lhs && b.rhs ? std::get_if<NewExpr>(&b.rhs->v) : nullptr;
+        if (!nw || nw->array || types.value_object_shell(nw->type).empty())
+            return;
+        // A field without the "Value<C>" mark is a handle: the assignment rule below covers it.
+        // shortcut: a local handle of such a class also ends the refs; track value locals if it gives false errors
+        std::string field;
+        if (const auto* n = std::get_if<NameExpr>(&b.lhs->v); n && n->parts.size() == 1 && !locals.count(n->parts[0]))
+            field = n->parts[0];
+        else if (const auto* m = std::get_if<MemberExpr>(&b.lhs->v); m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+            field = m->name;
+        if (!field.empty())
+            for (const Field& f : cd.fields)
+                if (f.name == field && !f.value)
+                    return;
+        for (const auto& [n, info] : refs)
+            if (info.key && !info.whole)
+                add_kill(node, info.key, "'" + chain_text(*b.lhs) + " = new " + nw->type + "(...)' at line "
+                        + std::to_string(map.line(b.pos)));
+    }
+
     void add_kill(const Expr& node, const void* key, std::string cause)
     {
         auto& list = stale.kills[&node];
@@ -2307,6 +2337,7 @@ struct Checker
         }
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
         {
+            kill_value_rebuild(e, *b);
             if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v))
             {
                 // shortcut: a write to an element keeps the shape of its container; a borrow into the old

@@ -54,7 +54,7 @@ class RenewRunner : Actor {
         d.g = new Gem(d.g.n + 7);
         std.vector<Value<Gem>> vs = new std.vector<Value<Gem>>(2);
         vs[0] = new Gem(vs[0].n + 9);
-        this.Position.x = r.n + d.g.n + vs[0].n;
+        this.Position.x = r.n + d.g.n + vs[0].n + r.Refs() + d.g.Refs(); // a method of the native base
         Value<Gem> e = new Gem(1);
         try {
             e = new Gem(3, true);

@@ -136,6 +136,13 @@ TEST(ValueObjectTranslation, Errors)
          " a = new Rf(k); } }\n", "a 'ref', 'out' or 'in Value<C>' parameter"},
         {"class U : Widget { public void M() { Value<Pet> a; a += new Pet(); } }\n", "operator '+=' needs 'operator+' in 'Pet'"},
         {"class U : Widget { public void M(bool c) { Value<Pet> a; a = c ? new Pet() : new Pet(); } }\n", "a value object cannot be copied"},
+        // "x = new C(...)" destroys the old object in place: a ref into an object is stale after it.
+        {"class U : Widget { public Value<Pet> f;\n public void G(in Value<Pet> p) { ref int r = p.v; f = new Pet(); r = 3; } }\n",
+            "'r' is stale"},
+        {"class U : Widget { public std.vector<Value<Pet>> vs;\n public void H() { foreach (ref var e in vs) { ref int r = e.v;"
+         " vs[0] = new Pet(); r = 1; } } }\n", "'r' is stale"},
+        {"class U : Widget { public std.vector<Value<Pet>> vs;\n public void H() { foreach (ref var e in vs) { vs[0] = new Pet();"
+         " e.Bump(); } } }\n", "'e' is stale"},
         {"interface IPet { int Get(); }\nclass U : Widget { public void M() { Value<IPet> a; } }\n",
             "Value<C> needs a script class"},
     };

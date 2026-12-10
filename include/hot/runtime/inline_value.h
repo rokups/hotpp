@@ -21,6 +21,14 @@
 namespace hot
 {
 
+// The object of a value storage. An empty storage (a rebuild threw) throws NullReference.
+template <class S> HOT_HIDDEN S& value_object(S* p)
+{
+    if (HOT_UNLIKELY(!p))
+        detail::throw_null_reference("the value object is empty: its constructor threw");
+    return *p;
+}
+
 // Builds the shell "S" of a value object in "mem" and sets the mark. The generated build
 // function calls it in place of construct_shell, then runs the script constructor chain. On an
 // exception it calls "s->~S()" (not "delete") and throws again. "note" is false: a value has no
@@ -77,6 +85,9 @@ public:
     const S* operator->() const noexcept { return get(); }
     S& operator*() noexcept { return *get(); }
     const S& operator*() const noexcept { return *get(); }
+    // A native "B*" or "B&" parameter of a native base takes the object, as for "C foo;" in C++.
+    operator S*() { return &value_object(get()); }
+    operator S&() { return value_object(get()); }
 
 private:
     S* object() noexcept { return std::launder(reinterpret_cast<S*>(bytes_)); }
@@ -147,6 +158,8 @@ public:
     S* get() const noexcept { return p_; }
     S* operator->() const noexcept { return p_; }
     S& operator*() const noexcept { return *p_; }
+    operator S*() const { return &value_object(p_); }
+    operator S&() const { return value_object(p_); }
 
 private:
     void reset() noexcept
@@ -172,6 +185,24 @@ using kept_value_arg = std::conditional_t<std::is_lvalue_reference_v<A>
 template <class... A> std::tuple<kept_value_arg<A>...> kept_value_args(A&&... a)
 {
     return std::tuple<kept_value_arg<A>...>(std::forward<A>(a)...);
+}
+
+// A member of the native base: "hot::deref(x).Refs()" reads the object.
+template <class S> HOT_HIDDEN S& deref(InlineValue<S>& v)
+{
+    return value_object(v.get());
+}
+template <class S> HOT_HIDDEN const S& deref(const InlineValue<S>& v)
+{
+    return value_object(v.get());
+}
+template <class S> HOT_HIDDEN S& deref(const CellValue<S>& v)
+{
+    return value_object(v.get());
+}
+template <class S> HOT_HIDDEN S& deref(CellValue<S>& v)
+{
+    return value_object(v.get());
 }
 
 // "x = new C(args)" on a value object: "build" (C__value_kept) has the arguments already.
