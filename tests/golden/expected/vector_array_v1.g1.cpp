@@ -250,8 +250,8 @@ HOT_NODEBUG static hot::Instance Item__make_0([[maybe_unused]] void** __a)
 #line 251 "vector_array_v1.hot.cpp"
 
 static const hot::CtorEntry Item__constructors[] = {
-    {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Holder
@@ -492,6 +492,19 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 }
 #line 494 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__build_value(void* __mem)
+#line 8 "vector_array_v1.hot"
+{
+#line 8 "vector_array_v1.hot"
+    auto __plan = Holder__plan();
+#line 8 "vector_array_v1.hot"
+    auto* __self = hot::construct_value<Holder_Shell>(&Holder_record, typeid(Holder_SuperArgs).name(), &__plan.first, __mem);
+#line 8 "vector_array_v1.hot"
+    return __self;
+#line 8 "vector_array_v1.hot"
+}
+#line 507 "vector_array_v1.hot.cpp"
+#line 8 "vector_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 8 "vector_array_v1.hot"
 {
@@ -499,7 +512,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 8 "vector_array_v1.hot"
 }
-#line 503 "vector_array_v1.hot.cpp"
+#line 516 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 template <class __H>
 #line 8 "vector_array_v1.hot"
@@ -516,7 +529,7 @@ template <class __H>
     return __h;
 #line 8 "vector_array_v1.hot"
 }
-#line 520 "vector_array_v1.hot.cpp"
+#line 533 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 template <int = 0>
 #line 8 "vector_array_v1.hot"
@@ -531,7 +544,7 @@ template <int = 0>
     return __h;
 #line 8 "vector_array_v1.hot"
 }
-#line 535 "vector_array_v1.hot.cpp"
+#line 548 "vector_array_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -545,7 +558,7 @@ static int32_t Holder__Total__thunk(Actor* __a, hot::span<int32_t> s)
     return hot::call<int32_t(Actor*, hot::span<int32_t>)>(__self, Holder_SLOT_Total, s);
 #line 17 "vector_array_v1.hot"
 }
-#line 549 "vector_array_v1.hot.cpp"
+#line 562 "vector_array_v1.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -588,7 +601,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "vector_array_v1.hot"
 }
-#line 592 "vector_array_v1.hot.cpp"
+#line 605 "vector_array_v1.hot.cpp"
 
 #line 8 "vector_array_v1.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -598,11 +611,22 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 8 "vector_array_v1.hot"
 }
-#line 602 "vector_array_v1.hot.cpp"
+#line 615 "vector_array_v1.hot.cpp"
+#line 8 "vector_array_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 8 "vector_array_v1.hot"
+{
+#line 8 "vector_array_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 8 "vector_array_v1.hot"
+    return static_cast<Holder_Shell* (*)(void*)>(&Holder__build_value)(__mem);
+#line 8 "vector_array_v1.hot"
+}
+#line 626 "vector_array_v1.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
-    {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>(), &Holder__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 17 "vector_array_v1.hot"
@@ -613,7 +637,7 @@ static const hot::CtorEntry Holder__constructors[] = {
     return state_of(__self)->Total(std::forward<hot::span<int32_t>>(s));
 #line 17 "vector_array_v1.hot"
 }
-#line 617 "vector_array_v1.hot.cpp"
+#line 641 "vector_array_v1.hot.cpp"
 #line 17 "vector_array_v1.hot"
 int32_t hot_state_Holder::Total(hot::span<int32_t> const s)
 #line 17 "vector_array_v1.hot"
@@ -654,7 +678,7 @@ int32_t hot_state_Holder::Total(hot::span<int32_t> const s)
     return t;
 #line 23 "vector_array_v1.hot"
 }
-#line 658 "vector_array_v1.hot.cpp"
+#line 682 "vector_array_v1.hot.cpp"
 
 #line 25 "vector_array_v1.hot"
 void hot_state_Holder::Tick(float dt)
@@ -774,7 +798,7 @@ void hot_state_Holder::Tick(float dt)
     __st->grid_sum = hot::index(hot::index(grid, 0), 0) + hot::index(hot::index(grid, 1), 1);
 #line 52 "vector_array_v1.hot"
 }
-#line 778 "vector_array_v1.hot.cpp"
+#line 802 "vector_array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

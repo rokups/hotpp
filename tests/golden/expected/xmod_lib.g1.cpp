@@ -619,9 +619,9 @@ HOT_NODEBUG static hot::Instance Box__make_1([[maybe_unused]] void** __a)
 #line 620 "xmod_lib.hot.cpp"
 
 static const hot::CtorEntry Box__constructors[] = {
-    {hot::ctor_key<>(), &Box__make_0, hot::ctor_write_mask<>()},
-    {hot::ctor_key<int32_t>(), &Box__make_1, hot::ctor_write_mask<int32_t>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Box__make_0, hot::ctor_write_mask<>(), nullptr},
+    {hot::ctor_key<int32_t>(), &Box__make_1, hot::ctor_write_mask<int32_t>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__s_unit();

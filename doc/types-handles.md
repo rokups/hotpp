@@ -198,7 +198,7 @@ A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object.
 - These are errors: `Value<C> b = a;` (a copy), `x = new C();` (a new object for a value object), a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`.
 - A plain `in C` or `ref C` is a reference to a counted pointer. A value object cannot go there: write `in Value<C>`.
 - At run time, `this` where the code needs an owner throws `a value object cannot get an owner`.
-- `Value<C>` of a class of another script module is not supported yet. `Value<C>` of a native class and of an interface are errors.
+- `Value<C>` of a class of another script module works in the same forms. The module of the class builds the object in the memory of the importer, also after a reload of that module. `Value<C>` of a native class and of an interface are errors.
 
 ### The new forms
 

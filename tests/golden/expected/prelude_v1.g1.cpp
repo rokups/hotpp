@@ -237,6 +237,19 @@ HOT_HIDDEN static Smith_Shell* Smith__build([[maybe_unused]] bool __note)
 }
 #line 239 "prelude_v1.hot.cpp"
 #line 9 "prelude_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Smith_Shell* Smith__build_value(void* __mem)
+#line 9 "prelude_v1.hot"
+{
+#line 9 "prelude_v1.hot"
+    auto __plan = Smith__plan();
+#line 9 "prelude_v1.hot"
+    auto* __self = hot::construct_value<Smith_Shell>(&Smith_record, typeid(Smith_SuperArgs).name(), &__plan.first, __mem);
+#line 9 "prelude_v1.hot"
+    return __self;
+#line 9 "prelude_v1.hot"
+}
+#line 252 "prelude_v1.hot.cpp"
+#line 9 "prelude_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Smith_Shell* Smith__new()
 #line 9 "prelude_v1.hot"
 {
@@ -244,7 +257,7 @@ HOT_HIDDEN static Smith_Shell* Smith__build([[maybe_unused]] bool __note)
     return Smith__build(true);
 #line 9 "prelude_v1.hot"
 }
-#line 248 "prelude_v1.hot.cpp"
+#line 261 "prelude_v1.hot.cpp"
 #line 9 "prelude_v1.hot"
 template <class __H>
 #line 9 "prelude_v1.hot"
@@ -261,7 +274,7 @@ template <class __H>
     return __h;
 #line 9 "prelude_v1.hot"
 }
-#line 265 "prelude_v1.hot.cpp"
+#line 278 "prelude_v1.hot.cpp"
 #line 9 "prelude_v1.hot"
 template <int = 0>
 #line 9 "prelude_v1.hot"
@@ -276,7 +289,7 @@ template <int = 0>
     return __h;
 #line 9 "prelude_v1.hot"
 }
-#line 280 "prelude_v1.hot.cpp"
+#line 293 "prelude_v1.hot.cpp"
 
 static void* Smith___native__thunk(hot::ShellCore* __s)
 {
@@ -318,7 +331,7 @@ HOT_NODEBUG static hot::Instance Smith_create()
     return {static_cast<Actor*>(p), p};
 #line 9 "prelude_v1.hot"
 }
-#line 322 "prelude_v1.hot.cpp"
+#line 335 "prelude_v1.hot.cpp"
 
 #line 9 "prelude_v1.hot"
 HOT_NODEBUG static hot::Instance Smith__make_0([[maybe_unused]] void** __a)
@@ -328,11 +341,22 @@ HOT_NODEBUG static hot::Instance Smith__make_0([[maybe_unused]] void** __a)
     return Smith_create();
 #line 9 "prelude_v1.hot"
 }
-#line 332 "prelude_v1.hot.cpp"
+#line 345 "prelude_v1.hot.cpp"
+#line 9 "prelude_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Smith__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 9 "prelude_v1.hot"
+{
+#line 9 "prelude_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 9 "prelude_v1.hot"
+    return static_cast<Smith_Shell* (*)(void*)>(&Smith__build_value)(__mem);
+#line 9 "prelude_v1.hot"
+}
+#line 356 "prelude_v1.hot.cpp"
 
 static const hot::CtorEntry Smith__constructors[] = {
-    {hot::ctor_key<>(), &Smith__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Smith__make_0, hot::ctor_write_mask<>(), &Smith__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Tool
@@ -361,7 +385,7 @@ struct Tool_Shell final : Object, hot::ShellBase {
     }
 #line 19 "prelude_v1.hot"
     ~Tool_Shell() override { hot::destroy_state(this); }
-#line 365 "prelude_v1.hot.cpp"
+#line 389 "prelude_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -374,7 +398,7 @@ struct hot_state_Tool {
 
 #line 21 "prelude_v1.hot"
 static void Tool__init_uses(void*, void* f) { using T = int32_t; new (f) T(); }
-#line 378 "prelude_v1.hot.cpp"
+#line 402 "prelude_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -422,7 +446,7 @@ HOT_HIDDEN static auto Tool__plan()
     return std::make_pair(Tool__super_args(), std::tuple<>());
 #line 19 "prelude_v1.hot"
 }
-#line 426 "prelude_v1.hot.cpp"
+#line 450 "prelude_v1.hot.cpp"
 using Tool_SuperArgs = decltype(Tool__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -447,7 +471,7 @@ HOT_NODEBUG static hot::ShellBase* Tool__construct(void* mem, const char* key, c
     return nullptr;
 #line 19 "prelude_v1.hot"
 }
-#line 451 "prelude_v1.hot.cpp"
+#line 475 "prelude_v1.hot.cpp"
 
 static const char* const Tool__construct_keys[] = {typeid(Tool_SuperArgs).name(), nullptr};
 
@@ -465,7 +489,20 @@ HOT_HIDDEN static Tool_Shell* Tool__build([[maybe_unused]] bool __note)
     return __self;
 #line 19 "prelude_v1.hot"
 }
-#line 469 "prelude_v1.hot.cpp"
+#line 493 "prelude_v1.hot.cpp"
+#line 19 "prelude_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Tool_Shell* Tool__build_value(void* __mem)
+#line 19 "prelude_v1.hot"
+{
+#line 19 "prelude_v1.hot"
+    auto __plan = Tool__plan();
+#line 19 "prelude_v1.hot"
+    auto* __self = hot::construct_value<Tool_Shell>(&Tool_record, typeid(Tool_SuperArgs).name(), &__plan.first, __mem);
+#line 19 "prelude_v1.hot"
+    return __self;
+#line 19 "prelude_v1.hot"
+}
+#line 506 "prelude_v1.hot.cpp"
 #line 19 "prelude_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Tool_Shell* Tool__new()
 #line 19 "prelude_v1.hot"
@@ -474,7 +511,7 @@ HOT_HIDDEN static Tool_Shell* Tool__build([[maybe_unused]] bool __note)
     return Tool__build(true);
 #line 19 "prelude_v1.hot"
 }
-#line 478 "prelude_v1.hot.cpp"
+#line 515 "prelude_v1.hot.cpp"
 #line 19 "prelude_v1.hot"
 template <class __H>
 #line 19 "prelude_v1.hot"
@@ -491,7 +528,7 @@ template <class __H>
     return __h;
 #line 19 "prelude_v1.hot"
 }
-#line 495 "prelude_v1.hot.cpp"
+#line 532 "prelude_v1.hot.cpp"
 #line 19 "prelude_v1.hot"
 template <int = 0>
 #line 19 "prelude_v1.hot"
@@ -506,7 +543,7 @@ template <int = 0>
     return __h;
 #line 19 "prelude_v1.hot"
 }
-#line 510 "prelude_v1.hot.cpp"
+#line 547 "prelude_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -520,7 +557,7 @@ static void Tool__Use__thunk(Object* __a)
     return hot::call<void(Object*)>(__self, Tool_SLOT_Use);
 #line 23 "prelude_v1.hot"
 }
-#line 524 "prelude_v1.hot.cpp"
+#line 561 "prelude_v1.hot.cpp"
 
 static void* Tool___native__thunk(hot::ShellCore* __s)
 {
@@ -560,7 +597,7 @@ HOT_NODEBUG static hot::Instance Tool_create()
     return {static_cast<Object*>(p), p};
 #line 19 "prelude_v1.hot"
 }
-#line 564 "prelude_v1.hot.cpp"
+#line 601 "prelude_v1.hot.cpp"
 
 #line 19 "prelude_v1.hot"
 HOT_NODEBUG static hot::Instance Tool__make_0([[maybe_unused]] void** __a)
@@ -570,11 +607,22 @@ HOT_NODEBUG static hot::Instance Tool__make_0([[maybe_unused]] void** __a)
     return Tool_create();
 #line 19 "prelude_v1.hot"
 }
-#line 574 "prelude_v1.hot.cpp"
+#line 611 "prelude_v1.hot.cpp"
+#line 19 "prelude_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Tool__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 19 "prelude_v1.hot"
+{
+#line 19 "prelude_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 19 "prelude_v1.hot"
+    return static_cast<Tool_Shell* (*)(void*)>(&Tool__build_value)(__mem);
+#line 19 "prelude_v1.hot"
+}
+#line 622 "prelude_v1.hot.cpp"
 
 static const hot::CtorEntry Tool__constructors[] = {
-    {hot::ctor_key<>(), &Tool__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Tool__make_0, hot::ctor_write_mask<>(), &Tool__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 14 "prelude_v1.hot"
@@ -603,7 +651,7 @@ void hot_state_Smith::Tick(float dt)
     __st->ticks = __st->ticks + 1;
 #line 16 "prelude_v1.hot"
 }
-#line 607 "prelude_v1.hot.cpp"
+#line 655 "prelude_v1.hot.cpp"
 
 #line 23 "prelude_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Tool__Use(Tool_Shell* __self)
@@ -613,7 +661,7 @@ void hot_state_Smith::Tick(float dt)
     return state_of(__self)->Use();
 #line 23 "prelude_v1.hot"
 }
-#line 617 "prelude_v1.hot.cpp"
+#line 665 "prelude_v1.hot.cpp"
 #line 23 "prelude_v1.hot"
 void hot_state_Tool::Use()
 #line 23 "prelude_v1.hot"
@@ -640,7 +688,7 @@ void hot_state_Tool::Use()
     __st->uses = __st->uses + 1;
 #line 25 "prelude_v1.hot"
 }
-#line 644 "prelude_v1.hot.cpp"
+#line 692 "prelude_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -13,9 +13,11 @@ class UnitApp : Actor {
     public int hp = 10;
     public UnitBox box;
     public int total = 0;
+    public Value<UnitGem> gem;
     [Attribute("Total", "AM_DEFAULT")] public int Total { get { return total; } set { total = value * 2; } }
 
     public int Score() { return this.hp + 1100; }
+    public int Worth(in Value<UnitGem> g) { return g.n; }
     public override void Tick(float dt) {
         this.hp = this.hp + 1;
         UnitBox b = this.box;
@@ -26,7 +28,9 @@ class UnitApp : Actor {
         base_count = base_count + 1;
         this.total = Score();
         this.Position.x = this.total;
-        this.Position.y = Scale(5) + Scale(1.5f);
+        Value<UnitGem> three = new UnitGem(3);
+        // The value objects add 0: the default 2 and 3 (HOT-159).
+        this.Position.y = Scale(5) + Scale(1.5f) + Worth(gem) * 10 + Worth(three) - 23;
         this.Position.z = b.area() * 100 + b.size * 10 + base_count;
     }
 }

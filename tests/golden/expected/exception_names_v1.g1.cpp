@@ -282,6 +282,19 @@ HOT_HIDDEN static Names_Shell* Names__build([[maybe_unused]] bool __note)
 }
 #line 284 "exception_names_v1.hot.cpp"
 #line 7 "exception_names_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Names_Shell* Names__build_value(void* __mem)
+#line 7 "exception_names_v1.hot"
+{
+#line 7 "exception_names_v1.hot"
+    auto __plan = Names__plan();
+#line 7 "exception_names_v1.hot"
+    auto* __self = hot::construct_value<Names_Shell>(&Names_record, typeid(Names_SuperArgs).name(), &__plan.first, __mem);
+#line 7 "exception_names_v1.hot"
+    return __self;
+#line 7 "exception_names_v1.hot"
+}
+#line 297 "exception_names_v1.hot.cpp"
+#line 7 "exception_names_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Names_Shell* Names__new()
 #line 7 "exception_names_v1.hot"
 {
@@ -289,7 +302,7 @@ HOT_HIDDEN static Names_Shell* Names__build([[maybe_unused]] bool __note)
     return Names__build(true);
 #line 7 "exception_names_v1.hot"
 }
-#line 293 "exception_names_v1.hot.cpp"
+#line 306 "exception_names_v1.hot.cpp"
 #line 7 "exception_names_v1.hot"
 template <class __H>
 #line 7 "exception_names_v1.hot"
@@ -306,7 +319,7 @@ template <class __H>
     return __h;
 #line 7 "exception_names_v1.hot"
 }
-#line 310 "exception_names_v1.hot.cpp"
+#line 323 "exception_names_v1.hot.cpp"
 #line 7 "exception_names_v1.hot"
 template <int = 0>
 #line 7 "exception_names_v1.hot"
@@ -321,7 +334,7 @@ template <int = 0>
     return __h;
 #line 7 "exception_names_v1.hot"
 }
-#line 325 "exception_names_v1.hot.cpp"
+#line 338 "exception_names_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -335,7 +348,7 @@ static int32_t Names__run__thunk(Actor* __a, int32_t i, int32_t zero)
     return hot::call<int32_t(Actor*, int32_t, int32_t)>(__self, Names_SLOT_run, i, zero);
 #line 11 "exception_names_v1.hot"
 }
-#line 339 "exception_names_v1.hot.cpp"
+#line 352 "exception_names_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -349,7 +362,7 @@ static void Names__fail__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, Names_SLOT_fail);
 #line 43 "exception_names_v1.hot"
 }
-#line 353 "exception_names_v1.hot.cpp"
+#line 366 "exception_names_v1.hot.cpp"
 
 static void* Names___native__thunk(hot::ShellCore* __s)
 {
@@ -393,7 +406,7 @@ HOT_NODEBUG static hot::Instance Names_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "exception_names_v1.hot"
 }
-#line 397 "exception_names_v1.hot.cpp"
+#line 410 "exception_names_v1.hot.cpp"
 
 #line 7 "exception_names_v1.hot"
 HOT_NODEBUG static hot::Instance Names__make_0([[maybe_unused]] void** __a)
@@ -403,11 +416,22 @@ HOT_NODEBUG static hot::Instance Names__make_0([[maybe_unused]] void** __a)
     return Names_create();
 #line 7 "exception_names_v1.hot"
 }
-#line 407 "exception_names_v1.hot.cpp"
+#line 420 "exception_names_v1.hot.cpp"
+#line 7 "exception_names_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Names__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 7 "exception_names_v1.hot"
+{
+#line 7 "exception_names_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 7 "exception_names_v1.hot"
+    return static_cast<Names_Shell* (*)(void*)>(&Names__build_value)(__mem);
+#line 7 "exception_names_v1.hot"
+}
+#line 431 "exception_names_v1.hot.cpp"
 
 static const hot::CtorEntry Names__constructors[] = {
-    {hot::ctor_key<>(), &Names__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Names__make_0, hot::ctor_write_mask<>(), &Names__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 11 "exception_names_v1.hot"
@@ -418,7 +442,7 @@ static const hot::CtorEntry Names__constructors[] = {
     return state_of(__self)->run(std::forward<int32_t>(i), std::forward<int32_t>(zero));
 #line 11 "exception_names_v1.hot"
 }
-#line 422 "exception_names_v1.hot.cpp"
+#line 446 "exception_names_v1.hot.cpp"
 #line 11 "exception_names_v1.hot"
 int32_t hot_state_Names::run(int32_t const i, int32_t const zero)
 #line 11 "exception_names_v1.hot"
@@ -531,7 +555,7 @@ int32_t hot_state_Names::run(int32_t const i, int32_t const zero)
     }
 #line 41 "exception_names_v1.hot"
 }
-#line 535 "exception_names_v1.hot.cpp"
+#line 559 "exception_names_v1.hot.cpp"
 
 #line 43 "exception_names_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Names__fail(Names_Shell* __self)
@@ -541,7 +565,7 @@ int32_t hot_state_Names::run(int32_t const i, int32_t const zero)
     return state_of(__self)->fail();
 #line 43 "exception_names_v1.hot"
 }
-#line 545 "exception_names_v1.hot.cpp"
+#line 569 "exception_names_v1.hot.cpp"
 #line 43 "exception_names_v1.hot"
 void hot_state_Names::fail()
 #line 43 "exception_names_v1.hot"
@@ -568,7 +592,7 @@ void hot_state_Names::fail()
     throw hot::Exception("failed");
 #line 45 "exception_names_v1.hot"
 }
-#line 572 "exception_names_v1.hot.cpp"
+#line 596 "exception_names_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

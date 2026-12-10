@@ -289,6 +289,19 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 }
 #line 291 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__build_value(void* __mem)
+#line 11 "optional_attr_v1.hot"
+{
+#line 11 "optional_attr_v1.hot"
+    auto __plan = Counter__plan();
+#line 11 "optional_attr_v1.hot"
+    auto* __self = hot::construct_value<Counter_Shell>(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __mem);
+#line 11 "optional_attr_v1.hot"
+    return __self;
+#line 11 "optional_attr_v1.hot"
+}
+#line 304 "optional_attr_v1.hot.cpp"
+#line 11 "optional_attr_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 11 "optional_attr_v1.hot"
 {
@@ -296,7 +309,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 11 "optional_attr_v1.hot"
 }
-#line 300 "optional_attr_v1.hot.cpp"
+#line 313 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 template <class __H>
 #line 11 "optional_attr_v1.hot"
@@ -313,7 +326,7 @@ template <class __H>
     return __h;
 #line 11 "optional_attr_v1.hot"
 }
-#line 317 "optional_attr_v1.hot.cpp"
+#line 330 "optional_attr_v1.hot.cpp"
 #line 11 "optional_attr_v1.hot"
 template <int = 0>
 #line 11 "optional_attr_v1.hot"
@@ -328,7 +341,7 @@ template <int = 0>
     return __h;
 #line 11 "optional_attr_v1.hot"
 }
-#line 332 "optional_attr_v1.hot.cpp"
+#line 345 "optional_attr_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -342,7 +355,7 @@ static void Counter__Set__thunk(Actor* __a, hot::In<fake::optional<int32_t>> v)
     return hot::call<void(Actor*, hot::In<fake::optional<int32_t>>)>(__self, Counter_SLOT_Set, v);
 #line 15 "optional_attr_v1.hot"
 }
-#line 346 "optional_attr_v1.hot.cpp"
+#line 359 "optional_attr_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -385,7 +398,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 11 "optional_attr_v1.hot"
 }
-#line 389 "optional_attr_v1.hot.cpp"
+#line 402 "optional_attr_v1.hot.cpp"
 
 #line 11 "optional_attr_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -395,11 +408,22 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 11 "optional_attr_v1.hot"
 }
-#line 399 "optional_attr_v1.hot.cpp"
+#line 412 "optional_attr_v1.hot.cpp"
+#line 11 "optional_attr_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 11 "optional_attr_v1.hot"
+{
+#line 11 "optional_attr_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 11 "optional_attr_v1.hot"
+    return static_cast<Counter_Shell* (*)(void*)>(&Counter__build_value)(__mem);
+#line 11 "optional_attr_v1.hot"
+}
+#line 423 "optional_attr_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
-    {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>(), &Counter__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 15 "optional_attr_v1.hot"
@@ -410,7 +434,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->Set(std::forward<fake::optional<int32_t>>(v));
 #line 15 "optional_attr_v1.hot"
 }
-#line 414 "optional_attr_v1.hot.cpp"
+#line 438 "optional_attr_v1.hot.cpp"
 #line 15 "optional_attr_v1.hot"
 void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
 #line 15 "optional_attr_v1.hot"
@@ -447,7 +471,7 @@ void hot_state_Counter::Set(hot::In<fake::optional<int32_t>> __v)
     __st->place = fake::nullopt;
 #line 19 "optional_attr_v1.hot"
 }
-#line 451 "optional_attr_v1.hot.cpp"
+#line 475 "optional_attr_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

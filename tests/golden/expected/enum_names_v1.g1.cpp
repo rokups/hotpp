@@ -322,8 +322,8 @@ HOT_NODEBUG static hot::Instance Probe__make_0([[maybe_unused]] void** __a)
 #line 323 "enum_names_v1.hot.cpp"
 
 static const hot::CtorEntry Probe__constructors[] = {
-    {hot::ctor_key<>(), &Probe__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Probe__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 14 "enum_names_v1.hot"

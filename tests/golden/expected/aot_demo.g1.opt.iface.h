@@ -169,7 +169,7 @@ struct Veteran_Shell : Fighter_Shell {
     }
 #line 47 "aot_demo.hot"
     ~Veteran_Shell() override { hot::finish_object(this, &Veteran_record); }
-#line 481 "aot_demo.hot.cpp"
+#line 521 "aot_demo.hot.cpp"
 #line 47 "aot_demo.hot"
     template <class... A>
 #line 47 "aot_demo.hot"
@@ -178,17 +178,17 @@ struct Veteran_Shell : Fighter_Shell {
     {
 #line 47 "aot_demo.hot"
     }
-#line 490 "aot_demo.hot.cpp"
+#line 530 "aot_demo.hot.cpp"
 
 #line 47 "aot_demo.hot"
     void Tick(float a0) override;
-#line 494 "aot_demo.hot.cpp"
+#line 534 "aot_demo.hot.cpp"
 #line 48 "aot_demo.hot"
     int32_t rage = hot::field_init<int32_t>(3);
-#line 497 "aot_demo.hot.cpp"
+#line 537 "aot_demo.hot.cpp"
 #line 49 "aot_demo.hot"
     int32_t parent_power = hot::field_init<int32_t>(0);
-#line 500 "aot_demo.hot.cpp"
+#line 540 "aot_demo.hot.cpp"
 
 #line 47 "aot_demo.hot"
     void __b_ctor(int32_t start, int32_t r);
@@ -200,7 +200,7 @@ struct Veteran_Shell : Fighter_Shell {
     int32_t __b_Attack();
 #line 47 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 512 "aot_demo.hot.cpp"
+#line 552 "aot_demo.hot.cpp"
 };
 
 
@@ -222,7 +222,7 @@ struct Spawner_Shell : Actor, hot::ShellCore {
     }
 #line 70 "aot_demo.hot"
     ~Spawner_Shell() override { hot::finish_object(this, &Spawner_record); }
-#line 743 "aot_demo.hot.cpp"
+#line 823 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     template <class... A>
 #line 70 "aot_demo.hot"
@@ -231,7 +231,7 @@ struct Spawner_Shell : Actor, hot::ShellCore {
     {
 #line 70 "aot_demo.hot"
     }
-#line 752 "aot_demo.hot.cpp"
+#line 832 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 70 "aot_demo.hot"
@@ -240,7 +240,7 @@ struct Spawner_Shell : Actor, hot::ShellCore {
         return Actor::TakeDamage(a0);
 #line 70 "aot_demo.hot"
     }
-#line 761 "aot_demo.hot.cpp"
+#line 841 "aot_demo.hot.cpp"
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 70 "aot_demo.hot"
@@ -249,28 +249,28 @@ struct Spawner_Shell : Actor, hot::ShellCore {
         return Actor::TakeDamage(a0, a1);
 #line 70 "aot_demo.hot"
     }
-#line 770 "aot_demo.hot.cpp"
+#line 850 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void Tick(float a0) override;
-#line 774 "aot_demo.hot.cpp"
+#line 854 "aot_demo.hot.cpp"
 #line 72 "aot_demo.hot"
     std::shared_ptr<Fighter> kid = hot::field_init<std::shared_ptr<Fighter>>(nullptr);
-#line 777 "aot_demo.hot.cpp"
+#line 857 "aot_demo.hot.cpp"
 #line 73 "aot_demo.hot"
     int32_t power = hot::field_init<int32_t>(0);
-#line 780 "aot_demo.hot.cpp"
+#line 860 "aot_demo.hot.cpp"
 #line 74 "aot_demo.hot"
     int32_t attack = hot::field_init<int32_t>(0);
-#line 783 "aot_demo.hot.cpp"
+#line 863 "aot_demo.hot.cpp"
 #line 75 "aot_demo.hot"
     bool is_veteran = hot::field_init<bool>(false);
-#line 786 "aot_demo.hot.cpp"
+#line 866 "aot_demo.hot.cpp"
 
 #line 70 "aot_demo.hot"
     void __b_dtor();
 #line 70 "aot_demo.hot"
     void __b_Tick(float dt);
-#line 792 "aot_demo.hot.cpp"
+#line 872 "aot_demo.hot.cpp"
 };
 

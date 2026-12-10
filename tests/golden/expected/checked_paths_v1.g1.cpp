@@ -258,8 +258,8 @@ HOT_NODEBUG static hot::Instance Shared__make_0([[maybe_unused]] void** __a)
 #line 259 "checked_paths_v1.hot.cpp"
 
 static const hot::CtorEntry Shared__constructors[] = {
-    {hot::ctor_key<>(), &Shared__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Shared__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Q
@@ -488,8 +488,8 @@ HOT_NODEBUG static hot::Instance Q__make_0([[maybe_unused]] void** __a)
 #line 489 "checked_paths_v1.hot.cpp"
 
 static const hot::CtorEntry Q__constructors[] = {
-    {hot::ctor_key<>(), &Q__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Q__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Player
@@ -700,6 +700,19 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
 }
 #line 702 "checked_paths_v1.hot.cpp"
 #line 17 "checked_paths_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Player_Shell* Player__build_value(void* __mem)
+#line 17 "checked_paths_v1.hot"
+{
+#line 17 "checked_paths_v1.hot"
+    auto __plan = Player__plan();
+#line 17 "checked_paths_v1.hot"
+    auto* __self = hot::construct_value<Player_Shell>(&Player_record, typeid(Player_SuperArgs).name(), &__plan.first, __mem);
+#line 17 "checked_paths_v1.hot"
+    return __self;
+#line 17 "checked_paths_v1.hot"
+}
+#line 715 "checked_paths_v1.hot.cpp"
+#line 17 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Player_Shell* Player__new()
 #line 17 "checked_paths_v1.hot"
 {
@@ -707,7 +720,7 @@ HOT_HIDDEN static Player_Shell* Player__build([[maybe_unused]] bool __note)
     return Player__build(true);
 #line 17 "checked_paths_v1.hot"
 }
-#line 711 "checked_paths_v1.hot.cpp"
+#line 724 "checked_paths_v1.hot.cpp"
 #line 17 "checked_paths_v1.hot"
 template <class __H>
 #line 17 "checked_paths_v1.hot"
@@ -724,7 +737,7 @@ template <class __H>
     return __h;
 #line 17 "checked_paths_v1.hot"
 }
-#line 728 "checked_paths_v1.hot.cpp"
+#line 741 "checked_paths_v1.hot.cpp"
 #line 17 "checked_paths_v1.hot"
 template <int = 0>
 #line 17 "checked_paths_v1.hot"
@@ -739,7 +752,7 @@ template <int = 0>
     return __h;
 #line 17 "checked_paths_v1.hot"
 }
-#line 743 "checked_paths_v1.hot.cpp"
+#line 756 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -753,7 +766,7 @@ static int32_t Player__Local__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Player_SLOT_Local);
 #line 24 "checked_paths_v1.hot"
 }
-#line 757 "checked_paths_v1.hot.cpp"
+#line 770 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -767,7 +780,7 @@ static void Player__Element__thunk(Actor* __a, int32_t i)
     return hot::call<void(Actor*, int32_t)>(__self, Player_SLOT_Element, i);
 #line 31 "checked_paths_v1.hot"
 }
-#line 771 "checked_paths_v1.hot.cpp"
+#line 784 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -781,7 +794,7 @@ static void Player__Owner__thunk(Actor* __a, const std::shared_ptr<Shared>& s)
     return hot::call<void(Actor*, const std::shared_ptr<Shared>&)>(__self, Player_SLOT_Owner, s);
 #line 36 "checked_paths_v1.hot"
 }
-#line 785 "checked_paths_v1.hot.cpp"
+#line 798 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -795,7 +808,7 @@ static int32_t Player__View__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Player_SLOT_View);
 #line 42 "checked_paths_v1.hot"
 }
-#line 799 "checked_paths_v1.hot.cpp"
+#line 812 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -809,7 +822,7 @@ static int32_t Player__Loops__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Player_SLOT_Loops);
 #line 48 "checked_paths_v1.hot"
 }
-#line 813 "checked_paths_v1.hot.cpp"
+#line 826 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -823,7 +836,7 @@ static int32_t Player__PathLoops__thunk(Actor* __a, hot::In<std::vector<std::vec
     return hot::call<int32_t(Actor*, hot::In<std::vector<std::vector<int32_t>>>)>(__self, Player_SLOT_PathLoops, rows);
 #line 56 "checked_paths_v1.hot"
 }
-#line 827 "checked_paths_v1.hot.cpp"
+#line 840 "checked_paths_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -837,7 +850,7 @@ static int32_t Player__Pins__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Player_SLOT_Pins);
 #line 69 "checked_paths_v1.hot"
 }
-#line 841 "checked_paths_v1.hot.cpp"
+#line 854 "checked_paths_v1.hot.cpp"
 
 static void* Player___native__thunk(hot::ShellCore* __s)
 {
@@ -886,7 +899,7 @@ HOT_NODEBUG static hot::Instance Player_create()
     return {static_cast<Actor*>(p), p};
 #line 17 "checked_paths_v1.hot"
 }
-#line 890 "checked_paths_v1.hot.cpp"
+#line 903 "checked_paths_v1.hot.cpp"
 
 #line 17 "checked_paths_v1.hot"
 HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
@@ -896,11 +909,22 @@ HOT_NODEBUG static hot::Instance Player__make_0([[maybe_unused]] void** __a)
     return Player_create();
 #line 17 "checked_paths_v1.hot"
 }
-#line 900 "checked_paths_v1.hot.cpp"
+#line 913 "checked_paths_v1.hot.cpp"
+#line 17 "checked_paths_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Player__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 17 "checked_paths_v1.hot"
+{
+#line 17 "checked_paths_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 17 "checked_paths_v1.hot"
+    return static_cast<Player_Shell* (*)(void*)>(&Player__build_value)(__mem);
+#line 17 "checked_paths_v1.hot"
+}
+#line 924 "checked_paths_v1.hot.cpp"
 
 static const hot::CtorEntry Player__constructors[] = {
-    {hot::ctor_key<>(), &Player__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Player__make_0, hot::ctor_write_mask<>(), &Player__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 24 "checked_paths_v1.hot"
@@ -911,7 +935,7 @@ static const hot::CtorEntry Player__constructors[] = {
     return state_of(__self)->Local();
 #line 24 "checked_paths_v1.hot"
 }
-#line 915 "checked_paths_v1.hot.cpp"
+#line 939 "checked_paths_v1.hot.cpp"
 #line 24 "checked_paths_v1.hot"
 int32_t hot_state_Player::Local()
 #line 24 "checked_paths_v1.hot"
@@ -950,7 +974,7 @@ int32_t hot_state_Player::Local()
     return n;
 #line 29 "checked_paths_v1.hot"
 }
-#line 954 "checked_paths_v1.hot.cpp"
+#line 978 "checked_paths_v1.hot.cpp"
 
 #line 31 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Player__Element(Player_Shell* __self, int32_t i)
@@ -960,7 +984,7 @@ int32_t hot_state_Player::Local()
     return state_of(__self)->Element(std::forward<int32_t>(i));
 #line 31 "checked_paths_v1.hot"
 }
-#line 964 "checked_paths_v1.hot.cpp"
+#line 988 "checked_paths_v1.hot.cpp"
 #line 31 "checked_paths_v1.hot"
 void hot_state_Player::Element(int32_t const i)
 #line 31 "checked_paths_v1.hot"
@@ -991,7 +1015,7 @@ void hot_state_Player::Element(int32_t const i)
     r = 3;
 #line 34 "checked_paths_v1.hot"
 }
-#line 995 "checked_paths_v1.hot.cpp"
+#line 1019 "checked_paths_v1.hot.cpp"
 
 #line 36 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Player__Owner(Player_Shell* __self, const std::shared_ptr<Shared>& s)
@@ -1001,7 +1025,7 @@ void hot_state_Player::Element(int32_t const i)
     return state_of(__self)->Owner(std::forward<const std::shared_ptr<Shared>&>(s));
 #line 36 "checked_paths_v1.hot"
 }
-#line 1005 "checked_paths_v1.hot.cpp"
+#line 1029 "checked_paths_v1.hot.cpp"
 #line 36 "checked_paths_v1.hot"
 void hot_state_Player::Owner(const std::shared_ptr<Shared>& s)
 #line 36 "checked_paths_v1.hot"
@@ -1036,7 +1060,7 @@ void hot_state_Player::Owner(const std::shared_ptr<Shared>& s)
     hp = 4;
 #line 40 "checked_paths_v1.hot"
 }
-#line 1040 "checked_paths_v1.hot.cpp"
+#line 1064 "checked_paths_v1.hot.cpp"
 
 #line 42 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Player__View(Player_Shell* __self)
@@ -1046,7 +1070,7 @@ void hot_state_Player::Owner(const std::shared_ptr<Shared>& s)
     return state_of(__self)->View();
 #line 42 "checked_paths_v1.hot"
 }
-#line 1050 "checked_paths_v1.hot.cpp"
+#line 1074 "checked_paths_v1.hot.cpp"
 #line 42 "checked_paths_v1.hot"
 int32_t hot_state_Player::View()
 #line 42 "checked_paths_v1.hot"
@@ -1081,7 +1105,7 @@ int32_t hot_state_Player::View()
     return hot::index(s, 0) + hot::float_to_int<int32_t>(hot::deref(w).size());
 #line 46 "checked_paths_v1.hot"
 }
-#line 1085 "checked_paths_v1.hot.cpp"
+#line 1109 "checked_paths_v1.hot.cpp"
 
 #line 48 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Player__Loops(Player_Shell* __self)
@@ -1091,7 +1115,7 @@ int32_t hot_state_Player::View()
     return state_of(__self)->Loops();
 #line 48 "checked_paths_v1.hot"
 }
-#line 1095 "checked_paths_v1.hot.cpp"
+#line 1119 "checked_paths_v1.hot.cpp"
 #line 48 "checked_paths_v1.hot"
 int32_t hot_state_Player::Loops()
 #line 48 "checked_paths_v1.hot"
@@ -1130,7 +1154,7 @@ int32_t hot_state_Player::Loops()
     return sum;
 #line 53 "checked_paths_v1.hot"
 }
-#line 1134 "checked_paths_v1.hot.cpp"
+#line 1158 "checked_paths_v1.hot.cpp"
 
 #line 56 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Player__PathLoops(Player_Shell* __self, std::vector<std::vector<int32_t>> rows)
@@ -1140,7 +1164,7 @@ int32_t hot_state_Player::Loops()
     return state_of(__self)->PathLoops(std::forward<std::vector<std::vector<int32_t>>>(rows));
 #line 56 "checked_paths_v1.hot"
 }
-#line 1144 "checked_paths_v1.hot.cpp"
+#line 1168 "checked_paths_v1.hot.cpp"
 #line 56 "checked_paths_v1.hot"
 int32_t hot_state_Player::PathLoops(hot::In<std::vector<std::vector<int32_t>>> __rows)
 #line 56 "checked_paths_v1.hot"
@@ -1197,7 +1221,7 @@ int32_t hot_state_Player::PathLoops(hot::In<std::vector<std::vector<int32_t>>> _
     return sum;
 #line 65 "checked_paths_v1.hot"
 }
-#line 1201 "checked_paths_v1.hot.cpp"
+#line 1225 "checked_paths_v1.hot.cpp"
 
 #line 69 "checked_paths_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Player__Pins(Player_Shell* __self)
@@ -1207,7 +1231,7 @@ int32_t hot_state_Player::PathLoops(hot::In<std::vector<std::vector<int32_t>>> _
     return state_of(__self)->Pins();
 #line 69 "checked_paths_v1.hot"
 }
-#line 1211 "checked_paths_v1.hot.cpp"
+#line 1235 "checked_paths_v1.hot.cpp"
 #line 69 "checked_paths_v1.hot"
 int32_t hot_state_Player::Pins()
 #line 69 "checked_paths_v1.hot"
@@ -1258,7 +1282,7 @@ int32_t hot_state_Player::Pins()
     return sum;
 #line 77 "checked_paths_v1.hot"
 }
-#line 1262 "checked_paths_v1.hot.cpp"
+#line 1286 "checked_paths_v1.hot.cpp"
 
 #line 79 "checked_paths_v1.hot"
 void hot_state_Player::Tick(float dt)
@@ -1282,7 +1306,7 @@ void hot_state_Player::Tick(float dt)
     HOT_TRACE_FRAME("Player.Tick", "checked_paths_v1.hot");
 #line 79 "checked_paths_v1.hot"
 }
-#line 1286 "checked_paths_v1.hot.cpp"
+#line 1310 "checked_paths_v1.hot.cpp"
 
 #line 80 "checked_paths_v1.hot"
 void hot_state_Player::TakeDamage_f(float amount)
@@ -1306,7 +1330,7 @@ void hot_state_Player::TakeDamage_f(float amount)
     HOT_TRACE_FRAME("Player.TakeDamage", "checked_paths_v1.hot");
 #line 80 "checked_paths_v1.hot"
 }
-#line 1310 "checked_paths_v1.hot.cpp"
+#line 1334 "checked_paths_v1.hot.cpp"
 
 #line 81 "checked_paths_v1.hot"
 void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
@@ -1330,7 +1354,7 @@ void hot_state_Player::TakeDamage_Af(Actor& source, float amount)
     HOT_TRACE_FRAME("Player.TakeDamage", "checked_paths_v1.hot");
 #line 81 "checked_paths_v1.hot"
 }
-#line 1334 "checked_paths_v1.hot.cpp"
+#line 1358 "checked_paths_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

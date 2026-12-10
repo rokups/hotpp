@@ -267,6 +267,19 @@ HOT_HIDDEN static Tracker_Shell* Tracker__build([[maybe_unused]] bool __note)
 }
 #line 269 "native_std_v2.hot.cpp"
 #line 10 "native_std_v2.hot"
+[[maybe_unused]] HOT_HIDDEN static Tracker_Shell* Tracker__build_value(void* __mem)
+#line 10 "native_std_v2.hot"
+{
+#line 10 "native_std_v2.hot"
+    auto __plan = Tracker__plan();
+#line 10 "native_std_v2.hot"
+    auto* __self = hot::construct_value<Tracker_Shell>(&Tracker_record, typeid(Tracker_SuperArgs).name(), &__plan.first, __mem);
+#line 10 "native_std_v2.hot"
+    return __self;
+#line 10 "native_std_v2.hot"
+}
+#line 282 "native_std_v2.hot.cpp"
+#line 10 "native_std_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Tracker_Shell* Tracker__new()
 #line 10 "native_std_v2.hot"
 {
@@ -274,7 +287,7 @@ HOT_HIDDEN static Tracker_Shell* Tracker__build([[maybe_unused]] bool __note)
     return Tracker__build(true);
 #line 10 "native_std_v2.hot"
 }
-#line 278 "native_std_v2.hot.cpp"
+#line 291 "native_std_v2.hot.cpp"
 #line 10 "native_std_v2.hot"
 template <class __H>
 #line 10 "native_std_v2.hot"
@@ -291,7 +304,7 @@ template <class __H>
     return __h;
 #line 10 "native_std_v2.hot"
 }
-#line 295 "native_std_v2.hot.cpp"
+#line 308 "native_std_v2.hot.cpp"
 #line 10 "native_std_v2.hot"
 template <int = 0>
 #line 10 "native_std_v2.hot"
@@ -306,7 +319,7 @@ template <int = 0>
     return __h;
 #line 10 "native_std_v2.hot"
 }
-#line 310 "native_std_v2.hot.cpp"
+#line 323 "native_std_v2.hot.cpp"
 
 static void* Tracker___native__thunk(hot::ShellCore* __s)
 {
@@ -348,7 +361,7 @@ HOT_NODEBUG static hot::Instance Tracker_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "native_std_v2.hot"
 }
-#line 352 "native_std_v2.hot.cpp"
+#line 365 "native_std_v2.hot.cpp"
 
 #line 10 "native_std_v2.hot"
 HOT_NODEBUG static hot::Instance Tracker__make_0([[maybe_unused]] void** __a)
@@ -358,11 +371,22 @@ HOT_NODEBUG static hot::Instance Tracker__make_0([[maybe_unused]] void** __a)
     return Tracker_create();
 #line 10 "native_std_v2.hot"
 }
-#line 362 "native_std_v2.hot.cpp"
+#line 375 "native_std_v2.hot.cpp"
+#line 10 "native_std_v2.hot"
+HOT_NODEBUG static hot::ShellCore* Tracker__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 10 "native_std_v2.hot"
+{
+#line 10 "native_std_v2.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 10 "native_std_v2.hot"
+    return static_cast<Tracker_Shell* (*)(void*)>(&Tracker__build_value)(__mem);
+#line 10 "native_std_v2.hot"
+}
+#line 386 "native_std_v2.hot.cpp"
 
 static const hot::CtorEntry Tracker__constructors[] = {
-    {hot::ctor_key<>(), &Tracker__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Tracker__make_0, hot::ctor_write_mask<>(), &Tracker__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 19 "native_std_v2.hot"
@@ -431,7 +455,7 @@ void hot_state_Tracker::Tick(float dt)
     hot::deref(__st->history).push_back(hot::float_to_int<int32_t>(hot::deref(__st->history).size()) * 10);
 #line 31 "native_std_v2.hot"
 }
-#line 435 "native_std_v2.hot.cpp"
+#line 459 "native_std_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

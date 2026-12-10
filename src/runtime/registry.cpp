@@ -404,7 +404,8 @@ void* resolve_fn(const UnitRef& unit, const char* name, const char* sig_key)
     return e->fn;
 }
 
-ShellCore* construct_raw(const ClassRef& cls, const char* key, void** args, size_t count, uint64_t const_mask)
+ShellCore* construct_raw(
+    const ClassRef& cls, const char* key, void** args, size_t count, uint64_t const_mask, void* mem)
 {
     const ClassRecord* rec = cls.record;
     if (!rec)
@@ -419,7 +420,7 @@ ShellCore* construct_raw(const ClassRef& cls, const char* key, void** args, size
             }
     if (!found)
     {
-        if (count == 0 && rec->new_default)
+        if (count == 0 && rec->new_default && !mem)
             return rec->new_default();
         throw MissingMethod(std::string("class ") + rec->name + " has no constructor for the arguments (" +
             key + ")");
@@ -427,6 +428,12 @@ ShellCore* construct_raw(const ClassRef& cls, const char* key, void** args, size
     if (found->write_mask & const_mask)
         throw ScriptError(std::string("a constructor of class ") + rec->name +
             " changes an argument that is const (" + key + ")");
+    if (mem)
+    {
+        if (!found->make_at)
+            throw ScriptError(std::string("class ") + rec->name + " cannot be a value object (" + key + ")");
+        return found->make_at(mem, args);
+    }
     return found->make(args).shell;
 }
 

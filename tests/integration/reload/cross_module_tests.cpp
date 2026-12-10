@@ -6,6 +6,7 @@
 // the parent unit with "using". Each unit is its own module. The child state derives from the
 // parent state of the interface. The loader fills the inherited slots of the child from the parent.
 #include "Invoker.h"
+#include "RefPtr.h"
 #include "hot/backend.h"
 #include "support/backend_fixture.h"
 #include "support/reload_assert.h"
@@ -1165,6 +1166,92 @@ TEST_P(FamilyTests, AttributeStructLayoutChangeInALibraryUnit)
     *fld<int>(s, "order") = 0;
     s.world.Tick(kDt);
     EXPECT_EQ(*fld<int>(s, "order"), 4);
+}
+
+// HOT-159: "Value<Gem>" of a class of another unit. The importer holds a field (hot::CellValue), a
+// field with "new", a local and an "in Value<Gem>" parameter. The owner unit builds each object in
+// the memory of the importer (CtorEntry::make_at).
+const char* const kGemLib1 = R"(
+using "RefPtr.h";
+[native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
+class Gem : RefBase {
+    public int n = 2;
+    public Gem() { }
+    public Gem(int n0) { n = n0; }
+    public int Worth() { return n; }
+}
+)";
+
+// A reload of the owner unit: a new field and a new body. The objects keep their addresses.
+const char* const kGemLib2 = R"(
+using "RefPtr.h";
+[native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
+class Gem : RefBase {
+    public int extra = 100;
+    public int n = 2;
+    public Gem() { }
+    public Gem(int n0) { n = n0; }
+    public int Worth() { return n + extra; }
+}
+)";
+
+const char* const kGemUser = R"(
+using "Actor.h";
+using "RefPtr.h";
+using "gem.hot";
+class Keeper : Actor {
+    public Value<Gem> gem;
+    public Value<Gem> big = new Gem(5);
+    public int a;
+    public int b;
+    public int c;
+    public int Read(in Value<Gem> g) { return g.Worth(); }
+    public override void Tick(float dt) {
+        Value<Gem> loc = new Gem(3);
+        gem.n = gem.n + 1;
+        a = Read(gem);
+        b = Read(big);
+        c = Read(loc);
+    }
+}
+)";
+
+TEST_P(FamilyTests, ValueObjectOfAnImportedClassSurvivesTheReloadOfItsUnit)
+{
+    const int liveBefore = RefBase::live;
+    {
+        Session s;
+        ASSERT_NO_FATAL_FAILURE(start(s,
+            batch_of(build("gem.hot", kGemLib1, {}, 1), build("keeper.hot", kGemUser, {{"gem.hot", kGemLib1}}, 1)),
+            "Keeper"));
+        auto object = [&]() -> RefBase*
+        {
+            auto* sb = static_cast<hot::ShellBase*>(s.inst.shell);
+            const hot::FieldInfo* f = hot::find_field(sb->cls, "gem");
+            return f ? *reinterpret_cast<RefBase**>(static_cast<char*>(sb->state) + f->offset) : nullptr;
+        };
+        s.world.Tick(kDt);
+        EXPECT_EQ(*fld<int>(s, "a"), 3);
+        EXPECT_EQ(*fld<int>(s, "b"), 5);
+        EXPECT_EQ(*fld<int>(s, "c"), 3);
+        EXPECT_EQ(RefBase::live, liveBefore + 2); // the local is gone, the two fields stay
+        RefBase* before = object();
+        ASSERT_NE(before, nullptr);
+        EXPECT_EQ(before->Refs(), 0);
+
+        hot::LoadResult lib2 = build("gem.hot", kGemLib2, {}, 2);
+        ASSERT_TRUE(lib2) << lib2.error;
+        std::vector<hot::LoadResult> one;
+        one.push_back(std::move(lib2));
+        ASSERT_NO_FATAL_FAILURE(reload(s, std::move(one)));
+        EXPECT_EQ(object(), before);
+        s.world.Tick(kDt);
+        EXPECT_EQ(*fld<int>(s, "a"), 105); // the object keeps its n (two more ticks: 5) and gets the new field
+        EXPECT_EQ(*fld<int>(s, "b"), 105);
+        EXPECT_EQ(*fld<int>(s, "c"), 103);
+        EXPECT_EQ(RefBase::live, liveBefore + 2);
+    }
+    EXPECT_EQ(RefBase::live, liveBefore);
 }
 
 INSTANTIATE_TEST_SUITE_P(

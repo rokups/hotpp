@@ -316,8 +316,8 @@ HOT_NODEBUG static hot::Instance Item__make_0([[maybe_unused]] void** __a)
 #line 317 "implicit_unwrap_v1.hot.cpp"
 
 static const hot::CtorEntry Item__constructors[] = {
-    {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Holder
@@ -573,6 +573,19 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
 }
 #line 575 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__build_value(void* __mem)
+#line 15 "implicit_unwrap_v1.hot"
+{
+#line 15 "implicit_unwrap_v1.hot"
+    auto __plan = Holder__plan();
+#line 15 "implicit_unwrap_v1.hot"
+    auto* __self = hot::construct_value<Holder_Shell>(&Holder_record, typeid(Holder_SuperArgs).name(), &__plan.first, __mem);
+#line 15 "implicit_unwrap_v1.hot"
+    return __self;
+#line 15 "implicit_unwrap_v1.hot"
+}
+#line 588 "implicit_unwrap_v1.hot.cpp"
+#line 15 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 15 "implicit_unwrap_v1.hot"
 {
@@ -580,7 +593,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 584 "implicit_unwrap_v1.hot.cpp"
+#line 597 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 template <class __H>
 #line 15 "implicit_unwrap_v1.hot"
@@ -597,7 +610,7 @@ template <class __H>
     return __h;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 601 "implicit_unwrap_v1.hot.cpp"
+#line 614 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 template <int = 0>
 #line 15 "implicit_unwrap_v1.hot"
@@ -612,7 +625,7 @@ template <int = 0>
     return __h;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 616 "implicit_unwrap_v1.hot.cpp"
+#line 629 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -626,7 +639,7 @@ static void Holder__Take__thunk(Actor* __a, int32_t a)
     return hot::call<void(Actor*, int32_t)>(__self, Holder_SLOT_Take, a);
 #line 22 "implicit_unwrap_v1.hot"
 }
-#line 630 "implicit_unwrap_v1.hot.cpp"
+#line 643 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -640,7 +653,7 @@ static void Holder__TakeItem__thunk(Actor* __a, const std::shared_ptr<Item>& a)
     return hot::call<void(Actor*, const std::shared_ptr<Item>&)>(__self, Holder_SLOT_TakeItem, a);
 #line 23 "implicit_unwrap_v1.hot"
 }
-#line 644 "implicit_unwrap_v1.hot.cpp"
+#line 657 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -654,7 +667,7 @@ static int32_t Holder__Get__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Holder_SLOT_Get);
 #line 25 "implicit_unwrap_v1.hot"
 }
-#line 658 "implicit_unwrap_v1.hot.cpp"
+#line 671 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -668,7 +681,7 @@ static void Holder__Run__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, Holder_SLOT_Run);
 #line 29 "implicit_unwrap_v1.hot"
 }
-#line 672 "implicit_unwrap_v1.hot.cpp"
+#line 685 "implicit_unwrap_v1.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -714,7 +727,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 718 "implicit_unwrap_v1.hot.cpp"
+#line 731 "implicit_unwrap_v1.hot.cpp"
 
 #line 15 "implicit_unwrap_v1.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -724,11 +737,22 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 728 "implicit_unwrap_v1.hot.cpp"
+#line 741 "implicit_unwrap_v1.hot.cpp"
+#line 15 "implicit_unwrap_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 15 "implicit_unwrap_v1.hot"
+{
+#line 15 "implicit_unwrap_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 15 "implicit_unwrap_v1.hot"
+    return static_cast<Holder_Shell* (*)(void*)>(&Holder__build_value)(__mem);
+#line 15 "implicit_unwrap_v1.hot"
+}
+#line 752 "implicit_unwrap_v1.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
-    {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>(), &Holder__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 12 "implicit_unwrap_v1.hot"
@@ -739,7 +763,7 @@ static const hot::CtorEntry Holder__constructors[] = {
     return state_of(__self)->Bump();
 #line 12 "implicit_unwrap_v1.hot"
 }
-#line 743 "implicit_unwrap_v1.hot.cpp"
+#line 767 "implicit_unwrap_v1.hot.cpp"
 #line 12 "implicit_unwrap_v1.hot"
 void hot_state_Item::Bump()
 #line 12 "implicit_unwrap_v1.hot"
@@ -766,7 +790,7 @@ void hot_state_Item::Bump()
     count = count + 1;
 #line 12 "implicit_unwrap_v1.hot"
 }
-#line 770 "implicit_unwrap_v1.hot.cpp"
+#line 794 "implicit_unwrap_v1.hot.cpp"
 
 #line 22 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__Take(Holder_Shell* __self, int32_t a)
@@ -776,7 +800,7 @@ void hot_state_Item::Bump()
     return state_of(__self)->Take(std::forward<int32_t>(a));
 #line 22 "implicit_unwrap_v1.hot"
 }
-#line 780 "implicit_unwrap_v1.hot.cpp"
+#line 804 "implicit_unwrap_v1.hot.cpp"
 #line 22 "implicit_unwrap_v1.hot"
 void hot_state_Holder::Take(int32_t const a)
 #line 22 "implicit_unwrap_v1.hot"
@@ -803,7 +827,7 @@ void hot_state_Holder::Take(int32_t const a)
     n = a;
 #line 22 "implicit_unwrap_v1.hot"
 }
-#line 807 "implicit_unwrap_v1.hot.cpp"
+#line 831 "implicit_unwrap_v1.hot.cpp"
 
 #line 23 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__TakeItem(Holder_Shell* __self, const std::shared_ptr<Item>& a)
@@ -813,7 +837,7 @@ void hot_state_Holder::Take(int32_t const a)
     return state_of(__self)->TakeItem(std::forward<const std::shared_ptr<Item>&>(a));
 #line 23 "implicit_unwrap_v1.hot"
 }
-#line 817 "implicit_unwrap_v1.hot.cpp"
+#line 841 "implicit_unwrap_v1.hot.cpp"
 #line 23 "implicit_unwrap_v1.hot"
 void hot_state_Holder::TakeItem(const std::shared_ptr<Item>& a)
 #line 23 "implicit_unwrap_v1.hot"
@@ -840,7 +864,7 @@ void hot_state_Holder::TakeItem(const std::shared_ptr<Item>& a)
     n = state_of(hot::shell_of<Item_Shell>(a, "Item"))->count;
 #line 23 "implicit_unwrap_v1.hot"
 }
-#line 844 "implicit_unwrap_v1.hot.cpp"
+#line 868 "implicit_unwrap_v1.hot.cpp"
 
 #line 25 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Holder__Get(Holder_Shell* __self)
@@ -850,7 +874,7 @@ void hot_state_Holder::TakeItem(const std::shared_ptr<Item>& a)
     return state_of(__self)->Get();
 #line 25 "implicit_unwrap_v1.hot"
 }
-#line 854 "implicit_unwrap_v1.hot.cpp"
+#line 878 "implicit_unwrap_v1.hot.cpp"
 #line 25 "implicit_unwrap_v1.hot"
 int32_t hot_state_Holder::Get()
 #line 25 "implicit_unwrap_v1.hot"
@@ -877,7 +901,7 @@ int32_t hot_state_Holder::Get()
     return hot::nonnull(o, "implicit_unwrap_v1.hot:26: 'o' is null");
 #line 27 "implicit_unwrap_v1.hot"
 }
-#line 881 "implicit_unwrap_v1.hot.cpp"
+#line 905 "implicit_unwrap_v1.hot.cpp"
 
 #line 29 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__Run(Holder_Shell* __self)
@@ -887,7 +911,7 @@ int32_t hot_state_Holder::Get()
     return state_of(__self)->Run();
 #line 29 "implicit_unwrap_v1.hot"
 }
-#line 891 "implicit_unwrap_v1.hot.cpp"
+#line 915 "implicit_unwrap_v1.hot.cpp"
 #line 29 "implicit_unwrap_v1.hot"
 void hot_state_Holder::Run()
 #line 29 "implicit_unwrap_v1.hot"
@@ -1018,7 +1042,7 @@ void hot_state_Holder::Run()
     it = std::nullopt;
 #line 57 "implicit_unwrap_v1.hot"
 }
-#line 1022 "implicit_unwrap_v1.hot.cpp"
+#line 1046 "implicit_unwrap_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

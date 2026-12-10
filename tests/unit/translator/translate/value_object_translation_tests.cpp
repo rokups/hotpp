@@ -151,3 +151,73 @@ TEST(ValueObjectTranslation, HandleTemplatesHoldTheClass)
              "hot::CellValue<Bird_Shell> b;"})
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
 }
+
+namespace
+{
+
+// The unit "pets.hot". A .hot script has no namespace, and a .hot script cannot import a .cpp script.
+const std::string kPets = "using \"w.h\";\n"
+                          "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n"
+                          "class Gem : Counted {\n    public int n = 2;\n    public Gem() { }\n    public Gem(int n0) { n = n0; }\n}\n"
+                          "class Cat : Counted {\n    public int lives = 9;\n}\n";
+
+const std::string kPetsUser = "using \"w.h\";\nusing \"pets.hot\";\n"
+                              "class User : Widget {\n"
+                              "    public Value<Gem> gem;\n"
+                              "    public Value<Gem> big = new Gem(5);\n"
+                              "    public Value<Cat> cat;\n"
+                              "    public int Read(in Value<Gem> g) { return g.n; }\n"
+                              "    public void F() {\n"
+                              "        Value<Gem> a = new Gem(3);\n"
+                              "        Value<Cat> c;\n"
+                              "        int s = Read(a) + Read(gem) + big.n + cat.lives + c.lives;\n"
+                              "    }\n"
+                              "}\n";
+
+hotc::TranslateResult run_import(bool aot, bool optimized)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeader);
+    hotc::TranslateOptions o = temp_options(dir, kPetsUser);
+    o.modules.emplace_back("pets.hot", kPets);
+    o.aot = aot;
+    o.aot_optimized = optimized;
+    return hotc::translate(o);
+}
+
+} // namespace
+
+// "Value<C>" of a class of another unit: the importer builds the object in its own storage. Hot code
+// calls the constructor of the owner unit through the record (hot::construct_at). Optimized AOT code
+// calls the exported forwarder "build_value" of the owner unit.
+TEST(ValueObjectTranslation, ClassOfAnotherUnit)
+{
+    const hotc::TranslateResult r = run_import(false, false);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"hot::CellValue<Gem_Shell> gem;", "hot::CellValue<Gem_Shell>(Gem__value(5))",
+             "hot::InlineValue<Gem_Shell>(Gem__value(3))", "hot::construct_at<Gem_Shell, int32_t>(__mem, hot::class_ref(\"Gem\")",
+             "template <> struct hot::value_default<Gem_Shell>", "template <> struct hot::value_default<Cat_Shell>",
+             "hot::CellValue<Cat_Shell> cat;", "Gem_Shell& g"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    const hotc::TranslateResult o = run_import(true, true);
+    ASSERT_TRUE(o.ok) << o.diagnostics;
+    EXPECT_TRUE(has(o.cpp, "Gem_Shell* hot_fn_pets__Gem__build_value(void* __mem, int32_t n0);")) << o.cpp;
+}
+
+// The owner unit gives a constructor table entry that builds in caller memory ("make_at"), also
+// when the unit itself has no "Value<C>". Optimized AOT code exports the forwarder.
+TEST(ValueObjectTranslation, OwnerUnitBuildsInCallerMemory)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeader);
+    hotc::TranslateOptions o = temp_options(dir, kPets);
+    o.script_name = "pets.hot";
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"Gem__build_value(void* __mem, ", "Cat__build_value(void* __mem)", "&Gem__make_at_1}"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    o.aot = o.aot_optimized = true;
+    const hotc::TranslateResult a = hotc::translate(o);
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    EXPECT_TRUE(has(a.cpp, "Gem_Shell* hot_fn_pets__Gem__build_value(void* __mem, int32_t n0)\n{")) << a.cpp;
+}

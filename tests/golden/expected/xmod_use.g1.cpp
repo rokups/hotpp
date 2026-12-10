@@ -493,8 +493,8 @@ HOT_NODEBUG static hot::Instance User__make_0([[maybe_unused]] void** __a)
 #line 494 "xmod_use.hot.cpp"
 
 static const hot::CtorEntry User__constructors[] = {
-    {hot::ctor_key<>(), &User__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &User__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- module variables of the imports
 [[maybe_unused]] HOT_HIDDEN static int32_t& hot_mv_counter()

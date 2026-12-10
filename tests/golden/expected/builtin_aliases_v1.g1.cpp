@@ -292,6 +292,19 @@ HOT_HIDDEN static Aliases_Shell* Aliases__build([[maybe_unused]] bool __note)
 }
 #line 294 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Aliases_Shell* Aliases__build_value(void* __mem)
+#line 4 "builtin_aliases_v1.hot"
+{
+#line 4 "builtin_aliases_v1.hot"
+    auto __plan = Aliases__plan();
+#line 4 "builtin_aliases_v1.hot"
+    auto* __self = hot::construct_value<Aliases_Shell>(&Aliases_record, typeid(Aliases_SuperArgs).name(), &__plan.first, __mem);
+#line 4 "builtin_aliases_v1.hot"
+    return __self;
+#line 4 "builtin_aliases_v1.hot"
+}
+#line 307 "builtin_aliases_v1.hot.cpp"
+#line 4 "builtin_aliases_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Aliases_Shell* Aliases__new()
 #line 4 "builtin_aliases_v1.hot"
 {
@@ -299,7 +312,7 @@ HOT_HIDDEN static Aliases_Shell* Aliases__build([[maybe_unused]] bool __note)
     return Aliases__build(true);
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 303 "builtin_aliases_v1.hot.cpp"
+#line 316 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
 template <class __H>
 #line 4 "builtin_aliases_v1.hot"
@@ -316,7 +329,7 @@ template <class __H>
     return __h;
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 320 "builtin_aliases_v1.hot.cpp"
+#line 333 "builtin_aliases_v1.hot.cpp"
 #line 4 "builtin_aliases_v1.hot"
 template <int = 0>
 #line 4 "builtin_aliases_v1.hot"
@@ -331,7 +344,7 @@ template <int = 0>
     return __h;
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 335 "builtin_aliases_v1.hot.cpp"
+#line 348 "builtin_aliases_v1.hot.cpp"
 
 static void* Aliases___native__thunk(hot::ShellCore* __s)
 {
@@ -373,7 +386,7 @@ HOT_NODEBUG static hot::Instance Aliases_create()
     return {static_cast<Actor*>(p), p};
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 377 "builtin_aliases_v1.hot.cpp"
+#line 390 "builtin_aliases_v1.hot.cpp"
 
 #line 4 "builtin_aliases_v1.hot"
 HOT_NODEBUG static hot::Instance Aliases__make_0([[maybe_unused]] void** __a)
@@ -383,11 +396,22 @@ HOT_NODEBUG static hot::Instance Aliases__make_0([[maybe_unused]] void** __a)
     return Aliases_create();
 #line 4 "builtin_aliases_v1.hot"
 }
-#line 387 "builtin_aliases_v1.hot.cpp"
+#line 400 "builtin_aliases_v1.hot.cpp"
+#line 4 "builtin_aliases_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Aliases__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 4 "builtin_aliases_v1.hot"
+{
+#line 4 "builtin_aliases_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 4 "builtin_aliases_v1.hot"
+    return static_cast<Aliases_Shell* (*)(void*)>(&Aliases__build_value)(__mem);
+#line 4 "builtin_aliases_v1.hot"
+}
+#line 411 "builtin_aliases_v1.hot.cpp"
 
 static const hot::CtorEntry Aliases__constructors[] = {
-    {hot::ctor_key<>(), &Aliases__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Aliases__make_0, hot::ctor_write_mask<>(), &Aliases__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 extern "C" void script_register(hot::Registry& reg)
 {

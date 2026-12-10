@@ -281,8 +281,8 @@ HOT_NODEBUG static hot::Instance Meter__make_0([[maybe_unused]] void** __a)
 #line 282 "interp_spec_v1.hot.cpp"
 
 static const hot::CtorEntry Meter__constructors[] = {
-    {hot::ctor_key<>(), &Meter__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Meter__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 8 "interp_spec_v1.hot"

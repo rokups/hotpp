@@ -240,6 +240,19 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
 }
 #line 242 "checked_index_v1.hot.cpp"
 #line 11 "checked_index_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__build_value(void* __mem)
+#line 11 "checked_index_v1.hot"
+{
+#line 11 "checked_index_v1.hot"
+    auto __plan = Grid__plan();
+#line 11 "checked_index_v1.hot"
+    auto* __self = hot::construct_value<Grid_Shell>(&Grid_record, typeid(Grid_SuperArgs).name(), &__plan.first, __mem);
+#line 11 "checked_index_v1.hot"
+    return __self;
+#line 11 "checked_index_v1.hot"
+}
+#line 255 "checked_index_v1.hot.cpp"
+#line 11 "checked_index_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__new()
 #line 11 "checked_index_v1.hot"
 {
@@ -247,7 +260,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return Grid__build(true);
 #line 11 "checked_index_v1.hot"
 }
-#line 251 "checked_index_v1.hot.cpp"
+#line 264 "checked_index_v1.hot.cpp"
 #line 11 "checked_index_v1.hot"
 template <class __H>
 #line 11 "checked_index_v1.hot"
@@ -264,7 +277,7 @@ template <class __H>
     return __h;
 #line 11 "checked_index_v1.hot"
 }
-#line 268 "checked_index_v1.hot.cpp"
+#line 281 "checked_index_v1.hot.cpp"
 #line 11 "checked_index_v1.hot"
 template <int = 0>
 #line 11 "checked_index_v1.hot"
@@ -279,7 +292,7 @@ template <int = 0>
     return __h;
 #line 11 "checked_index_v1.hot"
 }
-#line 283 "checked_index_v1.hot.cpp"
+#line 296 "checked_index_v1.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -321,7 +334,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 11 "checked_index_v1.hot"
 }
-#line 325 "checked_index_v1.hot.cpp"
+#line 338 "checked_index_v1.hot.cpp"
 
 #line 11 "checked_index_v1.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -331,11 +344,22 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 11 "checked_index_v1.hot"
 }
-#line 335 "checked_index_v1.hot.cpp"
+#line 348 "checked_index_v1.hot.cpp"
+#line 11 "checked_index_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Grid__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 11 "checked_index_v1.hot"
+{
+#line 11 "checked_index_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 11 "checked_index_v1.hot"
+    return static_cast<Grid_Shell* (*)(void*)>(&Grid__build_value)(__mem);
+#line 11 "checked_index_v1.hot"
+}
+#line 359 "checked_index_v1.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
-    {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>(), &Grid__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 16 "checked_index_v1.hot"
@@ -372,7 +396,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index_w(__st->plain, 0) = 1;
 #line 20 "checked_index_v1.hot"
 }
-#line 376 "checked_index_v1.hot.cpp"
+#line 400 "checked_index_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

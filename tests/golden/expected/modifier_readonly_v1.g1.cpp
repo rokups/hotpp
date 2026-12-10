@@ -248,6 +248,19 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 }
 #line 250 "modifier_readonly_v1.hot.cpp"
 #line 8 "modifier_readonly_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__build_value(void* __mem)
+#line 8 "modifier_readonly_v1.hot"
+{
+#line 8 "modifier_readonly_v1.hot"
+    auto __plan = Counter__plan();
+#line 8 "modifier_readonly_v1.hot"
+    auto* __self = hot::construct_value<Counter_Shell>(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __mem);
+#line 8 "modifier_readonly_v1.hot"
+    return __self;
+#line 8 "modifier_readonly_v1.hot"
+}
+#line 263 "modifier_readonly_v1.hot.cpp"
+#line 8 "modifier_readonly_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 8 "modifier_readonly_v1.hot"
 {
@@ -255,7 +268,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 8 "modifier_readonly_v1.hot"
 }
-#line 259 "modifier_readonly_v1.hot.cpp"
+#line 272 "modifier_readonly_v1.hot.cpp"
 #line 8 "modifier_readonly_v1.hot"
 template <class __H>
 #line 8 "modifier_readonly_v1.hot"
@@ -272,7 +285,7 @@ template <class __H>
     return __h;
 #line 8 "modifier_readonly_v1.hot"
 }
-#line 276 "modifier_readonly_v1.hot.cpp"
+#line 289 "modifier_readonly_v1.hot.cpp"
 #line 8 "modifier_readonly_v1.hot"
 template <int = 0>
 #line 8 "modifier_readonly_v1.hot"
@@ -287,7 +300,7 @@ template <int = 0>
     return __h;
 #line 8 "modifier_readonly_v1.hot"
 }
-#line 291 "modifier_readonly_v1.hot.cpp"
+#line 304 "modifier_readonly_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -301,7 +314,7 @@ static int32_t Counter__Twice__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_Twice);
 #line 11 "modifier_readonly_v1.hot"
 }
-#line 305 "modifier_readonly_v1.hot.cpp"
+#line 318 "modifier_readonly_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -315,7 +328,7 @@ static int32_t Counter__Quad__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, SLOT_Quad);
 #line 12 "modifier_readonly_v1.hot"
 }
-#line 319 "modifier_readonly_v1.hot.cpp"
+#line 332 "modifier_readonly_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -329,7 +342,7 @@ static void Counter__Bump__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, SLOT_Bump);
 #line 13 "modifier_readonly_v1.hot"
 }
-#line 333 "modifier_readonly_v1.hot.cpp"
+#line 346 "modifier_readonly_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -374,7 +387,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "modifier_readonly_v1.hot"
 }
-#line 378 "modifier_readonly_v1.hot.cpp"
+#line 391 "modifier_readonly_v1.hot.cpp"
 
 #line 8 "modifier_readonly_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -384,11 +397,22 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 8 "modifier_readonly_v1.hot"
 }
-#line 388 "modifier_readonly_v1.hot.cpp"
+#line 401 "modifier_readonly_v1.hot.cpp"
+#line 8 "modifier_readonly_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 8 "modifier_readonly_v1.hot"
+{
+#line 8 "modifier_readonly_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 8 "modifier_readonly_v1.hot"
+    return static_cast<Counter_Shell* (*)(void*)>(&Counter__build_value)(__mem);
+#line 8 "modifier_readonly_v1.hot"
+}
+#line 412 "modifier_readonly_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
-    {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>(), &Counter__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 11 "modifier_readonly_v1.hot"
@@ -399,7 +423,7 @@ static const hot::CtorEntry Counter__constructors[] = {
     return state_of(__self)->Twice();
 #line 11 "modifier_readonly_v1.hot"
 }
-#line 403 "modifier_readonly_v1.hot.cpp"
+#line 427 "modifier_readonly_v1.hot.cpp"
 #line 11 "modifier_readonly_v1.hot"
 int32_t hot_state_Counter::Twice()
 #line 11 "modifier_readonly_v1.hot"
@@ -426,7 +450,7 @@ int32_t hot_state_Counter::Twice()
     return __st->n * 2;
 #line 11 "modifier_readonly_v1.hot"
 }
-#line 430 "modifier_readonly_v1.hot.cpp"
+#line 454 "modifier_readonly_v1.hot.cpp"
 
 #line 12 "modifier_readonly_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Counter__Quad(Counter_Shell* __self)
@@ -436,7 +460,7 @@ int32_t hot_state_Counter::Twice()
     return state_of(__self)->Quad();
 #line 12 "modifier_readonly_v1.hot"
 }
-#line 440 "modifier_readonly_v1.hot.cpp"
+#line 464 "modifier_readonly_v1.hot.cpp"
 #line 12 "modifier_readonly_v1.hot"
 int32_t hot_state_Counter::Quad()
 #line 12 "modifier_readonly_v1.hot"
@@ -463,7 +487,7 @@ int32_t hot_state_Counter::Quad()
     return Counter__Twice(__self) * 2;
 #line 12 "modifier_readonly_v1.hot"
 }
-#line 467 "modifier_readonly_v1.hot.cpp"
+#line 491 "modifier_readonly_v1.hot.cpp"
 
 #line 13 "modifier_readonly_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Counter__Bump(Counter_Shell* __self)
@@ -473,7 +497,7 @@ int32_t hot_state_Counter::Quad()
     return state_of(__self)->Bump();
 #line 13 "modifier_readonly_v1.hot"
 }
-#line 477 "modifier_readonly_v1.hot.cpp"
+#line 501 "modifier_readonly_v1.hot.cpp"
 #line 13 "modifier_readonly_v1.hot"
 void hot_state_Counter::Bump()
 #line 13 "modifier_readonly_v1.hot"
@@ -500,7 +524,7 @@ void hot_state_Counter::Bump()
     __st->n = __st->n + 1;
 #line 13 "modifier_readonly_v1.hot"
 }
-#line 504 "modifier_readonly_v1.hot.cpp"
+#line 528 "modifier_readonly_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

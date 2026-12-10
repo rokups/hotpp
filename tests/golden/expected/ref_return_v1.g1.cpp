@@ -365,8 +365,8 @@ HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
 #line 366 "ref_return_v1.hot.cpp"
 
 static const hot::CtorEntry Unit__constructors[] = {
-    {hot::ctor_key<>(), &Unit__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Unit__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__s_Pick(int32_t& a, int32_t& b);

@@ -238,6 +238,19 @@ HOT_HIDDEN static Leaf_Shell* Leaf__build([[maybe_unused]] bool __note)
 }
 #line 240 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Leaf_Shell* Leaf__build_value(void* __mem)
+#line 4 "class_sealed_v1.hot"
+{
+#line 4 "class_sealed_v1.hot"
+    auto __plan = Leaf__plan();
+#line 4 "class_sealed_v1.hot"
+    auto* __self = hot::construct_value<Leaf_Shell>(&Leaf_record, typeid(Leaf_SuperArgs).name(), &__plan.first, __mem);
+#line 4 "class_sealed_v1.hot"
+    return __self;
+#line 4 "class_sealed_v1.hot"
+}
+#line 253 "class_sealed_v1.hot.cpp"
+#line 4 "class_sealed_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Leaf_Shell* Leaf__new()
 #line 4 "class_sealed_v1.hot"
 {
@@ -245,7 +258,7 @@ HOT_HIDDEN static Leaf_Shell* Leaf__build([[maybe_unused]] bool __note)
     return Leaf__build(true);
 #line 4 "class_sealed_v1.hot"
 }
-#line 249 "class_sealed_v1.hot.cpp"
+#line 262 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
 template <class __H>
 #line 4 "class_sealed_v1.hot"
@@ -262,7 +275,7 @@ template <class __H>
     return __h;
 #line 4 "class_sealed_v1.hot"
 }
-#line 266 "class_sealed_v1.hot.cpp"
+#line 279 "class_sealed_v1.hot.cpp"
 #line 4 "class_sealed_v1.hot"
 template <int = 0>
 #line 4 "class_sealed_v1.hot"
@@ -277,7 +290,7 @@ template <int = 0>
     return __h;
 #line 4 "class_sealed_v1.hot"
 }
-#line 281 "class_sealed_v1.hot.cpp"
+#line 294 "class_sealed_v1.hot.cpp"
 
 static void* Leaf___native__thunk(hot::ShellCore* __s)
 {
@@ -319,7 +332,7 @@ HOT_NODEBUG static hot::Instance Leaf_create()
     return {static_cast<Actor*>(p), p};
 #line 4 "class_sealed_v1.hot"
 }
-#line 323 "class_sealed_v1.hot.cpp"
+#line 336 "class_sealed_v1.hot.cpp"
 
 #line 4 "class_sealed_v1.hot"
 HOT_NODEBUG static hot::Instance Leaf__make_0([[maybe_unused]] void** __a)
@@ -329,11 +342,22 @@ HOT_NODEBUG static hot::Instance Leaf__make_0([[maybe_unused]] void** __a)
     return Leaf_create();
 #line 4 "class_sealed_v1.hot"
 }
-#line 333 "class_sealed_v1.hot.cpp"
+#line 346 "class_sealed_v1.hot.cpp"
+#line 4 "class_sealed_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Leaf__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 4 "class_sealed_v1.hot"
+{
+#line 4 "class_sealed_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 4 "class_sealed_v1.hot"
+    return static_cast<Leaf_Shell* (*)(void*)>(&Leaf__build_value)(__mem);
+#line 4 "class_sealed_v1.hot"
+}
+#line 357 "class_sealed_v1.hot.cpp"
 
 static const hot::CtorEntry Leaf__constructors[] = {
-    {hot::ctor_key<>(), &Leaf__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Leaf__make_0, hot::ctor_write_mask<>(), &Leaf__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 extern "C" void script_register(hot::Registry& reg)
 {

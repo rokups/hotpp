@@ -5,6 +5,16 @@
 // The base unit of the AOT module tests: a module variable, an overloaded free function,
 // a class with a virtual method and a class that other units construct.
 using "Actor.h";
+using "RefPtr.h";
+
+[native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
+
+// HOT-159: an importer holds it as "Value<UnitGem>". This unit builds it in the memory of the importer.
+class UnitGem : RefBase {
+    public int n = 2;
+    public UnitGem() { }
+    public UnitGem(int n0) { n = n0; }
+}
 
 int base_count = 3;
 

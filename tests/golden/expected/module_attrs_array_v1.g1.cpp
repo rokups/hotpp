@@ -232,6 +232,19 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
 }
 #line 234 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__build_value(void* __mem)
+#line 7 "module_attrs_array_v1.hot"
+{
+#line 7 "module_attrs_array_v1.hot"
+    auto __plan = Grid__plan();
+#line 7 "module_attrs_array_v1.hot"
+    auto* __self = hot::construct_value<Grid_Shell>(&Grid_record, typeid(Grid_SuperArgs).name(), &__plan.first, __mem);
+#line 7 "module_attrs_array_v1.hot"
+    return __self;
+#line 7 "module_attrs_array_v1.hot"
+}
+#line 247 "module_attrs_array_v1.hot.cpp"
+#line 7 "module_attrs_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__new()
 #line 7 "module_attrs_array_v1.hot"
 {
@@ -239,7 +252,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return Grid__build(true);
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 243 "module_attrs_array_v1.hot.cpp"
+#line 256 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
 template <class __H>
 #line 7 "module_attrs_array_v1.hot"
@@ -256,7 +269,7 @@ template <class __H>
     return __h;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 260 "module_attrs_array_v1.hot.cpp"
+#line 273 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
 template <int = 0>
 #line 7 "module_attrs_array_v1.hot"
@@ -271,7 +284,7 @@ template <int = 0>
     return __h;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 275 "module_attrs_array_v1.hot.cpp"
+#line 288 "module_attrs_array_v1.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -313,7 +326,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 317 "module_attrs_array_v1.hot.cpp"
+#line 330 "module_attrs_array_v1.hot.cpp"
 
 #line 7 "module_attrs_array_v1.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -323,11 +336,22 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 327 "module_attrs_array_v1.hot.cpp"
+#line 340 "module_attrs_array_v1.hot.cpp"
+#line 7 "module_attrs_array_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Grid__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 7 "module_attrs_array_v1.hot"
+{
+#line 7 "module_attrs_array_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 7 "module_attrs_array_v1.hot"
+    return static_cast<Grid_Shell* (*)(void*)>(&Grid__build_value)(__mem);
+#line 7 "module_attrs_array_v1.hot"
+}
+#line 351 "module_attrs_array_v1.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
-    {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>(), &Grid__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 11 "module_attrs_array_v1.hot"
@@ -360,7 +384,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index_w(hot::index(__st->weights, 1), 2) = dt;
 #line 14 "module_attrs_array_v1.hot"
 }
-#line 364 "module_attrs_array_v1.hot.cpp"
+#line 388 "module_attrs_array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

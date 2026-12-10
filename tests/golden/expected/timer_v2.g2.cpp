@@ -230,6 +230,19 @@ HOT_HIDDEN static Beeper_Shell* Beeper__build([[maybe_unused]] bool __note)
 }
 #line 232 "timer_v2.hot.cpp"
 #line 4 "timer_v2.hot"
+[[maybe_unused]] HOT_HIDDEN static Beeper_Shell* Beeper__build_value(void* __mem)
+#line 4 "timer_v2.hot"
+{
+#line 4 "timer_v2.hot"
+    auto __plan = Beeper__plan();
+#line 4 "timer_v2.hot"
+    auto* __self = hot::construct_value<Beeper_Shell>(&Beeper_record, typeid(Beeper_SuperArgs).name(), &__plan.first, __mem);
+#line 4 "timer_v2.hot"
+    return __self;
+#line 4 "timer_v2.hot"
+}
+#line 245 "timer_v2.hot.cpp"
+#line 4 "timer_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Beeper_Shell* Beeper__new()
 #line 4 "timer_v2.hot"
 {
@@ -237,7 +250,7 @@ HOT_HIDDEN static Beeper_Shell* Beeper__build([[maybe_unused]] bool __note)
     return Beeper__build(true);
 #line 4 "timer_v2.hot"
 }
-#line 241 "timer_v2.hot.cpp"
+#line 254 "timer_v2.hot.cpp"
 #line 4 "timer_v2.hot"
 template <class __H>
 #line 4 "timer_v2.hot"
@@ -254,7 +267,7 @@ template <class __H>
     return __h;
 #line 4 "timer_v2.hot"
 }
-#line 258 "timer_v2.hot.cpp"
+#line 271 "timer_v2.hot.cpp"
 #line 4 "timer_v2.hot"
 template <int = 0>
 #line 4 "timer_v2.hot"
@@ -269,7 +282,7 @@ template <int = 0>
     return __h;
 #line 4 "timer_v2.hot"
 }
-#line 273 "timer_v2.hot.cpp"
+#line 286 "timer_v2.hot.cpp"
 
 static void* Beeper___native__thunk(hot::ShellCore* __s)
 {
@@ -312,7 +325,7 @@ HOT_NODEBUG static hot::Instance Beeper_create()
     return {static_cast<Actor*>(p), p};
 #line 4 "timer_v2.hot"
 }
-#line 316 "timer_v2.hot.cpp"
+#line 329 "timer_v2.hot.cpp"
 
 #line 4 "timer_v2.hot"
 HOT_NODEBUG static hot::Instance Beeper__make_0([[maybe_unused]] void** __a)
@@ -322,11 +335,22 @@ HOT_NODEBUG static hot::Instance Beeper__make_0([[maybe_unused]] void** __a)
     return Beeper_create();
 #line 4 "timer_v2.hot"
 }
-#line 326 "timer_v2.hot.cpp"
+#line 339 "timer_v2.hot.cpp"
+#line 4 "timer_v2.hot"
+HOT_NODEBUG static hot::ShellCore* Beeper__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 4 "timer_v2.hot"
+{
+#line 4 "timer_v2.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 4 "timer_v2.hot"
+    return static_cast<Beeper_Shell* (*)(void*)>(&Beeper__build_value)(__mem);
+#line 4 "timer_v2.hot"
+}
+#line 350 "timer_v2.hot.cpp"
 
 static const hot::CtorEntry Beeper__constructors[] = {
-    {hot::ctor_key<>(), &Beeper__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Beeper__make_0, hot::ctor_write_mask<>(), &Beeper__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 8 "timer_v2.hot"
@@ -355,7 +379,7 @@ void hot_state_Beeper::Tick(float dt)
     __st->ticks = __st->ticks + 1;
 #line 10 "timer_v2.hot"
 }
-#line 359 "timer_v2.hot.cpp"
+#line 383 "timer_v2.hot.cpp"
 
 #line 12 "timer_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static void Beeper__arm(Beeper_Shell* __self, World& w, float delay)
@@ -365,7 +389,7 @@ void hot_state_Beeper::Tick(float dt)
     return state_of(__self)->arm(std::forward<World&>(w), std::forward<float>(delay));
 #line 12 "timer_v2.hot"
 }
-#line 369 "timer_v2.hot.cpp"
+#line 393 "timer_v2.hot.cpp"
 #line 12 "timer_v2.hot"
 void hot_state_Beeper::arm(World& w, float delay)
 #line 12 "timer_v2.hot"
@@ -398,7 +422,7 @@ void hot_state_Beeper::arm(World& w, float delay)
         } }));
 #line 17 "timer_v2.hot"
 }
-#line 402 "timer_v2.hot.cpp"
+#line 426 "timer_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

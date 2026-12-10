@@ -233,6 +233,19 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
 }
 #line 235 "module_attrs_override_v1.hot.cpp"
 #line 9 "module_attrs_override_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__build_value(void* __mem)
+#line 9 "module_attrs_override_v1.hot"
+{
+#line 9 "module_attrs_override_v1.hot"
+    auto __plan = Counter__plan();
+#line 9 "module_attrs_override_v1.hot"
+    auto* __self = hot::construct_value<Counter_Shell>(&Counter_record, typeid(Counter_SuperArgs).name(), &__plan.first, __mem);
+#line 9 "module_attrs_override_v1.hot"
+    return __self;
+#line 9 "module_attrs_override_v1.hot"
+}
+#line 248 "module_attrs_override_v1.hot.cpp"
+#line 9 "module_attrs_override_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_Shell* Counter__new()
 #line 9 "module_attrs_override_v1.hot"
 {
@@ -240,7 +253,7 @@ HOT_HIDDEN static Counter_Shell* Counter__build([[maybe_unused]] bool __note)
     return Counter__build(true);
 #line 9 "module_attrs_override_v1.hot"
 }
-#line 244 "module_attrs_override_v1.hot.cpp"
+#line 257 "module_attrs_override_v1.hot.cpp"
 #line 9 "module_attrs_override_v1.hot"
 template <class __H>
 #line 9 "module_attrs_override_v1.hot"
@@ -257,7 +270,7 @@ template <class __H>
     return __h;
 #line 9 "module_attrs_override_v1.hot"
 }
-#line 261 "module_attrs_override_v1.hot.cpp"
+#line 274 "module_attrs_override_v1.hot.cpp"
 #line 9 "module_attrs_override_v1.hot"
 template <int = 0>
 #line 9 "module_attrs_override_v1.hot"
@@ -272,7 +285,7 @@ template <int = 0>
     return __h;
 #line 9 "module_attrs_override_v1.hot"
 }
-#line 276 "module_attrs_override_v1.hot.cpp"
+#line 289 "module_attrs_override_v1.hot.cpp"
 
 static void* Counter___native__thunk(hot::ShellCore* __s)
 {
@@ -314,7 +327,7 @@ HOT_NODEBUG static hot::Instance Counter_create()
     return {static_cast<Actor*>(p), p};
 #line 9 "module_attrs_override_v1.hot"
 }
-#line 318 "module_attrs_override_v1.hot.cpp"
+#line 331 "module_attrs_override_v1.hot.cpp"
 
 #line 9 "module_attrs_override_v1.hot"
 HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
@@ -324,11 +337,22 @@ HOT_NODEBUG static hot::Instance Counter__make_0([[maybe_unused]] void** __a)
     return Counter_create();
 #line 9 "module_attrs_override_v1.hot"
 }
-#line 328 "module_attrs_override_v1.hot.cpp"
+#line 341 "module_attrs_override_v1.hot.cpp"
+#line 9 "module_attrs_override_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Counter__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 9 "module_attrs_override_v1.hot"
+{
+#line 9 "module_attrs_override_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 9 "module_attrs_override_v1.hot"
+    return static_cast<Counter_Shell* (*)(void*)>(&Counter__build_value)(__mem);
+#line 9 "module_attrs_override_v1.hot"
+}
+#line 352 "module_attrs_override_v1.hot.cpp"
 
 static const hot::CtorEntry Counter__constructors[] = {
-    {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Counter__make_0, hot::ctor_write_mask<>(), &Counter__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 13 "module_attrs_override_v1.hot"
@@ -361,7 +385,7 @@ void hot_state_Counter::Tick(float dt)
     __st->label = std::to_string(hot::deref(__st->history).size());
 #line 16 "module_attrs_override_v1.hot"
 }
-#line 365 "module_attrs_override_v1.hot.cpp"
+#line 389 "module_attrs_override_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

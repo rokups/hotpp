@@ -252,6 +252,19 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
 }
 #line 254 "modifier_sealed_v1.hot.cpp"
 #line 8 "modifier_sealed_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Base_Shell* Base__build_value(void* __mem)
+#line 8 "modifier_sealed_v1.hot"
+{
+#line 8 "modifier_sealed_v1.hot"
+    auto __plan = Base__plan();
+#line 8 "modifier_sealed_v1.hot"
+    auto* __self = hot::construct_value<Base_Shell>(&Base_record, typeid(Base_SuperArgs).name(), &__plan.first, __mem);
+#line 8 "modifier_sealed_v1.hot"
+    return __self;
+#line 8 "modifier_sealed_v1.hot"
+}
+#line 267 "modifier_sealed_v1.hot.cpp"
+#line 8 "modifier_sealed_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Base_Shell* Base__new()
 #line 8 "modifier_sealed_v1.hot"
 {
@@ -259,7 +272,7 @@ HOT_HIDDEN static Base_Shell* Base__build([[maybe_unused]] bool __note)
     return Base__build(true);
 #line 8 "modifier_sealed_v1.hot"
 }
-#line 263 "modifier_sealed_v1.hot.cpp"
+#line 276 "modifier_sealed_v1.hot.cpp"
 #line 8 "modifier_sealed_v1.hot"
 template <class __H>
 #line 8 "modifier_sealed_v1.hot"
@@ -276,7 +289,7 @@ template <class __H>
     return __h;
 #line 8 "modifier_sealed_v1.hot"
 }
-#line 280 "modifier_sealed_v1.hot.cpp"
+#line 293 "modifier_sealed_v1.hot.cpp"
 #line 8 "modifier_sealed_v1.hot"
 template <int = 0>
 #line 8 "modifier_sealed_v1.hot"
@@ -291,7 +304,7 @@ template <int = 0>
     return __h;
 #line 8 "modifier_sealed_v1.hot"
 }
-#line 295 "modifier_sealed_v1.hot.cpp"
+#line 308 "modifier_sealed_v1.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Base__base_Tick(Actor* a, float a0)
 {
@@ -320,7 +333,7 @@ static int32_t Base__Id__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Base_SLOT_Id);
 #line 9 "modifier_sealed_v1.hot"
 }
-#line 324 "modifier_sealed_v1.hot.cpp"
+#line 337 "modifier_sealed_v1.hot.cpp"
 
 static void* Base___native__thunk(hot::ShellCore* __s)
 {
@@ -363,7 +376,7 @@ HOT_NODEBUG static hot::Instance Base_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "modifier_sealed_v1.hot"
 }
-#line 367 "modifier_sealed_v1.hot.cpp"
+#line 380 "modifier_sealed_v1.hot.cpp"
 
 #line 8 "modifier_sealed_v1.hot"
 HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
@@ -373,11 +386,22 @@ HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
     return Base_create();
 #line 8 "modifier_sealed_v1.hot"
 }
-#line 377 "modifier_sealed_v1.hot.cpp"
+#line 390 "modifier_sealed_v1.hot.cpp"
+#line 8 "modifier_sealed_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Base__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 8 "modifier_sealed_v1.hot"
+{
+#line 8 "modifier_sealed_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 8 "modifier_sealed_v1.hot"
+    return static_cast<Base_Shell* (*)(void*)>(&Base__build_value)(__mem);
+#line 8 "modifier_sealed_v1.hot"
+}
+#line 401 "modifier_sealed_v1.hot.cpp"
 
 static const hot::CtorEntry Base__constructors[] = {
-    {hot::ctor_key<>(), &Base__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Base__make_0, hot::ctor_write_mask<>(), &Base__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Mid
@@ -406,7 +430,7 @@ struct Mid_Shell final : Base_Shell {
         hot::init_state(this, &Mid_record);
 #line 12 "modifier_sealed_v1.hot"
     }
-#line 410 "modifier_sealed_v1.hot.cpp"
+#line 434 "modifier_sealed_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -455,7 +479,7 @@ HOT_HIDDEN static auto Mid__plan()
     return std::make_pair(std::make_tuple(std::string("Mid")), std::make_pair(std::move(__up), std::move(__pp.second)));
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 459 "modifier_sealed_v1.hot.cpp"
+#line 483 "modifier_sealed_v1.hot.cpp"
 using Mid_SuperArgs = decltype(Mid__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -480,7 +504,7 @@ HOT_NODEBUG static hot::ShellBase* Mid__construct(void* mem, const char* key, co
     return nullptr;
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 484 "modifier_sealed_v1.hot.cpp"
+#line 508 "modifier_sealed_v1.hot.cpp"
 
 static const char* const Mid__construct_keys[] = {typeid(Mid_SuperArgs).name(), nullptr};
 
@@ -498,7 +522,20 @@ HOT_HIDDEN static Mid_Shell* Mid__build([[maybe_unused]] bool __note)
     return __self;
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 502 "modifier_sealed_v1.hot.cpp"
+#line 526 "modifier_sealed_v1.hot.cpp"
+#line 12 "modifier_sealed_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Mid_Shell* Mid__build_value(void* __mem)
+#line 12 "modifier_sealed_v1.hot"
+{
+#line 12 "modifier_sealed_v1.hot"
+    auto __plan = Mid__plan();
+#line 12 "modifier_sealed_v1.hot"
+    auto* __self = hot::construct_value<Mid_Shell>(&Mid_record, typeid(Mid_SuperArgs).name(), &__plan.first, __mem);
+#line 12 "modifier_sealed_v1.hot"
+    return __self;
+#line 12 "modifier_sealed_v1.hot"
+}
+#line 539 "modifier_sealed_v1.hot.cpp"
 #line 12 "modifier_sealed_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Mid_Shell* Mid__new()
 #line 12 "modifier_sealed_v1.hot"
@@ -507,7 +544,7 @@ HOT_HIDDEN static Mid_Shell* Mid__build([[maybe_unused]] bool __note)
     return Mid__build(true);
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 511 "modifier_sealed_v1.hot.cpp"
+#line 548 "modifier_sealed_v1.hot.cpp"
 #line 12 "modifier_sealed_v1.hot"
 template <class __H>
 #line 12 "modifier_sealed_v1.hot"
@@ -524,7 +561,7 @@ template <class __H>
     return __h;
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 528 "modifier_sealed_v1.hot.cpp"
+#line 565 "modifier_sealed_v1.hot.cpp"
 #line 12 "modifier_sealed_v1.hot"
 template <int = 0>
 #line 12 "modifier_sealed_v1.hot"
@@ -539,7 +576,7 @@ template <int = 0>
     return __h;
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 543 "modifier_sealed_v1.hot.cpp"
+#line 580 "modifier_sealed_v1.hot.cpp"
 
 static void* Mid___native__thunk(hot::ShellCore* __s)
 {
@@ -582,7 +619,7 @@ HOT_NODEBUG static hot::Instance Mid_create()
     return {static_cast<Actor*>(p), p};
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 586 "modifier_sealed_v1.hot.cpp"
+#line 623 "modifier_sealed_v1.hot.cpp"
 
 #line 12 "modifier_sealed_v1.hot"
 HOT_NODEBUG static hot::Instance Mid__make_0([[maybe_unused]] void** __a)
@@ -592,11 +629,22 @@ HOT_NODEBUG static hot::Instance Mid__make_0([[maybe_unused]] void** __a)
     return Mid_create();
 #line 12 "modifier_sealed_v1.hot"
 }
-#line 596 "modifier_sealed_v1.hot.cpp"
+#line 633 "modifier_sealed_v1.hot.cpp"
+#line 12 "modifier_sealed_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Mid__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 12 "modifier_sealed_v1.hot"
+{
+#line 12 "modifier_sealed_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 12 "modifier_sealed_v1.hot"
+    return static_cast<Mid_Shell* (*)(void*)>(&Mid__build_value)(__mem);
+#line 12 "modifier_sealed_v1.hot"
+}
+#line 644 "modifier_sealed_v1.hot.cpp"
 
 static const hot::CtorEntry Mid__constructors[] = {
-    {hot::ctor_key<>(), &Mid__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Mid__make_0, hot::ctor_write_mask<>(), &Mid__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 9 "modifier_sealed_v1.hot"
@@ -607,7 +655,7 @@ static const hot::CtorEntry Mid__constructors[] = {
     return state_of(__self)->Id();
 #line 9 "modifier_sealed_v1.hot"
 }
-#line 611 "modifier_sealed_v1.hot.cpp"
+#line 659 "modifier_sealed_v1.hot.cpp"
 #line 9 "modifier_sealed_v1.hot"
 int32_t hot_state_Base::Id()
 #line 9 "modifier_sealed_v1.hot"
@@ -634,7 +682,7 @@ int32_t hot_state_Base::Id()
     return 1;
 #line 9 "modifier_sealed_v1.hot"
 }
-#line 638 "modifier_sealed_v1.hot.cpp"
+#line 686 "modifier_sealed_v1.hot.cpp"
 
 #line 13 "modifier_sealed_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Mid__Id(Mid_Shell* __self)
@@ -644,7 +692,7 @@ int32_t hot_state_Base::Id()
     return state_of(__self)->Id();
 #line 13 "modifier_sealed_v1.hot"
 }
-#line 648 "modifier_sealed_v1.hot.cpp"
+#line 696 "modifier_sealed_v1.hot.cpp"
 #line 13 "modifier_sealed_v1.hot"
 int32_t hot_state_Mid::Id()
 #line 13 "modifier_sealed_v1.hot"
@@ -671,7 +719,7 @@ int32_t hot_state_Mid::Id()
     return 2;
 #line 13 "modifier_sealed_v1.hot"
 }
-#line 675 "modifier_sealed_v1.hot.cpp"
+#line 723 "modifier_sealed_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

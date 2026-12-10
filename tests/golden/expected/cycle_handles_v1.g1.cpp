@@ -294,8 +294,8 @@ HOT_NODEBUG static hot::Instance Child__make_0([[maybe_unused]] void** __a)
 #line 295 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Child__constructors[] = {
-    {hot::ctor_key<>(), &Child__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Child__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Parent
@@ -575,8 +575,8 @@ HOT_NODEBUG static hot::Instance Parent__make_0([[maybe_unused]] void** __a)
 #line 576 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Parent__constructors[] = {
-    {hot::ctor_key<>(), &Parent__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Parent__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Pong
@@ -856,8 +856,8 @@ HOT_NODEBUG static hot::Instance Pong__make_0([[maybe_unused]] void** __a)
 #line 857 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Pong__constructors[] = {
-    {hot::ctor_key<>(), &Pong__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Pong__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Ping
@@ -1113,8 +1113,8 @@ HOT_NODEBUG static hot::Instance Ping__make_0([[maybe_unused]] void** __a)
 #line 1114 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Ping__constructors[] = {
-    {hot::ctor_key<>(), &Ping__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Ping__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Node
@@ -1370,8 +1370,8 @@ HOT_NODEBUG static hot::Instance Node__make_0([[maybe_unused]] void** __a)
 #line 1371 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Node__constructors[] = {
-    {hot::ctor_key<>(), &Node__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Node__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Part
@@ -1510,6 +1510,19 @@ HOT_HIDDEN static Part_Shell* Part__build([[maybe_unused]] bool __note)
 }
 #line 1512 "cycle_handles_v1.hot.cpp"
 #line 66 "cycle_handles_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Part_Shell* Part__build_value(void* __mem)
+#line 66 "cycle_handles_v1.hot"
+{
+#line 66 "cycle_handles_v1.hot"
+    auto __plan = Part__plan();
+#line 66 "cycle_handles_v1.hot"
+    auto* __self = hot::construct_value<Part_Shell>(&Part_record, typeid(Part_SuperArgs).name(), &__plan.first, __mem);
+#line 66 "cycle_handles_v1.hot"
+    return __self;
+#line 66 "cycle_handles_v1.hot"
+}
+#line 1525 "cycle_handles_v1.hot.cpp"
+#line 66 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Part_Shell* Part__new()
 #line 66 "cycle_handles_v1.hot"
 {
@@ -1517,7 +1530,7 @@ HOT_HIDDEN static Part_Shell* Part__build([[maybe_unused]] bool __note)
     return Part__build(true);
 #line 66 "cycle_handles_v1.hot"
 }
-#line 1521 "cycle_handles_v1.hot.cpp"
+#line 1534 "cycle_handles_v1.hot.cpp"
 #line 66 "cycle_handles_v1.hot"
 template <class __H>
 #line 66 "cycle_handles_v1.hot"
@@ -1534,7 +1547,7 @@ template <class __H>
     return __h;
 #line 66 "cycle_handles_v1.hot"
 }
-#line 1538 "cycle_handles_v1.hot.cpp"
+#line 1551 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -1548,7 +1561,7 @@ static int32_t Part__OwnerBack__thunk(Object* __a)
     return hot::call<int32_t(Object*)>(__self, Part_SLOT_OwnerBack);
 #line 70 "cycle_handles_v1.hot"
 }
-#line 1552 "cycle_handles_v1.hot.cpp"
+#line 1565 "cycle_handles_v1.hot.cpp"
 
 static void* Part___native__thunk(hot::ShellCore* __s)
 {
@@ -1588,7 +1601,7 @@ HOT_NODEBUG static hot::Instance Part_create()
     return {static_cast<Object*>(p), p};
 #line 66 "cycle_handles_v1.hot"
 }
-#line 1592 "cycle_handles_v1.hot.cpp"
+#line 1605 "cycle_handles_v1.hot.cpp"
 
 #line 66 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Part__make_0([[maybe_unused]] void** __a)
@@ -1598,11 +1611,22 @@ HOT_NODEBUG static hot::Instance Part__make_0([[maybe_unused]] void** __a)
     return Part_create();
 #line 66 "cycle_handles_v1.hot"
 }
-#line 1602 "cycle_handles_v1.hot.cpp"
+#line 1615 "cycle_handles_v1.hot.cpp"
+#line 66 "cycle_handles_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Part__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 66 "cycle_handles_v1.hot"
+{
+#line 66 "cycle_handles_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 66 "cycle_handles_v1.hot"
+    return static_cast<Part_Shell* (*)(void*)>(&Part__build_value)(__mem);
+#line 66 "cycle_handles_v1.hot"
+}
+#line 1626 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Part__constructors[] = {
-    {hot::ctor_key<>(), &Part__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Part__make_0, hot::ctor_write_mask<>(), &Part__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Owner
@@ -1629,7 +1653,7 @@ struct Owner_Shell final : Object, hot::ShellBase {
     }
 #line 60 "cycle_handles_v1.hot"
     ~Owner_Shell() override { hot::destroy_state(this); }
-#line 1633 "cycle_handles_v1.hot.cpp"
+#line 1657 "cycle_handles_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -1642,7 +1666,7 @@ struct hot_state_Owner {
 
 #line 61 "cycle_handles_v1.hot"
 static void Owner__init_part(void*, void* f) { using T = hot::Intrusive<Part, &Object::AddRef, &Object::Release>; new (f) T(); }
-#line 1646 "cycle_handles_v1.hot.cpp"
+#line 1670 "cycle_handles_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -1690,7 +1714,7 @@ HOT_HIDDEN static auto Owner__plan()
     return std::make_pair(Owner__super_args(), std::tuple<>());
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1694 "cycle_handles_v1.hot.cpp"
+#line 1718 "cycle_handles_v1.hot.cpp"
 using Owner_SuperArgs = decltype(Owner__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -1715,7 +1739,7 @@ HOT_NODEBUG static hot::ShellBase* Owner__construct(void* mem, const char* key, 
     return nullptr;
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1719 "cycle_handles_v1.hot.cpp"
+#line 1743 "cycle_handles_v1.hot.cpp"
 
 static const char* const Owner__construct_keys[] = {typeid(Owner_SuperArgs).name(), nullptr};
 
@@ -1733,7 +1757,20 @@ HOT_HIDDEN static Owner_Shell* Owner__build([[maybe_unused]] bool __note)
     return __self;
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1737 "cycle_handles_v1.hot.cpp"
+#line 1761 "cycle_handles_v1.hot.cpp"
+#line 60 "cycle_handles_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Owner_Shell* Owner__build_value(void* __mem)
+#line 60 "cycle_handles_v1.hot"
+{
+#line 60 "cycle_handles_v1.hot"
+    auto __plan = Owner__plan();
+#line 60 "cycle_handles_v1.hot"
+    auto* __self = hot::construct_value<Owner_Shell>(&Owner_record, typeid(Owner_SuperArgs).name(), &__plan.first, __mem);
+#line 60 "cycle_handles_v1.hot"
+    return __self;
+#line 60 "cycle_handles_v1.hot"
+}
+#line 1774 "cycle_handles_v1.hot.cpp"
 #line 60 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Owner_Shell* Owner__new()
 #line 60 "cycle_handles_v1.hot"
@@ -1742,7 +1779,7 @@ HOT_HIDDEN static Owner_Shell* Owner__build([[maybe_unused]] bool __note)
     return Owner__build(true);
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1746 "cycle_handles_v1.hot.cpp"
+#line 1783 "cycle_handles_v1.hot.cpp"
 #line 60 "cycle_handles_v1.hot"
 template <class __H>
 #line 60 "cycle_handles_v1.hot"
@@ -1759,7 +1796,7 @@ template <class __H>
     return __h;
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1763 "cycle_handles_v1.hot.cpp"
+#line 1800 "cycle_handles_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -1773,7 +1810,7 @@ static int32_t Owner__Value__thunk(Object* __a)
     return hot::call<int32_t(Object*)>(__self, Owner_SLOT_Value);
 #line 63 "cycle_handles_v1.hot"
 }
-#line 1777 "cycle_handles_v1.hot.cpp"
+#line 1814 "cycle_handles_v1.hot.cpp"
 
 static void* Owner___native__thunk(hot::ShellCore* __s)
 {
@@ -1813,7 +1850,7 @@ HOT_NODEBUG static hot::Instance Owner_create()
     return {static_cast<Object*>(p), p};
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1817 "cycle_handles_v1.hot.cpp"
+#line 1854 "cycle_handles_v1.hot.cpp"
 
 #line 60 "cycle_handles_v1.hot"
 HOT_NODEBUG static hot::Instance Owner__make_0([[maybe_unused]] void** __a)
@@ -1823,11 +1860,22 @@ HOT_NODEBUG static hot::Instance Owner__make_0([[maybe_unused]] void** __a)
     return Owner_create();
 #line 60 "cycle_handles_v1.hot"
 }
-#line 1827 "cycle_handles_v1.hot.cpp"
+#line 1864 "cycle_handles_v1.hot.cpp"
+#line 60 "cycle_handles_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Owner__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 60 "cycle_handles_v1.hot"
+{
+#line 60 "cycle_handles_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 60 "cycle_handles_v1.hot"
+    return static_cast<Owner_Shell* (*)(void*)>(&Owner__build_value)(__mem);
+#line 60 "cycle_handles_v1.hot"
+}
+#line 1875 "cycle_handles_v1.hot.cpp"
 
 static const hot::CtorEntry Owner__constructors[] = {
-    {hot::ctor_key<>(), &Owner__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Owner__make_0, hot::ctor_write_mask<>(), &Owner__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 26 "cycle_handles_v1.hot"
@@ -1838,7 +1886,7 @@ static const hot::CtorEntry Owner__constructors[] = {
     return state_of(__self)->ParentHp();
 #line 26 "cycle_handles_v1.hot"
 }
-#line 1842 "cycle_handles_v1.hot.cpp"
+#line 1890 "cycle_handles_v1.hot.cpp"
 #line 26 "cycle_handles_v1.hot"
 int32_t hot_state_Child::ParentHp()
 #line 26 "cycle_handles_v1.hot"
@@ -1869,7 +1917,7 @@ int32_t hot_state_Child::ParentHp()
     return p != nullptr ? state_of(hot::shell_of<Parent_Shell>(p, "Parent"))->hp + Parent__KidAge(hot::shell_of<Parent_Shell>(p, "Parent")) : -1;
 #line 29 "cycle_handles_v1.hot"
 }
-#line 1873 "cycle_handles_v1.hot.cpp"
+#line 1921 "cycle_handles_v1.hot.cpp"
 
 #line 13 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Parent__Adopt(Parent_Shell* __self)
@@ -1879,7 +1927,7 @@ int32_t hot_state_Child::ParentHp()
     return state_of(__self)->Adopt();
 #line 13 "cycle_handles_v1.hot"
 }
-#line 1883 "cycle_handles_v1.hot.cpp"
+#line 1931 "cycle_handles_v1.hot.cpp"
 #line 13 "cycle_handles_v1.hot"
 void hot_state_Parent::Adopt()
 #line 13 "cycle_handles_v1.hot"
@@ -1914,7 +1962,7 @@ void hot_state_Parent::Adopt()
     state_of(hot::shell_of<Child_Shell>(child, "Child"))->parent = hot::handle_from_this<std::shared_ptr<Parent>>(__self);
 #line 17 "cycle_handles_v1.hot"
 }
-#line 1918 "cycle_handles_v1.hot.cpp"
+#line 1966 "cycle_handles_v1.hot.cpp"
 
 #line 19 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Parent__KidAge(Parent_Shell* __self)
@@ -1924,7 +1972,7 @@ void hot_state_Parent::Adopt()
     return state_of(__self)->KidAge();
 #line 19 "cycle_handles_v1.hot"
 }
-#line 1928 "cycle_handles_v1.hot.cpp"
+#line 1976 "cycle_handles_v1.hot.cpp"
 #line 19 "cycle_handles_v1.hot"
 int32_t hot_state_Parent::KidAge()
 #line 19 "cycle_handles_v1.hot"
@@ -1951,7 +1999,7 @@ int32_t hot_state_Parent::KidAge()
     return hot::coalesce(hot::safe_access(kid, [&](auto&& __safe0) { return (state_of(hot::shell_of<Child_Shell>(__safe0, "Child"))->age); }), [&]() -> auto { return (-1); });
 #line 19 "cycle_handles_v1.hot"
 }
-#line 1955 "cycle_handles_v1.hot.cpp"
+#line 2003 "cycle_handles_v1.hot.cpp"
 
 #line 43 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Pong__Link(Pong_Shell* __self, std::shared_ptr<Ping> p)
@@ -1961,7 +2009,7 @@ int32_t hot_state_Parent::KidAge()
     return state_of(__self)->Link(std::forward<std::shared_ptr<Ping>>(p));
 #line 43 "cycle_handles_v1.hot"
 }
-#line 1965 "cycle_handles_v1.hot.cpp"
+#line 2013 "cycle_handles_v1.hot.cpp"
 #line 43 "cycle_handles_v1.hot"
 void hot_state_Pong::Link(const std::shared_ptr<Ping>& __p)
 #line 43 "cycle_handles_v1.hot"
@@ -1998,7 +2046,7 @@ void hot_state_Pong::Link(const std::shared_ptr<Ping>& __p)
     state_of(hot::shell_of<Ping_Shell>(p, "Ping"))->other = hot::handle_from_this<std::shared_ptr<Pong>>(__self);
 #line 47 "cycle_handles_v1.hot"
 }
-#line 2002 "cycle_handles_v1.hot.cpp"
+#line 2050 "cycle_handles_v1.hot.cpp"
 
 #line 49 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Pong__Unlink(Pong_Shell* __self)
@@ -2008,7 +2056,7 @@ void hot_state_Pong::Link(const std::shared_ptr<Ping>& __p)
     return state_of(__self)->Unlink();
 #line 49 "cycle_handles_v1.hot"
 }
-#line 2012 "cycle_handles_v1.hot.cpp"
+#line 2060 "cycle_handles_v1.hot.cpp"
 #line 49 "cycle_handles_v1.hot"
 void hot_state_Pong::Unlink()
 #line 49 "cycle_handles_v1.hot"
@@ -2035,7 +2083,7 @@ void hot_state_Pong::Unlink()
     other = nullptr;
 #line 49 "cycle_handles_v1.hot"
 }
-#line 2039 "cycle_handles_v1.hot.cpp"
+#line 2087 "cycle_handles_v1.hot.cpp"
 
 #line 36 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Ping__Count(Ping_Shell* __self)
@@ -2045,7 +2093,7 @@ void hot_state_Pong::Unlink()
     return state_of(__self)->Count();
 #line 36 "cycle_handles_v1.hot"
 }
-#line 2049 "cycle_handles_v1.hot.cpp"
+#line 2097 "cycle_handles_v1.hot.cpp"
 #line 36 "cycle_handles_v1.hot"
 int32_t hot_state_Ping::Count()
 #line 36 "cycle_handles_v1.hot"
@@ -2072,7 +2120,7 @@ int32_t hot_state_Ping::Count()
     return hot::coalesce(hot::safe_access(other, [&](auto&& __safe0) { return (state_of(hot::shell_of<Pong_Shell>(__safe0, "Pong"))->n); }), [&]() -> auto { return (0); });
 #line 36 "cycle_handles_v1.hot"
 }
-#line 2076 "cycle_handles_v1.hot.cpp"
+#line 2124 "cycle_handles_v1.hot.cpp"
 
 #line 56 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__Length(Node_Shell* __self)
@@ -2082,7 +2130,7 @@ int32_t hot_state_Ping::Count()
     return state_of(__self)->Length();
 #line 56 "cycle_handles_v1.hot"
 }
-#line 2086 "cycle_handles_v1.hot.cpp"
+#line 2134 "cycle_handles_v1.hot.cpp"
 #line 56 "cycle_handles_v1.hot"
 int32_t hot_state_Node::Length()
 #line 56 "cycle_handles_v1.hot"
@@ -2109,7 +2157,7 @@ int32_t hot_state_Node::Length()
     return 1 + (hot::coalesce(hot::safe_access(next, [&](auto&& __safe0) { return (Node__Length(hot::shell_of<Node_Shell>(__safe0, "Node"))); }), [&]() -> auto { return (0); }));
 #line 56 "cycle_handles_v1.hot"
 }
-#line 2113 "cycle_handles_v1.hot.cpp"
+#line 2161 "cycle_handles_v1.hot.cpp"
 
 #line 70 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Part__OwnerBack(Part_Shell* __self)
@@ -2119,7 +2167,7 @@ int32_t hot_state_Node::Length()
     return state_of(__self)->OwnerBack();
 #line 70 "cycle_handles_v1.hot"
 }
-#line 2123 "cycle_handles_v1.hot.cpp"
+#line 2171 "cycle_handles_v1.hot.cpp"
 #line 70 "cycle_handles_v1.hot"
 int32_t hot_state_Part::OwnerBack()
 #line 70 "cycle_handles_v1.hot"
@@ -2146,7 +2194,7 @@ int32_t hot_state_Part::OwnerBack()
     return owner != nullptr ? 1 : 0;
 #line 70 "cycle_handles_v1.hot"
 }
-#line 2150 "cycle_handles_v1.hot.cpp"
+#line 2198 "cycle_handles_v1.hot.cpp"
 
 #line 63 "cycle_handles_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Owner__Value(Owner_Shell* __self)
@@ -2156,7 +2204,7 @@ int32_t hot_state_Part::OwnerBack()
     return state_of(__self)->Value();
 #line 63 "cycle_handles_v1.hot"
 }
-#line 2160 "cycle_handles_v1.hot.cpp"
+#line 2208 "cycle_handles_v1.hot.cpp"
 #line 63 "cycle_handles_v1.hot"
 int32_t hot_state_Owner::Value()
 #line 63 "cycle_handles_v1.hot"
@@ -2183,7 +2231,7 @@ int32_t hot_state_Owner::Value()
     return (hot::coalesce(hot::safe_access(part, [&](auto&& __safe0) { return (state_of(hot::shell_of<Part_Shell>(__safe0, "Part"))->v); }), [&]() -> auto { return (0); })) + (hot::coalesce(hot::safe_access(part, [&](auto&& __safe1) { return (Part__OwnerBack(hot::shell_of<Part_Shell>(__safe1, "Part"))); }), [&]() -> auto { return (0); }));
 #line 63 "cycle_handles_v1.hot"
 }
-#line 2187 "cycle_handles_v1.hot.cpp"
+#line 2235 "cycle_handles_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

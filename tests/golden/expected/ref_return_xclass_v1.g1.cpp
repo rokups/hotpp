@@ -316,8 +316,8 @@ HOT_NODEBUG static hot::Instance Catalog__make_0([[maybe_unused]] void** __a)
 #line 317 "ref_return_xclass_v1.hot.cpp"
 
 static const hot::CtorEntry Catalog__constructors[] = {
-    {hot::ctor_key<>(), &Catalog__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Catalog__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class User
@@ -615,8 +615,8 @@ HOT_NODEBUG static hot::Instance User__make_0([[maybe_unused]] void** __a)
 #line 616 "ref_return_xclass_v1.hot.cpp"
 
 static const hot::CtorEntry User__constructors[] = {
-    {hot::ctor_key<>(), &User__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &User__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static Info& Catalog__s_Pick(Info& a);

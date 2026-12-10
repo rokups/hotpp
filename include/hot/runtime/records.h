@@ -84,12 +84,15 @@ template <class P> constexpr decltype(auto) ctor_arg(void* p)
 //  - make: makes the object with the constructor. "args[i]" points to an object of type
 //    ctor_param_t of parameter i. The array has one entry for each parameter.
 //  - write_mask: ctor_write_mask<parameters>().
+//  - make_at: makes a value object (HOT-159) with the constructor in "mem" (size and alignment of the
+//    shell). Null: the class cannot be a value object.
 // The table ends with an entry whose key is null.
 struct CtorEntry
 {
     const char* key;
     Instance (*make)(void** args);
     uint64_t write_mask;
+    ShellCore* (*make_at)(void* mem, void** args) = nullptr;
 };
 
 // An opaque state type. A slot holds a pointer to a member function of the script state. The

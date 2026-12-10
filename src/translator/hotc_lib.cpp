@@ -11758,8 +11758,13 @@ void translate_impl(
                 overloads.push_back(k.params);
             if (overloads.empty())
                 overloads.emplace_back();
+            // HOT-159: a value object of this class is built in the memory of this unit by the owner unit.
+            const bool value_able = !types.script_native_base(cn).empty() && !cd.is_value && !types.is_script_interface(cn)
+                && !cd.is_abstract;
+            bool value_dflt = false;
             for (const std::vector<Param>& ps : overloads)
             {
+                value_dflt = value_dflt || std::all_of(ps.begin(), ps.end(), [](const Param& p) { return p.def != nullptr; });
                 std::string decl, ptypes;
                 for (const Param& p : ps)
                 {
@@ -11785,8 +11790,19 @@ void translate_impl(
                     o.w("std::shared_ptr<" + shell + "> " + fn + "new_shared(" + nodef + ");\n");
                     o.w("[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<" + shell + "> " + P + "new_shared(" + decl
                         + ")\n{\n    return " + fn + "new_shared(" + as + ");\n}\n");
+                    if (value_able)
+                    {
+                        o.w(shell + "* " + fn + "build_value(void* __mem" + (nodef.empty() ? "" : ", " + nodef) + ");\n");
+                        o.w("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "build_value(void* __mem"
+                            + (decl.empty() ? "" : ", " + decl) + ")\n{\n    return " + fn + "build_value(__mem"
+                            + (as.empty() ? "" : ", " + as) + ");\n}\n");
+                    }
                     continue;
                 }
+                if (value_able)
+                    o.w("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "build_value(void* __mem"
+                        + (decl.empty() ? "" : ", " + decl) + ")\n{\n    return hot::construct_at<" + shell + ptypes
+                        + ">(__mem, hot::class_ref(\"" + cd.key_name() + "\")" + fwd_args(ps) + ");\n}\n");
                 const std::string make = "hot::construct<" + shell + ptypes + ">(hot::class_ref(\"" + cd.key_name()
                     + "\")" + fwd_args(ps) + ")";
                 o.w("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "new(" + decl + ")\n{\n    return " + make
@@ -11796,9 +11812,20 @@ void translate_impl(
                 o.w("[[maybe_unused]] HOT_HIDDEN static std::shared_ptr<" + shell + "> " + P + "new_shared(" + decl
                     + ")\n{\n    return std::shared_ptr<" + shell + ">(" + make + ");\n}\n");
             }
+            if (value_able) // as for a class of this unit
+                o.w("template <class... __A>\n[[maybe_unused]] HOT_HIDDEN static auto " + P
+                    + "value(__A&&... __a)\n{\n    return [&__a...](void* __mem) { return " + P
+                    + "build_value(__mem, std::forward<__A>(__a)...); };\n}\n");
             o.w("\n");
             if (!cd.ns.empty())
                 o.w("} // namespace " + hotc::ast::gen_namespace(cd.ns) + "\n");
+            if (value_able && value_dflt)
+            {
+                const std::string q = cd.ns.empty() ? shell : hotc::ast::gen_namespace(cd.ns) + "::" + shell;
+                const std::string fq = cd.ns.empty() ? P : hotc::ast::gen_namespace(cd.ns) + "::" + P;
+                o.w("template <> struct hot::value_default<" + q + ">\n{\n    static " + q + "* build(void* __mem) { return "
+                    + fq + "build_value(__mem); }\n};\n\n");
+            }
             loop_timer.sub(31);
             reset();
             // A child in the same import needs the data of this class for its own parent link.
@@ -11944,6 +11971,11 @@ void translate_impl(
         const bool has_entry = has_ctor || (pinfo && !pinfo->ctor_entry.empty());
         const std::string entry = has_entry ? P + "ctor_chain" : std::string();
         info.ctor_entry = entry;
+        // HOT-159: a class that can be a value object gets "build_value" and CtorEntry::make_at, so
+        // an importer can build it in its own memory too. The test does not depend on the meaning of a
+        // plain class name: an importer can have the other meaning.
+        const bool value_able = !types.script_native_base(cn).empty() && !cd.is_value && !types.is_script_interface(cn)
+            && !cd.is_abstract && !cd.iface_parent;
         for (const Method& m : ctor_ms)
             info.ctor_arities.insert(m.params.size());
         // The key type of overload k: the tuple of the native base arguments.
@@ -12103,8 +12135,8 @@ void translate_impl(
                 o.w("nullptr};\n\n");
                 flag_regs.push_back("    " + cn + "_record.construct_keys = " + P + "construct_keys;\n");
             }
-            // Only a class that the script writes in "Value<C>" gets the builders: the other output stays the same.
-            const bool value_object = !types.value_object_shell(cn).empty() && !cd.is_abstract && !cd.iface_parent
+            // Only a class that the script writes in "Value<C>" gets "value" and value_default.
+            const bool value_object = value_able
                 && std::any_of(sc.surface_uses.begin(), sc.surface_uses.end(), [&](const auto& u)
                     {
                         if (u.is_box || u.handle_mark || u.is_ptr)
@@ -12164,7 +12196,7 @@ void translate_impl(
                 }
                 // HOT-159: a value object of a class with a native base is built in "mem" (inline_value.h).
                 // It has no owner, so no hook. An exception destroys it in place.
-                if (value_object && iface_make.empty())
+                if (value_able && iface_make.empty())
                 {
                     std::string v = "[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "build_value(void* __mem"
                         + param_decl_def(cm) + ")\n{\n    auto __plan = " + P + "plan("
@@ -12241,6 +12273,9 @@ void translate_impl(
                     if (std_shared)
                         o.w("std::shared_ptr<" + shell + "> " + fn + "new_shared(" + pd + ")\n{\n    return " + P
                             + "new_shared(" + as + ");\n}\n");
+                    if (value_able)
+                        o.w(shell + "* " + fn + "build_value(void* __mem" + param_decl(cm) + ")\n{\n    return " + P
+                            + "build_value(__mem" + ctor_fwd + ");\n}\n");
                 }
                 o.w("\n");
             }
@@ -13070,9 +13105,18 @@ void translate_impl(
                         + ");\n    return {static_cast<" + B + "*>(p), p};\n";
                 mapped("HOT_NODEBUG static hot::Instance " + fn + "([[maybe_unused]] void** __a)\n{\n" + body + "}\n",
                     cm.line > 0 ? cm.line : cd.line, cm.pos != 0 ? cm.pos : cd.pos);
-                table += "    {hot::ctor_key<" + types + ">(), &" + fn + ", hot::ctor_write_mask<" + types + ">()},\n";
+                std::string at = "nullptr";
+                if (value_able)
+                {
+                    at = "&" + P + "make_at_" + std::to_string(k);
+                    mapped("HOT_NODEBUG static hot::ShellCore* " + at.substr(1) + "([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)\n{\n"
+                            + "    hot::ScriptEntry entry;  // the creation is an entry (S27)\n    return static_cast<" + shell
+                            + "* (*)(void*" + type_list(cm) + ")>(&" + P + "build_value)(__mem" + args + ");\n}\n",
+                        cm.line > 0 ? cm.line : cd.line, cm.pos != 0 ? cm.pos : cd.pos);
+                }
+                table += "    {hot::ctor_key<" + types + ">(), &" + fn + ", hot::ctor_write_mask<" + types + ">(), " + at + "},\n";
             }
-            o.w("\n" + table + "    {nullptr, nullptr, 0}};\n\n");
+            o.w("\n" + table + "    {nullptr, nullptr, 0, nullptr}};\n\n");
             flag_regs.push_back("    " + cn + "_record.ctors = " + P + "constructors;\n");
         }
         if (from_header && cd.iface_parent)

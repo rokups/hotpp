@@ -799,9 +799,10 @@ HOT_NODEBUG HOT_EXPORT UnitInfo resolve_unit(const char* name);
 // Makes an object with the constructor of "cls" whose key is "key". "args" has one pointer for each
 // parameter. "const_mask" has bit i set when argument i is const. With no argument and no constructor
 // with the key, it uses ClassRecord::new_default. The result has the ownership of a "new". A missing
-// constructor throws MissingMethod.
+// constructor throws MissingMethod. A non-null "mem" makes a value object in "mem" with
+// CtorEntry::make_at (HOT-159): then a class without it throws ScriptError.
 HOT_NODEBUG HOT_EXPORT ShellCore* construct_raw(
-    const ClassRef& cls, const char* key, void** args, size_t count, uint64_t const_mask);
+    const ClassRef& cls, const char* key, void** args, size_t count, uint64_t const_mask, void* mem = nullptr);
 template <class... Args> constexpr uint64_t arg_const_mask()
 {
     [[maybe_unused]] uint64_t mask = 0, bit = 1;
@@ -833,6 +834,18 @@ template <class Shell, class... Args> HOT_HIDDEN Shell* construct(const ClassRef
         const_cast<void*>(static_cast<const volatile void*>(std::addressof(args)))..., nullptr};
     ShellCore* made = detail::construct_raw(
         cls, ctor_key<Args...>(), ptrs, sizeof...(Args), detail::arg_const_mask<Args...>());
+    return static_cast<Shell*>(made);
+}
+
+// As construct, but makes a value object of the class of another unit in "mem" (HOT-159,
+// inline_value.h). "mem" has the size and the alignment of "Shell": each unit has the same shell layout.
+template <class Shell, class... Args> HOT_HIDDEN Shell* construct_at(void* mem, const ClassRef& cls, Args&&... args)
+{
+    static_assert(std::is_base_of_v<ShellCore, Shell>, "construct_at needs a shell class");
+    void* ptrs[sizeof...(Args) + 1] = {
+        const_cast<void*>(static_cast<const volatile void*>(std::addressof(args)))..., nullptr};
+    ShellCore* made = detail::construct_raw(
+        cls, ctor_key<Args...>(), ptrs, sizeof...(Args), detail::arg_const_mask<Args...>(), mem);
     return static_cast<Shell*>(made);
 }
 

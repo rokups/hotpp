@@ -366,8 +366,8 @@ HOT_NODEBUG static hot::Instance Worker__make_0([[maybe_unused]] void** __a)
 #line 367 "async_basic.hot.cpp"
 
 static const hot::CtorEntry Worker__constructors[] = {
-    {hot::ctor_key<>(), &Worker__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Worker__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 8 "async_basic.hot"

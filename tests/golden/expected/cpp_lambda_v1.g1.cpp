@@ -358,6 +358,31 @@ HOT_HIDDEN static Lamp_Shell* Lamp__build([[maybe_unused]] bool __note)
 }
 #line 360 "cpp_lambda_v1.cpp.cpp"
 #line 13 "cpp_lambda_v1.cpp"
+[[maybe_unused]] HOT_HIDDEN static Lamp_Shell* Lamp__build_value(void* __mem)
+#line 13 "cpp_lambda_v1.cpp"
+{
+#line 13 "cpp_lambda_v1.cpp"
+    auto __plan = Lamp__plan();
+#line 13 "cpp_lambda_v1.cpp"
+    auto* __self = hot::construct_value<Lamp_Shell>(&Lamp_record, typeid(Lamp_SuperArgs).name(), &__plan.first, __mem);
+#line 13 "cpp_lambda_v1.cpp"
+    try {
+#line 13 "cpp_lambda_v1.cpp"
+        Lamp__ctor_chain(__self, __plan.second);
+#line 13 "cpp_lambda_v1.cpp"
+    } catch (...) {
+#line 13 "cpp_lambda_v1.cpp"
+        __self->~Lamp_Shell();
+#line 13 "cpp_lambda_v1.cpp"
+        throw;
+#line 13 "cpp_lambda_v1.cpp"
+    }
+#line 13 "cpp_lambda_v1.cpp"
+    return __self;
+#line 13 "cpp_lambda_v1.cpp"
+}
+#line 385 "cpp_lambda_v1.cpp.cpp"
+#line 13 "cpp_lambda_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static Lamp_Shell* Lamp__new()
 #line 13 "cpp_lambda_v1.cpp"
 {
@@ -365,7 +390,7 @@ HOT_HIDDEN static Lamp_Shell* Lamp__build([[maybe_unused]] bool __note)
     return Lamp__build(true);
 #line 13 "cpp_lambda_v1.cpp"
 }
-#line 369 "cpp_lambda_v1.cpp.cpp"
+#line 394 "cpp_lambda_v1.cpp.cpp"
 #line 13 "cpp_lambda_v1.cpp"
 template <class __H>
 #line 13 "cpp_lambda_v1.cpp"
@@ -384,7 +409,7 @@ template <class __H>
     return __h;
 #line 13 "cpp_lambda_v1.cpp"
 }
-#line 388 "cpp_lambda_v1.cpp.cpp"
+#line 413 "cpp_lambda_v1.cpp.cpp"
 #line 13 "cpp_lambda_v1.cpp"
 template <int = 0>
 #line 13 "cpp_lambda_v1.cpp"
@@ -401,7 +426,7 @@ template <int = 0>
     return __h;
 #line 13 "cpp_lambda_v1.cpp"
 }
-#line 405 "cpp_lambda_v1.cpp.cpp"
+#line 430 "cpp_lambda_v1.cpp.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -413,7 +438,7 @@ HOT_NODEBUG static hot::ShellCore* Lamp__new_default()
     return Lamp__build(false);
 #line 13 "cpp_lambda_v1.cpp"
 }
-#line 417 "cpp_lambda_v1.cpp.cpp"
+#line 442 "cpp_lambda_v1.cpp.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Lamp__ctor_export0(hot::ShellBase* __s)
 {
@@ -431,7 +456,7 @@ static void Lamp__bump__thunk(Actor* __a, int n)
     return hot::call<void(Actor*, int)>(__self, SLOT_bump, n);
 #line 51 "cpp_lambda_v1.cpp"
 }
-#line 435 "cpp_lambda_v1.cpp.cpp"
+#line 460 "cpp_lambda_v1.cpp.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -445,7 +470,7 @@ static bool Lamp__self_is_set__thunk(Actor* __a, Actor * a)
     return hot::call<bool(Actor*, Actor *)>(__self, SLOT_self_is_set, a);
 #line 52 "cpp_lambda_v1.cpp"
 }
-#line 449 "cpp_lambda_v1.cpp.cpp"
+#line 474 "cpp_lambda_v1.cpp.cpp"
 
 static void* Lamp___native__thunk(hot::ShellCore* __s)
 {
@@ -501,7 +526,7 @@ HOT_NODEBUG static hot::Instance Lamp_create()
     return {static_cast<Actor*>(p), p};
 #line 9 "cpp_lambda_v1.cpp"
 }
-#line 505 "cpp_lambda_v1.cpp.cpp"
+#line 530 "cpp_lambda_v1.cpp.cpp"
 
 #line 13 "cpp_lambda_v1.cpp"
 HOT_NODEBUG static hot::Instance Lamp__make_0([[maybe_unused]] void** __a)
@@ -515,11 +540,22 @@ HOT_NODEBUG static hot::Instance Lamp__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 13 "cpp_lambda_v1.cpp"
 }
-#line 519 "cpp_lambda_v1.cpp.cpp"
+#line 544 "cpp_lambda_v1.cpp.cpp"
+#line 13 "cpp_lambda_v1.cpp"
+HOT_NODEBUG static hot::ShellCore* Lamp__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 13 "cpp_lambda_v1.cpp"
+{
+#line 13 "cpp_lambda_v1.cpp"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 13 "cpp_lambda_v1.cpp"
+    return static_cast<Lamp_Shell* (*)(void*)>(&Lamp__build_value)(__mem);
+#line 13 "cpp_lambda_v1.cpp"
+}
+#line 555 "cpp_lambda_v1.cpp.cpp"
 
 static const hot::CtorEntry Lamp__constructors[] = {
-    {hot::ctor_key<>(), &Lamp__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Lamp__make_0, hot::ctor_write_mask<>(), &Lamp__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 13 "cpp_lambda_v1.cpp"
@@ -530,7 +566,7 @@ static const hot::CtorEntry Lamp__constructors[] = {
     return state_of(__self)->ctor();
 #line 13 "cpp_lambda_v1.cpp"
 }
-#line 534 "cpp_lambda_v1.cpp.cpp"
+#line 570 "cpp_lambda_v1.cpp.cpp"
 #line 13 "cpp_lambda_v1.cpp"
 void hot_state_Lamp::ctor()
 #line 13 "cpp_lambda_v1.cpp"
@@ -558,7 +594,7 @@ void hot_state_Lamp::ctor()
     
 #line 17 "cpp_lambda_v1.cpp"
 }
-#line 562 "cpp_lambda_v1.cpp.cpp"
+#line 598 "cpp_lambda_v1.cpp.cpp"
 
 #line 19 "cpp_lambda_v1.cpp"
 void hot_state_Lamp::Tick(float dt)
@@ -613,7 +649,7 @@ void hot_state_Lamp::Tick(float dt)
     
 #line 49 "cpp_lambda_v1.cpp"
 }
-#line 617 "cpp_lambda_v1.cpp.cpp"
+#line 653 "cpp_lambda_v1.cpp.cpp"
 
 #line 51 "cpp_lambda_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Lamp__bump(Lamp_Shell* __self, int n)
@@ -623,7 +659,7 @@ void hot_state_Lamp::Tick(float dt)
     return state_of(__self)->bump(std::forward<int>(n));
 #line 51 "cpp_lambda_v1.cpp"
 }
-#line 627 "cpp_lambda_v1.cpp.cpp"
+#line 663 "cpp_lambda_v1.cpp.cpp"
 #line 51 "cpp_lambda_v1.cpp"
 void hot_state_Lamp::bump(int n)
 #line 51 "cpp_lambda_v1.cpp"
@@ -648,7 +684,7 @@ void hot_state_Lamp::bump(int n)
  count += n; 
 #line 51 "cpp_lambda_v1.cpp"
 }
-#line 652 "cpp_lambda_v1.cpp.cpp"
+#line 688 "cpp_lambda_v1.cpp.cpp"
 
 #line 52 "cpp_lambda_v1.cpp"
 [[maybe_unused]] HOT_HIDDEN static bool Lamp__self_is_set(Lamp_Shell* __self, Actor * a)
@@ -658,7 +694,7 @@ void hot_state_Lamp::bump(int n)
     return state_of(__self)->self_is_set(std::forward<Actor *>(a));
 #line 52 "cpp_lambda_v1.cpp"
 }
-#line 662 "cpp_lambda_v1.cpp.cpp"
+#line 698 "cpp_lambda_v1.cpp.cpp"
 #line 52 "cpp_lambda_v1.cpp"
 bool hot_state_Lamp::self_is_set(Actor * a)
 #line 52 "cpp_lambda_v1.cpp"
@@ -683,7 +719,7 @@ bool hot_state_Lamp::self_is_set(Actor * a)
  return a != nullptr; 
 #line 52 "cpp_lambda_v1.cpp"
 }
-#line 687 "cpp_lambda_v1.cpp.cpp"
+#line 723 "cpp_lambda_v1.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

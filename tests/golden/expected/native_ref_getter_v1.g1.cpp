@@ -301,8 +301,8 @@ HOT_NODEBUG static hot::Instance Rig__make_0([[maybe_unused]] void** __a)
 #line 302 "native_ref_getter_v1.hot.cpp"
 
 static const hot::CtorEntry Rig__constructors[] = {
-    {hot::ctor_key<>(), &Rig__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Rig__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 14 "native_ref_getter_v1.hot"

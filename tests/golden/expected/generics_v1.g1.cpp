@@ -345,8 +345,8 @@ HOT_NODEBUG static hot::Instance Counter_G_int__make_0([[maybe_unused]] void** _
 #line 346 "generics_v1.hot.cpp"
 
 static const hot::CtorEntry Counter_G_int__constructors[] = {
-    {hot::ctor_key<>(), &Counter_G_int__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Counter_G_int__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Keeper
@@ -566,6 +566,19 @@ HOT_HIDDEN static Keeper_Shell* Keeper__build([[maybe_unused]] bool __note)
 }
 #line 568 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Keeper_Shell* Keeper__build_value(void* __mem)
+#line 25 "generics_v1.hot"
+{
+#line 25 "generics_v1.hot"
+    auto __plan = Keeper__plan();
+#line 25 "generics_v1.hot"
+    auto* __self = hot::construct_value<Keeper_Shell>(&Keeper_record, typeid(Keeper_SuperArgs).name(), &__plan.first, __mem);
+#line 25 "generics_v1.hot"
+    return __self;
+#line 25 "generics_v1.hot"
+}
+#line 581 "generics_v1.hot.cpp"
+#line 25 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Keeper_Shell* Keeper__new()
 #line 25 "generics_v1.hot"
 {
@@ -573,7 +586,7 @@ HOT_HIDDEN static Keeper_Shell* Keeper__build([[maybe_unused]] bool __note)
     return Keeper__build(true);
 #line 25 "generics_v1.hot"
 }
-#line 577 "generics_v1.hot.cpp"
+#line 590 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 template <class __H>
 #line 25 "generics_v1.hot"
@@ -590,7 +603,7 @@ template <class __H>
     return __h;
 #line 25 "generics_v1.hot"
 }
-#line 594 "generics_v1.hot.cpp"
+#line 607 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 template <int = 0>
 #line 25 "generics_v1.hot"
@@ -605,7 +618,7 @@ template <int = 0>
     return __h;
 #line 25 "generics_v1.hot"
 }
-#line 609 "generics_v1.hot.cpp"
+#line 622 "generics_v1.hot.cpp"
 
 static void* Keeper___native__thunk(hot::ShellCore* __s)
 {
@@ -647,7 +660,7 @@ HOT_NODEBUG static hot::Instance Keeper_create()
     return {static_cast<Actor*>(p), p};
 #line 25 "generics_v1.hot"
 }
-#line 651 "generics_v1.hot.cpp"
+#line 664 "generics_v1.hot.cpp"
 
 #line 25 "generics_v1.hot"
 HOT_NODEBUG static hot::Instance Keeper__make_0([[maybe_unused]] void** __a)
@@ -657,16 +670,27 @@ HOT_NODEBUG static hot::Instance Keeper__make_0([[maybe_unused]] void** __a)
     return Keeper_create();
 #line 25 "generics_v1.hot"
 }
-#line 661 "generics_v1.hot.cpp"
+#line 674 "generics_v1.hot.cpp"
+#line 25 "generics_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Keeper__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 25 "generics_v1.hot"
+{
+#line 25 "generics_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 25 "generics_v1.hot"
+    return static_cast<Keeper_Shell* (*)(void*)>(&Keeper__build_value)(__mem);
+#line 25 "generics_v1.hot"
+}
+#line 685 "generics_v1.hot.cpp"
 
 static const hot::CtorEntry Keeper__constructors[] = {
-    {hot::ctor_key<>(), &Keeper__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Keeper__make_0, hot::ctor_write_mask<>(), &Keeper__make_at_0},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Twice_G_int(int32_t x);
 
-#line 670 "generics_v1.hot.cpp"
+#line 694 "generics_v1.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 20 "generics_v1.hot"
 static int32_t Pair_G_int_G_float__First(Pair_G_int_G_float* __self)
@@ -678,7 +702,7 @@ static int32_t Pair_G_int_G_float__First(Pair_G_int_G_float* __self)
     return __st->a;
 #line 20 "generics_v1.hot"
 }
-#line 682 "generics_v1.hot.cpp"
+#line 706 "generics_v1.hot.cpp"
 
 #line 12 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Counter_G_int__Add(Counter_G_int_Shell* __self, int32_t v)
@@ -688,7 +712,7 @@ static int32_t Pair_G_int_G_float__First(Pair_G_int_G_float* __self)
     return state_of(__self)->Add(std::forward<int32_t>(v));
 #line 12 "generics_v1.hot"
 }
-#line 692 "generics_v1.hot.cpp"
+#line 716 "generics_v1.hot.cpp"
 #line 12 "generics_v1.hot"
 void hot_state_Counter_G_int::Add(int32_t const v)
 #line 12 "generics_v1.hot"
@@ -715,7 +739,7 @@ void hot_state_Counter_G_int::Add(int32_t const v)
     __st->total = __st->total + v;
 #line 12 "generics_v1.hot"
 }
-#line 719 "generics_v1.hot.cpp"
+#line 743 "generics_v1.hot.cpp"
 
 #line 13 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Counter_G_int__Get(Counter_G_int_Shell* __self)
@@ -725,7 +749,7 @@ void hot_state_Counter_G_int::Add(int32_t const v)
     return state_of(__self)->Get();
 #line 13 "generics_v1.hot"
 }
-#line 729 "generics_v1.hot.cpp"
+#line 753 "generics_v1.hot.cpp"
 #line 13 "generics_v1.hot"
 int32_t hot_state_Counter_G_int::Get()
 #line 13 "generics_v1.hot"
@@ -752,7 +776,7 @@ int32_t hot_state_Counter_G_int::Get()
     return __st->total;
 #line 13 "generics_v1.hot"
 }
-#line 756 "generics_v1.hot.cpp"
+#line 780 "generics_v1.hot.cpp"
 
 #line 31 "generics_v1.hot"
 void hot_state_Keeper::Tick(float dt)
@@ -818,7 +842,7 @@ void hot_state_Keeper::Tick(float dt)
     __st->twice = hot_fn_Twice_G_int(3);
 #line 43 "generics_v1.hot"
 }
-#line 822 "generics_v1.hot.cpp"
+#line 846 "generics_v1.hot.cpp"
 
 #line 23 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Twice_G_int(int32_t x)
@@ -834,7 +858,7 @@ void hot_state_Keeper::Tick(float dt)
     return x + x;
 #line 23 "generics_v1.hot"
 }
-#line 838 "generics_v1.hot.cpp"
+#line 862 "generics_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

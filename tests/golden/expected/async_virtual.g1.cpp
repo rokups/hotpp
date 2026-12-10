@@ -303,8 +303,8 @@ HOT_NODEBUG static hot::Instance Base__make_0([[maybe_unused]] void** __a)
 #line 304 "async_virtual.hot.cpp"
 
 static const hot::CtorEntry Base__constructors[] = {
-    {hot::ctor_key<>(), &Base__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Base__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 
 // ---------------------------------------------------------------- class Derived
@@ -534,8 +534,8 @@ HOT_NODEBUG static hot::Instance Derived__make_0([[maybe_unused]] void** __a)
 #line 535 "async_virtual.hot.cpp"
 
 static const hot::CtorEntry Derived__constructors[] = {
-    {hot::ctor_key<>(), &Derived__make_0, hot::ctor_write_mask<>()},
-    {nullptr, nullptr, 0}};
+    {hot::ctor_key<>(), &Derived__make_0, hot::ctor_write_mask<>(), nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
 #line 5 "async_virtual.hot"
