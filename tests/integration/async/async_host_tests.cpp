@@ -608,6 +608,23 @@ TEST_P(AsyncHost, TaskOfAFailedValueConstructorEnds)
     EXPECT_EQ(hot::scheduler().size(), 0u);
 }
 
+// HOT-159: "x = new C(args)" builds the new object in the storage of the old one. The task of the
+// old object ends: it does not resume on the new object at the same address.
+TEST_P(AsyncHost, NewObjectInAValueObjectStorage)
+{
+    Host h;
+    ASSERT_NO_FATAL_FAILURE(start(h, "async_sched_v1.hot", "SchedRunner"));
+    EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::Renew"), 326);
+    hot::scheduler().tick();
+    h.loader.frame_boundary();
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+    EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::KeptN"), 6);
+    EXPECT_EQ(sync_call<int32_t>(h, "SchedRunner::RenewFails"), -1);
+    hot::scheduler().tick();
+    h.loader.frame_boundary();
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+}
+
 TEST_P(AsyncHost, CancelReleasesTheObjectOfTheTask)
 {
     Host h;

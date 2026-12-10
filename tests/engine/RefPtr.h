@@ -30,6 +30,8 @@ struct HOT_RTTI RefBase
     {
         refs_at_death = refs_;
         --live;
+        if (block_)
+            block_->alive = false; // a value object dies without ReleaseRef
         if (block_ && --block_->weak == 0)
             delete block_;
     }

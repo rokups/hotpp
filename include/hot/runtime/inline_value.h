@@ -7,11 +7,14 @@
 // CellValue<S> holds a pointer to its own allocation: a field of a script class in hot mode.
 // The state block moves at a reload, but the object must not move. Migration moves the pointer.
 // A value object has the by-value mark (ShellCore::by_value) and no owner. Its count stays 0.
+// "x = new C(args)" rebuilds the object in the same storage (rebuild_value). After a failed
+// rebuild the storage is empty: get() gives null, so a use throws NullReference.
 #pragma once
 #include "hot/runtime/shell.h"
 
 #include <memory>
 #include <new>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -49,19 +52,37 @@ public:
     InlineValue& operator=(const InlineValue&) = delete;
     ~InlineValue()
     {
-        end_value_tasks(get());
-        get()->~S();
+        if (empty_)
+            return;
+        end_value_tasks(object());
+        object()->~S();
     }
 
-    S* get() noexcept { return std::launder(reinterpret_cast<S*>(bytes_)); }
-    const S* get() const noexcept { return std::launder(reinterpret_cast<const S*>(bytes_)); }
+    // The old object dies (its tasks end), then "build" makes the new object in the same bytes.
+    template <class F> void rebuild(F&& build)
+    {
+        if (!empty_)
+        {
+            empty_ = true;
+            end_value_tasks(object());
+            object()->~S();
+        }
+        std::forward<F>(build)(static_cast<void*>(bytes_));
+        empty_ = false;
+    }
+
+    S* get() noexcept { return HOT_UNLIKELY(empty_) ? nullptr : object(); }
+    const S* get() const noexcept { return HOT_UNLIKELY(empty_) ? nullptr : std::launder(reinterpret_cast<const S*>(bytes_)); }
     S* operator->() noexcept { return get(); }
     const S* operator->() const noexcept { return get(); }
     S& operator*() noexcept { return *get(); }
     const S& operator*() const noexcept { return *get(); }
 
 private:
+    S* object() noexcept { return std::launder(reinterpret_cast<S*>(bytes_)); }
+
     alignas(S) unsigned char bytes_[sizeof(S)];
+    bool empty_ = false; // true only after a rebuild that threw
 };
 
 // A script object in its own allocation. The move gives the pointer to the new cell, so the
@@ -101,6 +122,28 @@ public:
     CellValue& operator=(const CellValue&) = delete;
     ~CellValue() { reset(); }
 
+    // As InlineValue::rebuild. The cell keeps its allocation, so the object keeps its address.
+    template <class F> void rebuild(F&& build)
+    {
+        S* mem = std::exchange(p_, nullptr);
+        if (mem)
+        {
+            end_value_tasks(mem);
+            mem->~S();
+        }
+        else
+            mem = std::allocator<S>().allocate(1);
+        try
+        {
+            p_ = std::forward<F>(build)(static_cast<void*>(mem));
+        }
+        catch (...)
+        {
+            std::allocator<S>().deallocate(mem, 1);
+            throw;
+        }
+    }
+
     S* get() const noexcept { return p_; }
     S* operator->() const noexcept { return p_; }
     S& operator*() const noexcept { return *p_; }
@@ -117,5 +160,24 @@ private:
     }
     S* p_ = nullptr;
 };
+
+// An argument of "x = new C(args)" as the builder keeps it: a copy, so it may read the old object.
+// A value object ("in Value<C>") stays a reference: the translator rejects such a constructor.
+// shortcut: an argument that cannot be copied stays a reference too, and it dangles if it is in the old object; copy it when a case shows
+template <class A>
+using kept_value_arg = std::conditional_t<std::is_lvalue_reference_v<A>
+        && (std::is_base_of_v<ShellCore, std::decay_t<A>> || !std::is_copy_constructible_v<std::decay_t<A>>),
+    A, std::decay_t<A>>;
+
+template <class... A> std::tuple<kept_value_arg<A>...> kept_value_args(A&&... a)
+{
+    return std::tuple<kept_value_arg<A>...>(std::forward<A>(a)...);
+}
+
+// "x = new C(args)" on a value object: "build" (C__value_kept) has the arguments already.
+template <class V, class F> HOT_HIDDEN void rebuild_value(V& v, F&& build)
+{
+    v.rebuild(std::forward<F>(build));
+}
 
 } // namespace hot

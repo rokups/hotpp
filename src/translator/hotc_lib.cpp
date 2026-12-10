@@ -260,6 +260,20 @@ std::string default_arg(const hotc::ast::Param& p, const std::vector<hotc::ast::
 // with it ("hot_fn_<unit>__<symbol>", "hot_mv_<unit>__<name>"). The form is injective: a letter or
 // a digit stays, "_" becomes "_U" and another byte becomes "_" and two hex digits ("/" is "_2F").
 // So two unit names give two C++ names, and the part has no "__".
+// "C__value(args)" and "C__value_kept(args)" of a value object (HOT-159, inline_value.h). The prefix
+// "P" is "C__". "C__value" has references to the arguments: the storage calls the builder at once.
+// "C__value_kept" has copies (hot::kept_value_args): "x = new C(x.n)" reads "x" before it dies.
+std::string value_builders(const std::string& P)
+{
+    return "template <class... __A>\n[[maybe_unused]] HOT_HIDDEN static auto " + P
+        + "value(__A&&... __a)\n{\n    return [&__a...](void* __mem) { return " + P
+        + "build_value(__mem, std::forward<__A>(__a)...); };\n}\n"
+        + "template <class... __A>\n[[maybe_unused]] HOT_HIDDEN static auto " + P
+        + "value_kept(__A&&... __a)\n{\n    return [__k = hot::kept_value_args<__A...>(std::forward<__A>(__a)...)](void* __mem) mutable {\n"
+        + "        return std::apply([__mem](auto&&... __x) { return " + P
+        + "build_value(__mem, std::forward<decltype(__x)>(__x)...); }, std::move(__k));\n    };\n}\n";
+}
+
 std::string unit_symbol(const std::string& unit)
 {
     static const char* const kHex = "0123456789ABCDEF";
@@ -11826,9 +11840,7 @@ void translate_impl(
                     + ")\n{\n    return std::shared_ptr<" + shell + ">(" + make + ");\n}\n");
             }
             if (value_able) // as for a class of this unit
-                o.w("template <class... __A>\n[[maybe_unused]] HOT_HIDDEN static auto " + P
-                    + "value(__A&&... __a)\n{\n    return [&__a...](void* __mem) { return " + P
-                    + "build_value(__mem, std::forward<__A>(__a)...); };\n}\n");
+                o.w(value_builders(P));
             o.w("\n");
             if (!cd.ns.empty())
                 o.w("} // namespace " + hotc::ast::gen_namespace(cd.ns) + "\n");
@@ -12294,11 +12306,8 @@ void translate_impl(
             }
             if (value_object)
             {
-                // "hot::InlineValue<S> x(C__value(args))": the builder of a value object. The arguments are
-                // references to the values of the full expression: the storage calls the builder at once.
-                std::string v = "template <class... __A>\n[[maybe_unused]] HOT_HIDDEN static auto " + P
-                    + "value(__A&&... __a)\n{\n    return [&__a...](void* __mem) { return " + P
-                    + "build_value(__mem, std::forward<__A>(__a)...); };\n}\n";
+                // "hot::InlineValue<S> x(C__value(args))": the builder of a value object.
+                std::string v = value_builders(P);
                 bool dflt_ok = false;
                 for (const Method& cm : ctor_ms)
                     dflt_ok = dflt_ok || std::all_of(cm.params.begin(), cm.params.end(), [](const Param& p) { return p.def != nullptr; });

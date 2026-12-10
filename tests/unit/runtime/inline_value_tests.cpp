@@ -70,6 +70,41 @@ struct ValueTest : ::testing::Test
     }
 };
 
+// "x = new C(args)" (HOT-159): the builder keeps a copy of the arguments, so it reads the old object
+// before it dies. The new object has the same address. A builder that throws leaves the storage empty.
+template <class V> void check_rebuild(V& v)
+{
+    void* at = v.get();
+    auto build = [k = hot::kept_value_args<int&>(v->hp)](void* m) { return build_counted(m, std::get<0>(k) + 1); };
+    hot::rebuild_value(v, build);
+    EXPECT_EQ(g_destroyed, 1);
+    EXPECT_EQ(v->hp, 8);
+    EXPECT_EQ(static_cast<void*>(v.get()), at);
+    EXPECT_THROW(hot::rebuild_value(v, [](void*) -> Counted_Shell* { throw std::runtime_error("ctor"); }), std::runtime_error);
+    EXPECT_EQ(g_destroyed, 2);
+    EXPECT_EQ(v.get(), nullptr);
+    EXPECT_THROW(hot::shell_of<Counted_Shell>(v, "Counted"), hot::NullReference);
+    hot::rebuild_value(v, build); // an empty storage takes a new object
+    EXPECT_EQ(v->hp, 8); // the builder kept the copy 7
+}
+
+TEST_F(ValueTest, RebuildInTheSameStorage)
+{
+    {
+        hot::InlineValue<Counted_Shell> v([](void* m) { return build_counted(m, 7); });
+        check_rebuild(v);
+    }
+    EXPECT_EQ(g_destroyed, 3);
+    g_destroyed = 0;
+    {
+        hot::CellValue<Counted_Shell> c([](void* m) { return build_counted(m, 7); });
+        check_rebuild(c);
+        hot::CellValue<Counted_Shell> d([](void* m) { return build_counted(m, 1); });
+        EXPECT_THROW(hot::rebuild_value(d, [](void*) -> Counted_Shell* { throw std::runtime_error("ctor"); }), std::runtime_error);
+    } // the empty cell "d" destroys nothing
+    EXPECT_EQ(g_destroyed, 4);
+}
+
 TEST_F(ValueTest, StackValueHasCountZeroAtDestruction)
 {
     {

@@ -39,4 +39,20 @@ TEST(AotValue, ValueObjectsHaveNoOwnerAndTheirTasksEnd)
     EXPECT_EQ(hot::scheduler().size(), 0u);
 }
 
+TEST(AotValue, NewObjectInAValueObjectStorage)
+{
+    hot::AotRegistry reg(hot::aot_table);
+    World world;
+    Actor* runner = reg.create_as<Actor>("RenewRunner");
+    world.Add(runner);
+    const int live = RefBase::live;
+    world.Tick(0.5f);
+    EXPECT_FLOAT_EQ(runner->Position.x, 5.0f + 7.0f + 9.0f); // each argument reads the old object
+    EXPECT_FLOAT_EQ(runner->Position.y, -2.0f); // the constructor threw
+    EXPECT_FLOAT_EQ(runner->Position.z, -3.0f); // the empty storage throws at a use
+    EXPECT_EQ(RefBase::live, live); // each old object died, and the empty storage destroys nothing
+    hot::scheduler().tick();
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+}
+
 } // namespace

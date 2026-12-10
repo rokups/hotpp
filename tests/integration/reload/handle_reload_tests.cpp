@@ -270,7 +270,17 @@ TEST_P(BackendTests, ValueObjectFieldKeepsItsAddressAtReload)
     EXPECT_EQ(*field("petValue"), 9);
     EXPECT_EQ(before->Refs(), 0);
     EXPECT_EQ(RefBase::live, liveBefore + 1);
-    --weak->weak; // the object keeps its own count of the block
+
+    // "pet = new Pet(pet.v + 100)": the old object dies, and the new one has the same address.
+    *field("renew") = 1;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*field("renew"), 2);
+    EXPECT_EQ(*field("petValue"), 110);
+    EXPECT_EQ(object(), before);
+    EXPECT_FALSE(weak->alive);
+    EXPECT_EQ(RefBase::live, liveBefore + 1);
+    ASSERT_EQ(weak->weak, 1); // the old object gave back its count of the block
+    delete weak;
 }
 
 // ClassEntry::construct_owned: the host handle owns the object before the constructor body (HOT-115).

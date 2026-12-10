@@ -195,7 +195,11 @@ A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object.
 - `Value<C> x;` uses the constructor with no parameters. `Value<C> x = new C(args);` builds the object in its place. Each other initializer is an error.
 - `Value<Base>` holds exactly a `Base`: `Value<Base> b = new Derived();` is an error.
 - `in Value<C>` is a parameter that takes the object: a value object or a counted pointer.
-- These are errors: `Value<C> b = a;` (a copy), `x = new C();` (a new object for a value object), a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`.
+- `x = new C(args);` gives a new object to a value object: a local, a field, `this.f`, `a.b.f` or an element `vs[i]`. First the arguments are copied, so `x = new C(x.n)` reads the old object. Then the old object dies: its tasks end and its weak references expire. Then the constructor builds the new object at the same address.
+- If that constructor throws, the storage stays empty. A later use throws `NullReference`, and the end of the storage destroys nothing. The next `x = new C(args);` fills it again.
+- A constructor with a `ref`, `out` or `in Value<C>` parameter is an error in `x = new C(args);`: such an argument is not a copy. `p = new C();` on an `in Value<C>` parameter is an error too.
+- Do not write `x = new C(args);` in a method of the object `x` itself. The method continues on the new object, and a local reference to the old object is not valid. In an `async` method of that object, the process stops: the task cannot end while it runs.
+- These are errors: `Value<C> b = a;` (a copy), `a = b;` between two value objects, `??=` and the compound assignments, a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`.
 - A field holds `Value<C>` in a template only through a heap container: `std.vector`, `std.deque`, `std.list`, `std.forward_list`, `std.map`, `std.unordered_map` or the `eastl` form. `std.array`, `std.optional`, `std.pair` and `std.tuple` of `Value<C>` in a field are errors: the state block moves at a reload. A local can use each form.
 - `foreach (var x in vs)` over value objects copies them: write `foreach (ref var x in vs)`. `??` of a value object is an error: a value object is never null.
 - A plain `in C` or `ref C` is a reference to a counted pointer. A value object cannot go there: write `in Value<C>`.

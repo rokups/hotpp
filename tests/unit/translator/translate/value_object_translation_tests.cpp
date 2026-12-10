@@ -126,7 +126,16 @@ TEST(ValueObjectTranslation, Errors)
         {"class U : Widget { public void R(ref Pet p) { }\n public void M() { Value<Pet> a; R(a); } }\n", "a value object has no owner"},
         {"class U : Widget { public void M() { Value<Pet> a; Pet? b = a; } }\n", "a value object has no owner"},
         {"class U : Widget { public void M() { Value<Pet> a; Weak<Pet> b = a; } }\n", "a value object has no owner"},
-        {"class U : Widget { public void M() { Value<Pet> a; a = new Pet(); } }\n", "cannot get a new object by '='"},
+        // "x = new C(args)" is the only assignment of a value object (HOT-159).
+        {"class U : Widget { public void M() { Value<Pet> a; Value<Pet> b; a = b; } }\n", "a value object cannot be copied"},
+        {"class U : Widget { public Pet Make() { return new Pet(); }\n public void M() { Value<Pet> a; a = Make(); } }\n",
+            "must be 'new Pet(...)'"},
+        {"class U : Widget { public void M() { Value<Pet> a; a = new Kid(); } }\n", "holds exactly a 'Pet'"},
+        {"class U : Widget { public void M(in Value<Pet> p) { p = new Pet(); } }\n", "a borrowed value object"},
+        {"class Rf : Counted { public Rf(ref int x) { } }\nclass U : Widget { public void M() { int k = 0; Value<Rf> a = new Rf(k);"
+         " a = new Rf(k); } }\n", "a 'ref', 'out' or 'in Value<C>' parameter"},
+        {"class U : Widget { public void M() { Value<Pet> a; a += new Pet(); } }\n", "operator '+=' needs 'operator+' in 'Pet'"},
+        {"class U : Widget { public void M(bool c) { Value<Pet> a; a = c ? new Pet() : new Pet(); } }\n", "a value object cannot be copied"},
         {"interface IPet { int Get(); }\nclass U : Widget { public void M() { Value<IPet> a; } }\n",
             "Value<C> needs a script class"},
     };
@@ -136,6 +145,31 @@ TEST(ValueObjectTranslation, Errors)
         EXPECT_FALSE(r.ok) << c.body;
         EXPECT_TRUE(has(r.diagnostics, c.msg)) << c.body << "\n" << c.msg << "\n" << r.diagnostics;
     }
+}
+
+// "x = new C(args)" on a value object: the builder keeps copies of the arguments, then the storage
+// destroys the old object and builds the new one at the same place (HOT-159, inline_value.h).
+TEST(ValueObjectTranslation, AssignmentOfANewObject)
+{
+    const hotc::TranslateResult r = run("class Box : Counted {\n    public Value<Toy> toy = new Toy(1);\n}\n"
+                                        "class User : Widget {\n"
+                                        "    public Value<Toy> toy = new Toy(4);\n"
+                                        "    public Box box = new Box();\n"
+                                        "    public std.vector<Value<Pet>> many;\n"
+                                        "    public void F() {\n"
+                                        "        Value<Toy> a = new Toy(2);\n"
+                                        "        a = new Toy(a.n + 1);\n"
+                                        "        this.toy = new Toy(toy.n);\n"
+                                        "        toy = new Toy(3);\n"
+                                        "        box.toy = new Toy(5);\n"
+                                        "        many[0] = new Pet();\n"
+                                        "    }\n"
+                                        "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"hot::rebuild_value(a, Toy__value_kept(", "hot::rebuild_value(toy, Toy__value_kept(3))",
+             "->toy, Toy__value_kept(5))", "Pet__value_kept())", "static auto Toy__value_kept(__A&&... __a)",
+             "hot::kept_value_args<"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
 }
 
 // A heap container may hold value objects in a field; a local keeps all forms. "foreach (ref p ...)" borrows.
@@ -202,6 +236,7 @@ const std::string kPetsUser = "using \"w.h\";\nusing \"pets.hot\";\n"
                               "        Value<Gem> a = new Gem(3);\n"
                               "        Value<Cat> c;\n"
                               "        int s = Read(a) + Read(gem) + big.n + cat.lives + c.lives;\n"
+                              "        gem = new Gem(gem.n + 1);\n"
                               "    }\n"
                               "}\n";
 
@@ -228,11 +263,12 @@ TEST(ValueObjectTranslation, ClassOfAnotherUnit)
     for (const char* s : {"hot::CellValue<Gem_Shell> gem;", "hot::CellValue<Gem_Shell>(Gem__value(5))",
              "hot::InlineValue<Gem_Shell>(Gem__value(3))", "hot::construct_at<Gem_Shell, int32_t>(__mem, hot::class_ref(\"Gem\")",
              "template <> struct hot::value_default<Gem_Shell>", "template <> struct hot::value_default<Cat_Shell>",
-             "hot::CellValue<Cat_Shell> cat;", "Gem_Shell& g"})
+             "hot::CellValue<Cat_Shell> cat;", "Gem_Shell& g", "Gem__value_kept("})
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
     const hotc::TranslateResult o = run_import(true, true);
     ASSERT_TRUE(o.ok) << o.diagnostics;
     EXPECT_TRUE(has(o.cpp, "Gem_Shell* hot_fn_pets__Gem__build_value(void* __mem, int32_t n0);")) << o.cpp;
+    EXPECT_TRUE(has(o.cpp, "Gem__value_kept(")) << o.cpp;
 }
 
 // The owner unit gives a constructor table entry that builds in caller memory ("make_at"), also

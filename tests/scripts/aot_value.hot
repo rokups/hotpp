@@ -13,6 +13,7 @@ class Gem : RefBase {
     public int n = 0;
 
     public Gem() { }
+    public Gem(int n0) { this.n = n0; }
 
     // Starts a task on the new object, then throws. The task ends with the object.
     public Gem(int k, bool fail) {
@@ -42,6 +43,30 @@ class Gem : RefBase {
 
 class Case {
     public Value<Gem> g;
+}
+
+// HOT-159: "x = new C(args)" on a local, a field of another object and an element.
+class RenewRunner : Actor {
+    public override void Tick(float dt) {
+        Value<Gem> r = new Gem(4);
+        r = new Gem(r.n + 1);
+        Case d = new Case();
+        d.g = new Gem(d.g.n + 7);
+        std.vector<Value<Gem>> vs = new std.vector<Value<Gem>>(2);
+        vs[0] = new Gem(vs[0].n + 9);
+        this.Position.x = r.n + d.g.n + vs[0].n;
+        Value<Gem> e = new Gem(1);
+        try {
+            e = new Gem(3, true);
+        } catch (hot.Exception ex) {
+            this.Position.y = -2;
+        }
+        try {
+            this.Position.z = e.n;
+        } catch (hot.Exception ex) {
+            this.Position.z = -3;
+        }
+    }
 }
 
 class ValueRunner : Actor {

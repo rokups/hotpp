@@ -310,9 +310,9 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
         else
             cx.weak_locals.erase(p.name);
         if (p.value)
-            cx.value_locals.insert(p.name);
+            cx.value_locals.insert(p.name), cx.value_params.insert(p.name);
         else
-            cx.value_locals.erase(p.name);
+            cx.value_locals.erase(p.name), cx.value_params.erase(p.name);
         cx.cell_locals.erase(p.name);
         if (is_ptr_ref_type(p.script_type.empty() ? p.type : p.script_type))
             cx.ptr_ref_locals.insert(p.name);
@@ -2363,9 +2363,39 @@ struct Lowerer
         return cx.types && !type.empty() && type[0] != '$' && !cx.types->value_object_shell(object_type(type)).empty();
     }
 
+    // "x = new C(args)" on a value object (HOT-159): "hot::rebuild_value(x, C__value_kept(args))". The
+    // builder copies the arguments first, then the old object dies and the new one takes its storage.
+    void value_object_assign(ExprP& e, BinaryExpr& b)
+    {
+        const std::string type = type_of(*b.lhs);
+        const auto* n = std::get_if<NameExpr>(&b.lhs->v);
+        if (n && n->parts.size() == 1 && cx.value_params.count(n->parts[0]))
+            return error(b.pos, "a borrowed value object cannot get a new object: '" + n->parts[0] + "' is a parameter");
+        // A copy cannot write back, and a borrowed value object can be in the old object.
+        if (const ClassDef* d = class_named(object_type(type)); d && b.rhs)
+            if (const auto* nw = std::get_if<NewExpr>(&b.rhs->v))
+                for (const Ctor& k : d->ctors)
+                    for (size_t i = 0; nw->args.size() <= k.params.size() && i < nw->args.size(); ++i)
+                    {
+                        const Param& p = k.params[i];
+                        if (p.mode == ParamMode::Ref || p.mode == ParamMode::Out
+                            || (p.value && is_value_object(p.script_type.empty() ? p.type : p.script_type)))
+                            return error(b.pos, "'x = new C(...)' copies the arguments before the old object dies: a "
+                                    "constructor with a 'ref', 'out' or 'in Value<C>' parameter is not valid here");
+                    }
+        value_object_init(b.rhs, type, false, true);
+        if (!b.rhs)
+            return;
+        member_chain(b.lhs);
+        expr(b.lhs);
+        expr(b.rhs);
+        e = call_of("hot::rebuild_value", args_of(std::move(b.lhs), std::move(b.rhs)), b.pos);
+    }
+
     // The initializer of a value object. "new(args)" and "new C(args)" build the object in its storage:
     // "S(C__value(args))", where S is the storage of a field or of a local. Null keeps the default constructor.
-    void value_object_init(ExprP& e, const std::string& type, bool field)
+    // "assign" gives only the builder "C__value_kept(args)" (value_object_assign).
+    void value_object_init(ExprP& e, const std::string& type, bool field, bool assign = false)
     {
         if (!e)
             return;
@@ -2389,8 +2419,13 @@ struct Lowerer
         }
         CallExpr b;
         b.pos = pos;
-        b.callee = raw(c + "__value", pos);
+        b.callee = raw(c + (assign ? "__value_kept" : "__value"), pos);
         b.args = std::move(n->args);
+        if (assign)
+        {
+            e = make_expr(std::move(b));
+            return;
+        }
         e = call_of(cx.types->value_storage(c, field ? TypeModel::StorageUse::Field : TypeModel::StorageUse::Local),
             args_of(make_expr(std::move(b))), pos);
     }
@@ -5726,7 +5761,7 @@ struct Lowerer
             if (b->op == "=" && b->lhs && b->rhs)
             {
                 if (is_value_object(type_of(*b->lhs)))
-                    error(b->pos, "a value object cannot get a new object by '=': it keeps one object for its life");
+                    return value_object_assign(e, *b);
                 else if (is_value_ref(*b->lhs))
                     value_wrap(b->rhs, type_of(*b->lhs)); // the object is copied into the box
                 else

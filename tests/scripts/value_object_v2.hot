@@ -21,10 +21,15 @@ class Keeper : Actor {
     public Value<Pet> pet;
     public int petValue;
     public int toyValue;
+    public int renew = 0;
 
     public int Read(in Value<Pet> p) { return p.v; }
 
     public override void Tick(float dt) {
+        if (renew == 1) {
+            pet = new Pet(pet.v + 100); // HOT-159: the new object takes the cell of the old one
+            renew = 2;
+        }
         pet.Bump();
         Value<Pet> toy = new Pet(40);
         toy.Bump();
