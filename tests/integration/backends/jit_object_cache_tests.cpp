@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -26,6 +27,8 @@
 
 // The object cache is on Linux only (jit_backend.cpp).
 #if !defined(_WIN32) && !defined(__APPLE__)
+
+#include <dlfcn.h>
 
 extern "C"
 {
@@ -56,6 +59,27 @@ extern "C"
     __attribute__((visibility("default"))) void hot_oc_register(int (*fn)(int))
     {
         hot_oc_probe_fn = fn;
+    }
+}
+
+// Weak data of a header that the host uses and exports: an inline variable and a static local of
+// an inline function. The JIT code must use these copies, not its own (HOT-166).
+struct __attribute__((visibility("default"))) OcShared
+{
+    static inline int counter = 0;
+};
+__attribute__((visibility("default"))) inline int& oc_shared_local()
+{
+    static int value = 0;
+    return value;
+}
+extern "C"
+{
+    __attribute__((visibility("default"))) int* hot_oc_seen[2];
+    __attribute__((visibility("default"))) void hot_oc_see(int* counter, int* local)
+    {
+        hot_oc_seen[0] = counter;
+        hot_oc_seen[1] = local;
     }
 }
 
@@ -90,6 +114,40 @@ struct Global
     ~Global() { hot_oc_note(2); }
 };
 static Global global;
+}
+struct Widget
+{
+    virtual ~Widget() = default;
+    virtual int Power() { return 0; }
+};
+)";
+
+// The static initializer of the JIT code changes the weak data and gives the host its addresses.
+// "OcLate" is in no host at the first load: a library that the test loads later exports it. The
+// script compile hides the symbols by default, so the header marks them, as an engine API does.
+const char* kSharedHeader = R"(#pragma once
+#define OC_API __attribute__((visibility("default")))
+extern "C" void hot_oc_see(int* counter, int* local);
+struct OC_API OcShared
+{
+    static inline int counter = 0;
+};
+OC_API inline int& oc_shared_local()
+{
+    static int value = 0;
+    return value;
+}
+struct OC_API OcLate
+{
+    static inline int n = 0;
+};
+namespace oc_detail
+{
+struct Init
+{
+    Init() { OcShared::counter += 5; oc_shared_local() += 7; OcLate::n += 3; hot_oc_see(&OcShared::counter, &OcLate::n); }
+};
+static Init init;
 }
 struct Widget
 {
@@ -523,6 +581,59 @@ TEST(JitObjectCache, RelativeIncludeDirOfAnotherWorkingDirectoryMisses)
         EXPECT_EQ(backend.compiles(), 1u) << "run " << i;
         EXPECT_EQ(backend.cache_stats().hits, 0u) << "run " << i;
     }
+}
+
+// JIT code uses the copy of the host for an exported inline variable and a static local of an
+// exported inline function: the host sees the changes of the static initializer.
+TEST(JitObjectCache, ExportedHostWeakDataHasOneCopy)
+{
+    Fixture f(kSharedHeader);
+    auto backend = f.make(f.cache);
+    const int counter = OcShared::counter, local = oc_shared_local();
+    hot::LoadResult r = backend->load(f.script(), 1);
+    ASSERT_TRUE(r) << r.error;
+    EXPECT_EQ(hot_oc_seen[0], &OcShared::counter);
+    EXPECT_EQ(OcShared::counter, counter + 5);
+    EXPECT_EQ(oc_shared_local(), local + 7);
+}
+
+// An object of a host that did not export a weak variable has its own copy. A host that exports
+// the variable later must not load that object: the hit compiles again and uses the host copy.
+TEST(JitObjectCache, HitWithWeakDataThatTheHostNowExportsCompilesAgain)
+{
+    Fixture f(kSharedHeader);
+    {
+        auto backend = f.make(f.cache);
+        hot::LoadResult r = backend->load(f.script(), 1);
+        ASSERT_TRUE(r) << r.error;
+        EXPECT_EQ(backend->compiles(), 1u);
+    }
+    ASSERT_EQ(f.entries(".o").size(), 1u);
+    const std::string object = read_all(f.entries(".o")[0]).substr(24); // after the cache header
+    char* name = hot_jit_object_host_weak_data(object.data(), object.size());
+    EXPECT_EQ(name, nullptr);
+    hot_jit_string_free(name);
+
+    // A library with RTLD_GLOBAL adds "OcLate::n" to the exports of the process.
+    const std::string src = f.scratch.file("late.cpp"), lib = f.scratch.file("liblate.so");
+    std::ofstream(src) << "struct OcLate { static inline int n = 0; };\n"
+                          "extern \"C\" int* oc_late_n() { return &OcLate::n; }\n";
+    ASSERT_EQ(std::system((std::string(HOT_CXX) + " -shared -fPIC -std=c++17 -o " + lib + " " + src).c_str()), 0);
+    void* handle = dlopen(lib.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    ASSERT_NE(handle, nullptr) << dlerror();
+    auto late = reinterpret_cast<int* (*)()>(dlsym(handle, "oc_late_n"));
+    ASSERT_NE(late, nullptr);
+    name = hot_jit_object_host_weak_data(object.data(), object.size());
+    ASSERT_NE(name, nullptr);
+    EXPECT_EQ(std::string(name), "_ZN6OcLate1nE");
+    hot_jit_string_free(name);
+
+    auto backend = f.make(f.cache);
+    hot::LoadResult r = backend->load(f.script(), 2);
+    ASSERT_TRUE(r) << r.error;
+    EXPECT_EQ(backend->compiles(), 1u);
+    EXPECT_EQ(hot_oc_seen[1], late());
+    EXPECT_EQ(*late(), 3);
 }
 
 } // namespace

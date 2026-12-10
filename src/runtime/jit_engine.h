@@ -106,6 +106,12 @@ HOT_JIT_ENGINE_API hot_jit_dylib* hot_jit_add(hot_jit_engine* engine, const char
 HOT_JIT_ENGINE_API hot_jit_dylib* hot_jit_add_object(hot_jit_engine* engine, const char* id, const void* data,
     size_t size, const char* const* abs_names, const uint64_t* abs_values, size_t n_abs, char** out_error);
 
+// The name of a mutable weak variable that the relocatable object "data" defines and that the
+// process now exports, or null. hot_jit_add makes such a definition a declaration, so the object
+// is from a host that did not export the name: compile it again. Only ELF. Free the text with
+// hot_jit_string_free.
+HOT_JIT_ENGINE_API char* hot_jit_object_host_weak_data(const void* data, size_t size);
+
 // With "on", each later hot_jit_add of the engine keeps a copy of the object that ORC makes from
 // the IR. The object refers to the host symbols and the absolute symbols by name.
 HOT_JIT_ENGINE_API void hot_jit_capture_objects(hot_jit_engine* engine, int on);

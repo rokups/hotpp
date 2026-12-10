@@ -647,8 +647,15 @@ public:
             std::string why;
             if (read_object_file(*hit_path_, *bytes, why))
             {
-                object_ = std::move(bytes);
-                return;
+                // The key has no host exports. A host that now exports a weak variable of the
+                // object would get a second copy of it (hot_jit_add uses the copy of the host).
+                const std::string host = take(hot_jit_object_host_weak_data(bytes->data(), bytes->size()));
+                if (host.empty())
+                {
+                    object_ = std::move(bytes);
+                    return;
+                }
+                why = "the host now exports its variable '" + host + "'";
             }
             std::fprintf(stderr, "hot: %s: the cached object is not valid (%s), so it compiles again\n",
                 unit_label_.c_str(), why.c_str());

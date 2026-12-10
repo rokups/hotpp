@@ -33,6 +33,7 @@
 #include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
+#include <llvm/Object/ELFObjectFile.h>
 #include <llvm/Support/DynamicLibrary.h>
 #include <llvm/Support/Error.h>
 #include <llvm/Support/MemoryBuffer.h>
@@ -281,6 +282,7 @@ void init_llvm_once()
     {
         llvm::InitializeNativeTarget();
         llvm::InitializeNativeTargetAsmPrinter();
+        llvm::sys::DynamicLibrary::LoadLibraryPermanently(nullptr); // the process search of use_host_weak_data
     });
 }
 
@@ -608,6 +610,57 @@ int hot_jit_compile(const char* const* args, size_t n_args, const char* const* p
         put(out_deps, list);
     }
     return ok;
+}
+
+char* hot_jit_object_host_weak_data(const void* data, size_t size)
+{
+    init_llvm_once();
+    auto object = llvm::object::ObjectFile::createObjectFile(
+        llvm::MemoryBufferRef(llvm::StringRef(static_cast<const char*>(data), size), "object"));
+    if (!object)
+    {
+        llvm::consumeError(object.takeError());
+        return nullptr;
+    }
+    const auto* elf = llvm::dyn_cast<llvm::object::ELFObjectFileBase>(object->get());
+    if (!elf)
+        return nullptr; // shortcut: ELF only, as the object cache; add Mach-O when it caches objects
+    for (const llvm::object::ELFSymbolRef sym : elf->symbols())
+    {
+        auto flags = sym.getFlags();
+        auto section = sym.getSection();
+        auto name = sym.getName();
+        if (!flags || !section || !name)
+        {
+            llvm::consumeError(flags ? llvm::Error::success() : flags.takeError());
+            llvm::consumeError(section ? llvm::Error::success() : section.takeError());
+            llvm::consumeError(name ? llvm::Error::success() : name.takeError());
+            continue;
+        }
+        if (!(*flags & llvm::object::SymbolRef::SF_Weak) || (*flags & llvm::object::SymbolRef::SF_Undefined)
+            || *section == elf->section_end() || sym.getELFType() != llvm::ELF::STT_OBJECT
+            || (sym.getOther() & 0x3) != llvm::ELF::STV_DEFAULT)
+            continue;
+        // The same variables as use_host_weak_data: mutable data, not .data.rel.ro (a constant
+        // with relocations) and not thread data.
+        const llvm::object::ELFSectionRef sec(**section);
+        auto sec_name = sec.getName();
+        if (!sec_name)
+        {
+            llvm::consumeError(sec_name.takeError());
+            continue;
+        }
+        if (!(sec.getFlags() & llvm::ELF::SHF_WRITE) || (sec.getFlags() & llvm::ELF::SHF_TLS)
+            || sec_name->starts_with(".data.rel.ro"))
+            continue;
+        if (llvm::sys::DynamicLibrary::SearchForAddressOfSymbol(name->str()))
+        {
+            char* out = nullptr;
+            put(&out, name->str());
+            return out;
+        }
+    }
+    return nullptr;
 }
 
 char* hot_jit_target_id(void)
