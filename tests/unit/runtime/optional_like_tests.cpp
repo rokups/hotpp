@@ -167,3 +167,24 @@ TYPED_TEST(OptionalLike, ConstRvalueGivesAReference)
 }
 
 } // namespace
+
+// "a == b" of two unrelated types does not inspect an incomplete type (HOT-167): the global
+// nullptr operators are candidates, but they must reject the pair before the optional check.
+namespace
+{
+
+template <class T> struct LateOptional;
+struct Holder
+{
+    bool operator==(const LateOptional<int>&) const { return false; }
+    bool differs(const LateOptional<int>& other) const { return !(*this == other); }
+};
+template <class T> struct LateOptional
+{
+    using value_type = T;
+    bool has_value() const { return false; }
+    T& operator*();
+};
+static_assert(hot::is_optional_like_v<LateOptional<int>>);
+
+} // namespace

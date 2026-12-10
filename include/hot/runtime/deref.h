@@ -506,8 +506,9 @@ template <class C, class I> HOT_HIDDEN decltype(auto) index_w(C&& c, I&& i)
 // The standard library (and EASTL) has "operator==(const optional<T>&, const U&)". It is viable when
 // the value type converts from a pointer ("std::optional<std::string_view>"). The std::optional
 // overloads are more specialized and win. The generic overloads for the other optional-like types
-// take "nullptr_t&&": the binding of an rvalue reference to the argument "nullptr" wins over the
-// "const U&" of the library, so the comparison is not ambiguous.
+// take "N&&" with N = nullptr_t: the binding of an rvalue reference to the argument "nullptr" wins
+// over the "const U&" of the library, so the comparison is not ambiguous. N is deduced and the
+// compiler checks it first. Thus an unrelated "a == b" does not inspect an incomplete type O.
 template <class T> HOT_HIDDEN constexpr bool operator==(const std::optional<T>& o, std::nullptr_t) noexcept
 {
     return !o.has_value();
@@ -528,23 +529,27 @@ namespace hot::detail
 {
 template <class O> inline constexpr bool other_optional_like_v = is_optional_like_v<O> && !is_std_optional_v<O>;
 }
-template <class O, std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
-HOT_HIDDEN constexpr bool operator==(const O& o, std::nullptr_t&&) noexcept
+template <class O, class N, std::enable_if_t<std::is_same_v<N, std::nullptr_t>, int> = 0,
+    std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
+HOT_HIDDEN constexpr bool operator==(const O& o, N&&) noexcept
 {
     return !o.has_value();
 }
-template <class O, std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
-HOT_HIDDEN constexpr bool operator==(std::nullptr_t&&, const O& o) noexcept
+template <class O, class N, std::enable_if_t<std::is_same_v<N, std::nullptr_t>, int> = 0,
+    std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
+HOT_HIDDEN constexpr bool operator==(N&&, const O& o) noexcept
 {
     return !o.has_value();
 }
-template <class O, std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
-HOT_HIDDEN constexpr bool operator!=(const O& o, std::nullptr_t&&) noexcept
+template <class O, class N, std::enable_if_t<std::is_same_v<N, std::nullptr_t>, int> = 0,
+    std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
+HOT_HIDDEN constexpr bool operator!=(const O& o, N&&) noexcept
 {
     return o.has_value();
 }
-template <class O, std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
-HOT_HIDDEN constexpr bool operator!=(std::nullptr_t&&, const O& o) noexcept
+template <class O, class N, std::enable_if_t<std::is_same_v<N, std::nullptr_t>, int> = 0,
+    std::enable_if_t<hot::detail::other_optional_like_v<O>, int> = 0>
+HOT_HIDDEN constexpr bool operator!=(N&&, const O& o) noexcept
 {
     return o.has_value();
 }
