@@ -491,7 +491,7 @@
 52: "[" meta.attribute.hot punctuation.definition.attribute.begin.hot
 52: "weak" meta.attribute.hot entity.other.attribute-name.hot
 52: "]" meta.attribute.hot punctuation.definition.attribute.end.hot
-52: " Node n) { " 
+52: " Node n) {" 
 52: "[" meta.attribute.hot punctuation.definition.attribute.begin.hot
 52: "weak" meta.attribute.hot entity.other.attribute-name.hot
 52: "]" meta.attribute.hot punctuation.definition.attribute.end.hot
