@@ -103,6 +103,14 @@ TEST_F(ValueTest, HandleFromRawThrows)
 
 int g_from_raw_calls = 0;
 
+// A pointer to an incomplete class passes the gate: only a complete shell can be a value.
+struct NotDefined;
+TEST_F(ValueTest, HandleFromRawOfAnIncompleteClassCompiles)
+{
+    NotDefined* p = nullptr;
+    EXPECT_EQ(hot::handle_from_raw<NotDefined*>(p), nullptr);
+}
+
 } // namespace
 
 template <> struct hot::weak_ref_traits<Counted_Shell>

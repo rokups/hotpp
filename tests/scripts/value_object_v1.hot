@@ -1,0 +1,33 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// HOT-159: "Value<Pet>" of a class with a native base is the object by value. The field "pet" holds
+// it in its own allocation (hot::CellValue). The local "toy" holds it on the stack.
+using "Actor.h";
+using "RefPtr.h";
+
+[native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
+
+class Pet : RefBase {
+    public int v = 7;
+    public Pet(int v0) { v = v0; }
+    public Pet() { }
+    public void Bump() { v = v + 1; }
+}
+
+class Keeper : Actor {
+    public Value<Pet> pet;
+    public int petValue;
+    public int toyValue;
+
+    public int Read(in Value<Pet> p) { return p.v; }
+
+    public override void Tick(float dt) {
+        pet.Bump();
+        Value<Pet> toy = new Pet(40);
+        toy.Bump();
+        petValue = Read(pet);
+        toyValue = Read(toy);
+    }
+}

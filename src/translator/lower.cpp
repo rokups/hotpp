@@ -2258,7 +2258,7 @@ struct Lowerer
         if (!cx.types)
             return {};
         const std::string v = cx.types->value_storage(t);
-        return v.size() > head.size() ? v.substr(head.size(), v.size() - head.size() - 1) : std::string();
+        return v.compare(0, head.size(), head) == 0 ? v.substr(head.size(), v.size() - head.size() - 1) : std::string();
     }
 
     // A box goes to a handle: the code must copy the object into a box first, or the target
@@ -2268,6 +2268,15 @@ struct Lowerer
         error(pos,
             "a value cannot convert to a handle: the box owns the object. Declare the target as 'Value<C>' to copy "
             "it");
+    }
+
+    // A value object or a box goes to an owner (a plain "C", "C?" or "Weak<C>").
+    void value_owner_error(const Expr& e)
+    {
+        if (is_value_object(type_of(e)))
+            error(pos_of(e), "a value object has no owner: it cannot convert to a counted pointer. Write 'ref C' or 'in C' to borrow it");
+        else
+            value_to_handle_error(pos_of(e));
     }
 
     // True when "e" is the name of a local box (not a field, not a "ref" local).
@@ -2306,6 +2315,8 @@ struct Lowerer
     // known): hot::as_value<E>(e) copies the object, and a null handle throws.
     void value_wrap(ExprP& e, const std::string& type, bool moved = false)
     {
+        if (is_value_object(type))
+            return value_object_init(e, type, false);
         if (!e)
             return;
         const std::string elem = value_elem(object_type(type));
@@ -2345,6 +2356,44 @@ struct Lowerer
         e = call_of((fresh ? "hot::Value<" : "hot::as_value<") + elem + ">", args_of(std::move(e)), pos);
     }
 
+    // True for "Value<C>" of a script class with a native base: a value object (HOT-159, inline_value.h).
+    bool is_value_object(const std::string& type) const
+    {
+        return cx.types && !type.empty() && type[0] != '$' && !cx.types->value_object_shell(object_type(type)).empty();
+    }
+
+    // The initializer of a value object. "new(args)" and "new C(args)" build the object in its storage:
+    // "S(C__value(args))", where S is the storage of a field or of a local. Null keeps the default constructor.
+    void value_object_init(ExprP& e, const std::string& type, bool field)
+    {
+        if (!e)
+            return;
+        const std::string c = object_type(type);
+        const uint32_t pos = pos_of(*e);
+        auto* n = std::get_if<NewExpr>(&e->v);
+        if (!n || n->array)
+        {
+            error(pos, copies_implicitly(*e)
+                    ? "a value object cannot be copied: write 'new " + c + "(...)' to make a new object"
+                    : "the initializer of 'Value<" + c + ">' must be 'new " + c + "(...)'");
+            e = nullptr;
+            return;
+        }
+        const std::string made = object_type(n->type[0] == '$' ? n->type.substr(1) : n->type);
+        if (made != c)
+        {
+            error(pos, "'Value<" + c + ">' holds exactly a '" + c + "': the initializer makes a '" + made + "'");
+            e = nullptr;
+            return;
+        }
+        CallExpr b;
+        b.pos = pos;
+        b.callee = raw(c + "__value", pos);
+        b.args = std::move(n->args);
+        e = call_of(cx.types->value_storage(c, field ? TypeModel::StorageUse::Field : TypeModel::StorageUse::Local),
+            args_of(make_expr(std::move(b))), pos);
+    }
+
     // A parameter or a return of a bare handle class is a value too: the literal "null" is not valid.
     // shortcut: only the literal "null" is checked, a null handle from a call passes, add hot::nonnull at the boundary if a defect shows
     void null_to_handle_value(const ExprP& e, const std::string& type)
@@ -2358,9 +2407,11 @@ struct Lowerer
     {
         if (!e || type.empty())
             return;
+        if (is_value_ref(*e) && is_value_object(type_of(*e)))
+            return value_owner_error(*e); // also "C?": a value object has no owner
         const ClassDef* d = class_named(object_type(type));
         if (d && !d->is_value && is_value_ref(*e))
-            value_to_handle_error(pos_of(*e));
+            value_owner_error(*e);
     }
 
     // "hot::lock(e)": the read of a weak handle.
@@ -2799,6 +2850,16 @@ struct Lowerer
         {
             const Param& p = params[i - first];
             const std::string& t = p.script_type.empty() ? p.type : p.script_type;
+            if (p.value && is_value_object(t) && c.args[i])
+            { // "in Value<C>" of a value object takes the object: a value object or a handle
+                const std::string s = cx.types->value_object_shell(object_type(t));
+                const uint32_t pos = pos_of(*c.args[i]);
+                std::vector<ExprP> a;
+                a.push_back(std::move(c.args[i]));
+                a.push_back(raw(cpp_string(object_type(t)), pos));
+                c.args[i] = call_of("*hot::shell_of<" + s + ">", std::move(a), pos);
+                continue;
+            }
             if (p.value)
             { // "C" (a bare script class): the argument is copied into the parameter
                 value_wrap(c.args[i], t);
@@ -5651,7 +5712,9 @@ struct Lowerer
             }
             if (b->op == "=" && b->lhs && b->rhs)
             {
-                if (is_value_ref(*b->lhs))
+                if (is_value_object(type_of(*b->lhs)))
+                    error(b->pos, "a value object cannot get a new object by '=': it keeps one object for its life");
+                else if (is_value_ref(*b->lhs))
                     value_wrap(b->rhs, type_of(*b->lhs)); // the object is copied into the box
                 else
                 {
@@ -6213,7 +6276,9 @@ struct Lowerer
             return false;
         // shortcut: a native base field has no type here ("this.held"), so it gets no pin; add the
         // native field types to RCtx when a game needs a borrow through one.
-        return counted_text(type_of(e));
+        // A value object is no counted pointer: the pin goes to the pointer before it (HOT-159).
+        const std::string t = type_of(e);
+        return !is_value_object(t) && counted_text(t);
     }
     // Design 06, "Pin": a borrow of the place "e" through a counted pointer holds a strong copy of
     // the deepest such pointer for its scope. The copy goes into "pre" as "const auto <pin> = p;"
@@ -6981,7 +7046,12 @@ struct Lowerer
                 declare(d->name, std::string());
                 return;
             }
-            if (d->value)
+            if (d->value && is_value_object(d->type))
+            {
+                value_local = true;
+                value_object_init(d->init, d->type, false); // no initializer: the default constructor of the storage
+            }
+            else if (d->value)
             {
                 if (!d->init)
                 { // "C x;" runs "new C()"
@@ -7056,6 +7126,8 @@ struct Lowerer
                 // "[weak] T x": a weak_ptr of the shared handle of T. "= null" is the empty weak_ptr.
                 cx.weak_locals.insert(d->name);
                 reject_weak_new(d->init);
+                if (d->init && is_value_ref(*d->init))
+                    value_owner_error(*d->init);
                 if (d->init && std::holds_alternative<NullExpr>(d->init->v))
                     d->init = nullptr;
                 if (cx.script_interfaces.count(object_type(d->type)))
@@ -7531,6 +7603,12 @@ void check_weak_new(const ast::ExprP& e, RCtx& cx, Diagnostics& diag)
 void lower_value_init(ast::ExprP& e, const std::string& type, RCtx& cx, Diagnostics& diag)
 {
     Lowerer lw{cx, diag};
+    if (lw.is_value_object(type))
+    { // a value object field: null keeps the default constructor of hot::CellValue
+        lw.value_object_init(e, type, true);
+        lw.expr(e);
+        return;
+    }
     if (!e)
     { // a "box T f;" field runs "new T()"
         ast::NewExpr n;

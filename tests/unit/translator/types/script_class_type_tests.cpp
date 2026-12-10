@@ -138,7 +138,9 @@ TEST(ScriptClassTemplateArg, ClassWithANativeBaseUsesTheHandleOfTheBase)
     Fixture f;
     f.add({stub("Object", "std::unique_ptr<$T>")});
     f.model.add_script_classes(one("Item", "Object"));
-    EXPECT_EQ(f.model.storage("std::vector<Item>"), "std::vector<std::unique_ptr<Item>>");
+    EXPECT_EQ(f.model.storage("std::vector<$Item>"), "std::vector<std::unique_ptr<Item>>");
+    // HOT-159: a bare class with a native base is the value object.
+    EXPECT_EQ(f.model.storage("std::vector<Item>"), "std::vector<hot::InlineValue<Item_Shell>>");
 }
 
 TEST(ScriptClassTemplateArg, CppScriptKeepsItsTypes)

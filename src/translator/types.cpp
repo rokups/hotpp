@@ -7,6 +7,7 @@
 
 #include "builtin_types.h"
 #include "std_ns.h"
+#include "parser/migrate_marks.h" // MIGRATION-TEMP: remove after migration (g_old_class_meaning)
 
 #include <cctype>
 #include <cstring>
@@ -786,12 +787,8 @@ std::string TypeModel::targ_storage(const std::string& type) const
     if (close == std::string::npos)
         return type;
     const std::string head_word = template_head_word(type.substr(0, open));
-    // A smart pointer or a custom handle template of the class is already the handle type.
-    bool smart = head_word == "shared_ptr" || head_word == "weak_ptr" || head_word == "unique_ptr";
-    if (!smart)
-        for (const std::string& h : custom_handle_templates())
-            if (template_head_word(h) == head_word)
-                smart = true;
+    // A smart pointer, a custom handle template or a weak handle template of the class holds the class.
+    const bool smart = is_handle_template(head_word);
     std::string out = type.substr(0, open + 1);
     std::string cur;
     depth = 0;
@@ -982,7 +979,7 @@ std::string TypeModel::map_marked(const std::string& type, StorageUse use) const
             inner = trim_blank(inner.substr(6));
         }
         if (!inner.empty() && inner[0] != '$' && is_script_class(inner) && !is_script_value(inner))
-            if (const std::string v = value_storage(inner); !v.empty())
+            if (const std::string v = value_storage(inner, use); !v.empty())
                 return prefix + v + std::string(amps, '&');
     }
     // "X&" with a mark in X: the mark is mapped inside the reference. A "const" before X is the
@@ -1133,13 +1130,30 @@ std::string TypeModel::weak_storage(const std::string& type_in) const
     return shared_family(pre, StdTypes::WeakPtr, "weak_ptr") + "<" + type + ">";
 }
 
-std::string TypeModel::value_storage(const std::string& type_in) const
+std::string TypeModel::value_object_shell(const std::string& type_in) const
+{
+    std::string type = type_in;
+    while (type.rfind("const ", 0) == 0)
+        type.erase(0, 6);
+    type = unmark(type);
+    const auto it = script_.find(type);
+    if (it == script_.end() || it->second.is_value || is_script_interface(type) || script_native_base(type).empty())
+        return {};
+    // MIGRATION-TEMP: remove after migration (in the old meaning a bare class with a native base is the handle value)
+    if (g_old_class_meaning)
+        return {};
+    return type + "_Shell";
+}
+
+std::string TypeModel::value_storage(const std::string& type_in, StorageUse use) const
 {
     // A "const" box is the same box: the C++ const is not kept.
     std::string type = type_in;
     while (type.rfind("const ", 0) == 0)
         type.erase(0, 6);
     type = unmark(type);
+    if (const std::string s = value_object_shell(type); !s.empty())
+        return (use == StorageUse::Field ? "hot::CellValue<" : "hot::InlineValue<") + s + ">";
     auto it = script_.find(type);
     if (it == script_.end() || it->second.is_value || !script_native_base(type).empty())
         return {};

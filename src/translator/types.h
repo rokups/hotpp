@@ -291,8 +291,13 @@ public:
 
     // The C++ storage type of a "C" (a bare script class) declaration: "hot::Value<E>". E is the element type of
     // the handle of T (the shell of the script class). T must be a script class with no native base
-    // and a std::shared_ptr handle. Any other type gives an empty string.
-    std::string value_storage(const std::string& type) const;
+    // and a std::shared_ptr handle. A script class with a native base is a value object (HOT-159):
+    // "hot::CellValue<C_Shell>" for a field, else "hot::InlineValue<C_Shell>". Any other type gives an empty string.
+    std::string value_storage(const std::string& type, StorageUse use = StorageUse::Local) const;
+
+    // The shell "C_Shell" of a script class with a native base: a "Value<C>" of it is a value object
+    // (inline_value.h). Any other type gives an empty string.
+    std::string value_object_shell(const std::string& type) const;
 
     // True for a bare handle class "T" that is no box: a native handle class, a script class with a native
     // base, and a script class with a handle that is not a std::shared_ptr. "T a;" builds the object.

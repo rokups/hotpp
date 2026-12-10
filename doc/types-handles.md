@@ -183,7 +183,22 @@ class Holder : Actor {
 
 A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object. The box is never null. A copy of the box copies the object with its real class. So a `Sub` that a `Pt` holds stays a `Sub` after the copy.
 
-`Value<C>` is valid for a script class with no native base in its chain. The class can have script base classes. A script class with a native base is always a handle: write `C` and `new C(...)`.
+`Value<C>` of a script class with no native base in its chain is the box above. The class can have script base classes.
+
+### Value objects of a class with a native base
+
+`Value<C>` of a script class with a native base, explicit or from `implicit_base`, is the object itself. This is the C++ `C foo;`. The object has no owner, and its count stays 0.
+
+- A local is `hot::InlineValue<C_Shell>`: the object is on the stack.
+- A field is `hot::CellValue<C_Shell>`: the object is in its own allocation. A reload moves the pointer of the cell, so the object keeps its address.
+- `std.vector<Value<C>>` holds the objects. The C++ limits apply: a counted class cannot be copied or moved, so `push_back`, `resize`, `insert`, `erase` and `sort` do not compile. `std.vector<C>` holds counted pointers.
+- `Value<C> x;` uses the constructor with no parameters. `Value<C> x = new C(args);` builds the object in its place. Each other initializer is an error.
+- `Value<Base>` holds exactly a `Base`: `Value<Base> b = new Derived();` is an error.
+- `in Value<C>` is a parameter that takes the object: a value object or a counted pointer.
+- These are errors: `Value<C> b = a;` (a copy), `x = new C();` (a new object for a value object), a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`.
+- A plain `in C` or `ref C` is a reference to a counted pointer. A value object cannot go there: write `in Value<C>`.
+- At run time, `this` where the code needs an owner throws `a value object cannot get an owner`.
+- `Value<C>` of a class of another script module is not supported yet. `Value<C>` of a native class and of an interface are errors.
 
 ### The new forms
 
@@ -229,7 +244,8 @@ These uses are errors. The text in quotes is the message of the translator.
 
 | Use | Message or rule |
 | --- | --- |
-| `Value<Boss>` for a script class with a native base | `a script class with a native base cannot be a value; write new $C(...)` |
+| `Value<Boss> b = a;` for a value object | `a value object cannot be copied: write 'new Boss(...)' to make a new object` |
+| `Value<Boss> Make()` for a value object | `'Value<Boss>' cannot be a result: a value object cannot move` |
 | `Value<Pt> p = null;`, an assignment of `null` or `return null;` for a value | `a value cannot be null; write $C w` |
 | `var x = null;` | `null has no type; write the type` |
 | `Value<Cfg> c;` when `Cfg` has only a constructor with parameters | `a value of the class 'Cfg' in field 'c' has no initializer, so the class needs a constructor with no parameters. Add one, or write an initializer` |

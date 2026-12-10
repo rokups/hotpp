@@ -56,10 +56,23 @@ struct HOT_RTTI ShellBase : ShellCore
 // The mark uses the padding after "creator" on a 64-bit target.
 static_assert(sizeof(void*) != 8 || sizeof(ShellBase) == 40, "the by-value mark must not grow ShellBase");
 
-// True when "p" is a script object stored by value. A type without ShellBase gives false.
+namespace detail
+{
+template <class T, class = void> struct is_complete : std::false_type
+{
+};
+template <class T> struct is_complete<T, std::void_t<decltype(sizeof(T))>> : std::true_type
+{
+};
+} // namespace detail
+
+// True when "p" is a script object stored by value. A type without ShellBase gives false. An
+// incomplete type gives false: a script shell is always complete where the code makes a value.
 template <class S> HOT_HIDDEN bool is_by_value(const S* p) noexcept
 {
-    if constexpr (std::is_base_of_v<ShellBase, S>)
+    if constexpr (std::is_void_v<S> || !detail::is_complete<S>::value)
+        return false;
+    else if constexpr (std::is_base_of_v<ShellBase, S>)
         return p->by_value;
     else
         return false;

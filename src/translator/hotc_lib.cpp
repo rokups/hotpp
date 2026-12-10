@@ -702,10 +702,10 @@ std::string cpp_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap& 
 
 // The C++ storage of a "C" (a bare script class) field, parameter or return: hot::Value<E>. A type that
 // is not a script class with a shared handle is an error.
-std::string value_storage_or_fail(
-    const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos, const std::string& type)
+std::string value_storage_or_fail(const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos,
+    const std::string& type, hotc::TypeModel::StorageUse use = hotc::TypeModel::StorageUse::Local)
 {
-    std::string v = types.value_storage(type);
+    std::string v = types.value_storage(type, use);
     if (v.empty() && types.is_handle_value(type)) // the same storage as "$T"
         return cpp_type_or_fail(types, map, pos, "$" + type, hotc::TypeModel::StorageUse::Field);
     if (v.empty())
@@ -730,7 +730,7 @@ std::string field_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap
     if (f.weak)
         return weak_storage_or_fail(types, map, f.pos, f.type);
     if (f.value)
-        return value_storage_or_fail(types, map, f.pos, f.type);
+        return value_storage_or_fail(types, map, f.pos, f.type, hotc::TypeModel::StorageUse::Field);
     return cpp_type_or_fail(types, map, f.pos, f.type, hotc::TypeModel::StorageUse::Field);
 }
 
@@ -740,6 +740,8 @@ std::string param_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap
 {
     if (weak)
         return weak_storage_or_fail(types, map, pos, type);
+    if (value && !byval && !types.value_object_shell(type).empty())
+        return types.value_object_shell(type) + "&"; // "in Value<C>" of a value object: the object (HOT-159)
     if (value)
     { // a box: a copy for "[byval]", else the plain form
         const std::string v = value_storage_or_fail(types, map, pos, type);
@@ -8810,7 +8812,7 @@ void translate_impl(
                 hotc::lower_value_init(f.init, f.script_type, fc, g_diag);
                 if (!g_diag.items.empty())
                     throw TranslateAbort{};
-                init = hotc::ast::print(*f.init);
+                init = f.init ? hotc::ast::print(*f.init) : std::string();
             }
             else if (f.has_init && f.init)
             {
@@ -8819,7 +8821,7 @@ void translate_impl(
                 hotc::lower_expr(f.init, fc, g_diag, f.script_type);
                 if (!g_diag.items.empty())
                     throw TranslateAbort{};
-                init = hotc::ast::print(*f.init);
+                init = f.init ? hotc::ast::print(*f.init) : std::string();
             }
             // "var" on a field: the type is the type of the initializer, as "auto" deduces it.
             if (f.type == "var" && !init.empty())
@@ -10569,6 +10571,11 @@ void translate_impl(
                     continue;
                 }
                 const hotc::ParamUse use = timed_use(m, p.name, param_ctx);
+                if (p.value && !types.value_object_shell(p.type).empty())
+                { // "in Value<C>" of a value object: a reference to the object (HOT-159)
+                    p.type = types.value_object_shell(p.type) + "&";
+                    continue;
+                }
                 if (p.value)
                 { // "C" (a bare script class): "hot::In<hot::Value<E>>" in the slot. A body that
                   // changes the parameter works on a copy.
@@ -10934,14 +10941,14 @@ void translate_impl(
                     hotc::lower_value_init(f.init, f.script_type, fc, g_diag);
                     if (!g_diag.items.empty())
                         throw TranslateAbort{};
-                    field_inits[fi] = hotc::ast::print(*f.init);
+                    field_inits[fi] = f.init ? hotc::ast::print(*f.init) : std::string();
                 }
                 else if (f.has_init && f.init)
                 {
                     hotc::lower_expr(f.init, fc, g_diag, f.script_type);
                     if (!g_diag.items.empty())
                         throw TranslateAbort{};
-                    field_inits[fi] = hotc::ast::print(*f.init);
+                    field_inits[fi] = f.init ? hotc::ast::print(*f.init) : std::string();
                 }
             }
         // Optimized AOT code: the shell is in the header, so the initializer runs in the TU of an importer.
@@ -11345,7 +11352,7 @@ void translate_impl(
             hotc::lower_expr(f.init, fc, g_diag, f.script_type);
             if (!g_diag.items.empty())
                 throw TranslateAbort{};
-            const std::string init = hotc::ast::print(*f.init);
+            const std::string init = f.init ? hotc::ast::print(*f.init) : std::string();
             f.type = "std::remove_cv_t<std::remove_reference_t<decltype(" + init + ")>>";
             var_field_inits[f.name] = init;
         }
@@ -11476,7 +11483,7 @@ void translate_impl(
                 hotc::lower_value_init(f.init, f.script_type, fc, g_diag);
                 if (!g_diag.items.empty())
                     throw TranslateAbort{};
-                init = hotc::ast::print(*f.init);
+                init = f.init ? hotc::ast::print(*f.init) : std::string();
             }
             else if (var_field_inits.count(f.name))
                 init = var_field_inits[f.name];
@@ -11487,7 +11494,7 @@ void translate_impl(
                 hotc::lower_expr(f.init, fc, g_diag, f.script_type);
                 if (!g_diag.items.empty())
                     throw TranslateAbort{};
-                init = hotc::ast::print(*f.init);
+                init = f.init ? hotc::ast::print(*f.init) : std::string();
             }
             declare_foreign_accessors(init);
             init_texts[f.name] = init;
@@ -12096,6 +12103,15 @@ void translate_impl(
                 o.w("nullptr};\n\n");
                 flag_regs.push_back("    " + cn + "_record.construct_keys = " + P + "construct_keys;\n");
             }
+            // Only a class that the script writes in "Value<C>" gets the builders: the other output stays the same.
+            const bool value_object = !types.value_object_shell(cn).empty() && !cd.is_abstract && !cd.iface_parent
+                && std::any_of(sc.surface_uses.begin(), sc.surface_uses.end(), [&](const auto& u)
+                    {
+                        if (u.is_box || u.handle_mark || u.is_ptr)
+                            return false;
+                        const auto it = bare_map.find(u.inner);
+                        return (it == bare_map.end() ? u.inner : it->second) == cn;
+                    });
             for (size_t k = 0; k < ctor_ms.size(); ++k)
             {
                 const Method& cm = ctor_ms[k];
@@ -12145,6 +12161,25 @@ void translate_impl(
                         fwd += ", std::forward<decltype(" + p.name + ")>(" + p.name + ")";
                     }
                     iface_make = "hot::construct<" + shell + ptypes + ">(hot::class_ref(\"" + cd.key_name() + "\")" + fwd + ")";
+                }
+                // HOT-159: a value object of a class with a native base is built in "mem" (inline_value.h).
+                // It has no owner, so no hook. An exception destroys it in place.
+                if (value_object && iface_make.empty())
+                {
+                    std::string v = "[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "build_value(void* __mem"
+                        + param_decl_def(cm) + ")\n{\n    auto __plan = " + P + "plan("
+                        + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
+                    // shortcut: the optimized shell has no by-value mark, so its owner gates do not apply; add it with the inline member part
+                    if (opt.aot_optimized)
+                        v += "    auto* __self = std::apply([__mem](auto&... x) { return ::new (__mem) " + shell
+                            + "(hot::Construct{}, x...); }, __plan.first);\n";
+                    else
+                        v += "    auto* __self = hot::construct_value<" + shell + ">(&" + cn + "_record, typeid(" + sa_name(k)
+                            + ").name(), &__plan.first, __mem);\n";
+                    if (has_entry)
+                        v += "    try {\n        " + entry + "(__self, __plan.second" + ctor_fwd + ");\n    } catch (...) {\n        __self->~"
+                            + shell + "();\n        throw;\n    }\n";
+                    mapped(v + "    return __self;\n}\n", cline, cpos);
                 }
                 mapped("[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "new(" + pd_def + ")\n{\n    return "
                         + (!iface_make.empty() ? iface_make : P + "build(true" + ctor_fwd + ")") + ";\n}\n",
@@ -12208,6 +12243,28 @@ void translate_impl(
                             + "new_shared(" + as + ");\n}\n");
                 }
                 o.w("\n");
+            }
+            if (value_object)
+            {
+                // "hot::InlineValue<S> x(C__value(args))": the builder of a value object. The arguments are
+                // references to the values of the full expression: the storage calls the builder at once.
+                std::string v = "template <class... __A>\n[[maybe_unused]] HOT_HIDDEN static auto " + P
+                    + "value(__A&&... __a)\n{\n    return [&__a...](void* __mem) { return " + P
+                    + "build_value(__mem, std::forward<__A>(__a)...); };\n}\n";
+                bool dflt_ok = false;
+                for (const Method& cm : ctor_ms)
+                    dflt_ok = dflt_ok || std::all_of(cm.params.begin(), cm.params.end(), [](const Param& p) { return p.def != nullptr; });
+                // "Value<C> x;" and a sized container use the default constructor (value_default).
+                if (dflt_ok)
+                {
+                    const std::string q = cd.ns.empty() ? shell : hotc::ast::gen_namespace(cd.ns) + "::" + shell;
+                    const std::string fq = cd.ns.empty() ? P : hotc::ast::gen_namespace(cd.ns) + "::" + P;
+                    v += (cd.ns.empty() ? std::string() : "} // namespace " + hotc::ast::gen_namespace(cd.ns) + "\n")
+                        + "template <> struct hot::value_default<" + q + ">\n{\n    static " + q + "* build(void* __mem) { return "
+                        + fq + "build_value(__mem); }\n};\n"
+                        + (cd.ns.empty() ? std::string() : "namespace " + hotc::ast::gen_namespace(cd.ns) + " {\n");
+                }
+                o.w(v + "\n");
             }
             if (has_entry)
             {

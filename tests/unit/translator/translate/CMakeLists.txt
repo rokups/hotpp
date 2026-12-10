@@ -49,6 +49,7 @@ add_executable(unit_translator_translate_tests
     import_origin_translation_tests.cpp
     inherited_handle_translation_tests.cpp
     implicit_base_translation_tests.cpp
+    value_object_translation_tests.cpp
     lambda_key_translation_tests.cpp
     method_group_translation_tests.cpp
     cast_translation_tests.cpp

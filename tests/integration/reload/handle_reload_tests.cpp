@@ -227,6 +227,52 @@ TEST_P(BackendTests, ImplicitBaseGivesTheIntrusiveHandle)
     EXPECT_EQ(RefBase::live, liveBefore);
 }
 
+// HOT-159: a "Value<Pet>" field keeps its object at a reload that adds a field before it. The
+// migration moves the pointer of the cell, so the address and a weak reference stay valid.
+TEST_P(BackendTests, ValueObjectFieldKeepsItsAddressAtReload)
+{
+    hot::LoadResult v1 = backend->load(source("value_object_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load(source("value_object_v2.hot"), 2);
+    ASSERT_TRUE(v2) << v2.error;
+    const int liveBefore = RefBase::live;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    auto field = [&](const char* name) { return hot::field_ptr<int>(s.inst.shell, name); };
+    // The cell holds one pointer to the shell. RefBase is the first base of the shell, at offset 0.
+    auto object = [&]() -> RefBase*
+    {
+        auto* sb = static_cast<hot::ShellBase*>(s.inst.shell);
+        const hot::FieldInfo* f = hot::find_field(sb->cls, "pet");
+        return f ? *reinterpret_cast<RefBase**>(static_cast<char*>(sb->state) + f->offset) : nullptr;
+    };
+
+    s.world.Tick(kDt);
+    ASSERT_NE(field("petValue"), nullptr);
+    EXPECT_EQ(*field("petValue"), 8);
+    EXPECT_EQ(*field("toyValue"), 41);
+    EXPECT_EQ(RefBase::live, liveBefore + 1); // the local is gone, the field stays
+    RefBase* before = object();
+    ASSERT_NE(before, nullptr);
+    EXPECT_EQ(before->Refs(), 0);
+    RefBase::Block* weak = before->WeakBlock();
+    ++weak->weak;
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    s.world.Tick(kDt);
+    ASSERT_FALSE(s.commit_failed);
+    EXPECT_EQ(hot::active_generation, 2u);
+    ASSERT_NE(field("extra"), nullptr);
+    EXPECT_EQ(*field("extra"), 5);
+    EXPECT_EQ(object(), before);
+    EXPECT_TRUE(weak->alive);
+    EXPECT_EQ(*field("petValue"), 9);
+    EXPECT_EQ(before->Refs(), 0);
+    EXPECT_EQ(RefBase::live, liveBefore + 1);
+    --weak->weak; // the object keeps its own count of the block
+}
+
 // ClassEntry::construct_owned: the host handle owns the object before the constructor body (HOT-115).
 // "Spy" drops a strong handle of this in the body. "Boom" throws in the body: no object stays.
 TEST_P(BackendTests, ConstructOwnedHandleOwnsObjectInConstructorBody)
