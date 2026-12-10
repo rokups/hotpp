@@ -1,0 +1,183 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// HOT-159: the storage of a script object by value (inline_value.h) and the gates of the owner.
+#include "hot/runtime/inline_value.h"
+#include "hot/runtime/lambda.h"
+
+#include "engine/RefPtr.h"
+
+#include <gtest/gtest.h>
+
+#include <vector>
+
+namespace
+{
+
+int g_destroyed = 0;
+int g_refs_at_death = -1;
+int g_ctor_runs = 0;
+
+// A shell with a counted native base. The destructor records the count.
+struct Counted_Shell final
+    : RefBase
+    , hot::ShellBase
+{
+    int hp = 0;
+    ~Counted_Shell() override
+    {
+        g_refs_at_death = Refs();
+        ++g_destroyed;
+    }
+};
+
+hot::ShellBase* construct_counted(void* mem, const char*, const void*)
+{
+    return mem ? ::new (mem) Counted_Shell() : new Counted_Shell();
+}
+
+hot::ClassRecord make_counted_record()
+{
+    hot::ClassRecord r{};
+    r.name = "Counted";
+    r.generation = 1;
+    r.construct = &construct_counted;
+    return r;
+}
+hot::ClassRecord g_counted = make_counted_record();
+
+// The form of a generated build function: construct_value, then the script constructor.
+Counted_Shell* build_counted(void* mem, int hp)
+{
+    auto* s = hot::construct_value<Counted_Shell>(&g_counted, "", nullptr, mem);
+    EXPECT_TRUE(s->by_value); // the mark is set before the script constructor runs
+    s->hp = hp;
+    ++g_ctor_runs;
+    return s;
+}
+
+struct ValueTest : ::testing::Test
+{
+    void SetUp() override
+    {
+        g_destroyed = 0;
+        g_refs_at_death = -1;
+        g_ctor_runs = 0;
+    }
+};
+
+TEST_F(ValueTest, StackValueHasCountZeroAtDestruction)
+{
+    {
+        hot::InlineValue<Counted_Shell> v([](void* m) { return build_counted(m, 7); });
+        EXPECT_EQ(v->hp, 7);
+        EXPECT_TRUE(v->by_value);
+        EXPECT_EQ(v->creator, 0u); // no note: a value does not pin a generation
+        EXPECT_EQ(static_cast<void*>(v.get()), static_cast<void*>(&v));
+    }
+    EXPECT_EQ(g_destroyed, 1);
+    EXPECT_EQ(g_refs_at_death, 0);
+}
+
+TEST_F(ValueTest, HandleFromThisThrows)
+{
+    hot::InlineValue<Counted_Shell> v([](void* m) { return build_counted(m, 1); });
+    EXPECT_THROW(hot::handle_from_this<RefPtr<Counted_Shell>>(v.get()), hot::ScriptError);
+    EXPECT_EQ(v->Refs(), 0);
+}
+
+TEST_F(ValueTest, HoldThisGivesNull)
+{
+    hot::InlineValue<Counted_Shell> v([](void* m) { return build_counted(m, 1); });
+    EXPECT_FALSE(hot::hold_this<RefPtr<Counted_Shell>>(v.get()));
+    EXPECT_EQ(v->Refs(), 0);
+}
+
+TEST_F(ValueTest, HandleFromRawThrows)
+{
+    hot::InlineValue<Counted_Shell> v([](void* m) { return build_counted(m, 1); });
+    EXPECT_THROW(hot::handle_from_raw<RefPtr<Counted_Shell>>(v.get()), hot::ScriptError);
+    EXPECT_EQ(v->Refs(), 0);
+}
+
+int g_from_raw_calls = 0;
+
+} // namespace
+
+template <> struct hot::weak_ref_traits<Counted_Shell>
+{
+    using weak_type = WeakRef<Counted_Shell>;
+    using strong_type = RefPtr<Counted_Shell>;
+    static strong_type from_raw(Counted_Shell* p)
+    {
+        ++g_from_raw_calls;
+        return strong_type(p);
+    }
+    static weak_type to_weak(const strong_type& s) { return weak_type(s); }
+    static strong_type lock(const weak_type& w) { return w.Lock(); }
+};
+
+namespace
+{
+
+TEST_F(ValueTest, OwnerCapStaysUntracked)
+{
+    g_from_raw_calls = 0;
+    hot::InlineValue<Counted_Shell> v([](void* m) { return build_counted(m, 1); });
+    const auto cap = hot::owner_cap(v.get());
+    EXPECT_FALSE(cap.tracked);
+    EXPECT_EQ(cap.raw, v.get());
+    EXPECT_EQ(g_from_raw_calls, 0);
+    EXPECT_EQ(v->Refs(), 0);
+}
+
+TEST_F(ValueTest, CellMoveKeepsTheObjectAddress)
+{
+    {
+        hot::CellValue<Counted_Shell> a([](void* m) { return build_counted(m, 3); });
+        Counted_Shell* p = a.get();
+        hot::CellValue<Counted_Shell> b(std::move(a));
+        EXPECT_EQ(b.get(), p);
+        EXPECT_EQ(a.get(), nullptr);
+        EXPECT_EQ(b->hp, 3);
+        EXPECT_TRUE(b->by_value);
+        EXPECT_EQ(g_destroyed, 0);
+    }
+    EXPECT_EQ(g_destroyed, 1);
+    EXPECT_EQ(g_refs_at_death, 0);
+}
+
+} // namespace
+
+// The default constructor of the class: the translator specializes value_default.
+template <> struct hot::value_default<Counted_Shell>
+{
+    static Counted_Shell* build(void* mem) { return build_counted(mem, 5); }
+};
+
+namespace
+{
+
+TEST_F(ValueTest, VectorSizedConstruction)
+{
+    {
+        std::vector<hot::InlineValue<Counted_Shell>> v(3);
+        ASSERT_EQ(v.size(), 3u);
+        EXPECT_EQ(v[2]->hp, 5);
+        EXPECT_EQ(g_ctor_runs, 3);
+    }
+    EXPECT_EQ(g_destroyed, 3);
+    EXPECT_EQ(g_refs_at_death, 0);
+}
+
+TEST_F(ValueTest, DefaultCell)
+{
+    {
+        hot::CellValue<Counted_Shell> c;
+        EXPECT_EQ(c->hp, 5);
+    }
+    EXPECT_EQ(g_destroyed, 1);
+}
+
+} // namespace

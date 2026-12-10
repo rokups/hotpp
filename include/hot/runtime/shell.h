@@ -41,6 +41,8 @@ struct HOT_RTTI ShellBase : ShellCore
     ShellBase* live_next = nullptr;
     // The generation whose "new" made the object and its handle, or 0 (see note_creator).
     uint32_t creator = 0;
+    // True for an object stored by value (inline_value.h). Such an object has no owner.
+    bool by_value = false;
     HOT_HIDDEN ShellBase() noexcept {}
     // A copy is not in the list of live objects, so it does not copy the list members.
     HOT_HIDDEN ShellBase(const ShellBase& o) noexcept : ShellCore(o), state(o.state) {}
@@ -51,6 +53,19 @@ struct HOT_RTTI ShellBase : ShellCore
         return *this;
     }
 };
+// The mark uses the padding after "creator" on a 64-bit target.
+static_assert(sizeof(void*) != 8 || sizeof(ShellBase) == 40, "the by-value mark must not grow ShellBase");
+
+// True when "p" is a script object stored by value. A type without ShellBase gives false.
+template <class S> HOT_HIDDEN bool is_by_value(const S* p) noexcept
+{
+    if constexpr (std::is_base_of_v<ShellBase, S>)
+        return p->by_value;
+    else
+        return false;
+}
+// The error of a value object where the code needs an owner.
+inline constexpr const char* kValueOwnerError = "a value object cannot get an owner";
 
 // The base of the shell of a script class that has no native base (design 7.10.1). It gives
 // the shell a virtual destructor, so a handle can destroy it through the base.
@@ -492,6 +507,8 @@ using share_this_base = std::conditional_t<detail::has_shared_from_this<Parent>:
 // A std::shared_ptr handle uses shared_from_this. The object must be owned by a handle.
 template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
 {
+    if (is_by_value(self))
+        throw ScriptError(kValueOwnerError);
     if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
     {
         try
@@ -513,6 +530,8 @@ template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
 // An object that no handle owns (a host object made with "create") gives a null handle: it has no owner to keep.
 template <class H, class S> HOT_HIDDEN H hold_this(S* self)
 {
+    if (is_by_value(self))
+        return H();
     if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
         return std::static_pointer_cast<typename H::element_type>(self->weak_from_this().lock());
     else if constexpr (detail::has_element_type<H>::value)
@@ -529,6 +548,9 @@ template <class H, class S> HOT_HIDDEN H hold_this(S* self)
 template <class H, class P> HOT_HIDDEN H handle_from_raw(P&& p)
 {
     using D = std::decay_t<P>;
+    if constexpr (std::is_pointer_v<D>)
+        if (p && is_by_value(p))
+            throw ScriptError(kValueOwnerError);
     if constexpr (std::is_convertible_v<P&&, H>)
         return H(std::forward<P>(p));
     else if constexpr (std::is_pointer_v<D>)

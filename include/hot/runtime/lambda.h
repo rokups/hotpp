@@ -20,6 +20,7 @@
 #include "hot/runtime/compat.h"
 #include "hot/runtime/hidden.h"
 #include "hot/runtime/records.h"
+#include "hot/runtime/shell.h"
 #include "hot/runtime/threads.h"
 
 #include <atomic>
@@ -216,7 +217,7 @@ template <class S> struct OwnerCap<S, true>
     explicit OwnerCap(S* p) : raw(p)
     {
         if constexpr (detail::has_from_raw<Traits, U>::value)
-            if (p)
+            if (p && !is_by_value(p)) // a strong count on a value object would free it
                 if (auto strong = Traits::from_raw(const_cast<U*>(p)))
                 {
                     weak = Traits::to_weak(strong);
@@ -241,7 +242,7 @@ template <class S, class W> struct OwnerCapW
     OwnerCapW() = default;
     explicit OwnerCapW(S* p) : raw(p)
     {
-        if (p)
+        if (p && !is_by_value(p))
         {
             weak = W(p);
             tracked = static_cast<bool>(hot::lock(weak));

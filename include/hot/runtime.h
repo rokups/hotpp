@@ -23,6 +23,7 @@
 #include "hot/runtime/hashing.h"
 #include "hot/runtime/iface.h"
 #include "hot/runtime/in.h"
+#include "hot/runtime/inline_value.h"
 #include "hot/runtime/loader.h"
 #include "hot/runtime/method_ref.h"
 #include "hot/runtime/migration.h"

@@ -22,6 +22,7 @@ add_executable(unit_runtime_tests
     weak_handle_tests.cpp
     weak_registry_tests.cpp
     shell_tests.cpp
+    inline_value_tests.cpp
     log_text_tests.cpp
     file_watcher_tests.cpp
     entry_counter_tests.cpp
