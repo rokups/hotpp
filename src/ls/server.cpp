@@ -2503,7 +2503,7 @@ json Server::on_initialize(const json& p)
         {"capabilities",
             {{"positionEncoding", utf8_ ? "utf-8" : "utf-16"},
                 {"textDocumentSync", {{"openClose", true}, {"change", 1}}},
-                {"completionProvider", {{"triggerCharacters", {".", ":"}}}}, {"hoverProvider", true}, {"documentLinkProvider", {{"resolveProvider", false}}},
+                {"completionProvider", {{"triggerCharacters", {".", ":", "{"}}}}, {"hoverProvider", true}, {"documentLinkProvider", {{"resolveProvider", false}}},
                 {"inlayHintProvider", true}, {"codeLensProvider", {{"resolveProvider", false}}},
                 {"callHierarchyProvider", true}, {"signatureHelpProvider", {{"triggerCharacters", {"(", ","}}}}, {"documentFormattingProvider", true},
                 {"documentRangeFormattingProvider", true},
@@ -3741,6 +3741,11 @@ json Server::on_completion(const Doc& d, const json& p)
     // A single ":" is a trigger character only for "::".
     if (p.value("/context/triggerCharacter"_json_pointer, std::string()) == ":" && !after_scope)
         return empty;
+    // The placeholders in the "type" string of a lib entry. "{" is a trigger character only for them.
+    if (auto lib = lib_type_completion(t, off, s))
+        return *lib;
+    if (p.value("/context/triggerCharacter"_json_pointer, std::string()) == "{")
+        return empty;
     // No completion in a comment or in a string. The scan starts at the file start, so a block
     // comment from an earlier line counts. The path in a "using" line is text of a string, and it
     // completes.
@@ -4895,7 +4900,7 @@ json Server::on_hover(const Doc& d, const json& p)
         if (we > wb && d.text.line(here.line).substr(static_cast<size_t>(wb), static_cast<size_t>(we - wb)) == "typeof")
             return fenced("Type typeof(T)");
     }
-    // An attribute name and a member of StdTypes: the table gives the text.
+    // An attribute name, "StdTypes" and its members: the table gives the text.
     {
         const auto [wb, we] = word_at(d, here);
         if (we > wb)
@@ -4906,10 +4911,16 @@ json Server::on_hover(const Doc& d, const json& p)
             const std::vector<std::string> toks = script_token_texts(std::string(line.substr(0, static_cast<size_t>(wb))));
             if (toks.size() >= 2 && toks[toks.size() - 2] == "StdTypes" && toks.back() == ".")
                 text = std_types_hover(word);
-            else if (classify(d.text.s, d.text.starts[static_cast<size_t>(here.line)] + static_cast<size_t>(wb)).kind
-                == CompletionContext::Kind::Attribute)
-                if (const AttributeInfo* a = find_attribute(word))
-                    text = attribute_hover(*a);
+            else
+            {
+                const auto kind = classify(d.text.s, d.text.starts[static_cast<size_t>(here.line)] + static_cast<size_t>(wb)).kind;
+                if (word == "StdTypes" && kind == CompletionContext::Kind::AttributeArg)
+                    text = "**StdTypes**\n\nThe enum of the STL entries. A member names one library feature. "
+                           "`[lib(StdTypes.Member, type=\"...\", header=\"...\")]` replaces that feature.";
+                else if (kind == CompletionContext::Kind::Attribute)
+                    if (const AttributeInfo* a = find_attribute(word))
+                        text = attribute_hover(*a);
+            }
             if (!text.empty())
                 return json{{"contents", {{"kind", "markdown"}, {"value", text}}},
                     {"range", script_range(d, {here.line, wb}, {here.line, we})}};

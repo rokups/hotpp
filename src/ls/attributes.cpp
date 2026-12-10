@@ -100,6 +100,41 @@ std::set<std::string> used_named(std::string_view list)
 
 } // namespace
 
+std::optional<nlohmann::json> lib_type_completion(std::string_view text, std::size_t offset, std::size_t prefix_start)
+{
+    if (prefix_start == 0 || text[prefix_start - 1] != '{')
+        return std::nullopt;
+    // The "x" at the cursor stays in the last token only when the cursor is in a string.
+    const std::vector<std::string> toks = script_token_texts(std::string(text.substr(0, offset)) + "x", true);
+    const std::size_t n = toks.size();
+    if (n < 3 || toks[n - 1].front() != '"' || toks[n - 1].back() != 'x' || toks[n - 2] != "=" || toks[n - 3] != "type")
+        return std::nullopt;
+    std::size_t open = n - 3;
+    while (open > 0 && toks[open] != "(" && toks[open] != ")" && toks[open] != "[" && toks[open] != "]")
+        --open;
+    if (open == 0 || open + 3 >= n || toks[open] != "(" || toks[open - 1] != "lib" || toks[open + 1] != "StdTypes"
+        || toks[open + 2] != ".")
+        return std::nullopt;
+    const auto m = hotc::std_types_member(toks[open + 3]);
+    if (!m)
+        return std::nullopt;
+    const std::string prefix(text.substr(prefix_start, offset - prefix_start));
+    std::size_t e = offset;
+    while (e < text.size() && id_char(text[e]))
+        ++e;
+    const bool close = e >= text.size() || text[e] != '}';
+    nlohmann::json items = nlohmann::json::array();
+    int order = 0;
+    for (std::string_view ph : hotc::StdEntries::allowed_placeholders(*m))
+    {
+        const std::string name(ph);
+        if (name.compare(0, prefix.size(), prefix) == 0)
+            items.push_back({{"label", "{" + name + "}"}, {"kind", 12}, {"filterText", name},
+                {"sortText", std::to_string(order++)}, {"insertText", close ? name + "}" : name}});
+    }
+    return nlohmann::json{{"isIncomplete", false}, {"items", items}};
+}
+
 nlohmann::json attribute_completion(std::string_view text, std::size_t offset, std::size_t prefix_start, bool arg,
     const std::vector<std::string>& user)
 {

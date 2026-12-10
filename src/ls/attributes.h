@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,6 +42,10 @@ const AttributeInfo* find_attribute(const std::string& name);
 // The hover text of an attribute row, or of "StdTypes.<member>" when "member" is not empty. Empty: no text.
 std::string attribute_hover(const AttributeInfo& a);
 std::string std_types_hover(std::string_view member);
+
+// The placeholders of a "lib(StdTypes.X, type = "...{")" string at the offset. No value: the offset is
+// not after "{" in such a string.
+std::optional<nlohmann::json> lib_type_completion(std::string_view text, std::size_t offset, std::size_t prefix_start);
 
 // The completion list at the offset. "arg" is false after "[" (the names) and true inside the
 // parentheses of an attribute (the named arguments). The list is an LSP CompletionList.

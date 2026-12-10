@@ -2257,6 +2257,46 @@ TEST(LanguageServer, StdTypesCompletionListsTheHelperMembers)
     EXPECT_TRUE(hot::ls::std_types_hover("Helpers").empty());
 }
 
+// HOT-163: hover on "StdTypes" and on a member, through the server.
+TEST(LanguageServer, HoverOnStdTypesAndOnAMember)
+{
+    Session s(false, "[lib(StdTypes.Map, type=\"std::map<{K}, {V}>\")];\n// StdTypes\n");
+    const auto value = [&](int line, int col)
+    {
+        const json r = s.client->request_answered("textDocument/hover", doc_pos(s.uri, line, col));
+        return r["result"].is_object() ? r["result"]["contents"].value("value", "") : std::string();
+    };
+    const std::string e = value(0, 7);
+    EXPECT_NE(e.find("**StdTypes**"), std::string::npos) << e;
+    const std::string m = value(0, 15);
+    EXPECT_NE(m.find("**StdTypes.Map**"), std::string::npos) << m;
+    EXPECT_EQ(value(1, 5), "");
+}
+
+// HOT-163: the placeholders of the member complete inside the "type" string of a lib entry.
+TEST(LanguageServer, CompletionOfThePlaceholdersInTheLibTypeString)
+{
+    Session s(false,
+        "[lib(StdTypes.Map, header=\"<map>\", type=\"m<{\")];\n"
+        "[lib(StdTypes.Array, type=\"a<{}, {N}>\")];\n"
+        "[lib(StdTypes.Map, header=\"{\")];\n"
+        "class A {\n}\n");
+    const auto labels = [&](int line, int col)
+    {
+        json p = doc_pos(s.uri, line, col);
+        p["context"] = {{"triggerKind", 2}, {"triggerCharacter", "{"}};
+        const json r = s.client->request_answered("textDocument/completion", p);
+        std::vector<std::string> out;
+        for (const auto& i : r["result"]["items"])
+            out.push_back(i["label"].get<std::string>() + " " + i.value("insertText", ""));
+        return out;
+    };
+    EXPECT_EQ(labels(0, 44), (std::vector<std::string>{"{K} K}", "{V} V}"}));
+    EXPECT_EQ(labels(1, 30), (std::vector<std::string>{"{T} T", "{N} N"})); // the "}" is there
+    EXPECT_TRUE(labels(2, 28).empty()); // "header" takes no placeholder
+    EXPECT_TRUE(labels(3, 9).empty()); // the "{" of a block
+}
+
 TEST(LanguageServer, AttributeCompletionOffersUserAndCppAttributes)
 {
     const std::string text = "[N];";

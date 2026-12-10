@@ -549,10 +549,10 @@ struct Scope
 
 } // namespace
 
-std::vector<std::string> script_token_texts(const std::string& text)
+std::vector<std::string> script_token_texts(const std::string& text, bool literals)
 {
     std::vector<std::string> out;
-    for (Tok& t : tokenize(text))
+    for (Tok& t : tokenize(text, literals))
         out.push_back(std::move(t.s));
     return out;
 }
