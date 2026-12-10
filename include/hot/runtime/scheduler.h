@@ -437,7 +437,7 @@ inline size_t Scheduler::tick(Clock::time_point now)
         for (size_t i = 0; i < timers_.size();)
         {
             const Entry& e = timers_[i];
-            if (e.when <= now || e.p->stale()) // a stale frame is cancelled at once
+            if (e.when <= now || e.p->guard() != detail::TaskFail::None) // a stale or gone frame is cancelled at once
             {
                 ready_.push_back(e);
                 timers_.erase(timers_.begin() + static_cast<std::ptrdiff_t>(i));
@@ -454,7 +454,7 @@ inline size_t Scheduler::tick(Clock::time_point now)
     {
         ScriptEntry entry; // before the guard check, like resume_frame (design 6.3)
         Entry e{};
-        bool stale = false;
+        detail::TaskFail fail = detail::TaskFail::None;
         {
             // One entry at a time, and no iterator lives across a resume: a resume can tick again,
             // park, spawn or cancel. The pop and the start of the run are one step under the lock.
@@ -466,10 +466,10 @@ inline size_t Scheduler::tick(Clock::time_point now)
             ready_.pop_front();
             e.p->parked_in = nullptr;
             e.p->started = true;
-            stale = e.p->stale();
+            fail = e.p->guard();
             e.p->begin_run(); // the frame is mine: its owner waits until it suspends
         }
-        detail::run_frame(*e.p, e.h, stale);
+        detail::run_frame(*e.p, e.h, fail);
         ++resumed;
     }
     reap();
@@ -647,7 +647,7 @@ inline Clock::time_point Scheduler::next_wake_locked() const noexcept
     Clock::time_point t = Clock::time_point::max();
     for (const Entry& e : timers_)
     {
-        if (e.p->stale())
+        if (e.p->guard() != detail::TaskFail::None)
             return Clock::time_point::min();
         t = std::min(t, e.when);
     }

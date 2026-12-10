@@ -7,6 +7,7 @@
 // a TaskOriginData as the first parameter of the coroutine. The reload tests use the real Loader with modules
 // that have no classes and only a live flag.
 #include "hot/runtime.h"
+#include "hot/runtime/scheduler.h"
 #include "support/reload_assert.h"
 
 #include <gtest/gtest.h>
@@ -19,6 +20,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <future>
@@ -1583,6 +1585,235 @@ TEST_F(TaskReload, StaleCallRunsWithoutTheLinkLock)
     EXPECT_EQ(g_hook_child_done.load(), 1);
     EXPECT_TRUE(grand.done());
     EXPECT_EQ(message, "task cancelled by reload: Cls::parent");
+}
+
+// ---------------------------------------------------------------------------- object death
+
+// A value object (inline_value.h) has no hold: its tasks end when it dies (end_object_tasks).
+struct Obj_Shell final : hot::ShellBase
+{
+    int n = 0;
+};
+hot::ShellBase* construct_obj(void* mem, const char*, const void*)
+{
+    return mem ? ::new (mem) Obj_Shell() : new Obj_Shell();
+}
+hot::ClassRecord make_obj_record()
+{
+    hot::ClassRecord r{};
+    r.name = "Obj";
+    r.generation = 1;
+    r.construct = &construct_obj;
+    return r;
+}
+hot::ClassRecord g_obj_record = make_obj_record();
+Obj_Shell* build_obj(void* mem)
+{
+    return hot::construct_value<Obj_Shell>(&g_obj_record, "", nullptr, mem);
+}
+using ObjValue = std::optional<hot::InlineValue<Obj_Shell>>;
+
+struct ObjRun
+{
+    std::function<void()> slot;
+    int ran = 0;      // the code after the first suspension ran
+    int finally = 0;  // the finally guard ran
+    std::function<void()> in_body; // runs after the first suspension, before the second one
+    std::function<void()>* slot2 = nullptr; // a second suspension, when set
+};
+
+// The form of a generated async method: (origin, self, hold, args). The finally guard has the
+// check that the translator writes in an async body.
+Task<int> obj_method_co(TaskOriginData __origin, Obj_Shell* self, std::shared_ptr<Obj_Shell> hold, ObjRun* r)
+{
+    hot::Finally fin([&] {
+        if (HOT_UNLIKELY(hot::detail::origin_gone(__origin)))
+            return;
+        ++r->finally;
+        ++self->n;
+    });
+    co_await Gate{&r->slot};
+    if (r->in_body)
+        r->in_body();
+    if (r->slot2)
+        co_await Gate{r->slot2};
+    ++r->ran;
+    co_return ++self->n;
+}
+Task<int> obj_method(Obj_Shell* self, ObjRun* r)
+{
+    return obj_method_co(TaskOriginData{0, &g_live, "Obj::method"}, self, hot::hold_this<std::shared_ptr<Obj_Shell>>(self), r);
+}
+Task<void> obj_yield_co(TaskOriginData, Obj_Shell* self, std::shared_ptr<Obj_Shell> hold, int* ran)
+{
+    co_await hot::yield();
+    ++*ran;
+    ++self->n;
+}
+
+void expect_object_gone(Task<int>& t)
+{
+    ASSERT_TRUE(t.done());
+    try
+    {
+        t.result();
+        ADD_FAILURE() << "no error";
+    }
+    catch (const hot::TaskReloadCancelled&)
+    {
+        ADD_FAILURE() << "a reload error";
+    }
+    catch (const hot::TaskCancelled& e)
+    {
+        EXPECT_STREQ(e.what(), "task cancelled: its object was destroyed: Obj::method");
+    }
+}
+
+TEST(TaskObjectDeath, SuspendedFrameDoesNotResume)
+{
+    ObjValue v;
+    v.emplace(&build_obj);
+    ObjRun r;
+    Task<int> t = obj_method(v->get(), &r);
+    t.resume();
+    EXPECT_TRUE((*v)->has_tasks);
+    v.reset();
+    r.slot(); // the guard sees the dead object
+    expect_object_gone(t);
+    t = Task<int>(); // the frame goes: the finally guard sees the dead object
+    EXPECT_EQ(r.ran, 0);
+    EXPECT_EQ(r.finally, 0);
+}
+
+TEST(TaskObjectDeath, TaskThatDidNotStart)
+{
+    ObjValue v;
+    v.emplace(&build_obj);
+    ObjRun r;
+    Task<int> t = obj_method(v->get(), &r);
+    v.reset();
+    EXPECT_THROW(hot::sync_wait(t), hot::TaskCancelled);
+    EXPECT_FALSE(r.slot); // the body did not start
+}
+
+Task<int> catch_gone(Task<int>* child)
+{
+    try
+    {
+        co_return co_await *child;
+    }
+    catch (const hot::TaskCancelled&)
+    {
+        co_return -1;
+    }
+}
+
+TEST(TaskObjectDeath, AwaitingParentCatches)
+{
+    ObjValue v;
+    v.emplace(&build_obj);
+    ObjRun r;
+    Task<int> child = obj_method(v->get(), &r);
+    Task<int> parent = catch_gone(&child);
+    parent.resume();
+    v.reset();
+    r.slot();
+    ASSERT_TRUE(parent.done());
+    EXPECT_EQ(parent.result(), -1);
+    EXPECT_EQ(r.ran, 0);
+}
+
+TEST(TaskObjectDeath, FinallyRunsWhenTheOwnerDestroysTheTask)
+{
+    ObjValue v;
+    v.emplace(&build_obj);
+    ObjRun r;
+    {
+        Task<int> t = obj_method(v->get(), &r);
+        t.resume();
+    }
+    EXPECT_EQ(r.finally, 1);
+    EXPECT_EQ((*v)->n, 1);
+    EXPECT_EQ(r.ran, 0);
+}
+
+TEST(TaskObjectDeath, NewObjectAtTheSameAddressIsNotAffected)
+{
+    ObjValue v;
+    v.emplace(&build_obj);
+    Obj_Shell* first = v->get();
+    ObjRun r1, r2;
+    Task<int> t1 = obj_method(first, &r1);
+    t1.resume();
+    v.reset();
+    v.emplace(&build_obj);
+    ASSERT_EQ(v->get(), first);
+    Task<int> t2 = obj_method(v->get(), &r2);
+    t2.resume();
+    r1.slot();
+    expect_object_gone(t1);
+    r2.slot();
+    ASSERT_TRUE(t2.done());
+    EXPECT_EQ(t2.result(), 1);
+    EXPECT_EQ(r2.ran, 1);
+}
+
+TEST(TaskObjectDeath, DestroyWaitsForTheFrameOnAnotherThread)
+{
+    ObjValue v;
+    v.emplace(&build_obj);
+    ObjRun r;
+    std::function<void()> slot2;
+    std::latch entered(1);
+    std::atomic<bool> worked{false};
+    r.in_body = [&] {
+        entered.count_down();
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        worked = true;
+    };
+    r.slot2 = &slot2;
+    Task<int> t = obj_method(v->get(), &r);
+    t.resume();
+    std::thread thread([&] { r.slot(); }); // the frame runs on the thread, then suspends again
+    entered.wait();
+    v.reset(); // waits until the frame suspends
+    EXPECT_TRUE(worked);
+    thread.join();
+    slot2();
+    expect_object_gone(t);
+    EXPECT_EQ(r.ran, 0);
+}
+
+TEST(TaskObjectDeathDeathTest, ObjectDestroyedByItsOwnRunningTask)
+{
+    EXPECT_DEATH(
+        {
+            ObjValue v;
+            v.emplace(&build_obj);
+            ObjRun r;
+            r.in_body = [&] { v.reset(); };
+            Task<int> t = obj_method(v->get(), &r);
+            t.resume();
+            r.slot();
+        },
+        "the object of the running task 'Obj::method' was destroyed by the task");
+}
+
+TEST_F(ErrorCapture, SpawnedTaskOfADeadObjectIsReaped)
+{
+    hot::Scheduler s;
+    ObjValue v;
+    v.emplace(&build_obj);
+    int ran = 0;
+    Obj_Shell* self = v->get();
+    s.spawn(obj_yield_co(TaskOriginData{0, &g_live, "Obj::yield"}, self, hot::hold_this<std::shared_ptr<Obj_Shell>>(self), &ran));
+    s.tick(); // the body runs to the yield
+    EXPECT_EQ(s.size(), 1u);
+    v.reset();
+    s.tick();
+    EXPECT_EQ(s.size(), 0u);
+    EXPECT_EQ(ran, 0);
+    EXPECT_TRUE(reports.empty());
 }
 
 } // namespace

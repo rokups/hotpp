@@ -380,7 +380,7 @@ static const hot::CtorEntry Worker__constructors[] = {
 }
 #line 382 "async_basic.hot.cpp"
 #line 8 "async_basic.hot"
-[[maybe_unused]] static hot::Task<int32_t> Worker__Double_co(hot::detail::TaskOriginData, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t x)
+[[maybe_unused]] static hot::Task<int32_t> Worker__Double_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t x)
 #line 8 "async_basic.hot"
 {
 #line 9 "async_basic.hot"
@@ -427,7 +427,7 @@ hot::Task<int32_t> hot_state_Worker::Double(int32_t x)
 }
 #line 429 "async_basic.hot.cpp"
 #line 12 "async_basic.hot"
-[[maybe_unused]] static hot::Task<int32_t> Worker__Sum_co(hot::detail::TaskOriginData, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t a, int32_t b)
+[[maybe_unused]] static hot::Task<int32_t> Worker__Sum_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t a, int32_t b)
 #line 12 "async_basic.hot"
 {
 #line 13 "async_basic.hot"
@@ -480,7 +480,7 @@ hot::Task<int32_t> hot_state_Worker::Sum(int32_t a, int32_t b)
 }
 #line 482 "async_basic.hot.cpp"
 #line 19 "async_basic.hot"
-[[maybe_unused]] static hot::Task<void> Worker__Bump_co(hot::detail::TaskOriginData, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold)
+[[maybe_unused]] static hot::Task<void> Worker__Bump_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold)
 #line 19 "async_basic.hot"
 {
 #line 20 "async_basic.hot"
@@ -527,7 +527,7 @@ hot::Task<void> hot_state_Worker::Bump()
 }
 #line 529 "async_basic.hot.cpp"
 #line 23 "async_basic.hot"
-[[maybe_unused]] static hot::Task<void> Worker__Early_co(hot::detail::TaskOriginData, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, bool stop)
+[[maybe_unused]] static hot::Task<void> Worker__Early_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, bool stop)
 #line 23 "async_basic.hot"
 {
 #line 24 "async_basic.hot"
@@ -580,7 +580,7 @@ hot::Task<void> hot_state_Worker::Early(bool stop)
 }
 #line 582 "async_basic.hot.cpp"
 #line 30 "async_basic.hot"
-[[maybe_unused]] static hot::Task<int32_t> Worker__Guarded_co(hot::detail::TaskOriginData, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t x)
+[[maybe_unused]] static hot::Task<int32_t> Worker__Guarded_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t x)
 #line 30 "async_basic.hot"
 {
 #line 31 "async_basic.hot"
@@ -637,7 +637,7 @@ hot::Task<int32_t> hot_state_Worker::Guarded(int32_t x)
 }
 #line 639 "async_basic.hot.cpp"
 #line 39 "async_basic.hot"
-[[maybe_unused]] static hot::Task<void> Worker__Chain_co(hot::detail::TaskOriginData, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold)
+[[maybe_unused]] static hot::Task<void> Worker__Chain_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold)
 #line 39 "async_basic.hot"
 {
 #line 40 "async_basic.hot"

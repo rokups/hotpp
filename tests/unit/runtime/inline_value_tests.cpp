@@ -5,12 +5,15 @@
 // HOT-159: the storage of a script object by value (inline_value.h) and the gates of the owner.
 #include "hot/runtime/inline_value.h"
 #include "hot/runtime/lambda.h"
+#include "hot/runtime/task.h"
 
 #include "engine/RefPtr.h"
 
 #include <gtest/gtest.h>
 
 #include <vector>
+#include <memory>
+#include <functional>
 
 namespace
 {
@@ -187,5 +190,47 @@ TEST_F(ValueTest, DefaultCell)
     }
     EXPECT_EQ(g_destroyed, 1);
 }
+
+#if defined(HOT_HAS_TASK)
+uint32_t g_live = 1;
+std::function<void()> g_slot;
+int g_ran = 0;
+
+struct SlotGate
+{
+    bool await_ready() const noexcept { return false; }
+    template <class P> void await_suspend(std::coroutine_handle<P> h) const
+    {
+        g_slot = [h] { hot::detail::resume_frame(h); };
+    }
+    void await_resume() const noexcept {}
+};
+
+// The form of a generated async method with an intrusive hold: hold_this gives null for a value.
+hot::Task<int> counted_method_co(hot::detail::TaskOriginData, Counted_Shell* self, RefPtr<Counted_Shell> hold)
+{
+    co_await SlotGate{};
+    ++g_ran;
+    co_return self->hp;
+}
+
+// A field of a script class is a CellValue: the reset of the field ends the task of the object.
+TEST_F(ValueTest, CellResetEndsTheTasksOfTheObject)
+{
+    g_ran = 0;
+    auto cell = std::make_unique<hot::CellValue<Counted_Shell>>([](void* m) { return build_counted(m, 4); });
+    Counted_Shell* self = cell->get();
+    hot::Task<int> t = counted_method_co(hot::detail::TaskOriginData{0, &g_live, "Counted::method"}, self,
+        hot::hold_this<RefPtr<Counted_Shell>>(self));
+    t.resume();
+    EXPECT_TRUE(self->has_tasks);
+    cell.reset();
+    EXPECT_EQ(g_destroyed, 1);
+    g_slot();
+    ASSERT_TRUE(t.done());
+    EXPECT_THROW(t.result(), hot::TaskCancelled);
+    EXPECT_EQ(g_ran, 0);
+}
+#endif
 
 } // namespace

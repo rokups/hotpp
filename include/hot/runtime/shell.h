@@ -43,6 +43,9 @@ struct HOT_RTTI ShellBase : ShellCore
     uint32_t creator = 0;
     // True for an object stored by value (inline_value.h). Such an object has no owner.
     bool by_value = false;
+    // True when a task frame of a method has no hold of the object (task.h, watch_object). The
+    // destroy of a value object ends such tasks first (end_object_tasks).
+    bool has_tasks = false;
     HOT_HIDDEN ShellBase() noexcept {}
     // A copy is not in the list of live objects, so it does not copy the list members.
     HOT_HIDDEN ShellBase(const ShellBase& o) noexcept : ShellCore(o), state(o.state) {}
@@ -53,8 +56,24 @@ struct HOT_RTTI ShellBase : ShellCore
         return *this;
     }
 };
-// The mark uses the padding after "creator" on a 64-bit target.
+// The marks use the padding after "creator" on a 64-bit target.
 static_assert(sizeof(void*) != 8 || sizeof(ShellBase) == 40, "the by-value mark must not grow ShellBase");
+
+namespace detail
+{
+// Ends the tasks of "obj" that have no hold (src/runtime/frame_reaper.cpp): each such frame does not
+// resume, and its awaiter gets TaskCancelled. It waits while another thread runs such a frame.
+// It stops the process when the calling thread runs one: the frame would resume on freed memory.
+HOT_EXPORT void end_object_tasks(ShellBase* obj) noexcept;
+} // namespace detail
+
+// The destroy of a value object calls it before ~S(). A shell without ShellBase has no tasks list.
+template <class S> HOT_HIDDEN void end_value_tasks(S* s) noexcept
+{
+    if constexpr (std::is_base_of_v<ShellBase, S>)
+        if (HOT_UNLIKELY(s->has_tasks))
+            detail::end_object_tasks(s);
+}
 
 namespace detail
 {
