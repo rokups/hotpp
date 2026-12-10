@@ -24,8 +24,8 @@ const char* kHeader = "#include <memory>\n"
                       "struct Rc { void AddRef(); void Release(); virtual ~Rc() {} int n = 0; };\n"
                       "struct Pt { int x = 0; };\n";
 
-const char* kStubs = "[native, handle(\"std::shared_ptr<$T>\")] class Owned;\n"
-                     "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Rc;\n";
+const char* kStubs = "[native, handle(\"std::shared_ptr<{T}>\")] class Owned;\n"
+                     "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Rc;\n";
 
 hotc::TranslateResult run(const std::string& members)
 {

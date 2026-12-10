@@ -223,7 +223,7 @@ TEST(TranslateDiagnostics, TruncatedInputsTerminate)
 TEST(TranslateDiagnostics, NonStringStubAttributeArgumentGivesOneError)
 {
     for (const char* stub : {"[native, handle(x)] class Weapon;\n", "[native, handle(1)] class Weapon;\n",
-             "[native, handle(\"std::shared_ptr<$T>\"), intrusive(x, \"R\")] class Weapon;\n",
+             "[native, handle(\"std::shared_ptr<{T}>\"), intrusive(x, \"R\")] class Weapon;\n",
              "[native, intrusive(\"A\", 2)] class Weapon;\n"})
     {
         const hotc::TranslateResult r = translate_text(std::string(stub) + "class A : B {\n    public void f() { }\n}\n");
@@ -235,7 +235,7 @@ TEST(TranslateDiagnostics, NonStringStubAttributeArgumentGivesOneError)
 // A storage rule for the subclasses of a script class is an error. A prelude text is allowed.
 TEST(TranslateDiagnostics, DerivedStorageRuleOnAScriptClassIsAnError)
 {
-    const hotc::TranslateResult r = hier_translate("[handle(\"std::shared_ptr<$T>\")] class : Foo;\n", "");
+    const hotc::TranslateResult r = hier_translate("[handle(\"std::shared_ptr<{T}>\")] class : Foo;\n", "");
     EXPECT_FALSE(r.ok);
     EXPECT_EQ(count_errors(r.diagnostics), 1) << r.diagnostics;
     EXPECT_NE(r.diagnostics.find("'class : Foo': a storage rule for the subclasses of a script class is not allowed"),
@@ -248,7 +248,7 @@ TEST(TranslateDiagnostics, DerivedStorageRuleOnAScriptClassIsAnError)
 TEST(TranslateDiagnostics, PreludeWithSelfOnANativeTypeWarns)
 {
     const hotc::TranslateResult r = hier_translate(
-        "[native, self, handle(\"std::shared_ptr<$T>\"), cpp_prelude(\"x;\")] class Object;\n", "");
+        "[native, self, handle(\"std::shared_ptr<{T}>\"), cpp_prelude(\"x;\")] class Object;\n", "");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.warnings.find("warning: 'cpp_prelude' with 'self' has no effect on the native type 'Object': it has no shell"),
         std::string::npos)

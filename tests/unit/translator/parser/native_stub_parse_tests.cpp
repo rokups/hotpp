@@ -27,7 +27,7 @@ TEST(NativeStubParse, NativeValueString)
 
 TEST(NativeStubParse, Handle)
 {
-    StubParsed p("[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n");
+    StubParsed p("[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 1u);
     EXPECT_EQ(p.script.stubs[0].name, "Weapon");
@@ -46,7 +46,7 @@ TEST(NativeStubParse, TemplatePattern)
 
 TEST(NativeStubParse, Intrusive)
 {
-    StubParsed p("[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n");
+    StubParsed p("[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 1u);
     EXPECT_EQ(p.script.stubs[0].handle, "$T*");
@@ -56,7 +56,7 @@ TEST(NativeStubParse, Intrusive)
 
 TEST(NativeStubParse, DefaultHandle)
 {
-    StubParsed p("[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n");
+    StubParsed p("[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 1u);
     EXPECT_EQ(p.script.stubs[0].name, "*");
@@ -129,7 +129,7 @@ TEST(NativeStubParse, NonStringAttributeArgumentGivesOneError)
 
 TEST(NativeStubParse, SelfOnExactName)
 {
-    StubParsed p("[native, self, handle(\"$T*\")] class Object;\n");
+    StubParsed p("[native, self, handle(\"{T}*\")] class Object;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 1u);
     EXPECT_TRUE(p.script.stubs[0].is_self);
@@ -151,11 +151,11 @@ TEST(NativeStubParse, SelfErrors)
     EXPECT_EQ(p.diag.items[0].msg, "attribute 'self' takes 0 arguments");
 }
 
-// The stub attribute checked_index is valid on an exact name and on "Name<*>".
+// The stub attribute checked is valid on an exact name and on "Name<*>".
 TEST(NativeStubParse, CheckedIndexOnExactNameAndTemplatePattern)
 {
-    StubParsed p("[native, checked_index] class std.vector<*>;\n[native, checked_index] class my.Ring<*>;\n"
-                 "[native, checked_index] class my.Plain;\n[native, handle(\"$T*\"), checked_index] class A;\n"
+    StubParsed p("[native, checked] class std.vector<*>;\n[native, checked] class my.Ring<*>;\n"
+                 "[native, checked] class my.Plain;\n[native, handle(\"{T}*\"), checked] class A;\n"
                  "[native] class B;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 5u);
@@ -170,33 +170,33 @@ TEST(NativeStubParse, CheckedIndexOnExactNameAndTemplatePattern)
 // A name with another "*", "class *" and "class : Base" cannot name one C++ template.
 TEST(NativeStubParse, CheckedIndexInvalidPlaces)
 {
-    for (const char* text : {"[native, checked_index] class *;\n", "[native, checked_index] class physics.*;\n",
-             "[native, checked_index] class a.*.b<*>;\n"})
+    for (const char* text : {"[native, checked] class *;\n", "[native, checked] class physics.*;\n",
+             "[native, checked] class a.*.b<*>;\n"})
     {
         StubParsed p(text);
         ASSERT_EQ(p.diag.items.size(), 1u) << text << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, "'checked' is valid only on an exact name or on 'Name<*>'");
     }
-    StubParsed d("[native, checked_index] class : Base;\n");
+    StubParsed d("[native, checked] class : Base;\n");
     ASSERT_EQ(d.diag.items.size(), 1u) << d.diag.format("t");
     EXPECT_EQ(d.diag.items[0].msg, "'checked' is not allowed on 'class : Base': name the type itself");
-    StubParsed st("[checked_index] struct *;\n");
+    StubParsed st("[checked] struct *;\n");
     ASSERT_GE(st.diag.items.size(), 1u);
     EXPECT_EQ(st.diag.items[0].msg, "'struct *' accepts only 'cpp_prelude'");
-    StubParsed c("[checked_index] class Foo { }\n");
+    StubParsed c("[checked] class Foo { }\n");
     ASSERT_GE(c.diag.items.size(), 1u);
-    EXPECT_EQ(c.diag.items[0].msg, "attribute 'checked_index' is not allowed on a script class");
-    StubParsed a("[native, checked_index(1)] class A;\n");
+    EXPECT_EQ(c.diag.items[0].msg, "attribute 'checked' is not allowed on a script class");
+    StubParsed a("[native, checked(1)] class A;\n");
     ASSERT_GE(a.diag.items.size(), 1u);
-    EXPECT_EQ(a.diag.items[0].msg, "attribute 'checked_index' takes 0 arguments");
-    StubParsed m("[checked_index];\n");
+    EXPECT_EQ(a.diag.items[0].msg, "attribute 'checked' takes 0 arguments");
+    StubParsed m("[checked];\n");
     ASSERT_EQ(m.diag.items.size(), 1u) << m.diag.format("t");
-    EXPECT_EQ(m.diag.items[0].msg, "attribute 'checked_index' is not allowed in a module attribute list");
+    EXPECT_EQ(m.diag.items[0].msg, "attribute 'checked' is not allowed in a module attribute list");
 }
 
 TEST(NativeStubParse, DerivedStub)
 {
-    StubParsed p("[handle(\"$T*\")] class : game.Object;\n[native, value] class : Base;\n");
+    StubParsed p("[handle(\"{T}*\")] class : game.Object;\n[native, value] class : Base;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 2u);
     EXPECT_TRUE(p.script.stubs[0].derived);
@@ -238,7 +238,7 @@ TEST(NativeStubParse, StructStarErrors)
         EXPECT_EQ(p.diag.items[0].msg, "'struct *' accepts only 'cpp_prelude'");
     }
     {
-        StubParsed p("[native, handle(\"$T*\")] struct *;\n");
+        StubParsed p("[native, handle(\"{T}*\")] struct *;\n");
         ASSERT_EQ(p.diag.items.size(), 1u) << p.diag.format("t");
         EXPECT_EQ(p.diag.items[0].msg, "'struct *' accepts only 'cpp_prelude'");
     }
@@ -267,7 +267,7 @@ TEST(NativeStubParse, CppPreludeArgumentCount)
 
 TEST(NativeStubParse, NativeIsOptionalOnStarAndDerived)
 {
-    StubParsed p("[default_handle(\"std::shared_ptr<$T>\")] class *;\n[handle(\"$T*\")] class : Base;\n");
+    StubParsed p("[default_handle(\"std::shared_ptr<{T}>\")] class *;\n[handle(\"{T}*\")] class : Base;\n");
     ASSERT_EQ(p.diag.items.size(), 0u) << p.diag.format("t");
     ASSERT_EQ(p.script.stubs.size(), 2u);
     EXPECT_FALSE(p.script.stubs[0].is_native);

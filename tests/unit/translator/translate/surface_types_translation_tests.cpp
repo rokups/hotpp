@@ -294,7 +294,7 @@ hotc::TranslateResult run_native(const std::string& body)
         dir = new TempDir();
     write_file(dir->path() / "n.h", kNativeHeader);
     return hotc::translate(temp_options(*dir,
-        "using \"n.h\";\n[native, handle(\"SharedPtr<$T>\"), weak_handle(\"WeakPtr<$T>\")] class Node;\n"
+        "using \"n.h\";\n[native, handle(\"SharedPtr<{T}>\"), weak_handle(\"WeakPtr<{T}>\")] class Node;\n"
         "class Pt { public int x = 1; }\n"
             + body));
 }
@@ -469,7 +469,7 @@ TEST(SurfaceTypesTemplateArgs, BoxAndConstantArgumentsInACall)
 // A bare native name of "using Urho3D;" in Ptr<T> is the counted class.
 TEST(SurfaceTypesTemplateArgs, PtrOfABareNativeName)
 {
-    const hotc::TranslateResult r = run_native("[native, handle(\"SharedPtr<$T>\")] class Urho3D.StaticModel;\nusing Urho3D;\n"
+    const hotc::TranslateResult r = run_native("[native, handle(\"SharedPtr<{T}>\")] class Urho3D.StaticModel;\nusing Urho3D;\n"
                                                "class H { public Ptr<StaticModel> m; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("SharedPtr<Urho3D::StaticModel> m;"), std::string::npos) << r.cpp;

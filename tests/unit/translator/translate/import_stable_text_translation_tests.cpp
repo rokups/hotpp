@@ -194,7 +194,7 @@ TEST(ImportStableTextTranslation, ImporterTextDiffersForAnEnumEdit)
     expect_other_text(kLib, replaced(kLib, "enum Mode { A, B }", "enum Mode { A, C, B }"));
 }
 
-// A "[std(...)]" edit of an import is an error of the importer (ImportWithAnotherStdNamespaceIsAnError).
+// An entry edit of an import is an error of the importer (ImportWithAnotherStdNamespaceIsAnError).
 // A "[lib(...)]" edit changes only the lowering of names in that namespace. The importer text
 // does not change when the importer does not use such a name, so there is no test of it here.
 

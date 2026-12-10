@@ -32,7 +32,7 @@
 //
 // AOT mode (--aot): translate scripts for an AOT build (design M7).
 //   hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]...
-//        [--no-strict-borrowed] [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
+//        [--no-strict-borrowed] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
 // The flag --aot-optimized builds optimized AOT code. It needs --aot.
 // The option --unit-name NAME gives the unit name of a script (doc/module-level.md, "Unit names").
 // The n-th option is for the n-th file. Without it, the unit name of a file is its stem. The
@@ -52,8 +52,8 @@
 // hot_add_scripts with AOT builds a static library from these files. The program links the
 // library and hot_aot. It has no loader.
 //
-// The flag --format=std|fmt gives a warning and has no effect. The build of hotc fixes the default
-// of the Format and Formatter entries (include/hot/config.h). A prelude entry can set another one.
+// The build of hotc fixes the default of the Format and Formatter entries (include/hot/config.h). A
+// prelude entry can set another one.
 //
 // The flag --view=hot|std is also a flag for build systems. It names the view type of "T[]"
 // (hot::span or std::span). In build mode the build of hotc fixes the view type, and a different
@@ -118,13 +118,13 @@ namespace
 {
     std::fprintf(stderr,
         "usage: hotc <file.hot>... --gen N (--out-dir DIR | -o x.so) [-I dir]... [--resource-dir dir]\n"
-        "            [--cxx command] [--cxxflag flag]... [--slots file] [--no-strict-borrowed] [--format=std|fmt] [--view=hot|std]\n"
+        "            [--cxx command] [--cxxflag flag]... [--slots file] [--no-strict-borrowed] [--view=hot|std]\n"
         "            [--raw-diagnostics] [--compile-commands dir] [--std=c++17|c++20|c++23]\n"
         "       hotc --emit-cpp <file.hot> --gen N [-o out.cpp] [-I dir]... [--prelude file]... [--no-strict-borrowed] "
-        "[--format=std|fmt] [--view=hot|std]\n"
+        "[--view=hot|std]\n"
         "            [--slots file] [--resource-dir dir] [--std=c++17|c++20|c++23]\n"
         "       hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]... [--no-strict-borrowed]\n"
-        "            [--format=std|fmt] [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
+        "            [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
         "            [-D<name>[=value]]... [-U<name>]... [--defines-file file] [--includes-file file]\n"
         "            [--scripts-file file] [--jobs N]\n"
         "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
@@ -305,9 +305,6 @@ Args parse_args(int argc, char** argv)
             r.compile_commands = next();
             r.has_build_only = true;
         }
-        else if (a == "--format=std" || a == "--format=fmt") // MIGRATION-TEMP: remove the warning after one release
-            std::fprintf(stderr, "hotc: warning: %s has no effect: the entries Format and Formatter follow this "
-                "build (--format=%s) or a prelude; remove the flag\n", a.c_str(), hot::format_lib_name());
         else if (a == "--view=hot")
         {
             r.view_type = "hot";
@@ -375,7 +372,10 @@ Args parse_args(int argc, char** argv)
         else if (a.rfind("-I", 0) == 0)
             r.include_dirs.push_back(a.substr(2));
         else if (!a.empty() && a[0] == '-')
+        {
+            std::fprintf(stderr, "hotc: unknown option %s\n", a.c_str());
             usage();
+        }
         else
         {
             r.inputs.push_back(a);

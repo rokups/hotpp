@@ -2,7 +2,7 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Tests for the module attribute list: the STL entries, the removed "std" attribute and the old forms.
+// Tests for the module attribute list: the STL entries and the errors of the removed forms.
 #include "hot/hotc_lib.h"
 #include "std_entries.h"
 #include "support/check_translate_test_support.h"
@@ -21,7 +21,7 @@ using namespace check_translate_test;
 namespace
 {
 
-const char* kDefaultHandle = "[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
+const char* kDefaultHandle = "[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n";
 
 } // namespace
 
@@ -35,7 +35,7 @@ TEST(ModuleAttrsTranslation, WithoutTheListTheNamespaceIsStd)
 TEST(ModuleAttrsTranslation, PlainStdInAStubStaysLiteral)
 {
     const hotc::TranslateResult r = check_translate("", "    public Mesh m;\n",
-        {{"host.prelude", "[native, default_handle(\"std::shared_ptr<$T>\")] class *;\n"}});
+        {{"host.prelude", "[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Mesh> m;")) << r.cpp;
 }
@@ -47,16 +47,17 @@ TEST(ModuleAttrsTranslation, ABareSemicolonDoesNothing)
     EXPECT_TRUE(has(r.cpp, "std::string s;")) << r.cpp;
 }
 
-// The attribute std("ns") is removed: each feature has its own entry.
+// The removed attributes std, array and optional are unknown attributes, also on a stub.
 TEST(ModuleAttrsTranslation, TheStdAttributeIsAnError)
 {
-    for (const char* text : {"[std(\"mystd\")];\n", "[std(\"not a name\")];\n"})
-    {
-        const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", text}});
-        EXPECT_FALSE(r.ok);
-        EXPECT_TRUE(has(r.diagnostics, "removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint"))
-            << r.diagnostics;
-    }
+    for (const char* name : {"std", "array", "optional"})
+        for (const std::string text : {"[" + std::string(name) + "(\"x\")];\n", "[" + std::string(name) + "];\n",
+                 "[" + std::string(name) + "(\"x\"), native] class Foo2;\n"})
+        {
+            const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", text}});
+            EXPECT_FALSE(r.ok) << text;
+            EXPECT_TRUE(has(r.diagnostics, "unknown attribute '" + std::string(name) + "'")) << text << r.diagnostics;
+        }
 }
 
 // A script name "std.x" is always the C++ name "std::x".
@@ -90,14 +91,6 @@ TEST(ModuleAttrsTranslation, AnOtherAttributeIsAnError)
     const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", "[native];\n"}});
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "attribute 'native' is not allowed in a module attribute list")) << r.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheAttributeStdIsValidOnlyInTheList)
-{
-    const hotc::TranslateResult r =
-        check_translate("", "    public int x;\n", {{"host.prelude", "[std(\"mystd\"), native] class Foo2;\n"}});
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'std' is valid only on a module attribute list")) << r.diagnostics;
 }
 
 namespace
@@ -146,12 +139,12 @@ TEST(ModuleAttrsTranslation, ACppScriptStringWithDollarStdKeepsItsText)
     EXPECT_TRUE(has(r.cpp, "\"cost $std::x\"")) << r.cpp;
 }
 
-// ---- the module attribute array: the template of the type "T[N]".
+// ---- the Array entry: the template of the type "T[N]".
 
 namespace
 {
 
-const char* kFixed = "[array(\"my::Fixed<$T, $N>\")];\n";
+const char* kFixed = "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\n";
 
 } // namespace
 
@@ -177,7 +170,7 @@ TEST(ModuleAttrsTranslation, TheArrayTemplateOfThePreludeIsTheDefault)
 TEST(ModuleAttrsTranslation, TheArrayTemplateInTheScriptOverridesThePreludeDefault)
 {
     const hotc::TranslateResult r = check_translate(
-        "[array(\"other::Arr<$N, $T>\")];\n", "    public int[3] a;\n", {{"host.prelude", kFixed}});
+        "[lib(StdTypes.Array, type=\"other::Arr<{N}, {T}>\")];\n", "    public int[3] a;\n", {{"host.prelude", kFixed}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "other::Arr<3, int32_t> a;")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "my::Fixed")) << r.cpp;
@@ -187,7 +180,7 @@ TEST(ModuleAttrsTranslation, TheArrayTemplateInTheScriptWorksAfterTheFirstUse)
 {
     // The attribute list comes after the class. The parser reads the file again with the template.
     const hotc::TranslateResult r =
-        check_translate("", "    public int[3] a;\n    public void F() { int[2] b; }\n}\n[array(\"my::Fixed<$T, $N>\")];\nclass Last {\n");
+        check_translate("", "    public int[3] a;\n    public void F() { int[2] b; }\n}\n" + std::string(kFixed) + "class Last {\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::Fixed<int32_t, 3> a;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "my::Fixed<int32_t, 2> b")) << r.cpp;
@@ -197,7 +190,7 @@ TEST(ModuleAttrsTranslation, ASyntaxErrorBeforeALateArrayAttributeIsReportedOnce
 {
     // The attribute list comes after the error. The parser reads the file twice, but the error appears once.
     const hotc::TranslateResult r = check_translate(
-        "", "    public int[3] a;\n    public void F() { int y = ; }\n}\n[array(\"my::Fixed<$T, $N>\")];\nclass Last {\n");
+        "", "    public int[3] a;\n    public void F() { int y = ; }\n}\n" + std::string(kFixed) + "class Last {\n");
     EXPECT_FALSE(r.ok);
     const std::string msg = "expected an expression";
     const size_t first = r.diagnostics.find(msg);
@@ -206,74 +199,13 @@ TEST(ModuleAttrsTranslation, ASyntaxErrorBeforeALateArrayAttributeIsReportedOnce
     EXPECT_TRUE(has(r.diagnostics, "t.hot:4:")) << r.diagnostics;
 }
 
-TEST(ModuleAttrsTranslation, ANameThatStartsWithDollarTIsAnError)
-{
-    const hotc::TranslateResult r = check_translate("[array(\"my::Fixed<$Tag, $N>\")];\n", "    public int x;\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "unknown '$' name")) << r.diagnostics;
-    const hotc::TranslateResult n = check_translate("[array(\"my::Fixed<$T, $N1>\")];\n", "    public int x;\n");
-    EXPECT_FALSE(n.ok);
-    EXPECT_TRUE(has(n.diagnostics, "unknown '$' name")) << n.diagnostics;
-}
-
-// The old "$std::" of an attribute string is a literal "std::".
-TEST(ModuleAttrsTranslation, DollarStdInTheArrayTemplateIsLiteralStd)
-{
-    const hotc::TranslateResult r = check_translate("[array(\"$std::array<$T, $N>\")];\n", "    public int[3] a;\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "std::array<int32_t, 3> a;")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, ARepeatedArrayAttributeIsAnError)
-{
-    const hotc::TranslateResult one = check_translate(std::string(kFixed) + kFixed, "    public int x;\n");
-    EXPECT_FALSE(one.ok);
-    EXPECT_TRUE(has(one.diagnostics, "attribute 'array' is given twice in one file")) << one.diagnostics;
-    const hotc::TranslateResult pre =
-        check_translate("", "    public int x;\n", {{"a.prelude", std::string(kFixed) + kFixed}});
-    EXPECT_FALSE(pre.ok);
-    EXPECT_TRUE(has(pre.diagnostics, "attribute 'array' is given twice in one file")) << pre.diagnostics;
-}
-
 // A later prelude overrides the array template of an earlier prelude.
 TEST(ModuleAttrsTranslation, ALaterPreludeOverridesTheArrayOfAnEarlierOne)
 {
     const hotc::TranslateResult r = check_translate("", "    public int[3] a;\n",
-        {{"a.prelude", kFixed}, {"b.prelude", "[array(\"$std::array<$T, $N>\")];\n"}});
+        {{"a.prelude", kFixed}, {"b.prelude", "[lib(StdTypes.Array, type=\"std::array<{T}, {N}>\")];\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::array<int32_t, 3> a;")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, AnArrayTemplateNeedsTheElementTypeAndTheSize)
-{
-    const hotc::TranslateResult no_n = check_translate("[array(\"my::Fixed<$T>\")];\n", "    public int x;\n");
-    EXPECT_FALSE(no_n.ok);
-    EXPECT_TRUE(has(no_n.diagnostics, "the array template needs '$N' (the size)")) << no_n.diagnostics;
-    const hotc::TranslateResult no_t = check_translate("[array(\"my::Fixed<int, $N>\")];\n", "    public int x;\n");
-    EXPECT_FALSE(no_t.ok);
-    EXPECT_TRUE(has(no_t.diagnostics, "the array template needs '$T' (the element type)")) << no_t.diagnostics;
-    const hotc::TranslateResult none = check_translate("[array(\"my::Fixed\")];\n", "    public int x;\n");
-    EXPECT_FALSE(none.ok);
-    EXPECT_TRUE(has(none.diagnostics, "the array template needs '$T' (the element type) and '$N' (the size)"))
-        << none.diagnostics;
-    const hotc::TranslateResult bad = check_translate("[array(\"my::Fixed<$T, $N, $X>\")];\n", "    public int x;\n");
-    EXPECT_FALSE(bad.ok);
-    EXPECT_TRUE(has(bad.diagnostics, "unknown '$' name")) << bad.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheAttributeArrayNeedsOneArgument)
-{
-    const hotc::TranslateResult r = check_translate("[array];\n", "    public int x;\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'array' takes 1 arguments")) << r.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheAttributeArrayIsValidOnlyInTheList)
-{
-    const hotc::TranslateResult r =
-        check_translate("", "    public int x;\n", {{"host.prelude", "[array(\"my::Fixed<$T, $N>\"), native] class Foo2;\n"}});
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'array' is valid only on a module attribute list")) << r.diagnostics;
 }
 
 // The entries and the bare stubs: a second library next to std.
@@ -458,7 +390,7 @@ TEST(ModuleAttrsTranslation, SharedPtrEntriesGiveTheWeakPtrAndMakeShared)
 TEST(ModuleAttrsTranslation, WithoutEntriesAnOtherSharedPtrHasNoWeakHandle)
 {
     const hotc::TranslateResult r = check_translate(
-        "[native, handle(\"mystd::shared_ptr<$T>\")] class Mesh;\n", "    public Weak<Mesh> w;\n");
+        "[native, handle(\"mystd::shared_ptr<{T}>\")] class Mesh;\n", "    public Weak<Mesh> w;\n");
     EXPECT_FALSE(r.ok) << r.cpp;
 }
 
@@ -469,8 +401,8 @@ TEST(ModuleAttrsTranslation, EntryErrors)
         const char* stubs;
         const char* msg;
     };
-    for (const Case& c : {Case{"[lib(\"eastl\")];\n", "'lib(\"eastl\")' is removed"},
-             Case{"[ptr_args(\"std::get\")];\n", "run hotc --migrate"},
+    for (const Case& c : {Case{"[lib(\"eastl\")];\n", "unknown member: the first argument of 'lib' is a member of StdTypes"},
+             Case{"[ptr_args(\"std::get\")];\n", "attribute 'ptr_args' takes 0 arguments"},
              Case{"[lib(StdTypes.Vector, type=\"my::Vec<{X}>\")];\n", "unknown placeholder '{X}'"},
              Case{"[lib(StdTypes.Vector, type=\"my::Vec<{T}>\"), lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\n",
                  "the entry StdTypes.Vector is given twice in one file"}})
@@ -522,20 +454,25 @@ TEST(ModuleAttrsTranslation, FormatAndFormatterEntries)
         << r.cpp;
 }
 
-// ---- the module attribute optional: the namespace of "T?" and "null" for a "T?".
+// ---- the entries Optional and Nullopt: the types of "T?" and "null" for a "T?".
 
 namespace
 {
 
-const char* kFake = "[optional(\"fake\")];\n";
-const char* kOptShared = "[native, default_handle(\"$std::shared_ptr<$T>\")] class *;\n";
+// The entries of the optional of the namespace "ns".
+std::string opt_entries(const std::string& ns)
+{
+    return "[lib(StdTypes.Optional, type=\"" + ns + "::optional<{T}>\"), lib(StdTypes.Nullopt, type=\"" + ns + "::nullopt\")];\n";
+}
+const std::string kFake = opt_entries("fake");
+const char* kOptShared = "[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n";
 const char* kOptNode = "class Node { public Node next; public int v; }\n";
 const char* kOptBody =
     "    public int? o;\n    public void F(int? p) { int? l = p; this.o = null; }\n    public void G(Node n) { var x = n?.v; }\n";
 
-std::string opt_head(const char* attrs)
+std::string opt_head(const std::string& attrs)
 {
-    return std::string(attrs) + kOptShared + kOptNode;
+    return attrs + kOptShared + kOptNode;
 }
 
 } // namespace
@@ -566,7 +503,7 @@ TEST(ModuleAttrsTranslation, TheOptionalAttributeSetsTheNamespace)
 TEST(ModuleAttrsTranslation, TheOptionalAttributeInAPrelude)
 {
     const hotc::TranslateResult r =
-        check_translate("", "    public int? o;\n", {{"host.prelude", "[optional(\"ea\")];\n"}});
+        check_translate("", "    public int? o;\n", {{"host.prelude", opt_entries("ea")}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "ea::optional<int32_t> o;")) << r.cpp;
 }
@@ -574,7 +511,7 @@ TEST(ModuleAttrsTranslation, TheOptionalAttributeInAPrelude)
 TEST(ModuleAttrsTranslation, ALaterPreludeOverridesTheOptionalOfAnEarlierOne)
 {
     const hotc::TranslateResult r = check_translate(
-        "", "    public int? o;\n", {{"a.prelude", "[optional(\"one\")];\n"}, {"b.prelude", "[optional(\"two\")];\n"}});
+        "", "    public int? o;\n", {{"a.prelude", opt_entries("one")}, {"b.prelude", opt_entries("two")}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "two::optional<int32_t> o;")) << r.cpp;
 }
@@ -582,41 +519,9 @@ TEST(ModuleAttrsTranslation, ALaterPreludeOverridesTheOptionalOfAnEarlierOne)
 TEST(ModuleAttrsTranslation, TheScriptOverridesTheOptionalOfThePrelude)
 {
     const hotc::TranslateResult r =
-        check_translate("[optional(\"mine\")];\n", "    public int? o;\n", {{"host.prelude", kFake}});
+        check_translate(opt_entries("mine"), "    public int? o;\n", {{"host.prelude", kFake}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "mine::optional<int32_t> o;")) << r.cpp;
-}
-
-TEST(ModuleAttrsTranslation, AnEmptyOptionalNameIsAnError)
-{
-    const hotc::TranslateResult r = check_translate("[optional(\"\")];\n", "    public int x;\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "is not a C++ namespace name")) << r.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, ARepeatedOptionalAttributeIsAnError)
-{
-    const hotc::TranslateResult one = check_translate(std::string(kFake) + kFake, "    public int x;\n");
-    EXPECT_FALSE(one.ok);
-    EXPECT_TRUE(has(one.diagnostics, "attribute 'optional' is given twice in one file")) << one.diagnostics;
-    const hotc::TranslateResult pre = check_translate("", "    public int x;\n", {{"a.prelude", std::string(kFake) + kFake}});
-    EXPECT_FALSE(pre.ok);
-    EXPECT_TRUE(has(pre.diagnostics, "attribute 'optional' is given twice in one file")) << pre.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheAttributeOptionalNeedsOneArgument)
-{
-    const hotc::TranslateResult r = check_translate("[optional];\n", "    public int x;\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'optional' takes 1 arguments")) << r.diagnostics;
-}
-
-TEST(ModuleAttrsTranslation, TheAttributeOptionalIsValidOnlyInTheList)
-{
-    const hotc::TranslateResult r =
-        check_translate("", "    public int x;\n", {{"host.prelude", "[optional(\"fake\"), native] class Foo2;\n"}});
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "attribute 'optional' is valid only on a module attribute list")) << r.diagnostics;
 }
 
 TEST(ModuleAttrsTranslation, NullInComparisonCoalesceAndNonNullUsesTheOptionalNamespace)

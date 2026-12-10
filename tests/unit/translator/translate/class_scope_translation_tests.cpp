@@ -34,8 +34,8 @@ const char* kHeader =
     "template <class T> class Signal;\n"
     "template <class... A> class Signal<void(A...)> { public: void operator()(A... a) const {} };\n";
 
-const char* kStubs = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"ReleaseRef\")] class Component;\n"
-                     "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"ReleaseRef\")] class Node;\n";
+const char* kStubs = "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"ReleaseRef\")] class Component;\n"
+                     "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"ReleaseRef\")] class Node;\n";
 
 hotc::TranslateOptions opts(const TempDir& dir, const std::string& script)
 {

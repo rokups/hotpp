@@ -74,7 +74,7 @@ TEST(MigrateAccess, NestedAndStructMembers)
 
 TEST(MigrateAccess, PreludeMembersGiveNoEdit)
 {
-    EXPECT_EQ(migrated("class A {\n    int x;\n}\n", "[array(\"my::Fixed<$T, $N>\")];\n"), "class A {\n    public int x;\n}\n");
+    EXPECT_EQ(migrated("class A {\n    int x;\n}\n", "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\n"), "class A {\n    public int x;\n}\n");
 }
 
 // The migrated text compiles. The old text is an error outside the migration.

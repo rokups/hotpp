@@ -84,7 +84,7 @@ TEST(VectorArrayTranslation, FixedArrayFromNewArrayIsAnError)
     EXPECT_TRUE(has(r.diagnostics, "'new T[n]' makes a 'T[]'")) << r.diagnostics;
 }
 
-// [array("ns::name<$T>", dynamic=true)] in a prelude names the template of "T[]".
+// The entries Array and Vector of a prelude name the templates of "T[N]" and "T[]".
 static hotc::TranslateResult with_vector_attr(const std::string& attr, const std::string& members)
 {
     translator_test::TempDir dir;
@@ -98,29 +98,12 @@ static hotc::TranslateResult with_vector_attr(const std::string& attr, const std
 
 TEST(VectorArrayTranslation, PreludeNamesTheTemplate)
 {
-    const hotc::TranslateResult r = with_vector_attr("[array(\"my::Fixed<$T, $N>\"), array(\"my::Vec<$T>\", dynamic=true)];",
+    const hotc::TranslateResult r = with_vector_attr("[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\"), lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];",
         "    public int[] xs;\n    public int[2] fs;\n    public void F() { xs = new int[3]; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t> xs;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "my::Fixed<int32_t, 2> fs;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t>(3)")) << r.cpp;
-}
-
-TEST(VectorArrayTranslation, BadTemplatesAreErrors)
-{
-    const std::pair<const char*, const char*> cases[] = {
-        {"[array(\"my::Vec<$T, $N>\", dynamic=true)];", "takes '$T' (the element type) and no '$N'"},
-        {"[array(\"my::Vec\", dynamic=true)];", "has the form 'ns::name<$T>'"},
-        {"[array(\"1x<$T>\", dynamic=true)];", "is not a C++ template name"},
-        {"[std(\"x\", dynamic=true)];", "only the attribute 'array' takes 'dynamic=true'"},
-        {"[array(\"my::Vec<$T>\")];", "the array template needs '$N' (the size)"},
-    };
-    for (const auto& [attr, msg] : cases)
-    {
-        const hotc::TranslateResult r = with_vector_attr(attr, "    public int[] xs;\n");
-        EXPECT_FALSE(r.ok) << attr;
-        EXPECT_TRUE(has(r.diagnostics, msg)) << attr << "\n" << r.diagnostics;
-    }
 }
 
 // A Vector entry in a script overrides the prelude: "T[]" of the script uses it.

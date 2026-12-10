@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-// The specializations that the translator writes for the stub attribute checked_index and for the
+// The specializations that the translator writes for the stub note checked and for the
 // custom array template.
 namespace hot
 {

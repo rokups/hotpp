@@ -206,7 +206,7 @@ TEST(ReferenceMessages, TypeTextUsesScriptNames)
 TEST(ReferenceHole, RawPointerOfANativeHandleFieldIsAFinding)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    public Weapon** wp2;\n    public ~Foo() { wp2 = null; }\n");
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n", "    public Weapon** wp2;\n    public ~Foo() { wp2 = null; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a field cannot hold a borrowed pointer or reference to 'Weapon'")) << r.diagnostics;
 }
@@ -214,7 +214,7 @@ TEST(ReferenceHole, RawPointerOfANativeHandleFieldIsAFinding)
 TEST(ReferenceHole, RawPointerOfANativeHandleIsAWarningByDefault)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    public Weapon** wp2;\n    public ~Foo() { wp2 = null; }\n", {}, false);
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n", "    public Weapon** wp2;\n    public ~Foo() { wp2 = null; }\n", {}, false);
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.warnings, "warning: a field cannot hold a borrowed pointer")) << r.warnings;
 }
@@ -222,7 +222,7 @@ TEST(ReferenceHole, RawPointerOfANativeHandleIsAWarningByDefault)
 TEST(ReferenceHole, ReferenceFieldOfANativeHandleIsAFinding)
 {
     const hotc::TranslateResult r = check_translate_test::check_translate(
-        "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n", "    public Weapon& w;\n");
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n", "    public Weapon& w;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "\"&\" is not a type suffix; write ref T x")) << r.diagnostics;
 }

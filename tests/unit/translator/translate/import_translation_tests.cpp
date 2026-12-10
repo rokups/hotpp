@@ -156,8 +156,8 @@ const char* kBareHeader =
     "namespace eng2 { struct Two { int b = 0; }; }\n"
     "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n";
 
-const char* kBareStubs = "[native, handle(\"std::shared_ptr<$T>\")] class eng.Node;\n"
-                         "[native, handle(\"eng::Ptr<$T>\")] class eng.Obj;\n";
+const char* kBareStubs = "[native, handle(\"std::shared_ptr<{T}>\")] class eng.Node;\n"
+                         "[native, handle(\"eng::Ptr<{T}>\")] class eng.Obj;\n";
 
 // The script gets "using eng;" and the stubs. "NAME" in the body stands for the type name.
 hotc::TranslateResult translate_bare(const std::string& usings, const std::string& body, const std::string& name)
@@ -294,7 +294,7 @@ TEST(ImportTranslation, StubNameIsNotRewritten)
     TempDir dir;
     write_file(dir.path() / "b.h", kBareHeader);
     const auto r = hotc::translate(temp_options(dir,
-        "using \"b.h\";\nusing eng;\n[native, handle(\"std::shared_ptr<$T>\")] class Node;\n"
+        "using \"b.h\";\nusing eng;\n[native, handle(\"std::shared_ptr<{T}>\")] class Node;\n"
         "class Foo : Widget {\n    public Node n;\n}\n"));
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_EQ(r.cpp.find("std::shared_ptr<eng::Node> n"), std::string::npos) << r.cpp;

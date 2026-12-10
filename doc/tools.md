@@ -95,9 +95,9 @@ Or add the same flags to the entry of the script in `compile_commands.json`:
 - Diagnostics can be missing after an edit that gives the same C++ text.
 - The index folder is the first workspace folder only.
 
-## `hotc` format flag
+## The format library
 
-`hotc --format=std|fmt` is an old option. It gives a warning and has no effect after one release. The `Format` and `Formatter` entries set the format library for `$"{}"` in the C++ text. Their default follows the runtime build (`include/hot/config.h`). See [Standard type entries](native-interop-attributes.html#standard-type-entries) and [CMake](cmake-options.html#the-format-library).
+The `Format` and `Formatter` entries set the format library for `$"{}"` in the C++ text. Their default follows the runtime build (`include/hot/config.h`). See [Standard type entries](native-interop-attributes.html#standard-type-entries) and [CMake](cmake-options.html#the-format-library).
 
 ## `hotc --migrate`
 

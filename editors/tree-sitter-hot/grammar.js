@@ -105,7 +105,7 @@ module.exports = grammar({
 
     // Gnu.AlwaysInline: a dotted C++ attribute name.
     attribute_name: ($) => sep1($.identifier, '.'),
-    // type="..." in [lib(StdTypes.Map, type="...", header="...")] and dynamic=true
+    // type="..." in [lib(StdTypes.Map, type="...", header="...")]
     named_argument: ($) => prec.right(seq(field('name', $.identifier), '=', sep1(choice($.identifier, $.number, $.string), '.'))),
 
     // void Name(  and  int Name(  and  Type Name(

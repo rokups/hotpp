@@ -24,7 +24,6 @@ const std::vector<AttributeInfo>& attribute_table()
         {"value", "The stub names a value type.", 0, {}, "stub"},
         {"self", "The rule is for this type only, not for the subclasses.", 0, {}, "stub"},
         {"checked", "The index operator of the type has a bounds test.", 0, {}, "stub"},
-        {"checked_index", "The index operator has a bounds test.", 0, {}, "stub", true},
         {"nonnull", "A native call that returns the type gives a non null value.", 0, {}, "stub"},
         {"weak", "A weak reference to a script object.", 0, {}, "field, parameter, stub"},
         {"attribute", "Declares a script attribute class: [attribute] class Name;", 0, {}, "class"},
@@ -37,11 +36,8 @@ const std::vector<AttributeInfo>& attribute_table()
         {"alias", "The old key of a renamed member, class or lambda.", 1, {}, "class, member, lambda"},
         {"cpp_prelude", "C++ text for this class only.", 1, {}, "class, stub"},
         {"cpp_overrides", "The names of the native virtuals that the prelude overrides.", 1, {}, "stub"},
-        {"std", "Removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint.", 1, {}, "module", true},
         {"lib", "A STL entry: lib(StdTypes.Member, type=\"...\", header=\"...\").", 0, {"type", "header"}, "module"},
         {"ptr_args", "The function template takes types: a plain counted class is the counted pointer. Use: [native, ptr_args] ns.name;", 0, {}, "stub"},
-        {"array", "The C++ template of an array type. dynamic=true: the template of T[].", 1, {"dynamic"}, "module", true},
-        {"optional", "The namespace of the optional type T? and of null for a T?.", 1, {}, "module", true},
         {"fn_invoker", "A macro that makes the call entry <name>@call of each public free function.", 1, {}, "module"},
         {"intrusive", "The add and release functions of an intrusive handle.", 2, {}, "stub"},
         {"byval", "The parameter passes by value.", 0, {}, "parameter"},
@@ -60,7 +56,7 @@ const AttributeInfo* find_attribute(const std::string& name)
 
 std::string attribute_hover(const AttributeInfo& a)
 {
-    return "**" + a.name + "**: " + a.doc + (a.deprecated ? "\n\nThis is the old form. Run `hotc --migrate`." : "");
+    return "**" + a.name + "**: " + a.doc;
 }
 
 std::string std_types_hover(std::string_view member)

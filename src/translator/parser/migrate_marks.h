@@ -77,10 +77,10 @@ struct MigrateMarksMainScope
     ~MigrateMarksMainScope() { g_migrate_marks_main = false; }
 };
 
-inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length, std::string name = {}, MigrateList list = {})
+inline void add_migrate_mark(MigrateMarkKind kind, size_t offset, size_t length, std::string name = {})
 {
     if (g_migrate_marks && g_migrate_marks_main)
-        g_migrate_marks->push_back({kind, offset, length, std::move(name), std::move(list)});
+        g_migrate_marks->push_back({kind, offset, length, std::move(name)});
 }
 
 // A mark of the resolver: the pass runs after the parse, so the main-text flag is off. A position

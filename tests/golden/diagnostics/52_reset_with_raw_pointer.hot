@@ -1,5 +1,5 @@
 using "Actor.h";
-[native, handle("std::shared_ptr<$T>")] class Actor;
+[native, handle("std::shared_ptr<{T}>")] class Actor;
 
 class Player : Actor {
     public override void Tick(float dt) {

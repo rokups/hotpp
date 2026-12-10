@@ -1749,7 +1749,7 @@ TEST(CppFrontend, PreludeFileTextReachesShell)
     o.generation = 1;
     o.include_dirs = {std::string(HOT_SOURCE_DIR) + "/tests/engine", std::string(HOT_SOURCE_DIR) + "/include"};
     o.resource_dir = HOT_RESOURCE_DIR;
-    o.preludes.push_back({"p.prelude", "[cpp_prelude(\"PRE_TEXT($N, $T, $B);\")] class *;\n"});
+    o.preludes.push_back({"p.prelude", "[cpp_prelude(\"PRE_TEXT({N}, {T}, {B});\")] class *;\n"});
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("PRE_TEXT(C, C_Shell, Actor);"), std::string::npos) << r.cpp;

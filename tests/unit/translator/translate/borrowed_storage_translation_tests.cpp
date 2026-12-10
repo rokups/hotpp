@@ -258,7 +258,7 @@ TEST(BorrowedStorage, VarFromANativeFieldOrFunctionIsBorrowed)
 
 TEST(BorrowedStorage, VarOfAPointerToAHandleTypeIsNotBorrowed)
 {
-    const hotc::TranslateResult r = check_translate("[native, handle(\"Arrow<$T>\")] class Weapon;\n",
+    const hotc::TranslateResult r = check_translate("[native, handle(\"Arrow<{T}>\")] class Weapon;\n",
         "    public void Run(ref Owner o) { var w = o.GetWeapon(); var f = () => { int d = w?.dmg ?? 0; }; }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }

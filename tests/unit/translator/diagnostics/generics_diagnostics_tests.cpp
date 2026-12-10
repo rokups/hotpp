@@ -139,7 +139,7 @@ TEST(GenericsDiagnostics, EndlessInstantiationStops)
 TEST(GenericsDiagnostics, NativeStubTemplateIsNotAGeneric)
 {
     // "class Name<*>;" stays a stub of a native template.
-    const hotc::TranslateResult r = translate_text("[handle(\"std::shared_ptr<$T>\")] class Foo<*>;\nint F() => 1;\n");
+    const hotc::TranslateResult r = translate_text("[handle(\"std::shared_ptr<{T}>\")] class Foo<*>;\nint F() => 1;\n");
     EXPECT_EQ(r.diagnostics.find("generic"), std::string::npos) << r.diagnostics;
 }
 

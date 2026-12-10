@@ -18,8 +18,8 @@ using namespace check_translate_test;
 namespace
 {
 
-const char* kSharedStub = "[native, handle(\"std::shared_ptr<$T>\")] class Shared;\n";
-const char* kIntrusiveStub = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n";
+const char* kSharedStub = "[native, handle(\"std::shared_ptr<{T}>\")] class Shared;\n";
+const char* kIntrusiveStub = "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n";
 
 // The ".hot" frontend: one field line in the class Foo.
 std::string members_with_public(const std::string& line)
@@ -151,7 +151,7 @@ TEST(NativePointerField, HotModuleVariableIsStoredAsCheckedPtr)
 
 // ---- the stub attribute weak_source
 
-const char* kMeshSource = "[native, weak_source(\"hot::registered_weak_ref<$T>\")] class Mesh;\n";
+const char* kMeshSource = "[native, weak_source(\"hot::registered_weak_ref<{T}>\")] class Mesh;\n";
 
 TEST(NativePointerField, HotWeakSourceStubMakesThePointerAChecked)
 {
@@ -180,7 +180,7 @@ TEST(NativePointerField, HotWeakSourceNeedsATemplateWithT)
 TEST(NativePointerField, HotWeakSourceAndHandleAreExclusive)
 {
     const hotc::TranslateResult r = hot_field(
-        "[native, handle(\"std::shared_ptr<$T>\"), weak_source(\"hot::registered_weak_ref<$T>\")] class Mesh;\n", "int n;");
+        "[native, handle(\"std::shared_ptr<{T}>\"), weak_source(\"hot::registered_weak_ref<{T}>\")] class Mesh;\n", "int n;");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'weak_source' is for a class with no 'handle'")) << r.diagnostics;
 }
@@ -354,7 +354,7 @@ TEST(NativePointerField, HotWeakOnAPointerWithoutAWeakSourceKeepsTheOldMessage)
 
 TEST(NativePointerField, HotPointerOfASharedPtrStubIsStoredAsCheckedPtr)
 {
-    const hotc::TranslateResult r = hot_field("[native, handle(\"std::shared_ptr<$T>\")] class Mesh;\n", "Mesh* m;\n    ~Foo() { m = null; }");
+    const hotc::TranslateResult r = hot_field("[native, handle(\"std::shared_ptr<{T}>\")] class Mesh;\n", "Mesh* m;\n    ~Foo() { m = null; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Mesh> m")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "struct weak_ref_traits<U, std::enable_if_t<std::is_same_v<U, ::Mesh> && "
@@ -365,7 +365,7 @@ TEST(NativePointerField, HotPointerOfASharedPtrStubIsStoredAsCheckedPtr)
 TEST(NativePointerField, HotPointerOfAWeakHandleStubIsStoredAsCheckedPtr)
 {
     const hotc::TranslateResult r = hot_field(
-        "[native, handle(\"Strong<$T>\"), weak_handle(\"Weak<$T>\")] class Mesh;\n", "Mesh* m;\n    ~Foo() { m = null; }");
+        "[native, handle(\"Strong<{T}>\"), weak_handle(\"Weak<{T}>\")] class Mesh;\n", "Mesh* m;\n    ~Foo() { m = null; }");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::CheckedPtr<Mesh> m")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, ": hot::custom_weak_ref<U, ::Strong<U>, ::Weak<U>> {};")) << r.cpp;
@@ -394,7 +394,7 @@ hotc::TranslateResult ns_field(const std::string& stub_name, const std::string& 
                 + "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n");
     }
     hotc::TranslateOptions o = temp_options(*dir,
-        "using \"n.h\";\nusing gfx;\n[native, handle(\"std::shared_ptr<$T>\")] class " + stub_name
+        "using \"n.h\";\nusing gfx;\n[native, handle(\"std::shared_ptr<{T}>\")] class " + stub_name
             + ";\nclass Foo : Widget {\n" + members_with_public(line) + "}\n");
     return hotc::translate(o);
 }

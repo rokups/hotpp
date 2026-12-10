@@ -360,9 +360,9 @@ TEST(ScriptImportTranslation, ImportWithTheSameArrayTemplateIsValid)
 {
     TempDir dir;
     hotc::TranslateOptions o = options(dir,
-        "[array(\"my::Fixed<$T, $N>\")];\nusing \"w.h\";\nclass Base : Widget {\n    public int[2] hp;\n"
+        "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\nusing \"w.h\";\nclass Base : Widget {\n    public int[2] hp;\n"
         "    public virtual int Power() { return 1; }\n}\n");
-    o.script_text = "[array(\"my::Fixed<$T, $N>\")];\n" + o.script_text;
+    o.script_text = "[lib(StdTypes.Array, type=\"my::Fixed<{T}, {N}>\")];\n" + o.script_text;
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_NE(r.cpp.find("my::Fixed<int32_t, 2> hp;"), std::string::npos) << r.cpp;
@@ -828,7 +828,7 @@ TEST(ScriptImportTranslation, OptimizedAotWeakStaticForwarderMapsTheStorageOnce)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const std::string stub =
-        "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
+        "[native, handle(\"Urho3D::SharedPtr<{T}>\"), weak_handle(\"Urho3D::WeakPtr<{T}>\"), raw_pointer(\"Get\")] class Widget;\n";
     hotc::TranslateOptions o = temp_options(
         dir, "using \"w.h\";\n" + stub
                  + "class D : Widget { public int z = 1; }\nclass B {\n    public static Weak<D> g_ = null;\n    public bool has_ = g_ != null;\n}\n");
@@ -847,7 +847,7 @@ TEST(ScriptImportTranslation, OptimizedAotWeakFieldAccessorMapsTheStorageOnce)
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     const std::string stub =
-        "[native, handle(\"Urho3D::SharedPtr<$T>\"), weak_handle(\"Urho3D::WeakPtr<$T>\"), raw_pointer(\"Get\")] class Widget;\n";
+        "[native, handle(\"Urho3D::SharedPtr<{T}>\"), weak_handle(\"Urho3D::WeakPtr<{T}>\"), raw_pointer(\"Get\")] class Widget;\n";
     hotc::TranslateOptions o = temp_options(dir, "using \"w.h\";\n" + stub + "using \"lib.hot\";\nclass K { public int q = 1; }\n");
     o.modules.emplace_back("lib.hot", "using \"w.h\";\n" + stub + "class D : Widget { public int z = 1; }\nclass B {\n    public Weak<D> w_ = null;\n}\n");
     o.aot = true;

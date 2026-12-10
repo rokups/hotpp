@@ -57,7 +57,7 @@ TEST(StubChecks, ValueOnAStandardTypeWorks)
 
 TEST(StubChecks, HandleNeedsOperatorArrow)
 {
-    const hotc::TranslateResult r = check_translate("[native, handle(\"NoArrow<$T>\")] class Weapon;\n", "");
+    const hotc::TranslateResult r = check_translate("[native, handle(\"NoArrow<{T}>\")] class Weapon;\n", "");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'handle' needs 'operator->'")) << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "NoArrow<Weapon>")) << r.diagnostics;
@@ -65,7 +65,7 @@ TEST(StubChecks, HandleNeedsOperatorArrow)
 
 TEST(StubChecks, HandleWithArrowSharedPtrAndRawPointerAreOk)
 {
-    for (const char* tpl : {"Arrow<$T>", "std::shared_ptr<$T>", "$T*"})
+    for (const char* tpl : {"Arrow<{T}>", "std::shared_ptr<{T}>", "{T}*"})
     {
         const hotc::TranslateResult r =
             check_translate(std::string("[native, handle(\"") + tpl + "\")] class Weapon;\n", "");
@@ -120,7 +120,7 @@ TEST(StubChecks, PatternStubsAreNotChecked)
 TEST(StubChecks, TheFactsComeFromTheSessionCache)
 {
     hotc::TranslatorSession session;
-    const char* stubs = "[native, value] class Plain;\n[native, handle(\"Arrow<$T>\")] class Weapon;\n";
+    const char* stubs = "[native, value] class Plain;\n[native, handle(\"Arrow<{T}>\")] class Weapon;\n";
     ASSERT_TRUE(check_translate(stubs, "", {}, true, &session).ok);
     ASSERT_TRUE(check_translate(stubs, "", {}, true, &session).ok);
     EXPECT_EQ(session.parse_count(), 1);

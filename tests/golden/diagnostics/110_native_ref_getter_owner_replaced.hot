@@ -1,6 +1,6 @@
 using "Motion.h";
 
-[native, handle("std::shared_ptr<$T>")] class Animator;
+[native, handle("std::shared_ptr<{T}>")] class Animator;
 
 class Rig {
     public Animator anim = null;

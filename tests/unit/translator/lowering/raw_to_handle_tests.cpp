@@ -20,7 +20,7 @@ const char* kHeader = "template <class T> class SharedPtr { public: SharedPtr() 
                       "class Node { public: virtual ~Node() {} Node* CreateChild() { return nullptr; } };\n"
                       "inline void Use(SharedPtr<Node> n) {}\n";
 
-const char* kStubs = "[native, handle(\"SharedPtr<$T>\")] class Node;\n";
+const char* kStubs = "[native, handle(\"SharedPtr<{T}>\")] class Node;\n";
 
 hotc::TranslateResult translate(const std::string& members)
 {

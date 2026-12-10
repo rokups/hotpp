@@ -154,13 +154,7 @@ const std::vector<MigrateRule>& migrate_rules()
         migrate_counted_ptr_type, // MIGRATION-TEMP: remove after migration (rule "counted_ptr_type")
         migrate_override_sig, // MIGRATION-TEMP: remove after migration (rule "override_sig")
         migrate_borrow_decl, // MIGRATION-TEMP: remove after migration (rule "borrow_decl")
-        migrate_iface_override, // MIGRATION-TEMP: remove after migration (rule "iface_override")
-        migrate_stub_moves, // MIGRATION-TEMP: remove after migration (rules "lib_ns" and "ptr_args_stub")
-        migrate_std_ns, // MIGRATION-TEMP: remove after migration (rule "std_ns")
-        migrate_array_entry, // MIGRATION-TEMP: remove after migration (rule "array_entry")
-        migrate_optional_entry, // MIGRATION-TEMP: remove after migration (rule "optional_entry")
-        migrate_checked_note, // MIGRATION-TEMP: remove after migration (rule "checked_note")
-        migrate_placeholder_braces}; // MIGRATION-TEMP: remove after migration (rule "placeholder_braces")
+        migrate_iface_override}; // MIGRATION-TEMP: remove after migration (rule "iface_override")
     return rules;
 }
 
@@ -203,7 +197,7 @@ MigrateResult migrate(hotc::TranslateOptions options)
     // MIGRATION-TEMP: remove after migration (the run goes on after the old-form error)
     // The old interpolation is an error that the rule fixes: the run goes on.
     const bool only_old = !a.errors.empty() && std::all_of(a.errors.begin(), a.errors.end(),
-        [](const AnalyzeError& e) { return e.note || is_old_interpolation(e) || e.message.find("run hotc --migrate") != std::string::npos; }); // MIGRATION-TEMP: the old module attributes
+        [](const AnalyzeError& e) { return e.note || is_old_interpolation(e) || e.message.find("run hotc --migrate") != std::string::npos; });
     if (!a.ok && !only_old)
     {
         r.diagnostics = a.diagnostics;

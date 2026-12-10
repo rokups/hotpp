@@ -1096,34 +1096,16 @@ struct StdEntryAttr
     uint32_t pos = 0;
 };
 
-// A module attribute list of a host: "[std("eastl")];". An attribute list with ";" and no item.
+// A module attribute list of a host: "[fn_invoker("INVOKE")];". An attribute list with ";" and no item.
 // Any .hot file may hold it. A list in a prelude is the default of the host. A list in a script
 // overrides the default for that script. An attribute name is valid once in one file. Each
 // attribute sets one field. A later attribute adds a field and a row in the attribute table of the parser
 // ("module_attr_arity" in script_grammar.cpp).
 struct ModuleAttrs
 {
-    // MIGRATION-TEMP: remove after migration. The old fields of array and optional: the parser
-    // fills them and also gives an entry for each. The translator reads the entries only.
     std::vector<std::pair<std::string, uint32_t>> used; // the attribute names and their positions
     int line = 0;
     uint32_t pos = 0;
-    bool has_array = false; // the attribute [array("template")]
-    // The template of the type "T[N]": "$T" is the element type and "$N" is the size. It is the
-    // internal form (std_ns.h).
-    std::string array_tpl = std::string(kDefaultArrayTpl);
-    uint32_t array_pos = 0; // the position of the attribute "array"
-    // The attribute [array("ns::name<$T>", dynamic=true)]: the template of "T[]" as the user writes
-    // it, and its name parts ("eastl", "vector"). Without it "T[]" is "std.vector<T>".
-    bool has_vector = false;
-    std::string vector_tpl;
-    std::vector<std::string> vector_path;
-    uint32_t vector_pos = 0; // the position of the attribute "array" of the dynamic form
-    // The attribute [optional("ns")]: the namespace of "T?" ("ns::optional<M>") and of "null" for a "T?"
-    // ("ns::nullopt"). Without it the optional is in the standard namespace.
-    bool has_opt = false;
-    std::string opt_ns;
-    uint32_t opt_pos = 0; // the position of the attribute "optional"
     std::vector<StdEntryAttr> entries; // the attributes [lib(StdTypes.X, type=, header=)]
     // The attribute [fn_invoker("MACRO")]: the unit registers "<name>@call" for each public free
     // function without overloads. The pointer is MACRO(hot_fn_<name>).

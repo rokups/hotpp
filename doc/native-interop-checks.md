@@ -61,7 +61,7 @@ These types are checked by default:
 
 Other types are not checked. For example `std::map` keeps its own `operator[]`.
 
-The stub note `checked` has no argument. The old name is `checked_index`. It gives a warning for one release, and `hotc migrate` renames it. The note makes a native type checked. The bare stub form has no `class` and no `<*>`:
+The stub note `checked` has no argument. The note makes a native type checked. The bare stub form has no `class` and no `<*>`:
 
 ```hot
 using "Ring.h";
@@ -106,4 +106,4 @@ The stub note `ptr_args` marks a function template that takes a pointer to a che
 
 - The probe tells a function template from a type.
 - The built-in default stubs list `std.get`, `std.get_if`, `std.holds_alternative` and `std.any_cast` as `ptr_args`.
-- The module attribute `ptr_args("...")` is an error. The text says `run hotc migrate`.
+- The module attribute `ptr_args("...")` is an error: the note `ptr_args` takes no argument.

@@ -30,9 +30,9 @@ const char* kHeader = "#include <memory>\n"
                       "    T* operator->() const { return p; } T& operator*() const { return *p; } T* Get() const { return p; } };\n"
                       "using ResPtr = RPtr<Res, int>;\n";
 
-const char* kStubs = "[native, handle(\"std::shared_ptr<$T>\")] class Owned;\n"
-                     "[native, handle(\"std::shared_ptr<$T>\")] class Derived;\n"
-                     "[native, handle(\"RPtr<$T>\")] class Res;\n";
+const char* kStubs = "[native, handle(\"std::shared_ptr<{T}>\")] class Owned;\n"
+                     "[native, handle(\"std::shared_ptr<{T}>\")] class Derived;\n"
+                     "[native, handle(\"RPtr<{T}>\")] class Res;\n";
 
 hotc::TranslateResult run(const std::string& members)
 {

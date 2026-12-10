@@ -2184,11 +2184,11 @@ TEST(LanguageServer, SemanticTokensMarkTheBuiltInGenericTypes)
     EXPECT_TRUE(class_token);
 }
 
-// Span and ReadOnlySpan are types when "<" follows. "dynamic" before "=" is a property token.
+// Span and ReadOnlySpan are types when "<" follows. "type" before "=" is a property token.
 TEST(LanguageServer, SemanticTokensMarkTheViewTypesAndTheNamedArgument)
 {
     const std::string text =
-        "[array(\"eastl::vector<{T}>\", dynamic=true)];\n"
+        "[lib(StdTypes.Vector, type=\"eastl::vector<{T}>\")];\n"
         "void F(Span<int> a, ReadOnlySpan<int> b, int Span) {}\n";
     std::vector<std::array<int, 4>> got;
     for (const hot::ls::SemanticToken& t : hot::ls::script_tokens(text, hotc::AnalyzeResult{}))
@@ -2198,7 +2198,7 @@ TEST(LanguageServer, SemanticTokensMarkTheViewTypesAndTheNamedArgument)
     EXPECT_TRUE(has(1, 7, 4, 1)); // Span
     EXPECT_TRUE(has(1, 20, 12, 1)); // ReadOnlySpan
     EXPECT_FALSE(has(1, 45, 4, 1)); // the parameter Span
-    EXPECT_TRUE(has(0, 29, 7, 4)); // dynamic: property 4
+    EXPECT_TRUE(has(0, 22, 4, 4)); // type: property 4
 }
 
 // The hover and completion text uses the script spelling of the generated C++ types.
@@ -2211,14 +2211,6 @@ TEST(LanguageServer, ScriptSpellingOfArrayAndViewTypes)
     EXPECT_EQ(script_type_spelling("hot.span<const Foo>"), "ReadOnlySpan<Foo>");
     EXPECT_EQ(script_type_spelling("std.span<std.vector<int>>"), "Span<int[]>");
     EXPECT_EQ(script_type_spelling("std.map<int, int>"), "std.map<int, int>");
-}
-
-TEST(LanguageServer, AttributeCompletionOffersDynamicForArray)
-{
-    const std::string text = "[array(\"x\", d)];";
-    const auto r = hot::ls::attribute_completion(text, 13, 12, true);
-    ASSERT_EQ(r["items"].size(), 1u);
-    EXPECT_EQ(r["items"][0]["label"], "dynamic");
 }
 
 TEST(LanguageServer, AttributeCompletionOffersTheStdTypesMembersAndTheLibArguments)
@@ -2235,7 +2227,7 @@ TEST(LanguageServer, AttributeCompletionOffersTheStdTypesMembersAndTheLibArgumen
     const auto n = hot::ls::attribute_completion(args, 20, 19, true);
     ASSERT_EQ(n["items"].size(), 1u);
     EXPECT_EQ(n["items"][0]["label"], "type");
-    EXPECT_NE(hot::ls::attribute_hover(*hot::ls::find_attribute("checked_index")).find("hotc --migrate"), std::string::npos);
+    EXPECT_EQ(hot::ls::find_attribute("checked_index"), nullptr);
 }
 
 // The completion after "StdTypes." lists the 27 members, also the 8 helper functions. A helper has no placeholder.

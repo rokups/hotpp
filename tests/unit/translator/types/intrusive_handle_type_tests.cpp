@@ -76,6 +76,6 @@ TEST(IntrusiveHandleType, IntrusiveErrors)
 
     f.add({intrusive_stub("B", "std::shared_ptr<$T>")});
     ASSERT_EQ(f.diags.items.size(), 2u);
-    EXPECT_NE(f.diags.items[1].msg.find("'intrusive' needs handle(\"$T*\")"), std::string::npos);
+    EXPECT_NE(f.diags.items[1].msg.find("'intrusive' needs handle(\"{T}*\")"), std::string::npos);
     EXPECT_EQ(f.model.storage("B"), "B");
 }

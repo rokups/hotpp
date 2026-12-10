@@ -115,7 +115,7 @@ TEST(HandleTranslation, RawPointerCastUsesTheConfiguredAccessor)
     if (!dir)
         dir = new TempDir();
     write_file(dir->path() / "w.h", kWeaponHeader);
-    const char* const stub = "[native, handle(\"std::shared_ptr<$T>\"), raw_pointer(\"Get\")] class Weapon;\n";
+    const char* const stub = "[native, handle(\"std::shared_ptr<{T}>\"), raw_pointer(\"Get\")] class Weapon;\n";
     const hotc::TranslateResult c = hotc::translate(temp_options(*dir, weapon_script(stub, members)));
     ASSERT_TRUE(c.ok) << c.diagnostics;
     EXPECT_TRUE(has(c.cpp, "hot::cast_ptr<Weapon*>(h.Get())")) << c.cpp;
@@ -296,7 +296,7 @@ TEST(HandleTranslation, ThisCannotBindToAPointerReferenceParameter)
 
 namespace
 {
-const char* const kGetStub = "[native, handle(\"std::shared_ptr<$T>\"), raw_pointer(\"Get\")] class Weapon;\n";
+const char* const kGetStub = "[native, handle(\"std::shared_ptr<{T}>\"), raw_pointer(\"Get\")] class Weapon;\n";
 
 hotc::TranslateResult get_stub_translate(const std::string& members, const std::string& prelude_stub = "")
 {
@@ -333,7 +333,7 @@ TEST(HandleTranslation, ANewHandleInALaterStubDropsTheOldAccessor)
     // The prelude states raw_pointer("Get"). The script stub states another handle form without it.
     const hotc::TranslateResult r = get_stub_translate(
         "    public void Take(Weapon* q) { }\n    public void Run() { Weapon h = null; this.Take((Weapon*)h); }\n",
-        "[native, handle(\"Other<$T>\"), raw_pointer(\"Get\")] class Weapon;\n");
+        "[native, handle(\"Other<{T}>\"), raw_pointer(\"Get\")] class Weapon;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "h.get()")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "h.Get()")) << r.cpp;

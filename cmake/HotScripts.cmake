@@ -61,7 +61,7 @@
 # CXX_STANDARD of the target, else CMAKE_CXX_STANDARD, else the Hot++ default 17.
 # A standard less than 20 selects fmt. C++20 and later select std::format, unless the CMake
 # option HOT_USE_FMT is ON. With fmt, the function gets fmt (HOT_FMT_PROVIDER: an installed
-# package, else CPM.cmake, by default), passes --format=fmt to hotc and gives the compile the fmt include directory.
+# package, else CPM.cmake, by default) and gives the compile the fmt include directory.
 # In AOT mode the library "name" links the target hot_fmt (fmt). There is no runtime switch.
 # The include dir of Hot++. It is relative to this file, so it works in a consumer project.
 # It is an internal cache variable, so a project that uses add_subdirectory sees it in every scope.

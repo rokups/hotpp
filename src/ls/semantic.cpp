@@ -42,9 +42,9 @@ const std::set<std::string>& keywords()
             "continue", "switch", "case", "default", "is", "as", "new", "delete", "public", "private", "protected",
             "override", "virtual", "abstract", "sealed", "readonly", "internal", "async", "await", "const", "get", "set", "this", "base", "true", "false", "null", "try", "catch", "checked", "unsafe",
             "finally", "throw", "var", "void", "class", "struct", "enum", "interface", "using", "static_assert"};
-        // "std", "lib", "array", "optional" and "attribute" stay names: a script uses them as a namespace or a variable.
+        // "lib" and "attribute" stay names: a script uses them as a namespace or a variable.
         for (const std::string& a : hotc::class_attribute_names())
-            if (a != "std" && a != "lib" && a != "array" && a != "optional" && a != "attribute")
+            if (a != "lib" && a != "attribute")
                 r.insert(a);
         return r;
     }();
@@ -294,8 +294,6 @@ std::vector<SemanticToken> script_tokens(const std::string& text, const hotc::An
                 type = TypeName; // Span<T> and ReadOnlySpan<T>
             else if ((w == "type" || w == "header") && attr_depth > 0 && next_char_is(text, e, '='))
                 type = Property; // the named arguments of [lib(StdTypes.X, type="...", header="...")]
-            else if (w == "dynamic" && next_char_is(text, e, '=') && text.compare(text.find('=', e), 2, "==") != 0)
-                type = Property; // the named argument of [array("...", dynamic=true)]
             else if (methods.count(w))
                 type = Method;
             else if (properties.count(w))

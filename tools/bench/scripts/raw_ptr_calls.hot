@@ -5,7 +5,7 @@
 // Case: member calls through a T* parameter and a T* local in a hot loop (T is a counted native class).
 using "BenchEngine.h";
 
-[native, handle("std::shared_ptr<$T>")] class BenchCounted;
+[native, handle("std::shared_ptr<{T}>")] class BenchCounted;
 
 class BenchRawPtr : BenchBase {
     public int Step(BenchCounted* p, int x) {

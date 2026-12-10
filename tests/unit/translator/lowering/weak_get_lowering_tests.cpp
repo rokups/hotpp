@@ -24,7 +24,7 @@ TEST(WeakGetLowering, GetOnNativeWeakHandleIsTheLockedHandle)
         "class Model { public: virtual ~Model() {} void SetShadows(bool) {} };\n");
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"n.h\";\n"
-        "[native, handle(\"SharedPtr<$T>\"), weak_handle(\"WeakPtr<$T>\"), raw_pointer(\"Get\")] class Model;\n"
+        "[native, handle(\"SharedPtr<{T}>\"), weak_handle(\"WeakPtr<{T}>\"), raw_pointer(\"Get\")] class Model;\n"
         "class Foo {\n"
         "    private Weak<Model> model_;\n"
         "    public void Set(Model m) { model_ = m; }\n"

@@ -63,7 +63,7 @@ attribute with named arguments
 ================================================================================
 
 [lib(StdTypes.Map, type="std::map", header="<map>")]
-[array(dynamic=true)]
+[Info(enabled=true)]
 [Gnu.AlwaysInline]
 struct S { }
 

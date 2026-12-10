@@ -116,7 +116,7 @@ TEST(ArrayLengthTranslation, LengthWithACustomVectorTemplate)
     TempDir dir;
     write_file(dir.path() / "vec.h", "namespace my { template <class T> struct Vec { Vec() {} explicit Vec(int) {} }; }\n");
     hotc::TranslateOptions o = temp_options(dir, "using \"vec.h\";\nclass Foo {\n" + std::string(kLengthMembers) + "}\n");
-    o.preludes.emplace_back("host.prelude", "[array(\"my::Vec<$T>\", dynamic=true)];\n");
+    o.preludes.emplace_back("host.prelude", "[lib(StdTypes.Vector, type=\"my::Vec<{T}>\")];\n");
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::Vec<int32_t> xs")) << r.cpp;

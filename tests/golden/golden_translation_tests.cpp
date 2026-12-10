@@ -417,7 +417,7 @@ TEST(GoldenTranslation, OptionalAttr)
     check_golden("optional_attr_v1.g1.slots", r.slots_out);
 }
 
-// Old form: an empty name and a second attribute optional in one file are errors.
+// The removed attribute optional is an error in each form.
 TEST(GoldenTranslation, OptionalAttrDiagnostics)
 {
     hotc::TranslateOptions o = engine_options("optional_attr_bad.hot", 1);
@@ -425,18 +425,6 @@ TEST(GoldenTranslation, OptionalAttrDiagnostics)
     const hotc::TranslateResult r = hotc::translate(o);
     EXPECT_FALSE(r.ok);
     check_golden("optional_attr_bad.diag", r.diagnostics);
-}
-
-// Old forms on purpose: array(...), optional("ns"), the note checked_index and the "$"
-// placeholders each give a warning. The translation is ok.
-TEST(GoldenTranslation, OldFormsWarn)
-{
-    hotc::TranslateOptions o = engine_options("old_forms_warn.hot", 1);
-    o.script_name = "old_forms_warn.hot";
-    const hotc::TranslateResult r = hotc::translate(o);
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    check_golden("old_forms_warn.warnings", r.warnings);
-    check_golden("old_forms_warn.g1.cpp", r.cpp);
 }
 
 // A stub with checked and the Array entry give a specialization of

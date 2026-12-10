@@ -30,7 +30,7 @@ hotc::TranslateResult script_translate(const std::string& script)
     return hotc::translate(temp_options(*dir, "using \"w.h\";\n" + script));
 }
 
-const char* kObject = "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n";
+const char* kObject = "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n";
 
 // The script with a list of preludes. The preludes come in order.
 hotc::TranslateResult layered_translate(std::vector<std::pair<std::string, std::string>> preludes, const std::string& script)
@@ -113,7 +113,7 @@ TEST(PreludeTranslation, AnEmptyCppPreludeClearsTheInheritedText)
 TEST(PreludeTranslation, ThisAndBaseAreReplaced)
 {
     const hotc::TranslateResult r = script_translate(std::string(kObject)
-        + "[cpp_prelude(\"HOT($T, $B); SECOND($T);\")] class : Object;\n"
+        + "[cpp_prelude(\"HOT({T}, {B}); SECOND({T});\")] class : Object;\n"
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -125,7 +125,7 @@ TEST(PreludeTranslation, ThisAndBaseAreReplaced)
 TEST(PreludeTranslation, NameIsReplacedAndNamesAType)
 {
     const hotc::TranslateResult r = script_translate(std::string(kObject)
-        + "[cpp_prelude(\"TYPED($N, $B);\")] class : Object;\n"
+        + "[cpp_prelude(\"TYPED({N}, {B});\")] class : Object;\n"
           "class Hero : Object { }\n"
           "class Smith : Hero { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -161,7 +161,7 @@ TEST(PreludeTranslation, ScriptOverrideOfHostVirtualIsAnError)
 TEST(PreludeTranslation, SelfStubTextDoesNotReachScriptChild)
 {
     const hotc::TranslateResult r = script_translate(
-        "[native, self, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), cpp_prelude(\"self_text;\")] "
+        "[native, self, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\"), cpp_prelude(\"self_text;\")] "
         "class Object;\n"
         "class Hero : Object { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -171,7 +171,7 @@ TEST(PreludeTranslation, SelfStubTextDoesNotReachScriptChild)
 TEST(PreludeTranslation, ExactStubTextReachesScriptChild)
 {
     const hotc::TranslateResult r = script_translate(
-        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), cpp_prelude(\"exact_text;\")] class Object;\n"
+        "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\"), cpp_prelude(\"exact_text;\")] class Object;\n"
         "class Hero : Object { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::ShellBase {\n    exact_text;\n")) << r.cpp;
@@ -190,7 +190,7 @@ TEST(PreludeTranslation, ClassStarTextGoesFirst)
 TEST(PreludeTranslation, StructStarTextGoesToTheStruct)
 {
     const hotc::TranslateResult r = script_translate(
-        "[cpp_prelude(\"// of $T\")] struct *;\n"
+        "[cpp_prelude(\"// of {T}\")] struct *;\n"
         "struct Pt { public int x; }\n"
         "class Hero : Widget { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
@@ -200,7 +200,7 @@ TEST(PreludeTranslation, StructStarTextGoesToTheStruct)
 TEST(PreludeHandle, SelfStopsTheHandleAtTheNamedType)
 {
     const hotc::TranslateResult r = hier_translate(
-        "[native, self, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n",
+        "[native, self, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n",
         "    public Object o = new Object();\n    public Item i;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;
@@ -210,7 +210,7 @@ TEST(PreludeHandle, SelfStopsTheHandleAtTheNamedType)
 TEST(PreludeHandle, DerivedRuleGivesTheHandleToSubclassesOnly)
 {
     const hotc::TranslateResult r = hier_translate(
-        "[handle(\"std::shared_ptr<$T>\")] class : Object;\n", "    public Object o;\n    public Item i = new Item();\n");
+        "[handle(\"std::shared_ptr<{T}>\")] class : Object;\n", "    public Object o;\n    public Item i = new Item();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    Object o;\n")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> i;\n")) << r.cpp;
@@ -219,7 +219,7 @@ TEST(PreludeHandle, DerivedRuleGivesTheHandleToSubclassesOnly)
 TEST(PreludeHandle, DerivedRuleBeatsTheExactStubOfTheBase)
 {
     const hotc::TranslateResult r = hier_translate(std::string(kIntrusiveStub)
-            + "[handle(\"std::shared_ptr<$T>\")] class : Object;\n",
+            + "[handle(\"std::shared_ptr<{T}>\")] class : Object;\n",
         "    public Object o = new Object();\n    public Item i = new Item();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    hot::Intrusive<Object, &Object::AddRef, &Object::Release> o;\n")) << r.cpp;

@@ -265,7 +265,7 @@ TEST(AliveFlow, NativeStubWithRawWeakConstructorIsTracked)
         "struct Frame { Panel* owner = nullptr; };\n");
     const hotc::TranslateResult r = hotc::translate(temp_options(dir,
         "using \"u.h\";\n"
-        "[native, nonnull, handle(\"SharedPtr<$T>\"), weak_handle(\"WeakPtr<$T>\"), raw_pointer(\"Get\")] class Panel;\n"
+        "[native, nonnull, handle(\"SharedPtr<{T}>\"), weak_handle(\"WeakPtr<{T}>\"), raw_pointer(\"Get\")] class Panel;\n"
         "class Foo {\n"
         "    public int Kill() { return 0; }\n"
         "    public void Run(Frame f, Panel* q) { var p = f.owner; Kill(); p.Send(); }\n"

@@ -29,9 +29,9 @@ const char* kShapeHeader =
     "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n"
     "struct Host { template <class T> T* Get() const { return nullptr; } Widget* Any() const { return nullptr; } };\n";
 
-const char* kShapeStubs = "[native, handle(\"std::shared_ptr<$T>\")] class Shape;\n"
-                          "[native, handle(\"std::shared_ptr<$T>\")] class Owned;\n"
-                          "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n";
+const char* kShapeStubs = "[native, handle(\"std::shared_ptr<{T}>\")] class Shape;\n"
+                          "[native, handle(\"std::shared_ptr<{T}>\")] class Owned;\n"
+                          "[native, handle(\"std::shared_ptr<{T}>\")] class Widget;\n";
 
 hotc::TranslateResult shape_translate(const std::string& members, const std::string& stubs = kShapeStubs)
 {
@@ -97,7 +97,7 @@ TEST(SharedPointerRules, CastOfAnIntrusiveHandleHasNoNullTest)
         dir = new TempDir();
     write_file(dir->path() / "s.h", kShapeHeader);
     const hotc::TranslateResult r = hotc::translate(temp_options(*dir,
-        "using \"s.h\";\n[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Rc;\n"
+        "using \"s.h\";\n[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Rc;\n"
         "class Foo : Rc {\n    public int a = 0;\n    public void Fn() { }\n}\nclass Bar : Rc {\n    public int b = 0;\n"
         "    public void Run(Foo h, Rc r) {\n"
         "        ((Foo)h).Fn();\n        Rc u = (Rc)h;\n        Foo d = (Foo)r;\n    }\n}\n"));
@@ -160,8 +160,8 @@ TEST(SharedPointerFactory, DefaultIsMakeShared)
 TEST(SharedPointerFactory, StubFactoryReplacesTheDefault)
 {
     const hotc::TranslateResult r = shape_translate("    public void Run() { Shape s = new Shape(); }\n",
-        "[native, handle(\"std::shared_ptr<$T>\"), factory(\"my::make<$T>\")] class Shape;\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
+        "[native, handle(\"std::shared_ptr<{T}>\"), factory(\"my::make<{T}>\")] class Shape;\n"
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Widget;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::make<Shape>()")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "std::make_shared<Shape>")) << r.cpp;
@@ -170,8 +170,8 @@ TEST(SharedPointerFactory, StubFactoryReplacesTheDefault)
 TEST(SharedPointerFactory, IntrusiveStubWithAFactory)
 {
     const hotc::TranslateResult r = shape_translate("    public void Run() { Rc s = new Rc(); }\n",
-        "[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\"), factory(\"my::create<$T>\")] class Rc;\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n");
+        "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\"), factory(\"my::create<{T}>\")] class Rc;\n"
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Widget;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "my::create<Rc>()")) << r.cpp;
 }
@@ -179,7 +179,7 @@ TEST(SharedPointerFactory, IntrusiveStubWithAFactory)
 TEST(SharedPointerFactory, FactoryNeedsAPlaceholder)
 {
     const hotc::TranslateResult r = shape_translate("",
-        "[native, handle(\"std::shared_ptr<$T>\"), factory(\"std::make_shared\")] class Shape;\n");
+        "[native, handle(\"std::shared_ptr<{T}>\"), factory(\"std::make_shared\")] class Shape;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'factory' needs a template with '$T'")) << r.diagnostics;
 }
@@ -211,8 +211,8 @@ TEST(SharedPointerRules, NativeCallResultToANativeHandle)
 {
     const hotc::TranslateResult r = shape_translate(
         "    public void Run(Host* h) { if (h == null) return; Pt p = h.Get<Pt>(); Pt q = p; }\n",
-        "[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n"
-        "[native, handle(\"std::shared_ptr<$T>\")] class Pt;\n");
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Widget;\n"
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Pt;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> p = hot::handle_from_raw<std::shared_ptr<Pt>>(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Pt> q = p;")) << r.cpp;

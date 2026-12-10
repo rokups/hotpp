@@ -3,7 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // Tests for the parser of the HOT-157 attributes: the entries [lib(StdTypes.X, type=, header=)],
-// the old module attributes, the stub notes "checked" and "ptr_args", the bare stub and the
+// the errors of the removed forms, the stub notes "checked" and "ptr_args", the bare stub and the
 // placeholders of the attribute strings.
 #include "parser/migrate_marks.h"
 #include "parser/parser.h"
@@ -116,69 +116,42 @@ TEST(ModuleAttrStdEntryParse, EntryErrors)
     EXPECT_TRUE(MarkedParse("[lib(StdTypes.Vector, type=\"eastl::vector<{T}>\")] class A;\n").has_error("module attribute list"));
 }
 
+// The removed forms are errors. None is accepted and ignored.
 TEST(ModuleAttrStdEntryParse, StringLibIsError)
 {
     MarkedParse p("[lib(\"eastl\")];\n");
-    EXPECT_TRUE(p.has_error("run hotc --migrate")) << p.p->diag.format("t");
-    EXPECT_EQ(p.marks.size(), 1u);
-    EXPECT_EQ(p.count(MigrateMarkKind::LibNs), 1u);
-}
-
-TEST(ModuleAttrStdEntryParse, StdIsRemoved)
-{
-    MarkedParse p("[std(\"eastl\")];\n");
-    EXPECT_TRUE(p.has_error("removed: write one lib(StdTypes.X, ...) entry per feature")) << p.p->diag.format("t");
-    ASSERT_EQ(p.count(MigrateMarkKind::StdNs), 1u);
-    EXPECT_EQ(p.marks[0].name, "eastl");
+    EXPECT_TRUE(p.has_error("unknown member")) << p.p->diag.format("t");
     EXPECT_TRUE(p.attrs().entries.empty());
 }
 
-TEST(ModuleAttrStdEntryParse, OldArrayWarns)
+TEST(ModuleAttrStdEntryParse, StdIsError)
+{
+    MarkedParse p("[std(\"eastl\")];\n");
+    EXPECT_TRUE(p.has_error("unknown attribute 'std'")) << p.p->diag.format("t");
+}
+
+TEST(ModuleAttrStdEntryParse, ArrayIsError)
 {
     MarkedParse p("[array(\"eastl::array<{T}, {N}>\")];\n");
-    ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
-    EXPECT_EQ(p.p->diag.warnings.size(), 1u);
-    EXPECT_EQ(p.marks.size(), 1u);
-    EXPECT_EQ(p.count(MigrateMarkKind::ArrayAttr), 1u);
-    EXPECT_TRUE(p.attrs().has_array);
-    ASSERT_EQ(p.attrs().entries.size(), 1u);
-    EXPECT_EQ(p.attrs().entries[0].member, "Array");
-    EXPECT_EQ(p.attrs().entries[0].type, "eastl::array<{T}, {N}>");
-    EXPECT_EQ(p.attrs().entries[0].tree.path, (std::vector<std::string>{"eastl", "array"}));
+    EXPECT_TRUE(p.has_error("unknown attribute 'array'")) << p.p->diag.format("t");
 }
 
-TEST(ModuleAttrStdEntryParse, OldDynamicArrayWarns)
+TEST(ModuleAttrStdEntryParse, DynamicArrayIsError)
 {
     MarkedParse p("[array(\"eastl::vector<{T}>\", dynamic=true)];\n");
-    ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
-    EXPECT_EQ(p.p->diag.warnings.size(), 1u);
-    EXPECT_EQ(p.count(MigrateMarkKind::ArrayAttr), 1u);
-    EXPECT_TRUE(p.attrs().has_vector);
-    ASSERT_EQ(p.attrs().entries.size(), 1u);
-    EXPECT_EQ(p.attrs().entries[0].member, "Vector");
-    EXPECT_EQ(p.attrs().entries[0].type, "eastl::vector<{T}>");
+    EXPECT_TRUE(p.has_error("unknown attribute 'array'")) << p.p->diag.format("t");
 }
 
-TEST(ModuleAttrStdEntryParse, OldOptionalWarns)
+TEST(ModuleAttrStdEntryParse, OptionalIsError)
 {
     MarkedParse p("[optional(\"eastl\")];\n");
-    ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
-    EXPECT_EQ(p.p->diag.warnings.size(), 1u);
-    EXPECT_EQ(p.marks.size(), 1u);
-    EXPECT_EQ(p.count(MigrateMarkKind::OptionalAttr), 1u);
-    ASSERT_EQ(p.attrs().entries.size(), 2u);
-    EXPECT_EQ(p.attrs().entries[0].member, "Optional");
-    EXPECT_EQ(p.attrs().entries[0].type, "eastl::optional<{T}>");
-    EXPECT_EQ(p.attrs().entries[1].member, "Nullopt");
-    EXPECT_EQ(p.attrs().entries[1].type, "eastl::nullopt");
+    EXPECT_TRUE(p.has_error("unknown attribute 'optional'")) << p.p->diag.format("t");
 }
 
 TEST(ModuleAttrStdEntryParse, ModulePtrArgsIsError)
 {
     MarkedParse p("[ptr_args(\"std::get\")];\n");
-    EXPECT_TRUE(p.has_error("run hotc --migrate")) << p.p->diag.format("t");
-    EXPECT_EQ(p.marks.size(), 1u);
-    EXPECT_EQ(p.count(MigrateMarkKind::PtrArgsAttr), 1u);
+    EXPECT_TRUE(p.has_error("attribute 'ptr_args' takes 0 arguments")) << p.p->diag.format("t");
 }
 
 TEST(StubNoteParse, Checked)
@@ -191,15 +164,10 @@ TEST(StubNoteParse, Checked)
     EXPECT_FALSE(p.p->script.stubs[0].bare);
 }
 
-TEST(StubNoteParse, OldCheckedIndexWarns)
+TEST(StubNoteParse, CheckedIndexIsError)
 {
     MarkedParse p("[native, checked_index] class eastl.vector<*>;\n");
-    ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
-    EXPECT_EQ(p.p->diag.warnings.size(), 1u);
-    EXPECT_EQ(p.marks.size(), 1u);
-    EXPECT_EQ(p.count(MigrateMarkKind::CheckedNote), 1u);
-    ASSERT_EQ(p.p->script.stubs.size(), 1u);
-    EXPECT_TRUE(p.p->script.stubs[0].checked_index);
+    EXPECT_TRUE(p.has_error("unknown attribute 'checked_index'")) << p.p->diag.format("t");
 }
 
 TEST(StubNoteParse, BareStubs)
@@ -231,13 +199,16 @@ TEST(StubNoteParse, PlaceholderBraces)
     EXPECT_EQ(p.p->script.stubs.at(0).handle, "std::shared_ptr<$T>");
 }
 
-TEST(StubNoteParse, OldPlaceholderWarns)
+TEST(StubNoteParse, DollarPlaceholderIsError)
 {
     MarkedParse p("[native, handle(\"$T*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n");
-    ASSERT_EQ(p.p->diag.items.size(), 0u) << p.p->diag.format("t");
-    EXPECT_EQ(p.p->diag.warnings.size(), 1u);
-    ASSERT_EQ(p.marks.size(), 1u);
-    EXPECT_EQ(p.marks[0].kind, MigrateMarkKind::Placeholder);
-    EXPECT_EQ(p.marks[0].name, "\"{T}*\"");
-    EXPECT_EQ(p.p->script.stubs.at(0).handle, "$T*");
+    EXPECT_TRUE(p.has_error("removed placeholder form")) << p.p->diag.format("t");
+    EXPECT_TRUE(p.has_error("write (\"{T}*\")")) << p.p->diag.format("t");
+}
+
+TEST(StubNoteParse, StdPrefixPlaceholdersAreErrors)
+{
+    for (const char* text : {"[native, handle(\"$std::shared_ptr<{T}>\")] class Weapon;\n",
+             "[native, handle(\"{std}::shared_ptr<{T}>\")] class Weapon;\n"})
+        EXPECT_TRUE(MarkedParse(text).has_error("removed placeholder form")) << text;
 }

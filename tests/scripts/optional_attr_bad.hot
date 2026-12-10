@@ -1,4 +1,4 @@
-// Errors: an empty name and a second attribute optional.
+// Errors: the removed attribute optional.
 using "Actor.h";
 
 [optional("")];

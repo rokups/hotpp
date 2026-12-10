@@ -1236,13 +1236,13 @@ TEST(HotcTool, MoveOnlyFieldOfAClassCompilesAndOfAStructIsAnError)
 }
 
 // The Format and Formatter entries select the format function. The default follows the build
-// (hot::format_lib_name()). The old option --format is a warning with no effect.
+// (hot::format_lib_name()).
 TEST(HotcTool, FormatEntriesSelectTheFormatFunction)
 {
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_text.hot");
     const std::string lib = hot::format_lib_name();
-    std::string def_text, fmt_text, old_text;
+    std::string def_text, fmt_text;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", script}, engine_args()}), def_text), 0) << def_text;
     EXPECT_NE(def_text.find(lib + "::format(\"hp = {}, name {}, r {:.2f} {{x}} {}\""), std::string::npos)
         << def_text;
@@ -1251,10 +1251,6 @@ TEST(HotcTool, FormatEntriesSelectTheFormatFunction)
     EXPECT_NE(fmt_text.find("fmt::format(\"hp = {}"), std::string::npos) << fmt_text;
     EXPECT_EQ(fmt_text.find("std::format"), std::string::npos) << fmt_text;
     EXPECT_EQ(fmt_text.find("#include <format>"), std::string::npos) << fmt_text;
-    const std::string other = lib == "fmt" ? "std" : "fmt";
-    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--format=" + other, script}, engine_args()}), old_text), 0) << old_text;
-    EXPECT_NE(old_text.find("has no effect"), std::string::npos) << old_text;
-    EXPECT_NE(old_text.find(lib + "::format(\"hp = {}"), std::string::npos) << old_text;
 #if __has_include(<fmt/format.h>)
     // fmt is installed: the generated text compiles.
     const std::string out = scratch.file("hotc_interp_fmt.cpp");
@@ -1339,21 +1335,14 @@ TEST(HotcTool, FormatStdOutputCompilesAsCxx20)
 }
 #endif
 
-// Old form: in build mode, the option --format is a warning with no effect. The entries Format and
-// Formatter follow the build (include/hot/config.h) or a prelude.
-TEST(HotcTool, OldFormFormatOptionInBuildModeIsAWarning)
+// The removed option --format is an unknown option.
+TEST(HotcTool, RemovedFormatOptionIsAnError)
 {
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_mismatch.hot");
-    const std::string other = HOT_USE_FMT ? "std" : "fmt";
     std::string log;
-    EXPECT_EQ(
-        run_hotc(cat({{script}, engine_args(),
-                     {"-o", module_file(scratch.path(), "hotc_interp_mismatch"), std::string("--format=") + other}}),
-            log),
-        0)
-        << log;
-    EXPECT_NE(log.find("--format=" + other + " has no effect"), std::string::npos) << log;
+    EXPECT_NE(run_hotc(cat({{"--emit-cpp", "--format=fmt", script}, engine_args()}), log), 0) << log;
+    EXPECT_NE(log.find("hotc: unknown option --format=fmt"), std::string::npos) << log;
 }
 
 // "x ?? y" runs y only when x is false.

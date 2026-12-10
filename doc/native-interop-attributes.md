@@ -116,7 +116,7 @@ eastl.vector<int> b = eastl.vector<int>(); // eastl::vector<int>
 
 - A script names a type of a library with its namespace: `eastl.vector<int>`. A namespace alias such as `ea` also names the same types.
 - The host declares the namespace in a header or a stub. No other declaration is needed.
-- The attribute `lib` with a string, for example `lib("eastl")`, is an error. The text says `run hotc migrate`.
+- The attribute `lib` with a string, for example `lib("eastl")`, is an error. The first argument of `lib` is a member of `StdTypes`.
 
 The bounds check and the free-of-code trait follow the entries and the stubs. They do not follow a namespace name:
 
@@ -137,18 +137,16 @@ Limits:
 - `this` as a handle needs `enable_shared_from_this` in the shell. The translator adds it only for the `std::shared_ptr`.
 - The traits are for the entries above. For another container, add a stub with `checked`, or write a `hot::holds_no_code` specialization in the host.
 
-### Old forms
+### Removed forms
 
-These forms still work for one release. Each gives a warning, and `hotc migrate` rewrites them:
+These forms are an error:
 
-- `array(...)`, `optional("ns")`, the stub note `checked_index`, the `$` placeholders (`$T`, `$N`, `$B`), the old `$std::` and `{std}::` (both become a literal `std::`) and the option `--format`.
-- The migration of `lib("eastl")` writes `[native, checked] eastl.vector;`. It gives the finding "add a StdTypes.Array entry for eastl::array", because a stub cannot name the alias `eastl::array`.
-
-These forms are an error. The text says `run hotc migrate`:
-
-- `lib("ns")` with a string argument.
-- The module attribute `ptr_args("...")`.
-- `std("ns")`. The text is "removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint". `hotc migrate` does not change the text: its finding lists the entry members.
+- `std("ns")`, `array(...)` and `optional("ns")`: "unknown attribute". Write one `lib(StdTypes.X, ...)` entry for each feature.
+- `lib("ns")` with a string argument: "unknown member". Write `[native, checked] ns.vector;` and the entries.
+- The module attribute `ptr_args("...")`: "attribute 'ptr_args' takes 0 arguments". Write the stub `[native, ptr_args] ns.f;`.
+- The stub note `checked_index`: "unknown attribute". Write `checked`.
+- The placeholders `$T`, `$N` and `$B`, and `$std::` and `{std}::` in an attribute string. Write `{T}`, `{N}`, `{B}` and `std::`.
+- The `hotc` option `--format`: "unknown option".
 
 ### Function invokers
 

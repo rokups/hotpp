@@ -55,7 +55,7 @@ TEST(InheritedHandleTranslation, SharedPtrBase)
 
 TEST(InheritedHandleTranslation, ExactStubWins)
 {
-    const std::string stubs = std::string(kIntrusiveStub) + "[native, handle(\"std::shared_ptr<$T>\")] class Item;\n";
+    const std::string stubs = std::string(kIntrusiveStub) + "[native, handle(\"std::shared_ptr<{T}>\")] class Item;\n";
     const hotc::TranslateResult r = hier_translate(stubs, "    public Item item;\n    public Gadget g = new Gadget();\n    public Object o = new Object();\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Item> item;\n")) << r.cpp;

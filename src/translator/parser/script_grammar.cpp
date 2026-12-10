@@ -756,21 +756,13 @@ struct bad_attr_arg
     static constexpr auto value = lexy::callback<std::string>([](Span sp) { return kExprArg + std::to_string(sp.begin); });
 };
 
-// The one named argument "dynamic=true" of the attribute "array". The value is kDynamicArg.
-constexpr const char* kDynamicArg = "\x02dynamic=true";
-struct dynamic_arg
-{
-    static constexpr auto rule = LEXY_LIT("dynamic") + dsl::lit_c<'='> + LEXY_LIT("true");
-    static constexpr auto value = lexy::callback<std::string>([] { return std::string(kDynamicArg); });
-};
-
 // The strings of an attribute: "(" string { "," string }. The caller reads the ")" after a position:
 // the whitespace after ")" is not in the span of the arguments.
 struct attr_args
 {
     static constexpr auto rule = dsl::lit_c<'('>
         + dsl::list(dsl::peek(dsl::lit_c<'"'>) >> dsl::p<string_value>
-                | dsl::peek(LEXY_LIT("dynamic=")) >> dsl::p<dynamic_arg> | dsl::else_ >> dsl::p<bad_attr_arg>,
+                | dsl::else_ >> dsl::p<bad_attr_arg>,
             dsl::sep(dsl::lit_c<','>));
     static constexpr auto value = lexy::as_list<std::vector<std::string>>;
 };
@@ -1636,28 +1628,10 @@ struct ClassAttrs
     std::string cpp_overrides; // [cpp_overrides("A B")]: valid on a stub only
     std::string alias; // [alias("old")]: valid on a module variable only
     bool has_alias = false;
-    std::string std_ns; // [std("name")]: valid in a module attribute list only
-    bool has_std = false;
-    const char* std_pos = nullptr; // the "std" name, or null
     // [lib(StdTypes.X, type="...", header="...")]: valid in a module attribute list only. Repeatable.
     std::vector<ast::StdEntryAttr> entries;
     const char* entries_pos = nullptr; // the first "lib" entry, or null
-    // MIGRATION-TEMP: remove after migration (the old [lib("name")] is an error with a mark)
-    std::vector<std::pair<const char*, std::string>> libs;
-    // MIGRATION-TEMP: remove after migration (the old module form [ptr_args("ns::f")] is an error with a mark)
-    std::vector<std::pair<const char*, std::string>> ptr_args;
     bool is_ptr_args = false; // the stub note [ptr_args]
-    // MIGRATION-TEMP: remove after migration (the ranges of the old module attributes for the marks)
-    std::vector<std::pair<const char*, uint32_t>> item_ends; // the name and the offset after the item, for each item
-    std::string array_tpl; // [array("template")]: valid in a module attribute list only
-    bool has_array = false;
-    const char* array_pos = nullptr; // the "array" name, or null
-    std::string vector_tpl; // [array("template", dynamic=true)]: the template of "T[]"
-    bool has_vector = false;
-    const char* vector_pos = nullptr; // the "array" name of the dynamic form, or null
-    std::string opt_ns; // [optional("ns")]: valid in a module attribute list only
-    bool has_opt = false;
-    const char* opt_pos = nullptr; // the "optional" name, or null
     std::string fn_invoker; // [fn_invoker("MACRO")]: valid in a module attribute list only
     bool has_fn_invoker = false;
     const char* fn_invoker_pos = nullptr; // the "fn_invoker" name, or null
@@ -1676,9 +1650,9 @@ struct ClassAttr
     const char* name;
     int arity;
 };
-constexpr ClassAttr kClassAttrs[] = {{"native", 0}, {"value", 0}, {"self", 0}, {"checked", 0}, {"checked_index", 0}, {"nonnull", 0}, {"weak", 0},
+constexpr ClassAttr kClassAttrs[] = {{"native", 0}, {"value", 0}, {"self", 0}, {"checked", 0}, {"nonnull", 0}, {"weak", 0},
     {"attribute", 0}, {"handle", 1}, {"default_handle", 1}, {"weak_handle", 1}, {"weak_source", 1}, {"factory", 1}, {"raw_pointer", 1}, {"alias", 1}, {"cpp_prelude", 1},
-    {"cpp_overrides", 1}, {"std", 1}, {"lib", 1}, {"ptr_args", 1}, {"array", 1}, {"optional", 1}, {"fn_invoker", 1}, {"intrusive", 2}};
+    {"cpp_overrides", 1}, {"lib", 1}, {"ptr_args", 0}, {"fn_invoker", 1}, {"intrusive", 2}};
 
 // The expected count of arguments of a class attribute, or -1 for an unknown name.
 int class_attr_arity(const std::string& name)
@@ -1691,7 +1665,6 @@ int class_attr_arity(const std::string& name)
 
 // The placeholders of the attribute strings (HOT-157 plan, assumption 9). A literal "std::" is plain text.
 const StdPlaceholders kTypePh = {"T"};
-const StdPlaceholders kArrayPh = {"T", "N"};
 const StdPlaceholders kPreludePh = {"T", "N", "B"};
 
 // A C++ string literal of the text.
@@ -1707,25 +1680,19 @@ std::string quoted(std::string_view s)
     return out + "\"";
 }
 
-// The strings of an attribute in the internal form. An old "$" form gives a warning and one
-// Placeholder mark: the range is the text in the parentheses, "name" is the new text.
-// MIGRATION-TEMP: remove the "$" forms after migration.
+// The strings of an attribute in the internal form. A removed form ("$X", "$std::" or "{std}::") is an error.
 std::vector<std::string> attr_strings(const ParseState& st, const AttrItem& it, const StdPlaceholders& allowed)
 {
     std::vector<std::string> out;
     std::string text;
-    bool old = false;
+    bool removed = false;
     for (const std::string& s : it.args)
     {
-        out.push_back(std_from_user(s, allowed, &old));
+        out.push_back(std_from_user(s, allowed, &removed));
         text += (text.empty() ? "" : ", ") + quoted(std_to_user(out.back(), allowed));
     }
-    if (old)
-    {
-        st.warn(it.pos, "attribute '" + it.name + "' has an old placeholder form ('$X', '$std::' or '{std}::') for one release: write (" + text
-                + "); run hotc --migrate");
-        add_migrate_mark(MigrateMarkKind::Placeholder, it.paren.begin, it.paren.end - it.paren.begin, text);
-    }
+    if (removed)
+        st.error(it.pos, "attribute '" + it.name + "' has a removed placeholder form ('$X', '$std::' or '{std}::'): write (" + text + ")");
     return out;
 }
 
@@ -1810,22 +1777,6 @@ bool std_entry_of(const ParseState& st, const AttrItem& it, ast::StdEntryAttr& e
     return true;
 }
 
-// MIGRATION-TEMP: remove after migration (the entries of the old module attributes)
-// An entry from an old attribute. The old attribute checked the text. The tree has no script offsets.
-ast::StdEntryAttr old_entry(StdTypes m, std::string text, uint32_t pos)
-{
-    ast::StdEntryAttr e;
-    e.member = std::string(std_types_name(m));
-    e.type = std::move(text);
-    e.pos = pos;
-    const LineMap map(e.type);
-    Diagnostics scratch;
-    ParseState cpp{e.type.data(), 0, &map, &scratch, e.type.size()};
-    cpp.cpp_type = true;
-    e.tree = parse_type_tree(cpp, Span{0, static_cast<uint32_t>(e.type.size())});
-    return e;
-}
-
 // "[" attribute { "," attribute } "]" before "class".
 struct class_attrs_p
 {
@@ -1838,19 +1789,7 @@ struct class_attrs_p
         a.pos = pos;
         for (AttrItem& it : items)
         {
-            // MIGRATION-TEMP: remove after migration (the span of each item for the migrate rules)
-            a.item_ends.emplace_back(it.pos, it.has_paren ? it.paren.end + 1 : st.offset(it.pos) + it.name.size());
-            // "dynamic=true" is valid only as the second argument of "array". The dynamic form has its own name.
-            const auto dyn = std::find(it.args.begin(), it.args.end(), std::string(kDynamicArg));
-            const bool dynamic = dyn != it.args.end();
-            if (dynamic && !(it.name == "array" && it.args.size() == 2 && dyn == it.args.begin() + 1))
-            {
-                st.error(it.pos, "only the attribute 'array' takes 'dynamic=true': write [array(\"template\", dynamic=true)]");
-                continue;
-            }
-            if (dynamic)
-                it.args.pop_back();
-            if (it.name == "lib" && it.has_paren && (it.args.empty() || it.args[0][0] == kExprArg[0]))
+            if (it.name == "lib" && it.has_paren)
             {
                 ast::StdEntryAttr e;
                 if (std_entry_of(st, it, e))
@@ -1858,11 +1797,10 @@ struct class_attrs_p
                 a.entries_pos = a.entries_pos ? a.entries_pos : it.pos;
                 continue;
             }
-            const std::string key = dynamic ? "array(dynamic=true)" : it.name;
+            const std::string& key = it.name;
             if (find_cpp_attr(it.name) && !has_expr_arg(it))
                 a.cpp.push_back({it.name, it.args, st.offset(it.pos)});
-            // The stub note [ptr_args] has no argument. The old module form has one.
-            const int arity = it.name == "ptr_args" && !it.has_paren ? 0 : class_attr_arity(it.name);
+            const int arity = class_attr_arity(it.name);
             if (arity < 0 && it.has_paren)
             {
                 a.uses.push_back({it.name, st.offset(it.pos), it.paren, {}});
@@ -1870,7 +1808,7 @@ struct class_attrs_p
             }
             bool dup = false;
             for (const auto& u : a.used)
-                dup = dup || (u.second == key && it.name != "lib" && it.name != "ptr_args"); // repeatable
+                dup = dup || u.second == key;
             for (const auto& u : a.tags)
                 dup = dup || u.second == it.name;
             if (arity < 0 && it.args.empty() && !dup)
@@ -1905,13 +1843,7 @@ struct class_attrs_p
                 continue;
             }
             a.used.emplace_back(it.pos, key);
-            if (dynamic)
-            {
-                a.vector_tpl = std_from_user(it.args[0], kTypePh); // the old form warns as a whole
-                a.has_vector = true;
-                a.vector_pos = it.pos;
-            }
-            else if (it.name == "native")
+            if (it.name == "native")
                 a.is_native = true;
             else if (it.name == "value")
                 a.is_value = true;
@@ -1919,12 +1851,6 @@ struct class_attrs_p
                 a.is_self = true;
             else if (it.name == "checked")
                 a.is_checked_index = true;
-            else if (it.name == "checked_index")
-            { // MIGRATION-TEMP: remove after migration (the old name of the note "checked")
-                a.is_checked_index = true;
-                st.warn(it.pos, "'checked_index' is an old name for one release: write 'checked'; run hotc --migrate");
-                add_migrate_mark(MigrateMarkKind::CheckedNote, st.offset(it.pos), it.name.size(), "checked");
-            }
             else if (it.name == "nonnull")
                 a.is_nonnull = true;
             else if (it.name == "attribute")
@@ -1941,30 +1867,8 @@ struct class_attrs_p
                 a.alias = std::move(it.args[0]);
                 a.has_alias = true;
             }
-            else if (it.name == "std")
-            {
-                a.std_ns = std::move(it.args[0]);
-                a.has_std = true;
-                a.std_pos = it.pos;
-            }
-            else if (it.name == "lib")
-                a.libs.emplace_back(it.pos, std::move(it.args[0]));
-            else if (it.name == "ptr_args" && it.args.empty())
-                a.is_ptr_args = true;
             else if (it.name == "ptr_args")
-                a.ptr_args.emplace_back(it.pos, std::move(it.args[0]));
-            else if (it.name == "array")
-            {
-                a.array_tpl = std_from_user(it.args[0], kArrayPh); // the old form warns as a whole
-                a.has_array = true;
-                a.array_pos = it.pos;
-            }
-            else if (it.name == "optional")
-            {
-                a.opt_ns = std::move(it.args[0]);
-                a.has_opt = true;
-                a.opt_pos = it.pos;
-            }
+                a.is_ptr_args = true;
             else if (it.name == "fn_invoker")
             {
                 a.fn_invoker = std::move(it.args[0]);
@@ -2191,21 +2095,10 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
         for (const auto& u : a->used)
             if (u.second == "weak")
                 st.error(u.first, "attribute 'weak' is not allowed on a stub: put it on a field, a parameter or a local");
-        if (a->has_std)
-            st.error(a->std_pos, "attribute 'std' is valid only on a module attribute list: end the list with ';'");
-        if (a->has_array || a->has_vector)
-            st.error(a->has_array ? a->array_pos : a->vector_pos,
-                "attribute 'array' is valid only on a module attribute list: end the list with ';'");
-        if (a->has_opt)
-            st.error(a->opt_pos, "attribute 'optional' is valid only on a module attribute list: end the list with ';'");
         if (a->has_fn_invoker)
             st.error(a->fn_invoker_pos, "attribute 'fn_invoker' is valid only on a module attribute list: end the list with ';'");
-        for (const auto& l : a->libs)
-            st.error(l.first, "attribute 'lib' is valid only on a module attribute list: end the list with ';'");
         if (a->entries_pos)
             st.error(a->entries_pos, "attribute 'lib' is valid only on a module attribute list: end the list with ';'");
-        for (const auto& l : a->ptr_args)
-            st.error(l.first, "attribute 'ptr_args' is valid only on a module attribute list: end the list with ';'");
         if (a->is_self && (derived || s.name.find('*') != std::string::npos))
             st.error(a->pos, "'self' is valid only on a stub with an exact name");
         if (a->is_checked_index && !is_struct)
@@ -2237,8 +2130,7 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
 // needs a row here, a field in ast::ModuleAttrs and a branch in make_module_attrs.
 int module_attr_arity(const std::string& name)
 {
-    if (name == "std" || name == "lib" || name == "ptr_args" || name == "array" || name == "array(dynamic=true)" || name == "optional"
-        || name == "fn_invoker")
+    if (name == "fn_invoker")
         return 1;
     return -1;
 }
@@ -2264,99 +2156,12 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
     {
         if (module_attr_arity(u.second) < 0)
             st.error(u.first, "attribute '" + u.second + "' is not allowed in a module attribute list");
-        else if (u.second != "lib" && u.second != "ptr_args") // repeatable: not in the list of the names that come once
+        else
             m.used.emplace_back(u.second, st.offset(u.first));
     }
     m.entries = a->entries;
     if (a->is_ptr_args)
         st.error(a->pos, "the note 'ptr_args' is valid only on a stub: write [native, ptr_args] ns.f;");
-    // MIGRATION-TEMP: remove after migration (the old module attributes: an error or a warning, and a mark)
-    // The mark covers the attribute from its name to the ")". "name" is the new text.
-    auto old_mark = [&](const char* p, MigrateMarkKind kind, std::string text)
-    {
-        const uint32_t at = st.offset(p);
-        uint32_t end = at;
-        for (const auto& [ip, e] : a->item_ends)
-            end = ip == p ? e : end;
-        MigrateList list{st.offset(a->pos), st.offset(pos), {}}; // "[" and ";"
-        for (const auto& [ip, e] : a->item_ends)
-            list.items.emplace_back(st.offset(ip), e);
-        add_migrate_mark(kind, at, end - at, std::move(text), std::move(list));
-    };
-    for (const auto& [lpos, ns] : a->libs)
-    {
-        st.error(lpos, "'lib(\"" + ns + "\")' is removed: write [native, checked] " + ns
-                + ".vector; then entries [lib(StdTypes.X, type=\"...\")], for example StdTypes.Array for " + ns
-                + "::array; run hotc --migrate");
-        old_mark(lpos, MigrateMarkKind::LibNs, ns); // the rule "lib_ns" writes the stub and the finding
-    }
-    for (const auto& [ppos, f] : a->ptr_args)
-    {
-        std::string dotted = f;
-        for (size_t i; (i = dotted.find("::")) != std::string::npos;)
-            dotted.replace(i, 2, ".");
-        st.error(ppos, "the module attribute 'ptr_args(\"" + f + "\")' is removed: write [native, ptr_args] " + dotted
-                + "; run hotc --migrate");
-        old_mark(ppos, MigrateMarkKind::PtrArgsAttr, "[native, ptr_args] " + dotted + ";");
-    }
-    auto old_warn = [&](const char* p, MigrateMarkKind kind, std::string text)
-    {
-        st.warn(p, "an old form for one release: write " + text + "; run hotc --migrate");
-        old_mark(p, kind, std::move(text));
-    };
-    const uint32_t list_pos = st.offset(a->pos);
-    if (a->has_std)
-    {
-        st.error(a->std_pos, "removed: write one lib(StdTypes.X, ...) entry per feature; run hotc --migrate for the hint");
-        old_mark(a->std_pos, MigrateMarkKind::StdNs, a->std_ns); // the rule "std_ns" gives the finding
-    }
-    if (a->has_array)
-    {
-        std::string why;
-        if (valid_array_tpl(a->array_tpl, why))
-        {
-            m.has_array = true;
-            m.array_tpl = a->array_tpl;
-            m.array_pos = st.offset(a->array_pos);
-            const std::string text = std_to_user(m.array_tpl, kArrayPh);
-            old_warn(a->array_pos, MigrateMarkKind::ArrayAttr, "lib(StdTypes.Array, type=" + quoted(text) + ")");
-            m.entries.push_back(old_entry(StdTypes::Array, text, list_pos));
-        }
-        else
-            st.error(a->array_pos, why);
-    }
-    if (a->has_vector)
-    {
-        std::string why;
-        if (vector_tpl_path(a->vector_tpl, m.vector_path, why))
-        {
-            m.has_vector = true;
-            m.vector_tpl = a->vector_tpl;
-            m.vector_pos = st.offset(a->vector_pos);
-            const std::string text = std_to_user(m.vector_tpl, kTypePh);
-            old_warn(a->vector_pos, MigrateMarkKind::ArrayAttr, "lib(StdTypes.Vector, type=" + quoted(text) + ")");
-            m.entries.push_back(old_entry(StdTypes::Vector, text, list_pos));
-        }
-        else
-            st.error(a->vector_pos, why);
-    }
-    if (a->has_opt)
-    {
-        if (valid_std_ns(a->opt_ns))
-        {
-            m.has_opt = true;
-            m.opt_ns = a->opt_ns;
-            m.opt_pos = st.offset(a->opt_pos);
-            const std::string& ns = a->opt_ns;
-            old_warn(a->opt_pos, MigrateMarkKind::OptionalAttr,
-                "lib(StdTypes.Optional, type=" + quoted(ns + "::optional<{T}>") + "), lib(StdTypes.Nullopt, type="
-                    + quoted(ns + "::nullopt") + ")");
-            m.entries.push_back(old_entry(StdTypes::Optional, ns + "::optional<{T}>", list_pos));
-            m.entries.push_back(old_entry(StdTypes::Nullopt, ns + "::nullopt", list_pos));
-        }
-        else
-            st.error(a->opt_pos, "'" + a->opt_ns + "' is not a C++ namespace name");
-    }
     if (a->has_fn_invoker)
     {
         // The macro name is a C++ identifier. The C++ compiler finds an unknown macro.
@@ -2959,8 +2764,9 @@ ast::Script parse_script_array(std::string_view text, const LineMap& map, Diagno
     ast::Script sc = parse_script(text, map, diag, host_array_tpl, origin);
     std::string tpl(host_array_tpl);
     for (const ast::ModuleAttrs& m : sc.module_attrs)
-        if (m.has_array)
-            tpl = m.array_tpl; // a repeat is an error that the caller reports; the last one counts here
+        for (const ast::StdEntryAttr& e : m.entries)
+            if (e.member == "Array")
+                tpl = std_from_user(e.type, {"T", "N"}); // the last one counts here
     if (tpl == host_array_tpl)
         return sc;
     diag.items.resize(n_items);

@@ -38,7 +38,7 @@ TEST(DefaultHandleTranslation, TheStubInTheScriptWorks)
 TEST(DefaultHandleTranslation, ACustomDefaultHandleWorks)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, default_handle(\"Arrow<$T>\")] class *;\n", "    public Mesh m;\n");
+        check_translate("[native, default_handle(\"Arrow<{T}>\")] class *;\n", "    public Mesh m;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Mesh> m;\n")) << r.cpp;
 }
@@ -46,7 +46,7 @@ TEST(DefaultHandleTranslation, ACustomDefaultHandleWorks)
 TEST(DefaultHandleTranslation, ExactStubAndPatternStubBeatTheFallback)
 {
     const hotc::TranslateResult r = check_translate(std::string(kDefaultShared)
-            + "[native, value] class std.vector<*>;\n[native, handle(\"Arrow<$T>\")] class Weapon;\n",
+            + "[native, value] class std.vector<*>;\n[native, handle(\"Arrow<{T}>\")] class Weapon;\n",
         "    public Mesh m;\n    public Weapon w;\n    public std.vector<int> v;\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "    std::shared_ptr<Mesh> m;\n")) << r.cpp;
@@ -79,7 +79,7 @@ TEST(DefaultHandleTranslation, ValueOnStarIsAnError)
 TEST(DefaultHandleTranslation, TwoStarsInOneFileAreAnError)
 {
     const hotc::TranslateResult r =
-        check_translate(std::string(kDefaultShared) + "[native, default_handle(\"Arrow<$T>\")] class *;\n", "");
+        check_translate(std::string(kDefaultShared) + "[native, default_handle(\"Arrow<{T}>\")] class *;\n", "");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "t.hot:3:1: error: only one 'class *'")) << r.diagnostics;
 }
@@ -87,7 +87,7 @@ TEST(DefaultHandleTranslation, TwoStarsInOneFileAreAnError)
 TEST(DefaultHandleTranslation, TwoConflictingStubsInOneFileAreAnError)
 {
     const hotc::TranslateResult r =
-        check_translate("[native, value] class Plain;\n[native, handle(\"Arrow<$T>\")] class Plain;\n", "");
+        check_translate("[native, value] class Plain;\n[native, handle(\"Arrow<{T}>\")] class Plain;\n", "");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "t.hot:3:1: error: duplicate stub for 'Plain'")) << r.diagnostics;
 }
@@ -127,7 +127,7 @@ TEST(DefaultHandleTranslation, AnInvalidMergedRuleIsAnErrorAtTheLaterStub)
 {
     const hotc::TranslateResult r = check_translate("", "    public Weapon w;\n",
         {{"lib.prelude", "[native, value] class Weapon;\n"},
-            {"user.prelude", "[native, weak_handle(\"Arrow<$T>\")] class Weapon;\n"}});
+            {"user.prelude", "[native, weak_handle(\"Arrow<{T}>\")] class Weapon;\n"}});
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "user.prelude:1:1: error: 'weak_handle' needs a 'handle'")) << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "an earlier stub for 'Weapon'")) << r.diagnostics;
@@ -137,14 +137,14 @@ TEST(DefaultHandleTranslation, AnInvalidMergedRuleIsAnErrorAtTheLaterStub)
 TEST(DefaultHandleTranslation, ANewHandleNeedsANewWeakHandle)
 {
     const hotc::TranslateResult r = check_translate("", "    public Weapon w;\n",
-        {{"lib.prelude", "[native, handle(\"Arrow<$T>\"), weak_handle(\"Dart<$T>\")] class Weapon;\n"},
-            {"user.prelude", "[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n"}});
+        {{"lib.prelude", "[native, handle(\"Arrow<{T}>\"), weak_handle(\"Dart<{T}>\")] class Weapon;\n"},
+            {"user.prelude", "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n"}});
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "user.prelude:1:1: error: the stub for 'Weapon': the new 'handle'")) << r.diagnostics;
     // An empty string clears the inherited weak handle.
     const hotc::TranslateResult ok = check_translate("", "    public Weapon w;\n",
-        {{"lib.prelude", "[native, handle(\"Arrow<$T>\"), weak_handle(\"Dart<$T>\")] class Weapon;\n"},
-            {"user.prelude", "[native, handle(\"std::shared_ptr<$T>\"), weak_handle(\"\")] class Weapon;\n"}});
+        {{"lib.prelude", "[native, handle(\"Arrow<{T}>\"), weak_handle(\"Dart<{T}>\")] class Weapon;\n"},
+            {"user.prelude", "[native, handle(\"std::shared_ptr<{T}>\"), weak_handle(\"\")] class Weapon;\n"}});
     ASSERT_TRUE(ok.ok) << ok.diagnostics;
     EXPECT_TRUE(has(ok.cpp, "    std::shared_ptr<Weapon> w;\n")) << ok.cpp;
 }
@@ -154,7 +154,7 @@ TEST(DefaultHandleTranslation, ALaterPreludeOverridesAnEarlierOneWithoutAWarning
     const hotc::TranslateResult r = check_translate("", "    public Weapon w;\n    public Mesh m;\n",
         {{"a.prelude", std::string(kDefaultShared) + "[native, value] class Weapon;\n"},
             {"b.prelude",
-                "[native, default_handle(\"Arrow<$T>\")] class *;\n[native, handle(\"Arrow<$T>\")] class Weapon;\n"}});
+                "[native, default_handle(\"Arrow<{T}>\")] class *;\n[native, handle(\"Arrow<{T}>\")] class Weapon;\n"}});
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.warnings.empty()) << r.warnings;
     EXPECT_TRUE(has(r.cpp, "    Arrow<Weapon> w;\n")) << r.cpp;
@@ -168,7 +168,7 @@ TEST(DefaultHandleTranslation, ThePreludeTextChangesTheOutputThroughOneSession)
     const auto run = [&](const std::string& prelude)
     { return check_translate("", "    public Weapon w = new Weapon();\n", {{"engine.prelude", prelude}}, true, &session); };
     const hotc::TranslateResult a = run("[native, value] class Weapon;\n");
-    const hotc::TranslateResult b = run("[native, handle(\"std::shared_ptr<$T>\")] class Weapon;\n");
+    const hotc::TranslateResult b = run("[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n");
     const hotc::TranslateResult c = run("[native, value] class Weapon;\n");
     ASSERT_TRUE(a.ok) << a.diagnostics;
     ASSERT_TRUE(b.ok) << b.diagnostics;
@@ -195,10 +195,10 @@ TEST(DefaultHandleTranslation, ALambdaCapturesTheOwnerWithTheWeakHandleOfTheClas
 {
     const char* body = "    public int n;\n    public void F() { var g = () => { n = n + 1; }; g(); }\n";
     const hotc::TranslateResult custom = check_translate(
-        "[native, handle(\"Arrow<$T>\"), weak_handle(\"Dart<$T>\")] class Widget;\n", body);
+        "[native, handle(\"Arrow<{T}>\"), weak_handle(\"Dart<{T}>\")] class Widget;\n", body);
     ASSERT_TRUE(custom.ok) << custom.diagnostics;
     EXPECT_TRUE(has(custom.cpp, "hot::owner_cap<Dart<Foo_Shell>>(__self)")) << custom.cpp;
-    const hotc::TranslateResult shared = check_translate("[native, handle(\"std::shared_ptr<$T>\")] class Widget;\n", body);
+    const hotc::TranslateResult shared = check_translate("[native, handle(\"std::shared_ptr<{T}>\")] class Widget;\n", body);
     ASSERT_TRUE(shared.ok) << shared.diagnostics;
     EXPECT_TRUE(has(shared.cpp, "hot::owner_cap")) << shared.cpp;
 }
