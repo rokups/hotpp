@@ -134,7 +134,7 @@ TEST(StubChecks, TheFactsComeFromTheSessionCache)
 // S20b: each instantiation of a pattern stub that the script uses gets the checks of design 7.10.7.
 TEST(StubChecks, UsedPatternInstantiationIsChecked)
 {
-    const hotc::TranslateResult r = check_translate("[native, value] class Box<*>;\n", "    public Box<int> b;\n");
+    const hotc::TranslateResult r = check_translate("[native, value] class NoCopyBox<*>;\n", "    public NoCopyBox<int> b;\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "'value' needs a copy constructor")) << r.diagnostics;
     EXPECT_TRUE(has(r.diagnostics, "(the pattern stub")) << r.diagnostics;

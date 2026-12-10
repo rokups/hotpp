@@ -40,7 +40,7 @@ inline const char* kCheckHeader =
     "struct Counted { void AddRef(); void Release(); };\n"
     "struct Overloaded { void AddRef(); void AddRef(int); void Release(); };\n"
     "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n"
-    "template <class T> struct Box { Box() {} Box(const Box&) = delete; };\n"
+    "template <class T> struct NoCopyBox { NoCopyBox() {} NoCopyBox(const NoCopyBox&) = delete; };\n"
     "struct Owner { Weapon* weapon = nullptr; int N = 0; Weapon* GetWeapon() { return weapon; }\n"
     "    Weapon* Pick() { return weapon; } Weapon* Pick(int) { return weapon; } static Owner* Get() { return nullptr; "
     "} };\n"
