@@ -1030,7 +1030,8 @@ struct ManyDirsFixture : ShadowFixture
 } // namespace
 
 // The manifest keeps the shadow paths in a short form. Each lookup reads the manifest, so its
-// size is a cost of each warm start.
+// size is a cost of each warm start. The size has no scratch path, so the length of the build
+// path does not change it.
 TEST(TranslateCache, ShadowPathsOfManyIncludeDirsHaveAShortForm)
 {
     ManyDirsFixture f;
@@ -1039,9 +1040,16 @@ TEST(TranslateCache, ShadowPathsOfManyIncludeDirsHaveAShortForm)
     uintmax_t manifest_size = 0;
     for (const auto& e : fs::directory_iterator(f.cache + "/tr"))
         if (e.path().extension() == ".json")
-            manifest_size += e.file_size();
+        {
+            std::ifstream in(e.path(), std::ios::binary);
+            std::string text(std::istreambuf_iterator<char>(in), {});
+            const std::string& root = f.scratch.path();
+            for (size_t at = text.find(root); at != std::string::npos; at = text.find(root, at))
+                text.erase(at, root.size());
+            manifest_size += text.size();
+        }
     EXPECT_GT(manifest_size, 0u);
-    EXPECT_LT(manifest_size, 16u * 1024u);
+    EXPECT_LT(manifest_size, 8u * 1024u); // about 4.4 KiB; the full path list has about 22 KiB
 }
 
 // A new header in a dir that did not exist at the store hides an engine header: a miss.
