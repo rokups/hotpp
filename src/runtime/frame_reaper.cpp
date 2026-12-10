@@ -157,7 +157,7 @@ HOT_EXPORT TaskPromiseBase*& object_tasks()
     static TaskPromiseBase* head = nullptr;
     return head;
 }
-HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellBase* obj) noexcept
+HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellCore* obj) noexcept
 {
     std::lock_guard<std::mutex> lock(task_mutex());
     p.obj = obj;
@@ -169,7 +169,7 @@ HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellBase* obj) noexcept
 }
 // The tasks of "obj" end through the reload guard path: each resume sees "gone" and completes
 // the frame with TaskFail::ObjectGone. The frame stays: its owner destroys it as before.
-HOT_EXPORT void end_object_tasks(ShellBase* obj) noexcept
+HOT_EXPORT void end_object_tasks(ShellCore* obj) noexcept
 {
     std::unique_lock<std::mutex> lock(task_mutex());
     // True while "p" is a frame of "obj" in the list. The wait cannot read a destroyed frame.

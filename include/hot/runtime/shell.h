@@ -27,7 +27,21 @@ namespace hot
 struct HOT_RTTI ShellCore
 {
     ClassRecord* cls = nullptr;
+    // The generation whose "new" made the object and its handle, or 0 (see note_creator).
+    uint32_t creator = 0;
+    // True for an object stored by value (inline_value.h). Such an object has no owner.
+    bool by_value = false;
+    // True when a task frame of a method has no hold of the object (task.h, watch_object). The
+    // destroy of a value object ends such tasks first (end_object_tasks).
+    bool has_tasks = false;
     HOT_HIDDEN ShellCore() noexcept {}
+    // A copy is a new object: it copies only the record, not the marks.
+    HOT_HIDDEN ShellCore(const ShellCore& o) noexcept : cls(o.cls) {}
+    HOT_HIDDEN ShellCore& operator=(const ShellCore& o) noexcept
+    {
+        cls = o.cls;
+        return *this;
+    }
 };
 
 // Base of each generated shell of the other modes. It adds the state block and the list of
@@ -39,13 +53,6 @@ struct HOT_RTTI ShellBase : ShellCore
     // object needs no allocation and no hash lookup, so "new" and free stay cheap.
     ShellBase* live_prev = nullptr;
     ShellBase* live_next = nullptr;
-    // The generation whose "new" made the object and its handle, or 0 (see note_creator).
-    uint32_t creator = 0;
-    // True for an object stored by value (inline_value.h). Such an object has no owner.
-    bool by_value = false;
-    // True when a task frame of a method has no hold of the object (task.h, watch_object). The
-    // destroy of a value object ends such tasks first (end_object_tasks).
-    bool has_tasks = false;
     HOT_HIDDEN ShellBase() noexcept {}
     // A copy is not in the list of live objects, so it does not copy the list members.
     HOT_HIDDEN ShellBase(const ShellBase& o) noexcept : ShellCore(o), state(o.state) {}
@@ -58,19 +65,20 @@ struct HOT_RTTI ShellBase : ShellCore
 };
 // The marks use the padding after "creator" on a 64-bit target.
 static_assert(sizeof(void*) != 8 || sizeof(ShellBase) == 40, "the by-value mark must not grow ShellBase");
+static_assert(sizeof(void*) != 8 || sizeof(ShellCore) == 16, "the marks must fit in ShellCore");
 
 namespace detail
 {
 // Ends the tasks of "obj" that have no hold (src/runtime/frame_reaper.cpp): each such frame does not
 // resume, and its awaiter gets TaskCancelled. It waits while another thread runs such a frame.
 // It stops the process when the calling thread runs one: the frame would resume on freed memory.
-HOT_EXPORT void end_object_tasks(ShellBase* obj) noexcept;
+HOT_EXPORT void end_object_tasks(ShellCore* obj) noexcept;
 } // namespace detail
 
-// The destroy of a value object calls it before ~S(). A shell without ShellBase has no tasks list.
+// The destroy of a value object calls it before ~S().
 template <class S> HOT_HIDDEN void end_value_tasks(S* s) noexcept
 {
-    if constexpr (std::is_base_of_v<ShellBase, S>)
+    if constexpr (std::is_base_of_v<ShellCore, S>)
         if (HOT_UNLIKELY(s->has_tasks))
             detail::end_object_tasks(s);
 }
@@ -85,13 +93,13 @@ template <class T> struct is_complete<T, std::void_t<decltype(sizeof(T))>> : std
 };
 } // namespace detail
 
-// True when "p" is a script object stored by value. A type without ShellBase gives false. An
+// True when "p" is a script object stored by value. A type without ShellCore gives false. An
 // incomplete type gives false: a script shell is always complete where the code makes a value.
 template <class S> HOT_HIDDEN bool is_by_value(const S* p) noexcept
 {
     if constexpr (std::is_void_v<S> || !detail::is_complete<S>::value)
         return false;
-    else if constexpr (std::is_base_of_v<ShellBase, S>)
+    else if constexpr (std::is_base_of_v<ShellCore, S>)
         return p->by_value;
     else
         return false;

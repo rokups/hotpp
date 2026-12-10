@@ -153,8 +153,9 @@ set_target_properties(integration_aot_pin_tests PROPERTIES ENABLE_EXPORTS ON)
 hot_gtest(integration_aot_pin_tests PROPERTIES LABELS aot)
 endif()
 
-# The module attribute [implicit_base("RefBase")] (HOT-159) in an AOT library.
-if(TARGET hot_backend)
+# The module attribute [implicit_base("RefBase")] (HOT-159) in an AOT library. The script has a script
+# interface, so HOT_SCRIPT_MODE=AOT_OPTIMIZED has no such test.
+if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
 hot_add_scripts(TARGET aot_implicit_base_scripts AOT
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/implicit_base_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine

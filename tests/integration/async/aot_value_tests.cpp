@@ -1,0 +1,40 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// HOT-159: value objects in plain and optimized AOT code (script aot_value.hot). The optimized
+// shell has no ShellBase, so it needs its own by-value mark for the owner gates and the tasks.
+#include "Actor.h"
+#include "RefPtr.h"
+#include "hot/aot.h"
+#include "hot/runtime.h"
+
+#include <gtest/gtest.h>
+
+namespace
+{
+
+TEST(AotValue, ValueObjectsHaveNoOwnerAndTheirTasksEnd)
+{
+#ifdef AOT_EXPECT_OPTIMIZED
+    EXPECT_TRUE(hot::aot_table.optimized);
+#endif
+    hot::AotRegistry reg(hot::aot_table);
+    World world;
+    Actor* runner = reg.create_as<Actor>("ValueRunner");
+    world.Add(runner);
+    const int live = RefBase::live;
+    RefBase::refs_at_death = -1;
+    world.Tick(0.5f);
+    // "this" as a handle is a ScriptError in a local and in a field.
+    EXPECT_FLOAT_EQ(runner->Position.x, -1.0f);
+    EXPECT_FLOAT_EQ(runner->Position.y, -1.0f);
+    // The two Gem objects died with the scope and the Case object. No task kept a count.
+    EXPECT_EQ(RefBase::live, live);
+    EXPECT_EQ(RefBase::refs_at_death, 0);
+    // The tasks of the dead objects end at the next tick. They do not resume.
+    hot::scheduler().tick();
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+}
+
+} // namespace

@@ -12214,10 +12214,10 @@ void translate_impl(
                     std::string v = "[[maybe_unused]] HOT_HIDDEN static " + shell + "* " + P + "build_value(void* __mem"
                         + param_decl_def(cm) + ")\n{\n    auto __plan = " + P + "plan("
                         + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
-                    // shortcut: the optimized shell has no by-value mark, so its owner gates do not apply; add it with the inline member part
+                    // The optimized shell has only ShellCore: it carries the mark for the owner gates and the tasks.
                     if (opt.aot_optimized)
                         v += "    auto* __self = std::apply([__mem](auto&... x) { return ::new (__mem) " + shell
-                            + "(hot::Construct{}, x...); }, __plan.first);\n";
+                            + "(hot::Construct{}, x...); }, __plan.first);\n    __self->by_value = true;\n";
                     else
                         v += "    auto* __self = hot::construct_value<" + shell + ">(&" + cn + "_record, typeid(" + sa_name(k)
                             + ").name(), &__plan.first, __mem);\n";

@@ -1,0 +1,47 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// HOT-159: value objects in AOT code (aot_value_tests.cpp). A value object has no owner: "this" as a
+// handle is an error, and its tasks end when the object dies.
+using "Actor.h";
+using "RefPtr.h";
+
+[native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
+
+class Gem : RefBase {
+    public int n = 0;
+
+    public async void Walk(int k) {
+        for (int i = 0; i < k; i = i + 1) {
+            await hot.yield();
+        }
+        this.n = this.n + 1;
+    }
+
+    // -1 when "this" cannot be a handle.
+    public int Own() {
+        try {
+            Gem me = this;
+            return me.n;
+        } catch (hot.Exception ex) {
+            return -1;
+        }
+    }
+}
+
+class Case {
+    public Value<Gem> g;
+}
+
+class ValueRunner : Actor {
+    public override void Tick(float dt) {
+        Value<Gem> local = new Gem();
+        hot.spawn(local.Walk(3));
+        Case c = new Case();
+        hot.spawn(c.g.Walk(3));
+        this.Position.x = local.Own();
+        this.Position.y = c.g.Own();
+        c = null;
+    }
+}

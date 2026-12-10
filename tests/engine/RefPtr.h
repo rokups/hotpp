@@ -25,8 +25,10 @@ struct HOT_RTTI RefBase
     RefBase() { ++live; }
     RefBase(const RefBase&) = delete;
     RefBase& operator=(const RefBase&) = delete;
+    static inline int refs_at_death = -1; // the count in the last destructor: a value object has 0
     virtual ~RefBase()
     {
+        refs_at_death = refs_;
         --live;
         if (block_ && --block_->weak == 0)
             delete block_;

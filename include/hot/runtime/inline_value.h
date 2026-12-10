@@ -6,7 +6,7 @@
 // InlineValue<S> holds the shell "S" in its own bytes: a local, an "async" frame, a container element.
 // CellValue<S> holds a pointer to its own allocation: a field of a script class in hot mode.
 // The state block moves at a reload, but the object must not move. Migration moves the pointer.
-// A value object has the by-value mark (ShellBase::by_value) and no owner. Its count stays 0.
+// A value object has the by-value mark (ShellCore::by_value) and no owner. Its count stays 0.
 #pragma once
 #include "hot/runtime/shell.h"
 

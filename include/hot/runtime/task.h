@@ -120,7 +120,7 @@ namespace hot
 
 template <class T> class Task;
 class Scheduler;
-struct ShellBase;
+struct ShellCore;
 
 namespace detail
 {
@@ -209,10 +209,10 @@ HOT_EXPORT std::atomic<void (*)(void*)>& suspend_probe() noexcept;
 // holds task_mutex(). The function takes the lock of the scheduler.
 inline void detach_parked(TaskPromiseBase& p) noexcept;
 // The list of the frames of objects without a hold (TaskPromiseBase::obj), under task_mutex()
-// (src/runtime/frame_reaper.cpp). watch_object links a frame and sets ShellBase::has_tasks. The
+// (src/runtime/frame_reaper.cpp). watch_object links a frame and sets ShellCore::has_tasks. The
 // caller of unwatch_object holds task_mutex().
 HOT_EXPORT TaskPromiseBase*& object_tasks();
-HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellBase* obj) noexcept;
+HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellCore* obj) noexcept;
 inline void unwatch_object(TaskPromiseBase& p) noexcept;
 
 // The origin of the code of a task: the generation, the live flag and the name.
@@ -306,7 +306,7 @@ struct TaskPromiseBase
     Scheduler* parked_in = nullptr; // the scheduler that holds the one entry of the parked frame, or null
     bool orphaned = false; // the frame was parked in a scheduler that died: nothing resumes it
     // The object of a method frame without a hold (a value object), in the list object_tasks().
-    ShellBase* obj = nullptr;
+    ShellCore* obj = nullptr;
     TaskPromiseBase* obj_prev = nullptr;
     TaskPromiseBase* obj_next = nullptr;
     // The object died: the frame does not resume. Atomic, because a scheduler reads it under its own lock.
@@ -348,7 +348,7 @@ struct TaskPromiseBase
     {
         using P = std::remove_cv_t<S>;
         if constexpr (std::is_pointer_v<P> && std::is_class_v<std::remove_cv_t<H>>)
-            if constexpr (std::is_base_of_v<ShellBase, std::remove_cv_t<std::remove_pointer_t<P>>>)
+            if constexpr (std::is_base_of_v<ShellCore, std::remove_cv_t<std::remove_pointer_t<P>>>)
                 if (self && !hold)
                     watch_object(*this, self);
     }

@@ -104,6 +104,29 @@ TEST_F(ValueTest, HandleFromRawThrows)
     EXPECT_EQ(v->Refs(), 0);
 }
 
+// The shell of optimized AOT code has only ShellCore. It carries the mark too.
+struct Core_Shell final
+    : RefBase
+    , hot::ShellCore
+{
+};
+
+TEST_F(ValueTest, OptimizedShellKeepsTheGates)
+{
+    hot::InlineValue<Core_Shell> v(
+        [](void* m)
+        {
+            auto* s = ::new (m) Core_Shell();
+            s->by_value = true; // the form of the optimized build function
+            return s;
+        });
+    EXPECT_TRUE(hot::is_by_value(v.get()));
+    EXPECT_THROW(hot::handle_from_this<RefPtr<Core_Shell>>(v.get()), hot::ScriptError);
+    EXPECT_THROW(hot::handle_from_raw<RefPtr<Core_Shell>>(v.get()), hot::ScriptError);
+    EXPECT_FALSE(hot::hold_this<RefPtr<Core_Shell>>(v.get()));
+    EXPECT_EQ(v->Refs(), 0);
+}
+
 int g_from_raw_calls = 0;
 
 // A pointer to an incomplete class passes the gate: only a complete shell can be a value.

@@ -52,3 +52,27 @@ target_link_libraries(integration_async_plain_host_tests PRIVATE hot_backend GTe
 set_target_properties(integration_async_plain_host_tests PROPERTIES ENABLE_EXPORTS ON CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 target_compile_definitions(integration_async_plain_host_tests PRIVATE HOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 hot_gtest(integration_async_plain_host_tests)
+
+# HOT-159: value objects in plain AOT code and in optimized AOT code (no ShellBase).
+foreach(variant "" _opt)
+    set(opt_keyword "")
+    set(label aot)
+    set(expect_opt "")
+    if(variant STREQUAL "_opt")
+        set(opt_keyword OPTIMIZED)
+        set(label aot-opt)
+    endif()
+    if(variant STREQUAL "_opt" OR HOT_SCRIPT_AOT_OPTIMIZED)
+        set(expect_opt AOT_EXPECT_OPTIMIZED=1)
+    endif()
+    hot_add_scripts(TARGET aot_value${variant}_scripts AOT ${opt_keyword}
+        SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_value.hot
+        INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
+        DEPENDS ${HOT_HEADERS})
+    add_executable(integration_aot_value${variant}_tests aot_value_tests.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
+    target_include_directories(integration_aot_value${variant}_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/engine)
+    target_compile_definitions(integration_aot_value${variant}_tests PRIVATE ${expect_opt})
+    target_link_libraries(integration_aot_value${variant}_tests PRIVATE aot_value${variant}_scripts hot::aot GTest::gtest_main)
+    hot_gtest(integration_aot_value${variant}_tests PROPERTIES LABELS ${label})
+endforeach()
