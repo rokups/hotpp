@@ -262,38 +262,47 @@ template <class T> struct native_holds_code : std::false_type
 // are free of code when their elements are. A trivially copyable native struct with a function
 // pointer field holds code: the translator marks it with native_holds_code. An engine can add a
 // specialization of holds_no_code for a type that the translator cannot see.
+template <class T> struct holds_no_code;
+namespace detail
+{
 template <class T>
-struct holds_no_code
+struct default_holds_no_code
     : std::bool_constant<std::is_trivially_copyable_v<T> && !is_code_pointer_v<T> && !native_holds_code<T>::value>
 {
 };
-template <class Sig> struct holds_no_code<std::function<Sig>> : std::false_type
+template <class Sig> struct default_holds_no_code<std::function<Sig>> : std::false_type
 {
 };
-template <class C, class Tr> struct holds_no_code<std::basic_string<C, Tr, std::allocator<C>>> : std::true_type
+template <class C, class Tr> struct default_holds_no_code<std::basic_string<C, Tr, std::allocator<C>>> : std::true_type
 {
 };
-template <class T> struct holds_no_code<std::vector<T, std::allocator<T>>> : holds_no_code<T>
+template <class T> struct default_holds_no_code<std::vector<T, std::allocator<T>>> : holds_no_code<T>
 {
 };
-template <class T, size_t N> struct holds_no_code<std::array<T, N>> : holds_no_code<T>
+template <class T, size_t N> struct default_holds_no_code<std::array<T, N>> : holds_no_code<T>
 {
 };
-template <class T> struct holds_no_code<std::optional<T>> : holds_no_code<T>
+template <class T> struct default_holds_no_code<std::optional<T>> : holds_no_code<T>
 {
 };
 template <class A, class B>
-struct holds_no_code<std::pair<A, B>> : std::bool_constant<holds_no_code<A>::value && holds_no_code<B>::value>
+struct default_holds_no_code<std::pair<A, B>> : std::bool_constant<holds_no_code<A>::value && holds_no_code<B>::value>
 {
 };
 template <class K, class V>
-struct holds_no_code<std::map<K, V, std::less<K>, std::allocator<std::pair<const K, V>>>>
+struct default_holds_no_code<std::map<K, V, std::less<K>, std::allocator<std::pair<const K, V>>>>
     : std::bool_constant<holds_no_code<K>::value && holds_no_code<V>::value>
 {
 };
 template <class K, class V>
-struct holds_no_code<std::unordered_map<K, V, std::hash<K>, std::equal_to<K>, std::allocator<std::pair<const K, V>>>>
+struct default_holds_no_code<std::unordered_map<K, V, std::hash<K>, std::equal_to<K>, std::allocator<std::pair<const K, V>>>>
     : std::bool_constant<holds_no_code<K>::value && holds_no_code<V>::value>
+{
+};
+} // namespace detail
+// The std types have their traits in default_holds_no_code: a specialization through an alias of a
+// std type (an entry of the generated code) is no redefinition.
+template <class T> struct holds_no_code : detail::default_holds_no_code<T>
 {
 };
 template <class T> struct holds_no_code<const T> : holds_no_code<T>

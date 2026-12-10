@@ -265,6 +265,36 @@ TEST(MovedLocal, WholeNameArgumentIsAnOutAssignment)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// A lambda copies its captures when it is made: a read of a moved local in the body is a read at the lambda.
+TEST(MovedLocal, LambdaCaptureIsARead)
+{
+    const hotc::TranslateResult r = run("var a = std.move(other);\nvar f = () => { var k = other.size(); };");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, kMoved)) << r.diagnostics;
+    const hotc::TranslateResult ok = run("var f = () => { var k = other.size(); };\nvar a = std.move(other);\nf();");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics; // the capture copies before the move
+}
+
+// A name that the lambda declares again, or assigns before the read, is not the moved local.
+TEST(MovedLocal, LambdaNameThatIsNotTheMovedLocal)
+{
+    const char* bodies[] = {
+        "var f = () => { foreach (var other in this.xs) { n = other; } };",
+        "var f = () => { foreach (var (other, k) in enumerate(this.xs)) { n = other + k; } };",
+        "var f = (int other) => { n = other; };",
+        "var f = () => { var other = this.xs; var k = other.size(); };",
+        "var f = () => { other = this.xs; var k = other.size(); };",
+        "var f = () => { var g = (int other) => { n = other; }; };",
+    };
+    for (const char* b : bodies)
+    {
+        const hotc::TranslateResult r = run(std::string("var a = std.move(other);\n") + b);
+        EXPECT_FALSE(has(r.diagnostics, "is unassigned")) << b << "\n" << r.diagnostics;
+    }
+    const hotc::TranslateResult nested = run("var a = std.move(other);\nvar f = () => { var g = () => { var k = other.size(); }; };");
+    EXPECT_TRUE(has(nested.diagnostics, kMoved)) << nested.diagnostics;
+}
+
 TEST(MovedLocal, FieldIsNotTracked)
 {
     const hotc::TranslateResult r = run("var a = std.move(this.xs);\nvar k = xs.size();");

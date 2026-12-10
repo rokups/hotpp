@@ -42,9 +42,9 @@ public:
     {
     }
 
-    void run(const BlockStmt& b)
+    void run(const BlockStmt& b, State st = {}, State* outer = nullptr)
     {
-        State st;
+        outer_ = outer;
         block(b, st);
     }
 
@@ -64,6 +64,7 @@ private:
     };
     std::vector<Ctx> ctx_;
     std::vector<State*> tries_; // the open try blocks: each kill in them reaches the handlers
+    State* outer_ = nullptr; // a lambda body: the state at the lambda
 
     void declare(const std::string& name, const void* borrow) { names_[name] = borrow; }
 
@@ -81,7 +82,7 @@ private:
         return n && n->parts.size() == 1 && n->template_args.empty() ? &n->parts[0] : nullptr;
     }
 
-    // A read of a moved name is an error. A lambda body is another function: it does not see the moves.
+    // A read of a moved name is an error. A lambda body sees the moves before the lambda.
     void use_moved(const std::string& name, uint32_t pos, State& st)
     {
         auto m = st.moved.find(name);
@@ -90,6 +91,8 @@ private:
         const uint32_t line = in_.line_of ? in_.line_of(m->second) : 0;
         out_.emplace_back(pos, "'" + name + "' is unassigned after 'std.move(" + name + ")' at line " + std::to_string(line)
                 + ": assign it before this use");
+        if (outer_)
+            outer_->moved.erase(name);
         st.moved.erase(m); // one error for each move
     }
 
@@ -215,7 +218,13 @@ private:
                 expr(a, st);
         }
         else if (const auto* l = std::get_if<LambdaExpr>(&x.v))
-            Analyzer(in_, out_).run(l->body); // another function: its own borrows only
+        { // another function: its own borrows only. It copies its captures here, so it sees the moves.
+            State seed;
+            seed.moved = st.moved;
+            for (const Param& p : l->params)
+                seed.moved.erase(p.name);
+            Analyzer(in_, out_).run(l->body, std::move(seed), &st);
+        }
         kill(x, st);
     }
 
@@ -301,8 +310,12 @@ private:
             const void* borrow = in_.borrows.count(fo) ? fo : nullptr;
             st.stale.erase(borrow); // a kill in the range comes before the first step
             declare(fo->name, borrow);
+            st.moved.erase(fo->name);
             for (const std::string& n : fo->names)
+            {
                 declare(n, borrow);
+                st.moved.erase(n);
+            }
             loop(st, [&](State& x)
                 {
                     // The next step of the loop reads the range: a use of the borrow.

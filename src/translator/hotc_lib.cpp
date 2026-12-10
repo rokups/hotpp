@@ -7060,9 +7060,8 @@ void translate_impl(
         for (M m : {M::Vector, M::Optional})
             entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
                 "holds_no_code<" + member_of(m, "value_type") + ">");
-        // shortcut: no holds_no_code for the Array entry. The probe answer "o" does not tell an alias of
-        // std::array (a second specialization is ambiguous) from a class; the default trait covers a
-        // trivially copyable array. Add an alias answer to the probe if a host needs it.
+        // The runtime puts the std::array trait in default_holds_no_code, so an alias of std::array is no redefinition.
+        entry_spec(M::Array, "o", "template <class T, auto N> struct holds_no_code<", "<T, N>", "holds_no_code<T>");
         entry_spec(M::String, "t", "template <class... R> struct holds_no_code<", "<R...>", "std::true_type");
         entry_spec(M::String, "1", "template <> struct holds_no_code<", "", "std::true_type");
         for (M m : {M::Map, M::UnorderedMap})

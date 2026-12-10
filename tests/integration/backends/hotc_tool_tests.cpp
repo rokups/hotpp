@@ -658,6 +658,7 @@ TEST(HotcTool, CheckedIndexStubsCompile)
     EXPECT_NE(cpp.find("struct checked_index< ::hostns2::Ring<A...>>"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("struct checked_index< ::hostns2::Plain>"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("checked_index< ::hostns2::Fixed<T, N>>"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("holds_no_code< ::hostns2::Fixed<T, N>> : holds_no_code<T>"), std::string::npos) << cpp;
     EXPECT_EQ(cpp.find("Missing"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("checked_index< ::std::deque<A...>>"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("checked_index< ::hostns2::__detail::Deep<A...>>"), std::string::npos) << cpp;
@@ -677,6 +678,7 @@ TEST(HotcTool, ArrayAliasCheckedIndexCompiles)
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "-o", out, script}, engine_args()}), log), 0) << log;
     const std::string cpp = read_file(out);
     EXPECT_NE(cpp.find("checked_index< ::hostns::FixedArray<T, N>>"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("holds_no_code< ::hostns::FixedArray<T, N>>"), std::string::npos) << cpp;
     std::string cc;
     EXPECT_EQ(run_cxx(cat({{"-std=c++17", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
 }

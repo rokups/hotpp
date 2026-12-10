@@ -11,8 +11,8 @@
 //
 // The same walk finds the reads of a moved local: "std.move(x)" of a whole local or parameter makes
 // "x" unassigned until the next "x = e" (or a call that gets "x" as a whole argument, which can be "out").
-// A field or an element is not tracked. A lambda body is checked alone: a read of a moved local in
-// a lambda is not found.
+// A field or an element is not tracked. A lambda copies its captures when it is made: a read of a
+// moved local in its body is an error.
 //
 // The pass does not change the AST. A lambda body is another function: the pass checks it alone.
 #pragma once

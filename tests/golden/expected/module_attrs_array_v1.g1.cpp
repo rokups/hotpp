@@ -18,7 +18,8 @@
 using Type = ::hot::Type;
 #line 20 "module_attrs_array_v1.hot.cpp"
 namespace hot { template <class T, auto N> struct checked_index< ::hostns::FixedArray<T, N>> : std::true_type {}; }
-#line 22 "module_attrs_array_v1.hot.cpp"
+namespace hot { template <class T, auto N> struct holds_no_code< ::hostns::FixedArray<T, N>> : holds_no_code<T> {}; }
+#line 23 "module_attrs_array_v1.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -52,7 +53,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
     }
 #line 7 "module_attrs_array_v1.hot"
     ~Grid_Shell() override { hot::destroy_state(this); }
-#line 56 "module_attrs_array_v1.hot.cpp"
+#line 57 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 7 "module_attrs_array_v1.hot"
@@ -61,7 +62,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 65 "module_attrs_array_v1.hot.cpp"
+#line 66 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 7 "module_attrs_array_v1.hot"
@@ -70,7 +71,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 74 "module_attrs_array_v1.hot.cpp"
+#line 75 "module_attrs_array_v1.hot.cpp"
 
 #line 7 "module_attrs_array_v1.hot"
     void Tick(float a0) override
@@ -80,7 +81,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 84 "module_attrs_array_v1.hot.cpp"
+#line 85 "module_attrs_array_v1.hot.cpp"
 
 #line 7 "module_attrs_array_v1.hot"
     void TakeDamage(float a0) override
@@ -90,7 +91,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 94 "module_attrs_array_v1.hot.cpp"
+#line 95 "module_attrs_array_v1.hot.cpp"
 
 #line 7 "module_attrs_array_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -100,7 +101,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 104 "module_attrs_array_v1.hot.cpp"
+#line 105 "module_attrs_array_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -119,7 +120,7 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 123 "module_attrs_array_v1.hot.cpp"
+#line 124 "module_attrs_array_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 7 "module_attrs_array_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -129,15 +130,15 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 7 "module_attrs_array_v1.hot"
     }
-#line 133 "module_attrs_array_v1.hot.cpp"
+#line 134 "module_attrs_array_v1.hot.cpp"
 };
 
 #line 8 "module_attrs_array_v1.hot"
 static void Grid__init_cells(void*, void* f) { using T = hostns::FixedArray<int32_t, 4>; new (f) T(); }
-#line 138 "module_attrs_array_v1.hot.cpp"
+#line 139 "module_attrs_array_v1.hot.cpp"
 #line 9 "module_attrs_array_v1.hot"
 static void Grid__init_weights(void*, void* f) { using T = hostns::FixedArray<hostns::FixedArray<float, 3>, 2>; new (f) T(); }
-#line 141 "module_attrs_array_v1.hot.cpp"
+#line 142 "module_attrs_array_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -186,7 +187,7 @@ HOT_HIDDEN static auto Grid__plan()
     return std::make_pair(Grid__super_args(), std::tuple<>());
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 190 "module_attrs_array_v1.hot.cpp"
+#line 191 "module_attrs_array_v1.hot.cpp"
 using Grid_SuperArgs = decltype(Grid__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -211,7 +212,7 @@ HOT_NODEBUG static hot::ShellBase* Grid__construct(void* mem, const char* key, c
     return nullptr;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 215 "module_attrs_array_v1.hot.cpp"
+#line 216 "module_attrs_array_v1.hot.cpp"
 
 static const char* const Grid__construct_keys[] = {typeid(Grid_SuperArgs).name(), nullptr};
 
@@ -229,7 +230,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return __self;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 233 "module_attrs_array_v1.hot.cpp"
+#line 234 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__new()
 #line 7 "module_attrs_array_v1.hot"
@@ -238,7 +239,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return Grid__build(true);
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 242 "module_attrs_array_v1.hot.cpp"
+#line 243 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
 template <class __H>
 #line 7 "module_attrs_array_v1.hot"
@@ -255,7 +256,7 @@ template <class __H>
     return __h;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 259 "module_attrs_array_v1.hot.cpp"
+#line 260 "module_attrs_array_v1.hot.cpp"
 #line 7 "module_attrs_array_v1.hot"
 template <int = 0>
 #line 7 "module_attrs_array_v1.hot"
@@ -270,7 +271,7 @@ template <int = 0>
     return __h;
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 274 "module_attrs_array_v1.hot.cpp"
+#line 275 "module_attrs_array_v1.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -312,7 +313,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 316 "module_attrs_array_v1.hot.cpp"
+#line 317 "module_attrs_array_v1.hot.cpp"
 
 #line 7 "module_attrs_array_v1.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -322,7 +323,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 7 "module_attrs_array_v1.hot"
 }
-#line 326 "module_attrs_array_v1.hot.cpp"
+#line 327 "module_attrs_array_v1.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
@@ -359,7 +360,7 @@ void hot_state_Grid::Tick(float dt)
     hot::index_w(hot::index(__st->weights, 1), 2) = dt;
 #line 14 "module_attrs_array_v1.hot"
 }
-#line 363 "module_attrs_array_v1.hot.cpp"
+#line 364 "module_attrs_array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

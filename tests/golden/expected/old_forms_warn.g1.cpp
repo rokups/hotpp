@@ -26,7 +26,8 @@ using Type = ::hot::Type;
 namespace hot { template <> struct checked_index< ::hostns2::Plain> : std::true_type {}; }
 namespace hot { template <class T, auto N> struct checked_index< ::hostns::FixedArray<T, N>> : std::true_type {}; }
 namespace hot { template <class... A> struct holds_no_code< ::fake::optional<A...>> : holds_no_code<typename ::fake::optional<A...>::value_type> {}; }
-#line 30 "old_forms_warn.hot.cpp"
+namespace hot { template <class T, auto N> struct holds_no_code< ::hostns::FixedArray<T, N>> : holds_no_code<T> {}; }
+#line 31 "old_forms_warn.hot.cpp"
 
 // The generation of this module. The register function sets it from the registry.
 [[maybe_unused]] static uint32_t GEN = 0;
@@ -60,7 +61,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
     }
 #line 15 "old_forms_warn.hot"
     ~Grid_Shell() override { hot::destroy_state(this); }
-#line 64 "old_forms_warn.hot.cpp"
+#line 65 "old_forms_warn.hot.cpp"
 #line 15 "old_forms_warn.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 15 "old_forms_warn.hot"
@@ -69,7 +70,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 15 "old_forms_warn.hot"
     }
-#line 73 "old_forms_warn.hot.cpp"
+#line 74 "old_forms_warn.hot.cpp"
 #line 15 "old_forms_warn.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 15 "old_forms_warn.hot"
@@ -78,7 +79,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 15 "old_forms_warn.hot"
     }
-#line 82 "old_forms_warn.hot.cpp"
+#line 83 "old_forms_warn.hot.cpp"
 #line 15 "old_forms_warn.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 15 "old_forms_warn.hot"
@@ -87,7 +88,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 15 "old_forms_warn.hot"
     }
-#line 91 "old_forms_warn.hot.cpp"
+#line 92 "old_forms_warn.hot.cpp"
 
 #line 15 "old_forms_warn.hot"
     void Tick(float a0) override
@@ -97,7 +98,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_Tick, a0);
 #line 15 "old_forms_warn.hot"
     }
-#line 101 "old_forms_warn.hot.cpp"
+#line 102 "old_forms_warn.hot.cpp"
 
 #line 15 "old_forms_warn.hot"
     void TakeDamage(float a0) override
@@ -107,7 +108,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, SLOT_TakeDamage_f, a0);
 #line 15 "old_forms_warn.hot"
     }
-#line 111 "old_forms_warn.hot.cpp"
+#line 112 "old_forms_warn.hot.cpp"
 
 #line 15 "old_forms_warn.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -117,7 +118,7 @@ struct Grid_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, SLOT_TakeDamage_Af, a0, a1);
 #line 15 "old_forms_warn.hot"
     }
-#line 121 "old_forms_warn.hot.cpp"
+#line 122 "old_forms_warn.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -135,7 +136,7 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 15 "old_forms_warn.hot"
     }
-#line 139 "old_forms_warn.hot.cpp"
+#line 140 "old_forms_warn.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 15 "old_forms_warn.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -145,7 +146,7 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 15 "old_forms_warn.hot"
     }
-#line 149 "old_forms_warn.hot.cpp"
+#line 150 "old_forms_warn.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 15 "old_forms_warn.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -155,18 +156,18 @@ struct hot_state_Grid {
         return static_cast<Grid_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 15 "old_forms_warn.hot"
     }
-#line 159 "old_forms_warn.hot.cpp"
+#line 160 "old_forms_warn.hot.cpp"
 };
 
 #line 16 "old_forms_warn.hot"
 static void Grid__init_cells(void*, void* f) { using T = hostns::FixedArray<int32_t, 4>; new (f) T(); }
-#line 164 "old_forms_warn.hot.cpp"
+#line 165 "old_forms_warn.hot.cpp"
 #line 17 "old_forms_warn.hot"
 static void Grid__init_last(void*, void* f) { using T = fake::optional<int32_t>; new (f) T(); }
-#line 167 "old_forms_warn.hot.cpp"
+#line 168 "old_forms_warn.hot.cpp"
 #line 18 "old_forms_warn.hot"
 static void Grid__init_plain(void*, void* f) { using T = hostns2::Plain; new (f) T(); }
-#line 170 "old_forms_warn.hot.cpp"
+#line 171 "old_forms_warn.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -217,7 +218,7 @@ HOT_HIDDEN static auto Grid__plan()
     return std::make_pair(Grid__super_args(), std::tuple<>());
 #line 15 "old_forms_warn.hot"
 }
-#line 221 "old_forms_warn.hot.cpp"
+#line 222 "old_forms_warn.hot.cpp"
 using Grid_SuperArgs = decltype(Grid__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -242,7 +243,7 @@ HOT_NODEBUG static hot::ShellBase* Grid__construct(void* mem, const char* key, c
     return nullptr;
 #line 15 "old_forms_warn.hot"
 }
-#line 246 "old_forms_warn.hot.cpp"
+#line 247 "old_forms_warn.hot.cpp"
 
 static const char* const Grid__construct_keys[] = {typeid(Grid_SuperArgs).name(), nullptr};
 
@@ -260,7 +261,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return __self;
 #line 15 "old_forms_warn.hot"
 }
-#line 264 "old_forms_warn.hot.cpp"
+#line 265 "old_forms_warn.hot.cpp"
 #line 15 "old_forms_warn.hot"
 [[maybe_unused]] HOT_HIDDEN static Grid_Shell* Grid__new()
 #line 15 "old_forms_warn.hot"
@@ -269,7 +270,7 @@ HOT_HIDDEN static Grid_Shell* Grid__build([[maybe_unused]] bool __note)
     return Grid__build(true);
 #line 15 "old_forms_warn.hot"
 }
-#line 273 "old_forms_warn.hot.cpp"
+#line 274 "old_forms_warn.hot.cpp"
 #line 15 "old_forms_warn.hot"
 template <class __H>
 #line 15 "old_forms_warn.hot"
@@ -286,7 +287,7 @@ template <class __H>
     return __h;
 #line 15 "old_forms_warn.hot"
 }
-#line 290 "old_forms_warn.hot.cpp"
+#line 291 "old_forms_warn.hot.cpp"
 #line 15 "old_forms_warn.hot"
 template <int = 0>
 #line 15 "old_forms_warn.hot"
@@ -301,7 +302,7 @@ template <int = 0>
     return __h;
 #line 15 "old_forms_warn.hot"
 }
-#line 305 "old_forms_warn.hot.cpp"
+#line 306 "old_forms_warn.hot.cpp"
 
 static void* Grid___native__thunk(hot::ShellCore* __s)
 {
@@ -343,7 +344,7 @@ HOT_NODEBUG static hot::Instance Grid_create()
     return {static_cast<Actor*>(p), p};
 #line 15 "old_forms_warn.hot"
 }
-#line 347 "old_forms_warn.hot.cpp"
+#line 348 "old_forms_warn.hot.cpp"
 
 #line 15 "old_forms_warn.hot"
 HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
@@ -353,7 +354,7 @@ HOT_NODEBUG static hot::Instance Grid__make_0([[maybe_unused]] void** __a)
     return Grid_create();
 #line 15 "old_forms_warn.hot"
 }
-#line 357 "old_forms_warn.hot.cpp"
+#line 358 "old_forms_warn.hot.cpp"
 
 static const hot::CtorEntry Grid__constructors[] = {
     {hot::ctor_key<>(), &Grid__make_0, hot::ctor_write_mask<>()},
