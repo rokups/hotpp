@@ -218,8 +218,8 @@ public:
     bool build(const ScriptSource& source, uint32_t generation, const std::string& out_so, std::string& error,
         std::vector<std::string>* dependencies = nullptr);
 
-    // Waits for the PCH build that a build call started. A build call does not wait for it: the
-    // load of the module does not wait for the PCH. The destructor waits too.
+    // Waits for the PCH build and the shape PCH build that a build call started. A build call does
+    // not wait for them: the load of the module does not wait for a PCH. The destructor waits too.
     void wait_for_pch();
 
     // For tests: "hook" runs in the PCH thread after the PCH header is written and before the

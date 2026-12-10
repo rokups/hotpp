@@ -1231,7 +1231,8 @@ size_t count_text_in(const std::string& text, const std::string& part)
     return n;
 }
 
-// Loads "count" edits of the Calc script, one backend. The destructor joins the PCH threads.
+// Loads "count" edits of the Calc script, one backend. After each load the test waits for the
+// PCH builds, so the next load sees them also on a slow machine.
 void run_edits(const hot::ClangFilesOptions& o, int first, int count, bool expect_ok = true)
 {
     hot::ClangFilesBackend backend(o);
@@ -1240,7 +1241,15 @@ void run_edits(const hot::ClangFilesOptions& o, int first, int count, bool expec
         const float r = load_and_run(backend, {"calc.hot", script_text((std::to_string(i) + ".0").c_str()), {}, "Calc"});
         if (expect_ok)
             EXPECT_EQ(r, static_cast<float>(i));
+        backend.wait_for_pch();
     }
+}
+
+// A header that is newer than 2 seconds goes into no cache and no PCH ("changed during the
+// compile"). The headers of a test are old, so the result does not depend on the speed.
+void make_old(const fs::path& path)
+{
+    fs::last_write_time(path, fs::file_time_type::clock::now() - std::chrono::hours(1));
 }
 
 } // namespace
@@ -1310,6 +1319,8 @@ TEST(ObjectCacheBackend, ShapePchFollowsTheBasePchAndKeepsTwoPerScript)
     TestScratch scratch;
     const fs::path inc = scratch.file("eng");
     fs::copy(fs::path(HOT_SOURCE_DIR) / "tests" / "engine", inc, fs::copy_options::recursive);
+    for (const auto& e : fs::recursive_directory_iterator(inc))
+        make_old(e.path());
     hot::ClangFilesOptions o = fmt_options(scratch, "k", {});
     o.include_dirs = {inc.string(), std::string(HOT_SOURCE_DIR) + "/include"};
     const fs::path shape_dir = fs::path(o.cache_dir) / "pch" / "shape";
@@ -1318,6 +1329,7 @@ TEST(ObjectCacheBackend, ShapePchFollowsTheBasePchAndKeepsTwoPerScript)
     for (int phase = 0; phase < 3; ++phase)
     {
         std::ofstream(inc / "Actor.h", std::ios::app) << "\n// phase " << phase << "\n";
+        make_old(inc / "Actor.h");
         run_edits(o, 10 * phase + 1, 6);
         counts.push_back(count_ext(shape_dir, ".pch"));
     }
@@ -2139,6 +2151,7 @@ hot::ClangFilesOptions header_options(TestScratch& scratch, const std::string& n
     const fs::path dir = scratch.file(name + "_inc");
     fs::create_directories(dir);
     std::ofstream(dir / "counter.h") << header;
+    make_old(dir / "counter.h");
     o.include_dirs.push_back(dir.string());
     return o;
 }
@@ -2169,7 +2182,10 @@ TEST(ObjectCacheBackend, MutableHeaderStateInBothObjectsRefusesTheSplit)
     {
         hot::ClangFilesBackend backend(o);
         for (int i = 1; i <= 7; ++i)
+        {
             EXPECT_EQ(run_counter_script(backend, i), 101.0f); // first = 1 (or any), result = next - first + 100
+            backend.wait_for_pch();
+        }
     }
     const std::string log = testing::internal::GetCapturedStderr();
     // The initializer and the body are in different objects and both use the counter: the guard

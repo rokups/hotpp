@@ -658,16 +658,7 @@ ClangFilesBackend::ClangFilesBackend(ClangFilesOptions options)
 ClangFilesBackend::~ClangFilesBackend()
 {
     wait_for_prewarm(); // the prewarm thread uses the backend options
-    wait_for_pch(); // the PCH thread uses the backend and the work directory
-    {
-        std::thread t;
-        {
-            std::lock_guard<std::mutex> lock(shape_mutex_);
-            t = std::move(shape_thread_);
-        }
-        if (t.joinable())
-            t.join(); // the shape thread uses the backend and the cache directory
-    }
+    wait_for_pch(); // the PCH and shape threads use the backend, the work and the cache directory
     {
         // A batch that never finished leaves entries that are not in the file.
         std::lock_guard<std::mutex> lock(mutex_);
@@ -4164,6 +4155,12 @@ void ClangFilesBackend::wait_for_pch()
         std::lock_guard<std::mutex> lock(pch_mutex_);
         pch_running_ = false;
     }
+    {
+        std::lock_guard<std::mutex> lock(shape_mutex_);
+        thread = std::move(shape_thread_);
+    }
+    if (thread.joinable())
+        thread.join(); // the shape thread sets "shape_building_" to false at its end
 }
 
 bool ClangFilesBackend::build(const ScriptSource& source, uint32_t generation, const std::string& out_so,
