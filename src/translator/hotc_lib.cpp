@@ -5419,6 +5419,14 @@ void translate_impl(
     }
     // An import is also a unit of its own: its entries are these plus the entries of its own file.
     const hotc::StdEntries prelude_entries = entries;
+    // The headers of the preludes ("using \"x.h\";") come before the imports of each .hot script.
+    // They have the place of the first line of the script.
+    std::vector<Import> prelude_headers;
+    for (const PreludeData& p : prelude_data)
+        for (const Import& im : p.script.imports)
+            if (!(im.path.size() > 4 && im.path.compare(im.path.size() - 4, 4, ".hot") == 0)
+                && std::none_of(prelude_headers.begin(), prelude_headers.end(), [&](const Import& h) { return h.path == im.path; }))
+                prelude_headers.push_back({im.path, 1, 0});
 
     hotc::LineMap map(in.script_text);
     map.main_file = in.script_name;
@@ -5530,6 +5538,11 @@ void translate_impl(
         for (const Import& im : sc.imports)
             if (im.path.size() > 4 && im.path.compare(im.path.size() - 4, 4, ".cpp") == 0)
                 fail_at(map, im.pos, "a .hot script cannot import a .cpp script; put the shared code in a header");
+        std::vector<Import> own = std::move(sc.imports);
+        sc.imports = prelude_headers;
+        for (Import& im : own)
+            if (std::none_of(prelude_headers.begin(), prelude_headers.end(), [&](const Import& h) { return h.path == im.path; }))
+                sc.imports.push_back(std::move(im));
         apply_implicit_base(sc);
     }
     // The module attributes of the script override the defaults of the preludes.

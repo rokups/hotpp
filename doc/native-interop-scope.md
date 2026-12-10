@@ -77,7 +77,7 @@ class Cache {
 
 ## Stubs in more than one prelude
 
-The preludes are an ordered list. A library prelude sets the default rules, and a later prelude refines them. The script comes last. Two stubs have the same key when they name the same type in the same form: `class Name;`, `class : Name;`, `class *;`, `struct *;` or the same pattern.
+The preludes are an ordered list. A library prelude sets the default rules, and a later prelude refines them. The script comes last. A header import `using "x.h";` in a prelude is an import of each `.hot` script that gets the prelude. Two stubs have the same key when they name the same type in the same form: `class Name;`, `class : Name;`, `class *;`, `struct *;` or the same pattern.
 
 A stub with the key of a stub in an earlier file merges into the earlier rule. It does not replace the full rule. The merge applies these rules:
 

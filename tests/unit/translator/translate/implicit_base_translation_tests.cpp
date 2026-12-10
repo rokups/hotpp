@@ -177,3 +177,15 @@ TEST(ImplicitBaseTranslation, TwoHandleRulesAreAnError)
     EXPECT_TRUE(has(r.diagnostics, "the bases 'Counted' and 'Shared' of the class 'Foo' have different handle rules"))
         << r.diagnostics;
 }
+
+// A header that the prelude lists with "using" reaches each script that gets the prelude: a script
+// and its import with no header of their own get the implicit base.
+TEST(ImplicitBaseTranslation, PreludeHeaderReachesTheScripts)
+{
+    const std::string prelude = "using \"w.h\";\n[implicit_base(\"Counted\")];\n" + kStubs;
+    const hotc::TranslateResult r = run("using \"pb_lib.hot\";\nclass Foo {\n    public Bar b = new Bar();\n}\n", {prelude},
+        {{"pb_lib.hot", "class Bar {\n    public int n;\n}\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "#include \"w.h\"")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::Intrusive<Bar, &Counted::AddRef, &Counted::Release> b")) << r.cpp;
+}
