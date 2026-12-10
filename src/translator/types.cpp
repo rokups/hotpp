@@ -489,6 +489,23 @@ bool TypeModel::base_rule(const std::string& base, TypeRule& out) const
     return false;
 }
 
+bool TypeModel::inherited_handle(const std::string& base, TypeRule& out) const
+{
+    std::set<std::string> visited{base};
+    std::deque<std::string> queue{base};
+    while (!queue.empty())
+    {
+        const std::string current = queue.front();
+        queue.pop_front();
+        if (base_rule(current, out))
+            return out.kind == Kind::Handle;
+        for (const std::string& b : direct_bases(current))
+            if (visited.insert(b).second)
+                queue.push_back(b);
+    }
+    return false;
+}
+
 TypeRule TypeModel::lookup_stub(const std::string& cpp_type) const
 {
     // A cycle of script bases recurses through lookup. The checker reports the cycle later.

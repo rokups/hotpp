@@ -27,6 +27,7 @@ add_executable(unit_translator_parser_tests
     module_decl_parse_tests.cpp
     native_stub_parse_tests.cpp
     std_entry_attr_parse_tests.cpp
+    implicit_base_parse_tests.cpp
     property_parse_tests.cpp
     reserved_word_parse_tests.cpp
     ref_out_expression_parse_tests.cpp

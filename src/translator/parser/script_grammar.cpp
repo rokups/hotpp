@@ -1635,6 +1635,8 @@ struct ClassAttrs
     std::string fn_invoker; // [fn_invoker("MACRO")]: valid in a module attribute list only
     bool has_fn_invoker = false;
     const char* fn_invoker_pos = nullptr; // the "fn_invoker" name, or null
+    std::string implicit_base; // [implicit_base("Class")]: valid in a module attribute list only
+    const char* implicit_base_pos = nullptr; // the "implicit_base" name, or null
     const char* handle_pos = nullptr; // the "handle" name, or null
     bool is_attribute = false; // [attribute]: valid on "class Name;" only
     std::vector<std::pair<const char*, std::string>> used; // the valid attributes
@@ -1652,7 +1654,7 @@ struct ClassAttr
 };
 constexpr ClassAttr kClassAttrs[] = {{"native", 0}, {"value", 0}, {"self", 0}, {"checked", 0}, {"nonnull", 0}, {"weak", 0},
     {"attribute", 0}, {"handle", 1}, {"default_handle", 1}, {"weak_handle", 1}, {"weak_source", 1}, {"factory", 1}, {"raw_pointer", 1}, {"alias", 1}, {"cpp_prelude", 1},
-    {"cpp_overrides", 1}, {"lib", 1}, {"ptr_args", 0}, {"fn_invoker", 1}, {"intrusive", 2}};
+    {"cpp_overrides", 1}, {"lib", 1}, {"ptr_args", 0}, {"fn_invoker", 1}, {"implicit_base", 1}, {"intrusive", 2}};
 
 // The expected count of arguments of a class attribute, or -1 for an unknown name.
 int class_attr_arity(const std::string& name)
@@ -1884,6 +1886,11 @@ struct class_attrs_p
                 a.has_fn_invoker = true;
                 a.fn_invoker_pos = it.pos;
             }
+            else if (it.name == "implicit_base")
+            {
+                a.implicit_base = std::move(it.args[0]);
+                a.implicit_base_pos = it.pos;
+            }
             else if (it.name == "handle")
             {
                 a.handle = attr_strings(st, it, kTypePh)[0];
@@ -2106,6 +2113,8 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
                 st.error(u.first, "attribute 'weak' is not allowed on a stub: put it on a field, a parameter or a local");
         if (a->has_fn_invoker)
             st.error(a->fn_invoker_pos, "attribute 'fn_invoker' is valid only on a module attribute list: end the list with ';'");
+        if (a->implicit_base_pos)
+            st.error(a->implicit_base_pos, "attribute 'implicit_base' is valid only on a module attribute list: end the list with ';'");
         if (a->entries_pos)
             st.error(a->entries_pos, "attribute 'lib' is valid only on a module attribute list: end the list with ';'");
         if (a->is_self && (derived || s.name.find('*') != std::string::npos))
@@ -2139,7 +2148,7 @@ TopItem make_stub(const ParseState& st, const char* pos, const ClassAttrs* a, bo
 // needs a row here, a field in ast::ModuleAttrs and a branch in make_module_attrs.
 int module_attr_arity(const std::string& name)
 {
-    if (name == "fn_invoker")
+    if (name == "fn_invoker" || name == "implicit_base")
         return 1;
     return -1;
 }
@@ -2186,6 +2195,13 @@ TopItem make_module_attrs(const ParseState& st, const char* pos, const ClassAttr
         }
         else
             st.error(a->fn_invoker_pos, "'" + n + "' is not a macro name: write an identifier, for example [fn_invoker(\"INVOKER\")];");
+    }
+    if (a->implicit_base_pos)
+    {
+        // The translator checks that the name has an exact native stub.
+        m.has_implicit_base = true;
+        m.implicit_base = a->implicit_base;
+        m.implicit_base_pos = st.offset(a->implicit_base_pos);
     }
     return t;
 }

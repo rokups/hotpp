@@ -1022,6 +1022,9 @@ struct ClassDef
     // The attribute uses with arguments: "[Tag(1, "x")] class C { }" (design 15:79).
     std::vector<AttrUse> uses;
     bool is_attribute_struct = false; // "struct A : Attribute": the base is not kept
+    // The module attribute [implicit_base("X")] set "base" to X. The source has no base: base_tree
+    // stays empty, and no source position belongs to "base".
+    bool implicit_base = false;
     int line = 0;
     uint32_t pos = 0;
     TypeRef base_tree{}; // the tree of "base"
@@ -1112,6 +1115,11 @@ struct ModuleAttrs
     bool has_fn_invoker = false;
     std::string fn_invoker;
     uint32_t fn_invoker_pos = 0; // the position of the attribute "fn_invoker"
+    // The attribute [implicit_base("Urho3D::RefCounted")]: a root script class with no C++ base
+    // derives from this native class. The class gets ClassDef::implicit_base.
+    bool has_implicit_base = false;
+    std::string implicit_base;
+    uint32_t implicit_base_pos = 0; // the position of the attribute "implicit_base"
 };
 
 // A script enum: "enum Name : type { A, B = 5 }". It becomes a C++ "enum class". The

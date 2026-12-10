@@ -144,6 +144,8 @@ All modules must use the same handle stub for one class. Each module header has 
 
 With a `SharedPtr` entry other than `std::shared_ptr`, a script class without a native base uses the shared pointer of the entry. Then `new` makes the object and the control block in two blocks. `this` as a handle in such a class is not supported: `hot::PlainObject` has `std::enable_shared_from_this`.
 
+A script class without a native base derives from `hot::PlainObject` and uses `std::shared_ptr`. The module attribute `[implicit_base("Class")]` changes this: such a class derives from the native class `Class` and uses its handle. See [Implicit base](native-interop-attributes.md#implicit-base).
+
 ## Value uses
 
 `Value<C>` is a value of a script class. It holds its own object, and a copy is a new object. A plain `C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).

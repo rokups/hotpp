@@ -167,6 +167,30 @@ int Add(int a, int b) { return a + b; }
 - `hotc --aot` writes the entries. Optimized AOT code (`--aot-optimized`) has no function table, except for a unit with this attribute. That unit keeps its function table with the plain entries and the `@call` entries. The unit stays optimized. Other units of the build keep an empty table. `hotc` prints the line `hotc: optimized AOT keeps the function table of <N> unit(s): <unit>, ...`.
 - A unit without the attribute has the same output as before.
 
+### Implicit base
+
+The attribute `implicit_base("Class")` gives a native base to each script class that has no C++ base.
+
+```
+[native, handle("Urho3D::SharedPtr<{T}>"), weak_handle("Urho3D::WeakPtr<{T}>"), raw_pointer("Get")] class Urho3D.RefCounted;
+[implicit_base("Urho3D::RefCounted")];
+
+class Score {
+    public int points;
+}
+```
+
+- `Score` translates as `class Score : Urho3D.RefCounted`. The handle of `Score` comes from the stub of the base. The C++ is the same as the C++ of the explicit base.
+- The attribute applies to a class with no base or with only script interfaces. It does not apply to a `struct`. A class with a script parent gets the base of its root class.
+- `Class` is the C++ name of the class. It needs an exact native stub. Without one, the error is at the attribute: `attribute 'implicit_base': the class '<name>' has no native stub`.
+- The header of the class must be in the imports. Else the error is `base class '<name>' is not found in the imported headers (from the attribute 'implicit_base'): import its header`.
+- A prelude can hold the attribute. The last prelude with the attribute gives the default. The attribute of a script overrides the default for that script. An import uses its own value.
+- A `.cpp` script ignores the attribute.
+- A repeat in one file is an error. A class and a stub cannot have it.
+- A module without the attribute has the same output as before.
+
+All native bases of a class with a handle rule must give the same handle. Else the error is `the bases '<A>' and '<B>' of the class '<C>' have different handle rules: a class has one handle`.
+
 ## Script attributes
 
 A script attribute is a tag on a script class. The host reads the tags at run time. For example, a host can register each class with a tag in its own type system.

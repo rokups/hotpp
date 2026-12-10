@@ -512,6 +512,35 @@ TEST(HotcTool, ClassesThatUseEachOtherBuildALibrary)
     expect_compiles_as_cxx17(copy);
 }
 
+// The module attribute [implicit_base("RefBase")] (HOT-159): the golden script builds a library. A
+// prelude gives the attribute to a script with a coroutine method, and the C++ compiles.
+TEST(HotcTool, ImplicitBaseBuildsALibraryAndCompiles)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_implicit_base");
+    std::filesystem::create_directories(dir);
+    const std::string script = std::string(HOT_SOURCE_DIR) + "/tests/scripts/implicit_base_v1.hot";
+    std::string text;
+    EXPECT_EQ(run_hotc(cat({{script}, engine_args(), {"-o", module_file(dir, "implicit"), "--cxx", HOT_CXX}}), text), 0)
+        << text;
+    EXPECT_TRUE(std::filesystem::exists(module_file(dir, "implicit")));
+
+    const std::string prelude = dir + "/ib.prelude";
+    const std::string coro = dir + "/ib_coro.hot";
+    const std::string out = dir + "/ib_coro.cpp";
+    std::ofstream(prelude) << "[native, handle(\"RefPtr<{T}>\"), weak_handle(\"WeakRef<{T}>\"), raw_pointer(\"Get\")] class RefBase;\n"
+                              "[implicit_base(\"RefBase\")];\n";
+    std::ofstream(coro) << "using \"Actor.h\";\nusing \"RefPtr.h\";\n\n"
+                           "class Job {\n    public int n = 1;\n    public async int Run() { return this.n; }\n}\n\n"
+                           "class Runner : Actor {\n    public Job job = new Job();\n    public Weak<Job> seen = null;\n"
+                           "    public async int Go() { this.seen = this.job; return await this.job.Run(); }\n}\n";
+    EXPECT_EQ(run_hotc(cat({{"--emit-cpp", "--std=c++20", "--prelude", prelude, "-o", out, coro}, engine_args()}), text), 0)
+        << text;
+    EXPECT_NE(read_file(out).find("RefPtr<Job> job"), std::string::npos) << read_file(out);
+    std::string cc;
+    EXPECT_EQ(run_cxx(cat({{"-std=c++20", "-fsyntax-only"}, include_args(), {out}}), cc), 0) << cc;
+}
+
 // The helper entries and String in a prelude name the library "mystd". A script name "std.x" stays
 // "std::x". The header StdAlias.h has "namespace mystd = std;", so the C++ compiles as C++17.
 TEST(HotcTool, ModuleAttributeStdCompiles)

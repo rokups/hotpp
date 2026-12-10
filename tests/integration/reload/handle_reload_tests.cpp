@@ -201,6 +201,32 @@ TEST_P(BackendTests, CustomIntrusiveAndWeakHandle)
     EXPECT_EQ(*field("petValue"), -1);
 }
 
+// [implicit_base("RefBase")] (HOT-159): the script class Pet has no C++ base, so RefPtr holds it.
+// "this" as a handle, a lambda with "this", a script interface and a weak field work.
+TEST_P(BackendTests, ImplicitBaseGivesTheIntrusiveHandle)
+{
+    hot::LoadResult v1 = backend->load(source("implicit_base_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    auto field = [&](const char* name) { return hot::field_ptr<int>(s.inst.shell, name); };
+
+    const int liveBefore = RefBase::live;
+    s.world.Tick(kDt);
+    EXPECT_EQ(RefBase::live, liveBefore + 1);
+    ASSERT_NE(field("petValue"), nullptr);
+    EXPECT_EQ(*field("petValue"), 10);
+    EXPECT_EQ(*field("twice"), 18);
+    EXPECT_GE(*field("refs"), 2); // "pet", "keep" and the locks of "seen"
+
+    s.world.Tick(kDt);
+    EXPECT_EQ(*field("petValue"), 10);
+    s.world.Tick(kDt); // the script drops the strong handles
+    EXPECT_EQ(*field("petValue"), -1);
+    EXPECT_EQ(RefBase::live, liveBefore);
+}
+
 // ClassEntry::construct_owned: the host handle owns the object before the constructor body (HOT-115).
 // "Spy" drops a strong handle of this in the body. "Boom" throws in the body: no object stays.
 TEST_P(BackendTests, ConstructOwnedHandleOwnsObjectInConstructorBody)

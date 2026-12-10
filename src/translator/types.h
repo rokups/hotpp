@@ -190,6 +190,10 @@ public:
     // Only the Handle kind of an exact stub is inherited. "owner" is the stub that matched.
     TypeRule lookup(const std::string& cpp_type) const;
 
+    // The handle rule that a subclass of "base" inherits: steps 2 and 3 of lookup from "base"
+    // itself. False: the walk finds no stub or a stub that is not a Handle.
+    bool inherited_handle(const std::string& base, TypeRule& out) const;
+
     // The C++ texts of cpp_prelude for a script class. The texts are raw (no "$T" is replaced).
     // The order: the text of "class *;" (a shell) or of "struct *;" (a struct), then each base
     // from the farthest to the nearest (the exact stub of the base when it has no [self], then

@@ -1,0 +1,55 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// The module attribute [implicit_base("RefBase")] (HOT-159): Pet has no C++ base, so it derives
+// from RefBase and RefPtr holds it. Keeper has the native base Actor and keeps it.
+using "Actor.h";
+using "RefPtr.h";
+
+[native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
+[implicit_base("RefBase")];
+
+interface IPet {
+    int Value();
+}
+
+class Pet : IPet {
+    public int v = 9;
+    public Pet self = null;
+
+    public override int Value() { return v + 1; }
+
+    // "this" as a handle and in a lambda.
+    public int Twice() {
+        Pet me = this;
+        var f = () => { return this.v; };
+        return me.v + f();
+    }
+}
+
+class Keeper : Actor {
+    public Pet pet = null;
+    public Weak<Pet> seen = null;
+    public IPet keep = null;
+    public int ticks;
+    public int petValue;
+    public int twice;
+    public int refs;
+
+    public override void Tick(float dt) {
+        ticks = ticks + 1;
+        if (ticks == 1) {
+            pet = new Pet();
+            seen = pet;
+            keep = pet;
+            twice = pet.Twice();
+        }
+        if (ticks == 3) {
+            pet = null;
+            keep = null;
+        }
+        refs = seen != null ? seen.Refs() : -1;
+        petValue = seen != null ? seen.Value() : -1;
+    }
+}

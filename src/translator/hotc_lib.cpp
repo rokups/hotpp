@@ -5358,6 +5358,18 @@ void translate_impl(
         ~EntriesGuard() { hotc::surface_entries() = old_entries; }
     } entries_guard;
     hotc::surface_entries() = &entries;
+    // The module attribute [implicit_base("X")] (HOT-159). Each attribute with its place: the stub check
+    // reports there. "implicit_of" has the value of the file of each class: the interface step uses it.
+    struct ImplicitBaseSrc
+    {
+        std::string value;
+        const hotc::LineMap* map;
+        std::string file; // empty: the script or an import
+        uint32_t pos;
+    };
+    std::vector<ImplicitBaseSrc> implicit_srcs;
+    std::string prelude_implicit_base; // the value of the last prelude that sets it
+    std::map<std::string, std::string> implicit_of;
     for (const auto& [pname, ptext] : in.preludes)
     {
         std::set<std::string> module_attrs_seen; // the names in this prelude
@@ -5396,12 +5408,42 @@ void translate_impl(
             throw TranslateAbort{};
         }
         prelude_data.push_back({pname, std::move(ps), pmap});
+        for (const hotc::ast::ModuleAttrs& m : prelude_data.back().script.module_attrs)
+            if (m.has_implicit_base)
+            {
+                prelude_implicit_base = m.implicit_base;
+                implicit_srcs.push_back({m.implicit_base, &prelude_data.back().map, pname, m.implicit_base_pos});
+            }
     }
     // An import is also a unit of its own: its entries are these plus the entries of its own file.
     const hotc::StdEntries prelude_entries = entries;
 
     hotc::LineMap map(in.script_text);
     map.main_file = in.script_name;
+    // A root class with no C++ base gets the base of the file: its own attribute, else the preludes.
+    auto apply_implicit_base = [&](Script& file)
+    {
+        std::string v = prelude_implicit_base;
+        for (const hotc::ast::ModuleAttrs& m : file.module_attrs)
+            if (m.has_implicit_base)
+            {
+                v = m.implicit_base;
+                implicit_srcs.push_back({v, &map, std::string(), m.implicit_base_pos});
+            }
+        if (v.empty())
+            return;
+        for (ClassDef& c : file.classes)
+        {
+            if (c.is_value || c.is_attribute_struct)
+                continue;
+            implicit_of[c.name] = v;
+            if (c.base.empty())
+            {
+                c.base = v;
+                c.implicit_base = true;
+            }
+        }
+    };
     // A layout entry of an import with another head than the program: the probe tells if the two
     // heads name one class ("ea::vector" and "eastl::vector"). Else the error "msg" at "pos".
     struct LayoutHeads
@@ -5486,6 +5528,7 @@ void translate_impl(
         for (const Import& im : sc.imports)
             if (im.path.size() > 4 && im.path.compare(im.path.size() - 4, 4, ".cpp") == 0)
                 fail_at(map, im.pos, "a .hot script cannot import a .cpp script; put the shared code in a header");
+        apply_implicit_base(sc);
     }
     // The module attributes of the script override the defaults of the preludes.
     if (is_cpp_script)
@@ -5740,6 +5783,7 @@ void translate_impl(
                             if (!seen_attrs.insert(aname).second)
                                 fail_at(map, apos, "attribute '" + aname + "' is given twice in one file");
                     }
+                    apply_implicit_base(is); // after the cache copy: the cache keeps the parse
                     // The unit of the import has the entries of the preludes and of its own file. An
                     // entry that changes a struct layout or the ABI must be equal to the entry of the
                     // main script: the two copies of a struct must have the same layout.
@@ -6158,6 +6202,19 @@ void translate_impl(
         throw TranslateAbort{};
     for (const Stub& st : sc.stubs)
         stub_origin[hotc::TypeModel::stub_key(st)] = {&map, std::string()};
+    // [implicit_base("X")] needs the exact native stub of X: the stub gives the handle.
+    for (const ImplicitBaseSrc& ib : implicit_srcs)
+    {
+        const std::vector<const Stub*> merged = types.merged_stubs();
+        if (std::any_of(merged.begin(), merged.end(), [&](const Stub* st)
+                { return st->is_native && !st->derived && !st->bare && !st->is_attribute && st->name == ib.value; }))
+            continue;
+        g_diag.add(ib.pos, *ib.map,
+            "attribute 'implicit_base': the class '" + ib.value + "' has no native stub; declare it, for example [native, handle(\"...\")] class "
+                + ib.value + ";");
+        g_diag.items.back().file = ib.file;
+        throw TranslateAbort{};
+    }
     // The checks use the merged stubs. Each one reports at the last stub of its key.
     for (const Stub* st : types.merged_stubs())
     {
@@ -6545,6 +6602,11 @@ void translate_impl(
                                 + "': list the base class '" + n + "' first and the interfaces after it");
                 cd.interfaces.insert(cd.interfaces.begin(), cd.base);
                 cd.base.clear();
+                if (auto ib = implicit_of.find(cd.name); ib != implicit_of.end())
+                {
+                    cd.base = ib->second; // the class has no C++ base: only interfaces
+                    cd.implicit_base = true;
+                }
             }
             std::vector<std::string> native_ifaces;
             for (const std::string& n : cd.interfaces)
@@ -9719,7 +9781,8 @@ void translate_impl(
         {
             auto base_it = bases.find(root.base);
             if (base_it == bases.end())
-                fail_at(map, root.pos, "base class '" + root.base + "' is not found in the imported headers");
+                fail_at(map, root.pos, "base class '" + root.base + "' is not found in the imported headers"
+                    + (root.implicit_base ? std::string(" (from the attribute 'implicit_base'): import its header") : std::string()));
             bi = base_it->second;
         }
         if (!bi.any_ctor)
@@ -9728,6 +9791,30 @@ void translate_impl(
             fail_at(map, cd.pos, "base class '" + root.base + "' has no virtual destructor");
         if (bi.final_cls)
             fail_at(map, root.pos, "base class '" + root.base + "' is final");
+        // The native bases with a handle rule must agree: the class has one handle (HOT-159).
+        {
+            std::vector<std::string> nbases;
+            if (!root.base.empty())
+                nbases.push_back(root.base);
+            nbases.insert(nbases.end(), root.interfaces.begin(), root.interfaces.end());
+            std::string first;
+            hotc::TypeRule first_rule;
+            for (const std::string& b : nbases)
+            {
+                hotc::TypeRule r;
+                if (!types.inherited_handle(b, r))
+                    continue;
+                if (first.empty())
+                {
+                    first = b;
+                    first_rule = r;
+                }
+                else if (r.handle_tpl != first_rule.handle_tpl || r.intrusive_add != first_rule.intrusive_add
+                    || r.intrusive_release != first_rule.intrusive_release)
+                    fail_at(map, root.pos, "the bases '" + first + "' and '" + b + "' of the class '" + root.name
+                        + "' have different handle rules: a class has one handle");
+            }
+        }
         for (NativeVirtual& nv : bi.virtuals)
             nv.from = B;
         // The virtuals of the interface bases come after the virtuals of the primary base, in the

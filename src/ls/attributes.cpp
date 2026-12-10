@@ -39,6 +39,7 @@ const std::vector<AttributeInfo>& attribute_table()
         {"lib", "A STL entry: lib(StdTypes.Member, type=\"...\", header=\"...\").", 0, {"type", "header"}, "module"},
         {"ptr_args", "The function template takes types: a plain counted class is the counted pointer. Use: [native, ptr_args] ns.name;", 0, {}, "stub"},
         {"fn_invoker", "A macro that makes the call entry <name>@call of each public free function.", 1, {}, "module"},
+        {"implicit_base", "The native base of each script class with no C++ base, for example \"Urho3D::RefCounted\".", 1, {}, "module"},
         {"intrusive", "The add and release functions of an intrusive handle.", 2, {}, "stub"},
         {"byval", "The parameter passes by value.", 0, {}, "parameter"},
         {"name", "The key of a reloadable lambda.", 1, {}, "lambda"},
