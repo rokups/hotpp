@@ -2273,8 +2273,9 @@ struct Lowerer
     // A value object or a box goes to an owner (a plain "C", "C?" or "Weak<C>").
     void value_owner_error(const Expr& e)
     {
-        if (is_value_object(type_of(e)))
-            error(pos_of(e), "a value object has no owner: it cannot convert to a counted pointer. Write 'ref C' or 'in C' to borrow it");
+        if (const std::string t = type_of(e); is_value_object(t))
+            error(pos_of(e), "a value object has no owner: it cannot convert to a counted pointer. Write 'in Value<"
+                    + script_type_text(object_type(t)) + ">' to borrow it");
         else
             value_to_handle_error(pos_of(e));
     }
@@ -5468,6 +5469,18 @@ struct Lowerer
                 lower_clone(e, el);
                 return;
             }
+            size_t clone_np = 0;
+            if (const Expr* r = clone_recv(x, &clone_np))
+            { // HOT-159: a class with a native base has no built-in Clone (a value object cannot be copied)
+                const auto* nm = clone_np ? std::get_if<NameExpr>(&r->v) : nullptr;
+                std::string t = object_type(nm ? type_of(NameExprView(*nm, clone_np)) : type_of(*r));
+                if (!t.empty() && t[0] == '$')
+                    t.erase(0, 1);
+                const ClassDef* d = class_named(t);
+                if (d && !d->is_value && cx.types && !cx.types->value_object_shell(t).empty() && !find_fn(*d, "Clone"))
+                    return error(pos_of(x), "the class '" + script_type_text(t) + "' has a native base, so it has no built-in "
+                            "'Clone': pass the object itself, or write a 'Clone' method");
+            }
             if (weak_get_call(e, *c))
                 return;
             // "int(f)" and "static_cast<int>(f)" are casts too.
@@ -5777,6 +5790,12 @@ struct Lowerer
             if (is_assign_op(b->op) && b->lhs && safe_target(*b->lhs))
             {
                 error(pos_of(*b->lhs), "'?.' cannot be the target of an assignment inside an expression");
+                return;
+            }
+            if (b->op == "??" && b->lhs && b->rhs
+                && (is_value_object(type_of(*b->lhs)) || is_value_object(type_of(*b->rhs))))
+            {
+                error(b->pos, "a value object is never null: '??' does not apply to it");
                 return;
             }
             if (b->op == "??" && b->lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v)
@@ -7205,8 +7224,12 @@ struct Lowerer
                 if (auto a = et ? array_info(*et) : std::nullopt)
                     cx.array_locals[fo->name] = *a;
             }
+            // A value object cannot be copied (HOT-159): "ref x" borrows it.
+            if (!fo->is_ref && fo->names.empty() && fo->range && !fo->name.empty()
+                && is_value_object(element_type(type_of(*fo->range), true)))
+                error(fo->pos, "a value object cannot be copied: write 'foreach (ref var " + fo->name + " in ...)' to borrow the element");
             // Each pass copies an element that is a class value: "ref x" borrows it.
-            if (!fo->is_ref && fo->names.empty() && fo->range
+            else if (!fo->is_ref && fo->names.empty() && fo->range
                 && (fo->value || (fo->type.empty() && !elem.empty() && elem[0] != '$' && !clone_error_free(elem))))
                 error(fo->pos,
                     "an implicit copy of a class value is not valid: write 'ref " + fo->name

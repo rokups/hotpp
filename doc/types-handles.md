@@ -196,6 +196,8 @@ A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object.
 - `Value<Base>` holds exactly a `Base`: `Value<Base> b = new Derived();` is an error.
 - `in Value<C>` is a parameter that takes the object: a value object or a counted pointer.
 - These are errors: `Value<C> b = a;` (a copy), `x = new C();` (a new object for a value object), a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`.
+- A field holds `Value<C>` in a template only through a heap container: `std.vector`, `std.deque`, `std.list`, `std.forward_list`, `std.map`, `std.unordered_map` or the `eastl` form. `std.array`, `std.optional`, `std.pair` and `std.tuple` of `Value<C>` in a field are errors: the state block moves at a reload. A local can use each form.
+- `foreach (var x in vs)` over value objects copies them: write `foreach (ref var x in vs)`. `??` of a value object is an error: a value object is never null.
 - A plain `in C` or `ref C` is a reference to a counted pointer. A value object cannot go there: write `in Value<C>`.
 - At run time, `this` where the code needs an owner throws `a value object cannot get an owner`.
 - `Value<C>` of a class of another script module works in the same forms. The module of the class builds the object in the memory of the importer, also after a reload of that module. `Value<C>` of a native class and of an interface are errors.

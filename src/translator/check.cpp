@@ -3079,6 +3079,27 @@ struct ValueUseChecker
                     && std::any_of(ft.marks.begin(), ft.marks.end(), [](const TypeRef::Mark& m) { return m.fixed(); }))
                     diag.add(f.pos, map, "a fixed array of 'Value<" + type_name(ft) + ">' cannot be a field: the state block "
                         "moves at a reload, and a value object must not move. Write std.vector<Value<" + type_name(ft) + ">>");
+                // Only a heap container keeps a value object in place when the state block moves (HOT-159).
+                auto inline_values = [&](const TypeRef& t, auto& self) -> void
+                {
+                    static const std::set<std::string> heap = {"vector", "deque", "list", "forward_list", "map", "unordered_map"};
+                    // A handle template ("RefP<C>", "Weak<C>") holds the class, not a value object.
+                    const bool on_heap = (t.path.size() == 2 && (t.path[0] == "std" || t.path[0] == "eastl") && heap.count(t.path[1]))
+                        || (!t.path.empty() && types.is_handle_template(t.path.back()));
+                    for (const TypeRef& a : t.args)
+                    {
+                        if (!on_heap && a.kind == TypeRef::Kind::Name && !a.handle && a.marks.empty() && value_object(type_name(a)))
+                        {
+                            std::string n;
+                            for (const std::string& p : t.path)
+                                n += (n.empty() ? "" : ".") + p;
+                            diag.add(f.pos, map, "'" + n + "' holds 'Value<" + type_name(a) + ">' in the field: the state block moves "
+                                "at a reload, and a value object must not move. Use a heap container, for example std.vector");
+                        }
+                        self(a, self);
+                    }
+                };
+                inline_values(ft, inline_values);
                 if (!f.value)
                     continue;
                 if (cd.is_value)

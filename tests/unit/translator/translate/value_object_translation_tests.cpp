@@ -107,7 +107,19 @@ TEST(ValueObjectTranslation, Errors)
         {"class U : Widget { public void M() { Value<Pet> a = new Kid(); } }\n", "holds exactly a 'Pet'"},
         {"class U : Widget { public Pet Make() { return new Pet(); }\n public void M() { Value<Pet> a = Make(); } }\n",
             "must be 'new Pet(...)'"},
-        {"class U : Widget { public void M() { Value<Pet> a; Pet b = a; } }\n", "a value object has no owner"},
+        {"class U : Widget { public void M() { Value<Pet> a; Pet b = a; } }\n", "Write 'in Value<Pet>' to borrow it"},
+        // A field must not hold a value object in the state block: the block moves at a reload.
+        {"class U : Widget { public std.array<Value<Pet>, 3> a; }\n", "'std.array' holds 'Value<Pet>' in the field"},
+        {"class U : Widget { public std.optional<Value<Pet>> a; }\n", "'std.optional' holds 'Value<Pet>' in the field"},
+        {"class U : Widget { public std.pair<Value<Pet>, int> a; }\n", "'std.pair' holds 'Value<Pet>' in the field"},
+        {"class U : Widget { public std.vector<std.tuple<int, Value<Pet>>> a; }\n", "'std.tuple' holds 'Value<Pet>' in the field"},
+        {"class U : Widget { public void M() { std.vector<Value<Pet>> vs; foreach (var p in vs) { } } }\n",
+            "write 'foreach (ref var p in ...)'"},
+        {"class U : Widget { public void M() { std.vector<Value<Pet>> vs; foreach (Pet p in vs) { } } }\n",
+            "write 'foreach (ref var p in ...)'"},
+        {"class U : Widget { public void M() { Value<Pet> a; Value<Pet> b; var c = a ?? b; } }\n",
+            "a value object is never null"},
+        {"class U : Widget { public int M(Pet p) { var q = p.Clone(); return 0; } }\n", "has no built-in 'Clone'"},
         {"class U : Widget { public void R(ref Pet p) { }\n public void M() { Value<Pet> a; R(a); } }\n", "a value object has no owner"},
         {"class U : Widget { public void M() { Value<Pet> a; Pet? b = a; } }\n", "a value object has no owner"},
         {"class U : Widget { public void M() { Value<Pet> a; Weak<Pet> b = a; } }\n", "a value object has no owner"},
@@ -121,6 +133,22 @@ TEST(ValueObjectTranslation, Errors)
         EXPECT_FALSE(r.ok) << c.body;
         EXPECT_TRUE(has(r.diagnostics, c.msg)) << c.body << "\n" << c.msg << "\n" << r.diagnostics;
     }
+}
+
+// A heap container may hold value objects in a field; a local keeps all forms. "foreach (ref p ...)" borrows.
+TEST(ValueObjectTranslation, HeapContainerFieldsAndLocalForms)
+{
+    const hotc::TranslateResult r = run("class U : Widget {\n"
+                                        "    public std.map<int, Value<Pet>> m;\n"
+                                        "    public std.deque<Value<Pet>> d;\n"
+                                        "    public std.array<std.vector<Value<Pet>>, 2> av;\n"
+                                        "    public std.array<Pet, 2> handles;\n"
+                                        "    public void M() {\n"
+                                        "        std.array<Value<Pet>, 3> a;\n"
+                                        "        foreach (ref var p in a) { p.Bump(); }\n"
+                                        "    }\n"
+                                        "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
 // A pin holds a counted pointer: a value object member in the place is no pin target (HOT-159).
