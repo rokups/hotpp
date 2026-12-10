@@ -578,6 +578,24 @@ TEST_P(AsyncHost, TaskHoldsItsObjectUntilItEnds)
     EXPECT_EQ(h.loader.stats().live_objects, base);
 }
 
+// The task of a value object does not hold it. The object dies when the script returns: the
+// first tick ends the task. Its finally block does not run, and nothing is reported.
+TEST_P(AsyncHost, TaskOfADeadValueObjectEnds)
+{
+    Host h;
+    ASSERT_NO_FATAL_FAILURE(start(h, "async_sched_v1.hot", "SchedRunner"));
+    std::vector<std::string> reports;
+    hot::set_script_error_handler([&reports](const hot::ScriptErrorReport& r) { reports.push_back(r.message); });
+    const hot::TaskHandle id = sync_call<hot::TaskHandle>(h, "SchedRunner::SpawnKept", int32_t(3));
+    EXPECT_TRUE(id.alive());
+    hot::scheduler().tick();
+    h.loader.frame_boundary();
+    hot::set_script_error_handler(nullptr);
+    EXPECT_FALSE(id.alive());
+    EXPECT_EQ(hot::scheduler().size(), 0u);
+    EXPECT_TRUE(reports.empty());
+}
+
 TEST_P(AsyncHost, CancelReleasesTheObjectOfTheTask)
 {
     Host h;

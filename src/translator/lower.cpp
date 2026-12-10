@@ -7380,10 +7380,11 @@ struct Lowerer
                 // In an async body the guard of a finally block can run when a reload cancelled
                 // the frame: the owner destroys the frame later. Then the state block of the
                 // generation is gone, so the body must not run. "hot_live" is a variable of the
-                // file: the lambda sees it without a capture.
+                // file: the lambda sees it without a capture. The body must not run either when the
+                // object of the frame died (hot::detail::origin_gone): it can use the object.
                 if (cx.async_body && !in_lambda)
                     tr->finally_block->stmts.insert(tr->finally_block->stmts.begin(),
-                        make_stmt(RawStmt{"if (HOT_UNLIKELY(!hot_live)) return;", 0}));
+                        make_stmt(RawStmt{"if (HOT_UNLIKELY(!hot_live || hot::detail::origin_gone(__origin))) return;", 0}));
             }
         }
         else if (auto* sw = std::get_if<SwitchStmt>(&x.v))

@@ -47,7 +47,11 @@ public:
     InlineValue() { value_default<S>::build(static_cast<void*>(bytes_)); }
     InlineValue(const InlineValue&) = delete;
     InlineValue& operator=(const InlineValue&) = delete;
-    ~InlineValue() { get()->~S(); }
+    ~InlineValue()
+    {
+        end_value_tasks(get());
+        get()->~S();
+    }
 
     S* get() noexcept { return std::launder(reinterpret_cast<S*>(bytes_)); }
     const S* get() const noexcept { return std::launder(reinterpret_cast<const S*>(bytes_)); }
@@ -106,6 +110,7 @@ private:
     {
         if (S* p = std::exchange(p_, nullptr))
         {
+            end_value_tasks(p);
             p->~S();
             std::allocator<S>().deallocate(p, 1);
         }

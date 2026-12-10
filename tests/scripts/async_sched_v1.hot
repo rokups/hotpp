@@ -13,6 +13,26 @@ class Mote {
     }
 }
 
+// A value object has no handle: its task ends when the object dies (HOT-159).
+class Walker : Actor {
+    public int n = 0;
+
+    public async void Walk(int k) {
+        try {
+            for (int i = 0; i < k; i = i + 1) {
+                await hot.yield();
+            }
+            this.n = this.n + 1;
+        } finally {
+            this.n = this.n + 10;
+        }
+    }
+}
+
+class Kennel {
+    public Value<Walker> w;
+}
+
 class SchedRunner : Actor {
     public int ticks = 0;
 
@@ -40,6 +60,11 @@ class SchedRunner : Actor {
     public hot.TaskHandle SpawnMote(int k) {
         Mote m = new Mote();
         return hot.spawn(m.Wait(k));
+    }
+
+    public hot.TaskHandle SpawnKept(int k) {
+        Kennel kp = new Kennel();
+        return hot.spawn(kp.w.Walk(k));
     }
 
     public hot.TaskHandle StartLong() {

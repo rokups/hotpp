@@ -38,6 +38,9 @@
 //     resume of a task frame. The frame itself does not resume after a stale reload, so its own
 //     catch blocks do not run: the exception reaches the awaiters. A coroutine that the host
 //     wrote and that awaits a Task is not guarded.
+//   - A method frame whose hold is null (a value object) ends when its object dies
+//     (end_object_tasks): the guard completes it with TaskCancelled("task cancelled: its object
+//     was destroyed: <what>"). A finally guard of the body does not run then (origin_gone).
 //   - A body that ends with TaskCancelled counts as cancelled: report_unhandled does not see it.
 //     Other errors of a task that nobody awaited and nobody read with result() go to
 //     report_unhandled when the task is destroyed.
@@ -117,6 +120,7 @@ namespace hot
 
 template <class T> class Task;
 class Scheduler;
+struct ShellBase;
 
 namespace detail
 {
@@ -204,6 +208,12 @@ HOT_EXPORT std::atomic<void (*)(void*)>& suspend_probe() noexcept;
 // Removes the entries of a parked frame from its scheduler (hot/runtime/scheduler.h). The caller
 // holds task_mutex(). The function takes the lock of the scheduler.
 inline void detach_parked(TaskPromiseBase& p) noexcept;
+// The list of the frames of objects without a hold (TaskPromiseBase::obj), under task_mutex()
+// (src/runtime/frame_reaper.cpp). watch_object links a frame and sets ShellBase::has_tasks. The
+// caller of unwatch_object holds task_mutex().
+HOT_EXPORT TaskPromiseBase*& object_tasks();
+HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellBase* obj) noexcept;
+inline void unwatch_object(TaskPromiseBase& p) noexcept;
 
 // The origin of the code of a task: the generation, the live flag and the name.
 struct TaskOriginData
@@ -211,7 +221,16 @@ struct TaskOriginData
     uint32_t gen = 0;
     const uint32_t* live = nullptr;
     const char* what = nullptr;
+    // The promise sets it to its "gone" flag: a finally guard of the body reads it.
+    mutable const std::atomic<bool>* gone = nullptr;
 };
+
+// True when the object of the frame died (end_object_tasks). A finally guard of an async body
+// must not run then: it can use the dead object.
+inline bool origin_gone(const TaskOriginData& o) noexcept
+{
+    return o.gone && o.gone->load(std::memory_order_relaxed);
+}
 
 // Why a task failed without an error of its body. The text is built when a reader asks for
 // the result, so the paths that must not throw do not allocate.
@@ -220,6 +239,7 @@ enum class TaskFail : uint8_t
     None,
     Reload,    // the generation of the code is not live
     Destroyed, // the owner destroyed the task while a coroutine awaited it
+    ObjectGone, // the object of the method died: it had no handle that kept it (end_object_tasks)
 };
 
 // The awaiter of an operand of co_await: the result of operator co_await, or the operand.
@@ -285,10 +305,16 @@ struct TaskPromiseBase
     Scheduler* sched = nullptr;     // the scheduler that owns the frame (hot::spawn), or null
     Scheduler* parked_in = nullptr; // the scheduler that holds the one entry of the parked frame, or null
     bool orphaned = false; // the frame was parked in a scheduler that died: nothing resumes it
+    // The object of a method frame without a hold (a value object), in the list object_tasks().
+    ShellBase* obj = nullptr;
+    TaskPromiseBase* obj_prev = nullptr;
+    TaskPromiseBase* obj_next = nullptr;
+    // The object died: the frame does not resume. Atomic, because a scheduler reads it under its own lock.
+    std::atomic<bool> gone{false};
 
     // A promise without an origin: generation 0, always live.
     TaskPromiseBase() : pin(0), live(nullptr), what(nullptr) {}
-    explicit TaskPromiseBase(const TaskOriginData& o) : pin(o.gen), live(o.live), what(o.what) {}
+    explicit TaskPromiseBase(const TaskOriginData& o) : pin(o.gen), live(o.live), what(o.what) { o.gone = &gone; }
     TaskPromiseBase(const TaskPromiseBase&) = delete;
     TaskPromiseBase& operator=(const TaskPromiseBase&) = delete;
     ~TaskPromiseBase()
@@ -300,10 +326,32 @@ struct TaskPromiseBase
             parent->awaiting = nullptr;
         if (HOT_UNLIKELY(parked_in)) // retire_frame detaches first: this is only a second check
             detach_parked(*this);
+        if (obj)
+            unwatch_object(*this);
     }
 
     // True when the code of the frame is not live now (design 6.3). Generation 0 is always live.
     bool stale() const noexcept { return live ? !*live : pin.gen != 0 && pin.gen != active_generation; }
+    // Why the frame must not resume now, or TaskFail::None. Read it in the lock hold of begin_run.
+    TaskFail guard() const noexcept
+    {
+        return gone.load(std::memory_order_relaxed) ? TaskFail::ObjectGone : stale() ? TaskFail::Reload : TaskFail::None;
+    }
+    // The coroutine parameters of a method: (origin, S* self, H hold, ...). A null hold does not keep
+    // the object alive, so the frame goes into the list of its object (end_object_tasks).
+    template <class... A> void watch_params(A&... a) noexcept
+    {
+        if constexpr (sizeof...(A) >= 2)
+            watch_self(a...);
+    }
+    template <class S, class H, class... R> void watch_self(S& self, H& hold, R&...) noexcept
+    {
+        using P = std::remove_cv_t<S>;
+        if constexpr (std::is_pointer_v<P> && std::is_class_v<std::remove_cv_t<H>>)
+            if constexpr (std::is_base_of_v<ShellBase, std::remove_cv_t<std::remove_pointer_t<P>>>)
+                if (self && !hold)
+                    watch_object(*this, self);
+    }
 
     bool is_finished() const noexcept { return finished.load(std::memory_order_acquire); }
 
@@ -339,6 +387,8 @@ struct TaskPromiseBase
     {
         if (fail == TaskFail::Reload)
             throw TaskReloadCancelled(std::string("task cancelled by reload: ") + (what ? what : "?"));
+        if (fail == TaskFail::ObjectGone)
+            throw TaskCancelled(std::string("task cancelled: its object was destroyed: ") + (what ? what : "?"));
         if (fail == TaskFail::Destroyed)
             throw TaskCancelled("task destroyed while awaited");
         if (error)
@@ -454,6 +504,15 @@ struct TaskPromiseBase
     }
 };
 
+inline void unwatch_object(TaskPromiseBase& p) noexcept
+{
+    (p.obj_prev ? p.obj_prev->obj_next : object_tasks()) = p.obj_next;
+    if (p.obj_next)
+        p.obj_next->obj_prev = p.obj_prev;
+    p.obj = nullptr;
+    p.obj_prev = p.obj_next = nullptr;
+}
+
 // Marks "p" as finished. Returns the coroutine that must run next: the continuation, or a
 // null handle. When nothing awaits the task, it calls on_done under the lock. An on_done function
 // must not take task_mutex(). It can take a lock that comes after it in the lock order: the lock
@@ -484,29 +543,34 @@ inline std::coroutine_handle<> complete(TaskPromiseBase& p) noexcept
         cur->parent = nullptr; // the link ends here: the parent can die before this task
         parent->awaiting = nullptr;
         parent->begin_run(); // the parent is mine from here: its owner waits or defers
-        if (!parent->stale())
+        const TaskFail f = parent->guard();
+        if (f == TaskFail::None)
             return next;
-        // The parent is stale: it does not resume. It completes with an error.
-        parent->fail = TaskFail::Reload;
-        const char* what = parent->what;
-        lock.unlock();
-        stale_call(what); // the handler can use the task API
-        lock.lock();
+        // The parent is stale, or its object is gone: it does not resume. It completes with an error.
+        parent->fail = f;
+        if (f == TaskFail::Reload)
+        {
+            const char* what = parent->what;
+            lock.unlock();
+            stale_call(what); // the handler can use the task API
+            lock.lock();
+        }
         cur = parent;
     }
 }
 
-// Runs a frame that the caller marked as running under the lock, with "stale" read under the
-// same lock. The caller holds a ScriptEntry that it made before the lock. A stale frame does
-// not resume: it completes with TaskFail::Reload.
-inline void run_frame(TaskPromiseBase& p, std::coroutine_handle<> h, bool stale) noexcept
+// Runs a frame that the caller marked as running under the lock, with "fail" (guard()) read
+// under the same lock. The caller holds a ScriptEntry that it made before the lock. A guarded
+// frame does not resume: it completes with "fail".
+inline void run_frame(TaskPromiseBase& p, std::coroutine_handle<> h, TaskFail fail) noexcept
 {
-    if (HOT_UNLIKELY(stale))
+    if (HOT_UNLIKELY(fail != TaskFail::None))
     {
-        stale_call(p.what);
+        if (fail == TaskFail::Reload)
+            stale_call(p.what);
         {
             std::lock_guard<std::mutex> lock(task_mutex());
-            p.fail = TaskFail::Reload;
+            p.fail = fail;
         }
         std::coroutine_handle<> next = complete(p);
         if (next)
@@ -520,13 +584,13 @@ inline void run_frame(TaskPromiseBase& p, std::coroutine_handle<> h, bool stale)
 inline void resume_frame(TaskPromiseBase& p, std::coroutine_handle<> h) noexcept
 {
     ScriptEntry entry; // design 6.3
-    bool stale = false;
+    TaskFail fail = TaskFail::None;
     {
         std::lock_guard<std::mutex> lock(task_mutex());
-        stale = p.stale();
+        fail = p.guard();
         p.begin_run(); // a stale frame is mine too: its owner cannot destroy it now
     }
-    run_frame(p, h, stale);
+    run_frame(p, h, fail);
 }
 
 template <class P> inline void resume_frame(std::coroutine_handle<P> h) noexcept
@@ -674,9 +738,10 @@ template <class T> struct TaskPromise : TaskPromiseBase
     TaskPromise() = default;
     // The compiler calls it with the parameters of the coroutine when the first one is an origin.
     template <class... A>
-    explicit TaskPromise(const TaskOriginData& o, A&&...)
+    explicit TaskPromise(const TaskOriginData& o, A&&... a)
         : TaskPromiseBase(o)
     {
+        watch_params(a...);
     }
     // A member coroutine of a ".cpp" script class: the object gives the origin.
     template <class S, class... A>
@@ -700,9 +765,10 @@ template <> struct TaskPromise<void> : TaskPromiseBase
 {
     TaskPromise() = default;
     template <class... A>
-    explicit TaskPromise(const TaskOriginData& o, A&&...)
+    explicit TaskPromise(const TaskOriginData& o, A&&... a)
         : TaskPromiseBase(o)
     {
+        watch_params(a...);
     }
     // A member coroutine of a ".cpp" script class: the object gives the origin.
     template <class S, class... A>
@@ -825,6 +891,7 @@ public:
             Awaiter& a = *static_cast<Awaiter*>(ctx);
             promise_type* cp = a.p_;
             detail::TaskPromiseBase* par = nullptr;
+            detail::TaskFail fail = detail::TaskFail::None;
             if constexpr (std::is_base_of_v<detail::TaskPromiseBase, P>)
                 par = &std::coroutine_handle<P>::from_address(parent.address()).promise();
             {
@@ -863,14 +930,16 @@ public:
                     return {}; // it runs or waits already: only its end resumes the parent
                 cp->started = true;
                 cp->begin_run(); // the child runs on this thread by the transfer below
+                fail = cp->guard();
             }
-            if (HOT_UNLIKELY(cp->stale()))
+            if (HOT_UNLIKELY(fail != detail::TaskFail::None))
             {
-                // The code is not live: the task does not start. The parent gets the error.
-                stale_call(cp->what);
+                // The code is not live, or the object is gone: the task does not start. The parent gets the error.
+                if (fail == detail::TaskFail::Reload)
+                    stale_call(cp->what);
                 {
                     std::lock_guard<std::mutex> lock(detail::task_mutex());
-                    cp->fail = detail::TaskFail::Reload;
+                    cp->fail = fail;
                 }
                 return detail::complete(*cp);
             }

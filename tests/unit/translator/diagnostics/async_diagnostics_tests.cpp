@@ -257,10 +257,10 @@ TEST(AsyncTranslation, FinallyInAsyncBodyChecksTheGeneration)
         "}\n",
         "c++20");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    const size_t first = r.cpp.find("if (HOT_UNLIKELY(!hot_live)) return;");
+    const size_t first = r.cpp.find("if (HOT_UNLIKELY(!hot_live || hot::detail::origin_gone(__origin))) return;");
     ASSERT_NE(first, std::string::npos) << r.cpp;
     // Only the async body has the check. The plain method h has none.
-    EXPECT_EQ(r.cpp.find("if (HOT_UNLIKELY(!hot_live)) return;", first + 1), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("if (HOT_UNLIKELY(!hot_live || hot::detail::origin_gone(__origin))) return;", first + 1), std::string::npos) << r.cpp;
 }
 
 // HOT-128: the whole tail of a "?." chain is in one lambda, so it cannot hold an await.

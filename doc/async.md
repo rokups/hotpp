@@ -105,6 +105,7 @@ hot.TaskHandle Start() {
 - An error of a spawned task goes to the handler of unhandled script errors. `hot.TaskCanceledException` is silent.
 - `hot.spawn` returns a `hot.TaskHandle`. The handle does not own the task. You can copy it. The default handle means no task.
 - The task holds a handle to its object from the call of the `async` method until the task ends, throws or is cancelled (as in C#). The object lives that long, also when the script drops the last other handle. A spawned task with a loop keeps its object alive until `h.cancel()`. A task that the object keeps itself (for example in a host object that the script object owns) makes a cycle: the task holds the object and the object holds the task. Both live until the task ends or is cancelled. The last handle can be released on a worker thread (the thread that ends or cancels the task). The destructor of the object runs on that thread then.
+- An object in a `Value<C>` has no handle, so its task does not keep it alive. When the object dies, its tasks end: a task does not resume, and its awaiter gets `TaskCanceledException` with the message `task cancelled: its object was destroyed: <what>`. A `finally` block of such a task does not run. A spawned task ends silently. If another thread runs the task, the destroy of the object waits until the task suspends. If the task itself destroys its object, the process stops.
 - `h.cancel()` destroys the spawned task. It returns `false` when the scheduler does not know the task.
 - `h.alive()` returns `true` while the scheduler owns the task and the task is not finished.
 - `h.value()` returns the id of type `uint64_t`. Use `if (h)` to test that the handle is not empty.
@@ -228,6 +229,8 @@ async int CatchCancel() {
 `TaskReloadCanceledException` has the message `task cancelled by reload: <what>`. A script `catch (hot.TaskCanceledException e)` also catches it. If your code must not hide it, rethrow it.
 
 If the owner destroys a task that another task awaits, the awaiter gets `TaskCanceledException`.
+
+If a `Value<C>` object dies, its tasks end with `TaskCanceledException` (see [Spawn a task](#spawn-a-task)).
 
 ## Reload
 

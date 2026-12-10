@@ -12407,7 +12407,7 @@ void translate_impl(
                 handle_this = true; // the class shares its handle
                 const std::string hold_h = types.cpp_storage("$" + cd.name, hotc::TypeModel::StorageUse::Local);
                 const std::string co_sym = sym + "_co";
-                co_head = "[[maybe_unused]] static " + ret + " " + co_sym + "(hot::detail::TaskOriginData, " + shell
+                co_head = "[[maybe_unused]] static " + ret + " " + co_sym + "([[maybe_unused]] hot::detail::TaskOriginData __origin, " + shell
                     + "* __self, [[maybe_unused]] " + hold_h + " __hold";
                 co_call = "    return " + co_sym + "(hot::detail::TaskOriginData{GEN, &hot_live, \"" + what
                     + "\"}, __self, hot::hold_this<" + hold_h + ">(__self)";

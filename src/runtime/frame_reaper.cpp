@@ -7,10 +7,14 @@
 // has the one copy: a module can unload, so the code of a trampoline must not be in a module.
 
 #include "hot/runtime/export.h"
+#include "hot/runtime/scheduler.h"
+#include "hot/runtime/shell.h"
 #include "hot/runtime/threads.h"
 
 #include <atomic>
 #include <coroutine>
+#include <cstdio>
+#include <cstdlib>
 #include <exception>
 
 namespace hot
@@ -145,5 +149,67 @@ void* frame_reaper_link() noexcept
     return reinterpret_cast<void*>(&after_suspend);
 }
 
+// The frames of value objects (TaskPromiseBase::obj). They are here, not in threads.cpp: this file
+// is C++20 also in a C++17 host, and the functions need the task types.
+// The list of the frames of objects without a hold (TaskPromiseBase::obj in task.h), under task_mutex().
+HOT_EXPORT TaskPromiseBase*& object_tasks()
+{
+    static TaskPromiseBase* head = nullptr;
+    return head;
+}
+HOT_EXPORT void watch_object(TaskPromiseBase& p, ShellBase* obj) noexcept
+{
+    std::lock_guard<std::mutex> lock(task_mutex());
+    p.obj = obj;
+    p.obj_next = object_tasks();
+    if (p.obj_next)
+        p.obj_next->obj_prev = &p;
+    object_tasks() = &p;
+    obj->has_tasks = true;
+}
+// The tasks of "obj" end through the reload guard path: each resume sees "gone" and completes
+// the frame with TaskFail::ObjectGone. The frame stays: its owner destroys it as before.
+HOT_EXPORT void end_object_tasks(ShellBase* obj) noexcept
+{
+    std::unique_lock<std::mutex> lock(task_mutex());
+    // True while "p" is a frame of "obj" in the list. The wait cannot read a destroyed frame.
+    const auto linked = [&](const TaskPromiseBase* p)
+    {
+        for (const TaskPromiseBase* q = object_tasks(); q; q = q->obj_next)
+            if (q == p)
+                return q->obj == obj;
+        return false;
+    };
+    for (TaskPromiseBase* p = object_tasks(); p;)
+    {
+        if (p->obj != obj)
+        {
+            p = p->obj_next;
+            continue;
+        }
+        if (p->runs_on_this_thread())
+        {
+            // shortcut: the process stops; upgrade when a script needs it: defer the cell destroy to the next suspension.
+            std::fprintf(stderr, "[script] FATAL: the object of the running task '%s' was destroyed by the task\n",
+                p->what ? p->what : "?");
+            std::abort();
+        }
+        if (p->running.load() || host_suspend_elsewhere(p))
+        {
+            // Another thread runs the frame: wait until it suspends or ends, as detach_frame does.
+            task_waiters().fetch_add(1);
+            task_cv().wait(lock, [&] { return !linked(p) || (!p->running.load() && !host_suspend_elsewhere(p)); });
+            task_waiters().fetch_sub(1);
+            p = object_tasks(); // the list changed during the wait
+            continue;
+        }
+        TaskPromiseBase* next = p->obj_next;
+        p->gone.store(true, std::memory_order_relaxed);
+        unwatch_object(*p);
+        if (p->parked_in) // a timer of the frame is due at once: the next tick ends the frame
+            p->parked_in->notify();
+        p = next;
+    }
+}
 } // namespace detail
 } // namespace hot
