@@ -7525,6 +7525,14 @@ void translate_impl(
             }
         }
     }
+    // "Value<C>" of a native class has its tree only after the second flip: set the value flags again.
+    if (!sc.is_cpp)
+    {
+        for (ClassDef& cd : sc.classes)
+            hotc::resolve_value_uses(cd, types);
+        for (hotc::ast::InterfaceDef& d : sc.interfaces)
+            hotc::resolve_value_uses(d, types);
+    }
     // A stub weak source gets its traits only when the headers declare the stub name as written.
     // Else a pointer field of the class is not a CheckedPtr (the borrowed finding applies).
     if (!sc.is_cpp)

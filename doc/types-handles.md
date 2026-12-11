@@ -229,10 +229,10 @@ These uses are errors. The text in quotes is the message of the translator.
 | `Value<Pt> p = null;`, an assignment of `null` or `return null;` for a value | `a value cannot be null; write $C w` |
 | `var x = null;` | `null has no type; write the type` |
 | `Value<Cfg> c;` when `Cfg` has only a constructor with parameters | `a value of the class 'Cfg' in field 'c' has no initializer, so the class needs a constructor with no parameters. Add one, or write an initializer` |
-| `ref Value<Pt> p` or `out Value<Pt> p` | `a reference to a value of a script class is not supported; write $Pt` |
-| A value on a module variable | `a module variable cannot hold a value of a script class; write $Pt g` |
-| A value field of a struct | `the field 'p' of the struct 'Wrap' cannot hold a value of a script class; write $Pt p` |
-| `a == b` or `a != b` where one side is a value and the class has no `operator==`, also `a == null` | `'==' is not valid for a value of a script class: it is never null and it has no identity` |
+| `ref Value<Pt> p` or `out Value<Pt> p` | `a reference to a value of a class is not supported; write $Pt` |
+| A value on a module variable | `a module variable cannot hold a value of a class; write $Pt g` |
+| A value field of a struct | `the field 'p' of the struct 'Wrap' cannot hold a value of a class; write $Pt p` |
+| `a == b` or `a != b` where one side is a value and the class has no `operator==`, also `a == null` | `'==' is not valid for a value of a class: it is never null and it has no identity` |
 | `Pt h = a;` where `a` is a `Value<Pt>` | `a value object has no owner: it cannot convert to a counted pointer. Write 'in Value<Pt>' to borrow it` |
 
 To compare two values, write `operator==` in the class (see [Operators](classes.html#operators)), or compare their fields. A struct has a generated field-wise `==` and `!=`. A written `operator==` replaces it. An operator other than `==` and `!=` is an error on a handle.

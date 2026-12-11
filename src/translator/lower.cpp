@@ -5753,7 +5753,7 @@ struct Lowerer
                 && !(op_use(x) && op_rhs_problem(*op_use(x), *b->rhs).empty()))
             {
                 error(b->pos != 0 ? b->pos : pos_of(*b->lhs),
-                    "'" + b->op + "' is not valid for a value of a script class: it is never null and it has no identity");
+                    "'" + b->op + "' is not valid for a value of a class: it is never null and it has no identity");
                 return;
             }
             if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs

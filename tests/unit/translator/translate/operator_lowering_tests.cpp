@@ -129,7 +129,7 @@ TEST(OperatorLowering, BoxEqualStaysAnErrorWithoutTheOperator)
     const hotc::TranslateResult r = translate_use(
         "    public bool F(in Value<Cell> a, in Value<Cell> b) { return a == b; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("'==' is not valid for a value of a script class"), std::string::npos)
+    EXPECT_NE(r.diagnostics.find("'==' is not valid for a value of a class"), std::string::npos)
         << r.diagnostics;
 }
 
@@ -138,7 +138,7 @@ TEST(OperatorLowering, BoxNotEqualStaysAnErrorWithoutTheOperator)
     const hotc::TranslateResult r = translate_use(
         "    public bool F(in Value<Cell> a, in Value<Cell> b) { return a != b; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("'!=' is not valid for a value of a script class"), std::string::npos)
+    EXPECT_NE(r.diagnostics.find("'!=' is not valid for a value of a class"), std::string::npos)
         << r.diagnostics;
 }
 
@@ -225,25 +225,25 @@ hotc::TranslateResult translate_with(const char* classes, const std::string& bod
 TEST(OperatorLowering, BoxEqualToNullKeepsTheScriptError)
 {
     const hotc::TranslateResult r = translate_use("    public bool F(in Value<Money> a) { return a == null; }\n");
-    EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a script class")) << r.diagnostics;
+    EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a class")) << r.diagnostics;
 }
 
 TEST(OperatorLowering, BoxEqualToAHandleKeepsTheScriptError)
 {
     const hotc::TranslateResult r = translate_use("    public bool F(in Value<Money> a, Money h) { return a == h; }\n");
-    EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a script class")) << r.diagnostics;
+    EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a class")) << r.diagnostics;
 }
 
 TEST(OperatorLowering, BoxNotEqualToNullKeepsTheScriptError)
 {
     const hotc::TranslateResult r = translate_use("    public bool F(in Value<Money> a) { return a != null; }\n");
-    EXPECT_TRUE(has_error(r, "'!=' is not valid for a value of a script class")) << r.diagnostics;
+    EXPECT_TRUE(has_error(r, "'!=' is not valid for a value of a class")) << r.diagnostics;
 }
 
 TEST(OperatorLowering, BoxEqualToAnOtherClassKeepsTheScriptError)
 {
     const hotc::TranslateResult r = translate_use("    public bool F(in Value<Money> a, in Value<Cell> c) { return a == c; }\n");
-    EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a script class")) << r.diagnostics;
+    EXPECT_TRUE(has_error(r, "'==' is not valid for a value of a class")) << r.diagnostics;
 }
 
 TEST(OperatorLowering, BoxCompareToAHandleIsAnError)

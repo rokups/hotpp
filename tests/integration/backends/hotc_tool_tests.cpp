@@ -333,6 +333,50 @@ TEST(HotcTool, TranslatorErrorHasTheFinalForm)
     EXPECT_EQ(raw.find("generated."), std::string::npos) << raw;
 }
 
+// "Value<C>" of a native counted class goes to a native "B*" or "B&" of its class or a base. A parameter
+// that can take an owner gives an error. The probe reads the real C++ declarations.
+TEST(HotcTool, NativeValueObjectParameters)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_native_value");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/peek.h") << "#pragma once\n#include <memory>\n#include \"Object.h\"\n"
+                                      "inline int PeekPtr(Item* x) { return x->value; }\n"
+                                      "inline int PeekRef(const Item& x) { return x.value; }\n"
+                                      "inline void Grow(Item& x) { ++x.value; }\n"
+                                      "inline int PeekBasePtr(Object* x) { return x->refs; }\n"
+                                      "inline int PeekBaseRef(Object& x) { return x.refs; }\n"
+                                      "inline void TakeShared(std::shared_ptr<Item>) {}\n"
+                                      "inline void TakeWeak(std::weak_ptr<Item>) {}\n"
+                                      "inline void TakeCopy(Item) {}\n"
+                                      "inline void TakeMove(Item&&) {}\n"
+                                      "template <class... A> void TakePack(A&&...) {}\n";
+    const std::string head = "using \"peek.h\";\n[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n"
+                             "class U {\n    public int M() {\n        Value<Item> a = new Item(1);\n";
+    const std::string good = dir + "/good.hot";
+    std::ofstream(good) << head
+                        << "        Grow(a);\n"
+                           "        Item h = new Item(2);\n"
+                           "        int s = In(a) + In(h);\n"
+                           "        return PeekPtr(a) + PeekPtr(&a) + PeekRef(a) + PeekBasePtr(a) + PeekBaseRef(a) + s;\n"
+                           "    }\n    public int In(in Value<Item> p) { return PeekPtr(p) + p.value; }\n}\n";
+    std::string text;
+    EXPECT_EQ(run_hotc(cat({{good, "--out-dir", dir}, engine_args(), {"-I", dir, "--cxx", HOT_CXX}}), text), 0) << text;
+
+    const std::string bad = dir + "/bad.hot";
+    std::ofstream(bad) << head
+                       << "        TakeShared(a);\n"
+                          "        TakeWeak(a);\n"
+                          "        TakeCopy(a);\n"
+                          "        TakeMove(a);\n"
+                          "        TakePack(a);\n"
+                          "        return 0;\n    }\n}\n";
+    EXPECT_EQ(run_hotc(cat({{bad, "--out-dir", dir}, engine_args(), {"-I", dir, "--cxx", HOT_CXX}}), text), 1) << text;
+    EXPECT_NE(text.find("this parameter can take an owner"), std::string::npos) << text;
+    for (const int line : {6, 7, 8, 9, 10})
+        EXPECT_NE(text.find("bad.hot:" + std::to_string(line) + ":"), std::string::npos) << line << "\n" << text;
+}
+
 // hotc -o x.so builds one library. A mode flag of the other mode gives a usage error.
 TEST(HotcTool, OutputOptionBuildsOneLibrary)
 {

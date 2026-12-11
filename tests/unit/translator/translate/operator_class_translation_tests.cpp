@@ -61,7 +61,7 @@ TEST(OperatorClassTranslation, RefParameterOfAValueIsStillAnError)
     const hotc::TranslateResult r = translate_classes(
         "class Pt {\n    public int x = 1;\n    public void Fix(ref Value<Pt> o) { o.x = 2; }\n}\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("a reference to a value of a script class is not supported; write Pt"), std::string::npos)
+    EXPECT_NE(r.diagnostics.find("a reference to a value of a class is not supported; write Pt"), std::string::npos)
         << r.diagnostics;
     // "ref Pt" is the reference to a handle variable.
     const hotc::TranslateResult h = translate_classes(

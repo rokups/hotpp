@@ -128,7 +128,7 @@ TEST(ModuleDeclTranslation, ErrorEnumUnderlyingType)
 TEST(ModuleDeclTranslation, ErrorModuleVariableOfAScriptHandleClass)
 {
     expect_error("class H { public int n; }\nValue<H> h;\nclass C : Unit { }\n",
-        "a module variable cannot hold a value of a script class");
+        "a module variable cannot hold a value of a class");
 }
 
 // An initializer can read a module variable declared before it (S16). The loader runs the

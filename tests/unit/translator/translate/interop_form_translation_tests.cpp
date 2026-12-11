@@ -89,7 +89,7 @@ TEST(BorrowToOwner, PointerToPlainUsesTheWeakSource)
 // A "Value<T>" of a native counted class is a value object: it cannot become a plain "T".
 TEST(BorrowToOwner, ValueSourceOfANativeCountedClassIsAnError)
 {
-    const hotc::TranslateResult r = run("    public void M(Value<Owned> v) { Owned s = v; }\n");
+    const hotc::TranslateResult r = run("    public void M() { Value<Owned> v; Owned s = v; }\n");
     EXPECT_FALSE(r.ok);
     EXPECT_TRUE(has(r.diagnostics, "a value object has no owner")) << r.diagnostics;
     EXPECT_FALSE(has(r.diagnostics, "hot::Value<")) << r.diagnostics;

@@ -120,7 +120,7 @@ TEST(ValueUseTranslation, NeedsAConstructorWithNoParameters)
 
 TEST(ValueUseTranslation, ModuleVariableIsNotSupported)
 {
-    expect_error("Value<Pt> g = new Pt();\n", "a module variable cannot hold a value of a script class; write Pt g");
+    expect_error("Value<Pt> g = new Pt();\n", "a module variable cannot hold a value of a class; write Pt g");
     const hotc::TranslateResult r = translate_value("Pt g;\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
@@ -128,12 +128,12 @@ TEST(ValueUseTranslation, ModuleVariableIsNotSupported)
 TEST(ValueUseTranslation, FieldOfAStructIsNotSupported)
 {
     expect_error("struct Wrap {\n    public Value<Pt> p = new Pt();\n}\n",
-        "the field 'p' of the struct 'Wrap' cannot hold a value of a script class; write Pt p");
+        "the field 'p' of the struct 'Wrap' cannot hold a value of a class; write Pt p");
 }
 
 TEST(ValueUseTranslation, ReferenceIsAnError)
 {
-    const std::string msg = "a reference to a value of a script class is not supported; write Pt";
+    const std::string msg = "a reference to a value of a class is not supported; write Pt";
     expect_error("class H {\n    public void F(ref Value<Pt> p) { }\n}\n", msg);
     expect_error("class H {\n    public void F(out Value<Pt> p) { }\n}\n", msg);
     // "ref Pt" is the reference to a handle variable, the same as "ref Pt".

@@ -188,7 +188,7 @@ A module variable can hold handles of script classes (G11). Write `C`, also in a
 
 - A reload keeps the handles. The objects migrate as the objects in a field do.
 - The module variable keeps its objects alive until the module unloads. Clear it to delete them earlier.
-- A `Value<C>` gives the error `a module variable cannot hold a value of a script class`.
+- A `Value<C>` gives the error `a module variable cannot hold a value of a class`.
 - A raw `C*` in a storage type gives the error `a module variable can hold a script class only as a handle: write '$C'`.
 - An initializer cannot use `new` on a script class. Create the object in a function.
 

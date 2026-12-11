@@ -707,6 +707,23 @@ struct Checker
         return std::string();
     }
 
+    // The declared type of the field "a.b.c" of a class of the unit, or empty.
+    std::string member_type(const MemberExpr& m) const
+    {
+        const auto* inner = m.obj ? std::get_if<MemberExpr>(&m.obj->v) : nullptr;
+        std::string owner = m.obj ? expr_type(*m.obj) : std::string();
+        if (owner.empty() && inner)
+            owner = member_type(*inner);
+        owner = bare_type(owner);
+        if (classes)
+            for (const ClassDef& k : *classes)
+                if (k.name == owner)
+                    for (const Field& f : k.fields)
+                        if (f.name == m.name)
+                            return f.type;
+        return {};
+    }
+
     // True when a place behind a value of this type can dangle after the value is replaced: a handle, a
     // pointer, a "T?" or a box of a script class. A struct and a builtin value are not.
     bool is_replaceable_type(const std::string& type) const
@@ -1988,7 +2005,10 @@ struct Checker
                     lhs_type = f.type;
                 }
         // A bare native class is the handle: only a declared "Value<C>" of it is rebuilt in place.
-        // shortcut: a native value object on a longer path is not seen, add the path types when the checker knows them
+        if (const auto* m = std::get_if<MemberExpr>(&b.lhs->v); m && lhs_type.empty())
+            lhs_type = member_type(*m);
+        // shortcut: a native value object behind an index or a "ref var" is not seen, add the element types when
+        // the checker knows them
         if (types.value_object_shell(nw->type).empty() && !types.is_native_value_object(lhs_type))
             return;
         for (const auto& [n, info] : refs)
@@ -3096,7 +3116,7 @@ struct ValueUseChecker
             else if (p.mode != ParamMode::Plain && p.mode != ParamMode::ByVal && p.mode != ParamMode::In && !p.weak
                 && is_box_type(types, referent_type(p.type)))
                 diag.add(pos, map,
-                    "a reference to a value of a script class is not supported; write " + referent_type(p.type));
+                    "a reference to a value of a class is not supported; write " + referent_type(p.type));
         }
     }
 
@@ -3117,10 +3137,19 @@ struct ValueUseChecker
                 ref_storage(f.type, f.pos);
                 weak_value(f.type, f.weak, f.pos);
                 const TypeRef& ft = f.type_tree;
-                if (ft.kind == TypeRef::Kind::Name && !ft.handle && value_object(type_name(ft))
+                // "C" of a value object tree, else empty. A native class has the tree "hot::Value<C>".
+                auto value_class = [&](const TypeRef& t) -> std::string
+                {
+                    if (t.kind != TypeRef::Kind::Name || t.handle)
+                        return {};
+                    if (t.path == std::vector<std::string>{"hot", "Value"} && t.args.size() == 1)
+                        return type_name(t.args[0]);
+                    return value_object(type_name(t)) ? type_name(t) : std::string();
+                };
+                if (const std::string c = value_class(ft); !c.empty()
                     && std::any_of(ft.marks.begin(), ft.marks.end(), [](const TypeRef::Mark& m) { return m.fixed(); }))
-                    diag.add(f.pos, map, "a fixed array of 'Value<" + type_name(ft) + ">' cannot be a field: the state block "
-                        "moves at a reload, and a value object must not move. Write std.vector<Value<" + type_name(ft) + ">>");
+                    diag.add(f.pos, map, "a fixed array of 'Value<" + c + ">' cannot be a field: the state block "
+                        "moves at a reload, and a value object must not move. Write std.vector<Value<" + c + ">>");
                 // Only a heap container keeps a value object in place when the state block moves (HOT-159).
                 auto inline_values = [&](const TypeRef& t, auto& self) -> void
                 {
@@ -3130,12 +3159,12 @@ struct ValueUseChecker
                         || (!t.path.empty() && types.is_handle_template(t.path.back()));
                     for (const TypeRef& a : t.args)
                     {
-                        if (!on_heap && a.kind == TypeRef::Kind::Name && !a.handle && a.marks.empty() && value_object(type_name(a)))
+                        if (const std::string c = value_class(a); !on_heap && a.marks.empty() && !c.empty())
                         {
                             std::string n;
                             for (const std::string& p : t.path)
                                 n += (n.empty() ? "" : ".") + p;
-                            diag.add(f.pos, map, "'" + n + "' holds 'Value<" + type_name(a) + ">' in the field: the state block moves "
+                            diag.add(f.pos, map, "'" + n + "' holds 'Value<" + c + ">' in the field: the state block moves "
                                 "at a reload, and a value object must not move. Use a heap container, for example std.vector");
                         }
                         self(a, self);
@@ -3145,12 +3174,15 @@ struct ValueUseChecker
                 if (!f.value)
                     continue;
                 if (cd.is_value)
+                {
+                    const std::string c = types.value_object_class(f.type); // "Value<C>" of a native class: "C"
+                    const std::string fix = script_type_text(c.empty() ? trim(f.type) : c) + " " + f.name;
                     diag.add(f.pos, map,
                         cd.name == kModuleClassName
-                            ? "a module variable cannot hold a value of a script class; write " + trim(f.type) + " "
-                                + f.name
+                            ? "a module variable cannot hold a value of a class; write " + fix
                             : "the field '" + f.name + "' of the struct '" + cd.name
-                                + "' cannot hold a value of a script class; write " + trim(f.type) + " " + f.name);
+                                + "' cannot hold a value of a class; write " + fix);
+                }
                 else
                     use(f.type, f.pos, "field '" + f.name + "'", !f.has_init);
             }

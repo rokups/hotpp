@@ -538,3 +538,69 @@ TEST(ValueObjectTranslation, HandWrittenInternalValueIsAnError)
     EXPECT_FALSE(r.ok) << r.cpp;
     EXPECT_TRUE(has(r.diagnostics, "'hot.Value' is not a script type")) << r.diagnostics;
 }
+
+// "Value<C>" of a native counted class has the conversions of a script value object.
+TEST(ValueObjectTranslation, NativeConversions)
+{
+    const hotc::TranslateResult r = run2("", "class U {\n"
+                                             "    public Value<Item> f;\n"
+                                             "    public Item handle;\n"
+                                             "    public std.vector<Value<Item>> many;\n"
+                                             "    public int I(in Value<Item> p) { return p.k; }\n"
+                                             "    public void M() {\n"
+                                             "        Value<Item> a = new Item(1);\n"
+                                             "        ref var b = a;\n"
+                                             "        a = new Item(2);\n"
+                                             "        int s = I(a) + I(f) + I(handle);\n"
+                                             "        foreach (ref var e in many) { s = s + I(e); }\n"
+                                             "    }\n"
+                                             "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+
+    const struct
+    {
+        const char* body;
+        const char* msg;
+    } cases[] = {
+        {"class U { public void M() { Value<Item> a; Item b = a; } }\n", "a value object has no owner"},
+        {"class U { public void M() { Value<Item> a; Item? b = a; } }\n", "a value object has no owner"},
+        {"class U { public Item h; public void M() { Value<Item> a; h = a; } }\n", "a value object has no owner"},
+        {"class U { public Item M() { Value<Item> a; return a; } }\n", "a value object has no owner"},
+        {"class U { public void R(ref Item p) { }\n public void M() { Value<Item> a; R(a); } }\n", "a value object has no owner"},
+        {"class U { public void R(Item p) { }\n public void M() { Value<Item> a; R(a); } }\n", "a value object has no owner"},
+        {"class U { public void M() { Value<Item> a; std.vector<Item> v; v.push_back(a); } }\n",
+            "a value object goes to a native function only as"},
+        {"class U { public void M() { Value<Item> a; Value<Item> b = a; } }\n", "a value object cannot be copied"},
+        {"class U { public void M() { Value<Item> a; Value<Item> b; a = b; } }\n", "a value object cannot be copied"},
+        {"class U { public Value<Item> M() { Value<Item> a; return a; } }\n", "'Value<Item>' cannot be a result"},
+        {"class U { public void M(Value<Item> p) { } }\n", "'Value<Item>' cannot be a parameter by value"},
+        {"class U { public Value<Item>[3] arr; }\n", "a fixed array of 'Value<Item>' cannot be a field"},
+        {"class U { public std.array<Value<Item>, 3> a; }\n", "'std.array' holds 'Value<Item>' in the field"},
+        {"class U { public std.optional<Value<Item>> a; }\n", "'std.optional' holds 'Value<Item>' in the field"},
+        {"class U { public std.pair<Value<Item>, int> a; }\n", "'std.pair' holds 'Value<Item>' in the field"},
+        {"class U { public std.vector<std.tuple<int, Value<Item>>> a; }\n", "'std.tuple' holds 'Value<Item>' in the field"},
+        {"class U { public void M() { Value<Item> a; var c = a ?? a; } }\n", "a value object is never null"},
+    };
+    for (const auto& c : cases)
+    {
+        const hotc::TranslateResult e = run2("", c.body);
+        EXPECT_FALSE(e.ok) << c.body;
+        EXPECT_TRUE(has(e.diagnostics, c.msg)) << c.body << "\n" << c.msg << "\n" << e.diagnostics;
+        EXPECT_FALSE(has(e.diagnostics, "hot::Value<")) << e.diagnostics;
+    }
+}
+
+// A member path to a native value object: "x.item = new C()" makes a ref into it stale, and the pin
+// takes the holder.
+TEST(ValueObjectTranslation, NativeValueMemberPath)
+{
+    const std::string holder = "class Holder : Counted { public Value<Item> item; }\n"
+                               "class U { public Holder h = new Holder();\n public void Inc(ref int x) { x = x + 1; }\n";
+    const hotc::TranslateResult r = run2("", holder + "public void F() { ref int r = h.item.k; Inc(r); } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "const auto r__pin = h;")) << r.cpp;
+
+    const hotc::TranslateResult e = run2("", holder + "public void F() { ref int r = h.item.k; h.item = new Item(); r = 2; } }\n");
+    EXPECT_FALSE(e.ok);
+    EXPECT_TRUE(has(e.diagnostics, "'r' is stale")) << e.diagnostics;
+}
