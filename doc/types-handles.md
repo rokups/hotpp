@@ -148,11 +148,11 @@ A script class without a native base derives from `hot::PlainObject` and uses `s
 
 ## Value uses
 
-`Value<C>` of a script class is the object itself. This is the C++ `C foo;`: the object is stored by value as a local and as a field. A plain `C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).
+`Value<C>` of a script class or of a [native counted class](#a-native-counted-class-by-value) is the object itself. This is the C++ `C foo;`: the object is stored by value as a local and as a field. A plain `C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).
 
 For a type that you copy, write a `struct` (see [Classes](classes.html#structs)).
 
-`Value<C>` is valid on a field, an `in` parameter, a local, a `foreach (ref ...)` variable and a template argument: `std.vector<Value<C>>` holds the objects. `Value<X>` of a struct or a builtin type is the type `X`: `Value<int>` is `int`, and a generic `Gen<T> { Value<T> v; }` takes each type argument. `Value<C>` of a native class and of an interface is an error. A plain native class with a handle stub is a handle. A handle can be null. `Weapon w;` with no initializer builds the object with the constructor with no arguments. A class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon b = a;` shares the object. A container of plain handles can hold null.
+`Value<C>` is valid on a field, an `in` parameter, a local, a `foreach (ref ...)` variable and a template argument: `std.vector<Value<C>>` holds the objects. `Value<X>` of a struct or a builtin type is the type `X`: `Value<int>` is `int`, and a generic `Gen<T> { Value<T> v; }` takes each type argument. `Value<C>` of an interface is an error. A plain native class with a handle contract is a handle. A handle can be null. `Weapon w;` with no initializer builds the object with the constructor with no arguments. A class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon b = a;` shares the object. A container of plain handles can hold null.
 
 `as` and `is` work on a handle: write `x as C` and `x is C`. A down-cast `(C)h` to a derived script class gives a null handle when the class is wrong or `h` is null. It never throws. A foreach over `std.vector<C>` needs the variable `C x`.
 
@@ -205,6 +205,36 @@ The rules are the same for a class with a native base and for a class with no na
 - At run time, `this` where the code needs an owner throws `a value object cannot get an owner`.
 - `Value<C>` of a class of another script module works in the same forms. The module of the class builds the object in the memory of the importer, also after a reload of that module.
 
+### A native counted class by value
+
+A native class is counted when it has a handle contract and it is not a script class or an interface. The contract comes from a `handle` stub on the class or on a native base. It can also come from the `class *;` stub, for a class that is not plain data. `Value<X>` of a class with no contract is `X`.
+
+```hot
+using "Actor.h";
+using "Object.h";
+
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
+
+class Smith : Actor {
+    public Value<Item> item = new Item(5);          // Item derives from Object
+
+    public override void Tick(float dt) {
+        Value<Item> a = new Item(2);
+        a = new Item(a.value + item.value);         // a new object at the same address
+    }
+}
+```
+
+- Only a constructor call makes the object: `Value<X> x;` or `new X(args)`. The translator does not call a factory function. It does not add a hidden argument, for example a `Context*`. The C++ compiler rejects an abstract class and a missing constructor.
+- A local and a container element are `hot::InlineValue<X>`. A field is `hot::CellValue<X>`.
+- Members use `.`. A native `B*` or `B&` parameter takes the object, where `B` is `X` or a base. A script method takes it as `in Value<X>`.
+- The errors of a script value object apply: a copy, a result, a by-value parameter, a conversion to `X`, `X?` or `Weak<X>`, and the field forms above. A native parameter that is a `SharedPtr`, a `WeakPtr`, a value, an `&&` or a pack is an error.
+- The count of the object has the C++ meaning, and it is 0. A native function that takes a count, for example it makes a `SharedPtr` from the `T*`, deletes the object at its release. The program then crashes.
+- An engine weak pointer to the object is safe. It expires when the object dies. A lock of it gives null, because the count is 0.
+- `x = new X(args);` builds the new object at the same address. The constructor gets temporary copies of the arguments. A native constructor that keeps a reference to an argument then holds a dangling reference.
+- The run-time owner checks exist only for script classes. A native method that uses `this` as an owner gets no check.
+- Version 1 limit: for a class with a `std::shared_ptr` stub handle, `ref Weapon` is `std::shared_ptr<Weapon>&`. A `Value<Weapon>` cannot go there.
+
 ### Clone
 
 No built-in copy exists. `Clone()` is a plain method that the class can write, with any result type. `x.Clone()` on a class with no `Clone` method is an error: `the class 'Pt' has no built-in 'Clone'`.
@@ -229,6 +259,7 @@ These uses are errors. The text in quotes is the message of the translator.
 | `Value<Pt> p = null;`, an assignment of `null` or `return null;` for a value | `a value cannot be null; write $C w` |
 | `var x = null;` | `null has no type; write the type` |
 | `Value<Cfg> c;` when `Cfg` has only a constructor with parameters | `a value of the class 'Cfg' in field 'c' has no initializer, so the class needs a constructor with no parameters. Add one, or write an initializer` |
+| `Value<I>` where `I` is an interface | `Value<C> needs a class: 'I' is an interface` |
 | `ref Value<Pt> p` or `out Value<Pt> p` | `a reference to a value of a class is not supported; write $Pt` |
 | A value on a module variable | `a module variable cannot hold a value of a class; write $Pt g` |
 | A value field of a struct | `the field 'p' of the struct 'Wrap' cannot hold a value of a class; write $Pt p` |
@@ -251,7 +282,7 @@ A C++ `const T*` is `readonly T*` in a script. The old spelling is an error (rul
 
 A `T*` or `ref T` local or parameter of a counted class with a weak source keeps a raw C++ pointer. The translator adds an alive check at a read that follows an operation that can free the object. A freed object gives `NullReferenceException`. A class without a weak source gets no check: Urho3D objects have none yet.
 
-A `T*` or `ref T` converts to plain `T` with a count: the result is null when no owner exists or the object is dead. Plain `T` converts to `T*` without a cast. Plain `T` converts to `ref T` or `in T` with a null check. `Value<T>` of a native counted class is an error.
+A `T*` or `ref T` converts to plain `T` with a count: the result is null when no owner exists or the object is dead. Plain `T` converts to `T*` without a cast. Plain `T` converts to `ref T` or `in T` with a null check. `Value<T>` of a native counted class is the object itself, not a counted pointer: see [A native counted class by value](types-handles.html#a-native-counted-class-by-value).
 
 An `out T x` parameter must have a value on every path. The body assigns it before each `return` and before the end of the body. A loop can run zero times, so an assignment in a loop does not count after the loop. The error is `out parameter "x" is not assigned on every path`. A read before the first assignment gives `out parameter "x" is read before it is assigned`. A parameter `[byval] T x` is a copy. `T& x` is an error: write `ref T x`.
 

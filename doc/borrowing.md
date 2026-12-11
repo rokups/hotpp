@@ -146,7 +146,7 @@ Conversions:
 - `T*` or `ref T` to plain `T` takes a count. The result is null when the object has no owner or is dead.
 - Plain `T` to `T*` is implicit.
 - Plain `T` to `ref T` or `in T` has a null check.
-- `Value<T>` of a native counted class is an error.
+- `Value<T>` of a native counted class is the object itself, not a counted pointer: see [A native counted class by value](types-handles.html#a-native-counted-class-by-value).
 
 A script writes `SharedPtr<T>` as plain `T` (the same type) and `WeakPtr<T>` as `Weak<T>`. A script writes `readonly T*` for a C++ `const T*`. The old `const T*` is an error (rule `const_ptr`). A return type `out T` is a C++ `const T&` result. A return type `ref T` stays.
 
