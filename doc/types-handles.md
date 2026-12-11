@@ -234,6 +234,7 @@ class Smith : Actor {
 - `x = new X(args);` builds the new object at the same address. The constructor of a native class gets the arguments as C++ references. Only a plain local variable and another field of `this` are passed as references. Each other argument is a temporary copy. A constructor that keeps a reference to such a copy then holds a dangling reference. The old object dies before the constructor runs. Do not pass a pointer or a view into `x`, for example `x.name.c_str()`.
 - The run-time owner checks exist only for script classes. A native method that uses `this` as an owner gets no check.
 - Version 1 limit: for a class with a `std::shared_ptr` stub handle, `ref Weapon` is `std::shared_ptr<Weapon>&`. A `Value<Weapon>` cannot go there.
+- Version 1 limit: `&p.second` on a pair or map value that is a value object gives a C++ error. Write `ref Value<X> q = p.second;`, then `&q`.
 
 ### Clone
 
