@@ -1345,6 +1345,57 @@ TEST_P(FamilyTests, NewAliasingWriteOfAnImportOfAnImportStalesTheCaller)
     EXPECT_EQ(*fld<int>(s, "g"), 44); // "G" clears the vector: "c" reads its own copy of the old name
 }
 
+const char* const kFieldB = R"(
+using <string>;
+struct Info { public std.string name; }
+class Base { }
+class Derived : Base {
+    public int n;
+    public void Poke() { }
+}
+)";
+
+const char* const kFieldC = R"(
+using "Actor.h";
+using "b.hot";
+Base hold;
+class Top : Actor {
+    public int g = 0;
+    public override void Tick(float dt) { this.Probe(Info()); }
+    private void Probe(Info s) { hold = null; this.g = 1; }
+}
+)";
+
+// The alias guard of "c" walks the fields of "Derived" by the handle "Base". A new field of the derived
+// class makes "c" stale, also when no name of "c" is new. A body edit of the class does not.
+TEST_P(FamilyTests, NewFieldOfADerivedClassStalesTheImporterThatWalkedIt)
+{
+    StrictEnv env(false);
+    auto b = [&](const std::string& text, uint32_t gen) { return build("b.hot", text, {}, gen); };
+    auto edit = [](const char* from, const char* to)
+    {
+        std::string t = kFieldB;
+        t.replace(t.find(from), std::string(from).size(), to);
+        return t;
+    };
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("c.hot", kFieldC, {{"b.hot", kFieldB}}, 1));
+    first.push_back(b(kFieldB, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Top"));
+
+    std::vector<hot::LoadResult> one;
+    one.push_back(b(edit("Poke() { }", "Poke() { int unused = 1; }"), 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(one)));
+
+    std::vector<hot::LoadResult> alone;
+    alone.push_back(b(edit("public int n;", "public int n;\n    public Info keep;"), 3));
+    ASSERT_TRUE(alone[0]) << alone[0].error;
+    const hot::ReloadResult res = s.loader.request_reload(std::move(alone));
+    EXPECT_EQ(res.reason, hot::ReloadReason::DependentsStale) << res.error;
+    EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end());
+}
+
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 

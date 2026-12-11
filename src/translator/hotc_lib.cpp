@@ -1193,6 +1193,18 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         }
         for (const hotc::ast::Property& pr : c.props)
             member(pr.name, std::string("  ") + access(pr.access) + "prop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n");
+        // The alias guard of an importer walks the fields of a class by its name: the entry "Name#fields"
+        // changes when the field set changes (HOT-174). It is fine data only. The text has the fields.
+        if (!c.is_value)
+        {
+            std::string set;
+            for (const Field& f : c.fields)
+                set += "i " + f.name + ":" + f.type + (f.weak ? "~" : "") + "\n";
+            for (const auto* ps : {&c.props, &c.sprops})
+                for (const hotc::ast::Property& pr : *ps)
+                    set += (pr.is_static ? "s " : "i ") + pr.name + ":" + pr.type + "\n";
+            member_lines[c.name + "#fields"] += set;
+        }
         for (const hotc::ast::Ctor& k : c.ctors)
         {
             // The "base(...)" arguments are part of the interface: a child in another module runs them.
@@ -8828,11 +8840,12 @@ void translate_impl(
 
     // The parts of the parameter analysis that do not depend on the class.
     hotc::ParamContext lib_ctx;
-    lib_ctx.class_fields = [&sc, &script_parent, &alias_type](const std::string& type)
+    lib_ctx.class_fields = [&sc, &script_parent, &alias_type, &guard_names](const std::string& type)
     {
         std::vector<std::string> r;
         // "$C" is a handle: a write of the field can release the object.
         const std::string name = !type.empty() && type[0] == '$' ? type.substr(1) : type;
+        guard_names.insert(name + "#fields"); // a change of the field set of the class makes the importer stale
         auto has = [&name](const std::vector<std::string>& v) { return std::find(v.begin(), v.end(), name) != v.end(); };
         for (const ClassDef& oc : sc.classes)
         {
@@ -8845,8 +8858,11 @@ void translate_impl(
                 continue;
             depth = 0;
             for (const ClassDef* d = &oc; d && depth < 64; d = script_parent(*d), ++depth)
+            {
+                guard_names.insert(d->name + "#fields");
                 for (const Field& f : d->fields)
                     r.push_back(alias_type(f));
+            }
         }
         return r;
     };

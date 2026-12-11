@@ -80,6 +80,7 @@ Notes on `Value<T>` of a script class:
   - A getter writes a field.
   - A script overrides a virtual function, and the caller does not import that script.
   - The call `f.M()` records a write of `f`, also when `M` only reads. This gives an extra copy and no error.
+  - A local or a lambda parameter with the name of a field, written in the same body, also counts as a write of the field. This gives an extra copy and no error.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.
