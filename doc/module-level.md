@@ -42,7 +42,7 @@ Each unit has an interface hash (`Module::iface_hash`). Each importer records th
 
 - The interface has the declarations that an importer sees or copies. These are the namespaces, the module aliases, the public enums and constants, and the signatures of the public functions and variables.
 - The interface also has each class and each struct, also a `private` one, because an importer copies it. The interface of a class has its parent, its fields and the signatures of its members.
-- A body change of a class method or a free function keeps the hash. The importer calls the code of the owner unit.
+- A body change of a class method or a free function keeps the hash, when the writes and the calls of the body stay the same. The interface has one fact hash for each function body with these facts (see [Parameter defaults](type-design.html#parameter-defaults)). A body edit that changes the facts changes the hash. The importer calls the code of the owner unit.
 - The interface of a struct also has the bodies of its methods, constructors and accessors, because an importer copies them. A body change of a struct changes the hash.
 - An importer records the hash of each direct import and of each import of an import. It copies their classes and structs, so a struct change two imports away makes it stale too.
 - A live unit outside the batch that imports a changed interface is the error `DependentsStale`. Compile the unit into the batch.
@@ -63,7 +63,7 @@ Measured in BiteSizedWarHot (see [the benchmark](benchmarks.html), HOT-54), warm
 - The shape also has the script interfaces, the stubs and the module attribute lists. These are not in `iface_hash`.
 - `IfaceInfo::members` has one entry for each other member name: the fields, properties, constructors, methods and statics of a class, and the public free functions and variables. A constructor has the class name.
 - `IfaceInfo::copied_names` has each identifier of the code texts that an importer copies and compiles. These are the struct lines, the parameter defaults, the field initializers, the `base(...)` arguments, the constant and enum values, the aliases and the stub texts. A change of a member that such a text names makes each importer stale.
-- `UseInfo::names` has each identifier of the own script text, also in comments and strings. A name that a macro makes by token paste is not found.
+- `UseInfo::names` has each identifier of the own script text, also in comments and strings. It also has each name that the alias guard looked up in the call closure: a fact change of such a function makes the importer stale. A name that a macro makes by token paste is not found.
 - `UseInfo::strong` has each unit of the parent chain of a class of the importer.
 - An importer does not embed the layout of a foreign class that it uses as a value. The module of the class builds a value object in the memory of the importer through the record. So a value use is not strong.
 - An importer merges the script interfaces of an import, also of an import of an import. A class of the importer can list such an interface in its base list. The importer has its own copy of the interface helpers. The interface is in the shape, so a change of it is never missed.

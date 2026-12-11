@@ -70,17 +70,16 @@ Notes on `Value<T>` of a script class:
 - `hot::In<T>` is a C++ trait. It is `T` if `T` is trivially copyable and `sizeof(T) <= 16`. Else it is `const T&`.
 - The translator never computes `sizeof`. A script `sizeof(T)` is the C++ `sizeof` (see statements.md).
 - A plain parameter is read only. If the body writes it, or can write a field that it aliases, the body works on a by-value copy. The signature does not change.
-- A field can alias a parameter through its type, its template arguments, or the fields of a script struct, value object or handle. A native aggregate stays closed.
+- The translator records the writes and the calls of each function body from the AST. For a method, a static method and a module function it follows the calls through all scripts of the program, also the imported scripts. It copies the parameter when a recorded write has a type that can hold the argument.
+- A type can hold the argument through its own type, its template arguments, or the fields of a script struct, value object or handle. A handle of a base class or of an interface also holds the fields of each derived class and of each implementer. A native aggregate stays closed.
+- The interface of a script has one fact hash for each function body. A body edit that adds or removes a write makes the importers that use the name stale. An edit with the same facts does not.
 - These cases stay unguarded. The argument can then become invalid during the call:
   - The function calls a stored function (`std.function`, a callback).
-  - The function calls a script virtual function that a derived class overrides.
-  - A native call changes the owner of the argument.
-  - A function or a setter of another class calls a member function on its field (`h.Clr()` runs `items.clear()`).
-  - A base class handle or an interface handle holds a derived class, and the argument is in the derived class.
+  - A native call changes the owner of the argument. This includes a native call with a non-const reference parameter.
   - The argument is a member of a native aggregate.
-  - The function is a module function or a static method. These functions get no guard.
-  - The function calls a module function or a static method that writes.
-  - The write is on a module variable of an imported script, or on a static auto property.
+  - A getter writes a field.
+  - A script overrides a virtual function, and the caller does not import that script.
+  - The call `f.M()` records a write of `f`, also when `M` only reads. This gives an extra copy and no error.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.
