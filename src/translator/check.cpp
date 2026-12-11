@@ -3990,6 +3990,42 @@ const std::string* foreign_member(const Expr& e)
     return nullptr;
 }
 
+// True when each part of the type is known: builtins, enums, script classes and structs (with their fields),
+// "std::string" and std templates with known arguments. An opaque native class is not: its assignment can
+// free the source when the source is a part of the target (HOT-171).
+bool closed_type(const ParamContext& ctx, std::string t, std::set<std::string>& seen)
+{
+    auto trim_marks = [](std::string& s)
+    {
+        while (!s.empty() && (s[0] == '$' || s[0] == '~' || s[0] == ' '))
+            s.erase(0, 1);
+        while (!s.empty() && (s.back() == '?' || s.back() == ']' || s.back() == ' '))
+            s = s.back() == ']' && s.rfind('[') != std::string::npos ? s.substr(0, s.rfind('[')) : s.substr(0, s.size() - 1);
+    };
+    trim_marks(t);
+    if (t.empty() || !seen.insert(t).second)
+        return !t.empty();
+    if (ctx.known_leaf && ctx.known_leaf(t))
+    {
+        if (ctx.class_fields)
+            for (const std::string& f : ctx.class_fields(t))
+                if (!closed_type(ctx, f, seen))
+                    return false;
+        return true;
+    }
+    if (t.rfind("std::", 0) != 0 && t.rfind("std.", 0) != 0)
+        return false;
+    if (t.find('<') == std::string::npos)
+    {
+        const std::string name = t.substr(t[3] == ':' ? 5 : 4);
+        return name == "string" || name == "string_view";
+    }
+    for (const std::string& a : template_args(t))
+        if (!closed_type(ctx, a, seen))
+            return false;
+    return true;
+}
+
 struct ParamAnalysis
 {
     const ParamContext& ctx;
@@ -4239,6 +4275,8 @@ struct ParamAnalysis
                     for (const std::string& t : ts)
                         if (t != ptype)
                             return false;
+                    if (std::set<std::string> known; !closed_type(ctx, ptype, known))
+                        return false;
                     std::set<std::string> parts;
                     for (const std::string& a : template_args(ptype))
                         parts.insert(a);

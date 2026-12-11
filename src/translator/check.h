@@ -219,6 +219,8 @@ struct ParamContext
     std::function<bool(const std::string& type, const std::string& method)> const_method;
     // True when a plain parameter of that type that the body writes gets a body copy of the value (HOT-171).
     std::function<bool(const std::string& type)> value_copy;
+    // True for a builtin, an enum or a script class or struct (the bare name). An opaque native class is not known.
+    std::function<bool(const std::string& type)> known_leaf;
     std::function<const CallTarget*(const ast::CallExpr&)> call_target;
     std::function<char(const std::string& key, size_t arg, size_t argc)> native_arg;
     std::function<const ParamContext&(const ast::ClassDef&)> for_class;

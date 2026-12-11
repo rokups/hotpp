@@ -144,6 +144,7 @@ public:
     // Sets the callback for the facts of a class. The stub "class *;" needs it.
     void set_classes(ClassFn fn);
     // The names of the script enums. A plain parameter of an enum is a value: "hot::In<E>" is "E".
+    bool is_enum(const std::string& type) const { return script_enums_.count(type) || (classes_ && classes_(type).is_enum); }
     void set_script_enums(std::set<std::string> names) { script_enums_ = std::move(names); }
     // True when the headers say that the type is a union. An access to its field needs "unsafe".
     bool is_union(const std::string& type) const { return classes_ && classes_(type).is_union; }

@@ -145,15 +145,15 @@ TEST(ParamAnalysis, VarReferenceToAParamMarksItMutated)
     EXPECT_TRUE(has(r, "static void Box__A(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 
-// The parameter can alias the field "kept". The only write is "kept = b" of the same type: a self assignment
-// when b aliases kept, so no body copy (HOT-171). Another write of the field keeps the copy.
+// The parameter can alias the field "kept". "kept = b" of the same type is a self assignment, but Blob is an
+// opaque native class: its assignment can free b when b is a part of kept. The copy stays (HOT-171 review).
 TEST(ParamAnalysis, StoredValueParamThatAliasesAFieldIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
         "[native, value] class Blob;\nclass Box : Unit {\n    public Blob kept;\n    public void Keep(Blob b) { this.kept = b; "
         "}\n    public void Keep2(Blob b) { this.kept = b; this.kept.Add(1); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static void Box__Keep(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
+    EXPECT_TRUE(has(r, "static void Box__Keep(Box_Shell* __self, Blob b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static void Box__Keep2(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 

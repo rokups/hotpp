@@ -1359,7 +1359,7 @@ std::string TypeModel::body_param(const std::string& type_in, bool mutated, bool
     }
     const std::string type = unmark(type_in);
     // An enum is at most 8 bytes: "hot::In<E>" is "E" by value, no alias is possible.
-    if (script_enums_.count(type) || (classes_ && classes_(type).is_enum))
+    if (is_enum(type))
         return param(type);
     if (const std::string i = iface_storage(type); !i.empty() && type.find('&') == std::string::npos
         && !starts_with(type, "const "))
