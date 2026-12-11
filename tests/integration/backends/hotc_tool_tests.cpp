@@ -377,6 +377,34 @@ TEST(HotcTool, NativeValueObjectParameters)
         EXPECT_NE(text.find("bad.hot:" + std::to_string(line) + ":"), std::string::npos) << line << "\n" << text;
 }
 
+// "x = new T(args)" of a native class keeps references: a constructor can keep "const A&" or take "A&".
+TEST(HotcTool, NativeValueObjectReassignKeepsReferences)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_native_assign");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/peek.h") << "#pragma once\n#include \"Object.h\"\n"
+                                      "struct Style { int w = 1; };\n"
+                                      "struct Painter : Object {\n"
+                                      "    explicit Painter(const Style& s) : style(s) {}\n"
+                                      "    Painter(Style& s, int) : style(s) {}\n"
+                                      "    const Style& OwnStyle() const { return style; }\n"
+                                      "    const Style& style;\n"
+                                      "};\n";
+    const std::string script = dir + "/paint.hot";
+    std::ofstream(script) << "using \"peek.h\";\n[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n"
+                             "class U {\n    public int M() {\n"
+                             "        Style st;\n"
+                             "        Value<Painter> p = new Painter(st);\n"
+                             "        p = new Painter(st);\n"
+                             "        p = new Painter(st, 1);\n"
+                             "        int w = p.style.w;\n"
+                             "        p = new Painter(p.OwnStyle());\n"
+                             "        return w;\n    }\n}\n";
+    std::string text;
+    EXPECT_EQ(run_hotc(cat({{script, "--out-dir", dir}, engine_args(), {"-I", dir, "--cxx", HOT_CXX}}), text), 0) << text;
+}
+
 // hotc -o x.so builds one library. A mode flag of the other mode gives a usage error.
 TEST(HotcTool, OutputOptionBuildsOneLibrary)
 {

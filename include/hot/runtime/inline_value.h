@@ -205,6 +205,15 @@ template <class... A> std::tuple<kept_value_arg<A>...> kept_value_args(A&&... a)
     return std::tuple<kept_value_arg<A>...>(std::forward<A>(a)...);
 }
 
+// An argument of "x = new T(args)" of a native class that can come from the old object: a copy that
+// lives to the end of the full expression. The translator wraps only such an argument.
+// shortcut: an argument that cannot be copied stays a reference, and a constructor that keeps a
+// reference to the copy dangles; change this when a case shows
+template <class A> HOT_HIDDEN kept_value_arg<A> kept_value(A&& a)
+{
+    return std::forward<A>(a);
+}
+
 // The builder of a value of a native class "T". It has references to the arguments: use it at once.
 template <class T, class... A> HOT_HIDDEN auto native_value(A&&... a)
 {
@@ -214,21 +223,6 @@ template <class T, class... A> HOT_HIDDEN auto native_value(A&&... a)
     return [&a...](void* mem) -> T* {
         if constexpr (std::is_constructible_v<T, A...>)
             return ::new (mem) T(std::forward<A>(a)...);
-        else
-            return nullptr;
-    };
-}
-
-// As native_value, with copies (kept_value_args): the arguments can refer to the old object.
-template <class T, class... A> HOT_HIDDEN auto native_value_kept(A&&... a)
-{
-    static_assert(!std::is_abstract_v<T>, "hot: Value<T>: T is an abstract class");
-    static_assert(std::is_abstract_v<T> || std::is_constructible_v<T, A...>,
-        "hot: Value<T>: no constructor takes these arguments");
-    return [k = kept_value_args<A...>(std::forward<A>(a)...)](void* mem) mutable -> T* {
-        if constexpr (std::is_constructible_v<T, A...>)
-            return std::apply(
-                [mem](auto&&... x) -> T* { return ::new (mem) T(std::forward<decltype(x)>(x)...); }, std::move(k));
         else
             return nullptr;
     };

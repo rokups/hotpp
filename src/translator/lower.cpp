@@ -314,6 +314,10 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
         else
             cx.value_locals.erase(p.name), cx.value_params.erase(p.name);
         cx.cell_locals.erase(p.name);
+        if (p.mode != ast::ParamMode::Plain)
+            cx.ref_names.insert(p.name);
+        else
+            cx.ref_names.erase(p.name);
         if (is_ptr_ref_type(p.script_type.empty() ? p.type : p.script_type))
             cx.ptr_ref_locals.insert(p.name);
         else
@@ -1933,6 +1937,7 @@ struct Lowerer
         cx.array_locals.erase(name); // an array local adds the name again after this call
         cx.function_locals.erase(name);
         cx.std_get_locals.erase(name);
+        cx.ref_names.erase(name);
         if (is_ptr_ref_type(type))
             cx.ptr_ref_locals.insert(name);
         else
@@ -2301,7 +2306,7 @@ struct Lowerer
                             return error(b.pos, "'x = new C(...)' copies the arguments before the old object dies: a "
                                     "constructor with a 'ref', 'out' or 'in Value<C>' parameter is not valid here");
                     }
-        value_object_init(b.rhs, type, false, true);
+        value_object_init(b.rhs, type, false, b.lhs.get());
         if (!b.rhs)
             return;
         member_chain(b.lhs);
@@ -2310,11 +2315,49 @@ struct Lowerer
         e = call_of("hot::rebuild_value", args_of(std::move(b.lhs), std::move(b.rhs)), b.pos);
     }
 
+    // The names of "a.b[i].c" up to the first index or call, without "this". Empty for each other form.
+    static std::vector<std::string> object_path(const Expr& e)
+    {
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+            return {n->parts.begin() + (!n->parts.empty() && n->parts[0] == "this"), n->parts.end()};
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner ? object_path(*p->inner) : std::vector<std::string>();
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+            return object_path(*ix->obj);
+        std::vector<std::string> r;
+        if (const auto* m = std::get_if<MemberExpr>(&e.v))
+        {
+            r = object_path(*m->obj);
+            const auto* head = std::get_if<NameExpr>(&m->obj->v);
+            if (!r.empty() || (head && head->parts.size() == 1 && head->parts[0] == "this"))
+                r.push_back(m->name);
+        }
+        return r;
+    }
+
+    // True when "arg" can read the object at "path": it has that path, or it names a reference.
+    bool can_read_old(const Expr& arg, const std::vector<std::string>& path) const
+    {
+        bool found = false;
+        auto on_expr = [&](const Expr& x)
+        {
+            const std::vector<std::string> p = object_path(x);
+            if (p.size() >= path.size() && std::equal(path.begin(), path.end(), p.begin()))
+                found = true;
+            const auto* n = std::get_if<NameExpr>(&x.v);
+            if (n && !n->parts.empty() && cx.ref_names.count(n->parts[0]))
+                found = true;
+        };
+        auto on_stmt = [](const Stmt&) {};
+        walk::Walker<decltype(on_expr), decltype(on_stmt)>{on_expr, on_stmt, {}, {}, {}, {}}.expr(arg);
+        return found;
+    }
+
     // The initializer of a value object. "new(args)" and "new C(args)" build the object in its storage:
     // "S(C__value(args))", where S is the storage of a field or of a local. Null keeps the default constructor.
-    // "assign" gives only the builder "C__value_kept(args)" (value_object_assign). For a native class the
-    // builder is "hot::native_value<T>" or "hot::native_value_kept<T>".
-    void value_object_init(ExprP& e, const std::string& type, bool field, bool assign = false)
+    // "target" is the left side of an assignment: the result is then only the builder (value_object_assign).
+    // The builder is "C__value_kept(args)", or "hot::native_value<T>(args)" for a native class.
+    void value_object_init(ExprP& e, const std::string& type, bool field, const Expr* target = nullptr)
     {
         if (!e)
             return;
@@ -2346,11 +2389,21 @@ struct Lowerer
         CallExpr b;
         b.pos = pos;
         // A native class has no generated builder: the runtime has a template (inline_value.h).
-        b.callee = raw(cx.types->is_native_value_object(vt)
-                ? std::string(assign ? "hot::native_value_kept<" : "hot::native_value<") + cx.types->value_object_shell(vt) + ">"
-                : c + (assign ? "__value_kept" : "__value"), pos);
+        const bool native = cx.types->is_native_value_object(vt);
+        b.callee = raw(native ? "hot::native_value<" + cx.types->value_object_shell(vt) + ">"
+                              : c + (target ? "__value_kept" : "__value"), pos);
         b.args = std::move(n->args);
-        if (assign)
+        if (native && target)
+        {
+            const std::vector<std::string> path = object_path(*target);
+            for (ExprP& a : b.args)
+                if (a && can_read_old(*a, path))
+                {
+                    const uint32_t at = pos_of(*a);
+                    a = call_of("hot::kept_value", args_of(std::move(a)), at);
+                }
+        }
+        if (target)
         {
             e = make_expr(std::move(b));
             return;
@@ -6873,7 +6926,7 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, ref_names;
         std::map<std::string, bool> std_get_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
@@ -6886,6 +6939,7 @@ struct Lowerer
             , const_locals(c.const_locals)
             , ptr_ref_locals(c.ptr_ref_locals)
             , function_locals(c.function_locals)
+            , ref_names(c.ref_names)
             , std_get_locals(c.std_get_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
@@ -6901,6 +6955,7 @@ struct Lowerer
             cx.const_locals = std::move(const_locals);
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
             cx.function_locals = std::move(function_locals);
+            cx.ref_names = std::move(ref_names);
             cx.std_get_locals = std::move(std_get_locals);
             cx.local_type = std::move(local_type);
             cx.array_locals = std::move(array_locals);
@@ -7088,6 +7143,8 @@ struct Lowerer
                 if (const std::string w = weak_root(*d->init); !w.empty())
                     weak_ref_error(d->pos, w);
             declare(d->name, t);
+            if (d->is_ref)
+                cx.ref_names.insert(d->name);
             if (auto a = tree ? array_info(*tree) : std::nullopt)
                 cx.array_locals[d->name] = *a;
             if (fn_local)
@@ -7191,6 +7248,8 @@ struct Lowerer
             if (!fo->type.empty())
                 elem = class_named(object_type(fo->type)) || is_type_text(fo->type) ? fo->type : std::string();
             declare(fo->name, elem);
+            if (fo->is_ref)
+                cx.ref_names.insert(fo->name);
             if (fo->range && fo->names.empty())
             { // "foreach (var row in grid)": the element tree of the range
                 const std::optional<ast::TypeRef> rt = fo->type_tree.empty() ? tree_of(*fo->range) : std::nullopt;

@@ -345,7 +345,7 @@ TEST_F(ValueTest, NativeCellMoveKeepsTheObjectAddress)
 template <class V> void check_native_rebuild(V& v)
 {
     void* at = v.get();
-    hot::rebuild_value(v, hot::native_value_kept<Native>(v->hp)); // reads the old object first
+    hot::rebuild_value(v, hot::native_value<Native>(hot::kept_value(v->hp))); // reads the old object first
     EXPECT_EQ(v->hp, 7);
     EXPECT_EQ(v->destroyed_before, 1);
     EXPECT_EQ(static_cast<void*>(v.get()), at);
