@@ -205,10 +205,10 @@ template <class... A> std::tuple<kept_value_arg<A>...> kept_value_args(A&&... a)
     return std::tuple<kept_value_arg<A>...>(std::forward<A>(a)...);
 }
 
-// An argument of "x = new T(args)" of a native class that can come from the old object: a copy that
-// lives to the end of the full expression. The translator wraps only such an argument.
-// shortcut: an argument that cannot be copied stays a reference, and a constructor that keeps a
-// reference to the copy dangles; change this when a case shows
+// An argument of "x = new T(args)" of a native class: a copy that lives to the end of the full
+// expression. The translator does not wrap a plain local or another field of "this".
+// shortcut: an argument that cannot be copied stays a reference, and it dangles if it is in the old
+// object; change this when a case shows
 template <class A> HOT_HIDDEN kept_value_arg<A> kept_value(A&& a)
 {
     return std::forward<A>(a);

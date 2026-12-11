@@ -403,36 +403,38 @@ TEST(ValueObjectTranslation, NativeLocalFieldAndNew)
     for (const char* s : {"hot::CellValue<Counted>(hot::native_value<Counted>(1))",
              "hot::InlineValue<Counted> a = hot::InlineValue<Counted>();",
              "hot::InlineValue<Counted>(hot::native_value<Counted>(2))",
-             "hot::rebuild_value(x, hot::native_value<Counted>(hot::kept_value(", "hot::rebuild_value(f, hot::native_value<Counted>(3))",
+             "hot::rebuild_value(x, hot::native_value<Counted>(hot::kept_value(", "hot::rebuild_value(f, hot::native_value<Counted>(hot::kept_value(3)))",
              "hot::deref(a).Poke()", "hot::deref(x).refs"})
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
     EXPECT_FALSE(has(r.cpp, "kNeverNull")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "Counted__value")) << r.cpp;
 }
 
-// "x = new T(args)" of a native class copies only an argument that can come from the old object.
-TEST(ValueObjectTranslation, NativeAssignCopiesOnlyOldObjectArguments)
+// "x = new T(args)" of a native class copies each argument but a plain local and another field of "this".
+TEST(ValueObjectTranslation, NativeAssignCopiesEachArgumentThatCanBeOld)
 {
     const hotc::TranslateResult r = run("class U : Widget {\n"
                                         "    public Value<Counted> item;\n"
                                         "    public int style;\n"
-                                        "    public void M(in int p) {\n"
-                                        "        Value<Counted> x;\n"
+                                        "    public void M(int p) {\n"
                                         "        int st = 1;\n"
+                                        "        int* q = null;\n"
                                         "        ref int r = st;\n"
-                                        "        x = new Counted(st);\n"
-                                        "        item = new Counted(this.style);\n"
-                                        "        x = new Counted(x.refs);\n"
-                                        "        x = new Counted(r);\n"
-                                        "        x = new Counted(p);\n"
                                         "        item = new Counted(this.item.refs);\n"
+                                        "        this.item = new Counted(st);\n"
+                                        "        item = new Counted(p);\n"
+                                        "        item = new Counted(*q);\n"
+                                        "        item = new Counted(this.style);\n"
+                                        "        item = new Counted(style);\n"
+                                        "        item = new Counted(r);\n"
                                         "    }\n"
                                         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    for (const char* s : {"native_value<Counted>(st)", "style))", "native_value<Counted>(hot::kept_value(hot::deref(x).refs))",
-             "native_value<Counted>(hot::kept_value(r))", "native_value<Counted>(hot::kept_value(p))"})
+    for (const char* s : {"native_value<Counted>(hot::kept_value(hot::deref(__st->item).refs))",
+             "native_value<Counted>(st)", "native_value<Counted>(hot::kept_value(p))",
+             "native_value<Counted>(hot::kept_value(hot::star(q)))", "native_value<Counted>(__st->style)",
+             "native_value<Counted>(style)", "native_value<Counted>(hot::kept_value(r))"})
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "hot::kept_value(st)")) << r.cpp;
 }
 
 // A generic instance and an alias are value objects too: no silent handle.

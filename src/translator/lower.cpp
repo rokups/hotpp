@@ -314,10 +314,6 @@ void add_params(RCtx& cx, const std::vector<ast::Param>& params)
         else
             cx.value_locals.erase(p.name), cx.value_params.erase(p.name);
         cx.cell_locals.erase(p.name);
-        if (p.mode != ast::ParamMode::Plain)
-            cx.ref_names.insert(p.name);
-        else
-            cx.ref_names.erase(p.name);
         if (is_ptr_ref_type(p.script_type.empty() ? p.type : p.script_type))
             cx.ptr_ref_locals.insert(p.name);
         else
@@ -1937,7 +1933,7 @@ struct Lowerer
         cx.array_locals.erase(name); // an array local adds the name again after this call
         cx.function_locals.erase(name);
         cx.std_get_locals.erase(name);
-        cx.ref_names.erase(name);
+        cx.plain_locals.erase(name); // a by-value local adds the name again after this call
         if (is_ptr_ref_type(type))
             cx.ptr_ref_locals.insert(name);
         else
@@ -2315,42 +2311,33 @@ struct Lowerer
         e = call_of("hot::rebuild_value", args_of(std::move(b.lhs), std::move(b.rhs)), b.pos);
     }
 
-    // The names of "a.b[i].c" up to the first index or call, without "this". Empty for each other form.
-    static std::vector<std::string> object_path(const Expr& e)
+    // True for an argument of "target = new T(args)" that the old object cannot contain: a plain local, or a
+    // field of "this" ("field", "this.field"). Its name is not a name in the target.
+    bool outside_old_object(const Expr& arg, const Expr& target) const
     {
-        if (const auto* n = std::get_if<NameExpr>(&e.v))
-            return {n->parts.begin() + (!n->parts.empty() && n->parts[0] == "this"), n->parts.end()};
-        if (const auto* p = std::get_if<ParenExpr>(&e.v))
-            return p->inner ? object_path(*p->inner) : std::vector<std::string>();
-        if (const auto* ix = std::get_if<IndexExpr>(&e.v))
-            return object_path(*ix->obj);
-        std::vector<std::string> r;
-        if (const auto* m = std::get_if<MemberExpr>(&e.v))
-        {
-            r = object_path(*m->obj);
-            const auto* head = std::get_if<NameExpr>(&m->obj->v);
-            if (!r.empty() || (head && head->parts.size() == 1 && head->parts[0] == "this"))
-                r.push_back(m->name);
-        }
-        return r;
-    }
-
-    // True when "arg" can read the object at "path": it has that path, or it names a reference.
-    bool can_read_old(const Expr& arg, const std::vector<std::string>& path) const
-    {
-        bool found = false;
+        const std::string* name = simple_name(arg);
+        bool local = name && cx.plain_locals.count(*name);
+        bool field = name && is_script_member(*name) && find_field(*cx.cls, *name);
+        const std::string* member = nullptr;
+        if (const auto* n = std::get_if<NameExpr>(&arg.v))
+            member = n->parts.size() == 2 && n->parts[0] == "this" && n->template_args.empty() ? &n->parts[1] : nullptr;
+        else if (const auto* m = std::get_if<MemberExpr>(&arg.v))
+            member = std::holds_alternative<ThisExpr>(m->obj->v) ? &m->name : nullptr;
+        if (member && cx.allow_this && cx.cls && find_field(*cx.cls, *member))
+            name = member, field = true;
+        if (!local && !field)
+            return false;
+        bool in_target = false;
         auto on_expr = [&](const Expr& x)
         {
-            const std::vector<std::string> p = object_path(x);
-            if (p.size() >= path.size() && std::equal(path.begin(), path.end(), p.begin()))
-                found = true;
-            const auto* n = std::get_if<NameExpr>(&x.v);
-            if (n && !n->parts.empty() && cx.ref_names.count(n->parts[0]))
-                found = true;
+            if (const auto* n = std::get_if<NameExpr>(&x.v))
+                in_target = in_target || std::count(n->parts.begin(), n->parts.end(), *name);
+            else if (const auto* m = std::get_if<MemberExpr>(&x.v))
+                in_target = in_target || m->name == *name;
         };
         auto on_stmt = [](const Stmt&) {};
-        walk::Walker<decltype(on_expr), decltype(on_stmt)>{on_expr, on_stmt, {}, {}, {}, {}}.expr(arg);
-        return found;
+        walk::Walker<decltype(on_expr), decltype(on_stmt)>{on_expr, on_stmt, {}, {}, {}, {}}.expr(target);
+        return !in_target;
     }
 
     // The initializer of a value object. "new(args)" and "new C(args)" build the object in its storage:
@@ -2395,9 +2382,8 @@ struct Lowerer
         b.args = std::move(n->args);
         if (native && target)
         {
-            const std::vector<std::string> path = object_path(*target);
             for (ExprP& a : b.args)
-                if (a && can_read_old(*a, path))
+                if (a && !outside_old_object(*a, *target))
                 {
                     const uint32_t at = pos_of(*a);
                     a = call_of("hot::kept_value", args_of(std::move(a)), at);
@@ -4736,6 +4722,7 @@ struct Lowerer
             return;
         }
         const ScopeSave scope(cx); // a parameter can hide a "[weak]" name of the function
+        cx.plain_locals.clear(); // a capture lives in the closure, which can be in an old object
         for (const Param& p : l.params)
         {
             // An empty type is "auto". Only a parameter without a name is an error.
@@ -6926,7 +6913,7 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, ref_names;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, plain_locals;
         std::map<std::string, bool> std_get_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
@@ -6939,7 +6926,7 @@ struct Lowerer
             , const_locals(c.const_locals)
             , ptr_ref_locals(c.ptr_ref_locals)
             , function_locals(c.function_locals)
-            , ref_names(c.ref_names)
+            , plain_locals(c.plain_locals)
             , std_get_locals(c.std_get_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
@@ -6955,7 +6942,7 @@ struct Lowerer
             cx.const_locals = std::move(const_locals);
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
             cx.function_locals = std::move(function_locals);
-            cx.ref_names = std::move(ref_names);
+            cx.plain_locals = std::move(plain_locals);
             cx.std_get_locals = std::move(std_get_locals);
             cx.local_type = std::move(local_type);
             cx.array_locals = std::move(array_locals);
@@ -7143,8 +7130,8 @@ struct Lowerer
                 if (const std::string w = weak_root(*d->init); !w.empty())
                     weak_ref_error(d->pos, w);
             declare(d->name, t);
-            if (d->is_ref)
-                cx.ref_names.insert(d->name);
+            if (!d->is_ref && (d->type.empty() || d->type.back() != '&'))
+                cx.plain_locals.insert(d->name);
             if (auto a = tree ? array_info(*tree) : std::nullopt)
                 cx.array_locals[d->name] = *a;
             if (fn_local)
@@ -7248,8 +7235,6 @@ struct Lowerer
             if (!fo->type.empty())
                 elem = class_named(object_type(fo->type)) || is_type_text(fo->type) ? fo->type : std::string();
             declare(fo->name, elem);
-            if (fo->is_ref)
-                cx.ref_names.insert(fo->name);
             if (fo->range && fo->names.empty())
             { // "foreach (var row in grid)": the element tree of the range
                 const std::optional<ast::TypeRef> rt = fo->type_tree.empty() ? tree_of(*fo->range) : std::nullopt;

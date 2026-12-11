@@ -92,8 +92,8 @@ struct RCtx
     std::set<std::string> ref_value_locals;
     // The parameters of the method with "in Value<C>" (or a box): they borrow the object.
     std::set<std::string> value_params;
-    // The "ref" locals, "ref" and "in" parameters and "ref foreach" variables: they name a different object.
-    std::set<std::string> ref_names;
+    // The by-value locals of this function. No parameter, "ref" local or "foreach" variable.
+    std::set<std::string> plain_locals;
     // The shared cells (G06): the locals with "VarDeclStmt::shared". A lambda that uses such a
     // name binds "auto& x = *__cell_x;" at the start of its body.
     std::set<std::string> cell_locals;
