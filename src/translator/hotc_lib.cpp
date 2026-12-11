@@ -8809,11 +8809,93 @@ void translate_impl(
         return out;
     };
 
+    // The parts of the parameter analysis that do not depend on the class.
+    hotc::ParamContext lib_ctx;
+    lib_ctx.class_fields = [&sc, &script_parent, &alias_type](const std::string& type)
+    {
+        std::vector<std::string> r;
+        // "$C" is a handle: a write of the field can release the object.
+        const std::string name = !type.empty() && type[0] == '$' ? type.substr(1) : type;
+        for (const ClassDef& oc : sc.classes)
+        {
+            if (oc.name != name)
+                continue;
+            int depth = 0;
+            for (const ClassDef* d = &oc; d && depth < 64; d = script_parent(*d), ++depth)
+                for (const Field& f : d->fields)
+                    r.push_back(alias_type(f));
+        }
+        return r;
+    };
+    lib_ctx.const_method = [&facts](const std::string& type, const std::string& method)
+    {
+        auto it = facts.find(type);
+        if (it == facts.end())
+            return false;
+        auto m = it->second.members.find("const:" + method);
+        return m != it->second.members.end() && m->second;
+    };
+    lib_ctx.call_target = [&native_q](const hotc::ast::CallExpr& c) -> const hotc::CallTarget*
+    {
+        auto it = native_q.calls.find(&c);
+        return it == native_q.calls.end() ? nullptr : &it->second;
+    };
+    // The native function takes the argument: the worst form of its overloads (S25).
+    lib_ctx.native_arg = [&query_answers](const std::string& key, size_t arg, size_t argc) -> char
+    {
+        auto it = query_answers.find(kFnQuery + key);
+        if (it == query_answers.end() || it->second.empty())
+            return 's';
+        const std::string rank = "csm";
+        int worst = -1;
+        std::stringstream ss(it->second);
+        for (std::string kinds; std::getline(ss, kinds, ';');)
+        {
+            const bool pack = !kinds.empty() && kinds.back() == '+';
+            if (pack)
+                kinds.pop_back();
+            if (argc > kinds.size() && !pack)
+                continue; // too many arguments: not this overload
+            const char k = arg < kinds.size() ? kinds[arg] : 's';
+            worst = std::max(worst, static_cast<int>(rank.find(k)));
+        }
+        return worst < 0 ? 's' : rank[worst];
+    };
+
     // The static methods of a class and the free functions (the class "HotFns"): the storage types
     // and the lowering of the bodies. The body has no "this". The lowering runs one time. The
     // result is in "lowered_statics" (see "LoweredStatic"). The key is "C::F" or "F".
     auto lower_statics = [&](ClassDef& host, const RCtx& host_cx, bool is_free)
     {
+        // A plain parameter that a write of the function can alias gets a copy in "body_type" (HOT-174).
+        // All functions first: the analysis follows a parameter into a sibling, before its lowering.
+        hotc::ParamContext ctx = lib_ctx;
+        ctx.script_fn = [&host](const std::string& n) -> const Method*
+        {
+            for (const Method& m : host.statics)
+                if (m.name == n)
+                    return &m;
+            return nullptr;
+        };
+        const std::string owner = is_free ? std::string() : host.name;
+        ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };
+        for (Method& m : host.statics)
+        {
+            // A function of an import gets its copy in its own unit. A "ref" return must not point to a copy.
+            if (sc.is_cpp || m.raw || !m.foreign_unit.empty() || hotc::ast::is_ref_return_text(m.ret))
+                continue;
+            for (Param& p : m.params)
+            {
+                if (p.weak || p.value || p.mode != hotc::ast::ParamMode::Plain || hotc::ast::is_ref_type(p.type))
+                    continue;
+                const hotc::ParamUse use = hotc::analyze_param_use(m, p.name, ctx);
+                // "stored" is not a reason for a copy here: the reference already lives for the call.
+                const std::string body =
+                    types.body_param(p.type, use.mutated || use.aliased, use.rebound || use.aliased, false);
+                if (body != param_type_or_fail(types, map, m.pos, p.type, false, false, false))
+                    p.body_type = body;
+            }
+        }
         for (Method& m : host.statics)
         {
             for (Param& p : m.params)
@@ -9903,7 +9985,18 @@ void translate_impl(
                     [&o, &all_text, &reset, &line_of, gen, &write_stmts, h = body_head(m), ls, file, end_line, first_line, fwd_fn, &forward_head]
                     {
                         auto line_at = [&](int l) { return line_of(l, file, gen); };
-                        const std::string head = "[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " " + ls.symbol + "(" + ls.params;
+                        // A parameter with a copy has the name "__x" in this definition only.
+                        std::string head_params, copies;
+                        for (const hotc::ast::Param& p : ls.method->params)
+                        {
+                            const std::string pn = (p.body_type.empty() ? "" : "__") + p.name;
+                            head_params += (head_params.empty() ? "" : ", ") + name_in_type(p.type, pn);
+                            if (!p.body_type.empty())
+                                copies += "    " + p.body_type + " " + p.name + " = " + forward_head() + "<" + p.type + ">("
+                                    + pn + ");\n";
+                        }
+                        const std::string head =
+                            "[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " " + ls.symbol + "(" + head_params;
                         o.w(line_at(h->line));
                         o.head_segments(head, ls.symbol, *h, all_text);
                         o.w(head + ")\n");
@@ -9942,6 +10035,7 @@ void translate_impl(
                         o.w("    HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;\n");
                         o.w(line_at(first_line));
                         o.w("    HOT_TRACE_FRAME(\"" + hotc::show_generic_names(ls.where, g_generic_display) + "\", \"" + file + "\");\n");
+                        o.w(copies);
                         write_stmts(*h, ls.body.get());
                         o.w(line_at(end_line));
                         o.w("}\n");
@@ -10669,7 +10763,7 @@ void translate_impl(
         std::function<const hotc::ParamContext&(const ClassDef&)> ctx_of_class;
         std::function<hotc::ParamContext(const ClassDef&)> make_ctx = [&](const ClassDef& c0)
         {
-            hotc::ParamContext ctx;
+            hotc::ParamContext ctx = lib_ctx;
             ctx.memo = &param_memo;
             loop_timer.sub(15);
             int pdepth = 0;
@@ -10695,56 +10789,6 @@ void translate_impl(
                         if (m.name == n && !m.overrides_virtual && hook_of(m) == Hook::None)
                             return &m;
                 return nullptr;
-            };
-            ctx.class_fields = [&sc, &script_parent, &alias_type](const std::string& type)
-            {
-                std::vector<std::string> r;
-                // "$C" is a handle: a write of the field can release the object.
-                const std::string name = !type.empty() && type[0] == '$' ? type.substr(1) : type;
-                for (const ClassDef& oc : sc.classes)
-                {
-                    if (oc.name != name)
-                        continue;
-                    int depth = 0;
-                    for (const ClassDef* d = &oc; d && depth < 64; d = script_parent(*d), ++depth)
-                        for (const Field& f : d->fields)
-                            r.push_back(alias_type(f));
-                }
-                return r;
-            };
-            ctx.const_method = [&facts](const std::string& type, const std::string& method)
-            {
-                auto it = facts.find(type);
-                if (it == facts.end())
-                    return false;
-                auto m = it->second.members.find("const:" + method);
-                return m != it->second.members.end() && m->second;
-            };
-            ctx.call_target = [&native_q](const hotc::ast::CallExpr& c) -> const hotc::CallTarget*
-            {
-                auto it = native_q.calls.find(&c);
-                return it == native_q.calls.end() ? nullptr : &it->second;
-            };
-            // The native function takes the argument: the worst form of its overloads (S25).
-            ctx.native_arg = [&query_answers](const std::string& key, size_t arg, size_t argc) -> char
-            {
-                auto it = query_answers.find(kFnQuery + key);
-                if (it == query_answers.end() || it->second.empty())
-                    return 's';
-                const std::string rank = "csm";
-                int worst = -1;
-                std::stringstream ss(it->second);
-                for (std::string kinds; std::getline(ss, kinds, ';');)
-                {
-                    const bool pack = !kinds.empty() && kinds.back() == '+';
-                    if (pack)
-                        kinds.pop_back();
-                    if (argc > kinds.size() && !pack)
-                        continue; // too many arguments: not this overload
-                    const char k = arg < kinds.size() ? kinds[arg] : 's';
-                    worst = std::max(worst, static_cast<int>(rank.find(k)));
-                }
-                return worst < 0 ? 's' : rank[worst];
             };
             const std::string owner = c0.name == kModuleName ? std::string() : c0.name;
             ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };

@@ -390,3 +390,29 @@ TEST(ParamFormTranslation, NoCopyWhenTheCalledFunctionWritesNoSuchField)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
+
+// A module function and a static method get the copy in the body. The signature does not change.
+TEST(ParamFormTranslation, StaticFunctionCopiesAnAliasedParameter)
+{
+    const std::string cases[] = {
+        "std.vector<std.string> all;\nvoid F(std.string s) { all.clear(); }\n",
+        "std.vector<std.string> all;\nvoid Drop() { all.clear(); }\nvoid F(std.string s) { Drop(); }\n",
+        "class Foo { private static std.vector<std.string> all; public static void F(std.string s) { all.clear(); } }\n",
+    };
+    for (const std::string& c : cases)
+    {
+        const hotc::TranslateResult r = translate_text("using <vector>;\nusing <string>;\n" + c);
+        ASSERT_TRUE(r.ok) << c << ": " << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << c << ": " << r.cpp;
+        EXPECT_TRUE(has(r.cpp, "std::string s = ")) << c << ": " << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, StaticFunctionWithNoAliasingWriteKeepsTheReference)
+{
+    const hotc::TranslateResult r = translate_text(
+        "using <vector>;\nusing <string>;\nstd.vector<std.string> all;\nint n;\n"
+        "void F(std.string s) { n = 1; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "__s")) << r.cpp;
+}

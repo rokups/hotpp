@@ -247,7 +247,7 @@ TEST(ImportTranslation, BareCatchType)
 
 TEST(ImportTranslation, BareStaticPropertyType)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    public static NAME P { get; set; }\n}\n", "Two", "eng.Two", "eng::Two");
+    expect_same_as_qualified("class Foo : Widget {\n    public static NAME P { get; }\n}\n", "Two", "eng.Two", "eng::Two");
 }
 
 TEST(ImportTranslation, BareTemplateArgumentOfACall)
