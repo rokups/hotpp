@@ -49,15 +49,6 @@ struct Node_Shell final : hot::PlainObject, hot::ShellBase {
 #line 4 "nonnull_basic.hot"
     ~Node_Shell() override { hot::destroy_state(this); }
 #line 52 "nonnull_basic.hot.cpp"
-#line 4 "nonnull_basic.hot"
-    explicit Node_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 4 "nonnull_basic.hot"
-    {
-#line 4 "nonnull_basic.hot"
-        hot::clone_state(this, &Node_record, src);
-#line 4 "nonnull_basic.hot"
-    }
-#line 61 "nonnull_basic.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -71,10 +62,10 @@ struct hot_state_Node {
 
 #line 5 "nonnull_basic.hot"
 static void Node__init_v(void*, void* f) { using T = int32_t; new (f) T(5); }
-#line 75 "nonnull_basic.hot.cpp"
+#line 66 "nonnull_basic.hot.cpp"
 #line 6 "nonnull_basic.hot"
 static void Node__init_next(void*, void* f) { using T = std::shared_ptr<Node>; new (f) T(nullptr); }
-#line 78 "nonnull_basic.hot.cpp"
+#line 69 "nonnull_basic.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -124,7 +115,7 @@ HOT_HIDDEN static auto Node__plan()
     return std::make_pair(Node__super_args(), std::tuple<>());
 #line 4 "nonnull_basic.hot"
 }
-#line 128 "nonnull_basic.hot.cpp"
+#line 119 "nonnull_basic.hot.cpp"
 using Node_SuperArgs = decltype(Node__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -146,20 +137,12 @@ HOT_NODEBUG static hot::ShellBase* Node__construct(void* mem, const char* key, c
 #line 4 "nonnull_basic.hot"
     }
 #line 4 "nonnull_basic.hot"
-    if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 4 "nonnull_basic.hot"
-        const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 4 "nonnull_basic.hot"
-        return mem ? ::new (mem) Node_Shell(hot::CloneFrom{}, src) : new Node_Shell(hot::CloneFrom{}, src);
-#line 4 "nonnull_basic.hot"
-    }
-#line 4 "nonnull_basic.hot"
     return nullptr;
 #line 4 "nonnull_basic.hot"
 }
-#line 161 "nonnull_basic.hot.cpp"
+#line 144 "nonnull_basic.hot.cpp"
 
-static const char* const Node__construct_keys[] = {typeid(Node_SuperArgs).name(), hot::kCloneKey, nullptr};
+static const char* const Node__construct_keys[] = {typeid(Node_SuperArgs).name(), nullptr};
 
 #line 4 "nonnull_basic.hot"
 HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
@@ -175,7 +158,20 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "nonnull_basic.hot"
 }
-#line 179 "nonnull_basic.hot.cpp"
+#line 162 "nonnull_basic.hot.cpp"
+#line 4 "nonnull_basic.hot"
+[[maybe_unused]] HOT_HIDDEN static Node_Shell* Node__build_value(void* __mem)
+#line 4 "nonnull_basic.hot"
+{
+#line 4 "nonnull_basic.hot"
+    auto __plan = Node__plan();
+#line 4 "nonnull_basic.hot"
+    auto* __self = hot::construct_value<Node_Shell>(&Node_record, typeid(Node_SuperArgs).name(), &__plan.first, __mem);
+#line 4 "nonnull_basic.hot"
+    return __self;
+#line 4 "nonnull_basic.hot"
+}
+#line 175 "nonnull_basic.hot.cpp"
 #line 4 "nonnull_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static Node_Shell* Node__new()
 #line 4 "nonnull_basic.hot"
@@ -184,7 +180,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
     return Node__build(true);
 #line 4 "nonnull_basic.hot"
 }
-#line 188 "nonnull_basic.hot.cpp"
+#line 184 "nonnull_basic.hot.cpp"
 #line 4 "nonnull_basic.hot"
 template <class __H>
 #line 4 "nonnull_basic.hot"
@@ -201,7 +197,7 @@ template <class __H>
     return __h;
 #line 4 "nonnull_basic.hot"
 }
-#line 205 "nonnull_basic.hot.cpp"
+#line 201 "nonnull_basic.hot.cpp"
 #line 4 "nonnull_basic.hot"
 template <int = 0>
 #line 4 "nonnull_basic.hot"
@@ -216,7 +212,7 @@ template <int = 0>
     return __h;
 #line 4 "nonnull_basic.hot"
 }
-#line 220 "nonnull_basic.hot.cpp"
+#line 216 "nonnull_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -230,7 +226,7 @@ static std::shared_ptr<Node> Node__Next__thunk(hot::PlainObject* __a)
     return hot::call<std::shared_ptr<Node>(hot::PlainObject*)>(__self, Node_SLOT_Next);
 #line 7 "nonnull_basic.hot"
 }
-#line 234 "nonnull_basic.hot.cpp"
+#line 230 "nonnull_basic.hot.cpp"
 
 static void* Node___native__thunk(hot::ShellCore* __s)
 {
@@ -270,7 +266,7 @@ HOT_NODEBUG static hot::Instance Node_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 4 "nonnull_basic.hot"
 }
-#line 274 "nonnull_basic.hot.cpp"
+#line 270 "nonnull_basic.hot.cpp"
 
 #line 4 "nonnull_basic.hot"
 HOT_NODEBUG static hot::Instance Node__make_0([[maybe_unused]] void** __a)
@@ -280,10 +276,21 @@ HOT_NODEBUG static hot::Instance Node__make_0([[maybe_unused]] void** __a)
     return Node_create();
 #line 4 "nonnull_basic.hot"
 }
-#line 284 "nonnull_basic.hot.cpp"
+#line 280 "nonnull_basic.hot.cpp"
+#line 4 "nonnull_basic.hot"
+HOT_NODEBUG static hot::ShellCore* Node__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 4 "nonnull_basic.hot"
+{
+#line 4 "nonnull_basic.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 4 "nonnull_basic.hot"
+    return static_cast<Node_Shell* (*)(void*)>(&Node__build_value)(__mem);
+#line 4 "nonnull_basic.hot"
+}
+#line 291 "nonnull_basic.hot.cpp"
 
 static const hot::CtorEntry Node__constructors[] = {
-    {hot::ctor_key<>(), &Node__make_0, hot::ctor_write_mask<>(), nullptr},
+    {hot::ctor_key<>(), &Node__make_0, hot::ctor_write_mask<>(), &Node__make_at_0},
     {nullptr, nullptr, 0, nullptr}};
 
 
@@ -316,7 +323,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
     }
 #line 10 "nonnull_basic.hot"
     ~Holder_Shell() override { hot::destroy_state(this); }
-#line 320 "nonnull_basic.hot.cpp"
+#line 327 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 10 "nonnull_basic.hot"
@@ -325,7 +332,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 10 "nonnull_basic.hot"
     }
-#line 329 "nonnull_basic.hot.cpp"
+#line 336 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 10 "nonnull_basic.hot"
@@ -334,7 +341,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 10 "nonnull_basic.hot"
     }
-#line 338 "nonnull_basic.hot.cpp"
+#line 345 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 10 "nonnull_basic.hot"
@@ -343,7 +350,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 10 "nonnull_basic.hot"
     }
-#line 347 "nonnull_basic.hot.cpp"
+#line 354 "nonnull_basic.hot.cpp"
 
 #line 10 "nonnull_basic.hot"
     void Tick(float a0) override
@@ -353,7 +360,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_Tick, a0);
 #line 10 "nonnull_basic.hot"
     }
-#line 357 "nonnull_basic.hot.cpp"
+#line 364 "nonnull_basic.hot.cpp"
 
 #line 10 "nonnull_basic.hot"
     void TakeDamage(float a0) override
@@ -363,7 +370,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_TakeDamage_f, a0);
 #line 10 "nonnull_basic.hot"
     }
-#line 367 "nonnull_basic.hot.cpp"
+#line 374 "nonnull_basic.hot.cpp"
 
 #line 10 "nonnull_basic.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -373,7 +380,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Holder_SLOT_TakeDamage_Af, a0, a1);
 #line 10 "nonnull_basic.hot"
     }
-#line 377 "nonnull_basic.hot.cpp"
+#line 384 "nonnull_basic.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -394,7 +401,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 10 "nonnull_basic.hot"
     }
-#line 398 "nonnull_basic.hot.cpp"
+#line 405 "nonnull_basic.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 10 "nonnull_basic.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -404,7 +411,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 10 "nonnull_basic.hot"
     }
-#line 408 "nonnull_basic.hot.cpp"
+#line 415 "nonnull_basic.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 10 "nonnull_basic.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -414,15 +421,15 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 10 "nonnull_basic.hot"
     }
-#line 418 "nonnull_basic.hot.cpp"
+#line 425 "nonnull_basic.hot.cpp"
 };
 
 #line 11 "nonnull_basic.hot"
 static void Holder__init_head(void*, void* f) { using T = std::shared_ptr<Node>; new (f) T(nullptr); }
-#line 423 "nonnull_basic.hot.cpp"
+#line 430 "nonnull_basic.hot.cpp"
 #line 12 "nonnull_basic.hot"
 static void Holder__init_n(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 426 "nonnull_basic.hot.cpp"
+#line 433 "nonnull_basic.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -474,7 +481,7 @@ HOT_HIDDEN static auto Holder__plan()
     return std::make_pair(Holder__super_args(), std::tuple<>());
 #line 10 "nonnull_basic.hot"
 }
-#line 478 "nonnull_basic.hot.cpp"
+#line 485 "nonnull_basic.hot.cpp"
 using Holder_SuperArgs = decltype(Holder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -499,7 +506,7 @@ HOT_NODEBUG static hot::ShellBase* Holder__construct(void* mem, const char* key,
     return nullptr;
 #line 10 "nonnull_basic.hot"
 }
-#line 503 "nonnull_basic.hot.cpp"
+#line 510 "nonnull_basic.hot.cpp"
 
 static const char* const Holder__construct_keys[] = {typeid(Holder_SuperArgs).name(), nullptr};
 
@@ -517,7 +524,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "nonnull_basic.hot"
 }
-#line 521 "nonnull_basic.hot.cpp"
+#line 528 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__build_value(void* __mem)
 #line 10 "nonnull_basic.hot"
@@ -530,7 +537,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "nonnull_basic.hot"
 }
-#line 534 "nonnull_basic.hot.cpp"
+#line 541 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 10 "nonnull_basic.hot"
@@ -539,7 +546,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 10 "nonnull_basic.hot"
 }
-#line 543 "nonnull_basic.hot.cpp"
+#line 550 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
 template <class __H>
 #line 10 "nonnull_basic.hot"
@@ -556,7 +563,7 @@ template <class __H>
     return __h;
 #line 10 "nonnull_basic.hot"
 }
-#line 560 "nonnull_basic.hot.cpp"
+#line 567 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
 template <int = 0>
 #line 10 "nonnull_basic.hot"
@@ -571,7 +578,7 @@ template <int = 0>
     return __h;
 #line 10 "nonnull_basic.hot"
 }
-#line 575 "nonnull_basic.hot.cpp"
+#line 582 "nonnull_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -585,7 +592,7 @@ static int32_t Holder__First__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Holder_SLOT_First);
 #line 14 "nonnull_basic.hot"
 }
-#line 589 "nonnull_basic.hot.cpp"
+#line 596 "nonnull_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -599,7 +606,7 @@ static int32_t Holder__Second__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Holder_SLOT_Second);
 #line 18 "nonnull_basic.hot"
 }
-#line 603 "nonnull_basic.hot.cpp"
+#line 610 "nonnull_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -613,7 +620,7 @@ static void Holder__arm__thunk(Actor* __a, World& w, float delay)
     return hot::call<void(Actor*, World&, float)>(__self, Holder_SLOT_arm, w, delay);
 #line 23 "nonnull_basic.hot"
 }
-#line 617 "nonnull_basic.hot.cpp"
+#line 624 "nonnull_basic.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -658,7 +665,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 10 "nonnull_basic.hot"
 }
-#line 662 "nonnull_basic.hot.cpp"
+#line 669 "nonnull_basic.hot.cpp"
 
 #line 10 "nonnull_basic.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -668,7 +675,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 10 "nonnull_basic.hot"
 }
-#line 672 "nonnull_basic.hot.cpp"
+#line 679 "nonnull_basic.hot.cpp"
 #line 10 "nonnull_basic.hot"
 HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 10 "nonnull_basic.hot"
@@ -679,7 +686,7 @@ HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __me
     return static_cast<Holder_Shell* (*)(void*)>(&Holder__build_value)(__mem);
 #line 10 "nonnull_basic.hot"
 }
-#line 683 "nonnull_basic.hot.cpp"
+#line 690 "nonnull_basic.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>(), &Holder__make_at_0},
@@ -694,7 +701,7 @@ static const hot::CtorEntry Holder__constructors[] = {
     return state_of(__self)->Next();
 #line 7 "nonnull_basic.hot"
 }
-#line 698 "nonnull_basic.hot.cpp"
+#line 705 "nonnull_basic.hot.cpp"
 #line 7 "nonnull_basic.hot"
 std::shared_ptr<Node> hot_state_Node::Next()
 #line 7 "nonnull_basic.hot"
@@ -721,7 +728,7 @@ std::shared_ptr<Node> hot_state_Node::Next()
     return next;
 #line 7 "nonnull_basic.hot"
 }
-#line 725 "nonnull_basic.hot.cpp"
+#line 732 "nonnull_basic.hot.cpp"
 
 #line 14 "nonnull_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Holder__First(Holder_Shell* __self)
@@ -731,7 +738,7 @@ std::shared_ptr<Node> hot_state_Node::Next()
     return state_of(__self)->First();
 #line 14 "nonnull_basic.hot"
 }
-#line 735 "nonnull_basic.hot.cpp"
+#line 742 "nonnull_basic.hot.cpp"
 #line 14 "nonnull_basic.hot"
 int32_t hot_state_Holder::First()
 #line 14 "nonnull_basic.hot"
@@ -758,7 +765,7 @@ int32_t hot_state_Holder::First()
     return state_of(hot::shell_of<Node_Shell>(__st->head, "Node"))->v;
 #line 16 "nonnull_basic.hot"
 }
-#line 762 "nonnull_basic.hot.cpp"
+#line 769 "nonnull_basic.hot.cpp"
 
 #line 18 "nonnull_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Holder__Second(Holder_Shell* __self)
@@ -768,7 +775,7 @@ int32_t hot_state_Holder::First()
     return state_of(__self)->Second();
 #line 18 "nonnull_basic.hot"
 }
-#line 772 "nonnull_basic.hot.cpp"
+#line 779 "nonnull_basic.hot.cpp"
 #line 18 "nonnull_basic.hot"
 int32_t hot_state_Holder::Second()
 #line 18 "nonnull_basic.hot"
@@ -799,7 +806,7 @@ int32_t hot_state_Holder::Second()
     return state_of(hot::shell_of<Node_Shell>(x, "Node"))->v;
 #line 21 "nonnull_basic.hot"
 }
-#line 803 "nonnull_basic.hot.cpp"
+#line 810 "nonnull_basic.hot.cpp"
 
 #line 23 "nonnull_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__arm(Holder_Shell* __self, World& w, float delay)
@@ -809,7 +816,7 @@ int32_t hot_state_Holder::Second()
     return state_of(__self)->arm(std::forward<World&>(w), std::forward<float>(delay));
 #line 23 "nonnull_basic.hot"
 }
-#line 813 "nonnull_basic.hot.cpp"
+#line 820 "nonnull_basic.hot.cpp"
 #line 23 "nonnull_basic.hot"
 void hot_state_Holder::arm(World& w, float delay)
 #line 23 "nonnull_basic.hot"
@@ -840,7 +847,7 @@ void hot_state_Holder::arm(World& w, float delay)
         } }));
 #line 27 "nonnull_basic.hot"
 }
-#line 844 "nonnull_basic.hot.cpp"
+#line 851 "nonnull_basic.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

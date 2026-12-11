@@ -84,6 +84,11 @@ public:
     S* operator->() noexcept { return get(); }
     const S* operator->() const noexcept { return get(); }
     S& operator*() noexcept { return *get(); }
+    // "v[i]": the "operator[]" of the class.
+    template <class I> auto operator[](const I& i) const -> decltype(std::declval<S&>()[i])
+    {
+        return const_cast<S&>(value_object(get()))[i];
+    }
     const S& operator*() const noexcept { return *get(); }
 
 private:
@@ -155,6 +160,11 @@ public:
     S* get() const noexcept { return p_; }
     S* operator->() const noexcept { return p_; }
     S& operator*() const noexcept { return *p_; }
+    // "v[i]": the "operator[]" of the class.
+    template <class I> auto operator[](const I& i) const -> decltype(std::declval<S&>()[i])
+    {
+        return const_cast<S&>(value_object(get()))[i];
+    }
 
 private:
     void reset() noexcept
@@ -199,6 +209,70 @@ template <class S> HOT_HIDDEN S& deref(CellValue<S>& v)
 {
     return value_object(v.get());
 }
+
+// The operators of a script class on a value object: "a + b" calls the operator of the class on the
+// objects. A storage with no such operator does not match (SFINAE). "a[i]" is a member of the storage.
+namespace detail
+{
+template <class X> struct is_value_storage : std::false_type
+{
+};
+template <class S> struct is_value_storage<InlineValue<S>> : std::true_type
+{
+};
+template <class S> struct is_value_storage<CellValue<S>> : std::true_type
+{
+};
+template <class S> HOT_HIDDEN S& unstore(const InlineValue<S>& v)
+{
+    return const_cast<S&>(value_object(v.get()));
+}
+template <class S> HOT_HIDDEN S& unstore(const CellValue<S>& v)
+{
+    return value_object(v.get());
+}
+template <class X, std::enable_if_t<!is_value_storage<X>::value, int> = 0> HOT_HIDDEN const X& unstore(const X& x)
+{
+    return x;
+}
+} // namespace detail
+
+#define HOT_STORAGE_BINARY_OP(OP)                                                                            \
+    template <class A, class B,                                                                              \
+        std::enable_if_t<detail::is_value_storage<A>::value || detail::is_value_storage<B>::value, int> = 0>  \
+    HOT_HIDDEN auto operator OP(const A& a, const B& b)->decltype(detail::unstore(a) OP detail::unstore(b))   \
+    {                                                                                                        \
+        return detail::unstore(a) OP detail::unstore(b);                                                      \
+    }
+HOT_STORAGE_BINARY_OP(+)
+HOT_STORAGE_BINARY_OP(-)
+HOT_STORAGE_BINARY_OP(*)
+HOT_STORAGE_BINARY_OP(/)
+HOT_STORAGE_BINARY_OP(%)
+HOT_STORAGE_BINARY_OP(&)
+HOT_STORAGE_BINARY_OP(|)
+HOT_STORAGE_BINARY_OP(^)
+HOT_STORAGE_BINARY_OP(<<)
+HOT_STORAGE_BINARY_OP(>>)
+HOT_STORAGE_BINARY_OP(==)
+HOT_STORAGE_BINARY_OP(!=)
+HOT_STORAGE_BINARY_OP(<)
+HOT_STORAGE_BINARY_OP(>)
+HOT_STORAGE_BINARY_OP(<=)
+HOT_STORAGE_BINARY_OP(>=)
+#undef HOT_STORAGE_BINARY_OP
+
+#define HOT_STORAGE_UNARY_OP(OP)                                                                             \
+    template <class A, std::enable_if_t<detail::is_value_storage<A>::value, int> = 0>                        \
+    HOT_HIDDEN auto operator OP(const A& a)->decltype(OP detail::unstore(a))                                 \
+    {                                                                                                        \
+        return OP detail::unstore(a);                                                                        \
+    }
+HOT_STORAGE_UNARY_OP(+)
+HOT_STORAGE_UNARY_OP(-)
+HOT_STORAGE_UNARY_OP(!)
+HOT_STORAGE_UNARY_OP(~)
+#undef HOT_STORAGE_UNARY_OP
 
 // "x = new C(args)" on a value object: "build" (C__value_kept) has the arguments already.
 template <class V, class F> HOT_HIDDEN void rebuild_value(V& v, F&& build)

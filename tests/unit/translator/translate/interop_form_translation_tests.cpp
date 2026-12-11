@@ -91,7 +91,7 @@ TEST(BorrowToOwner, ValueSourceOfANativeCountedClassIsAnError)
 {
     const hotc::TranslateResult r = run("    public void M(Value<Owned> v) { Owned s = v; }\n");
     EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "Value<C> needs a script class with no native base")) << r.diagnostics;
+    EXPECT_TRUE(has(r.diagnostics, "Value<C> needs a script class")) << r.diagnostics;
 }
 
 // A plain "T" to a "T*" local or a "T*" parameter of a script method is implicit.

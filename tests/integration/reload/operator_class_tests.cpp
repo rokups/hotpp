@@ -8,7 +8,6 @@
 // backend that HOT_BACKEND selected. The slot numbers come from the slot file of the script: the
 // order of the operators in the class (op_add, op_eq, op_lt, op_gt).
 #include "hot/backend.h"
-#include "hot/runtime/value.h"
 #include "support/backend_fixture.h"
 #include "support/reload_assert.h"
 #include "support/script_files.h"
@@ -30,42 +29,33 @@ struct MoneyView
     : hot::PlainObject
     , hot::ShellBase
 {
-    using Box = hot::Value<MoneyView>;
-    using In = hot::In<Box>;
-
-    Box operator+(const MoneyView& o) const
+    // "Money operator+(in Value<Money> o)": the result is a counted object, the parameter is the object.
+    using Handle = std::shared_ptr<MoneyView>;
+    Handle operator+(const MoneyView& o) const
     {
-        return hot::call<Box(hot::PlainObject*, In)>(const_cast<MoneyView*>(this), 0, hot::borrow_value(o));
+        return hot::call<Handle(hot::PlainObject*, MoneyView&)>(const_cast<MoneyView*>(this), 0, const_cast<MoneyView&>(o));
     }
     bool operator==(const MoneyView& o) const
     {
-        return hot::call<bool(hot::PlainObject*, In)>(const_cast<MoneyView*>(this), 1, hot::borrow_value(o));
+        return hot::call<bool(hot::PlainObject*, MoneyView&)>(const_cast<MoneyView*>(this), 1, const_cast<MoneyView&>(o));
     }
     bool operator<(const MoneyView& o) const
     {
-        return hot::call<bool(hot::PlainObject*, In)>(const_cast<MoneyView*>(this), 2, hot::borrow_value(o));
+        return hot::call<bool(hot::PlainObject*, MoneyView&)>(const_cast<MoneyView*>(this), 2, const_cast<MoneyView&>(o));
     }
     bool operator>(const MoneyView& o) const
     {
-        return hot::call<bool(hot::PlainObject*, In)>(const_cast<MoneyView*>(this), 3, hot::borrow_value(o));
-    }
-    // The same text as the member that the translator generates for "+=".
-    MoneyView& operator+=(const MoneyView& o)
-    {
-        hot::assign_value(*this, (*this + o));
-        return *this;
+        return hot::call<bool(hot::PlainObject*, MoneyView&)>(const_cast<MoneyView*>(this), 3, const_cast<MoneyView&>(o));
     }
     int cents() const { return *hot::field_ptr<int>(const_cast<MoneyView*>(this), "cents"); }
 };
 
-// The box of the field "name" of the holder. The host reads the box at the offset of the field.
+// The value object of the field "name" of the holder. A hot::CellValue holds one pointer to it.
 MoneyView& money(Session& s, const char* name)
 {
     const hot::FieldInfo* f = hot::find_field(s.inst.shell->cls, name);
     EXPECT_NE(f, nullptr) << name;
-    auto* b = reinterpret_cast<MoneyView::Box*>(
-        static_cast<char*>(static_cast<hot::ShellBase*>(s.inst.shell)->state) + f->offset);
-    return **b;
+    return **reinterpret_cast<MoneyView**>(static_cast<char*>(static_cast<hot::ShellBase*>(s.inst.shell)->state) + f->offset);
 }
 
 void start(hot::Backend& backend, Session& s)
@@ -93,19 +83,6 @@ TEST_P(BackendTests, ClassOperatorsRunTheScriptBodies)
     // The operands keep their state: the call borrows the argument and does not change it.
     EXPECT_EQ(a.cents(), 100);
     EXPECT_EQ(b.cents(), 250);
-}
-
-TEST_P(BackendTests, ClassCompoundOperatorTakesTheStateOfTheResult)
-{
-    Session s;
-    ASSERT_NO_FATAL_FAILURE(start(*backend, s));
-    MoneyView& a = money(s, "a");
-    MoneyView& b = money(s, "b");
-    a += b;
-    EXPECT_EQ(a.cents(), 350);
-    EXPECT_EQ(b.cents(), 250);
-    a += b;
-    EXPECT_EQ(a.cents(), 600);
 }
 
 TEST_P(BackendTests, ClassOperatorsUseTheNewBodyAfterReload)

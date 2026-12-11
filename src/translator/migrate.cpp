@@ -145,7 +145,6 @@ const std::vector<MigrateRule>& migrate_rules()
     static const std::vector<MigrateRule> rules{reserved_identifiers, interpolation, exception_names,
         migrate_bang, // MIGRATION-TEMP: remove after migration (rule "bang")
         migrate_access_default, // MIGRATION-TEMP: remove after migration (rule "access_default")
-        migrate_class_value, // MIGRATION-TEMP: remove after migration (rule "class_value")
         migrate_handle_value_init, // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
         migrate_weak_attr, // MIGRATION-TEMP: remove after migration (rule "weak_attr")
         migrate_box_struct, // MIGRATION-TEMP: remove after migration (rule "box_struct")

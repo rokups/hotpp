@@ -135,16 +135,6 @@ struct Construct
 struct ConstructChild
 {
 };
-// Tag type. It marks the clone constructor of a shell. The constructor builds a shell that has a
-// copy of the state of another object (design 5.3, [value]). It does not run a script constructor.
-struct CloneFrom
-{
-};
-// The key of the clone constructor in ClassRecord::construct and ClassRecord::construct_keys. The
-// "args" of "construct" point to a "const ShellBase*": the object to copy. The text is the same in
-// all modules. The compare uses strcmp.
-inline constexpr const char* kCloneKey = "hot::CloneFrom";
-
 enum FieldFlags : uint8_t
 {
     kTriviallyCopyable = 1,
@@ -338,9 +328,6 @@ struct ClassRecord
     // compiled against. The loader rejects a parent with another layout.
     const char* super_name = nullptr;
     uint64_t super_layout_hash = 0;
-    // The Clone() that the class defines (HOT-117): it makes the copy of "src", which has this real class.
-    // Null: the default copy (clone_shell_in). A commit copies it from the new record.
-    std::shared_ptr<ShellBase> (*clone)(const ShellBase* src) = nullptr;
 };
 
 // One user attribute value of a type (design 15, user attributes). "key" is the type key of the

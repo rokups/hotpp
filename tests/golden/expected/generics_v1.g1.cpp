@@ -100,15 +100,6 @@ struct Counter_G_int_Shell final : hot::PlainObject, hot::ShellBase {
 #line 9 "generics_v1.hot"
     ~Counter_G_int_Shell() override { hot::destroy_state(this); }
 #line 103 "generics_v1.hot.cpp"
-#line 9 "generics_v1.hot"
-    explicit Counter_G_int_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 9 "generics_v1.hot"
-    {
-#line 9 "generics_v1.hot"
-        hot::clone_state(this, &Counter_G_int_record, src);
-#line 9 "generics_v1.hot"
-    }
-#line 112 "generics_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -122,7 +113,7 @@ struct hot_state_Counter_G_int {
 
 #line 10 "generics_v1.hot"
 static void Counter_G_int__init_total(void*, void* f) { using T = int32_t; new (f) T(); }
-#line 126 "generics_v1.hot.cpp"
+#line 117 "generics_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -171,7 +162,7 @@ HOT_HIDDEN static auto Counter_G_int__plan()
     return std::make_pair(Counter_G_int__super_args(), std::tuple<>());
 #line 9 "generics_v1.hot"
 }
-#line 175 "generics_v1.hot.cpp"
+#line 166 "generics_v1.hot.cpp"
 using Counter_G_int_SuperArgs = decltype(Counter_G_int__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -193,20 +184,12 @@ HOT_NODEBUG static hot::ShellBase* Counter_G_int__construct(void* mem, const cha
 #line 9 "generics_v1.hot"
     }
 #line 9 "generics_v1.hot"
-    if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 9 "generics_v1.hot"
-        const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 9 "generics_v1.hot"
-        return mem ? ::new (mem) Counter_G_int_Shell(hot::CloneFrom{}, src) : new Counter_G_int_Shell(hot::CloneFrom{}, src);
-#line 9 "generics_v1.hot"
-    }
-#line 9 "generics_v1.hot"
     return nullptr;
 #line 9 "generics_v1.hot"
 }
-#line 208 "generics_v1.hot.cpp"
+#line 191 "generics_v1.hot.cpp"
 
-static const char* const Counter_G_int__construct_keys[] = {typeid(Counter_G_int_SuperArgs).name(), hot::kCloneKey, nullptr};
+static const char* const Counter_G_int__construct_keys[] = {typeid(Counter_G_int_SuperArgs).name(), nullptr};
 
 #line 9 "generics_v1.hot"
 HOT_HIDDEN static Counter_G_int_Shell* Counter_G_int__build([[maybe_unused]] bool __note)
@@ -222,7 +205,20 @@ HOT_HIDDEN static Counter_G_int_Shell* Counter_G_int__build([[maybe_unused]] boo
     return __self;
 #line 9 "generics_v1.hot"
 }
-#line 226 "generics_v1.hot.cpp"
+#line 209 "generics_v1.hot.cpp"
+#line 9 "generics_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Counter_G_int_Shell* Counter_G_int__build_value(void* __mem)
+#line 9 "generics_v1.hot"
+{
+#line 9 "generics_v1.hot"
+    auto __plan = Counter_G_int__plan();
+#line 9 "generics_v1.hot"
+    auto* __self = hot::construct_value<Counter_G_int_Shell>(&Counter_G_int_record, typeid(Counter_G_int_SuperArgs).name(), &__plan.first, __mem);
+#line 9 "generics_v1.hot"
+    return __self;
+#line 9 "generics_v1.hot"
+}
+#line 222 "generics_v1.hot.cpp"
 #line 9 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Counter_G_int_Shell* Counter_G_int__new()
 #line 9 "generics_v1.hot"
@@ -231,7 +227,7 @@ HOT_HIDDEN static Counter_G_int_Shell* Counter_G_int__build([[maybe_unused]] boo
     return Counter_G_int__build(true);
 #line 9 "generics_v1.hot"
 }
-#line 235 "generics_v1.hot.cpp"
+#line 231 "generics_v1.hot.cpp"
 #line 9 "generics_v1.hot"
 template <class __H>
 #line 9 "generics_v1.hot"
@@ -248,7 +244,7 @@ template <class __H>
     return __h;
 #line 9 "generics_v1.hot"
 }
-#line 252 "generics_v1.hot.cpp"
+#line 248 "generics_v1.hot.cpp"
 #line 9 "generics_v1.hot"
 template <int = 0>
 #line 9 "generics_v1.hot"
@@ -263,7 +259,7 @@ template <int = 0>
     return __h;
 #line 9 "generics_v1.hot"
 }
-#line 267 "generics_v1.hot.cpp"
+#line 263 "generics_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -277,7 +273,7 @@ static void Counter_G_int__Add__thunk(hot::PlainObject* __a, int32_t v)
     return hot::call<void(hot::PlainObject*, int32_t)>(__self, Counter_G_int_SLOT_Add, v);
 #line 12 "generics_v1.hot"
 }
-#line 281 "generics_v1.hot.cpp"
+#line 277 "generics_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -291,7 +287,7 @@ static int32_t Counter_G_int__Get__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, Counter_G_int_SLOT_Get);
 #line 13 "generics_v1.hot"
 }
-#line 295 "generics_v1.hot.cpp"
+#line 291 "generics_v1.hot.cpp"
 
 static void* Counter_G_int___native__thunk(hot::ShellCore* __s)
 {
@@ -332,7 +328,7 @@ HOT_NODEBUG static hot::Instance Counter_G_int_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 9 "generics_v1.hot"
 }
-#line 336 "generics_v1.hot.cpp"
+#line 332 "generics_v1.hot.cpp"
 
 #line 9 "generics_v1.hot"
 HOT_NODEBUG static hot::Instance Counter_G_int__make_0([[maybe_unused]] void** __a)
@@ -342,10 +338,21 @@ HOT_NODEBUG static hot::Instance Counter_G_int__make_0([[maybe_unused]] void** _
     return Counter_G_int_create();
 #line 9 "generics_v1.hot"
 }
-#line 346 "generics_v1.hot.cpp"
+#line 342 "generics_v1.hot.cpp"
+#line 9 "generics_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Counter_G_int__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 9 "generics_v1.hot"
+{
+#line 9 "generics_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 9 "generics_v1.hot"
+    return static_cast<Counter_G_int_Shell* (*)(void*)>(&Counter_G_int__build_value)(__mem);
+#line 9 "generics_v1.hot"
+}
+#line 353 "generics_v1.hot.cpp"
 
 static const hot::CtorEntry Counter_G_int__constructors[] = {
-    {hot::ctor_key<>(), &Counter_G_int__make_0, hot::ctor_write_mask<>(), nullptr},
+    {hot::ctor_key<>(), &Counter_G_int__make_0, hot::ctor_write_mask<>(), &Counter_G_int__make_at_0},
     {nullptr, nullptr, 0, nullptr}};
 
 
@@ -375,7 +382,7 @@ struct Keeper_Shell final : Actor, hot::ShellBase {
     }
 #line 25 "generics_v1.hot"
     ~Keeper_Shell() override { hot::destroy_state(this); }
-#line 379 "generics_v1.hot.cpp"
+#line 386 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 25 "generics_v1.hot"
@@ -384,7 +391,7 @@ struct Keeper_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 25 "generics_v1.hot"
     }
-#line 388 "generics_v1.hot.cpp"
+#line 395 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 25 "generics_v1.hot"
@@ -393,7 +400,7 @@ struct Keeper_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 25 "generics_v1.hot"
     }
-#line 397 "generics_v1.hot.cpp"
+#line 404 "generics_v1.hot.cpp"
 
 #line 25 "generics_v1.hot"
     void Tick(float a0) override
@@ -403,7 +410,7 @@ struct Keeper_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Keeper_SLOT_Tick, a0);
 #line 25 "generics_v1.hot"
     }
-#line 407 "generics_v1.hot.cpp"
+#line 414 "generics_v1.hot.cpp"
 
 #line 25 "generics_v1.hot"
     void TakeDamage(float a0) override
@@ -413,7 +420,7 @@ struct Keeper_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Keeper_SLOT_TakeDamage_f, a0);
 #line 25 "generics_v1.hot"
     }
-#line 417 "generics_v1.hot.cpp"
+#line 424 "generics_v1.hot.cpp"
 
 #line 25 "generics_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -423,7 +430,7 @@ struct Keeper_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Keeper_SLOT_TakeDamage_Af, a0, a1);
 #line 25 "generics_v1.hot"
     }
-#line 427 "generics_v1.hot.cpp"
+#line 434 "generics_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -444,7 +451,7 @@ struct hot_state_Keeper {
         return static_cast<Keeper_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 25 "generics_v1.hot"
     }
-#line 448 "generics_v1.hot.cpp"
+#line 455 "generics_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 25 "generics_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -454,21 +461,21 @@ struct hot_state_Keeper {
         return static_cast<Keeper_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 25 "generics_v1.hot"
     }
-#line 458 "generics_v1.hot.cpp"
+#line 465 "generics_v1.hot.cpp"
 };
 
 #line 26 "generics_v1.hot"
 static void Keeper__init_ints(void*, void* f) { using T = std::shared_ptr<Counter_G_int>; new (f) T(); }
-#line 463 "generics_v1.hot.cpp"
+#line 470 "generics_v1.hot.cpp"
 #line 27 "generics_v1.hot"
 static void Keeper__init_got(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 466 "generics_v1.hot.cpp"
+#line 473 "generics_v1.hot.cpp"
 #line 28 "generics_v1.hot"
 static void Keeper__init_pair(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 469 "generics_v1.hot.cpp"
+#line 476 "generics_v1.hot.cpp"
 #line 29 "generics_v1.hot"
 static void Keeper__init_twice(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 472 "generics_v1.hot.cpp"
+#line 479 "generics_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -521,7 +528,7 @@ HOT_HIDDEN static auto Keeper__plan()
     return std::make_pair(Keeper__super_args(), std::tuple<>());
 #line 25 "generics_v1.hot"
 }
-#line 525 "generics_v1.hot.cpp"
+#line 532 "generics_v1.hot.cpp"
 using Keeper_SuperArgs = decltype(Keeper__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -546,7 +553,7 @@ HOT_NODEBUG static hot::ShellBase* Keeper__construct(void* mem, const char* key,
     return nullptr;
 #line 25 "generics_v1.hot"
 }
-#line 550 "generics_v1.hot.cpp"
+#line 557 "generics_v1.hot.cpp"
 
 static const char* const Keeper__construct_keys[] = {typeid(Keeper_SuperArgs).name(), nullptr};
 
@@ -564,7 +571,7 @@ HOT_HIDDEN static Keeper_Shell* Keeper__build([[maybe_unused]] bool __note)
     return __self;
 #line 25 "generics_v1.hot"
 }
-#line 568 "generics_v1.hot.cpp"
+#line 575 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Keeper_Shell* Keeper__build_value(void* __mem)
 #line 25 "generics_v1.hot"
@@ -577,7 +584,7 @@ HOT_HIDDEN static Keeper_Shell* Keeper__build([[maybe_unused]] bool __note)
     return __self;
 #line 25 "generics_v1.hot"
 }
-#line 581 "generics_v1.hot.cpp"
+#line 588 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Keeper_Shell* Keeper__new()
 #line 25 "generics_v1.hot"
@@ -586,7 +593,7 @@ HOT_HIDDEN static Keeper_Shell* Keeper__build([[maybe_unused]] bool __note)
     return Keeper__build(true);
 #line 25 "generics_v1.hot"
 }
-#line 590 "generics_v1.hot.cpp"
+#line 597 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 template <class __H>
 #line 25 "generics_v1.hot"
@@ -603,7 +610,7 @@ template <class __H>
     return __h;
 #line 25 "generics_v1.hot"
 }
-#line 607 "generics_v1.hot.cpp"
+#line 614 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 template <int = 0>
 #line 25 "generics_v1.hot"
@@ -618,7 +625,7 @@ template <int = 0>
     return __h;
 #line 25 "generics_v1.hot"
 }
-#line 622 "generics_v1.hot.cpp"
+#line 629 "generics_v1.hot.cpp"
 
 static void* Keeper___native__thunk(hot::ShellCore* __s)
 {
@@ -660,7 +667,7 @@ HOT_NODEBUG static hot::Instance Keeper_create()
     return {static_cast<Actor*>(p), p};
 #line 25 "generics_v1.hot"
 }
-#line 664 "generics_v1.hot.cpp"
+#line 671 "generics_v1.hot.cpp"
 
 #line 25 "generics_v1.hot"
 HOT_NODEBUG static hot::Instance Keeper__make_0([[maybe_unused]] void** __a)
@@ -670,7 +677,7 @@ HOT_NODEBUG static hot::Instance Keeper__make_0([[maybe_unused]] void** __a)
     return Keeper_create();
 #line 25 "generics_v1.hot"
 }
-#line 674 "generics_v1.hot.cpp"
+#line 681 "generics_v1.hot.cpp"
 #line 25 "generics_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Keeper__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 25 "generics_v1.hot"
@@ -681,7 +688,7 @@ HOT_NODEBUG static hot::ShellCore* Keeper__make_at_0([[maybe_unused]] void* __me
     return static_cast<Keeper_Shell* (*)(void*)>(&Keeper__build_value)(__mem);
 #line 25 "generics_v1.hot"
 }
-#line 685 "generics_v1.hot.cpp"
+#line 692 "generics_v1.hot.cpp"
 
 static const hot::CtorEntry Keeper__constructors[] = {
     {hot::ctor_key<>(), &Keeper__make_0, hot::ctor_write_mask<>(), &Keeper__make_at_0},
@@ -690,7 +697,7 @@ static const hot::CtorEntry Keeper__constructors[] = {
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Twice_G_int(int32_t x);
 
-#line 694 "generics_v1.hot.cpp"
+#line 701 "generics_v1.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 20 "generics_v1.hot"
 static int32_t Pair_G_int_G_float__First(Pair_G_int_G_float* __self)
@@ -702,7 +709,7 @@ static int32_t Pair_G_int_G_float__First(Pair_G_int_G_float* __self)
     return __st->a;
 #line 20 "generics_v1.hot"
 }
-#line 706 "generics_v1.hot.cpp"
+#line 713 "generics_v1.hot.cpp"
 
 #line 12 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Counter_G_int__Add(Counter_G_int_Shell* __self, int32_t v)
@@ -712,7 +719,7 @@ static int32_t Pair_G_int_G_float__First(Pair_G_int_G_float* __self)
     return state_of(__self)->Add(std::forward<int32_t>(v));
 #line 12 "generics_v1.hot"
 }
-#line 716 "generics_v1.hot.cpp"
+#line 723 "generics_v1.hot.cpp"
 #line 12 "generics_v1.hot"
 void hot_state_Counter_G_int::Add(int32_t const v)
 #line 12 "generics_v1.hot"
@@ -739,7 +746,7 @@ void hot_state_Counter_G_int::Add(int32_t const v)
     __st->total = __st->total + v;
 #line 12 "generics_v1.hot"
 }
-#line 743 "generics_v1.hot.cpp"
+#line 750 "generics_v1.hot.cpp"
 
 #line 13 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Counter_G_int__Get(Counter_G_int_Shell* __self)
@@ -749,7 +756,7 @@ void hot_state_Counter_G_int::Add(int32_t const v)
     return state_of(__self)->Get();
 #line 13 "generics_v1.hot"
 }
-#line 753 "generics_v1.hot.cpp"
+#line 760 "generics_v1.hot.cpp"
 #line 13 "generics_v1.hot"
 int32_t hot_state_Counter_G_int::Get()
 #line 13 "generics_v1.hot"
@@ -776,7 +783,7 @@ int32_t hot_state_Counter_G_int::Get()
     return __st->total;
 #line 13 "generics_v1.hot"
 }
-#line 780 "generics_v1.hot.cpp"
+#line 787 "generics_v1.hot.cpp"
 
 #line 31 "generics_v1.hot"
 void hot_state_Keeper::Tick(float dt)
@@ -842,7 +849,7 @@ void hot_state_Keeper::Tick(float dt)
     __st->twice = hot_fn_Twice_G_int(3);
 #line 43 "generics_v1.hot"
 }
-#line 846 "generics_v1.hot.cpp"
+#line 853 "generics_v1.hot.cpp"
 
 #line 23 "generics_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Twice_G_int(int32_t x)
@@ -858,7 +865,7 @@ void hot_state_Keeper::Tick(float dt)
     return x + x;
 #line 23 "generics_v1.hot"
 }
-#line 862 "generics_v1.hot.cpp"
+#line 869 "generics_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -135,10 +135,10 @@ TEST(CppStorage, HandleMarkGivesTheHandleOfTheRule)
     EXPECT_EQ(s.map("$Weapon", TypeModel::StorageUse::Param), "const std::shared_ptr<Weapon>&");
 }
 
-TEST(CppStorage, BareScriptClassIsTheBox)
+TEST(CppStorage, BareScriptClassIsTheValueObject)
 {
     StorageFixture s;
-    EXPECT_EQ(s.map("Squad"), "hot::Value<Squad>");
+    EXPECT_EQ(s.map("Squad"), "hot::InlineValue<Squad_Shell>");
     EXPECT_EQ(s.map("Weapon"), "std::shared_ptr<Weapon>");
 }
 
@@ -205,7 +205,7 @@ TEST(CppStorage, MarksInTemplateArguments)
 {
     StorageFixture s;
     EXPECT_EQ(s.map("std::vector<$Squad>"), "std::vector<std::shared_ptr<Squad>>");
-    EXPECT_EQ(s.map("std::vector<Squad>"), "std::vector<hot::Value<Squad>>");
+    EXPECT_EQ(s.map("std::vector<Squad>"), "std::vector<hot::InlineValue<Squad_Shell>>");
     EXPECT_EQ(s.map("std::vector<int32_t?>"), "std::vector<std::optional<int32_t>>");
     EXPECT_EQ(s.map("std::map<int32_t, $Weapon>"), "std::map<int32_t, std::shared_ptr<Weapon>>");
 }

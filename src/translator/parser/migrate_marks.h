@@ -16,8 +16,8 @@ namespace hotc
 
 inline thread_local std::vector<MigrateMark>* g_migrate_marks = nullptr;
 // MIGRATION-TEMP: remove after migration (the old meaning of a plain class name)
-// True: a plain class keeps the meaning of the old language. Only the tests of the rules "class_value"
-// and "handle_value_init" set it: "hotc --migrate" reads the new meaning.
+// True: a plain class keeps the meaning of the old language. Only the tests of the rule
+// "handle_value_init" set it: "hotc --migrate" reads the new meaning.
 inline thread_local bool g_old_class_meaning = false;
 // MIGRATION-TEMP: remove after migration (the old forms "$T", "new $T(", "[weak]" and "$S" are errors)
 // True: a normal compile reports each old form with its migrate rule. "hotc --migrate" ignores it.

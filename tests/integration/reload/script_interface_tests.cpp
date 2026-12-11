@@ -156,7 +156,7 @@ TEST_P(BackendTests, InterfaceMethodsWithEachKindOfParameter)
     EXPECT_EQ(*fld<int>(s, "r_const"), 3);
     EXPECT_EQ(*fld<int>(s, "r_weak"), 1);
     EXPECT_EQ(*fld<int>(s, "r_val"), 2);
-    EXPECT_EQ(*fld<int>(s, "r_val_after"), 1); // a argument is a copy
+    EXPECT_EQ(*fld<int>(s, "r_val_after"), 2); // "in Value<Pt>" borrows the object
     EXPECT_EQ(*fld<int>(s, "r_handle"), 11);
 }
 

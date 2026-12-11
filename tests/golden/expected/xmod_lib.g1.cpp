@@ -151,15 +151,6 @@ struct Box_Shell final : hot::PlainObject, hot::ShellBase {
 #line 18 "xmod_lib.hot"
     ~Box_Shell() override { hot::destroy_state(this); }
 #line 154 "xmod_lib.hot.cpp"
-#line 18 "xmod_lib.hot"
-    explicit Box_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 18 "xmod_lib.hot"
-    {
-#line 18 "xmod_lib.hot"
-        hot::clone_state(this, &Box_record, src);
-#line 18 "xmod_lib.hot"
-    }
-#line 163 "xmod_lib.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -177,10 +168,10 @@ struct hot_state_Box {
 
 #line 19 "xmod_lib.hot"
 static void Box__init_size(void*, void* f) { using T = int32_t; new (f) T(1); }
-#line 181 "xmod_lib.hot.cpp"
+#line 172 "xmod_lib.hot.cpp"
 #line 20 "xmod_lib.hot"
 static void Box__init_corner(void*, void* f) { using T = Pt; new (f) T(); }
-#line 184 "xmod_lib.hot.cpp"
+#line 175 "xmod_lib.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -244,7 +235,7 @@ HOT_HIDDEN static void Box__ctor_chain(Box_Shell* __self, [[maybe_unused]] Chain
     Box__ctor(__self);
 #line 22 "xmod_lib.hot"
 }
-#line 248 "xmod_lib.hot.cpp"
+#line 239 "xmod_lib.hot.cpp"
 using Box_SuperArgs = decltype(Box__plan().first);
 #line 23 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static auto Box__super_args([[maybe_unused]] int32_t s)
@@ -272,7 +263,7 @@ HOT_HIDDEN static void Box__ctor_chain(Box_Shell* __self, [[maybe_unused]] Chain
     Box__ctor(__self, s);
 #line 23 "xmod_lib.hot"
 }
-#line 276 "xmod_lib.hot.cpp"
+#line 267 "xmod_lib.hot.cpp"
 using Box_SuperArgs_1 = decltype(Box__plan(std::declval<int32_t>()).first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -306,20 +297,12 @@ HOT_NODEBUG static hot::ShellBase* Box__construct(void* mem, const char* key, co
 #line 18 "xmod_lib.hot"
     }
 #line 18 "xmod_lib.hot"
-    if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 18 "xmod_lib.hot"
-        const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 18 "xmod_lib.hot"
-        return mem ? ::new (mem) Box_Shell(hot::CloneFrom{}, src) : new Box_Shell(hot::CloneFrom{}, src);
-#line 18 "xmod_lib.hot"
-    }
-#line 18 "xmod_lib.hot"
     return nullptr;
 #line 18 "xmod_lib.hot"
 }
-#line 321 "xmod_lib.hot.cpp"
+#line 304 "xmod_lib.hot.cpp"
 
-static const char* const Box__construct_keys[] = {typeid(Box_SuperArgs).name(), typeid(Box_SuperArgs_1).name(), hot::kCloneKey, nullptr};
+static const char* const Box__construct_keys[] = {typeid(Box_SuperArgs).name(), typeid(Box_SuperArgs_1).name(), nullptr};
 
 #line 22 "xmod_lib.hot"
 HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note)
@@ -351,7 +334,34 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note)
     return __self;
 #line 22 "xmod_lib.hot"
 }
-#line 355 "xmod_lib.hot.cpp"
+#line 338 "xmod_lib.hot.cpp"
+#line 22 "xmod_lib.hot"
+[[maybe_unused]] HOT_HIDDEN static Box_Shell* Box__build_value(void* __mem)
+#line 22 "xmod_lib.hot"
+{
+#line 22 "xmod_lib.hot"
+    auto __plan = Box__plan();
+#line 22 "xmod_lib.hot"
+    auto* __self = hot::construct_value<Box_Shell>(&Box_record, typeid(Box_SuperArgs).name(), &__plan.first, __mem);
+#line 22 "xmod_lib.hot"
+    try {
+#line 22 "xmod_lib.hot"
+        Box__ctor_chain(__self, __plan.second);
+#line 22 "xmod_lib.hot"
+    } catch (...) {
+#line 22 "xmod_lib.hot"
+        hot::end_value_tasks(__self);
+#line 22 "xmod_lib.hot"
+        __self->~Box_Shell();
+#line 22 "xmod_lib.hot"
+        throw;
+#line 22 "xmod_lib.hot"
+    }
+#line 22 "xmod_lib.hot"
+    return __self;
+#line 22 "xmod_lib.hot"
+}
+#line 365 "xmod_lib.hot.cpp"
 #line 22 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static Box_Shell* Box__new()
 #line 22 "xmod_lib.hot"
@@ -360,7 +370,7 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note)
     return Box__build(true);
 #line 22 "xmod_lib.hot"
 }
-#line 364 "xmod_lib.hot.cpp"
+#line 374 "xmod_lib.hot.cpp"
 #line 22 "xmod_lib.hot"
 template <class __H>
 #line 22 "xmod_lib.hot"
@@ -379,7 +389,7 @@ template <class __H>
     return __h;
 #line 22 "xmod_lib.hot"
 }
-#line 383 "xmod_lib.hot.cpp"
+#line 393 "xmod_lib.hot.cpp"
 #line 22 "xmod_lib.hot"
 template <int = 0>
 #line 22 "xmod_lib.hot"
@@ -396,7 +406,7 @@ template <int = 0>
     return __h;
 #line 22 "xmod_lib.hot"
 }
-#line 400 "xmod_lib.hot.cpp"
+#line 410 "xmod_lib.hot.cpp"
 
 #line 23 "xmod_lib.hot"
 HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note, int32_t s)
@@ -428,7 +438,34 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note, int32_t s)
     return __self;
 #line 23 "xmod_lib.hot"
 }
-#line 432 "xmod_lib.hot.cpp"
+#line 442 "xmod_lib.hot.cpp"
+#line 23 "xmod_lib.hot"
+[[maybe_unused]] HOT_HIDDEN static Box_Shell* Box__build_value(void* __mem, int32_t s)
+#line 23 "xmod_lib.hot"
+{
+#line 23 "xmod_lib.hot"
+    auto __plan = Box__plan(s);
+#line 23 "xmod_lib.hot"
+    auto* __self = hot::construct_value<Box_Shell>(&Box_record, typeid(Box_SuperArgs_1).name(), &__plan.first, __mem);
+#line 23 "xmod_lib.hot"
+    try {
+#line 23 "xmod_lib.hot"
+        Box__ctor_chain(__self, __plan.second, s);
+#line 23 "xmod_lib.hot"
+    } catch (...) {
+#line 23 "xmod_lib.hot"
+        hot::end_value_tasks(__self);
+#line 23 "xmod_lib.hot"
+        __self->~Box_Shell();
+#line 23 "xmod_lib.hot"
+        throw;
+#line 23 "xmod_lib.hot"
+    }
+#line 23 "xmod_lib.hot"
+    return __self;
+#line 23 "xmod_lib.hot"
+}
+#line 469 "xmod_lib.hot.cpp"
 #line 23 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static Box_Shell* Box__new(int32_t s)
 #line 23 "xmod_lib.hot"
@@ -437,7 +474,7 @@ HOT_HIDDEN static Box_Shell* Box__build([[maybe_unused]] bool __note, int32_t s)
     return Box__build(true, s);
 #line 23 "xmod_lib.hot"
 }
-#line 441 "xmod_lib.hot.cpp"
+#line 478 "xmod_lib.hot.cpp"
 #line 23 "xmod_lib.hot"
 template <class __H>
 #line 23 "xmod_lib.hot"
@@ -456,7 +493,7 @@ template <class __H>
     return __h;
 #line 23 "xmod_lib.hot"
 }
-#line 460 "xmod_lib.hot.cpp"
+#line 497 "xmod_lib.hot.cpp"
 #line 23 "xmod_lib.hot"
 template <int = 0>
 #line 23 "xmod_lib.hot"
@@ -473,7 +510,7 @@ template <int = 0>
     return __h;
 #line 23 "xmod_lib.hot"
 }
-#line 477 "xmod_lib.hot.cpp"
+#line 514 "xmod_lib.hot.cpp"
 
 // The factory of the engine calls it through the canonical record: the current generation
 // gives the base arguments and the constructors.
@@ -485,7 +522,7 @@ HOT_NODEBUG static hot::ShellCore* Box__new_default()
     return Box__build(false);
 #line 22 "xmod_lib.hot"
 }
-#line 489 "xmod_lib.hot.cpp"
+#line 526 "xmod_lib.hot.cpp"
 
 [[maybe_unused]] HOT_HIDDEN static void Box__ctor_export0(hot::ShellBase* __s)
 {
@@ -507,7 +544,7 @@ static int32_t Box__area__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, Box_SLOT_area);
 #line 31 "xmod_lib.hot"
 }
-#line 511 "xmod_lib.hot.cpp"
+#line 548 "xmod_lib.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -521,7 +558,7 @@ static void Box__grow__thunk(hot::PlainObject* __a, int32_t by)
     return hot::call<void(hot::PlainObject*, int32_t)>(__self, Box_SLOT_grow, by);
 #line 35 "xmod_lib.hot"
 }
-#line 525 "xmod_lib.hot.cpp"
+#line 562 "xmod_lib.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -535,7 +572,7 @@ static int32_t Box__get_Doubled__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, Box_SLOT_get_Doubled);
 #line 25 "xmod_lib.hot"
 }
-#line 539 "xmod_lib.hot.cpp"
+#line 576 "xmod_lib.hot.cpp"
 
 static void* Box___native__thunk(hot::ShellCore* __s)
 {
@@ -589,7 +626,7 @@ HOT_NODEBUG static hot::Instance Box_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 18 "xmod_lib.hot"
 }
-#line 593 "xmod_lib.hot.cpp"
+#line 630 "xmod_lib.hot.cpp"
 
 #line 22 "xmod_lib.hot"
 HOT_NODEBUG static hot::Instance Box__make_0([[maybe_unused]] void** __a)
@@ -603,7 +640,18 @@ HOT_NODEBUG static hot::Instance Box__make_0([[maybe_unused]] void** __a)
     return {static_cast<hot::PlainObject*>(p), p};
 #line 22 "xmod_lib.hot"
 }
-#line 607 "xmod_lib.hot.cpp"
+#line 644 "xmod_lib.hot.cpp"
+#line 22 "xmod_lib.hot"
+HOT_NODEBUG static hot::ShellCore* Box__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 22 "xmod_lib.hot"
+{
+#line 22 "xmod_lib.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 22 "xmod_lib.hot"
+    return static_cast<Box_Shell* (*)(void*)>(&Box__build_value)(__mem);
+#line 22 "xmod_lib.hot"
+}
+#line 655 "xmod_lib.hot.cpp"
 #line 23 "xmod_lib.hot"
 HOT_NODEBUG static hot::Instance Box__make_1([[maybe_unused]] void** __a)
 #line 23 "xmod_lib.hot"
@@ -616,18 +664,29 @@ HOT_NODEBUG static hot::Instance Box__make_1([[maybe_unused]] void** __a)
     return {static_cast<hot::PlainObject*>(p), p};
 #line 23 "xmod_lib.hot"
 }
-#line 620 "xmod_lib.hot.cpp"
+#line 668 "xmod_lib.hot.cpp"
+#line 23 "xmod_lib.hot"
+HOT_NODEBUG static hot::ShellCore* Box__make_at_1([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 23 "xmod_lib.hot"
+{
+#line 23 "xmod_lib.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 23 "xmod_lib.hot"
+    return static_cast<Box_Shell* (*)(void*, int32_t)>(&Box__build_value)(__mem, hot::ctor_arg<int32_t>(__a[0]));
+#line 23 "xmod_lib.hot"
+}
+#line 679 "xmod_lib.hot.cpp"
 
 static const hot::CtorEntry Box__constructors[] = {
-    {hot::ctor_key<>(), &Box__make_0, hot::ctor_write_mask<>(), nullptr},
-    {hot::ctor_key<int32_t>(), &Box__make_1, hot::ctor_write_mask<int32_t>(), nullptr},
+    {hot::ctor_key<>(), &Box__make_0, hot::ctor_write_mask<>(), &Box__make_at_0},
+    {hot::ctor_key<int32_t>(), &Box__make_1, hot::ctor_write_mask<int32_t>(), &Box__make_at_1},
     {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__s_unit();
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_twice(int32_t v);
 
-#line 631 "xmod_lib.hot.cpp"
+#line 690 "xmod_lib.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 22 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static void Box__ctor(Box_Shell* __self)
@@ -637,7 +696,7 @@ static const hot::CtorEntry Box__constructors[] = {
     return state_of(__self)->ctor();
 #line 22 "xmod_lib.hot"
 }
-#line 641 "xmod_lib.hot.cpp"
+#line 700 "xmod_lib.hot.cpp"
 #line 22 "xmod_lib.hot"
 void hot_state_Box::ctor()
 #line 22 "xmod_lib.hot"
@@ -660,7 +719,7 @@ void hot_state_Box::ctor()
     HOT_TRACE_FRAME("Box.Box", "xmod_lib.hot");
 #line 22 "xmod_lib.hot"
 }
-#line 664 "xmod_lib.hot.cpp"
+#line 723 "xmod_lib.hot.cpp"
 
 #line 23 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static void Box__ctor(Box_Shell* __self, int32_t s)
@@ -670,7 +729,7 @@ void hot_state_Box::ctor()
     return state_of(__self)->ctor(std::forward<int32_t>(s));
 #line 23 "xmod_lib.hot"
 }
-#line 674 "xmod_lib.hot.cpp"
+#line 733 "xmod_lib.hot.cpp"
 #line 23 "xmod_lib.hot"
 void hot_state_Box::ctor(int32_t s)
 #line 23 "xmod_lib.hot"
@@ -697,7 +756,7 @@ void hot_state_Box::ctor(int32_t s)
     __st->size = s;
 #line 23 "xmod_lib.hot"
 }
-#line 701 "xmod_lib.hot.cpp"
+#line 760 "xmod_lib.hot.cpp"
 
 #line 31 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__area(Box_Shell* __self)
@@ -707,7 +766,7 @@ void hot_state_Box::ctor(int32_t s)
     return state_of(__self)->area();
 #line 31 "xmod_lib.hot"
 }
-#line 711 "xmod_lib.hot.cpp"
+#line 770 "xmod_lib.hot.cpp"
 #line 31 "xmod_lib.hot"
 int32_t hot_state_Box::area()
 #line 31 "xmod_lib.hot"
@@ -734,7 +793,7 @@ int32_t hot_state_Box::area()
     return __st->size * __st->size;
 #line 33 "xmod_lib.hot"
 }
-#line 738 "xmod_lib.hot.cpp"
+#line 797 "xmod_lib.hot.cpp"
 
 #line 35 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static void Box__grow(Box_Shell* __self, int32_t by)
@@ -744,7 +803,7 @@ int32_t hot_state_Box::area()
     return state_of(__self)->grow(std::forward<int32_t>(by));
 #line 35 "xmod_lib.hot"
 }
-#line 748 "xmod_lib.hot.cpp"
+#line 807 "xmod_lib.hot.cpp"
 #line 35 "xmod_lib.hot"
 void hot_state_Box::grow(int32_t const by)
 #line 35 "xmod_lib.hot"
@@ -771,7 +830,7 @@ void hot_state_Box::grow(int32_t const by)
     __st->size = __st->size + by;
 #line 37 "xmod_lib.hot"
 }
-#line 775 "xmod_lib.hot.cpp"
+#line 834 "xmod_lib.hot.cpp"
 
 #line 25 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__get_Doubled(Box_Shell* __self)
@@ -781,7 +840,7 @@ void hot_state_Box::grow(int32_t const by)
     return state_of(__self)->get_Doubled();
 #line 25 "xmod_lib.hot"
 }
-#line 785 "xmod_lib.hot.cpp"
+#line 844 "xmod_lib.hot.cpp"
 #line 25 "xmod_lib.hot"
 int32_t hot_state_Box::get_Doubled()
 #line 25 "xmod_lib.hot"
@@ -808,7 +867,7 @@ int32_t hot_state_Box::get_Doubled()
     return __st->size * 2;
 #line 25 "xmod_lib.hot"
 }
-#line 812 "xmod_lib.hot.cpp"
+#line 871 "xmod_lib.hot.cpp"
 
 #line 27 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Box__s_unit()
@@ -824,7 +883,7 @@ int32_t hot_state_Box::get_Doubled()
     return 1;
 #line 29 "xmod_lib.hot"
 }
-#line 828 "xmod_lib.hot.cpp"
+#line 887 "xmod_lib.hot.cpp"
 
 #line 14 "xmod_lib.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_twice(int32_t v)
@@ -840,7 +899,7 @@ int32_t hot_state_Box::get_Doubled()
     return v * 2;
 #line 16 "xmod_lib.hot"
 }
-#line 844 "xmod_lib.hot.cpp"
+#line 903 "xmod_lib.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

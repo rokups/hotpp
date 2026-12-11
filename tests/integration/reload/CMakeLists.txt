@@ -18,7 +18,6 @@ add_executable(integration_reload_tests
     constructor_tests.cpp
     ctor_table_tests.cpp
     script_kinds_tests.cpp
-    clone_tests.cpp
     value_use_tests.cpp
     operator_struct_tests.cpp
     operator_class_tests.cpp

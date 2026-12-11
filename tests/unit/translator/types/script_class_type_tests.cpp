@@ -86,11 +86,11 @@ TEST(ScriptClassTemplateArg, VectorOfScriptClassHoldsHandles)
     EXPECT_EQ(f.model.storage("std.vector<$Child>"), "std.vector<" + h + ">");
 }
 
-TEST(ScriptClassTemplateArg, BareScriptClassIsTheBox)
+TEST(ScriptClassTemplateArg, BareScriptClassIsTheValueObject)
 {
     Fixture f;
     f.model.add_script_classes(one("Child", ""));
-    EXPECT_EQ(f.model.storage("std::vector<Child>"), "std::vector<hot::Value<Child>>");
+    EXPECT_EQ(f.model.storage("std::vector<Child>"), "std::vector<hot::InlineValue<Child_Shell>>");
 }
 
 TEST(ScriptClassTemplateArg, NestedAndMultipleArguments)

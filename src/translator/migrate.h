@@ -36,7 +36,6 @@ enum class MigrateMarkKind
     BangStatement,
     UnmarkedMember,
     WeakAttr, // the word "weak" of an attribute list
-    BoxClass, // the name of a script class with no native base (the old box)
     BoxStruct, // the name of a script struct
     HandleValueInit, // a field or local of a handle value type with no initializer
     HandleMark, // the "$" of a handle type
@@ -54,7 +53,7 @@ enum class MigrateMarkKind
 // BangStatement: offset and length cover the whole "x!;" statement with the ";".
 // UnmarkedMember: offset is the first token of the member declaration, length is 0.
 // WeakAttr: offset is the byte of the word "weak", length is 4.
-// BoxClass and BoxStruct: "name" is the class name, offset and length are 0.
+// BoxStruct: "name" is the class name, offset and length are 0.
 // HandleValueInit: "name" is the declared name, offset is at or before the name, length is 0.
 // HandleMark: offset is the byte of the "$", length goes to the end of the name and its arguments,
 // "name" is the type name with "::" (TypeRef of the parse).
@@ -92,8 +91,6 @@ using MigrateRule = std::function<void(const MigrateInput&, MigrateOutput&)>;
 void migrate_bang(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "access_default")
 void migrate_access_default(const MigrateInput&, MigrateOutput&);
-// MIGRATION-TEMP: remove after migration (rule "class_value")
-void migrate_class_value(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "handle_value_init")
 void migrate_handle_value_init(const MigrateInput&, MigrateOutput&);
 // MIGRATION-TEMP: remove after migration (rule "weak_attr")

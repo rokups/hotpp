@@ -48,15 +48,6 @@ struct Item_Shell final : hot::PlainObject, hot::ShellBase {
 #line 4 "vector_array_v1.hot"
     ~Item_Shell() override { hot::destroy_state(this); }
 #line 51 "vector_array_v1.hot.cpp"
-#line 4 "vector_array_v1.hot"
-    explicit Item_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 4 "vector_array_v1.hot"
-    {
-#line 4 "vector_array_v1.hot"
-        hot::clone_state(this, &Item_record, src);
-#line 4 "vector_array_v1.hot"
-    }
-#line 60 "vector_array_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -67,7 +58,7 @@ struct hot_state_Item {
 
 #line 5 "vector_array_v1.hot"
 static void Item__init_v(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 71 "vector_array_v1.hot.cpp"
+#line 62 "vector_array_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -114,7 +105,7 @@ HOT_HIDDEN static auto Item__plan()
     return std::make_pair(Item__super_args(), std::tuple<>());
 #line 4 "vector_array_v1.hot"
 }
-#line 118 "vector_array_v1.hot.cpp"
+#line 109 "vector_array_v1.hot.cpp"
 using Item_SuperArgs = decltype(Item__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -136,20 +127,12 @@ HOT_NODEBUG static hot::ShellBase* Item__construct(void* mem, const char* key, c
 #line 4 "vector_array_v1.hot"
     }
 #line 4 "vector_array_v1.hot"
-    if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 4 "vector_array_v1.hot"
-        const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 4 "vector_array_v1.hot"
-        return mem ? ::new (mem) Item_Shell(hot::CloneFrom{}, src) : new Item_Shell(hot::CloneFrom{}, src);
-#line 4 "vector_array_v1.hot"
-    }
-#line 4 "vector_array_v1.hot"
     return nullptr;
 #line 4 "vector_array_v1.hot"
 }
-#line 151 "vector_array_v1.hot.cpp"
+#line 134 "vector_array_v1.hot.cpp"
 
-static const char* const Item__construct_keys[] = {typeid(Item_SuperArgs).name(), hot::kCloneKey, nullptr};
+static const char* const Item__construct_keys[] = {typeid(Item_SuperArgs).name(), nullptr};
 
 #line 4 "vector_array_v1.hot"
 HOT_HIDDEN static Item_Shell* Item__build([[maybe_unused]] bool __note)
@@ -165,7 +148,20 @@ HOT_HIDDEN static Item_Shell* Item__build([[maybe_unused]] bool __note)
     return __self;
 #line 4 "vector_array_v1.hot"
 }
-#line 169 "vector_array_v1.hot.cpp"
+#line 152 "vector_array_v1.hot.cpp"
+#line 4 "vector_array_v1.hot"
+[[maybe_unused]] HOT_HIDDEN static Item_Shell* Item__build_value(void* __mem)
+#line 4 "vector_array_v1.hot"
+{
+#line 4 "vector_array_v1.hot"
+    auto __plan = Item__plan();
+#line 4 "vector_array_v1.hot"
+    auto* __self = hot::construct_value<Item_Shell>(&Item_record, typeid(Item_SuperArgs).name(), &__plan.first, __mem);
+#line 4 "vector_array_v1.hot"
+    return __self;
+#line 4 "vector_array_v1.hot"
+}
+#line 165 "vector_array_v1.hot.cpp"
 #line 4 "vector_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Item_Shell* Item__new()
 #line 4 "vector_array_v1.hot"
@@ -174,7 +170,7 @@ HOT_HIDDEN static Item_Shell* Item__build([[maybe_unused]] bool __note)
     return Item__build(true);
 #line 4 "vector_array_v1.hot"
 }
-#line 178 "vector_array_v1.hot.cpp"
+#line 174 "vector_array_v1.hot.cpp"
 #line 4 "vector_array_v1.hot"
 template <class __H>
 #line 4 "vector_array_v1.hot"
@@ -191,7 +187,7 @@ template <class __H>
     return __h;
 #line 4 "vector_array_v1.hot"
 }
-#line 195 "vector_array_v1.hot.cpp"
+#line 191 "vector_array_v1.hot.cpp"
 #line 4 "vector_array_v1.hot"
 template <int = 0>
 #line 4 "vector_array_v1.hot"
@@ -206,7 +202,7 @@ template <int = 0>
     return __h;
 #line 4 "vector_array_v1.hot"
 }
-#line 210 "vector_array_v1.hot.cpp"
+#line 206 "vector_array_v1.hot.cpp"
 
 static void* Item___native__thunk(hot::ShellCore* __s)
 {
@@ -237,7 +233,7 @@ HOT_NODEBUG static hot::Instance Item_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 4 "vector_array_v1.hot"
 }
-#line 241 "vector_array_v1.hot.cpp"
+#line 237 "vector_array_v1.hot.cpp"
 
 #line 4 "vector_array_v1.hot"
 HOT_NODEBUG static hot::Instance Item__make_0([[maybe_unused]] void** __a)
@@ -247,10 +243,21 @@ HOT_NODEBUG static hot::Instance Item__make_0([[maybe_unused]] void** __a)
     return Item_create();
 #line 4 "vector_array_v1.hot"
 }
-#line 251 "vector_array_v1.hot.cpp"
+#line 247 "vector_array_v1.hot.cpp"
+#line 4 "vector_array_v1.hot"
+HOT_NODEBUG static hot::ShellCore* Item__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 4 "vector_array_v1.hot"
+{
+#line 4 "vector_array_v1.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 4 "vector_array_v1.hot"
+    return static_cast<Item_Shell* (*)(void*)>(&Item__build_value)(__mem);
+#line 4 "vector_array_v1.hot"
+}
+#line 258 "vector_array_v1.hot.cpp"
 
 static const hot::CtorEntry Item__constructors[] = {
-    {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>(), nullptr},
+    {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>(), &Item__make_at_0},
     {nullptr, nullptr, 0, nullptr}};
 
 
@@ -281,7 +288,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
     }
 #line 8 "vector_array_v1.hot"
     ~Holder_Shell() override { hot::destroy_state(this); }
-#line 285 "vector_array_v1.hot.cpp"
+#line 292 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 8 "vector_array_v1.hot"
@@ -290,7 +297,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 8 "vector_array_v1.hot"
     }
-#line 294 "vector_array_v1.hot.cpp"
+#line 301 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 8 "vector_array_v1.hot"
@@ -299,7 +306,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 8 "vector_array_v1.hot"
     }
-#line 303 "vector_array_v1.hot.cpp"
+#line 310 "vector_array_v1.hot.cpp"
 
 #line 8 "vector_array_v1.hot"
     void Tick(float a0) override
@@ -309,7 +316,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_Tick, a0);
 #line 8 "vector_array_v1.hot"
     }
-#line 313 "vector_array_v1.hot.cpp"
+#line 320 "vector_array_v1.hot.cpp"
 
 #line 8 "vector_array_v1.hot"
     void TakeDamage(float a0) override
@@ -319,7 +326,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_TakeDamage_f, a0);
 #line 8 "vector_array_v1.hot"
     }
-#line 323 "vector_array_v1.hot.cpp"
+#line 330 "vector_array_v1.hot.cpp"
 
 #line 8 "vector_array_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -329,7 +336,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Holder_SLOT_TakeDamage_Af, a0, a1);
 #line 8 "vector_array_v1.hot"
     }
-#line 333 "vector_array_v1.hot.cpp"
+#line 340 "vector_array_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -354,7 +361,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 8 "vector_array_v1.hot"
     }
-#line 358 "vector_array_v1.hot.cpp"
+#line 365 "vector_array_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 8 "vector_array_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -364,30 +371,30 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 8 "vector_array_v1.hot"
     }
-#line 368 "vector_array_v1.hot.cpp"
+#line 375 "vector_array_v1.hot.cpp"
 };
 
 #line 9 "vector_array_v1.hot"
 static void Holder__init_xs(void*, void* f) { using T = std::vector<int32_t>; new (f) T(); }
-#line 373 "vector_array_v1.hot.cpp"
+#line 380 "vector_array_v1.hot.cpp"
 #line 10 "vector_array_v1.hot"
 static void Holder__init_maybe(void*, void* f) { using T = std::optional<std::vector<int32_t>>; new (f) T(); }
-#line 376 "vector_array_v1.hot.cpp"
+#line 383 "vector_array_v1.hot.cpp"
 #line 11 "vector_array_v1.hot"
 static void Holder__init_sum(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 379 "vector_array_v1.hot.cpp"
+#line 386 "vector_array_v1.hot.cpp"
 #line 12 "vector_array_v1.hot"
 static void Holder__init_span_sum(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 382 "vector_array_v1.hot.cpp"
+#line 389 "vector_array_v1.hot.cpp"
 #line 13 "vector_array_v1.hot"
 static void Holder__init_index_fault(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 385 "vector_array_v1.hot.cpp"
+#line 392 "vector_array_v1.hot.cpp"
 #line 14 "vector_array_v1.hot"
 static void Holder__init_items_sum(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 388 "vector_array_v1.hot.cpp"
+#line 395 "vector_array_v1.hot.cpp"
 #line 15 "vector_array_v1.hot"
 static void Holder__init_grid_sum(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 391 "vector_array_v1.hot.cpp"
+#line 398 "vector_array_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -447,7 +454,7 @@ HOT_HIDDEN static auto Holder__plan()
     return std::make_pair(Holder__super_args(), std::tuple<>());
 #line 8 "vector_array_v1.hot"
 }
-#line 451 "vector_array_v1.hot.cpp"
+#line 458 "vector_array_v1.hot.cpp"
 using Holder_SuperArgs = decltype(Holder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -472,7 +479,7 @@ HOT_NODEBUG static hot::ShellBase* Holder__construct(void* mem, const char* key,
     return nullptr;
 #line 8 "vector_array_v1.hot"
 }
-#line 476 "vector_array_v1.hot.cpp"
+#line 483 "vector_array_v1.hot.cpp"
 
 static const char* const Holder__construct_keys[] = {typeid(Holder_SuperArgs).name(), nullptr};
 
@@ -490,7 +497,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 8 "vector_array_v1.hot"
 }
-#line 494 "vector_array_v1.hot.cpp"
+#line 501 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__build_value(void* __mem)
 #line 8 "vector_array_v1.hot"
@@ -503,7 +510,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 8 "vector_array_v1.hot"
 }
-#line 507 "vector_array_v1.hot.cpp"
+#line 514 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 8 "vector_array_v1.hot"
@@ -512,7 +519,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 8 "vector_array_v1.hot"
 }
-#line 516 "vector_array_v1.hot.cpp"
+#line 523 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 template <class __H>
 #line 8 "vector_array_v1.hot"
@@ -529,7 +536,7 @@ template <class __H>
     return __h;
 #line 8 "vector_array_v1.hot"
 }
-#line 533 "vector_array_v1.hot.cpp"
+#line 540 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 template <int = 0>
 #line 8 "vector_array_v1.hot"
@@ -544,7 +551,7 @@ template <int = 0>
     return __h;
 #line 8 "vector_array_v1.hot"
 }
-#line 548 "vector_array_v1.hot.cpp"
+#line 555 "vector_array_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -558,7 +565,7 @@ static int32_t Holder__Total__thunk(Actor* __a, hot::span<int32_t> s)
     return hot::call<int32_t(Actor*, hot::span<int32_t>)>(__self, Holder_SLOT_Total, s);
 #line 17 "vector_array_v1.hot"
 }
-#line 562 "vector_array_v1.hot.cpp"
+#line 569 "vector_array_v1.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -601,7 +608,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 8 "vector_array_v1.hot"
 }
-#line 605 "vector_array_v1.hot.cpp"
+#line 612 "vector_array_v1.hot.cpp"
 
 #line 8 "vector_array_v1.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -611,7 +618,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 8 "vector_array_v1.hot"
 }
-#line 615 "vector_array_v1.hot.cpp"
+#line 622 "vector_array_v1.hot.cpp"
 #line 8 "vector_array_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 8 "vector_array_v1.hot"
@@ -622,7 +629,7 @@ HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __me
     return static_cast<Holder_Shell* (*)(void*)>(&Holder__build_value)(__mem);
 #line 8 "vector_array_v1.hot"
 }
-#line 626 "vector_array_v1.hot.cpp"
+#line 633 "vector_array_v1.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>(), &Holder__make_at_0},
@@ -637,7 +644,7 @@ static const hot::CtorEntry Holder__constructors[] = {
     return state_of(__self)->Total(std::forward<hot::span<int32_t>>(s));
 #line 17 "vector_array_v1.hot"
 }
-#line 641 "vector_array_v1.hot.cpp"
+#line 648 "vector_array_v1.hot.cpp"
 #line 17 "vector_array_v1.hot"
 int32_t hot_state_Holder::Total(hot::span<int32_t> const s)
 #line 17 "vector_array_v1.hot"
@@ -678,7 +685,7 @@ int32_t hot_state_Holder::Total(hot::span<int32_t> const s)
     return t;
 #line 23 "vector_array_v1.hot"
 }
-#line 682 "vector_array_v1.hot.cpp"
+#line 689 "vector_array_v1.hot.cpp"
 
 #line 25 "vector_array_v1.hot"
 void hot_state_Holder::Tick(float dt)
@@ -798,7 +805,7 @@ void hot_state_Holder::Tick(float dt)
     __st->grid_sum = hot::index(hot::index(grid, 0), 0) + hot::index(hot::index(grid, 1), 1);
 #line 52 "vector_array_v1.hot"
 }
-#line 802 "vector_array_v1.hot.cpp"
+#line 809 "vector_array_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

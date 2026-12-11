@@ -829,7 +829,7 @@ std::string TypeModel::targ_storage(const std::string& type) const
                 if (const std::string i = iface_storage(arg); !i.empty())
                     return i; // an interface handle: "List<I>" holds "hot::Iface<I__iface>" (D12)
                 if (is_script_class(arg) && !is_script_value(arg) && is_handle(arg))
-                { // a bare script class is the box
+                { // a bare script class is a value object
                     const std::string v = value_storage(arg);
                     return v.empty() ? storage(arg) : v;
                 }
@@ -963,8 +963,7 @@ std::string TypeModel::map_plain(const std::string& type, StorageUse use) const
 
 std::string TypeModel::map_marked(const std::string& type, StorageUse use) const
 {
-    // A bare script class "C" is the box "hot::Value<C>". "const C&" is "const hot::Value<C>&". A class
-    // with a native base or a handle that is not a std::shared_ptr has no box: it keeps its handle.
+    // A bare script class "C" is the value object storage (value_storage). "const C&" keeps the "const" and the "&".
     if (!raw_script_refs_)
     {
         std::string inner = type;
@@ -1137,7 +1136,7 @@ std::string TypeModel::value_object_shell(const std::string& type_in) const
         type.erase(0, 6);
     type = unmark(type);
     const auto it = script_.find(type);
-    if (it == script_.end() || it->second.is_value || is_script_interface(type) || script_native_base(type).empty())
+    if (it == script_.end() || it->second.is_value || is_script_interface(type))
         return {};
     // MIGRATION-TEMP: remove after migration (in the old meaning a bare class with a native base is the handle value)
     if (g_old_class_meaning)
@@ -1152,14 +1151,8 @@ std::string TypeModel::value_storage(const std::string& type_in, StorageUse use)
     while (type.rfind("const ", 0) == 0)
         type.erase(0, 6);
     type = unmark(type);
-    if (const std::string s = value_object_shell(type); !s.empty())
-        return (use == StorageUse::Field ? "hot::CellValue<" : "hot::InlineValue<") + s + ">";
-    auto it = script_.find(type);
-    if (it == script_.end() || it->second.is_value || !script_native_base(type).empty())
-        return {};
-    const std::string h = storage(type);
-    const bool shared = h.rfind("std::shared_ptr<", 0) == 0;
-    return shared ? "hot::Value<" + type + ">" : std::string();
+    const std::string s = value_object_shell(type);
+    return s.empty() ? s : (use == StorageUse::Field ? "hot::CellValue<" : "hot::InlineValue<") + s + ">";
 }
 
 bool TypeModel::is_handle_value(const std::string& type_in) const

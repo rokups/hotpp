@@ -30,8 +30,8 @@ const char* kMoney =
     "class Money {\n"
     "    public int cents = 0;\n"
     "    public Money(int c) { this.cents = c; }\n"
-    "    public Value<Money> operator+(in Value<Money> o) { return new Money(this.cents + o.cents); }\n"
-    "    public Value<Money> operator*(int f) { return new Money(this.cents * f); }\n"
+    "    public Money operator+(in Value<Money> o) { return new Money(this.cents + o.cents); }\n"
+    "    public Money operator*(int f) { return new Money(this.cents * f); }\n"
     "    public int operator-(in Value<Money> o) { return this.cents - o.cents; }\n"
     "    public bool operator==(in Value<Money> o) { return this.cents == o.cents; }\n"
     "    public bool operator<(in Value<Money> o) { return this.cents < o.cents; }\n"
@@ -40,12 +40,12 @@ const char* kMoney =
 
 } // namespace
 
-TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedAsABox)
+TEST(OperatorClassTranslation, InParameterOfAClassTakesTheObject)
 {
     const hotc::TranslateResult r = translate_classes(kMoney);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::Value<Money> op_add(hot::In<hot::Value<Money>> o);")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "bool op_eq(hot::In<hot::Value<Money>> o);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Money> op_add(Money_Shell& o);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "bool op_eq(Money_Shell& o);")) << r.cpp;
 }
 
 TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedInAnOrdinaryMethod)
@@ -53,7 +53,7 @@ TEST(OperatorClassTranslation, InParameterOfAClassIsAcceptedInAnOrdinaryMethod)
     const hotc::TranslateResult r = translate_classes(
         "class Pt {\n    public int x = 1;\n    public int Diff(in Value<Pt> o) { return this.x - o.x; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "int32_t Diff(hot::In<hot::Value<Pt>> o);")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int32_t Diff(Pt_Shell& o);")) << r.cpp;
 }
 
 TEST(OperatorClassTranslation, RefParameterOfAValueIsStillAnError)
@@ -73,20 +73,20 @@ TEST(OperatorClassTranslation, ShellMemberUsesTheCxxOperatorName)
 {
     const hotc::TranslateResult r = translate_classes(kMoney);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::Value<Money> operator+(const Money& o) const")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::Value<Money> operator*(int32_t f) const")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "int32_t operator-(const Money& o) const")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "bool operator<(const Money& o) const")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "bool operator>(const Money& o) const")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Money> operator+(const Money_Shell& o) const")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Money> operator*(int32_t f) const")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "int32_t operator-(const Money_Shell& o) const")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "bool operator<(const Money_Shell& o) const")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "bool operator>(const Money_Shell& o) const")) << r.cpp;
 }
 
-TEST(OperatorClassTranslation, ShellMemberReadsTheSlotAndBorrowsTheArgument)
+TEST(OperatorClassTranslation, ShellMemberReadsTheSlotAndPassesTheObject)
 {
     const hotc::TranslateResult r = translate_classes(kMoney);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp,
-        "return hot::call<hot::Value<Money>(hot::PlainObject*, hot::In<hot::Value<Money>>)>(const_cast<Money_Shell*>(this), "
-        "SLOT_op_add, hot::borrow_value(o));"))
+        "return hot::call<std::shared_ptr<Money>(hot::PlainObject*, Money_Shell&)>(const_cast<Money_Shell*>(this), "
+        "SLOT_op_add, const_cast<Money_Shell&>(o));"))
         << r.cpp;
     EXPECT_TRUE(has(r.cpp, "SLOT_op_mul, f);")) << r.cpp;
 }
@@ -98,7 +98,7 @@ TEST(OperatorClassTranslation, SlotThunkAndManifestKeepTheIdentifier)
     EXPECT_TRUE(has(r.cpp, "Money__op_add__thunk(")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "SLOT_op_add = ")) << r.cpp;
     EXPECT_TRUE(has(r.slots_out, "Money::op_add ")) << r.slots_out;
-    EXPECT_FALSE(has(r.cpp, " op_add(const Money& o)")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, " op_add(const Money_Shell& o)")) << r.cpp;
 }
 
 TEST(OperatorClassTranslation, GeneratesNotEqualFromAWrittenEqual)
@@ -118,21 +118,11 @@ TEST(OperatorClassTranslation, NoNotEqualAndNoEqualWithoutAWrittenEqual)
     EXPECT_FALSE(has(r.cpp, "operator==")) << r.cpp;
 }
 
-TEST(OperatorClassTranslation, CompoundOperatorsOnlyForABinaryOperatorThatReturnsTheClass)
+// A class operator cannot return the class by value, so the shell has no generated compound operator.
+TEST(OperatorClassTranslation, NoGeneratedCompoundOperatorForAClass)
 {
     const hotc::TranslateResult r = translate_classes(kMoney);
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "Money_Shell& operator+=(const Money& o)")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::assign_value(*this, (*this + o));")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "Money_Shell& operator*=(int32_t f)")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "hot::assign_value(*this, (*this * f));")) << r.cpp;
-    EXPECT_FALSE(has(r.cpp, "operator-=")) << r.cpp; // the written "-" returns int
-    EXPECT_FALSE(has(r.cpp, "operator<=")) << r.cpp;
-}
-
-TEST(OperatorClassTranslation, CompoundOperatorIsNotConst)
-{
-    const hotc::TranslateResult r = translate_classes(kMoney);
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_FALSE(has(r.cpp, "operator+=(const Money& o) const")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "operator+=")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "assign_value")) << r.cpp;
 }

@@ -65,31 +65,22 @@ TEST(LambdaTranslation, ALambdaThatCallsAnInheritedNativeMethodUsesTheOwner)
     EXPECT_EQ(r.cpp.find("owner_used"), std::string::npos) << r.cpp;
 }
 
-// HOT-117: a class with no native base can define Clone(). It replaces the default copy.
-TEST(CloneTranslation, ACloneOfTheClassMakesTheHookAndTheRecordEntry)
+// A written Clone() is a plain method: no hook, no record entry and no built-in copy.
+TEST(CloneTranslation, AWrittenCloneIsAPlainMethod)
 {
     TempDir dir;
-    const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Pt {\n    public int x = 0;\n    public Value<Pt> Clone() { Value<Pt> p = new Pt(); p.x = x; return p; }\n}\n"));
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("clone_hook(const hot::ShellBase* s)"), std::string::npos) << r.cpp;
-    EXPECT_NE(r.cpp.find("Pt_record.clone = &"), std::string::npos) << r.cpp;
-}
-
-// Optimized AOT code has no clone constructor and no hook: a written Clone() is a plain call there.
-TEST(CloneTranslation, OptimizedAotCallsAWrittenCloneAsAMethod)
-{
-    TempDir dir;
-    const std::string text = "class Pt {\n    public int x = 0;\n    public Value<Pt> Clone() { Value<Pt> p = new Pt(); p.x = x; return p; }\n"
-                             "    public void run() { Value<Pt> a = new Pt(); Value<Pt> b = a.Clone(); b.x = 2; }\n}\n";
-    hotc::TranslateOptions o = temp_options(dir, text);
-    o.aot = true;
-    o.aot_optimized = true;
-    const hotc::TranslateResult r = hotc::translate(o);
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_EQ(r.cpp.find("clone_hook"), std::string::npos) << r.cpp;
-    EXPECT_NE(r.cpp.find("Pt__Clone("), std::string::npos) << r.cpp;
-    EXPECT_EQ(r.cpp.find("as_value<Pt>"), std::string::npos) << r.cpp;
+    const std::string text = "class Pt {\n    public int x = 0;\n    public Pt Clone() { Pt p = new Pt(); p.x = x; return p; }\n"
+                             "    public void run() { Value<Pt> a = new Pt(); Pt b = a.Clone(); b.x = 2; }\n}\n";
+    for (const bool optimized : {false, true})
+    {
+        hotc::TranslateOptions o = temp_options(dir, text);
+        o.aot = o.aot_optimized = optimized;
+        const hotc::TranslateResult r = hotc::translate(o);
+        ASSERT_TRUE(r.ok) << r.diagnostics;
+        EXPECT_EQ(r.cpp.find("clone_hook"), std::string::npos) << r.cpp;
+        EXPECT_EQ(r.cpp.find("record.clone"), std::string::npos) << r.cpp;
+        EXPECT_NE(r.cpp.find("Pt__Clone("), std::string::npos) << r.cpp;
+    }
 }
 
 // HOT-136: the frame of an async method holds a handle, so a struct (no handle) cannot have one.
@@ -208,55 +199,22 @@ TEST(LambdaTranslation, LambdaInADestructorHasNoFrameGuard)
     EXPECT_EQ(count, 2u) << r.cpp;
 }
 
-// The Clone() of a child replaces the Clone() of a plain base, but not a virtual one.
-TEST(CloneTranslation, AChildCloneHidesAPlainBaseCloneButNotAVirtualOne)
+// Clone() has no special rules: any result type, a child needs no Clone(), and a child Clone() hides as any method.
+TEST(CloneTranslation, CloneFollowsTheRulesOfAPlainMethod)
 {
     TempDir dir;
-    const hotc::TranslateResult ok = hotc::translate(temp_options(
-        dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
-    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+    for (const char* text : {"class Pt {\n    public int x = 0;\n    public int Clone() { return x; }\n}\n",
+             "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public int y = 0;\n}\n",
+             "class Base {\n    public virtual Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n"
+             "    public override Base Clone() { return new Sub(); }\n}\n"})
+    {
+        const hotc::TranslateResult r = hotc::translate(temp_options(dir, text));
+        EXPECT_TRUE(r.ok) << text << r.diagnostics;
+    }
     const hotc::TranslateResult bad = hotc::translate(temp_options(
-        dir, "class Base {\n    public virtual Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n"));
+        dir, "class Base {\n    public Base Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Sub Clone() { return new Sub(); }\n}\n"));
     EXPECT_FALSE(bad.ok);
-    EXPECT_NE(bad.diagnostics.find("hides the virtual function of Base"), std::string::npos) << bad.diagnostics;
-}
-
-// Optimized AOT code has no hook: a Clone() in a class hierarchy is an error there, a lone class works.
-TEST(CloneTranslation, OptimizedAotRejectsACloneInAHierarchy)
-{
-    TempDir dir;
-    hotc::TranslateOptions o = temp_options(
-        dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public Value<Sub> Clone() { return new Sub(); }\n}\n");
-    o.aot = true;
-    o.aot_optimized = true;
-    const hotc::TranslateResult r = hotc::translate(o);
-    EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("user Clone() in a class hierarchy is not supported in optimized AOT"), std::string::npos)
-        << r.diagnostics;
-}
-
-TEST(CloneTranslation, ACloneThatReturnsAnotherClassIsAnError)
-{
-    TempDir dir;
-    const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Pt {\n    public int x = 0;\n    public int Clone() { return x; }\n}\n"));
-    EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("Clone() of class 'Pt' must return 'Value<Pt>'"), std::string::npos) << r.diagnostics;
-    // The plain name is the handle: a Clone() gives a value.
-    const hotc::TranslateResult h = hotc::translate(temp_options(
-        dir, "class Pt {\n    public int x = 0;\n    public Pt Clone() { return new Pt(); }\n}\n"));
-    EXPECT_FALSE(h.ok);
-    EXPECT_NE(h.diagnostics.find("Clone() of class 'Pt' must return 'Value<Pt>'"), std::string::npos) << h.diagnostics;
-}
-
-TEST(CloneTranslation, AChildWithoutCloneOfABaseWithCloneIsAnError)
-{
-    TempDir dir;
-    const hotc::TranslateResult r = hotc::translate(temp_options(
-        dir, "class Base {\n    public Value<Base> Clone() { return new Base(); }\n}\nclass Sub : Base {\n    public int y = 0;\n}\n"));
-    EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.diagnostics.find("class 'Sub' must define Clone(): its base 'Base' defines Clone()"), std::string::npos)
-        << r.diagnostics;
+    EXPECT_NE(bad.diagnostics.find("hides the function of Base"), std::string::npos) << bad.diagnostics;
 }
 
 TEST(LambdaTranslation, ParametersGetTypesAndPointersUseArrow)

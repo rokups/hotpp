@@ -52,6 +52,3 @@ TEST_P(BackendTests, ClassOperatorEqual) { expect_one(*backend, "r_eq"); }
 TEST_P(BackendTests, ClassOperatorNotEqualIsGenerated) { expect_one(*backend, "r_ne"); }
 TEST_P(BackendTests, ClassOperatorLess) { expect_one(*backend, "r_lt"); }
 TEST_P(BackendTests, ClassOperatorIndex) { expect_one(*backend, "r_index"); }
-TEST_P(BackendTests, ClassCompoundOperatorInScript) { expect_one(*backend, "r_compound"); }
-TEST_P(BackendTests, ClassOperatorChain) { expect_one(*backend, "r_chain"); }
-TEST_P(BackendTests, ClassOperatorResultAssignedToField) { expect_one(*backend, "r_field"); }

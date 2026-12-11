@@ -2,7 +2,7 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Script code that uses the operators of a script class on bare class values (boxes). The first
+// Script code that uses the operators of a script class on value objects ("Value<C>"). The first
 // Tick runs each use once and writes the result to an int field. The host reads the fields.
 using "Actor.h";
 
@@ -13,15 +13,15 @@ class Money {
         this.cents = c;
     }
 
-    public Value<Money> operator+(in Value<Money> o) {
+    public Money operator+(in Value<Money> o) {
         return new Money(this.cents + o.cents);
     }
 
-    public Value<Money> operator*(int f) {
+    public Money operator*(int f) {
         return new Money(this.cents * f);
     }
 
-    public Value<Money> operator-() {
+    public Money operator-() {
         return new Money(-this.cents);
     }
 
@@ -55,35 +55,23 @@ class Holder : Actor {
     public int r_ne = 0;
     public int r_lt = 0;
     public int r_index = 0;
-    public int r_compound = 0;
-    public int r_chain = 0;
-    public int r_field = 0;
 
     public override void Tick(float dt) {
         this.ticks = this.ticks + 1;
         if (this.ticks != 1) { return; }
-        Value<Money> c = this.a + this.b;
+        Money c = this.a + this.b;
         this.r_add = (c.cents == 350) ? 1 : 0;
-        Value<Money> d = this.a * 5;
+        Money d = this.a * 5;
         this.r_mul_int = (d.cents == 500) ? 1 : 0;
         this.r_member = ((this.a + this.b).cents == 350) ? 1 : 0;
         var e = this.a + this.b;
         this.r_var = (e.cents == 350) ? 1 : 0;
-        Value<Money> n = -this.a;
+        Money n = -this.a;
         this.r_neg = (n.cents == -100) ? 1 : 0;
         Value<Money> a2 = new Money(100);
         this.r_eq = (this.a == a2) ? 1 : 0;
         this.r_ne = (this.a != this.b) ? 1 : 0;
         this.r_lt = (this.a < this.b) ? 1 : 0;
         this.r_index = (this.a[3] == 1003) ? 1 : 0;
-        Value<Money> f = new Money(1);
-        Value<Money> g = new Money(2);
-        f += g;
-        f += g;
-        this.r_compound = (f.cents == 5 && g.cents == 2) ? 1 : 0;
-        Value<Money> h = this.a + this.b + a2;
-        this.r_chain = (h.cents == 450) ? 1 : 0;
-        this.a = this.a + this.b;
-        this.r_field = (this.a.cents == 350) ? 1 : 0;
     }
 }

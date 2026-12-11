@@ -172,7 +172,7 @@ class Parent {
 - An index that is out of range is an error at run time, as for a native vector.
 - A reload keeps the handles. A new field of `Child` does not reset the vector.
 - A struct in a template stays a value.
-- `std.vector<Value<Child>>` holds `hot::Value<Child>`. A plain `Child` is a handle.
+- `std.vector<Value<Child>>` holds `hot::InlineValue<Child_Shell>`: the objects. A plain `Child` is a handle.
 - `std.shared_ptr<Child>` already is a handle type. The translator does not change it.
 - A `.cpp` script keeps its own C++ types.
 

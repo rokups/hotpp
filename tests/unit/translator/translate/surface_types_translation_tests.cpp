@@ -54,13 +54,12 @@ void expect_error(const std::string& body, const std::string& message)
 
 } // namespace
 
-TEST(SurfaceTypes, ValueOnFieldParameterLocalAndReturn)
+TEST(SurfaceTypes, ValueOnFieldParameterAndLocal)
 {
     expect_ok(
         "class H {\n"
         "    public Value<Pt> a;\n"
-        "    public void F(Value<Pt> p) { Value<Pt> l; }\n"
-        "    public Value<Pt> G() { return new Pt(); }\n"
+        "    public void F(in Value<Pt> p) { Value<Pt> l; }\n"
         "}\n");
 }
 
@@ -201,14 +200,14 @@ TEST(SurfaceTypes, WeakNeedsTheTopLevel)
     expect_error("class H { public void F() { var x = new std.vector<Weak<Node>>(); } }\n", msg);
 }
 
-// Value<X> of a struct or a builtin is X. A script class keeps the box.
+// Value<X> of a struct or a builtin is X. A script class is the object (a value object).
 TEST(SurfaceTypes, ValueOfAnyTypeIsTheTypeOrTheBox)
 {
     const hotc::TranslateResult r = run("class H {\n    public Value<Stats> s;\n    public Value<int> x;\n    public Value<Pt> p;\n"
                                         "    public void F() { Value<Stats> l = s; Value<int> i = x; }\n}\n"
                                         "class Gen<T> { public Value<T> v; }\nclass U {\n    public Gen<Stats> a;\n    public Gen<Pt> b;\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    for (const char* s : {"Stats s;", "int32_t x;", "hot::Value<Pt> p;", "Stats v;", "hot::Value<Pt> v;"})
+    for (const char* s : {"Stats s;", "int32_t x;", "hot::CellValue<Pt_Shell> p;", "Stats v;", "hot::CellValue<Pt_Shell> v;"})
         EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
 }
 
@@ -375,7 +374,7 @@ TEST(SurfaceTypesTemplateArgs, GenericMemberOfACountedClassIsTheHandle)
 
 TEST(SurfaceTypesTemplateArgs, ValueOfANativeClassIsAnError)
 {
-    const std::string msg = "Value<C> needs a script class with no native base: 'Node' is not one";
+    const std::string msg = "Value<C> needs a script class: 'Node' is not one";
     for (const char* body :
         {"class H { public std.vector<Value<Node>> v; }\n", "class G<T> { public T v; }\nclass H { public G<Value<Node>> g; }\n",
             "class Q<T> { public Value<T> v; }\nclass H { public Q<Node> q; }\n"})
@@ -449,7 +448,7 @@ TEST(SurfaceTypesTemplateArgs, PtrOfATypeWithNoCountIsAnError)
     }
 }
 
-// HOT-156 review: a box stays a box in a call, a constant argument keeps the class rule, and the
+// HOT-156 review: a value object stays a value object in a call, a constant argument keeps the class rule, and the
 // template arguments of a type map one by one.
 TEST(SurfaceTypesTemplateArgs, BoxAndConstantArgumentsInACall)
 {
@@ -460,10 +459,10 @@ TEST(SurfaceTypesTemplateArgs, BoxAndConstantArgumentsInACall)
                                                "        var a = std.array<int, 3>();\n        var m = std.map<std.string, Node>();\n"
                                                "    }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    for (const char* s : {"std::vector<hot::Value<Pt>>()", "std::vector<std::vector<hot::Value<Pt>>>()", "Count<hot::Value<Pt>>()",
+    for (const char* s : {"std::vector<hot::InlineValue<Pt_Shell>>()", "std::vector<std::vector<hot::InlineValue<Pt_Shell>>>()", "Count<hot::InlineValue<Pt_Shell>>()",
              "CountN<Pt, ", "CountN<std::vector<SharedPtr<Node>>, ", "std::array<int32_t, 3>()", "std::map<std::string, SharedPtr<Node>>()"})
         EXPECT_NE(r.cpp.find(s), std::string::npos) << s << "\n" << r.cpp;
-    EXPECT_EQ(r.cpp.find("CountN<hot::Value"), std::string::npos) << r.cpp;
+    EXPECT_EQ(r.cpp.find("CountN<hot::InlineValue"), std::string::npos) << r.cpp;
 }
 
 // A bare native name of "using Urho3D;" in Ptr<T> is the counted class.

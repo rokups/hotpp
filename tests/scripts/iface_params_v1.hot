@@ -15,7 +15,7 @@ interface IParams {
     int ByRef(ref int result);
     int ByConst(in std.string s);
     int Weak(Weak<Pt> p);
-    int Val(Value<Pt> p);
+    int Val(in Value<Pt> p);
     Pt Handle(Pt p);
 }
 
@@ -30,7 +30,7 @@ class Impl : Actor, IParams {
         if (strong == null) return -1;
         return strong.x;
     }
-    public sealed override int Val(Value<Pt> p) {
+    public sealed override int Val(in Value<Pt> p) {
         p.x = p.x + 1;
         return p.x;
     }
@@ -60,7 +60,7 @@ class Prober : Actor {
         this.out_ref = o;
         this.r_const = ip.ByConst("abc");
         this.r_weak = ip.Weak(p);
-        this.r_val = ip.Val(v.Clone());
+        this.r_val = ip.Val(v);
         this.r_val_after = v.x;
         Pt h = ip.Handle(p);
         if (h == null) return;

@@ -59,11 +59,11 @@ TEST(ParamFormTranslation, HandleIsConstSharedPtrReference)
     EXPECT_TRUE(has(r.cpp, "const std::shared_ptr<Box>& h")) << r.cpp;
 }
 
-TEST(ParamFormTranslation, BoxIsTheInTraitOfTheValue)
+TEST(ParamFormTranslation, InValueIsTheObject)
 {
-    const hotc::TranslateResult r = script("    public void F(Value<Box> c) { }\n");
+    const hotc::TranslateResult r = script("    public void F(in Value<Box> c) { }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::In<hot::Value<Box>> c")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "Box_Shell& c")) << r.cpp;
 }
 
 TEST(ParamFormTranslation, PrimitiveIsThePlainType)

@@ -1543,9 +1543,9 @@ TEST(ObjectCacheBackend, TwoObjectsRunAClassScriptWithLambdas)
             auto field = [&](const char* name) { return *hot::field_ptr<int>(s.inst.shell, name); };
             EXPECT_EQ(field("r_a"), 10);
             EXPECT_EQ(field("r_b"), 20);
-            EXPECT_EQ(field("r_lam"), 5);
-            EXPECT_EQ(field("r_cap"), 5);
-            EXPECT_EQ(field("r_var"), 10);
+            EXPECT_EQ(field("r_param"), 11);
+            EXPECT_EQ(field("r_clone"), 99);
+            EXPECT_EQ(field("r_new"), 1);
         }
     }
     const std::string log = testing::internal::GetCapturedStderr();
@@ -1599,7 +1599,7 @@ TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
             ASSERT_NE(s.actor, nullptr);
             s.world.Tick(kDt);
             EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "r_a"), 10);
-            EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "r_lam"), 5);
+            EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "r_clone"), 99);
         }
         std::string text = original;
         text.insert(text.find(tick) + tick.size(), "\n        static_assert(sizeof(int) == 5, \"chunk_fail_xyz\");");

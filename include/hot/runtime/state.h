@@ -133,55 +133,6 @@ HOT_NODEBUG inline void init_state(ShellBase* self, ClassRecord* cls)
     track_object(self);
 }
 
-// Makes the state block of a new object as a copy of the state of the object "src". The new
-// object has the class of "cls" (the canonical record). A field is copied with FieldInfo::copy, or
-// with a byte copy when the field is trivially copyable. A field with no copy function throws
-// std::runtime_error. A throw from a copy destroys the fields that exist and frees the block.
-// The script constructor does not run.
-HOT_NODEBUG inline void clone_state(ShellBase* self, ClassRecord* cls, const ShellBase* src)
-{
-    if (cls->canonical)
-        cls = cls->canonical;
-    self->cls = cls;
-    ScriptEntry entry; // design 6.3: a commit must not migrate the source during the copy
-    const StateLayout* l = cls->layout;
-    const char* from = static_cast<const char*>(src->state);
-    if (!from)
-        throw std::runtime_error(std::string("class ") + cls->name + ": the source object has no state");
-    char* mem = alloc_state(l);
-    if (!mem)
-        throw std::bad_alloc();
-    set_owner(l, mem, self);
-    uint32_t i = 0;
-    try
-    {
-        for (; i < l->field_count; ++i)
-        {
-            const FieldInfo& f = l->fields[i];
-            if (f.flags & kTriviallyCopyable)
-                std::memcpy(mem + f.offset, from + f.offset, f.size);
-            else if (f.copy)
-                f.copy(mem + f.offset, from + f.offset);
-            else
-                throw std::runtime_error(
-                    std::string("class ") + cls->name + " is not copyable: field '" + f.name + "'");
-        }
-    }
-    catch (...)
-    { // a copy threw: destroy the fields that exist, in reverse order, and free the block
-        while (i-- > 0)
-        {
-            const FieldInfo& f = l->fields[i];
-            if (f.destroy)
-                f.destroy(mem + f.offset);
-        }
-        hot::aligned_free(mem);
-        throw;
-    }
-    self->state = mem;
-    track_object(self);
-}
-
 // Destroys the fields in reverse order and frees the state block.
 HOT_NODEBUG inline void destroy_state(ShellBase* self)
 {
@@ -316,13 +267,6 @@ template <class T, size_t N> struct holds_no_code<const T[N]> : holds_no_code<T>
 {
 };
 
-// True for hot::Value<T>, the box of a [value] field (value.h specializes it). The migration of
-// a state shares the object of a box. It does not copy the object, because the object is a live
-// object that the loader migrates by itself.
-template <class T> struct is_value_box : std::false_type
-{
-};
-
 // Helpers for the reflection table of generated code. T is the field type.
 // True when a copy of T compiles. The test goes through the element types: the copy constructor
 // of std::vector<std::unique_ptr<X>> exists, but its body does not compile. A container has a
@@ -419,8 +363,6 @@ template <class T> HOT_NODEBUG inline void move_field(void* dst, const void* src
     }
     else if constexpr (std::is_array_v<T>)
         copy_into<T>(dst, src);
-    else if constexpr (is_value_box<T>::value)
-        new (dst) T(static_cast<const T*>(src)->handle()); // the same object: no clone
     else if constexpr (deep_copyable_v<T>)
         new (dst) T(*static_cast<const T*>(src));
     else

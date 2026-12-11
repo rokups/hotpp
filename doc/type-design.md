@@ -27,7 +27,7 @@ This page records an approved design for the types of HotScript. It is a design 
 | HotScript | C++ | Rule |
 |---|---|---|
 | `T` (builtin, struct, native class) | `T` | A value. |
-| `Value<T>` (script class) | `hot::Value<T>` | An owning box over the shell. See the notes below. |
+| `Value<T>` (script class) | `hot::InlineValue<T_Shell>` (a local), `hot::CellValue<T_Shell>` (a field) | The object by value. See the notes below. |
 | `T` (native class with a `handle` stub or a `default_handle`, or a script class with a native base) | The handle form of the stub. | A handle. It can be null. A field or a local with no initializer gets `new T()`. |
 | `T*` | `T*` | Borrowed. The analyzer treats it as nullable. |
 | `const T*` | `const T*` | Only in casts. |
@@ -47,11 +47,11 @@ This page records an approved design for the types of HotScript. It is a design 
 | `bool` | `bool` | |
 | `byte` | `uint8_t` | |
 
-Notes on `hot::Value<T>`:
+Notes on `Value<T>` of a script class:
 
-- It has one owner. It is never null. A copy clones the object.
-- It is not inline, because the state layout changes for each generation.
-- It is an error when the class has a native base. Write a plain `T`, a handle, in that case.
+- It is the C++ `T foo;`. The object has no owner. It cannot be copied or moved.
+- A field holds the object in its own allocation, because the state block moves at a reload. The object keeps its address.
+- The rules are the same with a native base and with no native base. See [Value uses](types-handles.html#value-uses).
 
 ## Parameter defaults
 
@@ -152,7 +152,7 @@ Note: the stale check does not see an alias change. See doc/limits.md.
 |---|---|---|
 | `new T(args)` on a struct or a native class with no handle | `T(args)` | `T` |
 | `new T(args)` on a native class with a handle stub | The handle form of the stub | `T` (a handle) |
-| `new T(args)` for a `Value<T>` target, script class | `hot::Value<T>(T__new(args))` | `Value<T>` |
+| `new T(args)` for a `Value<T>` target, script class | `S(T__value(args))`, `S` is the storage | `Value<T>` |
 | `new T(args)` on a script class, `std::shared_ptr` handle | `H(T__new_shared(args))` | `T` |
 | `new T(args)` on a script class, other handle | `T__new_as<H>(args)` | `T` |
 | `new T(args)` on a native class | `std::make_shared<T>(args)` | `T` |

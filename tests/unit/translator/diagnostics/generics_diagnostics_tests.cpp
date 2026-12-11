@@ -187,7 +187,7 @@ TEST(GenericsTranslation, ValueOfATypeParameterTakesTheArgument)
         "class Q<T> { public Value<T> v; }\n"
         "int Use() { var q = new Q<K>(); var s = new Q<S>(); return q.v.a + s.v.a; }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.cpp.find("hot::Value<K> v;"), std::string::npos) << r.cpp;
+    EXPECT_NE(r.cpp.find("hot::CellValue<K_Shell> v;"), std::string::npos) << r.cpp;
     EXPECT_NE(r.cpp.find("    S v;"), std::string::npos) << r.cpp;
 }
 

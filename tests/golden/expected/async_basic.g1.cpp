@@ -53,15 +53,6 @@ struct Worker_Shell final : hot::PlainObject, hot::ShellBase {
 #line 5 "async_basic.hot"
     ~Worker_Shell() override { hot::destroy_state(this); }
 #line 56 "async_basic.hot.cpp"
-#line 5 "async_basic.hot"
-    explicit Worker_Shell(hot::CloneFrom, const hot::ShellBase* src)
-#line 5 "async_basic.hot"
-    {
-#line 5 "async_basic.hot"
-        hot::clone_state(this, &Worker_record, src);
-#line 5 "async_basic.hot"
-    }
-#line 65 "async_basic.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -79,7 +70,7 @@ struct hot_state_Worker {
 
 #line 6 "async_basic.hot"
 static void Worker__init_total(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 83 "async_basic.hot.cpp"
+#line 74 "async_basic.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -132,7 +123,7 @@ HOT_HIDDEN static auto Worker__plan()
     return std::make_pair(Worker__super_args(), std::tuple<>());
 #line 5 "async_basic.hot"
 }
-#line 136 "async_basic.hot.cpp"
+#line 127 "async_basic.hot.cpp"
 using Worker_SuperArgs = decltype(Worker__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -154,20 +145,12 @@ HOT_NODEBUG static hot::ShellBase* Worker__construct(void* mem, const char* key,
 #line 5 "async_basic.hot"
     }
 #line 5 "async_basic.hot"
-    if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {
-#line 5 "async_basic.hot"
-        const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);
-#line 5 "async_basic.hot"
-        return mem ? ::new (mem) Worker_Shell(hot::CloneFrom{}, src) : new Worker_Shell(hot::CloneFrom{}, src);
-#line 5 "async_basic.hot"
-    }
-#line 5 "async_basic.hot"
     return nullptr;
 #line 5 "async_basic.hot"
 }
-#line 169 "async_basic.hot.cpp"
+#line 152 "async_basic.hot.cpp"
 
-static const char* const Worker__construct_keys[] = {typeid(Worker_SuperArgs).name(), hot::kCloneKey, nullptr};
+static const char* const Worker__construct_keys[] = {typeid(Worker_SuperArgs).name(), nullptr};
 
 #line 5 "async_basic.hot"
 HOT_HIDDEN static Worker_Shell* Worker__build([[maybe_unused]] bool __note)
@@ -183,7 +166,20 @@ HOT_HIDDEN static Worker_Shell* Worker__build([[maybe_unused]] bool __note)
     return __self;
 #line 5 "async_basic.hot"
 }
-#line 187 "async_basic.hot.cpp"
+#line 170 "async_basic.hot.cpp"
+#line 5 "async_basic.hot"
+[[maybe_unused]] HOT_HIDDEN static Worker_Shell* Worker__build_value(void* __mem)
+#line 5 "async_basic.hot"
+{
+#line 5 "async_basic.hot"
+    auto __plan = Worker__plan();
+#line 5 "async_basic.hot"
+    auto* __self = hot::construct_value<Worker_Shell>(&Worker_record, typeid(Worker_SuperArgs).name(), &__plan.first, __mem);
+#line 5 "async_basic.hot"
+    return __self;
+#line 5 "async_basic.hot"
+}
+#line 183 "async_basic.hot.cpp"
 #line 5 "async_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static Worker_Shell* Worker__new()
 #line 5 "async_basic.hot"
@@ -192,7 +188,7 @@ HOT_HIDDEN static Worker_Shell* Worker__build([[maybe_unused]] bool __note)
     return Worker__build(true);
 #line 5 "async_basic.hot"
 }
-#line 196 "async_basic.hot.cpp"
+#line 192 "async_basic.hot.cpp"
 #line 5 "async_basic.hot"
 template <class __H>
 #line 5 "async_basic.hot"
@@ -209,7 +205,7 @@ template <class __H>
     return __h;
 #line 5 "async_basic.hot"
 }
-#line 213 "async_basic.hot.cpp"
+#line 209 "async_basic.hot.cpp"
 #line 5 "async_basic.hot"
 template <int = 0>
 #line 5 "async_basic.hot"
@@ -224,7 +220,7 @@ template <int = 0>
     return __h;
 #line 5 "async_basic.hot"
 }
-#line 228 "async_basic.hot.cpp"
+#line 224 "async_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -238,7 +234,7 @@ static hot::Task<int32_t> Worker__Double__thunk(hot::PlainObject* __a, int32_t x
     return hot::call<hot::Task<int32_t>(hot::PlainObject*, int32_t)>(__self, SLOT_Double, x);
 #line 8 "async_basic.hot"
 }
-#line 242 "async_basic.hot.cpp"
+#line 238 "async_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -252,7 +248,7 @@ static hot::Task<int32_t> Worker__Sum__thunk(hot::PlainObject* __a, int32_t a, i
     return hot::call<hot::Task<int32_t>(hot::PlainObject*, int32_t, int32_t)>(__self, SLOT_Sum, a, b);
 #line 12 "async_basic.hot"
 }
-#line 256 "async_basic.hot.cpp"
+#line 252 "async_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -266,7 +262,7 @@ static hot::Task<void> Worker__Bump__thunk(hot::PlainObject* __a)
     return hot::call<hot::Task<void>(hot::PlainObject*)>(__self, SLOT_Bump);
 #line 19 "async_basic.hot"
 }
-#line 270 "async_basic.hot.cpp"
+#line 266 "async_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -280,7 +276,7 @@ static hot::Task<void> Worker__Early__thunk(hot::PlainObject* __a, bool stop)
     return hot::call<hot::Task<void>(hot::PlainObject*, bool)>(__self, SLOT_Early, stop);
 #line 23 "async_basic.hot"
 }
-#line 284 "async_basic.hot.cpp"
+#line 280 "async_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -294,7 +290,7 @@ static hot::Task<int32_t> Worker__Guarded__thunk(hot::PlainObject* __a, int32_t 
     return hot::call<hot::Task<int32_t>(hot::PlainObject*, int32_t)>(__self, SLOT_Guarded, x);
 #line 30 "async_basic.hot"
 }
-#line 298 "async_basic.hot.cpp"
+#line 294 "async_basic.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -308,7 +304,7 @@ static hot::Task<void> Worker__Chain__thunk(hot::PlainObject* __a)
     return hot::call<hot::Task<void>(hot::PlainObject*)>(__self, SLOT_Chain);
 #line 39 "async_basic.hot"
 }
-#line 312 "async_basic.hot.cpp"
+#line 308 "async_basic.hot.cpp"
 
 static void* Worker___native__thunk(hot::ShellCore* __s)
 {
@@ -353,7 +349,7 @@ HOT_NODEBUG static hot::Instance Worker_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 5 "async_basic.hot"
 }
-#line 357 "async_basic.hot.cpp"
+#line 353 "async_basic.hot.cpp"
 
 #line 5 "async_basic.hot"
 HOT_NODEBUG static hot::Instance Worker__make_0([[maybe_unused]] void** __a)
@@ -363,10 +359,21 @@ HOT_NODEBUG static hot::Instance Worker__make_0([[maybe_unused]] void** __a)
     return Worker_create();
 #line 5 "async_basic.hot"
 }
-#line 367 "async_basic.hot.cpp"
+#line 363 "async_basic.hot.cpp"
+#line 5 "async_basic.hot"
+HOT_NODEBUG static hot::ShellCore* Worker__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
+#line 5 "async_basic.hot"
+{
+#line 5 "async_basic.hot"
+    hot::ScriptEntry entry;  // the creation is an entry (S27)
+#line 5 "async_basic.hot"
+    return static_cast<Worker_Shell* (*)(void*)>(&Worker__build_value)(__mem);
+#line 5 "async_basic.hot"
+}
+#line 374 "async_basic.hot.cpp"
 
 static const hot::CtorEntry Worker__constructors[] = {
-    {hot::ctor_key<>(), &Worker__make_0, hot::ctor_write_mask<>(), nullptr},
+    {hot::ctor_key<>(), &Worker__make_0, hot::ctor_write_mask<>(), &Worker__make_at_0},
     {nullptr, nullptr, 0, nullptr}};
 
 // ---------------------------------------------------------------- function bodies
@@ -378,7 +385,7 @@ static const hot::CtorEntry Worker__constructors[] = {
     return state_of(__self)->Double(std::forward<int32_t>(x));
 #line 8 "async_basic.hot"
 }
-#line 382 "async_basic.hot.cpp"
+#line 389 "async_basic.hot.cpp"
 #line 8 "async_basic.hot"
 [[maybe_unused]] static hot::Task<int32_t> Worker__Double_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t x)
 #line 8 "async_basic.hot"
@@ -389,7 +396,7 @@ static const hot::CtorEntry Worker__constructors[] = {
     co_return x * 2;
 #line 10 "async_basic.hot"
 }
-#line 393 "async_basic.hot.cpp"
+#line 400 "async_basic.hot.cpp"
 
 #line 8 "async_basic.hot"
 hot::Task<int32_t> hot_state_Worker::Double(int32_t x)
@@ -415,7 +422,7 @@ hot::Task<int32_t> hot_state_Worker::Double(int32_t x)
     return Worker__Double_co(hot::detail::TaskOriginData{GEN, &hot_live, "Worker::Double"}, __self, hot::hold_this<std::shared_ptr<Worker>>(__self), std::forward<int32_t>(x));
 #line 10 "async_basic.hot"
 }
-#line 419 "async_basic.hot.cpp"
+#line 426 "async_basic.hot.cpp"
 
 #line 12 "async_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<int32_t> Worker__Sum(Worker_Shell* __self, int32_t a, int32_t b)
@@ -425,7 +432,7 @@ hot::Task<int32_t> hot_state_Worker::Double(int32_t x)
     return state_of(__self)->Sum(std::forward<int32_t>(a), std::forward<int32_t>(b));
 #line 12 "async_basic.hot"
 }
-#line 429 "async_basic.hot.cpp"
+#line 436 "async_basic.hot.cpp"
 #line 12 "async_basic.hot"
 [[maybe_unused]] static hot::Task<int32_t> Worker__Sum_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t a, int32_t b)
 #line 12 "async_basic.hot"
@@ -442,7 +449,7 @@ hot::Task<int32_t> hot_state_Worker::Double(int32_t x)
     co_return __st->total;
 #line 17 "async_basic.hot"
 }
-#line 446 "async_basic.hot.cpp"
+#line 453 "async_basic.hot.cpp"
 
 #line 12 "async_basic.hot"
 hot::Task<int32_t> hot_state_Worker::Sum(int32_t a, int32_t b)
@@ -468,7 +475,7 @@ hot::Task<int32_t> hot_state_Worker::Sum(int32_t a, int32_t b)
     return Worker__Sum_co(hot::detail::TaskOriginData{GEN, &hot_live, "Worker::Sum"}, __self, hot::hold_this<std::shared_ptr<Worker>>(__self), std::forward<int32_t>(a), std::forward<int32_t>(b));
 #line 17 "async_basic.hot"
 }
-#line 472 "async_basic.hot.cpp"
+#line 479 "async_basic.hot.cpp"
 
 #line 19 "async_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<void> Worker__Bump(Worker_Shell* __self)
@@ -478,7 +485,7 @@ hot::Task<int32_t> hot_state_Worker::Sum(int32_t a, int32_t b)
     return state_of(__self)->Bump();
 #line 19 "async_basic.hot"
 }
-#line 482 "async_basic.hot.cpp"
+#line 489 "async_basic.hot.cpp"
 #line 19 "async_basic.hot"
 [[maybe_unused]] static hot::Task<void> Worker__Bump_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold)
 #line 19 "async_basic.hot"
@@ -489,7 +496,7 @@ hot::Task<int32_t> hot_state_Worker::Sum(int32_t a, int32_t b)
     __st->total = __st->total + co_await Worker__Double(__self, 1); co_return;
 #line 21 "async_basic.hot"
 }
-#line 493 "async_basic.hot.cpp"
+#line 500 "async_basic.hot.cpp"
 
 #line 19 "async_basic.hot"
 hot::Task<void> hot_state_Worker::Bump()
@@ -515,7 +522,7 @@ hot::Task<void> hot_state_Worker::Bump()
     return Worker__Bump_co(hot::detail::TaskOriginData{GEN, &hot_live, "Worker::Bump"}, __self, hot::hold_this<std::shared_ptr<Worker>>(__self));
 #line 21 "async_basic.hot"
 }
-#line 519 "async_basic.hot.cpp"
+#line 526 "async_basic.hot.cpp"
 
 #line 23 "async_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<void> Worker__Early(Worker_Shell* __self, bool stop)
@@ -525,7 +532,7 @@ hot::Task<void> hot_state_Worker::Bump()
     return state_of(__self)->Early(std::forward<bool>(stop));
 #line 23 "async_basic.hot"
 }
-#line 529 "async_basic.hot.cpp"
+#line 536 "async_basic.hot.cpp"
 #line 23 "async_basic.hot"
 [[maybe_unused]] static hot::Task<void> Worker__Early_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, bool stop)
 #line 23 "async_basic.hot"
@@ -542,7 +549,7 @@ hot::Task<void> hot_state_Worker::Bump()
     co_await Worker__Bump(__self); co_return;
 #line 28 "async_basic.hot"
 }
-#line 546 "async_basic.hot.cpp"
+#line 553 "async_basic.hot.cpp"
 
 #line 23 "async_basic.hot"
 hot::Task<void> hot_state_Worker::Early(bool stop)
@@ -568,7 +575,7 @@ hot::Task<void> hot_state_Worker::Early(bool stop)
     return Worker__Early_co(hot::detail::TaskOriginData{GEN, &hot_live, "Worker::Early"}, __self, hot::hold_this<std::shared_ptr<Worker>>(__self), std::forward<bool>(stop));
 #line 28 "async_basic.hot"
 }
-#line 572 "async_basic.hot.cpp"
+#line 579 "async_basic.hot.cpp"
 
 #line 30 "async_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<int32_t> Worker__Guarded(Worker_Shell* __self, int32_t x)
@@ -578,7 +585,7 @@ hot::Task<void> hot_state_Worker::Early(bool stop)
     return state_of(__self)->Guarded(std::forward<int32_t>(x));
 #line 30 "async_basic.hot"
 }
-#line 582 "async_basic.hot.cpp"
+#line 589 "async_basic.hot.cpp"
 #line 30 "async_basic.hot"
 [[maybe_unused]] static hot::Task<int32_t> Worker__Guarded_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold, int32_t x)
 #line 30 "async_basic.hot"
@@ -599,7 +606,7 @@ hot::Task<void> hot_state_Worker::Early(bool stop)
     }
 #line 37 "async_basic.hot"
 }
-#line 603 "async_basic.hot.cpp"
+#line 610 "async_basic.hot.cpp"
 
 #line 30 "async_basic.hot"
 hot::Task<int32_t> hot_state_Worker::Guarded(int32_t x)
@@ -625,7 +632,7 @@ hot::Task<int32_t> hot_state_Worker::Guarded(int32_t x)
     return Worker__Guarded_co(hot::detail::TaskOriginData{GEN, &hot_live, "Worker::Guarded"}, __self, hot::hold_this<std::shared_ptr<Worker>>(__self), std::forward<int32_t>(x));
 #line 37 "async_basic.hot"
 }
-#line 629 "async_basic.hot.cpp"
+#line 636 "async_basic.hot.cpp"
 
 #line 39 "async_basic.hot"
 [[maybe_unused]] HOT_HIDDEN static hot::Task<void> Worker__Chain(Worker_Shell* __self)
@@ -635,7 +642,7 @@ hot::Task<int32_t> hot_state_Worker::Guarded(int32_t x)
     return state_of(__self)->Chain();
 #line 39 "async_basic.hot"
 }
-#line 639 "async_basic.hot.cpp"
+#line 646 "async_basic.hot.cpp"
 #line 39 "async_basic.hot"
 [[maybe_unused]] static hot::Task<void> Worker__Chain_co([[maybe_unused]] hot::detail::TaskOriginData __origin, Worker_Shell* __self, [[maybe_unused]] std::shared_ptr<Worker> __hold)
 #line 39 "async_basic.hot"
@@ -650,7 +657,7 @@ hot::Task<int32_t> hot_state_Worker::Guarded(int32_t x)
     std::printf("%d\n", v); co_return;
 #line 43 "async_basic.hot"
 }
-#line 654 "async_basic.hot.cpp"
+#line 661 "async_basic.hot.cpp"
 
 #line 39 "async_basic.hot"
 hot::Task<void> hot_state_Worker::Chain()
@@ -676,7 +683,7 @@ hot::Task<void> hot_state_Worker::Chain()
     return Worker__Chain_co(hot::detail::TaskOriginData{GEN, &hot_live, "Worker::Chain"}, __self, hot::hold_this<std::shared_ptr<Worker>>(__self));
 #line 43 "async_basic.hot"
 }
-#line 680 "async_basic.hot.cpp"
+#line 687 "async_basic.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

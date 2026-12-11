@@ -221,7 +221,7 @@ TEST(IfaceInfoTranslation, ValueUseOfAForeignClassIsNotStrong)
     const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(r.use_info.strong.empty());
-    EXPECT_NE(r.cpp.find("hot::Value<Plain>"), std::string::npos) << "the field is a box, not the state";
+    EXPECT_NE(r.cpp.find("hot::CellValue<Plain_Shell>"), std::string::npos) << "the field is a cell, not the state";
     EXPECT_TRUE(has_name(r.use_info.names, "Get"));
 }
 

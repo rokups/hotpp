@@ -148,11 +148,11 @@ A script class without a native base derives from `hot::PlainObject` and uses `s
 
 ## Value uses
 
-`Value<C>` is a value of a script class. It holds its own object, and a copy is a new object. A plain `C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).
+`Value<C>` of a script class is the object itself. This is the C++ `C foo;`: the object is stored by value as a local and as a field. A plain `C` is a handle. A copy of a handle names the same object. See the table in [Type design](type-design.html).
 
-For a type that is always a value, write a `struct` (see [Classes](classes.html#structs)).
+For a type that you copy, write a `struct` (see [Classes](classes.html#structs)).
 
-`Value<C>` is valid on a field, a parameter, the return type of a method, a local, a foreach variable and a lambda parameter. `Value<C>` in a template argument is a value too: `std.vector<Value<C>>` holds values. `Value<X>` of a struct or a builtin type is the type `X`: `Value<int>` is `int`, and a generic `Gen<T> { Value<T> v; }` takes each type argument. `Value<C>` of a native counted class is an error. A plain native class with a handle stub, and a plain script class with a native base, are handles. A handle can be null. `Weapon w;` with no initializer builds the object with the constructor with no arguments. A class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon b = a;` shares the object, and `Weapon b = a.Clone();` copies it. A container holds plain handles, which can be null.
+`Value<C>` is valid on a field, an `in` parameter, a local, a `foreach (ref ...)` variable and a template argument: `std.vector<Value<C>>` holds the objects. `Value<X>` of a struct or a builtin type is the type `X`: `Value<int>` is `int`, and a generic `Gen<T> { Value<T> v; }` takes each type argument. `Value<C>` of a native class and of an interface is an error. A plain native class with a handle stub is a handle. A handle can be null. `Weapon w;` with no initializer builds the object with the constructor with no arguments. A class with no such constructor is an error: write `Weapon w = new Weapon(args);`. `Weapon b = a;` shares the object. A container of plain handles can hold null.
 
 `as` and `is` work on a handle: write `x as C` and `x is C`. A down-cast `(C)h` to a derived script class gives a null handle when the class is wrong or `h` is null. It never throws. A foreach over `std.vector<C>` needs the variable `C x`.
 
@@ -161,37 +161,33 @@ using "Actor.h";
 
 class Pt {
     public int x = 1;
+    public Pt Clone() { Pt c = new Pt(); c.x = x; return c; } // a plain method
 }
 
 class Holder : Actor {
     public Value<Pt> a;                            // a field: new Pt() when you give no initializer
 
-    public int Bump(Value<Pt> p) {                 // a parameter: p is a copy
+    public int Bump(in Value<Pt> p) {              // a parameter: p is the object of the caller
         p.x = p.x + 1;
         return p.x;
     }
 
-    public Value<Pt> Make(int v) {                 // a return type: the caller gets its own object
-        Value<Pt> t = new Pt();                    // a local
-        t.x = v;
-        return t;
+    public void Use() {
+        Value<Pt> t = new Pt();                    // a local: the object is on the stack
+        Bump(t);
+        t = new Pt();                              // a new object at the same address
+        Pt h = t.Clone();                          // a counted copy that Clone() makes
     }
 }
 ```
 
 ### Storage
 
-A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object. The box is never null. A copy of the box copies the object with its real class. So a `Sub` that a `Pt` holds stays a `Sub` after the copy.
-
-`Value<C>` of a script class with no native base in its chain is the box above. The class can have script base classes.
-
-### Value objects of a class with a native base
-
-`Value<C>` of a script class with a native base, explicit or from `implicit_base`, is the object itself. This is the C++ `C foo;`. The object has no owner, and its count stays 0.
+The rules are the same for a class with a native base and for a class with no native base. The object has no owner, and its count stays 0.
 
 - A local is `hot::InlineValue<C_Shell>`: the object is on the stack.
 - A field is `hot::CellValue<C_Shell>`: the object is in its own allocation. A reload moves the pointer of the cell, so the object keeps its address.
-- `std.vector<Value<C>>` holds the objects. The C++ limits apply: a counted class cannot be copied or moved, so `push_back`, `resize`, `insert`, `erase` and `sort` do not compile. `std.vector<C>` holds counted pointers.
+- `std.vector<Value<C>>` holds the objects. The C++ limits apply: the object cannot be copied or moved, so `push_back`, `resize`, `insert`, `erase` and `sort` do not compile. `std.vector<C>` holds counted pointers.
 - `Value<C> x;` uses the constructor with no parameters. `Value<C> x = new C(args);` builds the object in its place. Each other initializer is an error.
 - `Value<Base>` holds exactly a `Base`: `Value<Base> b = new Derived();` is an error.
 - `in Value<C>` is a parameter that takes the object: a value object or a counted pointer.
@@ -201,50 +197,26 @@ A `Value<Pt>` is stored as `hot::Value<Pt>`. This is a box that owns one object.
 - If that constructor throws, the storage stays empty. A later use throws `NullReference`, and the end of the storage destroys nothing. The next `x = new C(args);` fills it again.
 - A constructor with a `ref`, `out` or `in Value<C>` parameter is an error in `x = new C(args);`: such an argument is not a copy. `p = new C();` on an `in Value<C>` parameter is an error too.
 - Do not write `x = new C(args);` in a method of the object `x` itself. The method continues on the new object, and a local reference to the old object is not valid. In an `async` method of that object, the process stops: the task cannot end while it runs.
-- These are errors: `Value<C> b = a;` (a copy), `a = b;` between two value objects, `??=` and the compound assignments, a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`.
+- These are errors: `Value<C> b = a;` (a copy), `a = b;` between two value objects, `??=` and the compound assignments, a `Value<C>` result, a by-value `Value<C>` parameter, a fixed array `Value<C>[N]` field, and a conversion to a plain `C`, `C?` or `Weak<C>`. An operator of a class cannot return `Value<C>`: return a handle `C`, or use a struct.
 - A field holds `Value<C>` in a template only through a heap container: `std.vector`, `std.deque`, `std.list`, `std.forward_list`, `std.map`, `std.unordered_map` or the `eastl` form. `std.array`, `std.optional`, `std.pair` and `std.tuple` of `Value<C>` in a field are errors: the state block moves at a reload. A local can use each form.
 - `foreach (var x in vs)` over value objects copies them: write `foreach (ref var x in vs)`. `??` of a value object is an error: a value object is never null.
 - A plain `in C` or `ref C` is a reference to a counted pointer. A value object cannot go there: write `in Value<C>`.
+- A lambda that uses a value local is an error: the capture would copy it. Capture a handle (`Pt`) or a pointer (`Pt*`).
 - At run time, `this` where the code needs an owner throws `a value object cannot get an owner`.
-- `Value<C>` of a class of another script module works in the same forms. The module of the class builds the object in the memory of the importer, also after a reload of that module. `Value<C>` of a native class and of an interface are errors.
+- `Value<C>` of a class of another script module works in the same forms. The module of the class builds the object in the memory of the importer, also after a reload of that module.
+
+### Clone
+
+No built-in copy exists. `Clone()` is a plain method that the class can write, with any result type. `x.Clone()` on a class with no `Clone` method is an error: `the class 'Pt' has no built-in 'Clone'`.
 
 ### The new forms
 
 | Text | Result |
 | --- | --- |
 | `new C(args)` on a script class | A handle |
-| `Value<C> v = new C(args)` | A value: the object goes into a `hot::Value<C>` |
+| `Value<C> v = new C(args)` | The object, built in the storage of `v` |
 | `new C(args)` on a struct or a native class | The value or the object of the native rule |
 | `new Box<S>(args)` on a struct | A `std::shared_ptr<S>` |
-
-### Copy rules
-
-A copy of a class value needs a mark in the text. An implicit copy is a compile error. The message names `Clone()` and the type that shares the object.
-
-- `new Pt()` is not copied. The new object goes into the box.
-- `a.Clone()` gives a copy of the object with its real class. Each script class with no native base has it. `Value<Pt> b = a.Clone();` and `Value<Pt> hv = h.Clone();` are valid. When `h` is `null`, the copy throws a null reference error.
-- A class with no native base can define `T Clone()` (no parameter, not static, returns `Value<T>`). It replaces the default field copy for each copy of the class: `a.Clone()`, a box copy and a copy of a box field. A box of a base class that holds a derived object calls the `Clone()` of the real class. A child of a class with `Clone()` must define its own `Clone()`, else it is an error: `class 'Sub' must define Clone(): its base 'Base' defines Clone()`. A `Clone()` that returns another type is an error. The default copy shares a lambda field: the lambda of the clone still calls the source object, and it is a stale call after the source dies. A user `Clone()` makes the clone with `new T()`: the constructor makes new lambdas for the clone. `return this.Clone();` inside `Clone()` recurses without end. Optimized AOT code calls a written `Clone()` as a plain method.
-- `Value<Pt> b = a;`, `Value<Pt> hv = h;`, `var m = a;`, `this.b = this.a;` and `return this.a;` are errors. So is a plain argument for a value parameter, as in `Bump(this.a)`: write `Bump(this.a.Clone())`.
-- A call result is not copied: `Value<Pt> a = Make();` is valid. `return param;` and `return local;` are moves. `return r;` of a `ref` local is a copy, so it is an error.
-- `foreach (Value<Pt> p in v)` and `foreach (var p in v)` over a container of values are errors: write `foreach (ref var p in v)` to borrow the element.
-- `Pt h2 = h;` shares the object when `h` is a handle.
-- `Value<Pt> f;` with no initializer runs `new Pt()`. The class needs a constructor with no parameters, or a constructor where all parameters have defaults. Else write an initializer.
-- A lambda that uses a value local is an error: the capture would copy it. Capture a handle (`Pt`) instead.
-- `v.push_back(a)` on a `std.vector<Value<Pt>>` is an error. Write `v.push_back(a.Clone())`.
-- A value is never null. Its object is not shared with a handle.
-
-```hot
-Pt cap = new Pt();
-cap.x = 3;
-var f = () => cap.x;     // the lambda shares the object
-cap.x = 5;               // f() gives 5
-```
-
-A copy needs a copyable object. When a field of the class cannot be copied, the copy throws a run-time error with this text:
-
-```
-class X is not copyable: field 'f'
-```
 
 ### Errors
 
@@ -261,15 +233,15 @@ These uses are errors. The text in quotes is the message of the translator.
 | A value on a module variable | `a module variable cannot hold a value of a script class; write $Pt g` |
 | A value field of a struct | `the field 'p' of the struct 'Wrap' cannot hold a value of a script class; write $Pt p` |
 | `a == b` or `a != b` where one side is a value and the class has no `operator==`, also `a == null` | `'==' is not valid for a value of a script class: it is never null and it has no identity` |
-| `Pt h = a;` where `a` is a `Value<Pt>` | `a value cannot convert to a handle: the box owns the object. Declare the target without '$' to copy it` |
+| `Pt h = a;` where `a` is a `Value<Pt>` | `a value object has no owner: it cannot convert to a counted pointer. Write 'in Value<Pt>' to borrow it` |
 
-To compare two values, write `operator==` in the class (see [Operators](classes.html#operators)), or compare their fields. A struct has a generated field-wise `==` and `!=`. A written `operator==` replaces it. An operator other than `==` and `!=` is an error on a handle. To pass the object to a handle, declare the target as a value.
+To compare two values, write `operator==` in the class (see [Operators](classes.html#operators)), or compare their fields. A struct has a generated field-wise `==` and `!=`. A written `operator==` replaces it. An operator other than `==` and `!=` is an error on a handle.
 
 An `override` must have the same parameter types as the virtual method. `Pt` and `Value<Pt>` are two types. An override of a native virtual method must write the exact C++ signature form. A mismatch is an error that names the rule `override_sig` and shows the form to write. Else the translator reports: `'F' has other parameter types than the virtual method of Base; write 'new' to hide it`.
 
 ### Reload
 
-A reload migrates the object inside the box as a live object. The loader moves it and does not copy it. The usual rules for fields apply to the object: see [Hot reload](hot-reload.html). A `Value<C>` field that you add gets its initializer, as any new field does.
+A reload keeps the object of a `Value<C>` field at its address: the loader moves the pointer of the cell. The usual rules for fields apply to the object: see [Hot reload](hot-reload.html). A `Value<C>` field that you add gets its initializer, as any new field does.
 
 ## References and pointers
 
@@ -285,7 +257,7 @@ An `out T x` parameter must have a value on every path. The body assigns it befo
 
 The prefix `&` (address-of) is an optional marker. It is valid only as a whole call argument, also in `new`. It is not allowed in `base(...)`: a constructor parameter ends with the constructor. Pass a value lvalue `x` to a native `T*` parameter as `f(x)` or `f(&x)`: the call writes `hot::as_ptr(x)`. This also holds for a field, `this.x` and a native type in a namespace. The pointer is the address of the real field, not of a copy. Write `&x` when the callee is not a known native `T*`: a `void*`, a template, a script function or an unknown callee. The call then gets the raw address `std::addressof(x)`. `&x` of a `T` gives `T*`. `&p` of a `T*` gives `T**`. `var p = &x;` is an error: a pointer that the callee keeps to a field is not valid after a reload, because the state block moves. A pointer to a local or a parameter is valid until the function returns: a native callee or a native constructor must not keep it. `*e` reads through an iterator, an `std.optional`, a smart pointer or a handle. [Native interop](native-interop.html) shows the forms for a handle.
 
-`ref var r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a `Value<C>` of a script class it is an error: write `var r = x.Clone();`.
+`ref var r = x;` makes a reference local. `var r = x;` copies a value of a native type or a struct. For a `Value<C>` of a script class it is an error: a value object cannot be copied.
 
 ```hot
 using "Actor.h";

@@ -587,7 +587,7 @@ TEST(GoldenTranslation, CrossModuleRefCall)
                              "}\n";
     const hotc::TranslateResult rb = hotc::translate(bad);
     ASSERT_FALSE(rb.ok);
-    EXPECT_NE(rb.diagnostics.find("'s' is stale: assignment to 'shelf'"), std::string::npos) << rb.diagnostics;
+    EXPECT_NE(rb.diagnostics.find("'s' is stale: 'shelf = new Shelf(...)'"), std::string::npos) << rb.diagnostics;
 }
 
 TEST(GoldenTranslation, CrossModuleImporter)

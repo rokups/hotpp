@@ -13,7 +13,7 @@ class Money {
         this.cents = c;
     }
 
-    public Value<Money> operator+(in Value<Money> o) {
+    public Money operator+(in Value<Money> o) {
         return new Money(this.cents + o.cents);
     }
 

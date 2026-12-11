@@ -1983,7 +1983,7 @@ struct Checker
                     return;
         for (const auto& [n, info] : refs)
             if (info.key && !info.whole)
-                add_kill(node, info.key, "'" + chain_text(*b.lhs) + " = new " + nw->type + "(...)' at line "
+                add_kill(node, info.key, "'" + chain_text(*b.lhs) + " = new " + (starts_with(nw->type, "$") ? nw->type.substr(1) : nw->type) + "(...)' at line "
                         + std::to_string(map.line(b.pos)));
     }
 

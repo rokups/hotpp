@@ -1,4 +1,4 @@
-// MIGRATION-TEMP: remove after migration (rules "class_value", "handle_value_init", "weak_attr", "box_struct" and "handle_mark")
+// MIGRATION-TEMP: remove after migration (rules "handle_value_init", "weak_attr", "box_struct" and "handle_mark")
 // Copyright (c) 2026 the Hot++ project.
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
@@ -268,72 +268,6 @@ bool in_class_header(const std::string& m, size_t at)
 }
 
 } // namespace
-
-// Rule "class_value": a bare script class (the old box) in a type becomes Value<C>. The uses
-// "new C(", "C.Member", "$C", a class header, a constructor name and a type test stay. "var x = new C(..);"
-// becomes "Value<C> x = new C(..);".
-void migrate_class_value(const MigrateInput& in, MigrateOutput& out)
-{
-    const std::set<std::string> boxes = names_of(in, MigrateMarkKind::BoxClass);
-    if (boxes.empty())
-        return;
-    const std::string m = masked(in.text);
-    const std::set<size_t> weak = weak_types(in, m);
-    for (const ResolvedRef& r : in.refs)
-    {
-        if (r.kind != RefKind::Class || r.is_decl || r.offset + r.length > m.size())
-            continue;
-        const std::string name = in.text.substr(r.offset, r.length);
-        if (!boxes.count(name))
-            continue;
-        const size_t before = skip_back(m, r.offset);
-        const size_t after = skip_fwd(m, r.offset + r.length);
-        const char prev = before > 0 ? m[before - 1] : 0;
-        const char next = after < m.size() ? m[after] : 0;
-        const std::string prev_word = id_char(prev) ? word_before(m, before) : std::string();
-        if (weak.count(r.offset))
-        {
-            out.findings.push_back({r.pos, "a weak reference of the class '" + name + "' needs the handle form: write [weak] $"
-                + name + " and run the migration again"});
-            continue;
-        }
-        if (prev == '$' || prev_word == "is" || prev_word == "as" || prev_word == "operator" || prev == '~')
-            continue;
-        if (next == '.' || next == '(' || (next == ':' && after + 1 < m.size() && m[after + 1] == ':'))
-        {
-            // "new C(" with "var x =" before it: the local is the box.
-            if (next == '(' && prev_word == "new")
-            {
-                const size_t nw = before - 3;
-                const size_t eq = skip_back(m, nw);
-                const size_t var_end = eq > 0 && m[eq - 1] == '=' ? skip_back(m, eq - 1) : 0;
-                const size_t id_end = var_end;
-                size_t id_begin = id_end;
-                while (id_begin > 0 && id_char(m[id_begin - 1]))
-                    --id_begin;
-                const size_t var_at = skip_back(m, id_begin);
-                const size_t close = close_of(m, after);
-                if (id_begin < id_end && var_at >= 3 && word_before(m, var_at) == "var" && close != std::string::npos
-                    && skip_fwd(m, close + 1) < m.size() && m[skip_fwd(m, close + 1)] == ';')
-                    out.edits.push_back({static_cast<uint32_t>(var_at - 3), 3, "Value<" + name + ">"});
-            }
-            continue;
-        }
-        if (prev == '<')
-        {
-            const size_t open = before - 1;
-            const std::string g = word_before(m, skip_back(m, open));
-            if (const WrapperKind k = wrapper_kind(g);
-                k == WrapperKind::Value || k == WrapperKind::Box || k == WrapperKind::Weak)
-                continue;
-        }
-        if (prev == '(' && word_before(m, skip_back(m, before - 1)) == "nameof")
-            continue;
-        if (in_class_header(m, r.offset))
-            continue;
-        out.edits.push_back({r.offset, r.length, "Value<" + name + ">"});
-    }
-}
 
 // Rule "handle_value_init": a field or a local of a handle class with no initializer gets
 // "= new T()". The marks come from the resolver.

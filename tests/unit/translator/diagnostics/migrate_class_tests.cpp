@@ -1,4 +1,4 @@
-// MIGRATION-TEMP: remove after migration (tests of the rules "class_value", "handle_value_init", "weak_attr", "box_struct" and "handle_mark")
+// MIGRATION-TEMP: remove after migration (tests of the rules "handle_value_init", "weak_attr", "box_struct" and "handle_mark")
 // Copyright (c) 2026 the Hot++ project.
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
@@ -101,7 +101,7 @@ struct OldMeaning
 };
 
 // Migrates the body. The old text and the new text must give the same C++. A second run must change nothing.
-// "old": the body has the old meaning of a plain class name (the rules "class_value" and "handle_value_init").
+// "old": the body has the old meaning of a plain class name (the rule "handle_value_init").
 // The new text and the second run have the new meaning: a plain class name is the handle.
 Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same, bool old = false)
 {
@@ -122,67 +122,13 @@ Migrated migrated(const std::string& body, Cpp cpp = Cpp::Same, bool old = false
     return {r.text.substr(options("").script_text.size()), r.findings};
 }
 
-// The old meaning: the tests of the rules "class_value" and "handle_value_init".
+// The old meaning: the tests of the rule "handle_value_init".
 Migrated migrated_old(const std::string& body, Cpp cpp = Cpp::Same)
 {
     return migrated(body, cpp, true);
 }
 
 } // namespace
-
-TEST(MigrateClassValue, FieldParameterLocalAndReturn)
-{
-    EXPECT_EQ(migrated_old("class H {\n    public Pt a;\n    public void F(Pt p) { Pt l; }\n    public Pt G() { return new $Pt(); }\n}\n").text,
-        "class H {\n    public Value<Pt> a;\n    public void F(Value<Pt> p) { Value<Pt> l; }\n"
-        "    public Value<Pt> G() { return new Pt(); }\n}\n");
-}
-
-TEST(MigrateClassValue, ContainerArgumentAndClone)
-{
-    EXPECT_EQ(migrated_old("class H {\n    public std.vector<Pt> v;\n    public void F(Pt p) { Pt q = p.Clone(); }\n}\n").text,
-        "class H {\n    public std.vector<Value<Pt>> v;\n    public void F(Value<Pt> p) { Value<Pt> q = p.Clone(); }\n}\n");
-}
-
-TEST(MigrateClassValue, NewAndVarWithNew)
-{
-    // "new C(" stays. A "var" local with "new C(...)" gets the type: the C++ has the type for "auto".
-    EXPECT_EQ(migrated_old("class H {\n    public void F() { Pt a = new Pt(); var b = new Pt(); var c = new Pt().x; Pt d = new $Pt(); }\n}\n", Cpp::Skip).text,
-        "class H {\n    public void F() { Value<Pt> a = new Pt(); Value<Pt> b = new Pt(); var c = new Pt().x; Value<Pt> d = new Pt(); }\n}\n");
-}
-
-TEST(MigrateClassValue, InParameter)
-{
-    EXPECT_EQ(migrated_old("class H {\n    public void F(in Pt p) { }\n    public void G() { }\n}\n").text,
-        "class H {\n    public void F(in Value<Pt> p) { }\n    public void G() { }\n}\n");
-}
-
-TEST(MigrateClassValue, StaticAccessHandleAndTypeTestStay)
-{
-    const std::string s = "class K {\n    public static int n = 3;\n    public int x = 0;\n    public K() { }\n    public static K Make() { return new K(); }\n}\n"
-                          "class H {\n    public $Pt h;\n    public void F($Pt p) { int a = K.n; K k = K.Make(); bool t = p is $Pt; }\n}\n";
-    EXPECT_EQ(migrated_old(s).text,
-        "class K {\n    public static int n = 3;\n    public int x = 0;\n    public K() { }\n    public static Value<K> Make() { return new K(); }\n}\n"
-        "class H {\n    public Pt h;\n    public void F(Pt p) { int a = K.n; Value<K> k = K.Make(); bool t = p is Pt; }\n}\n");
-}
-
-TEST(MigrateClassValue, SubclassAndCommentsAndStrings)
-{
-    EXPECT_EQ(migrated_old("class D : Pt { public Pt a; /* Pt */ public void F() { string s = \"Pt x\"; } // Pt\n}\n").text,
-        "class D : Pt { public Value<Pt> a; /* Pt */ public void F() { string s = \"Pt x\"; } // Pt\n}\n");
-}
-
-TEST(MigrateClassValue, NativeBaseAndStructStay)
-{
-    const std::string s = "class H {\n    public Boss b = new $Boss();\n    public Stats s;\n    public $Pt h;\n}\n";
-    EXPECT_EQ(migrated_old(s, Cpp::SameButInit).text, "class H {\n    public Boss b = new Boss();\n    public Stats s;\n    public Pt h;\n}\n");
-}
-
-TEST(MigrateClassValue, MethodAndOperator)
-{
-    EXPECT_EQ(migrated_old("class H {\n    public Pt Dup(Pt o) { return o.Clone(); }\n    public Pt operator+(Pt b) { return b.Clone(); }\n}\n").text,
-        "class H {\n    public Value<Pt> Dup(Value<Pt> o) { return o.Clone(); }\n"
-        "    public Value<Pt> operator+(Value<Pt> b) { return b.Clone(); }\n}\n");
-}
 
 TEST(MigrateHandleValueInit, FieldAndLocal)
 {
@@ -254,15 +200,6 @@ TEST(MigrateBoxStruct, ContainerArgumentAndValueStruct)
 TEST(MigrateBoxStruct, ClassHandleGoesToHandleMark)
 {
     EXPECT_EQ(migrated("class H {\n    public $Pt h;\n    public $Boss b;\n}\n").text, "class H {\n    public Pt h;\n    public Boss b;\n}\n");
-}
-
-TEST(MigrateClassValue, MemberWithoutAccessWord)
-{
-    // The rule "access_default" inserts at the start of the type: both edits stay.
-    const OldMeaning old(true);
-    const hotc::MigrateResult r = hotc::migrate(options("class H {\n    Pt a;\n    Pt F(Pt p) { return p.Clone(); }\n}\n"));
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_NE(r.text.find("class H {\n    public Value<Pt> a;\n    public Value<Pt> F(Value<Pt> p)"), std::string::npos) << r.text;
 }
 
 TEST(MigrateHandleMark, EachTypePosition)
@@ -338,13 +275,6 @@ TEST(MigrateHandleMark, WithBoxStruct)
                        "    public void F($Stats p) { }\n}\n").text,
         "class H {\n    public Box<Stats> s = new Box<Stats>();\n    public std.vector<Box<Stats>> v;\n    public Pt h;\n"
         "    public void F(Box<Stats> p) { }\n}\n");
-}
-
-TEST(MigrateHandleMark, WithClassValue)
-{
-    // The old meaning: a plain class name is the box. The second run reads the new meaning.
-    EXPECT_EQ(migrated_old("class H {\n    public Pt a;\n    public $Pt h = new $Pt();\n    public void F(Pt p, $Pt q) { }\n}\n").text,
-        "class H {\n    public Value<Pt> a;\n    public Pt h = new Pt();\n    public void F(Value<Pt> p, Pt q) { }\n}\n");
 }
 
 // MIGRATION-TEMP: remove after migration (one test for each old form: the error names the new form)

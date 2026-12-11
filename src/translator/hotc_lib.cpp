@@ -6682,15 +6682,11 @@ void translate_impl(
             hotc::resolve_value_uses(cd, types);
         for (hotc::ast::InterfaceDef& d : sc.interfaces)
             hotc::resolve_value_uses(d, types);
-        // MIGRATION-TEMP: remove after migration (rules "class_value" and "box_struct")
+        // MIGRATION-TEMP: remove after migration (rule "box_struct")
         if (hotc::g_migrate_marks)
             for (const ClassDef& cd : sc.classes)
-            {
                 if (cd.is_value)
                     hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxStruct, 0, cd.name);
-                else if (old_meaning && !types.value_storage(cd.name).empty()) // a plain name is a box only in the old meaning
-                    hotc::add_migrate_mark_resolved(hotc::MigrateMarkKind::BoxClass, 0, cd.name);
-            }
     }
     for (ClassDef& cd : sc.classes)
         snapshot_types(cd);
@@ -10157,8 +10153,7 @@ void translate_impl(
                     }
                     else
                     {
-                        // The Clone() of a derived class replaces the Clone() of its base (HOT-117): no 'new'.
-                        if (am && !m.is_new && !(m.name == "Clone" && m.params.empty() && am->params.empty() && !am->is_static && am->vslot_owner.empty()))
+                        if (am && !m.is_new)
                         {
                             const bool v = !am->vslot_owner.empty();
                             fail_at(map, m.pos,
@@ -10314,29 +10309,6 @@ void translate_impl(
                         fail_at(map, cd.pos, msg);
                     }
                 }
-        }
-
-        // ---- Clone() (HOT-117): the zero-parameter Clone of a class with no native base replaces the default copy
-        if (script_root(cd)->base.empty())
-        {
-            auto zero_clone = [](const ClassDef& c) -> const Method*
-            {
-                for (const Method& m : c.methods)
-                    if (m.name == "Clone" && m.params.empty() && !m.is_static)
-                        return &m;
-                return nullptr;
-            };
-            if (const Method* m = zero_clone(cd))
-            {
-                if (opt.aot_optimized && script_parent(cd))
-                    fail_at(map, m->pos, "user Clone() in a class hierarchy is not supported in optimized AOT");
-                if (m->script_ret != cd.name && m->ret != cd.name)
-                    fail_at(map, m->pos, "Clone() of class '" + cn + "' must return 'Value<" + cn + ">'");
-            }
-            else
-                for (const ClassDef* p = script_parent(cd); p; p = script_parent(*p))
-                    if (zero_clone(*p))
-                        fail_at(map, cd.pos, "class '" + cn + "' must define Clone(): its base '" + p->name + "' defines Clone()");
         }
 
         // ---- the hooks (design 4.7)
@@ -11010,7 +10982,6 @@ void translate_impl(
         // In AOT code a public class can have a child in another unit: its shell is not final and
         // has the tag constructor. The shell has the same layout, so the shell hash does not change.
         const bool child_shell = parent_shell || (opt.aot && !cd.is_private && cn != kModuleName);
-        bool has_clone = false; // true: the shell has the clone constructor
         const std::string shell_head = "struct " + shell + (child_shell && !cd.is_sealed ? "" : " final") + " : "
             + (par ? par->name + "_Shell" : BL + (opt.aot_optimized ? ", hot::ShellCore" : ", hot::ShellBase"));
         const size_t shell_head_end = o.s.size() + shell_head.size();
@@ -11081,23 +11052,12 @@ void translate_impl(
                         + "(std::forward<A>(a)...)\n    {\n    }\n",
                     cd.line, cd.pos);
         }
-        // The clone constructor (design 5.3, box). It exists for a shell with no native base. It
-        // builds the base without the state, copies the state of the source and does not run a
-        // script constructor. A child shell builds on the parent shell with the tag ConstructChild.
-        has_clone = root.base.empty() && !opt.aot_optimized;
-        if (has_clone)
-            mapped("    explicit " + shell + "(hot::CloneFrom, const hot::ShellBase* src)"
-                    + (par ? " : " + par->name + "_Shell(hot::ConstructChild{})" : std::string()) + "\n    {\n        "
-                    + "hot::clone_state(this, &" + cn + "_record, src);\n    }\n",
-                cd.line, cd.pos);
         // The operators of the class. Native code and C++ call the shell members. A member reads the
         // slot of the written operator, like the thunk does, so a reload changes the result. A
-        // parameter "in C" is "const C&" here: the call borrows the object as a hot::Value. The
-        // return of "C" is a hot::Value<C>. The member of a compare operator or of an operator that
-        // returns a value is const, like the member of a struct. The translator adds "!=" for a
-        // written "==" and the compound operators for a written binary operator that returns the
-        // class. A compound operator takes the state of the result (hot::assign_value). A ".cpp"
-        // script has only the written operators. The member is const when the C++ method is const.
+        // parameter "in Value<C>" is the object, as in the slot. The member of a compare operator or
+        // of an operator that returns a value is const, like the member of a struct. The translator
+        // adds "!=" for a written "==". A ".cpp" script has only the written operators. The member is
+        // const when the C++ method is const.
         // Optimized AOT code has no slot, so this block adds no operator members. The body of the
         // operator is the member then (see body_member).
         loop_timer.sub(26);
@@ -11105,7 +11065,6 @@ void translate_impl(
         {
             std::string ops;
             bool has_eq = false;
-            std::set<std::string> compound_done;
             for (const Method& m : cd.methods)
             {
                 if (m.op.empty() || m.overrides_virtual)
@@ -11116,9 +11075,9 @@ void translate_impl(
                 std::string ps, as, sig_ps;
                 for (const Param& p : m.params)
                 {
-                    const std::string t = p.value ? "const " + p.script_type + "&" : p.type;
-                    ps += (ps.empty() ? "" : ", ") + name_in_type(t, p.name);
-                    as += ", " + (p.value ? "hot::borrow_value(" + p.name + ")" : arg_expr(types, p.type, p.name));
+                    // "in Value<C>" is "C_Shell&" in the slot: the member takes a const object, as in C++.
+                    ps += (ps.empty() ? "" : ", ") + name_in_type(p.value ? "const " + p.type : p.type, p.name);
+                    as += ", " + (p.value ? "const_cast<" + p.type + ">(" + p.name + ")" : arg_expr(types, p.type, p.name));
                     sig_ps += ", " + p.type;
                 }
                 ops += "    " + ret + " " + hotc::cxx_member_name(m) + "(" + ps + ")" + (is_const ? " const" : "")
@@ -11126,11 +11085,6 @@ void translate_impl(
                     + (is_const ? "const_cast<" + shell + "*>(this)" : std::string("this")) + ", " + slot_id(m.name) + as
                     + ");\n    }\n";
                 has_eq = has_eq || m.name == "op_eq";
-                // "a += b" for "a + b": only a binary operator of arithmetic or bits that returns the class.
-                const std::string value_ret = "hot::Value<" + cn + ">";
-                if (!sc.is_cpp && m.params.size() == 1 && hotc::is_binary_op_ident(m.name) && ret == value_ret)
-                    ops += "    " + shell + "& operator" + m.op + "=(" + ps + ")\n    {\n        hot::assign_value(*this, (*this "
-                        + m.op + " " + arg_expr(types, m.params[0].type, m.params[0].name) + "));\n        return *this;\n    }\n";
             }
             if (has_eq && !sc.is_cpp)
                 ops += "    bool operator!=(const " + cn + "& o) const { return !(*this == o); }\n";
@@ -11786,7 +11740,7 @@ void translate_impl(
             if (overloads.empty())
                 overloads.emplace_back();
             // HOT-159: a value object of this class is built in the memory of this unit by the owner unit.
-            const bool value_able = !types.script_native_base(cn).empty() && !cd.is_value && !types.is_script_interface(cn)
+            const bool value_able = !cd.is_value && !types.is_script_interface(cn)
                 && !cd.is_abstract;
             bool value_dflt = false;
             for (const std::vector<Param>& ps : overloads)
@@ -11999,7 +11953,7 @@ void translate_impl(
         // HOT-159: a class that can be a value object gets "build_value" and CtorEntry::make_at, so
         // an importer can build it in its own memory too. The test does not depend on the meaning of a
         // plain class name: an importer can have the other meaning.
-        const bool value_able = !types.script_native_base(cn).empty() && !cd.is_value && !types.is_script_interface(cn)
+        const bool value_able = !cd.is_value && !types.is_script_interface(cn)
             && !cd.is_abstract && !cd.iface_parent;
         for (const Method& m : ctor_ms)
             info.ctor_arities.insert(m.params.size());
@@ -12142,11 +12096,6 @@ void translate_impl(
                         + "*>(args);\n        return std::apply([mem](auto&... x) -> hot::ShellBase* {\n"
                         + "            return mem ? ::new (mem) " + shell + "(hot::Construct{}, x...) : new " + shell
                         + "(hot::Construct{}, x...);\n        }, t);\n    }\n";
-                if (has_clone)
-                    construct_text += "    if (key == hot::kCloneKey || std::strcmp(key, hot::kCloneKey) == 0) {\n"
-                                      "        const hot::ShellBase* src = *static_cast<const hot::ShellBase* const*>(args);\n"
-                                      "        return mem ? ::new (mem) " + shell + "(hot::CloneFrom{}, src) : new " + shell
-                        + "(hot::CloneFrom{}, src);\n    }\n";
                 construct_text += "    return nullptr;\n}\n";
                 mapped(construct_text, cd.line, cd.pos);
                 o.w("\n");
@@ -12155,8 +12104,6 @@ void translate_impl(
                 o.w("static const char* const " + P + "construct_keys[] = {");
                 for (size_t k = 0; k < ctor_ms.size(); ++k)
                     o.w("typeid(" + sa_name(k) + ").name(), ");
-                if (has_clone)
-                    o.w("hot::kCloneKey, ");
                 o.w("nullptr};\n\n");
                 flag_regs.push_back("    " + cn + "_record.construct_keys = " + P + "construct_keys;\n");
             }
@@ -13040,18 +12987,6 @@ void translate_impl(
                 on_reload_init = " " + P + "onReload_hook,\n";
                 info.on_reload = P + "onReload_hook";
             }
-        // The user Clone() of a class with no native base replaces the default copy (clone_shell_in).
-        if (has_clone)
-            for (const Method& m : cd.methods)
-                if (m.name == "Clone" && m.params.empty() && !m.is_static)
-                {
-                    mapped("static std::shared_ptr<hot::ShellBase> " + P
-                            + "clone_hook(const hot::ShellBase* s)\n{\n    return " + P + "Clone(static_cast<" + shell
-                            + "*>(const_cast<hot::ShellBase*>(s))).handle();\n}\n",
-                        m.line, m.pos);
-                    o.w("\n");
-                    flag_regs.push_back("    " + cn + "_record.clone = &" + P + "clone_hook;\n");
-                }
         // A child without an onReload hook uses the hook of the parent.
         if (on_reload_init.empty() && pinfo && !pinfo->on_reload.empty())
         {
@@ -13297,10 +13232,6 @@ void translate_impl(
         o.w("    reg.set_live_flag(&hot_live);\n");
     if (has_module)
         o.w("    reg.set_module_state(&" + kModuleName + "_layout, &" + kModuleName + "_slot);\n");
-    // A copy of a hot::Value must keep this generation alive (V7). The record names the generation.
-    // A module with free functions only has no record, so the call names the generation.
-    if (o.s.find("hot::Value<") != std::string::npos)
-        o.w("    hot::set_value_generation(GEN);\n");
     for (const auto& r : registers)
         o.w("    reg.add(&" + r.first + "_record, &" + r.first + "_create);\n");
     {

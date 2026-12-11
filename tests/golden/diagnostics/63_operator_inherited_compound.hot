@@ -1,11 +1,11 @@
 class Base {
     public int n = 0;
-    public Value<Base> operator+(in Value<Base> o) { return new Base(); }
+    public Base operator+(in Value<Base> o) { return new Base(); }
 }
 class Derived : Base {
 }
 class User {
-    public void run(Value<Derived> d, Value<Base> x) {
+    public void run(in Value<Derived> d, in Value<Base> x) {
         d += x;
     }
 }

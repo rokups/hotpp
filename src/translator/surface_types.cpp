@@ -736,7 +736,7 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
         else if (const std::string inner = qualify ? (*qualify)(u.inner) : u.inner; types.value_storage(inner).empty()
                  && (types.is_handle_value(inner) || (types.is_script_class(inner) && !types.is_script_value(inner))
                      || types.is_script_interface(inner)))
-            diag.add(u.pos, map, "Value<C> needs a script class with no native base: '" + u.inner + "' is not one");
+            diag.add(u.pos, map, "Value<C> needs a script class: '" + u.inner + "' is not one");
     }
 }
 

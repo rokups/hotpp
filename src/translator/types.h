@@ -243,9 +243,8 @@ public:
     // the canonical script type (a "T[N]" is an array template already). The rules:
     //  - "$C" is the handle form of the rule of C (default "std::shared_ptr<C>"). "$S" on a struct
     //    or a value type is "std::shared_ptr<S>".
-    //  - A bare script class "C" is the object "hot::Value<C>" (the script writes "Value<C>"; see
-    //    value_storage()). Only "$C" is the handle (the script writes "C"). A class with a native base
-    //    has no object form: the checker reports it.
+    //  - A bare script class "C" is the object by value (the script writes "Value<C>"; see
+    //    value_storage()). Only "$C" is the handle (the script writes "C").
     //  - "T*" stays "T*". A field "T*" of a native class with a weak source is "hot::CheckedPtr<T>".
     //  - "T?" is "std::optional<M>", where M is the mapping of T.
     //  - "T[]" is "hot::span<M>", or "std::span<M>" after set_view_type("std").
@@ -289,13 +288,11 @@ public:
     // example "SharedPtr<$T>": the count is in the object, and the C++ handle takes a raw pointer.
     bool handle_takes_raw(const std::string& type) const;
 
-    // The C++ storage type of a "C" (a bare script class) declaration: "hot::Value<E>". E is the element type of
-    // the handle of T (the shell of the script class). T must be a script class with no native base
-    // and a std::shared_ptr handle. A script class with a native base is a value object (HOT-159):
+    // The C++ storage type of a "C" (a bare script class) declaration: a value object (HOT-159),
     // "hot::CellValue<C_Shell>" for a field, else "hot::InlineValue<C_Shell>". Any other type gives an empty string.
     std::string value_storage(const std::string& type, StorageUse use = StorageUse::Local) const;
 
-    // The shell "C_Shell" of a script class with a native base: a "Value<C>" of it is a value object
+    // The shell "C_Shell" of a script class: a "Value<C>" of it is a value object
     // (inline_value.h). Any other type gives an empty string.
     std::string value_object_shell(const std::string& type) const;
 

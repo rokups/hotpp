@@ -304,3 +304,68 @@ TEST(ValueObjectTranslation, OwnerUnitBuildsInCallerMemory)
     ASSERT_TRUE(a.ok) << a.diagnostics;
     EXPECT_TRUE(has(a.cpp, "Gem_Shell* hot_fn_pets__Gem__build_value(void* __mem, int32_t n0)\n{")) << a.cpp;
 }
+
+// A script class with no native base is a value object too: "Value<C>" is the C++ "C foo;".
+// "Clone()" is a plain method that the class writes: no built-in copy exists.
+TEST(ValueObjectTranslation, ClassWithNoNativeBase)
+{
+    const std::string plain = "class Pl {\n    public int v;\n    public void Bump() { v = v + 1; }\n}\n"
+                              "class Pn {\n    public int n;\n    public Pn(int n0) { n = n0; }\n    public Pn Clone() { return new Pn(n); }\n}\n"
+                              "class Ps : Pl { }\n";
+    const hotc::TranslateResult r = run(plain
+        + "class User : Widget {\n"
+          "    public Value<Pl> pl;\n"
+          "    public Value<Pn> pn = new Pn(4);\n"
+          "    public std.vector<Value<Pl>> many;\n"
+          "    public std.vector<Pl> handles;\n"
+          "    public int I(in Value<Pl> p) { return p.v; }\n"
+          "    public void F() {\n"
+          "        Value<Pl> a;\n"
+          "        Value<Pn> b = new Pn(2);\n"
+          "        a.Bump();\n"
+          "        b = new Pn(b.n + 1);\n"
+          "        Pn h = b.Clone();\n"
+          "        int s = I(a) + I(pl) + a.v + b.n + pn.n + h.n;\n"
+          "    }\n"
+          "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"hot::CellValue<Pl_Shell> pl;", "hot::CellValue<Pn_Shell>(Pn__value(4))",
+             "std::vector<hot::InlineValue<Pl_Shell>> many;", "std::vector<std::shared_ptr<Pl>> handles;",
+             "hot::InlineValue<Pl_Shell> a = hot::InlineValue<Pl_Shell>();",
+             "hot::InlineValue<Pn_Shell> b = hot::InlineValue<Pn_Shell>(Pn__value(2));", "hot::rebuild_value(b, Pn__value_kept(",
+             "hot::construct_value<Pn_Shell>(", "template <> struct hot::value_default<Pl_Shell>", "Pl_Shell& p"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    for (const char* s : {"hot::Value<", "clone_shell", "hot::as_value"})
+        EXPECT_FALSE(has(r.cpp, s)) << s << "\n" << r.cpp;
+
+    const struct
+    {
+        const char* body;
+        const char* msg;
+    } cases[] = {
+        {"class U { public Value<Pl> M() { Value<Pl> a; return a; } }\n", "cannot be a result"},
+        {"class U { public void M(Value<Pl> p) { } }\n", "cannot be a parameter by value"},
+        {"class U { public void M() { Value<Pl> a; Value<Pl> b = a; } }\n", "a value object cannot be copied"},
+        {"class U { public void M() { Value<Pl> a; Value<Pl> b; a = b; } }\n", "a value object cannot be copied"},
+        {"class U { public void M() { Value<Pl> a = new Ps(); } }\n", "holds exactly a 'Pl'"},
+        {"class U { public void M() { Value<Pn> a = new Pn(1); Value<Pn> b = a.Clone(); } }\n", "must be 'new Pn(...)'"},
+        {"class U { public void M() { Value<Pl> a; Pl b = a; } }\n", "Write 'in Value<Pl>' to borrow it"},
+        {"class U { public void M() { Value<Pl> a; Weak<Pl> b = a; } }\n", "a value object has no owner"},
+        {"class U { public int M(Pl p) { var q = p.Clone(); return 0; } }\n", "has no built-in 'Clone'"},
+        {"class U { public Value<Pl> operator+(in Value<Pl> o) { return new Pl(); } }\n", "cannot be a result"},
+    };
+    for (const auto& c : cases)
+    {
+        const hotc::TranslateResult e = run(plain + c.body);
+        EXPECT_FALSE(e.ok) << c.body;
+        EXPECT_TRUE(has(e.diagnostics, c.msg)) << c.body << "\n" << c.msg << "\n" << e.diagnostics;
+    }
+}
+
+// A native class has no "Value<C>": the object would have no owner, and a native function can take one.
+TEST(ValueObjectTranslation, NativeClassHasNoValue)
+{
+    const hotc::TranslateResult r = run("class U : Widget { public void M() { Value<Counted> a; } }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "Value<C> needs a script class")) << r.diagnostics;
+}
