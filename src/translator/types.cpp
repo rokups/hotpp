@@ -828,8 +828,8 @@ std::string TypeModel::targ_storage(const std::string& type) const
             {
                 if (const std::string i = iface_storage(arg); !i.empty())
                     return i; // an interface handle: "List<I>" holds "hot::Iface<I__iface>" (D12)
-                if (is_script_class(arg) && !is_script_value(arg) && is_handle(arg))
-                { // a bare script class is a value object
+                if ((is_script_class(arg) && !is_script_value(arg) && is_handle(arg)) || is_native_value_object(arg))
+                { // a bare counted class is a value object
                     const std::string v = value_storage(arg);
                     return v.empty() ? storage(arg) : v;
                 }
@@ -963,7 +963,7 @@ std::string TypeModel::map_plain(const std::string& type, StorageUse use) const
 
 std::string TypeModel::map_marked(const std::string& type, StorageUse use) const
 {
-    // A bare script class "C" is the value object storage (value_storage). "const C&" keeps the "const" and the "&".
+    // A bare counted class "C" is the value object storage (value_storage). "const C&" keeps the "const" and the "&".
     if (!raw_script_refs_)
     {
         std::string inner = type;
@@ -977,7 +977,8 @@ std::string TypeModel::map_marked(const std::string& type, StorageUse use) const
             prefix = "const ";
             inner = trim_blank(inner.substr(6));
         }
-        if (!inner.empty() && inner[0] != '$' && is_script_class(inner) && !is_script_value(inner))
+        if (!inner.empty() && inner[0] != '$'
+            && ((is_script_class(inner) && !is_script_value(inner)) || is_native_value_object(inner)))
             if (const std::string v = value_storage(inner, use); !v.empty())
                 return prefix + v + std::string(amps, '&');
     }
@@ -1136,12 +1137,21 @@ std::string TypeModel::value_object_shell(const std::string& type_in) const
         type.erase(0, 6);
     type = unmark(type);
     const auto it = script_.find(type);
-    if (it == script_.end() || it->second.is_value || is_script_interface(type))
+    if ((it != script_.end() && it->second.is_value) || is_script_interface(type))
         return {};
     // MIGRATION-TEMP: remove after migration (in the old meaning a bare class with a native base is the handle value)
     if (g_old_class_meaning)
         return {};
-    return type + "_Shell";
+    if (it != script_.end())
+        return type + "_Shell";
+    // A native counted class is its own shell. In a ".cpp" script a bare native class is the C++ object.
+    return !raw_script_refs_ && is_handle(type) ? targ_storage(type) : std::string();
+}
+
+bool TypeModel::is_native_value_object(const std::string& type) const
+{
+    // is_handle() is false for "const T", "T*" and "T&".
+    return is_handle(type) && !is_script_class(type) && !value_object_shell(type).empty();
 }
 
 std::string TypeModel::value_storage(const std::string& type_in, StorageUse use) const
@@ -1160,7 +1170,8 @@ bool TypeModel::is_handle_value(const std::string& type_in) const
     std::string type = trim_blank(type_in);
     while (type.rfind("const ", 0) == 0)
         type.erase(0, 6);
-    if (type.empty() || type[0] == '$' || is_script_interface(type) || !value_storage(type).empty())
+    if (type.empty() || type[0] == '$' || is_script_interface(type)
+        || (is_script_class(type) && !value_storage(type).empty()))
         return false;
     const auto it = script_.find(type);
     if (it != script_.end() && it->second.is_value)

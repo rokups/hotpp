@@ -732,11 +732,9 @@ void check_surface_uses(const Script& sc, const TypeModel& types, const LineMap&
             if (!types.is_script_value(u.inner))
                 diag.add(u.pos, map, "Box<S> needs a struct of the script: '" + u.inner + "' is not one");
         }
-        // "Value<X>" of a struct or a builtin is X. A counted class with no box is an error.
-        else if (const std::string inner = qualify ? (*qualify)(u.inner) : u.inner; types.value_storage(inner).empty()
-                 && (types.is_handle_value(inner) || (types.is_script_class(inner) && !types.is_script_value(inner))
-                     || types.is_script_interface(inner)))
-            diag.add(u.pos, map, "Value<C> needs a script class: '" + u.inner + "' is not one");
+        // "Value<X>" of a struct or a builtin is X. An interface has no object.
+        else if (types.is_script_interface(qualify ? (*qualify)(u.inner) : u.inner))
+            diag.add(u.pos, map, "Value<C> needs a class: '" + u.inner + "' is an interface");
     }
 }
 

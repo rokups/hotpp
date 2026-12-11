@@ -243,7 +243,7 @@ public:
     // the canonical script type (a "T[N]" is an array template already). The rules:
     //  - "$C" is the handle form of the rule of C (default "std::shared_ptr<C>"). "$S" on a struct
     //    or a value type is "std::shared_ptr<S>".
-    //  - A bare script class "C" is the object by value (the script writes "Value<C>"; see
+    //  - A bare counted class "C" is the object by value (the script writes "Value<C>"; see
     //    value_storage()). Only "$C" is the handle (the script writes "C").
     //  - "T*" stays "T*". A field "T*" of a native class with a weak source is "hot::CheckedPtr<T>".
     //  - "T?" is "std::optional<M>", where M is the mapping of T.
@@ -288,15 +288,20 @@ public:
     // example "SharedPtr<$T>": the count is in the object, and the C++ handle takes a raw pointer.
     bool handle_takes_raw(const std::string& type) const;
 
-    // The C++ storage type of a "C" (a bare script class) declaration: a value object (HOT-159),
-    // "hot::CellValue<C_Shell>" for a field, else "hot::InlineValue<C_Shell>". Any other type gives an empty string.
+    // The C++ storage type of a "C" (a bare counted class) declaration: a value object (HOT-159),
+    // "hot::CellValue<S>" for a field, else "hot::InlineValue<S>". "S" is value_object_shell().
+    // Any other type gives an empty string.
     std::string value_storage(const std::string& type, StorageUse use = StorageUse::Local) const;
 
-    // The shell "C_Shell" of a script class: a "Value<C>" of it is a value object
-    // (inline_value.h). Any other type gives an empty string.
+    // The class in a value object (inline_value.h): "C_Shell" for a script class, and the C++ class
+    // for a native counted class (is_handle()). A "Value<C>" of them is a value object. A script
+    // struct, a script interface, a native class in a ".cpp" script and any other type give an empty string.
     std::string value_object_shell(const std::string& type) const;
 
-    // True for a bare handle class "T" that is no box: a native handle class, a script class with a native
+    // True for a native counted class that has a value object.
+    bool is_native_value_object(const std::string& type) const;
+
+    // True for a bare handle class "T": a native handle class (also with a value object), a script class with a native
     // base, and a script class with a handle that is not a std::shared_ptr. "T a;" builds the object.
     // shortcut: a copy the translator does not see shares the object, upgrade to a move-only box if a defect shows
     bool is_handle_value(const std::string& type) const;

@@ -153,7 +153,7 @@ TEST(ValueObjectTranslation, Errors)
         {"class U : Widget { public void M() { std.optional<Pet> o; Value<Pet> f; o.emplace(f); } }\n",
             "a value object goes to a native function only as"},
         {"interface IPet { int Get(); }\nclass U : Widget { public void M() { Value<IPet> a; } }\n",
-            "Value<C> needs a script class"},
+            "is an interface"},
     };
     for (const auto& c : cases)
     {
@@ -362,10 +362,22 @@ TEST(ValueObjectTranslation, ClassWithNoNativeBase)
     }
 }
 
-// A native class has no "Value<C>": the object would have no owner, and a native function can take one.
-TEST(ValueObjectTranslation, NativeClassHasNoValue)
+TEST(ValueObjectTranslation, NativeClassIsAValueObject)
 {
-    const hotc::TranslateResult r = run("class U : Widget { public void M() { Value<Counted> a; } }\n");
-    EXPECT_FALSE(r.ok);
-    EXPECT_TRUE(has(r.diagnostics, "Value<C> needs a script class")) << r.diagnostics;
+    const hotc::TranslateResult r = run("class U : Widget {\n"
+                                        "    public Value<Counted> f;\n"
+                                        "    public std.vector<Value<Counted>> many;\n"
+                                        "    public std.vector<Counted> handles;\n"
+                                        "    public std.vector<std.shared_ptr<Counted>> shared;\n"
+                                        "    public void M() {\n"
+                                        "        Value<Counted> a;\n"
+                                        "        auto s = std.make_shared<Counted>();\n"
+                                        "    }\n"
+                                        "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"hot::CellValue<Counted> f;", "std::vector<hot::InlineValue<Counted>> many;",
+             "std::vector<hot::Intrusive<Counted, &Counted::AddRef, &Counted::Release>> handles;",
+             "hot::InlineValue<Counted> a", "std::make_shared<Counted>()"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "InlineValue<std::shared_ptr")) << r.cpp;
 }

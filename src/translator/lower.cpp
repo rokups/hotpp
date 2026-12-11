@@ -5161,7 +5161,8 @@ struct Lowerer
                 continue;
             }
             const bool cls = a.kind == TypeRef::Kind::Name && !a.handle && !a.value_box && !a.has_args && a.marks.empty()
-                && a.words.empty() && cx.types->is_script_class(type_name(a));
+                && a.words.empty()
+                && (cx.types->is_script_class(type_name(a)) || cx.types->is_native_value_object(type_name(a)));
             // A native class keeps its name as the argument of a template ("Find<Node>"), not its handle.
             const std::string t = cls ? std::string() : cpp_type(last + "<" + render(a) + ">", TypeModel::StorageUse::Local, n.pos);
             out += (out.empty() ? "" : ", ") + (cls ? type_name(a) : t.substr(last.size() + 1, t.size() - last.size() - 2));
@@ -7103,7 +7104,7 @@ struct Lowerer
                 else
                     cx.ref_value_locals.erase(d->name);
                 if (d->value && cx.types)
-                    d->type = cx.types->is_handle_value(object_type(d->type))
+                    d->type = cx.types->is_handle_value(object_type(d->type)) && !is_value_object(d->type)
                         ? cx.types->cpp_storage("$" + object_type(d->type), TypeModel::StorageUse::Local)
                         : cx.types->value_storage(object_type(d->type));
                 expr(d->init);
