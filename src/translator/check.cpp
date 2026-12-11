@@ -4344,6 +4344,9 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
             const std::string* g = foreign_member(*args[i]);
             if (r || g)
                 f.ref_args.emplace(callee, i, r ? *r : "", g ? *g : "");
+            // A native callee can take the field by "T&": the field has a write of another form (HOT-171).
+            if (r)
+                f.own_other.insert(*r);
         }
     };
     std::set<std::string> param_names;

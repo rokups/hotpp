@@ -580,3 +580,13 @@ TEST(ParamFormTranslation, PlainAssignmentSkipNeedsEveryWriteFromTheSameParamete
         EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __p")) << c << r.cpp;
     }
 }
+
+// A field that goes to a native function can be written there by "T&": a plain "f = p" does not hide it (HOT-171 review).
+TEST(ParamFormTranslation, FieldPassedToANativeCallIsAnOtherWriteOfThePlainAssignment)
+{
+    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <utility>;\n"
+        "class Foo { private std.vector<std.string> items;\n"
+        "  public int Set(std.vector<std.string> p) { items = p; std.swap(items, items); return 0; } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::vector<std::string>> __p")) << r.cpp;
+}
