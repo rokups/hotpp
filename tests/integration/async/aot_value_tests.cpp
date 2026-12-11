@@ -5,6 +5,7 @@
 // HOT-159: value objects in plain and optimized AOT code (script aot_value.hot). The optimized
 // shell has no ShellBase, so it needs its own by-value mark for the owner gates and the tasks.
 #include "Actor.h"
+#include "Object.h"
 #include "RefPtr.h"
 #include "hot/aot.h"
 #include "hot/runtime.h"
@@ -53,6 +54,19 @@ TEST(AotValue, NewObjectInAValueObjectStorage)
     EXPECT_EQ(RefBase::live, live); // each old object died, and the empty storage destroys nothing
     hot::scheduler().tick();
     EXPECT_EQ(hot::scheduler().size(), 0u);
+}
+
+TEST(AotValue, NativeCountedClassByValue)
+{
+    hot::AotRegistry reg(hot::aot_table);
+    World world;
+    Actor* runner = reg.create_as<Actor>("NativeRunner");
+    world.Add(runner);
+    const int live = Object::live;
+    world.Tick(0.5f);
+    EXPECT_FLOAT_EQ(runner->Position.x, 7.0f + 6.0f);
+    EXPECT_FLOAT_EQ(runner->Position.y, 0.0f); // no handle counts a value object
+    EXPECT_EQ(Object::live, live);
 }
 
 } // namespace

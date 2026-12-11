@@ -244,6 +244,63 @@ TEST_P(BackendTests, ImplicitBaseGivesTheIntrusiveHandle)
     EXPECT_EQ(RefBase::live, liveBefore);
 }
 
+// HOT-159: a "Value<Item>" field of a native counted class keeps its object at a reload and at
+// "item = new Item(...)". A field that gets a different native class destroys the old object one time.
+TEST_P(BackendTests, ValueNativeFieldKeepsItsAddressAtReload)
+{
+    hot::LoadResult v1 = backend->load(source("value_native_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load(source("value_native_v2.hot"), 2);
+    ASSERT_TRUE(v2) << v2.error;
+    const int liveBefore = Object::live;
+    {
+        Session s;
+        ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Smith"));
+        s.commit_at_frame_boundary();
+        auto field = [&](const char* name) { return hot::field_ptr<int>(s.inst.shell, name); };
+        // The cell holds one pointer to the object. Object is the first base of Item.
+        auto object = [&](const char* name) -> Object*
+        {
+            auto* sb = static_cast<hot::ShellBase*>(s.inst.shell);
+            const hot::FieldInfo* f = hot::find_field(sb->cls, name);
+            return f ? *reinterpret_cast<Object**>(static_cast<char*>(sb->state) + f->offset) : nullptr;
+        };
+
+        s.world.Tick(kDt);
+        ASSERT_NE(field("seen"), nullptr);
+        EXPECT_EQ(*field("seen"), 5);
+        EXPECT_EQ(Object::live, liveBefore + 2);
+        Object* before = object("item");
+        ASSERT_NE(before, nullptr);
+
+        ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+        testing::internal::CaptureStderr();
+        s.world.Tick(kDt);
+        const std::string log = testing::internal::GetCapturedStderr();
+        ASSERT_FALSE(s.commit_failed);
+        EXPECT_EQ(hot::active_generation, 2u);
+        EXPECT_NE(log.find("field other changed its type"), std::string::npos) << log;
+        ASSERT_NE(field("extra"), nullptr);
+        EXPECT_EQ(*field("extra"), 5);
+        EXPECT_EQ(object("item"), before);
+        EXPECT_EQ(before->refs, 0);
+        EXPECT_EQ(*field("seen"), 5);
+        EXPECT_EQ(Object::live, liveBefore + 2); // the old "other" died, the new one exists
+        auto* other = static_cast<Item*>(object("other"));
+        ASSERT_NE(other, nullptr);
+        EXPECT_EQ(other->value, 9);
+
+        *field("renew") = 1;
+        s.world.Tick(kDt);
+        EXPECT_EQ(*field("renew"), 2);
+        EXPECT_EQ(object("item"), before);
+        EXPECT_EQ(*field("seen"), 105);
+        EXPECT_EQ(before->refs, 0);
+        EXPECT_EQ(Object::live, liveBefore + 2); // the old object died one time
+    }
+    EXPECT_EQ(Object::live, liveBefore);
+}
+
 // HOT-159: a "Value<Pet>" field keeps its object at a reload that adds a field before it. The
 // migration moves the pointer of the cell, so the address and a weak reference stay valid.
 TEST_P(BackendTests, ValueObjectFieldKeepsItsAddressAtReload)

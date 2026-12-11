@@ -6,6 +6,26 @@
 // handle is an error, and its tasks end when the object dies.
 using "Actor.h";
 using "RefPtr.h";
+using "Object.h";
+
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
+
+// HOT-159: a native counted class by value, in a local and in a field of an object.
+class Anvil {
+    public Value<Item> item = new Item(5);
+}
+
+class NativeRunner : Actor {
+    public override void Tick(float dt) {
+        Value<Item> a = new Item(2);
+        Anvil n = new Anvil();
+        a = new Item(a.value + n.item.value);
+        n.item = new Item(n.item.value + 1);
+        this.Position.x = a.value + n.item.value;
+        this.Position.y = a.refs + n.item.refs;
+        n = null;
+    }
+}
 
 [native, handle("RefPtr<{T}>"), weak_handle("WeakRef<{T}>"), raw_pointer("Get")] class RefBase;
 

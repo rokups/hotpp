@@ -640,6 +640,8 @@ TEST(ValueObjectTranslation, NativeValueMemberPath)
     const hotc::TranslateResult r = run2("", holder + "public void F() { ref int r = h.item.k; Inc(r); } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const auto r__pin = h;")) << r.cpp;
+    // The value object is not a pin target: the use reads it through the pinned holder.
+    EXPECT_TRUE(has(r.cpp, "hot::deref(state_of(hot::shell_of<Holder_Shell>(r__pin, \"Holder\"))->item).k;")) << r.cpp;
 
     const hotc::TranslateResult e = run2("", holder + "public void F() { ref int r = h.item.k; h.item = new Item(); r = 2; } }\n");
     EXPECT_FALSE(e.ok);

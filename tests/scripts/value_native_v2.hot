@@ -1,0 +1,26 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// HOT-159: a field with a native counted class by value, across a reload.
+// Version 2 adds the field "extra" before "item". The field "other" gets a different native class.
+using "Actor.h";
+using "Object.h";
+
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
+
+class Smith : Actor {
+    public int extra = 5;
+    public Value<Item> item = new Item(1);
+    public Value<Item> other = new Item(9);
+    public int seen;
+    public int renew = 0;
+
+    public override void Tick(float dt) {
+        if (renew == 1) {
+            item = new Item(item.value + 100); // the new object takes the cell of the old one
+            renew = 2;
+        }
+        this.seen = item.value + item.refs * 100 + other.refs * 1000;
+    }
+}

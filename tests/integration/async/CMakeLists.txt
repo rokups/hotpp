@@ -70,7 +70,8 @@ foreach(variant "" _opt)
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
     add_executable(integration_aot_value${variant}_tests aot_value_tests.cpp
-        ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
+        ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp ${PROJECT_SOURCE_DIR}/tests/engine/Object.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
     target_include_directories(integration_aot_value${variant}_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/engine)
     target_compile_definitions(integration_aot_value${variant}_tests PRIVATE ${expect_opt})
     target_link_libraries(integration_aot_value${variant}_tests PRIVATE aot_value${variant}_scripts hot::aot GTest::gtest_main)
