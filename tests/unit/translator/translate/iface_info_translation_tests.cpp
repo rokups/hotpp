@@ -99,8 +99,9 @@ TEST(IfaceInfoTranslation, NewClassFieldChangesOneMemberEntry)
         "}\n");
     EXPECT_EQ(a.shape, b.shape) << "a class field is late bound by name";
     const std::vector<uint64_t> d = changed(a, b);
-    ASSERT_EQ(d.size(), 1u);
-    EXPECT_EQ(d[0], hot::iface_name_hash("rate"));
+    ASSERT_EQ(d.size(), 2u); // the field and the field set of the class
+    EXPECT_NE(std::find(d.begin(), d.end(), hot::iface_name_hash("rate")), d.end());
+    EXPECT_NE(std::find(d.begin(), d.end(), hot::iface_name_hash("Clock#fields")), d.end());
 }
 
 TEST(IfaceInfoTranslation, NewStructFieldChangesTheShape)
@@ -179,6 +180,40 @@ TEST(IfaceInfoTranslation, ImporterRecordsTheOwnHashOfAnImport)
         run(dir, "using \"lib.hot\";\nclass U {\n    public void F() { Add(); }\n}\n");
     ASSERT_EQ(user.import_hashes.size(), 1u);
     EXPECT_EQ(user.import_hashes[0].second, own.iface_hash);
+}
+
+// The own hash equals the recorded hash also for generics, a lambda, a ref parameter and a lenient import
+// with a broken body (HOT-174).
+TEST(IfaceInfoTranslation, ImporterRecordsTheOwnHashOfAnImportWithAllBodyForms)
+{
+    TempDir dir;
+    const char* lib =
+        "using <vector>;\n"
+        "std.vector<int> all;\n"
+        "void Inc(ref int v) { v = v + 1; all.clear(); }\n"
+        "class Box<T> { public T v; public T Get() => v; public void Set(T x) { v = x; } }\n"
+        "class Counter {\n"
+        "    private int n;\n"
+        "    public void Step() { var f = (int n) => n + 1; n = f(n); Inc(n); }\n"
+        "}\n";
+    // A lenient import skips a broken body: its hash is the hash of the repaired text.
+    const char* broken = "std.vector<int> all;\nvoid Broken() { int x = ; }\nvoid Fine() { all.clear(); }\n";
+    const char* fixed = "std.vector<int> all;\nvoid Broken() { int x = 0; }\nvoid Fine() { all.clear(); }\n";
+    const std::string head = "using <vector>;\n";
+    const char* user_text = "using \"lib.hot\";\nclass U {\n    public void F() { }\n}\n";
+    write_file(dir.path() / "lib.hot", lib);
+    const hotc::TranslateResult own = run(dir, lib);
+    const hotc::TranslateResult user = run(dir, user_text);
+    ASSERT_EQ(user.import_hashes.size(), 1u) << user.diagnostics;
+    EXPECT_EQ(user.import_hashes[0].second, own.iface_hash);
+
+    write_file(dir.path() / "lib.hot", head + broken);
+    hotc::TranslateOptions o = temp_options(dir, user_text);
+    o.lenient_imports = true;
+    const hotc::TranslateResult lenient = hotc::translate(o);
+    ASSERT_EQ(lenient.import_hashes.size(), 1u) << lenient.diagnostics;
+    const hotc::TranslateResult repaired = run(dir, head + fixed);
+    EXPECT_EQ(lenient.import_hashes[0].second, repaired.iface_hash);
 }
 
 TEST(IfaceInfoTranslation, VirtualAndOverrideMembersAreInTheShape)
