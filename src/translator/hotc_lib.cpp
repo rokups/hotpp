@@ -8906,6 +8906,8 @@ void translate_impl(
         }
         return r;
     };
+    lib_ctx.value_copy = [&types](const std::string& type)
+    { return types.body_param(type, true, false, false) != types.param(type); };
     lib_ctx.const_method = [&facts](const std::string& type, const std::string& method)
     {
         auto it = facts.find(type);

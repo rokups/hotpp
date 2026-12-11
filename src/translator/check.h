@@ -210,6 +210,8 @@ struct ParamContext
     // parents. "$C" gives the fields of C. Empty for any other type.
     std::function<std::vector<std::string>(const std::string& type)> class_fields;
     std::function<bool(const std::string& type, const std::string& method)> const_method;
+    // True when a plain parameter of that type that the body writes gets a body copy of the value (HOT-171).
+    std::function<bool(const std::string& type)> value_copy;
     std::function<const CallTarget*(const ast::CallExpr&)> call_target;
     std::function<char(const std::string& key, size_t arg, size_t argc)> native_arg;
     std::function<const ParamContext&(const ast::ClassDef&)> for_class;

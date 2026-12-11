@@ -83,6 +83,7 @@ Notes on `Value<T>` of a script class:
   - The call `f.M()` is no write of `f` only when `f` is a field of a script class and each script function named `M` writes nothing. A native `M` always counts as a write of `f`, also a const one. This gives an extra copy and no error.
   - A lambda parameter with the name of a field, written in the same body, counts as a write of the field. This gives an extra copy and no error.
   - A local variable with the name of a field hides a write of the field in the same body. The copy is then missing: this case is unguarded.
+- A parameter that goes to a script function that writes only its own plain value parameter needs no copy. The callee copies it. A `ref`, a virtual or a handle callee does not count.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.

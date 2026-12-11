@@ -520,3 +520,20 @@ TEST(ParamFormTranslation, TwoHundredClassesWithAReadOnlyCallHaveNoCopy)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "> __s"));
 }
+
+// A callee that writes only its own plain value parameter copies it: the caller needs no copy (HOT-171).
+// A "ref" callee and a virtual callee keep the copy in the caller.
+TEST(ParamFormTranslation, CalleeThatCopiesItsParameterNeedsNoCopyInTheCaller)
+{
+    const auto copies = [](const std::string& writes, const std::string& param)
+    {
+        const hotc::TranslateResult r = translate_text("using <vector>;\nstruct M { public std.vector<float> a; }\n"
+            "class Foo { public void F2(M m) { Writes(m); }\n" + writes + "}\n");
+        EXPECT_TRUE(r.ok) << r.diagnostics;
+        return has(r.cpp, "hot::In<M> __" + param);
+    };
+    EXPECT_FALSE(copies("  public void Writes(M w) { w.a[0] = 1.0f; }\n", "m"));
+    EXPECT_TRUE(copies("  public void Writes(M w) { w.a[0] = 1.0f; }\n", "w")); // the callee has its copy
+    EXPECT_TRUE(copies("  public void Writes(ref M w) { w.a[0] = 1.0f; }\n", "m"));
+    EXPECT_TRUE(copies("  public virtual void Writes(M w) { w.a[0] = 1.0f; }\n", "m"));
+}

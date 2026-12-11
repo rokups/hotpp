@@ -4066,6 +4066,15 @@ struct ParamAnalysis
         use.stored = true; // the callee is not known
     }
 
+    // The callee copies its plain parameter before it writes it: the writes do not reach our parameter (HOT-171).
+    // An override has its own body, so only a function that no override replaces counts.
+    bool callee_copies(const Method& gm, const Param& gp, const ParamUse& sub) const
+    {
+        return ctx.value_copy && gp.mode == ParamMode::Plain && !gp.weak && !gm.is_virtual && !gm.is_override
+            && !gm.is_abstract && !gm.overrides_virtual && (sub.mutated || sub.aliased)
+            && ctx.value_copy(gp.script_type.empty() ? gp.type : gp.script_type);
+    }
+
     // The use of a parameter of a script function. The lowering changes the body of a class
     // after its analysis, so the memo has the result of a class that is done (S25).
     ParamUse run(const Method& m, const std::string& name)
@@ -4165,8 +4174,8 @@ struct ParamAnalysis
                         const Param& gp = gm->params[i];
                         if (is_ref_type(gp.script_type.empty() ? gp.type : gp.script_type))
                             use.mutated = use.rebound = true; // a "T&" parameter: the callee can write it
-                        else
-                            merge(use, run(*gm, gp.name));
+                        else if (const ParamUse sub = run(*gm, gp.name); !callee_copies(*gm, gp, sub))
+                            merge(use, sub);
                         continue;
                     }
                     call_arg(use, *c, i, lambdas, declared);
