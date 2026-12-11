@@ -3889,32 +3889,6 @@ bool is_assign_op(const std::string& op)
 namespace
 {
 
-// The field that an access path writes: "f", "f.x", "this.f", "this.f.x", "f[1]". A bare name
-// that is a local is not a field. Gives the name or null.
-const std::string* field_root(
-    const Expr& e, const std::set<std::string>& locals, const std::map<std::string, std::string>& fields)
-{
-    if (auto* n = std::get_if<NameExpr>(&e.v))
-    {
-        if (n->parts.empty() || locals.count(n->parts[0]) || !fields.count(n->parts[0]))
-            return nullptr;
-        return &n->parts[0];
-    }
-    if (auto* m = std::get_if<MemberExpr>(&e.v))
-    {
-        if (std::holds_alternative<ThisExpr>(m->obj->v))
-            return fields.count(m->name) ? &m->name : nullptr;
-        return field_root(*m->obj, locals, fields);
-    }
-    if (auto* ix = std::get_if<IndexExpr>(&e.v))
-        return field_root(*ix->obj, locals, fields);
-    if (auto* p = std::get_if<ParenExpr>(&e.v))
-        return field_root(*p->inner, locals, fields);
-    if (auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
-        return field_root(*u->operand, locals, fields);
-    return nullptr;
-}
-
 // The name of the script function that a call names: "G(...)" or "this.G(...)". Else empty.
 std::string script_callee(const CallExpr& c, const std::set<std::string>& locals)
 {
@@ -4019,121 +3993,6 @@ struct ParamAnalysis
 {
     const ParamContext& ctx;
     std::set<std::pair<const void*, std::string>> visiting; // stops a cycle of calls
-    // The functions that a call on another object visits. It stops a cycle of such calls.
-    std::shared_ptr<std::set<const Method*>> via = std::make_shared<std::set<const Method*>>();
-
-    // Adds the fields that the function writes, also through the script functions that it
-    // calls. "seen" visits each function one time.
-    void fields_written(const Method& m, std::set<const Method*>& seen, std::set<std::string>& out)
-    {
-        via->clear();
-        std::set<std::string> foreign;
-        fields_written(m, seen, out, foreign);
-        // A field of another object has a type that the parameter can alias: report its name
-        // with the prefix "." so that the caller checks the types of all script classes.
-        for (const std::string& f : foreign)
-            out.insert("." + f);
-    }
-
-    void fields_written(
-        const Method& m, std::set<const Method*>& seen, std::set<std::string>& out, std::set<std::string>& foreign)
-    {
-        if (!seen.insert(&m).second || (ctx.fields.empty() && ctx.member_types.empty()))
-            return;
-        const std::set<std::string> locals = declared_names(m);
-        auto mark = [&](const ExprP& e)
-        {
-            if (!e)
-                return;
-            if (const std::string* f = field_root(*e, locals, ctx.fields))
-                out.insert(*f);
-        };
-        // A call "o.F()" on another object. The class of "o" is not known: the fields that F
-        // writes in each script class with a function F can change.
-        auto receiver_call = [&](const std::string& name)
-        {
-            auto it = ctx.script_methods->find(name);
-            if (it == ctx.script_methods->end() || !ctx.for_class)
-                return;
-            for (const ClassDef* cd : it->second)
-            {
-                const ParamContext& c2 = ctx.for_class(*cd);
-                const Method* gm = c2.script_fn ? c2.script_fn(name) : nullptr;
-                if (!gm || !via->insert(gm).second)
-                    continue;
-                ParamAnalysis sub{c2, {}, via};
-                std::set<const Method*> seen2;
-                std::set<std::string> out2;
-                sub.fields_written(*gm, seen2, out2, foreign);
-                foreign.insert(out2.begin(), out2.end());
-            }
-        };
-        // The target of an assignment. A property with a setter runs the setter.
-        auto assign = [&](const ExprP& e)
-        {
-            if (!e)
-                return;
-            mark(e);
-            std::string own;
-            if (auto* n = std::get_if<NameExpr>(&e->v); n && n->parts.size() == 1 && !locals.count(n->parts[0]))
-                own = n->parts[0];
-            else if (auto* mm = std::get_if<MemberExpr>(&e->v); mm && std::holds_alternative<ThisExpr>(mm->obj->v))
-                own = mm->name;
-            if (!own.empty() && ctx.script_fn)
-                if (const Method* set = ctx.script_fn("set_" + own))
-                    fields_written(*set, seen, out, foreign);
-            // A write through another object, e.g. "slot.lead = null": the member name.
-            if (const std::string* g = foreign_member(*e))
-            {
-                foreign.insert(*g);
-                receiver_call("set_" + *g);
-            }
-        };
-        auto fe = [&](const Expr& e)
-        {
-            if (auto* b = std::get_if<BinaryExpr>(&e.v))
-            {
-                if (is_assign_op(b->op))
-                    assign(b->lhs);
-            }
-            else if (auto* u = std::get_if<UnaryExpr>(&e.v))
-            {
-                if (u->op == "++" || u->op == "--")
-                    assign(u->operand);
-            }
-            else if (auto* c = std::get_if<CallExpr>(&e.v))
-            {
-                // "f.M()" or "this.f.M()": a member function can change the field.
-                if (auto* n = std::get_if<NameExpr>(&c->callee->v))
-                {
-                    if (n->parts.size() >= 2 && !locals.count(n->parts[0]) && ctx.fields.count(n->parts[0]))
-                        out.insert(n->parts[0]);
-                    // "squad.units.Clear()": the call can change the field "units" of another object.
-                    if (n->parts.size() >= 3)
-                        foreign.insert(n->parts[n->parts.size() - 2]);
-                    // "slot.ClearLead()": a script function of another object writes its fields.
-                    if (n->parts.size() >= 2)
-                        receiver_call(n->parts.back());
-                }
-                else if (auto* mm = std::get_if<MemberExpr>(&c->callee->v))
-                {
-                    if (!std::holds_alternative<ThisExpr>(mm->obj->v))
-                    {
-                        mark(mm->obj);
-                        if (const std::string* g = foreign_member(*mm->obj))
-                            foreign.insert(*g);
-                        receiver_call(mm->name);
-                    }
-                }
-                const std::string g = script_callee(*c, locals);
-                if (!g.empty() && ctx.script_fn)
-                    if (const Method* gm = ctx.script_fn(g))
-                        fields_written(*gm, seen, out, foreign);
-            }
-        };
-        auto fs = [](const Stmt&) {};
-        make_walker(fe, fs).block(m.body);
-    }
 
     static void merge(ParamUse& use, const ParamUse& sub)
     {
@@ -4355,27 +4214,6 @@ struct ParamAnalysis
             for (const std::string& t : *ctx.writes(*m))
                 if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
                     use.aliased = true;
-        // A "const T&" can alias a field that the function writes (S20b): then take a copy.
-        if (m && !ptype.empty() && (!ctx.fields.empty() || !ctx.member_types.empty()))
-        {
-            std::set<const Method*> seen;
-            std::set<std::string> written;
-            fields_written(*m, seen, written);
-            for (const std::string& f : written)
-            {
-                if (!f.empty() && f[0] == '.')
-                {
-                    for (const std::string& t : ctx.member_types.of(f.substr(1)))
-                        if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
-                            use.aliased = true;
-                    continue;
-                }
-                auto it = ctx.fields.find(f);
-                std::set<std::string> types;
-                if (it != ctx.fields.end() && can_alias(ctx, ptype, it->second, types))
-                    use.aliased = true;
-            }
-        }
         visiting.erase({key, name});
         return use;
     }

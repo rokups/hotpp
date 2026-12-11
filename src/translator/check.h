@@ -170,10 +170,10 @@ void edit_type_texts(ast::Script& sc, const std::function<void(std::string&)>& f
 // The context makes the analysis deeper (S20b). All parts are optional:
 //  - "script_fn" finds a script function of the class by name. A parameter that the body passes
 //    by value to a script function gets the use of the parameter of that function.
-//  - "fields" has the fields of the class (and of its script parents) with their script types.
-//    A parameter of the type T can alias a field of the type T or a field with T in its template
-//    arguments. "class_fields" adds the fields of a script class. When the function (or a script function that it calls) writes such a field, the
-//    parameter is "aliased": the generation function takes a copy (a value and a handle).
+//  - "writes" gives the types that a function writes, with the writes of its calls. A parameter of
+//    the type T can alias a written type T or a type with T in its template arguments.
+//    "class_fields" adds the fields of a script class. The parameter is then "aliased": the
+//    generation function takes a copy (a value and a handle).
 //  - "const_method" is true when each member function of the name on the native type is const.
 //    A call "p.M()" of such a function does not count as a change.
 struct ParamUse
@@ -204,42 +204,9 @@ struct ParamContext
     std::function<const ast::Method*(const std::string&)> script_fn;
     // The types that the function writes, with the writes of its calls (HOT-174).
     std::function<const std::set<std::string>*(const ast::Method&)> writes;
-    std::map<std::string, std::string> fields;
-    // The types of the fields of all script classes by field name. A write through another
-    // object ("slot.lead = null") changes a field with one of these types.
-    // The field list of each script class is shared: the class loop keeps the list of a class that
-    // does not change, so a new context copies only the pointers.
-    struct MemberTypes
-    {
-        using ClassFields = std::vector<std::pair<std::string, std::string>>; // field name, type text
-        std::vector<std::shared_ptr<const ClassFields>> classes;
-        bool empty() const
-        {
-            for (const auto& c : classes)
-                if (!c->empty())
-                    return false;
-            return true;
-        }
-        // The types of the fields with this name, in the order of the classes.
-        std::vector<std::string> of(const std::string& name) const
-        {
-            std::vector<std::string> r;
-            for (const auto& c : classes)
-                for (const auto& f : *c)
-                    if (f.first == name)
-                        r.push_back(f.second);
-            return r;
-        }
-    };
-    MemberTypes member_types;
     // The field types of the script class that a type text names, with the fields of its script
     // parents. "$C" gives the fields of C. Empty for any other type.
     std::function<std::vector<std::string>(const std::string& type)> class_fields;
-    // The script classes by the name of a function that they declare. A call to such a function
-    // on another object can write the fields of one of these classes.
-    // The maps are shared: a class loop builds them again only when a function list changes.
-    using ScriptMethods = std::map<std::string, std::vector<const ast::ClassDef*>>;
-    std::shared_ptr<const ScriptMethods> script_methods = std::make_shared<const ScriptMethods>();
     std::function<bool(const std::string& type, const std::string& method)> const_method;
     std::function<const CallTarget*(const ast::CallExpr&)> call_target;
     std::function<char(const std::string& key, size_t arg, size_t argc)> native_arg;

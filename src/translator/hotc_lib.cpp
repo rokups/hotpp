@@ -8655,20 +8655,25 @@ void translate_impl(
     std::set<std::string> guard_names; // each looked-up name: a change of it makes this module stale
     std::map<std::string, std::set<std::string>> written_memo;
     // The types of each field and module variable by name, for a write through another object.
-    std::map<std::string, std::vector<std::string>> member_types;
+    std::map<std::string, std::vector<std::string>> members_by_name;
     {
         // A static field "C__x" and a static auto property "C____p_x" have the name "x" too.
         auto add_member = [&](const std::string& name, const std::string& type)
         {
-            member_types[name].push_back(type);
+            members_by_name[name].push_back(type);
             size_t at = name.rfind("__p_");
             at = at != std::string::npos ? at + 4 : name.rfind("__") != std::string::npos ? name.rfind("__") + 2 : 0;
             if (at != 0 && at < name.size())
-                member_types[name.substr(at)].push_back(type);
+                members_by_name[name.substr(at)].push_back(type);
         };
         for (const ClassDef& cd : sc.classes)
             for (const Field& f : cd.fields)
                 add_member(alias_name(f), alias_type(f));
+        // The hidden field of an auto property does not exist yet: the desugar pass comes later.
+        for (const ClassDef& cd : sc.classes)
+            for (const Property& p : cd.props)
+                if (p.is_auto())
+                    add_member(p.name, p.script_type.empty() ? p.type : p.script_type);
         for (const auto& [unit, vars] : unit_vars)
             for (const auto& [name, type] : vars)
                 add_member(name, type);
@@ -8767,8 +8772,8 @@ void translate_impl(
             };
             auto write_member = [&](const std::string& g)
             {
-                guard_names.insert(g);
-                if (const auto it = member_types.find(g); it != member_types.end())
+                                guard_names.insert(g);
+                if (const auto it = members_by_name.find(g); it != members_by_name.end())
                     out.insert(it->second.begin(), it->second.end());
             };
             std::set<std::string> fields;
@@ -9878,13 +9883,6 @@ void translate_impl(
 
     // The errors of the bodies of one class do not stop the next class: all classes report their errors.
     // An error of an earlier step (a static function or a free function) also stops the run after the loop.
-    // The cache of the parameter analysis contexts: the lists of the fields and the script functions.
-    struct CtxShared
-    {
-        std::map<const ClassDef*, std::shared_ptr<const hotc::ParamContext::MemberTypes::ClassFields>> fields;
-        std::vector<std::pair<std::string, const ClassDef*>> methods; // function name, class
-        std::shared_ptr<const hotc::ParamContext::ScriptMethods> script_methods;
-    } ctx_shared;
     // ---- the module variables of the imports. The owner unit holds each one in its module block.
     // The accessor gives a reference: an importer reads and writes the variable (hot::mod_var).
     // Optimized AOT code: the accessor calls the forwarder "hot_mv_<unit>__<name>" of the owner unit.
@@ -10714,82 +10712,18 @@ void translate_impl(
         loop_timer.sub(15);
         }
 
-        // ---- the context of the parameter analysis (S20b): the script functions and the fields
+        // ---- the context of the parameter analysis (S20b): the script functions
         // of the class and of its script parents, and the const member functions of native types.
         // The context of another class is the same with its own fields and functions (S25).
         // The context of another class is built one time for this class: "class_ctx" keeps it.
         // The fields of the other classes do not change during the analysis of this class.
         std::map<const ClassDef*, hotc::ParamContext> class_ctx;
-        // The field lists and the map of the script functions cover all classes. A class loop step
-        // changes the field types of one class, so the cache keeps the list of each class and builds a
-        // list again only when its input differs. The result is the same as a build for each context.
-        auto refresh_ctx_shared = [&](hotc::ParamContext& ctx)
-        {
-            ctx.member_types.classes.clear();
-            bool same = ctx_shared.script_methods != nullptr;
-            size_t mi = 0;
-            for (const ClassDef& oc : sc.classes)
-            {
-                auto& snap = ctx_shared.fields[&oc];
-                bool fields_same = snap && snap->size() == oc.fields.size();
-                for (size_t i = 0; fields_same && i < oc.fields.size(); ++i)
-                {
-                    const Field& f = oc.fields[i];
-                    fields_same = (*snap)[i].first == alias_name(f) && (*snap)[i].second == alias_type(f);
-                }
-                if (!fields_same)
-                {
-                    auto list = std::make_shared<hotc::ParamContext::MemberTypes::ClassFields>();
-                    for (const Field& f : oc.fields)
-                        list->emplace_back(alias_name(f), alias_type(f));
-                    snap = std::move(list);
-                }
-                ctx.member_types.classes.push_back(snap);
-                for (const Method& om : oc.methods)
-                {
-                    if (same && (mi >= ctx_shared.methods.size() || ctx_shared.methods[mi].first != om.name
-                                    || ctx_shared.methods[mi].second != &oc))
-                        same = false;
-                    ++mi;
-                }
-            }
-            if (same && mi == ctx_shared.methods.size())
-            {
-                ctx.script_methods = ctx_shared.script_methods;
-                return;
-            }
-            ctx_shared.methods.clear();
-            auto sm = std::make_shared<hotc::ParamContext::ScriptMethods>();
-            for (const ClassDef& oc : sc.classes)
-                for (const Method& om : oc.methods)
-                {
-                    ctx_shared.methods.emplace_back(om.name, &oc);
-                    (*sm)[om.name].push_back(&oc);
-                }
-            ctx_shared.script_methods = sm;
-            ctx.script_methods = std::move(sm);
-        };
         std::function<const hotc::ParamContext&(const ClassDef&)> ctx_of_class;
         std::function<hotc::ParamContext(const ClassDef&)> make_ctx = [&](const ClassDef& c0)
         {
             hotc::ParamContext ctx = lib_ctx;
             ctx.memo = &param_memo;
             loop_timer.sub(15);
-            int pdepth = 0;
-            for (const ClassDef* d = &c0; d && pdepth < 64; d = script_parent(*d), ++pdepth)
-                for (const Field& f : d->fields)
-                {
-                    ctx.fields.emplace(f.name, alias_type(f));
-                    ctx.fields.emplace(alias_name(f), alias_type(f));
-                }
-            // The module variables and the static fields are fields of the module class.
-            for (const ClassDef& oc : sc.classes)
-                if (oc.name == kModuleName)
-                    for (const Field& f : oc.fields)
-                        ctx.fields.emplace(f.name, alias_type(f));
-            loop_timer.sub(19);
-            refresh_ctx_shared(ctx);
-            loop_timer.sub(20);
             ctx.script_fn = [&script_parent, &hook_of, &c0](const std::string& n) -> const Method*
             {
                 int depth = 0;
