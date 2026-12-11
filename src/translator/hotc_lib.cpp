@@ -7597,7 +7597,7 @@ void translate_impl(
             // The table of the module variables (the static fields too) holds the types of the script.
             for (auto& [name, type] : module_vars)
                 fix(type);
-            // The alias guard compares the types of the main script by text: give it the same names (HOT-174).
+            // The alias guard compares the types by text: give the variables of each unit the same names (HOT-174).
             for (auto& [name, type] : unit_vars[""])
                 fix(type);
             for (ForeignVar& v : foreign_vars)
@@ -8756,6 +8756,14 @@ void translate_impl(
                             out.insert(alias_type(f));
                             found = true;
                         }
+                    // The hidden field of an auto property does not exist yet: the desugar pass comes later.
+                    for (const auto* props : {&d->props, &d->sprops})
+                        for (const Property& pr : *props)
+                            if (pr.name == x && pr.is_auto())
+                            {
+                                out.insert(pr.script_type.empty() ? pr.type : pr.script_type);
+                                found = true;
+                            }
                     for (const auto& u : unit_vars)
                     {
                         take(u.first, d->name + "__" + x);

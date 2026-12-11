@@ -433,3 +433,32 @@ TEST(ParamFormTranslation, HandleOfABaseOrInterfaceCanAliasAFieldOfTheDerivedCla
         EXPECT_TRUE(has(r.cpp, "> __s")) << c << ": " << r.cpp;
     }
 }
+
+// A callee writes an instance auto property: the module function and the static method copy (HOT-174).
+TEST(ParamFormTranslation, AutoPropertyWrittenByACalleeAliasesTheParameter)
+{
+    const std::string holder =
+        "class Holder { public std.vector<std.string> All { get; set; } public void Reset() { All = std.vector<std.string>(); } }\n";
+    const std::string cases[] = {
+        holder + "void M(Holder k, std.string s) { k.Reset(); }\n",
+        holder + "class Foo { public static void S(Holder k, std.string s) { k.Reset(); } }\n",
+    };
+    for (const std::string& c : cases)
+    {
+        const hotc::TranslateResult r = translate_text("using <vector>;\nusing <string>;\n" + c);
+        ASSERT_TRUE(r.ok) << c << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << c << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, AutoPropertyOfAnImportAliasesTheParameter)
+{
+    const TempDir dir;
+    write_file(dir.path() / "lib.hot",
+        "using <vector>;\nusing <string>;\n"
+        "class Holder { public std.vector<std.string> All { get; set; } public void Reset() { All = std.vector<std.string>(); } }\n");
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "using <string>;\nusing \"lib.hot\";\nvoid M(Holder k, std.string s) { k.Reset(); }\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
+}
