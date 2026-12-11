@@ -3969,16 +3969,23 @@ std::set<std::string> declared_names(const Method& m)
 // struct, value object or handle. "seen" stops a recursive type. A native aggregate stays closed.
 bool can_alias(const ParamContext& ctx, const std::string& param, const std::string& field, std::set<std::string>& seen)
 {
-    std::string f = trim(field);
+    // "C" and "$C" are the same type here: a recorded module variable has the type as written (HOT-174).
+    auto bare = [](std::string s)
+    {
+        s.erase(std::remove(s.begin(), s.end(), '$'), s.end());
+        return trim(s);
+    };
+    const std::string p = bare(param);
+    std::string f = bare(field);
     if (!f.empty() && f[0] == '~') // a weak field owns nothing: only the field itself can be the argument
-        return trim(param) == trim(f.substr(1));
-    if (trim(param) == f)
+        return p == trim(f.substr(1));
+    if (p == f)
         return true;
     // "T?" and "T[N]" hold a T.
     while (!f.empty() && (f.back() == '?' || f.back() == ']'))
     {
         f = trim(f.substr(0, f.back() == '?' ? f.size() - 1 : f.rfind('[')));
-        if (trim(param) == f)
+        if (p == f)
             return true;
     }
     for (const std::string& a : template_args(f))
@@ -4343,6 +4350,11 @@ struct ParamAnalysis
                     use.mutated = true;
         };
         make_walker(fe, fs).block(body);
+        // The same for the writes of the calls of the function, from the recorded facts (HOT-174).
+        if (m && !ptype.empty() && ctx.writes)
+            for (const std::string& t : *ctx.writes(*m))
+                if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
+                    use.aliased = true;
         // A "const T&" can alias a field that the function writes (S20b): then take a copy.
         if (m && !ptype.empty() && (!ctx.fields.empty() || !ctx.member_types.empty()))
         {
@@ -4406,6 +4418,21 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
 {
     FnFacts f;
     const std::set<std::string> locals = declared_names(params, body);
+    for (size_t i = 0; i < params.size(); ++i)
+        if (params[i].mode == ParamMode::Ref || params[i].mode == ParamMode::Out)
+            f.refs.insert(i);
+    auto pass = [&](const std::string& callee, const std::vector<ExprP>& args)
+    {
+        for (size_t i = 0; i < args.size(); ++i)
+        {
+            if (!args[i])
+                continue;
+            const std::string* r = written_root(*args[i], locals);
+            const std::string* g = foreign_member(*args[i]);
+            if (r || g)
+                f.ref_args.emplace(callee, i, r ? *r : "", g ? *g : "");
+        }
+    };
     auto write = [&](const ExprP& e)
     {
         if (!e)
@@ -4440,16 +4467,22 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
         else if (auto* ne = std::get_if<NewExpr>(&e.v))
         {
             std::string cls = ne->type.substr(0, ne->type.find('<'));
-            f.calls_any.insert(cls.substr(cls.find_last_of(":.") + 1)); // npos + 1 is 0
+            cls = cls.substr(cls.find_last_of(":.") + 1); // npos + 1 is 0
+            f.calls_any.insert(cls);
+            pass(cls, ne->args);
         }
         else if (auto* c = std::get_if<CallExpr>(&e.v))
         {
             if (auto* n = std::get_if<NameExpr>(&c->callee->v))
             {
                 if (n->parts.size() == 1 && !locals.count(n->parts[0]))
+                {
                     f.calls_own.insert(n->parts[0]); // also "F<T>()"
+                    pass(n->parts[0], c->args);
+                }
                 else if (n->parts.size() >= 2)
                 {
+                    pass(n->parts.back(), c->args);
                     if (!locals.count(n->parts[0]))
                         f.own.insert(n->parts[0]);
                     if (n->parts.size() >= 3)
@@ -4460,6 +4493,7 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
             else if (auto* mm = std::get_if<MemberExpr>(&c->callee->v))
             {
                 const std::string& name = mm->bare.empty() ? mm->name : mm->bare;
+                pass(name, c->args);
                 if (std::holds_alternative<ThisExpr>(mm->obj->v))
                     f.calls_own.insert(name);
                 else
@@ -4500,6 +4534,11 @@ std::string fn_facts_text(const FnFacts& f)
             out += n + ',';
         out += ';';
     }
+    for (size_t i : f.refs)
+        out += std::to_string(i) + ',';
+    out += ';';
+    for (const auto& [callee, i, root, member] : f.ref_args)
+        out += callee + ',' + std::to_string(i) + ',' + root + ',' + member + ';';
     return out;
 }
 

@@ -26,6 +26,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -69,16 +70,19 @@ inline std::string state_struct_name(const std::string& cls)
 }
 
 // The writes and the calls of one function body, from the AST only. It reads no type and no context.
-// A write through a "T&" argument of a call is not in the facts.
+// A "ref" or "out" parameter of a native function is not in the facts.
 struct FnFacts
 {
     std::set<std::string> own;       // the written names that are not locals: "x", "this.x", "x[1].y"
     std::set<std::string> foreign;   // the written member names of other objects: "m" of "a.m"
     std::set<std::string> calls_own; // the functions of this class or module: "F()", "this.F()"
     std::set<std::string> calls_any; // the functions of other objects and the constructed classes
+    std::set<size_t> refs;           // the positions of the "ref" and "out" parameters
+    // The arguments of the calls that a "ref" parameter can write: callee, position, own name, member.
+    std::set<std::tuple<std::string, size_t, std::string, std::string>> ref_args;
 };
 FnFacts collect_fn_facts(const std::vector<ast::Param>& params, const ast::BlockStmt& body);
-// The four sorted sets in one canonical text.
+// All sets in one canonical text.
 std::string fn_facts_text(const FnFacts& f);
 
 // Sets the flags of the box uses. A bare script class is a value object box: a field, a
@@ -198,6 +202,8 @@ struct ParamContext
 {
     ParamMemo* memo = nullptr;
     std::function<const ast::Method*(const std::string&)> script_fn;
+    // The types that the function writes, with the writes of its calls (HOT-174).
+    std::function<const std::set<std::string>*(const ast::Method&)> writes;
     std::map<std::string, std::string> fields;
     // The types of the fields of all script classes by field name. A write through another
     // object ("slot.lead = null") changes a field with one of these types.

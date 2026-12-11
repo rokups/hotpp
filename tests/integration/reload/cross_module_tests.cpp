@@ -1254,6 +1254,97 @@ TEST_P(FamilyTests, ValueObjectOfAnImportedClassSurvivesTheReloadOfItsUnit)
     EXPECT_EQ(RefBase::live, liveBefore);
 }
 
+// A body edit that adds a write changes the alias answer of a caller two units away (HOT-174).
+const char* const kAliasB = R"(
+using <string>;
+using <vector>;
+class Store {
+    public static std.vector<std.string> names;
+    public static void G() { }
+}
+class Other { }
+)";
+
+const char* const kAliasA = R"(
+using <vector>;
+using "b.hot";
+class Mid {
+    public static void Do() {
+        Store.G();
+        var v = std.vector<int>();
+        v.clear();
+    }
+}
+)";
+
+const char* const kAliasC = R"(
+using "Actor.h";
+using <string>;
+using <vector>;
+using "a.hot";
+using "b.hot";
+class Top : Actor {
+    public int g = 0;
+    public override void Tick(float dt) {
+        if (Store.names.size() == 0) Store.names.push_back("a name that is too long for the small buffer");
+        this.Probe(Store.names[0]);
+    }
+    private void Probe(std.string s) {
+        Mid.Do();
+        this.g = int(s.size());
+    }
+}
+)";
+
+TEST_P(FamilyTests, NewAliasingWriteOfAnImportOfAnImportStalesTheCaller)
+{
+    StrictEnv env(false);
+    auto b = [&](const std::string& text, uint32_t gen) { return build("b.hot", text, {}, gen); };
+    auto edit = [](const char* from, const char* to)
+    {
+        std::string t = kAliasB;
+        t.replace(t.find(from), std::string(from).size(), to);
+        return t;
+    };
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("c.hot", kAliasC, {{"a.hot", kAliasA}, {"b.hot", kAliasB}}, 1));
+    first.push_back(build("a.hot", kAliasA, {{"b.hot", kAliasB}}, 1));
+    first.push_back(b(kAliasB, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Top"));
+
+    // The same facts: no importer is stale.
+    const std::string same = edit("G() { }", "G() { int unused = 1; }");
+    std::vector<hot::LoadResult> one;
+    one.push_back(b(same, 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(one)));
+
+    // A new method "clear": "Mid.Do" calls "clear" on a native object, so "c" looked up the name.
+    const std::string method = edit("class Other { }", "class Other { public void clear() { } }");
+    std::vector<hot::LoadResult> alone;
+    alone.push_back(b(method, 3));
+    ASSERT_TRUE(alone[0]) << alone[0].error;
+    hot::ReloadResult res = s.loader.request_reload(std::move(alone));
+    EXPECT_EQ(res.reason, hot::ReloadReason::DependentsStale) << res.error;
+    EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end());
+
+    const std::string writes = edit("G() { }", "G() { Store.names.clear(); Store.names.push_back(\"x\"); }");
+    alone.clear();
+    alone.push_back(b(writes, 4));
+    ASSERT_TRUE(alone[0]) << alone[0].error;
+    res = s.loader.request_reload(std::move(alone));
+    EXPECT_EQ(res.reason, hot::ReloadReason::DependentsStale) << res.error;
+    EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end());
+
+    std::vector<hot::LoadResult> batch;
+    batch.push_back(b(writes, 5));
+    batch.push_back(build("a.hot", kAliasA, {{"b.hot", writes}}, 5));
+    batch.push_back(build("c.hot", kAliasC, {{"a.hot", kAliasA}, {"b.hot", writes}}, 5));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(batch)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 44); // "G" clears the vector: "c" reads its own copy of the old name
+}
+
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 

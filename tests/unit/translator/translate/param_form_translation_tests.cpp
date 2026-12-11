@@ -330,3 +330,63 @@ TEST(ParamFormTranslation, ImportedStructFieldCanHoldTheArgument)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
+
+// A call writes the field: the writes of the called function count for the caller (HOT-174).
+TEST(ParamFormTranslation, WriteOfACalledFunctionCanHoldTheArgument)
+{
+    const std::string holder = "class Holder { private std.vector<Info> infos; public void Clr() { infos.clear(); } }\n";
+    const std::string foo = "class Foo { private Holder h; public void F(std.string s) { h.Clr(); } }\n";
+    const std::string cases[] = {
+        holder + foo,
+        foo + holder, // the class order does not matter
+        "class Foo { private std.vector<Info> infos; public void F(std.string s) { A(); }\n"
+        "    private void A() { B(); } private void B() { C(); } private void C() { infos.clear(); } }\n",
+        "class Foo { private std.vector<Info> infos; public void F(std.string s) { A(2); }\n"
+        "    private void A(int n) { B(n); } private void B(int n) { if (n > 0) A(n - 1); infos.clear(); } }\n",
+        "class Cfg { public static std.vector<Info> All { get; set; } }\n"
+        "class Foo { public void F(std.string s) { Cfg.All = std.vector<Info>(); } }\n",
+        "class Base { public virtual void V() { } public void Run() { V(); } }\n"
+        "class Foo : Base { private std.vector<Info> infos; public override void V() { infos.clear(); }\n"
+        "    public void F(std.string s) { Run(); } }\n",
+        "class Foo { private std.vector<Info> infos; private int n;\n"
+        "    public void F(std.string s) { Fill(infos); }\n"
+        "    private void Fill(ref std.vector<Info> v) { } }\n",
+        "class Foo { private std.vector<Info> infos;\n"
+        "    public void F(std.string s) { Pass(infos); }\n"
+        "    private void Pass(ref std.vector<Info> v) { Fill(v); } private void Fill(ref std.vector<Info> v) { v.clear(); } }\n",
+    };
+    for (const std::string& c : cases)
+    {
+        const hotc::TranslateResult r =
+            translate_text("using <vector>;\nusing <string>;\nstruct Info { public std.string name; }\n" + c);
+        ASSERT_TRUE(r.ok) << c << ": " << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << c << ": " << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, WriteOfAnImportedFunctionCanHoldTheArgument)
+{
+    const TempDir dir;
+    write_file(dir.path() / "lib.hot",
+        "using <vector>;\nusing <string>;\nstruct Info { public std.string name; }\n"
+        "std.vector<Info> all;\nvoid Drop() { all.clear(); }\n");
+    for (const char* const body : {"all.clear();", "Drop();"})
+    {
+        const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+            "using <vector>;\nusing <string>;\nusing \"lib.hot\";\n"
+            "class Foo { public void F(std.string s) { " + std::string(body) + " } }\n"));
+        ASSERT_TRUE(r.ok) << body << ": " << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << body << ": " << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, NoCopyWhenTheCalledFunctionWritesNoSuchField)
+{
+    const hotc::TranslateResult r = translate_text(
+        "using <vector>;\nusing <string>;\nstruct Info { public std.string name; }\n"
+        "class Foo { private std.vector<Info> infos; private int n;\n"
+        "    public void F(std.string s) { A(); Fill(n); }\n"
+        "    private void A() { n = 1; } private void Fill(ref int v) { } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
+}

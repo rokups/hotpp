@@ -8643,6 +8643,172 @@ void translate_impl(
             r += ", " + name_in_type(p.type, p.name);
         return r;
     };
+    // ---- the written types of a function and of its calls, for the alias guard of a parameter (HOT-174).
+    // The name and the type of a field. The hidden field of an auto property has the name of the
+    // property. "~" marks a weak field.
+    auto alias_name = [](const Field& f) { return f.name.rfind("__p_", 0) == 0 ? f.name.substr(4) : f.name; };
+    auto alias_type = [](const Field& f)
+    { return (f.weak ? "~" : "") + (f.script_type.empty() ? f.type : f.script_type); };
+    std::set<std::string> guard_names; // each looked-up name: a change of it makes this module stale
+    std::map<std::string, std::set<std::string>> written_memo;
+    // The types of each field and module variable by name, for a write through another object.
+    std::map<std::string, std::vector<std::string>> member_types;
+    {
+        // A static field "C__x" and a static auto property "C____p_x" have the name "x" too.
+        auto add_member = [&](const std::string& name, const std::string& type)
+        {
+            member_types[name].push_back(type);
+            size_t at = name.rfind("__p_");
+            at = at != std::string::npos ? at + 4 : name.rfind("__") != std::string::npos ? name.rfind("__") + 2 : 0;
+            if (at != 0 && at < name.size())
+                member_types[name.substr(at)].push_back(type);
+        };
+        for (const ClassDef& cd : sc.classes)
+            for (const Field& f : cd.fields)
+                add_member(alias_name(f), alias_type(f));
+        for (const auto& [unit, vars] : unit_vars)
+            for (const auto& [name, type] : vars)
+                add_member(name, type);
+    }
+    // The entries that a call of "name" in the class "owner" reaches. A call that is not virtual
+    // reaches only the first class of the chain that has the name.
+    auto call_targets = [&](const std::string& owner, const std::string& name)
+    {
+        std::vector<const FnEntry*> all, own;
+        const auto it = fn_table.find(name);
+        if (it == fn_table.end())
+            return all;
+        for (const FnEntry& e : it->second)
+            all.push_back(&e);
+        std::string cn = owner;
+        const ClassDef* d = class_by_name.count(cn) ? class_by_name.at(cn) : nullptr;
+        for (int depth = 0; depth < 64; ++depth)
+        {
+            for (const FnEntry* e : all)
+                if (e->owner == cn)
+                    own.push_back(e);
+            if (!own.empty())
+                break;
+            d = d ? script_parent(*d) : nullptr;
+            if (!d)
+                return all;
+            cn = d->name;
+        }
+        if (d)
+            for (const std::vector<Method>* ms : {&d->methods, &d->statics})
+                for (const Method& m : *ms)
+                    if (m.written_name() == name
+                        && (m.is_virtual || m.is_override || m.is_abstract || m.overrides_virtual))
+                        return all;
+        return own;
+    };
+    auto writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
+    {
+        const auto [slot, fresh] = written_memo.try_emplace(owner + "::" + name);
+        std::set<std::string>& out = slot->second;
+        if (!fresh)
+            return out;
+        std::vector<const FnEntry*> work;
+        std::set<const FnEntry*> seen;
+        auto add = [&](const std::vector<const FnEntry*>& entries)
+        {
+            for (const FnEntry* e : entries)
+                if (seen.insert(e).second)
+                    work.push_back(e);
+        };
+        guard_names.insert(name);
+        add(call_targets(owner, name));
+        while (!work.empty())
+        {
+            const FnEntry& e = *work.back();
+            work.pop_back();
+            // A write of the own name "x". True when it is a field or a variable that the class or
+            // the unit of the function has: then there is no setter "set_x" to follow.
+            auto write_own = [&](const std::string& x)
+            {
+                guard_names.insert(x);
+                bool found = false;
+                auto take = [&](const std::string& unit, const std::string& var)
+                {
+                    const auto u = unit_vars.find(unit);
+                    if (u == unit_vars.end())
+                        return;
+                    if (const auto v = u->second.find(var); v != u->second.end())
+                    {
+                        out.insert(v->second);
+                        found = true;
+                    }
+                };
+                const ClassDef* d = class_by_name.count(e.owner) ? class_by_name.at(e.owner) : nullptr;
+                for (int depth = 0; d && depth < 64; d = script_parent(*d), ++depth)
+                {
+                    for (const Field& f : d->fields)
+                        if (alias_name(f) == x)
+                        {
+                            out.insert(alias_type(f));
+                            found = true;
+                        }
+                    for (const auto& u : unit_vars)
+                    {
+                        take(u.first, d->name + "__" + x);
+                        take(u.first, d->name + "____p_" + x);
+                    }
+                }
+                if (!found)
+                    take(e.unit, x);
+                if (found)
+                    return true;
+                for (const auto& u : unit_vars)
+                    take(u.first, x);
+                return false;
+            };
+            auto write_member = [&](const std::string& g)
+            {
+                guard_names.insert(g);
+                if (const auto it = member_types.find(g); it != member_types.end())
+                    out.insert(it->second.begin(), it->second.end());
+            };
+            std::set<std::string> fields;
+            for (const std::string& x : e.facts.own)
+                if (write_own(x))
+                    fields.insert("set_" + x);
+            for (const std::string& g : e.facts.foreign)
+                write_member(g);
+            // The interface has a setter under the name of the property.
+            auto look_up = [&](const std::string& n)
+            {
+                guard_names.insert(n);
+                if (n.rfind("set_", 0) == 0)
+                    guard_names.insert(n.substr(4));
+            };
+            for (const std::string& n : e.facts.calls_own)
+            {
+                look_up(n);
+                if (!fields.count(n))
+                    add(call_targets(e.owner, n));
+            }
+            for (const std::string& n : e.facts.calls_any)
+            {
+                look_up(n);
+                add(call_targets("*", n));
+            }
+            for (const auto& [callee, i, root, member] : e.facts.ref_args)
+            {
+                const auto it = fn_table.find(callee);
+                guard_names.insert(callee);
+                if (it == fn_table.end()
+                    || std::none_of(it->second.begin(), it->second.end(),
+                        [i = i](const FnEntry& t) { return t.facts.refs.count(i) != 0; }))
+                    continue;
+                if (!root.empty())
+                    write_own(root);
+                if (!member.empty())
+                    write_member(member);
+            }
+        }
+        return out;
+    };
+
     // The static methods of a class and the free functions (the class "HotFns"): the storage types
     // and the lowering of the bodies. The body has no "this". The lowering runs one time. The
     // result is in "lowered_statics" (see "LoweredStatic"). The key is "C::F" or "F".
@@ -10454,11 +10620,6 @@ void translate_impl(
         // The field lists and the map of the script functions cover all classes. A class loop step
         // changes the field types of one class, so the cache keeps the list of each class and builds a
         // list again only when its input differs. The result is the same as a build for each context.
-        // The name and the type of a field for the alias guard. The hidden field of an auto property has the
-        // name of the property. "~" marks a weak field.
-        auto alias_name = [](const Field& f) { return f.name.rfind("__p_", 0) == 0 ? f.name.substr(4) : f.name; };
-        auto alias_type = [](const Field& f)
-        { return (f.weak ? "~" : "") + (f.script_type.empty() ? f.type : f.script_type); };
         auto refresh_ctx_shared = [&](hotc::ParamContext& ctx)
         {
             ctx.member_types.classes.clear();
@@ -10585,6 +10746,8 @@ void translate_impl(
                 }
                 return worst < 0 ? 's' : rank[worst];
             };
+            const std::string owner = c0.name == kModuleName ? std::string() : c0.name;
+            ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };
             ctx.for_class = ctx_of_class;
             return ctx;
         };
@@ -13211,6 +13374,11 @@ void translate_impl(
         if (!cd.ns.empty())
             o.w("} // namespace " + hotc::ast::gen_namespace(cd.ns) + "\n");
     }
+    for (const std::string& n : guard_names)
+        res.use_info.names.push_back(hot::iface_name_hash(n));
+    std::sort(res.use_info.names.begin(), res.use_info.names.end());
+    res.use_info.names.erase(
+        std::unique(res.use_info.names.begin(), res.use_info.names.end()), res.use_info.names.end());
     if (!g_diag.items.empty())
         throw TranslateAbort{};
     // The definitions of the interface helpers (see above). Each call site has its own cache.

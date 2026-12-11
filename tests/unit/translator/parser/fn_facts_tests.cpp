@@ -64,5 +64,13 @@ TEST(FnFacts, RefLocalAndRefLoopWrite)
 
 TEST(FnFacts, TextIsCanonical)
 {
-    EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;");
+    EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;;");
+}
+
+TEST(FnFacts, RefArguments)
+{
+    const FnFacts f = facts("var l = 0; M(count, l); this.q.M(l, slot.lead); var v = new Foo(this.items);");
+    using Arg = std::tuple<std::string, size_t, std::string, std::string>;
+    EXPECT_EQ(f.ref_args,
+        (std::set<Arg>{{"M", 0, "count", ""}, {"M", 1, "slot", "lead"}, {"Foo", 0, "items", ""}}));
 }
