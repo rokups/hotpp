@@ -78,6 +78,9 @@ Notes on `Value<T>` of a script class:
   - A function or a setter of another class calls a member function on its field (`h.Clr()` runs `items.clear()`).
   - A base class handle or an interface handle holds a derived class, and the argument is in the derived class.
   - The argument is a member of a native aggregate.
+  - The function is a module function or a static method. These functions get no guard.
+  - The function calls a module function or a static method that writes.
+  - The write is on a module variable of an imported script, or on a static auto property.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.
