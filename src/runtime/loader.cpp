@@ -1080,7 +1080,7 @@ void Loader::set_slot_key(const ThunkEntry& t)
 // ignored calls: one removal logs one line.
 void Loader::refresh_slot_keys()
 {
-    const SlotFn removed = reinterpret_cast<SlotFn>(&StateBase::__removed);
+    const SlotFn removed = to_slot(&StateBase::__removed);
     for (const auto& [name, e] : registry_.entries())
     {
         ClassRecord* r = e.record;
@@ -1359,7 +1359,7 @@ ReloadResult Loader::revert_unit(const std::string& unit, Backend& backend)
             if (cur->record->slot_count > copy.slot_count)
             {
                 std::vector<SlotFn> table(copy.slots, copy.slots + copy.slot_count);
-                table.resize(cur->record->slot_count, reinterpret_cast<SlotFn>(&StateBase::__removed));
+                table.resize(cur->record->slot_count, to_slot(&StateBase::__removed));
                 revert_slots_.push_back(std::move(table));
                 copy.slots = revert_slots_.back().data();
                 copy.slot_count = static_cast<uint32_t>(revert_slots_.back().size());
@@ -1848,7 +1848,7 @@ ReloadResult Loader::commit_locked()
             }
             ClassRecord* r = entry.record;
             std::vector<SlotFn>& table = removed_[name];
-            table.assign(r->slot_count, reinterpret_cast<SlotFn>(&StateBase::__removed));
+            table.assign(r->slot_count, to_slot(&StateBase::__removed));
             r->slots = table.data();
             r->on_reload = nullptr;
             r->dtor = nullptr; // the script destructor belongs to a source that does not exist now

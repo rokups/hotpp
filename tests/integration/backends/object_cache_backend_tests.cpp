@@ -1240,7 +1240,9 @@ void run_edits(const hot::ClangFilesOptions& o, int first, int count, bool expec
     {
         const float r = load_and_run(backend, {"calc.hot", script_text((std::to_string(i) + ".0").c_str()), {}, "Calc"});
         if (expect_ok)
+        {
             EXPECT_EQ(r, static_cast<float>(i));
+        }
         backend.wait_for_pch();
     }
 }
@@ -1551,7 +1553,9 @@ TEST(ObjectCacheBackend, TwoObjectsRunAClassScriptWithLambdas)
     const std::string log = testing::internal::GetCapturedStderr();
     // Two objects are expected whenever the compiler has a shape PCH and ld.lld exists.
     if (shape_pch_expected())
+    {
         ASSERT_NE(log.find("hit, two objects"), std::string::npos) << log;
+    }
     EXPECT_EQ(log.find("does not compile with its shape PCH"), std::string::npos) << log;
     EXPECT_EQ(count_defined_symbols(o.work_dir, "GEN"), 1u);
     EXPECT_EQ(count_defined_symbols(o.work_dir, "hot_live"), 1u);
@@ -1609,7 +1613,9 @@ TEST(ObjectCacheBackend, BodyChunksRunAClassScriptAndReportOneError)
     }
     const std::string log = testing::internal::GetCapturedStderr();
     if (shape_pch_expected())
+    {
         ASSERT_NE(log.find("hit, two objects"), std::string::npos) << log;
+    }
     EXPECT_EQ(log.find("does not compile with its shape PCH; the whole unit is used\n"), std::string::npos) << log;
     EXPECT_EQ(count_defined_symbols(o.work_dir, "GEN"), 1u);
     EXPECT_EQ(count_defined_symbols(o.work_dir, "hot_live"), 1u);
@@ -2097,7 +2103,9 @@ TEST(ObjectCacheBackend, TwoObjectsOverManyScripts)
     }
     EXPECT_GE(used, 8u);
     if (shape_pch_expected())
+    {
         EXPECT_GE(two, used / 2) << "scripts without two objects: " << fallbacks;
+    }
     std::fprintf(stderr, "two objects: %zu of %zu scripts; others: %s\n", two, used, fallbacks.c_str());
 #else
     GTEST_SKIP() << "ELF only";
@@ -2121,7 +2129,9 @@ TEST(ObjectCacheBackend, SplitDecisionIsInTheObjectKey)
     run_edits(o, 1, 9);
     const std::string on = testing::internal::GetCapturedStderr();
     if (shape_pch_expected())
+    {
         ASSERT_NE(on.find("hit, two objects"), std::string::npos) << on;
+    }
     std::string off;
     {
         EnvGuard no_split("HOT_SPLIT_UNIT_OBJECTS", "0");
@@ -2223,7 +2233,9 @@ TEST(ObjectCacheBackend, ClassWithoutFieldsStillSplits)
     }
     const std::string log = testing::internal::GetCapturedStderr();
     if (shape_pch_expected())
+    {
         EXPECT_NE(log.find("hit, two objects"), std::string::npos) << log;
+    }
 #else
     GTEST_SKIP() << "ELF only";
 #endif

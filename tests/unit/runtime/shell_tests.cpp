@@ -160,7 +160,7 @@ struct TestState
 
 template <class Pmf> hot::SlotFn slot_of(Pmf p)
 {
-    return reinterpret_cast<hot::SlotFn>(p);
+    return hot::to_slot(p);
 }
 
 // A slot without a key calls the function. A matching key also calls it.

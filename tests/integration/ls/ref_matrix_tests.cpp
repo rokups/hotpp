@@ -533,7 +533,9 @@ TEST(RefMatrixLatency, ThirtyImportersAreAnalyzedOnce)
             EXPECT_TRUE(files.count(u)) << u;
         const int analyses = after.value("tableAnalyses", -1) - before.value("tableAnalyses", 0);
         if (first)
+        {
             EXPECT_LE(after.value("tableAnalyses", -1), kImporters + 10);
+        }
         std::printf("[ RefMatrixLatency ] %s references: %lld ms, analyses +%d, hits +%d\n", sym.word, refs_ms, analyses,
             after.value("tableHits", 0) - before.value("tableHits", 0));
         std::printf("[ RefMatrixLatency ] %s translations %d, translate %.0f ms\n", sym.word,

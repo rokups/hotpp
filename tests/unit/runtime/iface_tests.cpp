@@ -46,7 +46,7 @@ struct TestState
 
 template <class Pmf> hot::SlotFn slot_of(Pmf p)
 {
-    return reinterpret_cast<hot::SlotFn>(p);
+    return hot::to_slot(p);
 }
 
 const char* const kAddSig = typeid(int(int)).name();

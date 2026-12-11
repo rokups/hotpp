@@ -164,12 +164,19 @@ static void Player__heal__thunk(Actor* a, float amount)
 }
 
 // ------------------------------------------------------ record and entry
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcast-function-type"
+#endif
 static const hot::SlotFn Player_slots[SLOT_COUNT] = {
     reinterpret_cast<hot::SlotFn>(&PlayerState_g1::Tick),
     reinterpret_cast<hot::SlotFn>(&PlayerState_g1::TakeDamage_f),
     reinterpret_cast<hot::SlotFn>(&PlayerState_g1::TakeDamage_Af),
     reinterpret_cast<hot::SlotFn>(&PlayerState_g1::heal),
 };
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 hot::ClassRecord Player_record = {
     "Player",

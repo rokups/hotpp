@@ -21,8 +21,6 @@ using namespace check_translate_test;
 namespace
 {
 
-const char* kDefaultHandle = "[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n";
-
 } // namespace
 
 TEST(ModuleAttrsTranslation, WithoutTheListTheNamespaceIsStd)
@@ -51,7 +49,7 @@ TEST(ModuleAttrsTranslation, ABareSemicolonDoesNothing)
 TEST(ModuleAttrsTranslation, TheStdAttributeIsAnError)
 {
     for (const char* name : {"std", "array", "optional"})
-        for (const std::string text : {"[" + std::string(name) + "(\"x\")];\n", "[" + std::string(name) + "];\n",
+        for (const std::string& text : {"[" + std::string(name) + "(\"x\")];\n", "[" + std::string(name) + "];\n",
                  "[" + std::string(name) + "(\"x\"), native] class Foo2;\n"})
         {
             const hotc::TranslateResult r = check_translate("", "    public int x;\n", {{"host.prelude", text}});

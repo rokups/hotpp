@@ -93,9 +93,13 @@ TEST(BackendSelection, ExplicitKindSelectsTheBackend)
 {
     ScopedBackendEnv env(nullptr);
     if (kHasClangFiles)
+    {
         EXPECT_EQ(name_of(hot::BackendKind::ClangFiles), "CLANG_FILES");
+    }
     if (kHasJit)
+    {
         EXPECT_EQ(name_of(hot::BackendKind::Jit), "JIT");
+    }
 }
 
 TEST(BackendSelection, VariableSelectsTheBackend)

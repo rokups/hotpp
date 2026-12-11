@@ -204,7 +204,9 @@ TEST(WorkspaceIndex, UnclaimedWordsAgreeWithTableLacksWord)
             EXPECT_TRUE(e->words.count(w)) << w;
         EXPECT_TRUE(table_lacks_word_in(*e->table, text, "not_in_the_text"));
         if (n == 3)
+        {
             EXPECT_TRUE(e->unclaimed_words.count("missing_name"));
+        }
     }
 }
 

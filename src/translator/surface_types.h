@@ -4,7 +4,7 @@
 
 // The surface type names Value<C>, Weak<T> and Box<S>. They are built-in generic types that the
 // script writes. The translator maps each one to an internal form that the later passes know:
-//   Value<C>  becomes the bare "C" (the box hot::Value<C>) in flip_counted_types(),
+//   Value<C>  becomes the bare "C" (the value object box) in flip_counted_types(),
 //   a plain counted class T becomes "$T" (the handle) in flip_counted_types(),
 //   Box<S>    becomes "$S" (the handle form of a struct),
 //   Weak<T>   becomes the weak flag and "$T".

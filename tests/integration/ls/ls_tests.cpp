@@ -2455,7 +2455,9 @@ void check_editor_list(const char* where, const std::set<std::string>& found, co
         EXPECT_EQ(found.count(w), 1u) << where << ": missing word: " << w;
     for (const std::string& w : found)
         if (!required.count(w))
+        {
             EXPECT_EQ(extra_allowed.count(w), 1u) << where << ": word is not a keyword or a type: " << w;
+        }
 }
 
 } // namespace
@@ -6610,7 +6612,9 @@ TEST(LanguageServer, CompletionListsAnInterfaceAsAType)
     EXPECT_TRUE(c.has("interface")); // the keyword
     for (const json& i : c.result.value("items", json::array()))
         if (i.value("label", "") == "IShape")
+        {
             EXPECT_EQ(i.value("detail", ""), "script interface");
+        }
 }
 
 TEST(LanguageServer, CompletionAfterADotOnAnInterfaceValueListsItsMethods)
@@ -9849,8 +9853,10 @@ TEST(LanguageServerRename, ImporterChainThroughAnIncludeFolderIsNotLeftOut)
         4, 7, "Renamed", &root);
     ASSERT_TRUE(r.contains("error") || r.contains("result")) << r.dump();
     if (r.contains("result"))
+    {
         EXPECT_TRUE(r["result"]["changes"].contains(uri_of((std::filesystem::path(root) / "c.hot").string())))
             << "expected " << uri_of((std::filesystem::path(root) / "c.hot").string()) << " in " << r.dump();
+    }
 }
 
 // An importer that the server cannot read: the rename refuses and names the file.
@@ -10956,7 +10962,9 @@ TEST(WorkspaceIndexReferences, ScriptReferencesGiveTheSameResultWithAndWithoutTh
         EXPECT_NE(text.find("ROOT/lib.hot"), std::string::npos) << text;
         EXPECT_NE(text.find("ROOT/d.hot"), std::string::npos) << text;
         if (which != 1)
+        {
             EXPECT_NE(text.find("ROOT/a.hot"), std::string::npos) << text;
+        }
         EXPECT_EQ(text.find("ROOT/c.hot"), std::string::npos) << text;
         EXPECT_EQ(off_after["entryHits"].get<int>(), 0) << off_after.dump();
         // Each closed script with the name gives one hit: lib and a for Lib and Calc; lib, a and b for Twice.
@@ -11280,10 +11288,14 @@ TEST(WorkspaceIndexRename, RenameSeesADiskChangeWithNoEvent)
         EXPECT_EQ(edits[0]["range"]["start"]["line"].get<int>(), 2) << on.dump();
         EXPECT_EQ(edits[0]["range"]["start"]["character"].get<int>(), 29) << on.dump();
         if (mode == RnMode::DiskAppend)
+        {
             EXPECT_EQ(edits.size(), 2u) << on.dump();
+        }
         // An append changes the stamp: the index makes a new entry. The same-size edit keeps the stamp.
         if (mode == RnMode::DiskSameSize)
+        {
             EXPECT_GT(on_after["entryMisses"].get<int>(), on_before["entryMisses"].get<int>()) << on_after.dump();
+        }
     }
 }
 
@@ -12316,7 +12328,9 @@ TEST(LanguageServer, SlowOpenOfTheLiteDocumentFallsBackToTheFullDocument)
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         EXPECT_TRUE(r.contains("result") && r["result"].is_object()) << "hover " << i << ": " << r.dump();
         if (i >= 2) // the document is warm: the wait for the lite AST is the budget of the hover at most
+        {
             EXPECT_LT(ms, 9000.0) << "hover " << i;
+        }
     }
     const json stats = s.client->request("hot/indexStats", json::object());
     EXPECT_GT(stats["result"].value("liteFallback", 0), 0) << stats.dump();
@@ -12528,7 +12542,9 @@ TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
         const auto good = spec_names(s, 6, "Na", 5, "natural");
         EXPECT_TRUE(contains_name(good, "Name")) << spec;
         if (spec)
+        {
             EXPECT_GT(this_stat(s, "holeSpecDropped"), dropped_before) << "the speculation did not run";
+        }
     }
     EXPECT_EQ(answers[0], answers[1]) << "serial " << answers[0].size() << " speculation " << answers[1].size();
 }
@@ -12650,7 +12666,9 @@ TEST(LanguageServer, ThisCacheDropsTheMembersWhenTheImportedBaseChanges)
         from_cache = i > 0 && this_stat(s, "thisAnalyzes") == before;
     }
     if (cache)
+    {
         EXPECT_TRUE(from_cache) << "no request was answered from the cache";
+    }
     write_file(s.dir.path() / "base.hot",
         "using \"Actor.h\";\nusing \"Damageable.h\";\nclass Base : Actor, ITagged { }\n");
     // The header changes (HOT-52): clangd answers from the old preamble for a time, and the reply is not stored.
@@ -12664,7 +12682,9 @@ TEST(LanguageServer, ThisCacheDropsTheMembersWhenTheImportedBaseChanges)
     }
     EXPECT_TRUE(contains_name(after, "Tag")) << "the cache kept the old members";
     if (cache)
+    {
         EXPECT_GE(this_stat(s, "thisAnalyzes"), 2);
+    }
 }
 
 // HOT-52: after a change of the imported base and the hold, the first final reply has the new members. The reply
@@ -12793,12 +12813,16 @@ TEST(LanguageServer, ThisCacheSeesAChangeOfANativeHeaderWithoutAnEvent)
     const int analyzes_base = cache ? this_stat(s, "thisAnalyzes") : 0;
     EXPECT_FALSE(contains_name(ask(3, 2, "Po"), "Pong"));
     if (cache)
+    {
         EXPECT_EQ(this_stat(s, "thisAnalyzes"), analyzes_base);
+    }
     // No event: the stamp of the headers (time and size) shows the change, so the server asks clangd again.
     write_file(headers.path() / "GadgetBase.h", base_header("    void Ping();\n    void Pong();\n"));
     ask(4, 3, "Po");
     if (cache)
+    {
         EXPECT_EQ(this_stat(s, "thisAnalyzes"), analyzes_base + 1);
+    }
     // The event of the client goes to clangd too: it rebuilds the preamble, and the member shows.
     s.client->notify("workspace/didChangeWatchedFiles",
         {{"changes", json::array({{{"uri", uri_of((headers.path() / "GadgetBase.h").string())}, {"type", 2}}})}});
@@ -12886,23 +12910,31 @@ json deferred_features(const char* defer)
     edit(with_line7("        hea"));
     out["plain"] = completion_labels(s, 7, 11);
     if (deferred)
+    {
         EXPECT_EQ(defer_stats(s)["dirtyDocs"], 1) << "plain: the completion must skip the flush";
+    }
     settle(with_line7("        this"));
     edit(with_line7("        this."));
     out["dot"] = completion_labels(s, 7, 13);
     if (deferred)
+    {
         EXPECT_EQ(defer_stats(s)["dirtyDocs"], 1) << "dot: the completion must skip the flush";
+    }
     settle(with_line7("        V"));
     edit(with_line7("        Ve"));
     out["type"] = completion_labels(s, 7, 10);
     if (deferred)
+    {
         EXPECT_EQ(defer_stats(s)["dirtyDocs"], 1) << "type: the completion must skip the flush";
+    }
     // A new local in the same edit: "var w = ...;" and then "w." as two quick edits.
     edit(with_line7("        var w = Vec3(1, 2, 3);"));
     edit(with_line7("        var w = Vec3(1, 2, 3); w."));
     out["new_local"] = completion_labels(s, 7, 33);
     if (deferred)
+    {
         EXPECT_EQ(defer_stats(s)["dirtyDocs"], 0) << "a ; in the edit flushes";
+    }
     // The same, with the edits of a class member: the new field shows after "this.".
     std::string field = with_line7("        this.");
     field.replace(field.find("    public float hp = 100.0;"), 28, "    public float hp = 100.0;\n    public float mana = 1.0;");

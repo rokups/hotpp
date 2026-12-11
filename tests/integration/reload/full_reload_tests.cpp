@@ -123,7 +123,9 @@ TEST_P(BackendTests, RemovedFunctionReloadsLive)
     s.world.Tick(kDt); // the frame boundary commits: the generation is live
     EXPECT_EQ(hot::active_generation, 2u);
     if (is_files_backend(*backend))
+    {
         EXPECT_NE(slots_text(*backend).find("Medic::rest 1"), std::string::npos) << slots_text(*backend);
+    }
 
     hot::LoadResult v3 = backend->load(source("fnremoved_v3.hot"), 3);
     ASSERT_TRUE(v3) << v3.error;
@@ -311,7 +313,9 @@ TEST_P(BackendTests, FreshLoadIgnoresTheSlotState)
     ASSERT_TRUE(fresh) << fresh.error;
     EXPECT_FALSE(fresh.module->origin.empty());
     if (files)
+    {
         EXPECT_EQ(slots_text(*backend), before); // the build did not write
+    }
 }
 
 // A host with a Loader and one script object that it owns. The host frees the object before the
@@ -435,7 +439,9 @@ TEST_P(BackendTests, FullReloadSequenceAfterAScriptParentChange)
     ASSERT_EQ(hot::active_generation, 2u);
     EXPECT_EQ(*host.field<int>("hp"), 42);
     if (is_files_backend(*backend))
+    {
         EXPECT_NE(slots_text(*backend).find("Medic::rest 1"), std::string::npos) << slots_text(*backend);
+    }
 
     hot::LoadResult v2 = backend->load(source("medic_reparent.hot"), 3);
     ASSERT_TRUE(v2) << v2.error;

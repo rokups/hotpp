@@ -54,7 +54,7 @@ struct GenericInst
     std::vector<std::string> args;
     std::vector<ast::TypeRef> arg_trees; // the trees of "args": the type aliases of the instantiation
     std::string mangled; // the name of the plain declaration
-    std::string display; // the name in messages: "Box<int>"
+    std::string display = {}; // the name in messages: "Box<int>"
     uint32_t pos = 0; // the first use
     int depth = 0; // 1 for a use in plain code, n + 1 for a use in an instantiation of depth n
 };

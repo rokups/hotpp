@@ -4217,7 +4217,6 @@ struct Lowerer
     void new_expr(ExprP& e, NewExpr& n)
     {
         const uint32_t pos = n.pos;
-        const bool handle_new = n.type.compare(0, 1, "$") == 0; // "new $C(...)"
         amp_args(n.args);
         drop_handle_mark(n.type);
         const std::string type = n.type; // "n" is gone after "e" gets a new node
@@ -5766,7 +5765,7 @@ struct Lowerer
             if (b->op == "??" && b->lhs && b->rhs
                 && (is_value_object(type_of(*b->lhs)) || is_value_object(type_of(*b->rhs))))
             {
-                error(b->pos, "a value object is never null: '??' does not apply to it");
+                error(b->pos, "a value object is never null: '?\?' does not apply to it");
                 return;
             }
             if (b->op == "??" && b->lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v)
@@ -6402,7 +6401,7 @@ struct Lowerer
     // plain loop. "enumerate(c)" walks "c" with an index.
     // ---- HOT-135: a write to the copy that "var x" or "T x" of a foreach holds.
     // The names of the value loop variables in scope. A body that declares the name again is not here.
-    std::vector<std::string> value_loops;
+    std::vector<std::string> value_loops = {};
 
     // True when the type text is a handle: "$C", a pointer, a smart pointer or a native handle class.
     bool handle_text(const std::string& t) const
@@ -6695,7 +6694,7 @@ struct Lowerer
         return true;
     }
     int safe_count = 0;
-    std::set<std::string> safe_opt_arrays; // the receivers "__safeN" of "a?.Length" for an "a" of type "T[]?"
+    std::set<std::string> safe_opt_arrays = {}; // the receivers "__safeN" of "a?.Length" for an "a" of type "T[]?"
 
     // "a?.b" and "a?.f(x)" inside an expression. The receiver "a" is the first argument of
     // "hot::safe_access". The second argument is a lambda that has the receiver as its parameter, so

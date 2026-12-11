@@ -826,7 +826,9 @@ TEST_P(AsyncHost, BlockedHostAwaitDoesNotDelayAnUnload)
     const hot::LoaderStats st = h.loader.stats();
     ASSERT_NE(find_gen(st, 1), nullptr);
     if (!aot()) // AOT code does not unload
+    {
         EXPECT_EQ(find_gen(st, 1)->state, hot::GenState::Unloaded);
+    }
     go.count_down();
     worker.join();
     EXPECT_EQ(hot::detail::suspend_work_count(), 0u);

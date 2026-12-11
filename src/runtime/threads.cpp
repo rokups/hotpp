@@ -58,10 +58,10 @@ HOT_EXPORT void* (*frame_reaper_ref)() noexcept = &frame_reaper_link;
 } // namespace detail
 
 // The debug check of the safe point (see "Threads" in runtime/threads.h).
-static std::atomic<int> g_in_script_tick{0};
 std::atomic<uint64_t> g_unsafe_commits{0};
 
 #ifndef NDEBUG
+static std::atomic<int> g_in_script_tick{0};
 int in_script_tick()
 {
     return g_in_script_tick.load();

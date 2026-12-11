@@ -367,10 +367,7 @@ struct PrivateTmp
 #ifndef _WIN32
 size_t folder_files(const std::filesystem::path& dir)
 {
-    size_t n = 0;
-    for (const auto& e : std::filesystem::directory_iterator(dir))
-        ++n;
-    return n;
+    return static_cast<size_t>(std::distance(std::filesystem::directory_iterator(dir), {}));
 }
 
 // The paths in /proc/self/maps that hold the needle.

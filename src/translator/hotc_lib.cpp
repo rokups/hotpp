@@ -714,8 +714,8 @@ std::string weak_storage_or_fail(
 std::string cpp_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos,
     const std::string& type, hotc::TypeModel::StorageUse use);
 
-// The C++ storage of a "C" (a bare script class) field, parameter or return: hot::Value<E>. A type that
-// is not a script class with a shared handle is an error.
+// The C++ storage of a "C" (a bare script class) field, parameter or return: hot::CellValue or
+// hot::InlineValue. A type that is not a script class with a shared handle is an error.
 std::string value_storage_or_fail(const hotc::TypeModel& types, const hotc::LineMap& map, uint32_t pos,
     const std::string& type, hotc::TypeModel::StorageUse use = hotc::TypeModel::StorageUse::Local)
 {
@@ -756,11 +756,8 @@ std::string param_type_or_fail(const hotc::TypeModel& types, const hotc::LineMap
         return weak_storage_or_fail(types, map, pos, type);
     if (value && !byval && !types.value_object_shell(type).empty())
         return types.value_object_shell(type) + "&"; // "in Value<C>" of a value object: the object (HOT-159)
-    if (value)
-    { // a box: a copy for "[byval]", else the plain form
-        const std::string v = value_storage_or_fail(types, map, pos, type);
-        return byval ? v : "hot::In<" + v + ">";
-    }
+    if (value) // a box: a "[byval]" copy
+        return value_storage_or_fail(types, map, pos, type);
     // "[byval] T x" is a copy: the storage of a local, so a handle goes by value too.
     return cpp_type_or_fail(types, map, pos, type,
         byval ? hotc::TypeModel::StorageUse::Local : hotc::TypeModel::StorageUse::Param);
@@ -7959,6 +7956,11 @@ void translate_impl(
     std::vector<std::pair<const CheckedSpec*, size_t>> entry_specs; // the entry traits and their blank lines
     std::vector<std::string> stub_spec_heads; // the probe heads of the written traits of bare stubs
     o.w("\n#include \"hot/runtime.h\"\n\n");
+    // GCC takes the .hot file of a "#line" for a header. Then it warns for a "finally" lambda in a coroutine frame.
+    if (std::any_of(sc.classes.begin(), sc.classes.end(), [](const ClassDef& c)
+            { return std::any_of(c.methods.begin(), c.methods.end(), [](const auto& m) { return m.is_async; })
+                    || std::any_of(c.statics.begin(), c.statics.end(), [](const auto& m) { return m.is_async; }); }))
+        o.w("#if defined(__GNUC__) && !defined(__clang__)\n#pragma GCC diagnostic ignored \"-Wsubobject-linkage\"\n#endif\n");
     auto reset = [&] { o.w("#line " + std::to_string(o.lines + 2) + " \"" + esc(opt.output) + "\"\n"); };
     // The "#line" of a declaration. "gen" is true for a declaration of an import that holds no user
     // expression: it gets the line of the generated file. A body edit of the import moves the
@@ -10573,15 +10575,6 @@ void translate_impl(
                 if (p.value && !types.value_object_shell(p.type).empty())
                 { // "in Value<C>" of a value object: a reference to the object (HOT-159)
                     p.type = types.value_object_shell(p.type) + "&";
-                    continue;
-                }
-                if (p.value)
-                { // "C" (a bare script class): "hot::In<hot::Value<E>>" in the slot. A body that
-                  // changes the parameter works on a copy.
-                    const std::string box = value_storage_or_fail(types, map, m.pos, p.type);
-                    p.type = "hot::In<" + box + ">";
-                    if (use.mutated || use.aliased)
-                        p.body_type = box;
                     continue;
                 }
                 const std::string body =

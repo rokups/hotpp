@@ -48,7 +48,7 @@ struct Frame
     bool forDecl = true;
     bool capture = false; // an Index frame that is the capture list of a lambda
     bool typeofArg = false; // an ExprParen frame that opens after "typeof": it takes a type
-    std::string_view angleOf; // an Angle frame: the name before the "<"
+    std::string_view angleOf = {}; // an Angle frame: the name before the "<"
 };
 
 bool isIdentStart(char c)

@@ -141,7 +141,9 @@ TEST(LambdaAttributeParse, NotFollowedByLambda)
     Parsed p("[name(\"x\")] (a + b)");
     EXPECT_FALSE(p.diag.items.empty());
     if (!p.diag.items.empty())
+    {
         EXPECT_NE(p.diag.items[0].msg.find("needs a lambda"), std::string::npos) << p.diag.format("t");
+    }
 }
 
 TEST(LambdaAttributeParse, UnknownAttribute)

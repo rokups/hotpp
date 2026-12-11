@@ -973,10 +973,12 @@ void hot_jit_remove(hot_jit_dylib* dylib)
 #if defined(__linux__)
     void* dso = nullptr;
     if (dylib->dylib)
+    {
         if (auto sym = jit.lookup(*dylib->dylib, "__dso_handle"))
             dso = sym->toPtr<void*>();
         else
             llvm::consumeError(sym.takeError());
+    }
 #endif
     if (dylib->initialized)
         llvm::consumeError(jit.deinitialize(*dylib->dylib));

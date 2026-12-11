@@ -116,12 +116,19 @@ static void Pulse__poke__thunk(Actor* a, int amount)
     return hot::call<void(Actor*, int)>(self, SLOT_poke, amount);
 }
 
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcast-function-type"
+#endif
 static const hot::SlotFn Pulse_slots[SLOT_COUNT] = {
     reinterpret_cast<hot::SlotFn>(&PulseState::Tick),
     reinterpret_cast<hot::SlotFn>(&PulseState::__fwd_TakeDamage_f),
     reinterpret_cast<hot::SlotFn>(&PulseState::__fwd_TakeDamage_Af),
     reinterpret_cast<hot::SlotFn>(&PulseState::poke),
 };
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 hot::ClassRecord Pulse_record = {
     "Pulse",

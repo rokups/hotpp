@@ -33,7 +33,9 @@ TEST(ExpressionParseLimits, Truncation)
         if (x)
             ++ok;
         if (!x)
+        {
             EXPECT_GE(diag.items.size(), 1u) << text;
+        }
     }
     EXPECT_GT(ok, 0u);
 }

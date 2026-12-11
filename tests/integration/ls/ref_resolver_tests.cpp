@@ -426,7 +426,9 @@ TEST(ClassFactsHold, BrokenAnalyzedTextAndItsRepair)
     const std::string repaired = base.substr(0, base.find("foo(q,") + 6) + ")" + base.substr(base.find("foo(q,") + 6);
     const hot::ls::Text analyzed(base);
     if (hot::ls::class_facts_hold(analyzed, repaired, before))
+    {
         EXPECT_EQ(class_signature(hotc::analyze(repaired, o)), class_signature(before));
+    }
     size_t total = 0;
     check_class_facts_rule(base, &total, 13); // stride 1 passed too (6 min)
 }

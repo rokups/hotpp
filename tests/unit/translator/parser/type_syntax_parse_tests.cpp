@@ -263,7 +263,9 @@ TEST(TypeSyntaxParse, StatementStartIsAnExpression)
         stmt_test::Parsed p(text);
         EXPECT_EQ(p.diag.items.size(), 0u) << text << "\n" << p.diag.format("t");
         if (!p.block.stmts.empty())
+        {
             EXPECT_EQ(std::get_if<ast::VarDeclStmt>(&p.block.stmts[0]->v), nullptr) << text;
+        }
     }
 }
 

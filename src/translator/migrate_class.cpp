@@ -246,27 +246,6 @@ std::set<size_t> weak_types(const MigrateInput& in, const std::string& m)
     return out;
 }
 
-// True when the class name at "r" is in the header of a class: its own name or a base.
-bool in_class_header(const std::string& m, size_t at)
-{
-    size_t b = at;
-    while (b > 0 && m[b - 1] != '{' && m[b - 1] != '}' && m[b - 1] != ';')
-        --b;
-    for (size_t i = b; i < at; ++i)
-    {
-        if (!id_char(m[i]) || (i > 0 && id_char(m[i - 1])))
-            continue;
-        size_t e = i;
-        while (e < at && id_char(m[e]))
-            ++e;
-        const std::string w = m.substr(i, e - i);
-        if (w == "class" || w == "struct" || w == "interface")
-            return true;
-        i = e - 1;
-    }
-    return false;
-}
-
 } // namespace
 
 // Rule "handle_value_init": a field or a local of a handle class with no initializer gets

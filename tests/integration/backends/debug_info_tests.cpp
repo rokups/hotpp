@@ -79,6 +79,10 @@ struct Compiled
 // Translates the script (generation 1) and compiles it to a shared library with full debug info.
 // The result stays in a cache: a test does not compile the same script twice.
 // The library has final addresses. The object file has one address range for each section.
+// The reference is to a longer-lived object, not to an argument. GCC does not see this.
+#if __has_cpp_attribute(gnu::no_dangling)
+[[gnu::no_dangling]]
+#endif
 const Compiled& compile_with_debug_info(const std::string& script, const std::string& opt)
 {
     static std::map<std::string, Compiled> cache;

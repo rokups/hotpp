@@ -144,12 +144,19 @@ void PlayerState_g4::TakeDamage_Af(Actor& src, float amount)
 }
 
 // ------------------------------------------------------ record and entry
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcast-function-type"
+#endif
 static const hot::SlotFn Player_slots[SLOT_COUNT] = {
     reinterpret_cast<hot::SlotFn>(&PlayerState_g4::Tick),
     reinterpret_cast<hot::SlotFn>(&PlayerState_g4::TakeDamage_f),
     reinterpret_cast<hot::SlotFn>(&PlayerState_g4::TakeDamage_Af),
     reinterpret_cast<hot::SlotFn>(&PlayerState_g4::heal),
 };
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 hot::ClassRecord Player_record = {
     "Player",

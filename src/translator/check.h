@@ -68,7 +68,7 @@ inline std::string state_struct_name(const std::string& cls)
     return "hot_state_" + cls;
 }
 
-// Sets the flags of the box uses. A bare script class is a box (hot::Value<C>): a field, a
+// Sets the flags of the box uses. A bare script class is a value object box: a field, a
 // parameter, a return type or a local of that type gets the flag "value". "$C" is a handle and gets
 // no flag. A "ref", "in" or "out" parameter gets no flag: check_value_uses() reports it. A ".cpp"
 // script has no box uses: the caller does not call this function for it.

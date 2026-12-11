@@ -1624,7 +1624,7 @@ struct ObjRun
 
 // The form of a generated async method: (origin, self, hold, args). The finally guard has the
 // check that the translator writes in an async body.
-Task<int> obj_method_co(TaskOriginData __origin, Obj_Shell* self, std::shared_ptr<Obj_Shell> hold, ObjRun* r)
+Task<int> obj_method_co(TaskOriginData __origin, Obj_Shell* self, [[maybe_unused]] std::shared_ptr<Obj_Shell> hold, ObjRun* r)
 {
     hot::Finally fin([&] {
         if (HOT_UNLIKELY(hot::detail::origin_gone(__origin)))
@@ -1644,7 +1644,7 @@ Task<int> obj_method(Obj_Shell* self, ObjRun* r)
 {
     return obj_method_co(TaskOriginData{0, &g_live, "Obj::method"}, self, hot::hold_this<std::shared_ptr<Obj_Shell>>(self), r);
 }
-Task<void> obj_yield_co(TaskOriginData, Obj_Shell* self, std::shared_ptr<Obj_Shell> hold, int* ran)
+Task<void> obj_yield_co(TaskOriginData, Obj_Shell* self, [[maybe_unused]] std::shared_ptr<Obj_Shell> hold, int* ran)
 {
     co_await hot::yield();
     ++*ran;
@@ -1745,8 +1745,7 @@ TEST(TaskObjectDeath, NewObjectAtTheSameAddressIsNotAffected)
     ObjRun r1, r2;
     Task<int> t1 = obj_method(first, &r1);
     t1.resume();
-    v.reset();
-    v.emplace(&build_obj);
+    v.emplace(&build_obj); // the old object dies, then the new one gets the same bytes
     ASSERT_EQ(v->get(), first);
     Task<int> t2 = obj_method(v->get(), &r2);
     t2.resume();

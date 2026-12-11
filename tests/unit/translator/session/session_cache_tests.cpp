@@ -785,7 +785,9 @@ TEST(SessionParallel, CppClearDuringTranslateIsSafe)
         const hotc::TranslateResult got = hotc::translate(o, s);
         EXPECT_TRUE(got.ok);
         if (got.ok)
+        {
             EXPECT_EQ(got.cpp, want.cpp);
+        }
     }
     stop = true;
     clearer.join();
@@ -909,7 +911,9 @@ TEST(SessionCache, CppTemplateInstantiationErrorsEqualAParseWithoutEarlyInstance
         }
         EXPECT_EQ(want.ok, i == 0 || i == 3 || i == 5) << "step " << i << "\n" << want.diagnostics;
         if (!want.ok)
+        {
             EXPECT_NE(want.diagnostics.find("need four bytes"), std::string::npos) << want.diagnostics;
+        }
         expect_same(hotc::translate(o, shared), want, "shared, step " + std::to_string(i));
         if (steps[i].other_script_name)
         {

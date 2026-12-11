@@ -45,6 +45,8 @@ TEST(AotKeepTable, OtherUnitsHaveNoFunctionTable)
     {
         const hot::UnitInfo u = hot::unit_ref(name).info;
         if (u.fns)
+        {
             EXPECT_TRUE(u.fns->entries.empty()) << name;
+        }
     }
 }

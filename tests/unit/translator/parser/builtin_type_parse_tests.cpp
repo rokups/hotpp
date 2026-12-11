@@ -54,7 +54,9 @@ TEST(BuiltinTypeParse, NameAndAliasGiveOneCanonicalType)
         const std::string want = std::string(r.cpp) + " x = " + r.cpp + "();";
         EXPECT_EQ(round_trip(std::string(r.script) + " x;"), want) << r.script;
         if (r.alias)
+        {
             EXPECT_EQ(round_trip(std::string(r.alias) + " x;"), want) << r.alias;
+        }
     }
 }
 

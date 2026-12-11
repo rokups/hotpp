@@ -597,13 +597,13 @@ struct Checker
     bool is_cpp; // true: the class is from a ".cpp" script
     bool std_below_20; // true: the C++ standard of the build is older than C++20
 
-    std::set<std::pair<uint32_t, std::string>> reported;
+    std::set<std::pair<uint32_t, std::string>> reported = {};
     bool in_async = false; // true while the body of an "async" method is in progress
     bool in_async_void = false; // the same, and the value type of the method is "void"
-    std::set<std::string> fn_names, field_names;
-    std::set<std::string> locals; // parameters and locals of the body in progress
-    std::set<std::string> borrowed; // the locals that hold a borrowed pointer or a reference
-    std::set<std::string> out_locals; // the live "out" borrows: a write through them is an error
+    std::set<std::string> fn_names = {}, field_names = {};
+    std::set<std::string> locals = {}; // parameters and locals of the body in progress
+    std::set<std::string> borrowed = {}; // the locals that hold a borrowed pointer or a reference
+    std::set<std::string> out_locals = {}; // the live "out" borrows: a write through them is an error
     std::vector<std::set<std::string>> out_stack = {}; // "out_locals" at the start of each open block
     struct Scope
     {
@@ -611,7 +611,7 @@ struct Checker
         std::map<std::string, std::string> local_types = {};
         std::set<std::string> borrowed;
     };
-    std::vector<Scope> scopes; // the state at the start of each lambda that is open
+    std::vector<Scope> scopes = {}; // the state at the start of each lambda that is open
     std::map<std::string, std::string> local_types = {}; // the declared type of a local ("": not known)
     std::set<std::string> owning_locals = {}; // the locals and by-value parameters that own their elements
     std::vector<std::set<std::string>> owning_stack = {}; // owning_locals at the start of each open block
@@ -2927,7 +2927,7 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     bool strict_borrowed, bool is_cpp, bool std_below_20, const std::vector<ClassDef>* classes,
     const NativeMethodFacts* facts, const ModuleFacts* module)
 {
-    Checker c{cd, types, map, diag, strict_borrowed, is_cpp, std_below_20, {}, false, {}, {}, {}, {}, {}, {}};
+    Checker c{cd, types, map, diag, strict_borrowed, is_cpp, std_below_20};
     c.classes = classes;
     c.facts = facts;
     c.module = module;
@@ -2963,7 +2963,7 @@ bool cxx_std_below_20(const std::string& std_name)
 namespace
 {
 
-// True when the type text is a bare script class: a box of the class (hot::Value<C>). A struct,
+// True when the type text is a bare script class: a value object box. A struct,
 // an interface, a handle "$C" and any other text are not. A reference is not bare. A "const" prefix is allowed.
 bool is_box_type(const TypeModel& types, const std::string& type)
 {
@@ -3171,7 +3171,7 @@ struct ValueResolver
 
     // A "ref" or "out" parameter and a weak parameter get no flag. An "in" parameter of a box
     // type is the plain form: the parser wrote "const C&", and the type becomes "C". The box
-    // parameter is "hot::In<hot::Value<C>>", which is a const reference.
+    // parameter is a reference to the object.
     void params_of(Param& p)
     {
         if (p.mode == ParamMode::In && !p.weak && is_box_type(types, referent_type(p.type)))

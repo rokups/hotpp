@@ -79,7 +79,7 @@ class ValueRunner : Actor {
         this.Position.y = c.g.Own();
         c = null;
         try {
-            Value<Gem> bad = new Gem(3, true);
+            Value<Gem> _bad = new Gem(3, true);
         } catch (hot.Exception ex) {
             this.Position.z = -2;
         }

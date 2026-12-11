@@ -105,19 +105,24 @@ struct StateBase
     HOT_EXPORT void* __removed();
 };
 using SlotFn = void (StateBase::*)();
-// Gives the slot "f" the member function pointer type "Pmf" of the call. The slot table keeps one
-// pointer type for all signatures. GCC warns about this cast, so the cast has its own guard.
-template <class Pmf> inline Pmf slot_cast(SlotFn f)
-{
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wcast-function-type"
 #endif
+// Gives the slot "f" the member function pointer type "Pmf" of the call. The slot table keeps one
+// pointer type for all signatures. GCC warns about this cast, so the casts have their own guard.
+template <class Pmf> inline Pmf slot_cast(SlotFn f)
+{
     return reinterpret_cast<Pmf>(f);
+}
+// The reverse cast, for a slot table that is built in code.
+template <class Pmf> inline SlotFn to_slot(Pmf f)
+{
+    return reinterpret_cast<SlotFn>(f);
+}
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
-}
 // The signature key of a slot of a removed class. No typeid name has this text, so a call of the
 // slot detaches (a silent default result) and does not call StateBase::__removed (see call_script).
 inline constexpr const char* kRemovedSlotKey = "!removed";

@@ -265,7 +265,7 @@ struct SlotGate
 };
 
 // The form of a generated async method with an intrusive hold: hold_this gives null for a value.
-hot::Task<int> counted_method_co(hot::detail::TaskOriginData, Counted_Shell* self, RefPtr<Counted_Shell> hold)
+hot::Task<int> counted_method_co(hot::detail::TaskOriginData, Counted_Shell* self, [[maybe_unused]] RefPtr<Counted_Shell> hold)
 {
     co_await SlotGate{};
     ++g_ran;

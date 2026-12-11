@@ -60,10 +60,17 @@ std::string run_with_loader()
 
 static std::string without_fields(const std::string& text);
 
+// A named list: GCC warns wrongly (free-nonheap-object) for a temporary list.
+static test_support::RunResult run_program(const char* path)
+{
+    const std::vector<std::string> command{path};
+    return test_support::run_process(command);
+}
+
 TEST(AotParity, AotProgramBehavesLikeTheLoader)
 {
     const std::string loaded = run_with_loader();
-    const test_support::RunResult aot_run = test_support::run_process({AOT_DEMO_PATH});
+    const test_support::RunResult aot_run = run_program(AOT_DEMO_PATH);
     const std::string aot = test_support::lf_only(aot_run.output);
     EXPECT_EQ(aot_run.exit_code, 0);
     ASSERT_FALSE(loaded.empty());
@@ -94,8 +101,8 @@ static std::string without_fields(const std::string& text)
 // The optimized AOT program (MODE AOT OPTIMIZED) prints the same text as the AOT program.
 TEST(AotParity, OptimizedProgramBehavesLikeTheAotProgram)
 {
-    const test_support::RunResult aot_run = test_support::run_process({AOT_DEMO_PATH});
-    const test_support::RunResult opt_run = test_support::run_process({AOT_DEMO_OPT_PATH});
+    const test_support::RunResult aot_run = run_program(AOT_DEMO_PATH);
+    const test_support::RunResult opt_run = run_program(AOT_DEMO_OPT_PATH);
     const std::string aot = test_support::lf_only(aot_run.output);
     const std::string opt = test_support::lf_only(opt_run.output);
     EXPECT_EQ(aot_run.exit_code, 0);
@@ -114,8 +121,8 @@ TEST(AotParity, OptimizedProgramBehavesLikeTheAotProgram)
 // the facts, so a wrong run in both programs cannot pass.
 TEST(AotParity, OptimizedCoverProgramBehavesLikeTheAotProgram)
 {
-    const test_support::RunResult aot_run = test_support::run_process({AOT_COVER_PATH});
-    const test_support::RunResult opt_run = test_support::run_process({AOT_COVER_OPT_PATH});
+    const test_support::RunResult aot_run = run_program(AOT_COVER_PATH);
+    const test_support::RunResult opt_run = run_program(AOT_COVER_OPT_PATH);
     const std::string aot = test_support::lf_only(aot_run.output);
     const std::string opt = test_support::lf_only(opt_run.output);
     EXPECT_EQ(aot_run.exit_code, 0) << aot;
@@ -166,7 +173,7 @@ TEST(AotParity, LoadAotBehavesLikeTheAotProgram)
     }
     std::fflush(stdout);
     const std::string via_loader = testing::internal::GetCapturedStdout() + log;
-    const test_support::RunResult aot_run = test_support::run_process({AOT_DEMO_PATH});
+    const test_support::RunResult aot_run = run_program(AOT_DEMO_PATH);
     const std::string aot = test_support::lf_only(aot_run.output);
     EXPECT_EQ(aot_run.exit_code, 0);
     ASSERT_FALSE(via_loader.empty());
@@ -179,7 +186,7 @@ TEST(AotParity, LoadAotBehavesLikeTheAotProgram)
 #ifndef __HOTPP_AOT_OPTIMIZED__
 TEST(AotParity, AotProgramShowsTheLanguageFeatures)
 {
-    const std::string out = test_support::lf_only(test_support::run_process({AOT_DEMO_PATH}).output);
+    const std::string out = test_support::lf_only(run_program(AOT_DEMO_PATH).output);
     // create and tick: three frames of 0.5 move the Fighter to x=1.5
     EXPECT_NE(out.find("frame 3: Fighter fighter pos.x=1.500 hp=100 ticks=3"), std::string::npos) << out;
     // constructor: Fighter(int) adds 100 to the start value and Veteran passes start + 1 to it

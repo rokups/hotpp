@@ -127,7 +127,7 @@ class SchedRunner : Actor {
     // 1 when the constructor of the value object throws.
     public int BuildFails(int k) {
         try {
-            Value<Walker> w = new Walker(k, true);
+            Value<Walker> _w = new Walker(k, true);
             return 0;
         } catch (hot.Exception ex) {
             return 1;

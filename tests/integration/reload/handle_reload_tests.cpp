@@ -323,7 +323,8 @@ TEST_P(BackendTests, ConstructOwnedHandleOwnsObjectInConstructorBody)
         ASSERT_NE(quiet, nullptr);
         auto owned = quiet->construct_owned<std::unique_ptr<Actor>, Actor>();
         ASSERT_NE(owned, nullptr);
-        EXPECT_NE(std::string(typeid(*owned).name()).find("Quiet"), std::string::npos);
+        const Actor& object = *owned;
+        EXPECT_NE(std::string(typeid(object).name()).find("Quiet"), std::string::npos);
     }
     EXPECT_EQ(RefBase::live, liveBefore);
     const hot::ClassEntry* nestBoom = s.loader.find("NestBoom");

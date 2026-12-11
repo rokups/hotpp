@@ -83,7 +83,7 @@ struct RCtx
     // The locals and parameters with the type "T*&": object_type() drops the pointer of that type.
     std::set<std::string> ptr_ref_locals;
     // box uses (design 7.10). "value_fields" has the box fields of the class and
-    // "value_locals" has the box parameters and locals. Such a name holds a hot::Value<E>.
+    // "value_locals" has the box parameters and locals. Such a name holds a value object.
     // A conversion to a box target copies the object. "new C()" is the exception: the new
     // object goes into the Value without a copy. A handle that goes to a box target is copied.
     std::set<std::string> value_fields;

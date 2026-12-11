@@ -1060,9 +1060,13 @@ public:
     for (const auto& f : c.fields)
     {
         if (f.name == "stored")
+        {
             EXPECT_EQ(f.raw_init, "hot::cpp_lambda(&hot_live, \"S lambda\", [__self] { return state_of(__self)->n; })");
+        }
         if (f.name == "by_ref")
+        {
             EXPECT_EQ(f.raw_init, "hot::cpp_lambda(&hot_live, \"S lambda\", [&, __self] { return state_of(__self)->k; })");
+        }
     }
 }
 
@@ -1119,6 +1123,10 @@ public:
 };
 )";
 
+// The reference is to a longer-lived object, not to an argument. GCC does not see this.
+#if __has_cpp_attribute(gnu::no_dangling)
+[[gnu::no_dangling]]
+#endif
 const ast::Method& method_of(const Parsed& p, const std::string& cls, const std::string& name)
 {
     for (const auto& c : p.script.classes)

@@ -183,7 +183,9 @@ void expect_same_as_qualified(const std::string& body, const std::string& bare, 
     ASSERT_TRUE(a.ok) << a.diagnostics;
     EXPECT_EQ(a.cpp, b.cpp);
     if (expected_part)
+    {
         EXPECT_NE(a.cpp.find(expected_part), std::string::npos) << a.cpp;
+    }
 }
 
 } // namespace

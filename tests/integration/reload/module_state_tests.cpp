@@ -255,13 +255,21 @@ struct EditFixture
     void expect_kept(bool a, bool b, bool c, bool d)
     {
         if (a)
+        {
             EXPECT_EQ(*modvar<int>(s, "a"), 11);
+        }
         if (b)
+        {
             EXPECT_EQ(*modvar<int>(s, "b"), 22);
+        }
         if (c)
+        {
             EXPECT_EQ(*modvar<int>(s, "c"), 33);
+        }
         if (d)
+        {
             EXPECT_EQ(*modvar<int>(s, "d"), 44);
+        }
         EXPECT_EQ(*modvar<std::string>(s, "name"), "hello");
         EXPECT_EQ(*modvar<std::vector<int>>(s, "list"), (std::vector<int>{7, 8, 9}));
         ASSERT_NE(pt_field("x"), nullptr);

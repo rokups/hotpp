@@ -250,7 +250,7 @@ struct Param
     std::string bind_to{};
     // "[weak] T name": the parameter holds a weak handle (task 38). The storage is a weak_ptr.
     bool weak = false;
-    // The type is a bare script class: the parameter holds a box (hot::Value<T>). The resolution of
+    // The type is a bare script class: the parameter holds a box (hot::InlineValue). The resolution of
     // the value types sets it. The parser does not.
     bool value = false;
     // The byte offsets of the name and of the type text (after the modifier word). 0: not known. The
@@ -563,7 +563,7 @@ struct VarDeclStmt
     // "[weak] T x = e": the local holds a weak handle (task 38). The storage is a weak_ptr.
     bool weak = false;
     uint32_t weak_pos = 0; // the byte offset of "weak" (0: not known)
-    // The type is a bare script class: the local holds a box (hot::Value<T>). The resolution of
+    // The type is a bare script class: the local holds a box (hot::InlineValue). The resolution of
     // the value types sets it. The parser does not.
     bool value = false;
     // True when a lambda writes the local (const_infer.h, G06). The local lives in a shared cell:
@@ -757,7 +757,7 @@ struct Field
     std::vector<FieldTag> attributes; // the tags in source order
     std::string script_type; // "type" as the script writes it (see Param)
     bool weak = false; // "[weak]": the field holds a weak handle (task 38)
-    bool value = false; // the type is a bare script class: the field holds a box (hot::Value<T>)
+    bool value = false; // the type is a bare script class: the field holds a box (hot::CellValue)
     ExprP init; // null when the field has no initializer, or the parse failed
     Span init_span; // the raw text after "=", up to the ";"
     bool has_init = false;
