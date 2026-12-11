@@ -4336,13 +4336,21 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
             f.calls_any.insert("set_" + *g);
         }
     };
+    std::set<const Expr*> in_lambda; // the expressions of a lambda body: a write there is no plain write
     auto fe = [&](const Expr& e)
     {
-        if (auto* b = std::get_if<BinaryExpr>(&e.v))
+        if (auto* lam = std::get_if<LambdaExpr>(&e.v))
+        {
+            auto mark = [&](const Expr& x) { in_lambda.insert(&x); };
+            auto none = [](const Stmt&) {};
+            make_walker(mark, none).block(lam->body);
+        }
+        else if (auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             if (is_assign_op(b->op))
             {
-                const NameExpr* rn = b->op == "=" && b->rhs ? std::get_if<NameExpr>(&b->rhs->v) : nullptr;
+                const NameExpr* rn =
+                    b->op == "=" && b->rhs && !in_lambda.count(&e) ? std::get_if<NameExpr>(&b->rhs->v) : nullptr;
                 write(b->lhs, rn && rn->parts.size() == 1 && param_names.count(rn->parts[0]) ? rn->parts[0] : std::string());
             }
         }

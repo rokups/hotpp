@@ -558,3 +558,23 @@ TEST(ParamFormTranslation, PlainAssignmentOfTheParameterNeedsNoBodyCopy)
     // A type that can hold itself: p can be a part of the field, the assignment would free it.
     EXPECT_TRUE(copies("  public void Set(Node n) { root = n; }\n", "hot::In<Node> __n"));
 }
+
+// "f = p" is no alias write only when each plain write of f comes from p. A write from another parameter, from
+// a lambda or from a recursive call can alias p too (HOT-171 review).
+TEST(ParamFormTranslation, PlainAssignmentSkipNeedsEveryWriteFromTheSameParameter)
+{
+    const std::string cases[] = {
+        "  public int Set(std.string p, std.string q) { items = p; items = q; return 0; }\n",
+        "  public int Set(std.string p, std.string q) { items = p; var g = () => { items = q; }; return 0; }\n",
+        "  public int Set(std.string p, std.string q) { var g = () => { items = p; }; return 0; }\n",
+        "  public int Set(std.string p, int n) { items = p; if (n > 0) Set(items, n - 1); return 0; }\n",
+        "  public int Set(std.string p, int n) { items = p; if (n > 0) Other(n); return 0; }\n"
+        "  public void Other(int n) { Set(items, n - 1); }\n",
+    };
+    for (const std::string& c : cases)
+    {
+        const hotc::TranslateResult r = translate_text("using <string>;\nclass Foo { private std.string items;\n" + c + "}\n");
+        ASSERT_TRUE(r.ok) << c << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __p")) << c << r.cpp;
+    }
+}

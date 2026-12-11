@@ -8756,15 +8756,20 @@ void translate_impl(
     {
         std::vector<const FnEntry*> work;
         std::set<const FnEntry*> seen;
+        // The function calls itself (also through other functions): the skip would hide the inner call.
+        bool started = false, revisit = false;
         auto add = [&](const std::vector<const FnEntry*>& entries)
         {
             for (const FnEntry* e : entries)
                 if (seen.insert(e).second)
                     work.push_back(e);
+                else if (started && skip_param && e->owner == owner && e->name == name)
+                    revisit = true;
         };
         guard_names.insert(name);
         writes_busy.insert(owner + "::" + name);
         add(call_targets(owner, name));
+        started = true;
         while (!work.empty())
         {
             const FnEntry& e = *work.back();
@@ -8828,8 +8833,12 @@ void translate_impl(
             {
                 std::set<std::string> ts;
                 const bool found = write_own(x, ts);
-                const bool plain = skip_param && e.owner == owner && e.name == name && !e.facts.own_other.count(x)
+                // Every plain write of x must come from this parameter: another parameter can alias x too.
+                bool plain = skip_param && e.owner == owner && e.name == name && !e.facts.own_other.count(x)
                     && e.facts.plain_assigns.count({x, *skip_param});
+                if (plain)
+                    for (const auto& pa : e.facts.plain_assigns)
+                        plain = plain && (pa.first != x || pa.second == *skip_param);
                 if (!(found && plain && (*ok)(ts)))
                     out.insert(ts.begin(), ts.end());
                 if (found)
@@ -8885,6 +8894,11 @@ void translate_impl(
             }
         }
         writes_busy.erase(owner + "::" + name);
+        if (revisit)
+        {
+            out.clear();
+            writes_core(owner, name, out, nullptr, nullptr);
+        }
     };
     writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
     {
