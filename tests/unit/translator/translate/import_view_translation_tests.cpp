@@ -126,7 +126,13 @@ TEST(ImportViewTranslation, ClassMethodBodyEditThatAddsLinesKeepsTheView)
             "virtual int Power()\n    {\n        int t = 1;\n        t = t + 1;\n        return t;\n    }"));
     expect_same_view(kLib, replaced(kLib, "return this.hp * 2;", "return this.hp * 3;"));
     expect_same_view(kLib, replaced(kLib, "int First() { return 1; }", "int First()\n{\n    int t = 1;\n\n    return t;\n}"));
-    expect_same_view(kLib, replaced(kLib, "void Run() { }", "void Run()\n    {\n        this.z = 3;\n    }"));
+    expect_same_view(kLib, replaced(kLib, "void Run() { }", "void Run()\n    {\n        int t = 3;\n        t++;\n    }"));
+}
+
+// A new write changes the fact hash of the function (HOT-174): the importer records the new hash.
+TEST(ImportViewTranslation, ClassMethodBodyEditThatAddsAWriteChangesTheView)
+{
+    expect_other_view(kLib, replaced(kLib, "void Run() { }", "void Run() { this.z = 3; }"));
 }
 
 // The body of a hook and of a constructor of a class stays in its module.

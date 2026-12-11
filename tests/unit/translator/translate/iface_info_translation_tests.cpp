@@ -125,6 +125,62 @@ TEST(IfaceInfoTranslation, ClassBodyEditChangesNothing)
     EXPECT_TRUE(a == b);
 }
 
+TEST(IfaceInfoTranslation, BodyEditThatAddsAWriteChangesThatMemberOnly)
+{
+    TempDir dir;
+    const char* v1 =
+        "using \"w.h\";\n"
+        "class Clock : Widget {\n"
+        "    public int ticks = 0;\n"
+        "    public void Stop() { var n = ticks; }\n"
+        "    public int Get() { return ticks; }\n"
+        "}\n";
+    const char* v2 =
+        "using \"w.h\";\n"
+        "class Clock : Widget {\n"
+        "    public int ticks = 0;\n"
+        "    public void Stop() { ticks = 0; }\n"
+        "    public int Get() { return ticks; }\n"
+        "}\n";
+    const hot::IfaceInfo a = info(dir, v1);
+    const hot::IfaceInfo b = info(dir, v2);
+    EXPECT_NE(a.hash, b.hash);
+    EXPECT_EQ(a.shape, b.shape);
+    ASSERT_EQ(a.members.size(), b.members.size());
+    const std::vector<uint64_t> d = changed(a, b);
+    ASSERT_EQ(d.size(), 1u);
+    EXPECT_EQ(d[0], hot::iface_name_hash("Stop"));
+}
+
+TEST(IfaceInfoTranslation, BodyEditWithTheSameFactsChangesNoHash)
+{
+    TempDir dir;
+    const hot::IfaceInfo a = info(dir, "class C {\n    private int n;\n    public void F() { n = 1; G(); }\n    private void G() { }\n}\n");
+    const hot::IfaceInfo b = info(dir, "class C {\n    private int n;\n    public void F() { var x = 2; G(); n = x * 3; }\n    private void G() { }\n}\n");
+    EXPECT_TRUE(a == b);
+}
+
+TEST(IfaceInfoTranslation, ImporterRecordsTheOwnHashOfAnImport)
+{
+    TempDir dir;
+    const char* lib =
+        "int total = 0;\n"
+        "void Bump() { total++; }\n"
+        "void Add() { Bump(); }\n"
+        "class Counter {\n"
+        "    private int n;\n"
+        "    public int N { get => n; set => total = value; }\n"
+        "    public Counter() { n = 1; }\n"
+        "    public void Step() { n++; Add(); }\n"
+        "}\n";
+    write_file(dir.path() / "lib.hot", lib);
+    const hotc::TranslateResult own = run(dir, lib);
+    const hotc::TranslateResult user =
+        run(dir, "using \"lib.hot\";\nclass U {\n    public void F() { Add(); }\n}\n");
+    ASSERT_EQ(user.import_hashes.size(), 1u);
+    EXPECT_EQ(user.import_hashes[0].second, own.iface_hash);
+}
+
 TEST(IfaceInfoTranslation, VirtualAndOverrideMembersAreInTheShape)
 {
     TempDir dir;

@@ -1025,6 +1025,18 @@ void apply_file_entries(hotc::StdEntries& entries, const Script& file,
         }
 }
 
+// The recorded writes and calls of one script function, for the alias guard of a parameter (HOT-174).
+struct FnEntry
+{
+    std::string unit, owner, name; // empty unit: the main script; empty owner: a module function
+    hotc::FnFacts facts;
+};
+struct ScriptFacts
+{
+    std::vector<FnEntry> fns;
+    std::map<std::string, std::string> vars; // the module variables: name and type
+};
+
 // The interface text of one module (modules step 1): the declarations that importers see or copy.
 // A class has no body, so a body change of a class keeps the text. A struct has its bodies. The order is the source order:
 // a field order change changes the layout and the text. An importer copies the module aliases, the
@@ -1035,9 +1047,14 @@ void apply_file_entries(hotc::StdEntries& entries, const Script& file,
 // goes into the shape or into the entry of one member name. The shape gets more parts, which are
 // not in the text: the script interfaces, the stubs and the module attributes. When a case is not
 // clear, the part goes into the shape: that gives more recompiles, never fewer.
-std::string module_interface(
-    const Script& sc, const std::string& text, uint32_t origin, hot::IfaceInfo* info = nullptr)
+// Each function of a class or of the module also gives a hash of its FnFacts: a body edit that
+// changes the writes or the calls changes the interface. "facts" (not null) gets the FnFacts.
+std::string module_interface(const Script& sc, const std::string& text, uint32_t origin,
+    hot::IfaceInfo* info = nullptr, ScriptFacts* facts = nullptr)
 {
+    std::map<std::string, std::string> vars;
+    for (const Field& v : sc.vars)
+        vars.emplace(v.name, v.type);
     auto span = [&](Span sp)
     { return sp.begin >= origin && sp.end > sp.begin && sp.end - origin <= text.size() ? text.substr(sp.begin - origin, sp.end - sp.begin) : std::string(); };
     // The code texts that an importer copies and compiles (IfaceInfo::copied_names): the struct
@@ -1106,6 +1123,26 @@ std::string module_interface(
         if (m.written_name() != m.name)
             keys.push_back(m.written_name());
         return keys;
+    };
+    // "hashed" is false for a struct: the interface text has its bodies.
+    auto fn_facts = [&](const std::string& owner, const std::string& name, const std::vector<std::string>& keys,
+                        const std::vector<hotc::ast::Param>& ps, const hotc::ast::BlockStmt& b, bool hashed)
+    {
+        hotc::FnFacts f = hotc::collect_fn_facts(ps, b);
+        if (hashed)
+        {
+            std::string t = hotc::fn_facts_text(f);
+            // The type of a written module variable: a change of it changes the alias answer.
+            for (const std::string& n : f.own)
+                if (auto it = vars.find(n); it != vars.end())
+                    t += n + ':' + it->second + ';';
+            const std::string line = "  #" + std::to_string(hot::hash_text(t)) + "\n";
+            o += line;
+            for (const std::string& k : keys)
+                member_lines[k] += owner + "::" + line;
+        }
+        if (facts)
+            facts->fns.push_back({"", owner, name, std::move(f)});
     };
     for (const hotc::ast::UsingNs& u : sc.using_ns)
         to_shape("using namespace " + u.name + "\n");
@@ -1201,6 +1238,18 @@ std::string module_interface(
             add_method("", m);
         for (const Method& m : c.statics)
             add_method("static ", m);
+        for (const std::vector<Method>* ms : {&c.methods, &c.statics})
+            for (const Method& m : *ms)
+                if (!m.is_abstract)
+                    fn_facts(c.name, m.written_name(), method_keys(m), m.params, m.body, !c.is_value);
+        for (const hotc::ast::Ctor& k : c.ctors)
+            fn_facts(c.name, c.name, {c.name}, k.params, k.body, !c.is_value);
+        std::vector<hotc::ast::Param> value(1);
+        value[0].name = "value";
+        for (const std::vector<hotc::ast::Property>* ps : {&c.props, &c.sprops})
+            for (const hotc::ast::Property& pr : *ps)
+                if (pr.set_body)
+                    fn_facts(c.name, "set_" + pr.name, {pr.name}, value, *pr.set_body, !c.is_value);
         to_shape("}\n");
         in_struct = false;
     }
@@ -1221,6 +1270,11 @@ std::string module_interface(
             for (const std::string& k : method_keys(f))
                 member_lines[k] += "::" + line;
         }
+    for (const Method& f : sc.fns)
+        if (f.name != "main")
+            fn_facts("", f.written_name(), method_keys(f), f.params, f.body, true);
+    if (facts)
+        facts->vars = std::move(vars);
     if (!info)
         return o;
     // The parts that are not in the text. A script interface: an importer that implements it or
@@ -4730,6 +4784,7 @@ struct TranslatorSession::Impl
         std::shared_ptr<const Script> script;
         unsigned long long iface_hash = 0;
         hotc::ImportView view;
+        ScriptFacts facts;
         // The syntax errors of a lenient parse (TranslateOptions::lenient_imports). A strict lookup
         // never sees such a value: the key of it has the suffix "\0L".
         std::string diag_text;
@@ -5564,7 +5619,22 @@ void translate_impl(
     }
 
     // The interface of the main script, before the merge with the imports.
-    res.iface = module_interface(sc, in.script_text, 0, &res.iface_info);
+    // The facts of each function of the program, by the written name. The module variables by unit.
+    std::map<std::string, std::vector<FnEntry>> fn_table;
+    std::map<std::string, std::map<std::string, std::string>> unit_vars;
+    auto add_facts = [&](const ScriptFacts& facts, const std::string& unit)
+    {
+        for (const FnEntry& e : facts.fns)
+        {
+            std::vector<FnEntry>& entries_of_name = fn_table[e.name];
+            entries_of_name.push_back(e);
+            entries_of_name.back().unit = unit;
+        }
+        unit_vars[unit] = facts.vars;
+    };
+    ScriptFacts own_facts;
+    res.iface = module_interface(sc, in.script_text, 0, &res.iface_info, &own_facts);
+    add_facts(own_facts, "");
     res.iface_hash = hash_text(res.iface);
     res.iface_info.hash = res.iface_hash;
     // The names that the script uses: each identifier of the own text, also in comments and strings.
@@ -5855,10 +5925,14 @@ void translate_impl(
                 {
                     res.import_hashes.emplace_back(unit, cached->iface_hash);
                     views[normal_path(file)] = cached->view;
+                    add_facts(cached->facts, unit);
                 }
                 else
                 {
-                    const auto iface_hash = hash_text(module_interface(is, imported_files.back().text, base));
+                    ScriptFacts facts;
+                    const auto iface_hash =
+                        hash_text(module_interface(is, imported_files.back().text, base, nullptr, &facts));
+                    add_facts(facts, unit);
                     res.import_hashes.emplace_back(unit, iface_hash);
                     // The import view: a translation cache keeps its entry when the view stays the same.
                     views[normal_path(file)] = import_view_of(is, imported_files.back().text, base, map, array_tpl);
@@ -5866,6 +5940,7 @@ void translate_impl(
                     {
                         fresh->iface_hash = iface_hash;
                         fresh->view = views[normal_path(file)];
+                        fresh->facts = std::move(facts);
                         session.import_put(lenient_diag.empty() ? cache_key : cache_key + std::string("\0L", 2),
                             std::move(fresh));
                     }
