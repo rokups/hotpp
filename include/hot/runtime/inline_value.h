@@ -42,8 +42,18 @@ HOT_NODEBUG inline S* construct_value(const ClassRecord* rec, const char* key, c
 }
 
 // The default constructor of a value of "S", for "Value<C> x;" and for a sized container.
-// The translator specializes it with "static S* build(void* mem)" for a class with a default constructor.
-template <class S> struct value_default;
+// This template is for a native class. The translator specializes it for a script class with a default
+// constructor. A shell is never valid here: "S()" does not run the script constructor.
+template <class S> struct value_default
+{
+    static S* build(void* mem)
+    {
+        static_assert(!std::is_abstract_v<S>, "hot: Value<T>: T is an abstract class");
+        static_assert(std::is_default_constructible_v<S> && !std::is_base_of_v<ShellCore, S>,
+            "hot: Value<T>: T has no constructor without arguments");
+        return ::new (mem) S();
+    }
+};
 
 // A script object in the bytes of this object. Copy and move are errors: the object has a fixed address.
 template <class S> class InlineValue
@@ -190,6 +200,25 @@ using kept_value_arg = std::conditional_t<std::is_lvalue_reference_v<A>
 template <class... A> std::tuple<kept_value_arg<A>...> kept_value_args(A&&... a)
 {
     return std::tuple<kept_value_arg<A>...>(std::forward<A>(a)...);
+}
+
+// The builder of a value of a native class "T". It has references to the arguments: use it at once.
+template <class T, class... A> HOT_HIDDEN auto native_value(A&&... a)
+{
+    static_assert(!std::is_abstract_v<T>, "hot: Value<T>: T is an abstract class");
+    static_assert(std::is_constructible_v<T, A...>, "hot: Value<T>: no constructor takes these arguments");
+    return [&a...](void* mem) -> T* { return ::new (mem) T(std::forward<A>(a)...); };
+}
+
+// As native_value, with copies (kept_value_args): the arguments can refer to the old object.
+template <class T, class... A> HOT_HIDDEN auto native_value_kept(A&&... a)
+{
+    static_assert(!std::is_abstract_v<T>, "hot: Value<T>: T is an abstract class");
+    static_assert(std::is_constructible_v<T, A...>, "hot: Value<T>: no constructor takes these arguments");
+    return [k = kept_value_args<A...>(std::forward<A>(a)...)](void* mem) mutable -> T* {
+        return std::apply(
+            [mem](auto&&... x) -> T* { return ::new (mem) T(std::forward<decltype(x)>(x)...); }, std::move(k));
+    };
 }
 
 // A member of the native base: "hot::deref(x).Refs()" reads the object.

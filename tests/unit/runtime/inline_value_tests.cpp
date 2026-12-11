@@ -291,4 +291,97 @@ TEST_F(ValueTest, CellResetEndsTheTasksOfTheObject)
 }
 #endif
 
+// A native counted class. It is not a shell. It deletes itself when the count goes to 0.
+struct Native
+{
+    int refs = 0;
+    int hp;
+    int destroyed_before; // the number of destroyed objects when this object starts
+    explicit Native(int h = 5)
+        : hp(h)
+        , destroyed_before(g_destroyed)
+    {
+        if (h < 0)
+            throw std::runtime_error("ctor");
+    }
+    ~Native()
+    {
+        g_refs_at_death = refs;
+        ++g_destroyed;
+    }
+    void AddRef() { ++refs; }
+    void Release()
+    {
+        if (--refs == 0)
+            delete this;
+    }
+};
+
+TEST_F(ValueTest, NativeLocalHasCountZeroAtDestruction)
+{
+    {
+        hot::InlineValue<Native> v(hot::native_value<Native>(7));
+        EXPECT_EQ(v->hp, 7);
+        EXPECT_EQ(static_cast<void*>(v.get()), static_cast<void*>(&v));
+        EXPECT_EQ(v->refs, 0); // no owner: a "Release" to 0 would delete the value object
+    }
+    EXPECT_EQ(g_destroyed, 1);
+    EXPECT_EQ(g_refs_at_death, 0);
+}
+
+TEST_F(ValueTest, NativeCellMoveKeepsTheObjectAddress)
+{
+    {
+        hot::CellValue<Native> a(hot::native_value<Native>(3));
+        Native* p = a.get();
+        hot::CellValue<Native> b(std::move(a));
+        EXPECT_EQ(b.get(), p);
+        EXPECT_EQ(a.get(), nullptr);
+        EXPECT_EQ(g_destroyed, 0);
+    }
+    EXPECT_EQ(g_destroyed, 1);
+}
+
+template <class V> void check_native_rebuild(V& v)
+{
+    void* at = v.get();
+    hot::rebuild_value(v, hot::native_value_kept<Native>(v->hp)); // reads the old object first
+    EXPECT_EQ(v->hp, 7);
+    EXPECT_EQ(v->destroyed_before, 1);
+    EXPECT_EQ(static_cast<void*>(v.get()), at);
+    EXPECT_THROW(hot::rebuild_value(v, hot::native_value<Native>(-1)), std::runtime_error);
+    EXPECT_EQ(g_destroyed, 2);
+    EXPECT_EQ(v.get(), nullptr);
+    hot::rebuild_value(v, hot::native_value<Native>(9));
+    EXPECT_EQ(v->hp, 9);
+}
+
+TEST_F(ValueTest, NativeRebuildInTheSameStorage)
+{
+    {
+        hot::InlineValue<Native> v(hot::native_value<Native>(7));
+        check_native_rebuild(v);
+    }
+    EXPECT_EQ(g_destroyed, 3);
+    g_destroyed = 0;
+    {
+        hot::CellValue<Native> c(hot::native_value<Native>(7));
+        check_native_rebuild(c);
+    }
+    EXPECT_EQ(g_destroyed, 3);
+}
+
+TEST_F(ValueTest, NativeDefaultConstruction)
+{
+    {
+        std::vector<hot::InlineValue<Native>> v(3);
+        hot::CellValue<Native> c;
+        ASSERT_EQ(v.size(), 3u);
+        EXPECT_EQ(v[2]->hp, 5);
+        EXPECT_EQ(c->hp, 5);
+    }
+    EXPECT_EQ(g_destroyed, 4);
+    EXPECT_EQ(g_refs_at_death, 0);
+}
+
 } // namespace
