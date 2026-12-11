@@ -250,6 +250,27 @@ TEST(ImportTranslation, BareStaticPropertyType)
     expect_same_as_qualified("class Foo : Widget {\n    public static NAME P { get; set; }\n}\n", "Two", "eng.Two", "eng::Two");
 }
 
+// A module variable of an import has a bare native type. A parameter of the main script, bare or
+// qualified, can alias it (HOT-174).
+TEST(ImportTranslation, BareModuleVariableOfAnImportAliasesAParameter)
+{
+    TempDir dir;
+    write_file(dir.path() / "b.h", "#pragma once\nnamespace eng { struct Big { char data[64] = {}; }; }\n");
+    write_file(dir.path() / "lib.hot",
+        "using <vector>;\nusing \"b.h\";\nusing eng;\nBig keep;\nstd.vector<Big> list;\n"
+        "void Drop() { keep = Big(); }\nvoid Clr() { list.clear(); }\n"
+        "class Box { public static Big S; public static void Put() { S = Big(); } }\n");
+    for (const char* call : {"Drop();", "Clr();", "Box.Put();"})
+        for (const char* type : {"Big", "eng.Big"})
+        {
+            const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+                std::string("using \"b.h\";\nusing eng;\nusing \"lib.hot\";\nclass Foo { public void F(") + type + " p) { "
+                + call + " } }\n"));
+            ASSERT_TRUE(r.ok) << call << type << r.diagnostics;
+            EXPECT_NE(r.cpp.find("hot::In<eng::Big> __p"), std::string::npos) << call << type << r.cpp;
+        }
+}
+
 // A bare type and a qualified type name the same type for the alias guard (HOT-174).
 TEST(ImportTranslation, BareAndQualifiedTypeAliasForTheCopyOfAParameter)
 {

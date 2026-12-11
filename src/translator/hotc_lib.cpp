@@ -7598,8 +7598,9 @@ void translate_impl(
             for (auto& [name, type] : module_vars)
                 fix(type);
             // The alias guard compares the types by text: give the variables of each unit the same names (HOT-174).
-            for (auto& [name, type] : unit_vars[""])
-                fix(type);
+            for (auto& [unit, vars] : unit_vars)
+                for (auto& [name, type] : vars)
+                    fix(type);
             for (ForeignVar& v : foreign_vars)
             {
                 fix(v.field.type);
