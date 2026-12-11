@@ -7139,6 +7139,10 @@ void translate_impl(
         using M = hotc::StdTypes;
         entry_spec(M::Vector, "t", "template <class... A> struct checked_index<", "<A...>", "std::true_type");
         entry_spec(M::Array, "o", "template <class T, auto N> struct checked_index<", "<T, N>", "std::true_type");
+        // The non-type parameters of "eastl::deque" and "eastl::span". A view is also a span: no copy.
+        entry_spec(M::Deque, "o", "template <class T, class A, auto N> struct checked_index<", "<T, A, N>", "std::true_type");
+        for (const char* trait : {"checked_index<", "detail::is_span<"})
+            entry_spec(M::Span, "o", std::string("template <class T, auto N> struct ") + trait, "<T, N>", "std::true_type");
         // The pack "<A...>" fits a template with one parameter too. The element types come from the members.
         auto member_of = [&](M, const char* member) { return std::string("typename ::\x02<A...>::") + member; };
         for (M m : {M::Vector, M::Optional})
@@ -13429,6 +13433,7 @@ void translate_impl(
             fields(sc.vars);
             methods(sc.fns);
             methods(sc.var_hooks);
+            methods(fn_cls.statics); // the free functions: they move there from sc.fns (HOT-170)
             for (const hotc::ast::ClassDef& c : sc.classes)
             {
                 fields(c.fields);
@@ -13447,7 +13452,7 @@ void translate_impl(
             }
         }
         if (checked_access)
-            for (hotc::StdTypes m : {hotc::StdTypes::Vector, hotc::StdTypes::Array})
+            for (hotc::StdTypes m : {hotc::StdTypes::Vector, hotc::StdTypes::Array, hotc::StdTypes::Deque, hotc::StdTypes::Span})
                 if (!query_answers[kHeadQuery + head_key(entries.entry[static_cast<size_t>(m)].type.path)].empty() && entry_moved(m))
                     entries.used[static_cast<size_t>(m)] = true;
         // A written type uses an entry when the probe gives both the same head: "ea.string" uses

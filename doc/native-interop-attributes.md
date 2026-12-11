@@ -36,7 +36,7 @@ An entry `lib(StdTypes.Member, type="...", header="...")` sets one C++ type for 
 - A written type uses an entry when the probe gives both the same class template. Thus `ea.string` uses the entry `eastl::string`, because `ea` is an alias of `eastl`. The generated C++ then has the traits and the header of the entry.
 - The head follows a `using ns;` of the script and a C++ `using namespace` directive. Thus `vector<int>` after `using ea;` uses the entry `eastl::vector`.
 - A `var` local from a native call has no written type. The probe gives the class template of its C++ type, and the same rule applies. Thus `var v = native.GetItems();` uses the entry Vector when `GetItems()` returns an `eastl::vector`.
-- A unit with an index or a `foreach` uses the entries Vector and Array, because their traits give the bounds check. Thus `native.GetItems()[i]` and `m[1][0]` keep the check also when no type names the vector.
+- A unit with an index or a `foreach` uses the entries Vector, Array, Deque and Span, because their traits give the bounds check. Thus `native.GetItems()[i]` and `m[1][0]` keep the check also when no type names the vector.
 
 The table has 27 members. The default `type=` of each member is the `std` type:
 
@@ -121,6 +121,7 @@ eastl.vector<int> b = eastl.vector<int>(); // eastl::vector<int>
 The bounds check and the free-of-code trait follow the entries and the stubs. They do not follow a namespace name:
 
 - `T[]` is checked through the `Vector` entry. `T[N]` is checked through the `Array` entry. The check is always on.
+- The `Deque` and `Span` entries are checked when the type has the parameters of `eastl::deque` or `eastl::span`.
 - A C++ type that the user writes is checked only when a stub has the note `checked` (see "Bounds check on an index"). The bare stub `[native, checked] ea.vector;` makes `ea::vector` checked.
 - `hot::holds_no_code` follows the entries `Vector`, `Array`, `String`, `Map`, `UnorderedMap`, `Optional` and `Function`. The allocator, the hash and the order of these containers count as free of code. So a field of such a type does not block the unload of an old generation.
 - A stub handle template `L::shared_ptr<{T}>` gets the weak handle `L::weak_ptr<T>` for `Weak<T>`, and `new` uses `L::make_shared`.

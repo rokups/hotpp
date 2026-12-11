@@ -222,6 +222,9 @@ hotc::TranslateResult translate_lib2(const std::string& script, const std::vecto
             "namespace lib2 { template <class T, class A = std::allocator<T>> struct vector : std::vector<T, A> {};\n"
             "template <class T, std::size_t N> struct array : std::array<T, N> {};\n"
             "template <class T> void pick() {}\ninline vector<int> items() { return {}; }\n"
+            "template <class T, class A, unsigned N> struct deque { T& operator[](std::size_t); std::size_t size(); };\n"
+            "template <class T, std::size_t N> struct span { T& operator[](std::size_t); std::size_t size(); };\n"
+            "inline deque<int, int, 4> queue() { return {}; }\ninline span<int, 4> view() { return {}; }\n"
             "struct Holder { vector<int> items; };\ninline Holder holder() { return {}; }\n"
             "inline std::map<int, vector<int>> table() { return {}; } }\n"
             "namespace lib5 { using namespace lib2; }\n"
@@ -326,6 +329,18 @@ TEST(ModuleAttrsTranslation, OnlyUsedEntriesGiveTraits)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::vector<A...>>")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "lib3")) << r.cpp;
+}
+
+// The Deque and Span entries have non-type parameters. A native receiver alone gives the check (HOT-170).
+TEST(ModuleAttrsTranslation, DequeAndSpanEntriesGiveTheBoundsCheck)
+{
+    const hotc::TranslateResult r = translate_lib2("class Foo {\n"
+        "    public int F() { return lib2.queue()[0]; }\n}\nint G() { return lib2.view()[0]; }\n",
+        {{"a.prelude", "[lib(StdTypes.Deque, type=\"lib2::deque<{T}>\"), lib(StdTypes.Span, type=\"lib2::span<{T}>\")];\n"}});
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::deque<T, A, N>>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct checked_index< ::lib2::span<T, N>>")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "struct detail::is_span< ::lib2::span<T, N>>")) << r.cpp;
 }
 
 // A "var" local from a native call has no written type. The probe gives the head of its type, so
