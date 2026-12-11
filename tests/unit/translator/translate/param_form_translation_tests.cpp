@@ -234,3 +234,73 @@ TEST(ParamFormTranslation, MemberCallOnOutParameter)
     EXPECT_TRUE(has(r.cpp, "std::vector<int32_t>& xs")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "std::string& s")) << r.cpp;
 }
+
+namespace
+{
+
+const char* const kInfo = "struct Info { public std.string name; public int n; }\n"
+                          "struct Outer { public Info inner; }\n"
+                          "struct Bag { public std.vector<std.string> names; }\n"
+                          "struct Node { public std.vector<Node> kids; }\n"
+                          "class Base { public std.string title; }\n"
+                          "class Item : Base { public int n; }\n";
+
+hotc::TranslateResult info_script(const std::string& fields, const std::string& body)
+{
+    return translate_text("using <vector>;\nusing <string>;\nusing <optional>;\n" + std::string(kInfo) + "class Foo {\n    "
+        + fields + "\n    public void F(std.string s) { " + body + " }\n}\n");
+}
+
+} // namespace
+
+// A write of a field that holds a script class can free the argument: the body takes a copy.
+TEST(ParamFormTranslation, StructFieldCanHoldTheArgument)
+{
+    const std::pair<const char*, const char*> cases[] = {
+        {"private std.vector<Info> infos;", "infos.clear();"},
+        {"private std.vector<Info> infos;", "infos = std.vector<Info>();"},
+        {"private Info info;", "info = Info();"},
+        {"private Outer outer;", "outer = Outer();"},
+        {"private Bag bag;", "bag = Bag();"},
+        {"private Info[2] infos;", "infos[0] = Info();"},
+        {"private std.optional<Info> info;", "info.reset();"},
+        {"private Info? info;", "info = null;"},
+        {"private std.pair<Info, int> p;", "p = std.pair<Info, int>();"},
+        {"private Value<Item> item;", "item = new Item();"},
+        {"private std.vector<Value<Item>> items;", "items.clear();"},
+        {"private Item item;", "item = new Item();"},
+        {"private Item? item;", "item = null;"},
+        {"private std.vector<Item> items;", "items.clear();"},
+    };
+    for (const auto& [field, body] : cases)
+    {
+        const hotc::TranslateResult r = info_script(field, body);
+        ASSERT_TRUE(r.ok) << field << " " << body << ": " << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << field << " " << body << ": " << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, NoCopyWhenNoFieldCanHoldTheArgument)
+{
+    const std::pair<const char*, const char*> cases[] = {
+        {"private std.vector<Info> infos; private int count;", "count = 1;"},
+        {"private Node node;", "node = Node();"},
+    };
+    for (const auto& [field, body] : cases)
+    {
+        const hotc::TranslateResult r = info_script(field, body);
+        ASSERT_TRUE(r.ok) << field << " " << body << ": " << r.diagnostics;
+        EXPECT_FALSE(has(r.cpp, "hot::In<std::string> __s")) << field << " " << body << ": " << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, ImportedStructFieldCanHoldTheArgument)
+{
+    const TempDir dir;
+    write_file(dir.path() / "lib.hot", "using <string>;\nstruct Info { public std.string name; }\n");
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "using <vector>;\nusing <string>;\nusing \"lib.hot\";\n"
+        "class Foo {\n    private std.vector<Info> infos;\n    public void F(std.string s) { infos.clear(); }\n}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
+}

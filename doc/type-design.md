@@ -70,6 +70,12 @@ Notes on `Value<T>` of a script class:
 - `hot::In<T>` is a C++ trait. It is `T` if `T` is trivially copyable and `sizeof(T) <= 16`. Else it is `const T&`.
 - The translator never computes `sizeof`. A script `sizeof(T)` is the C++ `sizeof` (see statements.md).
 - A plain parameter is read only. If the body writes it, or can write a field that it aliases, the body works on a by-value copy. The signature does not change.
+- A field can alias a parameter through its type, its template arguments, or the fields of a script struct, value object or handle. A native aggregate stays closed.
+- These cases stay unguarded. The argument can then become invalid during the call:
+  - The function calls a stored function (`std.function`, a callback).
+  - The function calls a script virtual function that a derived class overrides.
+  - A native call changes the owner of the argument.
+  - The argument is a member of a native aggregate.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.

@@ -10443,6 +10443,22 @@ void translate_impl(
                             return &m;
                 return nullptr;
             };
+            ctx.class_fields = [&sc, &script_parent](const std::string& type)
+            {
+                std::vector<std::string> r;
+                // "$C" is a handle: a write of the field can release the object.
+                const std::string name = !type.empty() && type[0] == '$' ? type.substr(1) : type;
+                for (const ClassDef& oc : sc.classes)
+                {
+                    if (oc.name != name)
+                        continue;
+                    int depth = 0;
+                    for (const ClassDef* d = &oc; d && depth < 64; d = script_parent(*d), ++depth)
+                        for (const Field& f : d->fields)
+                            r.push_back(f.script_type.empty() ? f.type : f.script_type);
+                }
+                return r;
+            };
             ctx.const_method = [&facts](const std::string& type, const std::string& method)
             {
                 auto it = facts.find(type);

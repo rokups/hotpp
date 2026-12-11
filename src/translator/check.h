@@ -155,7 +155,7 @@ void edit_type_texts(ast::Script& sc, const std::function<void(std::string&)>& f
 //    by value to a script function gets the use of the parameter of that function.
 //  - "fields" has the fields of the class (and of its script parents) with their script types.
 //    A parameter of the type T can alias a field of the type T or a field with T in its template
-//    arguments. When the function (or a script function that it calls) writes such a field, the
+//    arguments. "class_fields" adds the fields of a script class. When the function (or a script function that it calls) writes such a field, the
 //    parameter is "aliased": the generation function takes a copy (a value and a handle).
 //  - "const_method" is true when each member function of the name on the native type is const.
 //    A call "p.M()" of such a function does not count as a change.
@@ -213,6 +213,9 @@ struct ParamContext
         }
     };
     MemberTypes member_types;
+    // The field types of the script class that a type text names, with the fields of its script
+    // parents. "$C" gives the fields of C. Empty for any other type.
+    std::function<std::vector<std::string>(const std::string& type)> class_fields;
     // The script classes by the name of a function that they declare. A call to such a function
     // on another object can write the fields of one of these classes.
     // The maps are shared: a class loop builds them again only when a function list changes.

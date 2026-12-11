@@ -3965,14 +3965,27 @@ std::set<std::string> declared_names(const Method& m)
 }
 
 // True when a value of the type "param" can be a part of a field of the type "field": the same
-// type, or the type of a template argument (for example an element of a std::vector).
-bool can_alias(const std::string& param, const std::string& field)
+// type, a template argument (for example an element of a std::vector), or a field of a script
+// struct, value object or handle. "seen" stops a recursive type. A native aggregate stays closed.
+bool can_alias(const ParamContext& ctx, const std::string& param, const std::string& field, std::set<std::string>& seen)
 {
-    if (trim(param) == trim(field))
+    std::string f = trim(field);
+    if (trim(param) == f)
         return true;
-    for (const std::string& a : template_args(field))
-        if (can_alias(param, a))
+    // "T?" and "T[N]" hold a T.
+    while (!f.empty() && (f.back() == '?' || f.back() == ']'))
+    {
+        f = trim(f.substr(0, f.back() == '?' ? f.size() - 1 : f.rfind('[')));
+        if (trim(param) == f)
             return true;
+    }
+    for (const std::string& a : template_args(f))
+        if (can_alias(ctx, param, a, seen))
+            return true;
+    if (ctx.class_fields && seen.insert(f).second)
+        for (const std::string& t : ctx.class_fields(f))
+            if (can_alias(ctx, param, t, seen))
+                return true;
     return false;
 }
 
@@ -4319,12 +4332,13 @@ struct ParamAnalysis
                 if (!f.empty() && f[0] == '.')
                 {
                     for (const std::string& t : ctx.member_types.of(f.substr(1)))
-                        if (can_alias(ptype, t))
+                        if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
                             use.aliased = true;
                     continue;
                 }
                 auto it = ctx.fields.find(f);
-                if (it != ctx.fields.end() && can_alias(ptype, it->second))
+                std::set<std::string> types;
+                if (it != ctx.fields.end() && can_alias(ctx, ptype, it->second, types))
                     use.aliased = true;
             }
         }
