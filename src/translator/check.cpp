@@ -4255,7 +4255,11 @@ const std::string* written_root(const Expr& e, const std::set<std::string>& loca
 FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body)
 {
     FnFacts f;
-    const std::set<std::string> locals = declared_names(params, body);
+    // Only the parameters hide a name: a local or a lambda parameter can have the name of a field
+    // in another scope, and the flat set of names would hide a write of the field (HOT-174).
+    std::set<std::string> locals;
+    for (const Param& p : params)
+        locals.insert(p.name);
     for (size_t i = 0; i < params.size(); ++i)
         if (params[i].mode == ParamMode::Ref || params[i].mode == ParamMode::Out)
             f.refs.insert(i);

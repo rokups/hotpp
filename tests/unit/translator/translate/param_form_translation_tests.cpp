@@ -462,3 +462,14 @@ TEST(ParamFormTranslation, AutoPropertyOfAnImportAliasesTheParameter)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
+
+// A lambda parameter with the name of a field does not hide a write of the field in the same body.
+TEST(ParamFormTranslation, LambdaParameterDoesNotHideAFieldWrite)
+{
+    const hotc::TranslateResult r = translate_text("using <vector>;\nusing <string>;\n"
+        "class Foo { private std.vector<std.string> items;\n"
+        "  public void F(std.string s) { Clr(); }\n"
+        "  private void Clr() { auto f = (int items) => items + 1; items.clear(); } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
+}
