@@ -10375,6 +10375,11 @@ void translate_impl(
         // The field lists and the map of the script functions cover all classes. A class loop step
         // changes the field types of one class, so the cache keeps the list of each class and builds a
         // list again only when its input differs. The result is the same as a build for each context.
+        // The name and the type of a field for the alias guard. The hidden field of an auto property has the
+        // name of the property. "~" marks a weak field.
+        auto alias_name = [](const Field& f) { return f.name.rfind("__p_", 0) == 0 ? f.name.substr(4) : f.name; };
+        auto alias_type = [](const Field& f)
+        { return (f.weak ? "~" : "") + (f.script_type.empty() ? f.type : f.script_type); };
         auto refresh_ctx_shared = [&](hotc::ParamContext& ctx)
         {
             ctx.member_types.classes.clear();
@@ -10387,13 +10392,13 @@ void translate_impl(
                 for (size_t i = 0; fields_same && i < oc.fields.size(); ++i)
                 {
                     const Field& f = oc.fields[i];
-                    fields_same = (*snap)[i].first == f.name && (*snap)[i].second == (f.script_type.empty() ? f.type : f.script_type);
+                    fields_same = (*snap)[i].first == alias_name(f) && (*snap)[i].second == alias_type(f);
                 }
                 if (!fields_same)
                 {
                     auto list = std::make_shared<hotc::ParamContext::MemberTypes::ClassFields>();
                     for (const Field& f : oc.fields)
-                        list->emplace_back(f.name, f.script_type.empty() ? f.type : f.script_type);
+                        list->emplace_back(alias_name(f), alias_type(f));
                     snap = std::move(list);
                 }
                 ctx.member_types.classes.push_back(snap);
@@ -10430,7 +10435,15 @@ void translate_impl(
             int pdepth = 0;
             for (const ClassDef* d = &c0; d && pdepth < 64; d = script_parent(*d), ++pdepth)
                 for (const Field& f : d->fields)
-                    ctx.fields.emplace(f.name, f.script_type.empty() ? f.type : f.script_type);
+                {
+                    ctx.fields.emplace(f.name, alias_type(f));
+                    ctx.fields.emplace(alias_name(f), alias_type(f));
+                }
+            // The module variables and the static fields are fields of the module class.
+            for (const ClassDef& oc : sc.classes)
+                if (oc.name == kModuleName)
+                    for (const Field& f : oc.fields)
+                        ctx.fields.emplace(f.name, alias_type(f));
             loop_timer.sub(19);
             refresh_ctx_shared(ctx);
             loop_timer.sub(20);
@@ -10443,7 +10456,7 @@ void translate_impl(
                             return &m;
                 return nullptr;
             };
-            ctx.class_fields = [&sc, &script_parent](const std::string& type)
+            ctx.class_fields = [&sc, &script_parent, &alias_type](const std::string& type)
             {
                 std::vector<std::string> r;
                 // "$C" is a handle: a write of the field can release the object.
@@ -10455,7 +10468,7 @@ void translate_impl(
                     int depth = 0;
                     for (const ClassDef* d = &oc; d && depth < 64; d = script_parent(*d), ++depth)
                         for (const Field& f : d->fields)
-                            r.push_back(f.script_type.empty() ? f.type : f.script_type);
+                            r.push_back(alias_type(f));
                 }
                 return r;
             };

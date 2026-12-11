@@ -3970,6 +3970,8 @@ std::set<std::string> declared_names(const Method& m)
 bool can_alias(const ParamContext& ctx, const std::string& param, const std::string& field, std::set<std::string>& seen)
 {
     std::string f = trim(field);
+    if (!f.empty() && f[0] == '~') // a weak field owns nothing: only the field itself can be the argument
+        return trim(param) == trim(f.substr(1));
     if (trim(param) == f)
         return true;
     // "T?" and "T[N]" hold a T.
@@ -4038,9 +4040,6 @@ struct ParamAnalysis
                 return;
             if (const std::string* f = field_root(*e, locals, ctx.fields))
                 out.insert(*f);
-            // A write through another object, e.g. "slot.lead = null": the member name.
-            if (const std::string* g = foreign_member(*e))
-                foreign.insert(*g);
         };
         // A call "o.F()" on another object. The class of "o" is not known: the fields that F
         // writes in each script class with a function F can change.
@@ -4062,17 +4061,38 @@ struct ParamAnalysis
                 foreign.insert(out2.begin(), out2.end());
             }
         };
+        // The target of an assignment. A property with a setter runs the setter.
+        auto assign = [&](const ExprP& e)
+        {
+            if (!e)
+                return;
+            mark(e);
+            std::string own;
+            if (auto* n = std::get_if<NameExpr>(&e->v); n && n->parts.size() == 1 && !locals.count(n->parts[0]))
+                own = n->parts[0];
+            else if (auto* mm = std::get_if<MemberExpr>(&e->v); mm && std::holds_alternative<ThisExpr>(mm->obj->v))
+                own = mm->name;
+            if (!own.empty() && ctx.script_fn)
+                if (const Method* set = ctx.script_fn("set_" + own))
+                    fields_written(*set, seen, out, foreign);
+            // A write through another object, e.g. "slot.lead = null": the member name.
+            if (const std::string* g = foreign_member(*e))
+            {
+                foreign.insert(*g);
+                receiver_call("set_" + *g);
+            }
+        };
         auto fe = [&](const Expr& e)
         {
             if (auto* b = std::get_if<BinaryExpr>(&e.v))
             {
                 if (is_assign_op(b->op))
-                    mark(b->lhs);
+                    assign(b->lhs);
             }
             else if (auto* u = std::get_if<UnaryExpr>(&e.v))
             {
                 if (u->op == "++" || u->op == "--")
-                    mark(u->operand);
+                    assign(u->operand);
             }
             else if (auto* c = std::get_if<CallExpr>(&e.v))
             {
@@ -4093,6 +4113,8 @@ struct ParamAnalysis
                     if (!std::holds_alternative<ThisExpr>(mm->obj->v))
                     {
                         mark(mm->obj);
+                        if (const std::string* g = foreign_member(*mm->obj))
+                            foreign.insert(*g);
                         receiver_call(mm->name);
                     }
                 }

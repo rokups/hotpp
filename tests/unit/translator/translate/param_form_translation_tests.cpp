@@ -243,7 +243,10 @@ const char* const kInfo = "struct Info { public std.string name; public int n; }
                           "struct Bag { public std.vector<std.string> names; }\n"
                           "struct Node { public std.vector<Node> kids; }\n"
                           "class Base { public std.string title; }\n"
-                          "class Item : Base { public int n; }\n";
+                          "class Item : Base { public int n; }\n"
+                          "class Holder { public std.vector<Info> L { get; set; } }\n"
+                          "class Other { public static std.vector<Info> L; }\n"
+                          "std.vector<Info> shared;\n";
 
 hotc::TranslateResult info_script(const std::string& fields, const std::string& body)
 {
@@ -271,11 +274,20 @@ TEST(ParamFormTranslation, StructFieldCanHoldTheArgument)
         {"private Item item;", "item = new Item();"},
         {"private Item? item;", "item = null;"},
         {"private std.vector<Item> items;", "items.clear();"},
+        {"private static std.vector<Info> L;", "L.clear();"},
+        {"public std.vector<Info> L { get; set; }", "L.clear();"},
+        {"public std.vector<Info> L { get; set; }", "this.L = std.vector<Info>();"},
+        {"private Holder h;", "h.L = std.vector<Info>();"},
+        {"private Holder h;", "h.L.clear();"},
+        {"", "Other.L.clear();"},
+        {"private int unused;", "shared.clear();"},
+        {"private std.vector<Info> infos; public int N { get => 0; set { infos.clear(); } }", "N = 1;"},
+        {"private std.vector<Info> infos; public int N { get => 0; set { infos.clear(); } }", "this.N += 1;"},
     };
     for (const auto& [field, body] : cases)
     {
         const hotc::TranslateResult r = info_script(field, body);
-        ASSERT_TRUE(r.ok) << field << " " << body << ": " << r.diagnostics;
+        EXPECT_TRUE(r.ok) << field << " " << body << ": " << r.diagnostics;
         EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << field << " " << body << ": " << r.cpp;
     }
 }
@@ -285,12 +297,26 @@ TEST(ParamFormTranslation, NoCopyWhenNoFieldCanHoldTheArgument)
     const std::pair<const char*, const char*> cases[] = {
         {"private std.vector<Info> infos; private int count;", "count = 1;"},
         {"private Node node;", "node = Node();"},
+        {"private Weak<Item> w; private Item it;", "w = it;"},
     };
     for (const auto& [field, body] : cases)
     {
         const hotc::TranslateResult r = info_script(field, body);
-        ASSERT_TRUE(r.ok) << field << " " << body << ": " << r.diagnostics;
+        EXPECT_TRUE(r.ok) << field << " " << body << ": " << r.diagnostics;
         EXPECT_FALSE(has(r.cpp, "hot::In<std::string> __s")) << field << " " << body << ": " << r.cpp;
+    }
+}
+
+TEST(ParamFormTranslation, PropertyOfAnotherObjectCanHoldTheArgument)
+{
+    for (const char* const body : {"h.L = std.vector<Info>();", "h.L.clear();"})
+    {
+        const hotc::TranslateResult r = translate_text("using <vector>;\nusing <string>;\n"
+            "struct Info { public std.string name; }\n"
+            "class Holder {\n    public std.vector<Info> L { get; set; }\n}\n"
+            "class Foo {\n    public void F(Holder h, std.string s) { " + std::string(body) + " }\n}\n");
+        ASSERT_TRUE(r.ok) << body << ": " << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << body << ": " << r.cpp;
     }
 }
 

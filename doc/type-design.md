@@ -75,6 +75,8 @@ Notes on `Value<T>` of a script class:
   - The function calls a stored function (`std.function`, a callback).
   - The function calls a script virtual function that a derived class overrides.
   - A native call changes the owner of the argument.
+  - A function or a setter of another class calls a member function on its field (`h.Clr()` runs `items.clear()`).
+  - A base class handle or an interface handle holds a derived class, and the argument is in the derived class.
   - The argument is a member of a native aggregate.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
