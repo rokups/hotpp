@@ -231,7 +231,7 @@ class Smith : Actor {
 - The errors of a script value object apply: a copy, a result, a by-value parameter, a conversion to `X`, `X?` or `Weak<X>`, and the field forms above. A native parameter that is a `SharedPtr`, a `WeakPtr`, a value, an `&&` or a pack is an error.
 - The count of the object has the C++ meaning, and it is 0. A native function that takes a count, for example it makes a `SharedPtr` from the `T*`, deletes the object at its release. The program then crashes.
 - An engine weak pointer to the object is safe. It expires when the object dies. A lock of it gives null, because the count is 0.
-- `x = new X(args);` builds the new object at the same address. The constructor gets temporary copies of the arguments. A native constructor that keeps a reference to an argument then holds a dangling reference.
+- `x = new X(args);` builds the new object at the same address. The constructor of a native class gets the arguments as C++ references. An argument that can come from `x` itself, or from a `ref` variable, is a temporary copy. A constructor that keeps a reference to such a copy then holds a dangling reference.
 - The run-time owner checks exist only for script classes. A native method that uses `this` as an owner gets no check.
 - Version 1 limit: for a class with a `std::shared_ptr` stub handle, `ref Weapon` is `std::shared_ptr<Weapon>&`. A `Value<Weapon>` cannot go there.
 
