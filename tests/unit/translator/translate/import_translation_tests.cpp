@@ -247,7 +247,24 @@ TEST(ImportTranslation, BareCatchType)
 
 TEST(ImportTranslation, BareStaticPropertyType)
 {
-    expect_same_as_qualified("class Foo : Widget {\n    public static NAME P { get; }\n}\n", "Two", "eng.Two", "eng::Two");
+    expect_same_as_qualified("class Foo : Widget {\n    public static NAME P { get; set; }\n}\n", "Two", "eng.Two", "eng::Two");
+}
+
+// A bare type and a qualified type name the same type for the alias guard (HOT-174).
+TEST(ImportTranslation, BareAndQualifiedTypeAliasForTheCopyOfAParameter)
+{
+    const std::string cases[] = {
+        "class Foo : Widget {\n    public Two t;\n    public void f(eng.Two p) { t = new eng.Two(); }\n}\n",
+        "Two t;\nvoid f(eng.Two p) { t = eng.Two(); }\n",
+        "class Foo : Widget {\n    public static Two P { get; set; }\n    public static void f(eng.Two p) { P = eng.Two(); }\n}\n",
+        "class Foo : Widget {\n    public static eng.Two P { get; set; }\n    public static void f(Two p) { P = eng.Two(); }\n}\n",
+    };
+    for (const std::string& c : cases)
+    {
+        const auto r = translate_bare("using eng;\n", c, "");
+        ASSERT_TRUE(r.ok) << c << r.diagnostics;
+        EXPECT_NE(r.cpp.find("__p"), std::string::npos) << c << r.cpp;
+    }
 }
 
 TEST(ImportTranslation, BareTemplateArgumentOfACall)

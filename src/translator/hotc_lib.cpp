@@ -7597,6 +7597,9 @@ void translate_impl(
             // The table of the module variables (the static fields too) holds the types of the script.
             for (auto& [name, type] : module_vars)
                 fix(type);
+            // The alias guard compares the types of the main script by text: give it the same names (HOT-174).
+            for (auto& [name, type] : unit_vars[""])
+                fix(type);
             for (ForeignVar& v : foreign_vars)
             {
                 fix(v.field.type);
