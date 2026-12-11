@@ -473,3 +473,17 @@ TEST(ParamFormTranslation, LambdaParameterDoesNotHideAFieldWrite)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
+
+// An enum parameter is a value: no body copy, also when a field of the same type is written (HOT-171).
+// A string parameter in the same shape keeps the copy.
+TEST(ParamFormTranslation, EnumParameterGetsNoBodyCopy)
+{
+    const hotc::TranslateResult r = translate_text("using <string>;\nenum Part : int { A, B }\n"
+        "class Foo { private Part part; private std.string name;\n"
+        "  public void F(Part p) { part = Part.B; }\n"
+        "  public void G(std.string s) { name = \"x\"; } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<Part> p")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "hot::In<Part> __p")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
+}

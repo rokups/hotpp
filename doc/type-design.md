@@ -69,6 +69,7 @@ Notes on `Value<T>` of a script class:
 
 - `hot::In<T>` is a C++ trait. It is `T` if `T` is trivially copyable and `sizeof(T) <= 16`. Else it is `const T&`.
 - The translator never computes `sizeof`. A script `sizeof(T)` is the C++ `sizeof` (see statements.md).
+- A plain parameter of an enum type (a script enum or a native enum) is a value: `hot::In<E>` is `E`. The body never copies it.
 - A plain parameter is read only. If the body writes it, or can write a field that it aliases, the body works on a by-value copy. The signature does not change.
 - The translator records the writes and the calls of each function body from the AST. For a method, a static method and a module function it follows the calls through all scripts of the program, also the imported scripts. It copies the parameter when a recorded write has a type that can hold the argument.
 - A type can hold the argument through its own type, its template arguments, or the fields of a script struct, value object or handle. A handle of a base class or of an interface also holds the fields of each derived class and of each implementer. A native aggregate stays closed.

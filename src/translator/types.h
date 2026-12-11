@@ -143,6 +143,8 @@ public:
 
     // Sets the callback for the facts of a class. The stub "class *;" needs it.
     void set_classes(ClassFn fn);
+    // The names of the script enums. A plain parameter of an enum is a value: "hot::In<E>" is "E".
+    void set_script_enums(std::set<std::string> names) { script_enums_ = std::move(names); }
     // True when the headers say that the type is a union. An access to its field needs "unsafe".
     bool is_union(const std::string& type) const { return classes_ && classes_(type).is_union; }
     // True when the headers say that the type is a shared pointer: its operator* has a null test.
@@ -434,6 +436,7 @@ private:
         std::string cpp_overrides;
     };
     std::map<std::string, ScriptClass> script_;
+    std::set<std::string> script_enums_;
     std::set<std::string> script_ifaces_; // the names of the script interfaces
     std::set<std::string> native_globals_;
     bool raw_script_refs_ = false;

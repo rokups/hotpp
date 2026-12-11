@@ -7831,6 +7831,12 @@ void translate_impl(
             throw TranslateAbort{};
     }
     types.set_classes(class_facts);
+    {
+        std::set<std::string> enum_names;
+        for (const hotc::ast::EnumDef& e : sc.enums)
+            enum_names.insert(e.name);
+        types.set_script_enums(std::move(enum_names));
+    }
 
     // ---- the checks of the stubs (design 7.10.7). A type that libclang does not know is skipped.
     // "type" is the stub name, or an instantiation of a pattern stub. "from" names the pattern.
