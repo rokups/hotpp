@@ -3902,14 +3902,15 @@ std::string script_callee(const CallExpr& c, const std::set<std::string>& locals
 }
 
 // The names that a function declares: the parameters and the locals of the body.
-std::set<std::string> declared_names(const std::vector<Param>& params, const BlockStmt& body)
+// "lambda_params" false leaves out the parameters of lambdas: the name can be a field in another scope.
+std::set<std::string> declared_names(const std::vector<Param>& params, const BlockStmt& body, bool lambda_params = true)
 {
     std::set<std::string> out;
     for (const Param& p : params)
         out.insert(p.name);
     auto fe = [&](const Expr& e)
     {
-        if (auto* l = std::get_if<LambdaExpr>(&e.v))
+        if (auto* l = std::get_if<LambdaExpr>(&e.v); l && lambda_params)
             for (const Param& p : l->params)
                 out.insert(p.name);
     };
@@ -4255,11 +4256,8 @@ const std::string* written_root(const Expr& e, const std::set<std::string>& loca
 FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body)
 {
     FnFacts f;
-    // Only the parameters hide a name: a local or a lambda parameter can have the name of a field
-    // in another scope, and the flat set of names would hide a write of the field (HOT-174).
-    std::set<std::string> locals;
-    for (const Param& p : params)
-        locals.insert(p.name);
+    // A lambda parameter can have the name of a field in another scope: it does not hide a write (HOT-174).
+    const std::set<std::string> locals = declared_names(params, body, false);
     for (size_t i = 0; i < params.size(); ++i)
         if (params[i].mode == ParamMode::Ref || params[i].mode == ParamMode::Out)
             f.refs.insert(i);
