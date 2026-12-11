@@ -4324,7 +4324,12 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                 {
                     pass(n->parts.back(), c->args);
                     if (!locals.count(n->parts[0]))
-                        f.own.insert(n->parts[0]);
+                    {
+                        if (n->parts.size() == 2)
+                            f.own_calls.emplace(n->parts[0], n->parts[1]);
+                        else
+                            f.own.insert(n->parts[0]);
+                    }
                     if (n->parts.size() >= 3)
                         f.foreign.insert(n->parts[n->parts.size() - 2]);
                     f.calls_any.insert(n->parts.back());
@@ -4374,6 +4379,9 @@ std::string fn_facts_text(const FnFacts& f)
             out += n + ',';
         out += ';';
     }
+    for (const auto& [root, method] : f.own_calls)
+        out += root + '.' + method + ',';
+    out += ';';
     for (size_t i : f.refs)
         out += std::to_string(i) + ',';
     out += ';';

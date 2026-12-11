@@ -1133,7 +1133,10 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         {
             std::string t = hotc::fn_facts_text(f);
             // The type of a written module variable: a change of it changes the alias answer.
-            for (const std::string& n : f.own)
+            std::set<std::string> roots = f.own;
+            for (const auto& call : f.own_calls)
+                roots.insert(call.first);
+            for (const std::string& n : roots)
                 if (auto it = vars.find(n); it != vars.end())
                     t += n + ':' + it->second + ';';
             const std::string line = "  #" + std::to_string(hot::hash_text(t)) + "\n";
@@ -8729,7 +8732,21 @@ void translate_impl(
                         return all;
         return own;
     };
-    auto writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
+    std::set<std::string> writes_busy; // the keys of the writes_of calls that run
+    std::function<const std::set<std::string>&(const std::string&, const std::string&)> writes_of;
+    // True when each script function named "name" writes nothing: no own, foreign, ref or call that writes.
+    auto reads_only = [&](const std::string& name)
+    {
+        const auto it = fn_table.find(name);
+        guard_names.insert(name);
+        if (it == fn_table.end() || writes_busy.count("*::" + name))
+            return false;
+        for (const FnEntry& e : it->second)
+            if (!e.facts.refs.empty())
+                return false;
+        return writes_of("*", name).empty();
+    };
+    writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
     {
         const auto [slot, fresh] = written_memo.try_emplace(owner + "::" + name);
         std::set<std::string>& out = slot->second;
@@ -8744,6 +8761,7 @@ void translate_impl(
                     work.push_back(e);
         };
         guard_names.insert(name);
+        writes_busy.insert(owner + "::" + name);
         add(call_targets(owner, name));
         while (!work.empty())
         {
@@ -8751,7 +8769,7 @@ void translate_impl(
             work.pop_back();
             // A write of the own name "x". True when it is a field or a variable that the class or
             // the unit of the function has: then there is no setter "set_x" to follow.
-            auto write_own = [&](const std::string& x)
+            auto write_own = [&](const std::string& x, std::set<std::string>& dst)
             {
                 guard_names.insert(x);
                 bool found = false;
@@ -8762,7 +8780,7 @@ void translate_impl(
                         return;
                     if (const auto v = u->second.find(var); v != u->second.end())
                     {
-                        out.insert(v->second);
+                        dst.insert(v->second);
                         found = true;
                     }
                 };
@@ -8772,7 +8790,7 @@ void translate_impl(
                     for (const Field& f : d->fields)
                         if (alias_name(f) == x)
                         {
-                            out.insert(alias_type(f));
+                            dst.insert(alias_type(f));
                             found = true;
                         }
                     // The hidden field of an auto property does not exist yet: the desugar pass comes later.
@@ -8780,7 +8798,7 @@ void translate_impl(
                         for (const Property& pr : *props)
                             if (pr.name == x && pr.is_auto())
                             {
-                                out.insert(pr.script_type.empty() ? pr.type : pr.script_type);
+                                dst.insert(pr.script_type.empty() ? pr.type : pr.script_type);
                                 found = true;
                             }
                     for (const auto& u : unit_vars)
@@ -8805,10 +8823,25 @@ void translate_impl(
             };
             std::set<std::string> fields;
             for (const std::string& x : e.facts.own)
-                if (write_own(x))
+                if (write_own(x, out))
                     fields.insert("set_" + x);
             for (const std::string& g : e.facts.foreign)
                 write_member(g);
+            // "f.M()": f counts as written, unless f is a script class and each script M writes nothing.
+            // The calls of M are in calls_any already.
+            for (const auto& [root, method] : e.facts.own_calls)
+            {
+                std::set<std::string> types;
+                bool script_only = write_own(root, types) && reads_only(method);
+                for (std::string t : types)
+                {
+                    while (!t.empty() && (t[0] == '$' || t[0] == '~'))
+                        t.erase(0, 1);
+                    script_only = script_only && class_by_name.count(t);
+                }
+                if (!script_only)
+                    out.insert(types.begin(), types.end());
+            }
             // The interface has a setter under the name of the property.
             auto look_up = [&](const std::string& n)
             {
@@ -8836,11 +8869,12 @@ void translate_impl(
                         [i = i](const FnEntry& t) { return t.facts.refs.count(i) != 0; }))
                     continue;
                 if (!root.empty())
-                    write_own(root);
+                    write_own(root, out);
                 if (!member.empty())
                     write_member(member);
             }
         }
+        writes_busy.erase(owner + "::" + name);
         return out;
     };
 

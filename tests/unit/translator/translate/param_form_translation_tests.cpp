@@ -487,3 +487,36 @@ TEST(ParamFormTranslation, EnumParameterGetsNoBodyCopy)
     EXPECT_FALSE(has(r.cpp, "hot::In<Part> __p")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
+
+// "f.M()" is no write of "f" when each script M writes nothing. A script M that writes, or a native M, keeps it (HOT-171).
+TEST(ParamFormTranslation, ReadOnlyMethodCallIsNoWriteOfTheReceiver)
+{
+    const auto copies = [](const std::string& decls, const std::string& call)
+    {
+        const hotc::TranslateResult r = translate_text("using <string>;\n" + decls
+            + "class Foo { private Holder next; private std.vector<std.string> v;\n"
+              "  public void F(std.string s) { " + call + " } }\n");
+        EXPECT_TRUE(r.ok) << r.diagnostics;
+        return has(r.cpp, "hot::In<std::string> __s");
+    };
+    const std::string cls = "using <vector>;\nclass Holder { public std.string name; public int n; public int Tick() { return n; } }\n";
+    const std::string st = "using <vector>;\nstruct Holder { public std.string name; public int n; public int Tick() { return n; } }\n";
+    EXPECT_FALSE(copies(cls, "next.Tick();"));
+    EXPECT_FALSE(copies(st, "next.Tick();"));
+    EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public void Tick() { name = \"x\"; } }\n", "next.Tick();"));
+    EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public void Tick() { Go(); }private void Go() { name = \"x\"; } }\n", "next.Tick();"));
+    EXPECT_TRUE(copies(cls, "v.clear();")); // a native method can write
+    // Another script class with a writing method of the same name: all entries must read only.
+    EXPECT_TRUE(copies(cls + "class Other { public std.string name; public void Tick() { name = \"y\"; } }\n", "next.Tick();"));
+}
+
+// 200 classes call a read only method: none of them copies.
+TEST(ParamFormTranslation, TwoHundredClassesWithAReadOnlyCallHaveNoCopy)
+{
+    std::string text = "using <string>;\nclass Node { public std.string name; public int n; public int Tick() { return n; } }\n";
+    for (int i = 0; i < 200; ++i)
+        text += "class C" + std::to_string(i) + " { private Node next; public void F(std.string s) { next.Tick(); } }\n";
+    const hotc::TranslateResult r = translate_text(text);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_FALSE(has(r.cpp, "> __s"));
+}

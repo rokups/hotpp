@@ -77,6 +77,8 @@ struct FnFacts
     std::set<std::string> foreign;   // the written member names of other objects: "m" of "a.m"
     std::set<std::string> calls_own; // the functions of this class or module: "F()", "this.F()"
     std::set<std::string> calls_any; // the functions of other objects and the constructed classes
+    // "f.M()" of a name that is not a local: the root name and the method. A write of "f" only when M can write.
+    std::set<std::pair<std::string, std::string>> own_calls;
     std::set<size_t> refs;           // the positions of the "ref" and "out" parameters
     // The arguments of the calls that a "ref" parameter can write: callee, position, own name, member.
     std::set<std::tuple<std::string, size_t, std::string, std::string>> ref_args;
