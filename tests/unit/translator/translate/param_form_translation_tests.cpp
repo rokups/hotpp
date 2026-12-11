@@ -537,3 +537,24 @@ TEST(ParamFormTranslation, CalleeThatCopiesItsParameterNeedsNoCopyInTheCaller)
     EXPECT_TRUE(copies("  public void Writes(ref M w) { w.a[0] = 1.0f; }\n", "m"));
     EXPECT_TRUE(copies("  public virtual void Writes(M w) { w.a[0] = 1.0f; }\n", "m"));
 }
+
+// "field = p" of the same type with no other write of the field is a self assignment when p aliases the
+// field: one copy only, made by the assignment (HOT-171).
+TEST(ParamFormTranslation, PlainAssignmentOfTheParameterNeedsNoBodyCopy)
+{
+    const auto copies = [](const std::string& members, const std::string& param_text)
+    {
+        const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
+            "struct Node { public std.vector<Node> kids; }\n"
+            "class Foo { private std.string name; private Node root;\n" + members + "}\n");
+        EXPECT_TRUE(r.ok) << r.diagnostics;
+        return has(r.cpp, param_text);
+    };
+    EXPECT_FALSE(copies("  public void Set(std.string s) { name = s; }\n", "hot::In<std::string> __s"));
+    EXPECT_FALSE(copies("  public void Set(std.string s) { this.name = s; }\n", "hot::In<std::string> __s"));
+    EXPECT_FALSE(copies("  public Foo(std.string s) { name = s; }\n", "std::string s"));
+    EXPECT_TRUE(copies("  public void Set(std.string s) { name = s; name += \"x\"; }\n", "hot::In<std::string> __s"));
+    EXPECT_TRUE(copies("  public void Set(std.string s) { name = s; Go(); }\n  private void Go() { name = \"y\"; }\n", "hot::In<std::string> __s"));
+    // A type that can hold itself: p can be a part of the field, the assignment would free it.
+    EXPECT_TRUE(copies("  public void Set(Node n) { root = n; }\n", "hot::In<Node> __n"));
+}

@@ -4221,9 +4221,35 @@ struct ParamAnalysis
         make_walker(fe, fs).block(body);
         // The same for the writes of the calls of the function, from the recorded facts (HOT-174).
         if (m && !ptype.empty() && ctx.writes)
-            for (const std::string& t : *ctx.writes(*m))
-                if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
-                    use.aliased = true;
+        {
+            auto any_alias = [&](const std::set<std::string>& ts)
+            {
+                for (const std::string& t : ts)
+                    if (std::set<std::string> seen; can_alias(ctx, ptype, t, seen))
+                        return true;
+                return false;
+            };
+            use.aliased = any_alias(*ctx.writes(*m));
+            // "f = p" of the same type, with no other write of f: a self assignment when p aliases f. The type
+            // must not hold itself: p could be a part of f, and the assignment would free the source.
+            if (use.aliased && ctx.writes_plain)
+            {
+                const auto same_type = [&](const std::set<std::string>& ts)
+                {
+                    for (const std::string& t : ts)
+                        if (t != ptype)
+                            return false;
+                    std::set<std::string> parts;
+                    for (const std::string& a : template_args(ptype))
+                        parts.insert(a);
+                    if (ctx.class_fields)
+                        for (const std::string& t : ctx.class_fields(ptype))
+                            parts.insert(t);
+                    return !any_alias(parts);
+                };
+                use.aliased = any_alias(ctx.writes_plain(*m, name, same_type));
+            }
+        }
         visiting.erase({key, name});
         return use;
     }
@@ -4282,13 +4308,22 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                 f.ref_args.emplace(callee, i, r ? *r : "", g ? *g : "");
         }
     };
-    auto write = [&](const ExprP& e)
+    std::set<std::string> param_names;
+    for (const Param& p : params)
+        param_names.insert(p.name);
+    auto write = [&](const ExprP& e, const std::string& plain_param = {})
     {
         if (!e)
             return;
         if (const std::string* r = written_root(*e, locals))
         {
             f.own.insert(*r);
+            auto* pn = std::get_if<NameExpr>(&e->v);
+            auto* pm = std::get_if<MemberExpr>(&e->v);
+            if (!plain_param.empty() && ((pn && pn->parts.size() == 1) || (pm && std::holds_alternative<ThisExpr>(pm->obj->v))))
+                f.plain_assigns.emplace(*r, plain_param);
+            else
+                f.own_other.insert(*r);
             // A direct write of a property runs the setter.
             auto* n = std::get_if<NameExpr>(&e->v);
             auto* m = std::get_if<MemberExpr>(&e->v);
@@ -4306,7 +4341,10 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
         if (auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             if (is_assign_op(b->op))
-                write(b->lhs);
+            {
+                const NameExpr* rn = b->op == "=" && b->rhs ? std::get_if<NameExpr>(&b->rhs->v) : nullptr;
+                write(b->lhs, rn && rn->parts.size() == 1 && param_names.count(rn->parts[0]) ? rn->parts[0] : std::string());
+            }
         }
         else if (auto* u = std::get_if<UnaryExpr>(&e.v))
         {
@@ -4334,6 +4372,7 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                     pass(n->parts.back(), c->args);
                     if (!locals.count(n->parts[0]))
                     {
+                        f.own_other.insert(n->parts[0]);
                         if (n->parts.size() == 2)
                             f.own_calls.emplace(n->parts[0], n->parts[1]);
                         else
@@ -4353,7 +4392,10 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                 else
                 {
                     if (const std::string* r = written_root(*mm->obj, locals))
+                    {
                         f.own.insert(*r);
+                        f.own_other.insert(*r);
+                    }
                     if (const std::string* g = foreign_member(*mm->obj))
                         f.foreign.insert(*g);
                     f.calls_any.insert(name);
@@ -4390,6 +4432,12 @@ std::string fn_facts_text(const FnFacts& f)
     }
     for (const auto& [root, method] : f.own_calls)
         out += root + '.' + method + ',';
+    out += ';';
+    for (const auto& [name, param] : f.plain_assigns)
+        out += name + '=' + param + ',';
+    out += ';';
+    for (const std::string& n : f.own_other)
+        out += n + ',';
     out += ';';
     for (size_t i : f.refs)
         out += std::to_string(i) + ',';

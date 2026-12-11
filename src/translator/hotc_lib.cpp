@@ -8746,12 +8746,14 @@ void translate_impl(
                 return false;
         return writes_of("*", name).empty();
     };
-    writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
+    // The written types of a function and of its calls into "out". "skip_param" (HOT-171): the plain write
+    // "f = p" of that parameter in the function itself does not count when "ok" accepts the types of "f".
+    using TypesOk = std::function<bool(const std::set<std::string>&)>;
+    std::function<void(const std::string&, const std::string&, std::set<std::string>&, const std::string*, const TypesOk*)>
+        writes_core;
+    writes_core = [&](const std::string& owner, const std::string& name, std::set<std::string>& out,
+                      const std::string* skip_param, const TypesOk* ok)
     {
-        const auto [slot, fresh] = written_memo.try_emplace(owner + "::" + name);
-        std::set<std::string>& out = slot->second;
-        if (!fresh)
-            return out;
         std::vector<const FnEntry*> work;
         std::set<const FnEntry*> seen;
         auto add = [&](const std::vector<const FnEntry*>& entries)
@@ -8823,8 +8825,16 @@ void translate_impl(
             };
             std::set<std::string> fields;
             for (const std::string& x : e.facts.own)
-                if (write_own(x, out))
+            {
+                std::set<std::string> ts;
+                const bool found = write_own(x, ts);
+                const bool plain = skip_param && e.owner == owner && e.name == name && !e.facts.own_other.count(x)
+                    && e.facts.plain_assigns.count({x, *skip_param});
+                if (!(found && plain && (*ok)(ts)))
+                    out.insert(ts.begin(), ts.end());
+                if (found)
                     fields.insert("set_" + x);
+            }
             for (const std::string& g : e.facts.foreign)
                 write_member(g);
             // "f.M()": f counts as written, unless f is a script class and each script M writes nothing.
@@ -8875,6 +8885,18 @@ void translate_impl(
             }
         }
         writes_busy.erase(owner + "::" + name);
+    };
+    writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
+    {
+        const auto [slot, fresh] = written_memo.try_emplace(owner + "::" + name);
+        if (fresh)
+            writes_core(owner, name, slot->second, nullptr, nullptr);
+        return slot->second;
+    };
+    auto writes_plain = [&](const std::string& owner, const Method& m, const std::string& param, const TypesOk& ok)
+    {
+        std::set<std::string> out;
+        writes_core(owner, m.written_name(), out, &param, &ok);
         return out;
     };
 
@@ -8960,6 +8982,8 @@ void translate_impl(
         };
         const std::string owner = is_free ? std::string() : host.name;
         ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };
+        ctx.writes_plain = [&writes_plain, owner](const Method& m, const std::string& p, const hotc::ParamContext::TypesOk& ok)
+        { return writes_plain(owner, m, p, ok); };
         for (Method& m : host.statics)
         {
             // A function of an import gets its copy in its own unit. A "ref" return must not point to a copy.
@@ -10802,6 +10826,8 @@ void translate_impl(
             };
             const std::string owner = c0.name == kModuleName ? std::string() : c0.name;
             ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };
+            ctx.writes_plain = [&writes_plain, owner](const Method& m, const std::string& p, const hotc::ParamContext::TypesOk& ok)
+            { return writes_plain(owner, m, p, ok); };
             ctx.for_class = ctx_of_class;
             return ctx;
         };

@@ -145,14 +145,16 @@ TEST(ParamAnalysis, VarReferenceToAParamMarksItMutated)
     EXPECT_TRUE(has(r, "static void Box__A(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 
-// The parameter can alias the field "kept" that the body writes: the body gets a copy.
+// The parameter can alias the field "kept". The only write is "kept = b" of the same type: a self assignment
+// when b aliases kept, so no body copy (HOT-171). Another write of the field keeps the copy.
 TEST(ParamAnalysis, StoredValueParamThatAliasesAFieldIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
         "[native, value] class Blob;\nclass Box : Unit {\n    public Blob kept;\n    public void Keep(Blob b) { this.kept = b; "
-        "}\n}\n");
+        "}\n    public void Keep2(Blob b) { this.kept = b; this.kept.Add(1); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static void Box__Keep(Box_Shell* __self, Blob b)")) << r.cpp;
+    EXPECT_TRUE(has(r, "static void Box__Keep(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
+    EXPECT_TRUE(has(r, "static void Box__Keep2(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 
 TEST(ParamAnalysis, SmallPlainValueIsTheInTrait)
@@ -181,8 +183,9 @@ TEST(ParamAnalysis, ParamPassedToAScriptFunctionGetsItsUse)
         "    public int Read(Blob b) { return b.Get(); }\n    public void PassChange(Blob b) { this.Change(b); }\n"
         "    public void PassChangeBare(Blob b) { Change(b); }\n    public int PassRead(Blob b) { return this.Read(b); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static void Box__PassChange(Box_Shell* __self, Blob b)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static void Box__PassChangeBare(Box_Shell* __self, Blob b)")) << r.cpp;
+    // Change copies its own parameter before it writes it: the caller needs no copy (HOT-171).
+    EXPECT_TRUE(has(r, "static void Box__PassChange(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
+    EXPECT_TRUE(has(r, "static void Box__PassChangeBare(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static int32_t Box__PassRead(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
 }
 
@@ -332,17 +335,22 @@ TEST(ParamAnalysis, ParamPassedToAMethodOfAScriptHandleFollowsTheMethod)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static int32_t Box__A(Box_Shell* __self, const std::shared_ptr<Squad>& s, hot::In<Blob> b)"))
         << r.cpp;
-    EXPECT_TRUE(has(r, "static void Box__B(Box_Shell* __self, const std::shared_ptr<Squad>& s, hot::In<Blob> b)")) << r.cpp;
+    // B and F: Take writes the field "kept" of the type of b. Since HOT-174 the closure sees it, and the self
+    // assignment "kept = b" in the callee is not recognized through a call: the copy stays (safe, not minimal).
+    EXPECT_TRUE(has(r, "static void Box__B(Box_Shell* __self, const std::shared_ptr<Squad>& s, Blob b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static void Box__C(Box_Shell* __self, const std::shared_ptr<Squad>& s, Blob b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static void Box__D(Box_Shell* __self, const std::shared_ptr<Squad>& s, hot::In<Blob> b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static int32_t Box__E(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static void Box__F(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
+    EXPECT_TRUE(has(r, "static void Box__F(Box_Shell* __self, Blob b)")) << r.cpp;
     // A handle argument: a read keeps "const Handle&", a store takes a copy.
     EXPECT_TRUE(has(r,
         "static int32_t Box__G(Box_Shell* __self, const std::shared_ptr<Squad>& s, const std::shared_ptr<Squad>& t)"))
         << r.cpp;
+    // H: both handles are copies, and the copies are needed. Link writes the handle field "mate" of s. The
+    // argument t can be a handle slot inside the old mate: the write frees the old mate, and t dangles when H
+    // uses it later (also if Link copies its own parameter). s can be the slot "mate" of its own object.
     EXPECT_TRUE(
-        has(r, "static void Box__H(Box_Shell* __self, const std::shared_ptr<Squad>& s, std::shared_ptr<Squad> t)"))
+        has(r, "static void Box__H(Box_Shell* __self, std::shared_ptr<Squad> s, std::shared_ptr<Squad> t)"))
         << r.cpp;
 }
 

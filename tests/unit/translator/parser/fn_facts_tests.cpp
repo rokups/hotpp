@@ -65,7 +65,7 @@ TEST(FnFacts, RefLocalAndRefLoopWrite)
 
 TEST(FnFacts, TextIsCanonical)
 {
-    EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;;;");
+    EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;;;a,b,;;");
 }
 
 TEST(FnFacts, RefArguments)
