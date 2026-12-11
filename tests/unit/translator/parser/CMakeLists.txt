@@ -19,6 +19,7 @@ add_executable(unit_translator_parser_tests
     expression_error_parse_tests.cpp
     expression_limit_parse_tests.cpp
     expression_parse_tests.cpp
+    fn_facts_tests.cpp
     lambda_expression_parse_tests.cpp
     local_declaration_parse_tests.cpp
     method_parameter_parse_tests.cpp

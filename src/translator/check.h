@@ -68,6 +68,19 @@ inline std::string state_struct_name(const std::string& cls)
     return "hot_state_" + cls;
 }
 
+// The writes and the calls of one function body, from the AST only. It reads no type and no context.
+// A write through a "T&" argument of a call is not in the facts.
+struct FnFacts
+{
+    std::set<std::string> own;       // the written names that are not locals: "x", "this.x", "x[1].y"
+    std::set<std::string> foreign;   // the written member names of other objects: "m" of "a.m"
+    std::set<std::string> calls_own; // the functions of this class or module: "F()", "this.F()"
+    std::set<std::string> calls_any; // the functions of other objects and the constructed classes
+};
+FnFacts collect_fn_facts(const std::vector<ast::Param>& params, const ast::BlockStmt& body);
+// The four sorted sets in one canonical text.
+std::string fn_facts_text(const FnFacts& f);
+
 // Sets the flags of the box uses. A bare script class is a value object box: a field, a
 // parameter, a return type or a local of that type gets the flag "value". "$C" is a handle and gets
 // no flag. A "ref", "in" or "out" parameter gets no flag: check_value_uses() reports it. A ".cpp"

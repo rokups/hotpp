@@ -1,0 +1,68 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// Tests for collect_fn_facts (check.h): the writes and the calls of one function body.
+#include "check.h"
+#include "parser/parser.h"
+
+#include <gtest/gtest.h>
+
+#include <set>
+#include <string>
+
+using namespace hotc;
+
+namespace
+{
+using Names = std::set<std::string>;
+
+FnFacts facts(const std::string& body)
+{
+    const std::string text = "class W : B {\n    public void F(int p) {\n" + body + "\n    }\n}\n";
+    Diagnostics sd;
+    const LineMap map(text);
+    const ast::Script s = parse_script(text, map, sd);
+    EXPECT_EQ(sd.items.size(), 0u) << sd.format("t");
+    const ast::Method& m = s.classes.at(0).methods.at(0);
+    return collect_fn_facts(m.params, m.body);
+}
+} // namespace
+
+TEST(FnFacts, WritesOfOwnNames)
+{
+    const FnFacts f = facts("a = 1; b++; --c.x; this.d += 2; e[0] = 1; var l = 0; l = 1; p = 2;");
+    EXPECT_EQ(f.own, (Names{"a", "b", "c", "d", "e"}));
+    EXPECT_EQ(f.foreign, (Names{"x"}));
+    EXPECT_EQ(f.calls_own, (Names{"set_a", "set_b", "set_d"}));
+    EXPECT_EQ(f.calls_any, (Names{"set_x"}));
+}
+
+TEST(FnFacts, WritesThroughOtherObjects)
+{
+    const FnFacts f = facts("var l = Get(); l.hp = 1; this.q.lead = null;");
+    EXPECT_EQ(f.own, (Names{"q"}));
+    EXPECT_EQ(f.foreign, (Names{"hp", "lead"}));
+    EXPECT_EQ(f.calls_own, (Names{"Get"}));
+    EXPECT_EQ(f.calls_any, (Names{"set_hp", "set_lead"}));
+}
+
+TEST(FnFacts, Calls)
+{
+    const FnFacts f = facts("G(); this.H(); f.M(); squad.units.Clear(); items[0].Reset(); var v = new Foo();");
+    EXPECT_EQ(f.own, (Names{"f", "squad", "items"}));
+    EXPECT_EQ(f.foreign, (Names{"units"}));
+    EXPECT_EQ(f.calls_own, (Names{"G", "H"}));
+    EXPECT_EQ(f.calls_any, (Names{"Clear", "Foo", "M", "Reset"}));
+}
+
+TEST(FnFacts, RefLocalAndRefLoopWrite)
+{
+    const FnFacts f = facts("ref var r = count; foreach (ref var x in list) { } foreach (var y in other) { }");
+    EXPECT_EQ(f.own, (Names{"count", "list"}));
+}
+
+TEST(FnFacts, TextIsCanonical)
+{
+    EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;");
+}

@@ -4380,6 +4380,129 @@ ParamUse analyze_param_use(const Method& m, const std::string& name, const Param
     return use;
 }
 
+// ------------------------------------------------------------------ function facts
+namespace
+{
+// The written name that is not a local: "f", "f.x", "this.f.x", "f[1]". Gives the name or null.
+const std::string* written_root(const Expr& e, const std::set<std::string>& locals)
+{
+    if (auto* n = std::get_if<NameExpr>(&e.v))
+        return n->parts.empty() || locals.count(n->parts[0]) ? nullptr : &n->parts[0];
+    if (auto* m = std::get_if<MemberExpr>(&e.v))
+        return std::holds_alternative<ThisExpr>(m->obj->v) || std::holds_alternative<BaseExpr>(m->obj->v)
+            ? &m->name
+            : written_root(*m->obj, locals);
+    if (auto* ix = std::get_if<IndexExpr>(&e.v))
+        return written_root(*ix->obj, locals);
+    if (auto* p = std::get_if<ParenExpr>(&e.v))
+        return written_root(*p->inner, locals);
+    if (auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
+        return written_root(*u->operand, locals);
+    return nullptr;
+}
+} // namespace
+
+FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body)
+{
+    FnFacts f;
+    const std::set<std::string> locals = declared_names(params, body);
+    auto write = [&](const ExprP& e)
+    {
+        if (!e)
+            return;
+        if (const std::string* r = written_root(*e, locals))
+        {
+            f.own.insert(*r);
+            // A direct write of a property runs the setter.
+            auto* n = std::get_if<NameExpr>(&e->v);
+            auto* m = std::get_if<MemberExpr>(&e->v);
+            if ((n && n->parts.size() == 1) || (m && std::holds_alternative<ThisExpr>(m->obj->v)))
+                f.calls_own.insert("set_" + *r);
+        }
+        if (const std::string* g = foreign_member(*e))
+        {
+            f.foreign.insert(*g);
+            f.calls_any.insert("set_" + *g);
+        }
+    };
+    auto fe = [&](const Expr& e)
+    {
+        if (auto* b = std::get_if<BinaryExpr>(&e.v))
+        {
+            if (is_assign_op(b->op))
+                write(b->lhs);
+        }
+        else if (auto* u = std::get_if<UnaryExpr>(&e.v))
+        {
+            if (u->op == "++" || u->op == "--")
+                write(u->operand);
+        }
+        else if (auto* ne = std::get_if<NewExpr>(&e.v))
+        {
+            std::string cls = ne->type.substr(0, ne->type.find('<'));
+            f.calls_any.insert(cls.substr(cls.find_last_of(":.") + 1)); // npos + 1 is 0
+        }
+        else if (auto* c = std::get_if<CallExpr>(&e.v))
+        {
+            if (auto* n = std::get_if<NameExpr>(&c->callee->v))
+            {
+                if (n->parts.size() == 1 && !locals.count(n->parts[0]))
+                    f.calls_own.insert(n->parts[0]); // also "F<T>()"
+                else if (n->parts.size() >= 2)
+                {
+                    if (!locals.count(n->parts[0]))
+                        f.own.insert(n->parts[0]);
+                    if (n->parts.size() >= 3)
+                        f.foreign.insert(n->parts[n->parts.size() - 2]);
+                    f.calls_any.insert(n->parts.back());
+                }
+            }
+            else if (auto* mm = std::get_if<MemberExpr>(&c->callee->v))
+            {
+                const std::string& name = mm->bare.empty() ? mm->name : mm->bare;
+                if (std::holds_alternative<ThisExpr>(mm->obj->v))
+                    f.calls_own.insert(name);
+                else
+                {
+                    if (const std::string* r = written_root(*mm->obj, locals))
+                        f.own.insert(*r);
+                    if (const std::string* g = foreign_member(*mm->obj))
+                        f.foreign.insert(*g);
+                    f.calls_any.insert(name);
+                }
+            }
+        }
+    };
+    auto fs = [&](const Stmt& s)
+    {
+        // A "ref" local or a "ref" loop variable can write its source.
+        if (auto* d = std::get_if<VarDeclStmt>(&s.v))
+        {
+            if (d->is_ref && !d->is_out)
+                write(d->init);
+        }
+        else if (auto* fo = std::get_if<ForOfStmt>(&s.v))
+        {
+            if (fo->is_ref && !fo->is_out)
+                write(fo->range);
+        }
+    };
+    make_walker(fe, fs).block(body);
+    return f;
+}
+
+std::string fn_facts_text(const FnFacts& f)
+{
+    std::string out;
+    for (const std::set<std::string>* s : {&f.own, &f.foreign, &f.calls_own, &f.calls_any})
+    {
+        for (const std::string& n : *s)
+            out += n + ',';
+        out += ';';
+    }
+    return out;
+}
+
 // ------------------------------------------------------------------ native type queries
 namespace
 {
