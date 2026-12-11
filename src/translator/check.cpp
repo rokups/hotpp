@@ -3108,15 +3108,18 @@ struct ValueUseChecker
         {
             weak_value(p.type, p.weak, pos);
             if (p.value && p.mode != ParamMode::In && value_object(p.type))
-                diag.add(pos, map, "'Value<" + types.value_object_class(referent_type(p.type))
-                        + ">' cannot be a parameter by value: write 'in " + script_type_text(referent_type(p.type))
-                        + "' or 'ref " + script_type_text(referent_type(p.type)) + "'");
+            {
+                const std::string c = types.value_object_class(referent_type(p.type));
+                diag.add(pos, map,
+                    "'Value<" + c + ">' cannot be a parameter by value: write 'in Value<" + c + ">' or 'ref " + c + "'");
+            }
             else if (p.value)
                 use(p.type, pos, "parameter '" + p.name + "'", false);
             else if (p.mode != ParamMode::Plain && p.mode != ParamMode::ByVal && p.mode != ParamMode::In && !p.weak
                 && is_box_type(types, referent_type(p.type)))
                 diag.add(pos, map,
-                    "a reference to a value of a class is not supported; write " + referent_type(p.type));
+                    "a reference to a value of a class is not supported; write "
+                        + types.value_object_class(referent_type(p.type)));
         }
     }
 

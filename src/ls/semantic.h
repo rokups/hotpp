@@ -84,7 +84,7 @@ std::vector<NameUse> script_name_uses(const std::string& text, const hotc::Analy
 const std::vector<std::string>& script_keywords();
 // The global helper functions that every script has: "enumerate" and "range". They are not keywords.
 const std::vector<std::string>& script_helpers();
-// The built-in generic type names: Value<C> (a box of a script class), Weak<T> (a weak handle) and
+// The built-in generic type names: Value<C> (a value object of a class), Weak<T> (a weak handle) and
 // Box<S> (a boxed struct). They are separate from the builtin types, because a script can have a
 // class with such a name. The name is a type only when "<" follows it.
 const std::vector<std::string>& builtin_generic_names();
@@ -102,7 +102,7 @@ std::string script_names(const std::string& text);
 
 // How a variable declaration holds its type, for a hover. "name_off" is the byte offset of the
 // declared name. The tokens before it give the type: a plain name in "classes" is a handle that
-// can be null, "Value<C>" is a box, "Weak<T>" is a weak handle and "Box<S>" is a boxed struct.
+// can be null, "Value<C>" is a value object, "Weak<T>" is a weak handle and "Box<S>" is a boxed struct.
 // The result is empty for any other type.
 std::string declared_type_note(const std::string& text, size_t name_off, const std::set<std::string>& classes);
 

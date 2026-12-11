@@ -155,6 +155,10 @@ TEST(ValueObjectTranslation, Errors)
             "a value object goes to a native function only as"},
         {"interface IPet { int Get(); }\nclass U : Widget { public void M() { Value<IPet> a; } }\n",
             "is an interface"},
+        // The advice names a form that compiles, and never the internal type "hot::Value".
+        {"class U : Widget { public void M(ref Value<Counted> p) { } }\n",
+            "a reference to a value of a class is not supported; write Counted"},
+        {"class U : Widget { public void M(Value<Counted> p) { } }\n", "write 'in Value<Counted>' or 'ref Counted'"},
     };
     for (const auto& c : cases)
     {

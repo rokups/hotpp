@@ -13428,3 +13428,111 @@ TEST(LanguageServer, WrapperNamesAndHoverReadTheTable)
         EXPECT_EQ(note, view ? "" : "`" + name + "<C>` (" + std::string(w.hover) + ")") << name;
     }
 }
+
+// ------------------------------------------------------------------ HOT-159: a native value object
+namespace
+{
+
+const char* const kValueHeader =
+    "#pragma once\n"
+    "#include \"Actor.h\"\n"
+    "struct Item\n"
+    "{\n"
+    "    Item() = default;\n"
+    "    explicit Item(int v) : value(v) {}\n"
+    "    virtual ~Item() = default;\n"
+    "    void AddRef() { ++refs; }\n"
+    "    void Release() { --refs; }\n"
+    "    int Add(int by) { return value += by; }\n" // line 9
+    "    int value = 0;\n"
+    "    int refs = 0;\n"
+    "};\n"
+    "struct Part\n"
+    "{\n"
+    "    explicit Part(int) {}\n"
+    "    void AddRef() {}\n"
+    "    void Release() {}\n"
+    "};\n";
+
+const char* const kValueScript =
+    "using \"Actor.h\";\n"
+    "using \"natives.h\";\n"
+    "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Item;\n"
+    "class Hero : Actor {\n"
+    "    public Value<Item> field = new Item(5);\n"
+    "    public int Take(in Value<Item> v, int by) { return v.Add(by); }\n"
+    "    public override void Tick(float dt) {\n"
+    "        Value<Item> x;\n"
+    "        int n = x.Add(2) + field.value;\n"
+    "        this.Take(x, n);\n"
+    "    }\n"
+    "}\n";
+
+} // namespace
+
+TEST(LanguageServer, NativeValueObjectShowsItsScriptType)
+{
+    REQUIRE_CLANGD();
+    NativeSession s(kValueScript, 10000, true, "", 10000, kValueHeader);
+    auto ask = [&](const char* method, int line, int col)
+    {
+        const json r = s.client->request_answered(method, doc_pos(s.uri, line, col));
+        EXPECT_EQ(r.dump().find("hot::"), std::string::npos) << method << " " << line << ":" << col << " " << r.dump();
+        return r.value("result", json()).dump();
+    };
+    auto has = [](const std::string& text, const char* part) { return text.find(part) != std::string::npos; };
+
+    // Member completion after "x.".
+    const std::string members = ask("textDocument/completion", 8, 18);
+    EXPECT_TRUE(has(members, "\"Add\"")) << members;
+    EXPECT_TRUE(has(members, "\"value\"")) << members;
+    // The detail of a script method with a parameter of the type.
+    const std::string own = ask("textDocument/completion", 9, 13);
+    EXPECT_TRUE(has(own, "Value<Item>")) << own;
+    // Hover: the local (declaration and use) and the field (declaration and use).
+    for (const auto& [line, col] : {std::pair<int, int>{7, 20}, {8, 16}, {4, 24}, {8, 27}})
+    {
+        const std::string h = ask("textDocument/hover", line, col);
+        EXPECT_TRUE(has(h, "Value<Item>")) << line << ":" << col << " " << h;
+    }
+    // Hover and go to definition on "x.Add".
+    const std::string method = ask("textDocument/hover", 8, 18);
+    EXPECT_TRUE(has(method, "Add")) << method;
+    const std::string def = ask("textDocument/definition", 8, 18);
+    EXPECT_TRUE(has(def, "natives.h")) << def;
+    EXPECT_TRUE(has(def, "\"line\":9")) << def;
+    // Signature help shows the C++ parameter type of a script method.
+    const std::string sig = ask("textDocument/signatureHelp", 9, 18);
+    EXPECT_TRUE(has(sig, "Item &v")) << sig;
+    // The correct file has no diagnostic, also after clangd answers.
+    const json late = s.client->wait_notification("textDocument/publishDiagnostics",
+        [&](const json& p) { return p.value("uri", std::string()) == s.uri && !p["diagnostics"].empty(); }, 5000);
+    EXPECT_TRUE(late.is_null()) << late.dump();
+}
+
+// A class with no matching constructor: the error shows at the script position.
+// shortcut: "Value<Part> p;" gives no error in the editor, only in the build.
+TEST(LanguageServer, NativeValueObjectConstructionError)
+{
+    REQUIRE_CLANGD();
+    const std::string text =
+        "using \"natives.h\";\n"
+        "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Part;\n"
+        "class Hero {\n"
+        "    public void F() {\n"
+        "        Value<Part> p = new Part(\"a\");\n"
+        "    }\n"
+        "}\n";
+    NativeSession s(text.c_str(), 10000, true, "", 10000, kValueHeader);
+    auto errors = [](const json& d)
+    { return std::any_of(d.begin(), d.end(), [](const json& e) { return e.value("severity", 0) == 1; }); };
+    const json n = s.client->wait_notification("textDocument/publishDiagnostics",
+        [&](const json& p) { return p.value("uri", std::string()) == s.uri && errors(p["diagnostics"]); });
+    ASSERT_FALSE(n.is_null()) << "no error";
+    for (const json& d : n["params"]["diagnostics"])
+        if (d.value("severity", 0) == 1)
+        {
+            EXPECT_EQ(d["range"]["start"]["line"], 4) << n.dump();
+        }
+    EXPECT_EQ(n.dump().find("hot::"), std::string::npos) << n.dump();
+}
