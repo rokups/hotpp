@@ -3881,11 +3881,24 @@ struct Lowerer
         for (size_t i = 0; i < forms.size(); ++i)
             if (UnaryExpr* m = amp_marker(*c.args[i]))
             { // "&x" to a known native "T*" or "T**": the form wraps the operand, else the raw address stays
-                if (forms[i] != 'p' && forms[i] != 'o')
+                if (forms[i] != 'p' && forms[i] != 'o' && forms[i] != 'P')
                     forms[i] = 0;
                 else
                     c.args[i] = std::move(m->operand);
             }
+        // HOT-159: a value object has no owner. Only a native "B*" or "B&" of a known form takes it.
+        // A method of a container or an optional ("hs.emplace_back(f)") has no native key: its element can be an owner.
+        const auto* cm = std::get_if<MemberExpr>(&c.callee->v);
+        const bool holder = cm && cm->obj && !std::holds_alternative<ThisExpr>(cm->obj->v)
+            && !std::holds_alternative<BaseExpr>(cm->obj->v) && !class_named(object_type(type_of(*cm->obj)))
+            && !iface_named(type_of(*cm->obj)) && !type_of(*cm->obj).empty();
+        for (size_t i = 0; i < forms.size(); ++i)
+            if (holder && !forms[i] && c.args[i] && is_value_ref(*c.args[i]) && is_value_object(type_of(*c.args[i])))
+                forms[i] = 'E';
+        for (size_t i = 0; i < forms.size(); ++i)
+            if (forms[i] == 'E' && (forms[i] = 0, true))
+                error(pos_of(*c.args[i]), "a value object goes to a native function only as a 'B*' or 'B&' parameter of "
+                                          "its class or a base: this parameter can take an owner");
         unwrap_native_args(c);
         expr(c.callee);
         exprs(c.args);
@@ -3899,6 +3912,8 @@ struct Lowerer
             w.callee = raw(forms[i] == 's' ? std::string("hot::span_as")
                     : forms[i] == 'd'      ? head(StdTypes::Data)
                     : forms[i] == 'p'      ? "hot::as_ptr"
+                    : forms[i] == 'P'      ? "&hot::deref"
+                    : forms[i] == 'R'      ? "hot::deref"
                     : forms[i] == 'o'      ? "hot::as_out_ptr"
                                            : "hot::as_ref",
                 pos);
@@ -4116,6 +4131,25 @@ struct Lowerer
             const std::string t = type_of(*a);
             if (t.empty())
                 continue;
+            // HOT-159: a value object to a native "B*" or "B&" in each overload: the object, as for "C foo;"
+            // in C++. Any other parameter (a pack, a value, an "&&") can take an owner: 'E', an error.
+            if (is_value_object(t))
+            {
+                char form = 0;
+                for (const std::vector<std::string>& ps : cx.native_overloads(key, c.args.size()))
+                {
+                    std::string p = i < ps.size() && ps[i] != "+" ? ps[i] : std::string();
+                    while (!p.empty() && (p.back() == ' ' || static_cast<unsigned char>(p.back()) < 0x20))
+                        p.pop_back();
+                    const char f = p.empty() || (p.size() > 1 && p.compare(p.size() - 2, 2, "&&") == 0) ? 'E'
+                        : p.back() == '*'                                                        ? 'P'
+                        : p.back() == '&'                                                        ? 'R'
+                                                                                                 : 'E';
+                    form = form && form != f ? 'E' : f;
+                }
+                forms[i] = form ? form : 'E';
+                continue;
+            }
             const std::string r = cx.native_carrier(key, i, c.args.size());
             // A "T[N]" to a native "T*" or "const T*" parameter: the pointer to the first element.
             if (const auto ai = array_of(*a); ai && ai->size >= 0 && r.size() > 2 && (r[0] == 'v' || r[0] == 'x') && r[1] == ':')

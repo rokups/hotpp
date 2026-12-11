@@ -85,9 +85,6 @@ public:
     const S* operator->() const noexcept { return get(); }
     S& operator*() noexcept { return *get(); }
     const S& operator*() const noexcept { return *get(); }
-    // A native "B*" or "B&" parameter of a native base takes the object, as for "C foo;" in C++.
-    operator S*() { return &value_object(get()); }
-    operator S&() { return value_object(get()); }
 
 private:
     S* object() noexcept { return std::launder(reinterpret_cast<S*>(bytes_)); }
@@ -158,8 +155,6 @@ public:
     S* get() const noexcept { return p_; }
     S* operator->() const noexcept { return p_; }
     S& operator*() const noexcept { return *p_; }
-    operator S*() const { return &value_object(p_); }
-    operator S&() const { return value_object(p_); }
 
 private:
     void reset() noexcept

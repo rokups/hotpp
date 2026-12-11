@@ -143,6 +143,15 @@ TEST(ValueObjectTranslation, Errors)
          " vs[0] = new Pet(); r = 1; } } }\n", "'r' is stale"},
         {"class U : Widget { public std.vector<Value<Pet>> vs;\n public void H() { foreach (ref var e in vs) { vs[0] = new Pet();"
          " e.Bump(); } } }\n", "'e' is stale"},
+        // A value object has no owner: a native parameter that can take an owner is an error.
+        {"class U : Widget { public std.vector<Pet> hs; public Value<Pet> f;\n public void M() { hs.emplace_back(f); } }\n",
+            "a value object goes to a native function only as"},
+        {"class U : Widget { public void M() { std.vector<Pet> hs; Value<Pet> f; hs.emplace_back(f); } }\n",
+            "a value object goes to a native function only as"},
+        {"class U : Widget { public void M() { std.map<int, Pet> m; Value<Pet> f; m.try_emplace(1, f); } }\n",
+            "a value object goes to a native function only as"},
+        {"class U : Widget { public void M() { std.optional<Pet> o; Value<Pet> f; o.emplace(f); } }\n",
+            "a value object goes to a native function only as"},
         {"interface IPet { int Get(); }\nclass U : Widget { public void M() { Value<IPet> a; } }\n",
             "Value<C> needs a script class"},
     };
