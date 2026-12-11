@@ -9104,7 +9104,7 @@ void translate_impl(
                 o.w("    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                     + field_key(T) + ", offsetof(" + cn + ", " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
                     + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
-                    + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_"
+                    + (types.is_handle_value(f.script_type) && T.rfind("hot::CellValue<", 0) != 0 ? " | hot::kNeverNull" : "") + ", " + P + "init_"
                     + f.name + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()");
                 auto hk = hooks.find(f.name);
                 if (hk != hooks.end())
@@ -11531,7 +11531,7 @@ void translate_impl(
             std::string row = "    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                 + field_key(T) + ", offsetof($S$, " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
                 + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
-                + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_" + f.name
+                + (types.is_handle_value(f.script_type) && T.rfind("hot::CellValue<", 0) != 0 ? " | hot::kNeverNull" : "") + ", " + P + "init_" + f.name
                 + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()";
             auto cv = converts.find(f.name);
             if (cv != converts.end())

@@ -169,6 +169,8 @@ struct TypeRef
     bool handle = false; // "$T"
     // "Value<C>" of a script class: the flip made the bare box "C". A later flip keeps it: it is no class.
     bool value_box = false;
+    // The tree was "Value<X>". The second flip reads X again, because it knows the native bases.
+    bool from_value = false;
     // "readonly T*": the words start with "const", so the C++ text is the same as for "const T*".
     bool readonly = false;
     ParamMode mode = ParamMode::Plain; // In gives "const T&", Ref and Out give "T&"

@@ -2312,7 +2312,8 @@ struct Lowerer
 
     // The initializer of a value object. "new(args)" and "new C(args)" build the object in its storage:
     // "S(C__value(args))", where S is the storage of a field or of a local. Null keeps the default constructor.
-    // "assign" gives only the builder "C__value_kept(args)" (value_object_assign).
+    // "assign" gives only the builder "C__value_kept(args)" (value_object_assign). For a native class the
+    // builder is "hot::native_value<T>" or "hot::native_value_kept<T>".
     void value_object_init(ExprP& e, const std::string& type, bool field, bool assign = false)
     {
         if (!e)
@@ -2343,7 +2344,10 @@ struct Lowerer
         }
         CallExpr b;
         b.pos = pos;
-        b.callee = raw(c + (assign ? "__value_kept" : "__value"), pos);
+        // A native class has no generated builder: the runtime has a template (inline_value.h).
+        b.callee = raw(cx.types->is_native_value_object(c)
+                ? std::string(assign ? "hot::native_value_kept<" : "hot::native_value<") + cx.types->value_object_shell(c) + ">"
+                : c + (assign ? "__value_kept" : "__value"), pos);
         b.args = std::move(n->args);
         if (assign)
         {
@@ -3234,7 +3238,10 @@ struct Lowerer
             }
             std::string bad;
             text = canonical_type(text, &bad);
-            c.args[0] = raw(cpp_type(text + t->template_args, TypeModel::StorageUse::Local, t->pos), t->pos);
+            text += t->template_args;
+            if (cx.types->is_native_value_object(text))
+                text = "$" + text; // "sizeof" of a bare native class is the size of the handle
+            c.args[0] = raw(cpp_type(text, TypeModel::StorageUse::Local, t->pos), t->pos);
             return true;
         }
         const bool is_static = n == "static_assert";

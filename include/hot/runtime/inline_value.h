@@ -49,9 +49,12 @@ template <class S> struct value_default
     static S* build(void* mem)
     {
         static_assert(!std::is_abstract_v<S>, "hot: Value<T>: T is an abstract class");
-        static_assert(std::is_default_constructible_v<S> && !std::is_base_of_v<ShellCore, S>,
+        static_assert(std::is_abstract_v<S> || (std::is_default_constructible_v<S> && !std::is_base_of_v<ShellCore, S>),
             "hot: Value<T>: T has no constructor without arguments");
-        return ::new (mem) S();
+        if constexpr (std::is_default_constructible_v<S>) // else the assert is the only error
+            return ::new (mem) S();
+        else
+            return nullptr;
     }
 };
 
@@ -206,18 +209,28 @@ template <class... A> std::tuple<kept_value_arg<A>...> kept_value_args(A&&... a)
 template <class T, class... A> HOT_HIDDEN auto native_value(A&&... a)
 {
     static_assert(!std::is_abstract_v<T>, "hot: Value<T>: T is an abstract class");
-    static_assert(std::is_constructible_v<T, A...>, "hot: Value<T>: no constructor takes these arguments");
-    return [&a...](void* mem) -> T* { return ::new (mem) T(std::forward<A>(a)...); };
+    static_assert(std::is_abstract_v<T> || std::is_constructible_v<T, A...>,
+        "hot: Value<T>: no constructor takes these arguments");
+    return [&a...](void* mem) -> T* {
+        if constexpr (std::is_constructible_v<T, A...>)
+            return ::new (mem) T(std::forward<A>(a)...);
+        else
+            return nullptr;
+    };
 }
 
 // As native_value, with copies (kept_value_args): the arguments can refer to the old object.
 template <class T, class... A> HOT_HIDDEN auto native_value_kept(A&&... a)
 {
     static_assert(!std::is_abstract_v<T>, "hot: Value<T>: T is an abstract class");
-    static_assert(std::is_constructible_v<T, A...>, "hot: Value<T>: no constructor takes these arguments");
+    static_assert(std::is_abstract_v<T> || std::is_constructible_v<T, A...>,
+        "hot: Value<T>: no constructor takes these arguments");
     return [k = kept_value_args<A...>(std::forward<A>(a)...)](void* mem) mutable -> T* {
-        return std::apply(
-            [mem](auto&&... x) -> T* { return ::new (mem) T(std::forward<decltype(x)>(x)...); }, std::move(k));
+        if constexpr (std::is_constructible_v<T, A...>)
+            return std::apply(
+                [mem](auto&&... x) -> T* { return ::new (mem) T(std::forward<decltype(x)>(x)...); }, std::move(k));
+        else
+            return nullptr;
     };
 }
 

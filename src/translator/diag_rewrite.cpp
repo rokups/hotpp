@@ -677,7 +677,23 @@ std::string unformattable_type(const std::string& msg)
     return {};
 }
 
-// The format library reports a value without a formatter inside its own header. The error then
+// The new message of an error in a library header that has a script note. Empty: keep the error.
+std::string promoted_message(const std::string& message)
+{
+    // The assert text of a value builder (inline_value.h).
+    const size_t p = message.find("hot: Value<T>: ");
+    if (p != std::string::npos && message.rfind("static assertion", 0) == 0)
+        return message.substr(p + 5);
+    const std::string type = unformattable_type(message);
+    if (type.empty())
+        return {};
+    return "'" + type
+        + "' cannot be printed in a $-string: it has no formatter. For an enum class, cast the "
+          "value to its integer type, for example '(int)value'";
+}
+
+// The format library reports a value without a formatter inside its own header, and a value builder
+// asserts inside the runtime header. The error then
 // has no script position, but a note "requested here" has one. This pass moves the error to the
 // position of the first script note and gives it a message about the script text. It drops the
 // notes in the library headers of this error. The same error at the same position shows once.
@@ -694,11 +710,11 @@ std::vector<std::string> promote_format_errors(
     size_t i = 0;
     while (i < lines.size())
     {
-        const std::string type = is_header[i] && headers[i].level != "note"
-                && classify(headers[i].file, scripts) == Place::System
-            ? unformattable_type(headers[i].message)
+        const std::string message = is_header[i] && headers[i].level != "note"
+                && (classify(headers[i].file, scripts) == Place::System || ends_with(headers[i].file, "inline_value.h"))
+            ? promoted_message(headers[i].message)
             : std::string();
-        if (type.empty())
+        if (message.empty())
         {
             out.push_back(lines[i++]);
             continue;
@@ -721,9 +737,6 @@ std::vector<std::string> promote_format_errors(
         while (!out.empty() && out.back().rfind("In file included from ", 0) == 0)
             out.pop_back();
         const Header& at = headers[script_note];
-        const std::string message = "'" + type
-            + "' cannot be printed in a $-string: it has no formatter. For an enum class, cast the "
-              "value to its integer type, for example '(int)value'";
         const std::string head = at.file + ":" + std::to_string(at.line) + ":" + std::to_string(at.col) + ": error: ";
         const bool again = std::find(shown.begin(), shown.end(), head) != shown.end();
         shown.push_back(head);

@@ -1,0 +1,22 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A native counted class by value: "Value<T>" in a field and in a local.
+using "Actor.h";
+using "Object.h";
+
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
+
+class Smith : Actor {
+    public Value<Item> item = new Item(5);
+    public Value<Object> bare;
+    public int seen;
+
+    public override void Tick(float dt) {
+        Value<Item> a = new Item(2);
+        a = new Item(a.value + item.value);
+        Value<Object> o;
+        this.seen = a.value + item.value + a.refs * 100 + bare.refs * 1000 + o.refs * 10000;
+    }
+}

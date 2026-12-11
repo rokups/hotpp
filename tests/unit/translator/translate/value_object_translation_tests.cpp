@@ -17,7 +17,8 @@ namespace
 {
 
 const char* kHeader = "#include <memory>\n"
-                      "struct Counted { void AddRef(); void Release(); virtual ~Counted(); };\n"
+                      "struct Counted { Counted(); explicit Counted(int); void AddRef(); void Release(); virtual ~Counted(); "
+                      "void Poke(); void Clone(); int refs; };\n"
                       "class Widget { public: virtual ~Widget() {} virtual void Update(float dt) {} };\n"
                       "struct RB { void AddRef(); void ReleaseRef(); virtual ~RB(); };\n"
                       "template <class T> struct RefP { RefP(T* p = nullptr); T* Get() const; T* operator->() const; };\n"
@@ -380,4 +381,82 @@ TEST(ValueObjectTranslation, NativeClassIsAValueObject)
              "hot::InlineValue<Counted> a", "std::make_shared<Counted>()"})
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
     EXPECT_FALSE(has(r.cpp, "InlineValue<std::shared_ptr")) << r.cpp;
+}
+
+// "Value<T>" of a native counted class: the runtime builds the object, member use goes through hot::deref.
+TEST(ValueObjectTranslation, NativeLocalFieldAndNew)
+{
+    const hotc::TranslateResult r = run("class U : Widget {\n"
+                                        "    public Value<Counted> f = new Counted(1);\n"
+                                        "    public Value<Counted> g;\n"
+                                        "    public std.vector<Value<Counted>> many;\n"
+                                        "    public void M() {\n"
+                                        "        Value<Counted> a;\n"
+                                        "        Value<Counted> x = new Counted(2);\n"
+                                        "        x = new Counted(x.refs + 1);\n"
+                                        "        f = new Counted(3);\n"
+                                        "        a.Poke();\n"
+                                        "        int s = x.refs + g.refs + this.f.refs + many[0].refs;\n"
+                                        "    }\n"
+                                        "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"hot::CellValue<Counted>(hot::native_value<Counted>(1))",
+             "hot::InlineValue<Counted> a = hot::InlineValue<Counted>();",
+             "hot::InlineValue<Counted>(hot::native_value<Counted>(2))",
+             "hot::rebuild_value(x, hot::native_value_kept<Counted>(", "hot::rebuild_value(f, hot::native_value_kept<Counted>(3))",
+             "hot::deref(a).Poke()", "hot::deref(x).refs"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "kNeverNull")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "Counted__value")) << r.cpp;
+}
+
+// The compiler of the C++ code rejects an abstract class and a missing constructor (inline_value.h).
+TEST(ValueObjectTranslation, NativeAbstractAndNoCtor)
+{
+    const hotc::TranslateResult r = run("class U { public void M() { Value<Counted> a = new Counted(); } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::InlineValue<Counted>(hot::native_value<Counted>())")) << r.cpp;
+    const struct
+    {
+        const char* body;
+        const char* msg;
+    } cases[] = {
+        {"class U { public void M() { Value<Counted> a; Value<Counted> b = a; } }\n", "a value object cannot be copied"},
+        {"class U { public void M() { Value<Counted> a = new Pet(); } }\n", "holds exactly a 'Counted'"},
+        {"class U { public void M() { Value<Counted> a; Counted b = a; } }\n", "a value object has no owner"},
+        {"class U { public void M() { Value<Counted> a; ref int r = a.refs; a = new Counted(1); r = 2; } }\n",
+            "'a = new Counted(...)'"},
+    };
+    for (const auto& c : cases)
+    {
+        const hotc::TranslateResult e = run(c.body);
+        EXPECT_FALSE(e.ok) << c.body;
+        EXPECT_TRUE(has(e.diagnostics, c.msg)) << c.body << "\n" << c.msg << "\n" << e.diagnostics;
+    }
+    // "Clone" of a native class is a method of the class: the check of the built-in copy does not apply.
+    const hotc::TranslateResult c = run("class U { public void M() { Value<Counted> a; a.Clone(); } }\n");
+    ASSERT_TRUE(c.ok) << c.diagnostics;
+    EXPECT_TRUE(has(c.cpp, "hot::deref(a).Clone()")) << c.cpp;
+}
+
+// A lambda cannot read a local native value object, as for a script value object. The capture is a copy,
+// so it is an error. No capture takes a strong count on the object.
+TEST(ValueObjectTranslation, NativeValueInLambda)
+{
+    const std::string head = "class U : Widget {\n"
+                             "    public void M() {\n"
+                             "        Value<Counted> a;\n"
+                             "        Value<Toy> t = new Toy(1);\n";
+    const hotc::TranslateResult e = run(head + "        auto f = () => a.refs + t.n;\n    }\n}\n");
+    EXPECT_FALSE(e.ok);
+    EXPECT_TRUE(has(e.diagnostics, "the lambda captures 'a' by copy")) << e.diagnostics;
+    EXPECT_TRUE(has(e.diagnostics, "the lambda captures 't' by copy")) << e.diagnostics;
+}
+
+// A bare native class in "sizeof" is the handle.
+TEST(ValueObjectTranslation, SizeofNativeClassIsTheHandle)
+{
+    const hotc::TranslateResult r = run("class U { public void M() { auto n = sizeof(Counted); } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "sizeof(hot::Intrusive<Counted")) << r.cpp;
 }

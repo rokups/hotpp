@@ -334,6 +334,7 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
                 && !types.value_storage(type_name(inner)).empty();
             unwrap(t, std::move(inner));
             t.value_box = box;
+            t.from_value = true;
         }
         else
         {
@@ -357,6 +358,13 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
                 }
             }
         }
+        return;
+    }
+    if (native && t.from_value && !t.value_box)
+    { // "Value<C>" of a class that the first flip did not know: a value object, not the handle
+        t.value_box = (*native)(type_name(t));
+        if (t.value_box && changed)
+            *changed = true;
         return;
     }
     if (t.handle || t.value_box)

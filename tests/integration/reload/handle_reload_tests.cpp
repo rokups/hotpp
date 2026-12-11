@@ -110,6 +110,23 @@ TEST_P(BackendTests, NullHandleStaysNullWhenTheInitializerChangesOnReload)
     EXPECT_EQ(*w(), nullptr);
 }
 
+// "Value<T>" of a native counted class: the object is in the field or the local, and no handle counts it.
+TEST_P(BackendTests, NativeClassByValue)
+{
+    hot::LoadResult v1 = backend->load(source("native_value_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    ASSERT_EQ(Object::live, 0);
+    {
+        Session s;
+        ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Smith"));
+        s.commit_at_frame_boundary();
+        s.world.Tick(kDt);
+        EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "seen"), 12);
+        EXPECT_EQ(Object::live, 2); // the two fields: the locals are gone
+    }
+    EXPECT_EQ(Object::live, 0);
+}
+
 // An intrusive handle in a field of a subclass type survives reloads. The count is right:
 // no leak, no early delete and no double release.
 TEST_P(BackendTests, IntrusiveHandleSurvivesReload)
