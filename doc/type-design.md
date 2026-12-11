@@ -80,7 +80,7 @@ Notes on `Value<T>` of a script class:
   - The argument is a member of a native aggregate.
   - A getter writes a field.
   - A script overrides a virtual function, and the caller does not import that script.
-  - The call `f.M()` is no write of `f` only when `f` is a field of a script class and each script function named `M` writes nothing. A native `M` always counts as a write of `f`, also a const one. This gives an extra copy and no error.
+  - The call `f.M()` is no write of `f` only when `f` is a field of a script class, the class chain has no native base, `M` is not virtual and `M` of that class writes nothing. A native `M` always counts as a write of `f`, also a const one. This gives an extra copy and no error.
   - A lambda parameter with the name of a field, written in the same body, counts as a write of the field. This gives an extra copy and no error.
   - A local variable with the name of a field hides a write of the field in the same body. The copy is then missing: this case is unguarded.
 - A parameter that goes to a script function that writes only its own plain value parameter needs no copy. The callee copies it. A `ref`, a virtual or a handle callee does not count.

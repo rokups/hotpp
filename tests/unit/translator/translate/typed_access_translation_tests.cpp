@@ -377,3 +377,14 @@ TEST(ParamAnalysis, ParamPassedToALocalLambdaFollowsTheLambda)
     // A lambda that captures the parameter copies it: the rule stays.
     EXPECT_TRUE(has(r, "static int32_t Box__G(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
 }
+
+// "f.Tick()" is no write of f only when the class of f has no native base: the native base can have the
+// function "Tick" too (HOT-171 review).
+TEST(ParamAnalysis, ReadOnlyCallOnAClassWithANativeBaseIsAWrite)
+{
+    const hotc::TranslateResult r = translate_script(
+        "[native, value] class Blob;\nclass Player : Unit {\n    public Blob kept;\n    public void Tick() { }\n}\n"
+        "class Box : Unit {\n    public Player f;\n    public void Use(Blob b) { f.Tick(); }\n}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r, "static void Box__Use(Box_Shell* __self, Blob b)")) << r.cpp;
+}

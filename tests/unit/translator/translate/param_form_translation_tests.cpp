@@ -506,6 +506,8 @@ TEST(ParamFormTranslation, ReadOnlyMethodCallIsNoWriteOfTheReceiver)
     EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public void Tick() { name = \"x\"; } }\n", "next.Tick();"));
     EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public void Tick() { Go(); }private void Go() { name = \"x\"; } }\n", "next.Tick();"));
     EXPECT_TRUE(copies(cls, "v.clear();")); // a native method can write
+    // A virtual M: a derived class can override it (HOT-171 review).
+    EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public virtual int Tick() { return 1; } }\n", "next.Tick();"));
     // Another script class with a writing method of the same name: all entries must read only.
     EXPECT_TRUE(copies(cls + "class Other { public std.string name; public void Tick() { name = \"y\"; } }\n", "next.Tick();"));
 }

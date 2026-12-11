@@ -8734,17 +8734,36 @@ void translate_impl(
     };
     std::set<std::string> writes_busy; // the keys of the writes_of calls that run
     std::function<const std::set<std::string>&(const std::string&, const std::string&)> writes_of;
-    // True when each script function named "name" writes nothing: no own, foreign, ref or call that writes.
-    auto reads_only = [&](const std::string& name)
+    // True when "name" of the script class "cls" writes nothing: no own, foreign, ref or call that writes.
+    // The class chain must have no native base (the native base can have "name"). A virtual "name" does not
+    // count: a derived class can override it (HOT-171).
+    auto reads_only = [&](const std::string& cls, const std::string& name)
     {
-        const auto it = fn_table.find(name);
         guard_names.insert(name);
-        if (it == fn_table.end() || writes_busy.count("*::" + name))
+        const auto cit = class_by_name.find(cls);
+        if (cit == class_by_name.end() || writes_busy.count(cls + "::" + name))
             return false;
-        for (const FnEntry& e : it->second)
-            if (!e.facts.refs.empty())
+        bool found = false;
+        int depth = 0;
+        for (const ClassDef* d = cit->second; d && depth < 64; d = script_parent(*d), ++depth)
+        {
+            if (!d->base.empty() && !script_parent(*d))
+                return false; // a native base
+            for (const std::vector<Method>* ms : {&d->methods, &d->statics})
+                for (const Method& m : *ms)
+                    if (!found && m.written_name() == name)
+                    {
+                        if (m.is_virtual || m.is_override || m.is_abstract || m.overrides_virtual)
+                            return false;
+                        found = true;
+                    }
+        }
+        if (!found)
+            return false;
+        for (const FnEntry* e : call_targets(cls, name))
+            if (!e->facts.refs.empty())
                 return false;
-        return writes_of("*", name).empty();
+        return writes_of(cls, name).empty();
     };
     // The written types of a function and of its calls into "out". "skip_param" (HOT-171): the plain write
     // "f = p" of that parameter in the function itself does not count when "ok" accepts the types of "f".
@@ -8851,12 +8870,12 @@ void translate_impl(
             for (const auto& [root, method] : e.facts.own_calls)
             {
                 std::set<std::string> types;
-                bool script_only = write_own(root, types) && reads_only(method);
+                bool script_only = write_own(root, types);
                 for (std::string t : types)
                 {
                     while (!t.empty() && (t[0] == '$' || t[0] == '~'))
                         t.erase(0, 1);
-                    script_only = script_only && class_by_name.count(t);
+                    script_only = script_only && reads_only(t, method);
                 }
                 if (!script_only)
                     out.insert(types.begin(), types.end());
