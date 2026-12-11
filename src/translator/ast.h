@@ -169,7 +169,8 @@ struct TypeRef
     bool handle = false; // "$T"
     // "Value<C>" of a script class: the flip made the bare box "C". A later flip keeps it: it is no class.
     bool value_box = false;
-    // The tree was "Value<X>". The second flip reads X again, because it knows the native bases.
+    // The tree was "Value<X>" of a plain name X. The second flip reads X again, because it knows the
+    // native bases: a native counted class X becomes the tree "hot::Value<X>" (kNativeValueHead).
     bool from_value = false;
     // "readonly T*": the words start with "const", so the C++ text is the same as for "const T*".
     bool readonly = false;

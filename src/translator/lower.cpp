@@ -2216,7 +2216,7 @@ struct Lowerer
     {
         if (const std::string t = type_of(e); is_value_object(t))
             error(pos_of(e), "a value object has no owner: it cannot convert to a counted pointer. Write 'in Value<"
-                    + script_type_text(object_type(t)) + ">' to borrow it");
+                    + script_type_text(cx.types->value_object_class(object_type(t))) + ">' to borrow it");
         else
             value_to_handle_error(pos_of(e));
     }
@@ -2318,7 +2318,8 @@ struct Lowerer
     {
         if (!e)
             return;
-        const std::string c = object_type(type);
+        const std::string vt = object_type(type);
+        const std::string c = cx.types->value_object_class(vt);
         const uint32_t pos = pos_of(*e);
         auto* n = std::get_if<NewExpr>(&e->v);
         if (std::holds_alternative<NullExpr>(e->v))
@@ -2345,8 +2346,8 @@ struct Lowerer
         CallExpr b;
         b.pos = pos;
         // A native class has no generated builder: the runtime has a template (inline_value.h).
-        b.callee = raw(cx.types->is_native_value_object(c)
-                ? std::string(assign ? "hot::native_value_kept<" : "hot::native_value<") + cx.types->value_object_shell(c) + ">"
+        b.callee = raw(cx.types->is_native_value_object(vt)
+                ? std::string(assign ? "hot::native_value_kept<" : "hot::native_value<") + cx.types->value_object_shell(vt) + ">"
                 : c + (assign ? "__value_kept" : "__value"), pos);
         b.args = std::move(n->args);
         if (assign)
@@ -2354,7 +2355,7 @@ struct Lowerer
             e = make_expr(std::move(b));
             return;
         }
-        e = call_of(cx.types->value_storage(c, field ? TypeModel::StorageUse::Field : TypeModel::StorageUse::Local),
+        e = call_of(cx.types->value_storage(vt, field ? TypeModel::StorageUse::Field : TypeModel::StorageUse::Local),
             args_of(make_expr(std::move(b))), pos);
     }
 
@@ -3238,10 +3239,7 @@ struct Lowerer
             }
             std::string bad;
             text = canonical_type(text, &bad);
-            text += t->template_args;
-            if (cx.types->is_native_value_object(text))
-                text = "$" + text; // "sizeof" of a bare native class is the size of the handle
-            c.args[0] = raw(cpp_type(text, TypeModel::StorageUse::Local, t->pos), t->pos);
+            c.args[0] = raw(cpp_type(text + t->template_args, TypeModel::StorageUse::Local, t->pos), t->pos);
             return true;
         }
         const bool is_static = n == "static_assert";
@@ -5168,8 +5166,7 @@ struct Lowerer
                 continue;
             }
             const bool cls = a.kind == TypeRef::Kind::Name && !a.handle && !a.value_box && !a.has_args && a.marks.empty()
-                && a.words.empty()
-                && (cx.types->is_script_class(type_name(a)) || cx.types->is_native_value_object(type_name(a)));
+                && a.words.empty() && cx.types->is_script_class(type_name(a));
             // A native class keeps its name as the argument of a template ("Find<Node>"), not its handle.
             const std::string t = cls ? std::string() : cpp_type(last + "<" + render(a) + ">", TypeModel::StorageUse::Local, n.pos);
             out += (out.empty() ? "" : ", ") + (cls ? type_name(a) : t.substr(last.size() + 1, t.size() - last.size() - 2));
@@ -7111,7 +7108,7 @@ struct Lowerer
                 else
                     cx.ref_value_locals.erase(d->name);
                 if (d->value && cx.types)
-                    d->type = cx.types->is_handle_value(object_type(d->type)) && !is_value_object(d->type)
+                    d->type = cx.types->is_handle_value(object_type(d->type))
                         ? cx.types->cpp_storage("$" + object_type(d->type), TypeModel::StorageUse::Local)
                         : cx.types->value_storage(object_type(d->type));
                 expr(d->init);
@@ -7213,7 +7210,7 @@ struct Lowerer
                 cx.value_locals.insert(fo->name);
                 const std::string held = fo->range ? container_element_type(type_of(*fo->range), true) : std::string();
                 if (!held.empty() && held[0] == '$')
-                    error(fo->pos, "foreach element type Value<" + script_type_text(fo->type) + "> does not match "
+                    error(fo->pos, "foreach element type Value<" + script_type_text(cx.types->value_object_class(fo->type)) + "> does not match "
                             + held.substr(1) + "; write " + held.substr(1) + " " + fo->name);
             }
             for (const std::string& n : fo->names)

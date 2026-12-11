@@ -1130,28 +1130,52 @@ std::string TypeModel::weak_storage(const std::string& type_in) const
     return shared_family(pre, StdTypes::WeakPtr, "weak_ptr") + "<" + type + ">";
 }
 
+// X of the text "hot::Value<X>" (kNativeValueHead), else an empty string.
+static std::string native_value_arg(const std::string& type)
+{
+    const std::string head = std::string(kNativeValueHead) + "<";
+    if (!starts_with(type, head) || type.back() != '>')
+        return {};
+    int depth = 0;
+    for (size_t i = head.size() - 1; i < type.size(); ++i)
+        if (type[i] == '<')
+            ++depth;
+        else if (type[i] == '>' && --depth == 0 && i + 1 != type.size())
+            return {}; // "hot::Value<A>::B<C>"
+    return trim_blank(type.substr(head.size(), type.size() - head.size() - 1));
+}
+
 std::string TypeModel::value_object_shell(const std::string& type_in) const
 {
     std::string type = type_in;
     while (type.rfind("const ", 0) == 0)
         type.erase(0, 6);
     type = unmark(type);
+    if (const std::string x = native_value_arg(type); !x.empty())
+        return targ_storage(x); // a native class is its own shell
     const auto it = script_.find(type);
-    if ((it != script_.end() && it->second.is_value) || is_script_interface(type))
+    if (it == script_.end() || it->second.is_value || is_script_interface(type))
         return {};
     // MIGRATION-TEMP: remove after migration (in the old meaning a bare class with a native base is the handle value)
     if (g_old_class_meaning)
         return {};
-    if (it != script_.end())
-        return type + "_Shell";
-    // A native counted class is its own shell. In a ".cpp" script a bare native class is the C++ object.
-    return !raw_script_refs_ && is_handle(type) ? targ_storage(type) : std::string();
+    return type + "_Shell";
+}
+
+std::string TypeModel::value_object_class(const std::string& type_in) const
+{
+    std::string type = type_in;
+    while (type.rfind("const ", 0) == 0)
+        type.erase(0, 6);
+    type = unmark(type);
+    if (std::string x = native_value_arg(type); !x.empty())
+        return x;
+    return value_object_shell(type).empty() ? std::string() : type;
 }
 
 bool TypeModel::is_native_value_object(const std::string& type) const
 {
-    // is_handle() is false for "const T", "T*" and "T&".
-    return is_handle(type) && !is_script_class(type) && !value_object_shell(type).empty();
+    return !native_value_arg(trim_blank(type)).empty();
 }
 
 std::string TypeModel::value_storage(const std::string& type_in, StorageUse use) const
@@ -1170,8 +1194,7 @@ bool TypeModel::is_handle_value(const std::string& type_in) const
     std::string type = trim_blank(type_in);
     while (type.rfind("const ", 0) == 0)
         type.erase(0, 6);
-    if (type.empty() || type[0] == '$' || is_script_interface(type)
-        || (is_script_class(type) && !value_storage(type).empty()))
+    if (type.empty() || type[0] == '$' || is_script_interface(type) || !value_storage(type).empty())
         return false;
     const auto it = script_.find(type);
     if (it != script_.end() && it->second.is_value)

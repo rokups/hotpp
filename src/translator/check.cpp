@@ -1968,19 +1968,29 @@ struct Checker
     void kill_value_rebuild(const Expr& node, const BinaryExpr& b)
     {
         const auto* nw = b.op == "=" && b.lhs && b.rhs ? std::get_if<NewExpr>(&b.rhs->v) : nullptr;
-        if (!nw || nw->array || types.value_object_shell(nw->type).empty())
+        if (!nw || nw->array)
             return;
         // A field without the "Value<C>" mark is a handle: the assignment rule below covers it.
         // shortcut: a local handle of such a class also ends the refs; track value locals if it gives false errors
-        std::string field;
+        std::string field, lhs_type;
         if (const auto* n = std::get_if<NameExpr>(&b.lhs->v); n && n->parts.size() == 1 && !locals.count(n->parts[0]))
             field = n->parts[0];
         else if (const auto* m = std::get_if<MemberExpr>(&b.lhs->v); m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
             field = m->name;
+        else if (n && n->parts.size() == 1)
+            lhs_type = local_types[n->parts[0]];
         if (!field.empty())
             for (const Field& f : cd.fields)
-                if (f.name == field && !f.value)
-                    return;
+                if (f.name == field)
+                {
+                    if (!f.value)
+                        return;
+                    lhs_type = f.type;
+                }
+        // A bare native class is the handle: only a declared "Value<C>" of it is rebuilt in place.
+        // shortcut: a native value object on a longer path is not seen, add the path types when the checker knows them
+        if (types.value_object_shell(nw->type).empty() && !types.is_native_value_object(lhs_type))
+            return;
         for (const auto& [n, info] : refs)
             if (info.key && !info.whole)
                 add_kill(node, info.key, "'" + chain_text(*b.lhs) + " = new " + (starts_with(nw->type, "$") ? nw->type.substr(1) : nw->type) + "(...)' at line "
@@ -3078,8 +3088,9 @@ struct ValueUseChecker
         {
             weak_value(p.type, p.weak, pos);
             if (p.value && p.mode != ParamMode::In && value_object(p.type))
-                diag.add(pos, map, "'Value<" + referent_type(p.type) + ">' cannot be a parameter by value: write 'in "
-                        + referent_type(p.type) + "' or 'ref " + referent_type(p.type) + "'");
+                diag.add(pos, map, "'Value<" + types.value_object_class(referent_type(p.type))
+                        + ">' cannot be a parameter by value: write 'in " + script_type_text(referent_type(p.type))
+                        + "' or 'ref " + script_type_text(referent_type(p.type)) + "'");
             else if (p.value)
                 use(p.type, pos, "parameter '" + p.name + "'", false);
             else if (p.mode != ParamMode::Plain && p.mode != ParamMode::ByVal && p.mode != ParamMode::In && !p.weak
@@ -3148,7 +3159,7 @@ struct ValueUseChecker
                 {
                     params(m.params, m.pos);
                     if (m.ret_value && value_object(m.ret))
-                        diag.add(m.pos, map, "'Value<" + referent_type(m.ret) + ">' cannot be a result: a value object cannot move");
+                        diag.add(m.pos, map, "'Value<" + types.value_object_class(referent_type(m.ret)) + ">' cannot be a result: a value object cannot move");
                     else if (m.ret_value)
                         use(m.ret, m.pos, "the return type of '" + m.name + "'", false);
                     locals(m.body);

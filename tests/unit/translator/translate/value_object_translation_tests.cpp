@@ -460,3 +460,81 @@ TEST(ValueObjectTranslation, SizeofNativeClassIsTheHandle)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "sizeof(hot::Intrusive<Counted")) << r.cpp;
 }
+
+namespace
+{
+
+// "Item" has the handle of its base, "Weapon" has a stub handle, "Gadget" gets its handle from the
+// class facts ("class *;" in "head").
+const char* kHeader2 = "#include <memory>\n"
+                       "struct Counted { void AddRef(); void Release(); virtual ~Counted(); };\n"
+                       "struct Item : Counted { Item(); explicit Item(int); int k; };\n"
+                       "struct Weapon { Weapon(); virtual ~Weapon(); int w; };\n"
+                       "struct Gadget { Gadget(); virtual ~Gadget(); int g; };\n";
+
+hotc::TranslateResult run2(const std::string& head, const std::string& body)
+{
+    static TempDir* dir = nullptr;
+    if (!dir)
+    {
+        dir = new TempDir();
+        write_file(dir->path() / "w2.h", kHeader2);
+    }
+    return hotc::translate(temp_options(*dir,
+        "using \"w2.h\";\n[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n"
+        "[native, handle(\"std::shared_ptr<{T}>\")] class Weapon;\n"
+            + head + body));
+}
+
+} // namespace
+
+// HOT-159: only a declared "Value<C>" is the value object. A bare "C" keeps the meaning it has.
+TEST(ValueObjectTranslation, NativeBareNameKeepsItsMeaning)
+{
+    const hotc::TranslateResult r = run2("", "class U {\n"
+                                             "    public std.vector<Value<Item>> many;\n"
+                                             "    public std.vector<Item> handles;\n"
+                                             "    public void RefT(ref Item r, ref Item s) { r = s; }\n"
+                                             "    public void W(ref Weapon w) { }\n"
+                                             "    public void M() { Weapon w = new Weapon(); }\n"
+                                             "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"std::vector<hot::InlineValue<Item>> many;",
+             "std::vector<hot::Intrusive<Item, &Counted::AddRef, &Counted::Release>> handles;", "Item& r",
+             "std::shared_ptr<Weapon>& w", "std::shared_ptr<Weapon> w = std::make_shared<Weapon>();"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "hot::Value<")) << r.cpp;
+
+    const hotc::TranslateResult e = run2("", "class U { public void F(ref Item s) { Value<Item> v; v = s; } }\n");
+    EXPECT_FALSE(e.ok);
+    EXPECT_TRUE(has(e.diagnostics, "a value object cannot be copied")) << e.diagnostics;
+    EXPECT_FALSE(has(e.diagnostics, "hot::Value<")) << e.diagnostics;
+}
+
+// A class with a handle from the class facts ("class *;") has a value object too.
+TEST(ValueObjectTranslation, NativeValueOfAClassWithAFactsHandle)
+{
+    const hotc::TranslateResult r = run2("[native, default_handle(\"std::shared_ptr<{T}>\")] class *;\n",
+        "class U { public void M() { Value<Gadget> a; Gadget h = new Gadget(); } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::InlineValue<Gadget> a")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "std::shared_ptr<Gadget> h")) << r.cpp;
+}
+
+// "G<Value<Item>>" and "G<Item>" are two instances of the generic class.
+TEST(ValueObjectTranslation, NativeValueIsAnotherGenericArgument)
+{
+    const hotc::TranslateResult r = run2("", "class G<T> { public T v; }\n"
+                                             "class U { public G<Value<Item>> a; public G<Item> b; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::CellValue<Item> v;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "hot::Intrusive<Item, &Counted::AddRef, &Counted::Release> v;")) << r.cpp;
+}
+
+// The script cannot write the internal form of a native value object.
+TEST(ValueObjectTranslation, HandWrittenInternalValueIsAnError)
+{
+    const hotc::TranslateResult r = run2("", "class U { public hot.Value<Item> a; }\n");
+    EXPECT_FALSE(r.ok) << r.cpp;
+    EXPECT_TRUE(has(r.diagnostics, "'hot.Value' is not a script type")) << r.diagnostics;
+}

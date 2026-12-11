@@ -101,6 +101,13 @@ WrapperKind tree_wrapper(const TypeRef& t)
                                                                                           : WrapperKind::None;
 }
 
+// The path of the head of the value object tree of a native class: "hot", "Value".
+std::vector<std::string> native_value_path()
+{
+    const size_t sep = kNativeValueHead.find("::");
+    return {std::string(kNativeValueHead.substr(0, sep)), std::string(kNativeValueHead.substr(sep + 2))};
+}
+
 // True when a name of the trees is a type parameter of a generic declaration. The use is then not
 // known yet: the instantiation reads the declaration again with the real type.
 bool has_type_param(const GenericContext& gen, const std::vector<TypeRef>& list)
@@ -145,6 +152,9 @@ void map_tree(TypeRef& t, uint32_t pos, bool whole, std::string* error)
     map_array_marks(t);
     for (TypeRef& a : t.args)
         map_tree(a, pos, false, error);
+    // Only the second flip makes the value object tree of a native class: the script writes "Value<C>".
+    if (t.kind == TypeRef::Kind::Name && t.has_args && t.path == native_value_path() && error && error->empty())
+        *error = "write 'Value<C>' for the value object of a class: 'hot.Value' is not a script type";
     const GenericContext* gen = surface_generics();
     const WrapperKind kind = tree_wrapper(t);
     if (kind == WrapperKind::None || (gen && gen->find(t.path[0])))
@@ -327,14 +337,16 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         depth += m.fixed();
     if (t.has_args)
     {
+        if (t.path == native_value_path())
+            return; // the value object of a native class: the second flip made it
         if (!native && tree_wrapper(t) == WrapperKind::Value && t.args.size() == 1)
         { // "Value<C>" of a class with a box is the box "C". "Value<X>" of another type is X ("Value<int>" is int).
             TypeRef inner = std::move(t.args[0]);
-            const bool box = inner.kind == TypeRef::Kind::Name && !inner.handle && !inner.has_args && inner.marks.empty()
-                && !types.value_storage(type_name(inner)).empty();
+            const bool plain = inner.kind == TypeRef::Kind::Name && !inner.handle && !inner.has_args && inner.marks.empty();
+            const bool box = plain && !types.value_storage(type_name(inner)).empty();
             unwrap(t, std::move(inner));
             t.value_box = box;
-            t.from_value = true;
+            t.from_value = plain;
         }
         else
         {
@@ -360,15 +372,31 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
         }
         return;
     }
-    if (native && t.from_value && !t.value_box)
-    { // "Value<C>" of a class that the first flip did not know: a value object, not the handle
-        t.value_box = (*native)(type_name(t));
-        if (t.value_box && changed)
-            *changed = true;
-        return;
-    }
     if (t.handle || t.value_box)
         return;
+    if (t.from_value)
+    { // "Value<X>" of a native counted class is its value object "hot::Value<X>", never the handle "$X"
+        if (native && !types.is_script_class(type_name(t)) && (*native)(type_name(t), true))
+        {
+            TypeRef outer;
+            outer.kind = TypeRef::Kind::Name;
+            outer.path = native_value_path();
+            outer.has_args = true;
+            std::swap(outer.words, t.words);
+            std::swap(outer.marks, t.marks);
+            std::swap(outer.array_tpl, t.array_tpl);
+            std::swap(outer.mode, t.mode);
+            std::swap(outer.readonly, t.readonly);
+            std::swap(outer.name, t.name);
+            outer.pos = t.pos;
+            t.from_value = false;
+            outer.args.push_back(std::move(t));
+            t = std::move(outer);
+            if (changed)
+                *changed = true;
+        }
+        return;
+    }
     const std::string word = type_name(t);
     // "I?" of an interface is the optional of the handle ("$I?"), as "T?" of a class.
     if (optional && !native && !old_meaning && types.is_script_interface(word))
@@ -380,7 +408,7 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
     const bool pointer = !t.marks.empty() && t.marks[0].kind == TypeRef::Mark::Kind::Pointer;
     if (native)
     {
-        t.handle = !old_meaning && !pointer && !types.is_script_class(word) && (*native)(word) && (depth == 0 ? top : !in_handle);
+        t.handle = !old_meaning && !pointer && !types.is_script_class(word) && (*native)(word, false) && (depth == 0 ? top : !in_handle);
         if (t.handle && changed)
             *changed = true;
         return;
@@ -494,7 +522,7 @@ struct FlipPass
         if (callees)
             callees->insert(n->parts);
         const std::string word = type_name(t);
-        const bool type = types.is_script_class(word) || types.is_handle_value(word) || (native && (*native)(word))
+        const bool type = types.is_script_class(word) || types.is_handle_value(word) || (native && (*native)(word, false))
             || script_types.count(word) || !types.lookup(word).owner.empty() || (type_callee && (*type_callee)(n->parts) == 't');
         if (!type)
             return;

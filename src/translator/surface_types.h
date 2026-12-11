@@ -64,12 +64,13 @@ void surface_types(ast::Script& sc, const LineMap& map, Diagnostics& diag);
 // "extra_fns" are the function lists that the translator holds apart from the script.
 // "native" is the second pass: the first pass does not know the native bases yet, so a native class
 // with a handle from its base ("class : RefCounted") stays. The predicate names such a class.
+// "for_value": the name is X of a declared "Value<X>". The predicate then also reads the class facts.
 // "type_callee" (second pass) tells what the callee "parts" of "X<A>(...)" names: 't' a type or a function
 // template with the note [ptr_args], 'f' another name (a C++ function template, or a name that the probe
 // does not declare), '?' no probe answer. A 't' callee ("std.vector<C>()") flips a top-level counted class
 // as a declaration does. An 'f' callee keeps the class. A '?' callee flips only a script class.
 // "callees" (first pass) gets the callee names that have template arguments, for the probe.
-using NativeHandleFn = std::function<bool(const std::string&)>;
+using NativeHandleFn = std::function<bool(const std::string&, bool for_value)>;
 using TypeCalleeFn = std::function<char(const std::vector<std::string>&)>;
 // "roles" (second pass): TypeModel::handle_role with the native bases. At a top-level type position,
 // "SharedPtr<T>" of a native class T becomes the handle "T", and "WeakPtr<T>" the weak handle (design 04,

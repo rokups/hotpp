@@ -7413,6 +7413,22 @@ void translate_impl(
             return !allow_body_parse; // unknown without the bodies parse: no editor false error
         return m->second;
     };
+    const auto class_facts = [&facts](const std::string& name)
+    {
+        auto it = facts.find(name);
+        hotc::TypeModel::ClassFacts c;
+        if (it != facts.end())
+        {
+            c.known = it->second.known && it->second.is_class;
+            c.plain = it->second.plain;
+            c.shared_from_this = it->second.esft;
+            c.is_enum = it->second.is_enum;
+            c.is_union = it->second.is_union;
+            c.shared_like = it->second.shared_like;
+            c.shared_like = c.shared_like || it->second.stub_handle;
+        }
+        return c;
+    };
     // The second flip: the native bases are known now, so a native class with a handle from its base
     // is the handle too. A bare name gets its namespace from bare_map.
     if (!sc.is_cpp && !hotc::g_old_class_meaning)
@@ -7423,10 +7439,12 @@ void translate_impl(
             auto it = hier.find(name);
             return it == hier.end() ? std::vector<std::string>{} : it->second;
         });
-        const hotc::NativeHandleFn native = [&](const std::string& word)
+        hotc::TypeModel valued = based;
+        valued.set_classes(class_facts); // "Value<X>" of a class with a "class *;" handle needs the class facts
+        const hotc::NativeHandleFn native = [&](const std::string& word, bool for_value)
         {
             const auto it = bare_map.find(word);
-            return based.is_handle_value(it == bare_map.end() ? word : it->second);
+            return (for_value ? valued : based).is_handle_value(it == bare_map.end() ? word : it->second);
         };
         const hotc::TypeCalleeFn type_callee = [&](const std::vector<std::string>& parts)
         {
@@ -7709,22 +7727,7 @@ void translate_impl(
         if (!g_diag.items.empty())
             throw TranslateAbort{};
     }
-    types.set_classes([&facts](const std::string& name)
-    {
-        auto it = facts.find(name);
-        hotc::TypeModel::ClassFacts c;
-        if (it != facts.end())
-        {
-            c.known = it->second.known && it->second.is_class;
-            c.plain = it->second.plain;
-            c.shared_from_this = it->second.esft;
-            c.is_enum = it->second.is_enum;
-            c.is_union = it->second.is_union;
-            c.shared_like = it->second.shared_like;
-            c.shared_like = c.shared_like || it->second.stub_handle;
-        }
-        return c;
-    });
+    types.set_classes(class_facts);
 
     // ---- the checks of the stubs (design 7.10.7). A type that libclang does not know is skipped.
     // "type" is the stub name, or an instantiation of a pattern stub. "from" names the pattern.
@@ -9104,7 +9107,7 @@ void translate_impl(
                 o.w("    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                     + field_key(T) + ", offsetof(" + cn + ", " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
                     + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
-                    + (types.is_handle_value(f.script_type) && T.rfind("hot::CellValue<", 0) != 0 ? " | hot::kNeverNull" : "") + ", " + P + "init_"
+                    + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_"
                     + f.name + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()");
                 auto hk = hooks.find(f.name);
                 if (hk != hooks.end())
@@ -11531,7 +11534,7 @@ void translate_impl(
             std::string row = "    {\"" + f.name + "\", " + (f.alias.empty() ? "nullptr" : "\"" + f.alias + "\"") + ", "
                 + field_key(T) + ", offsetof($S$, " + f.name + "), sizeof(" + T + "),\n     alignof(" + T
                 + "), hot::" + (sub ? "value_field_flags" : "field_flags") + "<" + T + ">()"
-                + (types.is_handle_value(f.script_type) && T.rfind("hot::CellValue<", 0) != 0 ? " | hot::kNeverNull" : "") + ", " + P + "init_" + f.name
+                + (types.is_handle_value(f.script_type) ? " | hot::kNeverNull" : "") + ", " + P + "init_" + f.name
                 + ", hot::move_field<" + T + ">, hot::field_destroyer<" + T + ">()";
             auto cv = converts.find(f.name);
             if (cv != converts.end())

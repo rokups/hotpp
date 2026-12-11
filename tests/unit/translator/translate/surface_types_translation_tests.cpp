@@ -372,17 +372,17 @@ TEST(SurfaceTypesTemplateArgs, GenericMemberOfACountedClassIsTheHandle)
     EXPECT_NE(r.cpp.find("std::shared_ptr<Pt> v;"), std::string::npos) << r.cpp;
 }
 
-TEST(SurfaceTypesTemplateArgs, ValueOfANativeClassIsAnError)
+TEST(SurfaceTypesTemplateArgs, ValueOfANativeClassIsTheObject)
 {
-    const std::string msg = "Value<C> needs a script class: 'Node' is not one";
     for (const char* body :
         {"class H { public std.vector<Value<Node>> v; }\n", "class G<T> { public T v; }\nclass H { public G<Value<Node>> g; }\n",
             "class Q<T> { public Value<T> v; }\nclass H { public Q<Node> q; }\n"})
     {
         const hotc::TranslateResult r = run_native(body);
-        EXPECT_FALSE(r.ok) << body;
-        EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << body << "\n" << r.diagnostics;
+        EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;
     }
+    const hotc::TranslateResult r = run_native("class H { public std.vector<Value<Node>> v; }\n");
+    EXPECT_NE(r.cpp.find("std::vector<hot::InlineValue<Node>> v;"), std::string::npos) << r.cpp;
 }
 
 // HOT-156: a type reads a plain counted class as the counted pointer. A C++ function call reads a top-level

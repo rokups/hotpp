@@ -406,6 +406,10 @@ inline std::string container_element_type(std::string_view text, bool sequence_o
     return want < args.size() ? std::string(args[want]) : std::string();
 }
 
+// The head of the type text "hot::Value<X>": "Value<X>" of a native counted class X (HOT-159).
+// Only the second flip makes it. TypeModel::value_object_class() reads it.
+inline constexpr std::string_view kNativeValueHead = "hot::Value";
+
 // The script spelling of a canonical type text, for a message to the script author:
 // "int32_t&" gives "int&". A word after "::" stays.
 inline std::string script_type_text(std::string_view text)
@@ -415,6 +419,11 @@ inline std::string script_type_text(std::string_view text)
     size_t i = 0;
     while (i < n)
     {
+        if (text.substr(i, kNativeValueHead.size() + 1) == std::string(kNativeValueHead) + "<")
+        { // "hot::Value<X>" is "Value<X>"
+            i += kNativeValueHead.rfind("::") + 2; // skip "hot::"
+            continue;
+        }
         if (!builtin_detail::is_id_start(text[i]))
         {
             out += text[i++];

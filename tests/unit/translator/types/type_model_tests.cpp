@@ -231,3 +231,23 @@ TEST(CppStorage, HandleValueIsABareHandleThatIsNoBox)
     EXPECT_FALSE(s.f.model.is_handle_value("Vec3"));
     EXPECT_FALSE(s.f.model.is_handle_value("int32_t"));
 }
+
+// HOT-159: only the tree "hot::Value<X>" of the second flip is the value object of a native class X.
+// A bare native class keeps its handle meaning.
+TEST(CppStorage, NativeValueObjectIsOnlyTheMark)
+{
+    StorageFixture s;
+    const TypeModel& m = s.f.model;
+    EXPECT_EQ(s.map("hot::Value<Weapon>"), "hot::InlineValue<Weapon>");
+    EXPECT_EQ(s.map("hot::Value<Weapon>", TypeModel::StorageUse::Field), "hot::CellValue<Weapon>");
+    EXPECT_EQ(s.map("std::vector<hot::Value<Weapon>>"), "std::vector<hot::InlineValue<Weapon>>");
+    EXPECT_EQ(s.map("Weapon"), "std::shared_ptr<Weapon>");
+    EXPECT_FALSE(m.is_handle_value("hot::Value<Weapon>"));
+    EXPECT_FALSE(m.is_handle("hot::Value<Weapon>"));
+    EXPECT_TRUE(m.is_native_value_object("hot::Value<Weapon>"));
+    EXPECT_FALSE(m.is_native_value_object("Weapon"));
+    EXPECT_TRUE(m.value_object_shell("Weapon").empty());
+    EXPECT_EQ(m.value_object_class("hot::Value<Weapon>"), "Weapon");
+    EXPECT_EQ(m.value_object_class("Squad"), "Squad");
+    EXPECT_EQ(m.value_object_class("Weapon"), "");
+}
