@@ -66,6 +66,7 @@ TEST(AotValue, NativeCountedClassByValue)
     world.Tick(0.5f);
     EXPECT_FLOAT_EQ(runner->Position.x, 7.0f + 6.0f);
     EXPECT_FLOAT_EQ(runner->Position.y, 0.0f); // no handle counts a value object
+    EXPECT_FLOAT_EQ(runner->Position.z, 7606.0f); // "&x" gives the object
     EXPECT_EQ(Object::live, live);
 }
 

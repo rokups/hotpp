@@ -3352,7 +3352,14 @@ struct Lowerer
             error(pos, "'&' is valid only as a call argument; write ref name = expr for a local");
             return;
         }
+        // A value object is a storage around the object: "&x" is the address of the object.
+        std::string t = type_of(*u.operand);
+        if (const auto* ix = std::get_if<IndexExpr>(&u.operand->v); t.empty() && ix && ix->obj)
+            t = container_element_type(type_of(*ix->obj), false); // type_of has no value object element
+        const bool storage = is_value_object(t);
         expr(u.operand);
+        if (storage)
+            deref(u.operand);
         CallExpr c;
         c.pos = pos;
         c.callee = raw(head(StdTypes::Addressof), pos);

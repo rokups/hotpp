@@ -12,11 +12,17 @@ class Smith : Actor {
     public Value<Item> item = new Item(5);
     public Value<Object> bare;
     public int seen;
+    public int viaPtr;
+
+    private int Read(Item* i) { return i.value; }
+    private int Refs(Object* o) { return o.refs; }
 
     public override void Tick(float dt) {
         Value<Item> a = new Item(2);
         a = new Item(a.value + item.value);
         Value<Object> o;
         this.seen = a.value + item.value + a.refs * 100 + bare.refs * 1000 + o.refs * 10000;
+        // "&x" is the address of the object.
+        this.viaPtr = this.Read(&item) * 100 + this.Read(&a) + this.Refs(&this.bare) + this.Refs(&o);
     }
 }

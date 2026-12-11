@@ -122,6 +122,7 @@ TEST_P(BackendTests, NativeClassByValue)
         s.commit_at_frame_boundary();
         s.world.Tick(kDt);
         EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "seen"), 12);
+        EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "viaPtr"), 507);
         EXPECT_EQ(Object::live, 2); // the two fields: the locals are gone
     }
     EXPECT_EQ(Object::live, 0);

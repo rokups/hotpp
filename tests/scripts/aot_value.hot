@@ -16,6 +16,9 @@ class Anvil {
 }
 
 class NativeRunner : Actor {
+    private int Read(Item* i) { return i.value; }
+    private int Refs(Object* o) { return o.refs; }
+
     public override void Tick(float dt) {
         Value<Item> a = new Item(2);
         Anvil n = new Anvil();
@@ -23,6 +26,11 @@ class NativeRunner : Actor {
         n.item = new Item(n.item.value + 1);
         this.Position.x = a.value + n.item.value;
         this.Position.y = a.refs + n.item.refs;
+        // "&x" is the address of the object: a local, a field of another object, an element.
+        std.vector<Value<Object>> v = new std.vector<Value<Object>>(1);
+        var read = () => this.Read(&n.item);
+        this.Position.z = this.Read(&a) * 1000 + this.Read(&n.item) * 100 + this.Refs(&v[0]) * 10 + read()
+            + this.Refs(&a);
         n = null;
     }
 }
