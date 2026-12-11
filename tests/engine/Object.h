@@ -19,6 +19,9 @@ struct HOT_EXPORT Object
     void Release();
 };
 
+// A native "T*" parameter for the value object tests (HOT-159).
+inline int RefsPlusOne(const Object* o) { return o->refs + 1; }
+
 struct HOT_RTTI Item : Object
 {
     int value = 0;

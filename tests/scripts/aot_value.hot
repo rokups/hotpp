@@ -31,6 +31,20 @@ class NativeRunner : Actor {
         var read = () => this.Read(&n.item);
         this.Position.z = this.Read(&a) * 1000 + this.Read(&n.item) * 100 + this.Refs(&v[0]) * 10 + read()
             + this.Refs(&a);
+        // An element by "ref": a loop variable and a local. Each gives the object.
+        int sum = 0;
+        foreach (ref var e in v) {
+            e = new Object();
+            e.AddRef();
+            sum += this.Refs(&e) * 100 + RefsPlusOne(e) * 10 + RefsPlusOne(&e) + e.refs * 1000;
+        }
+        ref var r = v[0];
+        r = new Object();
+        sum += RefsPlusOne(r) + RefsPlusOne(&r) + RefsPlusOne(&v[0]) + this.Refs(&r) + r.refs;
+        std.pair<int, Value<Object>> p;
+        ref Value<Object> q = p.second;
+        sum += RefsPlusOne(&q) + RefsPlusOne(q);
+        this.Position.y += sum;
         n = null;
     }
 }

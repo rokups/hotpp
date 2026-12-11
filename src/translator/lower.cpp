@@ -981,7 +981,9 @@ struct Lowerer
         if (t.empty())
             return {};
         const ClassDef* d = class_named(t);
-        return (d && !d->is_value) || iface_named(t) || is_type_text(t) || !container_element_type(t).empty() ? t
+        return (d && !d->is_value) || iface_named(t) || is_type_text(t) || !container_element_type(t).empty()
+                || is_value_object(t)
+            ? t
                                                                                                               : std::string();
     }
 
@@ -3353,10 +3355,7 @@ struct Lowerer
             return;
         }
         // A value object is a storage around the object: "&x" is the address of the object.
-        std::string t = type_of(*u.operand);
-        if (const auto* ix = std::get_if<IndexExpr>(&u.operand->v); t.empty() && ix && ix->obj)
-            t = container_element_type(type_of(*ix->obj), false); // type_of has no value object element
-        const bool storage = is_value_object(t);
+        const bool storage = is_value_object(type_of(*u.operand));
         expr(u.operand);
         if (storage)
             deref(u.operand);
