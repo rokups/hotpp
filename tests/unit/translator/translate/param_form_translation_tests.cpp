@@ -416,3 +416,20 @@ TEST(ParamFormTranslation, StaticFunctionWithNoAliasingWriteKeepsTheReference)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_FALSE(has(r.cpp, "__s")) << r.cpp;
 }
+
+// A handle of a base class or of an interface can hold an object of a derived class (HOT-174).
+TEST(ParamFormTranslation, HandleOfABaseOrInterfaceCanAliasAFieldOfTheDerivedClass)
+{
+    const std::string cases[] = {
+        "class Base { } class Derived : Base { public Info keep; }\n"
+        "class Foo { private Base b; public void F(Info s) { b = null; } }\n",
+        "interface IThing { } class Impl : IThing { public Info keep; }\n"
+        "class Foo { private IThing b; public void F(Info s) { b = null; } }\n",
+    };
+    for (const std::string& c : cases)
+    {
+        const hotc::TranslateResult r = translate_text("struct Info { public int n; }\n" + c);
+        ASSERT_TRUE(r.ok) << c << ": " << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "> __s")) << c << ": " << r.cpp;
+    }
+}

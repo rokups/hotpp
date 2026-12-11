@@ -8816,11 +8816,17 @@ void translate_impl(
         std::vector<std::string> r;
         // "$C" is a handle: a write of the field can release the object.
         const std::string name = !type.empty() && type[0] == '$' ? type.substr(1) : type;
+        auto has = [&name](const std::vector<std::string>& v) { return std::find(v.begin(), v.end(), name) != v.end(); };
         for (const ClassDef& oc : sc.classes)
         {
-            if (oc.name != name)
-                continue;
+            // The handle can hold C, a class of the parent chain of C, or a class that implements C (HOT-174).
+            bool hit = false;
             int depth = 0;
+            for (const ClassDef* d = &oc; d && !hit && depth < 64; d = script_parent(*d), ++depth)
+                hit = d->name == name || has(d->interfaces) || has(d->script_ifaces);
+            if (!hit)
+                continue;
+            depth = 0;
             for (const ClassDef* d = &oc; d && depth < 64; d = script_parent(*d), ++depth)
                 for (const Field& f : d->fields)
                     r.push_back(alias_type(f));
