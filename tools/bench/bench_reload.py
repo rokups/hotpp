@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BSW = Path("/home/rk/src/rbfx/BiteSizedWar")
-RBFX_SCRIPT = Path("/home/rk/src/rbfx/rbfx-script")
+HOTSCRIPT = Path("/home/rk/src/rbfx/rbfx-script")
 HOT_SCRIPT = BSW / "Source/Game/Scripts/Weapons/WeaponHolder.hot"
 HOT_EDIT_LINE = "return score != null ? score.GetSlot() : 0;"
 
@@ -102,7 +102,7 @@ def run_once(exe, script, extra, flags_file, work, cache, env_extra, label, args
     shutil.rmtree(cache, ignore_errors=True)
     work.mkdir(parents=True)
     cmd = [str(exe), "--script", str(script), "--flags", str(flags_file), "--reps", str(args.reps),
-           "--work", str(work), "--cache", str(cache), "--prelude", str(RBFX_SCRIPT / "Plugins/Rbfx.Script.Core/Prelude/Rbfx.prelude.hot")] + extra
+           "--work", str(work), "--cache", str(cache), "--prelude", str(HOTSCRIPT / "Plugins/Core.HotScript.Core/Prelude/Rbfx.prelude.hot")] + extra
     # LD_PRELOAD gives the engine library a static TLS block. A dlopen of it fails with "static TLS".
     env = dict(os.environ, HOT_TIMING="1", LD_PRELOAD=":".join(str(BSW / "cmake-build/linux-gcc-x64-dll/bin/Debug" / n) for n in PRELOAD_LIBS), **env_extra)
     la, quiet = wait_for_quiet(args.load_limit, 3)

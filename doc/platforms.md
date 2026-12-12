@@ -39,7 +39,7 @@ The desktop defaults do not change.
 
 For web, use the preset `web-emscripten` (it needs `EMSDK` and a host `hotc` from the preset `linux-clang-files`, `RelWithDebInfo`). It builds the samples and runs their tests in node. Exceptions need `-fexceptions`: the preset sets it in `CMAKE_CXX_FLAGS` and `CMAKE_EXE_LINKER_FLAGS`. A web program that has no `-fexceptions` aborts at the first `throw`. The message is: `Exception thrown, but exception catching is not enabled`.
 
-The packing step of a game engine (for example `rbfx_script_pack`) is not part of this repository.
+The packing step of a game engine (for example `hotscript_pack`) is not part of this repository.
 
 ## What is verified
 

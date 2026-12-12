@@ -496,7 +496,7 @@ This section says where the translate time of the start-up goes. The translate s
 
 ### Is the session shared?
 
-Yes. One `hotc::TranslatorSession` serves all units of a run. `ClangFilesBackend` creates it in its constructor (`src/runtime/clang_files_backend.cpp:236`). `translate()` passes it at `src/runtime/clang_files_backend.cpp:528`. `ScriptSystem::EnsureBackend` makes one backend (`rbfx-script/Plugins/Rbfx.Script.Core/ScriptSystem.cpp:535`).
+Yes. One `hotc::TranslatorSession` serves all units of a run. `ClangFilesBackend` creates it in its constructor (`src/runtime/clang_files_backend.cpp:236`). `translate()` passes it at `src/runtime/clang_files_backend.cpp:528`. `ScriptSystem::EnsureBackend` makes one backend (`rbfx-script/Plugins/Core.HotScript.Core/ScriptSystem.cpp:535`).
 
 But the session does not help between units. The cache key is the flags, the directory and the native `using` lines of the unit (`src/translator/hotc_lib.cpp`, `session_bases`). A unit with other native imports has another key. It parses the native headers again. One `hotc` process with one session shows this (RelWithDebInfo `hotc`, same flags as the game, warm disk cache):
 
