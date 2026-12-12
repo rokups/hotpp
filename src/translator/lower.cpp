@@ -1283,6 +1283,19 @@ struct Lowerer
         }
         return t;
     }
+    // The static property that the read "C.get_P()" gives (the resolve step rewrites a read of a
+    // static property to this call), or null.
+    const Property* static_prop_read(const Expr& e) const
+    {
+        auto* c = std::get_if<CallExpr>(&e.v);
+        auto* n = c && c->callee && c->args.empty() ? std::get_if<NameExpr>(&c->callee->v) : nullptr;
+        const ClassDef* d = n && n->parts.size() == 2 && n->parts[1].rfind("get_", 0) == 0 ? class_named(n->parts[0]) : nullptr;
+        if (d)
+            for (const Property& p : d->sprops)
+                if (p.name == n->parts[1].substr(4) && p.has_get)
+                    return &p;
+        return nullptr;
+    }
     // The property that the first "k" parts of the name "n" name, or null.
     const Property* name_prop(const NameExpr& n, size_t k) const
     {
@@ -1323,6 +1336,8 @@ struct Lowerer
             }
             else if (std::optional<PropRef> r = self ? prop_ref(const_cast<Expr&>(*x)) : std::nullopt)
                 p = find_prop(*r->cls, r->name);
+            if (!p && self)
+                p = static_prop_read(*x);
             if (p)
             {
                 std::string pt = value_path(*p, fields);

@@ -4761,6 +4761,13 @@ struct QueryCollector
         }
         else if (auto* m = std::get_if<MemberExpr>(&c.callee->v))
         {
+            // "C.P.M()": the resolve step made the read of the static property "P" a call "C.get_P()" (HOT-181).
+            if (auto* gc = std::get_if<CallExpr>(&m->obj->v); gc && gc->callee)
+                if (auto* gn = std::get_if<NameExpr>(&gc->callee->v);
+                    gn && gn->parts.size() == 2 && gn->parts[1].rfind("get_", 0) == 0 && classes.count(gn->parts[0]))
+                    for (const Property& p : classes[gn->parts[0]]->sprops)
+                        if (p.name == gn->parts[1].substr(4))
+                            prop_facts(p, m->name);
             const std::string* r = simple_name_of(*m->obj);
             const auto* tm = r ? nullptr : std::get_if<MemberExpr>(&m->obj->v);
             if (tm && tm->obj && std::holds_alternative<ThisExpr>(tm->obj->v))
@@ -5027,6 +5034,8 @@ struct QueryCollector
                 body(k.params, k.body);
             for (const Method& d : c.dtors)
                 body(d.params, d.body);
+            for (const Property& p : c.sprops)
+                prop_facts(p);
             for (const Property& p : c.props)
             {
                 prop_facts(p);

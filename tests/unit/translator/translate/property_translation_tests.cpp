@@ -183,6 +183,9 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
         "    public Ft<int> FT { get; set; }\n"
         "    public D0 DB { get; set; }\n"
         "    public D1 DT { get; set; }\n"
+        "    public static S SS { get; set; }\n"
+        "    public static std.vector<int> SV { get; set; }\n"
+        "    public static std.shared_ptr<Node> SPtr { get; set; }\n"
         "    public void run(Foo o) {\n"
         + body + "\n    }\n}\n";
     return hotc::translate(temp_options(dir, script));
@@ -195,7 +198,10 @@ TEST(PropertyTranslation, WriteThroughAValueCopyIsAnError)
     for (const char* body : {"L.push_back(1);", "L.clear();", "L.resize(3);", "this.L.clear();", "L[0] = 1;",
              "T[0] = 'a';", "P.x = 1;", "P.x += 2;", "P.x++;", "this.P.x = 1;", "o.P.x = 1;", "P.Bump();", "N.x = 2;",
              "N.Set(3);", "ref var r = L;", "ref var r = P.x;", "foreach (ref var e in L) { e = 1; }", "H.P.x = 1;",
-             "T.push_back('a');", "T.clear();", "T.append(\"x\");", "W.Put(1);", "FT.Put(1);", "DB.Poke();", "DT.Put(1);"})
+             "T.push_back('a');", "T.clear();", "T.append(\"x\");", "W.Put(1);", "FT.Put(1);", "DB.Poke();", "DT.Put(1);",
+             // HOT-181: a static property gives a copy too.
+             "SS.x = 1;", "SS.x++;", "SS.Bump();", "SV.push_back(1);", "SV[0] = 1;", "Foo.SS.x = 1;", "Foo.SS.Bump();",
+             "Foo.SV.push_back(1);", "o.H.P.x = 1;"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_FALSE(r.ok) << body;
@@ -212,7 +218,9 @@ TEST(PropertyTranslation, ReadAndWholeWriteOfAValuePropertyStayValid)
              "N.ptr.x = 1;", "N.ip[0] = 1;", "N.ptr.Set(1);", "SP.val = 1;", "SP.SetV(2);", "UP.val = 1;",
              "UP.SetV(1);", "PT.x = 1;", "PT.Set(1);", "F();",
              "int s = (int)T.size(); s++;", "int w = W.Peek(); w++;", "int t = FT.Peek(); t++;",
-             "int b = DB.Read(); b++;", "int d = DT.Peek(); d++;"})
+             "int b = DB.Read(); b++;", "int d = DT.Peek(); d++;",
+             "SS = new S();", "SS += 1;", "int a = SS.x; a++;", "int g2 = Foo.SS.Get(); g2++;", "int z = (int)SV.size(); z++;",
+             "SPtr.val = 1;", "Foo.SPtr.SetV(1);", "var c = SV; c.clear(); SV = c;"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;
