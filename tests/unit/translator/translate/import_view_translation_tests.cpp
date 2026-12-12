@@ -140,8 +140,8 @@ TEST(ImportViewTranslation, HookAndConstructorBodyEditKeepsTheView)
 {
     expect_same_view(kHookLib, replaced(kHookLib, "return old * 2.0;", "float t = old * 3.0;\n        return t;"),
         kHookImporter);
-    // "hp = v" is a plain write of the parameter (a fact, HOT-171): "v + 1" would change it. Only the layout changes here.
-    expect_same_view(kHookLib, replaced(kHookLib, "{ this.hp = v; }", "{\n        this.hp = v;\n    }"), kHookImporter);
+    expect_same_view(kHookLib, replaced(kHookLib, "{ this.hp = v; }", "{\n        this.hp = v + 1;\n    }"),
+        kHookImporter);
     expect_same_view(kHookLib, replaced(kHookLib, "int F() { return 1; }", "int F()\n{\n    int t = 1;\n\n    return t;\n}"),
         kHookImporter);
 }

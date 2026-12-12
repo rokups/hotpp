@@ -1133,10 +1133,7 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         {
             std::string t = hotc::fn_facts_text(f);
             // The type of a written module variable: a change of it changes the alias answer.
-            std::set<std::string> roots = f.own;
-            for (const auto& call : f.own_calls)
-                roots.insert(call.first);
-            for (const std::string& n : roots)
+            for (const std::string& n : f.own)
                 if (auto it = vars.find(n); it != vars.end())
                     t += n + ':' + it->second + ';';
             const std::string line = "  #" + std::to_string(hot::hash_text(t)) + "\n";
@@ -8732,71 +8729,29 @@ void translate_impl(
                         return all;
         return own;
     };
-    std::set<std::string> writes_busy; // the keys of the writes_of calls that run
-    std::function<const std::set<std::string>&(const std::string&, const std::string&)> writes_of;
-    const std::string kNativeWrite = "?native"; // in the written types: a native call can write a field
-    // True when "name" of the script class "cls" writes nothing: no own, foreign, ref or call that writes.
-    // The class chain must have no native base (the native base can have "name"). A virtual "name" does not
-    // count: a derived class can override it (HOT-171).
-    auto reads_only = [&](const std::string& cls, const std::string& name)
+    auto writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
     {
-        guard_names.insert(name);
-        const auto cit = class_by_name.find(cls);
-        if (cit == class_by_name.end() || writes_busy.count(cls + "::" + name))
-            return false;
-        bool found = false;
-        int depth = 0;
-        for (const ClassDef* d = cit->second; d && depth < 64; d = script_parent(*d), ++depth)
-        {
-            if (!d->base.empty() && !script_parent(*d))
-                return false; // a native base
-            for (const std::vector<Method>* ms : {&d->methods, &d->statics})
-                for (const Method& m : *ms)
-                    if (!found && m.written_name() == name)
-                    {
-                        if (m.is_virtual || m.is_override || m.is_abstract || m.overrides_virtual)
-                            return false;
-                        found = true;
-                    }
-        }
-        if (!found)
-            return false;
-        for (const FnEntry* e : call_targets(cls, name))
-            if (!e->facts.refs.empty())
-                return false;
-        return writes_of(cls, name).empty();
-    };
-    // The written types of a function and of its calls into "out". "skip_param" (HOT-171): the plain write
-    // "f = p" of that parameter in the function itself does not count when "ok" accepts the types of "f".
-    using TypesOk = std::function<bool(const std::set<std::string>&)>;
-    std::function<void(const std::string&, const std::string&, std::set<std::string>&, const std::string*, const TypesOk*)>
-        writes_core;
-    writes_core = [&](const std::string& owner, const std::string& name, std::set<std::string>& out,
-                      const std::string* skip_param, const TypesOk* ok)
-    {
+        const auto [slot, fresh] = written_memo.try_emplace(owner + "::" + name);
+        std::set<std::string>& out = slot->second;
+        if (!fresh)
+            return out;
         std::vector<const FnEntry*> work;
         std::set<const FnEntry*> seen;
-        // The function calls itself (also through other functions): the skip would hide the inner call.
-        bool started = false, revisit = false;
         auto add = [&](const std::vector<const FnEntry*>& entries)
         {
             for (const FnEntry* e : entries)
                 if (seen.insert(e).second)
                     work.push_back(e);
-                else if (started && skip_param && e->owner == owner && e->name == name)
-                    revisit = true;
         };
         guard_names.insert(name);
-        writes_busy.insert(owner + "::" + name);
         add(call_targets(owner, name));
-        started = true;
         while (!work.empty())
         {
             const FnEntry& e = *work.back();
             work.pop_back();
             // A write of the own name "x". True when it is a field or a variable that the class or
             // the unit of the function has: then there is no setter "set_x" to follow.
-            auto write_own = [&](const std::string& x, std::set<std::string>& dst)
+            auto write_own = [&](const std::string& x)
             {
                 guard_names.insert(x);
                 bool found = false;
@@ -8807,7 +8762,7 @@ void translate_impl(
                         return;
                     if (const auto v = u->second.find(var); v != u->second.end())
                     {
-                        dst.insert(v->second);
+                        out.insert(v->second);
                         found = true;
                     }
                 };
@@ -8817,7 +8772,7 @@ void translate_impl(
                     for (const Field& f : d->fields)
                         if (alias_name(f) == x)
                         {
-                            dst.insert(alias_type(f));
+                            out.insert(alias_type(f));
                             found = true;
                         }
                     // The hidden field of an auto property does not exist yet: the desugar pass comes later.
@@ -8825,7 +8780,7 @@ void translate_impl(
                         for (const Property& pr : *props)
                             if (pr.name == x && pr.is_auto())
                             {
-                                dst.insert(pr.script_type.empty() ? pr.type : pr.script_type);
+                                out.insert(pr.script_type.empty() ? pr.type : pr.script_type);
                                 found = true;
                             }
                     for (const auto& u : unit_vars)
@@ -8850,37 +8805,10 @@ void translate_impl(
             };
             std::set<std::string> fields;
             for (const std::string& x : e.facts.own)
-            {
-                std::set<std::string> ts;
-                const bool found = write_own(x, ts);
-                // Every plain write of x must come from this parameter: another parameter can alias x too.
-                bool plain = skip_param && e.owner == owner && e.name == name && !e.facts.own_other.count(x)
-                    && e.facts.plain_assigns.count({x, *skip_param});
-                if (plain)
-                    for (const auto& pa : e.facts.plain_assigns)
-                        plain = plain && (pa.first != x || pa.second == *skip_param);
-                if (!(found && plain && (*ok)(ts)))
-                    out.insert(ts.begin(), ts.end());
-                if (found)
+                if (write_own(x))
                     fields.insert("set_" + x);
-            }
             for (const std::string& g : e.facts.foreign)
                 write_member(g);
-            // "f.M()": f counts as written, unless f is a script class and each script M writes nothing.
-            // The calls of M are in calls_any already.
-            for (const auto& [root, method] : e.facts.own_calls)
-            {
-                std::set<std::string> types;
-                bool script_only = write_own(root, types);
-                for (std::string t : types)
-                {
-                    while (!t.empty() && (t[0] == '$' || t[0] == '~'))
-                        t.erase(0, 1);
-                    script_only = script_only && reads_only(t, method);
-                }
-                if (!script_only)
-                    out.insert(types.begin(), types.end());
-            }
             // The interface has a setter under the name of the property.
             auto look_up = [&](const std::string& n)
             {
@@ -8903,37 +8831,16 @@ void translate_impl(
             {
                 const auto it = fn_table.find(callee);
                 guard_names.insert(callee);
-                // A native callee can write the argument by "T&": no function that calls it is read only.
-                if (it == fn_table.end())
-                    out.insert(kNativeWrite);
                 if (it == fn_table.end()
                     || std::none_of(it->second.begin(), it->second.end(),
                         [i = i](const FnEntry& t) { return t.facts.refs.count(i) != 0; }))
                     continue;
                 if (!root.empty())
-                    write_own(root, out);
+                    write_own(root);
                 if (!member.empty())
                     write_member(member);
             }
         }
-        writes_busy.erase(owner + "::" + name);
-        if (revisit)
-        {
-            out.clear();
-            writes_core(owner, name, out, nullptr, nullptr);
-        }
-    };
-    writes_of = [&](const std::string& owner, const std::string& name) -> const std::set<std::string>&
-    {
-        const auto [slot, fresh] = written_memo.try_emplace(owner + "::" + name);
-        if (fresh)
-            writes_core(owner, name, slot->second, nullptr, nullptr);
-        return slot->second;
-    };
-    auto writes_plain = [&](const std::string& owner, const Method& m, const std::string& param, const TypesOk& ok)
-    {
-        std::set<std::string> out;
-        writes_core(owner, m.written_name(), out, &param, &ok);
         return out;
     };
 
@@ -8965,8 +8872,6 @@ void translate_impl(
         }
         return r;
     };
-    lib_ctx.known_leaf = [&types, &class_by_name](const std::string& type)
-    { return hotc::is_builtin_type(type) || types.is_enum(type) || class_by_name.count(type) != 0; };
     lib_ctx.value_copy = [&types](const std::string& type)
     { return types.body_param(type, true, false, false) != types.param(type); };
     lib_ctx.const_method = [&facts](const std::string& type, const std::string& method)
@@ -9021,8 +8926,6 @@ void translate_impl(
         };
         const std::string owner = is_free ? std::string() : host.name;
         ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };
-        ctx.writes_plain = [&writes_plain, owner](const Method& m, const std::string& p, const hotc::ParamContext::TypesOk& ok)
-        { return writes_plain(owner, m, p, ok); };
         for (Method& m : host.statics)
         {
             // A function of an import gets its copy in its own unit. A "ref" return must not point to a copy.
@@ -10865,8 +10768,6 @@ void translate_impl(
             };
             const std::string owner = c0.name == kModuleName ? std::string() : c0.name;
             ctx.writes = [&writes_of, owner](const Method& m) { return &writes_of(owner, m.written_name()); };
-            ctx.writes_plain = [&writes_plain, owner](const Method& m, const std::string& p, const hotc::ParamContext::TypesOk& ok)
-            { return writes_plain(owner, m, p, ok); };
             ctx.for_class = ctx_of_class;
             return ctx;
         };

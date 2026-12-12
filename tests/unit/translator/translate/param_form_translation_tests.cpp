@@ -488,39 +488,67 @@ TEST(ParamFormTranslation, EnumParameterGetsNoBodyCopy)
     EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
 
-// "f.M()" is no write of "f" when each script M writes nothing. A script M that writes, or a native M, keeps it (HOT-171).
-TEST(ParamFormTranslation, ReadOnlyMethodCallIsNoWriteOfTheReceiver)
+// Reviewed shapes: the body copy of the parameter must stay (HOT-171). Each script can free or change the
+// argument while the parameter is in use.
+TEST(ParamFormTranslation, WritesThatCanAliasTheParameterKeepTheCopy)
 {
-    const auto copies = [](const std::string& decls, const std::string& call)
-    {
-        const hotc::TranslateResult r = translate_text("using <string>;\n" + decls
-            + "class Foo { private Holder next; private std.vector<std.string> v;\n"
-              "  public void F(std.string s) { " + call + " } }\n");
-        EXPECT_TRUE(r.ok) << r.diagnostics;
-        return has(r.cpp, "hot::In<std::string> __s");
+    const std::string holder = "class Holder { public std.string name; public void Tick() { std.swap(name, name); } }\n"
+                               "class Quiet { public std.string name; public int n; public int Tick() { return n; } }\n";
+    const std::string cases[] = {
+        // F1: two parameters, a lambda write, recursion.
+        "class Foo { private std.string items; public int Set(std.string p, std.string q) { items = p; items = q; return 0; } }\n",
+        "class Foo { private std.string items; public int Set(std.string p, std.string q) { items = p; var g = () => { items = q; }; return 0; } }\n",
+        "class Foo { private std.string items; public int Set(std.string p, int n) { items = p; if (n > 0) Set(items, n - 1); return 0; } }\n",
+        "class Foo { private std.string items; public int Set(std.string p, int n) { items = p; if (n > 0) Other(n); return 0; }\n"
+        "  public void Other(int n) { Set(items, n - 1); } }\n",
+        // G1: the field goes to a native function that can write it.
+        "class Foo { private std.string items; public int Set(std.string p) { items = p; std.swap(items, items); return 0; } }\n",
+        // A plain write of the field, and a write of another form.
+        "class Foo { private std.string items; public int Set(std.string p) { items = p; items += \"x\"; return 0; } }\n",
+        // G2 and a read only looking call: the receiver is a write of its field.
+        holder + "class Foo { private Holder next; public int F(std.string s) { next.Tick(); return s[0]; } }\n",
+        // A read only call is a write too (rule removed): the copy stays.
+        holder + "class Foo { private Quiet next; public int F(std.string s) { next.Tick(); return s[0]; } }\n",
     };
-    const std::string cls = "using <vector>;\nclass Holder { public std.string name; public int n; public int Tick() { return n; } }\n";
-    const std::string st = "using <vector>;\nstruct Holder { public std.string name; public int n; public int Tick() { return n; } }\n";
-    EXPECT_FALSE(copies(cls, "next.Tick();"));
-    EXPECT_FALSE(copies(st, "next.Tick();"));
-    EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public void Tick() { name = \"x\"; } }\n", "next.Tick();"));
-    EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public void Tick() { Go(); }private void Go() { name = \"x\"; } }\n", "next.Tick();"));
-    EXPECT_TRUE(copies(cls, "v.clear();")); // a native method can write
-    // A virtual M: a derived class can override it (HOT-171 review).
-    EXPECT_TRUE(copies("using <vector>;\nclass Holder { public std.string name; public virtual int Tick() { return 1; } }\n", "next.Tick();"));
-    // Another script class with a writing method of the same name: all entries must read only.
-    EXPECT_TRUE(copies(cls + "class Other { public std.string name; public void Tick() { name = \"y\"; } }\n", "next.Tick();"));
+    for (const std::string& c : cases)
+    {
+        const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <utility>;\n" + c);
+        ASSERT_TRUE(r.ok) << c << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __")) << c << r.cpp;
+    }
 }
 
-// 200 classes call a read only method: none of them copies.
-TEST(ParamFormTranslation, TwoHundredClassesWithAReadOnlyCallHaveNoCopy)
+// Shapes that the facts do not see (HOT-179): a "ref" return that is written, the address of a field, a stored
+// callable. The copy is missing. The tests are disabled until HOT-179 fixes the facts.
+TEST(ParamFormTranslation, DISABLED_RefReturnWriteKeepsTheCopy)
 {
-    std::string text = "using <string>;\nclass Node { public std.string name; public int n; public int Tick() { return n; } }\n";
-    for (int i = 0; i < 200; ++i)
-        text += "class C" + std::to_string(i) + " { private Node next; public void F(std.string s) { next.Tick(); } }\n";
-    const hotc::TranslateResult r = translate_text(text);
+    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
+        "class Foo { private std.vector<std.string> items;\n"
+        "  public ref std.vector<std.string> All() { return items; }\n"
+        "  public void Tick() { All().clear(); }\n"
+        "  public int F(std.string s) { Tick(); return s[0]; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_FALSE(has(r.cpp, "> __s"));
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp; // HOT-179
+}
+
+TEST(ParamFormTranslation, DISABLED_AddressOfFieldKeepsTheCopy)
+{
+    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
+        "class Foo { private std.vector<std.string> items;\n"
+        "  private void Fill(std.vector<std.string>* v) { v.clear(); }\n"
+        "  public int F(std.string s) { Fill(&items); return s[0]; } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp; // HOT-179
+}
+
+TEST(ParamFormTranslation, DISABLED_StoredCallableKeepsTheCopy)
+{
+    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <functional>;\n"
+        "class Foo { private std.vector<std.string> items; private std.function<void()> cb;\n"
+        "  public void Tick() { cb(); }\n"
+        "  public int F(std.string s) { Tick(); return s[0]; } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp; // HOT-179
 }
 
 // A callee that writes only its own plain value parameter copies it: the caller needs no copy (HOT-171).
@@ -538,66 +566,4 @@ TEST(ParamFormTranslation, CalleeThatCopiesItsParameterNeedsNoCopyInTheCaller)
     EXPECT_TRUE(copies("  public void Writes(M w) { w.a[0] = 1.0f; }\n", "w")); // the callee has its copy
     EXPECT_TRUE(copies("  public void Writes(ref M w) { w.a[0] = 1.0f; }\n", "m"));
     EXPECT_TRUE(copies("  public virtual void Writes(M w) { w.a[0] = 1.0f; }\n", "m"));
-}
-
-// "field = p" of the same type with no other write of the field is a self assignment when p aliases the
-// field: one copy only, made by the assignment (HOT-171).
-TEST(ParamFormTranslation, PlainAssignmentOfTheParameterNeedsNoBodyCopy)
-{
-    const auto copies = [](const std::string& members, const std::string& param_text)
-    {
-        const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
-            "struct Node { public std.vector<Node> kids; }\n"
-            "class Foo { private std.string name; private Node root;\n" + members + "}\n");
-        EXPECT_TRUE(r.ok) << r.diagnostics;
-        return has(r.cpp, param_text);
-    };
-    EXPECT_FALSE(copies("  public void Set(std.string s) { name = s; }\n", "hot::In<std::string> __s"));
-    EXPECT_FALSE(copies("  public void Set(std.string s) { this.name = s; }\n", "hot::In<std::string> __s"));
-    EXPECT_FALSE(copies("  public Foo(std.string s) { name = s; }\n", "std::string s"));
-    EXPECT_TRUE(copies("  public void Set(std.string s) { name = s; name += \"x\"; }\n", "hot::In<std::string> __s"));
-    EXPECT_TRUE(copies("  public void Set(std.string s) { name = s; Go(); }\n  private void Go() { name = \"y\"; }\n", "hot::In<std::string> __s"));
-    // A type that can hold itself: p can be a part of the field, the assignment would free it.
-    EXPECT_TRUE(copies("  public void Set(Node n) { root = n; }\n", "hot::In<Node> __n"));
-}
-
-// "f = p" is no alias write only when each plain write of f comes from p. A write from another parameter, from
-// a lambda or from a recursive call can alias p too (HOT-171 review).
-TEST(ParamFormTranslation, PlainAssignmentSkipNeedsEveryWriteFromTheSameParameter)
-{
-    const std::string cases[] = {
-        "  public int Set(std.string p, std.string q) { items = p; items = q; return 0; }\n",
-        "  public int Set(std.string p, std.string q) { items = p; var g = () => { items = q; }; return 0; }\n",
-        "  public int Set(std.string p, std.string q) { var g = () => { items = p; }; return 0; }\n",
-        "  public int Set(std.string p, int n) { items = p; if (n > 0) Set(items, n - 1); return 0; }\n",
-        "  public int Set(std.string p, int n) { items = p; if (n > 0) Other(n); return 0; }\n"
-        "  public void Other(int n) { Set(items, n - 1); }\n",
-    };
-    for (const std::string& c : cases)
-    {
-        const hotc::TranslateResult r = translate_text("using <string>;\nclass Foo { private std.string items;\n" + c + "}\n");
-        ASSERT_TRUE(r.ok) << c << r.diagnostics;
-        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __p")) << c << r.cpp;
-    }
-}
-
-// A field that goes to a native function can be written there by "T&": a plain "f = p" does not hide it (HOT-171 review).
-TEST(ParamFormTranslation, FieldPassedToANativeCallIsAnOtherWriteOfThePlainAssignment)
-{
-    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <utility>;\n"
-        "class Foo { private std.vector<std.string> items;\n"
-        "  public int Set(std.vector<std.string> p) { items = p; std.swap(items, items); return 0; } }\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::In<std::vector<std::string>> __p")) << r.cpp;
-}
-
-// A method that passes its field to a native function is no read only method: the native "T&" can write it
-// (HOT-171 review).
-TEST(ParamFormTranslation, MethodThatPassesAFieldToANativeCallIsNoReadOnlyMethod)
-{
-    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <utility>;\n"
-        "class Holder { public std.string name; public void Tick() { std.swap(name, name); } }\n"
-        "class Foo { private Holder next; public int F(std.string s) { next.Tick(); return s[0]; } }\n");
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }

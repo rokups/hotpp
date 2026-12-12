@@ -145,16 +145,14 @@ TEST(ParamAnalysis, VarReferenceToAParamMarksItMutated)
     EXPECT_TRUE(has(r, "static void Box__A(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 
-// The parameter can alias the field "kept". "kept = b" of the same type is a self assignment, but Blob is an
-// opaque native class: its assignment can free b when b is a part of kept. The copy stays (HOT-171 review).
+// The parameter can alias the field "kept" that the body writes: the body gets a copy.
 TEST(ParamAnalysis, StoredValueParamThatAliasesAFieldIsACopy)
 {
     const hotc::TranslateResult r = translate_script(
         "[native, value] class Blob;\nclass Box : Unit {\n    public Blob kept;\n    public void Keep(Blob b) { this.kept = b; "
-        "}\n    public void Keep2(Blob b) { this.kept = b; this.kept.Add(1); }\n}\n");
+        "}\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static void Box__Keep(Box_Shell* __self, Blob b)")) << r.cpp;
-    EXPECT_TRUE(has(r, "static void Box__Keep2(Box_Shell* __self, Blob b)")) << r.cpp;
 }
 
 TEST(ParamAnalysis, SmallPlainValueIsTheInTrait)
@@ -335,8 +333,7 @@ TEST(ParamAnalysis, ParamPassedToAMethodOfAScriptHandleFollowsTheMethod)
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r, "static int32_t Box__A(Box_Shell* __self, const std::shared_ptr<Squad>& s, hot::In<Blob> b)"))
         << r.cpp;
-    // B and F: Take writes the field "kept" of the type of b. Since HOT-174 the closure sees it, and the self
-    // assignment "kept = b" in the callee is not recognized through a call: the copy stays (safe, not minimal).
+    // B and F: Take writes the field "kept" of the type of b. Since HOT-174 the closure sees it: the copy stays.
     EXPECT_TRUE(has(r, "static void Box__B(Box_Shell* __self, const std::shared_ptr<Squad>& s, Blob b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static void Box__C(Box_Shell* __self, const std::shared_ptr<Squad>& s, Blob b)")) << r.cpp;
     EXPECT_TRUE(has(r, "static void Box__D(Box_Shell* __self, const std::shared_ptr<Squad>& s, hot::In<Blob> b)")) << r.cpp;
@@ -378,9 +375,8 @@ TEST(ParamAnalysis, ParamPassedToALocalLambdaFollowsTheLambda)
     EXPECT_TRUE(has(r, "static int32_t Box__G(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
 }
 
-// "f.Tick()" is no write of f only when the class of f has no native base: the native base can have the
-// function "Tick" too (HOT-171 review).
-TEST(ParamAnalysis, ReadOnlyCallOnAClassWithANativeBaseIsAWrite)
+// A native base can have the function that the receiver calls (HOT-171 review): the call is a write, the copy stays.
+TEST(ParamAnalysis, CallOnAClassWithANativeBaseKeepsTheCopy)
 {
     const hotc::TranslateResult r = translate_script(
         "[native, value] class Blob;\nclass Player : Unit {\n    public Blob kept;\n    public void Tick() { }\n}\n"

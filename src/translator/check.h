@@ -77,12 +77,6 @@ struct FnFacts
     std::set<std::string> foreign;   // the written member names of other objects: "m" of "a.m"
     std::set<std::string> calls_own; // the functions of this class or module: "F()", "this.F()"
     std::set<std::string> calls_any; // the functions of other objects and the constructed classes
-    // "f.M()" of a name that is not a local: the root name and the method. A write of "f" only when M can write.
-    std::set<std::pair<std::string, std::string>> own_calls;
-    // "f = p" with a parameter p of the function: the name f and the parameter p (HOT-171). "own_other" has
-    // each name in "own" that has a write of another form too.
-    std::set<std::pair<std::string, std::string>> plain_assigns;
-    std::set<std::string> own_other;
     std::set<size_t> refs;           // the positions of the "ref" and "out" parameters
     // The arguments of the calls that a "ref" parameter can write: callee, position, own name, member.
     std::set<std::tuple<std::string, size_t, std::string, std::string>> ref_args;
@@ -210,17 +204,12 @@ struct ParamContext
     std::function<const ast::Method*(const std::string&)> script_fn;
     // The types that the function writes, with the writes of its calls (HOT-174).
     std::function<const std::set<std::string>*(const ast::Method&)> writes;
-    // The same without the plain writes "f = p" of the parameter p, when "ok" accepts the types of f (HOT-171).
-    using TypesOk = std::function<bool(const std::set<std::string>&)>;
-    std::function<std::set<std::string>(const ast::Method&, const std::string& param, const TypesOk& ok)> writes_plain;
     // The field types of the script class that a type text names, with the fields of its script
     // parents. "$C" gives the fields of C. Empty for any other type.
     std::function<std::vector<std::string>(const std::string& type)> class_fields;
     std::function<bool(const std::string& type, const std::string& method)> const_method;
     // True when a plain parameter of that type that the body writes gets a body copy of the value (HOT-171).
     std::function<bool(const std::string& type)> value_copy;
-    // True for a builtin, an enum or a script class or struct (the bare name). An opaque native class is not known.
-    std::function<bool(const std::string& type)> known_leaf;
     std::function<const CallTarget*(const ast::CallExpr&)> call_target;
     std::function<char(const std::string& key, size_t arg, size_t argc)> native_arg;
     std::function<const ParamContext&(const ast::ClassDef&)> for_class;

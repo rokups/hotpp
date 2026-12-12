@@ -80,11 +80,11 @@ Notes on `Value<T>` of a script class:
   - The argument is a member of a native aggregate.
   - A getter writes a field.
   - A script overrides a virtual function, and the caller does not import that script.
-  - The call `f.M()` is no write of `f` only when `f` is a field of a script class, the class chain has no native base, `M` is not virtual and `M` of that class writes nothing. A native `M` always counts as a write of `f`, also a const one. This gives an extra copy and no error.
+  - A write through a `ref` return (`All().clear()`), through the address of a field (`Fill(&items)`) or through a stored callable (`cb()`) is not in the facts. The copy is missing (HOT-179).
+  - The call `f.M()` records a write of `f`, also when `M` only reads. This gives an extra copy and no error.
   - A lambda parameter with the name of a field, written in the same body, counts as a write of the field. This gives an extra copy and no error.
   - A local variable with the name of a field hides a write of the field in the same body. The copy is then missing: this case is unguarded.
 - A parameter that goes to a script function that writes only its own plain value parameter needs no copy. The callee copies it. A `ref`, a virtual or a handle callee does not count.
-- The write `f = p` of the parameter `p` itself, with the same type as `f`, is no alias write when it is the only write of `f` in the body (a field that goes to a call as an argument is another write: a native `T&` can write it) and the type is known and cannot hold itself. A known type has builtins, enums, script classes and structs, `std::string` and std templates of known types. A native class is never known: its assignment can free the source. The assignment is a self assignment in the alias case. A write of `f` in a callee still counts, also `f = p` in a callee that gets `p` as an argument (the copy stays). A handle parameter is not affected: a handle that the body stores gets a copy.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.
