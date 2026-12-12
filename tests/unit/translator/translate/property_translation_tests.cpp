@@ -154,7 +154,8 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
 {
     TempDir dir;
     write_file(dir.path() / "w.h",
-        std::string("#include <vector>\n#include <string>\n#include <memory>\n#include <functional>\n") + kHeaderV1
+        std::string("#include <vector>\n#include <string>\n#include <memory>\n#include <functional>\n#include <map>\n"
+                    "#include <deque>\n#include <optional>\n") + kHeaderV1
             + "struct V3 { float x = 0; V3* ptr = nullptr; int* ip = nullptr; void Set(float a) { x = a; } "
               "float Len() const { return x; } };\n"
               "struct Node { int val = 0; void SetV(int v) { val = v; } };\n"
@@ -165,11 +166,12 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
               "template <class T> struct Ft;\nusing FtInt = Ft<int>;\n"
               "template <class T> struct Ft { T x{}; void Put(T a) { x = a; } T Peek() const { return x; } };\n"
               "struct B0 { int x = 0; void Poke() { x = 1; } int Read() const { return x; } };\nstruct D0 : B0 {};\n"
-              "struct D1 : Ft<int> {};\n");
+              "struct D1 : Ft<int> {};\nstruct Hd { int a[4] = {}; };\n");
     const std::string script =
         "using \"w.h\";\n"
         "struct S { public int x; public void Bump() { x++; } public int Get() { return x; } }\n"
         "class Foo : Widget {\n"
+        "    public int fld;\n"
         "    public std.vector<int> L { get; set; }\n"
         "    public S P { get; set; }\n"
         "    public V3 N { get; set; }\n"
@@ -186,6 +188,19 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
         "    public static S SS { get; set; }\n"
         "    public static std.vector<int> SV { get; set; }\n"
         "    public static std.shared_ptr<Node> SPtr { get; set; }\n"
+        // HOT-183: containers of values and of handles, optionals and a map.
+        "    public std.vector<S> VS { get; set; }\n"
+        "    public std.vector<V3> VN { get; set; }\n"
+        "    public std.deque<S> DQ { get; set; }\n"
+        "    public std.vector<Foo> VF { get; set; }\n"
+        "    public std.vector<Foo?> VFO { get; set; }\n"
+        "    public std.map<int, Foo> MF { get; set; }\n"
+        "    public std.vector<std.shared_ptr<Node>> VSP { get; set; }\n"
+        "    public S? Q { get; set; }\n"
+        "    public std.optional<S> Q2 { get; set; }\n"
+        "    public std.map<int, int> M { get; set; }\n"
+        "    public std.map<int, S> MS { get; set; }\n"
+        "    public Hd HD { get; set; }\n"
         "    public void run(Foo o) {\n"
         + body + "\n    }\n}\n";
     return hotc::translate(temp_options(dir, script));
@@ -201,7 +216,12 @@ TEST(PropertyTranslation, WriteThroughAValueCopyIsAnError)
              "T.push_back('a');", "T.clear();", "T.append(\"x\");", "W.Put(1);", "FT.Put(1);", "DB.Poke();", "DT.Put(1);",
              // HOT-181: a static property gives a copy too.
              "SS.x = 1;", "SS.x++;", "SS.Bump();", "SV.push_back(1);", "SV[0] = 1;", "Foo.SS.x = 1;", "Foo.SS.Bump();",
-             "Foo.SV.push_back(1);", "o.H.P.x = 1;"})
+             "Foo.SV.push_back(1);", "o.H.P.x = 1;",
+             // HOT-183: an element of a container of values, a value optional and a map value.
+             "VS[0].x = 1;", "VS[0].x++;", "VS[0].Bump();", "VS[0] = new S();", "VN[0].x = 2;",
+             "DQ[0].x = 1;", "Q.x = 1;", "Q.Bump();", "Q2.x = 1;", "M[1] = 2;", "MS[1].x = 1;", "L.front() = 1;",
+             "L.back() = 1;", "L.at(0) = 1;", "VS.front().x = 1;", "VS.at(0).Bump();", "VS.back().Bump();",
+             "foreach (ref var e in VS) { e.x = 1; }", "ref var r = VS[0];", "ref var r = L[0];", "ref var r = VS.front();"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_FALSE(r.ok) << body;
@@ -220,7 +240,16 @@ TEST(PropertyTranslation, ReadAndWholeWriteOfAValuePropertyStayValid)
              "int s = (int)T.size(); s++;", "int w = W.Peek(); w++;", "int t = FT.Peek(); t++;",
              "int b = DB.Read(); b++;", "int d = DT.Peek(); d++;",
              "SS = new S();", "SS += 1;", "int a = SS.x; a++;", "int g2 = Foo.SS.Get(); g2++;", "int z = (int)SV.size(); z++;",
-             "SPtr.val = 1;", "Foo.SPtr.SetV(1);", "var c = SV; c.clear(); SV = c;"})
+             "SPtr.val = 1;", "Foo.SPtr.SetV(1);", "var c = SV; c.clear(); SV = c;",
+             // HOT-183: an element handle or smart pointer passes the write on. A read and a local copy are valid.
+             "VF[0].T = \"a\";", "VF[0].run(o);", "VSP[0].val = 1;", "VSP[0].SetV(1);",
+             "int a = VS[0].x; a++;", "var s = VS[0]; s.x = 1;", "int f = L.front(); f++;",
+             "int g = VS.at(0).Get(); g++;", "int n = (int)VS.size(); n++;", "VS = new std.vector<S>();",
+             "HD.a[1] = 2;",
+             // A "ref" to a handle or smart pointer element writes through it to the object.
+             "foreach (ref var e in VF) { e.fld = 1; }", "foreach (ref var e in VSP) { e.val = 1; }",
+             "foreach (ref var e in VFO) { e.fld = 1; }", "foreach (ref var kv in MF) { kv.second.fld = 1; }",
+             "ref var r = VF[0]; r.fld = 1;", "ref var r = VF.front(); r.fld = 1;"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;

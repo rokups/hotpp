@@ -168,9 +168,18 @@ A `get` of a value type gives a copy. A change to that copy has no effect, so it
 
 - An assignment, a compound assignment, `++` or `--` on a member or an element: `P.x = 1`, `L[0] = 1`, `T[0] = 'a'`.
 - A call of a method that changes the object: `L.push_back(1)`, `L.clear()`, `P.Bump()`. A const native method and a script struct method that does not change the object are reads: `L.size()` is valid.
-- `ref var r = L;` and `foreach (ref var e in L)`.
+- `ref var r = L;` and `foreach (ref var e in L)`. A `ref` to an element (`ref var r = L[0];`, `foreach`) is an error only for an element of a value type or a builtin type. A `ref` to a handle element or a smart pointer element writes through it to its object, so `foreach (ref var e in VF) { e.fld = 1; }` is valid.
 
 An assignment to the whole property calls the setter, so `L = v;` and `T += "x";` are valid. A property of a handle type gives the handle, so `H.T = "y";` changes the object. A pointer, a smart pointer, a class with `operator->` and a handle pass a write to the object that they point to. Thus `N.ptr.x = 1;` (a pointer member) and `SP.val = 1;` (a `std.shared_ptr`) are valid. To change a part of a value, copy the value to a local, change the local, then assign the local to the property: `var c = L; c.clear(); L = c;`. A [static property](#static-properties) follows the same rules: `SS.x = 1;` and `C.SS.x = 1;` are errors.
+
+A container that holds its elements by value keeps them in the copy. This is true for `std.vector`, `std.deque`, `std.array`, a fixed array `T[N]` and the value of a `std.map`. Thus `L[0].x = 1;`, `L[0].Bump();`, `L[0] = s;` and `M[1] = 2;` are errors. `L.front() = 1;`, `L.back().x = 1;` and `L.at(0) = 1;` are errors too, because the standard containers give a reference from these methods. A value optional `S?` or `std.optional<S>` holds its value too: `Q.x = 1;` is an error. An element that is a handle, a pointer or a smart pointer passes the write to its object: `VF[0].T = "a";` for a `std.vector<Foo>` of a class `Foo` is valid.
+
+These forms stay valid, because the translator cannot prove the copy:
+
+- A member of a native class: `Hd.a[1] = 2;`. The translator does not know the native member types.
+- A native method of an element: `VN[0].Set(1);` for a `std.vector<V3>`. The probe does not ask about the element type.
+- A method other than `front`, `back` and `at` that gives a reference, for example `O.get() = 1;`.
+- A container type that the translator does not know: a `std.list`, a span, a native container class.
 
 ## Structs
 

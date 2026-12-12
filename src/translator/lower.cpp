@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <filesystem>
 #include <cstring>
 #include <optional>
@@ -1250,27 +1251,121 @@ struct Lowerer
     // HOT-176 (design 12, "Struct values"): a "get" gives a copy. These helpers find the property of
     // a value type that a write changes through that copy. Each step between the property and the
     // written place must be a value field of a script struct. Another step (a pointer, a handle, a
-    // native member, an element) can pass the write to another object, so it ends the search.
+    // native member) can pass the write to another object, so it ends the search. HOT-183: an
+    // element of a container that holds its elements by value is a step in the copy too.
     bool holds_value(const ast::TypeRef& tree, const std::string& t) const
     {
+        if (std::optional<ast::TypeRef> in = optional_inner(tree))
+            return holds_value(*in, render(*in)); // a value optional holds what its value holds
         for (const ast::TypeRef::Mark& m : tree.marks)
             if (m.kind == ast::TypeRef::Mark::Kind::Pointer)
                 return false;
         if (tree.handle || counted_text(t))
             return false;
+        if (value_elem(tree)) // the probe has no facts for a container of a script struct
+            return true;
         if (const ClassDef* d = class_named(t))
             return d->is_value;
         return cx.native_value && cx.native_value(t);
     }
-    // The type after the value field steps "fields" from the property "p". Empty: a step can pass
-    // the write to another object.
-    std::string value_path(const Property& p, const std::vector<std::string>& fields) const
+    // A "ref" to an element of this type changes the copy: a value or a builtin scalar. A handle, a
+    // pointer or a smart pointer element passes a write through the "ref" to its object.
+    bool bound_value(const ast::TypeRef& tree, const std::string& t) const
+    {
+        return holds_value(tree, t) || (tree.marks.empty() && !tree.handle && is_builtin_type(t));
+    }
+    // The value of the optional "T?" or "std.optional<T>", else null.
+    static std::optional<ast::TypeRef> optional_inner(const ast::TypeRef& t)
+    {
+        if (!t.marks.empty() && t.marks.back().kind == ast::TypeRef::Mark::Kind::Optional)
+        {
+            ast::TypeRef in = t;
+            in.marks.pop_back();
+            return in;
+        }
+        if (t.marks.empty() && t.kind == ast::TypeRef::Kind::Name && t.args.size() == 1 && t.path.size() == 2
+            && t.path[0] == "std" && t.path[1] == "optional")
+            return t.args[0];
+        return std::nullopt;
+    }
+    // The element of a container that holds its elements by value: a vector, a deque, an array, a
+    // fixed array "T[N]" or the value of a map. Else null (a span, a view, another type).
+    static std::optional<ast::TypeRef> value_elem(const ast::TypeRef& t)
+    {
+        if (!t.marks.empty())
+            return t.marks.back().fixed() ? elem_tree(t) : std::nullopt;
+        if (t.kind != ast::TypeRef::Kind::Name || t.args.empty())
+            return std::nullopt;
+        if (t.vector)
+            return t.args[0];
+        if (t.path.size() != 2 || (t.path[0] != "std" && t.path[0] != "ea"))
+            return std::nullopt;
+        const std::string& n = t.path[1];
+        if (n == "vector" || n == "deque" || n == "array")
+            return t.args[0];
+        if ((n == "map" || n == "unordered_map") && t.args.size() == 2)
+            return t.args[1];
+        return std::nullopt;
+    }
+    // The object of "x" when "x" is "c.front()", "c.back()" or "c.at(i)": a call that gives a
+    // reference to an element of a by-value container (value_path checks the container). A name
+    // object goes to "views". Else null.
+    static const Expr* elem_call(const Expr& x, std::deque<Expr>& views, std::string& fn)
+    {
+        auto* c = std::get_if<CallExpr>(&x.v);
+        if (!c || !c->callee)
+            return nullptr;
+        const Expr* obj = nullptr;
+        if (auto* m = std::get_if<MemberExpr>(&c->callee->v); m && !m->safe && m->obj)
+        {
+            fn = m->name;
+            obj = m->obj.get();
+        }
+        else if (auto* n = std::get_if<NameExpr>(&c->callee->v); n && n->parts.size() >= 2)
+        {
+            fn = n->parts.back();
+            obj = &views.emplace_back(NameExprView(*n, n->parts.size() - 1));
+        }
+        const size_t want = fn == "at" ? 1 : fn == "front" || fn == "back" ? 0 : 2;
+        return obj && c->args.size() == want ? obj : nullptr;
+    }
+    // The type after the steps "fields" from the property "p". A step is a value field of a script
+    // struct, "[]" (an index) or "(fn" (elem_call). Empty: a step can pass the write to another
+    // object. "last" tells how to check the type of the last step: kStep (a value, as each step),
+    // kPlace (the written place itself, no check) or kBound (a "ref" binds to it: bound_value).
+    enum Last { kStep, kPlace, kBound };
+    std::string value_path(const Property& p, const std::vector<std::string>& fields, Last last = kStep) const
     {
         if (!holds_value(p.type_tree, p.type))
             return {};
+        ast::TypeRef tree = p.type_tree;
         std::string t = p.type;
-        for (const std::string& f : fields)
+        auto unwrap = [&]
         {
+            if (std::optional<ast::TypeRef> in = optional_inner(tree))
+            {
+                tree = std::move(*in);
+                t = render(tree);
+            }
+        };
+        for (size_t i = 0; i < fields.size(); ++i)
+        {
+            const std::string& f = fields[i];
+            unwrap();
+            if (f[0] == '[' || f[0] == '(')
+            {
+                std::optional<ast::TypeRef> e = value_elem(tree);
+                // The tree names a standard container, so "front", "back" and "at" have the non-const
+                // overload that gives a reference. The probe has no facts for a script element type.
+                if (!e)
+                    return {};
+                tree = std::move(*e);
+                t = render(tree);
+                const Last how = i + 1 == fields.size() ? last : kStep;
+                if ((how == kStep && !holds_value(tree, t)) || (how == kBound && !bound_value(tree, t)))
+                    return {};
+                continue;
+            }
             const ClassDef* d = class_named(t);
             const Field* fd = nullptr;
             for (const ClassDef* c = d && d->is_value ? d : nullptr; c && !fd; c = parent_of(*c))
@@ -1280,7 +1375,9 @@ struct Lowerer
             if (!fd || !holds_value(fd->type_tree, fd->type))
                 return {};
             t = fd->type;
+            tree = fd->type_tree;
         }
+        unwrap(); // a method of "Q.M()" for "S? Q" is a method of "S"
         return t;
     }
     // The static property that the read "C.get_P()" gives (the resolve step rewrites a read of a
@@ -1307,10 +1404,13 @@ struct Lowerer
     }
     // The place "t". "whole": "t" itself can be the property (a "ref" binding, the object of a
     // call). "call": "t" is the object of a call, so its own step is a step to check. "type" gets
-    // the type of "t".
-    const Property* copy_prop(const Expr& t, bool whole, bool call = false, std::string* type = nullptr)
+    // the type of "t". "elems": a "ref" binds to each element of "t" ("foreach (ref var e in t)").
+    const Property* copy_prop(const Expr& t, bool whole, bool call = false, std::string* type = nullptr, bool elems = false)
     {
         std::vector<std::string> fields; // the field steps after the property, the first step first
+        std::deque<Expr> views; // the objects of elem_call steps
+        std::string fn;
+        Last last = kStep;
         const Expr* x = &t;
         for (bool self = whole;; self = true)
         {
@@ -1340,7 +1440,12 @@ struct Lowerer
                 p = static_prop_read(*x);
             if (p)
             {
-                std::string pt = value_path(*p, fields);
+                if (elems)
+                {
+                    fields.push_back("[]");
+                    last = kBound;
+                }
+                std::string pt = value_path(*p, fields, last);
                 if (type)
                     *type = pt;
                 return pt.empty() ? nullptr : p;
@@ -1353,8 +1458,23 @@ struct Lowerer
                     fields.insert(fields.begin(), m->name);
                 x = m->obj.get();
             }
-            else if (auto* ix = std::get_if<IndexExpr>(&x->v); ix && ix->obj && !step)
+            else if (auto* ix = std::get_if<IndexExpr>(&x->v); ix && ix->obj)
+            {
+                // "L[0].x": the element is a step. "ref var r = L[0]" binds to the element. "L[0] = 1"
+                // writes the container itself.
+                if (step || whole)
+                    fields.insert(fields.begin(), "[]");
+                if (!step && whole)
+                    last = kBound;
                 x = ix->obj.get();
+            }
+            else if (const Expr* o = elem_call(*x, views, fn))
+            {
+                if (!step) // "V.front() = 1" writes the element itself
+                    last = whole ? kBound : kPlace;
+                fields.insert(fields.begin(), "(" + fn);
+                x = o;
+            }
             else
                 return nullptr;
         }
@@ -1367,9 +1487,9 @@ struct Lowerer
                 + p.name + "'");
     }
     // A write to the place "t" through a property copy. Gives true after the error.
-    bool copy_write_target(const Expr& t, bool whole, uint32_t pos)
+    bool copy_write_target(const Expr& t, bool whole, uint32_t pos, bool elems = false)
     {
-        const Property* p = copy_prop(t, whole);
+        const Property* p = copy_prop(t, whole, false, nullptr, elems);
         if (p)
             copy_write_error(*p, pos);
         return p;
@@ -7406,7 +7526,7 @@ struct Lowerer
             if (fo->range)
                 if (const std::string weak = weak_root(*fo->range); !weak.empty())
                     weak_ref_error(pos_of(*fo->range), weak);
-            if (fo->is_ref && !fo->is_out && fo->range && copy_write_target(*fo->range, true, pos_of(*fo->range)))
+            if (fo->is_ref && !fo->is_out && fo->range && copy_write_target(*fo->range, true, pos_of(*fo->range), true))
                 return;
             const ScopeSave scope(cx);
             if (fo->is_ref && fo->range && weak_root(*fo->range).empty())
