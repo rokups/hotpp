@@ -590,3 +590,14 @@ TEST(ParamFormTranslation, FieldPassedToANativeCallIsAnOtherWriteOfThePlainAssig
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "hot::In<std::vector<std::string>> __p")) << r.cpp;
 }
+
+// A method that passes its field to a native function is no read only method: the native "T&" can write it
+// (HOT-171 review).
+TEST(ParamFormTranslation, MethodThatPassesAFieldToANativeCallIsNoReadOnlyMethod)
+{
+    const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <utility>;\n"
+        "class Holder { public std.string name; public void Tick() { std.swap(name, name); } }\n"
+        "class Foo { private Holder next; public int F(std.string s) { next.Tick(); return s[0]; } }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
+}

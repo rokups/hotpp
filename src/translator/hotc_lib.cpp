@@ -8734,6 +8734,7 @@ void translate_impl(
     };
     std::set<std::string> writes_busy; // the keys of the writes_of calls that run
     std::function<const std::set<std::string>&(const std::string&, const std::string&)> writes_of;
+    const std::string kNativeWrite = "?native"; // in the written types: a native call can write a field
     // True when "name" of the script class "cls" writes nothing: no own, foreign, ref or call that writes.
     // The class chain must have no native base (the native base can have "name"). A virtual "name" does not
     // count: a derived class can override it (HOT-171).
@@ -8902,6 +8903,9 @@ void translate_impl(
             {
                 const auto it = fn_table.find(callee);
                 guard_names.insert(callee);
+                // A native callee can write the argument by "T&": no function that calls it is read only.
+                if (it == fn_table.end())
+                    out.insert(kNativeWrite);
                 if (it == fn_table.end()
                     || std::none_of(it->second.begin(), it->second.end(),
                         [i = i](const FnEntry& t) { return t.facts.refs.count(i) != 0; }))
