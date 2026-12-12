@@ -62,6 +62,24 @@ TEST(FnFacts, RefLocalAndRefLoopWrite)
     EXPECT_EQ(f.own, (Names{"count", "list"}));
 }
 
+TEST(FnFacts, AddressDerefAndRefCallResult)
+{
+    const FnFacts f = facts("G(&a); *b = 1; All().clear(); ref var r = H(); K() = 2;");
+    EXPECT_EQ(f.own, (Names{"a", "b"}));
+    EXPECT_EQ(f.ref_calls, (Names{"All", "H", "K"}));
+}
+
+TEST(FnFacts, RefReturnNames)
+{
+    const std::string text = "class W : B {\n    public ref int F() { return items; }\n}\n";
+    Diagnostics sd;
+    const LineMap map(text);
+    const ast::Script s = parse_script(text, map, sd);
+    const ast::Method& m = s.classes.at(0).methods.at(0);
+    EXPECT_EQ(collect_fn_facts(m.params, m.body, true).ref_ret, (Names{"items"}));
+    EXPECT_TRUE(collect_fn_facts(m.params, m.body).ref_ret.empty());
+}
+
 TEST(FnFacts, TextIsCanonical)
 {
     EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;;");

@@ -80,7 +80,9 @@ Notes on `Value<T>` of a script class:
   - The argument is a member of a native aggregate.
   - A getter writes a field.
   - A script overrides a virtual function, and the caller does not import that script.
-  - A write through a `ref` return (`All().clear()`), through the address of a field (`Fill(&items)`) or through a stored callable (`cb()`) is not in the facts. The copy is missing (HOT-179).
+  - A write through a stored callable (`cb()`, a `std.function` field or a native callback) is not in the facts. The copy is missing. This is a documented limit: a guard would copy almost every parameter.
+  - A call of a `ref` function counts as a write of the fields that it returns, when the call result is assigned, bound to a `ref` local or used as the object of a call. The address of a field (`&f`) and a deref (`*f`) count as a write.
+  - A native operator on a field with a `T&` left side (`buf << x`) is not in the facts. The facts have no types, and a native class is closed. This is a documented limit.
   - The call `f.M()` records a write of `f`, also when `M` only reads. This gives an extra copy and no error.
   - A lambda parameter with the name of a field, written in the same body, counts as a write of the field. This gives an extra copy and no error.
   - A local variable with the name of a field hides a write of the field in the same body. The copy is then missing: this case is unguarded.

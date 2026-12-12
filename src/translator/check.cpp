@@ -4256,13 +4256,34 @@ const std::string* written_root(const Expr& e, const std::set<std::string>& loca
         return written_root(*ix->obj, locals);
     if (auto* p = std::get_if<ParenExpr>(&e.v))
         return written_root(*p->inner, locals);
-    if (auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
+    // A pointer to the field or a deref of it can write the field (HOT-179).
+    if (auto* u = std::get_if<UnaryExpr>(&e.v); u && (is_bang(*u) || (!u->postfix && (u->op == "&" || u->op == "*"))))
         return written_root(*u->operand, locals);
+    return nullptr;
+}
+
+// The name of the function whose call result is the base of "e": "F()", "F().x", "F()[1]". Else null.
+const std::string* call_root(const Expr& e)
+{
+    if (auto* c = std::get_if<CallExpr>(&e.v))
+    {
+        if (auto* n = std::get_if<NameExpr>(&c->callee->v))
+            return n->parts.empty() ? nullptr : &n->parts.back();
+        if (auto* m = std::get_if<MemberExpr>(&c->callee->v))
+            return m->bare.empty() ? &m->name : &m->bare;
+        return nullptr;
+    }
+    if (auto* m = std::get_if<MemberExpr>(&e.v))
+        return call_root(*m->obj);
+    if (auto* ix = std::get_if<IndexExpr>(&e.v))
+        return call_root(*ix->obj);
+    if (auto* p = std::get_if<ParenExpr>(&e.v))
+        return call_root(*p->inner);
     return nullptr;
 }
 } // namespace
 
-FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body)
+FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body, bool ref_return)
 {
     FnFacts f;
     // A lambda parameter can have the name of a field in another scope: it does not hide a write (HOT-174).
@@ -4300,6 +4321,8 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
             f.foreign.insert(*g);
             f.calls_any.insert("set_" + *g);
         }
+        if (const std::string* c = call_root(*e))
+            f.ref_calls.insert(*c);
     };
     auto fe = [&](const Expr& e)
     {
@@ -4310,7 +4333,7 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
         }
         else if (auto* u = std::get_if<UnaryExpr>(&e.v))
         {
-            if (u->op == "++" || u->op == "--")
+            if (u->op == "++" || u->op == "--" || (!u->postfix && u->op == "&"))
                 write(u->operand);
         }
         else if (auto* ne = std::get_if<NewExpr>(&e.v))
@@ -4347,6 +4370,8 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                     f.calls_own.insert(name);
                 else
                 {
+                    if (const std::string* c = call_root(*mm->obj))
+                        f.ref_calls.insert(*c);
                     if (const std::string* r = written_root(*mm->obj, locals))
                         f.own.insert(*r);
                     if (const std::string* g = foreign_member(*mm->obj))
@@ -4358,6 +4383,9 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
     };
     auto fs = [&](const Stmt& s)
     {
+        if (auto* rs = std::get_if<ReturnStmt>(&s.v); rs && ref_return && rs->expr)
+            if (const std::string* r = written_root(*rs->expr, locals))
+                f.ref_ret.insert(*r);
         // A "ref" local or a "ref" loop variable can write its source.
         if (auto* d = std::get_if<VarDeclStmt>(&s.v))
         {
@@ -4388,6 +4416,13 @@ std::string fn_facts_text(const FnFacts& f)
     out += ';';
     for (const auto& [callee, i, root, member] : f.ref_args)
         out += callee + ',' + std::to_string(i) + ',' + root + ',' + member + ';';
+    for (const std::set<std::string>* s : {&f.ref_ret, &f.ref_calls})
+        if (!s->empty())
+        {
+            out += '#';
+            for (const std::string& n : *s)
+                out += n + ',';
+        }
     return out;
 }
 

@@ -518,9 +518,8 @@ TEST(ParamFormTranslation, WritesThatCanAliasTheParameterKeepTheCopy)
     }
 }
 
-// Shapes that the facts do not see (HOT-179): a "ref" return that is written, the address of a field, a stored
-// callable. The copy is missing. The tests are disabled until HOT-179 fixes the facts.
-TEST(ParamFormTranslation, DISABLED_RefReturnWriteKeepsTheCopy)
+// A "ref" return that is written (HOT-179).
+TEST(ParamFormTranslation, RefReturnWriteKeepsTheCopy)
 {
     const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
         "class Foo { private std.vector<std.string> items;\n"
@@ -528,19 +527,21 @@ TEST(ParamFormTranslation, DISABLED_RefReturnWriteKeepsTheCopy)
         "  public void Tick() { All().clear(); }\n"
         "  public int F(std.string s) { Tick(); return s[0]; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp; // HOT-179
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
 
-TEST(ParamFormTranslation, DISABLED_AddressOfFieldKeepsTheCopy)
+// The address of a field can write the field (HOT-179).
+TEST(ParamFormTranslation, AddressOfFieldKeepsTheCopy)
 {
     const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
         "class Foo { private std.vector<std.string> items;\n"
         "  private void Fill(std.vector<std.string>* v) { v.clear(); }\n"
         "  public int F(std.string s) { Fill(&items); return s[0]; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp; // HOT-179
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
 
+// A stored callable can write any field: documented limit, the copy stays missing (doc/type-design.md).
 TEST(ParamFormTranslation, DISABLED_StoredCallableKeepsTheCopy)
 {
     const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\nusing <functional>;\n"
@@ -548,7 +549,7 @@ TEST(ParamFormTranslation, DISABLED_StoredCallableKeepsTheCopy)
         "  public void Tick() { cb(); }\n"
         "  public int F(std.string s) { Tick(); return s[0]; } }\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp; // HOT-179
+    EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
 
 // A callee that writes only its own plain value parameter copies it: the caller needs no copy (HOT-171).

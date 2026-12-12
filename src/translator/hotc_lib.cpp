@@ -1126,9 +1126,10 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
     };
     // "hashed" is false for a struct: the interface text has its bodies.
     auto fn_facts = [&](const std::string& owner, const std::string& name, const std::vector<std::string>& keys,
-                        const std::vector<hotc::ast::Param>& ps, const hotc::ast::BlockStmt& b, bool hashed)
+                        const std::vector<hotc::ast::Param>& ps, const hotc::ast::BlockStmt& b, bool hashed,
+                        bool ref_return = false)
     {
-        hotc::FnFacts f = hotc::collect_fn_facts(ps, b);
+        hotc::FnFacts f = hotc::collect_fn_facts(ps, b, ref_return);
         if (hashed)
         {
             std::string t = hotc::fn_facts_text(f);
@@ -1253,7 +1254,8 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         for (const std::vector<Method>* ms : {&c.methods, &c.statics})
             for (const Method& m : *ms)
                 if (!m.is_abstract)
-                    fn_facts(c.name, m.written_name(), method_keys(m), m.params, m.body, !c.is_value);
+                    fn_facts(c.name, m.written_name(), method_keys(m), m.params, m.body, !c.is_value,
+                        m.ret_ref || hotc::ast::is_ref_return_text(m.ret));
         for (const hotc::ast::Ctor& k : c.ctors)
             fn_facts(c.name, c.name, {c.name}, k.params, k.body, !c.is_value);
         std::vector<hotc::ast::Param> value(1);
@@ -1284,7 +1286,7 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         }
     for (const Method& f : sc.fns)
         if (f.name != "main")
-            fn_facts("", f.written_name(), method_keys(f), f.params, f.body, true);
+            fn_facts("", f.written_name(), method_keys(f), f.params, f.body, true, f.ret_ref || hotc::ast::is_ref_return_text(f.ret));
     if (facts)
         facts->vars = std::move(vars);
     if (!info)
@@ -8751,7 +8753,7 @@ void translate_impl(
             work.pop_back();
             // A write of the own name "x". True when it is a field or a variable that the class or
             // the unit of the function has: then there is no setter "set_x" to follow.
-            auto write_own = [&](const std::string& x)
+            auto write_own = [&](const std::string& x, const FnEntry& e)
             {
                 guard_names.insert(x);
                 bool found = false;
@@ -8805,7 +8807,7 @@ void translate_impl(
             };
             std::set<std::string> fields;
             for (const std::string& x : e.facts.own)
-                if (write_own(x))
+                if (write_own(x, e))
                     fields.insert("set_" + x);
             for (const std::string& g : e.facts.foreign)
                 write_member(g);
@@ -8827,6 +8829,15 @@ void translate_impl(
                 look_up(n);
                 add(call_targets("*", n));
             }
+            // The result of a "ref" function is written: the fields that it returns are written (HOT-179).
+            for (const std::string& n : e.facts.ref_calls)
+            {
+                guard_names.insert(n);
+                for (const std::string& owner_name : {e.owner, std::string("*")})
+                    for (const FnEntry* t : call_targets(owner_name, n))
+                        for (const std::string& x : t->facts.ref_ret)
+                            write_own(x, *t);
+            }
             for (const auto& [callee, i, root, member] : e.facts.ref_args)
             {
                 const auto it = fn_table.find(callee);
@@ -8836,7 +8847,7 @@ void translate_impl(
                         [i = i](const FnEntry& t) { return t.facts.refs.count(i) != 0; }))
                     continue;
                 if (!root.empty())
-                    write_own(root);
+                    write_own(root, e);
                 if (!member.empty())
                     write_member(member);
             }
@@ -8929,7 +8940,7 @@ void translate_impl(
         for (Method& m : host.statics)
         {
             // A function of an import gets its copy in its own unit. A "ref" return must not point to a copy.
-            if (sc.is_cpp || m.raw || !m.foreign_unit.empty() || hotc::ast::is_ref_return_text(m.ret))
+            if (sc.is_cpp || m.raw || !m.foreign_unit.empty() || m.ret_ref || hotc::ast::is_ref_return_text(m.ret))
                 continue;
             for (Param& p : m.params)
             {
@@ -8947,7 +8958,7 @@ void translate_impl(
         {
             for (Param& p : m.params)
                 p.type = param_type_or_fail(types, map, m.pos, p.type, p.weak, p.value, p.mode == hotc::ast::ParamMode::ByVal);
-            if (hotc::ast::is_ref_return_text(m.ret))
+            if (m.ret_ref || hotc::ast::is_ref_return_text(m.ret))
             {
                 m.ret = (m.ret_out ? "const " : "") + ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
                 m.ret_ref = true;
@@ -9140,7 +9151,7 @@ void translate_impl(
                 own_struct_in_to_ref(p, cd.name, types);
             }
             // A method can return "ref T" or "out T": the C++ return type is "T&" or "const T&".
-            if (hotc::ast::is_ref_return_text(m.ret))
+            if (m.ret_ref || hotc::ast::is_ref_return_text(m.ret))
             {
                 m.ret = (m.ret_out ? "const " : "") + ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
                 m.ret_ref = true;
@@ -10887,7 +10898,7 @@ void translate_impl(
             }
             for (Param& p : m.params)
                 own_struct_in_to_ref(p, cd.name, types);
-            if (hotc::ast::is_ref_return_text(m.ret))
+            if (m.ret_ref || hotc::ast::is_ref_return_text(m.ret))
             {
                 m.ret = (m.ret_out ? "const " : "") + ret_type_or_fail(types, map, m.pos, hotc::ast::strip_ref_return_word(m.ret), m.ret_value) + "&";
                 m.ret_ref = true;

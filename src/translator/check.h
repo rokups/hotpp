@@ -80,8 +80,11 @@ struct FnFacts
     std::set<size_t> refs;           // the positions of the "ref" and "out" parameters
     // The arguments of the calls that a "ref" parameter can write: callee, position, own name, member.
     std::set<std::tuple<std::string, size_t, std::string, std::string>> ref_args;
+    std::set<std::string> ref_ret;   // the own names that a "ref" return gives: "return items;"
+    std::set<std::string> ref_calls; // the functions whose result is written, bound to a "ref" or mutated (HOT-179)
 };
-FnFacts collect_fn_facts(const std::vector<ast::Param>& params, const ast::BlockStmt& body);
+// "ref_return" is true for a function with a "ref" return type.
+FnFacts collect_fn_facts(const std::vector<ast::Param>& params, const ast::BlockStmt& body, bool ref_return = false);
 // All sets in one canonical text.
 std::string fn_facts_text(const FnFacts& f);
 
