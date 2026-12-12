@@ -158,7 +158,14 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
             + "struct V3 { float x = 0; V3* ptr = nullptr; int* ip = nullptr; void Set(float a) { x = a; } "
               "float Len() const { return x; } };\n"
               "struct Node { int val = 0; void SetV(int v) { val = v; } };\n"
-              "struct Ptr { int x = 0; Ptr* operator->() { return this; } void Set(int a) { x = a; } };\n");
+              "struct Ptr { int x = 0; Ptr* operator->() { return this; } void Set(int a) { x = a; } };\n"
+              // HOT-182: a forward declaration before the definition, a base class and a template base. A
+              // name of "Ft<int>" before the definition ties the instance to the forward declaration.
+              "struct Fw;\nstruct Fw { int x = 0; void Put(int a) { x = a; } int Peek() const { return x; } };\n"
+              "template <class T> struct Ft;\nusing FtInt = Ft<int>;\n"
+              "template <class T> struct Ft { T x{}; void Put(T a) { x = a; } T Peek() const { return x; } };\n"
+              "struct B0 { int x = 0; void Poke() { x = 1; } int Read() const { return x; } };\nstruct D0 : B0 {};\n"
+              "struct D1 : Ft<int> {};\n");
     const std::string script =
         "using \"w.h\";\n"
         "struct S { public int x; public void Bump() { x++; } public int Get() { return x; } }\n"
@@ -172,6 +179,10 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
         "    public std.unique_ptr<Node> UP { get; set; }\n"
         "    public Ptr PT { get; set; }\n"
         "    public std.function<void()> F { get; set; }\n"
+        "    public Fw W { get; set; }\n"
+        "    public Ft<int> FT { get; set; }\n"
+        "    public D0 DB { get; set; }\n"
+        "    public D1 DT { get; set; }\n"
         "    public void run(Foo o) {\n"
         + body + "\n    }\n}\n";
     return hotc::translate(temp_options(dir, script));
@@ -183,7 +194,8 @@ TEST(PropertyTranslation, WriteThroughAValueCopyIsAnError)
     const char* msg = "gives a copy of its value, so this change has no effect";
     for (const char* body : {"L.push_back(1);", "L.clear();", "L.resize(3);", "this.L.clear();", "L[0] = 1;",
              "T[0] = 'a';", "P.x = 1;", "P.x += 2;", "P.x++;", "this.P.x = 1;", "o.P.x = 1;", "P.Bump();", "N.x = 2;",
-             "N.Set(3);", "ref var r = L;", "ref var r = P.x;", "foreach (ref var e in L) { e = 1; }", "H.P.x = 1;"})
+             "N.Set(3);", "ref var r = L;", "ref var r = P.x;", "foreach (ref var e in L) { e = 1; }", "H.P.x = 1;",
+             "T.push_back('a');", "T.clear();", "T.append(\"x\");", "W.Put(1);", "FT.Put(1);", "DB.Poke();", "DT.Put(1);"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_FALSE(r.ok) << body;
@@ -198,7 +210,9 @@ TEST(PropertyTranslation, ReadAndWholeWriteOfAValuePropertyStayValid)
              "foreach (var e in L) { int k = e; k++; }", "H.T = \"y\";", "H.L.size();", "o.T = \"z\";",
              // A pointer member, a smart pointer and "operator->" pass the write to another object.
              "N.ptr.x = 1;", "N.ip[0] = 1;", "N.ptr.Set(1);", "SP.val = 1;", "SP.SetV(2);", "UP.val = 1;",
-             "UP.SetV(1);", "PT.x = 1;", "PT.Set(1);", "F();"})
+             "UP.SetV(1);", "PT.x = 1;", "PT.Set(1);", "F();",
+             "int s = (int)T.size(); s++;", "int w = W.Peek(); w++;", "int t = FT.Peek(); t++;",
+             "int b = DB.Read(); b++;", "int d = DT.Peek(); d++;"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;

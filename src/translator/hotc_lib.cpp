@@ -1719,6 +1719,15 @@ CXCursor base_definition(CXCursor spec)
 // has them, with the names of the template parameters. "Subst" maps each name to its argument.
 using Subst = std::vector<std::pair<std::string, std::string>>;
 
+// The template of a specialization, as its definition. libclang gives the first declaration, and
+// a forward declaration ("stringfwd.h" for "std::basic_string") has no members. Null: no template.
+CXCursor template_definition(CXCursor spec)
+{
+    const CXCursor t = clang_getSpecializedCursorTemplate(spec);
+    const CXCursor d = clang_getCursorDefinition(t);
+    return clang_Cursor_isNull(d) ? t : d;
+}
+
 // The template pattern of an implicit instance: the class template, or the partial
 // specialization that the instance comes from. Gives a null cursor for any other class: a
 // normal class and an explicit specialization have members that libclang visits.
@@ -1727,7 +1736,7 @@ CXCursor implicit_pattern(CXCursor inst)
     if (clang_Cursor_isNull(inst)
         || (clang_getCursorKind(inst) != CXCursor_ClassDecl && clang_getCursorKind(inst) != CXCursor_StructDecl))
         return clang_getNullCursor();
-    CXCursor pat = clang_getSpecializedCursorTemplate(inst);
+    CXCursor pat = template_definition(inst);
     if (clang_Cursor_isNull(pat))
         return clang_getNullCursor();
     const CXCursorKind pk = clang_getCursorKind(pat);
@@ -4175,9 +4184,9 @@ int member_fact(CXCursor alias, const std::string& name, bool stable, CXCursor* 
         decl = clang_getTypeDeclaration(clang_getCanonicalType(clang_getTypedefDeclUnderlyingType(alias)));
     CXCursor def = clang_getCursorDefinition(decl);
     int v = const_member(def, name, 0, stable);
-    if (v == -1 && !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(decl)))
+    if (const CXCursor tpl = template_definition(decl); v == -1 && !clang_Cursor_isNull(tpl))
     {
-        def = clang_getSpecializedCursorTemplate(decl);
+        def = tpl;
         v = const_member(def, name, 0, stable);
     }
     if (def_out)
