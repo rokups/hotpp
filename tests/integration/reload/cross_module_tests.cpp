@@ -1345,6 +1345,67 @@ TEST_P(FamilyTests, NewAliasingWriteOfAnImportOfAnImportStalesTheCaller)
     EXPECT_EQ(*fld<int>(s, "g"), 44); // "G" clears the vector: "c" reads its own copy of the old name
 }
 
+// A read only "next.Tick()" needs no copy of a parameter. A virtual "Tick" or a native base of the class makes
+// it a write, so an edit of that in the library script makes the importer stale (HOT-171).
+const char* const kReadB = R"(
+using "Actor.h";
+using <string>;
+using <vector>;
+class Holder { public std.vector<std.string> names; public void Poke() { } }
+)";
+
+const char* const kReadA = R"(
+using <vector>;
+using "b.hot";
+class Mid { public Holder next; public void Do() { next.Poke(); } }
+)";
+
+// "c" names neither "Holder" nor "Poke": only the closure of "Mid.Do" reaches them.
+const char* const kReadC = R"(
+using "Actor.h";
+using <string>;
+using "a.hot";
+using "b.hot";
+class Top : Actor {
+    public int g = 0;
+    public Mid mid;
+    public override void Tick(float dt) { this.Probe("a name that is too long for the small buffer"); }
+    private void Probe(std.string s) { mid.Do(); this.g = 1; }
+}
+)";
+
+TEST_P(FamilyTests, ClassChainChangeOfAReadOnlyCallStalesTheCaller)
+{
+    StrictEnv env(false);
+    auto b = [&](const std::string& text, uint32_t gen) { return build("b.hot", text, {}, gen); };
+    auto edit = [](const char* from, const char* to)
+    {
+        std::string t = kReadB;
+        t.replace(t.find(from), std::string(from).size(), to);
+        return t;
+    };
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("c.hot", kReadC, {{"a.hot", kReadA}, {"b.hot", kReadB}}, 1));
+    first.push_back(build("a.hot", kReadA, {{"b.hot", kReadB}}, 1));
+    first.push_back(b(kReadB, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Top"));
+    const std::string edits[] = {
+        edit("public void Poke() { }", "public virtual void Poke() { }"),
+        edit("class Holder {", "class Holder : Actor {"),
+    };
+    uint32_t gen = 2;
+    for (const std::string& text : edits)
+    {
+        std::vector<hot::LoadResult> alone;
+        alone.push_back(b(text, gen++));
+        ASSERT_TRUE(alone[0]) << alone[0].error;
+        const hot::ReloadResult res = s.loader.request_reload(std::move(alone));
+        EXPECT_EQ(res.reason, hot::ReloadReason::DependentsStale) << text << res.error;
+        EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end()) << text;
+    }
+}
+
 const char* const kFieldB = R"(
 using <string>;
 struct Info { public std.string name; }
