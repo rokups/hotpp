@@ -356,11 +356,9 @@ inline std::string task_value_type(std::string_view text)
     return {};
 }
 
-// The type that "c[i]" gives for a standard container type text, for example "Item" for
-// "std.vector<Item>" and "std::map<int, Item>". The sequence containers and "array" give the first
-// argument. The associative containers "map" and "unordered_map" give the mapped type. Any
-// other type gives an empty text. With "sequence_only" a map gives an empty text too.
-inline std::string container_element_type(std::string_view text, bool sequence_only = false)
+// The head word and the arguments of a template type text, "map" and {"int", "Item"} for
+// "std::map<int, Item>". A text that is not a template gives an empty head.
+inline std::string_view template_parts(std::string_view text, std::vector<std::string>& args)
 {
     auto trim = [](std::string_view t)
     {
@@ -379,14 +377,7 @@ inline std::string container_element_type(std::string_view text, bool sequence_o
     size_t b = open;
     while (b > 0 && (builtin_detail::is_id_char(text[b - 1])))
         --b;
-    const std::string_view head = text.substr(b, open - b);
-    const bool mapped = head == "map" || head == "unordered_map";
-    if (mapped && sequence_only)
-        return {}; // a loop over a map gives pairs
-    if (!mapped && head != "vector" && head != "deque" && head != "list" && head != "array" && head != "span")
-        return {};
     std::string_view inner = text.substr(open + 1, text.size() - open - 2);
-    std::vector<std::string_view> args;
     int depth = 0;
     size_t from = 0;
     for (size_t i = 0; i <= inner.size(); ++i)
@@ -398,12 +389,46 @@ inline std::string container_element_type(std::string_view text, bool sequence_o
             --depth;
         else if (c == ',' && depth == 0)
         {
-            args.push_back(trim(inner.substr(from, i - from)));
+            args.emplace_back(trim(inner.substr(from, i - from)));
             from = i + 1;
         }
     }
+    return text.substr(b, open - b);
+}
+
+// The type that "c[i]" gives for a standard container type text, for example "Item" for
+// "std.vector<Item>" and "std::map<int, Item>". The sequence containers and "array" give the first
+// argument. The associative containers "map" and "unordered_map" give the mapped type. Any
+// other type gives an empty text. With "sequence_only" a map gives an empty text too.
+inline std::string container_element_type(std::string_view text, bool sequence_only = false)
+{
+    std::vector<std::string> args;
+    const std::string_view head = template_parts(text, args);
+    const bool mapped = head == "map" || head == "unordered_map";
+    if (mapped && sequence_only)
+        return {}; // a loop over a map gives pairs
+    if (!mapped && head != "vector" && head != "deque" && head != "list" && head != "array" && head != "span")
+        return {};
     const size_t want = mapped ? 1 : 0;
-    return want < args.size() ? std::string(args[want]) : std::string();
+    return want < args.size() ? args[want] : std::string();
+}
+
+// The type of "kv" in a loop over a map type text: "std::pair<K, V>". Else empty.
+inline std::string map_pair_type(std::string_view text)
+{
+    std::vector<std::string> args;
+    const std::string_view head = template_parts(text, args);
+    return (head == "map" || head == "unordered_map") && args.size() >= 2 ? "std::pair<" + args[0] + ", " + args[1] + ">"
+                                                                           : std::string();
+}
+
+// The type of the member "first" or "second" of a "std::pair<A, B>" type text. Else empty.
+inline std::string pair_member_type(std::string_view text, std::string_view name)
+{
+    std::vector<std::string> args;
+    if (template_parts(text, args) != "pair" || args.size() != 2 || (name != "first" && name != "second"))
+        return {};
+    return args[name == "first" ? 0 : 1];
 }
 
 // The head of the type text "hot::Value<X>": "Value<X>" of a native counted class X (HOT-159).

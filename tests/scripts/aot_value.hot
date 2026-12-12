@@ -44,6 +44,17 @@ class NativeRunner : Actor {
         std.pair<int, Value<Object>> p;
         ref Value<Object> q = p.second;
         sum += RefsPlusOne(&q) + RefsPlusOne(q);
+        // HOT-172: a pair member and a map loop pair give the object by "&".
+        p.second = new Object();
+        p.second.AddRef();
+        sum += this.Refs(&p.second) * 10000 + p.second.refs * 100000;
+        std.map<int, Value<Object>> m;
+        m.try_emplace(3);
+        foreach (ref var kv in m) {
+            kv.second = new Object();
+            kv.second.AddRef();
+            sum += this.Refs(&kv.second) * 1000000 + kv.first * 2000000;
+        }
         this.Position.y += sum;
         n = null;
     }

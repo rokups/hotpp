@@ -414,6 +414,29 @@ TEST(ValueObjectTranslation, NativeLocalFieldAndNew)
     EXPECT_FALSE(has(r.cpp, "Counted__value")) << r.cpp;
 }
 
+// HOT-172: a pair member and a map loop pair are value objects: "&", member use and "= new" see the object.
+TEST(ValueObjectTranslation, PairMemberAndMapLoopPair)
+{
+    const hotc::TranslateResult r = run("class U : Widget {\n"
+                                        "    public void Take(Counted* c) { }\n"
+                                        "    public void M() {\n"
+                                        "        std.pair<int, Value<Counted>> p;\n"
+                                        "        std.map<int, Value<Counted>> m;\n"
+                                        "        this.Take(&p.second);\n"
+                                        "        int a = p.second.refs;\n"
+                                        "        p.second = new Counted(1);\n"
+                                        "        int k = p.first;\n"
+                                        "        foreach (ref var kv in m) { this.Take(&kv.second); kv.second.Poke(); }\n"
+                                        "    }\n"
+                                        "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"std::addressof(hot::deref(hot::deref(p).second))", "hot::deref(hot::deref(p).second).refs",
+             "hot::rebuild_value(hot::deref(p).second, ", "int32_t k = hot::deref(p).first;",
+             "std::addressof(hot::deref(hot::deref(__it0.ref()).second))",
+             "hot::deref(hot::deref(__it0.ref()).second).Poke()"})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+}
+
 // "x = new T(args)" of a native class copies each argument but a plain local and another field of "this".
 TEST(ValueObjectTranslation, NativeAssignCopiesEachArgumentThatCanBeOld)
 {

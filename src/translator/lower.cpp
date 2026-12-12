@@ -2045,12 +2045,18 @@ struct Lowerer
         return l;
     }
 
+    // A type that the pass tracks: the same filter as element_type, for a member of a pair.
+    std::string element_of_type(const std::string& t) const
+    {
+        return t.empty() ? t : element_type("std::vector<" + t + ">");
+    }
+
     // The type of the member "name" of an object of the type "t": a field or a property.
     std::string member_type(const std::string& t, const std::string& name) const
     {
         const ClassDef* d = class_named(t);
         if (!d)
-            return {};
+            return element_of_type(pair_member_type(t, name));
         if (const Field* f = find_field(*d, name))
             return type_text(*f);
         if (const Property* p = find_prop(*d, name))
@@ -7394,6 +7400,8 @@ struct Lowerer
             std::string elem;
             if (fo->range && fo->name.size())
                 elem = element_type(type_of(*fo->range), true);
+            if (elem.empty() && fo->range && fo->name.size() && fo->type.empty())
+                elem = map_pair_type(type_of(*fo->range)); // the pair of a map loop
             if (!fo->type.empty())
                 elem = class_named(object_type(fo->type)) || is_type_text(fo->type) ? fo->type : std::string();
             declare(fo->name, elem);
