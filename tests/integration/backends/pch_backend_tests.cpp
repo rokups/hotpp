@@ -569,6 +569,21 @@ TEST(PchBackend, TrimRemovesOldMarkersWithoutPch)
     EXPECT_TRUE(fs::exists(pch_dir / (live + ".seen")));
 }
 
+// A store of a PCH removes the manifest first and then replaces the object. The trim of another
+// backend in this window must not remove the codegen object: the next lookup then drops the PCH.
+TEST(PchBackend, TrimKeepsTheCodegenObjectDuringAStore)
+{
+    Fixture f;
+    EXPECT_EQ(f.run(1), 5.0f);
+    const std::vector<fs::path> files = pch_files(f.cache);
+    ASSERT_EQ(files.size(), 1u);
+    const fs::path cgo = fs::path(f.cache) / "pch" / (files[0].stem().string() + ".cgo");
+    ASSERT_TRUE(fs::exists(cgo));
+    fs::remove(fs::path(files[0]).replace_extension(".json")); // the window of a running store
+    make_backend(f.scratch, "trim", f.cache, f.cxx, f.incs()); // the constructor trims
+    EXPECT_TRUE(fs::exists(cgo));
+}
+
 // The number of ".bad" marker files of the PCH cache.
 size_t bad_markers(const fs::path& cache)
 {

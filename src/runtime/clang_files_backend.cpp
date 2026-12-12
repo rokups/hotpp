@@ -4015,6 +4015,7 @@ constexpr auto kPchMarkerRetention = std::chrono::hours(24 * 7);
 // - a "<hex>.h" file goes when its "seen" marker is gone. Its time is a fixed old time, so the
 //   age of the "seen" marker is its age. A PCH build writes the "seen" marker again first.
 // The files of a PCH in the cache stay. The temp files of the headers stay: their time is old.
+// The codegen object of a PCH object without a manifest stays: a store of it runs.
 // A "<hex>.noshared" file is a marker of a unit: it goes after the retention like a ".bad" file.
 // A "shared.*.tmp<pid>" file older than the retention goes: a crash left it.
 void ClangFilesBackend::trim_pch()
@@ -4048,6 +4049,9 @@ void ClangFilesBackend::trim_pch()
                 continue;
             if (fs::exists(obj / (p.stem().string() + ".json"), fec))
                 continue; // the PCH is in the cache
+            // A store of the PCH removes the manifest first, but the old object stays until the rename.
+            if (ext == ".cgo" && fs::exists(obj / (p.stem().string() + ".o"), fec))
+                continue;
             if (ext == ".cgo")
             {
                 // Its PCH is gone. An object that links it has it as a header: the object is a miss now.
