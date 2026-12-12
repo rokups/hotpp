@@ -80,6 +80,35 @@ TEST(FnFacts, RefReturnNames)
     EXPECT_TRUE(collect_fn_facts(m.params, m.body).ref_ret.empty());
 }
 
+TEST(FnFacts, RefReturnOfOtherObjectAndOfCall)
+{
+    auto of = [](const std::string& body)
+    {
+        const std::string text = "class W : B {\n    public ref int F(ref W other) {\n" + body + "\n    }\n}\n";
+        Diagnostics sd;
+        const LineMap map(text);
+        const ast::Script s = parse_script(text, map, sd);
+        const ast::Method& m = s.classes.at(0).methods.at(0);
+        return collect_fn_facts(m.params, m.body, true);
+    };
+    const FnFacts a = of("return other.items;");
+    EXPECT_EQ(a.ref_ret_members, (Names{"items"}));
+    EXPECT_TRUE(a.ref_ret.empty());
+    EXPECT_EQ(of("return Inner();").ref_calls, (Names{"Inner"}));
+}
+
+TEST(FnFacts, TextOfRefSetsDiffers)
+{
+    FnFacts r, c, m;
+    r.ref_ret = {"a"};
+    c.ref_calls = {"a"};
+    m.ref_ret_members = {"a"};
+    EXPECT_EQ(fn_facts_text(r), ";;;;;#ra,");
+    EXPECT_NE(fn_facts_text(r), fn_facts_text(c));
+    EXPECT_NE(fn_facts_text(r), fn_facts_text(m));
+    EXPECT_NE(fn_facts_text(c), fn_facts_text(m));
+}
+
 TEST(FnFacts, TextIsCanonical)
 {
     EXPECT_EQ(fn_facts_text(facts("b = 1; a = 2;")), "a,b,;;set_a,set_b,;;;");

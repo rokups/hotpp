@@ -530,6 +530,26 @@ TEST(ParamFormTranslation, RefReturnWriteKeepsTheCopy)
     EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << r.cpp;
 }
 
+// A "ref" return of a field of another object, and through another "ref" call (HOT-179).
+TEST(ParamFormTranslation, RefReturnOfOtherObjectAndOfCallKeepsTheCopy)
+{
+    for (const char* c : {
+             "public ref std.vector<std.string> Get(ref Foo other) { return other.items; }\n"
+             "  public void Tick() { Foo o = this; Get(o).clear(); }\n",
+             "public ref std.vector<std.string> Get(ref Foo other) { return other.items; }\n"
+             "  public void Tick(Foo o) { ref var r = Get(o); r.clear(); }\n",
+             "private ref std.vector<std.string> Inner() { return items; }\n"
+             "  private ref std.vector<std.string> Outer() { return Inner(); }\n"
+             "  public void Tick() { Outer().clear(); }\n"})
+    {
+        const hotc::TranslateResult r = translate_text("using <string>;\nusing <vector>;\n"
+            "class Foo { public std.vector<std.string> items;\n  " + std::string(c) +
+            "  public int F(std.string s) { Tick(); return s[0]; } }\n");
+        ASSERT_TRUE(r.ok) << c << r.diagnostics;
+        EXPECT_TRUE(has(r.cpp, "hot::In<std::string> __s")) << c << r.cpp;
+    }
+}
+
 // The address of a field can write the field (HOT-179).
 TEST(ParamFormTranslation, AddressOfFieldKeepsTheCopy)
 {

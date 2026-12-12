@@ -1296,6 +1296,62 @@ class Top : Actor {
 }
 )";
 
+// A change of the field that a "ref" return gives changes the alias answer of the importer (HOT-179).
+const char* const kRefRetB = R"(
+using <string>;
+using <vector>;
+class Store {
+    public static std.vector<std.string> names;
+    public static std.vector<std.string> spare;
+    public static ref std.vector<std.string> Names() { return names; }
+}
+)";
+
+const char* const kRefRetC = R"(
+using "Actor.h";
+using <string>;
+using <vector>;
+using "b.hot";
+class Top : Actor {
+    public int g = 0;
+    public override void Tick(float dt) { this.Probe("a name that is too long for the small buffer"); }
+    private void Probe(std.string s) {
+        Store.Names().clear();
+        this.g = int(s.size());
+    }
+}
+)";
+
+TEST_P(FamilyTests, ChangedRefReturnFieldStalesTheImporter)
+{
+    StrictEnv env(false);
+    auto b = [&](const std::string& text, uint32_t gen) { return build("b.hot", text, {}, gen); };
+    auto edit = [](const char* from, const char* to)
+    {
+        std::string t = kRefRetB;
+        t.replace(t.find(from), std::string(from).size(), to);
+        return t;
+    };
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("c.hot", kRefRetC, {{"b.hot", kRefRetB}}, 1));
+    first.push_back(b(kRefRetB, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Top"));
+
+    // The same facts: no importer is stale.
+    std::vector<hot::LoadResult> one;
+    one.push_back(b(edit("{ return names; }", "{ int unused = 1; return names; }"), 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(one)));
+
+    const std::string other = edit("{ return names; }", "{ return spare; }");
+    std::vector<hot::LoadResult> alone;
+    alone.push_back(b(other, 3));
+    ASSERT_TRUE(alone[0]) << alone[0].error;
+    const hot::ReloadResult res = s.loader.request_reload(std::move(alone));
+    EXPECT_EQ(res.reason, hot::ReloadReason::DependentsStale) << res.error;
+    EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end());
+}
+
 TEST_P(FamilyTests, NewAliasingWriteOfAnImportOfAnImportStalesTheCaller)
 {
     StrictEnv env(false);

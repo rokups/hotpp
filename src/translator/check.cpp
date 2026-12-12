@@ -4384,8 +4384,15 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
     auto fs = [&](const Stmt& s)
     {
         if (auto* rs = std::get_if<ReturnStmt>(&s.v); rs && ref_return && rs->expr)
+        {
             if (const std::string* r = written_root(*rs->expr, locals))
                 f.ref_ret.insert(*r);
+            if (const std::string* g = foreign_member(*rs->expr))
+                f.ref_ret_members.insert(*g);
+            // "return Inner();": the result of Inner is the result of this function.
+            if (const std::string* c = call_root(*rs->expr))
+                f.ref_calls.insert(*c);
+        }
         // A "ref" local or a "ref" loop variable can write its source.
         if (auto* d = std::get_if<VarDeclStmt>(&s.v))
         {
@@ -4416,10 +4423,13 @@ std::string fn_facts_text(const FnFacts& f)
     out += ';';
     for (const auto& [callee, i, root, member] : f.ref_args)
         out += callee + ',' + std::to_string(i) + ',' + root + ',' + member + ';';
-    for (const std::set<std::string>* s : {&f.ref_ret, &f.ref_calls})
+    // One marker for each set: the same names in two sets give two texts.
+    const std::pair<const char*, const std::set<std::string>*> extra[] = {
+        {"#r", &f.ref_ret}, {"#m", &f.ref_ret_members}, {"#c", &f.ref_calls}};
+    for (const auto& [marker, s] : extra)
         if (!s->empty())
         {
-            out += '#';
+            out += marker;
             for (const std::string& n : *s)
                 out += n + ',';
         }

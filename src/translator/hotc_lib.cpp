@@ -8835,8 +8835,12 @@ void translate_impl(
                 guard_names.insert(n);
                 for (const std::string& owner_name : {e.owner, std::string("*")})
                     for (const FnEntry* t : call_targets(owner_name, n))
+                    {
                         for (const std::string& x : t->facts.ref_ret)
                             write_own(x, *t);
+                        for (const std::string& g : t->facts.ref_ret_members)
+                            write_member(g);
+                    }
             }
             for (const auto& [callee, i, root, member] : e.facts.ref_args)
             {

@@ -81,6 +81,7 @@ struct FnFacts
     // The arguments of the calls that a "ref" parameter can write: callee, position, own name, member.
     std::set<std::tuple<std::string, size_t, std::string, std::string>> ref_args;
     std::set<std::string> ref_ret;   // the own names that a "ref" return gives: "return items;"
+    std::set<std::string> ref_ret_members; // the member names of other objects that a "ref" return gives
     std::set<std::string> ref_calls; // the functions whose result is written, bound to a "ref" or mutated (HOT-179)
 };
 // "ref_return" is true for a function with a "ref" return type.
