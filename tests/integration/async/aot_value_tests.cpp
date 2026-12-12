@@ -67,8 +67,9 @@ TEST(AotValue, NativeCountedClassByValue)
     EXPECT_FLOAT_EQ(runner->Position.x, 7.0f + 6.0f);
     // Elements by "ref"; no handle counts a value object: 1127. HOT-172 adds "&p.second" (10000),
     // "p.second.refs" (100000), "&kv.second" (1000000) and the key 3 (6000000). The sum stays below 2^24,
+    // HOT-184 adds "&std.get<1>(t)" (5000) and its "refs" (50000). The sum stays below 2^24,
     // so the float of Position.y is exact.
-    EXPECT_FLOAT_EQ(runner->Position.y, 7111127.0f);
+    EXPECT_FLOAT_EQ(runner->Position.y, 7166127.0f);
     EXPECT_FLOAT_EQ(runner->Position.z, 7606.0f); // "&x" gives the object
     EXPECT_EQ(Object::live, live);
 }

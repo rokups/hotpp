@@ -437,6 +437,23 @@ TEST(ValueObjectTranslation, PairMemberAndMapLoopPair)
         EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
 }
 
+// HOT-184: "std.get<N>(t)" of a tuple has the N-th type: "&", member use and "= new" see the object.
+TEST(ValueObjectTranslation, TupleGetElement)
+{
+    const hotc::TranslateResult r = run("class U : Widget {\n"
+                                        "    public void Take(Counted* c) { }\n"
+                                        "    public void M() {\n"
+                                        "        std.tuple<int, Value<Counted>> t;\n"
+                                        "        this.Take(&std.get<1>(t));\n"
+                                        "        int a = std.get<1>(t).refs;\n"
+                                        "        std.get<1>(t) = new Counted(1);\n"
+                                        "    }\n"
+                                        "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    for (const char* s : {"std::addressof(hot::deref(std::get<1>(", "hot::deref(std::get<1>(", "hot::rebuild_value("})
+        EXPECT_TRUE(has(r.cpp, s)) << s << "\n" << r.cpp;
+}
+
 // "x = new T(args)" of a native class copies each argument but a plain local and another field of "this".
 TEST(ValueObjectTranslation, NativeAssignCopiesEachArgumentThatCanBeOld)
 {

@@ -55,6 +55,11 @@ class NativeRunner : Actor {
             kv.second.AddRef();
             sum += this.Refs(&kv.second) * 1000000 + kv.first * 2000000;
         }
+        // HOT-184: the element of a tuple by "std.get" gives the object by "&".
+        std.tuple<int, Value<Object>> t;
+        std.get<1>(t) = new Object();
+        std.get<1>(t).AddRef();
+        sum += this.Refs(&std.get<1>(t)) * 5000 + std.get<1>(t).refs * 50000;
         this.Position.y += sum;
         n = null;
     }

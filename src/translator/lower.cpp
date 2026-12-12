@@ -2134,6 +2134,8 @@ struct Lowerer
             {
                 if (nm->parts.size() < 2)
                     return {};
+                if (nm->parts.size() == 2 && nm->parts[0] == "std" && nm->parts[1] == "get" && c->args.size() == 1)
+                    return tuple_get_type(nm->template_args, *c->args[0]);
                 if (const Method* st = scope_static(*nm))
                     return st->script_ret;
                 std::string t = type_of(NameExprView(*nm, nm->parts.size() - 1));
@@ -2184,6 +2186,30 @@ struct Lowerer
     std::string element_of_type(const std::string& t) const
     {
         return t.empty() ? t : element_type("std::vector<" + t + ">");
+    }
+
+    // True for a call "std.get<N>(t)" with a known element type: a place for "&" (HOT-184).
+    bool is_typed_std_get(const Expr& e) const
+    {
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        const auto* n = c ? std::get_if<NameExpr>(&c->callee->v) : nullptr;
+        return n && n->parts == std::vector<std::string>{"std", "get"} && !type_of(e).empty();
+    }
+
+    // The type of "std.get<N>(t)" and "std.get<N>(std.move(t))" for a std tuple or pair "t". Else empty.
+    std::string tuple_get_type(const std::string& targs, const Expr& arg) const
+    {
+        const Expr* a = &arg;
+        if (auto* mv = std::get_if<CallExpr>(&a->v); mv && mv->args.size() == 1)
+            if (auto* mn = std::get_if<NameExpr>(&mv->callee->v); mn && mn->parts == std::vector<std::string>{"std", "move"})
+                a = mv->args[0].get();
+        std::vector<std::string> args;
+        const std::string type = type_of(*a); // the head views it
+        const std::string_view head = template_parts(type, args);
+        if ((head != "tuple" && head != "pair") || targs.size() != 3 || targs[1] < '0' || targs[1] > '9')
+            return {};
+        const size_t n = targs[1] - '0'; // shortcut: one digit, upgrade for tuples over 10 elements
+        return n < args.size() ? element_of_type(args[n]) : std::string();
     }
 
     // The type of the member "name" of an object of the type "t": a field or a property.
@@ -3610,7 +3636,7 @@ struct Lowerer
             const uint32_t pos = u->pos ? u->pos : pos_of(o);
             const bool place = std::holds_alternative<NameExpr>(o.v) || std::holds_alternative<MemberExpr>(o.v)
                 || std::holds_alternative<IndexExpr>(o.v)
-                || std::holds_alternative<ThisExpr>(o.v)
+                || std::holds_alternative<ThisExpr>(o.v) || is_typed_std_get(o)
                 || (std::holds_alternative<UnaryExpr>(o.v) && std::get<UnaryExpr>(o.v).op == "*"
                     && !std::get<UnaryExpr>(o.v).postfix);
             if (!place)
