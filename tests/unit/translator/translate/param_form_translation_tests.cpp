@@ -507,8 +507,6 @@ TEST(ParamFormTranslation, WritesThatCanAliasTheParameterKeepTheCopy)
         "class Foo { private std.string items; public int Set(std.string p) { items = p; items += \"x\"; return 0; } }\n",
         // G2 and a read only looking call: the receiver is a write of its field.
         holder + "class Foo { private Holder next; public int F(std.string s) { next.Tick(); return s[0]; } }\n",
-        // A read only call is a write too (rule removed): the copy stays.
-        holder + "class Foo { private Quiet next; public int F(std.string s) { next.Tick(); return s[0]; } }\n",
     };
     for (const std::string& c : cases)
     {
@@ -587,4 +585,38 @@ TEST(ParamFormTranslation, CalleeThatCopiesItsParameterNeedsNoCopyInTheCaller)
     EXPECT_TRUE(copies("  public void Writes(M w) { w.a[0] = 1.0f; }\n", "w")); // the callee has its copy
     EXPECT_TRUE(copies("  public void Writes(ref M w) { w.a[0] = 1.0f; }\n", "m"));
     EXPECT_TRUE(copies("  public virtual void Writes(M w) { w.a[0] = 1.0f; }\n", "m"));
+}
+
+// "f.M()" of a script M on a field: the facts of M give the writes, the field itself is not written (HOT-178).
+// "G(p)" as the only use of p, where G copies p: the writes of that call do not reach p (HOT-178).
+TEST(ParamFormTranslation, ScriptCallOnFieldAndSolePassToACopyingCallee)
+{
+    const std::string head = "using <string>;\nusing <vector>;\nusing <utility>;\n"
+        "class Holder { public std.string name; public std.vector<std.string> items;\n"
+        "  public void Tick() { std.swap(name, items[0]); }\n"
+        "  public void Drop() { items.clear(); }\n"
+        "  public int Len() { return 0; }\n"
+        "  public virtual void Poke() { } }\n"
+        "class Foo { public std.vector<std.string> items; public Holder next; public int n;\n"
+        "  private void Keep(std.string s) { items.clear(); items.push_back(s); }\n";
+    const auto copies = [&](const std::string& f)
+    {
+        const hotc::TranslateResult r = translate_text(head + "  " + f + " }\n");
+        EXPECT_TRUE(r.ok) << f << r.diagnostics;
+        return has(r.cpp, "hot_state_Foo::F(hot::In<std::string> __s)");
+    };
+    EXPECT_FALSE(copies("public int F(std.string s) { next.Len(); return s[0]; }"));
+    EXPECT_FALSE(copies("public void F(std.string s) { Keep(s); }"));
+    EXPECT_FALSE(copies("public void F(std.string s) { n = 1; this.Keep(s); }"));
+    // The callee writes the field that the argument aliases.
+    EXPECT_TRUE(copies("public int F(std.string s) { next.Drop(); return s[0]; }"));
+    // A virtual M: an override in a script that this script does not import can write the field.
+    EXPECT_TRUE(copies("public int F(std.string s) { next.Poke(); return s[0]; }"));
+    // A native call with a field argument in the callee: the facts do not see the write (HOT-171 G2).
+    EXPECT_TRUE(copies("public int F(std.string s) { next.Tick(); return s[0]; }"));
+    // A use after the call, a write before the call, a call in a loop, a second call of the callee.
+    EXPECT_TRUE(copies("public int F(std.string s) { Keep(s); return s[0]; }"));
+    EXPECT_TRUE(copies("public void F(std.string s) { items.clear(); Keep(s); }"));
+    EXPECT_TRUE(copies("public void F(std.string s) { for (int i = 0; i < 2; i++) { Keep(s); } }"));
+    EXPECT_TRUE(copies("public void F(std.string s) { Keep(\"x\"); Keep(s); }"));
 }

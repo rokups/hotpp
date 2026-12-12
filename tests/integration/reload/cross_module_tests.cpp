@@ -1352,6 +1352,71 @@ TEST_P(FamilyTests, ChangedRefReturnFieldStalesTheImporter)
     EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end());
 }
 
+// "next.Poke()" on a field of a script class of an import: a new write in Poke and a change of Poke to
+// virtual change the alias answer of the caller (HOT-178).
+const char* const kPokeB = R"(
+using <string>;
+class Holder {
+    public std.string name;
+    public void Poke() { }
+}
+)";
+
+const char* const kPokeC = R"(
+using "Actor.h";
+using <string>;
+using "b.hot";
+class Top : Actor {
+    public int g = 0;
+    public Holder next;
+    public override void Tick(float dt) {
+        if (g == 0) { next = new Holder(); next.name = "a name that is too long for the small buffer"; }
+        this.Probe(next.name);
+    }
+    private void Probe(std.string s) {
+        next.Poke();
+        this.g = int(s.size());
+    }
+}
+)";
+
+TEST_P(FamilyTests, ChangedFieldCallTargetStalesTheCaller)
+{
+    StrictEnv env(false);
+    auto b = [&](const std::string& text, uint32_t gen) { return build("b.hot", text, {}, gen); };
+    auto edit = [](const char* from, const char* to)
+    {
+        std::string t = kPokeB;
+        t.replace(t.find(from), std::string(from).size(), to);
+        return t;
+    };
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("c.hot", kPokeC, {{"b.hot", kPokeB}}, 1));
+    first.push_back(b(kPokeB, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Top"));
+
+    // The same facts: no importer is stale.
+    std::vector<hot::LoadResult> one;
+    one.push_back(b(edit("Poke() { }", "Poke() { int unused = 1; }"), 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(one)));
+
+    uint32_t gen = 3;
+    // A new write in Poke, Poke made virtual, a native base of Holder.
+    const std::pair<const char*, const char*> edits[] = {{"Poke() { }", "Poke() { name = \"\"; }"},
+        {"void Poke() { }", "virtual void Poke() { }"},
+        {"using <string>;\nclass Holder {", "using \"Actor.h\";\nusing <string>;\nclass Holder : Actor {"}};
+    for (const auto& [from, to] : edits)
+    {
+        std::vector<hot::LoadResult> alone;
+        alone.push_back(b(edit(from, to), gen++));
+        ASSERT_TRUE(alone[0]) << alone[0].error;
+        const hot::ReloadResult res = s.loader.request_reload(std::move(alone));
+        EXPECT_EQ(res.reason, hot::ReloadReason::DependentsStale) << to << res.error;
+        EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end()) << to;
+    }
+}
+
 TEST_P(FamilyTests, NewAliasingWriteOfAnImportOfAnImportStalesTheCaller)
 {
     StrictEnv env(false);

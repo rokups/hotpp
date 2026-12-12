@@ -83,10 +83,21 @@ Notes on `Value<T>` of a script class:
   - A write through a stored callable (`cb()`, a `std.function` field or a native callback) is not in the facts. The copy is missing. This is a documented limit: a guard would copy almost every parameter.
   - A call of a `ref` function counts as a write of the fields that it returns, when the call result is assigned, bound to a `ref` local or used as the object of a call. The address of a field (`&f`) and a deref (`*f`) count as a write.
   - A native operator on a field with a `T&` left side (`buf << x`) is not in the facts. The facts have no types, and a native class is closed. This is a documented limit.
-  - The call `f.M()` records a write of `f`, also when `M` only reads. This gives an extra copy and no error.
+  - The call `f.M()` records a write of `f`, also when `M` only reads. This gives an extra copy and no error. One exception: see the rule for `f.M()` of a script method below.
+  - A const native method on a field (`name.size()`) counts as a write of the field. The facts do not ask the native constness of the methods on a field. This gives an extra copy and no error.
   - A lambda parameter with the name of a field, written in the same body, counts as a write of the field. This gives an extra copy and no error.
   - A local variable with the name of a field hides a write of the field in the same body. The copy is then missing: this case is unguarded.
 - A parameter that goes to a script function that writes only its own plain value parameter needs no copy. The callee copies it. A `ref`, a virtual or a handle callee does not count.
+- The call `f.M()` on a field `f` of a script class type (a handle or a value object) is no write of `f` when all of these are true (HOT-178):
+  - `M` is a method of the script class chain of `f`. It is not virtual, override or abstract. An override in a script that the caller does not import is not in the facts.
+  - The class chain has no native base. A native base can have an overload of `M`.
+  - No function in the closure of the calls gives a field to a native function, or calls a stored callable field. The facts do not see these writes.
+  The facts of `M` give its writes, as for a call of an own method. The residual limits of the own method calls apply. A new write in `M`, a change of `M` to virtual and a new native base make the caller stale: the fact hash, the method line and the class header are in the interface.
+- A parameter `p` needs no copy for the writes of one call `G(p)` when all of these are true (HOT-178):
+  - The call is the only use of `p` in the body.
+  - The body has only one call of `G`. The call is not in a loop or a lambda.
+  - `G` is a function of the same script that copies its plain parameter at its start (the rule above). An edit of `G` translates the caller again. A function of an import does not count: its own unit decides its copy.
+  The other writes of the body and of its other calls still count, also the writes after the call.
 - A `[byval]`, `in`, `ref` or `out` parameter keeps its own form. A `.cpp` script writes C++, so it has no `hot::In`.
 - A constructor parameter that the body writes is a by-value parameter.
 - A C++ error message shows `T` for `hot::In<T>`.

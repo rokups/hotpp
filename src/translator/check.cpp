@@ -4089,6 +4089,59 @@ struct ParamAnalysis
         return run_fn(&m, m.params, m.body, name, &m);
     }
 
+    // The own script function G when the only use of "name" is one argument of the one call "G(.., name, ..)"
+    // of the body, outside a loop and a lambda, and G copies that parameter at its start. The writes of
+    // that call then cannot reach "name": the value is copied before them, and no use comes after
+    // them (HOT-178). Empty otherwise.
+    std::string sole_pass(const BlockStmt& body, const std::string& name, const std::set<std::string>& declared)
+    {
+        size_t uses = 0;
+        std::map<std::string, size_t> calls;
+        const CallExpr* hit = nullptr;
+        const Expr* hit_expr = nullptr;
+        size_t hit_arg = 0;
+        std::set<const Expr*> nested; // the expressions in a loop or a lambda
+        auto mark = [&](const Expr& x) { nested.insert(&x); };
+        auto none = [](const Stmt&) {};
+        auto fe = [&](const Expr& e)
+        {
+            if (auto* n = std::get_if<NameExpr>(&e.v); n && !n->parts.empty() && n->parts[0] == name)
+                ++uses;
+            if (auto* l = std::get_if<LambdaExpr>(&e.v))
+                make_walker(mark, none).block(l->body);
+            if (auto* c = std::get_if<CallExpr>(&e.v))
+            {
+                const std::string g = ctx.script_fn ? script_callee(*c, declared) : std::string();
+                ++calls[g];
+                for (size_t i = 0; i < c->args.size(); ++i)
+                    if (c->args[i] && is_exactly(*c->args[i], name))
+                    {
+                        hit = g.empty() ? nullptr : c;
+                        hit_expr = &e;
+                        hit_arg = i;
+                    }
+            }
+        };
+        auto fs = [&](const Stmt& s)
+        {
+            if (std::holds_alternative<WhileStmt>(s.v) || std::holds_alternative<DoWhileStmt>(s.v)
+                || std::holds_alternative<ForStmt>(s.v) || std::holds_alternative<ForOfStmt>(s.v))
+                make_walker(mark, none).stmt(s);
+        };
+        make_walker(fe, fs).block(body);
+        if (uses != 1 || !hit || nested.count(hit_expr))
+            return {};
+        const std::string g = script_callee(*hit, declared);
+        const Method* gm = ctx.script_fn(g);
+        // An import has no body here: its copy comes from the facts of its own unit, not from ours.
+        if (!gm || gm->body.stmts.empty() || calls[g] != 1 || hit_arg >= gm->params.size())
+            return {};
+        const Param& gp = gm->params[hit_arg];
+        if (is_ref_type(gp.script_type.empty() ? gp.type : gp.script_type) || !callee_copies(*gm, gp, run(*gm, gp.name)))
+            return {};
+        return g;
+    }
+
     // The use of the parameter "name" in a function body. "m" is the method, or null for a
     // lambda. A lambda gets no alias check: the method that holds it has the check (S25).
     ParamUse run_fn(const void* key, const std::vector<Param>& params, const BlockStmt& body, const std::string& name,
@@ -4225,6 +4278,15 @@ struct ParamAnalysis
             for (const std::string& t : *ctx.writes(*m))
                 if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
                     use.aliased = true;
+        if (use.aliased && !use.mutated && m && ctx.writes_without)
+            if (const std::string g = sole_pass(body, name, declared); !g.empty())
+                if (const auto rest = ctx.writes_without(*m, g))
+                {
+                    use.aliased = false;
+                    for (const std::string& t : *rest)
+                        if (std::set<std::string> types; can_alias(ctx, ptype, t, types))
+                            use.aliased = true;
+                }
         visiting.erase({key, name});
         return use;
     }
@@ -4356,7 +4418,9 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                 else if (n->parts.size() >= 2)
                 {
                     pass(n->parts.back(), c->args);
-                    if (!locals.count(n->parts[0]))
+                    if (n->parts.size() == 2 && !locals.count(n->parts[0]))
+                        f.own_calls.emplace(n->parts[0], n->parts[1]);
+                    else if (!locals.count(n->parts[0]))
                         f.own.insert(n->parts[0]);
                     if (n->parts.size() >= 3)
                         f.foreign.insert(n->parts[n->parts.size() - 2]);
@@ -4373,7 +4437,13 @@ FnFacts collect_fn_facts(const std::vector<Param>& params, const BlockStmt& body
                 {
                     if (const std::string* c = call_root(*mm->obj))
                         f.ref_calls.insert(*c);
-                    if (const std::string* r = written_root(*mm->obj, locals))
+                    const auto* on = std::get_if<NameExpr>(&mm->obj->v);
+                    const auto* om = std::get_if<MemberExpr>(&mm->obj->v);
+                    if (on && on->parts.size() == 1 && !locals.count(on->parts[0]))
+                        f.own_calls.emplace(on->parts[0], name);
+                    else if (om && std::holds_alternative<ThisExpr>(om->obj->v))
+                        f.own_calls.emplace(om->name, name);
+                    else if (const std::string* r = written_root(*mm->obj, locals))
                         f.own.insert(*r);
                     if (const std::string* g = foreign_member(*mm->obj))
                         f.foreign.insert(*g);
@@ -4424,6 +4494,12 @@ std::string fn_facts_text(const FnFacts& f)
     out += ';';
     for (const auto& [callee, i, root, member] : f.ref_args)
         out += callee + ',' + std::to_string(i) + ',' + root + ',' + member + ';';
+    if (!f.own_calls.empty())
+    {
+        out += "#o";
+        for (const auto& [root, method] : f.own_calls)
+            out += root + '.' + method + ',';
+    }
     // One marker for each set: the same names in two sets give two texts.
     const std::pair<const char*, const std::set<std::string>*> extra[] = {
         {"#r", &f.ref_ret}, {"#m", &f.ref_ret_members}, {"#c", &f.ref_calls}};

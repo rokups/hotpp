@@ -193,7 +193,8 @@ TEST(ParamAnalysis, ParamPassedToAStoringScriptFunctionIsACopy)
         "[native, value] class Blob;\nclass Box : Unit {\n    public Blob kept;\n    public void Keep(Blob b) { this.kept = b; }\n"
         "    public void Pass(Blob b) { this.Keep(b); }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r, "static void Box__Pass(Box_Shell* __self, Blob b)")) << r.cpp;
+    // Keep copies "b" at its start, and Pass has no other use of "b": Pass needs no copy (HOT-178).
+    EXPECT_TRUE(has(r, "static void Box__Pass(Box_Shell* __self, hot::In<Blob> b)")) << r.cpp;
 }
 
 // A "const T&" can alias a field of the class. When the function writes such a field, it takes a copy.

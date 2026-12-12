@@ -702,6 +702,25 @@ TEST(TranslateCache, CorruptEntryMisses)
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
+// An entry of the version before HOT-178 has no calls on fields in its fact hash: it misses.
+TEST(TranslateCache, EntryOfAnOlderVersionMisses)
+{
+    Fixture f;
+    hot::TranslateCache c(f.cache);
+    f.fill(c, f.options);
+    const std::string json = f.cache + "/tr/" + c.make_key(f.options).hex() + ".json";
+    std::ifstream in(json);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    const size_t at = text.find("\"version\"");
+    ASSERT_NE(at, std::string::npos) << text;
+    const size_t digits = text.find("11", at);
+    ASSERT_NE(digits, std::string::npos) << text;
+    ASSERT_TRUE(c.lookup(f.options).has_value());
+    write_file(json, text.replace(digits, 2, "10"));
+    EXPECT_FALSE(c.lookup(f.options).has_value());
+}
+
 TEST(TranslateCache, FailedTranslateHasNoEntry)
 {
     Fixture f;

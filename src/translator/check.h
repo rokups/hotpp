@@ -24,6 +24,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -83,6 +84,8 @@ struct FnFacts
     std::set<std::string> ref_ret;   // the own names that a "ref" return gives: "return items;"
     std::set<std::string> ref_ret_members; // the member names of other objects that a "ref" return gives
     std::set<std::string> ref_calls; // the functions whose result is written, bound to a "ref" or mutated (HOT-179)
+    // "f.M()" and "this.f.M()" on a name "f" that is not a local: the root and the method (HOT-178).
+    std::set<std::pair<std::string, std::string>> own_calls;
 };
 // "ref_return" is true for a function with a "ref" return type.
 FnFacts collect_fn_facts(const std::vector<ast::Param>& params, const ast::BlockStmt& body, bool ref_return = false);
@@ -208,6 +211,8 @@ struct ParamContext
     std::function<const ast::Method*(const std::string&)> script_fn;
     // The types that the function writes, with the writes of its calls (HOT-174).
     std::function<const std::set<std::string>*(const ast::Method&)> writes;
+    // The same without the one call of the own function "callee" in the body (HOT-178). Null: not known.
+    std::function<std::optional<std::set<std::string>>(const ast::Method&, const std::string& callee)> writes_without;
     // The field types of the script class that a type text names, with the fields of its script
     // parents. "$C" gives the fields of C. Empty for any other type.
     std::function<std::vector<std::string>(const std::string& type)> class_fields;

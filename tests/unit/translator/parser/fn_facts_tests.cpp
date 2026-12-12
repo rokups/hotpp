@@ -50,7 +50,8 @@ TEST(FnFacts, WritesThroughOtherObjects)
 TEST(FnFacts, Calls)
 {
     const FnFacts f = facts("G(); this.H(); f.M(); squad.units.Clear(); items[0].Reset(); var v = new Foo();");
-    EXPECT_EQ(f.own, (Names{"f", "squad", "items"}));
+    EXPECT_EQ(f.own, (Names{"squad", "items"}));
+    EXPECT_EQ(f.own_calls, (std::set<std::pair<std::string, std::string>>{{"f", "M"}}));
     EXPECT_EQ(f.foreign, (Names{"units"}));
     EXPECT_EQ(f.calls_own, (Names{"G", "H"}));
     EXPECT_EQ(f.calls_any, (Names{"Clear", "Foo", "M", "Reset"}));

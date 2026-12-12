@@ -31,8 +31,8 @@ namespace
 // Version 7 adds the fine interface data (iface_info, use_names, use_strong). Version 8 adds
 // IfaceInfo::copied_names to iface_info. Version 9 adds indirect_names. An entry without the data gives an unknown
 // hot::IfaceInfo and hot::UseInfo: "no fine data" (importer_is_stale rule 2). Version 10 adds the fact hash of each
-// function to the interface text.
-constexpr int entry_version = 10;
+// function to the interface text. Version 11 adds the calls on fields ("f.M()") to the fact hash.
+constexpr int entry_version = 11;
 // The maximum number of entries of a key. Each entry has other imported texts or slot lines.
 constexpr int entry_count = 4;
 constexpr uint64_t second_seed = 0x9e3779b97f4a7c15ULL;
