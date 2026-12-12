@@ -1513,6 +1513,63 @@ TEST_P(FamilyTests, NewFieldOfADerivedClassStalesTheImporterThatWalkedIt)
     EXPECT_NE(std::find(res.units.begin(), res.units.end(), "c"), res.units.end());
 }
 
+// HOT-177: a type change of a static field of "B" makes the importer stale. The entry key of a static
+// field is "B__v" and an importer names "B" and "v".
+struct StaticFieldCase
+{
+    const char* label;
+    const char* b_from;
+    const char* b_to;
+    const char* c_use;
+    const char* pre_from = ""; // module variable text, outside of the class
+    const char* pre_to = "";
+    bool stale = true; // false: the edit keeps the importer fresh
+};
+
+TEST_P(FamilyTests, StaticFieldChangesStaleTheImporter)
+{
+    auto static_field_case = [&](const StaticFieldCase& k)
+    {
+        StrictEnv env(false);
+        auto b = [&](const std::string& text, uint32_t gen) { return build("b.hot", text, {}, gen); };
+        const std::string b_text = std::string("using <string>;\n") + k.pre_from + "class B {\n    " + k.b_from + "\n}\n";
+        const std::string b_new = std::string("using <string>;\n") + k.pre_to + "class B {\n    " + k.b_to + "\n}\n";
+        const std::string c_text = std::string("using \"Actor.h\";\nusing <string>;\nusing \"b.hot\";\n") +
+            "class Top : Actor {\n    public int g = 0;\n    public override void Tick(float dt) { this.Use(); }\n" +
+            "    private void Use() { " + k.c_use + " }\n}\n";
+        Session s;
+        std::vector<hot::LoadResult> first;
+        first.push_back(build("c.hot", c_text, {{"b.hot", b_text}}, 1));
+        first.push_back(b(b_text, 1));
+        ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Top")) << k.label;
+        std::vector<hot::LoadResult> alone;
+        alone.push_back(b(b_new, 2));
+        ASSERT_TRUE(alone[0]) << k.label << alone[0].error;
+        const hot::ReloadResult res = s.loader.request_reload(std::move(alone));
+        EXPECT_EQ(res.reason == hot::ReloadReason::DependentsStale, k.stale) << k.label << res.error;
+        EXPECT_EQ(std::find(res.units.begin(), res.units.end(), "c") != res.units.end(), k.stale) << k.label;
+    };
+    const StaticFieldCase cases[] = {
+        {"type, read", "public static int v;", "public static std.string v;", "this.g = int(B.v);"},
+        {"type, write", "public static int v;", "public static std.string v;", "B.v = 1; this.g = 1;"},
+        {"removed", "public static int v;\n    public static int w;", "public static int w;", "this.g = int(B.v);"},
+        {"auto property", "public static int v { get; set; }", "public static std.string v { get; set; }",
+            "this.g = int(B.v);"},
+        {"module variable", "public int unused;", "public int unused;", "this.g = int(v);", "int v;\n",
+            "std.string v;\n"},
+        {"constant type", "public static const int X = 1;", "public static const long X = 1;", "this.g = int(B.X);"},
+        {"constant value", "public static const int X = 1;", "public static const int X = 2;", "this.g = int(B.X);"},
+        {"unrelated body", "public static int v;\n    public static void F() { }",
+            "public static int v;\n    public static void F() { int unused = 1; }", "this.g = int(B.v);", "", "", false},
+        {"unrelated private static", "public static int v;", "public static int v;\n    private static int p;",
+            "this.g = int(B.v);", "", "", false},
+        {"unrelated public static", "public static int v;", "public static int v;\n    public static int w;",
+            "this.g = int(B.v);", "", "", false},
+    };
+    for (const StaticFieldCase& k : cases)
+        static_field_case(k);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 

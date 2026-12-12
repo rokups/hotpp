@@ -1194,6 +1194,10 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         }
         for (const hotc::ast::Property& pr : c.props)
             member(pr.name, std::string("  ") + access(pr.access) + "prop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n");
+        // A static property has no line in the text: its entry holds the type and the accessors.
+        for (const hotc::ast::Property& pr : c.sprops)
+            if (pr.access != hotc::ast::Access::Private)
+                member_lines[pr.name] += c.name + "::sprop " + pr.type + " " + pr.name + body(c.is_value, pr.get_span) + body(c.is_value, pr.set_span) + "\n";
         // The alias guard of an importer walks the fields of a class by its name: the entry "Name#fields"
         // changes when the field set changes (HOT-174). It is fine data only. The text has the fields.
         if (!c.is_value)
@@ -1275,7 +1279,12 @@ std::string module_interface(const Script& sc, const std::string& text, uint32_t
         }
     for (const Field& f : sc.vars)
         if (f.access != hotc::ast::Access::Private)
+        {
             to_member(f.name, "", "var " + f.type + " " + f.name + "\n");
+            // A static field "C__v" is also an entry under "v": an importer names "C" and "v", not "C__v".
+            if (!f.owner.empty())
+                member_lines[f.name.substr(f.owner.size() + 2)] += "::var " + f.type + " " + f.name + "\n";
+        }
     for (const Method& f : sc.fns)
         if (f.access != hotc::ast::Access::Private && f.name != "main")
         {
