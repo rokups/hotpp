@@ -138,6 +138,8 @@ public:
         // A shared pointer: "element_type", "use_count()" and "operator->" (the form of hot::is_handle), or
         // a specialization of a stub handle template. Its operator* has a null test.
         bool shared_like = false;
+        // A complete class that is not abstract and has no usable constructor without arguments.
+        bool no_default_ctor = false;
     };
     using ClassFn = std::function<ClassFacts(const std::string&)>;
 
@@ -148,6 +150,7 @@ public:
     // True when the headers say that the type is a union. An access to its field needs "unsafe".
     bool is_union(const std::string& type) const { return classes_ && classes_(type).is_union; }
     // True when the headers say that the type is a shared pointer: its operator* has a null test.
+    bool no_default_ctor(const std::string& type) const { return classes_ && classes_(type).no_default_ctor; }
     bool is_shared_like(const std::string& type) const { return classes_ && classes_(type).shared_like; }
 
     // True when the facts of the type change its rule: the type is a class name and no stub

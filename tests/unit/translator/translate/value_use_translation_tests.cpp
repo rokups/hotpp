@@ -118,6 +118,49 @@ TEST(ValueUseTranslation, NeedsAConstructorWithNoParameters)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// A script class with an empty constructor body has the constructor with no parameters.
+TEST(ValueUseTranslation, ScriptClassWithEmptyConstructorIsAccepted)
+{
+    const hotc::TranslateResult r = translate_value(
+        "class Emp { public Emp() { } }\nclass H {\n    public Value<Emp> e;\n    public void F() { Value<Emp> l; }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// HOT-173: a native counted class has the facts of the headers. Only a class that is complete, not
+// abstract and not default constructible is an error.
+TEST(ValueUseTranslation, NativeClassNeedsAConstructorWithNoParameters)
+{
+    static TempDir* dir = nullptr;
+    if (!dir)
+    {
+        dir = new TempDir();
+        write_file(dir->path() / "n.h",
+            "struct Counted { void AddRef(); void Release(); virtual ~Counted(); };\n"
+            "struct NoDef : Counted { NoDef(int); };\n"
+            "struct Def : Counted { Def(); Def(int); };\n"
+            "struct Opt : Counted { Opt(int x = 0); };\n"
+            "struct Imp : Counted { };\n"
+            "struct Del : Counted { Del() = delete; Del(int); };\n"
+            "struct Abs : Counted { virtual void F() = 0; Abs(int); };\n"
+            "class Widget { public: virtual ~Widget() {} };\n");
+    }
+    const std::string head = "using \"n.h\";\n"
+                             "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Counted;\n";
+    const std::string tail = " has no initializer, so the class needs a constructor with no parameters. Add one, "
+                             "or write an initializer";
+    auto run = [&](const std::string& body) { return hotc::translate(temp_options(*dir, head + body)); };
+    const hotc::TranslateResult bad = run("class H : Widget {\n    public Value<NoDef> f;\n"
+                                          "    public void F() { Value<Del> d; Value<NoDef> n = new NoDef(1); n.AddRef(); d.AddRef(); }\n}\n");
+    EXPECT_FALSE(bad.ok);
+    EXPECT_TRUE(has(bad.diagnostics, "a value of the class 'NoDef' in field 'f'" + tail)) << bad.diagnostics;
+    EXPECT_TRUE(has(bad.diagnostics, "a value of the class 'Del' in local 'd'" + tail)) << bad.diagnostics;
+    EXPECT_FALSE(has(bad.diagnostics, "local 'n'")) << bad.diagnostics;
+    const hotc::TranslateResult ok = run("class H : Widget {\n    public Value<Def> a;\n    public Value<Opt> b;\n"
+                                         "    public Value<Imp> c;\n    public Value<NoDef> d = new NoDef(1);\n"
+                                         "    public void F() { Value<Def> l; l.AddRef(); }\n}\n");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
 TEST(ValueUseTranslation, ModuleVariableIsNotSupported)
 {
     expect_error("Value<Pt> g = new Pt();\n", "a module variable cannot hold a value of a class; write Pt g");

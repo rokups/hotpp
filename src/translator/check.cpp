@@ -3061,9 +3061,10 @@ struct ValueUseChecker
             return;
         const std::string t = referent_type(type);
         const ClassDef* c = find(t);
-        if (needs_ctor && c && !has_default_ctor(*c))
+        const std::string n = c ? t : types.value_object_class(t).empty() ? t : types.value_object_class(t);
+        if (needs_ctor && (c ? !has_default_ctor(*c) : types.no_default_ctor(n)))
             diag.add(pos, map,
-                "a value of the class '" + t + "' in " + what
+                "a value of the class '" + n + "' in " + what
                     + " has no initializer, so the class needs a constructor with no parameters. Add one, or write an "
                       "initializer");
     }

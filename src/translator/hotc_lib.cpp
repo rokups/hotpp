@@ -2271,6 +2271,7 @@ struct TypeFacts
     bool is_enum = false; // the type is an enumeration
     bool is_union = false; // the type is a union
     bool shared_like = false; // a shared pointer (the form of hot::is_handle), also through an alias
+    bool no_default_ctor = false; // a complete class that is not abstract and has no usable constructor without arguments
     bool stub_handle = false; // a specialization of a stub handle template (FactReq::handle_templates)
     std::map<std::string, bool> members; // for each asked name: "&T::name" is valid
 };
@@ -3203,6 +3204,8 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
         ": std::true_type {};\n"
         "template <class T> constexpr bool hotc_shared_like() { if constexpr (hotc_complete<T>()) return "
         "hotc_shared_like_s<T>::value; else return false; }\n"
+        "template <class T> constexpr bool hotc_no_default_ctor() { if constexpr (hotc_complete<T>()) return "
+        "std::is_class_v<T> && !std::is_abstract_v<T> && !std::is_default_constructible_v<T>; else return false; }\n"
         "template <class T> constexpr bool hotc_final() { if constexpr (hotc_complete<T>()) return std::is_final_v<T>; "
         "else return false; }\n"
         "template <class T> constexpr bool hotc_plain() { if constexpr (hotc_complete<T>()) return "
@@ -3237,7 +3240,7 @@ std::string facts_text(const std::vector<FactReq>& reqs, std::vector<std::pair<s
         body += "struct hotc_s" + std::to_string(i) + " { using type = " + reqs[i].type + "; };\nusing hotc_t"
             + std::to_string(i) + " = hotc_s" + std::to_string(i) + "::type;\n";
         const std::string t = "hotc_t" + std::to_string(i);
-        const char* kinds[] = {"is_class", "copy", "nothrow_move", "polymorphic", "final", "plain", "arrow", "esft", "is_enum", "is_union", "shared_like"};
+        const char* kinds[] = {"is_class", "copy", "nothrow_move", "polymorphic", "final", "plain", "arrow", "esft", "is_enum", "is_union", "shared_like", "no_default_ctor"};
         for (const char* k : kinds)
         {
             lines.emplace_back(i, k);
@@ -4547,6 +4550,8 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                 f.is_union = v == 1;
             else if (k == "shared_like")
                 f.shared_like = v == 1;
+            else if (k == "no_default_ctor")
+                f.no_default_ctor = v == 1;
             else
                 f.members[k.substr(7)] = v == 1;
         }
@@ -7538,6 +7543,7 @@ void translate_impl(
             c.shared_from_this = it->second.esft;
             c.is_enum = it->second.is_enum;
             c.is_union = it->second.is_union;
+            c.no_default_ctor = it->second.no_default_ctor;
             c.shared_like = it->second.shared_like;
             c.shared_like = c.shared_like || it->second.stub_handle;
         }

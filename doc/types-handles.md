@@ -225,7 +225,7 @@ class Smith : Actor {
 }
 ```
 
-- Only a constructor call makes the object: `Value<X> x;` or `new X(args)`. The translator does not call a factory function. It does not add a hidden argument, for example a `Context*`. The C++ compiler rejects an abstract class and a missing constructor.
+- Only a constructor call makes the object: `Value<X> x;` or `new X(args)`. The translator does not call a factory function. It does not add a hidden argument, for example a `Context*`. The translator rejects `Value<X> x;` when the headers show that `X` has no constructor without parameters. The C++ compiler rejects an abstract class.
 - A local and a container element are `hot::InlineValue<X>`. A field is `hot::CellValue<X>`.
 - Members use `.`. A native `B*` or `B&` parameter takes the object, where `B` is `X` or a base. A script method takes it as `in Value<X>`.
 - The errors of a script value object apply: a copy, a result, a by-value parameter, a conversion to `X`, `X?` or `Weak<X>`, and the field forms above. A native parameter that is a `SharedPtr`, a `WeakPtr`, a value, an `&&` or a pack is an error.
