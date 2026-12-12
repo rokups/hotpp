@@ -7001,8 +7001,11 @@ void translate_impl(
     // and the constness of the member functions that a body calls on a value parameter.
     hotc::NativeQueries native_q = hotc::collect_native_queries(sc);
     for (const auto& [t, ms] : native_q.methods)
+    {
+        std::set<std::string>& a = asked[t]; // an empty set asks the type facts only
         for (const std::string& m : ms)
-            asked[t].insert("const:" + m);
+            a.insert("const:" + m);
+    }
     // The "stable" fact needs the bodies: a second parse answers it (parse_bases), only for a borrow.
     for (const auto& [t, ms] : native_q.stable_methods)
         for (const std::string& m : ms)
@@ -7671,7 +7674,7 @@ void translate_impl(
     // The hooks of the call-site conversion of a handle to a native parameter (task 33, phase 3).
     // The conversion needs the answer of all overloads (filtered by the number of arguments as
     // native_arg does) to agree on the form and on the handle type.
-    auto wire_native_hooks = [&native_q, &query_answers, &types](RCtx& cx)
+    auto wire_native_hooks = [&native_q, &query_answers, &types, &method_facts, &facts](RCtx& cx)
     {
         cx.native_key = [&native_q](const hotc::ast::CallExpr& c) -> std::string
         {
@@ -7753,6 +7756,14 @@ void translate_impl(
                 out.push_back(std::move(ps));
             }
             return out;
+        };
+        cx.native_method = method_facts.method;
+        // A native class that holds its value: no pointer, no "operator->", no handle (HOT-176).
+        cx.native_value = [&facts](const std::string& type)
+        {
+            auto it = facts.find(type);
+            return it != facts.end() && it->second.known && it->second.is_class && !it->second.arrow
+                && !it->second.shared_like && !it->second.stub_handle;
         };
         cx.native_carrier = [&query_answers, &types, value_pointee](const std::string& key, size_t arg, size_t argc) -> std::string
         {

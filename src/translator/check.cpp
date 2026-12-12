@@ -4733,6 +4733,17 @@ struct QueryCollector
             out.stable_methods[without_reference(q.cpp)].insert(fn);
     }
 
+    // HOT-176: the facts of the native type of a property (a pointer-like type passes a write
+    // through), and the constness of "fn" on it. The key is the C++ type of the lowering.
+    void prop_facts(const Property& p, const std::string& fn = {})
+    {
+        if (p.type.empty() || p.type.rfind("decltype", 0) == 0 || mentions_script(p.type))
+            return;
+        std::set<std::string>& ms = out.methods[without_reference(p.type)];
+        if (!fn.empty())
+            ms.insert(fn);
+    }
+
     // The member function "p.M()" on a value parameter "p".
     void note_method_call(const CallExpr& c)
     {
@@ -4750,11 +4761,19 @@ struct QueryCollector
         else if (auto* m = std::get_if<MemberExpr>(&c.callee->v))
         {
             const std::string* r = simple_name_of(*m->obj);
+            const auto* tm = r ? nullptr : std::get_if<MemberExpr>(&m->obj->v);
+            if (tm && tm->obj && std::holds_alternative<ThisExpr>(tm->obj->v))
+                r = &tm->name; // "this.P.M()": the property "P" (HOT-176)
             if (!r)
                 return;
             obj = *r;
             fn = m->name;
         }
+        // "P.M()" on a property of a native value type: the lowering rejects a writer (HOT-176).
+        if (cls && !fn.empty() && !locals.count(obj))
+            for (const Property& p : cls->props)
+                if (p.name == obj)
+                    prop_facts(p, fn);
         auto it = value_params.find(obj);
         if (it != value_params.end() && !fn.empty())
             out.methods[it->second].insert(fn);
@@ -5009,6 +5028,7 @@ struct QueryCollector
                 body(d.params, d.body);
             for (const Property& p : c.props)
             {
+                prop_facts(p);
                 if (p.get_body)
                     body({}, *p.get_body);
                 if (p.set_body)

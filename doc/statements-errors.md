@@ -144,6 +144,7 @@ Each row shows how HotScript stops one cause of a crash. The mechanism is a comp
 | Empty `front`, `back`, `pop` | Runtime, always on | `IndexOutOfRangeException` | `EmptyContainerOperationsAndNativeExceptionsAreCatchable`; `container_ops_tests.cpp` |
 | Dangling `ref` to a temporary, a local or a `ref` call result | Compile error | None | golden `27`, `28`, `82`-`88`, `94`-`100`, `108` |
 | Use of a stale `ref` or `out` borrow, use of a moved local | Compile error | None | golden `100`, `110`, `111`, `135`, `136`, `151`; `BorrowFlow.*`; `MovedLocal.*` |
+| A change to the copy that a property of a value type gives (the change has no effect) | Compile error | None | `PropertyTranslation.WriteThroughAValueCopyIsAnError` |
 | Dangling view: a return of a local owner, a view field | Compile error | None | golden `106`, `107` |
 | Span local used after a shape change of the owner | Compile error at the use | None | `CheckedPaths`, `Stale` tests |
 | Container change in `foreach` | Runtime, always on | `InvalidOperationException` | `ForeachContainerChangeThrowsContainerChanged`; `foreach_tests.cpp` |

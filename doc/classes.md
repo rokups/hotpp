@@ -164,6 +164,14 @@ class Gauge : Actor {
 
 An accessor body can be an expression: `get => e;` is `get { return e; }`, and `set => e;` is `set { e; }`.
 
+A `get` of a value type gives a copy. A change to that copy has no effect, so it is a compile error: `the property 'L' gives a copy of its value, so this change has no effect`. These forms change the copy:
+
+- An assignment, a compound assignment, `++` or `--` on a member or an element: `P.x = 1`, `L[0] = 1`, `T[0] = 'a'`.
+- A call of a method that changes the object: `L.push_back(1)`, `L.clear()`, `P.Bump()`. A const native method and a script struct method that does not change the object are reads: `L.size()` is valid.
+- `ref var r = L;` and `foreach (ref var e in L)`.
+
+An assignment to the whole property calls the setter, so `L = v;` and `T += "x";` are valid. A property of a handle type gives the handle, so `H.T = "y";` changes the object. A pointer, a smart pointer, a class with `operator->` and a handle pass a write to the object that they point to. Thus `N.ptr.x = 1;` (a pointer member) and `SP.val = 1;` (a `std.shared_ptr`) are valid. To change a part of a value, copy the value to a local, change the local, then assign the local to the property: `var c = L; c.clear(); L = c;`.
+
 ## Structs
 
 A `struct` is a value type: a copy is a real copy. A bare `class` name is a value that owns its object, and `C` is a handle. See [Value uses](types-handles.html#value-uses).

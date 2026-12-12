@@ -146,3 +146,61 @@ TEST(PropertyTranslation, Errors)
     expect_prop_error("    public void f(int get) { }", "'get' is a reserved word");
     expect_prop_error("    public int get { get; }", "'get' is a reserved word");
 }
+
+namespace
+{
+// HOT-176: a class with properties of a value type and of a handle type.
+hotc::TranslateResult translate_copy_props(const std::string& body)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h",
+        std::string("#include <vector>\n#include <string>\n#include <memory>\n#include <functional>\n") + kHeaderV1
+            + "struct V3 { float x = 0; V3* ptr = nullptr; int* ip = nullptr; void Set(float a) { x = a; } "
+              "float Len() const { return x; } };\n"
+              "struct Node { int val = 0; void SetV(int v) { val = v; } };\n"
+              "struct Ptr { int x = 0; Ptr* operator->() { return this; } void Set(int a) { x = a; } };\n");
+    const std::string script =
+        "using \"w.h\";\n"
+        "struct S { public int x; public void Bump() { x++; } public int Get() { return x; } }\n"
+        "class Foo : Widget {\n"
+        "    public std.vector<int> L { get; set; }\n"
+        "    public S P { get; set; }\n"
+        "    public V3 N { get; set; }\n"
+        "    public std.string T { get; set; }\n"
+        "    public Foo H { get; set; }\n"
+        "    public std.shared_ptr<Node> SP { get; set; }\n"
+        "    public std.unique_ptr<Node> UP { get; set; }\n"
+        "    public Ptr PT { get; set; }\n"
+        "    public std.function<void()> F { get; set; }\n"
+        "    public void run(Foo o) {\n"
+        + body + "\n    }\n}\n";
+    return hotc::translate(temp_options(dir, script));
+}
+} // namespace
+
+TEST(PropertyTranslation, WriteThroughAValueCopyIsAnError)
+{
+    const char* msg = "gives a copy of its value, so this change has no effect";
+    for (const char* body : {"L.push_back(1);", "L.clear();", "L.resize(3);", "this.L.clear();", "L[0] = 1;",
+             "T[0] = 'a';", "P.x = 1;", "P.x += 2;", "P.x++;", "this.P.x = 1;", "o.P.x = 1;", "P.Bump();", "N.x = 2;",
+             "N.Set(3);", "ref var r = L;", "ref var r = P.x;", "foreach (ref var e in L) { e = 1; }", "H.P.x = 1;"})
+    {
+        const hotc::TranslateResult r = translate_copy_props(body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+}
+
+TEST(PropertyTranslation, ReadAndWholeWriteOfAValuePropertyStayValid)
+{
+    for (const char* body : {"L = new std.vector<int>();", "T += \"x\";", "int n = (int)L.size(); n++;",
+             "float f = N.Len(); f++;", "int g = P.Get(); g++;", "var c = L; c.clear(); L = c;",
+             "foreach (var e in L) { int k = e; k++; }", "H.T = \"y\";", "H.L.size();", "o.T = \"z\";",
+             // A pointer member, a smart pointer and "operator->" pass the write to another object.
+             "N.ptr.x = 1;", "N.ip[0] = 1;", "N.ptr.Set(1);", "SP.val = 1;", "SP.SetV(2);", "UP.val = 1;",
+             "UP.SetV(1);", "PT.x = 1;", "PT.Set(1);", "F();"})
+    {
+        const hotc::TranslateResult r = translate_copy_props(body);
+        EXPECT_TRUE(r.ok) << body << "\n" << r.diagnostics;
+    }
+}

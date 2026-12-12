@@ -1247,6 +1247,151 @@ struct Lowerer
         return true;
     }
 
+    // HOT-176 (design 12, "Struct values"): a "get" gives a copy. These helpers find the property of
+    // a value type that a write changes through that copy. Each step between the property and the
+    // written place must be a value field of a script struct. Another step (a pointer, a handle, a
+    // native member, an element) can pass the write to another object, so it ends the search.
+    bool holds_value(const ast::TypeRef& tree, const std::string& t) const
+    {
+        for (const ast::TypeRef::Mark& m : tree.marks)
+            if (m.kind == ast::TypeRef::Mark::Kind::Pointer)
+                return false;
+        if (tree.handle || counted_text(t))
+            return false;
+        if (const ClassDef* d = class_named(t))
+            return d->is_value;
+        return cx.native_value && cx.native_value(t);
+    }
+    // The type after the value field steps "fields" from the property "p". Empty: a step can pass
+    // the write to another object.
+    std::string value_path(const Property& p, const std::vector<std::string>& fields) const
+    {
+        if (!holds_value(p.type_tree, p.type))
+            return {};
+        std::string t = p.type;
+        for (const std::string& f : fields)
+        {
+            const ClassDef* d = class_named(t);
+            const Field* fd = nullptr;
+            for (const ClassDef* c = d && d->is_value ? d : nullptr; c && !fd; c = parent_of(*c))
+                for (const Field& x : c->fields)
+                    if (x.name == f)
+                        fd = &x;
+            if (!fd || !holds_value(fd->type_tree, fd->type))
+                return {};
+            t = fd->type;
+        }
+        return t;
+    }
+    // The property that the first "k" parts of the name "n" name, or null.
+    const Property* name_prop(const NameExpr& n, size_t k) const
+    {
+        const std::string& nm = n.parts[k - 1];
+        const ClassDef* d = k > 1 ? prop_class(type_of(NameExprView(n, k - 1)))
+            : cx.locals.count(nm) ? nullptr
+                                  : cx.cls;
+        return d ? find_prop(*d, nm) : nullptr;
+    }
+    // The place "t". "whole": "t" itself can be the property (a "ref" binding, the object of a
+    // call). "call": "t" is the object of a call, so its own step is a step to check. "type" gets
+    // the type of "t".
+    const Property* copy_prop(const Expr& t, bool whole, bool call = false, std::string* type = nullptr)
+    {
+        std::vector<std::string> fields; // the field steps after the property, the first step first
+        const Expr* x = &t;
+        for (bool self = whole;; self = true)
+        {
+            while (auto* p = std::get_if<ParenExpr>(&x->v))
+            {
+                if (!p->inner)
+                    return nullptr;
+                x = p->inner.get();
+            }
+            const bool step = call || x != &t; // the step of "x" leads to the written place
+            const Property* p = nullptr;
+            if (auto* n = std::get_if<NameExpr>(&x->v))
+            {
+                const size_t last = n->parts.size() - (self ? 0 : 1);
+                size_t k = last;
+                while (k >= 1 && !(p = name_prop(*n, k)))
+                    --k;
+                if (!p)
+                    return nullptr;
+                // The last part is the written place itself, unless it is the object of a call.
+                const size_t end = step ? n->parts.size() : std::max(k, n->parts.size() - 1);
+                fields.insert(fields.begin(), n->parts.begin() + k, n->parts.begin() + end);
+            }
+            else if (std::optional<PropRef> r = self ? prop_ref(const_cast<Expr&>(*x)) : std::nullopt)
+                p = find_prop(*r->cls, r->name);
+            if (p)
+            {
+                std::string pt = value_path(*p, fields);
+                if (type)
+                    *type = pt;
+                return pt.empty() ? nullptr : p;
+            }
+            if (std::holds_alternative<NameExpr>(x->v))
+                return nullptr;
+            if (auto* m = std::get_if<MemberExpr>(&x->v); m && !m->safe && m->obj)
+            {
+                if (step)
+                    fields.insert(fields.begin(), m->name);
+                x = m->obj.get();
+            }
+            else if (auto* ix = std::get_if<IndexExpr>(&x->v); ix && ix->obj && !step)
+                x = ix->obj.get();
+            else
+                return nullptr;
+        }
+    }
+    void copy_write_error(const Property& p, uint32_t pos)
+    {
+        error(pos, "the property '" + p.name
+                + "' gives a copy of its value, so this change has no effect. Copy the value to a local, change the "
+                  "local, then assign the local to '"
+                + p.name + "'");
+    }
+    // A write to the place "t" through a property copy. Gives true after the error.
+    bool copy_write_target(const Expr& t, bool whole, uint32_t pos)
+    {
+        const Property* p = copy_prop(t, whole);
+        if (p)
+            copy_write_error(*p, pos);
+        return p;
+    }
+    // "P.M()" where "M" can change the copy that "P" gives: a script struct method that is not
+    // const, or a native method that the probe knows as a writer.
+    bool copy_write_call(const CallExpr& c)
+    {
+        if (!c.callee)
+            return false;
+        const Property* p = nullptr;
+        std::string ot, fn;
+        if (auto* n = std::get_if<NameExpr>(&c.callee->v); n && n->parts.size() >= 2)
+        {
+            p = copy_prop(*c.callee, false, false, &ot); // the parts before the method name
+            fn = n->parts.back();
+        }
+        else if (auto* m = std::get_if<MemberExpr>(&c.callee->v); m && !m->safe && m->obj)
+        {
+            p = copy_prop(*m->obj, true, true, &ot);
+            fn = m->name;
+        }
+        if (!p)
+            return false;
+        bool writes = false;
+        if (const ClassDef* d = class_named(ot))
+        {
+            const Method* f = d->is_value ? find_fn(*d, fn) : nullptr;
+            writes = f && !f->is_readonly && !f->self_const;
+        }
+        else if (cx.native_method)
+            writes = cx.native_method(ot, fn) == 'w';
+        if (writes)
+            copy_write_error(*p, c.pos != 0 ? c.pos : pos_of(*c.callee));
+        return writes;
+    }
+
     // The type of the use "e" of an operator: the type that the operator method returns. A compare
     // gives "bool". Empty: "e" is no operator use.
     std::string op_result_type(const Expr& e) const
@@ -5444,6 +5589,8 @@ struct Lowerer
             return;
         if (type_api(e))
             return;
+        if (auto* c = std::get_if<CallExpr>(&e->v); c && copy_write_call(*c))
+            return;
         member_chain(e);
         if (prop_write(e, discard))
             return;
@@ -5559,6 +5706,9 @@ struct Lowerer
             }
             if ((u->op == "++" || u->op == "--") && u->operand
                 && op_index_target_error(*u->operand, u->pos != 0 ? u->pos : pos_of(*u->operand)))
+                return;
+            if ((u->op == "++" || u->op == "--") && u->operand
+                && copy_write_target(*u->operand, false, pos_of(*u->operand)))
                 return;
             if (u->postfix && u->op == "!" && u->operand)
             { // "x!": a checked unwrap with the message of the place (hot::nonnull)
@@ -5813,6 +5963,8 @@ struct Lowerer
                 error(pos_of(*b->lhs), "'?.' cannot be the target of an assignment inside an expression");
                 return;
             }
+            if (is_assign_op(b->op) && b->lhs && copy_write_target(*b->lhs, false, pos_of(*b->lhs)))
+                return;
             if (b->op == "??" && b->lhs && b->rhs
                 && (is_value_object(type_of(*b->lhs)) || is_value_object(type_of(*b->rhs))))
             {
@@ -7059,6 +7211,8 @@ struct Lowerer
         else if (auto* d = std::get_if<VarDeclStmt>(&x.v))
         {
             method_group(d->init, false);
+            if (d->is_ref && !d->is_out && d->init && copy_write_target(*d->init, true, d->pos))
+                return;
             // A view local is a borrow too (design 05): "Span<int> s = a.xs;" pins "a".
             if ((d->is_ref || view_tree(d->type_tree)) && d->init && weak_root(*d->init).empty())
                 pin_place(d->init, d->name, d->pre, d->pos);
@@ -7231,6 +7385,8 @@ struct Lowerer
             if (fo->range)
                 if (const std::string weak = weak_root(*fo->range); !weak.empty())
                     weak_ref_error(pos_of(*fo->range), weak);
+            if (fo->is_ref && !fo->is_out && fo->range && copy_write_target(*fo->range, true, pos_of(*fo->range)))
+                return;
             const ScopeSave scope(cx);
             if (fo->is_ref && fo->range && weak_root(*fo->range).empty())
                 pin_place(fo->range, fo->name, fo->pre, fo->pos);

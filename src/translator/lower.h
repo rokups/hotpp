@@ -234,6 +234,12 @@ struct RCtx
     //    can take "argc" arguments. A last field "+" marks an overload with a pack or a C variadic.
     //    The lowering unwraps a "T?" argument for a native parameter "T" with it.
     std::function<std::vector<std::vector<std::string>>(const std::string& key, size_t argc)> native_overloads;
+    //  - "native_method" gives the kind of the member function "method" of the native type (the
+    //    answer of NativeMethodFacts::method): 'w' a writer, 'c' a reader, 'n' none, '?' not known.
+    std::function<char(const std::string& type, const std::string& method)> native_method;
+    //  - "native_value" is true for a native class that the probe knows as a value: not a pointer,
+    //    no "operator->", not a handle.
+    std::function<bool(const std::string& type)> native_value;
 };
 
 // The context of a class: the fields and the script fns. A body or an initializer
