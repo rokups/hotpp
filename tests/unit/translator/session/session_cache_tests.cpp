@@ -939,6 +939,30 @@ TEST(SessionCache, CppShadowingHeaderInAnEarlierIncludeDirectoryIsSeen)
     }
 }
 
+// A new header beside the includer hides the one that a quoted include found in another directory.
+TEST(SessionCache, ShadowingHeaderBesideTheIncluderIsSeen)
+{
+    TempDir first, second;
+    fs::create_directories(first.path() / "sub");
+    write_file(first.path() / "sub" / "x.h", "#pragma once\n#include \"y.h\"\n");
+    write_file(second.path() / "y.h", kHeaderV1);
+    for (const fs::path& f : {first.path() / "sub" / "x.h", second.path() / "y.h"})
+        fs::last_write_time(f, fs::last_write_time(f) - std::chrono::seconds(5));
+    hotc::TranslateOptions o = unit_options(
+        first, "using \"sub/x.h\";\nclass Foo : Widget {\n    public override void Update(float dt) { }\n}\n");
+    o.include_dirs = {first.path().string(), second.path().string()};
+    hotc::TranslatorSession s;
+    const hotc::TranslateResult a = hotc::translate(o, s);
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    const std::string shadow = (first.path() / "sub").string() + "/y.h";
+    EXPECT_NE(std::find(a.shadow_paths.begin(), a.shadow_paths.end(), shadow), a.shadow_paths.end());
+    // The new header has no virtual Update: the method is no override any more.
+    write_file(first.path() / "sub" / "y.h", "#pragma once\nclass Widget { public: virtual ~Widget() {} };\n");
+    const hotc::TranslateResult want = plain_translate(o);
+    EXPECT_FALSE(want.ok);
+    expect_same(hotc::translate(o, s), want, "shadowed header");
+}
+
 // A unit that nobody uses for the idle limit goes at the next call.
 TEST(SessionCache, CppIdleUnitIsDisposed)
 {

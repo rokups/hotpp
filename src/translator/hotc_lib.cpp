@@ -3107,6 +3107,43 @@ void add_shadow_stamps(hot::FileSystem* fs, const std::string& rel, const std::v
     }
 }
 
+// Adds (directory of "path", name) for each quoted "#include" line of the text of "f". The
+// search of a quoted include starts in the directory of the includer. A line in a comment or in
+// "#if 0" also counts: that costs one stamp only.
+void quoted_includes(
+    CXTranslationUnit tu, CXFile f, const std::string& path, std::set<std::pair<std::string, std::string>>& out)
+{
+    size_t size = 0;
+    const char* data = clang_getFileContents(tu, f, &size);
+    if (!data)
+        return;
+    std::string dir = std::filesystem::path(path).parent_path().string();
+    if (dir.empty())
+        dir = ".";
+    const std::string_view text(data, size);
+    for (size_t at = 0; at < text.size();)
+    {
+        const size_t eol = std::min(text.find('\n', at), text.size());
+        const std::string_view line = text.substr(at, eol - at);
+        at = eol + 1;
+        size_t i = line.find_first_not_of(" \t");
+        if (i == std::string_view::npos || line[i] != '#')
+            continue;
+        i = line.find_first_not_of(" \t", i + 1);
+        if (i == std::string_view::npos || line.compare(i, 7, "include") != 0)
+            continue;
+        i = line.find_first_not_of(" \t", i + 7);
+        if (i == std::string_view::npos || line[i] != '"')
+            continue;
+        const size_t close = line.find('"', i + 1);
+        if (close == std::string_view::npos)
+            continue;
+        const std::string name(line.substr(i + 1, close - i - 1));
+        if (!std::filesystem::path(name).is_absolute())
+            out.emplace(dir, name);
+    }
+}
+
 // The handle type of a stub: the template with "$T" replaced by the class name.
 std::string handle_type(std::string tpl, const std::string& name)
 {
@@ -4498,9 +4535,11 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     if (!delta)
     {
         std::set<std::string> seen;
+        std::set<std::pair<std::string, std::string>> quoted; // (directory of the includer, name)
         struct IncludeCtx
         {
             std::set<std::string>* seen;
+            std::set<std::pair<std::string, std::string>>* quoted;
             std::vector<FileStamp>* files;
             hot::FileSystem* fs;
                 const std::map<std::string, std::string>* virtual_names;
@@ -4522,9 +4561,12 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                 v->files->push_back(stamp_of(v->fs, path));
                 // The start of the file itself tells if the file is a system header.
                 v->files->back().system = clang_Location_isInSystemHeader(clang_getLocation(v->tu, f, 1, 1)) != 0;
+                // A new file beside a system header is not a usual case: no stamps for it.
+                if (!v->files->back().system)
+                    quoted_includes(v->tu, f, path, *v->quoted);
             }
         };
-        IncludeCtx ctx{&seen, &files, fs, &virtual_names, tu, &main_path};
+        IncludeCtx ctx{&seen, &quoted, &files, fs, &virtual_names, tu, &main_path};
         files.clear();
         clang_getInclusions(tu, on_include, &ctx);
         // The stamps come after the parse.
@@ -4560,6 +4602,10 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                 }
             }
         }
+        // A new header beside an includer hides the one that a quoted include found elsewhere.
+        for (const auto& [dir, name] : quoted)
+            if (!seen.count(dir + "/" + name))
+                add_shadow_stamps(fs, name, {dir}, seen, files, start_ns);
     }
     if (timing)
         timing->stamps_ns += since(t_step);
