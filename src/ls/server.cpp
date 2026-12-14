@@ -12,6 +12,7 @@
 #include "hosts.h"
 #include "jsonrpc.h"
 #include "long_path.h"
+#include "parser/parser.h"
 #include "script_text.h"
 #include "semantic.h"
 #include "hot/clang_files_backend.h"
@@ -7166,6 +7167,19 @@ static std::string untabled_refusal(const Doc& d, const std::string& old_name)
     return "cannot rename " + old_name + ": the table of the resolved names does not have the symbol";
 }
 
+// True for a word that the scripts or the generated C++ cannot use as a name. Contextual words
+// that the parser accepts ("is", "as", "byte") stay names.
+static bool is_reserved_name(const std::string& w)
+{
+    // The words of the parser that are not C++ keywords.
+    static const std::set<std::string> script = {"async", "await", "base", "checked", "finally", "foreach", "get", "in",
+        "interface", "internal", "null", "object", "out", "override", "readonly", "ref", "sealed", "set", "string",
+        "typeof", "unsafe", "var", "where"};
+    const auto& types = hotc::builtin_types();
+    return hotc::is_cpp_keyword(w) || script.count(w)
+        || std::any_of(types.begin(), types.end(), [&w](const hotc::BuiltinType& t) { return w == t.cpp; });
+}
+
 std::variant<json, std::string> Server::on_rename(const Doc& d, const json& p)
 {
     const Pos cur = from_lsp(d.text, p["position"], utf8_);
@@ -7176,6 +7190,8 @@ std::variant<json, std::string> Server::on_rename(const Doc& d, const json& p)
     if (new_name.empty() || !std::all_of(new_name.begin(), new_name.end(), is_id_char)
         || (new_name[0] >= '0' && new_name[0] <= '9'))
         return std::string("the new name is not an identifier: " + new_name);
+    if (is_reserved_name(new_name))
+        return std::string("the new name is a keyword or a type name: " + new_name);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(opt_.rename_budget_ms);
     if (!wait_for_native_ready_until(d, deadline))
         return "cannot rename: " + rename_over_text();

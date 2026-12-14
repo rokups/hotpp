@@ -8,6 +8,7 @@
 #include "../ast.h"
 #include "../diag.h"
 
+#include <string>
 #include <string_view>
 
 namespace hotc
@@ -17,6 +18,9 @@ namespace hotc
 // can report each name. The parser then gives no error for the word.
 // MIGRATION-TEMP: remove after migration (the new reserved words)
 inline thread_local bool g_accept_new_reserved = false;
+
+// True when the name is a C++ keyword.
+bool is_cpp_keyword(const std::string& n);
 
 // Parses the imports, classes, fields and methods of a script.
 // The bodies of the methods and the initializers of the fields stay raw spans.

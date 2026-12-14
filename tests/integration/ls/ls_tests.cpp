@@ -2847,6 +2847,19 @@ TEST(LanguageServer, RenameOfANativeSymbolIsAnError)
     EXPECT_NE(r["error"].value("message", "").find("native"), std::string::npos) << r.dump();
 }
 
+TEST(LanguageServer, RenameToAKeywordOrATypeNameIsAnError)
+{
+    Session s(true);
+    for (const char* name : {"class", "int", "int32_t", "get"})
+    {
+        json p = doc_pos(s.uri, 3, 18);
+        p["newName"] = name;
+        const json r = s.client->request("textDocument/rename", p);
+        ASSERT_TRUE(r.contains("error")) << r.dump();
+        EXPECT_NE(r["error"].value("message", "").find("keyword or a type name"), std::string::npos) << r.dump();
+    }
+}
+
 // The workspace has two versions of the script. Both declare the class Player. The other version
 // does not import this script: its Player is a different symbol. A rename changes only the
 // declaring script and the scripts that import it, thus the other version keeps its names.

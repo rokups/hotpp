@@ -2800,15 +2800,6 @@ ast::Script parse_script_array(std::string_view text, const LineMap& map, Diagno
     return parse_script(text, map, diag, tpl, origin);
 }
 
-namespace
-{
-
-// True when the type tree names "name" (a name after a scope is a member name and does not count).
-bool mentions_name(const ast::TypeRef& type, const std::string& name)
-{
-    return tree_mentions(type, name);
-}
-
 // True when the name is a C++ keyword. A keyword is not a valid alias name in the output.
 bool is_cpp_keyword(const std::string& n)
 {
@@ -2823,6 +2814,15 @@ bool is_cpp_keyword(const std::string& n)
         "try", "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual", "void", "volatile",
         "wchar_t", "while", "xor", "xor_eq"};
     return kw.count(n) != 0;
+}
+
+namespace
+{
+
+// True when the type tree names "name" (a name after a scope is a member name and does not count).
+bool mentions_name(const ast::TypeRef& type, const std::string& name)
+{
+    return tree_mentions(type, name);
 }
 
 // True when the name is a builtin type word of the language (int, uint, string, byte and so on).
