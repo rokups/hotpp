@@ -43,8 +43,8 @@ const FEATURES = [
 const SERVED_LANGUAGES = new Set(['hot', 'rml']);
 
 // Makes the middleware object. In each function the first argument is the document and the last
-// argument is the function "next" that calls the server.
-function onlyHot() {
+// argument is the function "next" that calls the server. "documents" gives the open documents.
+function onlyHot(documents = () => []) {
   const middleware = {};
   for (const name of FEATURES) {
     middleware[name] = (...args) => {
@@ -54,6 +54,20 @@ function onlyHot() {
       return next(...args.slice(0, -1));
     };
   }
+  // The server reads a C++ file from disk. An edit of an unsaved C++ file can damage it, so the
+  // rename stops. The server has the editor text of a "hot" or "rml" document.
+  const rename = middleware.provideRenameEdits;
+  middleware.provideRenameEdits = async (...args) => {
+    const edit = await rename(...args);
+    if (!edit) return edit;
+    // Windows paths have no case: clangd can spell a path in a different case than the editor.
+    const key = (uri) => (process.platform === 'win32' ? uri.toString().toLowerCase() : uri.toString());
+    const targets = new Set(edit.entries().map(([uri]) => key(uri)));
+    const dirty = documents().find(
+      (d) => d.isDirty && !SERVED_LANGUAGES.has(d.languageId) && targets.has(key(d.uri)));
+    if (dirty) throw new Error(`Save ${dirty.uri.fsPath} and then rename again.`);
+    return edit;
+  };
   return middleware;
 }
 

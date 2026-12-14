@@ -764,6 +764,12 @@ private:
         return {{"start", to_lsp(d.text, b, utf8_)}, {"end", to_lsp(d.text, e, utf8_)}};
     }
     json gen_pos(const Doc& d, Pos p) const { return to_lsp(d.gen, p, clangd_utf8_); }
+    // HOT-190: a range of a real C++ file from the columns of clangd to the columns of the client.
+    json client_range(const Text& t, const json& range) const
+    {
+        return {{"start", to_lsp(t, from_lsp(t, range.at("start"), clangd_utf8_), utf8_)},
+            {"end", to_lsp(t, from_lsp(t, range.at("end"), clangd_utf8_), utf8_)}};
+    }
     std::optional<Pos> to_gen(const Doc& d, Pos p) const
     {
         if (!d.map)
@@ -3417,7 +3423,15 @@ json Server::map_location(const Doc& d, const json& loc) const
         loc.contains("targetUri") ? loc.value("targetUri", std::string()) : loc.value("uri", std::string());
     const json range = loc.contains("targetSelectionRange") ? loc["targetSelectionRange"] : loc.value("range", json());
     if (uri != d.gen_uri)
-        return {{"uri", uri}, {"range", range}}; // a native place: no change
+    {
+        // A native place: only the encoding of the columns changes. No place for a file that is not readable.
+        if (clangd_utf8_ == utf8_)
+            return {{"uri", uri}, {"range", range}};
+        const auto text = read_file(uri_to_path(uri));
+        if (!text || !range.is_object())
+            return nullptr;
+        return {{"uri", uri}, {"range", client_range(Text(*text), range)}};
+    }
     const auto s = to_script(d, range["start"]);
     if (!s)
         return imported_location(d, range["start"], true); // null when not in an import
@@ -5781,7 +5795,8 @@ json Server::on_locations(const Doc& d, const json& p, const std::string& method
                 const json loc = sym.value("location", json());
                 if (sym.value("name", std::string()) == here_word && sym.value("containerName", std::string()) == owner->base
                     && loc.is_object() && !gen_docs_.count(loc.value("uri", std::string())))
-                    out.push_back(loc);
+                    if (json m = map_location(d, loc); !m.is_null())
+                        out.push_back(std::move(m));
             }
             // No answer in time: the by_table place below is the script itself, not the base method.
             if (!out.empty() || ms_left(deadline) <= 0)
@@ -7692,14 +7707,15 @@ std::variant<json, std::string> Server::native_rename(const Doc& d, Pos cur, con
     if (!found)
         return what + ": " + (left_ms() <= 0 ? rename_over_text() : last_error);
     // prepareRename checks the start script and the declaration only.
-    if (prepare)
-    {
-        add_ctor_edits(job);
-        return json{{"changes", job.changes}};
-    }
-    if (const std::string why = rename_other_scripts(job, d); !why.empty())
-        return why;
+    if (!prepare)
+        if (const std::string why = rename_other_scripts(job, d); !why.empty())
+            return why;
     add_ctor_edits(job);
+    // Last step: all the code above compares C++ ranges in the columns of clangd.
+    for (const auto& [uri, text] : job.cpp_texts)
+        if (text && job.changes.contains(uri))
+            for (json& e : job.changes[uri])
+                e["range"] = client_range(*text, e["range"]);
     return json{{"changes", job.changes}};
 }
 

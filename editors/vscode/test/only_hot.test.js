@@ -52,4 +52,16 @@ assert.strictEqual(calls, 3);
 const cppEntry = DOCUMENT_SELECTOR.find((s) => s.language === 'cpp');
 assert.ok(cppEntry.pattern.endsWith('*.cpp'));
 assert.ok(!DOCUMENT_SELECTOR.some((s) => s.language === 'cpp' && !s.pattern));
-console.log('only_hot.test.js: ok');
+// A rename stops when an edited C++ file has unsaved text. An unsaved "hot" document is fine.
+(async () => {
+  const uri = { toString: () => 'file:///a.h', fsPath: '/a.h' };
+  const edit = { entries: () => [[uri, []]] };
+  const rename = (document) => onlyHot(() => [document]).provideRenameEdits({ languageId: 'hot' }, () => edit);
+  assert.strictEqual(await rename({ uri, languageId: 'cpp', isDirty: false }), edit);
+  assert.strictEqual(await rename({ uri, languageId: 'hot', isDirty: true }), edit);
+  await assert.rejects(rename({ uri, languageId: 'cpp', isDirty: true }), /Save \/a\.h/);
+  console.log('only_hot.test.js: ok');
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -7237,6 +7237,29 @@ TEST(LanguageServerNative, RenameOfAFunction)
     expect_native_rename(s, "Clamp100(MAX_HP)", "Clamp100", "ClampHp", {});
 }
 
+// HOT-190: the client asks for UTF-16 columns and clangd gives UTF-8 columns.
+TEST(LanguageServerNative, RenameAndDefinitionUseTheClientColumnsInAHeaderWithNonAsciiText)
+{
+    REQUIRE_CLANGD();
+    std::string header = kNativeHeader;
+    header.insert(header.find("int Clamp100("), "/* \xC3\xA4\xC3\xA4 */ ");
+    NativeSession s(kNativeScript, 10000, true, "", 10000, header.c_str());
+    const std::string header_uri = uri_of((s.dir.path() / "natives.h").string());
+    const std::set<std::string> places = word_places(header, "Clamp100", {});
+
+    const json d = s.client->request_answered("textDocument/definition",
+        {{"textDocument", {{"uri", s.uri}}}, {"position", native_pos("Clamp100(MAX_HP)", "Clamp100")}});
+    ASSERT_TRUE(d.contains("result") && d["result"].is_array() && !d["result"].empty()) << d.dump();
+    const json& b = d["result"][0]["range"]["start"];
+    const std::string at = std::to_string(b["line"].get<int>()) + ":" + std::to_string(b["character"].get<int>()) + "-";
+    ASSERT_FALSE(places.empty());
+    EXPECT_EQ(places.begin()->compare(0, at.size(), at), 0) << d.dump();
+
+    const json r = native_rename_request(s, "Clamp100(MAX_HP)", "Clamp100", "ClampHp");
+    ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    EXPECT_EQ(edit_places(r["result"], header_uri, "ClampHp"), places);
+}
+
 TEST(LanguageServerNative, RenameOfAClassChangesTypeUsesWithoutMapSegment)
 {
     REQUIRE_CLANGD();

@@ -82,7 +82,7 @@ function startServer() {
     // The channels live as long as the extension. A restart reuses them: no second section.
     outputChannel: getChannel('Hot++ Language Server'),
     traceOutputChannel: getChannel('Hot++ Language Server Trace'),
-    middleware: onlyHot(),
+    middleware: onlyHot(() => vscode.workspace.textDocuments),
     // The client sends workspace/didChangeWatchedFiles for these files. The code disposes the
     // watchers in deactivate(), so a restart does not leave old watchers.
     synchronize: { fileEvents: watchers },
