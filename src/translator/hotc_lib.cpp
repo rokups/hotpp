@@ -1986,9 +1986,9 @@ std::string manifest_text(const std::vector<ManifestEntry>& entries)
 static uint64_t token_hash(const std::string& text)
 {
     uint64_t h = 1469598103934665603ull;
-    for (const unsigned char c : text)
-        if (!std::isspace(c))
-            h = (h ^ c) * 1099511628211ull;
+    for (const char c : text)
+        if (!std::isspace(static_cast<unsigned char>(c)))
+            h = hot::hash_text({&c, 1}, h);
     return h ? h : 1;
 }
 
@@ -11907,16 +11907,7 @@ ImportFacts analyze_imports(const std::string& text, const std::string& array_tp
 uint64_t text_hash(const std::string& text)
 {
     // FNV-1a over the length and the bytes, then the SplitMix64 finalizer.
-    uint64_t h = 14695981039346656037ULL;
-    auto add = [&h](unsigned char c)
-    {
-        h ^= c;
-        h *= 1099511628211ULL;
-    };
-    for (int i = 0; i < 8; ++i)
-        add(static_cast<unsigned char>(static_cast<uint64_t>(text.size()) >> (8 * i)));
-    for (const char c : text)
-        add(static_cast<unsigned char>(c));
+    uint64_t h = hot::hash_text(text, hot::hash_mix(hot::hash_text({}), text.size()));
     h = (h ^ (h >> 30)) * 0xbf58476d1ce4e5b9ULL;
     h = (h ^ (h >> 27)) * 0x94d049bb133111ebULL;
     return h ^ (h >> 31);

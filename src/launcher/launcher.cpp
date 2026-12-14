@@ -5,6 +5,7 @@
 #include "hot/launcher.h"
 
 #include "hot/backend.h"
+#include "hot/runtime/hashing.h"
 #include "hot/runtime/loader.h"
 #include "hot/runtime/scheduler.h"
 #include "hot/runtime/threads.h"
@@ -173,14 +174,10 @@ std::function<void(const std::string&)> log_of(const Options& options)
 }
 
 // FNV-1a: the same hash on each platform and each standard library.
-std::string hash_text(const std::string& text)
+std::string hex_hash(const std::string& text)
 {
-    uint64_t h = 1469598103934665603ull;
-    for (const unsigned char c : text)
-    {
-        h ^= c;
-        h *= 1099511628211ull;
-    }
+    // This seed is not the default seed of hot::hash_text. It stays: it names the cache directory.
+    const uint64_t h = hot::hash_text(text, 1469598103934665603ull);
     char buffer[17];
     std::snprintf(buffer, sizeof buffer, "%016llx", static_cast<unsigned long long>(h));
     return buffer;
@@ -432,7 +429,7 @@ std::string default_cache_dir(const std::string& script_path)
     else
         base = fs::temp_directory_path(ec);
 #endif
-    const fs::path dir = base / "hot" / hash_text(absolute.generic_string());
+    const fs::path dir = base / "hot" / hex_hash(absolute.generic_string());
     fs::create_directories(dir, ec);
     return dir.string();
 }

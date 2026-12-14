@@ -22,6 +22,7 @@
 #include <sstream>
 #include <thread>
 
+#include "hot/runtime/hashing.h"
 #include "hot/runtime/process.h"
 #include "long_path.h"
 
@@ -36,16 +37,6 @@ namespace
 {
 
 constexpr const char* kMagic = "hot-index";
-
-uint64_t fnv1a(const std::string& s, uint64_t h)
-{
-    for (const unsigned char c : s)
-    {
-        h ^= c;
-        h *= 1099511628211ull;
-    }
-    return h;
-}
 
 std::string hex16(uint64_t v)
 {
@@ -268,7 +259,7 @@ void SymbolIndex::open(const std::string& dir)
 std::string SymbolIndex::digest(const std::string& content)
 {
     // Two FNV-1a runs with different starts, and the size.
-    return hex16(fnv1a(content, 14695981039346656037ull)) + hex16(fnv1a(content, 0x9e3779b97f4a7c15ull)) + "-"
+    return hex16(hash_text(content)) + hex16(hash_text(content, 0x9e3779b97f4a7c15ull)) + "-"
         + std::to_string(content.size());
 }
 
@@ -479,7 +470,7 @@ std::string SymbolIndex::cached_digest(const std::string& script_path, const std
 
 std::string SymbolIndex::shard_path(const std::string& script_path) const
 {
-    return path_utf8(utf8_path(dir_) / (hex16(fnv1a(script_path, 14695981039346656037ull)) + ".idx"));
+    return path_utf8(utf8_path(dir_) / (hex16(hash_text(script_path)) + ".idx"));
 }
 
 std::optional<IndexShard> SymbolIndex::load(const std::string& script_path, const std::string& dig)

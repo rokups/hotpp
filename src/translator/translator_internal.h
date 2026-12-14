@@ -281,7 +281,7 @@ bool implements_iface_method(const std::vector<hotc::ast::InterfaceDef>& ifaces,
 void mark_override_sig(
     const hotc::ast::Method& m, const NativeVirtual& v, const hotc::TypeModel& types, const hotc::LineMap& map);
 CXCursor find_class(CXCursor root, const std::string& written);
-unsigned long long hash_text(const std::string& text);
+using hot::hash_text;
 std::string handle_type(std::string tpl, const std::string& name);
 bool is_global_query(const std::string& q);
 bool is_code_query(const std::string& q);

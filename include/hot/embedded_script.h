@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "hot/runtime/hashing.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -371,9 +373,7 @@ inline bool has_handler_prefix(const std::string& p)
 // text as 16 lowercase hexadecimal digits.
 inline std::string handler_stub_name(std::string_view expr)
 {
-    unsigned long long h = 14695981039346656037ull;
-    for (const char c : expr)
-        h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+    const uint64_t h = hash_text(expr);
     static const char digits[] = "0123456789abcdef";
     std::string name = "rml_on_";
     for (int shift = 60; shift >= 0; shift -= 4)

@@ -30,6 +30,7 @@
     #include <malloc.h>
 #endif
 
+#include "hot/runtime/hashing.h"
 #include "hot/runtime/hidden.h"
 #include "hot/runtime/records.h"
 #include "hot/runtime/shell.h"
@@ -411,8 +412,7 @@ inline uint64_t layout_hash(const FieldInfo* fields, uint32_t n, uint32_t size)
     uint64_t h = 1469598103934665603ull;
     const auto mix = [&h](const char* t)
     {
-        for (; t && *t; ++t)
-            h = (h ^ static_cast<unsigned char>(*t)) * 1099511628211ull;
+        h = hash_text(t ? t : "", h);
         h = (h ^ 0xFFu) * 1099511628211ull;
     };
     const auto num = [&h](uint64_t v) { h = (h ^ v) * 1099511628211ull; };

@@ -15,32 +15,14 @@ long long now_ns()
                                       .count());
 }
 
-// FNV-1a hash of a text.
-unsigned long long hash_text(const std::string& text)
-{
-    unsigned long long h = 14695981039346656037ULL;
-    for (const char c : text)
-    {
-        h ^= static_cast<unsigned char>(c);
-        h *= 1099511628211ULL;
-    }
-    return h;
-}
-
 // FNV-1a hash of the content of a file.
 unsigned long long hash_file(const std::string& path)
 {
-    unsigned long long h = 14695981039346656037ULL;
+    uint64_t h = hash_text({});
     std::ifstream f(path, std::ios::binary);
     char buf[8192];
     while (f.read(buf, sizeof buf) || f.gcount() > 0)
-    {
-        for (std::streamsize i = 0; i < f.gcount(); ++i)
-        {
-            h ^= static_cast<unsigned char>(buf[i]);
-            h *= 1099511628211ULL;
-        }
-    }
+        h = hash_text({buf, static_cast<size_t>(f.gcount())}, h);
     return h;
 }
 

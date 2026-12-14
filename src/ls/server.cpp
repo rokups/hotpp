@@ -742,7 +742,6 @@ private:
     void run_locked(const json& msg);
     // The slow worker: a FIFO queue and one thread. It runs the requests that can take long.
     static bool is_slow_method(const std::string& method) { return method == "textDocument/references"; }
-    void enqueue_slow(const json& msg);
     void worker_loop();
     void stop_worker();
     std::thread worker_;
@@ -3431,16 +3430,10 @@ void Server::map_clangd_diagnostics(Doc& d)
             while (we < static_cast<int>(gl.size()) && is_id_char(gl[static_cast<size_t>(we)]))
                 ++we;
             const std::string_view w = gl.substr(static_cast<size_t>(wb), static_cast<size_t>(we - wb));
-            size_t found = std::string_view::npos;
-            for (size_t from = 0; !w.empty() && (found = sl.find(w, from)) != std::string_view::npos; from = found + 1)
+            const std::vector<int> found_at = w.empty() ? std::vector<int>{} : whole_word_cols(sl, std::string(w));
+            if (!found_at.empty())
             {
-                const bool left = found == 0 || !is_id_char(sl[found - 1]);
-                const bool right = found + w.size() >= sl.size() || !is_id_char(sl[found + w.size()]);
-                if (left && right)
-                    break;
-            }
-            if (found != std::string_view::npos && !w.empty())
-            {
+                const size_t found = static_cast<size_t>(found_at.front());
                 b = {line, static_cast<int>(found)};
                 e = {line, static_cast<int>(found + w.size())};
             }
@@ -6372,17 +6365,12 @@ std::variant<std::set<Pos>, std::string> Server::symbol_places(
         // The mapped start can be the start of the expression ("this" of "this.heal"). Take the
         // first whole word "old_name" on the line from there.
         const std::string_view l = d.text.line(s->line);
-        for (size_t at = l.find(old_name, static_cast<size_t>(s->col)); at != std::string_view::npos;
-            at = l.find(old_name, at + 1))
-        {
-            const bool left = at == 0 || !is_id_char(l[at - 1]);
-            const bool right = at + old_name.size() >= l.size() || !is_id_char(l[at + old_name.size()]);
-            if (left && right)
+        for (const int at : whole_word_cols(l, old_name))
+            if (at >= s->col)
             {
-                starts.insert({s->line, static_cast<int>(at)});
+                starts.insert({s->line, at});
                 break;
             }
-        }
     }
     return starts;
 }
@@ -6801,15 +6789,11 @@ std::variant<Server::PlaceMap, std::string> Server::places_of(
             for (const hotc::UnresolvedName& u : table->unresolved)
                 if (u.length == name.size() && u.offset <= text.s.size() && text.s.compare(u.offset, u.length, name) == 0)
                     asks.push_back(u.offset);
+            const std::vector<int> words = whole_word_cols(text.s, name);
             for (const auto& [b, e2] : table->raw_ranges)
-                for (size_t at = text.s.find(name, b); at != std::string::npos && at + name.size() <= e2;
-                    at = text.s.find(name, at + 1))
-                {
-                    const bool left = at == 0 || !is_id_char(text.s[at - 1]);
-                    const bool right = at + name.size() >= text.s.size() || !is_id_char(text.s[at + name.size()]);
-                    if (left && right)
+                for (const int col : words)
+                    if (const auto at = static_cast<size_t>(col); at >= b && at + name.size() <= e2)
                         asks.push_back(static_cast<uint32_t>(at));
-                }
         };
         if (e)
         {
@@ -7459,7 +7443,6 @@ static size_t skip_non_code(const std::string& s, size_t i)
 void Server::add_ctor_edits(NativeRenameJob& job)
 {
     const std::string& old = job.old_name;
-    auto is_id = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     std::vector<std::string> uris;
     for (const auto& [uri, edits] : job.changes.items())
         if (!(uri.size() > 4 && uri.compare(uri.size() - 4, 4, ".hot") == 0))
@@ -7483,7 +7466,8 @@ void Server::add_ctor_edits(NativeRenameJob& job)
                 ++i;
             return i;
         };
-        auto name_at = [&](size_t i) { return s.compare(i, old.size(), old) == 0 && (i + old.size() >= s.size() || !is_id(s[i + old.size()])) && (i == 0 || !is_id(s[i - 1])); };
+        const std::vector<int> words = whole_word_cols(s, old);
+        auto name_at = [&](size_t i) { return std::binary_search(words.begin(), words.end(), static_cast<int>(i)); };
         for (const size_t b : have)
         {
             // An out-of-class definition: Old::Old( and Old::~Old(. The name can have template
@@ -7520,13 +7504,13 @@ void Server::add_ctor_edits(NativeRenameJob& job)
             size_t kw_at = std::string::npos;
             for (size_t k = from; k < b;)
             {
-                if (!is_id(s[k]))
+                if (!is_id_char(s[k]))
                 {
                     ++k;
                     continue;
                 }
                 size_t e = k;
-                while (e < b && is_id(s[e]))
+                while (e < b && is_id_char(s[e]))
                     ++e;
                 const std::string word = s.substr(k, e - k);
                 if (word == "struct" || word == "class")
@@ -7545,7 +7529,7 @@ void Server::add_ctor_edits(NativeRenameJob& job)
             size_t before = kw_at;
             while (before > from && std::isspace(static_cast<unsigned char>(s[before - 1])))
                 --before;
-            if (before >= from + 4 && s.compare(before - 4, 4, "enum") == 0 && (before == from + 4 || !is_id(s[before - 5])))
+            if (before >= from + 4 && s.compare(before - 4, 4, "enum") == 0 && (before == from + 4 || !is_id_char(s[before - 5])))
                 continue;
             i = skip_ws(b + old.size());
             if (s.compare(i, 5, "final") == 0)

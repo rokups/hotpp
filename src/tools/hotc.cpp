@@ -145,14 +145,23 @@ namespace
     std::exit(2);
 }
 
-bool read_file(const std::string& path, std::string& text)
+// Reads a whole file as bytes. A false result means a read error. Without "keep_cr", Windows
+// changes CRLF to LF, as a text stream does.
+bool read_file(const std::string& path, std::string& text, [[maybe_unused]] bool keep_cr = false)
 {
-    std::ifstream f(path);
+    std::ifstream f(path, std::ios::binary);
     if (!f)
         return false;
-    std::stringstream ss;
+    std::ostringstream ss;
     ss << f.rdbuf();
+    if (f.bad())
+        return false;
     text = ss.str();
+#ifdef _WIN32
+    if (!keep_cr)
+        for (size_t at = 0; (at = text.find("\r\n", at)) != std::string::npos; ++at)
+            text.erase(at, 1);
+#endif
     return true;
 }
 
@@ -539,6 +548,33 @@ std::string cpp_string_literal(const std::string& text)
     return out.empty() ? "    \"\"\n" : out;
 }
 
+// The options of each mode that translates, with the preludes. False: a prelude cannot be read.
+bool set_translate_options(const Args& args, hotc::TranslateOptions& opt)
+{
+    opt.generation = 1;
+    opt.strict_borrowed = args.strict_borrowed;
+    opt.format_lib = args.format_lib;
+    opt.view_type = args.view_type;
+    // Without --resource-dir the translator needs the default. A portable build finds it at run time.
+    opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
+    opt.target = args.target;
+    opt.sysroot = args.sysroot;
+    opt.std_version = args.std_version;
+    opt.include_dirs = args.include_dirs;
+    opt.defines = args.defines;
+    for (const std::string& file : args.preludes)
+    {
+        std::string text;
+        if (!read_file(file, text))
+        {
+            std::fprintf(stderr, "hotc: error: cannot read %s\n", file.c_str());
+            return false;
+        }
+        opt.preludes.emplace_back(file, std::move(text));
+    }
+    return true;
+}
+
 int run_aot(const Args& args)
 {
     if (args.has_compiler_option || args.out_dir.empty())
@@ -548,29 +584,10 @@ int run_aot(const Args& args)
     if (args.inputs.empty())
         usage();
     hotc::TranslateOptions base;
-    base.generation = 1;
+    if (!set_translate_options(args, base))
+        return 1;
     base.aot = true;
     base.aot_optimized = args.aot_optimized;
-    base.strict_borrowed = args.strict_borrowed;
-    base.format_lib = args.format_lib;
-    base.view_type = args.view_type;
-    // Without --resource-dir the translator needs the default. A portable build finds it at run time.
-    base.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
-    base.target = args.target;
-    base.sysroot = args.sysroot;
-    base.std_version = args.std_version;
-    base.include_dirs = args.include_dirs;
-    base.defines = args.defines;
-    for (const std::string& file : args.preludes)
-    {
-        std::string text;
-        if (!read_file(file, text))
-        {
-            std::fprintf(stderr, "hotc: error: cannot read %s\n", file.c_str());
-            return 1;
-        }
-        base.preludes.emplace_back(file, std::move(text));
-    }
     if (args.has_scripts_file && !args.unit_names.empty())
     {
         std::fprintf(stderr, "hotc: error: --unit-name does not work with --scripts-file\n");
@@ -911,26 +928,10 @@ int run_emit(const Args& args)
     if (args.has_build_only || args.has_aot_only || args.inputs.size() != 1 || args.gen < 1)
         usage();
     hotc::TranslateOptions opt;
+    if (!set_translate_options(args, opt))
+        return 1;
     opt.generation = args.gen;
     opt.export_generation = true; // "--gen N" is explicit: the module names its generation
-    opt.strict_borrowed = args.strict_borrowed;
-    opt.format_lib = args.format_lib;
-    opt.view_type = args.view_type;
-    opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
-    opt.target = args.target;
-    opt.sysroot = args.sysroot;
-    opt.std_version = args.std_version;
-    opt.include_dirs = args.include_dirs;
-    for (const std::string& file : args.preludes)
-    {
-        std::string text;
-        if (!read_file(file, text))
-        {
-            std::fprintf(stderr, "hotc: error: cannot read %s\n", file.c_str());
-            return 1;
-        }
-        opt.preludes.emplace_back(file, std::move(text));
-    }
     const std::string& input = args.inputs[0];
     opt.script_name = input;
     if (args.unit_names.size() > 1)
@@ -998,28 +999,10 @@ int run_migrate(const Args& args)
     for (const std::string& input : args.inputs)
     {
         hotc::TranslateOptions opt;
-        opt.generation = 1;
-        opt.strict_borrowed = args.strict_borrowed;
-        opt.format_lib = args.format_lib;
-        opt.view_type = args.view_type;
-        opt.resource_dir = args.resource_dir.empty() ? hot::default_paths().resource_dir : args.resource_dir;
-        opt.target = args.target;
-        opt.sysroot = args.sysroot;
-        opt.std_version = args.std_version;
-        opt.defines = args.defines;
-        opt.include_dirs = args.include_dirs;
-        for (const std::string& file : args.preludes)
-        {
-            std::string text;
-            if (!read_file(file, text))
-            {
-                std::fprintf(stderr, "hotc: error: cannot read %s\n", file.c_str());
-                return 1;
-            }
-            opt.preludes.emplace_back(file, std::move(text));
-        }
+        if (!set_translate_options(args, opt))
+            return 1;
         opt.script_name = input;
-        if (!read_file(input, opt.script_text))
+        if (!read_file(input, opt.script_text, true))
         {
             std::fprintf(stderr, "hotc: error: cannot read %s\n", input.c_str());
             return 1;
@@ -1122,21 +1105,19 @@ int run_build(const Args& args)
     bool failed = false;
     for (const std::string& path : args.inputs)
     {
-        std::ifstream in(path);
-        if (!in)
+        std::string text;
+        if (!read_file(path, text))
         {
             std::fprintf(stderr, "hotc: error: cannot read %s\n", path.c_str());
             failed = true;
             continue;
         }
-        std::stringstream ss;
-        ss << in.rdbuf();
         const std::string stem = fs::path(path).stem().string();
         const std::string so =
             single_so ? args.output : out_dir + "/" + stem + ".g" + std::to_string(args.gen) + hot::module_suffix();
         std::string error;
         std::vector<std::string> deps;
-        const bool built = backend.build({path, ss.str(), {}}, static_cast<uint32_t>(args.gen), so, error, &deps);
+        const bool built = backend.build({path, text, {}}, static_cast<uint32_t>(args.gen), so, error, &deps);
         if (!built)
         {
             std::fputs(error.c_str(), stderr);
@@ -1165,20 +1146,6 @@ int run_build(const Args& args)
     if (!failed && !args.depfile.empty() && !write_depfile(args.depfile, dep_rules))
         failed = true;
     return failed ? 1 : 0;
-}
-
-// Reads a whole file as bytes. A false result means a read error.
-bool read_bytes(const std::string& path, std::string& text)
-{
-    std::ifstream f(path, std::ios::binary);
-    if (!f)
-        return false;
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    if (f.bad())
-        return false;
-    text = ss.str();
-    return true;
 }
 
 // The mode --mask-embedded. The arguments after the flag are: <in> <prefix-file> -o <out> [--tag T].
@@ -1221,12 +1188,12 @@ int run_mask(int argc, char** argv)
         }
     }
     std::string text, prefix;
-    if (!read_bytes(positional[0], text))
+    if (!read_file(positional[0], text, true))
     {
         std::fprintf(stderr, "hotc: error: cannot read %s\n", positional[0].c_str());
         return 1;
     }
-    if (!read_bytes(positional[1], prefix))
+    if (!read_file(positional[1], prefix, true))
     {
         std::fprintf(stderr, "hotc: error: cannot read %s\n", positional[1].c_str());
         return 1;
@@ -1242,7 +1209,7 @@ int run_mask(int argc, char** argv)
     if (!handlers.empty())
     {
         std::string tpl;
-        if (!read_bytes(handlers, tpl))
+        if (!read_file(handlers, tpl, true))
         {
             std::fprintf(stderr, "hotc: error: cannot read %s\n", handlers.c_str());
             return 1;
@@ -1269,16 +1236,7 @@ int run_mask(int argc, char** argv)
         std::printf("hotc: no script block in %s\n", positional[0].c_str());
         return 0;
     }
-    std::ofstream f(out, std::ios::binary | std::ios::trunc);
-    f.write(masked.data(), static_cast<std::streamsize>(masked.size()));
-    f.close();
-    if (!f)
-    {
-        std::fprintf(stderr, "hotc: error: cannot write %s\n", out.c_str());
-        fs::remove(fs::path(out), ec); // no partial output; the error is ignored
-        return 1;
-    }
-    return 0;
+    return write_file(out, masked) ? 0 : 1;
 }
 
 } // namespace
