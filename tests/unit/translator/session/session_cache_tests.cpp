@@ -1267,3 +1267,32 @@ TEST(SessionCache, ScriptsWithTheSameImportsShareOneProbeUnit)
     EXPECT_EQ(a.timing.preamble_builds + b.timing.preamble_builds + c.timing.preamble_builds, 1);
     EXPECT_EQ(session.probe_cache_size(), 1u); // one preamble text for both scripts
 }
+
+// HOT-202: the entry map has a limit. The least recently used entry goes out.
+TEST(SessionCache, EntryMapEvictsTheLeastRecentlyUsedEntry)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    fs::last_write_time(dir.path() / "w.h", fs::last_write_time(dir.path() / "w.h") - std::chrono::seconds(5));
+    hotc::TranslatorSession session;
+    const auto run = [&](int key)
+    {
+        hotc::TranslateOptions o = temp_options(dir, widget_script("Update(float dt)", "override "));
+        o.defines = {"-DHOT_KEY=" + std::to_string(key)}; // each value is a new key
+        o.probe_unit = 0;
+        const hotc::TranslateResult r = hotc::translate(o, session);
+        ASSERT_TRUE(r.ok) << r.diagnostics;
+    };
+    constexpr int kMax = 2;
+    session.set_session_cache_limit(kMax);
+    for (int key = 0; key < kMax; ++key)
+        run(key);
+    run(0); // key 1 is now the oldest
+    run(kMax);
+    EXPECT_EQ(session.session_cache_size(), static_cast<size_t>(kMax));
+    const int parses = session.parse_count();
+    run(0);
+    EXPECT_EQ(session.parse_count(), parses);
+    run(1);
+    EXPECT_EQ(session.parse_count(), parses + 1);
+}

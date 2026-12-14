@@ -41,6 +41,18 @@ size_t TranslatorSession::tu_cache_size() const
     return impl_->tu_cache.size();
 }
 
+void TranslatorSession::set_session_cache_limit(size_t n)
+{
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    impl_->entry_max = n;
+}
+
+size_t TranslatorSession::session_cache_size() const
+{
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->entries.size();
+}
+
 size_t TranslatorSession::import_cache_size() const
 {
     std::lock_guard<std::mutex> lock(impl_->import_mutex);
@@ -105,14 +117,7 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
 {
     // A name with the marker is not declared: it is no miss, and the answer is the one of a failed lookup.
     const auto marked = [&](const std::string& s) { return !marker.empty() && s.find(marker) != std::string::npos; };
-    std::shared_ptr<hotc::TranslatorSession::Impl::Entry> entry;
-    {
-        std::lock_guard<std::mutex> map_lock(S.mutex);
-        auto& slot = S.entries[key];
-        if (!slot)
-            slot = std::make_shared<hotc::TranslatorSession::Impl::Entry>();
-        entry = slot;
-    }
+    const std::shared_ptr<hotc::TranslatorSession::Impl::Entry> entry = S.entry_for(key);
     const auto wait_start = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(entry->mutex);
     if (timing)

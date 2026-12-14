@@ -341,6 +341,7 @@ struct TranslatorSession::Impl
         ProbeIndex index; // the walks of the root for a delta probe
         // The start of the earliest parse that gave facts to the entry (TranslateResult::parse_start_ns).
         int64_t parse_start_ns = 0;
+        uint64_t used = 0; // the LRU tick; the map "mutex" guards it, so "reset" keeps it
         // Clears all data fields. The caller holds "mutex". If you add a field, add it here.
         void reset()
         {
@@ -355,10 +356,34 @@ struct TranslatorSession::Impl
             parse_start_ns = 0;
         }
     };
-    // "mutex" guards only the map. Lock order: an entry first, then the map. Never lock an
+    // The least recently used entry goes out at "entry_max" (256) entries.
+    // "mutex" guards only the map, the tick and the limit. Lock order: an entry first, then the map. Never lock an
     // entry while the map is locked. An entry stays alive while a call holds its pointer.
     std::mutex mutex;
     std::map<std::string, std::shared_ptr<Entry>> entries;
+    static constexpr size_t kEntryCacheMax = 256;
+    size_t entry_max = kEntryCacheMax;
+    uint64_t entry_tick = 0;
+    // Gives the entry of the key, a new one if necessary. An evicted entry stays alive while a call
+    // holds its pointer; its results are then lost. A BodyJob has only the key: it finds no entry.
+    std::shared_ptr<Entry> entry_for(const std::string& key)
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        auto& slot = entries[key];
+        if (!slot)
+            slot = std::make_shared<Entry>();
+        std::shared_ptr<Entry> entry = slot;
+        entry->used = ++entry_tick;
+        while (entries.size() > entry_max)
+        {
+            auto oldest = entries.begin();
+            for (auto it = entries.begin(); it != entries.end(); ++it)
+                if (it->second->used < oldest->second->used)
+                    oldest = it;
+            entries.erase(oldest);
+        }
+        return entry;
+    }
     std::atomic<int> parses{0};
     // The libclang units of the .cpp scripts, kept for the reparse. See hotc::TuCache for the
     // thread rule: a parse takes the unit out, so one thread at a time uses a unit.

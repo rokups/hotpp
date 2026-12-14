@@ -638,6 +638,8 @@ public:
 
     int parse_count() const; // the number of libclang parses until now
     size_t probe_cache_size() const; // the kept probe units (TranslateOptions::probe_unit)
+    size_t session_cache_size() const; // the kept entries, one for each set of flags and imports
+    void set_session_cache_limit(size_t n); // the most kept entries (default 256); for the tests
     void clear(); // drops the cache, also the parsed imports
     // The most libclang units that the session keeps for a reparse of a .cpp script (default 4).
     // 0 turns the reuse off. Call it before the translate calls.
