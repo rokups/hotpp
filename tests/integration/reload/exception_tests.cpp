@@ -2267,9 +2267,18 @@ HOT_PATH_CASE(ForeachOverAMemberOfATemporaryKeepsTheRoot,
 const char* const kGrowSource = R"(
 using "Actor.h";
 using <vector>;
+using <memory>;
 
-class Box { public int f = 10; }
+class Box { public int f = 10; public int got = 0; public void Take(int v) { this.got = v; } public int Plus(int v) { return this.got + v; } }
 struct Pt { public int f; }
+struct Cell { public int got; public void Take(int v) { this.got = v; } }
+struct St
+{
+    public std.vector<int> v;
+    public void Add(int n) { this.v.push_back(n); }
+    public void Ref(ref int x, int n) { x += n; }
+    public int Sum(int n) { int s = 0; foreach (var e in this.v) s += e; return s * 10 + n; }
+}
 
 class Boss : Actor {
     public float res = 0.0;
@@ -2279,6 +2288,11 @@ class Boss : Actor {
     public std.vector<int> xs;
     public std.vector<Box> boxes;
     public std.vector<Pt?> pts;
+    public std.vector<std.shared_ptr<Cell>> sps;
+    public std.shared_ptr<Cell> kept;
+    public std.vector<St> sts;
+    public std.vector<std.vector<int>> ls;
+    public std.vector<St?> osts;
     public std.vector<Box> Items { get { this.gets += 1; return this.boxes; } }
     public int Next { get { this.gets += 1; return 0; } }
     public int Growing { get { return GrowBoxes(); } }
@@ -2287,11 +2301,24 @@ class Boss : Actor {
     public int GrowBoxes() { for (int i = 0; i < 1000; ++i) this.boxes.push_back(new Box()); return 2; }
     public int GrowPts() { for (int i = 0; i < 1000; ++i) this.pts.push_back(new Pt()); return 2; }
     public int Idx() { this.calls += 1; return 0; }
+    public Box? old = null;
+    public int Keep() { this.old = this.boxes[0]; return GrowBoxes(); }
+    public int GrowSps() { this.kept = this.sps.back(); for (int i = 0; i < 1000; ++i) this.sps.push_back(std.make_shared<Cell>()); return 2; }
+    public int Front() { this.old = this.boxes[0]; this.boxes.insert(this.boxes.begin(), new Box()); return 2; }
+    public int Replace() { this.old = this.boxes[0]; this.boxes[0] = new Box(); return 2; }
+    public int Null() { this.old = this.boxes[0]; this.boxes[0] = null; return 2; }
+    public int GrowSts() { for (int i = 0; i < 1000; ++i) this.sts.push_back(new St()); return 2; }
+    public int GrowLs() { for (int i = 0; i < 1000; ++i) this.ls.push_back(std.vector<int>()); return 2; }
+    public int GrowOsts() { for (int i = 0; i < 1000; ++i) this.osts.push_back(new St()); return 2; }
 
     public override void Tick(float dt) {
         this.xs.clear(); this.xs.push_back(10);
         this.boxes.clear(); this.boxes.push_back(new Box());
         this.pts.clear(); this.pts.push_back(new Pt());
+        this.sps.clear(); this.sps.push_back(std.make_shared<Cell>());
+        this.sts.clear(); this.sts.push_back(new St());
+        this.ls.clear(); this.ls.push_back(std.vector<int>());
+        this.osts.clear(); this.osts.push_back(new St());
         @BODY@
     }
 }
@@ -2325,6 +2352,28 @@ HOT_GROW_CASE(SafeGetterRoot, "this.Items[0]?.f = GrowBoxes(); this.res = (this.
 HOT_GROW_CASE(SafeGetterIndex, "this.boxes[this.Next]?.f = GrowBoxes(); this.res = (this.boxes[0]?.f ?? 0) * 10 + this.gets;", 21.0f)
 HOT_GROW_CASE(SafeChangedIndex, "this.boxes[this.cur]?.f = Advance(); this.res = (this.boxes[0]?.f ?? 0) * 100 + (this.boxes[1]?.f ?? 0);", 210.0f)
 HOT_GROW_CASE(SafeGetterRight, "this.boxes[0]?.f = this.Growing; this.res = (this.boxes[0]?.f ?? 0);", 2.0f)
+
+// HOT-208: an argument grows the container of the object of a call.
+HOT_GROW_CASE(CallStruct, "this.sts[0].Add(GrowSts()); this.res = this.sts[0].v[0];", 2.0f)
+HOT_GROW_CASE(CallValue, "this.sts[0].Add(1); this.res = this.sts[0].Sum(GrowSts());", 12.0f)
+HOT_GROW_CASE(CallContainer, "this.ls[0].push_back(GrowLs()); this.res = this.ls[0][0];", 2.0f)
+// "back()" names the last element after the arguments run.
+HOT_GROW_CASE(CallBack, "this.sts.back().Add(GrowSts()); this.res = this.sts.back().v[0];", 2.0f)
+HOT_GROW_CASE(CallAt, "this.ls.at(Idx()).push_back(GrowLs()); this.res = this.ls[0][0] * 10 + this.calls;", 21.0f)
+HOT_GROW_CASE(CallClass, "this.boxes[0].Take(GrowBoxes()); this.res = this.boxes[0].got;", 2.0f)
+HOT_GROW_CASE(CallChangedIndex, "this.boxes[this.cur].Take(Advance()); this.res = this.boxes[0].got * 10 + this.boxes[1].got;", 20.0f)
+HOT_GROW_CASE(CallRefArg, "int k = 1; this.sts[0].Ref(k, GrowSts()); this.res = k;", 3.0f)
+HOT_GROW_CASE(CallSafe, "this.osts[0]?.Add(GrowOsts()); this.res = (this.osts[0]?.v[0] ?? 0);", 2.0f)
+HOT_GROW_CASE(CallSafeValue, "this.res = (this.osts[Idx()]?.Sum(GrowOsts()) ?? 0) * 10 + this.calls;", 21.0f)
+// The object of a handle element is the one that the element held before the arguments.
+HOT_GROW_CASE(HandleBack, "this.boxes.back().Take(Keep()); this.res = (this.old?.got ?? 0) * 10 + this.boxes.back().got;", 20.0f)
+HOT_GROW_CASE(SharedBack, "this.sps.back().Take(GrowSps()); this.res = this.kept.got * 10 + this.sps.back().got;", 20.0f)
+HOT_GROW_CASE(SharedAt, "this.sps.at(0).Take(GrowSps()); this.res = this.sps.at(0).got;", 2.0f)
+HOT_GROW_CASE(SharedVar, "var v = this.sps; v.back().Take(GrowSps()); this.res = this.kept.got;", 2.0f)
+HOT_GROW_CASE(HandleFront, "this.boxes[0].Take(Front()); this.res = (this.old?.got ?? 0) * 10 + this.boxes[0].got;", 20.0f)
+HOT_GROW_CASE(HandleReplaced, "this.boxes[0].Take(Replace()); this.res = (this.old?.got ?? 0) * 10 + this.boxes[0].got;", 20.0f)
+HOT_GROW_CASE(HandleSafeNull, "this.boxes[0]?.Take(Null()); this.res = (this.old?.got ?? 0);", 2.0f)
+HOT_GROW_CASE(HandleSafeNullValue, "this.res = (this.boxes[Idx()]?.Plus(Null()) ?? 0) * 10 + this.calls;", 21.0f)
 
 #undef HOT_GROW_CASE
 
@@ -2384,6 +2433,57 @@ using <vector>;
 
 std.vector<int> g = std.vector<int>(3, 6);
 int y = (g[0] /= g[1] / g[2]);
+
+class Boss : Actor {
+    public float res = 0.0;
+    public override void Tick(float dt) { this.res = y; }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+}
+
+// HOT-208: an "await" in the object or in an argument of a call on an element.
+TEST_P(BackendTests, GrowAwaitCallCompiles)
+{
+    const hot::ScriptSource src = {"await.hot", R"(
+using "Actor.h";
+using <vector>;
+
+class Boss : Actor {
+    public std.vector<std.vector<int>> ls;
+    public async int Zero() { return 0; }
+    public int Zero2() { return 0; }
+    public async void Run(bool c) {
+        this.ls[await Zero()].push_back(1);
+        this.ls[0].push_back(await Zero());
+        this.ls[0].push_back(c ? await Zero() : 1);
+        this.ls[await Zero()].push_back(this.ls.size());
+        int i = 0;
+        this.ls[i].push_back(await Zero() + 1);
+        this.ls[i].push_back(c ? await Zero() : 0);
+        if (c) this.ls[i].push_back(c && await Zero() == 0 ? 1 : 0);
+        this.ls[Zero2()].push_back(await Zero());
+        this.ls[await Zero()].push_back(await Zero());
+    }
+}
+)"};
+    hot::DefaultBackendOptions o;
+    o.std_version = "c++20";
+    hot::LoadResult r = hot::make_default_backend(o)->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+}
+
+// A module variable initializer is at namespace scope.
+TEST_P(BackendTests, GrowCallModuleInitializer)
+{
+    const hot::ScriptSource src = {"init.hot", R"(
+using "Actor.h";
+using <vector>;
+
+std.vector<std.vector<int>> g = std.vector<std.vector<int>>(1, std.vector<int>(2, 7));
+int k = 0;
+int y = g[0].at(k++);
 
 class Boss : Actor {
     public float res = 0.0;

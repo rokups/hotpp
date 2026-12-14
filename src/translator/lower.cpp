@@ -3435,7 +3435,7 @@ struct Lowerer
         if (const auto* p = std::get_if<ParenExpr>(&x.v))
             return pure(p->inner);
         if (const auto* u = std::get_if<UnaryExpr>(&x.v))
-            return u->op != "++" && u->op != "--" && pure(u->operand);
+            return u->op != "++" && u->op != "--" && u->op != "await" && pure(u->operand);
         if (const auto* b = std::get_if<BinaryExpr>(&x.v))
             return !is_assign_op(b->op) && pure(b->lhs) && pure(b->rhs);
         if (const auto* t = std::get_if<TernaryExpr>(&x.v))
@@ -3467,17 +3467,220 @@ struct Lowerer
         for (size_t i = 0; i < awaits.size(); ++i)
             params += ", auto&& __aw" + std::to_string(i);
         ExprP inner = call_of(std::move(fn), args_of(std::move(lhs), raw("std::move(__rhs)", pos)), pos);
+        std::vector<ExprP> args;
+        args.push_back(std::move(rhs));
+        for (ExprP& a : awaits)
+            args.push_back(std::move(a));
+        return apply(lambda_of("", params, std::move(inner)), std::move(args), pos);
+    }
+
+    // True for an argument that can grow a container. A lambda only makes a function value.
+    bool effect_arg(const ExprP& a) const
+    {
+        return a && !std::holds_alternative<LambdaExpr>(a->v) && !pure_value(*a);
+    }
+
+    // The member of "c.at(i)", "c.front()" or "c.back()" of a container, which names an element.
+    MemberExpr* element_access(Expr& x)
+    {
+        auto* c = std::get_if<CallExpr>(&x.v);
+        if (!c || !c->callee)
+            return nullptr;
+        member_chain(c->callee);
+        auto* m = std::get_if<MemberExpr>(&c->callee->v);
+        if (!m || !m->obj || (m->name != "at" && m->name != "front" && m->name != "back"))
+            return nullptr;
+        return class_named(object_type(type_of(*m->obj))) ? nullptr : m;
+    }
+
+    // True when the object "e" is in a container element.
+    bool in_element(ExprP& e)
+    {
+        for (ExprP* cur = &e; *cur;)
+        {
+            member_chain(*cur);
+            if (std::holds_alternative<IndexExpr>((*cur)->v) || element_access(**cur))
+                return true;
+            if (auto* m = std::get_if<MemberExpr>(&(*cur)->v))
+                cur = &m->obj;
+            else if (auto* p = std::get_if<ParenExpr>(&(*cur)->v))
+                cur = &p->inner;
+            else
+                break;
+        }
+        return false;
+    }
+
+    // True for a method call on a container element with an argument that has an effect. C++ binds
+    // the object before the arguments, so such an argument can move the element.
+    bool element_call(Expr& x)
+    {
+        auto* c = std::get_if<CallExpr>(&x.v);
+        if (!c || !c->callee || std::none_of(c->args.begin(), c->args.end(), [&](const ExprP& a) { return effect_arg(a); }))
+            return false;
+        member_chain(c->callee);
+        auto* m = std::get_if<MemberExpr>(&c->callee->v);
+        return in_element(m ? m->obj : c->callee);
+    }
+
+    // A value that the object of an element reads before it is named: an index that is not a literal,
+    // because a later effect can change it, a root with an effect, so that it runs one time, and for
+    // a call the handle in an element, which selects the object before the arguments.
+    struct Once
+    {
+        std::string name;
+        ExprP value; // not lowered
+        std::string type;
+        bool ref; // a root is bound in place
+    };
+
+    // Moves these values out of the object "recv" of an element and leaves their names.
+    std::vector<Once> element_parts(ExprP& recv, bool call, uint32_t pos)
+    {
+        std::vector<std::pair<ExprP*, bool>> once; // the node, and true when it is bound in place
+        const auto index = [&](ExprP& i) {
+            if (!std::holds_alternative<NumberExpr>(i->v) && !std::holds_alternative<StringExpr>(i->v)
+                && !std::holds_alternative<CharExpr>(i->v))
+                once.push_back({&i, false});
+        };
+        for (ExprP* cur = &recv;;)
+        {
+            member_chain(*cur);
+            // The object of a handle does not move, so a copy of the handle is enough.
+            if (call && (std::holds_alternative<IndexExpr>((*cur)->v) || element_access(**cur)))
+            {
+                std::optional<ast::TypeRef> tree = tree_of(**cur);
+                if (MemberExpr* am = element_access(**cur); am && !tree) // the element of "c" in "c.back()"
+                    if (const std::optional<ast::TypeRef> c = tree_of(*am->obj))
+                        tree = elem_tree(*c);
+                while (tree && optional_inner(*tree)) // a nullable handle is a handle too
+                    tree = optional_inner(*tree);
+                const std::string t = tree ? render(*tree) : type_of(**cur);
+                const ClassDef* d = class_named(t);
+                const bool pointer =
+                    tree && !tree->marks.empty() && tree->marks.back().kind == ast::TypeRef::Mark::Kind::Pointer;
+                if (!is_value_object(t)
+                    && (pointer || (tree && tree->handle) || counted_text(t) || (d && !d->is_value) || strong_handle_text(t)))
+                {
+                    once.push_back({cur, false});
+                    break;
+                }
+            }
+            if (auto* mm = std::get_if<MemberExpr>(&(*cur)->v); mm && !getter(*mm))
+                cur = &mm->obj;
+            else if (auto* ix = std::get_if<IndexExpr>(&(*cur)->v))
+            {
+                index(ix->index);
+                cur = &ix->obj;
+            }
+            else if (auto* p = std::get_if<ParenExpr>(&(*cur)->v))
+                cur = &p->inner;
+            else if (MemberExpr* am = element_access(**cur))
+            {
+                for (ExprP& a : std::get<CallExpr>((*cur)->v).args)
+                    index(a);
+                cur = &am->obj;
+            }
+            else
+            {
+                if (!pure_value(**cur))
+                    once.push_back({cur, true});
+                break;
+            }
+        }
+        std::vector<Once> out;
+        for (auto it = once.rbegin(); it != once.rend(); ++it)
+        {
+            NameExpr tmp;
+            tmp.parts.push_back("__safe" + std::to_string(safe_count++));
+            tmp.pos = tmp.last_pos = pos;
+            out.push_back({tmp.parts[0], nullptr, type_of(**it->first), it->second});
+            out.back().value = std::move(*it->first);
+            *it->first = copy_name(tmp);
+        }
+        return out;
+    }
+
+    // "[&, captures](params) mutable -> decltype(auto) { return body; }", not called.
+    ExprP lambda_of(const std::string& captures, const std::string& params, ExprP body)
+    {
         // A lambda at namespace scope cannot have a capture default.
-        const std::string capture = cx.in_default || cx.in_module_init ? "" : "&" + binding_captures(bindings, print(*inner), true);
-        const std::string open = "[" + capture + "](" + params + ") -> decltype(auto) { return ";
-        ExprP head = make_expr(UnaryExpr{open, std::move(inner), false, 0});
+        std::string capture = cx.in_default || cx.in_module_init ? "" : "&" + binding_captures(bindings, print(*body), true);
+        capture += capture.empty() && !captures.empty() ? captures.substr(2) : captures;
+        const std::string open = "[" + capture + "](" + params + ") mutable -> decltype(auto) { return ";
+        ExprP head = make_expr(UnaryExpr{open, std::move(body), false, 0});
+        return make_expr(UnaryExpr{"; }", std::move(head), true, 0});
+    }
+
+    ExprP apply(ExprP fn, std::vector<ExprP> args, uint32_t pos)
+    {
         CallExpr c;
         c.pos = pos;
-        c.callee = make_expr(UnaryExpr{"; }", std::move(head), true, 0});
-        c.args.push_back(std::move(rhs));
-        for (ExprP& a : awaits)
-            c.args.push_back(std::move(a));
+        c.callee = std::move(fn);
+        c.args = std::move(args);
         return make_expr(std::move(c));
+    }
+
+    // Lowers a call of element_call. The arguments with an effect are the parameters of a lambda, so
+    // the body binds the object after them. An effect of the object runs first, in an outer lambda.
+    // shortcut: a "ref" parameter that binds to an element argument still binds before these effects,
+    // because the parameter is a reference. Check the parameter forms when a script needs this.
+    void lower_element_call(ExprP& e, bool discard)
+    {
+        CallExpr& c = std::get<CallExpr>(e->v);
+        const uint32_t pos = c.pos;
+        auto* m = std::get_if<MemberExpr>(&c.callee->v);
+        std::vector<Once> once = element_parts(m ? m->obj : c.callee, true, pos);
+        std::vector<char> effects;
+        for (const ExprP& a : c.args)
+            effects.push_back(effect_arg(a));
+        const ScopeSave scope(cx);
+        for (Once& o : once)
+        {
+            expr(o.value);
+            declare(o.name, o.type);
+        }
+        cpp_attr_use(c, discard);
+        call(c);
+        std::string params;
+        std::vector<ExprP> args;
+        // The call can add a "self" argument in front of the script arguments.
+        const size_t first = c.args.size() >= effects.size() ? c.args.size() - effects.size() : 0;
+        for (size_t i = 0; i < effects.size() && first + i < c.args.size(); ++i)
+        {
+            if (!effects[i])
+                continue;
+            const std::string n = "__a" + std::to_string(args.size());
+            params += (params.empty() ? "auto&& " : ", auto&& ") + n;
+            args.push_back(std::move(c.args[first + i]));
+            c.args[first + i] = raw("std::forward<decltype(" + n + ")>(" + n + ")", pos);
+        }
+        with_once(e, once, &params, std::move(args), pos);
+    }
+
+    // "f(v0)(v1)(args)": one lambda for each value of element_parts, then one for "args" when
+    // "params" is set. C++ evaluates "f(v0)" before "v1", so the values and the arguments run in order.
+    // Each one is at the call, so it can hold an "await".
+    void with_once(ExprP& e, std::vector<Once>& once, const std::string* params, std::vector<ExprP> args, uint32_t pos)
+    {
+        std::vector<std::string> captures(once.size() + 1);
+        for (size_t i = 0; i < once.size(); ++i)
+        {
+            const std::string& n = once[i].name;
+            captures[i + 1] = captures[i] + (once[i].ref ? ", &" + n + " = " + n : ", " + n + " = std::move(" + n + ")");
+        }
+        if (params)
+            e = lambda_of(captures.back(), *params, std::move(e));
+        for (size_t i = once.size(); i-- > 0;)
+            e = lambda_of(captures[i], std::string(once[i].ref ? "auto&& " : "auto ") + once[i].name, std::move(e));
+        for (Once& o : once)
+        {
+            std::vector<ExprP> value;
+            value.push_back(std::move(o.value));
+            e = apply(std::move(e), std::move(value), pos);
+        }
+        if (params)
+            e = apply(std::move(e), std::move(args), pos);
     }
 
     ExprP call_of(std::string callee, std::vector<ExprP> args, uint32_t pos)
@@ -5987,6 +6190,8 @@ struct Lowerer
                     return;
                 }
             }
+            if (element_call(x))
+                return lower_element_call(e, discard);
             cpp_attr_use(*c, discard);
             call(*c);
         }
@@ -6773,6 +6978,17 @@ struct Lowerer
 
     // True when the type is a counted pointer: a handle of a script class, or a type that the type
     // model holds as a handle (a native handle class). A "T*", a "ref T" and a container are not.
+    // True for a written strong shared handle: "std.shared_ptr<T>" or the strong handle template of a
+    // stub. A "unique_ptr" cannot be copied.
+    bool strong_handle_text(const std::string& t) const
+    {
+        const size_t open = t.find('<');
+        if (open == std::string::npos || t.back() != '>')
+            return false;
+        const size_t sep = t.find_last_of(".:", open);
+        const std::string head = t.substr(sep == std::string::npos ? 0 : sep + 1, open - (sep == std::string::npos ? 0 : sep + 1));
+        return head == "shared_ptr" || (cx.types && cx.types->handle_role(head, t.substr(open + 1, t.size() - open - 2)) == 's');
+    }
     bool counted_text(const std::string& t) const
     {
         if (const ClassDef* c = class_named(t))
@@ -7158,38 +7374,13 @@ struct Lowerer
             nm && nm->parts.size() == 1 && !cx.locals.count(nm->parts[0]) && cx.cls && find_prop(*cx.cls, nm->parts[0]);
         if (element_receiver(es, m->obj))
         {
-            // No reference to the element lives across the right side: the statement names the element
-            // again. An index that is not a literal goes in a temporary: the right side can change its
-            // value. A property or a root with an effect goes in a temporary, so it runs one time.
-            std::vector<std::pair<ExprP*, bool>> once; // the node, and true when it is bound in place
-            for (ExprP* cur = &m->obj;;)
+            // No reference to the element lives across the right side or an argument: the statement
+            // names the element again.
+            for (Once& o : element_parts(m->obj, std::holds_alternative<CallExpr>(es.expr->v), pos))
             {
-                member_chain(*cur);
-                if (auto* mm = std::get_if<MemberExpr>(&(*cur)->v); mm && !getter(*mm))
-                    cur = &mm->obj;
-                else if (auto* ix = std::get_if<IndexExpr>(&(*cur)->v))
-                {
-                    if (!std::holds_alternative<NumberExpr>(ix->index->v) && !std::holds_alternative<StringExpr>(ix->index->v)
-                        && !std::holds_alternative<CharExpr>(ix->index->v))
-                        once.push_back({&ix->index, false});
-                    cur = &ix->obj;
-                }
-                else
-                {
-                    if (!pure_value(**cur))
-                        once.push_back({cur, true});
-                    break;
-                }
-            }
-            for (auto it = once.rbegin(); it != once.rend(); ++it)
-            {
-                NameExpr tmp;
-                tmp.parts.push_back("__safe" + std::to_string(safe_count++));
-                tmp.pos = tmp.last_pos = pos;
-                VarDeclStmt tv{false, false, false, tmp.parts[0], std::string(), std::move(*it->first), pos, pos};
-                tv.fwd_ref = it->second;
+                VarDeclStmt tv{false, false, false, o.name, std::string(), std::move(o.value), pos, pos};
+                tv.fwd_ref = o.ref;
                 blk.stmts.push_back(make_stmt(std::move(tv)));
-                *it->first = copy_name(tmp);
             }
             cond = m->obj; // a deep copy
         }
@@ -7216,21 +7407,17 @@ struct Lowerer
         stmt(s);
         return true;
     }
-    // True when the statement assigns through a receiver in a container element and the right side
-    // has an effect.
-    bool element_receiver(const ExprStmt& es, const ExprP& recv) const
+    // True when the statement assigns or calls through a receiver in a container element and the
+    // right side or an argument has an effect.
+    bool element_receiver(const ExprStmt& es, ExprP& recv)
     {
-        const auto* b = es.expr ? std::get_if<BinaryExpr>(&es.expr->v) : nullptr;
-        if (!b || !is_assign_op(b->op) || !b->rhs || pure_value(*b->rhs))
+        if (!es.expr)
             return false;
-        for (const Expr* cur = recv.get(); cur;)
-        {
-            if (std::holds_alternative<IndexExpr>(cur->v))
-                return true;
-            const auto* m = std::get_if<MemberExpr>(&cur->v);
-            cur = m ? m->obj.get() : nullptr;
-        }
-        return false;
+        if (const auto* b = std::get_if<BinaryExpr>(&es.expr->v))
+            return is_assign_op(b->op) && b->rhs && !pure_value(*b->rhs) && in_element(recv);
+        const auto* c = std::get_if<CallExpr>(&es.expr->v);
+        return c && std::any_of(c->args.begin(), c->args.end(), [&](const ExprP& a) { return effect_arg(a); })
+            && in_element(recv);
     }
     int safe_count = 0;
     std::set<std::string> safe_opt_arrays = {}; // the receivers "__safeN" of "a?.Length" for an "a" of type "T[]?"
@@ -7285,13 +7472,28 @@ struct Lowerer
         const bool handle_opt = is_handle_optional(recv_type);
         if (!handle_opt && !recv_type.empty() && recv_type.back() == '?')
             recv_type.pop_back();
-        ExprP recv = std::move(m->obj);
+        // An argument can move an element: the body then names the element again, and "tmp" is only
+        // the test.
+        const auto* call_args = std::get_if<CallExpr>(&e->v);
+        const bool element = call_args
+            && std::any_of(call_args->args.begin(), call_args->args.end(), [&](const ExprP& a) { return effect_arg(a); })
+            && in_element(m->obj);
+        const ScopeSave once_scope(cx);
+        std::vector<Once> once = element ? element_parts(m->obj, true, pos) : std::vector<Once>{};
+        for (Once& o : once)
+        {
+            expr(o.value);
+            declare(o.name, o.type);
+        }
+        const bool renamed = element && in_element(m->obj); // false after a copy of a handle
+        ExprP recv = renamed ? ExprP(m->obj) : std::move(m->obj); // a deep copy for an element
         expr(recv);
         const std::string tmp = "__safe" + std::to_string(safe_count++);
         NameExpr tn;
         tn.parts.push_back(tmp);
         tn.pos = tn.last_pos = pos;
-        m->obj = make_expr(std::move(tn));
+        if (!renamed)
+            m->obj = make_expr(std::move(tn));
         m->safe = false;
         {
             const ScopeSave scope(cx);
@@ -7300,7 +7502,7 @@ struct Lowerer
                 cx.array_locals[tmp] = *recv_array;
             if (recv_array && opt_tree)
                 safe_opt_arrays.insert(tmp); // the lambda gets the optional: "Length" reads hot::deref of it
-            if (handle_opt)
+            if (handle_opt && !renamed)
                 implicit_unwrap(m->obj);
             ++lazy_depth; // the code is in a lambda: it cannot hold an "await"
             const bool outer_safe = std::exchange(in_safe_lambda, true);
@@ -7317,6 +7519,7 @@ struct Lowerer
             ? "hot::safe_access<" + cx.types->optional_ns() + "::optional>"
             : "hot::safe_access";
         e = call_of(safe_fn, args_of(std::move(recv), std::move(lazy)), pos);
+        with_once(e, once, nullptr, {}, pos);
         return true;
     }
 
