@@ -799,6 +799,11 @@ ReloadResult Loader::load_unit(Module module, Registry* code_out)
 void Loader::switch_live(const std::string& unit, const Registry& code, const Registry* core, bool rebind,
     CaptureGraveyard* defer)
 {
+    // A commit changes the users of the code: walk again at the next boundary.
+    for (Gen& g : gens_)
+        g.in_use_at = UINT64_MAX;
+    walk_next_ = 0;
+    walk_fails_ = 0;
     std::vector<uint32_t*>& flags = unit_live_[unit];
     std::vector<uint32_t*> retired;
     retired.swap(flags);
@@ -949,9 +954,11 @@ unsigned Loader::frame_boundary()
     unsigned unloaded = 0;
     std::map<ModuleKey, uint32_t> live;
     bool have_live = false;
+    uint64_t erased = 0;
     for (Gen& g : gens_)
     {
-        if (g.state != GenState::Retired || g.retired_frame >= frame_)
+        // A module with registry entries (no core) never unloads: no walk for it.
+        if (g.state != GenState::Retired || g.retired_frame >= frame_ || g.registry_refs != 0)
             continue;
         if (pin_count(g.generation) != 0)
             continue;
@@ -965,13 +972,29 @@ unsigned Loader::frame_boundary()
             continue;
         if (!have_live)
         {
+            {
+                const LiveObjects::Guard guard(g_live);
+                erased = g_live.erased(); // read before the walk: a later erase is seen next time
+            }
+            // Only an erase or a commit can remove a user.
+            if (g.in_use_at == erased || frame_ < walk_next_)
+                continue;
+            ++walks_;
             // A field value can point to the code of any generation that ran (design 4.9).
             if (state_holds_code())
+            {
+                for (Gen& o : gens_)
+                    o.in_use_at = erased;
+                have_live = true; // count the walk for the delay
                 break;
+            }
             live = live_by_module(), have_live = true;
         }
         if (code_refs(g, live) != 0)
+        {
+            g.in_use_at = erased;
             continue;
+        }
         // A removed class without objects can still have its last layout in this generation.
         // A new object of it (the factory) gets an empty state then.
         // Only a class of this unit: another unit can have the same generation number.
@@ -992,6 +1015,12 @@ unsigned Loader::frame_boundary()
         std::fprintf(stderr, "[script] generation %u unloaded\n", g.generation);
         ++unloaded;
     }
+    // shortcut: objects that go away each frame make each walk new, so the failed walks back off.
+    // Use a user count for each generation if an unload must not wait kMaxWalkDelay boundaries.
+    if (unloaded != 0)
+        walk_fails_ = 0, walk_next_ = 0;
+    else if (have_live && ++walk_fails_ > kFreeWalks)
+        walk_next_ = frame_ + std::min<uint64_t>(uint64_t{1} << std::min(walk_fails_ - kFreeWalks, 6u), kMaxWalkDelay);
     ++frame_;
     if (unloaded != 0)
         ++link_epoch; // a new layout can get the address of an unloaded layout
@@ -1008,6 +1037,7 @@ LoaderStats Loader::stats() const
     }
     st.core_modules = cores_.size();
     st.state_holds_code = state_holds_code();
+    st.unload_walks = walks_;
     const auto live = live_by_module();
     for (const Gen& g : gens_)
         st.generations.push_back({g.generation, g.state, pin_count(g.generation), code_refs(g, live), g.module.origin});

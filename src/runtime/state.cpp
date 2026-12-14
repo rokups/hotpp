@@ -73,6 +73,7 @@ void LiveObjects::erase(ShellBase* s)
     s->live_prev = nullptr;
     s->live_next = nullptr;
     --size_;
+    ++erased_;
 }
 
 void track_object(ShellBase* self)

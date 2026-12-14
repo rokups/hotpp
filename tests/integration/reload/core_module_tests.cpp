@@ -289,6 +289,21 @@ TEST_P(BackendTests, RemovedClassHoldsOnlyTheGenerationOfItsLayout)
     static_cast<Actor*>(ghost.native)->Tick(kDt);
     EXPECT_EQ(*int_field(ghost, "haunts"), 1);
 
+    // The Ghost object blocks generation 1. With no erase, the boundary does not walk.
+    const uint64_t walks = s.loader.stats().unload_walks;
+    for (int i = 0; i < 100; ++i)
+        s.world.Tick(kDt);
+    EXPECT_EQ(s.loader.stats().unload_walks, walks);
+    // An object that goes away in each frame makes each walk new. The walks back off.
+    for (int i = 0; i < 640; ++i)
+    {
+        delete static_cast<Actor*>(s.loader.find("Ghost")->create().native);
+        s.world.Tick(kDt);
+    }
+    EXPECT_GT(s.loader.stats().unload_walks, walks);
+    EXPECT_LT(s.loader.stats().unload_walks, walks + 24);
+    for (int i = 0; i < 128; ++i) // the last delayed walk and its delay end
+        s.world.Tick(kDt);
     delete static_cast<Actor*>(ghost.native);
     s.world.Tick(kDt);
     st = s.loader.stats();

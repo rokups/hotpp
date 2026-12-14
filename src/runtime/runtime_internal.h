@@ -77,6 +77,7 @@ public:
     void insert(ShellBase* s);
     void erase(ShellBase* s); // a shell that is not in the list is ignored
     size_t size() const { return size_; }
+    uint64_t erased() const { return erased_; } // objects that left the list, ever
     bool empty() const { return size_ == 0; }
     iterator begin() const { return iterator(head_); }
     iterator end() const { return iterator(nullptr); }
@@ -105,6 +106,7 @@ private:
     ShellBase* head_ = nullptr;
     ShellBase* tail_ = nullptr;
     size_t size_ = 0;
+    uint64_t erased_ = 0;
 };
 
 extern LiveObjects g_live;

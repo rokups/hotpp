@@ -73,6 +73,7 @@ struct LoaderStats
     std::vector<ClassInfo> classes; // sorted by name
     size_t slots = 0; // the sum of the slots of all classes
     uint64_t removed_class_calls = 0; // calls that the removed class handler ignored
+    uint64_t unload_walks = 0; // frame boundaries that walked the live objects
 };
 
 // The text of the stats for a log or a command channel ("script_stats", design 8.4).
@@ -149,6 +150,9 @@ void check_thread_safe_build(bool host_thread_safe);
 // No retired generation unloads while a live state block has a field with kMayHoldCode
 // (records.h), for example a std::shared_ptr. Its control block can have the vtable of
 // any generation that ran. A value that native code keeps is not seen (design 4.9).
+// frame_boundary() walks the live objects only when a walk can give a new result: after a
+// commit, after an object goes away, or for a generation with no result yet. When the walks
+// unload nothing again and again, the interval between them grows to kMaxWalkDelay boundaries.
 class Loader
 {
 public:
@@ -328,6 +332,7 @@ private:
         uint64_t retired_frame = 0; // the frame counter at the retirement
         uint32_t registry_refs = 0; // classes and thunks that this module registered
         std::vector<const uint32_t*> live_flags; // the live flags of the module and its core
+        uint64_t in_use_at = UINT64_MAX; // g_live.erased() at the last walk that found a user
     };
     // Detaches the lambda boxes of the module of the generation (lambda_detach_module).
     static void detach_lambdas(const Gen& g);
@@ -395,6 +400,11 @@ private:
     // class (unit_of_).
     std::unordered_map<const ClassRecord*, uint32_t> record_gen_;
     uint64_t frame_ = 0;
+    static constexpr uint32_t kFreeWalks = 4; // failed walks in a row with no delay
+    static constexpr uint64_t kMaxWalkDelay = 64; // frame boundaries
+    uint64_t walk_next_ = 0; // no walk before this frame
+    uint32_t walk_fails_ = 0; // walks in a row that unloaded nothing
+    uint64_t walks_ = 0;
     std::unique_ptr<Pending> pending_;
     // The dispatch tables of the removed classes (design 6.1), by class name. The record of a
     // removed class keeps its place in "registry_" while objects live.
