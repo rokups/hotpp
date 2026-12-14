@@ -1186,9 +1186,9 @@ TEST_P(FamilyTests, ChildUnitReloadKeepsTheSlotsOfTheSharedParent)
     EXPECT_EQ(*fld<int>(s, "g"), 1);
 }
 
-// Known defect: two units that do not import each other number a shared family from only the classes
-// that each translation sees.
-TEST_P(FamilyTests, DISABLED_IndependentUnitsOfOneFamilyAgreeOnNewSlots)
+// HOT-203: two units that do not import each other see different classes of one family. They must
+// give the same slot numbers.
+TEST_P(FamilyTests, IndependentUnitsOfOneFamilyAgreeOnNewSlots)
 {
     StrictEnv env(false);
     const std::string base1 = "using \"Actor.h\";\nclass Base : Actor {\n    public int a() { return 1; }\n}\n";
@@ -1221,6 +1221,50 @@ TEST_P(FamilyTests, DISABLED_IndependentUnitsOfOneFamilyAgreeOnNewSlots)
     ASSERT_NO_FATAL_FAILURE(reload(s, std::move(next)));
     s.world.Tick(kDt);
     EXPECT_EQ(*fld<int>(s, "g"), 27);
+}
+
+// HOT-203: a chain of three units. "Base" has more methods than one slot block (16). Each class gets
+// one new method in one batch. "User" calls an old and a new method of each class on a "Grand".
+TEST_P(FamilyTests, AGrandchildAndALargeBaseAgreeOnSlots)
+{
+    StrictEnv env(false);
+    std::string methods;
+    for (int i = 0; i < 17; ++i)
+        methods += "    public int m" + std::to_string(i) + "() { return " + std::to_string(i) + "; }\n";
+    const std::string base1 = "using \"Actor.h\";\nclass Base : Actor {\n" + methods + "}\n";
+    const std::string base2 = "using \"Actor.h\";\nclass Base : Actor {\n" + methods + "    public int nb() { return 100; }\n}\n";
+    const std::string kidHead = "using \"base.hot\";\nusing \"Actor.h\";\nclass Kid : Base {\n    public int k() { return 200; }\n";
+    const std::string kid1 = kidHead + "}\n";
+    const std::string kid2 = kidHead + "    public int nk() { return 300; }\n}\n";
+    const std::string grandHead = "using \"kid.hot\";\nusing \"Actor.h\";\nclass Grand : Kid {\n    public int g1() { return 400; }\n";
+    const std::string grand1 = grandHead + "}\n";
+    const std::string grand2 = grandHead + "    public int ng() { return 500; }\n}\n";
+    auto user = [](const char* call)
+    {
+        return std::string("using \"Actor.h\";\nusing \"grand.hot\";\nclass User : Actor {\n    public Grand h;\n    public int g = 0;\n"
+                           "    public override void Tick(float dt) {\n        if (this.h == null) this.h = new Grand();\n"
+                           "        this.g = ")
+            + call + ";\n    }\n}\n";
+    };
+    const std::string i1 = user("this.h.m16() + this.h.k() + this.h.g1()");
+    const std::string i2 = user("this.h.m16() + this.h.nb() + this.h.k() + this.h.nk() + this.h.g1() + this.h.ng()");
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("base.hot", base1, {}, 1));
+    first.push_back(build("kid.hot", kid1, {{"base.hot", base1}}, 1));
+    first.push_back(build("grand.hot", grand1, {{"kid.hot", kid1}, {"base.hot", base1}}, 1));
+    first.push_back(build("i.hot", i1, {{"grand.hot", grand1}, {"kid.hot", kid1}, {"base.hot", base1}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "User"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 616);
+    std::vector<hot::LoadResult> next;
+    next.push_back(build("base.hot", base2, {}, 2));
+    next.push_back(build("kid.hot", kid2, {{"base.hot", base2}}, 2));
+    next.push_back(build("grand.hot", grand2, {{"kid.hot", kid2}, {"base.hot", base2}}, 2));
+    next.push_back(build("i.hot", i2, {{"grand.hot", grand2}, {"kid.hot", kid2}, {"base.hot", base2}}, 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(next)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 1516);
 }
 
 // The merge rules of the slot state (slots_merge).

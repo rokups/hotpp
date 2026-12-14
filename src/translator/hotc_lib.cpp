@@ -2684,7 +2684,7 @@ struct Slot
     // native slot, or for a defunct script slot (a function of an earlier generation that the source lacks).
     const Method* impl = nullptr;
     int intro_gen = 0; // script functions only
-    int index = -1; // the slot number in a family of script classes, else -1
+    int index = -1; // the slot number of a script slot, else -1
     bool native() const { return nv != nullptr; }
     bool defunct() const { return !native() && !impl; }
 };
@@ -2775,6 +2775,19 @@ struct ManifestEntry
     std::string cls, fn;
     int gen;
 };
+
+// The slot of a script function, after the native slots. "depth" is the number of script parents of
+// its class. "ordinal" is the position of its line among the manifest lines of its class. A pairing
+// function gives each pair (depth, block) its own block of kSlotBlock numbers. So a number does not
+// depend on the classes that one translation sees.
+constexpr size_t kSlotBlock = 16;
+constexpr size_t family_slot(size_t depth, size_t ordinal)
+{
+    const size_t sum = depth + ordinal / kSlotBlock;
+    return (sum * (sum + 1) / 2 + depth) * kSlotBlock + ordinal % kSlotBlock;
+}
+static_assert(family_slot(0, 5) == 5);
+static_assert(family_slot(1, 0) == 32);
 
 std::vector<ManifestEntry> read_manifest(const std::string& text)
 {
@@ -10364,7 +10377,6 @@ void translate_impl(
         ClassDef* par = script_parent(cd);
         const ClassDef& root = *script_root(cd);
         const ClassInfo* pinfo = par ? &infos.at(par->name) : nullptr;
-        const bool family = par || has_children.count(cn);
         // Each shell class gets a construct entry, also without a constructor and without "new".
         // Only the first generation of a class makes shells. So a "new" in a later generation works.
         const bool gen_new = true;
@@ -11162,67 +11174,35 @@ void translate_impl(
         for (const Method& m : cd.methods)
             if (!m.overrides_virtual && hook_of(m) == Hook::None)
                 fn_by_name[m.name] = &m;
-        // The classes of a family (one root) share one slot numbering (design 7.6). The slots of
-        // the manifest entries of the family come in the manifest order, so a number is stable
-        // over generations. The table of a class has holes for the functions of other branches.
+        // The slot number is computed: native_count + family_slot(depth, ordinal) (design 7.6). The
+        // manifest lines of one class keep their order, so a number is stable over generations and in
+        // each translation. Sibling classes share numbers (as C++ vtables do). A table has holes.
         // A removed function keeps its manifest entry and its number as a defunct slot.
-        std::map<std::string, size_t> fam_index; // "Cls::fn" to the slot number
-        size_t table_size = 0;
-        if (!family)
+        // An "override" of a script virtual uses the slot of the parent. It adds no entry.
+        for (const Method& m : cd.methods)
         {
-            for (const auto& e : old_manifest)
-            {
-                if (e.cls != cn)
-                    continue;
-                // A function that the source lacks keeps its slot as a defunct entry.
-                auto it = fn_by_name.find(e.fn);
-                Slot s;
-                s.id = e.fn;
-                s.impl = it == fn_by_name.end() ? nullptr : it->second;
-                s.intro_gen = e.gen;
-                slots.push_back(s);
-            }
-            for (const Method& m : cd.methods)
-            {
-                if (m.overrides_virtual || hook_of(m) != Hook::None)
-                    continue;
-                bool known = false;
-                for (const auto& s : slots)
-                    known |= !s.native() && s.id == m.name;
-                if (known)
-                    continue;
-                Slot s;
-                s.id = m.name;
-                s.impl = &m;
-                s.intro_gen = opt.gen;
-                slots.push_back(s);
+            if (m.overrides_virtual || m.is_override || hook_of(m) != Hook::None)
+                continue;
+            bool known = false;
+            for (const auto& e : new_manifest)
+                known |= e.cls == cn && e.fn == m.name;
+            if (!known)
                 new_manifest.push_back({cn, m.name, opt.gen});
-            }
-            table_size = slots.size();
         }
-        else
+        std::vector<const ClassDef*> chain; // the class and its script parents, the root last
+        for (const ClassDef* a = &cd; a && chain.size() < 64; a = script_parent(*a))
+            chain.push_back(a);
+        std::map<std::string, size_t> fam_index; // "Cls::fn" to the slot number
+        size_t table_size = pinfo ? pinfo->table.size() : native_count;
+        for (size_t depth = 0; depth < chain.size(); ++depth)
         {
-            // An "override" of a script virtual uses the slot of the parent. It adds no entry.
-            for (const Method& m : cd.methods)
-            {
-                if (m.overrides_virtual || m.is_override || hook_of(m) != Hook::None)
-                    continue;
-                bool known = false;
-                for (const auto& e : new_manifest)
-                    known |= e.cls == cn && e.fn == m.name;
-                if (!known)
-                    new_manifest.push_back({cn, m.name, opt.gen});
-            }
-            std::set<std::string> fam;
-            for (const ClassDef& c : sc.classes)
-                if (script_root(c) == &root)
-                    fam.insert(c.name);
-            size_t k = native_count;
+            const ClassDef& c = *chain[chain.size() - 1 - depth];
+            size_t ordinal = 0;
             for (const auto& e : new_manifest)
             {
-                if (!fam.count(e.cls))
+                if (e.cls != c.name)
                     continue;
-                const size_t idx = k++;
+                const size_t idx = native_count + family_slot(depth, ordinal++);
                 fam_index[e.cls + "::" + e.fn] = idx;
                 if (e.cls != cn)
                     continue;
@@ -11233,8 +11213,8 @@ void translate_impl(
                 s.intro_gen = e.gen;
                 s.index = static_cast<int>(idx);
                 slots.push_back(s);
+                table_size = std::max(table_size, idx + 1);
             }
-            table_size = k;
         }
         // The function of each slot. A class with a script parent starts from the table of the
         // parent: the inherited functions and the overrides of the parent stay.
@@ -13376,16 +13356,9 @@ void translate_impl(
                             return static_cast<long>(i);
                     return -1;
                 }
-                if (family)
-                {
-                    const std::string& vo = m.is_override && !m.vslot_owner.empty() ? m.vslot_owner : owner.name;
-                    auto it = fam_index.find(vo + "::" + m.name);
-                    return it == fam_index.end() ? -1 : static_cast<long>(it->second);
-                }
-                for (size_t i = native_count; i < slots.size(); ++i)
-                    if (slots[i].impl == &m)
-                        return static_cast<long>(slots[i].index >= 0 ? size_t(slots[i].index) : i);
-                return -1;
+                const std::string& vo = m.is_override && !m.vslot_owner.empty() ? m.vslot_owner : owner.name;
+                auto it = fam_index.find(vo + "::" + m.name);
+                return it == fam_index.end() ? -1 : static_cast<long>(it->second);
             };
             auto ptype = [](const Param& p)
             { return (p.script_type.empty() ? p.type : p.script_type) + (p.weak ? "[weak]" : "") + (p.value ? "[box]" : ""); };

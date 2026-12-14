@@ -530,8 +530,8 @@ enum : unsigned {
     Kid_SLOT_Tick = 0,
     Kid_SLOT_TakeDamage_f = 1,
     Kid_SLOT_TakeDamage_Af = 2,
-    Kid_SLOT_Bonus = 6,
-    Kid_SLOT_COUNT = 7,
+    Kid_SLOT_Bonus = 35,
+    Kid_SLOT_COUNT = 36,
 };
 
 extern hot::ClassRecord Kid_record;
@@ -848,6 +848,35 @@ static const hot::SlotFn Kid_slots[Kid_SLOT_COUNT] = {
     reinterpret_cast<hot::SlotFn>(&hot_state_Kid::Power),
     reinterpret_cast<hot::SlotFn>(&hot_state_Base::Twice),
     reinterpret_cast<hot::SlotFn>(&hot_state_Base::Bump),
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
     reinterpret_cast<hot::SlotFn>(&hot_state_Kid::Bonus),
 };
 #if defined(__GNUC__) && !defined(__clang__)
@@ -887,7 +916,7 @@ HOT_NODEBUG static hot::Instance Kid_create()
     return {static_cast<Actor*>(p), p};
 #line 35 "cpp_inherit_v2.cpp"
 }
-#line 891 "cpp_inherit_v2.cpp.cpp"
+#line 920 "cpp_inherit_v2.cpp.cpp"
 
 #line 39 "cpp_inherit_v2.cpp"
 HOT_NODEBUG static hot::Instance Kid__make_0([[maybe_unused]] void** __a)
@@ -901,7 +930,7 @@ HOT_NODEBUG static hot::Instance Kid__make_0([[maybe_unused]] void** __a)
     return {static_cast<Actor*>(p), p};
 #line 39 "cpp_inherit_v2.cpp"
 }
-#line 905 "cpp_inherit_v2.cpp.cpp"
+#line 934 "cpp_inherit_v2.cpp.cpp"
 #line 39 "cpp_inherit_v2.cpp"
 HOT_NODEBUG static hot::ShellCore* Kid__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 39 "cpp_inherit_v2.cpp"
@@ -912,7 +941,7 @@ HOT_NODEBUG static hot::ShellCore* Kid__make_at_0([[maybe_unused]] void* __mem, 
     return static_cast<Kid_Shell* (*)(void*, int)>(&Kid__build_value)(__mem, hot::ctor_arg<int>(__a[0]));
 #line 39 "cpp_inherit_v2.cpp"
 }
-#line 916 "cpp_inherit_v2.cpp.cpp"
+#line 945 "cpp_inherit_v2.cpp.cpp"
 
 static const hot::CtorEntry Kid__constructors[] = {
     {hot::ctor_key<int>(), &Kid__make_0, hot::ctor_write_mask<int>(), &Kid__make_at_0},
@@ -927,7 +956,7 @@ static const hot::CtorEntry Kid__constructors[] = {
     return state_of(__self)->ctor(std::forward<int>(start));
 #line 11 "cpp_inherit_v2.cpp"
 }
-#line 931 "cpp_inherit_v2.cpp.cpp"
+#line 960 "cpp_inherit_v2.cpp.cpp"
 #line 11 "cpp_inherit_v2.cpp"
 void hot_state_Base::ctor([[maybe_unused]] int start)
 #line 11 "cpp_inherit_v2.cpp"
@@ -954,7 +983,7 @@ void hot_state_Base::ctor([[maybe_unused]] int start)
 
 #line 11 "cpp_inherit_v2.cpp"
 }
-#line 958 "cpp_inherit_v2.cpp.cpp"
+#line 987 "cpp_inherit_v2.cpp.cpp"
 
 #line 13 "cpp_inherit_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Base__Power(Base_Shell* __self)
@@ -964,7 +993,7 @@ void hot_state_Base::ctor([[maybe_unused]] int start)
     return state_of(__self)->Power();
 #line 13 "cpp_inherit_v2.cpp"
 }
-#line 968 "cpp_inherit_v2.cpp.cpp"
+#line 997 "cpp_inherit_v2.cpp.cpp"
 #line 13 "cpp_inherit_v2.cpp"
 int hot_state_Base::Power()
 #line 13 "cpp_inherit_v2.cpp"
@@ -989,7 +1018,7 @@ int hot_state_Base::Power()
  return 1; 
 #line 13 "cpp_inherit_v2.cpp"
 }
-#line 993 "cpp_inherit_v2.cpp.cpp"
+#line 1022 "cpp_inherit_v2.cpp.cpp"
 
 #line 15 "cpp_inherit_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Base__Twice(Base_Shell* __self)
@@ -999,7 +1028,7 @@ int hot_state_Base::Power()
     return state_of(__self)->Twice();
 #line 15 "cpp_inherit_v2.cpp"
 }
-#line 1003 "cpp_inherit_v2.cpp.cpp"
+#line 1032 "cpp_inherit_v2.cpp.cpp"
 #line 15 "cpp_inherit_v2.cpp"
 int hot_state_Base::Twice()
 #line 15 "cpp_inherit_v2.cpp"
@@ -1024,7 +1053,7 @@ int hot_state_Base::Twice()
  return Base__Power_virt(__self) * 2; 
 #line 15 "cpp_inherit_v2.cpp"
 }
-#line 1028 "cpp_inherit_v2.cpp.cpp"
+#line 1057 "cpp_inherit_v2.cpp.cpp"
 
 #line 17 "cpp_inherit_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Base__Bump(Base_Shell* __self)
@@ -1034,7 +1063,7 @@ int hot_state_Base::Twice()
     return state_of(__self)->Bump();
 #line 17 "cpp_inherit_v2.cpp"
 }
-#line 1038 "cpp_inherit_v2.cpp.cpp"
+#line 1067 "cpp_inherit_v2.cpp.cpp"
 #line 17 "cpp_inherit_v2.cpp"
 void hot_state_Base::Bump()
 #line 17 "cpp_inherit_v2.cpp"
@@ -1059,7 +1088,7 @@ void hot_state_Base::Bump()
  hits += 10; 
 #line 17 "cpp_inherit_v2.cpp"
 }
-#line 1063 "cpp_inherit_v2.cpp.cpp"
+#line 1092 "cpp_inherit_v2.cpp.cpp"
 
 #line 19 "cpp_inherit_v2.cpp"
 void hot_state_Base::TakeDamage_f(float amount)
@@ -1088,7 +1117,7 @@ void hot_state_Base::TakeDamage_f(float amount)
     
 #line 23 "cpp_inherit_v2.cpp"
 }
-#line 1092 "cpp_inherit_v2.cpp.cpp"
+#line 1121 "cpp_inherit_v2.cpp.cpp"
 
 #line 39 "cpp_inherit_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static void Kid__ctor(Kid_Shell* __self, int start)
@@ -1098,7 +1127,7 @@ void hot_state_Base::TakeDamage_f(float amount)
     return state_of(__self)->ctor(std::forward<int>(start));
 #line 39 "cpp_inherit_v2.cpp"
 }
-#line 1102 "cpp_inherit_v2.cpp.cpp"
+#line 1131 "cpp_inherit_v2.cpp.cpp"
 #line 39 "cpp_inherit_v2.cpp"
 void hot_state_Kid::ctor([[maybe_unused]] int start)
 #line 39 "cpp_inherit_v2.cpp"
@@ -1123,7 +1152,7 @@ void hot_state_Kid::ctor([[maybe_unused]] int start)
  kid_hits = start; 
 #line 39 "cpp_inherit_v2.cpp"
 }
-#line 1127 "cpp_inherit_v2.cpp.cpp"
+#line 1156 "cpp_inherit_v2.cpp.cpp"
 
 #line 41 "cpp_inherit_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Kid__Power(Kid_Shell* __self)
@@ -1133,7 +1162,7 @@ void hot_state_Kid::ctor([[maybe_unused]] int start)
     return state_of(__self)->Power();
 #line 41 "cpp_inherit_v2.cpp"
 }
-#line 1137 "cpp_inherit_v2.cpp.cpp"
+#line 1166 "cpp_inherit_v2.cpp.cpp"
 #line 41 "cpp_inherit_v2.cpp"
 int hot_state_Kid::Power()
 #line 41 "cpp_inherit_v2.cpp"
@@ -1158,7 +1187,7 @@ int hot_state_Kid::Power()
  return 7; 
 #line 41 "cpp_inherit_v2.cpp"
 }
-#line 1162 "cpp_inherit_v2.cpp.cpp"
+#line 1191 "cpp_inherit_v2.cpp.cpp"
 
 #line 44 "cpp_inherit_v2.cpp"
 void hot_state_Kid::TakeDamage_f(float amount)
@@ -1187,7 +1216,7 @@ void hot_state_Kid::TakeDamage_f(float amount)
     
 #line 48 "cpp_inherit_v2.cpp"
 }
-#line 1191 "cpp_inherit_v2.cpp.cpp"
+#line 1220 "cpp_inherit_v2.cpp.cpp"
 
 #line 51 "cpp_inherit_v2.cpp"
 [[maybe_unused]] HOT_HIDDEN static int Kid__Bonus(Kid_Shell* __self)
@@ -1197,7 +1226,7 @@ void hot_state_Kid::TakeDamage_f(float amount)
     return state_of(__self)->Bonus();
 #line 51 "cpp_inherit_v2.cpp"
 }
-#line 1201 "cpp_inherit_v2.cpp.cpp"
+#line 1230 "cpp_inherit_v2.cpp.cpp"
 #line 51 "cpp_inherit_v2.cpp"
 int hot_state_Kid::Bonus()
 #line 51 "cpp_inherit_v2.cpp"
@@ -1222,7 +1251,7 @@ int hot_state_Kid::Bonus()
  return gen * 10; 
 #line 51 "cpp_inherit_v2.cpp"
 }
-#line 1226 "cpp_inherit_v2.cpp.cpp"
+#line 1255 "cpp_inherit_v2.cpp.cpp"
 
 #line 53 "cpp_inherit_v2.cpp"
 void hot_state_Kid::Tick(float dt)
@@ -1261,7 +1290,7 @@ void hot_state_Kid::Tick(float dt)
     
 #line 67 "cpp_inherit_v2.cpp"
 }
-#line 1265 "cpp_inherit_v2.cpp.cpp"
+#line 1294 "cpp_inherit_v2.cpp.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {
