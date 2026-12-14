@@ -215,6 +215,99 @@ inline std::string slots_revert(const std::string& state, const std::string& aot
     return out;
 }
 
+// Merges the slot state "next" of one translation into "state". "base" is the slot state that the
+// translation read (empty for a fresh load). Lines that the translation did not change stay as "state"
+// has them, so the lines of other units stay. A line with a known key keeps its position. A new key
+// goes at the end. Every writer of the slot state uses it.
+inline std::string slots_merge(const std::string& state, const std::string& base, const std::string& next)
+{
+    struct Line
+    {
+        int kind; // 0: "Cls::fn gen", 1: "sig Cls::fn Sig", 2: "field Cls::name type"
+        std::string key, text;
+    };
+    using Lines = std::vector<Line>;
+    auto parse = [](const std::string& text)
+    {
+        Lines lines;
+        for (size_t pos = 0; pos < text.size();)
+        {
+            size_t eol = text.find('\n', pos);
+            if (eol == std::string::npos)
+                eol = text.size();
+            const std::string line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            const int kind = line.rfind("sig ", 0) == 0 ? 1 : line.rfind("field ", 0) == 0 ? 2 : 0;
+            if (!line.empty())
+                lines.push_back({kind, line.substr(0, line.find(' ', kind == 0 ? 0 : kind == 1 ? 4 : 6)), line});
+        }
+        return lines;
+    };
+    auto find = [](Lines& lines, const std::string& key)
+    { return std::find_if(lines.begin(), lines.end(), [&](const Line& l) { return l.key == key; }); };
+    // For a manifest line only. The class name can hold "::".
+    auto cls = [](const Line& l) { return l.key.substr(0, l.key.rfind("::")); };
+    auto has_class = [&](const Lines& lines, const std::string& name)
+    { return std::any_of(lines.begin(), lines.end(), [&](const Line& l) { return l.kind == 0 && cls(l) == name; }); };
+    Lines out = parse(state), was = parse(base), now = parse(next);
+    // A fresh load (no "base") drops the old manifest lines of each class that "next" has, and their
+    // "sig" lines.
+    if (base.empty())
+    {
+        std::vector<std::string> gone;
+        for (const Line& l : out)
+            if (l.kind == 0 && has_class(now, cls(l)) && find(now, l.key) == now.end())
+                gone.insert(gone.end(), {l.key, "sig " + l.key});
+        auto old = [&](const Line& l) { return std::find(gone.begin(), gone.end(), l.key) != gone.end(); };
+        out.erase(std::remove_if(out.begin(), out.end(), old), out.end());
+    }
+    // The translation drops a line on purpose. A "sig" line stays: an importer does not repeat the
+    // "sig" lines of the unit that it imports. The same is true for all manifest lines of a class.
+    // shortcut: a class that loses all methods at the same generation keeps its manifest lines.
+    for (const Line& b : was)
+    {
+        if (find(now, b.key) != now.end() || b.kind == 1 || (b.kind == 0 && !has_class(now, cls(b))))
+            continue;
+        if (auto it = find(out, b.key); it != out.end() && it->text == b.text)
+            out.erase(it);
+    }
+    for (const Line& n : now)
+    {
+        if (auto it = find(was, n.key); it != was.end() && it->text == n.text)
+            continue;
+        if (auto it = find(out, n.key); it != out.end())
+            *it = n;
+        else
+            out.push_back(n);
+    }
+    // The order of the manifest lines gives the slot numbers of the new code, so the lines of "next"
+    // get the order of "next". Only a line that is out of order moves. A line that "next" does not
+    // have never moves.
+    size_t cursor = 0;
+    for (const Line& n : now)
+    {
+        if (n.kind != 0)
+            continue;
+        const auto it = find(out, n.key);
+        if (it == out.end())
+            continue;
+        const size_t at = static_cast<size_t>(it - out.begin());
+        if (at >= cursor)
+        {
+            cursor = at + 1;
+            continue;
+        }
+        std::rotate(it, it + 1, out.end());
+        cursor = out.size();
+    }
+    std::string text;
+    for (int kind = 0; kind < 3; ++kind)
+        for (const Line& l : out)
+            if (l.kind == kind)
+                text += l.text + '\n';
+    return text;
+}
+
 // True when every non-empty line of "have" is a line of "text". The backends use it in seed_slots.
 inline bool slots_cover(const std::string& text, const std::string& have)
 {

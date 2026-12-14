@@ -87,6 +87,7 @@
 #include "hot/backend.h"
 #include "hot/clang_files_backend.h"
 #include "hot/config.h"
+#include "hot/file_lock.h"
 #include "hot/embedded_script.h"
 #include "hot/hotc_lib.h"
 #include "hot/paths.h"
@@ -953,7 +954,10 @@ int run_emit(const Args& args)
         return 1;
     }
     if (!args.slots.empty())
+    {
+        const hot::FileLock lock(args.slots);
         read_file(args.slots, opt.slots_in); // a missing slot file is empty
+    }
 
     hotc::TranslateResult r = hotc::translate(opt);
     print_diagnostics(args, opt, r);
@@ -971,7 +975,11 @@ int run_emit(const Args& args)
     }
     if (!args.slots.empty())
     {
-        if (!write_file(args.slots, r.slots_out + r.sigs_out))
+        // Parallel hotc runs can share one slot file: lock, read it again and merge.
+        const hot::FileLock lock(args.slots);
+        std::string have;
+        read_file(args.slots, have);
+        if (!write_file(args.slots, hot::slots_merge(have, opt.slots_in, r.slots_out + r.sigs_out)))
             return 1;
     }
     const std::vector<DepRule> dep_rules{{args.output, r.dependencies}};

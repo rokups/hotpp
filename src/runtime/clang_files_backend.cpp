@@ -6,6 +6,7 @@
 #include "parallel_probe.h"
 
 #include "hot/config.h"
+#include "hot/file_lock.h"
 #include "hot/scratch.h"
 #include "hot/hotc_lib.h"
 #include "hot/paths.h"
@@ -588,25 +589,37 @@ void write_text_atomic(const fs::path& path, const std::string& text)
         fs::remove(tmp, ec);
 }
 
+// Merges the slot lines of one translation into the slot file (slots_merge). The lock keeps the
+// lines of a parallel writer.
+bool merge_slots_file(const std::string& path, const std::string& base, const std::string& text)
+{
+    const FileLock lock(path);
+    std::string have;
+    read_text(path, have); // a missing file is empty
+    return write_text_replace(path, slots_merge(have, base, text));
+}
+
 } // namespace
 
 void ClangFilesBackend::seed_slots(const std::string& text)
 {
     std::error_code ec; // the work dir can be new: the first load makes it
     std::filesystem::create_directories(std::filesystem::path(opt_.slots_file).parent_path(), ec);
+    const FileLock lock(opt_.slots_file);
     std::string have;
     if (read_text(opt_.slots_file, have) && slots_cover(have, text))
         return; // the file has every line of the text and more: it has newer state, keep it
-    if (!write_text(opt_.slots_file, text))
+    if (!write_text_replace(opt_.slots_file, text))
         std::fprintf(stderr, "[script] WARNING: cannot write %s\n", opt_.slots_file.c_str());
 }
 
 void ClangFilesBackend::revert_slots(const std::string& text)
 {
+    const FileLock lock(opt_.slots_file);
     std::string have;
     if (!read_text(opt_.slots_file, have))
         return;
-    if (!write_text(opt_.slots_file, slots_revert(have, text)))
+    if (!write_text_replace(opt_.slots_file, slots_revert(have, text)))
         std::fprintf(stderr, "[script] WARNING: cannot write %s\n", opt_.slots_file.c_str());
 }
 
@@ -4177,7 +4190,7 @@ bool ClangFilesBackend::build(const ScriptSource& source, uint32_t generation, c
 // Else give the new content of the slots file back, and leave the file as it is.
 // The serial build holds "mutex_" for the three stages.
 bool ClangFilesBackend::build_impl(const ScriptSource& source, uint32_t generation, LoadMode mode,
-    const std::string& out_so, std::string& error, std::string* deferred_slots,
+    const std::string& out_so, std::string& error, SlotWrite* deferred_slots,
     std::vector<std::string>* dependencies, LoadResult* hashes, std::optional<ObjectCache::Key>* cached_module,
     bool use_module_cache)
 {
@@ -4216,10 +4229,10 @@ bool ClangFilesBackend::build_impl(const ScriptSource& source, uint32_t generati
     record_stage(job);
     if (deferred_slots)
     {
-        *deferred_slots = job.tr.slots_out + job.tr.sigs_out;
+        *deferred_slots = {job.slots_in, job.tr.slots_out + job.tr.sigs_out};
         return true;
     }
-    if (!write_text(opt_.slots_file, job.tr.slots_out + job.tr.sigs_out))
+    if (!merge_slots_file(opt_.slots_file, job.slots_in, job.tr.slots_out + job.tr.sigs_out))
     {
         error = "cannot write " + opt_.slots_file;
         return false;
@@ -4313,7 +4326,7 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     to.fs = opt_.fs;
     to.preludes = opt_.preludes;
     // The slots text is empty for the first generation and for a fresh load.
-    to.slots_in = in.slots_in;
+    to.slots_in = job.slots_in = in.slots_in;
     // HOT_TIMING prints the time of the translate and of the clang run of each unit.
     job.timing = in.timing;
     job.t0 = std::chrono::steady_clock::now();
@@ -5201,7 +5214,7 @@ LoadResult ClangFilesBackend::load_impl(
 {
     const std::string so = library_path(source, generation, mode);
     LoadResult r;
-    std::string slots;
+    SlotWrite slots;
     std::optional<ObjectCache::Key> cached_module;
     if (!build_impl(source, generation, mode, so, r.error, &slots, &r.dependencies, &r, &cached_module,
             use_module_cache))
@@ -5213,11 +5226,13 @@ LoadResult ClangFilesBackend::load_impl(
 }
 
 LoadResult ClangFilesBackend::complete_load(const ScriptSource& source, uint32_t generation, LoadMode mode,
-    const std::string& so, std::string slots, std::optional<ObjectCache::Key> cached_module, LoadResult r)
+    const std::string& so, SlotWrite slots, std::optional<ObjectCache::Key> cached_module, LoadResult r)
 {
     // Check now that the slots file is writable: the write at on_accept time then rarely fails.
     // The open for append does not change a file that exists. A new empty file is removed again.
     {
+        // The lock keeps the remove from the file of a parallel writer.
+        const FileLock lock(opt_.slots_file);
         std::error_code ec;
         const bool existed = fs::exists(opt_.slots_file, ec);
         bool writable;
@@ -5296,7 +5311,7 @@ LoadResult ClangFilesBackend::complete_load(const ScriptSource& source, uint32_t
     // of the path and the text, not the backend: the module can outlive the backend.
     r.module->on_accept = [path = opt_.slots_file, slots = std::move(slots)]
     {
-        if (!write_text(path, slots))
+        if (!merge_slots_file(path, slots.base, slots.text))
             std::fprintf(stderr, "[script] WARNING: cannot write %s\n", path.c_str());
     };
     return r;
@@ -5365,7 +5380,7 @@ public:
         const auto t1 = Clock::now();
         const int64_t open_before = backend_.open_us_;
         LoadResult out = backend_.complete_load(source_, generation_, mode_, job_.out_so,
-            job_.tr.slots_out + job_.tr.sigs_out, job_.cached_module, std::move(r));
+            {job_.slots_in, job_.tr.slots_out + job_.tr.sigs_out}, job_.cached_module, std::move(r));
         const auto t2 = Clock::now();
         if (job_.timing)
         {
@@ -5474,7 +5489,10 @@ ClangFilesBackend::TranslateInputs ClangFilesBackend::make_translate_inputs(Load
     in.use_cache = prepare_cache();
     // A missing file means the first generation. A fresh generation starts with no slots.
     if (mode == LoadMode::Reload)
+    {
+        const FileLock lock(opt_.slots_file);
         read_text(opt_.slots_file, in.slots_in);
+    }
     in.timing = std::getenv("HOT_TIMING") != nullptr;
     return in;
 }

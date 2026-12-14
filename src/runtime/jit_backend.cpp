@@ -762,10 +762,10 @@ public:
         added.module->generation = generation_;
         // The slot order changes only when the Loader accepts the module. The callback holds the
         // shared slot state, not the backend: the module can outlive the backend.
-        added.module->on_accept = [state = backend_.slots_, text = tr_.slots_out + tr_.sigs_out]
+        added.module->on_accept = [state = backend_.slots_, base = to_.slots_in, text = tr_.slots_out + tr_.sigs_out]
         {
             std::lock_guard<std::mutex> slock(state->mutex);
-            state->text = text;
+            state->text = slots_merge(state->text, base, text);
         };
         // The core gets its own JITDylib. The loader calls make_core at most one time. After a
         // cache hit there is no IR: the core gets the same object a second time.

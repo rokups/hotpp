@@ -230,6 +230,12 @@ private:
     class TwoPhaseLoad;
     // The data of one build that crosses the three stages (translate_stage, compile_stage,
     // record_stage).
+    // The slot state that a translation read and the state that it gives (hot::slots_merge).
+    struct SlotWrite
+    {
+        std::string base, text;
+    };
+
     struct BuildJob
     {
         std::string source_name;
@@ -242,6 +248,7 @@ private:
         std::string dep_path;
         std::string script_dir;
         hotc::TranslateResult tr;
+        std::string slots_in; // the slot state that the translation read
         bool use_cache = false;
         bool use_module_cache = true;
         bool timing = false;
@@ -298,9 +305,9 @@ private:
     std::string library_path(const ScriptSource& source, uint32_t generation, LoadMode mode);
     // The end of a load: the slots probe and the library. "r" has the head of the first phase.
     LoadResult complete_load(const ScriptSource& source, uint32_t generation, LoadMode mode, const std::string& so,
-        std::string slots, std::optional<ObjectCache::Key> cached_module, LoadResult r);
+        SlotWrite slots, std::optional<ObjectCache::Key> cached_module, LoadResult r);
     bool build_impl(const ScriptSource& source, uint32_t generation, LoadMode mode, const std::string& out_so,
-        std::string& error, std::string* deferred_slots, std::vector<std::string>* dependencies,
+        std::string& error, SlotWrite* deferred_slots, std::vector<std::string>* dependencies,
         LoadResult* hashes = nullptr, std::optional<ObjectCache::Key>* cached_module = nullptr,
         bool use_module_cache = true);
     // The load. "use_module_cache" false: link again, do not read the module cache (the retry

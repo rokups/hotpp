@@ -1130,6 +1130,135 @@ TEST_P(FamilyTests, TwoChangedImportsNeitherUsedKeepsTheImporter)
     check_two_changed_imports(*this, s, false, false);
 }
 
+// HOT-185: "u.hot" and "w.hot" do not import each other. The slot state keeps the lines of the two
+// units, so a later generation of "u.hot" keeps its slot numbers. "i.hot" is not in the reloads: its
+// code calls "a" and "b" by the slot numbers of generation 1.
+TEST_P(FamilyTests, IndependentUnitsKeepTheirSlotsOverSignatureChangeAndReorder)
+{
+    StrictEnv env(false);
+    const std::string head = "using \"Actor.h\";\nclass Base : Actor {\n";
+    const std::string a = "    public int a() { return 1; }\n";
+    const std::string b = "    public int b() { return 2; }\n";
+    const std::string u1 = head + a + b + "    public int c() { return 3; }\n}\n";
+    const std::string u2 = head + "    public int c(int v) { return v; }\n" + b + a + "}\n";
+    const std::string w = "using \"Actor.h\";\nclass Other : Actor {\n    public int z() { return 7; }\n}\n";
+    const std::string i = "using \"Actor.h\";\nusing \"u.hot\";\nclass User : Actor {\n    public Base h;\n    public int g = 0;\n"
+                          "    public override void Tick(float dt) {\n        if (this.h == null) this.h = new Base();\n"
+                          "        this.g = this.h.a() * 10 + this.h.b();\n    }\n}\n";
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("i.hot", i, {{"u.hot", u1}}, 1));
+    first.push_back(build("u.hot", u1, {}, 1));
+    first.push_back(build("w.hot", w, {}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "User"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 12);
+    ASSERT_NO_FATAL_FAILURE(reload(s, batch_of(build("u.hot", u2, {}, 2), build("w.hot", w, {}, 2))));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 12);
+}
+
+// HOT-185: "u1.hot" and "u2.hot" share the parent of "p.hot". The caller imports only "p.hot". A new
+// method of "u1.hot" keeps the slot number of "a".
+TEST_P(FamilyTests, ChildUnitReloadKeepsTheSlotsOfTheSharedParent)
+{
+    StrictEnv env(false);
+    const std::string p = "using \"Actor.h\";\nclass P : Actor {\n    public int a() { return 1; }\n}\n";
+    const std::string c1 = "using \"p.hot\";\nclass C1 : P {\n    public int b() { return 2; }\n}\n";
+    const std::string c1v2 = "using \"p.hot\";\nclass C1 : P {\n    public int d() { return 4; }\n    public int b() { return 2; }\n}\n";
+    const std::string c2 = "using \"p.hot\";\nclass C2 : P {\n    public int c() { return 3; }\n}\n";
+    const std::string i = "using \"Actor.h\";\nusing \"p.hot\";\nclass User : Actor {\n    public P h;\n    public int g = 0;\n"
+                          "    public override void Tick(float dt) {\n        if (this.h == null) this.h = new P();\n"
+                          "        this.g = this.h.a();\n    }\n}\n";
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("p.hot", p, {}, 1));
+    first.push_back(build("u1.hot", c1, {{"p.hot", p}}, 1));
+    first.push_back(build("u2.hot", c2, {{"p.hot", p}}, 1));
+    first.push_back(build("i.hot", i, {{"p.hot", p}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "User"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 1);
+    std::vector<hot::LoadResult> child;
+    child.push_back(build("u1.hot", c1v2, {{"p.hot", p}}, 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(child)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 1);
+}
+
+// Known defect: two units that do not import each other number a shared family from only the classes
+// that each translation sees.
+TEST_P(FamilyTests, DISABLED_IndependentUnitsOfOneFamilyAgreeOnNewSlots)
+{
+    StrictEnv env(false);
+    const std::string base1 = "using \"Actor.h\";\nclass Base : Actor {\n    public int a() { return 1; }\n}\n";
+    const std::string base2 = "using \"Actor.h\";\nclass Base : Actor {\n    public int a() { return this.b() * 10; }\n"
+                              "    public int b() { return 2; }\n}\n";
+    const std::string head = "using \"base.hot\";\nusing \"Actor.h\";\nclass Kid : Base {\n    public int x() { return 5; }\n";
+    const std::string kid1 = head + "}\n";
+    const std::string kid2 = head + "    public int y() { return this.b(); }\n}\n";
+    auto user = [](const char* call)
+    {
+        return std::string("using \"Actor.h\";\nusing \"kid.hot\";\nclass User : Actor {\n    public Kid h;\n    public int g = 0;\n"
+                           "    public override void Tick(float dt) {\n        if (this.h == null) this.h = new Kid();\n"
+                           "        this.g = ")
+            + call + ";\n    }\n}\n";
+    };
+    const std::string i1 = user("this.h.a() + this.h.x()");
+    const std::string i2 = user("this.h.a() + this.h.y() + this.h.x()");
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("base.hot", base1, {}, 1));
+    first.push_back(build("kid.hot", kid1, {{"base.hot", base1}}, 1));
+    first.push_back(build("i.hot", i1, {{"kid.hot", kid1}, {"base.hot", base1}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "User"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 6);
+    std::vector<hot::LoadResult> next;
+    next.push_back(build("base.hot", base2, {}, 2));
+    next.push_back(build("kid.hot", kid2, {{"base.hot", base2}}, 2));
+    next.push_back(build("i.hot", i2, {{"kid.hot", kid2}, {"base.hot", base2}}, 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(next)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "g"), 27);
+}
+
+// The merge rules of the slot state (slots_merge).
+TEST(SlotsMerge, AFreshLoadKeepsTheChildOfAnotherUnit)
+{
+    EXPECT_EQ(hot::slots_merge("P::a 1\nC1::x 1\n", "", "P::a 1\nC2::y 1\n"), "P::a 1\nC1::x 1\nC2::y 1\n");
+}
+
+TEST(SlotsMerge, TwoWritersWithOneBaseKeepAllLines)
+{
+    const std::string base = "P::a 1\nP::b 1\n";
+    const std::string one = hot::slots_merge(base, base, "P::a 1\nP::b 1\nC1::x 2\n");
+    EXPECT_EQ(hot::slots_merge(one, base, "P::a 1\nP::b 1\nC2::y 2\n"), "P::a 1\nP::b 1\nC1::x 2\nC2::y 2\n");
+}
+
+TEST(SlotsMerge, TheSameGenerationCanReorderAndDropLines)
+{
+    const std::string base = "P::a 1\nP::b 2\nP::c 2\n", next = "P::a 1\nP::c 2\nP::b 2\n";
+    EXPECT_EQ(hot::slots_merge(base, base, next), next);
+    EXPECT_EQ(hot::slots_merge(base + "P::tmp 2\n", base + "P::tmp 2\n", base), base);
+}
+
+TEST(SlotsMerge, AFreshLoadDropsTheOldLinesOfItsClasses)
+{
+    const std::string next = "P::a 1\nP::b 1\n";
+    EXPECT_EQ(hot::slots_merge("P::a 1\nP::old 2\nP::b 1\nsig P::old void()\n", "", next), next);
+    // Another class of the same namespace keeps its lines.
+    EXPECT_EQ(hot::slots_merge("n::C1::x 1\n", "", "n::C2::y 1\n"), "n::C1::x 1\nn::C2::y 1\n");
+}
+
+TEST(SlotsMerge, TheSigLinesOfAnotherUnitStay)
+{
+    const std::string state = "P::a 1\nsig P::a int()\n";
+    EXPECT_EQ(hot::slots_merge(state, state, "P::a 1\n"), state); // an importer of the owner
+    const std::string player = "game::Player::f 1\nsig game::Player::f int()\n";
+    EXPECT_EQ(hot::slots_merge(player, "", "Other::z 1\n"), "game::Player::f 1\nOther::z 1\nsig game::Player::f int()\n");
+}
+
 std::string kind_name(const ::testing::TestParamInfo<hot::BackendKind>& info)
 {
     return info.param == hot::BackendKind::Jit ? "Jit" : "ClangFiles";
