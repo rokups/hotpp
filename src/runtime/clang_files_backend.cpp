@@ -4555,20 +4555,23 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
         std::string pch_object = hit ? codegen_object(key) : std::string();
         job.mark("obj_lookup");
         cache_note = hit ? ", cache hit" : ", cache miss";
-        // The key of the linked module: the object key, the link command and the host library.
-        const auto make_module_key = [&]() -> std::optional<ObjectCache::Key>
+        // The key of the linked module: the object key, the link command, the host library and the stamp of the
+        // object file. The same object key can have a new object (new headers, or a compile again).
+        const auto make_module_key = [&](const std::string& object_stamp) -> std::optional<ObjectCache::Key>
         {
             if (!link_cache_)
                 return std::nullopt;
             return ObjectCache::make_module_key(key,
                 ObjectCache::normalize_args(link_module_command(opt_, "@obj@", "@so@", pch_object), opt_.work_dir),
-                compiler_id_, library_stamp(opt_.host_import_library));
+                compiler_id_, library_stamp(opt_.host_import_library) + '\n' + object_stamp);
         };
-        std::optional<ObjectCache::Key> module_key = make_module_key();
+        std::optional<ObjectCache::Key> module_key;
+        if (hit)
+            module_key = make_module_key(library_stamp(hit->object.string()));
         bool module_cached = false;
         // The module key has no header data. Only the object lookup checks the header stamps, so
         // a module hit needs an object hit. Else a changed header can load an old module.
-        if (module_key && job.use_module_cache && !hit)
+        if (link_cache_ && job.use_module_cache && !hit)
             cache_->count_module_miss();
         if (module_key && job.use_module_cache && hit)
         {
@@ -5077,6 +5080,8 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                     temp_object = tmp;
                 }
             }
+            // Before the link: an other process can replace the object file during the link.
+            const std::string object_stamp = library_stamp(object);
             link_rc = run_link(opt_, object, out_so, output, timing, pch_object);
             job.built_object = temp_object.empty() ? object : obj_path;
             if (!temp_object.empty())
@@ -5084,7 +5089,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
             if (link_rc == 0)
             {
                 // A module entry needs a valid object entry (see the module lookup above).
-                module_key = make_module_key(); // a compile can change the codegen object
+                module_key = make_module_key(object_stamp); // a compile can change the codegen object
                 if (module_key && temp_object.empty())
                 {
                     std::string store_error;

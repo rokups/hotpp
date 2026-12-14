@@ -653,6 +653,43 @@ TEST(ObjectCacheBackend, LinkCacheEnvironmentTurnsOnlyThatLevelOff)
     EXPECT_EQ(count_runs(log, "-shared"), 2u);
     EXPECT_EQ(unit_compiles(log), 1u);
 }
+
+// A new object of the same key must not load the module of the old object (HOT-193). The second
+// run stores a new object and leaves the old module entry, as a stop during the link does.
+TEST(ObjectCacheBackend, NewObjectOfTheSameKeyIsAModuleMiss)
+{
+    CleanEnv env;
+    EnvGuard no_pch("HOT_PCH", "0"); // the second compile must have the same link command
+    TestScratch scratch;
+    const std::string cache = scratch.file("cache");
+    const std::string log = scratch.file("runs.log");
+    const std::string cxx = make_wrapper(scratch, log);
+    {
+        auto backend = make_wrapped_backend(scratch, "work_a", cache, cxx);
+        EXPECT_EQ(load_and_run(*backend, kCalc7), 7.0f);
+    }
+    // Without the object manifest, the next run compiles the same key again.
+    for (const auto& e : fs::directory_iterator(fs::path(cache) / "obj"))
+        if (e.path().extension() == ".o")
+            fs::remove(fs::path(e.path()).replace_extension(".json"));
+    {
+        EnvGuard off("HOT_LINK_CACHE", "0");
+        auto backend = make_wrapped_backend(scratch, "work_b", cache, cxx);
+        EXPECT_EQ(load_and_run(*backend, kCalc7), 7.0f);
+    }
+    ASSERT_EQ(unit_compiles(log), 2u);
+    ASSERT_EQ(count_modules(cache), 1u);
+    {
+        auto backend = make_wrapped_backend(scratch, "work_c", cache, cxx);
+        EXPECT_EQ(load_and_run(*backend, kCalc7), 7.0f);
+        EXPECT_EQ(backend->cache_stats().hits, 1u);
+        EXPECT_EQ(backend->cache_stats().module_hits, 0u);
+        EXPECT_EQ(backend->cache_stats().module_misses, 1u);
+    }
+    auto backend = make_wrapped_backend(scratch, "work_d", cache, cxx);
+    EXPECT_EQ(load_and_run(*backend, kCalc7), 7.0f);
+    EXPECT_EQ(backend->cache_stats().module_hits, 1u); // an unchanged object still hits
+}
 #endif
 
 // A cached .so of the right size and time with bad bytes does not load. The backend removes the entry,

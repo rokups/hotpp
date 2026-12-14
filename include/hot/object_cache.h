@@ -142,8 +142,8 @@ public:
     std::vector<std::string> headers(const Key& key) const;
 
     // The key of a linked module. It has the key of the object, the normalized link arguments,
-    // the compiler id and a stamp of the libraries that the link reads (for example the path,
-    // the time and the size of the host import library).
+    // the compiler id and a stamp of the files that the link reads (for example the path,
+    // the time and the size of the host import library and of the object file).
     static Key make_module_key(const Key& object_key, const std::vector<std::string>& link_args,
         const std::string& compiler_id, const std::string& library_stamp);
 
