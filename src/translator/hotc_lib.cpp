@@ -7335,6 +7335,12 @@ void translate_impl(
 
     fstep(11);
     // ---- libclang: parse the imports and read the native base classes.
+    // The headers of the entries that a file sets. The probe includes them.
+    std::vector<std::string> entry_headers;
+    for (const hotc::StdEntry& e : entries.entry)
+        if (e.from_user && !e.header.empty()
+            && std::find(entry_headers.begin(), entry_headers.end(), e.header) == entry_headers.end())
+            entry_headers.push_back(e.header);
     // The native headers that only the file system of the host holds go to libclang in memory.
     if (!is_cpp_script)
     {
@@ -7348,13 +7354,9 @@ void translate_impl(
     // "shared_probe" has no "#line" of the script: a kept unit (probe_unit) then has the same preamble for
     // all scripts with the same imports. Its messages come from a plain parse of "probe" (see parse_bases).
     std::string probe = std::string(kStdPrelude) + kProbeRuntimeStd;
-    // The headers of the entries that a file sets. The probe then knows the head of each entry.
-    {
-        std::set<std::string> heads;
-        for (const hotc::StdEntry& e : entries.entry)
-            if (e.from_user && !e.header.empty() && heads.insert(e.header).second)
-                probe += "#include " + e.header + "\n";
-    }
+    // The probe then knows the head of each entry.
+    for (const std::string& h : entry_headers)
+        probe += "#include " + h + "\n";
     std::string shared_probe = probe;
     for (const auto& im : sc.imports)
     {
@@ -7388,7 +7390,8 @@ void translate_impl(
             if (auto bc = bare_cands.find(i); bc != bare_cands.end())
                 base_names.insert(bc->second.begin(), bc->second.end());
     }
-    // The key: the flags, the current directory and the imports (the order does not matter).
+    // The key: the flags, the current directory, the imports (the order does not matter), the headers of
+    // the entries and the handle templates.
     std::string key = std::filesystem::current_path().string() + "\n";
     for (const auto& a : args)
         key += a + "\n";
@@ -7396,6 +7399,10 @@ void translate_impl(
         key += "#" + p + "\n";
     for (const auto& u : sc.using_ns)
         key += "using " + u.name + "\n";
+    for (const std::string& h : entry_headers)
+        key += "entry " + h + "\n";
+    for (const std::string& h : handle_tpls)
+        key += "handle " + h + "\n";
     // A host file system gives other files than the disk. Another file system, or another set of
     // virtual headers, is another key. The stamps of the entry then check the versions.
     hot::FileSystem* fs = in.fs.get();

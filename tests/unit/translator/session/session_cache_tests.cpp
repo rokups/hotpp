@@ -383,7 +383,47 @@ hotc::TranslateOptions hook_options(const TempDir& dir, const std::shared_ptr<Ho
     return o;
 }
 
+// A script whose prelude gives StdTypes.Vector from "header".
+hotc::TranslateOptions vec_options(const TempDir& dir, const std::string& header)
+{
+    hotc::TranslateOptions o = temp_options(dir, "class Data {\n    public int[] items;\n}\n");
+    o.preludes.emplace_back("host.prelude",
+        "[lib(StdTypes.Vector, type=\"mylib::vec<{T}>\", header=\"<" + header + ">\")];\n");
+    return o;
+}
+
+const char* kVecHeader = "#pragma once\n#include <vector>\nnamespace mylib { template <class T> struct vec : std::vector<T> {}; }\n";
+
+bool depends_on(const hotc::TranslateResult& r, const std::string& name)
+{
+    for (const std::string& d : r.dependencies)
+        if (fs::path(d).filename() == name)
+            return true;
+    return false;
+}
+
 } // namespace
+
+// HOT-191: the header of an entry is a part of the key, so the session sees an edit of it.
+TEST(SessionCache, StdTypesHeaderIsAPartOfTheKey)
+{
+    TempDir dir;
+    write_file(dir.path() / "a.h", kVecHeader);
+    write_file(dir.path() / "b.h", kVecHeader);
+    hotc::TranslatorSession session;
+
+    const hotc::TranslateResult a = hotc::translate(vec_options(dir, "a.h"), session);
+    ASSERT_TRUE(a.ok) << a.diagnostics;
+    const hotc::TranslateResult b = hotc::translate(vec_options(dir, "b.h"), session);
+    ASSERT_TRUE(b.ok) << b.diagnostics;
+    EXPECT_EQ(session.parse_count(), 2);
+    EXPECT_TRUE(depends_on(b, "b.h"));
+    EXPECT_FALSE(depends_on(b, "a.h"));
+
+    write_file(dir.path() / "b.h", std::string(kVecHeader) + "// edit\n");
+    EXPECT_TRUE(hotc::translate(vec_options(dir, "b.h"), session).ok);
+    EXPECT_EQ(session.parse_count(), 3);
+}
 
 // Two keys parse at the same time. Both parses must reach the hook before either one ends.
 TEST(SessionParallel, TwoKeysParseAtTheSameTime)
