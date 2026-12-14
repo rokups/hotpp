@@ -771,7 +771,7 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
 
         // Two stores of the same key in one process must not interleave: the manifest of the first
         // would hold the stamp of an object file that the second replaced, and the lookup would miss.
-        // Two processes are covered by the stamp check below, not by this mutex.
+        // Two processes can interleave. Then the stamp does not match and the lookup misses.
         static std::mutex store_mutex;
         std::lock_guard<std::mutex> store_lock(store_mutex);
 
@@ -780,6 +780,11 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
 
         if (!write_file_atomic(entry_file(key, ".d"), list, error))
             return false;
+
+        // The stamp is from the file of this process. A rename keeps the time and the size.
+        // A stamp after the rename can be from the object of a second process, with old headers in this manifest.
+        int64_t obj_mtime = 0, obj_size = 0;
+        bool stamped = file_stamp(obj_tmp, obj_mtime, obj_size);
 
         // The object file: a rename. A copy is the fallback for another file system.
         const fs::path object = entry_file(key, ".o");
@@ -790,7 +795,10 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
             std::error_code ec2;
             fs::copy_file(obj_tmp, copy, fs::copy_options::overwrite_existing, ec2);
             if (!ec2)
+            {
+                stamped = file_stamp(copy, obj_mtime, obj_size); // a copy can have a new time
                 fs::rename(copy, object, ec2);
+            }
             if (ec2)
             {
                 std::error_code ec3;
@@ -802,38 +810,26 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
             fs::remove(obj_tmp, ec4);
         }
 
-        // The manifest holds the stamp of the object file. Another process may store the same key and
-        // replace the object file at any time. So the manifest is written, then the object file is
-        // stamped again. A changed stamp means a rewrite. The last writer of the object file wins and
-        // the manifest follows it. A reader that sees a mismatch only misses (the lookup checks the stamp).
-        for (int attempt = 0;; ++attempt)
+        if (!stamped)
         {
-            int64_t obj_mtime = 0, obj_size = 0;
-            if (!file_stamp(object, obj_mtime, obj_size))
-            {
-                error = "cannot stat " + object.string();
-                return false;
-            }
-            std::string json = "{\"version\":" + std::to_string(manifest_version) + ",\"key\":";
-            append_json_string(json, key.hex());
-            json += ",\"object\":" + stamp_json(obj_mtime, obj_size);
-            json += ",\"headers\":[";
-            for (size_t i = 0; i < stamps.size(); ++i)
-            {
-                if (i)
-                    json += ',';
-                json += "{\"path\":";
-                append_json_string(json, stamps[i].path);
-                json += ",\"mtime\":" + std::to_string(stamps[i].mtime_ns);
-                json += ",\"size\":" + std::to_string(stamps[i].size) + "}";
-            }
-            json += "]}\n";
-            if (!write_file_atomic(entry_file(key, ".json"), json, error))
-                return false;
-            int64_t m2 = 0, s2 = 0;
-            if ((file_stamp(object, m2, s2) && m2 == obj_mtime && s2 == obj_size) || attempt >= 3)
-                return true;
+            error = "cannot stat " + obj_tmp.string();
+            return false;
         }
+        std::string json = "{\"version\":" + std::to_string(manifest_version) + ",\"key\":";
+        append_json_string(json, key.hex());
+        json += ",\"object\":" + stamp_json(obj_mtime, obj_size);
+        json += ",\"headers\":[";
+        for (size_t i = 0; i < stamps.size(); ++i)
+        {
+            if (i)
+                json += ',';
+            json += "{\"path\":";
+            append_json_string(json, stamps[i].path);
+            json += ",\"mtime\":" + std::to_string(stamps[i].mtime_ns);
+            json += ",\"size\":" + std::to_string(stamps[i].size) + "}";
+        }
+        json += "]}\n";
+        return write_file_atomic(entry_file(key, ".json"), json, error);
     }
     catch (const std::exception& e)
     {
