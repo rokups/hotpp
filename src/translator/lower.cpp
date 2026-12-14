@@ -3511,8 +3511,60 @@ struct Lowerer
         return false;
     }
 
-    // True for a method call on a container element with an argument that has an effect. C++ binds
-    // the object before the arguments, so such an argument can move the element.
+    // The script method or free function that "c" calls. Null when the translator does not know it.
+    const Method* callee_method(CallExpr& c)
+    {
+        if (!c.callee)
+            return nullptr;
+        member_chain(c.callee);
+        const ClassDef* d = nullptr;
+        const Method* fn = nullptr;
+        if (const std::string* n = simple_name(*c.callee))
+        {
+            if (cx.fns.count(*n) && !cx.locals.count(*n))
+                fn = find_fn(*cx.cls, *n, &d);
+            else
+                fn = bare_function(*n, &d);
+        }
+        else if (const auto* sn = std::get_if<NameExpr>(&c.callee->v); sn && (fn = scope_static(*sn, &d)))
+            return overload_in(d->statics, fn, c.args.size()); // "C.F" stays a name
+        else if (const MemberExpr* m = this_member(*c.callee))
+            fn = cx.cls ? find_fn(*cx.cls, m->name, &d) : nullptr;
+        else if (auto* mm = std::get_if<MemberExpr>(&c.callee->v); mm && mm->obj)
+        {
+            const std::optional<ast::TypeRef> tree = tree_of(*mm->obj); // "type_of" does not know an element
+            if (const ClassDef* od = class_named(object_type(tree ? render(*tree) : type_of(*mm->obj))))
+                fn = find_fn(*od, mm->name, &d);
+        }
+        if (!fn)
+            return nullptr;
+        return overload_in(!d ? *cx.free_fns : fn->is_static ? d->statics : d->methods, fn, c.args.size());
+    }
+
+    // The arguments that bind to a reference parameter and that a different argument with an effect
+    // can move: 1 for a container element, 2 for a reference that a method of an element returns.
+    std::vector<char> element_refs(CallExpr& c)
+    {
+        std::vector<char> out(c.args.size());
+        const auto effects = std::count_if(c.args.begin(), c.args.end(), [&](const ExprP& a) { return effect_arg(a); });
+        if (!effects)
+            return out;
+        const Method* fn = callee_method(c);
+        if (!fn)
+            return out;
+        for (size_t i = 0; i < c.args.size() && i < fn->params.size(); ++i)
+        {
+            const Param& p = fn->params[i];
+            const std::string& t = p.script_type.empty() ? p.type : p.script_type;
+            if (t.empty() || t.back() != '&' || !c.args[i] || effects <= (effect_arg(c.args[i]) ? 1 : 0))
+                continue;
+            out[i] = element_ref(c.args[i]) ? 2 : in_element(c.args[i]) ? 1 : 0;
+        }
+        return out;
+    }
+
+    // True for a call with an effect in an argument, and with an object or a reference argument in
+    // a container element. C++ binds these before it runs the arguments, so an effect can move them.
     bool element_call(Expr& x)
     {
         auto* c = std::get_if<CallExpr>(&x.v);
@@ -3520,7 +3572,77 @@ struct Lowerer
             return false;
         member_chain(c->callee);
         auto* m = std::get_if<MemberExpr>(&c->callee->v);
-        return in_element(m ? m->obj : c->callee);
+        if (in_element(m ? m->obj : c->callee) || (m && element_ref(m->obj)))
+            return true;
+        const std::vector<char> refs = element_refs(*c);
+        return std::any_of(refs.begin(), refs.end(), [](char r) { return r != 0; });
+    }
+
+    // True when "e" is in the reference that a script method of a container element returns. A local
+    // cannot replace it in the lowering without a change of the call order.
+    bool element_ref(ExprP& e)
+    {
+        ExprP* cur = &e;
+        while (*cur)
+        {
+            member_chain(*cur);
+            if (auto* mm = std::get_if<MemberExpr>(&(*cur)->v))
+                cur = &mm->obj;
+            else if (auto* p = std::get_if<ParenExpr>(&(*cur)->v))
+                cur = &p->inner;
+            else if (auto* ix = std::get_if<IndexExpr>(&(*cur)->v))
+                cur = &ix->obj;
+            else if (MemberExpr* am = element_access(**cur))
+                cur = &am->obj;
+            else
+                break;
+        }
+        auto* c = *cur ? std::get_if<CallExpr>(&(*cur)->v) : nullptr;
+        const Method* fn = c ? callee_method(*c) : nullptr;
+        if (!fn || (fn->ret.compare(0, 4, "ref ") != 0 && !ast::is_ref_type(fn->ret)))
+            return false;
+        auto* from = std::get_if<MemberExpr>(&c->callee->v);
+        if (!from)
+            return false;
+        // The object of a handle does not move, so a reference into it stays.
+        for (ExprP* obj = &from->obj; *obj;)
+        {
+            member_chain(*obj);
+            if (handle_object(**obj))
+                return false;
+            if (std::holds_alternative<IndexExpr>((*obj)->v) || element_access(**obj))
+                return true;
+            if (auto* mm = std::get_if<MemberExpr>(&(*obj)->v))
+                obj = &mm->obj;
+            else if (auto* p = std::get_if<ParenExpr>(&(*obj)->v))
+                obj = &p->inner;
+            else
+                break;
+        }
+        return element_ref(from->obj);
+    }
+
+    // The type of "x". "type_of" does not know an element.
+    std::string object_text(Expr& x)
+    {
+        std::optional<ast::TypeRef> tree = tree_of(x);
+        if (MemberExpr* am = element_access(x); am && !tree) // the element of "c" in "c.back()"
+            if (const std::optional<ast::TypeRef> c = tree_of(*am->obj))
+                tree = elem_tree(*c);
+        while (tree && optional_inner(*tree)) // a nullable handle is a handle too
+            tree = optional_inner(*tree);
+        return tree ? render(*tree) : type_of(x);
+    }
+
+    // True when "x" is a handle: its object does not move with the place that holds it.
+    bool handle_object(Expr& x)
+    {
+        const std::optional<ast::TypeRef> tree = tree_of(x);
+        const std::string t = object_text(x);
+        const ClassDef* d = class_named(t);
+        const bool pointer = tree && !tree->marks.empty() && tree->marks.back().kind == ast::TypeRef::Mark::Kind::Pointer;
+        return !is_value_object(t)
+            && (pointer || (tree && tree->handle) || counted_text(t) || (d && !d->is_value) || strong_handle_text(t));
     }
 
     // A value that the object of an element reads before it is named: an index that is not a literal,
@@ -3547,24 +3669,10 @@ struct Lowerer
         {
             member_chain(*cur);
             // The object of a handle does not move, so a copy of the handle is enough.
-            if (call && (std::holds_alternative<IndexExpr>((*cur)->v) || element_access(**cur)))
+            if (call && (std::holds_alternative<IndexExpr>((*cur)->v) || element_access(**cur)) && handle_object(**cur))
             {
-                std::optional<ast::TypeRef> tree = tree_of(**cur);
-                if (MemberExpr* am = element_access(**cur); am && !tree) // the element of "c" in "c.back()"
-                    if (const std::optional<ast::TypeRef> c = tree_of(*am->obj))
-                        tree = elem_tree(*c);
-                while (tree && optional_inner(*tree)) // a nullable handle is a handle too
-                    tree = optional_inner(*tree);
-                const std::string t = tree ? render(*tree) : type_of(**cur);
-                const ClassDef* d = class_named(t);
-                const bool pointer =
-                    tree && !tree->marks.empty() && tree->marks.back().kind == ast::TypeRef::Mark::Kind::Pointer;
-                if (!is_value_object(t)
-                    && (pointer || (tree && tree->handle) || counted_text(t) || (d && !d->is_value) || strong_handle_text(t)))
-                {
-                    once.push_back({cur, false});
-                    break;
-                }
+                once.push_back({cur, false});
+                break;
             }
             if (auto* mm = std::get_if<MemberExpr>(&(*cur)->v); mm && !getter(*mm))
                 cur = &mm->obj;
@@ -3623,17 +3731,44 @@ struct Lowerer
 
     // Lowers a call of element_call. The arguments with an effect are the parameters of a lambda, so
     // the body binds the object after them. An effect of the object runs first, in an outer lambda.
-    // shortcut: a "ref" parameter that binds to an element argument still binds before these effects,
-    // because the parameter is a reference. Check the parameter forms when a script needs this.
+    // An element argument of a reference parameter stays in the body, so it also binds after them.
+    // shortcut: the parameters of a native function and of a constructor are not known, so a
+    // reference there still binds before the effects. Read the stubs when a script needs this.
     void lower_element_call(ExprP& e, bool discard)
     {
         CallExpr& c = std::get<CallExpr>(e->v);
         const uint32_t pos = c.pos;
         auto* m = std::get_if<MemberExpr>(&c.callee->v);
-        std::vector<Once> once = element_parts(m ? m->obj : c.callee, true, pos);
+        const char* const moved = "returns a reference into a container element, and an argument can move the element; "
+                                  "put that argument in a local first";
+        if (m && element_ref(m->obj))
+            return error(pos, "the object of '" + m->name + "' comes from a method that " + moved);
+        const std::vector<char> refs = element_refs(c);
+        if (std::find(refs.begin(), refs.end(), 2) != refs.end())
+            return error(pos, std::string("a reference argument comes from a method that ") + moved);
+        const Method* fn = callee_method(c);
+        std::vector<Once> once;
+        // A name of a function is not an object.
+        if (in_element(m ? m->obj : c.callee))
+            once = element_parts(m ? m->obj : c.callee, true, pos);
+        else if (m && fn && !fn->is_static && !std::holds_alternative<ThisExpr>(m->obj->v)
+            && !std::holds_alternative<BaseExpr>(m->obj->v))
+        { // the object is selected before the arguments: a copy of a handle, else the object in place
+            NameExpr tmp;
+            tmp.parts.push_back("__safe" + std::to_string(safe_count++));
+            tmp.pos = tmp.last_pos = pos;
+            once.push_back({tmp.parts[0], nullptr, object_text(*m->obj), !handle_object(*m->obj)});
+            once.back().value = std::move(m->obj);
+            m->obj = copy_name(tmp);
+        }
         std::vector<char> effects;
-        for (const ExprP& a : c.args)
-            effects.push_back(effect_arg(a));
+        for (size_t i = 0; i < c.args.size(); ++i)
+        {
+            effects.push_back(!refs[i] && effect_arg(c.args[i]));
+            if (refs[i]) // the body names the element after the effects; its index runs first
+                for (Once& o : element_parts(c.args[i], false, pos))
+                    once.push_back(std::move(o));
+        }
         const ScopeSave scope(cx);
         for (Once& o : once)
         {
@@ -7474,10 +7609,23 @@ struct Lowerer
             recv_type.pop_back();
         // An argument can move an element: the body then names the element again, and "tmp" is only
         // the test.
-        const auto* call_args = std::get_if<CallExpr>(&e->v);
-        const bool element = call_args
-            && std::any_of(call_args->args.begin(), call_args->args.end(), [&](const ExprP& a) { return effect_arg(a); })
-            && in_element(m->obj);
+        // The argument can be in a later step: "a?.f(x).y" and "a?.b.f(x)".
+        bool grows = false;
+        for (const Expr* cur = e.get(); cur && !grows;)
+        {
+            if (const auto* c = std::get_if<CallExpr>(&cur->v))
+            {
+                grows = std::any_of(c->args.begin(), c->args.end(), [&](const ExprP& a) { return effect_arg(a); });
+                cur = c->callee.get();
+            }
+            else if (const auto* mm = std::get_if<MemberExpr>(&cur->v))
+                cur = mm == m ? nullptr : mm->obj.get();
+            else if (const auto* ix = std::get_if<IndexExpr>(&cur->v))
+                cur = ix->obj.get();
+            else
+                break;
+        }
+        const bool element = grows && in_element(m->obj);
         const ScopeSave once_scope(cx);
         std::vector<Once> once = element ? element_parts(m->obj, true, pos) : std::vector<Once>{};
         for (Once& o : once)

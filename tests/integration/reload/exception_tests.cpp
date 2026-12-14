@@ -2268,8 +2268,11 @@ const char* const kGrowSource = R"(
 using "Actor.h";
 using <vector>;
 using <memory>;
+using <utility>;
 
-class Box { public int f = 10; public int got = 0; public void Take(int v) { this.got = v; } public int Plus(int v) { return this.got + v; } }
+class U { public static void S(ref int x, int n) { x += n; } }
+class Box { public int f = 10; public Box inner; public std.vector<int> items; public ref std.vector<int> Items() { return this.items; }
+    public void R(ref int x, int n) { this.got = n; x += n; } public int got = 0; public void Take(int v) { this.got = v; } public int Plus(int v) { return this.got + v; } }
 struct Pt { public int f; }
 struct Cell { public int got; public void Take(int v) { this.got = v; } }
 struct St
@@ -2278,6 +2281,7 @@ struct St
     public void Add(int n) { this.v.push_back(n); }
     public void Ref(ref int x, int n) { x += n; }
     public int Sum(int n) { int s = 0; foreach (var e in this.v) s += e; return s * 10 + n; }
+    public Pt Mk(int n) { var p = new Pt(); p.f = Sum(n); return p; }
 }
 
 class Boss : Actor {
@@ -2293,6 +2297,14 @@ class Boss : Actor {
     public std.vector<St> sts;
     public std.vector<std.vector<int>> ls;
     public std.vector<St?> osts;
+    public std.pair<std.vector<std.shared_ptr<Cell>>, int> hp;
+    public void Bump(ref int x, int n) { x += n; }
+    public int GrowHp() { for (int i = 0; i < 1000; ++i) this.hp.first.push_back(std.make_shared<Cell>()); return 2; }
+    public Box target;
+    public Box GetH() { this.calls = this.calls * 10 + 1; return this.target; }
+    public int Log() { this.calls = this.calls * 10 + 2; return 1; }
+    public int Swap() { this.old = this.target; this.target = new Box(); return 1; }
+    public static void St2(ref int x, int n) { x += n; }
     public std.vector<Box> Items { get { this.gets += 1; return this.boxes; } }
     public int Next { get { this.gets += 1; return 0; } }
     public int Growing { get { return GrowBoxes(); } }
@@ -2375,7 +2387,53 @@ HOT_GROW_CASE(HandleReplaced, "this.boxes[0].Take(Replace()); this.res = (this.o
 HOT_GROW_CASE(HandleSafeNull, "this.boxes[0]?.Take(Null()); this.res = (this.old?.got ?? 0);", 2.0f)
 HOT_GROW_CASE(HandleSafeNullValue, "this.res = (this.boxes[Idx()]?.Plus(Null()) ?? 0) * 10 + this.calls;", 21.0f)
 
+// HOT-210: an element as a "ref" argument, a member after a "?." call and an unknown field type.
+HOT_GROW_CASE(RefArgSelf, "this.Bump(this.xs[0], Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgBare, "Bump(this.xs.back(), Grow()); this.res = this.xs[0] * 10 + this.xs.back();", 103.0f)
+HOT_GROW_CASE(RefArgLocal, "var s = new St(); s.Ref(this.xs[0], Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgElement, "this.sts[0].Ref(this.xs[Idx()], Grow()); this.res = this.xs[0] * 10 + this.calls;", 121.0f)
+HOT_GROW_CASE(RefArgFirstEffect, "this.Bump(this.xs[this.cur], Advance()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(SafeTail, "this.res = (this.osts[0]?.Mk(GrowOsts()).f ?? 0);", 2.0f)
+HOT_GROW_CASE(RefArgReceiver, "this.target = new Box(); this.target.R(this.xs[0], Swap()); this.res = this.old.got * 100 + this.target.got;", 100.0f)
+HOT_GROW_CASE(RefArgReceiverChain, "this.target = new Box(); this.target.inner = new Box(); this.GetH().inner.R(this.xs[0], this.Log()); this.res = this.calls;", 12.0f)
+HOT_GROW_CASE(RefArgStatic, "U.S(this.xs[0], this.Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgBareStatic, "St2(this.xs[0], this.Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(HandleRefRoot, "this.boxes[0].Items().push_back(GrowBoxes()); this.res = this.boxes[0].items[0];", 2.0f)
+HOT_GROW_CASE(UnknownShared, "this.hp.first.push_back(std.make_shared<Cell>()); this.hp.first.back().Take(GrowHp()); this.res = this.hp.first.back().got;", 2.0f)
+
 #undef HOT_GROW_CASE
+
+// HOT-210: a reference return into an element cannot be kept across the arguments.
+const char* const kRefReturns = "    public ref std.vector<int> Vec() { return this.v; }\n"
+    "    public std.vector<std.vector<int>> rows;\n"
+    "    public ref std.vector<std.vector<int>> Rows() { return this.rows; }\n"
+    "    public ref int First() { return this.v[0]; }\n";
+
+hot::LoadResult load_ref_return(hot::Backend& backend, const std::string& body)
+{
+    std::string text = kGrowSource;
+    text.replace(text.find("@BODY@"), 6, body);
+    text.replace(text.find("    public Pt Mk("), 0, kRefReturns);
+    return backend.load(hot::ScriptSource{"grow.hot", text}, 1);
+}
+
+TEST_P(BackendTests, GrowRefRootIsAnError)
+{
+    for (const char* body : {"this.sts[0].Vec().push_back(GrowSts());", "this.sts[0].Rows()[0].push_back(GrowSts());",
+             "this.sts[0].Rows().at(0).push_back(GrowSts());", "this.Bump(this.sts[0].First(), Grow());",
+             "this.Bump(this.sts[0].Rows()[0][0], Grow());"})
+    {
+        hot::LoadResult r = load_ref_return(*backend, body);
+        EXPECT_FALSE(r) << body;
+        EXPECT_NE(r.error.find("returns a reference into a container element"), std::string::npos) << body << r.error;
+    }
+}
+
+TEST_P(BackendTests, GrowRefRootWithoutEffectCompiles)
+{
+    hot::LoadResult r = load_ref_return(*backend, "this.sts[0].Vec().push_back(1); this.Bump(this.sts[0].First(), 1);");
+    EXPECT_TRUE(r) << r.error;
+}
 
 // HOT-206: an "await" in the target of a compound assignment does not go in a lambda.
 TEST_P(BackendTests, GrowAwaitTargetCompiles)
