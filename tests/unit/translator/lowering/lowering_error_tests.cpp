@@ -62,7 +62,33 @@ TEST(LoweringError, StringSwitchCaseMustEndWithAJump)
     Fixture f;
     f.body("switch (s) {\ncase \"a\":\nf();\ncase \"b\":\ng();\nbreak;\n}");
     ASSERT_EQ(f.errors().size(), 1u);
-    EXPECT_EQ(f.errors()[0], "2:1: a string switch case must end with break, return, throw or continue");
+    EXPECT_EQ(f.errors()[0], "2:1: a switch case must end with break, return, throw or continue");
+}
+
+TEST(LoweringError, IntAndEnumSwitchCaseMustEndWithAJump)
+{
+    for (const char* label : {"1", "E.A"})
+    {
+        Fixture f;
+        f.body("switch (k) {\ncase " + std::string(label) + ":\nf();\ncase 2:\ng();\nbreak;\n}");
+        ASSERT_EQ(f.errors().size(), 1u);
+        EXPECT_EQ(f.errors()[0], "2:1: a switch case must end with break, return, throw or continue");
+    }
+}
+
+TEST(LoweringError, SwitchCaseLegalEnds)
+{
+    Fixture f;
+    f.body("while (x) { switch (k) {\n"
+           "case 1: case 2: break;\n"
+           "case 3: return;\n"
+           "case 4: continue;\n"
+           "case 5: throw;\n"
+           "case 6: { f(); break; }\n"
+           "case 7: if (y) { break; } else if (z) return; else { continue; }\n"
+           "case 8: try { return; } catch (...) { throw; }\n"
+           "default:\n} }");
+    EXPECT_TRUE(f.errors().empty()) << f.errors()[0];
 }
 
 TEST(LoweringError, StringSwitchCannotMixLabels)

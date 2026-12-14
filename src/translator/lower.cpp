@@ -7734,6 +7734,10 @@ struct Lowerer
         {
             const bool strings = classify_labels(*sw);
             expr(sw->subject);
+            // No case falls through, as in C#. The last case can end with no jump.
+            for (size_t i = 0; i + 1 < sw->cases.size(); ++i)
+                if (!ends_with_jump(sw->cases[i].stmts))
+                    error(sw->cases[i].pos, "a switch case must end with break, return, throw or continue");
             ++fin.switches;
             {
                 const ScopeSave scope(cx); // the body of the switch is one scope
@@ -7773,16 +7777,31 @@ struct Lowerer
     }
 
     // True when the statements end with a jump out of the case.
+    // shortcut: a nested switch or an endless loop at the end does not count, add it when a script needs it.
     static bool ends_with_jump(const std::vector<StmtP>& v)
     {
-        if (v.empty() || !v.back())
+        return !v.empty() && ends_with_jump(v.back());
+    }
+    static bool ends_with_jump(const StmtP& s)
+    {
+        if (!s)
             return false;
-        const Stmt& l = *v.back();
+        const Stmt& l = *s;
         if (std::holds_alternative<BreakStmt>(l.v) || std::holds_alternative<ReturnStmt>(l.v)
             || std::holds_alternative<ThrowStmt>(l.v) || std::holds_alternative<ContinueStmt>(l.v))
             return true;
         if (auto* b = std::get_if<BlockStmt>(&l.v))
             return ends_with_jump(b->stmts);
+        if (auto* i = std::get_if<IfStmt>(&l.v))
+            return ends_with_jump(i->then) && ends_with_jump(i->otherwise);
+        if (auto* t = std::get_if<TryStmt>(&l.v))
+        {
+            if (t->finally_block && ends_with_jump(t->finally_block->stmts))
+                return true;
+            return ends_with_jump(t->block.stmts)
+                && std::all_of(t->catches.begin(), t->catches.end(),
+                    [](const CatchClause& c) { return ends_with_jump(c.block.stmts); });
+        }
         return false;
     }
 
@@ -7851,11 +7870,6 @@ struct Lowerer
         for (size_t i = 0; i < cs.size(); ++i)
         {
             SwitchCase& c = cs[i];
-            if (i + 1 < cs.size() && !ends_with_jump(c.stmts))
-            {
-                error(c.pos, "a string switch case must end with break, return, throw or continue");
-                return;
-            }
             for (size_t k = 0; k < c.labels.size(); ++k)
             {
                 const std::string& t = std::get<StringExpr>(c.labels[k]->v).text;

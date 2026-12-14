@@ -36,7 +36,7 @@ TEST(CollectionSwitchTranslation, StringSwitchFallthroughIsAnError)
                       "        switch (s) { case \"a\": this.n = 1; case \"b\": this.n = 2; break; }")));
     EXPECT_FALSE(r.ok);
     EXPECT_NE(
-        r.diagnostics.find("a string switch case must end with break, return, throw or continue"), std::string::npos)
+        r.diagnostics.find("a switch case must end with break, return, throw or continue"), std::string::npos)
         << r.diagnostics;
 }
 
