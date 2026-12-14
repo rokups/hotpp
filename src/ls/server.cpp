@@ -1207,14 +1207,15 @@ private:
         }
     }
 
-    // The short time budget of the clangd requests of one editor request (hover, F12, inlay hints,
-    // call hierarchy, semantic tokens). A slow clangd then does not hold the editor.
+    // The short time budget of the clangd requests of one editor request (hover, F12, semantic
+    // tokens). A slow clangd then does not hold the editor.
     static constexpr int kNativeBudgetMs = 3000;
     // The rename conflict check fails closed on a timeout. A loaded clangd needs more than 3 s.
     static constexpr int kNativeConflictBudgetMs = 10000;
     // The wait for the first preamble of a generated document.
     static constexpr int kPreambleWaitMs = 60000;
-    // The time budget of hover, definition and signature help, with the wait for the preamble. After it
+    // The time budget of hover, definition, signature help, inlay hints and the call hierarchy of a
+    // script position, with the wait for the preamble. After it
     // the answer is empty (null or an empty list), never an error.
     static constexpr int kInteractiveBudgetMs = 1000;
     // The time budget of a rename, for the message of a time-out.
@@ -8243,8 +8244,8 @@ json Server::on_inlay_hint(const Doc& d, const json& p)
         out.push_back({{"position", to_lsp(d.text, at, utf8_)}, {"label", h.label}, {"kind", 2}, {"paddingRight", true}});
     }
     // The calls of native functions, methods and constructors: clangd gives the parameter names.
-    // The calls share a short time budget, so a slow clangd does not hold the editor.
-    // The budget starts at the first native call, after the wait for the preamble.
+    // The calls share the interactive budget, so a slow clangd does not hold the editor.
+    // The budget starts at the first native call and includes the wait for the preamble.
     constexpr int kMaxNativeCalls = 64;
     auto deadline = std::chrono::steady_clock::time_point::max();
     int asked = 0;
@@ -8257,8 +8258,10 @@ json Server::on_inlay_hint(const Doc& d, const json& p)
             continue;
         if (asked == 0)
         {
-            wait_for_native_ready(d);
-            deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kNativeBudgetMs);
+            // HOT-195: a late preamble gives only the script hints. A later request gives all the hints.
+            deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kInteractiveBudgetMs);
+            if (!wait_for_native_ready_until(d, deadline))
+                break;
         }
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
             deadline - std::chrono::steady_clock::now()).count();
@@ -8554,8 +8557,10 @@ json Server::on_prepare_call_hierarchy(const Doc& d, const json& p)
     if (!out.empty())
         return out;
     // A native function, method or constructor: clangd gives the item.
-    wait_for_native_ready(d);
-    out = native_call_items(d, here, kNativeBudgetMs);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kInteractiveBudgetMs);
+    if (!wait_for_native_ready_until(d, deadline))
+        return nullptr;
+    out = native_call_items(d, here, ms_left(deadline));
     return out.empty() ? json(nullptr) : out;
 }
 
@@ -8722,9 +8727,9 @@ json Server::on_call_hierarchy(const std::string& method, const json& p)
         out.push_back({{"to", call_item(d, *c)}, {"fromRanges", groups[c]}});
     // clangd gives the item of each native name. The names share a short time budget.
     constexpr size_t kMaxNativeNames = 16;
-    if (!native_order.empty())
-        wait_for_native_ready(d);
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kNativeBudgetMs);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kInteractiveBudgetMs);
+    if (!native_order.empty() && !wait_for_native_ready_until(d, deadline))
+        return out; // only the script callees: a later request gives the native callees
     for (size_t i = 0; i < native_order.size() && i < kMaxNativeNames; ++i)
     {
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(

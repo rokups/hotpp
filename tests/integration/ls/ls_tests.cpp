@@ -1466,10 +1466,30 @@ const json* call_of(const json& calls, const char* key, const std::string& name)
 
 } // namespace
 
+// HOT-195: a request gives a partial answer before the preamble is there. The function repeats a
+// prepare on a native call until it has an item: then the native requests of "uri" get an answer.
+void warm(NativeSession& s, const std::string& uri, const json& at)
+{
+    for (int k = 0; k < 300; ++k)
+    {
+        const json r = s.client->request("textDocument/prepareCallHierarchy", doc_pos(uri, at["line"], at["character"]));
+        if (r.contains("result") && !r["result"].is_null())
+            return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    ADD_FAILURE() << "clangd is not ready";
+}
+
+void warm(NativeSession& s)
+{
+    warm(s, s.uri, pos_in(kNativeCalls, "Clamp100(7)", "Clamp100"));
+}
+
 TEST(LanguageServerNative, InlayHintsNameTheParametersOfNativeCalls)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const std::string text = kNativeCalls;
     const json r = s.client->request("textDocument/inlayHint", {{"textDocument", {{"uri", s.uri}}}});
     ASSERT_TRUE(r.contains("result") && r["result"].is_array()) << r.dump();
@@ -1514,6 +1534,7 @@ TEST(LanguageServerNative, InlayHintOfANativeCallSkipsAnArgumentWithTheNameOfIts
         "    }\n"
         "}\n";
     NativeSession s(text.c_str());
+    warm(s, s.uri, pos_in(text, "Clamp100(v)", "Clamp100"));
     const json r = s.client->request("textDocument/inlayHint", {{"textDocument", {{"uri", s.uri}}}});
     ASSERT_TRUE(r.contains("result") && r["result"].is_array()) << r.dump();
     // Only the two arguments of Tag have a hint.
@@ -1527,6 +1548,7 @@ TEST(LanguageServerNative, InlayHintsOfNativeCallsHonorTheRange)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const json r = s.client->request("textDocument/inlayHint",
         {{"textDocument", {{"uri", s.uri}}}, {"range", {{"start", pos(7, 0)}, {"end", pos(8, 0)}}}});
     ASSERT_TRUE(r.contains("result") && r["result"].is_array()) << r.dump();
@@ -1538,6 +1560,7 @@ TEST(LanguageServerNative, PrepareCallHierarchyOfANativeFunctionGivesTheHeaderIt
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const std::string text = kNativeCalls;
     for (const json& at : {pos_in(text, "Clamp100(7)", "Clamp100"), pos_in(text, "Clamp100(Helper(3))", "Clamp100")})
     {
@@ -1566,6 +1589,7 @@ TEST(LanguageServerNative, IncomingCallsOfANativeFunctionAreTheScriptCallers)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const std::string text = kNativeCalls;
     const json items = prepare_at(s, pos_in(text, "Clamp100(7)", "Clamp100"));
     ASSERT_TRUE(items.is_array() && items.size() == 1) << items.dump();
@@ -1588,6 +1612,7 @@ TEST(LanguageServerNative, IncomingCallsOfANativeMethodAreTheScriptCallers)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const json items = prepare_at(s, pos_in(kNativeCalls, "c.Bump(a", "Bump"));
     ASSERT_TRUE(items.is_array() && items.size() == 1) << items.dump();
     const json in = native_calls(s, "callHierarchy/incomingCalls", items[0]);
@@ -1598,6 +1623,7 @@ TEST(LanguageServerNative, IncomingCallsCrossTheOpenDocuments)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const std::string other_text =
         "using \"natives.h\";\n"
         "\n"
@@ -1674,6 +1700,7 @@ TEST(LanguageServerNative, OutgoingCallsKeepAScriptMethodAndTheNativeCallsApart)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const json other = prepare_at(s, pos_in(kNativeCalls, "void Other()", "Other"));
     ASSERT_TRUE(other.is_array() && other.size() == 1) << other.dump();
     const json out = native_calls(s, "callHierarchy/outgoingCalls", other[0]);
@@ -1683,10 +1710,48 @@ TEST(LanguageServerNative, OutgoingCallsKeepAScriptMethodAndTheNativeCallsApart)
     EXPECT_EQ(call_of(out, "to", "Clamp100")->at("to")["uri"], uri_of((s.dir.path() / "natives.h").string()));
 }
 
+// HOT-195: clangd holds the preamble for 4 s. Inlay hints and the call hierarchy answer in the
+// interactive budget with the script part. A later request gives the full answer.
+TEST(LanguageServerNative, InlayHintsAndCallHierarchyDoNotWaitForASlowPreamble)
+{
+    REQUIRE_CLANGD();
+    if (std::system("python3 -c \"\" >/dev/null 2>&1") != 0)
+        GTEST_SKIP() << "python3 is not installed";
+    TempDir tools;
+    const std::string flag = (tools.path() / "stall").string();
+    const std::string clangd = stall_clangd(tools, flag, {"textDocument/documentSymbol"}, 4);
+    write_file(flag, "1");
+    NativeSession s(kNativeCalls, 10000, false, clangd);
+    const std::string text = kNativeCalls;
+    auto timed = [&](const char* method, const json& params)
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        const json r = s.client->request(method, params);
+        EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), 3000) // the budget, and the first analysis
+            << method;
+        EXPECT_TRUE(r.contains("result")) << r.dump();
+        return r.value("result", json());
+    };
+    const json all = {{"textDocument", {{"uri", s.uri}}}};
+    const json native = pos_in(text, "Clamp100(7)", "Clamp100");
+    const json run_at = pos_in(text, "int Run(", "Run");
+    const size_t partial = timed("textDocument/inlayHint", all).size();
+    EXPECT_TRUE(timed("textDocument/prepareCallHierarchy", doc_pos(s.uri, native["line"], native["character"])).is_null());
+    const json run = timed("textDocument/prepareCallHierarchy", doc_pos(s.uri, run_at["line"], run_at["character"]));
+    ASSERT_TRUE(run.is_array() && run.size() == 1) << run.dump();
+    const json out = timed("callHierarchy/outgoingCalls", {{"item", run[0]}});
+    EXPECT_EQ(call_names(out, "to"), (std::vector<std::string>{"Helper"})) << out.dump();
+    std::filesystem::remove(flag);
+    warm(s);
+    EXPECT_GT(timed("textDocument/inlayHint", all).size(), partial);
+    EXPECT_EQ(native_calls_until(s, "callHierarchy/outgoingCalls", run[0], 4).size(), 4u);
+}
+
 TEST(LanguageServerNative, MalformedNativeCallHierarchyItemsKeepTheServerAlive)
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeCalls);
+    warm(s);
     const std::string header = uri_of((s.dir.path() / "natives.h").string());
     for (const json& data : {json({{"native", {{"name", 5}}}, {"script", nullptr}}),
              json({{"native", {{"name", nullptr}, {"uri", 7}}}, {"script", 3}}), json({{"native", {{"x", 1}}}}),
