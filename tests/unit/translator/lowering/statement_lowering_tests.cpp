@@ -229,7 +229,9 @@ TEST(StatementLowering, WriteToAValueLoopVariableIsAnError)
 {
     for (const char* body : {"foreach (var x in xs) { x = 1; }", "foreach (int x in xs) { x += 1; }",
              "foreach (var x in xs) { x++; }", "foreach (var x in xs) { --x; }",
-             "foreach (var s in ss) { s.push_back(1); }", "foreach (var s in ss) { s[0] = 1; }"})
+             "foreach (var s in ss) { s.push_back(1); }", "foreach (var s in ss) { s[0] = 1; }",
+             "foreach (var x in xs) { ref var r = x; r = 3; }", "foreach (var x in xs) { x = 1; { int x = 0; } }",
+             "foreach (var x in xs) { { int x = 0; } x = 1; }"})
     {
         Fixture f;
         f.param("xs");
@@ -247,7 +249,9 @@ TEST(StatementLowering, ReadAndRefLoopVariablesHaveNoWriteError)
 {
     for (const char* body : {"foreach (var x in xs) { var y = x; y++; this.n = x + y; }",
              "foreach (ref var x in xs) { x = 1; }", "foreach (var s in ss) { var t = s; t.push_back(1); }",
-             "foreach (var s in ss) { this.n = s.size(); }"})
+             "foreach (var s in ss) { this.n = s.size(); }", "foreach (var x in xs) { out var r = x; this.n = r; }",
+             "foreach (var x in xs) { { int x = 0; x = 1; } }",
+             "foreach (var x in xs) { for (int x = 0; x < 2; x++) { x = 1; } }"})
     {
         Fixture f;
         f.param("xs");

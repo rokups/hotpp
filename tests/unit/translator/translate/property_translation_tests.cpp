@@ -170,6 +170,8 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
     const std::string script =
         "using \"w.h\";\n"
         "struct S { public int x; public void Bump() { x++; } public int Get() { return x; } }\n"
+        "struct Ab { public int x; public void Over(int k) { x = k; } public int Over() { return x; } }\n"
+        "struct Ba { public int x; public int Over() { return x; } public void Over(int k) { x = k; } }\n"
         "class Foo : Widget {\n"
         "    public int fld;\n"
         "    public std.vector<int> L { get; set; }\n"
@@ -190,6 +192,8 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
         "    public static std.shared_ptr<Node> SPtr { get; set; }\n"
         // HOT-183: containers of values and of handles, optionals and a map.
         "    public std.vector<S> VS { get; set; }\n"
+        "    public std.vector<Ab> AB { get; set; }\n"
+        "    public std.vector<Ba> BA { get; set; }\n"
         "    public std.vector<V3> VN { get; set; }\n"
         "    public std.deque<S> DQ { get; set; }\n"
         "    public std.vector<Foo> VF { get; set; }\n"
@@ -226,6 +230,27 @@ TEST(PropertyTranslation, WriteThroughAValueCopyIsAnError)
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_FALSE(r.ok) << body;
         EXPECT_NE(r.diagnostics.find(msg), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+}
+
+// HOT-187: a method that changes a struct changes only the copy of a value loop variable.
+TEST(PropertyTranslation, WriterMethodOnAValueLoopVariableIsAnError)
+{
+    for (const char* body : {"foreach (var v in VS) { v.Bump(); }", "foreach (S v in VS) { (v).Bump(); }",
+             "foreach (var v in this.VS) { v.x = 1; }",
+             "foreach (var v in AB) { v.Over(1); }", "foreach (var v in BA) { v.Over(1); }"})
+    {
+        const hotc::TranslateResult r = translate_copy_props(body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_NE(r.diagnostics.find("changes a copy of the element"), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+    for (const char* body : {"foreach (var v in VS) { int g = v.Get(); g++; }", "foreach (var v in VSP) { v.SetV(1); }",
+             "foreach (ref var v in this.VS) { v.Bump(); }",
+             "foreach (var v in VS) { ref readonly S r = v; int g = r.x; g++; }", "foreach (var v in AB) { v.Over(); }",
+             "foreach (var v in BA) { v.Over(); }"})
+    {
+        const hotc::TranslateResult r = translate_copy_props(body);
+        EXPECT_EQ(r.diagnostics.find("changes a copy of the element"), std::string::npos) << body << "\n" << r.diagnostics;
     }
 }
 

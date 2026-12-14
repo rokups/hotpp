@@ -1402,6 +1402,13 @@ struct Lowerer
                                   : cx.cls;
         return d ? find_prop(*d, nm) : nullptr;
     }
+    // The type of "e". A bare property name has a type here too.
+    std::string range_type(const Expr& e) const
+    {
+        const auto* n = std::get_if<NameExpr>(&e.v);
+        const Property* p = n && !n->parts.empty() ? name_prop(*n, n->parts.size()) : nullptr;
+        return p ? p->type : type_of(e);
+    }
     // The place "t". "whole": "t" itself can be the property (a "ref" binding, the object of a
     // call). "call": "t" is the object of a call, so its own step is a step to check. "type" gets
     // the type of "t". "elems": a "ref" binds to each element of "t" ("foreach (ref var e in t)").
@@ -1494,8 +1501,36 @@ struct Lowerer
             copy_write_error(*p, pos);
         return p;
     }
-    // "P.M()" where "M" can change the copy that "P" gives: a script struct method that is not
-    // const, or a native method that the probe knows as a writer.
+    // True when "M" of the type "ot" can change a value: a script struct method that is not const,
+    // or a native method that the probe knows as a writer.
+    bool writer_method(const std::string& ot, const std::string& fn, size_t argc)
+    {
+        if (const ClassDef* d = class_named(ot))
+        {
+            const ClassDef* owner = nullptr;
+            const Method* f = d->is_value ? find_fn(*d, fn, &owner) : nullptr;
+            if (!f)
+                return false;
+            // Each overload that takes "argc" arguments must be a writer. Else C++ can select a reader.
+            bool writes = false;
+            for (const Method& m : owner->methods)
+            {
+                if ((m.name != fn && m.src_name != fn) || m.overrides_virtual)
+                    continue;
+                size_t req = 0;
+                for (const Param& p : m.params)
+                    req += p.def ? 0 : 1;
+                if (argc < req || argc > m.params.size())
+                    continue;
+                if (m.is_readonly || m.self_const)
+                    return false;
+                writes = true;
+            }
+            return writes;
+        }
+        return cx.native_method && cx.native_method(ot, fn) == 'w';
+    }
+    // "P.M()" where "M" can change the copy that "P" gives.
     bool copy_write_call(const CallExpr& c)
     {
         if (!c.callee)
@@ -1514,14 +1549,7 @@ struct Lowerer
         }
         if (!p)
             return false;
-        bool writes = false;
-        if (const ClassDef* d = class_named(ot))
-        {
-            const Method* f = d->is_value ? find_fn(*d, fn) : nullptr;
-            writes = f && !f->is_readonly && !f->self_const;
-        }
-        else if (cx.native_method)
-            writes = cx.native_method(ot, fn) == 'w';
+        const bool writes = writer_method(ot, fn, c.args.size());
         if (writes)
             copy_write_error(*p, c.pos != 0 ? c.pos : pos_of(*c.callee));
         return writes;
@@ -2240,6 +2268,7 @@ struct Lowerer
     {
         cx.locals.insert(name);
         cx.path_names.erase(name); // a new local hides a "foreach" variable
+        cx.value_loops.erase(name);
         cx.weak_locals.erase(name); // a "[weak]" local adds the name again after this call
         cx.value_locals.erase(name); // a box local adds the name again after this call
         cx.cell_locals.erase(name); // a shared local adds the name again after this call
@@ -5754,6 +5783,7 @@ struct Lowerer
         const bool target = std::exchange(target_next, false);
         if (!e)
             return;
+        check_value_loop_write(*e); // before the lowering changes the node
         if (type_api(e))
             return;
         if (auto* c = std::get_if<CallExpr>(&e->v); c && copy_write_call(*c))
@@ -6770,9 +6800,6 @@ struct Lowerer
     // The run-time guard of a "foreach" (foreach.h). "range(a, b)" gives values: it keeps the
     // plain loop. "enumerate(c)" walks "c" with an index.
     // ---- HOT-135: a write to the copy that "var x" or "T x" of a foreach holds.
-    // The names of the value loop variables in scope. A body that declares the name again is not here.
-    std::vector<std::string> value_loops = {};
-
     // True when the type text is a handle: "$C", a pointer, a smart pointer or a native handle class.
     bool handle_text(const std::string& t) const
     {
@@ -6783,32 +6810,6 @@ struct Lowerer
     }
     // True when the type is known and is a value (not a handle).
     bool value_text(const std::string& t) const { return !t.empty() && !handle_text(t); }
-
-    // True when the body declares "name" again: a local, an inner foreach, a catch variable, a binding or a
-    // lambda parameter. Then the name is not the loop variable everywhere, and the check skips the loop.
-    static bool redeclares(const StmtP& body, const std::string& name)
-    {
-        bool found = false;
-        auto fe = [&](const Expr& e)
-        {
-            if (const auto* l = std::get_if<LambdaExpr>(&e.v))
-                for (const Param& p : l->params)
-                    found = found || p.name == name;
-        };
-        auto fs = [&](const Stmt& st)
-        {
-            const auto in = [&](const std::vector<std::string>& v) { return std::find(v.begin(), v.end(), name) != v.end(); };
-            if (const auto* d = std::get_if<VarDeclStmt>(&st.v))
-                found = found || d->name == name || in(d->names);
-            else if (const auto* f = std::get_if<ForOfStmt>(&st.v))
-                found = found || f->name == name || in(f->names);
-            else if (const auto* t = std::get_if<TryStmt>(&st.v))
-                for (const CatchClause& c : t->catches)
-                    found = found || c.name == name;
-        };
-        walk::make_walker(fe, fs).stmt(body);
-        return found;
-    }
 
     // Follows the path of "e" down to the loop variable "name". Gives 0 when the path does not start at the
     // name, 1 for the bare name, 2 for a path from it ("x.f", "x[i]"). "values" is cleared when an object
@@ -6870,68 +6871,58 @@ struct Lowerer
         return kind == 1 ? true : values;
     }
 
-    void check_value_loop_writes(const ForOfStmt& fo, const std::string&)
+    void value_loop_error(uint32_t pos, const char* what, const std::string& name)
     {
-        if (fo.is_ref || !fo.names.empty() || fo.name.empty() || !fo.body || redeclares(fo.body, fo.name))
-            return;
-        const std::string& name = fo.name;
-        const auto fail = [&](uint32_t pos, const char* what)
-        {
-            error(pos,
-                std::string(what) + " the loop variable '" + name + "' changes a copy of the element: write 'ref "
-                    + name + "' to change the element, or 'var y = " + name + ";' for a copy");
-        };
-        auto fe = [&](const Expr& e)
+        error(pos,
+            std::string(what) + " the loop variable '" + name + "' changes a copy of the element: write 'ref "
+                + name + "' to change the element, or 'var y = " + name + ";' for a copy");
+    }
+
+    // A write in "e" to the copy that a value loop variable holds.
+    void check_value_loop_write(const Expr& e)
+    {
+        for (const std::string& name : cx.value_loops)
         {
             if (const auto* b = std::get_if<BinaryExpr>(&e.v))
             {
                 if (is_assign_op(b->op) && writes_copy(b->lhs.get(), name, false))
-                    fail(b->pos != 0 ? b->pos : pos_of(*b->lhs), "a write to");
+                    value_loop_error(b->pos != 0 ? b->pos : pos_of(*b->lhs), "a write to", name);
             }
             else if (const auto* u = std::get_if<UnaryExpr>(&e.v))
             {
                 if ((u->op == "++" || u->op == "--") && writes_copy(u->operand.get(), name, false))
-                    fail(u->pos, "a change of");
+                    value_loop_error(u->pos, "a change of", name);
             }
-            else if (const auto* c = std::get_if<CallExpr>(&e.v))
+            else if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
             {
-                // A call of a method that changes the container or the string.
-                if (c->callee)
+                // A call of a method that changes the value: a struct, a container or a string.
+                const auto check = [&](const Expr& recv, const std::string& fn)
                 {
-                    if (const auto* m = std::get_if<MemberExpr>(&c->callee->v))
-                    {
-                        if (changes_container(m->name) && writes_copy(m->obj.get(), name, true))
-                            fail(c->pos, "a call of a method that changes");
-                    }
-                    else if (const auto* n = std::get_if<NameExpr>(&c->callee->v))
-                    {
-                        if (n->parts.size() >= 2 && changes_container(n->parts.back()))
-                        {
-                            NameExpr recv;
-                            recv.parts.assign(n->parts.begin(), n->parts.end() - 1);
-                            const Expr recv_expr{recv};
-                            if (writes_copy(&recv_expr, name, true))
-                                fail(c->pos, "a call of a method that changes");
-                        }
-                    }
-                }
+                    if (!writes_copy(&recv, name, true))
+                        return;
+                    const std::string t = type_of(recv);
+                    if (writer_method(t, fn, c->args.size()) || (!class_named(t) && changes_container(fn)))
+                        value_loop_error(c->pos, "a call of a method that changes", name);
+                };
+                if (const auto* m = std::get_if<MemberExpr>(&c->callee->v); m && m->obj)
+                    check(*m->obj, m->name);
+                else if (const auto* n = std::get_if<NameExpr>(&c->callee->v); n && n->parts.size() >= 2)
+                    check(NameExprView(*n, n->parts.size() - 1), n->parts.back());
             }
-        };
-        auto fs = [](const Stmt&) {};
-        walk::make_walker(fe, fs).stmt(fo.body);
+        }
     }
 
     // A script call "f(x)" where the parameter is "ref" or "out" and "x" is a value loop variable.
     void check_ref_args_of_loop_vars(const CallExpr& c, const std::vector<Param>& params, size_t first)
     {
-        if (value_loops.empty())
+        if (cx.value_loops.empty())
             return;
         for (size_t i = first; i < c.args.size() && i - first < params.size(); ++i)
         {
             const Param& p = params[i - first];
             if (p.mode != ParamMode::Ref && p.mode != ParamMode::Out)
                 continue;
-            for (const std::string& name : value_loops)
+            for (const std::string& name : cx.value_loops)
                 if (writes_copy(c.args[i].get(), name, false))
                     error(pos_of(*c.args[i]),
                         "the loop variable '" + name + "' is a copy of the element and the parameter '" + p.name
@@ -7238,7 +7229,7 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, plain_locals;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, plain_locals, value_loops;
         std::map<std::string, bool> std_get_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
@@ -7252,6 +7243,7 @@ struct Lowerer
             , ptr_ref_locals(c.ptr_ref_locals)
             , function_locals(c.function_locals)
             , plain_locals(c.plain_locals)
+            , value_loops(c.value_loops)
             , std_get_locals(c.std_get_locals)
             , local_type(c.local_type)
             , path_names(c.path_names)
@@ -7268,6 +7260,7 @@ struct Lowerer
             cx.ptr_ref_locals = std::move(ptr_ref_locals);
             cx.function_locals = std::move(function_locals);
             cx.plain_locals = std::move(plain_locals);
+            cx.value_loops = std::move(value_loops);
             cx.std_get_locals = std::move(std_get_locals);
             cx.local_type = std::move(local_type);
             cx.array_locals = std::move(array_locals);
@@ -7409,6 +7402,10 @@ struct Lowerer
                 declare(d->name, std::string());
                 return;
             }
+            if (d->is_ref && !d->is_out && d->init && !d->type_tree.readonly)
+                for (const std::string& name : cx.value_loops)
+                    if (writes_copy(d->init.get(), name, false))
+                        value_loop_error(d->pos, "a 'ref' binding to", name);
             if (d->value && is_value_object(d->type))
             {
                 value_local = true;
@@ -7565,6 +7562,11 @@ struct Lowerer
                 elem = map_pair_type(type_of(*fo->range)); // the pair of a map loop
             if (!fo->type.empty())
                 elem = class_named(object_type(fo->type)) || is_type_text(fo->type) ? fo->type : std::string();
+            // "var v" over script structs: the copy check needs the type, to find "v.Hit()".
+            if (elem.empty() && fo->range && fo->name.size() && fo->type.empty() && !fo->is_ref)
+                if (const std::string t = container_element_type(range_type(*fo->range), true); class_named(t))
+                    if (class_named(t)->is_value)
+                        elem = t;
             declare(fo->name, elem);
             if (fo->range && fo->names.empty())
             { // "foreach (var row in grid)": the element tree of the range
@@ -7592,7 +7594,6 @@ struct Lowerer
                 declare(n, std::string());
             if (cx.types && !fo->type.empty())
                 fo->type = cpp_type(fo->type, TypeModel::StorageUse::Local, fo->pos);
-            check_value_loop_writes(*fo, fo->type.empty() ? elem : fo->type);
             check_ref_range(*fo);
             // Before the lowering: the range tree names the library of the element.
             const std::optional<bool> std_get = fo->range ? std_get_range(*fo->range) : std::optional<bool>(false);
@@ -7603,13 +7604,9 @@ struct Lowerer
             guard_names(*fo, std_get);
             const size_t mark = bindings.size();
             bindings.insert(bindings.end(), fo->names.begin(), fo->names.end());
-            const bool value_loop = !fo->is_ref && fo->names.empty() && !fo->name.empty() && fo->body
-                && !redeclares(fo->body, fo->name);
-            if (value_loop)
-                value_loops.push_back(fo->name);
+            if (!fo->is_ref && fo->names.empty() && !fo->name.empty())
+                cx.value_loops.insert(fo->name); // the ScopeSave of the loop removes it
             loop_body(fo->body);
-            if (value_loop)
-                value_loops.pop_back();
             bindings.resize(mark);
         }
         else if (auto* r = std::get_if<ReturnStmt>(&x.v))

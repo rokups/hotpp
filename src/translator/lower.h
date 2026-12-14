@@ -94,6 +94,8 @@ struct RCtx
     std::set<std::string> value_params;
     // The by-value locals of this function. No parameter, "ref" local or "foreach" variable.
     std::set<std::string> plain_locals;
+    // The value loop variables of "foreach" in scope: a write to one changes a copy (HOT-135).
+    std::set<std::string> value_loops;
     // The shared cells (G06): the locals with "VarDeclStmt::shared". A lambda that uses such a
     // name binds "auto& x = *__cell_x;" at the start of its body.
     std::set<std::string> cell_locals;
