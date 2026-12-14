@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <algorithm>
 #include <functional>
+#include <future>
 #include <map>
 #include <set>
 #include <mutex>
@@ -48,8 +49,9 @@ public:
     std::function<void()> wait_poll;
     // With "cancel": when the flag turns true, the request sends "$/cancelRequest" once and keeps waiting for the
     // response, so the document of the request is free when the call returns. "wake_cancel" ends the wait of the poll.
+    // "written" is set when the request is on the pipe: a later message cannot overtake it.
     nlohmann::json request(const std::string& method, nlohmann::json params, int timeout_ms = 60000,
-        const std::atomic<bool>* cancel = nullptr);
+        const std::atomic<bool>* cancel = nullptr, std::promise<void>* written = nullptr);
     void wake_cancel();
     void notify(const std::string& method, nlohmann::json params);
 

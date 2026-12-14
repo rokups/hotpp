@@ -4712,6 +4712,12 @@ TEST(LanguageServer, CompletionUsesTheStaleTextWhenNoTextTranslates)
     Session s(true, good);
     json first = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 8));
     ASSERT_TRUE(first.contains("result"));
+    // The first list is incomplete while clangd builds the preamble.
+    for (int i = 0; i < 100 && first["result"].value("isIncomplete", false); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        first = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 8));
+    }
     std::string bad = kCompleteScript;
     bad.replace(bad.find('@'), 1, "");
     bad.insert(0, "using \"nosuch_header.h\";\n");
@@ -11908,6 +11914,70 @@ TEST(LanguageServer, CompletionStaysIncompleteWhenTheNewPreambleIsLateAfterTheHo
     EXPECT_TRUE(final_reply) << r.dump();
 }
 
+// HOT-196: a slow preamble (documentSymbol is gated) does not hold a completion after its budget. The
+// reply is incomplete, and a later request gives the full list.
+TEST(LanguageServer, CompletionDuringASlowPreambleAnswersInTimeAndCompletesLater)
+{
+    REQUIRE_CLANGD();
+    const EnvGuard all("GATE_ALL", "1");
+    TempDir shells, tools;
+    const EnvGuard dir_env("HOT_LS_SHELL_DIR", shells.path().string());
+    const std::string clangd = make_gated_clangd(tools, "textDocument/documentSymbol");
+    const std::string gate = (tools.path() / "gate").string();
+    GateOpener opener{gate};
+    TempDir dir;
+    hot::ls::ServerOptions o = options(dir, true);
+    o.clangd = clangd;
+    std::string text = kCompleteScript;
+    text.replace(text.find('@'), 1, "Vec");
+    Session s(true, text, &o);
+    auto ask = [&] { return s.client->request("textDocument/completion", doc_pos(s.uri, 19, 11), 20000); };
+    const auto t0 = std::chrono::steady_clock::now();
+    json r = ask();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    EXPECT_LT(ms, 3000); // the budget is 900 ms, plus the translation
+    EXPECT_TRUE(r["result"].value("isIncomplete", false)) << r["result"].dump();
+    write_file(gate, "open");
+    for (int i = 0; i < 30 && r["result"].value("isIncomplete", false); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        r = ask();
+        ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
+    }
+    EXPECT_FALSE(r["result"].value("isIncomplete", false)) << r.dump();
+    EXPECT_NE(r["result"].dump().find("\"Vec3\""), std::string::npos) << r.dump();
+}
+
+// HOT-196: a new text drops the completion call that clangd does not answer. The drop does not wait for it.
+TEST(LanguageServer, CompletionAfterASlowClangdCallDoesNotWaitForTheDroppedCall)
+{
+    REQUIRE_CLANGD();
+    TempDir shells, tools;
+    const EnvGuard dir_env("HOT_LS_SHELL_DIR", shells.path().string());
+    const std::string clangd = make_gated_clangd(tools, "textDocument/completion");
+    const std::string gate = (tools.path() / "gate").string();
+    GateOpener opener{gate};
+    TempDir dir;
+    hot::ls::ServerOptions o = options(dir, true);
+    o.clangd = clangd;
+    std::string text = kCompleteScript;
+    text.replace(text.find('@'), 1, "Vec");
+    Session s(true, text, &o);
+    // Ask until the gate holds a completion call.
+    for (int i = 0; i < 100 && !std::filesystem::exists(gate + ".seen"); ++i)
+        ASSERT_TRUE(s.client->request("textDocument/completion", doc_pos(s.uri, 19, 11), 20000).contains("result"));
+    ASSERT_TRUE(std::filesystem::exists(gate + ".seen"));
+    text = kCompleteScript;
+    text.replace(text.find('@'), 1, "Vec3");
+    s.client->change(s.uri, 2, text);
+    const auto t0 = std::chrono::steady_clock::now();
+    const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 12), 90000);
+    EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), 3000);
+    EXPECT_TRUE(r.contains("result")) << r.dump();
+    write_file(gate, "open");
+}
+
 #endif
 // Hover, definition and completion in the bodies of the own functions are the same with the lite document and
 // without it. A hover in a second body, a place outside the bodies and an edit in a body work.
@@ -13231,14 +13301,17 @@ const char* const kHeroScript =
 std::vector<std::string> dot_completion_labels(Session& s, int line, int col)
 {
     std::vector<std::string> labels;
-    // HOT-94: a cold document gives an empty list at first. Ask again.
-    for (int tries = 0; tries < 40 && labels.empty(); ++tries)
+    // HOT-94: a cold document gives an empty or incomplete list at first. Ask again.
+    bool incomplete = true;
+    for (int tries = 0; tries < 40 && (labels.empty() || incomplete); ++tries)
     {
+        labels.clear();
         const json r = s.client->request("textDocument/completion", doc_pos(s.uri, line, col));
         if (r.contains("result") && r["result"].is_object())
             for (const json& i : r["result"]["items"])
                 labels.push_back(i.value("insertText", i.value("label", "")));
-        if (labels.empty())
+        incomplete = !r.contains("result") || !r["result"].is_object() || r["result"].value("isIncomplete", false);
+        if (labels.empty() || incomplete)
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     return labels;

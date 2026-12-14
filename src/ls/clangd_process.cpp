@@ -325,13 +325,17 @@ void ClangdProcess::wake_cancel()
     cv_.notify_all();
 }
 
-json ClangdProcess::request(const std::string& method, json params, int timeout_ms, const std::atomic<bool>* cancel)
+json ClangdProcess::request(const std::string& method, json params, int timeout_ms, const std::atomic<bool>* cancel,
+    std::promise<void>* written)
 {
     const int64_t id = next_id_++;
     json msg = {{"jsonrpc", "2.0"}, {"id", id}, {"method", method}};
     if (!params.is_null())
         msg["params"] = std::move(params);
-    if (!send(msg))
+    const bool sent = send(msg);
+    if (written)
+        written->set_value();
+    if (!sent)
         return nullptr;
     std::unique_lock<std::mutex> lock(mutex_);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);

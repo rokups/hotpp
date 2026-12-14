@@ -552,6 +552,53 @@ static bool defer_update_enabled()
     return !(e && std::string(e) == "0");
 }
 
+// A completion call to clangd that can live longer than the request that started it. A call that does not
+// answer within the budget continues, and a later request with the same text takes its answer. The
+// constructor returns after the request is written, so a later didChange does not overtake it. The
+// destructor waits for the end of the call: retire() a call that still runs.
+struct ClangdRun
+{
+    ClangdProcess* clangd;
+    std::atomic<bool> cancel{false};
+    std::shared_future<std::optional<json>> answer; // the last member: its end needs the two above
+
+    ClangdRun(ClangdProcess* c, json params)
+        : clangd(c)
+    {
+        std::promise<void> written;
+        const std::future<void> sent = written.get_future();
+        answer = std::async(std::launch::async,
+            [this, params = std::move(params), written = std::move(written)]() mutable -> std::optional<json>
+            {
+                // Local: an exception before the write breaks the promise, and the constructor goes on.
+                std::promise<void> on_write = std::move(written);
+                try
+                {
+                    json r = clangd->request("textDocument/completion", std::move(params), 60000, &cancel, &on_write);
+                    if (r.is_object() && r.contains("result") && !r["result"].is_null())
+                        return std::move(r["result"]);
+                }
+                catch (...)
+                {
+                }
+                return std::nullopt;
+            })
+                     .share();
+        sent.wait();
+    }
+    bool ready(int ms) const { return answer.wait_for(std::chrono::milliseconds(ms)) == std::future_status::ready; }
+    void stop()
+    {
+        cancel = true;
+        clangd->wake_cancel();
+    }
+    ~ClangdRun()
+    {
+        if (!ready(0))
+            stop();
+    }
+};
+
 class Server
 {
 public:
@@ -1212,8 +1259,6 @@ private:
     static constexpr int kNativeBudgetMs = 3000;
     // The rename conflict check fails closed on a timeout. A loaded clangd needs more than 3 s.
     static constexpr int kNativeConflictBudgetMs = 10000;
-    // The wait for the first preamble of a generated document.
-    static constexpr int kPreambleWaitMs = 60000;
     // The time budget of hover, definition, signature help, inlay hints and the call hierarchy of a
     // script position, with the wait for the preamble. After it
     // the answer is empty (null or an empty list), never an error.
@@ -1231,36 +1276,15 @@ private:
         return static_cast<int>(
             std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count());
     }
-    // The wait of a completion for the AST and the answer on the patched text, after the preamble.
-    static constexpr int kCompletionAstMs = 5000;
+    // The minimum time of the clangd waits of a completion whose translation used the budget. Without
+    // it, a slow translation gives no clangd call, and the list never completes.
+    static constexpr int kCompletionMinClangdMs = 200;
 
     // Before its first preamble, clangd answers a request that needs the AST only after the
-    // preamble. On a slow machine the first preamble takes longer than kNativeBudgetMs. So the first
-    // native request of a generated document waits for the preamble and the index, outside the
-    // budget, the same as completion. Each document waits one time: an edit that makes a new
-    // preamble does not stop the answers, because clangd uses the old preamble until the new one
-    // is ready. A new open of the document in clangd removes the mark (preamble_ready_), so the
-    // next request waits again.
-    void wait_for_native_ready(const Doc& d)
-    {
-        if (!clangd_ || !clangd_->running() || !d.in_clangd)
-            return;
-        if (!preamble_ready_.insert(d.gen_uri).second)
-            return;
-        try
-        {
-            clangd_result("textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, kPreambleWaitMs);
-            wait_for_preamble_index();
-        }
-        catch (...)
-        {
-            preamble_ready_.erase(d.gen_uri); // the preamble is not there: the next request waits again
-            throw;
-        }
-    }
-
-    // The same wait, but with a deadline. The mark is set only when the document is ready before
-    // the deadline, so a later request waits again. Gives true when the document is ready.
+    // preamble. So the first native request of a generated document waits for the preamble and the
+    // index. Each document waits one time: clangd uses the old preamble while it builds a new one.
+    // The mark is set only when the preamble is there before the deadline, so a later request waits
+    // again. A new open of the document in clangd removes the mark. Gives true when the document is ready.
     bool wait_for_native_ready_until(const Doc& d, std::chrono::steady_clock::time_point deadline)
     {
         using clock = std::chrono::steady_clock;
@@ -1533,7 +1557,8 @@ private:
     // rename is refused ("the members of the native base B are unknown"). A definitive empty
     // answer lets the rename go on. Limits: only the direct native base of a script class (no walk
     // to the base of a native base), and the index must know the header of the base.
-    std::string native_member_conflict(const Doc& d, const std::vector<std::string>& bases, const std::string& new_name);
+    std::string native_member_conflict(const Doc& d, const std::vector<std::string>& bases, const std::string& new_name,
+        std::chrono::steady_clock::time_point deadline);
     // The places of a symbol, by the URI of the script. The positions are the starts of the names.
     using PlaceMap = std::map<std::string, std::set<Pos>>;
     // What clangd tells about a name of the generated text: the script ref of its declaration, a
@@ -1578,6 +1603,51 @@ private:
     std::map<std::string, std::shared_ptr<Doc>> docs_; // by the script uri
     std::map<std::string, std::shared_ptr<Doc>> gen_docs_; // by the generated uri
     std::unique_ptr<ClangdProcess> clangd_;
+    // The completion calls of the last completion that had a call over its budget, by the parameters and
+    // the text. After clangd_: they end before it.
+    std::map<std::string, ClangdRun> completion_runs_;
+    // The dropped calls that still run. A join would block the request for up to 60 s.
+    std::vector<std::map<std::string, ClangdRun>::node_type> retired_runs_;
+    std::string completion_runs_for_; // the document and the text of the request of these calls
+    bool completion_late_ = false; // a call of this request is over its budget
+
+    void retire(const std::string& key)
+    {
+        if (auto node = completion_runs_.extract(key))
+        {
+            node.mapped().stop();
+            retired_runs_.push_back(std::move(node));
+        }
+    }
+    void retire_all()
+    {
+        while (!completion_runs_.empty())
+            retire(completion_runs_.begin()->first);
+    }
+    // Starts the call, or finds the one that runs already.
+    const std::string& completion_start(const std::string& cpp, const json& params)
+    {
+        retired_runs_.erase(std::remove_if(retired_runs_.begin(), retired_runs_.end(),
+                                [](const auto& node) { return node.mapped().ready(0); }),
+            retired_runs_.end());
+        return completion_runs_.try_emplace(params.dump() + cpp, clangd_.get(), params).first->first;
+    }
+    // The answer when it comes within wait_ms. Else the call continues.
+    std::optional<json> completion_answer(const std::string& cpp, const json& params, int wait_ms)
+    {
+        const std::string key = completion_start(cpp, params);
+        ClangdRun& run = completion_runs_.at(key);
+        if (!run.ready(wait_ms))
+        {
+            completion_late_ = true;
+            return std::nullopt;
+        }
+        std::optional<json> r = run.answer.get();
+        // An empty answer is not kept: clangd can have more later (its index).
+        if (!r || (r->is_array() ? r->empty() : r->value("items", json::array()).empty()))
+            completion_runs_.erase(key);
+        return r;
+    }
     // The workspace folders (paths). They come from initialize and from didChangeWorkspaceFolders.
     // The index directory and the database directory of the clangd child are in the first folder
     // of initialize. Each is one flat directory for all folders, so it stays for the whole session.
@@ -3685,58 +3755,17 @@ static std::string swap_hole_word(const std::string& text, const std::string& fr
     return out;
 }
 
-// HOT-53: one clangd completion call on a worker thread. The thread of the request keeps the clangd calls of the
-// document in order: it settles the run (cancel and join) before any other text goes to clangd. The destructor joins
-// too, so a fail path or an exception leaves no call in flight. No std::async: its future blocks in the destructor
-// with no cancel.
-struct SpecRun
-{
-    ClangdProcess* clangd = nullptr;
-    std::thread thread;
-    std::atomic<bool> cancel{false};
-    std::optional<json> result; // valid after the join
-    size_t index = 0;
-    hotc::SourcePos place{};
-
-    void start(ClangdProcess* c, json params, int timeout_ms)
-    {
-        clangd = c;
-        thread = std::thread(
-            [this, params = std::move(params), timeout_ms]() mutable
-            {
-                try
-                {
-                    json r = clangd->request("textDocument/completion", std::move(params), timeout_ms, &cancel);
-                    if (r.is_object() && r.contains("result") && !r["result"].is_null())
-                        result = std::move(r["result"]);
-                }
-                catch (...)
-                {
-                }
-            });
-    }
-    // Waits for the answer.
-    std::optional<json> finish()
-    {
-        if (thread.joinable())
-            thread.join();
-        return std::move(result);
-    }
-    // Asks clangd to cancel the call and waits for its response.
-    void settle()
-    {
-        if (!thread.joinable())
-            return;
-        cancel = true;
-        clangd->wake_cancel();
-        thread.join();
-    }
-    ~SpecRun() { settle(); }
-};
-
 json Server::on_completion(const Doc& d, const json& p)
 {
     PhaseTimer total("completion total");
+    // All the waits for clangd of this request end at one time (completion_budget_ms).
+    const auto request_start = std::chrono::steady_clock::now();
+    const auto budget = std::chrono::milliseconds(opt_.completion_budget_ms);
+    const auto completion_end = [&](std::chrono::steady_clock::time_point first_wait)
+    {
+        return std::max(request_start + budget,
+            first_wait + std::min(budget, std::chrono::milliseconds(kCompletionMinClangdMs)));
+    };
     std::optional<PhaseTimer> phase;
     phase.emplace("script facts");
     const Pos cur = from_lsp(d.text, p["position"], utf8_);
@@ -4149,8 +4178,16 @@ json Server::on_completion(const Doc& d, const json& p)
             cc.valid && cc.complete && cc.rest == rest && prefix.compare(0, cc.prefix.size(), cc.prefix) == 0;
         if (!hit)
         {
+            // Another request drops the calls of the last one. So does the end of a shell hold: they used the
+            // old preamble.
+            const std::string group = d.uri + '\x01' + rest + '\x01' + prefix
+                + (steady_ms() < d.shell_hold_until_ms || d.shell_unconfirmed ? "h" : "");
+            if (group != completion_runs_for_)
+                retire_all();
+            completion_runs_for_ = group;
+            completion_late_ = false;
             // HOT-52: after the hold of a shell change, the reply is final only when clangd shows the new preamble.
-            confirm_shell_preamble(const_cast<Doc&>(d), opt_.completion_budget_ms);
+            confirm_shell_preamble(const_cast<Doc&>(d), ms_left(request_start + budget) / 2);
             ++completion_translations_;
             size_t n = e;
             while (n < t.size() && (t[n] == ' ' || t[n] == '\t' || t[n] == '\r' || t[n] == '\n'))
@@ -4357,14 +4394,21 @@ json Server::on_completion(const Doc& d, const json& p)
             // while the first probe analyzes. An equal real text uses the answer. Else the call is cancelled and the
             // normal path runs. Not with a dirty document (the generated text of the restore is old), not for a cold
             // document, and not during the hold of a shell change (spec is empty then).
-            std::optional<SpecRun> spec_run;
+            struct Spec
+            {
+                size_t index;
+                hotc::SourcePos place;
+                std::string key;
+                json params;
+            };
+            std::optional<Spec> spec_run;
             if (!spec.empty() && speculate_enabled() && !d.dirty && d.in_clangd && spec_index < texts.size()
                 && preamble_ready_.count(d.gen_uri) && completion_synced_.count(d.gen_uri))
             {
                 PhaseTimer ps("spec launch");
                 const Doc::SpecMemo& m = d.spec_memo;
                 t0 = std::chrono::steady_clock::now();
-                const auto budget_end = *t0 + std::chrono::milliseconds(opt_.completion_budget_ms + kCompletionAstMs);
+                const auto budget_end = completion_end(*t0);
                 const auto left = [&]
                 {
                     return std::max(1, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -4379,14 +4423,10 @@ json Server::on_completion(const Doc& d, const json& p)
                     send_generated(md, spec);
                     lu = lite_uri(md, spec, m.gline - 1, left());
                 }
-                spec_run.emplace();
-                spec_run->index = spec_index;
-                spec_run->place = {m.gline, m.gcol};
-                spec_run->start(clangd_.get(),
-                    {{"textDocument", {{"uri", lu}}},
-                        {"position",
-                            to_lsp(Text(spec), {m.gline - 1, m.gcol - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}},
-                    left());
+                const json params = {{"textDocument", {{"uri", lu}}},
+                    {"position",
+                        to_lsp(Text(spec), {m.gline - 1, m.gcol - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}};
+                spec_run = Spec{spec_index, {m.gline, m.gcol}, completion_start(spec, params), params};
             }
             size_t shell_key = 0; // the hash of the shell header of the first probe that has a place
             std::vector<std::string> shell_includes; // the includes of that shell header
@@ -4470,7 +4510,8 @@ json Server::on_completion(const Doc& d, const json& p)
                     const bool same = text_index == spec_run->index && facts.cpp == spec && *g == spec_run->place;
                     if (same)
                     {
-                        std::optional<json> sr = spec_run->finish();
+                        std::optional<json> sr = completion_answer(
+                            spec, spec_run->params, std::max(1, ms_left(completion_end(*t0))));
                         spec_run.reset();
                         if (sr)
                         {
@@ -4482,7 +4523,10 @@ json Server::on_completion(const Doc& d, const json& p)
                         }
                     }
                     else
-                        spec_run.reset(); // the real text differs: cancel the call, wait for clangd
+                    {
+                        retire(spec_run->key); // the real text differs: cancel the call
+                        spec_run.reset();
+                    }
                     ++hole_spec_dropped_;
                     if (!same)
                         t0.reset(); // the normal path starts its own budget. An equal text that timed out keeps the budget.
@@ -4491,15 +4535,11 @@ json Server::on_completion(const Doc& d, const json& p)
                 // Before its first preamble, clangd gives only "fallback" words of the file. A
                 // request that needs the AST waits for the preamble. The wait is on the real text,
                 // before the patched text goes to clangd: a new text would restart the preamble.
-                // The wait has a budget. After it the reply has the script facts and "isIncomplete".
-                // The wait for the real text uses the budget of the options. Then clangd has its
-                // preamble, and the AST of the patched text needs kCompletionAstMs (std headers make it slow).
-                // One deadline for all the tries of the request: the budget of the options for the
-                // real text, then kCompletionAstMs more for the patched text.
+                // The wait ends at the budget of the request. After it the reply has the script facts and
+                // "isIncomplete". clangd continues its preamble, so a later request finds it.
                 if (!t0)
                     t0 = std::chrono::steady_clock::now();
-                const auto ready_end = *t0 + std::chrono::milliseconds(opt_.completion_budget_ms);
-                const auto budget_end = ready_end + std::chrono::milliseconds(kCompletionAstMs);
+                const auto budget_end = completion_end(*t0);
                 auto budget_left = [&]
                 {
                     return std::max(1, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -4515,7 +4555,7 @@ json Server::on_completion(const Doc& d, const json& p)
                     {
                         lite_sent = true;
                         PhaseTimer pc("round clangd call");
-                        r = clangd_result("textDocument/completion",
+                        r = completion_answer(facts.cpp,
                             {{"textDocument", {{"uri", lu}}},
                                 {"position",
                                     to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}},
@@ -4531,7 +4571,7 @@ json Server::on_completion(const Doc& d, const json& p)
                     break;
                 {
                     PhaseTimer pw("ready wait");
-                    if (!wait_for_native_ready_until(d, ready_end))
+                    if (!wait_for_native_ready_until(d, budget_end))
                         break;
                 }
                 sent = true;
@@ -4542,18 +4582,17 @@ json Server::on_completion(const Doc& d, const json& p)
                     std::optional<PhaseTimer> fs_timer;
                     if (first_sync)
                         fs_timer.emplace("first sync wait");
+                    // The mark stays after a time-out. The next request does not wait for the AST again: the
+                    // restore of the real text cancels that AST, and the completion needs only the preamble.
                     if (first_sync
                         && !clangd_result("textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, budget_left()))
-                    {
-                        completion_synced_.erase(d.gen_uri);
                         break;
-                    }
                     if (first_sync)
                         wait_for_preamble_index(std::min(5000, budget_left()));
                 }
                 full.reset();
                 full.emplace("full clangd call");
-                r = clangd_result("textDocument/completion",
+                r = completion_answer(facts.cpp,
                     {{"textDocument", {{"uri", lite_uri(md, facts.cpp, g->line - 1, budget_left())}}},
                         {"position",
                             to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}},
@@ -4563,7 +4602,8 @@ json Server::on_completion(const Doc& d, const json& p)
                 if (got)
                     break;
             }
-            spec_run.reset(); // no call of the speculation stays in flight (no try had a place)
+            if (spec_run)
+                retire(spec_run->key); // no try had a place
             // The speculation can have put its text in the full document. The fallback below asks at the old
             // positions, so clangd must hold the real text first.
             if (!mapped && sent)
@@ -4573,6 +4613,7 @@ json Server::on_completion(const Doc& d, const json& p)
             }
             // The native members of the base are not names in the generated code of a method. A second
             // try with "this." gives them. Its items join the list.
+            bool this_late = false; // no time for the "this." call: the list is not complete
             if (this_cls && (sent || lite_sent) && r)
             {
                 // The answer of clangd for the "this." text of "word". Nothing when no place or no time.
@@ -4582,21 +4623,27 @@ json Server::on_completion(const Doc& d, const json& p)
                     const auto g = facts.cpp.empty()
                         ? std::nullopt
                         : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1 + 5);
-                    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        *t0 + std::chrono::milliseconds(opt_.completion_budget_ms + kCompletionAstMs) - std::chrono::steady_clock::now()).count();
-                    if (!g || left <= 0)
+                    const int left = ms_left(completion_end(*t0));
+                    if (!g)
                         return std::nullopt;
+                    if (left <= 0)
+                    {
+                        this_late = true;
+                        return std::nullopt;
+                    }
                     std::string lu;
-                    { PhaseTimer pt("this lite sync"); lu = lite_uri(md, facts.cpp, g->line - 1, static_cast<int>(left)); }
+                    { PhaseTimer pt("this lite sync"); lu = lite_uri(md, facts.cpp, g->line - 1, left); }
                     if (lu == d.gen_uri)
                         send_generated(md, facts.cpp);
                     const Text gen(facts.cpp);
                     PhaseTimer pc("this clangd call");
-                    return clangd_result("textDocument/completion",
+                    auto answer = completion_answer(facts.cpp,
                         {{"textDocument", {{"uri", lu}}},
                             {"position",
                                 to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(word.size())}, clangd_utf8_)}},
-                        static_cast<int>(left));
+                        left);
+                    this_late = this_late || !answer;
+                    return answer;
                 };
                 const auto items_of = [](const json& j) { return j.is_array() ? j : j.value("items", json::array()); };
                 std::optional<json> r2;
@@ -4645,6 +4692,7 @@ json Server::on_completion(const Doc& d, const json& p)
                             entry.items = items_of(*r2);
                         else
                             entry.bad = true;
+                        if (!this_late) // a time-out says nothing about the class
                         {
                             std::lock_guard<std::mutex> lock(this_mutex_);
                             this_cache_[d.path] = entry;
@@ -4653,7 +4701,7 @@ json Server::on_completion(const Doc& d, const json& p)
                             r2.reset(); // the old probe with the prefix follows
                     }
                 }
-                if (!r2 && !from_cache)
+                if (!r2 && !from_cache && !this_late)
                 {
                     this_future = {};
                     ++this_analyzes_;
@@ -4692,7 +4740,7 @@ json Server::on_completion(const Doc& d, const json& p)
                     g = line_start(l);
                 if (g)
                 {
-                    const auto stale_end = std::chrono::steady_clock::now() + std::chrono::milliseconds(opt_.completion_budget_ms);
+                    const auto stale_end = completion_end(std::chrono::steady_clock::now());
                     if (wait_for_native_ready_until(d, stale_end))
                     {
                         const auto stale_left = [&]
@@ -4702,7 +4750,7 @@ json Server::on_completion(const Doc& d, const json& p)
                         };
                         const json comp_params = {{"textDocument", {{"uri", lite_uri(d, d.gen.s, g->line, stale_left())}}},
                             {"position", gen_pos(d, *g)}};
-                        r = clangd_result("textDocument/completion", comp_params, stale_left());
+                        r = completion_answer(d.gen.s, comp_params, stale_left());
                         if (r)
                             lite_check("textDocument/completion", comp_params, d, *r, "completion");
                     }
@@ -4714,6 +4762,8 @@ json Server::on_completion(const Doc& d, const json& p)
                 restore.f();
             }
             sent = false;
+            if (!completion_late_)
+                retire_all(); // all the calls answered: a later request asks again
             cc.rest = rest;
             cc.prefix = prefix;
             cc.valid = true;
@@ -4723,7 +4773,7 @@ json Server::on_completion(const Doc& d, const json& p)
             // after the preamble. An early answer can be empty, so the next request asks again.
             // Within the hold after a shell change clangd can answer from the old preamble: the answer is not final.
             cc.complete = !mapped
-                || (r && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
+                || (r && !this_late && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
                     && steady_ms() >= d.shell_hold_until_ms && !d.shell_unconfirmed);
         }
         incomplete = !cc.complete;
@@ -7068,7 +7118,7 @@ std::optional<std::variant<json, std::string>> Server::table_rename(
         return c;
     if (!local)
         if (const std::vector<std::string> native = native_bases_of_family(conflict_files, r->ref); !native.empty())
-            if (std::string c = native_member_conflict(d, native, new_name); !c.empty())
+            if (std::string c = native_member_conflict(d, native, new_name, deadline); !c.empty())
                 return c;
     if (opt_.rename_hook)
         opt_.rename_hook("before_final");
@@ -7098,18 +7148,20 @@ std::optional<std::variant<json, std::string>> Server::table_rename(
     return json{{"changes", changes}};
 }
 
-std::string Server::native_member_conflict(
-    const Doc& d, const std::vector<std::string>& bases, const std::string& new_name)
+std::string Server::native_member_conflict(const Doc& d, const std::vector<std::string>& bases,
+    const std::string& new_name, std::chrono::steady_clock::time_point deadline)
 {
     for (const std::string& base : bases)
     {
         const std::string unknown = "cannot rename to " + new_name + ": the members of the native base " + base + " are unknown";
         if (!clangd_ || !clangd_->running())
             return unknown;
-        wait_for_native_ready(d);
-        const auto r = clangd_result("workspace/symbol", {{"query", base + "::" + new_name}}, kNativeConflictBudgetMs);
+        if (!wait_for_native_ready_until(d, deadline))
+            return "cannot rename: " + rename_over_text();
+        const auto r = clangd_result(
+            "workspace/symbol", {{"query", base + "::" + new_name}}, std::max(ms_left(deadline), 1));
         if (!r || !r->is_array())
-            return unknown;
+            return ms_left(deadline) <= 0 ? "cannot rename: " + rename_over_text() : unknown;
         for (const json& sym : *r)
         {
             const json loc = sym.value("location", json());
