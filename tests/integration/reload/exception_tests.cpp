@@ -2262,3 +2262,134 @@ HOT_PATH_CASE(ForeachOverAMemberOfATemporaryKeepsTheRoot,
     3.0f, 2.0f)
 
 #undef HOT_PATH_CASE
+
+// HOT-206: the right side grows the container. No element reference lives across the right side.
+const char* const kGrowSource = R"(
+using "Actor.h";
+using <vector>;
+
+class Box { public int f = 10; }
+struct Pt { public int f; }
+
+class Boss : Actor {
+    public float res = 0.0;
+    public int calls = 0;
+    public int cur = 0;
+    public int gets = 0;
+    public std.vector<int> xs;
+    public std.vector<Box> boxes;
+    public std.vector<Pt?> pts;
+    public std.vector<Box> Items { get { this.gets += 1; return this.boxes; } }
+    public int Next { get { this.gets += 1; return 0; } }
+    public int Growing { get { return GrowBoxes(); } }
+    public int Advance() { this.cur = 1; this.boxes.push_back(new Box()); return 2; }
+    public int Grow() { for (int i = 0; i < 1000; ++i) this.xs.push_back(1); return 2; }
+    public int GrowBoxes() { for (int i = 0; i < 1000; ++i) this.boxes.push_back(new Box()); return 2; }
+    public int GrowPts() { for (int i = 0; i < 1000; ++i) this.pts.push_back(new Pt()); return 2; }
+    public int Idx() { this.calls += 1; return 0; }
+
+    public override void Tick(float dt) {
+        this.xs.clear(); this.xs.push_back(10);
+        this.boxes.clear(); this.boxes.push_back(new Box());
+        this.pts.clear(); this.pts.push_back(new Pt());
+        @BODY@
+    }
+}
+)";
+
+void run_grow(hot::Backend& backend, const std::string& body, float expected)
+{
+    std::string text = kGrowSource;
+    text.replace(text.find("@BODY@"), 6, body);
+    hot::LoadResult r = backend.load(hot::ScriptSource{"grow.hot", text}, 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Boss"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*s.field("res"), expected);
+}
+
+#define HOT_GROW_CASE(name, body, expected) \
+    TEST_P(BackendTests, Grow##name) { run_grow(*backend, body, expected); }
+
+HOT_GROW_CASE(CheckedAdd, "checked { this.xs[0] += Grow(); } this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(DivAssign, "this.xs[0] /= Grow(); this.res = this.xs[0];", 5.0f)
+HOT_GROW_CASE(ShiftAssign, "this.xs[0] <<= Grow(); this.res = this.xs[0];", 40.0f)
+HOT_GROW_CASE(CheckedValue, "checked { this.res = (this.xs[0] -= Grow()); }", 8.0f)
+HOT_GROW_CASE(SafeClass, "this.boxes[0]?.f += GrowBoxes(); this.res = (this.boxes[0]?.f ?? 0);", 12.0f)
+HOT_GROW_CASE(SafeStruct, "this.pts[0]?.f += GrowPts(); this.res = (this.pts[0]?.f ?? 0);", 2.0f)
+HOT_GROW_CASE(SafeChecked, "checked { this.boxes[0]?.f += GrowBoxes(); } this.res = (this.boxes[0]?.f ?? 0);", 12.0f)
+HOT_GROW_CASE(SafeIndexCall, "this.boxes[Idx()]?.f = GrowBoxes(); this.res = (this.boxes[0]?.f ?? 0) * 10 + this.calls;", 21.0f)
+HOT_GROW_CASE(SafeGetterRoot, "this.Items[0]?.f = GrowBoxes(); this.res = (this.boxes[0]?.f ?? 0) * 10 + this.gets;", 21.0f)
+HOT_GROW_CASE(SafeGetterIndex, "this.boxes[this.Next]?.f = GrowBoxes(); this.res = (this.boxes[0]?.f ?? 0) * 10 + this.gets;", 21.0f)
+HOT_GROW_CASE(SafeChangedIndex, "this.boxes[this.cur]?.f = Advance(); this.res = (this.boxes[0]?.f ?? 0) * 100 + (this.boxes[1]?.f ?? 0);", 210.0f)
+HOT_GROW_CASE(SafeGetterRight, "this.boxes[0]?.f = this.Growing; this.res = (this.boxes[0]?.f ?? 0);", 2.0f)
+
+#undef HOT_GROW_CASE
+
+// HOT-206: an "await" in the target of a compound assignment does not go in a lambda.
+TEST_P(BackendTests, GrowAwaitTargetCompiles)
+{
+    const hot::ScriptSource src = {"await.hot", R"(
+using "Actor.h";
+using <vector>;
+
+class Boss : Actor {
+    public std.vector<int> xs;
+    public int Grow() { this.xs.push_back(1); return 2; }
+    public async int Zero() { return 0; }
+    public async int Run() {
+        this.xs[await Zero()] /= Grow();
+        this.xs[await Zero()] <<= Grow();
+        checked { this.xs[await Zero()] += Grow(); }
+        return this.xs[0];
+    }
+}
+)"};
+    hot::DefaultBackendOptions o;
+    o.std_version = "c++20";
+    hot::LoadResult r = hot::make_default_backend(o)->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+}
+
+// HOT-206: the lambda form would make a conditional "await" run always.
+TEST_P(BackendTests, GrowConditionalAwaitTargetFails)
+{
+    for (const char* index : {"c ? await Zero() : 0", "c && await Zero() == 0 ? 1 : 0"})
+    {
+        const std::string text = std::string(R"(
+using "Actor.h";
+using <vector>;
+
+class Boss : Actor {
+    public std.vector<int> xs;
+    public int Grow() { this.xs.push_back(1); return 2; }
+    public async int Zero() { return 0; }
+    public async void Run(bool c) { this.xs[)") + index + "] /= Grow(); }\n}\n";
+        hot::DefaultBackendOptions o;
+        o.std_version = "c++20";
+        hot::LoadResult r = hot::make_default_backend(o)->load(hot::ScriptSource{"cond.hot", text}, 1);
+        EXPECT_FALSE(r) << index;
+        EXPECT_NE(r.error.find("conditional 'await'"), std::string::npos) << r.error;
+    }
+}
+
+// A module variable initializer is at namespace scope.
+TEST_P(BackendTests, GrowModuleInitializer)
+{
+    const hot::ScriptSource src = {"init.hot", R"(
+using "Actor.h";
+using <vector>;
+
+std.vector<int> g = std.vector<int>(3, 6);
+int y = (g[0] /= g[1] / g[2]);
+
+class Boss : Actor {
+    public float res = 0.0;
+    public override void Tick(float dt) { this.res = y; }
+}
+)"};
+    hot::LoadResult r = backend->load(src, 1);
+    ASSERT_TRUE(r) << r.error;
+}

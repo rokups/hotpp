@@ -3356,6 +3356,130 @@ struct Lowerer
         return make_expr(std::move(c));
     }
 
+    bool has_prop(const std::string& type, const std::string& name) const
+    {
+        const ClassDef* d = class_named(object_type(type));
+        return d && find_prop(*d, name);
+    }
+
+    // True when the member is a property of a script class: a read calls the getter.
+    bool getter(const MemberExpr& m) const
+    {
+        if (m.obj && std::holds_alternative<ThisExpr>(m.obj->v))
+            return cx.cls && find_prop(*cx.cls, m.name);
+        return m.obj && has_prop(type_of(*m.obj), m.name);
+    }
+
+    // Moves each "await" in "e" to "out" and leaves the name "__awN": a lambda cannot hold an "await".
+    // An argument always runs, so a conditional "await" is an error.
+    void take_awaits(ExprP& e, std::vector<ExprP>& out, bool conditional = false)
+    {
+        if (!e)
+            return;
+        Expr& x = *e;
+        if (auto* u = std::get_if<UnaryExpr>(&x.v))
+        {
+            if (u->op != "await" || u->postfix)
+                return take_awaits(u->operand, out, conditional);
+            const uint32_t pos = u->pos;
+            if (conditional)
+                return error(pos, "a conditional 'await' cannot be in this assignment target: put the 'await' in a local first");
+            out.push_back(std::move(e));
+            e = raw("__aw" + std::to_string(out.size() - 1), pos);
+        }
+        else if (auto* m = std::get_if<MemberExpr>(&x.v))
+            take_awaits(m->obj, out, conditional);
+        else if (auto* ix = std::get_if<IndexExpr>(&x.v))
+        {
+            take_awaits(ix->obj, out, conditional);
+            take_awaits(ix->index, out, conditional);
+        }
+        else if (auto* c = std::get_if<CallExpr>(&x.v))
+        {
+            take_awaits(c->callee, out, conditional);
+            for (ExprP& a : c->args)
+                take_awaits(a, out, conditional);
+        }
+        else if (auto* p = std::get_if<ParenExpr>(&x.v))
+            take_awaits(p->inner, out, conditional);
+        else if (auto* b = std::get_if<BinaryExpr>(&x.v))
+        {
+            take_awaits(b->lhs, out, conditional);
+            take_awaits(b->rhs, out, conditional || b->op == "&&" || b->op == "||");
+        }
+        else if (auto* t = std::get_if<TernaryExpr>(&x.v))
+        {
+            take_awaits(t->cond, out, conditional);
+            take_awaits(t->a, out, true);
+            take_awaits(t->b, out, true);
+        }
+    }
+
+    // True when "x" has no side effect: names, literals, members, indexes and operators on them.
+    bool pure_value(const Expr& x) const
+    {
+        const auto pure = [this](const ExprP& p) { return !p || pure_value(*p); };
+        if (const auto* n = std::get_if<NameExpr>(&x.v)) // a property is a call of its getter
+        {
+            if (!n->parts.empty() && !cx.locals.count(n->parts[0]) && cx.cls && find_prop(*cx.cls, n->parts[0]))
+                return false;
+            for (size_t i = 1; i < n->parts.size(); ++i)
+                if (has_prop(type_of(NameExprView(*n, i)), n->parts[i]))
+                    return false;
+            return true;
+        }
+        if (const auto* m = std::get_if<MemberExpr>(&x.v))
+            return !getter(*m) && pure(m->obj);
+        if (const auto* ix = std::get_if<IndexExpr>(&x.v))
+            return pure(ix->obj) && pure(ix->index);
+        if (const auto* p = std::get_if<ParenExpr>(&x.v))
+            return pure(p->inner);
+        if (const auto* u = std::get_if<UnaryExpr>(&x.v))
+            return u->op != "++" && u->op != "--" && pure(u->operand);
+        if (const auto* b = std::get_if<BinaryExpr>(&x.v))
+            return !is_assign_op(b->op) && pure(b->lhs) && pure(b->rhs);
+        if (const auto* t = std::get_if<TernaryExpr>(&x.v))
+            return pure(t->cond) && pure(t->a) && pure(t->b);
+        // A lowered name or constant is a RawExpr. A lowered call is a CallExpr, which is not pure.
+        return std::holds_alternative<RawExpr>(x.v) || std::holds_alternative<ThisExpr>(x.v) || std::holds_alternative<NullExpr>(x.v)
+            || std::holds_alternative<NumberExpr>(x.v) || std::holds_alternative<StringExpr>(x.v)
+            || std::holds_alternative<CharExpr>(x.v);
+    }
+
+    // True for a name or a member chain of a name: such a target is not in a container element.
+    static bool plain_place(const Expr& x)
+    {
+        if (const auto* m = std::get_if<MemberExpr>(&x.v))
+            return m->obj && plain_place(*m->obj);
+        return std::holds_alternative<NameExpr>(x.v) || std::holds_alternative<ThisExpr>(x.v);
+    }
+
+    // A call "fn(lhs, rhs)" of an arithmetic helper. A compound form passes the target by reference, and
+    // C++ does not order the arguments. So a right side with an effect runs first: it can move the
+    // element that the target names. "[&](auto __rhs) { return fn(lhs, std::move(__rhs)); }(rhs)".
+    ExprP target_call(std::string fn, ExprP lhs, ExprP rhs, bool assign, uint32_t pos)
+    {
+        if (!assign || plain_place(*lhs) || pure_value(*rhs))
+            return call_of(std::move(fn), args_of(std::move(lhs), std::move(rhs)), pos);
+        std::vector<ExprP> awaits;
+        take_awaits(lhs, awaits);
+        std::string params = "auto __rhs";
+        for (size_t i = 0; i < awaits.size(); ++i)
+            params += ", auto&& __aw" + std::to_string(i);
+        ExprP inner = call_of(std::move(fn), args_of(std::move(lhs), raw("std::move(__rhs)", pos)), pos);
+        // A lambda at namespace scope cannot have a capture default.
+        const std::string capture = cx.in_default || cx.in_module_init ? "" : "&" + binding_captures(bindings, print(*inner), true);
+        const std::string open = "[" + capture + "](" + params + ") -> decltype(auto) { return ";
+        ExprP head = make_expr(UnaryExpr{open, std::move(inner), false, 0});
+        CallExpr c;
+        c.pos = pos;
+        c.callee = make_expr(UnaryExpr{"; }", std::move(head), true, 0});
+        c.args.push_back(std::move(rhs));
+        for (ExprP& a : awaits)
+            c.args.push_back(std::move(a));
+        return make_expr(std::move(c));
+    }
+
     ExprP call_of(std::string callee, std::vector<ExprP> args, uint32_t pos)
     {
         CallExpr c;
@@ -6246,7 +6370,8 @@ struct Lowerer
             if (use_checked)
             {
                 const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                e = call_of(std::string("hot::checked_") + checked_name, args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+                const bool assign = b->op.back() == '=';
+                e = target_call(std::string("hot::checked_") + checked_name, std::move(b->lhs), std::move(b->rhs), assign, pos);
                 return;
             }
             // An integer "/" and "%" call the checked helper. A compound form passes the target by
@@ -6257,7 +6382,7 @@ struct Lowerer
                 const std::string name = std::string(checked_depth > 0 ? "checked_" : "") + (b->op[0] == '/' ? "div" : "mod")
                     + (assign ? "_assign" : "");
                 const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                e = call_of("hot::" + name, args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+                e = target_call("hot::" + name, std::move(b->lhs), std::move(b->rhs), assign, pos);
                 return;
             }
             // The shifts do the same with hot::shl and hot::shr.
@@ -6266,7 +6391,7 @@ struct Lowerer
                 const bool assign = b->op.back() == '=';
                 const std::string name = std::string(b->op[0] == '<' ? "shl" : "shr") + (assign ? "_assign" : "");
                 const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                e = call_of("hot::" + name, args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+                e = target_call("hot::" + name, std::move(b->lhs), std::move(b->rhs), assign, pos);
                 return;
             }
             // "x ?? y" is a call of the runtime helper. The helper reads x one time. The
@@ -7031,7 +7156,44 @@ struct Lowerer
         // A property is a call of the getter, so it goes in a temporary too.
         const bool is_prop =
             nm && nm->parts.size() == 1 && !cx.locals.count(nm->parts[0]) && cx.cls && find_prop(*cx.cls, nm->parts[0]);
-        if (nm && nm->parts.size() == 1 && nm->template_args.empty() && !is_prop)
+        if (element_receiver(es, m->obj))
+        {
+            // No reference to the element lives across the right side: the statement names the element
+            // again. An index that is not a literal goes in a temporary: the right side can change its
+            // value. A property or a root with an effect goes in a temporary, so it runs one time.
+            std::vector<std::pair<ExprP*, bool>> once; // the node, and true when it is bound in place
+            for (ExprP* cur = &m->obj;;)
+            {
+                member_chain(*cur);
+                if (auto* mm = std::get_if<MemberExpr>(&(*cur)->v); mm && !getter(*mm))
+                    cur = &mm->obj;
+                else if (auto* ix = std::get_if<IndexExpr>(&(*cur)->v))
+                {
+                    if (!std::holds_alternative<NumberExpr>(ix->index->v) && !std::holds_alternative<StringExpr>(ix->index->v)
+                        && !std::holds_alternative<CharExpr>(ix->index->v))
+                        once.push_back({&ix->index, false});
+                    cur = &ix->obj;
+                }
+                else
+                {
+                    if (!pure_value(**cur))
+                        once.push_back({cur, true});
+                    break;
+                }
+            }
+            for (auto it = once.rbegin(); it != once.rend(); ++it)
+            {
+                NameExpr tmp;
+                tmp.parts.push_back("__safe" + std::to_string(safe_count++));
+                tmp.pos = tmp.last_pos = pos;
+                VarDeclStmt tv{false, false, false, tmp.parts[0], std::string(), std::move(*it->first), pos, pos};
+                tv.fwd_ref = it->second;
+                blk.stmts.push_back(make_stmt(std::move(tv)));
+                *it->first = copy_name(tmp);
+            }
+            cond = m->obj; // a deep copy
+        }
+        else if (nm && nm->parts.size() == 1 && nm->template_args.empty() && !is_prop)
         {
             cond = copy_name(*nm);
         }
@@ -7053,6 +7215,22 @@ struct Lowerer
         s->v = std::move(blk);
         stmt(s);
         return true;
+    }
+    // True when the statement assigns through a receiver in a container element and the right side
+    // has an effect.
+    bool element_receiver(const ExprStmt& es, const ExprP& recv) const
+    {
+        const auto* b = es.expr ? std::get_if<BinaryExpr>(&es.expr->v) : nullptr;
+        if (!b || !is_assign_op(b->op) || !b->rhs || pure_value(*b->rhs))
+            return false;
+        for (const Expr* cur = recv.get(); cur;)
+        {
+            if (std::holds_alternative<IndexExpr>(cur->v))
+                return true;
+            const auto* m = std::get_if<MemberExpr>(&cur->v);
+            cur = m ? m->obj.get() : nullptr;
+        }
+        return false;
     }
     int safe_count = 0;
     std::set<std::string> safe_opt_arrays = {}; // the receivers "__safeN" of "a?.Length" for an "a" of type "T[]?"
