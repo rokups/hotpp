@@ -2234,7 +2234,14 @@ struct Checker
     // method of a type without facts.
     bool call_writes(const std::string& type, const std::string& method)
     {
-        const std::string t = fact_type(type);
+        std::string t = fact_type(type);
+        // A call on "T?" is a call on the "T". These members change the optional itself.
+        if (!t.empty() && t.back() == '?')
+        {
+            t.pop_back();
+            if (method == "reset" || method == "emplace" || method == "swap")
+                return true;
+        }
         if (t.empty())
             return true;
         if (classes)
@@ -2254,7 +2261,7 @@ struct Checker
             return n->parts.empty() || !n->template_args.empty() ? std::string() : name_root(n->parts[0]);
         if (const auto* m = std::get_if<MemberExpr>(&e.v))
         {
-            if (m->safe || !m->obj)
+            if (!m->obj)
                 return std::string();
             if (std::holds_alternative<ThisExpr>(m->obj->v))
                 return "this." + m->name;
@@ -2298,7 +2305,7 @@ struct Checker
         }
         else if (const auto* cm = std::get_if<MemberExpr>(&c.callee->v))
         {
-            if (!cm->safe && cm->obj && std::holds_alternative<ThisExpr>(cm->obj->v))
+            if (cm->obj && std::holds_alternative<ThisExpr>(cm->obj->v))
                 return cm->name;
         }
         return std::string();
@@ -2351,7 +2358,7 @@ struct Checker
             }
             else if (const auto* cm = std::get_if<MemberExpr>(&c->callee->v))
             {
-                if (!cm->safe && cm->obj && !std::holds_alternative<ThisExpr>(cm->obj->v)
+                if (cm->obj && !std::holds_alternative<ThisExpr>(cm->obj->v)
                     && !std::holds_alternative<BaseExpr>(cm->obj->v))
                 {
                     r = chain_root(*cm->obj);
@@ -2433,8 +2440,14 @@ struct Checker
                     return std::string();
                 return module && module->vars.count(n->parts[0]) ? n->parts[0] : std::string();
             }
+            // A lowered body: the name of a module variable starts at "name_at" (lower.cpp, module_ref).
+            if (const auto* r = std::get_if<RawExpr>(&e->v); r && r->name_at)
+            {
+                const std::string n = r->text.substr(r->name_at);
+                return module && module->vars.count(n) && !(own && field_names.count(n)) ? n : std::string();
+            }
             if (const auto* m = std::get_if<MemberExpr>(&e->v))
-                e = m->safe ? nullptr : m->obj.get();
+                e = m->obj.get();
             else if (const auto* ix = std::get_if<IndexExpr>(&e->v))
                 e = ix->obj.get();
             else if (const auto* p = std::get_if<ParenExpr>(&e->v))
@@ -2478,7 +2491,10 @@ struct Checker
             {
                 const auto* on = std::get_if<NameExpr>(&obj->v);
                 if (method != "front" && method != "back" && method != "at"
-                    && call_writes(on && on->parts.size() == 1 ? module->vars.at(v) : type_of(*obj), method))
+                    && call_writes((on && on->parts.size() == 1) || std::holds_alternative<RawExpr>(obj->v)
+                                       ? module->vars.at(v)
+                                       : type_of(*obj),
+                        method))
                     fw.fields.insert(v);
                 return;
             }
@@ -2502,7 +2518,7 @@ struct Checker
                 on_object(&h, n->parts[0], n->parts.back());
             }
         }
-        else if (const auto* m = std::get_if<MemberExpr>(&c.callee->v); m && !m->safe && m->obj)
+        else if (const auto* m = std::get_if<MemberExpr>(&c.callee->v); m && m->obj)
         {
             if (std::holds_alternative<ThisExpr>(m->obj->v))
                 named(m->name);
@@ -2525,18 +2541,26 @@ struct Checker
         fw.all = m.raw || !m.foreign_unit.empty();
         const std::set<std::string> names = declared_names(m);
         auto none = [](const Expr&) { return std::string(); };
+        auto write = [&](const Expr* target)
+        {
+            if (const std::string v = module_root(target, names, own); !v.empty())
+                fw.fields.insert(v);
+            // A lowered body can hold the target as C++ text with no name ("a?.b = x"): each variable.
+            while (target)
+            {
+                if (const auto* r = std::get_if<RawExpr>(&target->v); r && !r->name_at)
+                    fw.all = true;
+                const auto* m = std::get_if<MemberExpr>(&target->v);
+                const auto* ix = std::get_if<IndexExpr>(&target->v);
+                target = m ? m->obj.get() : ix ? ix->obj.get() : nullptr;
+            }
+        };
         auto fe = [&](const Expr& e)
         {
             if (const auto* b = std::get_if<BinaryExpr>(&e.v); b && is_assign_op(b->op))
-            {
-                if (const std::string v = module_root(b->lhs.get(), names, own); !v.empty())
-                    fw.fields.insert(v);
-            }
+                write(b->lhs.get());
             else if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && (u->op == "++" || u->op == "--"))
-            {
-                if (const std::string v = module_root(u->operand.get(), names, own); !v.empty())
-                    fw.fields.insert(v);
-            }
+                write(u->operand.get());
             else if (const auto* c = std::get_if<CallExpr>(&e.v))
                 merge(fw, call_module_writes(*c, names, own, none));
         };

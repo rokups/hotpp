@@ -67,6 +67,67 @@ TEST(BorrowFlow, UseAfterAnAssignmentIsStale)
     EXPECT_TRUE(has(r.diagnostics, "'e' is stale: assignment to 'xs' at line 8")) << r.diagnostics;
 }
 
+// "?." changes its root the same as ".".
+TEST(BorrowFlow, SafeMemberAccessIsAKill)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nclass Bag { public std.vector<int> v; }\nBag gBag;\n"
+               "class P {\n    public void T(Bag other) {\n"
+            + body + "\n    }\n}\n";
+    };
+    for (const std::string b : {"bag", "gBag"})
+    {
+        const std::string decl = b == "bag" ? "Bag bag = new Bag();\n" : "gBag = new Bag();\n";
+        const std::string head = decl + "ref var e = " + b + ".v[0];\n";
+        const hotc::TranslateResult call = translate_text(script(head + b + "?.v.push_back(1);\ne = 5;"));
+        EXPECT_TRUE(has(call.diagnostics, "'e' is stale: '" + b + "?.v.push_back()'")) << call.diagnostics;
+        const hotc::TranslateResult set = translate_text(script(head + b + "?.v = other.v;\ne = 5;"));
+        EXPECT_TRUE(has(set.diagnostics, "'e' is stale: assignment to '" + b + "'")) << set.diagnostics;
+    }
+}
+
+TEST(BorrowFlow, ModuleFunctionThatAssignsThroughSafeMemberIsAKill)
+{
+    for (const char* change : {"gBag?.v = o.v;", "gBag.v = o.v;"})
+    {
+        const hotc::TranslateResult r = translate_text(
+            "using <vector>;\nclass Bag { public std.vector<int> v; }\nBag gBag;\nvoid Grow(Bag o) { "
+            + std::string(change) + " }\nclass P {\n    public void T(Bag other) {\n"
+            "gBag = new Bag();\nref var e = gBag.v[0];\nGrow(other);\ne = 5;\n    }\n}\n");
+        EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'Grow()'")) << change << r.diagnostics;
+    }
+}
+
+TEST(BorrowFlow, ReadonlyCallOnAnOptionalIsNotAKill)
+{
+    for (const char* call : {"b?.Count();", "b.Count();"})
+    {
+        const hotc::TranslateResult r = translate_text(
+            "using <vector>;\nclass Bag { public std.vector<int> v; public int Count() { return 1; } }\n"
+            "class P {\n    public void T() {\nBag? b = new Bag();\nref var e = b.v[0];\n"
+            + std::string(call) + "\ne = 5;\n    }\n}\n");
+        EXPECT_TRUE(r.ok) << call << r.diagnostics;
+    }
+}
+
+TEST(BorrowFlow, OwnMethodThroughSafeThisIsAKill)
+{
+    const hotc::TranslateResult r = translate_text(
+        "using <vector>;\nclass P {\n    public std.vector<int> items;\n    public void Grow() { items.push_back(1); }\n"
+        "    public void T() {\nref var e = this.items[0];\nthis?.Grow();\ne = 5;\n    }\n}\n");
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'Grow()'")) << r.diagnostics;
+}
+
+// A module function that writes a plain module variable changes that variable only.
+TEST(BorrowFlow, ModuleWriteDoesNotKillOtherModuleBorrows)
+{
+    const hotc::TranslateResult r = translate_text(
+        "using <vector>;\nstd.vector<int> gList;\nint gN;\nvoid Set() { gN = 3; }\n"
+        "class P {\n    public void T() {\ngList.push_back(1);\nref var e = gList[0];\nSet();\ne = 5;\n    }\n}\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
 // The guard reads the range at each step: a kill in the body is a use of a borrow at the root.
 TEST(BorrowFlow, KillInALoopOverABorrowIsStale)
 {

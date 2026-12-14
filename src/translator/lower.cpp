@@ -5584,7 +5584,7 @@ struct Lowerer
             error(pos,
                 "the module variable '" + n
                     + "' cannot be used in a convert hook: the new module state is not complete yet");
-        return raw("hot_mod()->" + n, pos);
+        return raw_named("hot_mod()->", n, pos, 0); // the stale rule reads the name at "name_at"
     }
 
     static constexpr const char* kDefaultBan = "a default value cannot use a field, a parameter or 'this'";
