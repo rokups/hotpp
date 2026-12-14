@@ -346,6 +346,7 @@ class HookFs final : public hot::FileSystem
 {
 public:
     std::function<void(const std::string&)> on_parse_read;
+    std::function<void(const std::string&)> on_stat;
     void set(const std::string& path, const std::string& text) { files_[path] = text; }
 
     bool read(const std::string& path, std::string& out) override
@@ -365,6 +366,8 @@ public:
     }
     hot::VfsStat stat(const std::string& path) override
     {
+        if (on_stat)
+            on_stat(path);
         return files_.count(path) ? hot::VfsStat{true, 0} : hot::VfsStat{};
     }
 
@@ -403,6 +406,52 @@ bool depends_on(const hotc::TranslateResult& r, const std::string& name)
 }
 
 } // namespace
+
+// HOT-192: a save during the parse. The translator stats the host file system for a header after
+// libclang read it and before it takes the disk stamp, so the hook writes the file at that point.
+TEST(SessionCache, DiskHeaderSavedDuringTheParseGivesANewParse)
+{
+    TempDir dir;
+    const fs::path header = dir.path() / "w.h";
+    write_file(header, kHeaderV1);
+    auto host = std::make_shared<HookFs>();
+    bool saved = false;
+    host->on_stat = [&](const std::string& path)
+    {
+        if (saved || fs::path(path) != header)
+            return;
+        saved = true;
+        std::string edited = read_file(header.string());
+        edited.replace(edited.find("Update"), 6, "Updatf");
+        write_file(header, edited);
+    };
+    hotc::TranslatorSession session;
+    hotc::TranslateOptions o = temp_options(dir, widget_script("Update(float dt)", "override "));
+    o.fs = host;
+    ASSERT_TRUE(hotc::translate(o, session).ok); // the facts of the old text
+    ASSERT_TRUE(saved);
+
+    o = temp_options(dir, widget_script("Update(float dt)"));
+    o.fs = host;
+    const hotc::TranslateResult r = hotc::translate(o, session);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_EQ(session.parse_count(), 2);
+    EXPECT_NE(r.slots_out.find("Foo::Update"), std::string::npos) << r.slots_out; // not an override
+}
+
+// A file with a future time is not a change during the parse.
+TEST(SessionCache, HeaderWithAFutureTimeKeepsTheCache)
+{
+    TempDir dir;
+    const fs::path header = dir.path() / "w.h";
+    write_file(header, kHeaderV1);
+    fs::last_write_time(header, fs::file_time_type::clock::now() + std::chrono::hours(1));
+    hotc::TranslatorSession session;
+    const hotc::TranslateOptions o = temp_options(dir, widget_script("Update(float dt)", "override "));
+    ASSERT_TRUE(hotc::translate(o, session).ok);
+    ASSERT_TRUE(hotc::translate(o, session).ok);
+    EXPECT_EQ(session.parse_count(), 1);
+}
 
 // HOT-191: the header of an entry is a part of the key, so the session sees an edit of it.
 TEST(SessionCache, StdTypesHeaderIsAPartOfTheKey)

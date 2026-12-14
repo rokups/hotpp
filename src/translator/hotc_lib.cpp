@@ -2898,6 +2898,8 @@ struct FileStamp
     // The file is a system header (a standard library header, for example). It is no dependency
     // of the translation that a build system or a host must track.
     bool system = false;
+    // The file changed during the parse: the facts can be older than the stamp. Never fresh.
+    bool stale = false;
 };
 
 // A file is recent when its time is less than this value before the check.
@@ -2983,6 +2985,8 @@ FileStamp stamp_of(hot::FileSystem* fs, const std::string& path)
 // size are equal. A new ctime with the same content is accepted, and the record learns it.
 bool stamp_fresh(hot::FileSystem* fs, FileStamp& rec)
 {
+    if (rec.stale)
+        return false;
     if (rec.virt)
     {
         // A virtual file is the same when the host file system still has it with the same version.
@@ -3027,16 +3031,64 @@ bool stamp_fresh(hot::FileSystem* fs, FileStamp& rec)
     return true;
 }
 
+// True when a file time says that a write happened at or after "start". A time later than now
+// is not such a sign: a file with a future time must not give a parse on each request. The ctime
+// of a write is not in the future, so it still shows a change of that file.
+bool time_in_parse(uint64_t time_ns, long long start)
+{
+    const long long t = static_cast<long long>(time_ns);
+    // A time in whole seconds is from a file system with coarse times (FAT: 2 s).
+    // shortcut: a file time can be one clock tick (some ms) behind now_ns(). A write in the first
+    // tick of the parse is not seen. Read the start time from the file system if that occurs.
+    const long long slack = t % 1000000000LL == 0 ? kRecentNs : 0;
+    return t >= start - slack && t <= now_ns() + slack;
+}
+
+bool disk_changed_in_parse(const std::string& path, long long start)
+{
+    const hotc::FileTimes t = hotc::file_times(path);
+    // A missing file: the parse read it, so a delete happened after that.
+    return !t.exists || time_in_parse(t.mtime_ns, start) || time_in_parse(t.ctime_ns, start);
+}
+
+// True when the included file of "f" can differ from the text that the parse read.
+// "parsed" has the texts of the host files that the parse got.
+bool changed_in_parse(hot::FileSystem* fs, const FileStamp& f,
+    const std::vector<std::pair<std::string, std::string>>& parsed, long long start)
+{
+    for (const auto& [path, text] : parsed)
+        if (path == f.path)
+        {
+            if (!f.virt)
+                return true;
+            if (f.version == 0)
+                return f.hash != hash_text(text);
+            std::string now;
+            return !host_read(*fs, path, now) || now != text;
+        }
+    return !f.virt && disk_changed_in_parse(f.path, start);
+}
+
 // Adds the stamps of the paths that a search of the include dirs tried before it found
 // "rel". A new file at one of these paths would hide the file that the parse used.
 void add_shadow_stamps(hot::FileSystem* fs, const std::string& rel, const std::vector<std::string>& dirs,
-    std::set<std::string>& seen, std::vector<FileStamp>& files)
+    std::set<std::string>& seen, std::vector<FileStamp>& files, long long start)
 {
     for (const auto& d : dirs)
     {
         const std::string cand = d + "/" + rel;
-        if ((fs && host_stat(*fs, cand).exists) || hotc::file_times(cand).exists)
+        if (fs && host_stat(*fs, cand).exists)
             return; // the first file that exists
+        if (hotc::file_times(cand).exists)
+        {
+            // A new file that the parse did not include can hide the one that it used.
+            if (disk_changed_in_parse(cand, start) && seen.insert(cand).second)
+            {
+                files.push_back(stamp_of(fs, cand));
+                files.back().stale = true;
+            }
+            return;
+        }
         if (seen.insert(cand).second)
             files.push_back(stamp_of(fs, cand));
     }
@@ -4462,6 +4514,9 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         IncludeCtx ctx{&seen, &files, fs, &virtual_names, tu, &main_path};
         files.clear();
         clang_getInclusions(tu, on_include, &ctx);
+        // The stamps come after the parse.
+        for (FileStamp& f : files)
+            f.stale = changed_in_parse(fs, f, virtual_files, start_ns);
         // A preamble gives the inclusions in another order: sort them, so each parse gives the same list.
         std::sort(files.begin(), files.end(), [](const FileStamp& x, const FileStamp& y) { return x.path < y.path; });
 
@@ -4472,9 +4527,9 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
                 dirs.push_back(a.substr(2));
         for (const auto& ip : import_paths)
             if (!ip.empty() && ip.front() != '<')
-                add_shadow_stamps(fs, ip, dirs, seen, files);
+                add_shadow_stamps(fs, ip, dirs, seen, files, start_ns);
             else if (ip.size() > 2)
-                add_shadow_stamps(fs, ip.substr(1, ip.size() - 2), dirs, seen, files);
+                add_shadow_stamps(fs, ip.substr(1, ip.size() - 2), dirs, seen, files, start_ns);
         const std::vector<FileStamp> used = files;
         // The generic form: on Windows libclang joins the include dir and the name with "\".
         std::vector<std::string> generic_dirs;
@@ -4487,7 +4542,7 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
             {
                 if ((f.mtime_ns >= 0 || f.virt) && p.size() > d.size() + 1 && p.compare(0, d.size() + 1, d + "/") == 0)
                 {
-                    add_shadow_stamps(fs, p.substr(d.size() + 1), dirs, seen, files);
+                    add_shadow_stamps(fs, p.substr(d.size() + 1), dirs, seen, files, start_ns);
                     break;
                 }
             }
@@ -4707,7 +4762,7 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     // have the old text, and the stamps the new one. An error of the imports threw before this.
     bool keep = cache != nullptr;
     for (const FileStamp& f : files)
-        keep = keep && (f.virt || f.mtime_ns < start_ns - 50000000LL);
+        keep = keep && !f.stale && (f.virt || f.mtime_ns < start_ns - 50000000LL);
     if (keep)
     {
         cache->put(unit_key, ch.idx, ch.tu, gen, head_hash); // the cache owns the handles now

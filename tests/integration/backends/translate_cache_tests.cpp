@@ -996,7 +996,7 @@ TEST(TranslateCache, ReusedSessionParseOfAYoungHeaderIsNotStored)
     hotc::TranslatorSession session;
     hot::TranslateCache c(f.cache);
     const auto t = fs::file_time_type::clock::now();
-    fs::last_write_time(header, t + std::chrono::milliseconds(200));
+    fs::last_write_time(header, t - std::chrono::milliseconds(200)); // young, but before the parse
     const hotc::TranslateResult r1 = hotc::translate(f.options, session);
     ASSERT_TRUE(r1.ok) << r1.diagnostics;
     std::string error;
