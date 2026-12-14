@@ -92,7 +92,8 @@ public:
             [&](const json& m) { return m.contains("id") && m["id"] == id && !m.contains("method"); }, timeout_ms);
     }
     // HOT-94: a cold document gives null or an empty list at first (a request waits at most 1 s for
-    // clangd). This asks again until the result has content: up to "tries" times (about 10 s), 250 ms apart.
+    // clangd). This asks again until the result has content. An "isIncomplete" completion with no items
+    // has no content (HOT-196). Up to "tries" times (about 10 s), 250 ms apart.
     json request_answered(const std::string& method, const json& params, int tries = 40)
     {
         json r;
@@ -100,7 +101,9 @@ public:
         {
             r = request(method, params);
             const bool has = r.contains("result") && !r["result"].is_null()
-                && !(r["result"].is_array() && r["result"].empty());
+                && !(r["result"].is_array() && r["result"].empty())
+                && !(r["result"].is_object() && r["result"].value("isIncomplete", false)
+                    && r["result"].value("items", json::array()).empty());
             if (has)
                 break;
             std::this_thread::sleep_for(std::chrono::milliseconds(250));

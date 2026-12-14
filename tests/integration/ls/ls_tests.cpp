@@ -1687,7 +1687,7 @@ TEST(LanguageServerNative, IncomingCallsSkipADocumentThatHasAScriptMethodWithThe
     const std::string other = uri_of((s.dir.path() / "second.hot").string());
     write_file((s.dir.path() / "second.hot").string(), other_text);
     s.client->open(other, other_text);
-    const json r = s.client->request("textDocument/prepareCallHierarchy", doc_pos(other, 4, 15));
+    const json r = s.client->request_answered("textDocument/prepareCallHierarchy", doc_pos(other, 4, 15));
     ASSERT_TRUE(r.contains("result") && r["result"].is_array() && r["result"].size() == 1) << r.dump();
     const json item = r["result"][0];
     EXPECT_EQ(item["uri"], uri_of((s.dir.path() / "natives.h").string()));

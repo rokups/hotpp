@@ -8305,11 +8305,12 @@ struct Lowerer
         return false;
     }
 
-    // True when the statements end with a jump out of the case.
+    // True when a jump out of the case makes the end of the statements unreachable, as in C#.
+    // Statements after the jump are dead code: the lint warns about them.
     // shortcut: a nested switch or an endless loop at the end does not count, add it when a script needs it.
     static bool ends_with_jump(const std::vector<StmtP>& v)
     {
-        return !v.empty() && ends_with_jump(v.back());
+        return std::any_of(v.begin(), v.end(), [](const StmtP& s) { return ends_with_jump(s); });
     }
     static bool ends_with_jump(const StmtP& s)
     {
