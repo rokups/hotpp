@@ -1026,11 +1026,13 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
         struct Stamp
         {
             int64_t mtime = 0, size = 0;
-            bool ok = false;
+            bool ok = false, changed = false;
         };
         std::vector<Stamp> stamps(r.dependencies.size());
         detail::parallel_for(stamps.size(), [&](size_t i) {
             stamps[i].ok = disk_stamp(r.dependencies[i], stamps[i].mtime, stamps[i].size);
+            // The stamp comes first: a later change gives a different stamp at the lookup.
+            stamps[i].changed = hotc::disk_changed_since(r.dependencies[i], start_ns);
         });
         man.key("deps");
         man.begin('[');
@@ -1057,7 +1059,7 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
                     error = "cannot stat '" + d + "'";
                     return false;
                 }
-                if (mtime > newest)
+                if (mtime > newest || stamp.changed) // a moved file keeps its mtime, not its ctime
                 {
                     error = "the header '" + d + "' changed during the translate";
                     return false;

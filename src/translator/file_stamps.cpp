@@ -223,4 +223,14 @@ bool shadow_exists(hot::FileSystem* fs, const std::string& path, bool disk)
     return (fs && host_stat(*fs, path).exists) || (disk && file_times(path).exists);
 }
 
+bool disk_changed_since(const std::string& path, int64_t start_ns)
+{
+    // file_times() uses the system clock, so move "start_ns" to that clock by its age.
+    const long long age = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                              std::filesystem::file_time_type::clock::now().time_since_epoch())
+                              .count()
+        - start_ns;
+    return detail::disk_changed_in_parse(path, detail::now_ns() - age);
+}
+
 } // namespace hotc

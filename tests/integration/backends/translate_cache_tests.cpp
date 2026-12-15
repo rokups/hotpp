@@ -986,6 +986,22 @@ TEST(TranslateCache, EditedTransitiveImportMisses)
     EXPECT_FALSE(c.lookup(o).has_value());
 }
 
+// HOT-207: a file that moves into place during the parse keeps its old mtime. The ctime shows it.
+TEST(TranslateCache, HeaderMovedInDuringTheParseIsNotStored)
+{
+    Fixture f;
+    const std::string other = f.dir + "/moved.h";
+    write_file(other, kHeader);
+    make_old(other);
+    hot::TranslateCache c(f.cache);
+    const auto started = fs::file_time_type::clock::now();
+    const hotc::TranslateResult r = f.translate(f.options);
+    fs::rename(other, f.header);
+    std::string error;
+    EXPECT_FALSE(c.store(f.options, r, started, error));
+    EXPECT_FALSE(c.lookup(f.options).has_value());
+}
+
 // Translate 1 starts at T. The header changes during the libclang parse, so the session entry
 // has the new stamp and maybe the old facts. Store 1 refuses. Translate 2 starts at T + 10 s
 // and uses the same session entry. Store 2 must refuse too: the facts come from the old parse.

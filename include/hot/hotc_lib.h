@@ -745,6 +745,11 @@ bool find_import(const TranslateOptions& options, const std::string& path, const
 // With "disk" false, the test skips the disk (the caller knows that the folder is not there).
 bool shadow_exists(hot::FileSystem* fs, const std::string& path, bool disk = true);
 
+// True when the disk file at "path" changed during or after a parse, or is missing. The test uses
+// the mtime and the ctime, with the rule of the session cache. "start_ns" is the start of the parse
+// in nanoseconds of std::filesystem::file_time_type::clock (TranslateResult::parse_start_ns).
+bool disk_changed_since(const std::string& path, int64_t start_ns);
+
 // The 64-bit hash of a text that ImportLookup::text_hash holds.
 uint64_t text_hash(const std::string& text);
 
