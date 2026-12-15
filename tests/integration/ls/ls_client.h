@@ -110,6 +110,20 @@ public:
         }
         return r;
     }
+    // A completion list that is not "isIncomplete" (HOT-196: a slow clangd, as on a CI runner, gives the
+    // script part first). Asks again every 250 ms, up to "tries" times.
+    json request_complete(const json& params, int tries = 60)
+    {
+        json r;
+        for (int i = 0; i < tries; ++i)
+        {
+            r = request("textDocument/completion", params);
+            if (r.contains("result") && r["result"].is_object() && !r["result"].value("isIncomplete", false))
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+        return r;
+    }
     // Sends a request and does not wait. Gives the id. wait_response takes the response.
     int send_request(const std::string& method, json params)
     {

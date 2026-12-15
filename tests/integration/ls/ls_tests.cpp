@@ -4724,7 +4724,7 @@ TEST(LanguageServer, CompletionUsesTheStaleTextWhenNoTextTranslates)
     bad.replace(bad.find('@'), 1, "");
     bad.insert(0, "using \"nosuch_header.h\";\n");
     s.client->change(s.uri, 2, bad);
-    json r = s.client->request("textDocument/completion", doc_pos(s.uri, 20, 8));
+    json r = s.client->request_complete(doc_pos(s.uri, 20, 8));
     ASSERT_TRUE(r.contains("result"));
     bool vec = false;
     for (const json& i : r["result"].value("items", json::array()))
@@ -11599,7 +11599,7 @@ json split_features(bool split, size_t* shell_count = nullptr, bool lite = true)
         std::string text = kSplitImporter;
         text.replace(text.find("return this.Heal(a) + this.own;"), 31, "this.");
         s.client->change(s.uri, 3, text);
-        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, 36));
+        const json r = s.client->request_complete(doc_pos(s.uri, 3, 36));
         std::vector<std::string> labels;
         if (r.contains("result") && r["result"].contains("items"))
             for (const json& i : r["result"]["items"])
@@ -12702,7 +12702,7 @@ TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
         text.replace(text.find("= 1;"), 4, "= (;"); // the same length: the word keeps its offset
         s.client->change(s.uri, 5, text);
         s.client->request("hot/indexStats", json::object());
-        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, 10));
+        const json r = s.client->request_complete(doc_pos(s.uri, 5, 10));
         ASSERT_TRUE(r.contains("result")) << r.dump();
         for (const json& i : r["result"].value("items", json::array()))
         {
