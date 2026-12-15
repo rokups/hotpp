@@ -2294,6 +2294,10 @@ class Boss : Actor {
     public std.vector<Pt?> pts;
     public std.vector<std.shared_ptr<Cell>> sps;
     public std.shared_ptr<Cell> kept;
+    public std.vector<Box?> hs;
+    public std.vector<std.shared_ptr<Box>> sbs;
+    public Box? hf;
+    public std.shared_ptr<Box> sf;
     public std.vector<St> sts;
     public std.vector<std.vector<int>> ls;
     public std.vector<St?> osts;
@@ -2326,6 +2330,8 @@ class Boss : Actor {
     public override void Tick(float dt) {
         this.xs.clear(); this.xs.push_back(10);
         this.boxes.clear(); this.boxes.push_back(new Box());
+        this.hs.clear(); this.hs.push_back(new Box());
+        this.sbs.clear(); this.sbs.push_back(new Box()); this.hf = new Box(); this.sf = new Box();
         this.pts.clear(); this.pts.push_back(new Pt());
         this.sps.clear(); this.sps.push_back(std.make_shared<Cell>());
         this.sts.clear(); this.sts.push_back(new St());
@@ -2386,6 +2392,14 @@ HOT_GROW_CASE(HandleFront, "this.boxes[0].Take(Front()); this.res = (this.old?.g
 HOT_GROW_CASE(HandleReplaced, "this.boxes[0].Take(Replace()); this.res = (this.old?.got ?? 0) * 10 + this.boxes[0].got;", 20.0f)
 HOT_GROW_CASE(HandleSafeNull, "this.boxes[0]?.Take(Null()); this.res = (this.old?.got ?? 0);", 2.0f)
 HOT_GROW_CASE(HandleSafeNullValue, "this.res = (this.boxes[Idx()]?.Plus(Null()) ?? 0) * 10 + this.calls;", 21.0f)
+
+// HOT-211: a member through a "Box?" element and a "std.shared_ptr" of a script class.
+HOT_GROW_CASE(OptElement, "this.hs[0]?.Take(2); this.res = (this.hs[0]?.got ?? 0) + this.hs[0].got * 10;", 22.0f)
+HOT_GROW_CASE(OptElementDot, "this.hs.back().Take(3); this.hs[0].f += 1; this.res = this.hs.at(0).got * 100 + this.hs[0].f;", 311.0f)
+HOT_GROW_CASE(OptElementArg, "this.hs[0]?.Take(Null()); this.res = (this.hs[0]?.got ?? 0) + 1;", 3.0f)
+HOT_GROW_CASE(OptField, "this.hf?.Take(2); this.hf.f += 1; this.res = this.hf.got * 100 + this.hf.f;", 211.0f)
+HOT_GROW_CASE(SharedScript, "this.sf.Take(2); this.sf?.Take(3); this.res = this.sf.got;", 3.0f)
+HOT_GROW_CASE(SharedScriptElement, "this.sbs[0].Take(2); this.sbs.back()?.Take(3); this.sbs[0].f += 1; this.res = this.sbs[0].got * 100 + this.sbs[0].f;", 311.0f)
 
 // HOT-210: an element as a "ref" argument, a member after a "?." call and an unknown field type.
 HOT_GROW_CASE(RefArgSelf, "this.Bump(this.xs[0], Grow()); this.res = this.xs[0];", 12.0f)

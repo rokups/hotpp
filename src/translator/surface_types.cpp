@@ -353,9 +353,10 @@ void flip(TypeRef& t, const TypeModel& types, bool top, bool old_meaning, int de
             const bool handle_tpl = !t.path.empty() && types.is_handle_template(t.path.back());
             for (TypeRef& a : t.args)
                 flip(a, types, top, old_meaning, depth + 1, handle_tpl, native, changed);
-            // "SharedPtr<C>?" is "C?" when "SharedPtr<C>" is the handle of C: the optional of a handle.
-            if (handle_tpl && !old_meaning && optional && t.args.size() == 1 && t.args[0].kind == TypeRef::Kind::Name
-                && !t.args[0].has_args && t.args[0].marks.empty() && t.args[0].words.empty())
+            // "SharedPtr<C>" is "C" when it is the handle of C. "SharedPtr<C>?" is then the optional "C?".
+            if (handle_tpl && !old_meaning && t.args.size() == 1 && t.args[0].kind == TypeRef::Kind::Name
+                && !t.args[0].has_args && t.args[0].marks.empty() && t.args[0].words.empty()
+                && (optional || (types.is_script_class(type_name(t.args[0])) && !types.is_script_value(type_name(t.args[0])))))
             {
                 TypeRef whole = t, handle = t.args[0];
                 whole.marks.clear();

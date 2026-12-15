@@ -982,8 +982,8 @@ struct Lowerer
         if (t.empty())
             return {};
         const ClassDef* d = class_named(t);
-        return (d && !d->is_value) || iface_named(t) || is_type_text(t) || !container_element_type(t).empty()
-                || is_value_object(t)
+        return (d && !d->is_value) || is_handle_optional(t) || iface_named(t) || is_type_text(t)
+                || !container_element_type(t).empty() || is_value_object(t)
             ? t
                                                                                                               : std::string();
     }
