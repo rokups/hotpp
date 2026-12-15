@@ -1769,6 +1769,10 @@ std::set<std::string> TypeModel::host_overrides(const std::string& type) const
                 auto d = derived_.find(base);
                 if (d != derived_.end())
                     add(d->second.cpp_overrides);
+                // The shell of a child derives from the shell of a script parent and keeps its overrides.
+                auto s = script_.find(base);
+                if (s != script_.end() && !s->second.is_value)
+                    add(s->second.cpp_overrides);
                 queue.push_back(base);
             }
     }

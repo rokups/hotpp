@@ -30,6 +30,13 @@ hotc::TranslateResult script_translate(const std::string& script)
     return hotc::translate(temp_options(*dir, "using \"w.h\";\n" + script));
 }
 
+// The number of a slot constant in the output, or -1.
+int slot_value(const std::string& cpp, const std::string& name)
+{
+    const size_t at = cpp.find(name + " = ");
+    return at == std::string::npos ? -1 : std::stoi(cpp.substr(at + name.size() + 3));
+}
+
 const char* kObject = "[native, handle(\"{T}*\"), intrusive(\"AddRef\", \"Release\")] class Object;\n";
 
 // The script with a list of preludes. The preludes come in order.
@@ -146,6 +153,29 @@ TEST(PreludeTranslation, OverriddenVirtualHasNoSlot)
     EXPECT_TRUE(has(r.cpp, "    void Update(float) override {}\n")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "Hero_SLOT_Update")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "Smith_SLOT_Update")) << r.cpp;
+}
+
+// A child keeps the native slots of its parent, so the family slot numbers agree (HOT-209).
+// Only a ".cpp" script can write the attribute on a script class.
+TEST(PreludeTranslation, ScriptChildKeepsSlotNumbersOfParentWithCppOverrides)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHierHeader);
+    const std::string attr = "[[clang::annotate(\"hot.no_slot=Update\")]] ";
+    for (const bool on_parent : {true, false})
+    {
+        hotc::TranslateOptions o = temp_options(dir,
+            "#include \"w.h\"\n"
+            "class " + (on_parent ? attr : "") + "Hero : public Widget { public: virtual void Own() { } };\n"
+            "class " + (on_parent ? "" : attr) + "Smith : public Hero { public: virtual void More() { } };\n");
+        o.script_name = "t.cpp";
+        const hotc::TranslateResult r = hotc::translate(o);
+        ASSERT_TRUE(r.ok) << r.diagnostics;
+        // Hero_SLOT_Own is the first slot of depth 0. Smith_SLOT_More is the first slot of depth 1.
+        const int own = slot_value(r.cpp, "Hero_SLOT_Own");
+        ASSERT_GE(own, 0) << r.cpp;
+        EXPECT_EQ(slot_value(r.cpp, "Smith_SLOT_More"), own + 32) << on_parent << "\n" << r.cpp;
+    }
 }
 
 // A script method cannot override a virtual that the host overrides.

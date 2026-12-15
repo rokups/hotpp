@@ -7948,13 +7948,15 @@ void translate_impl(
         std::vector<Slot> slots;
         std::map<std::string, int> name_count;
         // A final method gets no slot: the shell cannot override it.
+        // The root decides the native slots of the chain: a child table starts with the parent table.
+        const std::set<std::string> root_host = types.host_overrides(root.name);
         for (const auto& nv : bi.virtuals)
-            if (!nv.final_ && !nv.host)
+            if (!nv.final_ && !root_host.count(nv.name))
                 ++name_count[nv.name];
         std::set<std::string> used;
         for (const auto& nv : bi.virtuals)
         {
-            if (nv.final_ || nv.host)
+            if (nv.final_ || root_host.count(nv.name))
                 continue;
             Slot s;
             s.nv = &nv;
