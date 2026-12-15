@@ -131,6 +131,7 @@ hot_add_scripts(TARGET aot_alive_scripts AOT
     DEPENDS ${HOT_HEADERS})
 add_executable(integration_aot_alive_tests aot_alive_tests.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+    ${PROJECT_SOURCE_DIR}/tests/engine/Object.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
 target_include_directories(integration_aot_alive_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/tests/engine)
 target_link_libraries(integration_aot_alive_tests PRIVATE aot_alive_scripts hot_backend GTest::gtest_main)

@@ -67,6 +67,7 @@
         #define WIN32_LEAN_AND_MEAN
     #endif
     #include <windows.h>
+    #undef Yield // a macro of winbase.h; the class Server::Yield needs the name
 #endif
 
 #include "hot/runtime/process.h"
