@@ -267,7 +267,7 @@ TEST(EmbeddedNav, SameBlockMethodDefinitionAndHover)
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     ASSERT_FALSE(h.is_null());
-    EXPECT_NE(h["contents"]["value"].get<std::string>().find("g"), std::string::npos) << h.dump();
+    EXPECT_EQ(h["contents"]["value"], "```hot\npublic void g()\n```") << h.dump();
 }
 
 // A static method of the same block: the hover text comes from the declaration line of the unit text.

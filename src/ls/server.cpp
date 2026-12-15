@@ -4944,6 +4944,15 @@ json Server::on_hover(const Doc& d, const json& p)
             else
                 return std::nullopt;
         }
+        // The column of the name. One line can hold the class and more members.
+        // shortcut: two overloads on one line show the first one; compare the columns if that occurs.
+        size_t name = 0;
+        for (const hotc::ResolvedRef& n : table->refs)
+            if (is_method && n.is_decl && n.id == r.ref.id && n.offset <= decl_text.s.size() && decl_text.pos(n.offset).first == line)
+            {
+                name = static_cast<size_t>(decl_text.pos(n.offset).second);
+                break;
+            }
         std::string t(decl_text.line(line));
         // A parameter list can have more than one line.
         for (size_t next = static_cast<size_t>(line) + 1; is_method && next < decl_text.starts.size()
@@ -4953,11 +4962,14 @@ json Server::on_hover(const Doc& d, const json& p)
             t += ' ';
             t += more.substr(std::min(more.find_first_not_of(" \t"), more.size()));
         }
-        size_t cut = t.find(k == hotc::RefKind::StaticField || k == hotc::RefKind::Const || k == hotc::RefKind::Field ? ';' : '{');
+        size_t cut = t.find(k == hotc::RefKind::StaticField || k == hotc::RefKind::Const || k == hotc::RefKind::Field ? ';' : '{', name);
         if (is_method) // an expression body, or a method with no body
-            cut = std::min({cut, t.find("=>"), t.find(';')});
+            cut = std::min({cut, t.find("=>", name), t.find(';', name)});
         if (cut != std::string::npos)
             t.resize(cut);
+        if (name > 0) // drop the class head and the members before this one
+            if (const size_t prev = t.find_last_of("{};", name); prev != std::string::npos)
+                t.erase(0, t.find_first_not_of(" \t", prev + 1));
         return fenced(std::move(t));
     };
     // The note of the type of a field, a local or a parameter (declared_type_note). The tokens of
