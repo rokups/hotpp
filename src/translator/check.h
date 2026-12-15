@@ -248,6 +248,10 @@ struct NativeQueries
     std::map<std::string, std::set<std::string>> stable_methods;
 };
 NativeQueries collect_native_queries(ast::Script& sc);
+// "v.a.b" gives {"v", "a", "b"}: a name with member steps only, also in parentheses. Else empty.
+std::vector<std::string> member_path(const ast::Expr& e);
+// The type text of a data member of a native type. The probe and the lowering use it as the key.
+std::string member_type_key(const std::string& type, const std::string& member);
 
 // True when the class uses "this" on its own, not as the object of a member access. Such a
 // class can need a handle for "this" (design 7.10.1). Its shell then derives from

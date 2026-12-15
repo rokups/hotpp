@@ -8,6 +8,7 @@
 
 #include "ast_walk.h"
 #include "builtin_types.h"
+#include "check.h"
 #include "emit.h"
 #include "lambda_key.h"
 #include "operator_names.h"
@@ -7377,17 +7378,21 @@ struct Lowerer
                 // A call of a method that changes the value: a struct, a container or a string.
                 const auto check = [&, &name = name, &elem = elem](const Expr& recv, const std::string& fn)
                 {
-                    if (!writes_copy(&recv, name, false))
-                        return;
                     std::string t = type_of(recv);
                     // HOT-205: type_of has no type for a native value. A handle or pointer passes the write on.
-                    const Expr* bare = &recv;
-                    while (const auto* pe = std::get_if<ParenExpr>(&bare->v))
-                        bare = pe->inner.get();
-                    const std::string* r = t.empty() ? simple_name(*bare) : nullptr;
-                    const bool native = r && *r == name && cx.native_value && cx.native_value(elem);
+                    const std::vector<std::string> path = t.empty() ? member_path(recv) : std::vector<std::string>();
+                    bool native = !path.empty() && path[0] == name && cx.native_value && cx.native_value(elem);
                     if (native)
+                    {
                         t = elem;
+                        // HOT-215: each member step must be a native value too.
+                        for (size_t i = 1; i < path.size() && native; ++i)
+                            native = cx.native_value(t = member_type_key(t, path[i]));
+                        if (!native)
+                            return;
+                    }
+                    else if (!writes_copy(&recv, name, false))
+                        return;
                     if (!value_text(t))
                         return;
                     if (writer_method(t, fn, c->args.size()) || (!native && !class_named(t) && changes_container(fn)))

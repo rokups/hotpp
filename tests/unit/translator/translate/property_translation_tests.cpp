@@ -156,8 +156,10 @@ hotc::TranslateResult translate_copy_props(const std::string& body)
     write_file(dir.path() / "w.h",
         std::string("#include <vector>\n#include <string>\n#include <memory>\n#include <functional>\n#include <map>\n"
                     "#include <deque>\n#include <optional>\n") + kHeaderV1
-            + "struct V3 { float x = 0; V3* ptr = nullptr; int* ip = nullptr; void Set(float a) { x = a; } "
-              "float Len() const { return x; } };\n"
+            + "struct P3 { float x = 0; void Set(float a) { x = a; } float Len() const { return x; } };\n"
+              "struct V3 { float x = 0; V3* ptr = nullptr; int* ip = nullptr; void Set(float a) { x = a; } "
+              "float Len() const { return x; } P3 pos; P3* pp = nullptr; P3& pr; std::shared_ptr<P3> sp; "
+              "struct In { P3 pos; } in; };\n"
               "struct Node { int val = 0; void SetV(int v) { val = v; } };\n"
               "struct Ptr { int x = 0; Ptr* operator->() { return this; } void Set(int a) { x = a; } };\n"
               // HOT-182: a forward declaration before the definition, a base class and a template base. A
@@ -258,7 +260,9 @@ TEST(PropertyTranslation, WriterMethodOnAValueLoopVariableIsAnError)
 TEST(PropertyTranslation, WriterMethodOnANativeValueLoopVariableIsAnError)
 {
     for (const char* body : {"foreach (V3 v in VN) { v.Set(1); }", "foreach (var v in VN) { v.Set(1); }",
-             "foreach (var v in this.VN) { v.Set(1); }", "foreach (var v in VN) { (v).Set(1); }"})
+             "foreach (var v in this.VN) { v.Set(1); }", "foreach (var v in VN) { (v).Set(1); }",
+             "foreach (var v in VN) { v.pos.Set(1); }", "foreach (V3 v in VN) { v.in.pos.Set(1); }",
+             "foreach (var v in VN) { (v.pos).Set(1); }"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_FALSE(r.ok) << body;
@@ -266,7 +270,10 @@ TEST(PropertyTranslation, WriterMethodOnANativeValueLoopVariableIsAnError)
     }
     for (const char* body : {"foreach (V3 v in VN) { float g = v.Len(); g++; }", "foreach (var v in VN) { v.Nope(); }",
              "foreach (ref var v in this.VN) { v.Set(1); }", "foreach (var v in VSP) { v.reset(); }",
-             "foreach (var v in VSP) { v.SetV(1); }"})
+             "foreach (var v in VSP) { v.SetV(1); }", "foreach (var v in VN) { float g = v.pos.Len(); g++; }",
+             "foreach (var v in VN) { v.pp.Set(1); }", "foreach (var v in VN) { v.pr.Set(1); }",
+             "foreach (var v in VN) { v.sp.reset(); }", "foreach (var v in VN) { v.nope.Set(1); }",
+             "foreach (var v in VN) { v.ptr.pos.Set(1); }", "foreach (ref var v in this.VN) { v.pos.Set(1); }"})
     {
         const hotc::TranslateResult r = translate_copy_props(body);
         EXPECT_EQ(r.diagnostics.find("changes a copy of the element"), std::string::npos) << body << "\n" << r.diagnostics;

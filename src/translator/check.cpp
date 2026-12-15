@@ -4849,6 +4849,17 @@ struct QueryCollector
     void note_method_call(const CallExpr& c)
     {
         std::string obj, fn;
+        // HOT-215: "v.a.M()" on a value: ask the facts of each step of the path.
+        std::vector<std::string> path = member_path(*c.callee);
+        if (path.size() > 2)
+            if (auto it = value_params.find(path[0]); it != value_params.end() && !mentions_script(it->second))
+            {
+                std::string t = it->second;
+                out.methods[t];
+                for (size_t i = 1; i + 1 < path.size(); ++i)
+                    out.methods[t = member_type_key(t, path[i])];
+                out.methods[t].insert(path.back());
+            }
         if (auto* n = std::get_if<NameExpr>(&c.callee->v))
         {
             // "M()" of a native base in a body with a borrow: the stale rule asks the base
@@ -5170,6 +5181,26 @@ struct QueryCollector
 };
 
 } // namespace
+
+std::vector<std::string> member_path(const Expr& e)
+{
+    if (const auto* n = std::get_if<NameExpr>(&e.v))
+        return n->parts;
+    if (const auto* p = std::get_if<ParenExpr>(&e.v); p && p->inner)
+        return member_path(*p->inner);
+    const auto* m = std::get_if<MemberExpr>(&e.v);
+    if (!m || !m->obj)
+        return {};
+    std::vector<std::string> out = member_path(*m->obj);
+    if (!out.empty())
+        out.push_back(m->name);
+    return out;
+}
+
+std::string member_type_key(const std::string& type, const std::string& member)
+{
+    return "decltype(std::declval<" + type + "&>()." + member + ")";
+}
 
 NativeQueries collect_native_queries(Script& sc)
 {
