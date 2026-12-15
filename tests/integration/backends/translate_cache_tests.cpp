@@ -702,7 +702,7 @@ TEST(TranslateCache, CorruptEntryMisses)
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
-// An entry of the version before HOT-178 has no calls on fields in its fact hash: it misses.
+// An entry of the version before HOT-216 has no ctime of the headers: it misses.
 TEST(TranslateCache, EntryOfAnOlderVersionMisses)
 {
     Fixture f;
@@ -714,10 +714,10 @@ TEST(TranslateCache, EntryOfAnOlderVersionMisses)
     in.close();
     const size_t at = text.find("\"version\"");
     ASSERT_NE(at, std::string::npos) << text;
-    const size_t digits = text.find("11", at);
+    const size_t digits = text.find("12", at);
     ASSERT_NE(digits, std::string::npos) << text;
     ASSERT_TRUE(c.lookup(f.options).has_value());
-    write_file(json, text.replace(digits, 2, "10"));
+    write_file(json, text.replace(digits, 2, "11"));
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
@@ -984,6 +984,22 @@ TEST(TranslateCache, EditedTransitiveImportMisses)
     f.fill(c, o);
     write_file(c1, "using \"Foo.h\";\nclass C1 : Foo {\n    public int extra = 4;\n    public override int Power() { return 1; }\n}\n");
     EXPECT_FALSE(c.lookup(o).has_value());
+}
+
+// HOT-216: a file that moves into place after the store can have the old mtime and size. The ctime shows it.
+TEST(TranslateCache, HeaderMovedInWithTheSameMtimeAndSizeMisses)
+{
+    Fixture f;
+    hot::TranslateCache c(f.cache);
+    f.fill(c, f.options);
+    ASSERT_TRUE(c.lookup(f.options).has_value());
+    const std::string other = f.dir + "/moved.h";
+    std::string text = kHeader;
+    text.back() = ' '; // the same size, another text
+    write_file(other, text);
+    fs::last_write_time(other, fs::last_write_time(f.header));
+    fs::rename(other, f.header);
+    EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
 // HOT-207: a file that moves into place during the parse keeps its old mtime. The ctime shows it.

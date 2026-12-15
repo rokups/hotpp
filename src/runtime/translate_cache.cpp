@@ -4,6 +4,7 @@
 
 #include "hot/translate_cache.h"
 
+#include "../translator/file_time.h"
 #include "cache_io.h"
 #include "parallel_probe.h"
 
@@ -31,8 +32,9 @@ namespace
 // Version 7 adds the fine interface data (iface_info, use_names, use_strong). Version 8 adds
 // IfaceInfo::copied_names to iface_info. Version 9 adds indirect_names. An entry without the data gives an unknown
 // hot::IfaceInfo and hot::UseInfo: "no fine data" (importer_is_stale rule 2). Version 10 adds the fact hash of each
-// function to the interface text. Version 11 adds the calls on fields ("f.M()") to the fact hash.
-constexpr int entry_version = 11;
+// function to the interface text. Version 11 adds the calls on fields ("f.M()") to the fact hash. Version 12 adds
+// the ctime of each disk header. The mtime uses the system clock.
+constexpr int entry_version = 12;
 // The maximum number of entries of a key. Each entry has other imported texts or slot lines.
 constexpr int entry_count = 4;
 constexpr uint64_t second_seed = 0x9e3779b97f4a7c15ULL;
@@ -324,19 +326,14 @@ bool parse_hex64(const std::string& s, uint64_t& out)
     return end == s.c_str() + s.size();
 }
 
-// The time and the size of a disk file.
-bool disk_stamp(const std::string& path, int64_t& mtime, int64_t& size)
+// The times and the size of a disk file. A move into place can keep the mtime and the size, not the ctime.
+bool disk_stamp(const std::string& path, int64_t& mtime, int64_t& size, int64_t& ctime)
 {
-    std::error_code ec;
-    const fs::file_time_type t = fs::last_write_time(fs::path(path), ec);
-    if (ec)
-        return false;
-    const uintmax_t s = fs::file_size(fs::path(path), ec);
-    if (ec)
-        return false;
-    mtime = to_ns(t);
-    size = static_cast<int64_t>(s);
-    return true;
+    const hotc::FileTimes t = hotc::file_times(path);
+    mtime = static_cast<int64_t>(t.mtime_ns);
+    size = static_cast<int64_t>(t.size);
+    ctime = static_cast<int64_t>(t.ctime_ns);
+    return t.exists;
 }
 
 // The parts of the slot output that belong to the classes of the script (hotc::SlotCarry).
@@ -751,13 +748,14 @@ std::optional<hotc::TranslateResult> TranslateCache::lookup_entry(
                 return std::nullopt;
             continue;
         }
-        int64_t mtime = 0, size = 0, have_mtime = 0, have_size = 0;
-        if (*kind != "disk" || !get_num(d, "mtime", mtime) || !get_num(d, "size", size))
+        int64_t mtime = 0, size = 0, ctime = 0, have_mtime = 0, have_size = 0, have_ctime = 0;
+        if (*kind != "disk" || !get_num(d, "mtime", mtime) || !get_num(d, "size", size) || !get_num(d, "ctime", ctime))
             return std::nullopt;
         // A file of the host file system now hides the disk file.
         if (o.fs && o.fs->stat(*path).exists)
             return std::nullopt;
-        if (!disk_stamp(*path, have_mtime, have_size) || have_mtime != mtime || have_size != size)
+        if (!disk_stamp(*path, have_mtime, have_size, have_ctime) || have_mtime != mtime || have_size != size
+            || have_ctime != ctime)
             return std::nullopt;
     }
 
@@ -1021,16 +1019,21 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
         int64_t start_ns = to_ns(started);
         if (r.parse_start_ns != 0)
             start_ns = std::min(start_ns, r.parse_start_ns);
-        const int64_t newest = start_ns - int64_t(2000000000);
+        // The stamps use the system clock, so move the start to that clock by its age.
+        const int64_t age = to_ns(fs::file_time_type::clock::now()) - start_ns;
+        const int64_t newest = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count()
+            - age - int64_t(2000000000);
         // The stat calls of a few thousand headers run in parallel. The loop below reads the results.
         struct Stamp
         {
-            int64_t mtime = 0, size = 0;
+            int64_t mtime = 0, size = 0, ctime = 0;
             bool ok = false, changed = false;
         };
         std::vector<Stamp> stamps(r.dependencies.size());
         detail::parallel_for(stamps.size(), [&](size_t i) {
-            stamps[i].ok = disk_stamp(r.dependencies[i], stamps[i].mtime, stamps[i].size);
+            stamps[i].ok = disk_stamp(r.dependencies[i], stamps[i].mtime, stamps[i].size, stamps[i].ctime);
             // The stamp comes first: a later change gives a different stamp at the lookup.
             stamps[i].changed = hotc::disk_changed_since(r.dependencies[i], start_ns);
         });
@@ -1067,6 +1070,7 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
                 man.field("kind", "disk");
                 man.field("mtime", mtime);
                 man.field("size", size);
+                man.field("ctime", stamp.ctime);
             }
             man.end('}');
         }
