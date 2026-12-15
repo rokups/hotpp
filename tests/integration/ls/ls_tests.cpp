@@ -9320,8 +9320,8 @@ TEST(LanguageServerDecl, HoverOfAFunctionCallShowsTheSignatureOfTheSelectedOverl
 
 TEST(LanguageServerDecl, HoverOfAMethodCallShowsTheSignatureOfTheSelectedOverload)
 {
-    expect_overload_hover(11, "Put", "Put(Box *__self, int v)");
-    expect_overload_hover(12, "Put", "Put(Box *__self, float f)");
+    expect_overload_hover(11, "Put", "public int Put(int v)");
+    expect_overload_hover(12, "Put", "public float Put(float f)");
 }
 
 // ------------------------------------------------------------------ document links of using lines
@@ -13678,6 +13678,10 @@ TEST(LanguageServer, NativeValueObjectShowsItsScriptType)
     const std::string def = ask("textDocument/definition", 8, 18);
     EXPECT_TRUE(has(def, "natives.h")) << def;
     EXPECT_TRUE(has(def, "\"line\":9")) << def;
+    // HOT-218: hover on a script method call shows the script signature.
+    const std::string take = ask("textDocument/hover", 9, 14);
+    EXPECT_TRUE(has(take, "public int Take(in Value<Item> v, int by)")) << take;
+    EXPECT_FALSE(has(take, "__self")) << take;
     // Signature help shows the C++ parameter type of a script method.
     const std::string sig = ask("textDocument/signatureHelp", 9, 18);
     EXPECT_TRUE(has(sig, "Item &v")) << sig;

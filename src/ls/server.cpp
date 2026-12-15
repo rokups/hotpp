@@ -4928,10 +4928,34 @@ json Server::on_hover(const Doc& d, const json& p)
         const hotc::ResolvedRef* decl = table ? decl_of(*table, r.ref.id) : nullptr;
         if (!decl || decl->offset > decl_text.s.size())
             return std::nullopt;
-        const auto [line, col] = decl_text.pos(decl->offset);
-        (void)col;
+        int line = decl_text.pos(decl->offset).first;
+        const bool is_method = k == hotc::RefKind::Method || k == hotc::RefKind::StaticMethod;
+        // Overloads share one id. The definition request selects the overload of the call.
+        if (is_method
+            && std::count_if(table->refs.begin(), table->refs.end(),
+                   [&](const hotc::ResolvedRef& n) { return n.is_decl && n.id == r.ref.id; }) > 1)
+        {
+            const std::shared_ptr<Doc> doc = open_doc_at(r.ref.decl_file, true);
+            if (r.ref.is_decl)
+                line = here.line;
+            else if (const json to = on_locations(d, p, "textDocument/definition"); to.is_array() && !to.empty()
+                     && to[0].value("uri", std::string()) == (doc ? doc->uri : path_to_uri(r.ref.decl_file)))
+                line = to[0]["range"]["start"]["line"].get<int>();
+            else
+                return std::nullopt;
+        }
         std::string t(decl_text.line(line));
-        const size_t cut = t.find(k == hotc::RefKind::StaticField || k == hotc::RefKind::Const || k == hotc::RefKind::Field ? ';' : '{');
+        // A parameter list can have more than one line.
+        for (size_t next = static_cast<size_t>(line) + 1; is_method && next < decl_text.starts.size()
+             && std::count(t.begin(), t.end(), '(') > std::count(t.begin(), t.end(), ')'); ++next)
+        {
+            const std::string_view more = decl_text.line(static_cast<int>(next));
+            t += ' ';
+            t += more.substr(std::min(more.find_first_not_of(" \t"), more.size()));
+        }
+        size_t cut = t.find(k == hotc::RefKind::StaticField || k == hotc::RefKind::Const || k == hotc::RefKind::Field ? ';' : '{');
+        if (is_method) // an expression body, or a method with no body
+            cut = std::min({cut, t.find("=>"), t.find(';')});
         if (cut != std::string::npos)
             t.resize(cut);
         return fenced(std::move(t));
@@ -4976,6 +5000,15 @@ json Server::on_hover(const Doc& d, const json& p)
         if (is_static || is_type)
             if (auto h = decl_hover(*at_ref))
                 return *h;
+        // HOT-218: clangd shows the lowered C++ signature of a script method ("Hero * __self").
+        if (k == hotc::RefKind::Method)
+            if (auto h = decl_hover(*at_ref))
+            {
+                json& value = (*h)["contents"]["value"];
+                if (const std::string note = type_note(*at_ref); !note.empty())
+                    value = value.get<std::string>() + "\n\n---\n" + note;
+                return *h;
+            }
     }
     // The keyword "typeof" has no symbol: the script gives the text.
     {
@@ -5064,8 +5097,8 @@ json Server::on_hover(const Doc& d, const json& p)
         }
         return out;
     }
-    // A method of a script class that the native side does not know (a call through a handle).
-    if (at_ref && (at_ref->ref.kind == hotc::RefKind::Method || at_ref->ref.kind == hotc::RefKind::Property))
+    // A property of a script class that the native side does not know (a use through a handle).
+    if (at_ref && at_ref->ref.kind == hotc::RefKind::Property)
         if (auto h = decl_hover(*at_ref))
             return *h;
     return nullptr;
