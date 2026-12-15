@@ -33,6 +33,13 @@
 
 #ifndef _WIN32
 
+// The codegen object of a PCH exists on Linux only (ClangFilesBackend::pch_codegen).
+#ifdef __linux__
+#define SKIP_WITHOUT_PCH_CODEGEN() ((void)0)
+#else
+#define SKIP_WITHOUT_PCH_CODEGEN() GTEST_SKIP() << "the codegen object of a PCH is for Linux only"
+#endif
+
 namespace
 {
 
@@ -573,6 +580,7 @@ TEST(PchBackend, TrimRemovesOldMarkersWithoutPch)
 // backend in this window must not remove the codegen object: the next lookup then drops the PCH.
 TEST(PchBackend, TrimKeepsTheCodegenObjectDuringAStore)
 {
+    SKIP_WITHOUT_PCH_CODEGEN();
     Fixture f;
     EXPECT_EQ(f.run(1), 5.0f);
     const std::vector<fs::path> files = pch_files(f.cache);
@@ -1426,6 +1434,7 @@ size_t objects_with(const fs::path& cache, const fs::path& cgo)
 // objects of two scripts with the same includes both link it (it is a header of each object).
 TEST(PchBackend, CodegenObjectIsSharedByTwoScripts)
 {
+    SKIP_WITHOUT_PCH_CODEGEN();
     Fixture f;
     EXPECT_EQ(f.run(1, "", "calc.hot", 1), 5.0f);
     EXPECT_EQ(count_text(read_file(f.log), "-fpch-codegen"), 1u);
@@ -1443,6 +1452,7 @@ TEST(PchBackend, CodegenObjectIsSharedByTwoScripts)
 // (plain) PCH entry with no codegen object.
 TEST(PchBackend, CodegenChoiceIsInThePchKey)
 {
+    SKIP_WITHOUT_PCH_CODEGEN();
     Fixture f;
     EXPECT_EQ(f.run(1), 5.0f);
     EXPECT_EQ(codegen_files(f.cache).size(), 1u);
@@ -1462,6 +1472,7 @@ TEST(PchBackend, CodegenChoiceIsInThePchKey)
 // The next miss builds a plain PCH. No loop.
 TEST(PchBackend, BadCodegenObjectFallsBackToThePlainPch)
 {
+    SKIP_WITHOUT_PCH_CODEGEN();
     Fixture f;
     EXPECT_EQ(f.run(1), 5.0f);
     const std::vector<fs::path> cgo = codegen_files(f.cache);
@@ -1483,6 +1494,7 @@ TEST(PchBackend, BadCodegenObjectFallsBackToThePlainPch)
 // miss and builds again with its codegen object. Codegen stays on.
 TEST(PchBackend, MissingCodegenObjectRebuildsThePch)
 {
+    SKIP_WITHOUT_PCH_CODEGEN();
     Fixture f;
     EXPECT_EQ(f.run(1), 5.0f);
     const std::vector<fs::path> cgo = codegen_files(f.cache);
@@ -1499,6 +1511,7 @@ TEST(PchBackend, MissingCodegenObjectRebuildsThePch)
 // turns codegen off once and loads the module of the plain PCH (load_impl again).
 TEST(PchBackend, CodegenObjectWithAnUndefinedSymbolFallsBack)
 {
+    SKIP_WITHOUT_PCH_CODEGEN();
     Fixture f;
     EXPECT_EQ(f.run(1), 5.0f);
     const std::vector<fs::path> cgo = codegen_files(f.cache);
