@@ -2031,10 +2031,13 @@ namespace hotc
 {
 
 // A vector of these types must move on a reallocation: a copy is a deep copy of the syntax tree.
+// MSVC std::set, std::map and std::list move constructors can throw, so the vector copies there.
+#if !defined(_MSC_VER)
 static_assert(std::is_nothrow_move_constructible_v<hotc::ast::Method>);
 static_assert(std::is_nothrow_move_constructible_v<hotc::ast::ClassDef>);
 static_assert(std::is_nothrow_move_constructible_v<hotc::ast::Field>);
 static_assert(std::is_nothrow_move_constructible_v<hotc::ast::Script>);
+#endif
 } // namespace hotc
 
 

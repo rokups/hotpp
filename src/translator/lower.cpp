@@ -31,8 +31,8 @@ namespace hotc
 namespace
 {
 
-// The value of a decimal integer literal text (with "_" separators). False when it is not a decimal or too large.
-bool decimal_value(const std::string& core, unsigned __int128& v)
+// The value of a decimal integer literal text (with "_" separators). False when it is not a decimal or above UINT64_MAX.
+bool decimal_value(const std::string& core, uint64_t& v)
 {
     v = 0;
     unsigned base = 10;
@@ -55,9 +55,9 @@ bool decimal_value(const std::string& core, unsigned __int128& v)
             return false;
         if (d >= base)
             return false;
-        v = v * base + d;
-        if (v > (static_cast<unsigned __int128>(1) << 100))
+        if (v > (UINT64_MAX - d) / base)
             return false;
+        v = v * base + d;
     }
     return true;
 }
@@ -66,13 +66,13 @@ bool decimal_value(const std::string& core, unsigned __int128& v)
 // does not change. A 64-bit context gives the literal its size: "1 << 40" is a 64-bit shift. A value above
 // INT64_MAX and an unsigned type need the suffix "u" (the C++ compiler rejects the literal otherwise).
 std::string sized_literal(const std::string& n, const std::string& core, const std::string& target,
-    unsigned __int128 v, bool force_unsigned)
+    uint64_t v, bool force_unsigned)
 {
     const bool is_unsigned = target[0] == 'u';
     const unsigned bits = static_cast<unsigned>(std::atoi(target.c_str() + (is_unsigned ? 4 : 3)));
     if (bits != 64)
         return n;
-    const bool u = force_unsigned || is_unsigned || v > static_cast<unsigned __int128>(INT64_MAX);
+    const bool u = force_unsigned || is_unsigned || v > static_cast<uint64_t>(INT64_MAX);
     return target + "{" + core + (u ? "u" : "") + "}";
 }
 
@@ -86,7 +86,7 @@ std::string rewrite_number(
     n.erase(std::remove(n.begin(), n.end(), '_'), n.end()); // the digit separators
     if (n.size() > 1 && n[0] == '0' && (n[1] == 'x' || n[1] == 'X' || n[1] == 'b' || n[1] == 'B'))
     {
-        unsigned __int128 v = 0;
+        uint64_t v = 0;
         const bool int_ctx = target.compare(0, 3, "int") == 0 || target.compare(0, 4, "uint") == 0;
         if (!decimal_value(n, v))
             return n;
@@ -156,7 +156,7 @@ std::string rewrite_number(
     {
         if (suffix.empty() && int_target)
         {
-            unsigned __int128 v = 0;
+            uint64_t v = 0;
             if (!decimal_value(core, v))
                 return n;
             const bool is_unsigned = target[0] == 'u';
@@ -169,8 +169,8 @@ std::string rewrite_number(
                         *error = "'-" + n + "' is negative: it does not fit the unsigned type " + target;
                     return n;
                 }
-                const unsigned __int128 max =
-                    (static_cast<unsigned __int128>(1) << (is_unsigned ? bits : bits - 1)) - (is_unsigned || negative ? 0 : 1);
+                const unsigned nb = is_unsigned ? bits : bits - 1;
+                const uint64_t max = nb == 64 ? UINT64_MAX : (static_cast<uint64_t>(1) << nb) - (is_unsigned || negative ? 0 : 1);
                 if (v > max)
                 {
                     if (error)
@@ -182,12 +182,12 @@ std::string rewrite_number(
         }
         if (suffix.empty())
         { // "var": a value above INT64_MAX is a ulong (rule 4 of the design)
-            unsigned __int128 v = 0;
-            return target == "var" && decimal_value(core, v) && v > static_cast<unsigned __int128>(INT64_MAX) ? n + "u" : n;
+            uint64_t v = 0;
+            return target == "var" && decimal_value(core, v) && v > static_cast<uint64_t>(INT64_MAX) ? n + "u" : n;
         }
         if ((suffix == "u" || suffix == "U") && int_target)
         { // the suffix "u" gives an unsigned type with the size of the context
-            unsigned __int128 v = 0;
+            uint64_t v = 0;
             if (!decimal_value(core, v))
                 return n;
             return sized_literal(n, core, target, v, true);
@@ -1618,9 +1618,17 @@ struct Lowerer
         bool l = false; // a literal had the suffix "l"
         bool sf = false; // a real literal had the suffix "f"
         bool sd = false; // a real literal had the suffix "d"
-        __int128 i = 0;
+        // The integer value is "neg" and "mag": it is in the range -UINT64_MAX .. UINT64_MAX (MSVC has no int128).
+        bool neg = false;
+        uint64_t mag = 0;
         double d = 0;
-        double as_real() const { return real ? d : static_cast<double>(i); }
+        int64_t i64() const { return static_cast<int64_t>(neg ? 0 - mag : mag); } // only for mag <= INT64_MAX + 1
+        void set(int64_t v)
+        {
+            neg = v < 0;
+            mag = neg ? 0 - static_cast<uint64_t>(v) : static_cast<uint64_t>(v);
+        }
+        double as_real() const { return real ? d : neg ? -static_cast<double>(mag) : static_cast<double>(mag); }
     };
 
     static bool literal_const(const std::string& text, ConstVal& v)
@@ -1653,10 +1661,10 @@ struct Lowerer
             v.d = std::strtod(core.c_str(), nullptr);
             return std::isfinite(v.d);
         }
-        unsigned __int128 x = 0;
+        uint64_t x = 0;
         if (!decimal_value(core, x))
             return false;
-        v.i = static_cast<__int128>(x);
+        v.mag = x;
         return true;
     }
 
@@ -1664,8 +1672,7 @@ struct Lowerer
     // zero divisor, a value that is too large). "err" gets the text of a shift that does not fit ulong.
     static bool const_value(const Expr& e, ConstVal& out, std::string* err)
     {
-        const __int128 limit = static_cast<__int128>(1) << 63; // the product of two operands fits __int128
-        const auto small = [&](const ConstVal& v) { return v.real || (v.i < limit && v.i > -limit); };
+        const auto small = [&](const ConstVal& v) { return v.real || v.mag < (uint64_t{1} << 63); }; // fits int64
         if (const auto* n = std::get_if<NumberExpr>(&e.v))
             return literal_const(n->text, out);
         if (const auto* p = std::get_if<ParenExpr>(&e.v))
@@ -1675,7 +1682,7 @@ struct Lowerer
             if (!u->operand || !const_value(*u->operand, out, err))
                 return false;
             if (u->op == "-")
-                out.i = -out.i, out.d = -out.d;
+                out.neg = !out.neg && out.mag != 0, out.d = -out.d;
             return true;
         }
         const auto* b = std::get_if<BinaryExpr>(&e.v);
@@ -1704,34 +1711,47 @@ struct Lowerer
                 return false;
             return std::isfinite(out.d);
         }
-        if (op == "+")
-            out.i = l.i + r.i;
-        else if (op == "-")
-            out.i = l.i - r.i;
+        const int64_t x = l.i64(), y = r.i64(); // the operands are small
+        if (op == "+" || op == "-")
+        { // the sum of two values below 2^63 fits the magnitude
+            const bool yneg = op == "-" ? !r.neg && r.mag != 0 : r.neg;
+            if (l.neg == yneg)
+                out.neg = l.neg, out.mag = l.mag + r.mag;
+            else if (l.mag >= r.mag)
+                out.neg = l.neg, out.mag = l.mag - r.mag;
+            else
+                out.neg = yneg, out.mag = r.mag - l.mag;
+            out.neg = out.neg && out.mag != 0;
+        }
         else if (op == "*")
-            out.i = l.i * r.i;
-        else if ((op == "/" || op == "%") && r.i != 0)
-            out.i = op == "/" ? l.i / r.i : l.i % r.i;
-        else if (op == "<<" && r.i >= 0 && l.i >= 0)
+        {
+            if (r.mag != 0 && l.mag > UINT64_MAX / r.mag)
+                return false; // above the range
+            out.mag = l.mag * r.mag;
+            out.neg = l.neg != r.neg && out.mag != 0;
+        }
+        else if ((op == "/" || op == "%") && y != 0)
+            out.set(op == "/" ? x / y : x % y);
+        else if (op == "<<" && !r.neg && !l.neg)
         { // rule 3: the result is exact, and it has the type long or ulong
-            if (l.i != 0 && (r.i >= 64 || (l.i << static_cast<int>(r.i)) > static_cast<__int128>(UINT64_MAX)))
+            if (l.mag != 0 && (r.mag >= 64 || l.mag > (UINT64_MAX >> r.mag)))
             {
                 if (err)
                     *err = "the value of this shift does not fit the type ulong";
                 return false;
             }
-            out.i = l.i == 0 ? 0 : l.i << static_cast<int>(r.i);
-            if (l.l && !l.u && out.i > INT64_MAX) // a signed long keeps the low 64 bits: "1L << 63" is long.MinValue
-                out.i -= static_cast<__int128>(1) << 64;
+            out.mag = l.mag == 0 ? 0 : l.mag << r.mag;
+            if (l.l && !l.u && out.mag > INT64_MAX) // a signed long keeps the low 64 bits: "1L << 63" is long.MinValue
+                out.neg = true, out.mag = 0 - out.mag;
         }
-        else if (op == ">>" && r.i >= 0 && r.i < 100)
-            out.i = l.i >> static_cast<int>(r.i);
+        else if (op == ">>" && !r.neg && r.mag < 100)
+            out.set(x >> (r.mag > 63 ? 63 : static_cast<int>(r.mag)));
         else if (op == "&")
-            out.i = l.i & r.i;
+            out.set(x & y);
         else if (op == "|")
-            out.i = l.i | r.i;
+            out.set(x | y);
         else if (op == "^")
-            out.i = l.i ^ r.i;
+            out.set(x ^ y);
         else
             return false;
         return true;
@@ -1754,7 +1774,7 @@ struct Lowerer
             }
             return;
         }
-        if (!v.real && v.i == -(static_cast<__int128>(1) << 63))
+        if (!v.real && v.neg && v.mag == uint64_t{1} << 63)
         { // C++ has no literal for the smallest long
             e.v = RawExpr{"INT64_MIN", pos};
             return;
@@ -1779,8 +1799,8 @@ struct Lowerer
         }
         else
         {
-            negative = v.i < 0;
-            unsigned __int128 a = static_cast<unsigned __int128>(negative ? -v.i : v.i);
+            negative = v.neg;
+            uint64_t a = v.mag;
             do
                 text.insert(text.begin(), static_cast<char>('0' + static_cast<int>(a % 10)));
             while (a /= 10);
@@ -6355,8 +6375,8 @@ struct Lowerer
             if (ix->obj && op_on_handle(*ix->obj, "[]", 1, pos_of(*ix->obj)))
                 return;
             if (const auto a = ix->obj && ix->index ? array_of(*ix->obj) : std::nullopt; a && a->size >= 0)
-                if (ConstVal v; const_value(*ix->index, v, nullptr) && !v.real && (v.i < 0 || v.i >= a->size))
-                    error(pos_of(*ix->index), "the index " + std::to_string(static_cast<long long>(v.i))
+                if (ConstVal v; const_value(*ix->index, v, nullptr) && !v.real && (v.neg || v.mag >= static_cast<uint64_t>(a->size)))
+                    error(pos_of(*ix->index), "the index " + std::string(v.neg ? "-" : "") + std::to_string(v.mag)
                             + " is out of range for '" + a->text + "'");
             if (ix->obj && !container_element_type(type_of(*ix->obj), true).empty())
                 implicit_unwrap(ix->index); // the index of a sequence is a number
