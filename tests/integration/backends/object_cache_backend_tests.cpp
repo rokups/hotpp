@@ -1319,6 +1319,8 @@ TEST(ObjectCacheBackend, InterpolatedTextIsRightWithTheHostFmtFlags)
 TEST(ObjectCacheBackend, ErrorInABodyDoesNotDisableTheShapePch)
 {
 #if defined(__linux__)
+    if (hot::find_lld_of(HOT_CXX).empty())
+        GTEST_SKIP() << "no ld.lld: the two object split is off";
     CleanEnv env;
     EnvGuard timing("HOT_TIMING", "1");
     TestScratch scratch;

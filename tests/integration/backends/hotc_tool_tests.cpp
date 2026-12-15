@@ -1340,6 +1340,10 @@ TEST(HotcTool, MoveOnlyFieldOfAClassCompilesAndOfAStructIsAnError)
 // (hot::format_lib_name()).
 TEST(HotcTool, FormatEntriesSelectTheFormatFunction)
 {
+#if !__has_include(<fmt/format.h>)
+    // hotc probes the header <fmt/format.h> of the prelude: without fmt headers the probe fails.
+    GTEST_SKIP() << "fmt headers are not installed";
+#else
     TestScratch scratch;
     const std::string script = write_interp_script(scratch, "hotc_interp_text.hot");
     const std::string lib = hot::format_lib_name();
@@ -1352,8 +1356,7 @@ TEST(HotcTool, FormatEntriesSelectTheFormatFunction)
     EXPECT_NE(fmt_text.find("fmt::format(\"hp = {}"), std::string::npos) << fmt_text;
     EXPECT_EQ(fmt_text.find("std::format"), std::string::npos) << fmt_text;
     EXPECT_EQ(fmt_text.find("#include <format>"), std::string::npos) << fmt_text;
-#if __has_include(<fmt/format.h>)
-    // fmt is installed: the generated text compiles.
+    // The generated text compiles.
     const std::string out = scratch.file("hotc_interp_fmt.cpp");
     std::string log;
     EXPECT_EQ(run_hotc(cat({{"--emit-cpp"}, fmt_prelude(script), {"-o", out, script}, engine_args()}), log), 0) << log;
