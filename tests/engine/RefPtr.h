@@ -21,11 +21,13 @@ struct HOT_RTTI RefBase
         bool alive = true;
     };
 
-    static inline int live = 0; // objects alive, for the tests of the owner before the constructor body
+    // Objects alive, for the tests of the owner before the constructor body. The definitions are in Object.cpp:
+    // an inline copy would be one per module on Windows.
+    HOT_EXPORT static int live;
     RefBase() { ++live; }
     RefBase(const RefBase&) = delete;
     RefBase& operator=(const RefBase&) = delete;
-    static inline int refs_at_death = -1; // the count in the last destructor: a value object has 0
+    HOT_EXPORT static int refs_at_death; // the count in the last destructor: a value object has 0
     virtual ~RefBase()
     {
         refs_at_death = refs_;

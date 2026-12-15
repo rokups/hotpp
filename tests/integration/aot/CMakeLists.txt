@@ -163,6 +163,7 @@ hot_add_scripts(TARGET aot_implicit_base_scripts AOT
     DEPENDS ${HOT_HEADERS})
 add_executable(integration_aot_implicit_base_tests aot_implicit_base_tests.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+    ${PROJECT_SOURCE_DIR}/tests/engine/Object.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
 target_include_directories(integration_aot_implicit_base_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/tests/engine)
 target_link_libraries(integration_aot_implicit_base_tests PRIVATE aot_implicit_base_scripts hot_backend GTest::gtest_main)
@@ -348,6 +349,7 @@ foreach(set_name units units_chain)
             DEPENDS ${HOT_HEADERS})
         add_executable(integration_aot_${name}_tests aot_units_tests.cpp
             ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+            ${PROJECT_SOURCE_DIR}/tests/engine/Object.cpp
             ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
         target_include_directories(integration_aot_${name}_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/engine)
         target_compile_definitions(integration_aot_${name}_tests PRIVATE ${chain_def} ${expect_opt})
@@ -355,6 +357,7 @@ foreach(set_name units units_chain)
         if(TARGET hot_backend)
             add_executable(integration_aot_${name}_load_tests aot_units_tests.cpp
                 ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+                ${PROJECT_SOURCE_DIR}/tests/engine/Object.cpp
                 ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
             target_include_directories(integration_aot_${name}_load_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/engine
                 ${PROJECT_SOURCE_DIR}/tests)

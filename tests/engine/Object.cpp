@@ -4,8 +4,11 @@
 
 // Out-of-line definitions: the shared library uses the copy in the executable.
 #include "Object.h"
+#include "RefPtr.h"
 
 int Object::live = 0;
+int RefBase::live = 0;
+int RefBase::refs_at_death = -1;
 
 Object::Object()
 {
