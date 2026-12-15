@@ -78,6 +78,19 @@ TEST(PropertyTranslation, LocalHidesProperty)
     EXPECT_EQ(r.cpp.find("Foo__set_N(__self, 3)"), std::string::npos) << r.cpp;
 }
 
+// HOT-219: "auto" is "var", so the members of a script class are known.
+TEST(PropertyTranslation, AutoLocalIsAVarLocal)
+{
+    auto cpp = [](const std::string& word) {
+        const hotc::TranslateResult r = translate_props("    public std.vector<Foo> all;\n    public Foo Me() => this;\n"
+            "    public void Take(int n) { }\n    public void run() { "
+            + word + " l = Me(); l.Take(4); ref " + word + " r = l; r.Take(5); foreach (" + word + " x in all) { x.Take(6); } }");
+        EXPECT_TRUE(r.ok) << word << "\n" << r.diagnostics;
+        return r.cpp;
+    };
+    EXPECT_EQ(cpp("auto"), cpp("var"));
+}
+
 // "w.N" on another object of the class calls the accessors through hot::shell_of.
 TEST(PropertyTranslation, OtherObjectUsesAccessors)
 {

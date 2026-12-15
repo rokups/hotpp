@@ -391,7 +391,7 @@ struct for_init_cfg
 // ---------------------------------------------------------------- declarations
 // A local declaration has one of these forms:
 //   Type name = e;   Type name;   var name = e;   const Type name = e;   const var name = e;
-// "var" gives an empty type. The C++ text then has "auto".
+// "var" (and "auto") gives an empty type. The C++ text then has "auto".
 //
 // The look-ahead rule for "Type name": the statement is a declaration when a scan of a type
 // at depth zero ends at an identifier, and a "=" (not "==") or a ";" follows that identifier.
@@ -760,6 +760,12 @@ VarHead make_typed_head(
 {
     VarHead h = make_head(st, pos, std::move(name));
     set_type(h.type, h.type_tree, type_of(st, Span{st.offset(type_begin), st.offset(type_end)}));
+    // HOT-219: "auto" is "var". All later passes know a local with no written type by the empty type.
+    if (h.type == "auto")
+    {
+        h.type.clear();
+        h.type_tree = {};
+    }
     return h;
 }
 
