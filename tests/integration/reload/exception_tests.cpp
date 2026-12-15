@@ -2274,7 +2274,7 @@ class U { public static void S(ref int x, int n) { x += n; } }
 class Box { public int f = 10; public Box inner; public std.vector<int> items; public ref std.vector<int> Items() { return this.items; }
     public void R(ref int x, int n) { this.got = n; x += n; } public int got = 0; public void Take(int v) { this.got = v; } public int Plus(int v) { return this.got + v; } }
 struct Pt { public int f; }
-struct Cell { public int got; public void Take(int v) { this.got = v; } }
+struct Cell { public int got; public void Take(int v) { this.got = v; } public void Ref(ref int x, int n) { x += n; } }
 struct St
 {
     public std.vector<int> v;
@@ -2305,6 +2305,8 @@ class Boss : Actor {
     public void Bump(ref int x, int n) { x += n; }
     public int GrowHp() { for (int i = 0; i < 1000; ++i) this.hp.first.push_back(std.make_shared<Cell>()); return 2; }
     public Box target;
+    public St? os;
+    public Cell? n;
     public Box GetH() { this.calls = this.calls * 10 + 1; return this.target; }
     public int Log() { this.calls = this.calls * 10 + 2; return 1; }
     public int Swap() { this.old = this.target; this.target = new Box(); return 1; }
@@ -2336,7 +2338,7 @@ class Boss : Actor {
         this.sps.clear(); this.sps.push_back(std.make_shared<Cell>());
         this.sts.clear(); this.sts.push_back(new St());
         this.ls.clear(); this.ls.push_back(std.vector<int>());
-        this.osts.clear(); this.osts.push_back(new St());
+        this.osts.clear(); this.osts.push_back(new St()); this.os = new St(); this.n = new Cell();
         @BODY@
     }
 }
@@ -2407,6 +2409,12 @@ HOT_GROW_CASE(RefArgBare, "Bump(this.xs.back(), Grow()); this.res = this.xs[0] *
 HOT_GROW_CASE(RefArgLocal, "var s = new St(); s.Ref(this.xs[0], Grow()); this.res = this.xs[0];", 12.0f)
 HOT_GROW_CASE(RefArgElement, "this.sts[0].Ref(this.xs[Idx()], Grow()); this.res = this.xs[0] * 10 + this.calls;", 121.0f)
 HOT_GROW_CASE(RefArgFirstEffect, "this.Bump(this.xs[this.cur], Advance()); this.res = this.xs[0];", 12.0f)
+// HOT-212: a nullable receiver, with and without "?.".
+HOT_GROW_CASE(RefArgOptDot, "this.os.Ref(this.xs[0], this.Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgOptClassDot, "this.n.Ref(this.xs[0], this.Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgOptSafe, "this.n?.Ref(this.xs[0], this.Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgOptSafeLocal, "var o = this.os; o?.Ref(this.xs[0], this.Grow()); this.res = this.xs[0];", 12.0f)
+HOT_GROW_CASE(RefArgOptNull, "this.res = 5.0; this.os = null; this.os.Ref(this.xs[0], this.Grow()); this.res = 7.0;", 5.0f)
 HOT_GROW_CASE(SafeTail, "this.res = (this.osts[0]?.Mk(GrowOsts()).f ?? 0);", 2.0f)
 HOT_GROW_CASE(RefArgReceiver, "this.target = new Box(); this.target.R(this.xs[0], Swap()); this.res = this.old.got * 100 + this.target.got;", 100.0f)
 HOT_GROW_CASE(RefArgReceiverChain, "this.target = new Box(); this.target.inner = new Box(); this.GetH().inner.R(this.xs[0], this.Log()); this.res = this.calls;", 12.0f)

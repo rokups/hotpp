@@ -3532,8 +3532,7 @@ struct Lowerer
             fn = cx.cls ? find_fn(*cx.cls, m->name, &d) : nullptr;
         else if (auto* mm = std::get_if<MemberExpr>(&c.callee->v); mm && mm->obj)
         {
-            const std::optional<ast::TypeRef> tree = tree_of(*mm->obj); // "type_of" does not know an element
-            if (const ClassDef* od = class_named(object_type(tree ? render(*tree) : type_of(*mm->obj))))
+            if (const ClassDef* od = class_named(object_type(object_text(*mm->obj)))) // also "T?" without "?."
                 fn = find_fn(*od, mm->name, &d);
         }
         if (!fn)
@@ -3631,7 +3630,10 @@ struct Lowerer
                 tree = elem_tree(*c);
         while (tree && optional_inner(*tree)) // a nullable handle is a handle too
             tree = optional_inner(*tree);
-        return tree ? render(*tree) : type_of(x);
+        std::string t = tree ? render(*tree) : type_of(x);
+        while (!t.empty() && t.back() == '?') // a local can have a type text and no tree
+            t.pop_back();
+        return t;
     }
 
     // True when "x" is a handle: its object does not move with the place that holds it.
@@ -3757,7 +3759,8 @@ struct Lowerer
             NameExpr tmp;
             tmp.parts.push_back("__safe" + std::to_string(safe_count++));
             tmp.pos = tmp.last_pos = pos;
-            once.push_back({tmp.parts[0], nullptr, object_text(*m->obj), !handle_object(*m->obj)});
+            const std::optional<ast::TypeRef> tree = tree_of(*m->obj); // a "?" stays: the call checks for null
+            once.push_back({tmp.parts[0], nullptr, tree ? render(*tree) : type_of(*m->obj), !handle_object(*m->obj)});
             once.back().value = std::move(m->obj);
             m->obj = copy_name(tmp);
         }
@@ -7372,7 +7375,7 @@ struct Lowerer
             else if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
             {
                 // A call of a method that changes the value: a struct, a container or a string.
-                const auto check = [&](const Expr& recv, const std::string& fn)
+                const auto check = [&, &name = name, &elem = elem](const Expr& recv, const std::string& fn)
                 {
                     if (!writes_copy(&recv, name, false))
                         return;
