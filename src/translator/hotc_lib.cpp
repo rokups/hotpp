@@ -1916,7 +1916,7 @@ std::vector<ManifestEntry> read_manifest(const std::string& text)
 }
 
 // The slot state of the last generation, as translate_impl reads it from slots_in. "mine" has the
-// class names of the script. The lines of the other classes go to the new slot file unchanged.
+// class names and key names of the script ("game__Player" and "game::Player"). The lines of the other classes go to the new slot file unchanged.
 struct SlotsIn
 {
     std::vector<ManifestEntry> old_manifest; // the earlier generations and the other classes
@@ -1961,7 +1961,7 @@ SlotsIn read_slots_in(const std::string& slots_in, const std::set<std::string>& 
         if (sp == std::string::npos)
             continue;
         const std::string name = line.substr(4, sp - 4);
-        const size_t p = name.find("::");
+        const size_t p = name.rfind("::"); // the class name can hold "::"
         if (p == std::string::npos)
             continue;
         if (mine.count(name.substr(0, p)))
@@ -4922,6 +4922,7 @@ void translate_impl(
     for (const auto& cd : sc.classes)
     {
         mine.insert(cd.name);
+        mine.insert(cd.key_name()); // the "sig" and "field" lines have this name
         res.slot_classes.push_back(cd.name);
         res.slot_keys.push_back(cd.key_name());
     }
@@ -11916,7 +11917,8 @@ uint64_t text_hash(const std::string& text)
 SlotCarry carry_slots(const std::string& slots_in, const std::vector<std::string>& classes,
     const std::vector<std::string>& keys, int generation)
 {
-    const std::set<std::string> mine(classes.begin(), classes.end());
+    std::set<std::string> mine(classes.begin(), classes.end());
+    mine.insert(keys.begin(), keys.end());
     SlotsIn r = read_slots_in(slots_in, mine, generation);
     SlotCarry c;
     c.manifest = manifest_text(r.old_manifest);
@@ -11927,8 +11929,6 @@ SlotCarry carry_slots(const std::string& slots_in, const std::vector<std::string
     // The lines that the translation can read: the class part of the name (before the first or
     // the last "::") is a class name or a key name of the script. This is more than
     // read_slots_in reads, so a change that it reads is always in "read".
-    std::set<std::string> all(classes.begin(), classes.end());
-    all.insert(keys.begin(), keys.end());
     std::istringstream f(slots_in);
     std::string line;
     while (std::getline(f, line))
@@ -11943,7 +11943,7 @@ SlotCarry carry_slots(const std::string& slots_in, const std::vector<std::string
         const size_t first = name.find("::");
         if (first == std::string::npos)
             continue;
-        if (!all.count(name.substr(0, first)) && !all.count(name.substr(0, name.rfind("::"))))
+        if (!mine.count(name.substr(0, first)) && !mine.count(name.substr(0, name.rfind("::"))))
             continue;
         c.read += line + "\n";
         // A manifest line as read_manifest reads it: the name and the generation. The rest of

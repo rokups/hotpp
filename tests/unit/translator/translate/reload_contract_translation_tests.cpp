@@ -382,3 +382,30 @@ TEST(ConvertHookKey, EnumAndContainerParameterUseTheFieldKey)
     EXPECT_TRUE(has(r.cpp, "typeid(hot::typekey_t<std::underlying_type_t<Mode>>).name(), Bag__convert_mode_hook")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "), \"" + key_of(r.cpp) + "\"), Bag__convert_items_hook")) << r.cpp;
 }
+
+// A class in a namespace gets the keyed thunk for a changed signature, as a global class does.
+TEST(SignatureChange, CppScriptNamespacedClass)
+{
+    TempDir dir;
+    write_file(dir.path() / "w.h", kHeaderV1);
+    auto run = [&](const std::string& params, int generation, const std::string& slots_in)
+    {
+        hotc::TranslateOptions o = temp_options(dir,
+            "#include \"w.h\"\nnamespace game {\nclass A : public Widget { public: int hp = 0; void f(" + params
+                + ") {} };\n}\n");
+        o.script_name = "t.cpp";
+        o.generation = generation;
+        o.slots_in = slots_in;
+        return hotc::translate(o);
+    };
+    const hotc::TranslateResult g1 = run("int a", 1, "");
+    ASSERT_TRUE(g1.ok) << g1.diagnostics;
+    const std::string state = g1.slots_out + g1.sigs_out;
+    const hotc::TranslateResult g2 = run("int a, int b", 2, state);
+    ASSERT_TRUE(g2.ok) << g2.diagnostics;
+    EXPECT_NE(g2.cpp.find("The signature changed"), std::string::npos) << state;
+    // The lines of an own class are not the lines of another class.
+    const hotc::SlotCarry carry = hotc::carry_slots(state, g1.slot_classes, g1.slot_keys, 2);
+    EXPECT_EQ(carry.sigs, "");
+    EXPECT_EQ(carry.fields, "");
+}
