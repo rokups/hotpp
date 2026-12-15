@@ -1710,6 +1710,7 @@ TEST(LanguageServerNative, OutgoingCallsKeepAScriptMethodAndTheNativeCallsApart)
     EXPECT_EQ(call_of(out, "to", "Clamp100")->at("to")["uri"], uri_of((s.dir.path() / "natives.h").string()));
 }
 
+#ifndef _WIN32
 // HOT-195: clangd holds the preamble for 4 s. Inlay hints and the call hierarchy answer in the
 // interactive budget with the script part. A later request gives the full answer.
 TEST(LanguageServerNative, InlayHintsAndCallHierarchyDoNotWaitForASlowPreamble)
@@ -1746,6 +1747,7 @@ TEST(LanguageServerNative, InlayHintsAndCallHierarchyDoNotWaitForASlowPreamble)
     EXPECT_GT(timed("textDocument/inlayHint", all).size(), partial);
     EXPECT_EQ(native_calls_until(s, "callHierarchy/outgoingCalls", run[0], 4).size(), 4u);
 }
+#endif // _WIN32: the stall proxy is a Unix script
 
 TEST(LanguageServerNative, MalformedNativeCallHierarchyItemsKeepTheServerAlive)
 {
