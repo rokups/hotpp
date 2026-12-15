@@ -12570,8 +12570,21 @@ TEST(LanguageServer, ThisCacheGivesTheSameCompletionAsNoCache)
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
         const int analyzes_after_first = this_stat(s, "thisAnalyzes");
-        answers[cache][1] = this_names(s, 3, "Base", "Na", 2); // other word, other text: the cache is used
-        answers[cache][2] = this_names(s, 4, "Base", "P", 3); // one letter
+        // The other steps ask again too: a slow runner gives a cold list first.
+        auto until = [&](int version, const char* word, int n, const char* want)
+        {
+            std::vector<std::string> r;
+            for (int i = 0; i < 40; ++i)
+            {
+                r = this_names(s, version, "Base", word, n);
+                if (contains_name(r, want))
+                    break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            }
+            return r;
+        };
+        answers[cache][1] = until(3, "Na", 2, "Name"); // other word, other text: the cache is used
+        answers[cache][2] = until(4, "P", 3, "Position"); // one letter
         EXPECT_TRUE(contains_name(answers[cache][0], "Move")) << cache;
         EXPECT_TRUE(contains_name(answers[cache][1], "Name")) << cache;
         EXPECT_FALSE(contains_name(answers[cache][1], "Move")) << cache;

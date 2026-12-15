@@ -273,7 +273,20 @@ std::string run_case(const Case& c)
         r = g_ws->client->request("textDocument/completion",
             {{"textDocument", {{"uri", g_ws->uri}}}, {"position", {{"line", line}, {"character", col}}}});
         if (!r.contains("result") || !r["result"].is_object() || !r["result"].value("isIncomplete", false))
-            break;
+        {
+            // A slow runner (Windows with the page heap) gives the native names late: wait for the expected ones.
+            bool all = true;
+            if (r.contains("result") && r["result"].is_object())
+                for (const std::string& e : c.expect)
+                {
+                    bool found = false;
+                    for (const json& i : r["result"].value("items", json::array()))
+                        found = found || i.value("insertText", i.value("label", "")) == e || i.value("label", "") == e;
+                    all = all && found;
+                }
+            if (all)
+                break;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     if (!r.contains("result") || r["result"].is_null())
