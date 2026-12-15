@@ -10,9 +10,11 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -363,6 +365,33 @@ TEST(CppFrontend, BaseStaticAndNestedNames)
     ASSERT_TRUE(p.diag.items.empty()) << p.errors();
     EXPECT_EQ(p.method("F").raw_body,
         " NativeBase::Info i{}; return NativeBase::Count + NativeBase::Twice(NativeBase::KA) + NativeBase::Count + i.v; ");
+}
+
+// A new header beside an includer hides the one that the kept unit found in an include directory.
+TEST(CppFrontend, TuCacheSeesNewHeaderBesideIncluder)
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::path(testing::TempDir()) / "hot_cpp_frontend_beside";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "A");
+    fs::create_directories(dir / "B");
+    std::ofstream(dir / "A" / "x.h") << "#pragma once\n#include \"y.h\"\n";
+    std::ofstream(dir / "B" / "y.h") << "#pragma once\n";
+    // The cache does not keep a unit with a file that changed just before the parse.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    TuCache cache;
+    const std::string name = (dir / "s.cpp").string();
+    const auto errors = [&] {
+        Diagnostics diag;
+        parse_cpp_script("#include \"A/x.h\"\n", name,
+            {"-xc++", "-std=c++20", "-I" + (dir / "B").string()}, LineMap(""), diag, {}, false, &cache);
+        return diag.items.size();
+    };
+    EXPECT_EQ(errors(), 0u);
+    ASSERT_EQ(cache.size(), 1u);
+    std::ofstream(dir / "A" / "y.h") << "#error new header\n";
+    EXPECT_NE(errors(), 0u);
 }
 
 void expect_error(const std::string& body, const std::string& msg)

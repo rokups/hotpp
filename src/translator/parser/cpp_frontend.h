@@ -39,9 +39,10 @@ namespace hotc
 //     the parse): the unit is not kept,
 //   - clear() ran during its parse.
 // The stamps are read before a reparse. After it they stay when the preprocessor lines of the
-// script are the same (the unit reads the same files). Limits: a shadowing file in the directory
-// of an includer ("x.h" next to a header that includes "x.h") is not seen; an edit that keeps
-// the size, the mtime, the ctime and the inode is not seen.
+// script are the same (the unit reads the same files). A new file beside an includer ("x.h" next
+// to a header that includes "x.h") has no stamp: the reparse of libclang finds it, because the
+// preamble keeps the paths that the include search did not find. Limit: an edit that keeps the
+// size, the mtime, the ctime and the inode is not seen.
 // The text of the script and of the headers in memory is always new: the reparse gets it.
 class TuCache
 {
