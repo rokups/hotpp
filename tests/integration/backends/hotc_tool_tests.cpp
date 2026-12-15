@@ -469,7 +469,7 @@ const char* const kFmtEntries =
     "lib(StdTypes.Formatter, type=\"fmt::formatter<{T}>\", header=\"<fmt/format.h>\")];\n";
 
 // Writes the prelude with the fmt entries next to "path" and gives the hotc arguments.
-Args fmt_prelude(const std::string& path)
+[[maybe_unused]] Args fmt_prelude(const std::string& path)
 {
     const std::string prelude = path + ".fmt.prelude";
     std::ofstream(prelude) << kFmtEntries;
