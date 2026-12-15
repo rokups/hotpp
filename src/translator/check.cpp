@@ -5011,6 +5011,8 @@ struct QueryCollector
 
     static const std::string* simple_name_of(const Expr& e)
     {
+        if (auto* p = std::get_if<ParenExpr>(&e.v); p && p->inner)
+            return simple_name_of(*p->inner); // "(v).M()"
         auto* n = std::get_if<NameExpr>(&e.v);
         return n && n->parts.size() == 1 ? &n->parts[0] : nullptr;
     }
@@ -5100,6 +5102,15 @@ struct QueryCollector
                 }
                 value_params.erase(fo->name);
                 declare(fo->name, of_text(fo->type));
+                // HOT-205: the lowering asks if "v.M()" writes to the copy that a value loop variable holds.
+                if (!fo->is_ref && fo->names.empty() && !fo->name.empty() && fo->range)
+                {
+                    std::string t = of_text(fo->type).cpp;
+                    if (fo->type.empty())
+                        t = container_element_type(without_reference(type_of(*fo->range).cpp), true);
+                    if (!t.empty() && t.rfind("decltype", 0) != 0 && !mentions_script(t))
+                        value_params[fo->name] = without_reference(t);
+                }
             }
             else if (auto* tr = std::get_if<TryStmt>(&st.v))
             {

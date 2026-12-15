@@ -254,6 +254,25 @@ TEST(PropertyTranslation, WriterMethodOnAValueLoopVariableIsAnError)
     }
 }
 
+// HOT-205: the same for a native struct. The probe tells if the method writes.
+TEST(PropertyTranslation, WriterMethodOnANativeValueLoopVariableIsAnError)
+{
+    for (const char* body : {"foreach (V3 v in VN) { v.Set(1); }", "foreach (var v in VN) { v.Set(1); }",
+             "foreach (var v in this.VN) { v.Set(1); }", "foreach (var v in VN) { (v).Set(1); }"})
+    {
+        const hotc::TranslateResult r = translate_copy_props(body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_NE(r.diagnostics.find("changes a copy of the element"), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+    for (const char* body : {"foreach (V3 v in VN) { float g = v.Len(); g++; }", "foreach (var v in VN) { v.Nope(); }",
+             "foreach (ref var v in this.VN) { v.Set(1); }", "foreach (var v in VSP) { v.reset(); }",
+             "foreach (var v in VSP) { v.SetV(1); }"})
+    {
+        const hotc::TranslateResult r = translate_copy_props(body);
+        EXPECT_EQ(r.diagnostics.find("changes a copy of the element"), std::string::npos) << body << "\n" << r.diagnostics;
+    }
+}
+
 TEST(PropertyTranslation, ReadAndWholeWriteOfAValuePropertyStayValid)
 {
     for (const char* body : {"L = new std.vector<int>();", "T += \"x\";", "int n = (int)L.size(); n++;",

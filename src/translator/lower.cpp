@@ -7357,7 +7357,7 @@ struct Lowerer
     // A write in "e" to the copy that a value loop variable holds.
     void check_value_loop_write(const Expr& e)
     {
-        for (const std::string& name : cx.value_loops)
+        for (const auto& [name, elem] : cx.value_loops)
         {
             if (const auto* b = std::get_if<BinaryExpr>(&e.v))
             {
@@ -7374,10 +7374,20 @@ struct Lowerer
                 // A call of a method that changes the value: a struct, a container or a string.
                 const auto check = [&](const Expr& recv, const std::string& fn)
                 {
-                    if (!writes_copy(&recv, name, true))
+                    if (!writes_copy(&recv, name, false))
                         return;
-                    const std::string t = type_of(recv);
-                    if (writer_method(t, fn, c->args.size()) || (!class_named(t) && changes_container(fn)))
+                    std::string t = type_of(recv);
+                    // HOT-205: type_of has no type for a native value. A handle or pointer passes the write on.
+                    const Expr* bare = &recv;
+                    while (const auto* pe = std::get_if<ParenExpr>(&bare->v))
+                        bare = pe->inner.get();
+                    const std::string* r = t.empty() ? simple_name(*bare) : nullptr;
+                    const bool native = r && *r == name && cx.native_value && cx.native_value(elem);
+                    if (native)
+                        t = elem;
+                    if (!value_text(t))
+                        return;
+                    if (writer_method(t, fn, c->args.size()) || (!native && !class_named(t) && changes_container(fn)))
                         value_loop_error(c->pos, "a call of a method that changes", name);
                 };
                 if (const auto* m = std::get_if<MemberExpr>(&c->callee->v); m && m->obj)
@@ -7398,7 +7408,7 @@ struct Lowerer
             const Param& p = params[i - first];
             if (p.mode != ParamMode::Ref && p.mode != ParamMode::Out)
                 continue;
-            for (const std::string& name : cx.value_loops)
+            for (const auto& [name, elem] : cx.value_loops)
                 if (writes_copy(c.args[i].get(), name, false))
                     error(pos_of(*c.args[i]),
                         "the loop variable '" + name + "' is a copy of the element and the parameter '" + p.name
@@ -7758,7 +7768,8 @@ struct Lowerer
     struct ScopeSave
     {
         RCtx& cx;
-        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, plain_locals, value_loops;
+        std::set<std::string> locals, weak_locals, value_locals, cell_locals, const_locals, ptr_ref_locals, function_locals, plain_locals;
+        std::map<std::string, std::string> value_loops;
         std::map<std::string, bool> std_get_locals;
         std::map<std::string, std::string> local_type, path_names;
         std::map<std::string, RCtx::ArrayInfo> array_locals;
@@ -7932,7 +7943,7 @@ struct Lowerer
                 return;
             }
             if (d->is_ref && !d->is_out && d->init && !d->type_tree.readonly)
-                for (const std::string& name : cx.value_loops)
+                for (const auto& [name, elem] : cx.value_loops)
                     if (writes_copy(d->init.get(), name, false))
                         value_loop_error(d->pos, "a 'ref' binding to", name);
             if (d->value && is_value_object(d->type))
@@ -8096,6 +8107,9 @@ struct Lowerer
                 if (const std::string t = container_element_type(range_type(*fo->range), true); class_named(t))
                     if (class_named(t)->is_value)
                         elem = t;
+            // The element as the range names it, also a native type (HOT-205). Read it before the lowering.
+            const std::string raw_elem = !fo->type.empty() ? fo->type
+                : fo->range ? container_element_type(range_type(*fo->range), true) : std::string();
             declare(fo->name, elem);
             if (fo->range && fo->names.empty())
             { // "foreach (var row in grid)": the element tree of the range
@@ -8134,7 +8148,7 @@ struct Lowerer
             const size_t mark = bindings.size();
             bindings.insert(bindings.end(), fo->names.begin(), fo->names.end());
             if (!fo->is_ref && fo->names.empty() && !fo->name.empty())
-                cx.value_loops.insert(fo->name); // the ScopeSave of the loop removes it
+                cx.value_loops[fo->name] = raw_elem; // the ScopeSave of the loop removes it
             loop_body(fo->body);
             bindings.resize(mark);
         }
