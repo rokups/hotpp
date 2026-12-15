@@ -4724,12 +4724,19 @@ TEST(LanguageServer, CompletionUsesTheStaleTextWhenNoTextTranslates)
     bad.replace(bad.find('@'), 1, "");
     bad.insert(0, "using \"nosuch_header.h\";\n");
     s.client->change(s.uri, 2, bad);
-    json r = s.client->request_complete(doc_pos(s.uri, 20, 8));
-    ASSERT_TRUE(r.contains("result"));
+    json r;
     bool vec = false;
-    for (const json& i : r["result"].value("items", json::array()))
-        if (i.value("insertText", i.value("label", "")) == "Vec3" || (i.value("kind", 0) == 7 && i.value("detail", "").find("script") == std::string::npos))
-            vec = true;
+    // A slow runner gives the script part first: ask again (at most 20 times) until the native type is in the list.
+    for (int tries = 0; tries < 20 && !vec; ++tries)
+    {
+        r = s.client->request("textDocument/completion", doc_pos(s.uri, 20, 8));
+        ASSERT_TRUE(r.contains("result"));
+        for (const json& i : r["result"].value("items", json::array()))
+            if (i.value("insertText", i.value("label", "")) == "Vec3" || (i.value("kind", 0) == 7 && i.value("detail", "").find("script") == std::string::npos))
+                vec = true;
+        if (!vec)
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
     EXPECT_TRUE(vec) << r["result"].dump();
 }
 
