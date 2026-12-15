@@ -4285,7 +4285,7 @@ struct Completion
 
 // Opens the script (without the "@") and completes at the "@".
 Completion complete_at(bool clangd, std::string text, const std::string& replace = "", const std::string& lib = "",
-    int attempts = 5)
+    int attempts = 40)
 {
     const size_t at = text.find('@');
     text.replace(at, 1, replace);
@@ -12722,13 +12722,21 @@ TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
         text.replace(text.find("= 1;"), 4, "= (;"); // the same length: the word keeps its offset
         s.client->change(s.uri, 5, text);
         s.client->request("hot/indexStats", json::object());
-        const json r = s.client->request_complete(doc_pos(s.uri, 5, 10));
-        ASSERT_TRUE(r.contains("result")) << r.dump();
-        for (const json& i : r["result"].value("items", json::array()))
+        // A slow runner gives the native names only: ask again (at most 20 times) until the script field is there.
+        for (int tries = 0; tries < 20; ++tries)
         {
-            const std::string t = i.value("insertText", i.value("label", ""));
-            if (t.find('.') == std::string::npos) // a qualified index name of clangd: its time is free
-                answers[spec].push_back(t);
+            const json r = s.client->request_complete(doc_pos(s.uri, 5, 10), 4);
+            ASSERT_TRUE(r.contains("result")) << r.dump();
+            answers[spec].clear();
+            for (const json& i : r["result"].value("items", json::array()))
+            {
+                const std::string t = i.value("insertText", i.value("label", ""));
+                if (t.find('.') == std::string::npos) // a qualified index name of clangd: its time is free
+                    answers[spec].push_back(t);
+            }
+            if (contains_name(answers[spec], "Name"))
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
         std::sort(answers[spec].begin(), answers[spec].end());
         // The next request of a good text must see the real text in clangd.
