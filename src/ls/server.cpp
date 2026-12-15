@@ -4236,6 +4236,20 @@ json Server::on_completion(const Doc& d, const json& p)
                 if (!closers.empty())
                     texts.push_back(before + angles + " hot_hole_" + closers + " {}" + t.substr(e));
             }
+            // HOT-214: a call of a name that the class does not have ("this.hole(x)") does not translate.
+            // The second text has no argument list.
+            if (member && n < t.size() && t[n] == '(')
+            {
+                int depth = 0;
+                for (size_t i = n; i < t.size(); ++i)
+                    if (t[i] == '(')
+                        ++depth;
+                    else if (t[i] == ')' && !--depth)
+                    {
+                        texts.push_back(before + t.substr(i + 1));
+                        break;
+                    }
+            }
             // A type place: the text with a dummy name comes first, the hole is a type in it.
             if (type_only)
             {
@@ -4726,6 +4740,16 @@ json Server::on_completion(const Doc& d, const json& p)
                     return c == std::string_view::npos ? std::nullopt : to_gen(d, {l, static_cast<int>(c)});
                 };
                 const int last_line = std::min(static_cast<int>(d.text.starts.size()) - 1, cur.line + 30);
+                // HOT-214: a member completion needs a member place. "this.Take()" lowers to "Hero__Take(...)":
+                // its map is the statement start, and clangd gives all the global names there.
+                if (member && g)
+                {
+                    const std::string_view before_hole = d.gen.line(g->line).substr(0, static_cast<size_t>(g->col));
+                    const auto after = [&](std::string_view op)
+                    { return before_hole.size() >= op.size() && before_hole.substr(before_hole.size() - op.size()) == op; };
+                    if (!after(".") && !after("->") && !after("::"))
+                        g.reset();
+                }
                 for (int l = cur.line - (g ? 99 : 0); !member && !g && l >= std::max(0, cur.line - 30); --l)
                     g = line_start(l);
                 // The edit can cover the lines before the hole: then the next mapped lines.

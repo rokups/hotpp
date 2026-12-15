@@ -13660,9 +13660,12 @@ TEST(LanguageServer, NativeValueObjectShowsItsScriptType)
     const std::string members = ask("textDocument/completion", 8, 18);
     EXPECT_TRUE(has(members, "\"Add\"")) << members;
     EXPECT_TRUE(has(members, "\"value\"")) << members;
-    // The detail of a script method with a parameter of the type.
+    // HOT-214: member completion after "this." gives members only, also before a call.
     const std::string own = ask("textDocument/completion", 9, 13);
-    EXPECT_TRUE(has(own, "Value<Item>")) << own;
+    EXPECT_TRUE(has(own, "\"isIncomplete\":false")) << own;
+    EXPECT_TRUE(has(own, "\"Take\"") && has(own, "\"field\"")) << own;
+    for (const char* global : {"\"pid_t\"", "\"wchar_t\"", "\"x\"", "\"n\""})
+        EXPECT_FALSE(has(own, global)) << global << " " << own;
     // Hover: the local (declaration and use) and the field (declaration and use).
     for (const auto& [line, col] : {std::pair<int, int>{7, 20}, {8, 16}, {4, 24}, {8, 27}})
     {
