@@ -563,7 +563,7 @@ struct FlipPass
             const std::string before = render(list);
             for (TypeRef& a : list.args)
             {
-                if (native && kind != 'f')
+                if (native && kind != 'f' && !handle_tpl) // "std.weak_ptr<C>(x)" holds the class C, not "$C"
                     flip(a, types, true, old_meaning, 1, true, nullptr, nullptr, true);
                 flip(a, types, true, old_meaning, 1, kind == 't' ? handle_tpl : true, native);
             }

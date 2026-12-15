@@ -2149,6 +2149,8 @@ struct Lowerer
                 if (m->name == "front" || m->name == "back" || m->name == "at")
                     if (const std::string el = element_type(ot); !el.empty())
                         return el;
+                if (const std::string l = locked_type(ot, m->name); !l.empty())
+                    return l;
                 if (const InterfaceDef* id = iface_named(ot))
                 {
                     const Method* im = iface_method(*id, m->name);
@@ -2163,6 +2165,8 @@ struct Lowerer
             {
                 if (nm->parts.size() < 2)
                     return {};
+                if (nm->parts == std::vector<std::string>{"std", "weak_ptr"} && !nm->template_args.empty())
+                    return "std::weak_ptr" + nm->template_args; // "std.weak_ptr<C>(x)"
                 if (nm->parts.size() == 2 && nm->parts[0] == "std" && nm->parts[1] == "get" && c->args.size() == 1)
                     return tuple_get_type(nm->template_args, *c->args[0]);
                 if (const Method* st = scope_static(*nm))
@@ -2172,6 +2176,8 @@ struct Lowerer
                 if (last == "front" || last == "back" || last == "at")
                     if (const std::string el = element_type(t); !el.empty())
                         return el;
+                if (const std::string l = locked_type(t, nm->parts.back()); !l.empty())
+                    return l;
                 if (const InterfaceDef* id = iface_named(t))
                 {
                     const Method* im = iface_method(*id, nm->parts.back());
@@ -2215,6 +2221,16 @@ struct Lowerer
     std::string element_of_type(const std::string& t) const
     {
         return t.empty() ? t : element_type("std::vector<" + t + ">");
+    }
+
+    // "w.lock()" of a "std.weak_ptr<C>" of a script class C gives the handle "$C". Else empty.
+    std::string locked_type(const std::string& type, const std::string& method) const
+    {
+        std::vector<std::string> args;
+        if (method != "lock" || template_parts(type, args) != "weak_ptr" || args.size() != 1)
+            return {};
+        const ClassDef* d = class_named(args[0]);
+        return d && !d->is_value ? "$" + d->name : std::string();
     }
 
     // True for a call "std.get<N>(t)" with a known element type: a place for "&" (HOT-184).

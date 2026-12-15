@@ -2402,6 +2402,9 @@ HOT_GROW_CASE(OptElementArg, "this.hs[0]?.Take(Null()); this.res = (this.hs[0]?.
 HOT_GROW_CASE(OptField, "this.hf?.Take(2); this.hf.f += 1; this.res = this.hf.got * 100 + this.hf.f;", 211.0f)
 HOT_GROW_CASE(SharedScript, "this.sf.Take(2); this.sf?.Take(3); this.res = this.sf.got;", 3.0f)
 HOT_GROW_CASE(SharedScriptElement, "this.sbs[0].Take(2); this.sbs.back()?.Take(3); this.sbs[0].f += 1; this.res = this.sbs[0].got * 100 + this.sbs[0].f;", 311.0f)
+// HOT-217: "lock()" of a weak pointer of a script class, and the "std.weak_ptr<Box>(sp)" call.
+HOT_GROW_CASE(WeakLock, "std.weak_ptr<Box> w = this.sf; var l = w.lock(); l.Take(1); l?.Take(2); this.res = w.lock().got + this.sf.got * 10;", 22.0f)
+HOT_GROW_CASE(WeakCall, "var w = std.weak_ptr<Box>(this.sf); var l = w.lock(); l.Take(4); this.res = this.sf.got;", 4.0f)
 
 // HOT-210: an element as a "ref" argument, a member after a "?." call and an unknown field type.
 HOT_GROW_CASE(RefArgSelf, "this.Bump(this.xs[0], Grow()); this.res = this.xs[0];", 12.0f)

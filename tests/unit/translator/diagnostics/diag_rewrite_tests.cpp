@@ -24,6 +24,13 @@ TEST(DiagRewrite, TextWithoutDiagnosticStaysAsItIs)
     EXPECT_EQ(rewrite_diagnostic(text), text);
 }
 
+TEST(DiagRewrite, SharedPtrMemberOfScriptClassHasAHint)
+{
+    EXPECT_EQ(rewrite_diagnostic("a.hot:3:5: error: no member named 'use_count' in 'Box_Shell'\n"),
+        "a.hot:3:1: error: script class 'Box' has no member 'use_count'. 'std.shared_ptr<Box>' is the type 'Box', "
+        "which has no std.shared_ptr members\n");
+}
+
 TEST(DiagRewrite, ShellAndStateNamesBecomeScriptNames)
 {
     const std::string in =

@@ -465,6 +465,10 @@ const std::vector<Rule>& mistakes()
         // 0. "T a;" of a native class that has no constructor without arguments.
         {std::regex(R"(^static assertion failed due to requirement 'std::is_default_constructible_v<([^<>']+)>.*hot: no default constructor)"),
             "class '$1' has no constructor without arguments; write $1 a = new $1(args)"},
+        // 0a. A std::shared_ptr member: "std.shared_ptr<C>" of a script class C is the type "C" (design 01).
+        {std::regex(R"(^no member named '(use_count|reset|get|unique)' in '(\w+?)(?:_Shell|State_g\d+)')"),
+            "script class '$2' has no member '$1'. 'std.shared_ptr<$2>' is the type '$2', "
+            "which has no std::shared_ptr members"},
         // 1. A typo in a member name of a script class (field, property or method).
         {std::regex(R"(^no member named '([^']+)' in '(\w+?)(?:_Shell|State_g\d+)')"),
             "script class '$2' has no member '$1'"},
