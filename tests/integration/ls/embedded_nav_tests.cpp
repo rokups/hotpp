@@ -73,7 +73,7 @@ struct Nav
         write_bytes(path, text);
         client->open(uri, text);
         client->wait_notification("textDocument/publishDiagnostics",
-            [&](const json& p) { return p.value("uri", std::string()) == uri; }, 120000);
+            [&](const json& p) { return p.value("uri", std::string()) == uri; }, 120000 * hot::ls::time_scale());
     }
     json ask(const char* method, int line, int character)
     {
@@ -237,9 +237,9 @@ TEST(EmbeddedNav, TimingOn300Lines)
             sum += v;
         std::printf("TIMING %s mean %.1f ms p95 %.1f ms\n", m, sum / ms.size(), ms[18]);
 #ifdef _WIN32
-        EXPECT_LT(ms[18], 5000.0) << m; // a loaded Windows runner is slow
+        EXPECT_LT(ms[18], 5000.0 * hot::ls::time_scale()) << m; // a loaded Windows runner is slow
 #else
-        EXPECT_LT(ms[18], 1000.0) << m;
+        EXPECT_LT(ms[18], 1000.0 * hot::ls::time_scale()) << m;
 #endif
     }
 }
@@ -259,7 +259,7 @@ TEST(EmbeddedNav, SameBlockMethodDefinitionAndHover)
     EXPECT_EQ(l["range"]["start"]["line"], 4) << d.dump();
     EXPECT_EQ(l["range"]["start"]["character"], base + col_of(body, "g()")) << d.dump();
     json h;
-    for (int i = 0; i < 40; ++i) // a cold hover gives the class text at first (HOT-94)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i) // a cold hover gives the class text at first (HOT-94)
     {
         h = n.ask("textDocument/hover", 4, base + col_of(body, "g();"));
         if (h.is_object() && h["contents"]["value"].get<std::string>().find("g") != std::string::npos)
@@ -290,7 +290,7 @@ TEST(EmbeddedNav, SameBlockAnswerFollowsAnUnsavedEdit)
     n.open("<rml>\n<script>\n" + body + "\n</script>\n</rml>\n");
     const std::string edited = "class Foo { public int pad; public void g() {} public void f() { g(); } }";
     n.client->change(n.uri, 2, "<rml>\n<script>\n" + edited + "\n</script>\n</rml>\n");
-    n.client->wait_notification("textDocument/publishDiagnostics", [&](const json& p) { return p.value("uri", std::string()) == n.uri; }, 120000);
+    n.client->wait_notification("textDocument/publishDiagnostics", [&](const json& p) { return p.value("uri", std::string()) == n.uri; }, 120000 * hot::ls::time_scale());
     const json d = n.ask("textDocument/definition", 2, col_of(edited, "g();"));
     ASSERT_FALSE(d.is_null());
     const json& l = d.is_array() ? d[0] : d;

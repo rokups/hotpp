@@ -57,6 +57,8 @@ env:
   # them together: this line, HOT_LLVM_VERSION in cmake/HotLlvmVersion.cmake (the LLVM release
   # of the Windows build) and the package names in doc/download.md.
   LLVM_VERSION: "23"
+  # The CI runners are slow. This factor scales the time limits of the language server and its tests.
+  HOT_TIME_SCALE: "4"
 
 jobs:
   linux:

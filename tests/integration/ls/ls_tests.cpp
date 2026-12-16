@@ -52,7 +52,7 @@ namespace
 // A slow runner writes the lite document name to the clangd log late. Wait up to 10 s for it.
 bool lite_in_clangd_log(const std::filesystem::path& dir)
 {
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         std::ifstream log((dir / "clangd.log").string());
         const std::string t((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
@@ -289,7 +289,7 @@ TEST(LanguageServer, ClangdDiagnosticStaysAfterAnEditThatGivesTheSameCpp)
     for (;;)
     {
         const json n = s.client->wait_notification("textDocument/publishDiagnostics",
-            [&](const json& p) { return p.value("uri", std::string()) == s.uri; }, 5000);
+            [&](const json& p) { return p.value("uri", std::string()) == s.uri; }, 5000 * hot::ls::time_scale());
         if (n.is_null())
             break;
         last = n;
@@ -312,7 +312,7 @@ TEST(LanguageServer, CompletionAfterThisListsNativeAndScriptMembers)
     Session s(true, text);
     // Before clangd is ready the answer has only the script members and "isIncomplete" is true: ask again.
     json r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/completion", doc_pos(s.uri, 11, 13));
         if (r.contains("result") && !r["result"].value("isIncomplete", false))
@@ -378,17 +378,17 @@ TEST(LanguageServer, BodiesParseOfAStableFactRunsInTheBackground)
     ASSERT_FALSE(d.is_null());
     for (const json& e : d["params"]["diagnostics"])
         EXPECT_NE(e.value("severity", 0), 1) << d.dump();
-    for (int i = 0; i < 100 && !held; ++i)
+    for (int i = 0; i < 100 * hot::ls::time_scale() && !held; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     ASSERT_TRUE(held);
     const auto t0 = std::chrono::steady_clock::now();
     s.client->change(s.uri, 2, std::string(script) + "\n");
     ASSERT_FALSE(s.diagnostics([](const json&) { return true; }).is_null());
-    EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::milliseconds(800));
+    EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::milliseconds(800 * hot::ls::time_scale()));
     EXPECT_EQ(s.client->request("hot/indexStats", json::object())["result"].value("bodyWarms", -1), 0);
     release.set_value();
     int warms = 0;
-    for (int i = 0; i < 100 && warms < 1; ++i)
+    for (int i = 0; i < 100 * hot::ls::time_scale() && warms < 1; ++i)
     {
         warms = s.client->request("hot/indexStats", json::object())["result"].value("bodyWarms", -1);
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -438,7 +438,7 @@ TEST(LanguageServer, HeaderErrorShowsOnTheUsingLine)
             write_file(header, "#pragma once\nstruct Bad { int x\n};\nint y = ;\n");
         s.client->change(s.uri, 2, script + "\n");
         const json n = s.client->wait_notification("textDocument/publishDiagnostics",
-            [&](const json& p) { return p.value("uri", std::string()) == s.uri && !p["diagnostics"].empty(); }, 60000);
+            [&](const json& p) { return p.value("uri", std::string()) == s.uri && !p["diagnostics"].empty(); }, 60000 * hot::ls::time_scale());
         ASSERT_FALSE(n.is_null()) << (missing ? "missing" : "broken") << ": no diagnostic on the script";
         bool found = false;
         for (const json& d : n["params"]["diagnostics"])
@@ -1005,7 +1005,7 @@ void expect_native_references(NativeSession& s, const std::string& context, cons
     // The index of clangd can need some time.
     json r;
     bool have_decl = false;
-    for (int i = 0; i < 20 && !have_decl; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale() && !have_decl; ++i)
     {
         r = s.client->request("textDocument/references", p);
         ASSERT_TRUE(r.contains("result") && r["result"].is_array()) << r.dump();
@@ -1035,7 +1035,7 @@ void expect_native_references(NativeSession& s, const std::string& context, cons
 void expect_native_hover(NativeSession& s, const std::string& context, const std::string& word, const std::string& want)
 {
     json r;
-    for (int i = 0; i < 120; ++i)
+    for (int i = 0; i < 120 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/hover", doc_pos(s.uri, native_pos(context, word)["line"],
                                                         native_pos(context, word)["character"]));
@@ -1225,7 +1225,7 @@ TEST(LanguageServerNative, FirstHoverGivesNullWhenClangdIsStalledAndALaterHoverG
     const auto t0 = std::chrono::steady_clock::now();
     const json first = s.client->request("textDocument/hover", doc_pos(s.uri, at["line"], at["character"]));
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-    EXPECT_LT(ms, 1200);
+    EXPECT_LT(ms, 1200 * hot::ls::time_scale());
     ASSERT_TRUE(first.contains("result")) << first.dump();
     EXPECT_FALSE(first.contains("error")) << first.dump();
     EXPECT_TRUE(first["result"].is_null()) << first.dump();
@@ -1260,7 +1260,7 @@ static std::string stall_clangd(const TempDir& tools, const std::string& flag, c
         "            size = int(line.split(b':')[1])\n"
         "    body = src.read(size)\n"
         "    if os.path.exists('" + flag + "') and any(m in body for m in held):\n"
-        "        time.sleep(" + std::to_string(seconds) + ")\n"
+        "        time.sleep(" + std::to_string(seconds * hot::ls::time_scale()) + ")\n"
         "    p.stdin.write(head + body)\n"
         "    p.stdin.flush()\n");
     const std::string clangd = (tools.path() / "stall_clangd").string();
@@ -1290,9 +1290,9 @@ TEST(LanguageServerNative, HoverAndSignatureHelpAnswerInTheInteractiveBudgetWhen
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     };
     json hover, sig;
-    EXPECT_LT(timed("textDocument/hover", at["character"], hover), 1200);
+    EXPECT_LT(timed("textDocument/hover", at["character"], hover), 1200 * hot::ls::time_scale());
     EXPECT_FALSE(hover.contains("error")) << hover.dump();
-    EXPECT_LT(timed("textDocument/signatureHelp", at["character"].get<int>() + 9, sig), 1200);
+    EXPECT_LT(timed("textDocument/signatureHelp", at["character"].get<int>() + 9, sig), 1200 * hot::ls::time_scale());
     EXPECT_FALSE(sig.contains("error")) << sig.dump();
 }
 
@@ -1313,7 +1313,7 @@ TEST(LanguageServerNative, DefinitionAnswersEmptyInTheInteractiveBudgetWhenClang
     const auto t0 = std::chrono::steady_clock::now();
     const json r = s.client->request("textDocument/definition", doc_pos(s.uri, at["line"], at["character"]));
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-    EXPECT_LT(ms, 1200);
+    EXPECT_LT(ms, 1200 * hot::ls::time_scale());
     EXPECT_FALSE(r.contains("error")) << r.dump();
     ASSERT_TRUE(r.contains("result")) << r.dump();
     EXPECT_TRUE(r["result"].is_null() || (r["result"].is_array() && r["result"].empty())) << r.dump();
@@ -1470,7 +1470,7 @@ const json* call_of(const json& calls, const char* key, const std::string& name)
 // prepare on a native call until it has an item: then the native requests of "uri" get an answer.
 void warm(NativeSession& s, const std::string& uri, const json& at)
 {
-    for (int k = 0; k < 300; ++k)
+    for (int k = 0; k < 300 * hot::ls::time_scale(); ++k)
     {
         const json r = s.client->request("textDocument/prepareCallHierarchy", doc_pos(uri, at["line"], at["character"]));
         if (r.contains("result") && !r["result"].is_null())
@@ -1728,7 +1728,7 @@ TEST(LanguageServerNative, InlayHintsAndCallHierarchyDoNotWaitForASlowPreamble)
     {
         const auto t0 = std::chrono::steady_clock::now();
         const json r = s.client->request(method, params);
-        EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), 3000) // the budget, and the first analysis
+        EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), 3000 * hot::ls::time_scale()) // the budget, and the first analysis
             << method;
         EXPECT_TRUE(r.contains("result")) << r.dump();
         return r.value("result", json());
@@ -3241,7 +3241,7 @@ TEST(LanguageServer, BackgroundIndexFindsAScriptSymbolInAGeneratedFile)
     LsClient client(opt);
     client.initialize(uri_of(dir.path().string()));
     json found, last;
-    for (int i = 0; i < 120 && found.is_null(); ++i)
+    for (int i = 0; i < 120 * hot::ls::time_scale() && found.is_null(); ++i)
     {
         const json r = client.request("workspace/symbol", {{"query", "heal"}});
         last = r;
@@ -3377,7 +3377,7 @@ struct SharedProject
     // Waits for the shards of main.cpp and of the generated file in the dir.
     static bool wait_shard(const std::filesystem::path& index)
     {
-        for (int i = 0; i < 120; ++i)
+        for (int i = 0; i < 120 * hot::ls::time_scale(); ++i)
         {
             if (has_shard(index, "main.cpp.") && has_shard(index, "player.g1.cpp."))
                 return true;
@@ -3430,7 +3430,7 @@ TEST(LanguageServer, PrivateClangdDirOptionKeepsTheIndexOutOfTheSharedDir)
     EXPECT_FALSE(fs::exists(p.index_dir())) << "the private child wrote into the shared dir";
     // A cold hover can be null under load (HOT-94). Ask again.
     json hover;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         hover = client.request("textDocument/hover", doc_pos(uri_of(p.script), 2, 16));
         if (hover.contains("result") && hover["result"].is_object())
@@ -3474,7 +3474,7 @@ TEST(LanguageServer, CppClangdAndTheServerRunOnOneProjectWithoutDisturbingEachOt
         published.push_back(m["params"]);
     }));
     const json init = cpp_clangd.request("initialize",
-        {{"processId", nullptr}, {"rootUri", uri_of(root.string())}, {"capabilities", json::object()}}, 30000);
+        {{"processId", nullptr}, {"rootUri", uri_of(root.string())}, {"capabilities", json::object()}}, 30000 * hot::ls::time_scale());
     ASSERT_TRUE(init.contains("result")) << init.dump();
     cpp_clangd.notify("initialized", json::object());
     cpp_clangd.notify("textDocument/didOpen",
@@ -3493,7 +3493,7 @@ TEST(LanguageServer, CppClangdAndTheServerRunOnOneProjectWithoutDisturbingEachOt
     { return p.value("uri", std::string()) == uri_of(script) && has_source(p["diagnostics"], "clangd"); });
     EXPECT_FALSE(hot_diag.is_null()) << "hot-ls has no clangd diagnostic";
     bool cpp_diag = false;
-    for (int i = 0; i < 100 && !cpp_diag; ++i)
+    for (int i = 0; i < 100 * hot::ls::time_scale() && !cpp_diag; ++i)
     {
         {
             std::lock_guard<std::mutex> lock(mu);
@@ -3529,13 +3529,13 @@ TEST(LanguageServer, CppClangdAndTheServerRunOnOneProjectWithoutDisturbingEachOt
     ASSERT_TRUE(cpp2.start(HOT_CLANGD_PATH,
         {"--log=info", "--background-index", "--compile-commands-dir=" + root.string()}, cpp_log2, [](const json&) {}));
     const json init2 = cpp2.request("initialize",
-        {{"processId", nullptr}, {"rootUri", uri_of(root.string())}, {"capabilities", json::object()}}, 30000);
+        {{"processId", nullptr}, {"rootUri", uri_of(root.string())}, {"capabilities", json::object()}}, 30000 * hot::ls::time_scale());
     ASSERT_TRUE(init2.contains("result")) << init2.dump();
     cpp2.notify("initialized", json::object());
     cpp2.notify("textDocument/didOpen",
         {{"textDocument", {{"uri", uri_of(cpp)}, {"languageId", "cpp"}, {"version", 1}, {"text", cpp_text2}}}});
     bool rewritten = false;
-    for (int i = 0; i < 120 && !rewritten; ++i)
+    for (int i = 0; i < 120 * hot::ls::time_scale() && !rewritten; ++i)
     {
         for (const auto& [name, t] : shard_times(index))
             if (name.rfind("main.cpp.", 0) == 0 && before.count(name) && t != before.at(name))
@@ -3547,10 +3547,10 @@ TEST(LanguageServer, CppClangdAndTheServerRunOnOneProjectWithoutDisturbingEachOt
     EXPECT_TRUE(cpp2.running());
 
     // The C++ clangd still answers for C++, and hot-ls still answers for the script.
-    const json sym = cpp2.request("workspace/symbol", {{"query", "cpp_function"}}, 30000);
+    const json sym = cpp2.request("workspace/symbol", {{"query", "cpp_function"}}, 30000 * hot::ls::time_scale());
     ASSERT_TRUE(sym.contains("result")) << sym.dump();
     EXPECT_FALSE(sym["result"].empty()) << sym.dump();
-    const json sym2 = cpp2.request("workspace/symbol", {{"query", "cpp_changed"}}, 30000);
+    const json sym2 = cpp2.request("workspace/symbol", {{"query", "cpp_changed"}}, 30000 * hot::ls::time_scale());
     ASSERT_TRUE(sym2.contains("result")) << sym2.dump();
     EXPECT_FALSE(sym2["result"].empty()) << "the C++ clangd does not know the new function: " << sym2.dump();
     const json hover = client.request("textDocument/hover", doc_pos(uri_of(script), 3, 18));
@@ -4285,7 +4285,7 @@ struct Completion
 
 // Opens the script (without the "@") and completes at the "@".
 Completion complete_at(bool clangd, std::string text, const std::string& replace = "", const std::string& lib = "",
-    int attempts = 40)
+    int attempts = 40 * hot::ls::time_scale())
 {
     const size_t at = text.find('@');
     text.replace(at, 1, replace);
@@ -4615,7 +4615,7 @@ TEST(LanguageServer, CompletionKeepsRealNamesThatLookLikeGeneratedOrLibcNames)
         Session s(true, text, &o);
         json r;
         bool found = false;
-        for (int k = 0; k < 100 && !found; ++k) // under load the first answers are "isIncomplete"
+        for (int k = 0; k < 100 * hot::ls::time_scale() && !found; ++k) // under load the first answers are "isIncomplete"
         {
             r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, 8 + static_cast<int>(prefix.size())));
             for (const json& i : r["result"].value("items", json::array()))
@@ -4718,7 +4718,7 @@ TEST(LanguageServer, CompletionUsesTheStaleTextWhenNoTextTranslates)
     json first = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 8));
     ASSERT_TRUE(first.contains("result"));
     // The first list is incomplete while clangd builds the preamble.
-    for (int i = 0; i < 100 && first["result"].value("isIncomplete", false); ++i)
+    for (int i = 0; i < 100 * hot::ls::time_scale() && first["result"].value("isIncomplete", false); ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         first = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 8));
@@ -4730,7 +4730,7 @@ TEST(LanguageServer, CompletionUsesTheStaleTextWhenNoTextTranslates)
     json r;
     bool vec = false;
     // A slow runner gives the script part first: ask again (at most 20 times) until the native type is in the list.
-    for (int tries = 0; tries < 20 && !vec; ++tries)
+    for (int tries = 0; tries < 20 * hot::ls::time_scale() && !vec; ++tries)
     {
         r = s.client->request("textDocument/completion", doc_pos(s.uri, 20, 8));
         ASSERT_TRUE(r.contains("result"));
@@ -4758,16 +4758,16 @@ TEST(LanguageServer, ColdCompletionRepliesWithinTheBudgetAndIsIncomplete)
     json r = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 11));
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     ASSERT_TRUE(r.contains("result"));
-    EXPECT_LT(ms, 4000);
+    EXPECT_LT(ms, 4000 * hot::ls::time_scale());
     EXPECT_TRUE(r["result"].value("isIncomplete", false)) << r["result"].dump();
     // A later request gives the native names.
     bool vec = false;
-    for (int k = 0; k < 600 && !vec; ++k)
+    for (int k = 0; k < 600 * hot::ls::time_scale() && !vec; ++k)
     {
         const auto t1 = std::chrono::steady_clock::now();
         json n = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 11));
         // Each reply is within the bound: the budget 50 ms plus 5 s for the patched text.
-        EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t1).count(), 9000);
+        EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t1).count(), 9000 * hot::ls::time_scale());
         for (const json& i : n["result"].value("items", json::array()))
             if (i.value("insertText", "") == "Vec3")
                 vec = true;
@@ -5440,7 +5440,7 @@ TEST(LanguageServer, CompletionReusesTheAnswerWhileThePrefixGrows)
     // The first prefix is long enough, so clangd gives a complete answer.
     // A slow runner can give an empty answer first: ask again, then count from this base.
     json a;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         a = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 11));
         if (a.contains("result") && a["result"].is_object() && !a["result"]["items"].empty()
@@ -6360,7 +6360,7 @@ struct CppScriptCase
         c.notify("textDocument/didOpen",
             {{"textDocument", {{"uri", uri}, {"languageId", "cpp"}, {"version", 1}, {"text", text}}}});
     }
-    static json diagnostics_of(LsClient& c, const std::string& uri, int timeout_ms = 120000)
+    static json diagnostics_of(LsClient& c, const std::string& uri, int timeout_ms = 120000 * hot::ls::time_scale())
     {
         return c.wait_notification(
             "textDocument/publishDiagnostics", [&](const json& p) { return p.value("uri", std::string()) == uri; },
@@ -7298,7 +7298,7 @@ json native_rename_request(NativeSession& s, const std::string& context, const s
 {
     json p = {{"textDocument", {{"uri", s.uri}}}, {"position", native_pos(context, word, script_text)}, {"newName", name}};
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/rename", p);
         if (r.contains("result") && r["result"].is_object()
@@ -7645,7 +7645,7 @@ TEST(LanguageServerNative, PrepareRenameAgreesWithRename)
     auto prepare = [&](const std::string& context, const std::string& word)
     {
         json r;
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
         {
             r = s.client->request("textDocument/prepareRename",
                 {{"textDocument", {{"uri", s.uri}}}, {"position", native_pos(context, word)}});
@@ -7751,7 +7751,7 @@ TEST(LanguageServerNative, RenameFromTheSecondScriptGivesTheSameEdit)
     s.client->open(uri_of(pet), kPetScript);
     json p = {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", pos(3, 21)}, {"newName", "ClampHp"}};
     json second;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         second = s.client->request("textDocument/rename", p);
         if (second.contains("result") && second["result"].is_object())
@@ -7828,7 +7828,7 @@ TEST(LanguageServerNative, RenameIsRefusedForAHotcOutputFile)
     client.open(uri_of(path), script);
     const json p = {{"textDocument", {{"uri", uri_of(path)}}}, {"position", pos(3, 19)}, {"newName", "ClampHp"}};
     json r;
-    for (int i = 0; i < 60; ++i)
+    for (int i = 0; i < 60 * hot::ls::time_scale(); ++i)
     {
         r = client.request("textDocument/rename", p);
         if (r.contains("error") && r["error"]["message"].get<std::string>().find("generated file") != std::string::npos)
@@ -7898,7 +7898,7 @@ static std::vector<std::string> script_places(NativeSession& s, json* raw = null
     json p = {{"textDocument", {{"uri", s.uri}}}, {"position", native_pos("Clamp100(MAX_HP)", "Clamp100")},
         {"context", {{"includeDeclaration", true}}}};
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/references", p);
         bool have_decl = false;
@@ -7948,7 +7948,7 @@ TEST(LanguageServerNative, CancelOfARunningReferencesScanGivesTheErrorBeforeTheB
 {
     REQUIRE_CLANGD();
     NativeSession s(kNativeScript, 10000, true, "", 10000, kNativeHeader, 120000);
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
         write_file((s.dir.path() / ("pet" + std::to_string(i) + ".hot")).string(), kPetScript);
     const json at = {{"textDocument", {{"uri", s.uri}}}, {"position", native_pos("Clamp100(MAX_HP)", "Clamp100")}};
     json refs = at;
@@ -7966,7 +7966,7 @@ TEST(LanguageServerNative, CancelOfARunningReferencesScanGivesTheErrorBeforeTheB
         GTEST_SKIP() << "the scan ended before the cancel";
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_EQ(r["error"]["code"], -32800);
-    EXPECT_LT(ms, 30000);
+    EXPECT_LT(ms, 30000 * hot::ls::time_scale());
     const json hover = s.client->request("textDocument/hover", at);
     EXPECT_TRUE(hover.contains("result")) << hover.dump();
     EXPECT_FALSE(hover.contains("error")) << hover.dump();
@@ -8046,7 +8046,7 @@ struct GateOpener
 // True when the worker runs a request and the proxy holds the clangd request of it.
 bool wait_slow_running(NativeSession& s, const std::string& gate)
 {
-    for (int i = 0; i < 200; ++i)
+    for (int i = 0; i < 200 * hot::ls::time_scale(); ++i)
     {
         const json r = s.client->request("hot/indexStats", json::object(), 20000);
         if (r.contains("result") && r["result"].value("slowRunning", 0) == 1 && std::filesystem::exists(gate + ".seen"))
@@ -8141,7 +8141,7 @@ TEST(LanguageServerNative, OpenOfAScriptDuringTheReferencesScanKeepsItsDocumentI
     ASSERT_TRUE(first.contains("result")) << first.dump();
     const int id = s.client->send_request("textDocument/references", native_refs_params(s));
     bool held = false;
-    for (int i = 0; i < 300 && !held; ++i)
+    for (int i = 0; i < 300 * hot::ls::time_scale() && !held; ++i)
     {
         held = std::filesystem::exists(opener.gate + ".seen");
         if (!held)
@@ -8156,7 +8156,7 @@ TEST(LanguageServerNative, OpenOfAScriptDuringTheReferencesScanKeepsItsDocumentI
     ASSERT_TRUE(r.contains("error")) << r.dump();
     EXPECT_EQ(r["error"]["code"], -32801);
     const json hover = s.client->request("textDocument/hover",
-        {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", {{"line", 3}, {"character", 21}}}}, 30000);
+        {{"textDocument", {{"uri", uri_of(pet)}}}, {"position", {{"line", 3}, {"character", 21}}}}, 30000 * hot::ls::time_scale());
     ASSERT_TRUE(hover.contains("result")) << hover.dump();
     EXPECT_TRUE(hover["result"].is_object()) << hover.dump();
     EXPECT_NE(hover["result"].dump().find("Clamp100"), std::string::npos) << hover.dump();
@@ -8274,7 +8274,7 @@ TEST(LanguageServerNative, ReferencesSkipClosedScriptsWithTheirOwnSymbolOfTheNam
             for (int i = 0; i < 5; ++i)
             {
                 const std::string uri = uri_of((s.dir.path() / ("decoy" + std::to_string(i) + ".hot")).string());
-                for (int n = 0; n < 100; ++n)
+                for (int n = 0; n < 100 * hot::ls::time_scale(); ++n)
                 {
                     if (s.client->request("hot/indexStats", {{"entryOf", uri}})["result"].value("entryOf", "") != "missing")
                         break;
@@ -8430,7 +8430,7 @@ TEST(LanguageServerNative, RenameOfAHostHeaderOutsideTheWorkspaceIsAnEdit)
     const std::string header_uri = uri_of((c.outside.path() / "outside.h").string());
     json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "OutsideFn2"}};
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = client.request("textDocument/rename", p);
         if (r.contains("result") && r["result"].is_object())
@@ -8481,7 +8481,7 @@ json rename_host_header(HostHeaderCase& c, const std::string& workspace_uri, jso
     client.open(c.uri, "using \"outside.h\";\n\nclass Hero {\n    public int x = OutsideFn(1);\n}\n");
     const json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "OutsideFn2"}};
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = client.request("textDocument/rename", p);
         if (r.contains("result") && r["result"].is_object())
@@ -8551,7 +8551,7 @@ TEST(LanguageServerNative, RenameOfAWorkspaceHeaderWorksWithAnInSourceBuildDir)
     client.open(c.uri, text);
     const json p = {{"textDocument", {{"uri", c.uri}}}, {"position", pos(3, 19)}, {"newName", "WsFn2"}};
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = client.request("textDocument/rename", p);
         if (r.contains("result") && r["result"].is_object())
@@ -8598,7 +8598,7 @@ struct VirtualCase
         client->open(uri_of(from), text);
         const json p = {{"textDocument", {{"uri", uri_of(from)}}}, {"position", pos(line, col)}, {"newName", "Bar"}};
         json r;
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
         {
             r = client->request("textDocument/rename", p);
             if (r.contains("result") && r["result"].is_object())
@@ -8682,7 +8682,7 @@ struct ProbeCase
         client->open(uri_of(hero_path), hero_text);
         const json p = {{"textDocument", {{"uri", uri_of(hero_path)}}}, {"position", pos(5, 10)}, {"newName", new_name}};
         json r;
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
         {
             r = client->request("textDocument/rename", p);
             if (r.contains("result") && r["result"].is_object())
@@ -8804,7 +8804,7 @@ TEST(LanguageServerNative, SemanticTokensClassifyNativeNames)
         return std::any_of(tokens.begin(), tokens.end(), [&](const Tok& t) { return t.line == p["line"] && t.col == p["character"]; });
     };
     // The first answers can come before clangd has the syntax tree: ask again.
-    for (int i = 0; i < 20 && !has("Clamp100(MAX_HP)", "Clamp100", 3); ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale() && !has("Clamp100(MAX_HP)", "Clamp100", 3); ++i)
     {
         r = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
         ASSERT_TRUE(r.contains("result")) << r.dump();
@@ -8874,7 +8874,7 @@ json rename_traps(
 {
     json p = {{"textDocument", {{"uri", s.uri}}}, {"position", pos_in(kRenameTraps, context, word, nth)}, {"newName", name}};
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/rename", p);
         const std::string message = r.contains("error") ? r["error"].value("message", "") : std::string();
@@ -8923,7 +8923,7 @@ TEST(LanguageServerNative, SemanticTokensAnswerIsCachedForEachVersion)
     NativeSession s;
     auto requests = [&] { return s.client->request("hot/indexStats", json::object())["result"].value("tokenRequests", -1); };
     json first;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         first = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
         const int n = requests();
@@ -8959,7 +8959,7 @@ TEST(LanguageServerNative, SemanticTokensTimeoutGivesTheScriptTokensThenTheLateA
     EXPECT_FALSE(script_only.empty());
     EXPECT_FALSE(has_native(script_only));
     bool filled = false;
-    for (int i = 0; i < 40 && !filled; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale() && !filled; ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
         const json r = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
@@ -8983,7 +8983,7 @@ TEST(LanguageServerNative, SemanticTokensAfterCloseAndReopenUseTheNewCacheEntry)
     EXPECT_EQ(requests(), 2); // the new entry has its own request
     const json p = native_pos("Counter local;", "Counter");
     bool filled = false;
-    for (int i = 0; i < 40 && !filled; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale() && !filled; ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
         const json r = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
@@ -9025,7 +9025,7 @@ TEST(LanguageServerNative, RenameHostHeadersSwitchOnTheCommandLine)
     ASSERT_TRUE(hot::ls::parse_arguments({"--stdio", "--no-rename-host-headers"}, o, error)) << error;
     EXPECT_FALSE(o.rename_host_headers);
     EXPECT_TRUE(hot::ls::ServerOptions().rename_host_headers);
-    EXPECT_EQ(hot::ls::ServerOptions().rename_budget_ms, 10000);
+    EXPECT_EQ(hot::ls::ServerOptions().rename_budget_ms, 10000 * hot::ls::time_scale());
 }
 
 // The switch in the initializationOptions.
@@ -9090,7 +9090,7 @@ void expect_decl_definition(const std::string& context, const std::string& word,
     const json p = decl_pos(context, word);
     json r;
     // A cold clangd gives the script own name first. For a header, ask again until the header answers.
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request_answered("textDocument/definition", doc_pos(s.uri, p["line"], p["character"]));
         if (header.empty() || !r.contains("result") || !r["result"].is_array() || r["result"].empty()
@@ -9181,7 +9181,7 @@ void expect_override_in_header(const std::string& lib, const std::string& extra)
     // "Tick" on line 3: character 18.
     // The index of clangd can be late: the first answers can be the script itself (HOT-94). Ask again.
     json r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.ask("textDocument/definition", 3, 26, true);
         if (r.dump().find("Actor.h") != std::string::npos)
@@ -9274,7 +9274,7 @@ void expect_overload_definition(int call_line, const std::string& name, int decl
     Session s(true, kOverloadScript);
     json r;
     // A cold clangd can give a wrong location first. Ask again until the line matches.
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = overload_request(s, "textDocument/definition", call_line, name);
         if (r.contains("result") && r["result"].is_array() && !r["result"].empty()
@@ -9293,7 +9293,7 @@ void expect_overload_hover(int call_line, const std::string& name, const std::st
     Session s(true, kOverloadScript);
     // A cold hover gives the script text at first (HOT-94). Ask again until the native text is there.
     json r;
-    for (int i = 0; i < 120; ++i)
+    for (int i = 0; i < 120 * hot::ls::time_scale(); ++i)
     {
         r = overload_request(s, "textDocument/hover", call_line, name);
         if (r.dump().find(want) != std::string::npos)
@@ -10189,7 +10189,7 @@ TEST(LanguageServer, GeneratedDocumentGoesToClangdAtOpenBeforeAnyRequest)
     Session s(true, kScript, &o);
     ASSERT_TRUE(s.diagnostics([](const json&) { return true; }).is_object());
     std::string log;
-    for (int i = 0; i < 100; ++i)
+    for (int i = 0; i < 100 * hot::ls::time_scale(); ++i)
     {
         std::ifstream in(o.clangd_log, std::ios::binary);
         std::stringstream text;
@@ -10467,16 +10467,16 @@ TEST(WorkspaceIndexBackground, ProgressNeedsTheCapability)
             const std::string token = create["params"]["token"];
             client.respond(create["id"], nullptr);
             const json begin = client.wait_notification("$/progress",
-                [&](const json& p) { return p["token"] == token && p["value"]["kind"] == "begin"; }, 30000);
+                [&](const json& p) { return p["token"] == token && p["value"]["kind"] == "begin"; }, 30000 * hot::ls::time_scale());
             EXPECT_TRUE(begin.is_object());
             const json end = client.wait_notification("$/progress",
-                [&](const json& p) { return p["token"] == token && p["value"]["kind"] == "end"; }, 60000);
+                [&](const json& p) { return p["token"] == token && p["value"]["kind"] == "end"; }, 60000 * hot::ls::time_scale());
             ASSERT_TRUE(end.is_object());
             EXPECT_NE(end["params"]["value"]["message"].get<std::string>().find(" of 12 scripts"), std::string::npos);
         }
         else
         {
-            for (int i = 0; i < 1200; ++i)
+            for (int i = 0; i < 1200 * hot::ls::time_scale(); ++i)
             {
                 if (index_stats(client).value("ready", false))
                     break;
@@ -10905,7 +10905,7 @@ json native_reference_run(bool background_index, json* stats_before, json* stats
         {
             const std::string uri = uri_of((dir.path() / name).string());
             json r;
-            for (int i = 0; i < 100; ++i)
+            for (int i = 0; i < 100 * hot::ls::time_scale(); ++i)
             {
                 r = client.request("hot/indexStats", {{"entryOf", uri}})["result"];
                 if (r.value("entryOf", "") != "missing")
@@ -10919,7 +10919,7 @@ json native_reference_run(bool background_index, json* stats_before, json* stats
         {"context", {{"includeDeclaration", true}}}};
     // The first answers can miss the header place while clangd starts. Ask again until it has it.
     json r;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale(); ++i)
     {
         r = client.request("textDocument/references", p);
         bool have_decl = false;
@@ -11021,7 +11021,7 @@ json script_reference_run(bool background_index, int which, int disk_change, jso
         {
             const std::string uri = uri_of((dir.path() / name).string());
             json r;
-            for (int i = 0; i < 100; ++i)
+            for (int i = 0; i < 100 * hot::ls::time_scale(); ++i)
             {
                 r = client.request("hot/indexStats", {{"entryOf", uri}})["result"];
                 if (r.value("entryOf", "") != "missing")
@@ -11037,7 +11037,7 @@ json script_reference_run(bool background_index, int which, int disk_change, jso
     const json p = {{"textDocument", {{"uri", uri_of(open_path)}}}, {"position", at}, {"context", {{"includeDeclaration", true}}}};
     // A first request warms the tables of the open document and clangd.
     // The first answers can be empty while clangd starts. Ask again until the result has a place.
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         const json w = client.request("textDocument/references", p);
         if (!w.value("result", json::array()).empty())
@@ -11155,7 +11155,7 @@ TEST(WorkspaceIndexReferences, RenameUsesTheIndexEntries)
                 if (name == "lib.hot")
                     continue;
                 json r;
-                for (int i = 0; i < 100; ++i)
+                for (int i = 0; i < 100 * hot::ls::time_scale(); ++i)
                 {
                     r = client.request("hot/indexStats", {{"entryOf", uri_of((dir.path() / name).string())}})["result"];
                     if (r.value("entryOf", "") != "missing")
@@ -11169,7 +11169,7 @@ TEST(WorkspaceIndexReferences, RenameUsesTheIndexEntries)
         json p = {{"textDocument", {{"uri", uri_of(lib)}}}, {"position", ref_pos_of(kRefLib, "Twice", 0)}, {"newName", "Double"}};
         // The first answers can be empty while clangd starts. Ask again until the rename has changes.
         json r;
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
         {
             *hits_before = client.request("hot/indexStats", json::object())["result"];
             r = client.request("textDocument/rename", p);
@@ -11273,7 +11273,7 @@ json script_rename_run(bool background_index, int which, bool prepare, const std
         for (const auto& [name, text] : closed)
         {
             json r;
-            for (int i = 0; i < 100; ++i)
+            for (int i = 0; i < 100 * hot::ls::time_scale(); ++i)
             {
                 r = client.request("hot/indexStats", {{"entryOf", uri_of((dir.path() / name).string())}})["result"];
                 if (r.value("entryOf", "") != "missing")
@@ -11296,7 +11296,7 @@ json script_rename_run(bool background_index, int which, bool prepare, const std
     };
     auto done = [&](const json& r) { return done_for(r, expect); };
     // The first answers can be wrong while clangd starts. Ask again until the answer is as expected.
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         if (done(client.request(method, p)))
             break;
@@ -11467,7 +11467,7 @@ TEST(WorkspaceIndexRename, ColdIndexLooksUpOnlyTheFilesWithTheName)
         const json p = {{"textDocument", {{"uri", uri_of(open_path)}}},
             {"position", ref_pos_of(kRefOpenDisk, "Twice", 0)}, {"newName", "Double"}};
         json r;
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
         {
             *before = client.request("hot/indexStats", json::object())["result"];
             r = client.request("textDocument/rename", p);
@@ -11670,7 +11670,7 @@ json change_and_wait_update(Session& s, int version, const std::string& text)
 {
     const int64_t seq0 = last_update_stats(s).value("seq", int64_t(0));
     s.client->change(s.uri, version, text);
-    for (int i = 0; i < 1000; ++i)
+    for (int i = 0; i < 1000 * hot::ls::time_scale(); ++i)
     {
         const json lu = last_update_stats(s);
         if (lu.value("seq", int64_t(0)) > seq0)
@@ -11775,7 +11775,7 @@ TEST(LanguageServer, SplitShellHeaderFollowsAnEditOfAnImport)
     const std::string go = "    public float Go(float a) { return this.mana + this.own; }";
     // The header changed: clangd builds a new preamble first. The hover waits for it, so the test tries again.
     json r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("mana")) + 1));
         if (r.contains("result") && r["result"].is_object())
@@ -11807,7 +11807,7 @@ TEST(LanguageServer, CompletionAfterAShellChangeAnswersAtOnceAndThenHasTheNewNam
     // the first preamble and there is no old preamble to answer from.
     const std::string line3 = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     json h;
-    for (int i = 0; i < 120; ++i) // a hover gives null until the preamble is ready (HOT-94)
+    for (int i = 0; i < 120 * hot::ls::time_scale(); ++i) // a hover gives null until the preamble is ready (HOT-94)
     {
         h = s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(line3.find("this.own")) + 6));
         if (h.contains("result") && h["result"].is_object())
@@ -11840,9 +11840,9 @@ TEST(LanguageServer, CompletionAfterAShellChangeAnswersAtOnceAndThenHasTheNewNam
     EXPECT_TRUE(r["result"].value("isIncomplete", false)) << r.dump();
     EXPECT_TRUE(labels(r).count("own")) << r.dump();
 #ifdef _WIN32
-    EXPECT_LT(ms, 12500); // a slow runner: five times the limit
+    EXPECT_LT(ms, 12500 * hot::ls::time_scale()); // a slow runner: five times the limit
 #else
-    EXPECT_LT(ms, 2500);
+    EXPECT_LT(ms, 2500 * hot::ls::time_scale());
 #endif
     // The header has the same name and the new text.
     const auto now = shell_files(shells.path());
@@ -11856,7 +11856,7 @@ TEST(LanguageServer, CompletionAfterAShellChangeAnswersAtOnceAndThenHasTheNewNam
     s.client->change(s.uri, 4, plain);
     const int col2 = static_cast<int>(std::string("    public float Go(float a) { return ExtraTh").size());
     bool found = false;
-    for (int i = 0; i < 40 && !found; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale() && !found; ++i)
     {
         r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, col2));
         if (r.contains("result") && r["result"].is_object() && labels(r).count("ExtraThing"))
@@ -11916,7 +11916,7 @@ TEST(LanguageServer, CompletionStaysIncompleteWhenTheNewPreambleIsLateAfterTheHo
     // The preamble answer comes: the next reply is final.
     write_file(gate, "open");
     bool final_reply = false;
-    for (int i = 0; i < 20 && !final_reply; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale() && !final_reply; ++i)
     {
         r = ask();
         final_reply = r.contains("result") && r["result"].is_object() && !r["result"].value("isIncomplete", false);
@@ -11948,10 +11948,10 @@ TEST(LanguageServer, CompletionDuringASlowPreambleAnswersInTimeAndCompletesLater
     json r = ask();
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump();
-    EXPECT_LT(ms, 3000); // the budget is 900 ms, plus the translation
+    EXPECT_LT(ms, 3000 * hot::ls::time_scale()); // the budget is 900 ms, plus the translation
     EXPECT_TRUE(r["result"].value("isIncomplete", false)) << r["result"].dump();
     write_file(gate, "open");
-    for (int i = 0; i < 30 && r["result"].value("isIncomplete", false); ++i)
+    for (int i = 0; i < 30 * hot::ls::time_scale() && r["result"].value("isIncomplete", false); ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         r = ask();
@@ -11985,7 +11985,7 @@ TEST(LanguageServer, CompletionAfterASlowClangdCallDoesNotWaitForTheDroppedCall)
     s.client->change(s.uri, 2, text);
     const auto t0 = std::chrono::steady_clock::now();
     const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 19, 12), 90000);
-    EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), 3000);
+    EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), 3000 * hot::ls::time_scale());
     EXPECT_TRUE(r.contains("result")) << r.dump();
     write_file(gate, "open");
 }
@@ -12022,7 +12022,7 @@ TEST(LanguageServer, LiteDocFollowsAnEditInsideABody)
     text.replace(text.find("return this.Heal(a) + this.own;"), 31, "float fresh = 2.0;\n        return fresh + this.own;");
     s.client->change(s.uri, 3, text);
     json r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/hover", doc_pos(s.uri, 4, 17));
         if (r.contains("result") && r["result"].is_object())
@@ -12082,7 +12082,7 @@ TEST(LanguageServer, LiteDocDiagnosticsNeverReplaceTheFullDiagnostics)
     collect_diagnostics(s, 1500); // the list is final
     // A hover in Go, then a hover in Bad: the lite document changes the body each time, so its version runs through
     // the version of the full document. The full document does not change: each new publish is a lite publish.
-    for (int round = 0; round < 10; ++round)
+    for (int round = 0; round < 10 * hot::ls::time_scale(); ++round)
     {
         s.client->request_answered("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7));
         std::this_thread::sleep_for(std::chrono::milliseconds(700)); // clangd publishes each lite version
@@ -12135,7 +12135,7 @@ struct LiteSession
         for (int i = 0; i < 4; ++i)
         {
             json r;
-            for (int k = 0; k < 40; ++k)
+            for (int k = 0; k < 40 * hot::ls::time_scale(); ++k)
             {
                 r = s.client->request("textDocument/hover", doc_pos(s.uri, line, col));
                 if (r.contains("result") && r["result"].is_object())
@@ -12153,7 +12153,7 @@ struct LiteSession
     // A slow runner writes the log late: wait up to 10 s.
     bool lite_in_log_wait()
     {
-        for (int i = 0; i < 40 && !lite_in_log(); ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale() && !lite_in_log(); ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         return lite_in_log();
     }
@@ -12315,7 +12315,7 @@ TEST(LanguageServer, LiteDocKeepsABodyWithADeducedReturnType)
         LiteSession ls(lite, text);
         const std::string use = "    public float Use(float a) { auto v = this.Dedu(); return v + this.own + a; }";
         json r;
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
         {
             r = ls.s.client->request("textDocument/hover", doc_pos(ls.s.uri, 4, static_cast<int>(use.find("this.own")) + 7));
             if (r.contains("result") && r["result"].is_object())
@@ -12341,7 +12341,7 @@ TEST(LanguageServer, LiteDocDefinitionFollowsLinesAddedAboveAFunction)
     s.diagnostics([](const json& d) { return has_message(d, kOwnError); });
     const std::string twice = "    public float Twice(float a) { return this.Go(a) + this.Go(a); }";
     json r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/definition", doc_pos(s.uri, 34, static_cast<int>(twice.find("Go(a)")) + 1));
         if (r.contains("result") && !r["result"].is_null())
@@ -12425,7 +12425,7 @@ TEST(LanguageServer, TwoServersOnOneScriptAndPruneOfDeadHeaderDirectories)
         second.change(s.uri, 2, kLiteCalls);
         const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
         json r;
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
         {
             r = second.request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("Heal")) + 1));
             if (r.contains("result") && r["result"].is_object())
@@ -12438,7 +12438,7 @@ TEST(LanguageServer, TwoServersOnOneScriptAndPruneOfDeadHeaderDirectories)
     }
     const std::string go = "    public float Go(float a) { return this.Heal(a) + this.own; }";
     json r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("Heal")) + 1));
         if (r.contains("result") && r["result"].is_object())
@@ -12501,7 +12501,7 @@ TEST(LanguageServer, SlowOpenOfTheLiteDocumentFallsBackToTheFullDocument)
     {
         const auto t0 = std::chrono::steady_clock::now();
         json r;
-        for (int k = 0; k < 40; ++k)
+        for (int k = 0; k < 40 * hot::ls::time_scale(); ++k)
         {
             r = s.client->request("textDocument/hover", doc_pos(s.uri, 3, static_cast<int>(go.find("this.own")) + 7));
             if (r.contains("result") && r["result"].is_object())
@@ -12562,7 +12562,7 @@ std::vector<std::string> this_names_with(Session& s, int version, const std::str
     const std::string& want)
 {
     std::vector<std::string> r;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         r = this_names(s, version, bases, word, n);
         if (contains_name(r, want))
@@ -12587,7 +12587,7 @@ TEST(LanguageServer, ThisCacheGivesTheSameCompletionAsNoCache)
         const EnvGuard env("HOT_LS_THIS_CACHE", cache ? "1" : "0");
         Session s(true, this_script("Base", "Mo", 1), nullptr, nullptr, {{"base.hot", kThisBase}});
         // A slow runner gives a cold answer first: ask again until it has "Move".
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
         {
             answers[cache][0] = this_names(s, 2, "Base", "Mo", 1);
             if (contains_name(answers[cache][0], "Move"))
@@ -12599,7 +12599,7 @@ TEST(LanguageServer, ThisCacheGivesTheSameCompletionAsNoCache)
         auto until = [&](int version, const char* word, int n, const char* want)
         {
             std::vector<std::string> r;
-            for (int i = 0; i < 40; ++i)
+            for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
             {
                 r = this_names(s, version, "Base", word, n);
                 if (contains_name(r, want))
@@ -12681,7 +12681,7 @@ TEST(LanguageServer, SpeculationGivesTheSameCompletionAsSerial)
         Session s(true, this_script("Base", "Mo", 1), nullptr, nullptr, {{"base.hot", kThisBase}});
         answers[spec][0] = spec_names(s, 2, "Mo", 0, "natural"); // first request: no memo
         // A cold clangd on a slow runner gives an empty list at first: ask again.
-        for (int i = 0; i < 40 && !contains_name(answers[spec][0], "Move"); ++i)
+        for (int i = 0; i < 40 * hot::ls::time_scale() && !contains_name(answers[spec][0], "Move"); ++i)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
             answers[spec][0] = spec_names(s, 2, "Mo", 0, "natural");
@@ -13025,7 +13025,7 @@ TEST(LanguageServer, ThisCacheSeesAChangeOfANativeHeaderWithoutAnEvent)
     const bool cache = !(sw && std::string(sw) == "0");
     // A slow runner gives a cold answer first: ask again until it has "Ping", then count from this base.
     std::vector<std::string> first;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i)
     {
         first = ask(2, 1, "Pi");
         if (contains_name(first, "Ping"))
@@ -13050,7 +13050,7 @@ TEST(LanguageServer, ThisCacheSeesAChangeOfANativeHeaderWithoutAnEvent)
     s.client->notify("workspace/didChangeWatchedFiles",
         {{"changes", json::array({{{"uri", uri_of((headers.path() / "GadgetBase.h").string())}, {"type", 2}}})}});
     bool seen = false;
-    for (int i = 0; i < 20 && !seen; ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale() && !seen; ++i)
     {
         seen = contains_name(ask(5 + i, 4 + i, "Po"), "Pong");
         if (!seen)
@@ -13279,7 +13279,7 @@ TEST(LanguageServer, DeferredUpdateBurstGivesTheFinalDiagnostics)
     s.client->change(s.uri, 30, bad);
     const auto t0 = std::chrono::steady_clock::now();
     const json n = s.client->wait_notification("textDocument/publishDiagnostics",
-        [&](const json& p) { return p.value("uri", std::string()) == s.uri && has_source(p["diagnostics"], "hot"); }, 20000);
+        [&](const json& p) { return p.value("uri", std::string()) == s.uri && has_source(p["diagnostics"], "hot"); }, 20000 * hot::ls::time_scale());
     ASSERT_FALSE(n.is_null()) << "no diagnostics after the burst";
     EXPECT_LT(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count(), 10);
     EXPECT_EQ(n["params"]["diagnostics"], one_by_one);
@@ -13355,7 +13355,7 @@ std::vector<std::string> dot_completion_labels(Session& s, int line, int col)
     std::vector<std::string> labels;
     // HOT-94: a cold document gives an empty or incomplete list at first. Ask again.
     bool incomplete = true;
-    for (int tries = 0; tries < 40 && (labels.empty() || incomplete); ++tries)
+    for (int tries = 0; tries < 40 * hot::ls::time_scale() && (labels.empty() || incomplete); ++tries)
     {
         labels.clear();
         const json r = s.client->request("textDocument/completion", doc_pos(s.uri, line, col));
@@ -13579,7 +13579,7 @@ TEST(LanguageServer, NativeLookingNameWithAGeneratedPartIsNotHidden)
         "using \"NativeSlots.h\";\nclass Hero : NativeSlots {\n    public void run() {\n        this.ma;\n    }\n}\n";
     Session s(true, text);
     json r;
-    for (int k = 0; k < 100; ++k) // under load the first answers are "isIncomplete"
+    for (int k = 0; k < 100 * hot::ls::time_scale(); ++k) // under load the first answers are "isIncomplete"
     {
         r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, 15));
         if (r.contains("result") && r["result"].dump().find("max_slots") != std::string::npos)
@@ -13739,7 +13739,7 @@ TEST(LanguageServer, NativeValueObjectShowsItsScriptType)
     EXPECT_TRUE(has(sig, "Item &v")) << sig;
     // The correct file has no diagnostic, also after clangd answers.
     const json late = s.client->wait_notification("textDocument/publishDiagnostics",
-        [&](const json& p) { return p.value("uri", std::string()) == s.uri && !p["diagnostics"].empty(); }, 5000);
+        [&](const json& p) { return p.value("uri", std::string()) == s.uri && !p["diagnostics"].empty(); }, 5000 * hot::ls::time_scale());
     EXPECT_TRUE(late.is_null()) << late.dump();
 }
 

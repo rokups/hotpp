@@ -72,7 +72,7 @@ struct Comp
     void wait_diag()
     {
         client->wait_notification("textDocument/publishDiagnostics",
-            [&](const json& p) { return p.value("uri", std::string()) == uri; }, 120000);
+            [&](const json& p) { return p.value("uri", std::string()) == uri; }, 120000 * hot::ls::time_scale());
     }
     void open(const std::string& text)
     {

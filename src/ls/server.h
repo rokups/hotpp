@@ -13,6 +13,8 @@
 
 #include "format.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
@@ -20,6 +22,17 @@
 
 namespace hot::ls
 {
+
+// The factor for all time limits that end a request with a partial answer (not kShellHoldMs). Slow CI runners
+// set HOT_TIME_SCALE (integer, 1..10, default 1). The value is read once.
+inline int time_scale()
+{
+    static const int scale = [] {
+        const char* v = std::getenv("HOT_TIME_SCALE");
+        return v ? std::clamp(std::atoi(v), 1, 10) : 1;
+    }();
+    return scale;
+}
 
 // The minimum time (ms) after a change of the shell header in which the completion replies are not final (HOT-52).
 // After it the server also asks clangd for a signal that the new preamble is ready.
@@ -67,21 +80,21 @@ struct ServerOptions
     // The time in ms of one completion request. All its waits for clangd (the preamble and the answers)
     // end at this time after the start of the request. Then the reply has the items that are ready and
     // "isIncomplete": true.
-    int completion_budget_ms = 900;
+    int completion_budget_ms = 900 * time_scale();
     // The time in ms that a semantic tokens request waits for the clangd answer. A late answer is
     // kept for the next request.
-    int native_token_wait_ms = 300;
+    int native_token_wait_ms = 300 * time_scale();
     // True: a native rename may edit a header of the host outside the workspace folders
     // (initializationOptions "renameHostHeaders"). The header must be in an include dir of the host,
     // in a source dir of the build and not in a SYSTEM dir or the build dir (hosts.h,
     // host_header_refusal). False: such a header is refused.
     bool rename_host_headers = true;
     // The time in ms for all clangd calls of one native rename. After it, the rename is refused.
-    int rename_budget_ms = 10000;
+    int rename_budget_ms = 10000 * time_scale();
     // The time in ms for the scan of the other scripts for a native references request. After it,
     // the list is partial and the server tells the user. The server is single-threaded: a long
     // budget blocks the other requests (HOT-36).
-    int reference_budget_ms = 10000;
+    int reference_budget_ms = 10000 * time_scale();
     // The identity of the translator build. It goes in the shard digest, so a shard of an older
     // translator is rejected (HOT-33). Empty: the size and the mtime of the running executable.
     std::string build_id;

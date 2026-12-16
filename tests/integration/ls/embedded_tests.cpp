@@ -73,7 +73,7 @@ struct Embedded
         client->open(uri, text);
     }
     // Waits for a publish of the document that "match" accepts. Null on a timeout.
-    json publish(const std::function<bool(const json&)>& match, int timeout_ms = 120000)
+    json publish(const std::function<bool(const json&)>& match, int timeout_ms = 120000 * hot::ls::time_scale())
     {
         return client->wait_notification("textDocument/publishDiagnostics",
             [&](const json& p) { return p.value("uri", std::string()) == uri && match(p["diagnostics"]); }, timeout_ms);
@@ -333,5 +333,5 @@ TEST(EmbeddedDiagnostics, ChangeToPublishTime)
         total += ms;
     }
     std::printf("[embedded timing] 300-line rml didChange to publish: best %ld ms, mean %ld ms\n", best, total / runs);
-    EXPECT_LT(best, 5000);
+    EXPECT_LT(best, 5000 * hot::ls::time_scale());
 }

@@ -84,7 +84,7 @@ public:
     ~LsClient() { stop(); }
 
     // Sends a request and waits for its response. Gives the full response, or null.
-    json request(const std::string& method, json params, int timeout_ms = 120000)
+    json request(const std::string& method, json params, int timeout_ms = 120000 * hot::ls::time_scale())
     {
         const int id = next_id_++;
         send({{"jsonrpc", "2.0"}, {"id", id}, {"method", method}, {"params", std::move(params)}});
@@ -94,7 +94,7 @@ public:
     // HOT-94: a cold document gives null or an empty list at first (a request waits at most 1 s for
     // clangd). This asks again until the result has content. An "isIncomplete" completion with no items
     // has no content (HOT-196). Up to "tries" times (about 10 s), 250 ms apart.
-    json request_answered(const std::string& method, const json& params, int tries = 40)
+    json request_answered(const std::string& method, const json& params, int tries = 40 * hot::ls::time_scale())
     {
         json r;
         for (int i = 0; i < tries; ++i)
@@ -112,7 +112,7 @@ public:
     }
     // A completion list that is not "isIncomplete" (HOT-196: a slow clangd, as on a CI runner, gives the
     // script part first). Asks again every 250 ms, up to "tries" times.
-    json request_complete(const json& params, int tries = 60)
+    json request_complete(const json& params, int tries = 60 * hot::ls::time_scale())
     {
         json r;
         for (int i = 0; i < tries; ++i)
@@ -131,7 +131,7 @@ public:
         send({{"jsonrpc", "2.0"}, {"id", id}, {"method", method}, {"params", std::move(params)}});
         return id;
     }
-    json wait_response(int id, int timeout_ms = 120000)
+    json wait_response(int id, int timeout_ms = 120000 * hot::ls::time_scale())
     {
         return wait([&](const json& m) { return m.contains("id") && m["id"] == id && !m.contains("method"); }, timeout_ms);
     }
@@ -156,7 +156,7 @@ public:
     json wait_message(const std::function<bool(const json&)>& match, int timeout_ms) { return wait(match, timeout_ms); }
     // Waits for a notification that "match" accepts and removes it. Gives null on a timeout.
     json wait_notification(
-        const std::string& method, const std::function<bool(const json&)>& match, int timeout_ms = 120000)
+        const std::string& method, const std::function<bool(const json&)>& match, int timeout_ms = 120000 * hot::ls::time_scale())
     {
         return wait([&](const json& m) { return m.value("method", std::string()) == method && match(m["params"]); },
             timeout_ms);

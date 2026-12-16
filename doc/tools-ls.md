@@ -221,6 +221,8 @@ The server joins a series of `didChange` messages for one URI. The state thread 
 
 The tests are in `tests/integration/ls/` (`LanguageServer.*`). They run the server on a thread with an LSP client over pipes. The `clangd` tests are skipped when `clangd` is missing. Set `HOT_LS_CLANGD_LOG=file` to get the `clangd` log of a test.
 
+The variable `HOT_TIME_SCALE` (integer 1 to 10, default 1) multiplies the time limits of the server for clangd (the budgets of completion, hover, rename and references, and the waits for the preamble) and the time limits of these tests. Slow machines, such as the CI runners, set a larger value. `kShellHoldMs` is a design delay and stays the same.
+
 ## The generated unit for clangd (split shell and lite document)
 
 The translator can write a marker line `// @hot-shell-end` in the generated C++ (`TranslateOptions::split_shell`, only the language server sets it). The text before the marker has the imported blocks, the imported function bodies and the module variable accessors. It does not depend on the own bodies.

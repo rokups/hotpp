@@ -1230,7 +1230,7 @@ private:
     // the index. Each generated file includes "hot/runtime.h" (hot::ShellBase).
     // Limit: an earlier preamble of an other document can give the symbol before this preamble.
     // The wait has a limit of 5 s in total. Each request gets only the time that remains.
-    void wait_for_preamble_index(int limit_ms = 5000)
+    void wait_for_preamble_index(int limit_ms = 5000 * time_scale())
     {
         using clock = std::chrono::steady_clock;
         const auto deadline = clock::now() + std::chrono::milliseconds(limit_ms);
@@ -1256,13 +1256,13 @@ private:
 
     // The short time budget of the clangd requests of one editor request (hover, F12, semantic
     // tokens). A slow clangd then does not hold the editor.
-    static constexpr int kNativeBudgetMs = 3000;
+    static inline const int kNativeBudgetMs = 3000 * time_scale();
     // The rename conflict check fails closed on a timeout. A loaded clangd needs more than 3 s.
-    static constexpr int kNativeConflictBudgetMs = 10000;
+    static inline const int kNativeConflictBudgetMs = 10000 * time_scale();
     // The time budget of hover, definition, signature help, inlay hints and the call hierarchy of a
     // script position, with the wait for the preamble. After it
     // the answer is empty (null or an empty list), never an error.
-    static constexpr int kInteractiveBudgetMs = 1000;
+    static inline const int kInteractiveBudgetMs = 1000 * time_scale();
     // The time budget of a rename, for the message of a time-out.
     std::string rename_over_text() const
     {
@@ -1278,7 +1278,7 @@ private:
     }
     // The minimum time of the clangd waits of a completion whose translation used the budget. Without
     // it, a slow translation gives no clangd call, and the list never completes.
-    static constexpr int kCompletionMinClangdMs = 200;
+    static inline const int kCompletionMinClangdMs = 200 * time_scale();
 
     // Before its first preamble, clangd answers a request that needs the AST only after the
     // preamble. So the first native request of a generated document waits for the preamble and the
@@ -8128,7 +8128,7 @@ void Server::start_body_warm(const Doc& d)
 void Server::start_token_worker(const std::string& gen_uri, int version, uint64_t nonce)
 {
     // The worker has its own late answer, so it does not wait for the preamble.
-    constexpr int kBudgetMs = kNativeBudgetMs;
+    static const int kBudgetMs = kNativeBudgetMs;
     token_workers_.erase(std::remove_if(token_workers_.begin(), token_workers_.end(),
                              [](TokenWorker& w)
                              {

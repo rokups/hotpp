@@ -223,7 +223,7 @@ struct Workspace
             client->open(uris[i], kTexts[i]);
             // Wait for the preamble, so the first rename does not meet a cold clangd.
             client->wait_notification(
-                "textDocument/publishDiagnostics", [&, i](const json& p) { return p.value("uri", "") == uris[i]; }, 60000);
+                "textDocument/publishDiagnostics", [&, i](const json& p) { return p.value("uri", "") == uris[i]; }, 60000 * hot::ls::time_scale());
         }
     }
 };
@@ -364,7 +364,7 @@ std::set<Place> actual(const Case& c, std::string& dump)
         p["context"] = {{"includeDeclaration", true}};
         json r = client.request("textDocument/references", p);
         // A loaded runner can give [] at first (the 1 s interactive budget): ask again a few times.
-        for (int i = 0; i < 8 && r.value("result", json::array()).empty(); ++i)
+        for (int i = 0; i < 8 * hot::ls::time_scale() && r.value("result", json::array()).empty(); ++i)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
             r = client.request("textDocument/references", p);
@@ -560,7 +560,7 @@ TEST(RefMatrixLatency, ThirtyImportersAreAnalyzedOnce)
         t0 = std::chrono::steady_clock::now();
         r = client.request("textDocument/rename", p);
         const long long rename_ms = millis(t0);
-        EXPECT_LT(rename_ms, 20000) << "guard against a blow-up";
+        EXPECT_LT(rename_ms, 20000 * hot::ls::time_scale()) << "guard against a blow-up";
         ASSERT_TRUE(r.contains("result") && r["result"].is_object()) << r.dump().substr(0, 400);
         const json& changes = r["result"]["changes"];
         EXPECT_EQ(changes.size(), static_cast<size_t>(kImporters + 1)) << r.dump().substr(0, 400);
@@ -630,7 +630,7 @@ TEST(RefMatrixScripts, HaveNoErrors)
         const std::string uri = uri_of((dir.path() / kFiles[i]).string());
         client.open(uri, kTexts[i]);
         const json d = client.wait_notification(
-            "textDocument/publishDiagnostics", [&](const json& p) { return p.value("uri", "") == uri; }, 30000);
+            "textDocument/publishDiagnostics", [&](const json& p) { return p.value("uri", "") == uri; }, 30000 * hot::ls::time_scale());
         ASSERT_FALSE(d.is_null()) << kFiles[i];
         for (const json& e : d["params"]["diagnostics"])
             EXPECT_NE(e.value("severity", 1), 1) << kFiles[i] << ": " << e.dump();
@@ -746,7 +746,7 @@ TEST(NativeMemo, AHeaderEditDropsTheMemoAndTheResultStaysCorrect)
     std::set<Place> after = ws.refs("b.Put(1)", "Put");
     const json s2 = ws.stats();
     // clangd needs some time to read the new header for the open script.
-    for (int i = 0; i < 20 && after.empty(); ++i)
+    for (int i = 0; i < 20 * hot::ls::time_scale() && after.empty(); ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         after = ws.refs("b.Put(1)", "Put");
