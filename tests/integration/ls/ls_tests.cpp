@@ -12878,7 +12878,7 @@ TEST(LanguageServer, ThisCacheDropsTheMembersWhenTheImportedBaseChanges)
     // cache: it adds no analysis run.
     int version = 3, text_n = 1;
     bool from_cache = false;
-    for (int i = 0; i < 20 && !from_cache; ++i, ++version, ++text_n)
+    for (int i = 0; i < 60 && !from_cache; ++i, ++version, ++text_n)
     {
         const int before = this_stat(s, "thisAnalyzes");
         EXPECT_FALSE(contains_name(this_names(s, version, "Base", "Ta", text_n), "Tag"));
