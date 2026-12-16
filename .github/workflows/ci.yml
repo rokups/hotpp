@@ -743,10 +743,12 @@ jobs:
             mkdir -p "$(cygpath -u "$RUNNER_TEMP")/clangd-logs"
             export HOT_LS_CLANGD_LOG="$RUNNER_TEMP\\clangd-logs"
           fi
+          # The Python tests use the interpreter path of the build runner, which this runner can lack (another
+          # image). The job windows-msvc runs them on its own build.
           if [ "$HOT_CI_PAGEHEAP" = "1" ]; then
-            ctest --preset vs-both-rel -j 4 --timeout 3000
+            ctest --preset vs-both-rel -j 4 --timeout 3000 -E '^Python'
           else
-            ctest --preset vs-both-rel -j "$NUMBER_OF_PROCESSORS"
+            ctest --preset vs-both-rel -j "$NUMBER_OF_PROCESSORS" -E '^Python'
           fi
 
       # The slowest first preambles of the clangd logs: a slow preamble delays the native answers.
