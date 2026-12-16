@@ -12658,8 +12658,9 @@ std::vector<std::string> spec_names(Session& s, int version, const std::string& 
         for (const json& i : r["result"].value("items", json::array()))
         {
             // A qualified name comes from the index of clangd, which fills after the preamble: its time is free.
+            // The same holds for the C math names "nan", "nanf", "nanf32"... of the word "Na".
             const std::string t = i.value("insertText", i.value("label", ""));
-            if (t.find('.') == std::string::npos)
+            if (t.find('.') == std::string::npos && t.rfind("nan", 0) != 0)
                 out.push_back(t);
         }
     std::sort(out.begin(), out.end());
