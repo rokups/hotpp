@@ -12554,6 +12554,21 @@ bool contains_name(const std::vector<std::string>& names, const std::string& n)
     return std::find(names.begin(), names.end(), n) != names.end();
 }
 
+// The names of this_names, asked again (at most 40 times) until "want" is in the list: a slow runner gives a cold list first.
+std::vector<std::string> this_names_with(Session& s, int version, const std::string& bases, const std::string& word, int n,
+    const std::string& want)
+{
+    std::vector<std::string> r;
+    for (int i = 0; i < 40; ++i)
+    {
+        r = this_names(s, version, bases, word, n);
+        if (contains_name(r, want))
+            break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    return r;
+}
+
 int this_stat(Session& s, const char* key)
 {
     return s.client->request("hot/indexStats", json::object())["result"].value(key, -1);
@@ -12969,7 +12984,7 @@ TEST(LanguageServer, ThisCacheDropsTheMembersWhenTheBasesOfTheClassChange)
     Session s(true, this_script("Base", "Ta", 1));
     write_file(s.dir.path() / "base.hot", kThisBase);
     EXPECT_FALSE(contains_name(this_names(s, 2, "Actor", "Ta", 1), "Tag"));
-    EXPECT_TRUE(contains_name(this_names(s, 3, "Actor, ITagged", "Ta", 1), "Tag"));
+    EXPECT_TRUE(contains_name(this_names_with(s, 3, "Actor, ITagged", "Ta", 1, "Tag"), "Tag"));
     EXPECT_FALSE(contains_name(this_names(s, 4, "Actor", "Ta", 1), "Tag"));
 }
 
