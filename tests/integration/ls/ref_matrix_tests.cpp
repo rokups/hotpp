@@ -364,7 +364,7 @@ std::set<Place> actual(const Case& c, std::string& dump)
         p["context"] = {{"includeDeclaration", true}};
         json r = client.request("textDocument/references", p);
         // A loaded runner can give [] at first (the 1 s interactive budget): ask again a few times.
-        for (int i = 0; i < 8 * hot::ls::time_scale() && r.value("result", json::array()).empty(); ++i)
+        for (int i = 0; i < 8 && r.value("result", json::array()).empty(); ++i)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
             r = client.request("textDocument/references", p);
@@ -746,7 +746,7 @@ TEST(NativeMemo, AHeaderEditDropsTheMemoAndTheResultStaysCorrect)
     std::set<Place> after = ws.refs("b.Put(1)", "Put");
     const json s2 = ws.stats();
     // clangd needs some time to read the new header for the open script.
-    for (int i = 0; i < 20 * hot::ls::time_scale() && after.empty(); ++i)
+    for (int i = 0; i < 20 && after.empty(); ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         after = ws.refs("b.Put(1)", "Put");

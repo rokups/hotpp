@@ -94,7 +94,7 @@ public:
     // HOT-94: a cold document gives null or an empty list at first (a request waits at most 1 s for
     // clangd). This asks again until the result has content. An "isIncomplete" completion with no items
     // has no content (HOT-196). Up to "tries" times (about 10 s), 250 ms apart.
-    json request_answered(const std::string& method, const json& params, int tries = 40 * hot::ls::time_scale())
+    json request_answered(const std::string& method, const json& params, int tries = 40)
     {
         json r;
         for (int i = 0; i < tries; ++i)
@@ -112,7 +112,7 @@ public:
     }
     // A completion list that is not "isIncomplete" (HOT-196: a slow clangd, as on a CI runner, gives the
     // script part first). Asks again every 250 ms, up to "tries" times.
-    json request_complete(const json& params, int tries = 60 * hot::ls::time_scale())
+    json request_complete(const json& params, int tries = 60)
     {
         json r;
         for (int i = 0; i < tries; ++i)

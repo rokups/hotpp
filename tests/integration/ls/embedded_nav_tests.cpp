@@ -264,7 +264,7 @@ TEST(EmbeddedNav, SameBlockMethodDefinitionAndHover)
     EXPECT_EQ(l["range"]["start"]["line"], 4) << d.dump();
     EXPECT_EQ(l["range"]["start"]["character"], base + col_of(body, "g()")) << d.dump();
     json h;
-    for (int i = 0; i < 40 * hot::ls::time_scale(); ++i) // a cold hover gives the class text at first (HOT-94)
+    for (int i = 0; i < 40; ++i) // a cold hover gives the class text at first (HOT-94)
     {
         h = n.ask("textDocument/hover", 4, base + col_of(body, "g();"));
         if (h.is_object() && h["contents"]["value"].get<std::string>().find("g") != std::string::npos)
