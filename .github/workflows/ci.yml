@@ -177,7 +177,7 @@ jobs:
     name: test-linux (${{ matrix.name }})
     needs: build-linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -811,7 +811,7 @@ jobs:
   aot-windows:
     name: aot-windows (${{ matrix.name }})
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
