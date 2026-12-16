@@ -75,6 +75,11 @@ struct Nav
         client->wait_notification("textDocument/publishDiagnostics",
             [&](const json& p) { return p.value("uri", std::string()) == uri; }, 120000 * hot::ls::time_scale());
     }
+    // One request, no retry: a test that expects the answer null must not wait for a content (request_answered).
+    json ask_once(const char* method, int line, int character)
+    {
+        return client->request(method, {{"textDocument", {{"uri", uri}}}, {"position", {{"line", line}, {"character", character}}}})["result"];
+    }
     json ask(const char* method, int line, int character)
     {
         return client->request_answered(method, {{"textDocument", {{"uri", uri}}}, {"position", {{"line", line}, {"character", character}}}})["result"];
@@ -173,11 +178,11 @@ TEST(EmbeddedNav, MarkupAnswersNull)
     n.open("<rml>\n<head><title>count Foo</title>\n<script>\n" + kBody + "\n</script>\n</head>\n<body>count</body>\n");
     for (const char* m : {"textDocument/hover", "textDocument/definition"})
     {
-        EXPECT_TRUE(n.ask(m, 0, 2).is_null()) << m;
-        EXPECT_TRUE(n.ask(m, 1, 14).is_null()) << m;  // in the title
-        EXPECT_TRUE(n.ask(m, 2, 3).is_null()) << m;   // in the tag
-        EXPECT_TRUE(n.ask(m, 6, 8).is_null()) << m;   // in the body
-        EXPECT_TRUE(n.ask(m, 40, 0).is_null()) << m;  // after the end of the text
+        EXPECT_TRUE(n.ask_once(m, 0, 2).is_null()) << m;
+        EXPECT_TRUE(n.ask_once(m, 1, 14).is_null()) << m;  // in the title
+        EXPECT_TRUE(n.ask_once(m, 2, 3).is_null()) << m;   // in the tag
+        EXPECT_TRUE(n.ask_once(m, 6, 8).is_null()) << m;   // in the body
+        EXPECT_TRUE(n.ask_once(m, 40, 0).is_null()) << m;  // after the end of the text
     }
 }
 
