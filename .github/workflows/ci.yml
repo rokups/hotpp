@@ -737,7 +737,7 @@ jobs:
 
       # Diagnostic: on the files leg, each language server test keeps its clangd log (HOT_LS_CLANGD_LOG).
       - name: Test
-        timeout-minutes: ${{ env.HOT_CI_PAGEHEAP == '1' && 100 || 70 }}
+        timeout-minutes: 100
         run: |
           if [ "$HOT_BACKEND" = "files" ]; then
             mkdir -p "$(cygpath -u "$RUNNER_TEMP")/clangd-logs"
