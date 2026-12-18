@@ -2281,7 +2281,7 @@ void translate_impl(
     };
     Options opt;
     opt.input = in.script_name;
-    opt.unit = in.unit_name.empty() ? std::filesystem::path(in.script_name).stem().string() : in.unit_name;
+    opt.unit = in.unit_name.empty() ? unit_name_of(std::string(), std::filesystem::path(in.script_name).filename().generic_string()) : in.unit_name;
     res.unit = opt.unit;
     opt.output = in.output_name;
     opt.gen = in.generation;
@@ -2914,7 +2914,7 @@ void translate_impl(
                     if (!c.is_value)
                     {
                         c.foreign_unit = unit;
-                        c.foreign_iface = std::filesystem::path(file).stem().string();
+                        c.foreign_iface = unit;
                         for (Method& m : c.methods) // an internal method is private for the importer
                             if (m.is_internal)
                                 m.access = hotc::ast::Access::Private;
@@ -11763,7 +11763,7 @@ bool find_import(const TranslateOptions& in, const std::string& path, const std:
         }
     const std::string input = in.script_name;
     const std::string input_unit =
-        in.unit_name.empty() ? std::filesystem::path(in.script_name).stem().string() : in.unit_name;
+        in.unit_name.empty() ? unit_name_of(std::string(), std::filesystem::path(in.script_name).filename().generic_string()) : in.unit_name;
     // The directories with the unit directory that each one gives.
     std::vector<std::pair<std::string, std::string>> dirs;
     dirs.emplace_back(from_dir, from_unit_dir);

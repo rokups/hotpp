@@ -1679,6 +1679,47 @@ TEST(HotcTool, AotImporterOfTwoClassesWithTheSameMethodNameCompiles)
     }
 }
 
+// Step 2 of doc/plan-single-aot-mode.md: the output files are named from the unit name.
+// The default unit name is the file name without ".hot". A ".cpp" script keeps ".cpp".
+TEST(HotcTool, AotOutputFilesUseTheUnitName)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_aot_unit_names");
+    std::filesystem::create_directories(dir);
+    const std::string body = "class Alpha {\n    public int Run() {\n        return 1;\n    }\n}\n";
+    write_text(dir + "/x.hot", body);
+    write_text(dir + "/y.hot", body);
+    write_text(dir + "/z.hot", body);
+    std::filesystem::copy_file(
+        std::string(HOT_SOURCE_DIR) + "/tests/scripts/cpp_diag_warn.cpp", dir + "/x.cpp");
+    write_text(dir + "/list.txt", dir + "/y.hot\ta/x\n" + dir + "/z.hot\tUI/x.rml\n");
+    std::string log;
+    const std::string out = dir + "/out";
+    EXPECT_EQ(run_hotc(cat({{"--aot", dir + "/x.hot", dir + "/x.cpp", "--scripts-file", dir + "/list.txt",
+                               "--out-dir", out},
+                           include_args()}),
+                  log),
+        0)
+        << log;
+    for (const char* name : {"x", "x.cpp", "a/x", "UI/x.rml"})
+    {
+        EXPECT_TRUE(std::filesystem::exists(out + "/" + name + ".aot.cpp")) << name;
+        EXPECT_TRUE(std::filesystem::exists(out + "/" + name + ".iface.h")) << name;
+    }
+}
+
+// A script name that ends with ".cpp.hot" is not valid.
+TEST(HotcTool, AotRejectsTheNameCppHot)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_aot_cpp_hot");
+    std::filesystem::create_directories(dir);
+    write_text(dir + "/x.cpp.hot", "class Alpha {\n}\n");
+    std::string log;
+    EXPECT_NE(run_hotc(cat({{"--aot", dir + "/x.cpp.hot", "--out-dir", dir + "/out"}, include_args()}), log), 0);
+    EXPECT_NE(log.find("ends with .cpp.hot"), std::string::npos) << log;
+}
+
 // A header that needs a macro of the command line. The script derives from the class of the header.
 static std::string aot_macro_script(const std::string& dir)
 {
@@ -1883,7 +1924,7 @@ TEST(HotcTool, AotOptimizedCppScriptHasNoStateOf)
     std::string text;
     EXPECT_EQ(run_hotc(cat({{"--aot", "--aot-optimized", script, "--out-dir", out_dir}, include_args()}), text), 0)
         << text;
-    const std::string out = read_file(out_dir + "/aot_cover_cpp.aot.cpp");
+    const std::string out = read_file(out_dir + "/aot_cover_cpp.cpp.aot.cpp");
     EXPECT_NE(out.find("CppReader"), std::string::npos) << out;
     EXPECT_EQ(out.find("state_of("), std::string::npos) << out;
     EXPECT_EQ(out.find("ShellBase"), std::string::npos) << out;

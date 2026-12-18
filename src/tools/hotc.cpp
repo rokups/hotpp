@@ -35,18 +35,19 @@
 //        [--no-strict-borrowed] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
 // The flag --aot-optimized builds optimized AOT code. It needs --aot.
 // The option --unit-name NAME gives the unit name of a script (doc/module-level.md, "Unit names").
-// The n-th option is for the n-th file. Without it, the unit name of a file is its stem. The
+// The n-th option is for the n-th file. Without it, the unit name of a file is its name without
+// ".hot" (a ".cpp" script keeps ".cpp"). A name that ends with ".cpp.hot" is an error. The
 // option is for --aot and --emit-cpp. The AOT table names each script by its unit name.
 // The option --scripts-file FILE reads scripts from a list file. Each line is PATH or
 // PATH<TAB>UNIT_NAME. The tool drops empty lines. A relative PATH is relative to the current
-// directory. The list has no comments. A line without a unit name uses the stem. The scripts of
+// directory. The list has no comments. A line without a unit name uses the default. The scripts of
 // the list and the scripts of the command line keep the order of the command line. The option
 // --unit-name with --scripts-file is an error (exit code 1).
 // The option --jobs N (1..4096) sets the count of threads that translate the scripts. Without it,
 // the environment variable HOT_JOBS sets the count. Else the count is min(cores, 16). On Windows the count is 1 and HOT_JOBS has no effect. The tool
 // prints the progress line "[i/N] <unit name><ext>" (ext: the extension of the input file) and the diagnostics of each script in the order
 // of the scripts, so the output is the same for each count of threads.
-// For each file the tool writes DIR/<name>.aot.cpp (generation 1). It also writes
+// For each file the tool writes DIR/<unit name>.aot.cpp (generation 1). It also writes
 // DIR/hot_aot_registry.cpp, which defines the constant table hot::aot_table
 // (include/hot/aot.h). The tool does not compile. The CMake function
 // hot_add_scripts with AOT builds a static library from these files. The program links the
@@ -416,12 +417,26 @@ void print_diagnostics(const Args& args, const hotc::TranslateOptions& opt, cons
 }
 
 // The C++ identifier of a script name: letters, digits and "_".
-std::string identifier(const std::string& stem)
+std::string identifier(const std::string& name)
 {
     std::string id;
-    for (char c : stem)
+    for (char c : name)
         id += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
     return id;
+}
+
+// The unit name of a script file when no name is given: the file name without ".hot".
+// Returns an empty text for a file name that ends with ".cpp.hot".
+std::string default_unit(const std::string& path)
+{
+    std::string name = fs::path(path).filename().string();
+    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".hot") == 0)
+        name.resize(name.size() - 4);
+    else
+        return name;
+    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".cpp") == 0)
+        return {};
+    return name;
 }
 
 // Writes the file. With "only_if_changed" an existing file with the same content stays as it is,
@@ -599,9 +614,9 @@ int run_aot(const Args& args)
         return 1;
     }
     // The unit name of each input. The C++ names of two units must differ, and so must the file
-    // names of the outputs (the stems).
+    // names of the outputs (the unit names).
     std::vector<std::string> unit_names;
-    std::set<std::string> ids, stems; // "stems" holds the lower-case stems
+    std::set<std::string> ids, folded; // "folded" holds the lower-case unit names
     auto fold = [](std::string text)
     {
         for (char& c : text)
@@ -611,12 +626,15 @@ int run_aot(const Args& args)
     };
     for (size_t i = 0; i < args.inputs.size(); ++i)
     {
-        const std::string stem = fs::path(args.inputs[i]).stem().string();
-        if (!args.unit_names.empty())
-            unit_names.push_back(args.unit_names[i]);
-        else
-            unit_names.push_back(args.input_units[i].empty() ? stem : args.input_units[i]);
-        if (!ids.insert(identifier(unit_names.back())).second || !stems.insert(fold(stem)).second)
+        const std::string given = !args.unit_names.empty() ? args.unit_names[i] : args.input_units[i];
+        const std::string unit = given.empty() ? default_unit(args.inputs[i]) : given;
+        if (unit.empty())
+        {
+            std::fprintf(stderr, "hotc: error: the name %s ends with .cpp.hot\n", args.inputs[i].c_str());
+            return 1;
+        }
+        unit_names.push_back(unit);
+        if (!ids.insert(identifier(unit)).second || !folded.insert(fold(unit)).second)
         {
             std::fprintf(stderr, "hotc: error: two scripts have the name %s\n", unit_names.back().c_str());
             return 1;
@@ -624,6 +642,8 @@ int run_aot(const Args& args)
     }
     std::error_code ec;
     fs::create_directories(args.out_dir, ec);
+    for (const std::string& unit : unit_names) // a unit name can hold directories
+        fs::create_directories(fs::path(args.out_dir + "/" + unit).parent_path(), ec);
 
     hotc::TranslatorSession session;
     session.set_tu_cache_limit(0); // the batch parses each script once
@@ -659,9 +679,8 @@ int run_aot(const Args& args)
     {
         Slot& slot = results[input];
         const std::string& path = args.inputs[input];
-        const std::string stem = fs::path(path).stem().string();
         const std::string id = identifier(unit_names[input]);
-        slot.out = args.out_dir + "/" + stem + ".aot.cpp";
+        slot.out = args.out_dir + "/" + unit_names[input] + ".aot.cpp";
         hotc::TranslateOptions& opt = slot.opt;
         opt = base;
         opt.script_name = path;
@@ -686,7 +705,7 @@ int run_aot(const Args& args)
         if (!write_file(slot.out, cpp, true, &slot.diag))
             slot.write_failed = true;
         // The interface header of the script: the importers include it. The TU does not include it.
-        if (!write_file(args.out_dir + "/" + stem + ".iface.h", slot.r.iface_header, true, &slot.diag))
+        if (!write_file(args.out_dir + "/" + unit_names[input] + ".iface.h", slot.r.iface_header, true, &slot.diag))
             slot.write_failed = true;
         slot.source_hash = hot::hash_script_text(opt.script_text);
     };

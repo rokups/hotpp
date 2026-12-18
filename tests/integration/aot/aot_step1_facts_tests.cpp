@@ -6,8 +6,7 @@
 // script as AOT code, a backend, and the same file as a run-time override.
 //  - The tests of the compile flags and of the class size only report facts. They print the
 //    values and record them as test properties.
-//  - The test of the unit name is disabled. It fails today. Step 2 fixes it and enables it.
-//    Run it with --gtest_also_run_disabled_tests.
+//  - The test of the unit name checks that the AOT name keeps ".cpp" (step 2).
 #include "Actor.h"
 #include "ConfigProbe.h"
 #include "hot/aot.h"
@@ -84,7 +83,7 @@ protected:
 // Item 2. The AOT unit name of "config_probe.cpp" is "config_probe". A run-time unit name of the
 // file is "config_probe.cpp" (ScriptSourceFileSystem::ToUnitName keeps ".cpp"). The two names
 // must be equal. Step 2 makes them equal.
-TEST(Step1UnitName, DISABLED_CppScriptKeepsTheExtensionInTheAotUnitName)
+TEST(Step1UnitName, CppScriptKeepsTheExtensionInTheAotUnitName)
 {
     ASSERT_EQ(hot::aot_table.count, 1u);
     EXPECT_STREQ(hot::aot_table.scripts[0].name, "config_probe.cpp");

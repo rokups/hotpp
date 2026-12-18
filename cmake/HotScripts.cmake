@@ -43,8 +43,8 @@
 # INCLUDES are the include dirs of the translator and of the compile. FLAGS are flags
 # for hotc. OUT_DIR defaults to ${CMAKE_BINARY_DIR}/hot_aot/<name>. AOT mode has no AFTER
 # and always uses generation 1. PRELUDES is only for AOT mode.
-# UNIT_ROOT gives each script the unit name "path below the root, without the extension"
-# (--unit-name). PARSE_TARGET gives hotc the include dirs and the compile definitions of a target
+# The unit name of a script is its name without ".hot": a ".cpp" script keeps ".cpp". UNIT_ROOT
+# makes it the path below the root. A script that ends with ".cpp.hot" is an error. PARSE_TARGET gives hotc the include dirs and the compile definitions of a target
 # (--includes-file, --defines-file, one file for each configuration). RUNTIME_TARGET is linked
 # instead of hot::runtime_core. With a multi-config generator OUT_DIR gets the part $<CONFIG>.
 # OPTIMIZED (AOT mode only) passes "--aot-optimized" to hotc. An optimized AOT library has no
@@ -154,18 +154,37 @@ function(hot_add_scripts)
         endforeach()
     endif()
 
-    # The output name comes from the stem of the script. Two scripts with the same stem clash.
-    set(seen_stems "")
+    # The unit name is the name below UNIT_ROOT (else the file name) without ".hot". The output names
+    # come from it. Two scripts with the same unit name clash. The check is case-insensitive.
+    if(A_UNIT_ROOT)
+        get_filename_component(unit_root ${A_UNIT_ROOT} ABSOLUTE)
+    endif()
+    set(seen_units "")
     set(seen_scripts "")
+    set(units "")
     foreach(s ${A_SCRIPTS})
-        get_filename_component(stem ${s} NAME_WLE)
-        list(FIND seen_stems "${stem}" seen_at)
+        get_filename_component(abs ${s} ABSOLUTE)
+        if(A_UNIT_ROOT)
+            file(RELATIVE_PATH unit ${unit_root} ${abs})
+            if(unit MATCHES "^\\.\\./" OR unit STREQUAL ".." OR IS_ABSOLUTE "${unit}")
+                message(FATAL_ERROR "hot_add_scripts: the script ${abs} is not below UNIT_ROOT ${unit_root} (target ${A_TARGET})")
+            endif()
+        else()
+            get_filename_component(unit ${s} NAME)
+        endif()
+        if(unit MATCHES "\\.cpp\\.hot$")
+            message(FATAL_ERROR "hot_add_scripts: the script '${s}' ends with .cpp.hot. Use .cpp or .hot (target ${A_TARGET})")
+        endif()
+        string(REGEX REPLACE "\\.hot$" "" unit "${unit}")
+        string(TOLOWER "${unit}" unit_key)
+        list(FIND seen_units "${unit_key}" seen_at)
         if(NOT seen_at EQUAL -1)
             list(GET seen_scripts ${seen_at} seen_script)
-            message(FATAL_ERROR "hot_add_scripts: the scripts '${seen_script}' and '${s}' have the same stem '${stem}' (target ${A_TARGET})")
+            message(FATAL_ERROR "hot_add_scripts: the scripts '${seen_script}' and '${s}' have the same unit name '${unit}' (target ${A_TARGET})")
         endif()
-        list(APPEND seen_stems "${stem}")
+        list(APPEND seen_units "${unit_key}")
         list(APPEND seen_scripts "${s}")
+        list(APPEND units "${unit}")
     endforeach()
 
     # The format library of "${...}".
@@ -263,28 +282,11 @@ function(hot_add_scripts)
         if(multi_config)
             set(A_OUT_DIR ${A_OUT_DIR}/$<CONFIG>)
         endif()
-        # The list file of hotc: one line for each script, "PATH" or "PATH<TAB>UNIT".
-        # UNIT_ROOT: the unit name of a script is its path below the root, without the extension.
-        if(A_UNIT_ROOT)
-            get_filename_component(unit_root ${A_UNIT_ROOT} ABSOLUTE)
-        endif()
+        # The list file of hotc: one line for each script, "PATH<TAB>UNIT".
         set(scripts_list ${A_OUT_DIR}/scripts.txt)
         set(scripts_content "")
-        foreach(abs ${scripts})
-            set(line "${abs}")
-            if(A_UNIT_ROOT)
-                file(RELATIVE_PATH rel ${unit_root} ${abs})
-                if(rel MATCHES "^\\.\\./" OR rel STREQUAL ".." OR IS_ABSOLUTE "${rel}")
-                    message(FATAL_ERROR "hot_add_scripts: the script ${abs} is not below UNIT_ROOT ${unit_root} (target ${A_TARGET})")
-                endif()
-                get_filename_component(rel_dir ${rel} DIRECTORY)
-                get_filename_component(rel_stem ${rel} NAME_WLE)
-                if(rel_dir)
-                    set(rel_stem ${rel_dir}/${rel_stem})
-                endif()
-                set(line "${abs}\t${rel_stem}")
-            endif()
-            string(APPEND scripts_content "${line}\n")
+        foreach(abs unit IN ZIP_LISTS scripts units)
+            string(APPEND scripts_content "${abs}\t${unit}\n")
         endforeach()
         file(GENERATE OUTPUT ${scripts_list} CONTENT "${scripts_content}")
         list(LENGTH scripts scripts_count)
@@ -307,11 +309,10 @@ function(hot_add_scripts)
         endif()
         set(sources "")
         set(iface_headers "")
-        foreach(s ${A_SCRIPTS})
-            get_filename_component(stem ${s} NAME_WLE)
-            list(APPEND sources ${A_OUT_DIR}/${stem}.aot.cpp)
+        foreach(unit ${units})
+            list(APPEND sources ${A_OUT_DIR}/${unit}.aot.cpp)
             # The interface header of the script: the TUs of the importers include it.
-            list(APPEND iface_headers ${A_OUT_DIR}/${stem}.iface.h)
+            list(APPEND iface_headers ${A_OUT_DIR}/${unit}.iface.h)
         endforeach()
         set(registry ${A_OUT_DIR}/hot_aot_registry.cpp)
         foreach(p ${A_PRELUDES})
@@ -358,7 +359,7 @@ function(hot_add_scripts)
             VERBATIM)
         # The interface headers are sources too, so the library depends on them.
         add_library(${A_TARGET} STATIC ${sources} ${registry} ${iface_headers})
-        # Host code that links the library can include the interface headers (<stem>.iface.h).
+        # Host code that links the library can include the interface headers (<unit name>.iface.h).
         target_include_directories(${A_TARGET} INTERFACE ${A_OUT_DIR})
         # The library needs only the core. The program picks hot::aot (no loader) or the loader
         # (hot::backend; Loader::load_aot takes hot::aot_table). It never links both.

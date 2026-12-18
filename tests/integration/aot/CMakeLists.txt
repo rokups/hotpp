@@ -270,8 +270,7 @@ if(TARGET integration_aot_parity_tests)
         AOT_COVER_OPT_PATH="$<TARGET_FILE:aot_cover_opt>")
 endif()
 
-# Step 1 of doc/plan-single-aot-mode.md: the unit name of a ".cpp" script (disabled test, fails until
-# step 2), the compile flags and the class size of the AOT code against a run-time override.
+# Step 1 of doc/plan-single-aot-mode.md: the unit name of a ".cpp" script, the compile flags and the class size of the AOT code against a run-time override.
 # A plain AOT table has the slots that the override needs, so the optimized build has no such test.
 if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
     hot_add_scripts(TARGET aot_step1_scripts AOT
