@@ -55,7 +55,7 @@ static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T();
 #endif
 static const hot::FieldInfo Tagged_fields[] = {
     {"Order", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Tagged, Order), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -205,13 +205,13 @@ static void Fighter__init___p_Level(void*, void* f) { using T = int32_t; new (f)
 static_assert(offsetof(hot_state_Fighter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Fighter_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Fighter, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4593260746713803430ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Fighter, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"shield_raw", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Fighter, shield_raw), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Fighter__init_shield_raw, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Fighter__init_shield_raw, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"__p_Level", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Fighter, __p_Level), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init___p_Level, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init___p_Level, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953215033699813238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -691,17 +691,17 @@ static void Veteran__init_parent_power(void*, void* f) { using T = int32_t; new 
 static_assert(offsetof(hot_state_Veteran, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Veteran_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Veteran, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4593260746713803430ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Veteran, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"shield_raw", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Veteran, shield_raw), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Fighter__init_shield_raw, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>()},
+     alignof(float), hot::field_flags<float>(), Fighter__init_shield_raw, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
     {"__p_Level", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Veteran, __p_Level), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init___p_Level, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Fighter__init___p_Level, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953215033699813238ull},
     {"rage", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Veteran, rage), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Veteran__init_rage, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Veteran__init_rage, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953212834676556816ull},
     {"parent_power", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Veteran, parent_power), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Veteran__init_parent_power, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Veteran__init_parent_power, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -1187,13 +1187,13 @@ static void Spawner__init_is_veteran(void*, void* f) { using T = bool; new (f) T
 static_assert(offsetof(hot_state_Spawner, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Spawner_fields[] = {
     {"kid", nullptr, typeid(hot::typekey_t<std::shared_ptr<Fighter>>).name(), offsetof(hot_state_Spawner, kid), sizeof(std::shared_ptr<Fighter>),
-     alignof(std::shared_ptr<Fighter>), hot::field_flags<std::shared_ptr<Fighter>>(), Spawner__init_kid, hot::move_field<std::shared_ptr<Fighter>>, hot::field_destroyer<std::shared_ptr<Fighter>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Fighter>>()},
+     alignof(std::shared_ptr<Fighter>), hot::field_flags<std::shared_ptr<Fighter>>(), Spawner__init_kid, hot::move_field<std::shared_ptr<Fighter>>, hot::field_destroyer<std::shared_ptr<Fighter>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Fighter>>(), nullptr, 12016174467795742688ull},
     {"power", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Spawner, power), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Spawner__init_power, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Spawner__init_power, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"attack", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Spawner, attack), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Spawner__init_attack, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Spawner__init_attack, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
     {"is_veteran", nullptr, typeid(hot::typekey_t<bool>).name(), offsetof(hot_state_Spawner, is_veteran), sizeof(bool),
-     alignof(bool), hot::field_flags<bool>(), Spawner__init_is_veteran, hot::move_field<bool>, hot::field_destroyer<bool>(), nullptr, nullptr, nullptr, hot::field_copy<bool>()},
+     alignof(bool), hot::field_flags<bool>(), Spawner__init_is_veteran, hot::move_field<bool>, hot::field_destroyer<bool>(), nullptr, nullptr, nullptr, hot::field_copy<bool>(), nullptr, 14681686554902133202ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -2048,7 +2048,9 @@ void hot_state_Spawner::Tick(float dt)
 extern "C" void script_register(hot::Registry& reg)
 {
     GEN = reg.generation();
+    Fighter_record.ctor_hash = 17967162921833475668ull;
     Fighter_record.generation = GEN;
+    Veteran_record.ctor_hash = 15383843862956975567ull;
     Veteran_record.generation = GEN;
     Spawner_record.generation = GEN;
     reg.set_live_flag(&hot_live);
