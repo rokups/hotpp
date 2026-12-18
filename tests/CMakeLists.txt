@@ -34,6 +34,10 @@ add_test(NAME hot_add_scripts_one_table
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=twice -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_one_table
         -DCXX=${CMAKE_CXX_COMPILER} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
 set_tests_properties(hot_add_scripts_one_table PROPERTIES PASS_REGULAR_EXPRESSION "has the AOT table game_scripts already")
+# The defaults, the embedded type and the one host of the ROOT form.
+add_test(NAME hot_add_scripts_defaults
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=defaults -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_defaults
+        -DCXX=${CMAKE_CXX_COMPILER} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
 # hot_script_host writes the embedded rule of a host.
 add_test(NAME host_embedded
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/host_embedded

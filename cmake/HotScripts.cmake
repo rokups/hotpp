@@ -12,7 +12,7 @@
 #                   [DEPENDS file...] [OUT_DIR dir] [HOTC_ARGS arg...]
 #                   [HOST_TARGET target] [PRELUDE_SUFFIX suffix])
 #   hot_add_scripts(TARGET program ROOT dir GLOBS pattern... [EXCLUDE pattern...] [PRELUDES file...]
-#                   [OPTIMIZED] [the other options of the AOT mode, except UNIT_ROOT])
+#                   [EMBEDDED_DIRS dir...] [OPTIMIZED] [the other options of the AOT mode, except UNIT_ROOT])
 #
 # The ROOT form is the AOT mode for one program. It makes the AOT library "program_scripts" and links
 # it into "program". The scripts are the files below ROOT that match a GLOBS pattern and no EXCLUDE
@@ -23,6 +23,12 @@
 # PRELUDES. The table (include/hot/aot.h) holds the patterns and the prelude names. A program links
 # one table, so a second ROOT call for the same program is an error. ROOT and SCRIPTS in one call
 # are an error.
+# The defaults of hot_register_script_defaults apply: RUNTIME_TARGET, PRELUDE_SUFFIX, and the default
+# preludes, which go first in the prelude order. PARSE_TARGET and HOST_TARGET default to the program.
+# The library gets the usage requirements of the program and of the libraries that it links.
+# EMBEDDED_DIRS hold documents of the type of hot_register_embedded_type. The function writes one hot-ls
+# host with the name of the program: the script dirs are ROOT and EMBEDDED_DIRS, with the prelude suffix
+# and the embedded rule. This host also exists for a table with no script.
 # MIGRATION-TEMP: the SCRIPTS forms stay until the old modes go (doc/plan-single-aot-mode.md, step 8).
 #
 # The function also calls hot_script_host with the name TARGET. The host has the scripts
@@ -119,8 +125,202 @@ function(_hot_glob_regex out)
     set(${out} "^(${alts})$" PARENT_SCOPE)
 endfunction()
 
+# hot_register_script_defaults(RUNTIME_TARGET target PRELUDES file... PRELUDE_SUFFIX suffix)
+#
+# The defaults of each ROOT call of hot_add_scripts. A host library (for example Core.HotScript) calls
+# it one time. RUNTIME_TARGET and PRELUDE_SUFFIX apply when the call does not give them. PRELUDES go
+# first in the prelude order: these preludes, the sorted user preludes, then the PRELUDES of the call.
+# The environment hash depends on this order.
+function(hot_register_script_defaults)
+    cmake_parse_arguments(A "" "RUNTIME_TARGET;PRELUDE_SUFFIX" "PRELUDES" ${ARGN})
+    if(A_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "hot_register_script_defaults: unknown arguments: ${A_UNPARSED_ARGUMENTS}")
+    endif()
+    set(preludes "")
+    foreach(p ${A_PRELUDES})
+        get_filename_component(abs "${p}" ABSOLUTE)
+        list(APPEND preludes "${abs}")
+    endforeach()
+    set_property(GLOBAL PROPERTY HOT_DEFAULT_RUNTIME_TARGET "${A_RUNTIME_TARGET}")
+    set_property(GLOBAL PROPERTY HOT_DEFAULT_PRELUDES "${preludes}")
+    set_property(GLOBAL PROPERTY HOT_DEFAULT_PRELUDE_SUFFIX "${A_PRELUDE_SUFFIX}")
+endfunction()
+
+# hot_register_embedded_type(SUFFIX suffix PREFIX_FILE file HANDLERS_FILE file [UNIT_PREFIX prefix])
+#
+# A document type with embedded scripts, for example ".rml" (RmlUI). The EMBEDDED_DIRS of hot_add_scripts
+# hold such documents. A document with code is a unit: "<dir>/<path><suffix>" has the unit name
+# "<UNIT_PREFIX>/<path><suffix>", as the script source of the run time names it. The build runs
+# "hotc --mask-embedded" with PREFIX_FILE and "--handlers HANDLERS_FILE" on each document, so the text
+# and the hash agree with the run time. The hot-ls host gets the rule too.
+#   * CMake must know the unit list at configure time, and hotc writes no file for a document with no code.
+#     So a text check (_hot_embedded_has_code) selects the documents. Each document is a configure
+#     dependency, and the scan runs again at each build. The check can select a document that hotc then
+#     rejects (a rare case). The build step (HotMaskEmbedded.cmake) then stops with a message that names it.
+#   * The units must be below one root, so a staging folder (<binary dir>/<program>_aot_stage) gets a copy
+#     of each script (configure_file, so a change runs CMake again), and hotc writes the masked units in it.
+# shortcut: one type for each build, register a second suffix when a project needs two.
+function(hot_register_embedded_type)
+    cmake_parse_arguments(A "" "SUFFIX;PREFIX_FILE;HANDLERS_FILE;UNIT_PREFIX" "" ${ARGN})
+    if(A_UNPARSED_ARGUMENTS OR NOT A_SUFFIX OR NOT A_PREFIX_FILE OR NOT A_HANDLERS_FILE)
+        message(FATAL_ERROR "hot_register_embedded_type needs SUFFIX, PREFIX_FILE and HANDLERS_FILE")
+    endif()
+    get_property(old GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
+    if(old AND NOT old STREQUAL A_SUFFIX)
+        message(FATAL_ERROR "hot_register_embedded_type: the type ${old} is registered. Only one type is possible")
+    endif()
+    get_filename_component(prefix "${A_PREFIX_FILE}" ABSOLUTE)
+    get_filename_component(handlers "${A_HANDLERS_FILE}" ABSOLUTE)
+    set_property(GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX "${A_SUFFIX}")
+    set_property(GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE "${prefix}")
+    set_property(GLOBAL PROPERTY HOT_EMBEDDED_HANDLERS_FILE "${handlers}")
+    set_property(GLOBAL PROPERTY HOT_EMBEDDED_UNIT_PREFIX "${A_UNIT_PREFIX}")
+endfunction()
+
+# Sets "out" to TRUE when the document "file" has script code or a handler expression. The check reads
+# <script> elements and "on*" attributes of an XML document.
+function(_hot_embedded_has_code out file)
+    file(READ "${file}" text)
+    string(TOLOWER "${text}" text)
+    # Remove the XML comments. A regex with a repeated group can crash CMake on a long comment,
+    # so this is a loop. An unterminated comment ends at the end of the text, as in hotc.
+    set(clean "")
+    while(TRUE)
+        string(FIND "${text}" "<!--" comment_begin)
+        if(comment_begin EQUAL -1)
+            string(APPEND clean "${text}")
+            break()
+        endif()
+        string(SUBSTRING "${text}" 0 ${comment_begin} head)
+        string(APPEND clean "${head}")
+        math(EXPR comment_body "${comment_begin} + 4")
+        string(SUBSTRING "${text}" ${comment_body} -1 text)
+        string(FIND "${text}" "-->" comment_end)
+        if(comment_end EQUAL -1)
+            break()
+        endif()
+        math(EXPR comment_end "${comment_end} + 3")
+        string(SUBSTRING "${text}" ${comment_end} -1 text)
+    endwhile()
+    set(text "${clean}")
+    set(has_code FALSE)
+    string(REGEX MATCHALL "<script([ \t\r\n][^>]*)?>" tags "${text}")
+    foreach(tag ${tags})
+        if(NOT tag MATCHES "src")
+            set(has_code TRUE)
+        endif()
+    endforeach()
+    # A tag with "src" is a unit only when the body has code.
+    if(text MATCHES "<script[ \t\r\n][^>]*src[^>]*>[ \t\r\n]*[^ \t\r\n<]")
+        set(has_code TRUE)
+    endif()
+    # A handler expression (an "on*" attribute without the prefix "sound:" or "event:") gets a stub
+    # in the inline unit, also in a document without a script block. The name rule is the rule of
+    # hot::append_handler_stubs: "on" and at least one more character. The regex is a cheap filter:
+    # it also selects a handler in a comment or in text, and then the mask step writes an empty unit.
+    # shortcut: only the start of the value counts, so "sound:a.wav; Foo()" in a document without
+    # a script block is not selected and Foo() gets no stub; use a hotc scan here when this is needed.
+    if(NOT has_code)
+        string(REGEX MATCHALL "[ \t\r\n]on[^ \t\r\n=/>\"']+[ \t\r\n]*=[ \t\r\n]*(\"[^\"]*\"|'[^']*')"
+            handlers "${text}")
+        foreach(handler ${handlers})
+            if(NOT handler MATCHES "=[ \t\r\n]*[\"'][ \t]*(sound|event):"
+                AND handler MATCHES "=[ \t\r\n]*[\"'][^\"']*[^ \t\r\n\"']")
+                set(has_code TRUE)
+            endif()
+        endforeach()
+    endif()
+    set(${out} ${has_code} PARENT_SCOPE)
+endfunction()
+
+# The EMBEDDED_DIRS part of the ROOT form (hot_register_embedded_type). It reads the variables of
+# hot_add_scripts and sets A_SCRIPTS, A_UNIT_ROOT and A_EMBEDDED_DIRS there.
+function(_hot_add_embedded_units)
+    get_property(suffix GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
+    get_property(prefix_file GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE)
+    get_property(stub_file GLOBAL PROPERTY HOT_EMBEDDED_HANDLERS_FILE)
+    get_property(unit_prefix GLOBAL PROPERTY HOT_EMBEDDED_UNIT_PREFIX)
+    if(NOT suffix)
+        message(FATAL_ERROR "hot_add_scripts: EMBEDDED_DIRS needs hot_register_embedded_type (target ${game})")
+    endif()
+    if(unit_prefix)
+        string(APPEND unit_prefix "/")
+    endif()
+    set(stage "${CMAKE_CURRENT_BINARY_DIR}/${game}_aot_stage")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${prefix_file}")
+    if(HOT_HOTC_EXECUTABLE)
+        get_filename_component(hotc_cmd "${HOT_HOTC_EXECUTABLE}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
+        set(hotc_dep "${hotc_cmd}")
+    elseif(CMAKE_CROSSCOMPILING AND NOT TARGET hot::hotc)
+        message(FATAL_ERROR "hot_add_scripts: EMBEDDED_DIRS needs a hotc that runs on the build host. "
+            "Pass its path: -DHOT_HOTC_EXECUTABLE=/path/to/hotc")
+    else()
+        set(hotc_cmd $<TARGET_FILE:hot::hotc>)
+        set(hotc_dep hot::hotc)
+    endif()
+    # The scripts go to the staging folder with the same relative path.
+    set(staged "")
+    foreach(file ${A_SCRIPTS})
+        file(RELATIVE_PATH rel "${root}" "${file}")
+        configure_file("${file}" "${stage}/${rel}" COPYONLY)
+        list(APPEND staged "${stage}/${rel}")
+    endforeach()
+    set(step "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/HotMaskEmbedded.cmake")
+    set(dirs "")
+    foreach(dir ${A_EMBEDDED_DIRS})
+        get_filename_component(dir "${dir}" ABSOLUTE)
+        list(APPEND dirs "${dir}")
+        file(GLOB_RECURSE docs CONFIGURE_DEPENDS "${dir}/*${suffix}")
+        list(SORT docs)
+        foreach(file ${docs})
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
+            _hot_embedded_has_code(has_code "${file}")
+            if(NOT has_code)
+                continue()
+            endif()
+            file(RELATIVE_PATH rel "${dir}" "${file}")
+            set(masked "${stage}/${unit_prefix}${rel}.hot")
+            get_filename_component(masked_dir "${masked}" DIRECTORY)
+            add_custom_command(OUTPUT "${masked}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${masked_dir}"
+                COMMAND ${CMAKE_COMMAND} -DHOTC=${hotc_cmd} -DDOC=${file} -DPREFIX=${prefix_file}
+                    -DHANDLERS=${stub_file} -DOUT=${masked} -P "${step}"
+                DEPENDS ${hotc_dep} "${file}" "${prefix_file}" "${stub_file}" "${step}"
+                COMMENT "hotc --mask-embedded: ${unit_prefix}${rel}"
+                VERBATIM)
+            list(APPEND staged "${masked}")
+        endforeach()
+    endforeach()
+    set(A_SCRIPTS ${staged} PARENT_SCOPE)
+    set(A_UNIT_ROOT "${stage}" PARENT_SCOPE)
+    set(A_EMBEDDED_DIRS ${dirs} PARENT_SCOPE)
+endfunction()
+
+# The ROOT form: the scripts library "lib" gets the usage requirements of the program "game": the include
+# folders, defines and options, also of the libraries that the program links. The library is static and does
+# not need the libraries at link time. A link item that is not a target (a linker flag such as
+# -Wl,--whole-archive) is not copied. A target is not linked: a copy of it in the link line of the program
+# can give duplicate symbols.
+function(_hot_copy_usage_requirements game lib)
+    get_target_property(game_libs ${game} LINK_LIBRARIES)
+    foreach(game_lib IN LISTS game_libs)
+        if(TARGET "${game_lib}")
+            if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.27)
+                target_link_libraries(${lib} PRIVATE "$<COMPILE_ONLY:${game_lib}>")
+            else()
+                target_link_libraries(${lib} PRIVATE ${game_lib})
+            endif()
+        endif()
+    endforeach()
+    target_include_directories(${lib} PRIVATE $<TARGET_PROPERTY:${game},INCLUDE_DIRECTORIES>)
+    target_compile_definitions(${lib} PRIVATE $<TARGET_PROPERTY:${game},COMPILE_DEFINITIONS>)
+    target_compile_options(${lib} PRIVATE $<TARGET_PROPERTY:${game},COMPILE_OPTIONS>)
+    set_target_properties(${lib} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(${game} PRIVATE ${lib})
+endfunction()
+
 function(hot_add_scripts)
-    cmake_parse_arguments(A "AOT;OPTIMIZED" "TARGET;ROOT;OUT_DIR;AFTER;HOST;UNIT_ROOT;PARSE_TARGET;RUNTIME_TARGET;HOST_TARGET;PRELUDE_SUFFIX" "SCRIPTS;GLOBS;EXCLUDE;INCLUDES;PRELUDES;FLAGS;DEPENDS;HOTC_ARGS" ${ARGN})
+    cmake_parse_arguments(A "AOT;OPTIMIZED" "TARGET;ROOT;OUT_DIR;AFTER;HOST;UNIT_ROOT;PARSE_TARGET;RUNTIME_TARGET;HOST_TARGET;PRELUDE_SUFFIX" "SCRIPTS;GLOBS;EXCLUDE;EMBEDDED_DIRS;INCLUDES;PRELUDES;FLAGS;DEPENDS;HOTC_ARGS" ${ARGN})
     if(A_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "hot_add_scripts: unknown arguments: ${A_UNPARSED_ARGUMENTS}")
     endif()
@@ -148,6 +348,23 @@ function(hot_add_scripts)
             message(FATAL_ERROR "hot_add_scripts: the target ${A_TARGET} has the AOT table ${table} already. "
                 "A program links one table, so give all patterns to one call")
         endif()
+        # The defaults of hot_register_script_defaults. An argument of the call wins.
+        get_property(default_preludes GLOBAL PROPERTY HOT_DEFAULT_PRELUDES)
+        foreach(o RUNTIME_TARGET PRELUDE_SUFFIX)
+            if(NOT A_${o})
+                get_property(A_${o} GLOBAL PROPERTY HOT_DEFAULT_${o})
+            endif()
+        endforeach()
+        # The scripts use the headers of the program: the parse and the hot-ls host get its options.
+        foreach(o PARSE_TARGET HOST_TARGET)
+            if(NOT A_${o})
+                set(A_${o} ${A_TARGET})
+            endif()
+        endforeach()
+        foreach(p ${default_preludes})
+            get_filename_component(n "${p}" NAME)
+            list(APPEND prelude_names "${n}")
+        endforeach()
         get_filename_component(root "${A_ROOT}" ABSOLUTE)
         # The scan lists all files. The glob rule of the table filters them, so CMake and the run time agree.
         file(GLOB_RECURSE found CONFIGURE_DEPENDS LIST_DIRECTORIES false RELATIVE "${root}" "${root}/*")
@@ -178,16 +395,20 @@ function(hot_add_scripts)
             endif()
             list(APPEND prelude_names "${rel}")
         endforeach()
-        set(A_PRELUDES ${user_preludes} ${A_PRELUDES})
+        set(host_preludes ${default_preludes} ${A_PRELUDES})
+        set(A_PRELUDES ${default_preludes} ${user_preludes} ${A_PRELUDES})
         set(game ${A_TARGET})
         set(A_TARGET ${A_TARGET}_scripts)
         set(A_UNIT_ROOT "${root}")
         set(A_AOT ON)
         set_property(TARGET ${game} PROPERTY HOT_AOT_TABLE ${A_TARGET})
+        if(A_EMBEDDED_DIRS)
+            _hot_add_embedded_units()
+        endif()
     elseif(NOT A_TARGET OR NOT A_SCRIPTS)
         message(FATAL_ERROR "hot_add_scripts needs TARGET and ROOT or SCRIPTS")
-    elseif(DEFINED A_GLOBS OR DEFINED A_EXCLUDE)
-        message(FATAL_ERROR "hot_add_scripts: GLOBS and EXCLUDE work only with ROOT (target ${A_TARGET})")
+    elseif(DEFINED A_GLOBS OR DEFINED A_EXCLUDE OR DEFINED A_EMBEDDED_DIRS)
+        message(FATAL_ERROR "hot_add_scripts: GLOBS, EXCLUDE and EMBEDDED_DIRS work only with ROOT (target ${A_TARGET})")
     endif()
     if(A_OPTIMIZED AND NOT A_AOT)
         message(FATAL_ERROR "hot_add_scripts: OPTIMIZED works only with AOT (target ${A_TARGET})")
@@ -510,13 +731,24 @@ function(hot_add_scripts)
         if(A_PRELUDE_SUFFIX)
             list(APPEND host_args PRELUDE_SUFFIX ${A_PRELUDE_SUFFIX})
         endif()
-        # A table with no script has no host: hot_script_host needs a script.
-        if(scripts)
+        if(game)
+            # The ROOT form: one host for the program. hot-ls finds new files in the script dirs, and it
+            # finds the user preludes with the suffix. The other preludes are scripts of the host too.
+            if(NOT A_PRELUDE_SUFFIX)
+                set(host_preludes ${A_PRELUDES})
+            endif()
+            if(A_EMBEDDED_DIRS)
+                get_property(e_suffix GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
+                get_property(e_prefix GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE)
+                list(APPEND host_args EMBEDDED_SUFFIX ${e_suffix} EMBEDDED_PREFIX_FILE ${e_prefix})
+            endif()
+            hot_script_host(NAME ${game} SCRIPT_DIRS ${root} ${A_EMBEDDED_DIRS} SCRIPTS ${host_preludes}
+                            INCLUDES ${A_INCLUDES} ${fmt_includes} PRELUDES ${host_preludes} ${host_args})
+            _hot_copy_usage_requirements(${game} ${A_TARGET})
+        elseif(scripts)
+            # A table with no script has no host: hot_script_host needs a script.
             hot_script_host(NAME ${A_TARGET} SCRIPTS ${scripts} INCLUDES ${A_INCLUDES} ${fmt_includes}
                             PRELUDES ${A_PRELUDES} ${host_args})
-        endif()
-        if(game)
-            target_link_libraries(${game} PRIVATE ${A_TARGET})
         endif()
         return()
     endif()

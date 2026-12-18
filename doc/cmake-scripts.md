@@ -18,7 +18,9 @@ hot_add_scripts(TARGET name SCRIPTS a.hot b.hot AOT [OPTIMIZED]
                 [DEPENDS file...] [OUT_DIR dir] [UNIT_ROOT dir] [PARSE_TARGET target]
                 [RUNTIME_TARGET target] [HOST_TARGET target] [PRELUDE_SUFFIX suffix] [HOTC_ARGS arg...])
 hot_add_scripts(TARGET program ROOT dir GLOBS pattern... [EXCLUDE pattern...] [PRELUDES file...]
-                [OPTIMIZED] [the other keywords of the AOT mode, except UNIT_ROOT])
+                [EMBEDDED_DIRS dir...] [OPTIMIZED] [the other keywords of the AOT mode, except UNIT_ROOT])
+hot_register_script_defaults(RUNTIME_TARGET target PRELUDES file... PRELUDE_SUFFIX suffix)
+hot_register_embedded_type(SUFFIX suffix PREFIX_FILE file HANDLERS_FILE file [UNIT_PREFIX prefix])
 ```
 
 The function runs `hotc` at build time. It has two modes. `AOT` selects the second mode. The function also calls `hot_script_host` with the name `TARGET`, so the language server knows the scripts. Call it after `add_subdirectory` of Hot++.
@@ -57,10 +59,20 @@ The function checks its arguments. A word that is not a keyword stops the config
 | `ROOT` | none | The script root. CMake scans all files below it with `CONFIGURE_DEPENDS`, so a new file runs the configure step again. A relative path is relative to the current source folder. |
 | `GLOBS` | none, required | The include patterns. A script is a file below `ROOT` that matches one pattern. |
 | `EXCLUDE` | empty | The exclude patterns. A file that matches one is not a script. |
+| `EMBEDDED_DIRS` | empty | Folders with documents of the registered embedded type (see below). |
+| `PARSE_TARGET`, `HOST_TARGET` | the program | The parse of `hotc` and the hot-ls host get the options of this target. |
 
 A pattern matches the path below `ROOT`. `*` matches each character, also `/`. `?` matches one character. Each other character matches only itself. For example, `*.hot` matches `a.hot` and `sub/b.hot`.
 
-The unit name of a script is its path below `ROOT` without `.hot`. With `PRELUDE_SUFFIX`, a match that ends with the suffix is a prelude, not a script. The prelude order is: these preludes sorted by path, then `PRELUDES`. The environment hash depends on this order.
+The unit name of a script is its path below `ROOT` without `.hot`. With `PRELUDE_SUFFIX`, a match that ends with the suffix is a prelude, not a script. The prelude order is: the default preludes, these preludes sorted by path, then `PRELUDES`. The environment hash depends on this order.
+
+The library gets the include folders, the definitions and the compile options of the program. It also gets the usage requirements of each target that the program links at the time of the call. It does not link these targets.
+
+The function writes one hot-ls host with the name of the program. Its script folders are `ROOT` and `EMBEDDED_DIRS`. It has the prelude suffix, the preludes and the embedded rule. The host also exists for a table with no script. Do not call `hot_script_host` for the same scripts.
+
+`hot_register_script_defaults` stores defaults for each `ROOT` call. A library that hosts the scripts (for example `Core.HotScript`) calls it one time. `RUNTIME_TARGET` and `PRELUDE_SUFFIX` apply when the call does not give them. The default `PRELUDES` go first in the prelude order. Their names in the table are their file names.
+
+`hot_register_embedded_type` registers one document type with embedded scripts, for example `.rml`. A document below an `EMBEDDED_DIRS` folder with the suffix is a unit when a text check finds code: a `<script>` element with a body, or an `on*` handler attribute. The unit name of `<dir>/<path><suffix>` is `<UNIT_PREFIX>/<path><suffix>`. The build runs `hotc --mask-embedded <document> <PREFIX_FILE> --handlers <HANDLERS_FILE>` on each such document. With `EMBEDDED_DIRS`, the scripts are copied to `<binary dir>/<program>_aot_stage`, because all units must be below one root. A second type with a different suffix stops the configure step.
 
 No match is valid. The program then has a table with no script.
 
@@ -70,7 +82,8 @@ These calls stop the configure step:
 
 - `ROOT` and `SCRIPTS` in one call: `hot_add_scripts: ROOT and SCRIPTS exclude each other`.
 - A second `ROOT` call for the same program: `hot_add_scripts: the target <program> has the AOT table <program>_scripts already`. A program links one table.
-- `GLOBS` or `EXCLUDE` without `ROOT`.
+- `GLOBS`, `EXCLUDE` or `EMBEDDED_DIRS` without `ROOT`.
+- `EMBEDDED_DIRS` without `hot_register_embedded_type`.
 
 ### The migrate target
 
