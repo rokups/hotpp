@@ -151,17 +151,24 @@ TEST(ReloadHookTranslation, ConstructorHashIgnoresSpacesAndTracksBody)
     EXPECT_TRUE(ctor_hash("    public float x = 0.0;").empty()); // no constructor: no hash
 }
 
-TEST(ReloadHookTranslation, AotBuildHasNoHashes)
+// Plain AOT keeps the hashes, because an override compares them. Optimized AOT has none.
+TEST(ReloadHookTranslation, PlainAotBuildHasHashesAndOptimizedHasNone)
 {
     TempDir dir;
     write_file(dir.path() / "w.h", kHeaderV1);
     hotc::TranslateOptions o = temp_options(
         dir, "using \"w.h\";\nclass Foo : Widget {\n    public float x = 1.0;\n    public Foo() { this.x = 2.0; }\n}\n");
     o.aot = true;
-    const hotc::TranslateResult r = hotc::translate(o);
-    ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_EQ(r.cpp.find("ctor_hash"), std::string::npos) << r.cpp;
-    EXPECT_TRUE(hashes(r.cpp, "Foo_fields[] = {").empty()) << r.cpp;
+    const hotc::TranslateResult plain = hotc::translate(o);
+    ASSERT_TRUE(plain.ok) << plain.diagnostics;
+    EXPECT_NE(plain.cpp.find("ctor_hash"), std::string::npos) << plain.cpp;
+    EXPECT_FALSE(hashes(plain.cpp, "Foo_fields[] = {").empty()) << plain.cpp;
+
+    o.aot_optimized = true;
+    const hotc::TranslateResult optimized = hotc::translate(o);
+    ASSERT_TRUE(optimized.ok) << optimized.diagnostics;
+    EXPECT_EQ(optimized.cpp.find("ctor_hash"), std::string::npos) << optimized.cpp;
+    EXPECT_TRUE(hashes(optimized.cpp, "Foo_fields[] = {").empty()) << optimized.cpp;
 }
 
 // The hash does not depend on the generation. A field initializer cannot hold a lambda, so a "new" stands for a generated name.
