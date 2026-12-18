@@ -39,10 +39,11 @@ foreach(variant hot cpp)
     endif()
     set(target sample_jit_${variant})
     add_executable(${target} main.cpp)
-    # hot_add_host sets ENABLE_EXPORTS (the generation modules resolve host and runtime symbols
-    # from the executable) and the define HOT_SCRIPT_DIR (the folder script, not in a portable
-    # build). HOT_SAMPLE_EXT is the extension of the variant.
-    hot_add_host(TARGET ${target} MODE HOT_RELOAD SCRIPTS script/wolf.${ext}
+    # The script is AOT code in the program, and the backend overrides it at run time. hot_add_host
+    # sets ENABLE_EXPORTS (the generation modules resolve host and runtime symbols from the
+    # executable) and the define HOT_SCRIPT_DIR (the folder script, not in a portable build).
+    # HOT_SAMPLE_EXT is the extension of the variant.
+    hot_add_host(TARGET ${target} MODE AOT_RELOAD SCRIPTS script/wolf.${ext}
                  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} DEPENDS Creature.h)
     target_link_libraries(${target} PRIVATE hot::jit_backend)
     target_compile_definitions(${target} PRIVATE HOT_SAMPLE_EXT=".${ext}")

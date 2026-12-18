@@ -89,9 +89,8 @@ cmake --build build
 Each sample is a small project. It builds in the Hot++ tree and as a separate project. Each sample has a `README.md` with the sections "How it works", "Files", "Build and run" and "Adapt it to your project". The page [Embedding](embedding.html) maps each hosting situation to its sample and has the code outline.
 
 - [aot](https://github.com/rokups/hotpp/tree/master/samples/aot): the C++ of the scripts is in the binary.
-- [runtime-compile](https://github.com/rokups/hotpp/tree/master/samples/runtime-compile): the program compiles a script at run time.
-- [precompiled-library](https://github.com/rokups/hotpp/tree/master/samples/precompiled-library): the build makes a script library and the program loads it.
-- [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload): the program replaces the code of a live object.
+- [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload): the program overrides an AOT script at run time and keeps the live object.
+- [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload): a full reload with AOT code.
 - [clang-files-backend](https://github.com/rokups/hotpp/tree/master/samples/clang-files-backend): the program builds `ClangFilesBackend` itself.
 - [jit-backend](https://github.com/rokups/hotpp/tree/master/samples/jit-backend): the program builds `JitBackend` itself. It needs the JIT backend (`HOT_ENABLE_JIT`).
 

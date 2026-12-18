@@ -7,16 +7,11 @@
 # without the translator (HOT_BUILD_TRANSLATOR=OFF) has them only with HOT_HOST_HOTC.
 if(TARGET hot::hotc)
     add_subdirectory(aot)
-    # The sample loads a library at run time, so an AOT-only platform (no loader) skips it.
-    if(NOT HOT_AOT_ONLY_PLATFORM)
-        add_subdirectory(precompiled-library)
-    endif()
 else()
     message(STATUS "samples: skipped (no target hot::hotc, set HOT_HOST_HOTC)")
 endif()
 if(TARGET hot::hotc AND TARGET hot_backend)
     add_subdirectory(aot-reload)
-    add_subdirectory(runtime-compile)
     add_subdirectory(hot-reload)
     add_subdirectory(clang-files-backend)
     add_subdirectory(jit-backend)
@@ -30,8 +25,7 @@ endif()
 # removes this folder, so no sample test runs at the same time as the clean test.
 if(COMMAND hot_gtest AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.28) # needs set_property(TEST DIRECTORY)
     get_property(_hot_sample_subdirs DIRECTORY PROPERTY SUBDIRECTORIES)
-    foreach(_hot_dir aot aot-reload runtime-compile hot-reload clang-files-backend jit-backend imgui
-                     precompiled-library launcher)
+    foreach(_hot_dir aot aot-reload hot-reload clang-files-backend jit-backend imgui launcher)
         # A build without a backend (HOT_FORCE_AOT_ONLY) does not add some sample folders.
         if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/${_hot_dir}" IN_LIST _hot_sample_subdirs)
             continue()

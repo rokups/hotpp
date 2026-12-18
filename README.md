@@ -31,16 +31,19 @@ class Wolf : Creature {
 }
 ```
 
-The host loads generation 1, makes an object and reloads (trimmed from [samples/hot-reload](samples/hot-reload/)):
+The host starts the AOT code, makes an object and reloads (trimmed from [samples/aot-reload](samples/aot-reload/)):
 
 ```cpp
 hot::Loader loader;
 auto backend = hot::make_default_backend(options);      // JIT or clang files
-loader.load(std::move(*backend->load({path, text_v1, {}}, 1).module));
+backend->seed_slots(hot::aot_table.slots);
+loader.load_aot(hot::aot_table);                        // the AOT code of the build
 std::unique_ptr<Creature> wolf(static_cast<Creature*>(loader.find("Wolf")->create().native));
 wolf->Tick(1.0f / 60.0f);
 
-loader.request_reload(backend->load({path, text_v2, {}}, 2));   // validate
+hot::LoadResult built = backend->load({path, text_v2, {}}, hot::active_generation + 1);
+built.module->unit = "wolf";                             // the AOT unit that it overrides
+loader.request_reload(std::move(*built.module));         // validate
 loader.commit_pending();                                        // swap, at a safe point
 wolf->Tick(1.0f / 60.0f);                                       // same pointer, new code
 ```
@@ -96,7 +99,7 @@ The prebuilt SDKs for Linux and Windows are in the release [`latest`](https://gi
 
 The documentation is at <https://rokups.github.io/hotpp/>: [Introduction](https://rokups.github.io/hotpp/intro.html), [Getting started](https://rokups.github.io/hotpp/getting-started.html), [Hot reload](https://rokups.github.io/hotpp/hot-reload.html), [the `.hot` language](https://rokups.github.io/hotpp/types.html), [C++ scripts](https://rokups.github.io/hotpp/cpp-scripts.html), [Embedding](https://rokups.github.io/hotpp/embedding.html), [Tools](https://rokups.github.io/hotpp/tools.html) and [Development notes](https://rokups.github.io/hotpp/development.html).
 
-Each folder in [samples/](samples/) shows one way to host Hot++: [aot](samples/aot/), [aot-reload](samples/aot-reload/), [runtime-compile](samples/runtime-compile/), [precompiled-library](samples/precompiled-library/), [hot-reload](samples/hot-reload/), [clang-files-backend](samples/clang-files-backend/), [jit-backend](samples/jit-backend/) and [imgui](samples/imgui/).
+Each folder in [samples/](samples/) shows one way to host Hot++: [aot](samples/aot/), [aot-reload](samples/aot-reload/), [hot-reload](samples/hot-reload/), [clang-files-backend](samples/clang-files-backend/), [jit-backend](samples/jit-backend/) and [imgui](samples/imgui/).
 
 ## Status
 

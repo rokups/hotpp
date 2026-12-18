@@ -4,7 +4,7 @@
 
 // Run-time override and revert of one AOT unit (big task 14, steps 5 and 6). The binary has two
 // AOT scripts (units "override_a_v1" and "override_b_v1") and a backend. The call sequence is the
-// one of samples/hot-reload/main.cpp: load, request_reload, commit_pending, frame_boundary.
+// one of samples/aot-reload/main.cpp: load, request_reload, commit_pending, frame_boundary.
 #include "Actor.h"
 #include "hot/aot.h"
 #include "hot/backend.h"

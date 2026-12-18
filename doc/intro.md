@@ -35,16 +35,19 @@ class Wolf : Creature {
 }
 ```
 
-The host loads generation 1, makes an object and reloads (trimmed from [samples/hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload/)):
+The host starts the AOT code, makes an object and reloads (trimmed from [samples/aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload/)):
 
 ```cpp
 hot::Loader loader;
 auto backend = hot::make_default_backend(options);      // JIT or clang files
-loader.load(std::move(*backend->load({path, text_v1, {}}, 1).module));
+backend->seed_slots(hot::aot_table.slots);
+loader.load_aot(hot::aot_table);                        // the AOT code of the build
 std::unique_ptr<Creature> wolf(static_cast<Creature*>(loader.find("Wolf")->create().native));
 wolf->Tick(1.0f / 60.0f);
 
-loader.request_reload(backend->load({path, text_v2, {}}, 2));   // validate
+hot::LoadResult built = backend->load({path, text_v2, {}}, hot::active_generation + 1);
+built.module->unit = "wolf";                             // the AOT unit that it overrides
+loader.request_reload(std::move(*built.module));         // validate
 loader.commit_pending();                                        // swap, at a safe point
 wolf->Tick(1.0f / 60.0f);                                       // same pointer, new code
 ```

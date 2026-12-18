@@ -28,17 +28,20 @@ compiler (the object library `jit_backend_cpp_scripts_plain`). This shows that a
 
 1. The program fills `hot::JitOptions` (see the table below).
 2. `hot::JitBackend backend(options)` makes the backend. It is declared before the loader.
-3. `backend.load(source, 1)` translates the script, compiles it in memory and loads the code with
-   LLVM ORC. Each call makes a new JITDylib. It returns a `hot::LoadResult`.
-4. `hot::Loader::load` takes the module. The program makes a `Wolf` and calls `Tick` three times.
-5. The module keeps the JIT alive, so the code stays valid until the module goes.
+3. `backend.seed_slots(hot::aot_table.slots)` and `loader.load_aot(hot::aot_table)` start the AOT
+   code of the script. `hot_add_host(... MODE AOT_RELOAD ...)` compiles it into the program.
+4. `backend.load(source, hot::active_generation + 1)` translates the script, compiles it in memory
+   and loads the code with LLVM ORC. Each call makes a new JITDylib. It returns a `hot::LoadResult`.
+5. The program sets `Module::unit` to the unit of the AOT script. `request_reload` and `commit_pending`
+   override the AOT unit. The program makes a `Wolf` and calls `Tick` three times.
+6. The module keeps the JIT alive, so the code stays valid until the module goes.
 
 ## Files
 
 - `Creature.h`: the host class. It is header-only.
 - `script/wolf.hot` and `script/wolf.cpp`: the script in two variants. The class `Wolf` derives from `Creature` and overrides `Tick`.
-- `main.cpp`: the program. It fills `hot::JitOptions`, compiles the script, loads it
-  and calls `Tick` three times.
+- `main.cpp`: the program. It fills `hot::JitOptions`, starts the AOT code, compiles the script,
+  overrides the AOT unit and calls `Tick` three times.
 - `CMakeLists.txt`: the build. It works in the Hot++ tree and as a separate project.
 
 ## Options

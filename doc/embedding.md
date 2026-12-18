@@ -44,9 +44,10 @@ Q6 -->|No| RT["Compile at run time"]
 |---|---|
 | AOT | [aot](https://github.com/rokups/hotpp/tree/master/samples/aot) |
 | AOT with run-time overrides | [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload) |
-| Precompiled library | [precompiled-library](https://github.com/rokups/hotpp/tree/master/samples/precompiled-library) |
-| Compile at run time | [runtime-compile](https://github.com/rokups/hotpp/tree/master/samples/runtime-compile) |
-| Hot reload | [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload) |
+| Precompiled library | the test [precompiled_script_tests.cpp](https://github.com/rokups/hotpp/tree/master/tests/integration/backends/precompiled_script_tests.cpp) |
+| Compile at run time | [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload) |
+| Hot reload | [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload) |
+| Full reload with AOT | [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload) |
 | Explicit Clang files backend | [clang-files-backend](https://github.com/rokups/hotpp/tree/master/samples/clang-files-backend) |
 | In-process JIT | [jit-backend](https://github.com/rokups/hotpp/tree/master/samples/jit-backend) |
 
@@ -58,9 +59,10 @@ Pick the row that matches your program. Each sample is a small project that buil
 
 | Situation | Links | Key API | Sample |
 |---|---|---|---|
-| Compile at run time | `hot_backend` | `make_default_backend` | [runtime-compile](https://github.com/rokups/hotpp/tree/master/samples/runtime-compile) |
-| Precompiled library | `hot_runtime` | `module_from_library` | [precompiled-library](https://github.com/rokups/hotpp/tree/master/samples/precompiled-library) |
-| Hot reload | `hot_backend` | `request_reload`, `commit_pending`, `frame_boundary` | [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload) |
+| Compile at run time | `hot_backend` | `make_default_backend` | [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload) |
+| Precompiled library | `hot_runtime` | `module_from_library` | the test [precompiled_script_tests.cpp](https://github.com/rokups/hotpp/tree/master/tests/integration/backends/precompiled_script_tests.cpp) |
+| Hot reload | `hot_backend` | `request_reload`, `commit_pending`, `frame_boundary` | [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload) |
+| Full reload with AOT | `hot_backend` | `reset`, `load_aot` with a filtered table | [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload) |
 | In-process JIT | `hot_jit_backend` (needs `HOT_ENABLE_JIT`) | `JitBackend` | [jit-backend](https://github.com/rokups/hotpp/tree/master/samples/jit-backend) |
 | Explicit Clang files backend | `hot_clang_backend` | `ClangFilesBackend` | [clang-files-backend](https://github.com/rokups/hotpp/tree/master/samples/clang-files-backend) |
 | AOT | `hot::aot` (through `hot_add_host` with `MODE AOT`) | `AotRegistry` | [aot](https://github.com/rokups/hotpp/tree/master/samples/aot) |

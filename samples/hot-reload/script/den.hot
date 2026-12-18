@@ -1,0 +1,9 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// The second unit of the sample. It does not change, so the full reload keeps its AOT code.
+class Den {
+    public int wolves = 0;
+    public void Enter() { wolves = wolves + 1; }
+}

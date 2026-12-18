@@ -7,11 +7,9 @@ A sample builds in the Hot++ source tree. Most samples also build as a separate 
 |---|---|---|---|---|
 | [aot](aot/) | The C++ of the scripts is in the binary. No loader. No compiler at run time. | `hot::AotRegistry`, `hot_add_host(... MODE AOT ...)` | `hot_add_host` links the script library. It links `hot::aot`. | ready |
 | [aot-reload](aot-reload/) | AOT scripts start in the binary. The program overrides one script from source at run time, then goes back to the AOT code. It needs a compiler for the override. | `hot::Loader::load_aot`, `hot::Backend::seed_slots`, `hot::Loader::revert_unit`, `hot_add_host(... MODE AOT_RELOAD ...)` | `hot_add_host` links the script library and `hot::backend` (not `hot::aot`). | ready |
-| [runtime-compile](runtime-compile/) | The program compiles a script at run time and loads it. | `hot::make_default_backend`, `hot::DefaultBackendOptions`, `hot::Loader` | `hot_backend` | ready |
-| [precompiled-library](precompiled-library/) | The build makes a script library. The program loads it. | `hot::module_from_library`, `hot::Loader`, `hot_add_host(... MODE PRECOMPILED ...)` | `hot::runtime` | ready |
-| [hot-reload](hot-reload/) | The program reloads a script and keeps the live object. | `hot::Loader::request_reload`, `commit_pending`, `frame_boundary` | `hot_backend` | ready |
-| [clang-files-backend](clang-files-backend/) | The backend runs an external `clang++` and loads the `.so`. | `hot::ClangFilesBackend`, `hot::ClangFilesOptions` | `hot_clang_backend` | ready |
-| [jit-backend](jit-backend/) | The backend compiles in memory with the Clang library. It needs the JIT backend (`HOT_ENABLE_JIT`). | `hot::JitBackend`, `hot::JitOptions` | `hot_jit_backend` | ready |
+| [hot-reload](hot-reload/) | A full reload with AOT code: reset, `load_aot` with a filtered table, then the load of the changed unit. | `hot::Loader::reset`, `load_aot`, `request_reload`, `commit_pending` | `hot_add_host(... MODE AOT_RELOAD ...)` | ready |
+| [clang-files-backend](clang-files-backend/) | AOT scripts. The backend runs an external `clang++`, loads the `.so` and overrides the AOT unit. | `hot::ClangFilesBackend`, `hot::ClangFilesOptions` | `hot_clang_backend` | ready |
+| [jit-backend](jit-backend/) | AOT scripts. The backend compiles in memory with the Clang library and overrides the AOT unit. It needs the JIT backend (`HOT_ENABLE_JIT`). | `hot::JitBackend`, `hot::JitOptions` | `hot_jit_backend` | ready |
 | [imgui](imgui/) | A Dear ImGui window whose user interface a script draws. It reloads the script. It needs SDL3 and CMake 3.24. It builds nothing without them. | `hot::ClangFilesBackend`, `hot::Loader::request_reload` | `hot_runtime`, `hot_clang_backend` | ready |
 
 Copy your host from these samples. The folder `tests/engine` is a test host for the Hot++ tests. It is not a model for a user project.

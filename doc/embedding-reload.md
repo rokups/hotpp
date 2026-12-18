@@ -40,7 +40,7 @@ The result converts to `true` for `Applied` and `Pending`. The reason is one of 
 
 **Failure:** read `status`, `reason` and `error`. For `Failed`, the old generation goes on. For `FullReloadRequired`, do a full reload (below).
 
-**Sample:** [hot-reload](https://github.com/rokups/hotpp/tree/master/samples/hot-reload). See also [Hot reload](hot-reload.html) for the changes that a reload accepts.
+**Sample:** [aot-reload](https://github.com/rokups/hotpp/tree/master/samples/aot-reload). See also [Hot reload](hot-reload.html) for the changes that a reload accepts.
 
 ### Visit the live objects
 
@@ -61,4 +61,4 @@ For `FullReloadRequired`, the host does these steps:
 5. Call `loader.load(module)`.
 6. Restore the host state.
 
-The host does the serialization. The script has no hook for it. `reset` returns `false` and changes nothing when objects remain. The error is, for example, `2 live objects remain: Player x1, Weapon x1`. It also fails when a reload is pending or a generation is pinned. The check for a call from script code is exact only in `EntryCounters` mode. The host must not call `reset` from script code. After `reset`, pointers from `find()`, `module_state()` and `thunk()` are invalid. The runtime does not see a change in a native header: the host starts a full reload itself. `LoadResult::dependencies` lists the files that the build read other than the script. The host watches them, and a change needs a full reload. `tests/engine/Harness.cpp` (`full_reload`) shows the full reload sequence. It is a test host: for a user project, start from `samples/hot-reload`.
+The host does the serialization. The script has no hook for it. `reset` returns `false` and changes nothing when objects remain. The error is, for example, `2 live objects remain: Player x1, Weapon x1`. It also fails when a reload is pending or a generation is pinned. The check for a call from script code is exact only in `EntryCounters` mode. The host must not call `reset` from script code. After `reset`, pointers from `find()`, `module_state()` and `thunk()` are invalid. The runtime does not see a change in a native header: the host starts a full reload itself. `LoadResult::dependencies` lists the files that the build read other than the script. The host watches them, and a change needs a full reload. `tests/engine/Harness.cpp` (`full_reload`) shows the full reload sequence. It is a test host: for a user project, start from `samples/hot-reload`, which does a full reload with AOT code.

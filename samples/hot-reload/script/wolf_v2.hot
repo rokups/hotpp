@@ -2,7 +2,8 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-// Generation 2 of the script. It adds the field howls. The fields bites and the base state stay.
+// The changed source of the unit wolf. It is not in the AOT table. The full reload loads it. It adds
+// the field howls.
 using "Creature.h";
 using <string>;
 
@@ -17,6 +18,6 @@ class Wolf : Creature {
         bites = bites + 1;
         howls = howls + 1;
         Hp = Hp - 1;
-        std.printf("[v2] %s: hp=%d howls=%d\n", Name.c_str(), Hp, howls);
+        std.printf("[v2] %s: bites=%d hp=%d howls=%d\n", Name.c_str(), bites, Hp, howls);
     }
 }
