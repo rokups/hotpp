@@ -65,8 +65,7 @@ int fail(const char* what, const std::string& detail = {})
     return 1;
 }
 
-// The unit name of an AOT script is the name of the script file without the extension.
-const char* const kUnit = "wolf";
+// The unit name of an AOT script is the file name without .hot. A .cpp script keeps .cpp.
 } // namespace
 
 int main(int argc, char** argv)
@@ -78,6 +77,8 @@ int main(int argc, char** argv)
         return 2;
     }
     const std::string ext = argc > 2 ? argv[2] : script_ext();
+    // A .cpp script keeps the extension in the unit name.
+    const std::string kUnit = ext == ".cpp" ? "wolf.cpp" : "wolf";
     const std::string override_path = dir + "/wolf_override" + ext;
     std::string override_text;
     if (!read_file(override_path, override_text))
