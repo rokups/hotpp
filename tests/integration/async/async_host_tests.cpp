@@ -325,7 +325,7 @@ TEST_P(AsyncHost, CppCoroutineIsCancelledAfterReload)
     Host h;
     ASSERT_NO_FATAL_FAILURE(start(h, "async_cpp.cpp", "CppAsync"));
     hot::Task<int32_t> t = call(h, "CppAsync::Quarter", 20);
-    ASSERT_NO_FATAL_FAILURE(reload(h, "async_cpp.cpp", 2, "async_cpp"));
+    ASSERT_NO_FATAL_FAILURE(reload(h, "async_cpp.cpp", 2, "async_cpp.cpp"));
     const uint64_t stale0 = hot::stale_call_count();
     testing::internal::CaptureStderr();
     t.resume();
