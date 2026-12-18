@@ -49,7 +49,6 @@ endif()
 # HOT_FORCE_AOT_ONLY makes a desktop host build like an AOT-only platform, so a test can check
 # the configuration. The host is the target here, so the translator and hotc stay on (the AOT
 # tests need hotc). The backends are off, the loader has no dlopen and hot_runtime has HOT_AOT_ONLY.
-# Each hot_add_scripts call then compiles ahead of time (HOT_SCRIPT_AOT).
 option(HOT_FORCE_AOT_ONLY "Build a desktop host as an AOT-only platform (no backend, no loader)" OFF)
 set(HOT_AOT_ONLY_FORCED OFF)
 if(HOT_FORCE_AOT_ONLY AND NOT HOT_AOT_ONLY_PLATFORM)
@@ -147,14 +146,6 @@ if(HOT_SCRIPT_OPTIMIZED)
     set(HOT_ENABLE_JIT OFF)
     message(STATUS "HOT_SCRIPT_OPTIMIZED: the backends are off (HOT_ENABLE_CLANG_FILES and HOT_ENABLE_JIT)")
 endif()
-# HOT_SCRIPT_AOT: each hot_add_scripts call compiles ahead of time. HOT_SCRIPT_OPTIMIZED and
-# HOT_FORCE_AOT_ONLY set it.
-# MIGRATION-TEMP: the cache entry is the test switch of the plain *-aot presets. Step 8 removes it with RELOAD.
-option(HOT_SCRIPT_AOT "Compile each hot_add_scripts call ahead of time (test switch of the plain AOT presets)" OFF)
-if(HOT_SCRIPT_OPTIMIZED OR HOT_AOT_ONLY_FORCED)
-    set(HOT_SCRIPT_AOT ON)
-endif()
-
 # All scratch files go under one root. HOT_KEEP_TEMP keeps them for debugging.
 option(HOT_KEEP_TEMP "Keep the scratch files under tmp/ for debugging" OFF)
 set(HOT_SCRATCH_DIR ${CMAKE_BINARY_DIR}/tmp)
@@ -355,7 +346,7 @@ else()
     message(STATUS "Clang files backend: off (HOT_BUILD_TRANSLATOR=OFF)")
 endif()
 if(NOT HOT_CLANG_FILES_ENABLED AND NOT HOT_JIT_ENABLED)
-    message(STATUS "No run-time backend: hot::backend is not built. Only AOT and PRECOMPILED hosts work.")
+    message(STATUS "No run-time backend: hot::backend is not built. Only MODE AOT hosts and script libraries work.")
     if(HOT_BUILD_TESTS AND NOT HOT_BUILD_TRANSLATOR)
         message(STATUS "The tests that need a run-time backend are not built (HOT_BUILD_TRANSLATOR=OFF).")
     elseif(HOT_BUILD_TESTS AND HOT_AOT_ONLY_FORCED)

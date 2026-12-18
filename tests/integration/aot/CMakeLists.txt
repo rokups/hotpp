@@ -10,7 +10,7 @@
 
 # aot_demo has the C++ of a script in the binary. It links hot_aot and not hot_runtime, so it has
 # no loader, no migration, no dlopen and no Clang. Actor.cpp and Util.cpp are the engine.
-hot_add_scripts(TARGET aot_demo_scripts AOT SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot
+hot_add_scripts(TARGET aot_demo_scripts SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot
                     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
                     DEPENDS ${HOT_HEADERS})
 add_executable(aot_demo aot_demo_main.cpp ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
@@ -47,7 +47,7 @@ if(TARGET hot_backend)
 endif()
 
 # Two scripts in one AOT library: the demo and the module variables.
-hot_add_scripts(TARGET aot_registry_scripts AOT
+hot_add_scripts(TARGET aot_registry_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot ${PROJECT_SOURCE_DIR}/tests/scripts/module_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -79,7 +79,7 @@ endif()
 # An override needs the slots of the AOT unit. HOT_SCRIPT_OPTIMIZED makes this target
 # optimized, and optimized AOT code has no slots, so that build has no such test.
 if(TARGET hot_backend AND NOT HOT_SCRIPT_OPTIMIZED)
-    hot_add_scripts(TARGET aot_override_scripts AOT
+    hot_add_scripts(TARGET aot_override_scripts
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/override_a_v1.hot ${PROJECT_SOURCE_DIR}/tests/scripts/override_b_v1.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
@@ -95,7 +95,7 @@ endif()
 
 # A script method calls a protected non-virtual member of the native base (friend state struct).
 if(TARGET hot_backend)
-hot_add_scripts(TARGET aot_friend_scripts AOT
+hot_add_scripts(TARGET aot_friend_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/friend_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -110,7 +110,7 @@ endif()
 
 # A script passes a field of a native value type to a native "T*" parameter (HOT-68).
 if(TARGET hot_backend)
-hot_add_scripts(TARGET aot_addrof_scripts AOT
+hot_add_scripts(TARGET aot_addrof_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/addrof_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -125,7 +125,7 @@ endif()
 
 # The alive check of a raw pointer parameter: a freed object throws in the script (alive_flow.h).
 if(TARGET hot_backend)
-hot_add_scripts(TARGET aot_alive_scripts AOT
+hot_add_scripts(TARGET aot_alive_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/weak_local_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -141,7 +141,7 @@ endif()
 
 # The pin of a borrow: the object of a "ref" local lives for the scope (design 06, "Pin").
 if(TARGET hot_backend)
-hot_add_scripts(TARGET aot_pin_scripts AOT
+hot_add_scripts(TARGET aot_pin_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/borrow_ref_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -157,7 +157,7 @@ endif()
 # The module attribute [implicit_base("RefBase")] (HOT-159) in an AOT library. The script has a script
 # interface, so HOT_SCRIPT_OPTIMIZED has no such test.
 if(TARGET hot_backend AND NOT HOT_SCRIPT_OPTIMIZED)
-hot_add_scripts(TARGET aot_implicit_base_scripts AOT
+hot_add_scripts(TARGET aot_implicit_base_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/implicit_base_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -174,7 +174,7 @@ endif()
 # Optimized AOT (MODE AOT OPTIMIZED): the same scripts, built with "hotc --aot-optimized". The
 # optimized libraries have no slots, so the loader cannot override or reload them.
 # aot_demo_opt runs the demo like aot_demo. The parity test compares the two outputs.
-hot_add_scripts(TARGET aot_demo_opt_scripts AOT OPTIMIZED SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot
+hot_add_scripts(TARGET aot_demo_opt_scripts OPTIMIZED SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot
                     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
                     DEPENDS ${HOT_HEADERS})
 add_executable(aot_demo_opt aot_demo_main.cpp ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
@@ -187,7 +187,7 @@ if(TARGET integration_aot_parity_tests)
 endif()
 
 # The registry tests and the load tests with the optimized library of two scripts.
-hot_add_scripts(TARGET aot_registry_opt_scripts AOT OPTIMIZED
+hot_add_scripts(TARGET aot_registry_opt_scripts OPTIMIZED
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot ${PROJECT_SOURCE_DIR}/tests/scripts/module_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})
@@ -220,7 +220,7 @@ endforeach()
 
 # An optimized unit with [fn_invoker] keeps its function table. The other units stay as before:
 # the CTest "aot_keep_other_units_equal" compares their generated files with the registry target.
-hot_add_scripts(TARGET aot_keep_scripts AOT OPTIMIZED
+hot_add_scripts(TARGET aot_keep_scripts OPTIMIZED
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_demo.hot ${PROJECT_SOURCE_DIR}/tests/scripts/module_v1.hot
         ${PROJECT_SOURCE_DIR}/tests/scripts/aot_keep_base.hot ${PROJECT_SOURCE_DIR}/tests/scripts/aot_keep.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
@@ -270,7 +270,7 @@ foreach(variant "" _opt)
     if(variant STREQUAL "_opt")
         set(opt_keyword OPTIMIZED)
     endif()
-    hot_add_scripts(TARGET aot_cover${variant}_scripts AOT ${opt_keyword}
+    hot_add_scripts(TARGET aot_cover${variant}_scripts ${opt_keyword}
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_cover.hot ${PROJECT_SOURCE_DIR}/tests/scripts/aot_cover_cpp.cpp
         ${PROJECT_SOURCE_DIR}/tests/scripts/aot_opt_fields.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
@@ -292,7 +292,7 @@ endif()
 # Step 1 of doc/plan-single-aot-mode.md: the unit name of a ".cpp" script, the compile flags and the class size of the AOT code against a run-time override.
 # A plain AOT table has the slots that the override needs, so the optimized build has no such test.
 if(TARGET hot_backend AND NOT HOT_SCRIPT_OPTIMIZED)
-    hot_add_scripts(TARGET aot_step1_scripts AOT
+    hot_add_scripts(TARGET aot_step1_scripts
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/config_probe.cpp
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
@@ -310,7 +310,7 @@ endif()
 # HOT_SCRIPT_OPTIMIZED makes this AOT target optimized. hotc does not compile script
 # interfaces in the optimized AOT mode, so that build has no such test.
 if(NOT HOT_SCRIPT_OPTIMIZED)
-    hot_add_scripts(TARGET aot_iface_scripts AOT SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/iface_v1.hot
+    hot_add_scripts(TARGET aot_iface_scripts SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/iface_v1.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
     add_executable(integration_aot_iface_tests aot_iface_tests.cpp
@@ -321,7 +321,7 @@ if(NOT HOT_SCRIPT_OPTIMIZED)
     hot_gtest(integration_aot_iface_tests PROPERTIES LABELS aot)
 
     # A script interface of an imported unit: two units, the importer implements and calls it.
-    hot_add_scripts(TARGET aot_iface_units_scripts AOT
+    hot_add_scripts(TARGET aot_iface_units_scripts
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_iface_units/aot_shape_lib.hot
                 ${PROJECT_SOURCE_DIR}/tests/scripts/aot_iface_units/aot_shape_user.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
@@ -380,7 +380,7 @@ foreach(set_name units units_chain)
             set(scripts ${_hot_chain_scripts})
         endif()
         set(name ${set_name}${variant})
-        hot_add_scripts(TARGET aot_${name}_scripts AOT ${opt_keyword} SCRIPTS ${scripts}
+        hot_add_scripts(TARGET aot_${name}_scripts ${opt_keyword} SCRIPTS ${scripts}
             INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
             DEPENDS ${HOT_HEADERS})
         add_executable(integration_aot_${name}_tests aot_units_tests.cpp
@@ -458,7 +458,7 @@ endif()
 # generator once produced: the layout table of a value struct, the slot table, the field table, a
 # base(...) call that uses a constructor parameter alone, and a lambda with and without a capture.
 if(NOT MSVC)
-    hot_add_scripts(TARGET warn_free_scripts AOT
+    hot_add_scripts(TARGET warn_free_scripts
                     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/warn_free.hot
                     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
                     DEPENDS ${HOT_HEADERS})
@@ -467,7 +467,7 @@ endif()
 
 # A script calls "x?.M<T>()" on a native pointer: the AOT C++ needs ".template".
 if(TARGET hot_backend)
-hot_add_scripts(TARGET aot_safe_template_scripts AOT
+hot_add_scripts(TARGET aot_safe_template_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/safe_template_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})

@@ -47,7 +47,7 @@ add_executable(bench_backends_opt bench_backends.cpp BenchEngine.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
 target_include_directories(bench_backends_opt PRIVATE ${PROJECT_SOURCE_DIR}/tests/engine ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(bench_backends_opt PRIVATE hot_backend)
-hot_add_scripts(TARGET bench_backends_opt_scripts AOT OPTIMIZED SCRIPTS ${BENCH_SCRIPTS}
+hot_add_scripts(TARGET bench_backends_opt_scripts OPTIMIZED SCRIPTS ${BENCH_SCRIPTS}
                 INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} DEPENDS BenchEngine.h)
 target_link_libraries(bench_backends_opt PRIVATE bench_backends_opt_scripts)
 set_target_properties(bench_backends_opt PROPERTIES ENABLE_EXPORTS ON)

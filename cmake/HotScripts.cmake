@@ -2,19 +2,16 @@
 # This work is licensed under the terms of the MIT license.
 # For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-# hot_add_scripts: compile scripts with the tool hotc. There are two modes.
+# hot_add_scripts: compile scripts ahead of time with the tool hotc. There are two forms.
 #
-#   hot_add_scripts(TARGET name SCRIPTS a.hot b.hot
-#                   [INCLUDES dir...] [FLAGS cxxflag...] [DEPENDS file...]
-#                   [OUT_DIR dir] [AFTER target] [HOST target] [HOTC_ARGS arg...])
-#   hot_add_scripts(TARGET name SCRIPTS a.hot b.hot AOT [OPTIMIZED]
-#                   [INCLUDES dir...] [PRELUDES file...] [FLAGS hotc-flag...]
-#                   [DEPENDS file...] [OUT_DIR dir] [HOTC_ARGS arg...]
-#                   [HOST_TARGET target] [PRELUDE_SUFFIX suffix])
 #   hot_add_scripts(TARGET program ROOT dir GLOBS pattern... [EXCLUDE pattern...] [PRELUDES file...]
-#                   [EMBEDDED_DIRS dir...] [OPTIMIZED] [the other options of the AOT mode, except UNIT_ROOT])
+#                   [EMBEDDED_DIRS dir...] [OPTIMIZED] [the other options of the SCRIPTS form, except UNIT_ROOT])
+#   hot_add_scripts(TARGET name SCRIPTS a.hot b.hot [OPTIMIZED]
+#                   [INCLUDES dir...] [PRELUDES file...] [FLAGS hotc-flag...]
+#                   [DEPENDS file...] [OUT_DIR dir] [HOTC_ARGS arg...] [UNIT_ROOT dir]
+#                   [PARSE_TARGET target] [RUNTIME_TARGET target] [HOST_TARGET target] [PRELUDE_SUFFIX suffix])
 #
-# The ROOT form is the AOT mode for one program. It makes the AOT library "program_scripts" and links
+# The ROOT form is the form of a program. It makes the AOT library "program_scripts" and links
 # it into "program". The scripts are the files below ROOT that match a GLOBS pattern and no EXCLUDE
 # pattern. A pattern matches the path below ROOT: "*" matches each character, also "/", and "?"
 # matches one character. CMake scans ROOT again at each build (CONFIGURE_DEPENDS). The unit name is
@@ -29,40 +26,32 @@
 # EMBEDDED_DIRS hold documents of the type of hot_register_embedded_type. The function writes one hot-ls
 # host with the name of the program: the script dirs are ROOT and EMBEDDED_DIRS, with the prelude suffix
 # and the embedded rule. This host also exists for a table with no script.
-# MIGRATION-TEMP: the SCRIPTS forms stay until the old modes go (doc/plan-single-aot-mode.md, step 8).
 #
-# The function also calls hot_script_host with the name TARGET. The host has the scripts
-# and the INCLUDES. In the default mode it has the FLAGS too. The language server uses
-# the host for completion.
-#
-# Default mode (no AOT): the function calls hot_add_script_modules (HotScriptModules.cmake) with
-# TARGET, SCRIPTS, INCLUDES, FLAGS, DEPENDS, OUT_DIR, AFTER, HOST and HOTC_ARGS. That file tells the
-# outputs. A non-empty HOT_HOTC_TARGET or HOT_SCRIPT_SYSROOT gives hotc --target or --sysroot.
+# The SCRIPTS form makes the static library "name" from a list of scripts. The tests use it to build
+# more than one table. Its table has no patterns. The function also calls hot_script_host with the
+# name "name". The host has the scripts and the INCLUDES. The language server uses the host for completion.
+# Script modules (the libraries that a backend loads) come from hot_add_script_modules (HotScriptModules.cmake).
 #
 # The target "TARGET_migrate" (not in "all") runs "hotc --migrate --check" on SCRIPTS.
 #
-# In both modes, the hotc call always has the include dir of Hot++ (HOT_INCLUDE_DIR) as the
-# first -I. INCLUDES come after it.
+# The hotc call always has the include dir of Hot++ (HOT_INCLUDE_DIR) as the first -I.
+# INCLUDES come after it.
 #
-# AOT mode (design M7): the function runs "hotc --aot" and makes the static library "name"
-# from the generated C++. The library defines hot::aot_table (include/hot/aot.h). It links
+# The function runs "hotc --aot" and makes the static library from the generated C++ (design M7).
+# The library defines hot::aot_table (include/hot/aot.h). It links
 # hot_runtime_core (PUBLIC). A program that also links hot::aot has no loader, no reload and
 # no Clang. A program that links the loader can call Loader::load_aot(hot::aot_table).
 # INCLUDES are the include dirs of the translator and of the compile. FLAGS are flags
-# for hotc. OUT_DIR defaults to ${CMAKE_BINARY_DIR}/hot_aot/<name>. AOT mode has no AFTER
-# and always uses generation 1. PRELUDES is only for AOT mode.
+# for hotc. OUT_DIR defaults to ${CMAKE_BINARY_DIR}/hot_aot/<name>. The code always uses generation 1.
 # The unit name of a script is its name without ".hot": a ".cpp" script keeps ".cpp". UNIT_ROOT
 # makes it the path below the root. A script that ends with ".cpp.hot" is an error. PARSE_TARGET gives hotc the include dirs and the compile definitions of a target
 # (--includes-file, --defines-file, one file for each configuration). RUNTIME_TARGET is linked
 # instead of hot::runtime_core. With a multi-config generator OUT_DIR gets the part $<CONFIG>.
-# OPTIMIZED (AOT mode only) passes "--aot-optimized" to hotc. An optimized AOT library has no
+# OPTIMIZED passes "--aot-optimized" to hotc. An optimized AOT library has no
 # slots, so no override and no reload is possible.
 #
-# HOT_SCRIPT_AOT (set by HOT_SCRIPT_OPTIMIZED and HOT_FORCE_AOT_ONLY of the Hot++ build) makes each call
-# act as if it has AOT. The cache option HOT_SCRIPT_OPTIMIZED also adds OPTIMIZED. A call without AOT
-# then loses AFTER, HOST and "--gen N" of HOTC_ARGS. Its FLAGS become compile options of the
-# library. The generated code gets the define __HOTPP_AOT__. The hosts of hot_add_host with a
-# mode other than AOT keep their mode and their scripts.
+# The cache option HOT_SCRIPT_OPTIMIZED of the Hot++ build adds OPTIMIZED to each call. A host of
+# hot_add_host with NO_OPTIMIZE or with a backend keeps the slots.
 #
 # String interpolation "${...}": the C++ standard picks the format library at build time
 # (cmake/HotFormat.cmake). The standard comes from hot_effective_cxx_standard: the property
@@ -70,7 +59,7 @@
 # A standard less than 20 selects fmt. C++20 and later select std::format, unless the CMake
 # option HOT_USE_FMT is ON. With fmt, the function gets fmt (HOT_FMT_PROVIDER: an installed
 # package, else CPM.cmake, by default) and gives the compile the fmt include directory.
-# In AOT mode the library "name" links the target hot_fmt (fmt). There is no runtime switch.
+# The library "name" links the target hot_fmt (fmt). There is no runtime switch.
 # The include dir of Hot++. It is relative to this file, so it works in a consumer project.
 # It is an internal cache variable, so a project that uses add_subdirectory sees it in every scope.
 # The installed package config (HotConfig.cmake) sets the variable first. Then this file keeps it.
@@ -84,9 +73,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/HotScriptModules.cmake)
 # The AOT step runs hotc on the host, also in a cross build (web, iOS, Android, UWP). When the
 # variable is set, the AOT custom command runs this file and depends on it. The project does
 # not use the target hot::hotc. When it is not set and the build is a cross build with no
-# target hot::hotc, hot_add_scripts stops with an error. The variable wins over the target in AOT
-# mode only. The mode without AOT still runs hot::hotc. The file must exist at build time. See doc/cmake-scripts.md, "Cross builds".
-set(HOT_HOTC_EXECUTABLE "" CACHE FILEPATH "Prebuilt hotc that runs on the build host (AOT mode, cross builds)")
+# target hot::hotc, hot_add_scripts stops with an error. The variable wins over the target for the AOT
+# step only. hot_add_script_modules still runs hot::hotc. The file must exist at build time. See doc/cmake-scripts.md, "Cross builds".
+set(HOT_HOTC_EXECUTABLE "" CACHE FILEPATH "Prebuilt hotc that runs on the build host (AOT step, cross builds)")
 
 # Sets the variable named by "out" to the Clang resource directory of the compiler "cxx".
 # It uses CLANG_RESOURCE_DIR if set. Else it asks "cxx" (Clang only). Empty if unknown.
@@ -310,7 +299,7 @@ function(_hot_copy_usage_requirements game lib)
 endfunction()
 
 function(hot_add_scripts)
-    cmake_parse_arguments(A "AOT;OPTIMIZED" "TARGET;ROOT;OUT_DIR;AFTER;HOST;UNIT_ROOT;PARSE_TARGET;RUNTIME_TARGET;HOST_TARGET;PRELUDE_SUFFIX" "SCRIPTS;GLOBS;EXCLUDE;EMBEDDED_DIRS;INCLUDES;PRELUDES;FLAGS;DEPENDS;HOTC_ARGS" ${ARGN})
+    cmake_parse_arguments(A "OPTIMIZED" "TARGET;ROOT;OUT_DIR;UNIT_ROOT;PARSE_TARGET;RUNTIME_TARGET;HOST_TARGET;PRELUDE_SUFFIX" "SCRIPTS;GLOBS;EXCLUDE;EMBEDDED_DIRS;INCLUDES;PRELUDES;FLAGS;DEPENDS;HOTC_ARGS" ${ARGN})
     if(A_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "hot_add_scripts: unknown arguments: ${A_UNPARSED_ARGUMENTS}")
     endif()
@@ -328,11 +317,9 @@ function(hot_add_scripts)
         if(NOT TARGET ${A_TARGET})
             message(FATAL_ERROR "hot_add_scripts: the target ${A_TARGET} does not exist")
         endif()
-        foreach(o UNIT_ROOT AFTER HOST)
-            if(DEFINED A_${o})
-                message(FATAL_ERROR "hot_add_scripts: ${o} does not work with ROOT (target ${A_TARGET})")
-            endif()
-        endforeach()
+        if(DEFINED A_UNIT_ROOT)
+            message(FATAL_ERROR "hot_add_scripts: UNIT_ROOT does not work with ROOT (target ${A_TARGET})")
+        endif()
         get_property(table TARGET ${A_TARGET} PROPERTY HOT_AOT_TABLE)
         if(table)
             message(FATAL_ERROR "hot_add_scripts: the target ${A_TARGET} has the AOT table ${table} already. "
@@ -390,7 +377,6 @@ function(hot_add_scripts)
         set(game ${A_TARGET})
         set(A_TARGET ${A_TARGET}_scripts)
         set(A_UNIT_ROOT "${root}")
-        set(A_AOT ON)
         set_property(TARGET ${game} PROPERTY HOT_AOT_TABLE ${A_TARGET})
         if(A_EMBEDDED_DIRS)
             _hot_add_embedded_units()
@@ -400,53 +386,10 @@ function(hot_add_scripts)
     elseif(DEFINED A_GLOBS OR DEFINED A_EXCLUDE OR DEFINED A_EMBEDDED_DIRS)
         message(FATAL_ERROR "hot_add_scripts: GLOBS, EXCLUDE and EMBEDDED_DIRS work only with ROOT (target ${A_TARGET})")
     endif()
-    if(A_OPTIMIZED AND NOT A_AOT)
-        message(FATAL_ERROR "hot_add_scripts: OPTIMIZED works only with AOT (target ${A_TARGET})")
-    endif()
-    # The global AOT build (HOT_SCRIPT_AOT). Each call acts as if it has AOT, and OPTIMIZED with
-    # HOT_SCRIPT_OPTIMIZED. hot_add_host sets _hot_keep_mode for a host that
-    # keeps a reload mode, and _hot_keep_slots for AOT code that the program overrides at run time.
-    set(forced_flags "")
-    if(HOT_SCRIPT_AOT AND NOT A_AOT AND NOT _hot_keep_mode)
-        set(A_AOT ON)
-        if(DEFINED A_AFTER)
-            message(STATUS "hot_add_scripts: HOT_SCRIPT_AOT drops AFTER ${A_AFTER} (target ${A_TARGET})")
-            unset(A_AFTER)
-        endif()
-        if(DEFINED A_HOST)
-            message(STATUS "hot_add_scripts: HOT_SCRIPT_AOT drops HOST ${A_HOST} (target ${A_TARGET})")
-            unset(A_HOST)
-        endif()
-        # hotc --aot has no generation. "--gen N" goes out of HOTC_ARGS.
-        list(FIND A_HOTC_ARGS --gen gen_at)
-        if(NOT gen_at EQUAL -1)
-            list(REMOVE_AT A_HOTC_ARGS ${gen_at})
-            list(REMOVE_AT A_HOTC_ARGS ${gen_at})
-        endif()
-        # FLAGS are the flags of the module compile. The AOT code compiles in the static library,
-        # so the flags become compile options of the library. hotc --aot does not take them.
-        set(forced_flags ${A_FLAGS})
-        set(A_FLAGS "")
-    endif()
-    if(HOT_SCRIPT_OPTIMIZED AND A_AOT AND NOT A_OPTIMIZED AND NOT _hot_keep_slots)
+    # HOT_SCRIPT_OPTIMIZED makes each call OPTIMIZED. hot_add_host sets _hot_keep_slots for AOT code
+    # that the program overrides at run time, and for NO_OPTIMIZE.
+    if(HOT_SCRIPT_OPTIMIZED AND NOT A_OPTIMIZED AND NOT _hot_keep_slots)
         set(A_OPTIMIZED ON)
-    endif()
-    if(A_AOT)
-        if(DEFINED A_AFTER)
-            message(FATAL_ERROR "hot_add_scripts: AFTER does not work with AOT (target ${A_TARGET})")
-        endif()
-        if(DEFINED A_HOST)
-            message(FATAL_ERROR "hot_add_scripts: HOST does not work with AOT (target ${A_TARGET})")
-        endif()
-    else()
-        if(A_PRELUDES)
-            message(FATAL_ERROR "hot_add_scripts: PRELUDES works only with AOT (target ${A_TARGET})")
-        endif()
-        foreach(o UNIT_ROOT PARSE_TARGET RUNTIME_TARGET HOST_TARGET PRELUDE_SUFFIX)
-            if(A_${o})
-                message(FATAL_ERROR "hot_add_scripts: ${o} works only with AOT (target ${A_TARGET})")
-            endif()
-        endforeach()
     endif()
 
     # The unit name is the name below UNIT_ROOT (else the file name) without ".hot". The output names
@@ -481,15 +424,6 @@ function(hot_add_scripts)
         list(APPEND seen_scripts "${s}")
         list(APPEND units "${unit}")
     endforeach()
-    # MIGRATION-TEMP: a call without AOT builds script modules. Step 8 removes this branch.
-    if(NOT A_AOT)
-        hot_add_script_modules(TARGET ${A_TARGET} SCRIPTS ${A_SCRIPTS} OUT_DIR ${A_OUT_DIR} AFTER ${A_AFTER}
-                               HOST ${A_HOST} INCLUDES ${A_INCLUDES} FLAGS ${A_FLAGS} DEPENDS ${A_DEPENDS}
-                               HOTC_ARGS ${A_HOTC_ARGS})
-        set(HOT_SCRIPTS_${A_TARGET}_LIBRARIES ${HOT_SCRIPTS_${A_TARGET}_LIBRARIES} PARENT_SCOPE)
-        return()
-    endif()
-
     # The format library of "${...}".
     hot_effective_cxx_standard(std_num "")
     hot_format_library(format_lib ${std_num})
@@ -653,14 +587,6 @@ function(hot_add_scripts)
     else()
         target_link_libraries(${A_TARGET} PUBLIC hot::runtime_core)
     endif()
-    if(forced_flags)
-        target_compile_options(${A_TARGET} PRIVATE ${forced_flags})
-    endif()
-    # hotc does not take -D, so the define of the global AOT mode goes to the compile of the
-    # generated code.
-    if(HOT_SCRIPT_AOT)
-        target_compile_definitions(${A_TARGET} PRIVATE __HOTPP_AOT__)
-    endif()
     # The symbols of the generated code stay inside the program. A run-time generation of the
     # same script (a library that a backend makes) defines the same names (Hero_record,
     # Hero_Shell). Without hidden symbols the dynamic linker binds the library to the AOT code.
@@ -747,37 +673,26 @@ endfunction()
 
 # hot_add_host: set up the scripts of one host program. The target must exist before the call.
 #
-#   hot_add_host(TARGET t [MODE AOT|AOT_RELOAD|HOT_RELOAD|PRECOMPILED] [OPTIMIZED|NO_OPTIMIZE] SCRIPTS a.hot b.hot
+#   hot_add_host(TARGET t [MODE AOT|AOT_RELOAD] [OPTIMIZED|NO_OPTIMIZE] SCRIPTS a.hot b.hot
 #                [INCLUDES dir...] [DEPENDS file...] [PRELUDES file...] [FLAGS flag...]
 #                [HOTC_ARGS arg...])
 #
-# MODE defaults to HOT_RELOAD. The options have the meaning that they have in hot_add_scripts.
-#   AOT:         hot_add_scripts makes the static library ${t}_scripts. The target t links it.
-#                OPTIMIZED (only with MODE AOT) builds optimized AOT code: hot_add_scripts gets
-#                AOT OPTIMIZED. The library has no slots, so no override and no reload is possible.
-#   AOT_RELOAD:  AOT and run-time overrides in one program. hot_add_scripts makes the static library
-#                ${t}_scripts as in MODE AOT. The target t links it and hot::backend (not hot::aot),
-#                and exports its symbols. The program calls Loader::load_aot(hot::aot_table), then
-#                overrides a script with the backend, and reverts it with Loader::revert_unit.
-#                HOT_SCRIPT_DIR (the directory of the first script) is a development define, as in
-#                HOT_RELOAD. A portable build copies the include dir as in HOT_RELOAD. The mode
+# Both modes give hot_add_scripts the ROOT form: the root is the folder of the first script, and the
+# paths below it are the patterns. The options have the meaning that they have in hot_add_scripts.
+# MODE defaults to AOT_RELOAD.
+#   AOT_RELOAD:  AOT code with a backend. The target t links the library ${t}_scripts and hot::backend
+#                (not hot::aot), and exports its symbols. The program calls Loader::load_aot(hot::aot_table),
+#                then overrides a script with the backend, and reverts it with Loader::revert_unit.
+#                A development build gets the define HOT_SCRIPT_DIR (the directory of the first script).
+#                A portable build (HOT_PORTABLE) holds no build path. It copies the include dir of Hot++ to
+#                <directory of t>/hot/include after the build, where default_paths() finds it. The mode
 #                fails at configure time when the target hot::backend does not exist (a build
-#                with HOT_ENABLE_CLANG_FILES=OFF and HOT_ENABLE_JIT=OFF). MODE HOT_RELOAD
-#                fails in the same way.
-#   PRECOMPILED: hot_add_scripts makes the script libraries with the target ${t}_scripts. The
-#                target t links hot::runtime, exports its symbols and depends on ${t}_scripts.
-#                The libraries go to ${CMAKE_BINARY_DIR}/hot_scripts/${t}, so two hosts do not clash.
-#                The variable HOT_SCRIPTS_${t}_LIBRARIES gets the library paths. On Windows the
-#                libraries link the import library of t, so ${t}_scripts depends on t and is in ALL.
-#   HOT_RELOAD:  the target t links hot::backend and exports its symbols. A development build
-#                gets the define HOT_SCRIPT_DIR (the directory of the first script). A portable
-#                build (HOT_PORTABLE) holds no build path. It copies the include dir of Hot++ to
-#                <directory of t>/hot/include after the build, where default_paths() finds it.
-# In every mode, INCLUDES are include dirs of the target t. The macros of the script mode come from
-# tests/CMakeLists.txt, not from this function.
-# The global AOT build (HOT_SCRIPT_AOT): MODE AOT gets OPTIMIZED with HOT_SCRIPT_OPTIMIZED.
-# The other modes stay, because their programs call the backend or the loader.
-# NO_OPTIMIZE (only with MODE AOT): the host stays plain AOT with HOT_SCRIPT_OPTIMIZED.
+#                with HOT_ENABLE_CLANG_FILES=OFF and HOT_ENABLE_JIT=OFF).
+#   AOT:         AOT code without a backend. The target t links the library ${t}_scripts and hot::aot.
+#                OPTIMIZED builds optimized AOT code. The library has no slots, so no override and no
+#                reload is possible.
+# In each mode, INCLUDES are include dirs of the target t.
+# HOT_SCRIPT_OPTIMIZED: MODE AOT gets OPTIMIZED. NO_OPTIMIZE (only with MODE AOT) keeps plain AOT code.
 function(hot_add_host)
     cmake_parse_arguments(H "OPTIMIZED;NO_OPTIMIZE" "TARGET;MODE" "SCRIPTS;INCLUDES;DEPENDS;PRELUDES;FLAGS;HOTC_ARGS" ${ARGN})
     if(H_UNPARSED_ARGUMENTS)
@@ -790,14 +705,13 @@ function(hot_add_host)
         message(FATAL_ERROR "hot_add_host: the target ${H_TARGET} does not exist")
     endif()
     if(NOT H_MODE)
-        set(H_MODE HOT_RELOAD)
+        set(H_MODE AOT_RELOAD)
     endif()
-    if(NOT H_MODE STREQUAL "AOT" AND NOT H_MODE STREQUAL "AOT_RELOAD" AND NOT H_MODE STREQUAL "HOT_RELOAD"
-       AND NOT H_MODE STREQUAL "PRECOMPILED")
-        message(FATAL_ERROR "hot_add_host: MODE must be AOT, AOT_RELOAD, HOT_RELOAD or PRECOMPILED. It is: ${H_MODE}")
+    if(NOT H_MODE STREQUAL "AOT" AND NOT H_MODE STREQUAL "AOT_RELOAD")
+        message(FATAL_ERROR "hot_add_host: MODE must be AOT or AOT_RELOAD. It is: ${H_MODE}")
     endif()
-    if(H_OPTIMIZED AND NOT H_MODE STREQUAL "AOT")
-        message(FATAL_ERROR "hot_add_host: OPTIMIZED works only with MODE AOT. An optimized AOT library "
+    if((H_OPTIMIZED OR H_NO_OPTIMIZE) AND NOT H_MODE STREQUAL "AOT")
+        message(FATAL_ERROR "hot_add_host: OPTIMIZED and NO_OPTIMIZE work only with MODE AOT. An optimized AOT library "
                 "has no slots, so no override and no reload is possible (target ${H_TARGET})")
     endif()
     if(H_OPTIMIZED AND H_NO_OPTIMIZE)
@@ -808,34 +722,12 @@ function(hot_add_host)
                 "because the program compiles overrides at run time. This Hot++ has no backend. "
                 "Use MODE AOT, or use a Hot++ build or SDK that has a backend (target ${H_TARGET})")
     endif()
-    if(H_MODE STREQUAL "HOT_RELOAD" AND NOT TARGET hot::backend)
-        message(FATAL_ERROR "hot_add_host: MODE HOT_RELOAD needs a backend (the target hot::backend), "
-                "because the program compiles scripts at run time. This Hot++ has no backend. "
-                "Use MODE AOT or PRECOMPILED, or use a Hot++ build or SDK that has a backend "
-                "(HOT_ENABLE_CLANG_FILES or HOT_ENABLE_JIT) (target ${H_TARGET})")
-    endif()
-    # The global AOT build (HOT_SCRIPT_AOT). A host with MODE AOT gets
-    # OPTIMIZED with HOT_SCRIPT_OPTIMIZED. The program of a host with a different mode calls the
-    # backend or the loader, and hot::aot has neither. So such a host keeps its mode.
-    if(HOT_SCRIPT_AOT)
-        if(H_MODE STREQUAL "AOT")
-            if(H_NO_OPTIMIZE)
-                # hot_add_scripts sees this variable of this scope.
-                set(_hot_keep_slots ON)
-            elseif(HOT_SCRIPT_OPTIMIZED)
-                set(H_OPTIMIZED ON)
-            endif()
-        else()
-            message(STATUS "hot_add_host: HOT_SCRIPT_AOT keeps MODE ${H_MODE}, "
-                    "because the program needs a backend or the loader (target ${H_TARGET})")
-            # hot_add_scripts sees these variables of this scope.
-            set(_hot_keep_mode ON)
-            set(_hot_keep_slots ON)
-        endif()
+    # The program of AOT_RELOAD overrides its AOT code, so the code keeps its slots. hot_add_scripts sees
+    # this variable of this scope.
+    if(H_NO_OPTIMIZE OR H_MODE STREQUAL "AOT_RELOAD")
+        set(_hot_keep_slots ON)
     endif()
     set(t ${H_TARGET})
-    # The AOT modes use the ROOT form: the root is the folder of the first script, and the paths below it
-    # are the patterns.
     list(GET H_SCRIPTS 0 first_script)
     get_filename_component(first_abs ${first_script} ABSOLUTE)
     get_filename_component(script_dir ${first_abs} DIRECTORY)
@@ -843,71 +735,27 @@ function(hot_add_host)
     foreach(s ${H_SCRIPTS})
         get_filename_component(abs ${s} ABSOLUTE)
         file(RELATIVE_PATH rel ${script_dir} ${abs})
-        if(H_MODE MATCHES "^AOT" AND (rel MATCHES "^\\.\\./" OR IS_ABSOLUTE "${rel}" OR NOT EXISTS ${abs}))
+        if(rel MATCHES "^\\.\\./" OR IS_ABSOLUTE "${rel}" OR NOT EXISTS ${abs})
             message(FATAL_ERROR "hot_add_host: the script ${abs} does not exist below the folder of the first "
                 "script ${script_dir} (target ${t})")
         endif()
         list(APPEND script_globs ${rel})
     endforeach()
-    set(common_args "")
-    if(H_INCLUDES)
-        list(APPEND common_args INCLUDES ${H_INCLUDES})
+    set(args "")
+    foreach(o INCLUDES DEPENDS FLAGS HOTC_ARGS PRELUDES)
+        if(H_${o})
+            list(APPEND args ${o} ${H_${o}})
+        endif()
+    endforeach()
+    if(H_OPTIMIZED)
+        list(APPEND args OPTIMIZED)
     endif()
-    if(H_DEPENDS)
-        list(APPEND common_args DEPENDS ${H_DEPENDS})
-    endif()
-    if(H_FLAGS)
-        list(APPEND common_args FLAGS ${H_FLAGS})
-    endif()
-    if(H_HOTC_ARGS)
-        list(APPEND common_args HOTC_ARGS ${H_HOTC_ARGS})
-    endif()
-
+    hot_add_scripts(TARGET ${t} ROOT ${script_dir} GLOBS ${script_globs} ${args})
     if(H_MODE STREQUAL "AOT")
-        set(prelude_args "")
-        if(H_PRELUDES)
-            set(prelude_args PRELUDES ${H_PRELUDES})
-        endif()
-        set(optimized_args "")
-        if(H_OPTIMIZED)
-            set(optimized_args OPTIMIZED)
-        endif()
-        hot_add_scripts(TARGET ${t} ROOT ${script_dir} GLOBS ${script_globs} ${optimized_args} ${common_args}
-                        ${prelude_args})
         target_link_libraries(${t} PRIVATE hot::aot)
-    elseif(H_MODE STREQUAL "PRECOMPILED")
-        if(H_PRELUDES)
-            message(FATAL_ERROR "hot_add_host: PRELUDES works only with MODE AOT or AOT_RELOAD (target ${t})")
-        endif()
-        hot_add_scripts(TARGET ${t}_scripts OUT_DIR ${CMAKE_BINARY_DIR}/hot_scripts/${t} HOST ${t}
-                        SCRIPTS ${H_SCRIPTS} ${common_args})
-        target_link_libraries(${t} PRIVATE hot::runtime)
-        set_target_properties(${t} PROPERTIES ENABLE_EXPORTS ON)
-        hot_export_host(${t})
-        # Windows: the scripts link the import library of t (HOST), so they build after t. The
-        # target ${t}_scripts is then in ALL.
-        if(NOT WIN32)
-            add_dependencies(${t} ${t}_scripts)
-        endif()
-        set(HOT_SCRIPTS_${t}_LIBRARIES ${HOT_SCRIPTS_${t}_scripts_LIBRARIES} PARENT_SCOPE)
     else()
-        # HOT_RELOAD and AOT_RELOAD. Both link the backend and export the symbols of the program.
-        if(H_MODE STREQUAL "AOT_RELOAD")
-            set(prelude_args "")
-            if(H_PRELUDES)
-                set(prelude_args PRELUDES ${H_PRELUDES})
-            endif()
-            # The scripts are AOT code. The program links the library and hot::backend, not hot::aot.
-            # It starts with Loader::load_aot(hot::aot_table). Then it overrides units at run time.
-            hot_add_scripts(TARGET ${t} ROOT ${script_dir} GLOBS ${script_globs} ${common_args} ${prelude_args})
-            target_link_libraries(${t} PRIVATE hot::backend)
-        else()
-            if(H_PRELUDES)
-                message(FATAL_ERROR "hot_add_host: PRELUDES works only with MODE AOT or AOT_RELOAD (target ${t})")
-            endif()
-            target_link_libraries(${t} PRIVATE hot::backend)
-            hot_script_host(NAME ${t} TARGET ${t} SCRIPTS ${H_SCRIPTS} ${common_args})
-        endif()
+        # The program starts with Loader::load_aot(hot::aot_table). Then it overrides units at run time.
+        target_link_libraries(${t} PRIVATE hot::backend)
         set_target_properties(${t} PROPERTIES ENABLE_EXPORTS ON)
         hot_export_host(${t})
         if(HOT_PORTABLE)

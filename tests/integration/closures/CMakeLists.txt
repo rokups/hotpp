@@ -21,7 +21,7 @@ hot_gtest(integration_closure_tests)
 # A lambda in a method that never runs registers its record at module load. The box lambdas of a
 # .hot script run in each mode. The AOT code of the scripts goes into the executable. The tests
 # load it with Loader::load_aot.
-hot_add_scripts(TARGET lambda_reg_aot_scripts AOT
+hot_add_scripts(TARGET lambda_reg_aot_scripts
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/lambda_reg.cpp ${PROJECT_SOURCE_DIR}/tests/scripts/lambda_box.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
     DEPENDS ${HOT_HEADERS})

@@ -26,7 +26,7 @@ set(ASYNC_SCRIPTS
     ${PROJECT_SOURCE_DIR}/tests/scripts/async_sched_v1.hot
     ${PROJECT_SOURCE_DIR}/tests/scripts/async_cpp.cpp)
 # The AOT code of the scripts. The test loads it with Loader::load_aot.
-hot_add_scripts(TARGET async_aot_scripts AOT SCRIPTS ${ASYNC_SCRIPTS}
+hot_add_scripts(TARGET async_aot_scripts SCRIPTS ${ASYNC_SCRIPTS}
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine ${CMAKE_CURRENT_SOURCE_DIR}
     DEPENDS ${HOT_HEADERS} ${CMAKE_CURRENT_SOURCE_DIR}/async_gate.h)
 
@@ -65,7 +65,7 @@ foreach(variant "" _opt)
     if(variant STREQUAL "_opt" OR HOT_SCRIPT_OPTIMIZED)
         set(expect_opt AOT_EXPECT_OPTIMIZED=1)
     endif()
-    hot_add_scripts(TARGET aot_value${variant}_scripts AOT ${opt_keyword}
+    hot_add_scripts(TARGET aot_value${variant}_scripts ${opt_keyword}
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/aot_value.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
