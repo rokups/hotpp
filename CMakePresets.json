@@ -91,12 +91,6 @@
       "inherits": ["base-clang", "base-both"]
     },
     {
-      "name": "linux-clang-aot",
-      "description": "HOT_SCRIPT_AOT: each script target compiles ahead of time (test switch until step 8).",
-      "inherits": "linux-clang-both",
-      "cacheVariables": { "HOT_SCRIPT_AOT": "ON" }
-    },
-    {
       "name": "linux-clang-aot-opt",
       "description": "HOT_SCRIPT_OPTIMIZED: closed AOT with the optimized layout (no slots, no backend).",
       "inherits": "linux-clang-both",
@@ -165,12 +159,6 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
-      "name": "vs-aot",
-      "description": "HOT_SCRIPT_AOT with the vs-files settings.",
-      "inherits": "vs-files",
-      "cacheVariables": { "HOT_SCRIPT_AOT": "ON" }
-    },
-    {
       "name": "vs-aot-opt",
       "description": "HOT_SCRIPT_OPTIMIZED with the vs-files settings.",
       "inherits": "vs-files",
@@ -229,12 +217,6 @@
     {
       "name": "macos-clang-both",
       "inherits": ["base-macos", "base-both"]
-    },
-    {
-      "name": "macos-clang-aot",
-      "description": "HOT_SCRIPT_AOT with the macos-clang-both settings.",
-      "inherits": "macos-clang-both",
-      "cacheVariables": { "HOT_SCRIPT_AOT": "ON" }
     }
   ],
   "buildPresets": [
@@ -254,17 +236,14 @@
     { "name": "linux-clang-both-rel", "configurePreset": "linux-clang-both", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-jit-asan", "configurePreset": "linux-clang-jit-asan", "configuration": "Debug" },
     { "name": "linux-clang-jit-tsan", "configurePreset": "linux-clang-jit-tsan", "configuration": "Debug" },
-    { "name": "linux-clang-aot-rel", "configurePreset": "linux-clang-aot", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-aot-opt-rel", "configurePreset": "linux-clang-aot-opt", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-aot-only-rel", "configurePreset": "linux-clang-aot-only", "configuration": "RelWithDebInfo" },
     { "name": "web-emscripten-rel", "configurePreset": "web-emscripten", "configuration": "RelWithDebInfo" },
     { "name": "ios-arm64-rel", "configurePreset": "ios-arm64", "configuration": "RelWithDebInfo" },
     { "name": "android-arm64-rel", "configurePreset": "android-arm64", "configuration": "RelWithDebInfo" },
-    { "name": "vs-aot-rel", "configurePreset": "vs-aot", "configuration": "RelWithDebInfo" },
     { "name": "vs-aot-opt-rel", "configurePreset": "vs-aot-opt", "configuration": "RelWithDebInfo" },
     { "name": "macos-clang-files-rel", "configurePreset": "macos-clang-files", "configuration": "RelWithDebInfo" },
-    { "name": "macos-clang-both-rel", "configurePreset": "macos-clang-both", "configuration": "RelWithDebInfo" },
-    { "name": "macos-clang-aot-rel", "configurePreset": "macos-clang-aot", "configuration": "RelWithDebInfo" }
+    { "name": "macos-clang-both-rel", "configurePreset": "macos-clang-both", "configuration": "RelWithDebInfo" }
   ],
   "testPresets": [
     {
@@ -289,14 +268,11 @@
     { "name": "linux-clang-both-rel", "inherits": "base-test", "configurePreset": "linux-clang-both", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-jit-asan", "inherits": "base-test", "configurePreset": "linux-clang-jit-asan", "configuration": "Debug" },
     { "name": "linux-clang-jit-tsan", "inherits": "base-test", "configurePreset": "linux-clang-jit-tsan", "configuration": "Debug" },
-    { "name": "linux-clang-aot-rel", "inherits": "base-test", "configurePreset": "linux-clang-aot", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-aot-opt-rel", "inherits": "base-test", "configurePreset": "linux-clang-aot-opt", "configuration": "RelWithDebInfo" },
     { "name": "linux-clang-aot-only-rel", "inherits": "base-test", "configurePreset": "linux-clang-aot-only", "configuration": "RelWithDebInfo" },
     { "name": "web-emscripten-rel", "inherits": "base-test", "configurePreset": "web-emscripten", "configuration": "RelWithDebInfo" },
-    { "name": "vs-aot-rel", "inherits": "base-test", "configurePreset": "vs-aot", "configuration": "RelWithDebInfo" },
     { "name": "vs-aot-opt-rel", "inherits": "base-test", "configurePreset": "vs-aot-opt", "configuration": "RelWithDebInfo" },
     { "name": "macos-clang-files-rel", "inherits": "base-test", "configurePreset": "macos-clang-files", "configuration": "RelWithDebInfo" },
-    { "name": "macos-clang-both-rel", "inherits": "base-test", "configurePreset": "macos-clang-both", "configuration": "RelWithDebInfo" },
-    { "name": "macos-clang-aot-rel", "inherits": "base-test", "configurePreset": "macos-clang-aot", "configuration": "RelWithDebInfo" }
+    { "name": "macos-clang-both-rel", "inherits": "base-test", "configurePreset": "macos-clang-both", "configuration": "RelWithDebInfo" }
   ]
 }

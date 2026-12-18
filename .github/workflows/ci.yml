@@ -10,15 +10,13 @@
 #                      hotpp-sdk-linux-x86_64.tar.gz.
 #   build-linux        Build the test build of Linux once, with both backends. Upload the build tree.
 #   test-linux         Download the build tree. Two jobs run in parallel: files, jit.
-#   aot-linux          Build and test the whole suite in an AOT build. Two jobs run in parallel: aot,
-#                      aot-optimized.
+#   aot-linux          Build and test the whole suite in an optimized AOT build (aot-optimized).
 #   web-emscripten     Build the AOT samples with Emscripten 3.1.56. Run the sample tests in node.
 #   windows-msvc       Build and test on Windows with MSVC (files backend only). Make
 #                      hotpp-sdk-windows-x86_64.zip.
 #   build-windows      Build the test build of Windows once, with both backends. Upload the build tree.
 #   test-windows       Download the build tree. Two jobs run in parallel: files, jit.
-#   aot-windows        Build and test the whole suite in an AOT build with MSVC. Two jobs run in
-#                      parallel: aot, aot-optimized.
+#   aot-windows        Build and test the whole suite in an optimized AOT build with MSVC (aot-optimized).
 #   macos              Experimental. Build and test on macOS (Apple silicon) with both backends and
 #                      the LLVM of Homebrew. The release does not wait for it. No SDK for macOS.
 #   sdk-smoke-linux    Unpack the Linux SDK on a clean Ubuntu 24.04 runner. Run tests/sdk_smoke/run.cmake.
@@ -26,8 +24,8 @@
 #   release            Push to master only. Move the tag "latest" and replace the release assets.
 #
 # The tests run in three configurations: both backends (build-linux, test-linux, build-windows and
-# test-windows), the files backend only (linux and windows-msvc) and AOT (aot-linux and
-# aot-windows).
+# test-windows), the files backend only (linux and windows-msvc) and optimized AOT (aot-linux and
+# aot-windows). Each build compiles its scripts ahead of time.
 #
 # Each SDK comes from a second build with HOT_PORTABLE=ON and HOT_BUILD_TESTS=OFF. Such a build
 # has no build paths in the binaries (CMakeLists.txt). The tests need the build paths, so the
@@ -223,10 +221,8 @@ jobs:
         run: ctest --preset linux-clang-both-rel -j "$(nproc)"
 
   # The AOT test builds on Linux. The job builds and runs the whole suite in a separate AOT build
-  # (the preset linux-clang-aot or linux-clang-aot-opt). The macros __HOTPP_AOT__ and
-  # __HOTPP_RELOAD__ compile out the tests that need the reload. Each AOT build runs the
-  # parity test. Some cases are only for the optimized variant. The steps are the steps of the job linux. The matrix runs in
-  # parallel, so each AOT variant has its own status.
+  # (the preset linux-clang-aot-opt). The macro __HOTPP_AOT_OPTIMIZED__ marks the tests that need
+  # the slots. The build runs the parity test. The steps are the steps of the job linux.
   aot-linux:
     name: aot-linux (${{ matrix.name }})
     runs-on: ubuntu-24.04
@@ -235,8 +231,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: aot
-            preset: linux-clang-aot
           - name: aot-optimized
             preset: linux-clang-aot-opt
     steps:
@@ -808,7 +802,7 @@ jobs:
             'JitTests.JitCodeThrowsAndCatchesCxxExceptions'
 
   # The AOT test builds on Windows. The job builds and runs the whole suite in a separate AOT
-  # build (the preset vs-aot or vs-aot-opt). The two presets inherit vs-files: they need no JIT,
+  # build (the preset vs-aot-opt). The preset inherits vs-files: it needs no JIT,
   # no zlib and no zstd. The steps are the steps of windows-msvc without the SDK.
   aot-windows:
     name: aot-windows (${{ matrix.name }})
@@ -818,8 +812,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: aot
-            preset: vs-aot
           - name: aot-optimized
             preset: vs-aot-opt
     defaults:
