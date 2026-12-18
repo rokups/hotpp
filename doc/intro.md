@@ -91,11 +91,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(HOT_ROOT "/path/to/hotpp" CACHE PATH "The Hot++ source tree")
 add_subdirectory(${HOT_ROOT} hot)
 add_executable(myapp main.cpp)
-hot_add_host(TARGET myapp MODE HOT_RELOAD SCRIPTS wolf.hot
+hot_add_host(TARGET myapp SCRIPTS wolf.hot
              INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} DEPENDS Creature.h)
 ```
 
-`MODE` is `AOT`, `AOT_RELOAD`, `HOT_RELOAD` or `PRECOMPILED`. See [CMake](cmake.html). To build Hot++ and run its tests, use `cmake --preset linux-clang-files`, then `cmake --build --preset linux-clang-files-dbg` and `ctest --preset linux-clang-files-dbg`.
+Each script compiles ahead of time. `MODE` is `AOT_RELOAD` (the default: AOT code and a backend for run-time overrides) or `AOT` (no backend). See [CMake](cmake.html). To build Hot++ and run its tests, use `cmake --preset linux-clang-files`, then `cmake --build --preset linux-clang-files-dbg` and `ctest --preset linux-clang-files-dbg`.
 
 ## Documentation
 

@@ -13,7 +13,6 @@ macOS support is experimental. No maintainer runs macOS. The code has macOS bran
 | --- | --- |
 | Configure and build with the LLVM of Homebrew | CI job `macos` (preset `macos-clang-both`) |
 | The test suite (files backend and JIT backend) | CI job `macos` runs `ctest` |
-| AOT mode (preset `macos-clang-aot`) | No CI job. Untested. |
 | Intel Macs (x86_64) | No CI job. Untested. |
 | AppleClang as the host compiler | Only with the files backend. Untested. |
 | A host with the hardened runtime, a signed or notarized app | Untested. See [Code signing](#code-signing). |
@@ -30,7 +29,7 @@ Install the LLVM of Homebrew and Ninja:
 brew install llvm ninja
 ```
 
-The presets `macos-clang-files`, `macos-clang-both` and `macos-clang-aot` use `/opt/homebrew/opt/llvm`. This is the Homebrew path on Apple silicon. For another LLVM, set `CMAKE_C_COMPILER`, `CMAKE_CXX_COMPILER` and `CMAKE_PREFIX_PATH`:
+The presets `macos-clang-files` and `macos-clang-both` use `/opt/homebrew/opt/llvm`. This is the Homebrew path on Apple silicon. For another LLVM, set `CMAKE_C_COMPILER`, `CMAKE_CXX_COMPILER` and `CMAKE_PREFIX_PATH`:
 
 ```
 cmake --preset macos-clang-both

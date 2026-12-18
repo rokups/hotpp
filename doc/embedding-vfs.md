@@ -7,7 +7,9 @@ group: Embedding
 
 ## Virtual file system
 
-A host can give the script imports and the headers from memory. Use this when the files are in a database, in an archive, or in an editor buffer. The default is the disk.
+A host can give the script imports and the headers from memory to the run-time compile. Use this for the buffers of an editor (for example `hot-ls`), or for an archive that the host owns. The default is the disk.
+
+The file system is not a channel for the scripts of a shipped game. A shipped game has its scripts as AOT code in the program, and a game package holds no script source. The run-time compile, and thus this file system, is part of a development build.
 
 Set the option `fs` to a `std::shared_ptr<hot::FileSystem>` (`include/hot/vfs.h`). The option is in `DefaultBackendOptions`, `ClangFilesOptions` and `JitOptions`. The file system serves these files:
 

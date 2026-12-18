@@ -33,13 +33,13 @@ The desktop defaults do not change.
 ## Toolchain flow
 
 1. Build `hotc` for the build host (a desktop build).
-2. Compile the scripts ahead of time on the host: `hotc --aot <file.hot>... --out-dir DIR`. In CMake use `hot_add_scripts(... AOT [OPTIMIZED])` with `HOT_HOST_HOTC`. See [CMake](cmake-scripts.html).
+2. Compile the scripts ahead of time on the host: `hotc --aot <file.hot>... --out-dir DIR`. In CMake use `hot_add_scripts(... [OPTIMIZED])` with `HOT_HOST_HOTC`. See [CMake](cmake-scripts.html).
 3. Compile the generated C++ with the target toolchain into a static library. Link it with `hot::aot` into the game.
 4. The game registers the units with `hot::AotRegistry` (`hot/aot.h`).
 
 For web, use the preset `web-emscripten` (it needs `EMSDK` and a host `hotc` from the preset `linux-clang-files`, `RelWithDebInfo`). It builds the samples and runs their tests in node. Exceptions need `-fexceptions`: the preset sets it in `CMAKE_CXX_FLAGS` and `CMAKE_EXE_LINKER_FLAGS`. A web program that has no `-fexceptions` aborts at the first `throw`. The message is: `Exception thrown, but exception catching is not enabled`.
 
-The packing step of a game engine (for example `hotscript_pack`) is not part of this repository.
+Scripts ship as AOT code in the program. A game package holds no script source.
 
 ## What is verified
 
@@ -49,12 +49,12 @@ The option `HOT_FORCE_AOT_ONLY` (default `OFF`) builds a desktop host as an AOT-
 
 On Linux with the preset `linux-clang-aot-only`, the ctest `aot_only_symbols` (`tests/check_aot_only_symbols.cmake`) checks this automatically. It runs `nm --undefined-only` on `libhot_runtime.a`, `libhot_aot.a` and the AOT script library of `aot_demo`. It runs `nm -D --undefined-only` on `aot_demo`. Weak undefined names count too. The check fails on `dlopen`, `dlsym`, `dlclose`, `fork`, `posix_spawn`, `exec*`, `popen`, `system`, `inotify*` or a Clang or LLVM name. It also fails when `ldd` of `aot_demo` lists `libclang` or LLVM. This build does not register the tests that need a loader or a backend: the integration tests `reload`, `closures`, `async`, `threading`, `backends` and `launcher`, the parity, load, override and `*_load` tests of `aot`, the benchmark and the loader samples. The AOT tests pass in this build. The ctests `aot_only_symbols_rejects_strong` and `aot_only_symbols_rejects_weak` prove that the check fails on a bad input. The ctests of the language server run in this build, but they are not part of the AOT check.
 
-On Linux with the preset `linux-clang-aot`:
+On Linux with the preset `linux-clang-aot-only`:
 
 - `hot_aot`, `hot_runtime_core` and (with `HOT_AOT_ONLY`) `hot_runtime` build. The test program `aot_demo` has no `libclang` or LLVM in `ldd`, and no `clang`, `llvm`, `dlopen`, `fork`, `posix_spawn` or `execv` in `nm -D --undefined-only`. The undefined symbols of their objects have no `clang`, `llvm`, `dlopen`, `dlsym`, `fork`, `posix_spawn`, `exec*`, `popen`, `system` or `inotify`.
 - The AOT tests pass: `unit_runtime_tests`, `integration_aot_iface_tests`, `integration_aot_iface_units_tests`, `integration_aot_units_tests`, `integration_aot_registry_tests` and `integration_aot_parity_tests`.
 - The configure step with `EMSCRIPTEN=ON` on a Linux host (a simulation of the guard only) builds `hot_aot` and `hot_runtime`. The undefined symbols of `libhot_runtime.a` have no `dlopen`, `dlsym`, `dlclose`, `fork`, `posix_spawn`, `exec*`, `popen`, `system`, `clang` or `llvm`. `HOT_ENABLE_JIT=ON` and `HOT_ENABLE_CLANG_FILES=ON` stop the configure step there.
-- The presets `linux-clang-both` and `linux-clang-aot` configure as before.
+- The preset `linux-clang-both` configures as before.
 
 ## What is not verified
 

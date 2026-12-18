@@ -95,7 +95,7 @@ Do not link `hot::runtime` and `hot::aot` in one program. A program has one AOT 
 
 ### Export the host symbols
 
-A host that loads generation modules must export its symbols. This applies to a program that links `hot::runtime`, `hot::backend` or one backend library. `hot_add_host` does this for the modes `HOT_RELOAD`, `AOT_RELOAD` and `PRECOMPILED`. The modules resolve the host functions and the runtime functions from the executable.
+A host that loads generation modules must export its symbols. This applies to a program that links `hot::runtime`, `hot::backend` or one backend library. `hot_add_host` does this for `MODE AOT_RELOAD`. `hot_add_script_modules` makes the modules. The modules resolve the host functions and the runtime functions from the executable.
 
 ```cmake
 set_target_properties(app PROPERTIES ENABLE_EXPORTS ON)

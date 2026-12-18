@@ -100,12 +100,12 @@ In a portable build the translator and the backends also use the resource folder
 
 ### What a release host must provide
 
-A host that compiles scripts at run time (`HOT_RELOAD`) needs two things next to the release:
+A host that compiles overrides at run time (`AOT_RELOAD`) needs two things next to the release:
 
 - **A compiler.** A Clang C++ compiler. It must be on `PATH` as `clang++`, or the environment variable `HOT_CXX` must name it. The compiler must be the same family and version as the one that built the host, or the module ABI can differ.
-- **The Hot++ headers.** The folder `include` of Hot++ (it has `hot/script.h`). Put it in `<exe>/hot/include` or in `<exe>/../include`, or set `HOT_INCLUDE_DIR`. `hot_add_host` with `MODE HOT_RELOAD` copies it to `<exe>/hot/include` after the build. Copy this folder into your package. Your own headers that the scripts include (for example `Creature.h`) must be in `include_dirs` too.
+- **The Hot++ headers.** The folder `include` of Hot++ (it has `hot/script.h`). Put it in `<exe>/hot/include` or in `<exe>/../include`, or set `HOT_INCLUDE_DIR`. `hot_add_host` with `MODE AOT_RELOAD` copies it to `<exe>/hot/include` after the build. Copy this folder into your package. Your own headers that the scripts include (for example `Creature.h`) must be in `include_dirs` too.
 
-An `AOT` host needs neither. A `PRECOMPILED` host needs no compiler. It needs the script libraries.
+An `AOT` host needs neither. A host that loads script libraries with `hot::module_from_library` needs no compiler. It needs the script libraries.
 
 ### Security
 

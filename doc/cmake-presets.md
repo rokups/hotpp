@@ -11,8 +11,8 @@ Scripts and the host must use the same sanitizer runtime. The root file `CMakeLi
 
 - `make_default_backend` passes `CMAKE_CXX_FLAGS` to every script compile. A preset with `-fsanitize=address` therefore works with no more settings.
 - A backend that you build yourself needs the flags in `extra_flags`. The samples `clang-files-backend` and `jit-backend` take them from `hot::default_paths().cxxflags`, which has `CMAKE_CXX_FLAGS`.
-- `hot_add_scripts` in the default mode does not read `CMAKE_CXX_FLAGS`. Put the host flags in `FLAGS`: `separate_arguments(host_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")`, then `FLAGS ${host_flags}`. The test scripts (`tests/scripts/CMakeLists.txt`) do this with `HOT_CXXFLAGS_LIST`.
-- `hot_add_scripts` in AOT mode builds a normal library. It follows the flags of the project.
+- `hot_add_script_modules` does not read `CMAKE_CXX_FLAGS`. Put the host flags in `FLAGS`: `separate_arguments(host_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")`, then `FLAGS ${host_flags}`. The test scripts (`tests/scripts/CMakeLists.txt`) do this with `HOT_CXXFLAGS_LIST`.
+- `hot_add_scripts` builds a normal library. It follows the flags of the project.
 - Use one build folder for each mode (plain, ASan, TSan). The presets do this.
 - The build type flags (`CMAKE_CXX_FLAGS_DEBUG` and the other ones) are not part of `CMAKE_CXX_FLAGS`. The script compile does not get them. The compile always uses `-g` and has no `-O` flag. Add `-O2` (or a flag you need) to `FLAGS`, `extra_flags` or `CMAKE_CXX_FLAGS` for optimized scripts.
 - The JIT backend works with ThreadSanitizer.
@@ -30,7 +30,6 @@ Scripts and the host must use the same sanitizer runtime. The root file `CMakeLi
 | `linux-clang-jit-asan` | JIT only | `-fsanitize=address` | Memory errors with the JIT. |
 | `linux-clang-jit-tsan` | JIT only | `-fsanitize=thread` | Data races with the JIT. |
 | `linux-clang-both` | clang files and JIT | none | One build for both backends. `HOT_BACKEND` picks the backend at run time. The CI uses it. |
-| `linux-clang-aot` | clang files and JIT | none | As `linux-clang-both` with `HOT_SCRIPT_AOT=ON`: the scripts compile ahead of time. A test switch until the reload paths go away. |
 | `linux-clang-aot-opt` | none | none | As `linux-clang-both` with `HOT_SCRIPT_OPTIMIZED=ON`: closed AOT with the optimized layout. The backends are off. The ctest `optimized_symbols` checks the symbols. |
 
 ### Windows presets
@@ -39,10 +38,9 @@ These presets build for Windows. They use the same generator and configurations.
 
 | Configure preset | Purpose |
 |---|---|
-| `mingw-files` | A cross build on Linux with MinGW-w64. It has no translator. It needs `HOT_HOST_HOTC`, a `hotc` that runs on Linux (an imported target `hot::hotc`; `HOT_HOTC_EXECUTABLE` wins in AOT mode). The tests run under wine. |
+| `mingw-files` | A cross build on Linux with MinGW-w64. It has no translator. It needs `HOT_HOST_HOTC`, a `hotc` that runs on Linux (an imported target `hot::hotc`; `HOT_HOTC_EXECUTABLE` wins for `hot_add_scripts`). The tests run under wine. |
 | `mingw-llvm` | A cross build on Linux with MinGW-w64 and the LLVM release for Windows. It builds `hotc.exe` and `hot-ls`. `HOT_LLVM_RELEASES_DIR` is `cmake-build`. The tests run under wine. |
 | `vs-files` | Visual Studio 2022, x64. It works only on a Windows host. It sets `HOT_DOWNLOAD_LLVM=ON`. The CI job `windows-msvc` builds it and runs the tests with `vs-files-rel`. |
-| `vs-aot` | As `vs-files` with `HOT_SCRIPT_AOT=ON`. |
 | `vs-aot-opt` | As `vs-files` with `HOT_SCRIPT_OPTIMIZED=ON`. The backends are off. |
 
 Each Windows preset has a build preset and a test preset: `mingw-files-dbg`, `mingw-llvm-dbg`, `mingw-llvm-rel`, `vs-files-dbg` and `vs-files-rel`. The `-rel` presets use `RelWithDebInfo`.
@@ -61,9 +59,7 @@ The build presets and the test presets have the same names for each configure pr
 | `linux-clang-jit-tsan` | `linux-clang-jit-tsan` | `Debug` |
 | `linux-clang-both-dbg` | `linux-clang-both` | `Debug` |
 | `linux-clang-both-rel` | `linux-clang-both` | `RelWithDebInfo` |
-| `linux-clang-aot-rel` | `linux-clang-aot` | `RelWithDebInfo` |
 | `linux-clang-aot-opt-rel` | `linux-clang-aot-opt` | `RelWithDebInfo` |
-| `vs-aot-rel` | `vs-aot` | `RelWithDebInfo` |
 | `vs-aot-opt-rel` | `vs-aot-opt` | `RelWithDebInfo` |
 
 The hidden presets `base`, `base-files`, `base-jit`, `base-both`, `base-clang`, `base-asan`, `base-tsan` and `base-test` hold the common settings. The sanitizer presets set `CMAKE_CXX_FLAGS` to the sanitizer flag only. The test presets print the output of a failed test. Example:
@@ -84,19 +80,16 @@ The first column has the text as it appears in the source. A text with `...` has
 |---|---|---|
 | `HOT_ENABLE_JIT must be AUTO, ON or OFF. It is: ...` | The cache variable has another value. | Use `AUTO`, `ON` or `OFF`. |
 | `HOT_ENABLE_JIT=ON needs the LLVM and Clang CMake packages. CMake does not find them.` | You asked for the JIT backend, and the packages are missing. | Install the LLVM and Clang development packages, add them to `CMAKE_PREFIX_PATH`, or use `AUTO` or `OFF`. |
-| `hot_add_host: MODE HOT_RELOAD needs a backend` (or `AOT_RELOAD`) | Hot++ has no run-time backend: `HOT_ENABLE_CLANG_FILES` and `HOT_ENABLE_JIT` are both off. | Use `MODE AOT` or `PRECOMPILED`, or turn on a backend. |
 | `The JIT backend is not in this build. Configure Hot++ with HOT_ENABLE_JIT=ON ...` (a `std::runtime_error` at run time) | The program asked for the JIT backend (`BackendKind::Jit` or `HOT_BACKEND=jit`), but the build does not have it. | Build with `HOT_ENABLE_JIT=ON`, or ask for the other backend. The error for the clang files backend names `HOT_ENABLE_CLANG_FILES`. |
 | `HOT_FMT_PROVIDER must be AUTO, SYSTEM, CPM or NONE. It is: ...` | A wrong value. | Use one of the four values. |
 | `HOT_FMT_PROVIDER is NONE, but the target fmt::fmt-header-only or fmt::fmt does not exist...` | `NONE` needs your own fmt target. | Create the target before `add_subdirectory`, or use another provider. |
 | `Hot++: fmt is not available. Check HOT_FMT_PROVIDER (now ...).` | No provider gave a fmt target. | Install fmt, or use `CPM`. |
-| `hot_add_scripts needs TARGET and SCRIPTS` (also `hot_add_host needs TARGET and SCRIPTS`) | A required keyword is missing. | Give both. |
-| `hot_add_host: MODE must be AOT, AOT_RELOAD, HOT_RELOAD or PRECOMPILED. It is: ...` | An unknown mode. | Use one of the four. |
+| `hot_add_scripts needs TARGET and ROOT or SCRIPTS` (also `hot_add_host needs TARGET and SCRIPTS`) | A required keyword is missing. | Give both. |
+| `hot_add_host: MODE must be AOT or AOT_RELOAD. It is: ...` | An unknown mode. | Use one of the two. |
 | `hot_add_host: MODE AOT_RELOAD needs a backend (the target hot::backend) ...` | The Hot++ in use has no `hot::backend` target. The override needs a compiler at run time. | Use a Hot++ build or SDK with a backend, or use `MODE AOT`. |
 | `hot_add_host: the target ... does not exist` | The call comes before `add_executable`. | Make the program target first. |
 | `HOT_PORTABLE and HOT_BUILD_TESTS are both ON ...` | The tests need the build paths. | Set `HOT_BUILD_TESTS=OFF`, or build the tests in a normal build. |
 | `hot_add_scripts: unknown arguments: ...` (also `hot_add_host: unknown arguments: ...`) | A word is not a keyword (for example a typo). | Check the spelling. Keywords are upper case. |
-| `hot_add_scripts: AFTER does not work with AOT (target ...)` | `AFTER` and `AOT` in one call. | Remove `AFTER`. AOT makes only generation 1. |
-| `hot_add_scripts: PRELUDES works only with AOT (target ...)` | `PRELUDES` in the default mode. | Add `AOT` or remove `PRELUDES`. |
 | `hot_script_host needs NAME and SCRIPT_DIRS or SCRIPTS` | A required keyword is missing. | Give `NAME` and one of the two lists. |
 | `hot_script_host: the target ... does not exist` | `TARGET` names a target that is not defined yet. | Call the function after `add_executable`. |
 | `hotc: error: two scripts have the name ...` | Two scripts have the same file name in one call. | Give the files different names. |
