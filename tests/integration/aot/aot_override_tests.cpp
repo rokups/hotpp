@@ -77,6 +77,29 @@ protected:
         loader.frame_boundary();
     }
 
+    // Overrides unit B with its AOT text, with one replaced part. It returns the log of the commit.
+    std::string override_b_log(uint32_t generation, const std::string& from, const std::string& to)
+    {
+        hot::ScriptSource src = test_support::source("override_b_v1.hot");
+        const size_t at = src.text.find(from);
+        EXPECT_NE(at, std::string::npos) << from;
+        if (at != std::string::npos)
+            src.text.replace(at, from.size(), to);
+        hot::LoadResult built = backend->load(src, generation);
+        EXPECT_TRUE(built) << built.error;
+        if (!built)
+            return {};
+        built.module->unit = kUnitB;
+        const hot::ReloadResult req = loader.request_reload(std::move(*built.module));
+        EXPECT_TRUE(req) << req.error;
+        testing::internal::CaptureStderr();
+        const hot::ReloadResult done = loader.commit_pending();
+        const std::string log = testing::internal::GetCapturedStderr();
+        EXPECT_TRUE(done) << done.error;
+        loader.frame_boundary();
+        return log;
+    }
+
     void override_b(uint32_t generation, const char* file)
     {
         hot::LoadResult built = backend->load(test_support::source(file), generation);
@@ -344,6 +367,21 @@ TEST_F(AotOverride, RevertOfOneUnitKeepsTheSignatureStateOfTheOtherUnit)
     EXPECT_EQ(changed(static_cast<Actor*>(beta.native), 1), 0);
     const std::string log = testing::internal::GetCapturedStderr();
     EXPECT_EQ(hot::detached_call_count(), detached0 + 1) << log;
+}
+
+// The AOT records hold the hashes of the constructors and the initializers. An override compares them.
+TEST_F(AotOverride, OverrideReportsAChangedConstructorOfTheAotCode)
+{
+    const std::string log = override_b_log(2, "this.hits = 0;", "this.hits = 7;");
+    EXPECT_NE(log.find("class Beta: the constructor changed"), std::string::npos) << log;
+    EXPECT_EQ(log.find("initializer changed"), std::string::npos) << log;
+}
+
+TEST_F(AotOverride, OverrideWithTheAotConstructorReportsNoChange)
+{
+    const std::string log = override_b_log(2, "this.hits + 10", "this.hits + 20");
+    EXPECT_EQ(log.find("constructor changed"), std::string::npos) << log;
+    EXPECT_EQ(log.find("initializer changed"), std::string::npos) << log;
 }
 
 } // namespace

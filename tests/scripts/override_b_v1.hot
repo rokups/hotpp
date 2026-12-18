@@ -8,6 +8,10 @@ using "Actor.h";
 class Beta : Actor {
     public int hits = 0;
 
+    public Beta() {
+        this.hits = 0;
+    }
+
     public override void Tick(float dt) {
         this.hits = this.hits + 10;
     }

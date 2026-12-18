@@ -6516,8 +6516,8 @@ void translate_impl(
                 std::string unused;
                 const std::string tags = emit_field_tags(unused, P, f);
                 o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
-                    + (!f.attributes.empty() ? ", " + tags : opt.aot ? "" : ", nullptr")
-                    + (opt.aot ? "" : ", " + std::to_string(token_hash(inits[fi])) + "ull") + "},\n");
+                    + (!f.attributes.empty() ? ", " + tags : opt.aot_optimized ? "" : ", nullptr")
+                    + (opt.aot_optimized ? "" : ", " + std::to_string(token_hash(inits[fi])) + "ull") + "},\n");
             }
             o.w("};\n");
         }
@@ -8832,9 +8832,9 @@ void translate_impl(
             // A row without a tag leaves out the last member: FieldInfo::attributes is null then.
             const std::string tags = emit_field_tags(tag_tables, P, f);
             row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
-                + (!f.attributes.empty() ? ", " + tags : opt.aot || !init_texts.count(f.name) ? "" : ", nullptr");
-            // An AOT build has no reload, so it has no hash.
-            if (!opt.aot && init_texts.count(f.name))
+                + (!f.attributes.empty() ? ", " + tags : opt.aot_optimized || !init_texts.count(f.name) ? "" : ", nullptr");
+            // Optimized AOT has no reload, so it has no hash. Plain AOT needs it: an override compares it.
+            if (!opt.aot_optimized && init_texts.count(f.name))
                 row += ", " + std::to_string(token_hash(init_texts[f.name])) + "ull";
             o.w(tag_tables);
             info.rows.push_back(row + "},\n");
@@ -9904,7 +9904,7 @@ void translate_impl(
         };
 
         // The hash of all constructors (source text, so a change of a base(...) argument counts too).
-        if (!opt.aot && has_ctor)
+        if (!opt.aot_optimized && has_ctor)
         {
             std::string text;
             for (const hotc::ast::Ctor& c : cd.ctors)
@@ -10353,8 +10353,8 @@ void translate_impl(
         }
         if (from_header && cd.iface_parent)
         {
-            if (!gen_regs.empty() && gen_regs.back().find(" " + cn + "_record.") != std::string::npos)
-                gen_regs.pop_back(); // the record text goes
+            while (!gen_regs.empty() && gen_regs.back().find(" " + cn + "_record.") != std::string::npos)
+                gen_regs.pop_back(); // the record text goes: the generation and the constructor hash
             o.s.resize(record_mark);
             o.segs.resize(record_segs);
             o.lines = record_lines;
