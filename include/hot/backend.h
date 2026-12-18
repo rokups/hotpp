@@ -155,13 +155,23 @@ public:
 // The upper limit of the default number of jobs. HOT_JOBS can set a higher value.
 constexpr unsigned kDefaultMaxJobs = 16;
 
+// The memory that one compile job can use, an estimate for a unit with the engine headers.
+constexpr unsigned long long kJobMemoryBytes = 1ull << 30;
+
+// The job cap from the free memory: available_bytes / kJobMemoryBytes, from 1 to kDefaultMaxJobs.
+// 0 means "not known" and gives kDefaultMaxJobs.
+unsigned memory_job_cap(unsigned long long available_bytes);
+// The cap from the free memory of this machine (MemAvailable of /proc/meminfo). Other systems:
+// kDefaultMaxJobs.
+unsigned memory_job_cap();
+
 // The number of parallel build jobs. It reads the environment variable HOT_JOBS. A valid value of
 // 1 or more wins. A value that is not set, not valid or 0 gives
-// min(max(1, hardware threads), kDefaultMaxJobs). The minimum is 1. On Windows it returns 1.
+// min(max(1, hardware threads), memory_job_cap()). The minimum is 1. On Windows it returns 1.
 unsigned build_jobs();
 
 // The job count of a compile phase with this many units. It is the unit count when the count is
-// not more than the hardware threads and not above the memory based cap (kDefaultMaxJobs). Else,
+// not more than the hardware threads and not above the memory based cap (memory_job_cap()). Else,
 // and for one unit, it is build_jobs(). HOT_JOBS overrides it. The minimum is 1.
 unsigned build_jobs_for(size_t units);
 unsigned build_jobs_for(size_t units, unsigned hardware, unsigned cap);

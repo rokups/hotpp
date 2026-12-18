@@ -163,3 +163,14 @@ TEST(BuildJobsFor, UnitCountRule)
     EXPECT_EQ(hot::build_jobs_for(20, 32, 16), 16u); // above the memory cap: the default
     EXPECT_EQ(hot::build_jobs_for(4, 0, 16), 1u);   // unknown thread count
 }
+
+TEST(BuildJobs, MemoryCap)
+{
+    constexpr unsigned long long gib = hot::kJobMemoryBytes;
+    EXPECT_EQ(hot::memory_job_cap(0), hot::kDefaultMaxJobs); // not known
+    EXPECT_EQ(hot::memory_job_cap(gib / 2), 1u);              // less than one job: the minimum
+    EXPECT_EQ(hot::memory_job_cap(5 * gib + gib / 2), 5u);
+    EXPECT_EQ(hot::memory_job_cap(64 * gib), hot::kDefaultMaxJobs);
+    EXPECT_GE(hot::memory_job_cap(), 1u);
+    EXPECT_LE(hot::memory_job_cap(), hot::kDefaultMaxJobs);
+}

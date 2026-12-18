@@ -424,6 +424,34 @@ std::vector<std::unique_ptr<PendingLoad>> Backend::begin_load_many(
     return result;
 }
 
+unsigned memory_job_cap(unsigned long long available_bytes)
+{
+    if (available_bytes == 0)
+        return kDefaultMaxJobs;
+    return static_cast<unsigned>(std::clamp<unsigned long long>(available_bytes / kJobMemoryBytes, 1, kDefaultMaxJobs));
+}
+
+unsigned memory_job_cap()
+{
+    unsigned long long available = 0;
+#ifdef __linux__
+    // shortcut: Linux only, read the free memory on macOS (host_statistics64) when a Mac dev build needs the cap.
+    if (FILE* f = std::fopen("/proc/meminfo", "r"))
+    {
+        char line[128];
+        unsigned long long kib = 0;
+        while (std::fgets(line, sizeof line, f))
+            if (std::sscanf(line, "MemAvailable: %llu kB", &kib) == 1)
+            {
+                available = kib * 1024;
+                break;
+            }
+        std::fclose(f);
+    }
+#endif
+    return memory_job_cap(available);
+}
+
 unsigned build_jobs()
 {
 #ifdef _WIN32
@@ -437,7 +465,7 @@ unsigned build_jobs()
             return static_cast<unsigned>(value);
     }
     // Peak memory grows with the job count and with the project. Set HOT_JOBS to change the count.
-    return std::min(std::max(1u, std::thread::hardware_concurrency()), kDefaultMaxJobs);
+    return std::min(std::max(1u, std::thread::hardware_concurrency()), memory_job_cap());
 #endif
 }
 
@@ -455,7 +483,7 @@ unsigned build_jobs_for(size_t units)
 #else
     if (std::getenv("HOT_JOBS"))
         return build_jobs();
-    return build_jobs_for(units, std::thread::hardware_concurrency(), kDefaultMaxJobs);
+    return build_jobs_for(units, std::thread::hardware_concurrency(), memory_job_cap());
 #endif
 }
 

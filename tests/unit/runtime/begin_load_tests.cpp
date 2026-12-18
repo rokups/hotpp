@@ -99,7 +99,7 @@ TEST(BuildJobs, ReadsEnvironment)
 #ifdef _WIN32
     EXPECT_EQ(hot::build_jobs(), 1u);
 #else
-    const unsigned dflt = std::min(hw, hot::kDefaultMaxJobs);
+    const unsigned dflt = std::min(hw, hot::memory_job_cap());
     test_support::set_env("HOT_JOBS", "3");
     EXPECT_EQ(hot::build_jobs(), 3u);
     test_support::set_env("HOT_JOBS", "32");  // an explicit value wins, also above the default limit
