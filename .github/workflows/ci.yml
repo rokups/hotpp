@@ -311,7 +311,7 @@ jobs:
         run: |
           cmake -S . -B "$RUNNER_TEMP/nt-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DHOT_BUILD_TRANSLATOR=OFF \
-            -DHOT_BUILD_TESTS=OFF -DHOT_INSTALL=ON -DHOT_FORCE_AOT_ONLY=ON -DHOT_SCRIPT_MODE=AOT \
+            -DHOT_BUILD_TESTS=OFF -DHOT_INSTALL=ON -DHOT_FORCE_AOT_ONLY=ON \
             -DHOT_ENABLE_CLANG_FILES=OFF -DHOT_ENABLE_JIT=OFF
           cmake --build "$RUNNER_TEMP/nt-build"
           cmake --install "$RUNNER_TEMP/nt-build" --prefix "$RUNNER_TEMP/nt-sdk"

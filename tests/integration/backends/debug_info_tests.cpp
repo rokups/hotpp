@@ -159,7 +159,7 @@ std::vector<const test_support::DwarfFunction*> script_functions(const Compiled&
 
 const std::vector<std::string> kOptimizations = {"-O0", "-O2"};
 
-// The library that hotc built ahead of time (full debug info, "-g"). An AOT build (HOT_SCRIPT_MODE)
+// The library that hotc built ahead of time (full debug info, "-g"). An AOT build (HOT_SCRIPT_AOT)
 // makes no library for a reload, so this test is only in a RELOAD build.
 #ifdef __HOTPP_RELOAD__
 TEST(DebugInfo, LibraryFromHotcHasLinesOfTheScript)

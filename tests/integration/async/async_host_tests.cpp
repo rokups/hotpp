@@ -836,7 +836,7 @@ TEST_P(AsyncHost, BlockedHostAwaitDoesNotDelayAnUnload)
 }
 
 // The Aot mode overrides an AOT unit and reads the fields of an AOT object. That needs the slots and
-// the field table of plain AOT code. HOT_SCRIPT_MODE=AOT_OPTIMIZED makes async_aot_scripts optimized,
+// the field table of plain AOT code. HOT_SCRIPT_OPTIMIZED makes async_aot_scripts optimized,
 // and optimized AOT code has neither, so that build has no Aot mode.
 #ifdef __HOTPP_AOT_OPTIMIZED__
 INSTANTIATE_TEST_SUITE_P(Backends, AsyncHost, ::testing::Values(Mode::Files, Mode::Jit), mode_name);

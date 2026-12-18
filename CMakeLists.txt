@@ -49,8 +49,8 @@ endif()
 # HOT_FORCE_AOT_ONLY makes a desktop host build like an AOT-only platform, so a test can check
 # the configuration. The host is the target here, so the translator and hotc stay on (the AOT
 # tests need hotc). The backends are off, the loader has no dlopen and hot_runtime has HOT_AOT_ONLY.
-# It needs HOT_SCRIPT_MODE AOT or AOT_OPTIMIZED (checked after the mode is read).
-option(HOT_FORCE_AOT_ONLY "Build a desktop host as an AOT-only platform (no backend, no loader). Needs HOT_SCRIPT_MODE AOT or AOT_OPTIMIZED" OFF)
+# Each hot_add_scripts call then compiles ahead of time (HOT_SCRIPT_AOT).
+option(HOT_FORCE_AOT_ONLY "Build a desktop host as an AOT-only platform (no backend, no loader)" OFF)
 set(HOT_AOT_ONLY_FORCED OFF)
 if(HOT_FORCE_AOT_ONLY AND NOT HOT_AOT_ONLY_PLATFORM)
     set(HOT_AOT_ONLY_PLATFORM ON)
@@ -138,24 +138,21 @@ if(HOT_AOT_ONLY_PLATFORM)
     unset(_hot_jit_upper)
 endif()
 
-# HOT_SCRIPT_MODE selects how the hosts and the script targets of this build compile scripts.
-# RELOAD keeps the mode of each call. AOT makes hot_add_scripts and the AOT hosts compile the
-# scripts ahead of time. AOT_OPTIMIZED also gives --aot-optimized (see cmake/HotScripts.cmake).
-set(HOT_SCRIPT_MODE RELOAD CACHE STRING "Script mode of the build: RELOAD, AOT or AOT_OPTIMIZED")
-set_property(CACHE HOT_SCRIPT_MODE PROPERTY STRINGS RELOAD AOT AOT_OPTIMIZED)
-if(NOT HOT_SCRIPT_MODE MATCHES "^(RELOAD|AOT|AOT_OPTIMIZED)$")
-    message(FATAL_ERROR "HOT_SCRIPT_MODE must be RELOAD, AOT or AOT_OPTIMIZED. It is: ${HOT_SCRIPT_MODE}")
+# HOT_SCRIPT_OPTIMIZED: the release build of a game. Each hot_add_scripts call compiles optimized AOT
+# code (OPTIMIZED, --aot-optimized). A host with NO_OPTIMIZE stays plain AOT. The AOT code is closed: no backend,
+# no override, no reload. Normal variables turn the backends off, so the cache keeps the user value.
+option(HOT_SCRIPT_OPTIMIZED "Optimized, closed AOT code: no run-time compile, no backend, no script file read" OFF)
+if(HOT_SCRIPT_OPTIMIZED)
+    set(HOT_ENABLE_CLANG_FILES OFF)
+    set(HOT_ENABLE_JIT OFF)
+    message(STATUS "HOT_SCRIPT_OPTIMIZED: the backends are off (HOT_ENABLE_CLANG_FILES and HOT_ENABLE_JIT)")
 endif()
-if(HOT_FORCE_AOT_ONLY AND NOT HOT_SCRIPT_MODE MATCHES "^(AOT|AOT_OPTIMIZED)$")
-    message(FATAL_ERROR "HOT_FORCE_AOT_ONLY needs HOT_SCRIPT_MODE=AOT or AOT_OPTIMIZED. It is: ${HOT_SCRIPT_MODE}")
-endif()
-set(HOT_SCRIPT_AOT OFF)
-set(HOT_SCRIPT_AOT_OPTIMIZED OFF)
-if(HOT_SCRIPT_MODE STREQUAL "AOT" OR HOT_SCRIPT_MODE STREQUAL "AOT_OPTIMIZED")
+# HOT_SCRIPT_AOT: each hot_add_scripts call compiles ahead of time. HOT_SCRIPT_OPTIMIZED and
+# HOT_FORCE_AOT_ONLY set it.
+# MIGRATION-TEMP: the cache entry is the test switch of the plain *-aot presets. Step 8 removes it with RELOAD.
+option(HOT_SCRIPT_AOT "Compile each hot_add_scripts call ahead of time (test switch of the plain AOT presets)" OFF)
+if(HOT_SCRIPT_OPTIMIZED OR HOT_AOT_ONLY_FORCED)
     set(HOT_SCRIPT_AOT ON)
-endif()
-if(HOT_SCRIPT_MODE STREQUAL "AOT_OPTIMIZED")
-    set(HOT_SCRIPT_AOT_OPTIMIZED ON)
 endif()
 
 # All scratch files go under one root. HOT_KEEP_TEMP keeps them for debugging.
@@ -363,6 +360,8 @@ if(NOT HOT_CLANG_FILES_ENABLED AND NOT HOT_JIT_ENABLED)
         message(STATUS "The tests that need a run-time backend are not built (HOT_BUILD_TRANSLATOR=OFF).")
     elseif(HOT_BUILD_TESTS AND HOT_AOT_ONLY_FORCED)
         message(STATUS "The tests that need a run-time backend are not built (HOT_FORCE_AOT_ONLY).")
+    elseif(HOT_BUILD_TESTS AND HOT_SCRIPT_OPTIMIZED)
+        message(STATUS "The tests that need a run-time backend are not built (HOT_SCRIPT_OPTIMIZED).")
     elseif(HOT_BUILD_TESTS)
         message(FATAL_ERROR "The tests need a run-time backend. Set HOT_ENABLE_CLANG_FILES=ON or "
                 "HOT_ENABLE_JIT=ON, or set HOT_BUILD_TESTS=OFF.")

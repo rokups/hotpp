@@ -13,9 +13,13 @@ cmake_minimum_required(VERSION 3.20)
 # vfork, clone, posix_spawn*, exec*, fexecve, popen, pclose, system, inotify*, or a Clang or LLVM
 # name (clang_*, LLVM*, the C++ namespaces clang and llvm). The ldd output of the binary must have no libclang
 # and no LLVM.
+# -DALLOW_LOADER=ON is the check of an optimized build (HOT_SCRIPT_OPTIMIZED): the loader stays for
+# mod libraries, so the dl* names are allowed. The other names stay forbidden.
 
-set(_bad_exact "dlopen" "dlsym" "dlclose" "dlmopen" "dladdr" "fork" "vfork" "clone" "__libc_fork"
-    "__libc_dlopen_mode" "posix_spawn" "posix_spawnp" "fexecve" "popen" "pclose" "system")
+set(_bad_exact "fork" "vfork" "clone" "__libc_fork" "posix_spawn" "posix_spawnp" "fexecve" "popen" "pclose" "system")
+if(NOT ALLOW_LOADER)
+    list(APPEND _bad_exact "dlopen" "dlsym" "dlclose" "dlmopen" "dladdr" "__libc_dlopen_mode")
+endif()
 set(_failed FALSE)
 
 function(check_undefined file dynamic)

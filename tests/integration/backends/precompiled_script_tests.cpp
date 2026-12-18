@@ -22,7 +22,7 @@
 namespace
 {
 
-// The libraries come from hot_add_scripts, which calls hotc. An AOT build (HOT_SCRIPT_MODE)
+// The libraries come from hot_add_scripts, which calls hotc. An AOT build (HOT_SCRIPT_AOT)
 // makes no such libraries and reloads no module, so these tests are only in a RELOAD build.
 #ifdef __HOTPP_RELOAD__
 TEST(PrecompiledTests, F1ReloadWithModulesFromLibraries)

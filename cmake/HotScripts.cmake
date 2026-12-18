@@ -69,8 +69,8 @@
 # OPTIMIZED (AOT mode only) passes "--aot-optimized" to hotc. An optimized AOT library has no
 # slots, so no override and no reload is possible.
 #
-# The cache option HOT_SCRIPT_MODE of the Hot++ build (AOT or AOT_OPTIMIZED) sets HOT_SCRIPT_AOT.
-# Then each call acts as if it has AOT, and AOT_OPTIMIZED also adds OPTIMIZED. A call without AOT
+# HOT_SCRIPT_AOT (set by HOT_SCRIPT_OPTIMIZED and HOT_FORCE_AOT_ONLY of the Hot++ build) makes each call
+# act as if it has AOT. The cache option HOT_SCRIPT_OPTIMIZED also adds OPTIMIZED. A call without AOT
 # then loses AFTER, HOST and "--gen N" of HOTC_ARGS. Its FLAGS become compile options of the
 # library. The generated code gets the define __HOTPP_AOT__. The hosts of hot_add_host with a
 # mode other than AOT keep their mode and their scripts.
@@ -413,18 +413,18 @@ function(hot_add_scripts)
     if(A_OPTIMIZED AND NOT A_AOT)
         message(FATAL_ERROR "hot_add_scripts: OPTIMIZED works only with AOT (target ${A_TARGET})")
     endif()
-    # The global AOT mode (HOT_SCRIPT_MODE AOT or AOT_OPTIMIZED). Each call acts as if it has AOT,
-    # and OPTIMIZED in the mode AOT_OPTIMIZED. hot_add_host sets _hot_keep_mode for a host that
+    # The global AOT build (HOT_SCRIPT_AOT). Each call acts as if it has AOT, and OPTIMIZED with
+    # HOT_SCRIPT_OPTIMIZED. hot_add_host sets _hot_keep_mode for a host that
     # keeps a reload mode, and _hot_keep_slots for AOT code that the program overrides at run time.
     set(forced_flags "")
     if(HOT_SCRIPT_AOT AND NOT A_AOT AND NOT _hot_keep_mode)
         set(A_AOT ON)
         if(DEFINED A_AFTER)
-            message(STATUS "hot_add_scripts: HOT_SCRIPT_MODE=${HOT_SCRIPT_MODE} drops AFTER ${A_AFTER} (target ${A_TARGET})")
+            message(STATUS "hot_add_scripts: HOT_SCRIPT_AOT drops AFTER ${A_AFTER} (target ${A_TARGET})")
             unset(A_AFTER)
         endif()
         if(DEFINED A_HOST)
-            message(STATUS "hot_add_scripts: HOT_SCRIPT_MODE=${HOT_SCRIPT_MODE} drops HOST ${A_HOST} (target ${A_TARGET})")
+            message(STATUS "hot_add_scripts: HOT_SCRIPT_AOT drops HOST ${A_HOST} (target ${A_TARGET})")
             unset(A_HOST)
         endif()
         # hotc --aot has no generation. "--gen N" goes out of HOTC_ARGS.
@@ -438,7 +438,7 @@ function(hot_add_scripts)
         set(forced_flags ${A_FLAGS})
         set(A_FLAGS "")
     endif()
-    if(HOT_SCRIPT_AOT_OPTIMIZED AND A_AOT AND NOT A_OPTIMIZED AND NOT _hot_keep_slots)
+    if(HOT_SCRIPT_OPTIMIZED AND A_AOT AND NOT A_OPTIMIZED AND NOT _hot_keep_slots)
         set(A_OPTIMIZED ON)
     endif()
     if(A_AOT)
@@ -871,9 +871,9 @@ endfunction()
 #                <directory of t>/hot/include after the build, where default_paths() finds it.
 # In every mode, INCLUDES are include dirs of the target t. The macros of the script mode come from
 # tests/CMakeLists.txt, not from this function.
-# HOT_SCRIPT_MODE AOT or AOT_OPTIMIZED (HOT_SCRIPT_AOT): MODE AOT gets OPTIMIZED in AOT_OPTIMIZED.
+# The global AOT build (HOT_SCRIPT_AOT): MODE AOT gets OPTIMIZED with HOT_SCRIPT_OPTIMIZED.
 # The other modes stay, because their programs call the backend or the loader.
-# NO_OPTIMIZE (only with MODE AOT): the host stays plain AOT in the mode AOT_OPTIMIZED.
+# NO_OPTIMIZE (only with MODE AOT): the host stays plain AOT with HOT_SCRIPT_OPTIMIZED.
 function(hot_add_host)
     cmake_parse_arguments(H "OPTIMIZED;NO_OPTIMIZE" "TARGET;MODE" "SCRIPTS;INCLUDES;DEPENDS;PRELUDES;FLAGS;HOTC_ARGS" ${ARGN})
     if(H_UNPARSED_ARGUMENTS)
@@ -910,19 +910,19 @@ function(hot_add_host)
                 "Use MODE AOT or PRECOMPILED, or use a Hot++ build or SDK that has a backend "
                 "(HOT_ENABLE_CLANG_FILES or HOT_ENABLE_JIT) (target ${H_TARGET})")
     endif()
-    # The global AOT mode (HOT_SCRIPT_MODE AOT or AOT_OPTIMIZED). A host with MODE AOT gets
-    # OPTIMIZED in the mode AOT_OPTIMIZED. The program of a host with a different mode calls the
+    # The global AOT build (HOT_SCRIPT_AOT). A host with MODE AOT gets
+    # OPTIMIZED with HOT_SCRIPT_OPTIMIZED. The program of a host with a different mode calls the
     # backend or the loader, and hot::aot has neither. So such a host keeps its mode.
     if(HOT_SCRIPT_AOT)
         if(H_MODE STREQUAL "AOT")
             if(H_NO_OPTIMIZE)
                 # hot_add_scripts sees this variable of this scope.
                 set(_hot_keep_slots ON)
-            elseif(HOT_SCRIPT_AOT_OPTIMIZED)
+            elseif(HOT_SCRIPT_OPTIMIZED)
                 set(H_OPTIMIZED ON)
             endif()
         else()
-            message(STATUS "hot_add_host: HOT_SCRIPT_MODE=${HOT_SCRIPT_MODE} keeps MODE ${H_MODE}, "
+            message(STATUS "hot_add_host: HOT_SCRIPT_AOT keeps MODE ${H_MODE}, "
                     "because the program needs a backend or the loader (target ${H_TARGET})")
             # hot_add_scripts sees these variables of this scope.
             set(_hot_keep_mode ON)

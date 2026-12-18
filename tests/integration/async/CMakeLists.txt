@@ -62,7 +62,7 @@ foreach(variant "" _opt)
         set(opt_keyword OPTIMIZED)
         set(label aot-opt)
     endif()
-    if(variant STREQUAL "_opt" OR HOT_SCRIPT_AOT_OPTIMIZED)
+    if(variant STREQUAL "_opt" OR HOT_SCRIPT_OPTIMIZED)
         set(expect_opt AOT_EXPECT_OPTIMIZED=1)
     endif()
     hot_add_scripts(TARGET aot_value${variant}_scripts AOT ${opt_keyword}

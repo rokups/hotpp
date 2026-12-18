@@ -75,7 +75,7 @@ TEST(AotParity, AotProgramBehavesLikeTheLoader)
     EXPECT_EQ(aot_run.exit_code, 0);
     ASSERT_FALSE(loaded.empty());
 #ifdef __HOTPP_AOT_OPTIMIZED__
-    // HOT_SCRIPT_MODE=AOT_OPTIMIZED makes aot_demo optimized. Its object lines have no fields.
+    // HOT_SCRIPT_OPTIMIZED makes aot_demo optimized. Its object lines have no fields.
     EXPECT_EQ(aot, without_fields(loaded));
 #else
     EXPECT_EQ(aot, loaded);
@@ -181,7 +181,7 @@ TEST(AotParity, LoadAotBehavesLikeTheAotProgram)
 }
 
 // The text has the facts that the task names, so an empty or a wrong run cannot pass.
-// The test reads the fields of the plain AOT objects. HOT_SCRIPT_MODE=AOT_OPTIMIZED makes aot_demo
+// The test reads the fields of the plain AOT objects. HOT_SCRIPT_OPTIMIZED makes aot_demo
 // optimized, and an optimized object has no field table, so that build has no such test.
 #ifndef __HOTPP_AOT_OPTIMIZED__
 TEST(AotParity, AotProgramShowsTheLanguageFeatures)

@@ -56,8 +56,8 @@ add_executable(integration_aot_registry_tests aot_registry_tests.cpp
     ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
 target_include_directories(integration_aot_registry_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 target_link_libraries(integration_aot_registry_tests PRIVATE aot_registry_scripts hot::aot GTest::gtest_main)
-# HOT_SCRIPT_MODE=AOT_OPTIMIZED makes aot_registry_scripts optimized. The test then expects an optimized table.
-if(HOT_SCRIPT_AOT_OPTIMIZED)
+# HOT_SCRIPT_OPTIMIZED makes aot_registry_scripts optimized. The test then expects an optimized table.
+if(HOT_SCRIPT_OPTIMIZED)
     target_compile_definitions(integration_aot_registry_tests PRIVATE AOT_EXPECT_OPTIMIZED=1)
 endif()
 hot_gtest(integration_aot_registry_tests PROPERTIES LABELS aot)
@@ -76,9 +76,9 @@ if(TARGET hot_backend)
 endif()
 
 # Override and revert of one AOT unit at run time: two units, the loader and a backend.
-# An override needs the slots of the AOT unit. HOT_SCRIPT_MODE=AOT_OPTIMIZED makes this target
+# An override needs the slots of the AOT unit. HOT_SCRIPT_OPTIMIZED makes this target
 # optimized, and optimized AOT code has no slots, so that build has no such test.
-if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
+if(TARGET hot_backend AND NOT HOT_SCRIPT_OPTIMIZED)
     hot_add_scripts(TARGET aot_override_scripts AOT
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/override_a_v1.hot ${PROJECT_SOURCE_DIR}/tests/scripts/override_b_v1.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
@@ -155,8 +155,8 @@ hot_gtest(integration_aot_pin_tests PROPERTIES LABELS aot)
 endif()
 
 # The module attribute [implicit_base("RefBase")] (HOT-159) in an AOT library. The script has a script
-# interface, so HOT_SCRIPT_MODE=AOT_OPTIMIZED has no such test.
-if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
+# interface, so HOT_SCRIPT_OPTIMIZED has no such test.
+if(TARGET hot_backend AND NOT HOT_SCRIPT_OPTIMIZED)
 hot_add_scripts(TARGET aot_implicit_base_scripts AOT
     SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/implicit_base_v1.hot
     INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
@@ -291,7 +291,7 @@ endif()
 
 # Step 1 of doc/plan-single-aot-mode.md: the unit name of a ".cpp" script, the compile flags and the class size of the AOT code against a run-time override.
 # A plain AOT table has the slots that the override needs, so the optimized build has no such test.
-if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
+if(TARGET hot_backend AND NOT HOT_SCRIPT_OPTIMIZED)
     hot_add_scripts(TARGET aot_step1_scripts AOT
         SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/config_probe.cpp
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
@@ -307,9 +307,9 @@ if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
 endif()
 
 # Script interfaces in loader-less AOT code (design 41b, B5): the registry builds the id tables.
-# HOT_SCRIPT_MODE=AOT_OPTIMIZED makes this AOT target optimized. hotc does not compile script
+# HOT_SCRIPT_OPTIMIZED makes this AOT target optimized. hotc does not compile script
 # interfaces in the optimized AOT mode, so that build has no such test.
-if(NOT HOT_SCRIPT_AOT_OPTIMIZED)
+if(NOT HOT_SCRIPT_OPTIMIZED)
     hot_add_scripts(TARGET aot_iface_scripts AOT SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/iface_v1.hot
         INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
         DEPENDS ${HOT_HEADERS})
@@ -352,7 +352,7 @@ endif()
 # overloaded free function of another unit. The same tests run with AotRegistry (hot::aot) and
 # with Loader::load_aot. The chain has three units: UnitApp derives from UnitMid, UnitMid from
 # UnitBase. The importers include the interface headers (<name>.iface.h) of their imports.
-# The variant "_opt" is optimized AOT code. HOT_SCRIPT_MODE=AOT_OPTIMIZED makes the plain variant
+# The variant "_opt" is optimized AOT code. HOT_SCRIPT_OPTIMIZED makes the plain variant
 # optimized too, so its tests then expect optimized code.
 set(_hot_unit_scripts
     ${PROJECT_SOURCE_DIR}/tests/scripts/aot_units/aot_unit_base.hot
@@ -370,7 +370,7 @@ foreach(set_name units units_chain)
             set(opt_keyword OPTIMIZED)
             set(label aot-opt)
         endif()
-        if(variant STREQUAL "_opt" OR HOT_SCRIPT_AOT_OPTIMIZED)
+        if(variant STREQUAL "_opt" OR HOT_SCRIPT_OPTIMIZED)
             set(expect_opt AOT_EXPECT_OPTIMIZED=1)
         endif()
         set(chain_def "")
@@ -409,6 +409,19 @@ foreach(set_name units units_chain)
         endif()
     endforeach()
 endforeach()
+
+# The symbol check of an optimized build on Linux: no compiler, no process start, no file watch.
+# The loader stays for mod libraries (ALLOW_LOADER).
+if(HOT_SCRIPT_OPTIMIZED AND NOT HOT_AOT_ONLY_FORCED AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_program(HOT_NM nm REQUIRED)
+    find_program(HOT_LDD ldd REQUIRED)
+    add_test(NAME optimized_symbols
+        COMMAND ${CMAKE_COMMAND} -DNM=${HOT_NM} -DLDD=${HOT_LDD} -DALLOW_LOADER=ON
+            -DRUNTIME_LIB=$<TARGET_FILE:hot_runtime> -DAOT_DEMO=$<TARGET_FILE:aot_demo>
+            "-DAOT_OBJECTS=$<TARGET_FILE:aot_demo_scripts>;$<TARGET_FILE:hot_aot>"
+            -P ${PROJECT_SOURCE_DIR}/tests/check_aot_only_symbols.cmake)
+    set_tests_properties(optimized_symbols PROPERTIES LABELS "aot;optimized")
+endif()
 
 # The symbol check of a forced AOT-only build on Linux (tests/check_aot_only_symbols.cmake).
 if(HOT_AOT_ONLY_FORCED AND CMAKE_SYSTEM_NAME STREQUAL "Linux")

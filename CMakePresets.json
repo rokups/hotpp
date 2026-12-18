@@ -92,22 +92,21 @@
     },
     {
       "name": "linux-clang-aot",
-      "description": "HOT_SCRIPT_MODE=AOT: each script target compiles ahead of time.",
+      "description": "HOT_SCRIPT_AOT: each script target compiles ahead of time (test switch until step 8).",
       "inherits": "linux-clang-both",
-      "cacheVariables": { "HOT_SCRIPT_MODE": "AOT" }
+      "cacheVariables": { "HOT_SCRIPT_AOT": "ON" }
     },
     {
       "name": "linux-clang-aot-opt",
-      "description": "HOT_SCRIPT_MODE=AOT_OPTIMIZED: AOT with the optimized layout (no slots).",
+      "description": "HOT_SCRIPT_OPTIMIZED: closed AOT with the optimized layout (no slots, no backend).",
       "inherits": "linux-clang-both",
-      "cacheVariables": { "HOT_SCRIPT_MODE": "AOT_OPTIMIZED" }
+      "cacheVariables": { "HOT_SCRIPT_OPTIMIZED": "ON" }
     },
     {
       "name": "linux-clang-aot-only",
-      "description": "HOT_FORCE_AOT_ONLY: AOT mode, no backend, no loader (desktop check of the AOT-only platforms).",
+      "description": "HOT_FORCE_AOT_ONLY: AOT, no backend, no loader (desktop check of the AOT-only platforms).",
       "inherits": "linux-clang-both",
       "cacheVariables": {
-        "HOT_SCRIPT_MODE": "AOT",
         "HOT_FORCE_AOT_ONLY": "ON",
         "HOT_ENABLE_CLANG_FILES": "OFF",
         "HOT_ENABLE_JIT": "OFF"
@@ -167,15 +166,15 @@
     },
     {
       "name": "vs-aot",
-      "description": "HOT_SCRIPT_MODE=AOT with the vs-files settings.",
+      "description": "HOT_SCRIPT_AOT with the vs-files settings.",
       "inherits": "vs-files",
-      "cacheVariables": { "HOT_SCRIPT_MODE": "AOT" }
+      "cacheVariables": { "HOT_SCRIPT_AOT": "ON" }
     },
     {
       "name": "vs-aot-opt",
-      "description": "HOT_SCRIPT_MODE=AOT_OPTIMIZED with the vs-files settings.",
+      "description": "HOT_SCRIPT_OPTIMIZED with the vs-files settings.",
       "inherits": "vs-files",
-      "cacheVariables": { "HOT_SCRIPT_MODE": "AOT_OPTIMIZED" }
+      "cacheVariables": { "HOT_SCRIPT_OPTIMIZED": "ON" }
     },
     {
       "name": "vs-both",
@@ -233,9 +232,9 @@
     },
     {
       "name": "macos-clang-aot",
-      "description": "HOT_SCRIPT_MODE=AOT with the macos-clang-both settings.",
+      "description": "HOT_SCRIPT_AOT with the macos-clang-both settings.",
       "inherits": "macos-clang-both",
-      "cacheVariables": { "HOT_SCRIPT_MODE": "AOT" }
+      "cacheVariables": { "HOT_SCRIPT_AOT": "ON" }
     }
   ],
   "buildPresets": [

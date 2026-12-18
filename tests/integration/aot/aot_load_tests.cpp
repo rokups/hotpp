@@ -33,7 +33,7 @@
 namespace
 {
 
-// The slot tests need the slot manifest of plain AOT code. HOT_SCRIPT_MODE=AOT_OPTIMIZED makes
+// The slot tests need the slot manifest of plain AOT code. HOT_SCRIPT_OPTIMIZED makes
 // the scripts optimized, and optimized AOT code has no slots, so that build has no such tests.
 #ifndef __HOTPP_AOT_OPTIMIZED__
 // The script module_v1 with one more method before "Weight". A generation 2 that has no
