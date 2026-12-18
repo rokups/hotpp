@@ -26,6 +26,14 @@ add_test(NAME module_link_options
 add_test(NAME hot_add_scripts_cpp_hot_name
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_cpp_hot_name.cmake)
 set_tests_properties(hot_add_scripts_cpp_hot_name PROPERTIES PASS_REGULAR_EXPRESSION "ends with \\.cpp\\.hot")
+# The ROOT form of hot_add_scripts: ROOT with SCRIPTS, and a second table for one program, stop the configure step.
+add_test(NAME hot_add_scripts_root_and_scripts
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=both -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
+set_tests_properties(hot_add_scripts_root_and_scripts PROPERTIES PASS_REGULAR_EXPRESSION "ROOT and SCRIPTS exclude each other")
+add_test(NAME hot_add_scripts_one_table
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=twice -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_one_table
+        -DCXX=${CMAKE_CXX_COMPILER} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
+set_tests_properties(hot_add_scripts_one_table PROPERTIES PASS_REGULAR_EXPRESSION "has the AOT table game_scripts already")
 # hot_script_host writes the embedded rule of a host.
 add_test(NAME host_embedded
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/host_embedded

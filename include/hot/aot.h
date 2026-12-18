@@ -99,6 +99,15 @@ struct AotTable
     // The hash of the build environment (hot::aot_env_hash): the preludes, the format library,
     // the view type and the standard option. 0: unknown, no check.
     uint64_t env_hash = 0;
+    // The patterns of hot_add_scripts (GLOBS and EXCLUDE) and the names of the preludes, in the order
+    // of the environment hash. A pattern matches a path relative to the script root: "*" matches each
+    // character, also "/", and "?" matches one character. Null with a count of 0: the build gave none.
+    const char* const* include_patterns = nullptr;
+    size_t include_count = 0;
+    const char* const* exclude_patterns = nullptr;
+    size_t exclude_count = 0;
+    const char* const* prelude_names = nullptr;
+    size_t prelude_count = 0;
 };
 
 // The table that the registration file of "hotc --aot" defines. A program that does not

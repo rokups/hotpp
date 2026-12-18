@@ -43,6 +43,10 @@
 // directory. The list has no comments. A line without a unit name uses the default. The scripts of
 // the list and the scripts of the command line keep the order of the command line. The option
 // --unit-name with --scripts-file is an error (exit code 1).
+// An empty list file is valid. The table then has no script.
+// The options --aot-include PATTERN, --aot-exclude PATTERN and --aot-prelude-name NAME (each one
+// can repeat) write their text into the fields include_patterns, exclude_patterns and prelude_names
+// of the table. The tool does not use the text.
 // The option --jobs N (1..4096) sets the count of threads that translate the scripts. Without it,
 // the environment variable HOT_JOBS sets the count. Else the count is min(cores, 16). On Windows the count is 1 and HOT_JOBS has no effect. The tool
 // prints the progress line "[i/N] <unit name><ext>" (ext: the extension of the input file) and the diagnostics of each script in the order
@@ -128,12 +132,14 @@ namespace
         "       hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]... [--no-strict-borrowed]\n"
         "            [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
         "            [-D<name>[=value]]... [-U<name>]... [--defines-file file] [--includes-file file]\n"
-        "            [--scripts-file file] [--jobs N]\n"
+        "            [--scripts-file file] [--jobs N] [--aot-include pattern]... [--aot-exclude pattern]...\n"
+        "            [--aot-prelude-name name]...\n"
         "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
         "       hotc --mask-embedded <in.rml> <prefix-file> -o <out.hot> [--tag script] [--handlers <template-file>]\n"
         "  --defines-file <file> (--aot) one define for each line: NAME or NAME=value; -D and -U lines also work\n"
         "  --includes-file <file> (--aot) one include directory for each line, as -I\n"
         "  --scripts-file <file> (--aot) one script for each line: PATH or PATH<TAB>UNIT_NAME; not with --unit-name\n"
+        "  --aot-include, --aot-exclude <pattern>, --aot-prelude-name <name> (--aot) text for the table fields\n"
         "  --jobs <N>           (--aot) translate on N threads, 1..4096 (default: HOT_JOBS or min(cores, 16); 1 on Windows)\n"
         "  --unit-name <name>   (--aot, --emit-cpp) the unit name of the n-th script (default: the stem)\n"
         "  --mask-embedded      mask the <script> blocks of <in>, write <out.hot>; no block: no file, exit code 0\n"
@@ -185,6 +191,8 @@ struct Args
     std::string cache_dir; // --cache-dir: the object cache (build mode)
     std::string std_version; // --std=: empty means the standard of the host
     std::vector<std::string> include_dirs, preludes, cxxflags;
+    // --aot-include, --aot-exclude, --aot-prelude-name: the text of the table fields (include/hot/aot.h)
+    std::vector<std::string> aot_includes, aot_excludes, aot_prelude_names;
     std::string cxx;
     int gen = 0;
     // Options that only one mode accepts.
@@ -245,6 +253,12 @@ Args parse_args(int argc, char** argv)
             r.aot = true;
         else if (a == "--aot-optimized")
             r.aot_optimized = true;
+        else if (a == "--aot-include" || a == "--aot-exclude" || a == "--aot-prelude-name")
+        {
+            (a == "--aot-include" ? r.aot_includes : a == "--aot-exclude" ? r.aot_excludes : r.aot_prelude_names)
+                .push_back(next());
+            r.has_aot_only = true;
+        }
         else if (a == "--gen")
         {
             r.gen = std::atoi(next().c_str());
@@ -596,7 +610,8 @@ int run_aot(const Args& args)
         usage();
     if (args.bad_list_file)
         return 1;
-    if (args.inputs.empty())
+    // An empty list file is valid: the program then has a table with no script.
+    if (args.inputs.empty() && !args.has_scripts_file)
         usage();
     hotc::TranslateOptions base;
     if (!set_translate_options(args, base))
@@ -897,7 +912,8 @@ int run_aot(const Args& args)
                 + std::to_string(u.strong.size()) + "};\n";
         }
     }
-    reg += "const AotScript kAotScripts[] = {\n";
+    // C++ has no array of size 0: a table with no script has a null pointer.
+    reg += names.empty() ? "const AotScript* const kAotScripts = nullptr;\n" : "const AotScript kAotScripts[] = {\n";
     for (size_t i = 0; i < names.size(); ++i)
     {
         const std::string& n = names[i];
@@ -909,12 +925,29 @@ int run_aot(const Args& args)
             + (iface_infos[i].known ? "&kIface_" + id : std::string("nullptr")) + ", "
             + (use_infos[i].known ? "&kUse_" + id : std::string("nullptr")) + "},\n";
     }
-    reg += "};\n\n// The slot manifest of all scripts. A run-time backend seeds its slot file with it.\n";
+    if (!names.empty())
+        reg += "};\n";
+    reg += "\n// The slot manifest of all scripts. A run-time backend seeds its slot file with it.\n";
     // Optimized AOT code has no slots: the manifest is empty.
     reg += "const char kAotSlots[] =\n" + cpp_string_literal(args.aot_optimized ? std::string() : slots) + ";\n";
+    // Writes the array "id" of "texts" and gives the pointer and the count for the table.
+    auto text_array = [&reg](const std::string& id, const std::vector<std::string>& texts)
+    {
+        if (texts.empty())
+            return std::string("nullptr, 0");
+        reg += "const char* const " + id + "[] = {";
+        for (const std::string& t : texts)
+            reg += cpp_string_literal(t) + ", ";
+        reg += "};\n";
+        return id + ", " + std::to_string(texts.size());
+    };
+    const std::string includes = text_array("kAotIncludes", args.aot_includes);
+    const std::string excludes = text_array("kAotExcludes", args.aot_excludes);
+    const std::string prelude_names = text_array("kAotPreludeNames", args.aot_prelude_names);
     reg += "}  // namespace\n\nextern const AotTable aot_table;\n";
     reg += "const AotTable aot_table = {kAotScripts, " + std::to_string(names.size()) + ", kAotSlots, "
-        + (args.aot_optimized ? "true" : "false") + ", " + std::to_string(env_hash) + "ull};\n";
+        + (args.aot_optimized ? "true" : "false") + ", " + std::to_string(env_hash) + "ull, " + includes + ", "
+        + excludes + ", " + prelude_names + "};\n";
     reg += "}  // namespace hot\n";
     if (!write_file(args.out_dir + "/hot_aot_registry.cpp", reg, true))
         return 1;

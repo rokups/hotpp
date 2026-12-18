@@ -199,6 +199,25 @@ target_compile_definitions(integration_aot_registry_opt_tests PRIVATE AOT_EXPECT
 target_link_libraries(integration_aot_registry_opt_tests PRIVATE aot_registry_opt_scripts hot::aot GTest::gtest_main)
 hot_gtest(integration_aot_registry_opt_tests TEST_PREFIX opt/ PROPERTIES LABELS aot-opt)
 
+# The ROOT form of hot_add_scripts: the glob filter, EXCLUDE, the user preludes and the table fields.
+# The second program gets no match, so its table has no script.
+foreach(variant "" _empty)
+    set(globs "*.hot")
+    set(more EXCLUDE "sub/sk?p.hot" PRELUDE_SUFFIX ".prelude.hot")
+    set(empty_def "")
+    if(variant STREQUAL "_empty")
+        set(globs "none/*.hot")
+        set(more "")
+        set(empty_def AOT_GLOBS_EMPTY=1)
+    endif()
+    add_executable(integration_aot_globs${variant}_tests aot_globs_tests.cpp)
+    hot_add_scripts(TARGET integration_aot_globs${variant}_tests ROOT ${PROJECT_SOURCE_DIR}/tests/scripts/aot_globs
+        GLOBS ${globs} ${more} DEPENDS ${HOT_HEADERS})
+    target_compile_definitions(integration_aot_globs${variant}_tests PRIVATE ${empty_def})
+    target_link_libraries(integration_aot_globs${variant}_tests PRIVATE hot::aot GTest::gtest_main)
+    hot_gtest(integration_aot_globs${variant}_tests TEST_PREFIX globs${variant}/ PROPERTIES LABELS aot)
+endforeach()
+
 # An optimized unit with [fn_invoker] keeps its function table. The other units stay as before:
 # the CTest "aot_keep_other_units_equal" compares their generated files with the registry target.
 hot_add_scripts(TARGET aot_keep_scripts AOT OPTIMIZED

@@ -1815,17 +1815,17 @@ TEST(HotcTool, AotRegistryHasTheSourceHashAndTheEnvironmentHash)
     const std::string want_src = std::to_string(hot::hash_text(src)) + "ull";
     EXPECT_NE(registry_row(reg1, "h").find(want_src), std::string::npos) << registry_row(reg1, "h") << " " << want_src;
     const std::string want_env = std::to_string(hot::aot_env_hash({}, hot::format_lib_name(), hot::view_type_name(), "")) + "ull";
-    EXPECT_NE(reg1.find(want_env + "};"), std::string::npos) << want_env << "\n" << reg1;
+    EXPECT_NE(reg1.find(want_env + ", "), std::string::npos) << want_env << "\n" << reg1;
     // A changed script changes the source hash, not the environment hash.
     write_text(dir + "/h.hot", "class H {\n    public int a = 2;\n}\n");
     ASSERT_EQ(run("o2"), 0) << text;
     const std::string reg2 = read_file(dir + "/o2/hot_aot_registry.cpp");
     EXPECT_NE(registry_row(reg2, "h"), registry_row(reg1, "h"));
-    EXPECT_NE(reg2.find(want_env + "};"), std::string::npos);
+    EXPECT_NE(reg2.find(want_env + ", "), std::string::npos);
     // A prelude changes the environment hash. A changed prelude text changes it again.
     ASSERT_EQ(run_pre("o3"), 0) << text;
     const std::string reg3 = read_file(dir + "/o3/hot_aot_registry.cpp");
-    EXPECT_EQ(reg3.find(want_env + "};"), std::string::npos);
+    EXPECT_EQ(reg3.find(want_env + ", "), std::string::npos);
     write_text(dir + "/pre.hot", "// prelude two\n");
     ASSERT_EQ(run_pre("o4"), 0) << text;
     const std::string reg4 = read_file(dir + "/o4/hot_aot_registry.cpp");

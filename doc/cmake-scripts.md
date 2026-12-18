@@ -17,6 +17,8 @@ hot_add_scripts(TARGET name SCRIPTS a.hot b.hot AOT [OPTIMIZED]
                 [INCLUDES dir...] [PRELUDES file...] [FLAGS hotc-flag...]
                 [DEPENDS file...] [OUT_DIR dir] [UNIT_ROOT dir] [PARSE_TARGET target]
                 [RUNTIME_TARGET target] [HOST_TARGET target] [PRELUDE_SUFFIX suffix] [HOTC_ARGS arg...])
+hot_add_scripts(TARGET program ROOT dir GLOBS pattern... [EXCLUDE pattern...] [PRELUDES file...]
+                [OPTIMIZED] [the other keywords of the AOT mode, except UNIT_ROOT])
 ```
 
 The function runs `hotc` at build time. It has two modes. `AOT` selects the second mode. The function also calls `hot_script_host` with the name `TARGET`, so the language server knows the scripts. Call it after `add_subdirectory` of Hot++.
@@ -45,6 +47,30 @@ The function runs `hotc` at build time. It has two modes. `AOT` selects the seco
 The `hotc` call always has the include folder of Hot++ (`HOT_INCLUDE_DIR`) as the first `-I`. You do not need to put it in `INCLUDES`.
 
 The function checks its arguments. A word that is not a keyword stops the configure step with `hot_add_scripts: unknown arguments: ...`.
+
+### The ROOT form
+
+`ROOT` selects the AOT mode for one program. `TARGET` is then the program, and the target must exist. The function makes the static library `<program>_scripts` and links it into the program (`PRIVATE`). `hot_add_host` uses this form for `MODE AOT` and `MODE AOT_RELOAD`. It gives the folder of the first script as `ROOT` and the paths below it as `GLOBS`.
+
+| Keyword | Default | Meaning |
+|---|---|---|
+| `ROOT` | none | The script root. CMake scans all files below it with `CONFIGURE_DEPENDS`, so a new file runs the configure step again. A relative path is relative to the current source folder. |
+| `GLOBS` | none, required | The include patterns. A script is a file below `ROOT` that matches one pattern. |
+| `EXCLUDE` | empty | The exclude patterns. A file that matches one is not a script. |
+
+A pattern matches the path below `ROOT`. `*` matches each character, also `/`. `?` matches one character. Each other character matches only itself. For example, `*.hot` matches `a.hot` and `sub/b.hot`.
+
+The unit name of a script is its path below `ROOT` without `.hot`. With `PRELUDE_SUFFIX`, a match that ends with the suffix is a prelude, not a script. The prelude order is: these preludes sorted by path, then `PRELUDES`. The environment hash depends on this order.
+
+No match is valid. The program then has a table with no script.
+
+The table (`hot::AotTable`, `include/hot/aot.h`) holds the include patterns, the exclude patterns and the prelude names. The name of a prelude is its path below `ROOT`, else its file name. `hotc --aot` gets them with `--aot-include`, `--aot-exclude` and `--aot-prelude-name`. Build `hotc` and the run time from the same commit.
+
+These calls stop the configure step:
+
+- `ROOT` and `SCRIPTS` in one call: `hot_add_scripts: ROOT and SCRIPTS exclude each other`.
+- A second `ROOT` call for the same program: `hot_add_scripts: the target <program> has the AOT table <program>_scripts already`. A program links one table.
+- `GLOBS` or `EXCLUDE` without `ROOT`.
 
 ### The migrate target
 

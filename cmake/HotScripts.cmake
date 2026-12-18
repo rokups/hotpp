@@ -11,6 +11,19 @@
 #                   [INCLUDES dir...] [PRELUDES file...] [FLAGS hotc-flag...]
 #                   [DEPENDS file...] [OUT_DIR dir] [HOTC_ARGS arg...]
 #                   [HOST_TARGET target] [PRELUDE_SUFFIX suffix])
+#   hot_add_scripts(TARGET program ROOT dir GLOBS pattern... [EXCLUDE pattern...] [PRELUDES file...]
+#                   [OPTIMIZED] [the other options of the AOT mode, except UNIT_ROOT])
+#
+# The ROOT form is the AOT mode for one program. It makes the AOT library "program_scripts" and links
+# it into "program". The scripts are the files below ROOT that match a GLOBS pattern and no EXCLUDE
+# pattern. A pattern matches the path below ROOT: "*" matches each character, also "/", and "?"
+# matches one character. CMake scans ROOT again at each build (CONFIGURE_DEPENDS). The unit name is
+# the path below ROOT. No match is valid: the table then has no script. With PRELUDE_SUFFIX, a match
+# that ends with the suffix is a prelude. The prelude order is: these preludes sorted by path, then
+# PRELUDES. The table (include/hot/aot.h) holds the patterns and the prelude names. A program links
+# one table, so a second ROOT call for the same program is an error. ROOT and SCRIPTS in one call
+# are an error.
+# MIGRATION-TEMP: the SCRIPTS forms stay until the old modes go (doc/plan-single-aot-mode.md, step 8).
 #
 # The function also calls hot_script_host with the name TARGET. The host has the scripts
 # and the INCLUDES. In the default mode it has the FLAGS too. The language server uses
@@ -91,13 +104,90 @@ function(_hot_resource_dir out cxx)
     set(${out} "${dir}" PARENT_SCOPE)
 endfunction()
 
+# Sets "out" to one regular expression that matches a path when one of the glob patterns matches it.
+# The glob rule of the AOT table (include/hot/aot.h): "*" matches each character, also "/", and "?"
+# matches one character. Each other character matches only itself.
+function(_hot_glob_regex out)
+    set(alts "")
+    foreach(p ${ARGN})
+        string(REGEX REPLACE "([][\\\\.^$|()+])" "\\\\\\1" p "${p}")
+        string(REPLACE "*" ".*" p "${p}")
+        string(REPLACE "?" "." p "${p}")
+        list(APPEND alts "${p}")
+    endforeach()
+    list(JOIN alts "|" alts)
+    set(${out} "^(${alts})$" PARENT_SCOPE)
+endfunction()
+
 function(hot_add_scripts)
-    cmake_parse_arguments(A "AOT;OPTIMIZED" "TARGET;OUT_DIR;AFTER;HOST;UNIT_ROOT;PARSE_TARGET;RUNTIME_TARGET;HOST_TARGET;PRELUDE_SUFFIX" "SCRIPTS;INCLUDES;PRELUDES;FLAGS;DEPENDS;HOTC_ARGS" ${ARGN})
+    cmake_parse_arguments(A "AOT;OPTIMIZED" "TARGET;ROOT;OUT_DIR;AFTER;HOST;UNIT_ROOT;PARSE_TARGET;RUNTIME_TARGET;HOST_TARGET;PRELUDE_SUFFIX" "SCRIPTS;GLOBS;EXCLUDE;INCLUDES;PRELUDES;FLAGS;DEPENDS;HOTC_ARGS" ${ARGN})
     if(A_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "hot_add_scripts: unknown arguments: ${A_UNPARSED_ARGUMENTS}")
     endif()
-    if(NOT A_TARGET OR NOT A_SCRIPTS)
-        message(FATAL_ERROR "hot_add_scripts needs TARGET and SCRIPTS")
+    if(DEFINED A_ROOT AND DEFINED A_SCRIPTS)
+        message(FATAL_ERROR "hot_add_scripts: ROOT and SCRIPTS exclude each other (target ${A_TARGET})")
+    endif()
+    # The ROOT form: the program A_TARGET links the AOT library ${A_TARGET}_scripts. The scripts are the
+    # files below ROOT that match a GLOBS pattern and no EXCLUDE pattern.
+    set(game "")
+    set(prelude_names "")
+    if(DEFINED A_ROOT)
+        if(NOT A_TARGET OR NOT A_GLOBS)
+            message(FATAL_ERROR "hot_add_scripts: ROOT needs TARGET and GLOBS")
+        endif()
+        if(NOT TARGET ${A_TARGET})
+            message(FATAL_ERROR "hot_add_scripts: the target ${A_TARGET} does not exist")
+        endif()
+        foreach(o UNIT_ROOT AFTER HOST)
+            if(DEFINED A_${o})
+                message(FATAL_ERROR "hot_add_scripts: ${o} does not work with ROOT (target ${A_TARGET})")
+            endif()
+        endforeach()
+        get_property(table TARGET ${A_TARGET} PROPERTY HOT_AOT_TABLE)
+        if(table)
+            message(FATAL_ERROR "hot_add_scripts: the target ${A_TARGET} has the AOT table ${table} already. "
+                "A program links one table, so give all patterns to one call")
+        endif()
+        get_filename_component(root "${A_ROOT}" ABSOLUTE)
+        # The scan lists all files. The glob rule of the table filters them, so CMake and the run time agree.
+        file(GLOB_RECURSE found CONFIGURE_DEPENDS LIST_DIRECTORIES false RELATIVE "${root}" "${root}/*")
+        list(SORT found)
+        _hot_glob_regex(include_re ${A_GLOBS})
+        _hot_glob_regex(exclude_re ${A_EXCLUDE})
+        _hot_glob_regex(prelude_re "*${A_PRELUDE_SUFFIX}")
+        set(A_SCRIPTS "")
+        set(user_preludes "")
+        foreach(rel ${found})
+            if(NOT rel MATCHES "${include_re}" OR (A_EXCLUDE AND rel MATCHES "${exclude_re}"))
+                continue()
+            endif()
+            if(A_PRELUDE_SUFFIX AND rel MATCHES "${prelude_re}")
+                list(APPEND user_preludes "${root}/${rel}")
+                list(APPEND prelude_names "${rel}")
+            else()
+                list(APPEND A_SCRIPTS "${root}/${rel}")
+            endif()
+        endforeach()
+        # The prelude order of the environment hash: the sorted user preludes, then PRELUDES. The name of
+        # a prelude is its path below ROOT, else its file name.
+        foreach(p ${A_PRELUDES})
+            get_filename_component(abs "${p}" ABSOLUTE)
+            file(RELATIVE_PATH rel "${root}" "${abs}")
+            if(rel MATCHES "^\\.\\./" OR IS_ABSOLUTE "${rel}")
+                get_filename_component(rel "${abs}" NAME)
+            endif()
+            list(APPEND prelude_names "${rel}")
+        endforeach()
+        set(A_PRELUDES ${user_preludes} ${A_PRELUDES})
+        set(game ${A_TARGET})
+        set(A_TARGET ${A_TARGET}_scripts)
+        set(A_UNIT_ROOT "${root}")
+        set(A_AOT ON)
+        set_property(TARGET ${game} PROPERTY HOT_AOT_TABLE ${A_TARGET})
+    elseif(NOT A_TARGET OR NOT A_SCRIPTS)
+        message(FATAL_ERROR "hot_add_scripts needs TARGET and ROOT or SCRIPTS")
+    elseif(DEFINED A_GLOBS OR DEFINED A_EXCLUDE)
+        message(FATAL_ERROR "hot_add_scripts: GLOBS and EXCLUDE work only with ROOT (target ${A_TARGET})")
     endif()
     if(A_OPTIMIZED AND NOT A_AOT)
         message(FATAL_ERROR "hot_add_scripts: OPTIMIZED works only with AOT (target ${A_TARGET})")
@@ -323,6 +413,17 @@ function(hot_add_scripts)
         if(A_OPTIMIZED)
             set(optimized_args --aot-optimized)
         endif()
+        # The table fields of the ROOT form: the patterns and the prelude names.
+        set(table_args "")
+        foreach(p ${A_GLOBS})
+            list(APPEND table_args --aot-include "${p}")
+        endforeach()
+        foreach(p ${A_EXCLUDE})
+            list(APPEND table_args --aot-exclude "${p}")
+        endforeach()
+        foreach(n ${prelude_names})
+            list(APPEND table_args --aot-prelude-name "${n}")
+        endforeach()
         if(use_depfile)
             set(depfile ${registry}.d)
             set(depfile_args --depfile ${depfile})
@@ -351,7 +452,7 @@ function(hot_add_scripts)
         add_custom_command(
             OUTPUT ${sources} ${registry} ${iface_headers}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-            COMMAND ${hotc_cmd} --aot ${optimized_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${depfile_args}
+            COMMAND ${hotc_cmd} --aot ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${depfile_args}
             ${depfile_opts}
             DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${A_DEPENDS}
             COMMENT "hotc --aot: ${A_TARGET} (${scripts_count} scripts)"
@@ -409,8 +510,14 @@ function(hot_add_scripts)
         if(A_PRELUDE_SUFFIX)
             list(APPEND host_args PRELUDE_SUFFIX ${A_PRELUDE_SUFFIX})
         endif()
-        hot_script_host(NAME ${A_TARGET} SCRIPTS ${scripts} INCLUDES ${A_INCLUDES} ${fmt_includes}
-                        PRELUDES ${A_PRELUDES} ${host_args})
+        # A table with no script has no host: hot_script_host needs a script.
+        if(scripts)
+            hot_script_host(NAME ${A_TARGET} SCRIPTS ${scripts} INCLUDES ${A_INCLUDES} ${fmt_includes}
+                            PRELUDES ${A_PRELUDES} ${host_args})
+        endif()
+        if(game)
+            target_link_libraries(${game} PRIVATE ${A_TARGET})
+        endif()
         return()
     endif()
 
@@ -591,7 +698,22 @@ function(hot_add_host)
         endif()
     endif()
     set(t ${H_TARGET})
-    set(common_args SCRIPTS ${H_SCRIPTS})
+    # The AOT modes use the ROOT form: the root is the folder of the first script, and the paths below it
+    # are the patterns.
+    list(GET H_SCRIPTS 0 first_script)
+    get_filename_component(first_abs ${first_script} ABSOLUTE)
+    get_filename_component(script_dir ${first_abs} DIRECTORY)
+    set(script_globs "")
+    foreach(s ${H_SCRIPTS})
+        get_filename_component(abs ${s} ABSOLUTE)
+        file(RELATIVE_PATH rel ${script_dir} ${abs})
+        if(H_MODE MATCHES "^AOT" AND (rel MATCHES "^\\.\\./" OR IS_ABSOLUTE "${rel}" OR NOT EXISTS ${abs}))
+            message(FATAL_ERROR "hot_add_host: the script ${abs} does not exist below the folder of the first "
+                "script ${script_dir} (target ${t})")
+        endif()
+        list(APPEND script_globs ${rel})
+    endforeach()
+    set(common_args "")
     if(H_INCLUDES)
         list(APPEND common_args INCLUDES ${H_INCLUDES})
     endif()
@@ -614,13 +736,15 @@ function(hot_add_host)
         if(H_OPTIMIZED)
             set(optimized_args OPTIMIZED)
         endif()
-        hot_add_scripts(TARGET ${t}_scripts AOT ${optimized_args} ${common_args} ${prelude_args})
-        target_link_libraries(${t} PRIVATE ${t}_scripts hot::aot)
+        hot_add_scripts(TARGET ${t} ROOT ${script_dir} GLOBS ${script_globs} ${optimized_args} ${common_args}
+                        ${prelude_args})
+        target_link_libraries(${t} PRIVATE hot::aot)
     elseif(H_MODE STREQUAL "PRECOMPILED")
         if(H_PRELUDES)
             message(FATAL_ERROR "hot_add_host: PRELUDES works only with MODE AOT or AOT_RELOAD (target ${t})")
         endif()
-        hot_add_scripts(TARGET ${t}_scripts OUT_DIR ${CMAKE_BINARY_DIR}/hot_scripts/${t} HOST ${t} ${common_args})
+        hot_add_scripts(TARGET ${t}_scripts OUT_DIR ${CMAKE_BINARY_DIR}/hot_scripts/${t} HOST ${t}
+                        SCRIPTS ${H_SCRIPTS} ${common_args})
         target_link_libraries(${t} PRIVATE hot::runtime)
         set_target_properties(${t} PROPERTIES ENABLE_EXPORTS ON)
         hot_export_host(${t})
@@ -639,14 +763,14 @@ function(hot_add_host)
             endif()
             # The scripts are AOT code. The program links the library and hot::backend, not hot::aot.
             # It starts with Loader::load_aot(hot::aot_table). Then it overrides units at run time.
-            hot_add_scripts(TARGET ${t}_scripts AOT ${common_args} ${prelude_args})
-            target_link_libraries(${t} PRIVATE ${t}_scripts hot::backend)
+            hot_add_scripts(TARGET ${t} ROOT ${script_dir} GLOBS ${script_globs} ${common_args} ${prelude_args})
+            target_link_libraries(${t} PRIVATE hot::backend)
         else()
             if(H_PRELUDES)
                 message(FATAL_ERROR "hot_add_host: PRELUDES works only with MODE AOT or AOT_RELOAD (target ${t})")
             endif()
             target_link_libraries(${t} PRIVATE hot::backend)
-            hot_script_host(NAME ${t} TARGET ${t} ${common_args})
+            hot_script_host(NAME ${t} TARGET ${t} SCRIPTS ${H_SCRIPTS} ${common_args})
         endif()
         set_target_properties(${t} PROPERTIES ENABLE_EXPORTS ON)
         hot_export_host(${t})
@@ -656,9 +780,6 @@ function(hot_add_host)
                 COMMENT "Copy the Hot++ include directory next to ${t}"
                 VERBATIM)
         else()
-            list(GET H_SCRIPTS 0 first_script)
-            get_filename_component(first_abs ${first_script} ABSOLUTE)
-            get_filename_component(script_dir ${first_abs} DIRECTORY)
             target_compile_definitions(${t} PRIVATE HOT_SCRIPT_DIR="${script_dir}")
         endif()
     endif()

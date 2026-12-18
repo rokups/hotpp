@@ -1,0 +1,1 @@
+The glob test of hot_add_scripts: no pattern selects this file.
