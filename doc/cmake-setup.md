@@ -74,7 +74,7 @@ FetchContent_MakeAvailable(hotpp)
 Two variables are read when `add_subdirectory` runs. Set them before the call:
 
 - `CMAKE_CXX_STANDARD`. See the section [The C++ standard and the format library](cmake-options.html#the-c-standard-and-the-format-library).
-- `CMAKE_CXX_FLAGS`. The default backend takes its compile flags from this variable at this time (`HOT_CXXFLAGS_JOINED` in the root `CMakeLists.txt`). A later change has no effect on `make_default_backend`.
+- `CMAKE_CXX_FLAGS`. The default backend takes its compile flags from this variable at this time (`HOT_CXXFLAGS_JOINED` in the root `CMakeLists.txt`). A later change has no effect on `make_default_backend`. The backend also gets the `-D` and `-U` items of `CMAKE_CXX_FLAGS_<CONFIG>` (for example `NDEBUG`) of the configuration that builds the runtime. Thus the AOT code and a run-time compile agree on `NDEBUG`.
 
 ### Targets
 

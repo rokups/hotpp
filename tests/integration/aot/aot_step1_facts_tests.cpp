@@ -4,8 +4,8 @@
 
 // Tests of step 1 in doc/plan-single-aot-mode.md (items 2, 3 and 4). The program has one ".cpp"
 // script as AOT code, a backend, and the same file as a run-time override.
-//  - The tests of the compile flags and of the class size only report facts. They print the
-//    values and record them as test properties.
+//  - The tests of the compile flags and of the class size print the values and record them as
+//    test properties. They check that the host, the AOT code and the override agree.
 //  - The test of the unit name checks that the AOT name keeps ".cpp" (step 2).
 #include "Actor.h"
 #include "ConfigProbe.h"
@@ -90,8 +90,8 @@ TEST(Step1UnitName, CppScriptKeepsTheExtensionInTheAotUnitName)
 }
 
 // Item 3. The AOT compile gets NDEBUG and the optimization flag from the CMake configuration
-// flags. The run-time compile gets the list HOT_CXXFLAGS_LIST (CMAKE_CXX_FLAGS, no configuration
-// flags). The test prints both sides. A difference gives two class layouts in one process.
+// flags. The run-time compile gets only the -D and -U items of these flags (HOT_CXXFLAGS_CONFIG_JOINED).
+// So NDEBUG must agree. __OPTIMIZE__ can differ: an optimization flag does not change a class layout.
 TEST_F(Step1Facts, RuntimeCompileFlagsAgainstAotCompileFlags)
 {
     const ConfigFacts aot = facts_of(loader);
@@ -109,6 +109,7 @@ TEST_F(Step1Facts, RuntimeCompileFlagsAgainstAotCompileFlags)
     RecordProperty("runtime_cxxflags", flags);
     RecordProperty("runtime_target", paths.target_triple);
     EXPECT_EQ(aot.ndebug, config_facts().ndebug); // the AOT code and the host use one target configuration
+    EXPECT_EQ(rt.ndebug, aot.ndebug);
 }
 
 // Item 4. The size of a native class with a member that depends on NDEBUG: the host, the AOT
@@ -124,6 +125,7 @@ TEST_F(Step1Facts, NativeClassSizeInAotCodeAndInOverride)
     RecordProperty("sizeof_aot", aot);
     RecordProperty("sizeof_override", rt);
     EXPECT_EQ(aot, host);
+    EXPECT_EQ(rt, aot);
 }
 
 } // namespace

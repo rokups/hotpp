@@ -421,6 +421,28 @@ if(HOT_VIEW_TYPE STREQUAL "std")
     list(APPEND HOT_CXXFLAGS_LIST -DHOT_VIEW_STD=1)
 endif()
 list(JOIN HOT_CXXFLAGS_LIST "|" HOT_CXXFLAGS_JOINED)
+# The AOT code compiles with CMAKE_CXX_FLAGS_<CONFIG>, which can define NDEBUG. A different NDEBUG
+# gives two class layouts in one process, so the run-time compile gets the -D and -U items of these flags.
+# The optimization flags do not change a layout. They stay out, so that a run-time compile stays fast.
+# The value is a generator expression for each configuration: "|" and then the items.
+if(CMAKE_CONFIGURATION_TYPES)
+    set(hot_configs ${CMAKE_CONFIGURATION_TYPES})
+else()
+    set(hot_configs ${CMAKE_BUILD_TYPE})
+endif()
+set(HOT_CXXFLAGS_CONFIG_JOINED "")
+foreach(hot_config IN LISTS hot_configs)
+    string(TOUPPER "${hot_config}" hot_config_upper)
+    separate_arguments(hot_config_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS_${hot_config_upper}}")
+    set(hot_config_defs "")
+    foreach(hot_flag IN LISTS hot_config_flags)
+        # MSVC writes /DNDEBUG. The script compiler is clang++, so the item becomes -DNDEBUG.
+        if(hot_flag MATCHES "^[-/]([DU].+)$")
+            string(APPEND hot_config_defs "|-${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    string(APPEND HOT_CXXFLAGS_CONFIG_JOINED "$<$<CONFIG:${hot_config}>:${hot_config_defs}>")
+endforeach()
 
 # The headers that the precompiled and AOT scripts depend on (the engine headers are in tests/engine). The tests use them.
 if(HOT_BUILD_TESTS)

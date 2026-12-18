@@ -74,7 +74,7 @@ else()
 endif()
 # paths.cpp reads these (include/hot/paths.h). The compile flags are not paths, so both modes
 # have them. A portable build (HOT_PORTABLE) defines no build path. It finds the paths at run time.
-hot_c_string(HOT_CXXFLAGS_C "${HOT_CXXFLAGS_JOINED}")
+hot_c_string(HOT_CXXFLAGS_C "${HOT_CXXFLAGS_JOINED}${HOT_CXXFLAGS_CONFIG_JOINED}")
 target_compile_definitions(hot_runtime PRIVATE HOT_DEFAULT_CXXFLAGS="${HOT_CXXFLAGS_C}")
 # The target and the sysroot of the script modules (HOT_HOTC_TARGET, HOT_SCRIPT_SYSROOT) for
 # DefaultPaths. They go with the compiler HOT_SCRIPT_COMPILER (HOT_DEFAULT_CXX). An empty value
