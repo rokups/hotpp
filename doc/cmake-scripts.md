@@ -78,6 +78,8 @@ No match is valid. The program then has a table with no script.
 
 The table (`hot::AotTable`, `include/hot/aot.h`) holds the include patterns, the exclude patterns and the prelude names. The name of a prelude is its path below `ROOT`, else its file name. `hotc --aot` gets them with `--aot-include`, `--aot-exclude` and `--aot-prelude-name`. Build `hotc` and the run time from the same commit.
 
+The run time uses the same fields. `hot::aot_glob_match` applies the glob rule. A host loads a new file only when it matches an include pattern and no exclude pattern. It uses a user prelude only when the table names it. `Core.HotScript` does this in `ScriptSystem::AcceptSourceFile`.
+
 These calls stop the configure step:
 
 - `ROOT` and `SCRIPTS` in one call: `hot_add_scripts: ROOT and SCRIPTS exclude each other`.

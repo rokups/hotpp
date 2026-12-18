@@ -26,6 +26,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -109,6 +110,29 @@ struct AotTable
     const char* const* prelude_names = nullptr;
     size_t prelude_count = 0;
 };
+
+// The glob rule of AotTable: "*" matches each character sequence, also with "/". "?" matches one character.
+// Each other character matches only itself. CMake uses the same rule (_hot_glob_regex).
+constexpr bool aot_glob_match(std::string_view pattern, std::string_view path)
+{
+    size_t p = 0, s = 0, star = std::string_view::npos, mark = 0;
+    while (s < path.size())
+    {
+        if (p < pattern.size() && (pattern[p] == '?' || pattern[p] == path[s]))
+            ++p, ++s;
+        else if (p < pattern.size() && pattern[p] == '*')
+            star = p++, mark = s;
+        else if (star != std::string_view::npos)
+            p = star + 1, s = ++mark;
+        else
+            return false;
+    }
+    while (p < pattern.size() && pattern[p] == '*')
+        ++p;
+    return p == pattern.size();
+}
+static_assert(aot_glob_match("*.hot", "Scripts/a/b.hot") && aot_glob_match("sub/sk?p.hot", "sub/skip.hot"));
+static_assert(!aot_glob_match("*.hot", "a.cpp") && !aot_glob_match("sub/?.hot", "sub/ab.hot") && aot_glob_match("*", ""));
 
 // The table that the registration file of "hotc --aot" defines. A program that does not
 // use AOT scripts does not refer to it.
