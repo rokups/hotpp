@@ -35,20 +35,9 @@
 # and the INCLUDES. In the default mode it has the FLAGS too. The language server uses
 # the host for completion.
 #
-# Default mode (no AOT): the function only runs hotc. It makes one custom target "name".
-# The target makes the library OUT_DIR/<script name>.g<n><suffix> for each script. The suffix is
-# CMAKE_SHARED_MODULE_SUFFIX (.so, or .dll on Windows). OUT_DIR
-# defaults to ${CMAKE_BINARY_DIR}/hot_scripts. Load such a library with
-# hot::module_from_library. The variable HOT_SCRIPTS_<TARGET>_LIBRARIES gets the paths.
-# HOTC_ARGS are extra arguments for hotc, in both modes. The generation is 1; the option
-# --gen n in HOTC_ARGS sets another one (the tests build later generations this way).
-# FLAGS are compile flags (--cxxflag). The generations of one class
-# share a slot file in OUT_DIR. Build generation 2 after generation 1: give AFTER the
-# target of generation 1.
-# HOST is the executable that loads the libraries. On Windows each library DLL links the import
-# library of HOST (hotc --host-implib), so HOST builds first. Other systems ignore HOST.
-# The compiler of the libraries is HOT_SCRIPT_COMPILER (default: CMAKE_CXX_COMPILER). A
-# non-empty HOT_HOTC_TARGET or HOT_SCRIPT_SYSROOT gives hotc --target or --sysroot, in both modes.
+# Default mode (no AOT): the function calls hot_add_script_modules (HotScriptModules.cmake) with
+# TARGET, SCRIPTS, INCLUDES, FLAGS, DEPENDS, OUT_DIR, AFTER, HOST and HOTC_ARGS. That file tells the
+# outputs. A non-empty HOT_HOTC_TARGET or HOT_SCRIPT_SYSROOT gives hotc --target or --sysroot.
 #
 # The target "TARGET_migrate" (not in "all") runs "hotc --migrate --check" on SCRIPTS.
 #
@@ -89,6 +78,7 @@ if(NOT DEFINED HOT_INCLUDE_DIR)
     get_filename_component(_hot_include_dir "${CMAKE_CURRENT_LIST_DIR}/../include" ABSOLUTE)
     set(HOT_INCLUDE_DIR "${_hot_include_dir}" CACHE INTERNAL "The include dir of Hot++")
 endif()
+include(${CMAKE_CURRENT_LIST_DIR}/HotScriptModules.cmake)
 
 # HOT_HOTC_EXECUTABLE (cache variable): the path of a prebuilt hotc that runs on the build host.
 # The AOT step runs hotc on the host, also in a cross build (web, iOS, Android, UWP). When the
@@ -449,12 +439,6 @@ function(hot_add_scripts)
             message(FATAL_ERROR "hot_add_scripts: HOST does not work with AOT (target ${A_TARGET})")
         endif()
     else()
-        set(A_GEN 1)
-        list(FIND A_HOTC_ARGS --gen gen_at)
-        if(NOT gen_at EQUAL -1)
-            math(EXPR gen_at "${gen_at} + 1")
-            list(GET A_HOTC_ARGS ${gen_at} A_GEN)
-        endif()
         if(A_PRELUDES)
             message(FATAL_ERROR "hot_add_scripts: PRELUDES works only with AOT (target ${A_TARGET})")
         endif()
@@ -497,18 +481,23 @@ function(hot_add_scripts)
         list(APPEND seen_scripts "${s}")
         list(APPEND units "${unit}")
     endforeach()
+    # MIGRATION-TEMP: a call without AOT builds script modules. Step 8 removes this branch.
+    if(NOT A_AOT)
+        hot_add_script_modules(TARGET ${A_TARGET} SCRIPTS ${A_SCRIPTS} OUT_DIR ${A_OUT_DIR} AFTER ${A_AFTER}
+                               HOST ${A_HOST} INCLUDES ${A_INCLUDES} FLAGS ${A_FLAGS} DEPENDS ${A_DEPENDS}
+                               HOTC_ARGS ${A_HOTC_ARGS})
+        set(HOT_SCRIPTS_${A_TARGET}_LIBRARIES ${HOT_SCRIPTS_${A_TARGET}_LIBRARIES} PARENT_SCOPE)
+        return()
+    endif()
 
     # The format library of "${...}".
     hot_effective_cxx_standard(std_num "")
     hot_format_library(format_lib ${std_num})
-    set(fmt_flags "")
     set(fmt_includes "")
     if(format_lib STREQUAL "fmt")
         hot_provide_fmt()
         get_property(fmt_dir GLOBAL PROPERTY HOT_FMT_INCLUDE_DIR)
-        set(fmt_flags -DFMT_HEADER_ONLY)
         if(fmt_dir)
-            list(APPEND fmt_flags -I${fmt_dir})
             set(fmt_includes ${fmt_dir})
         endif()
     endif()
@@ -527,36 +516,10 @@ function(hot_add_scripts)
     if(HOT_SCRIPT_SYSROOT)
         list(APPEND args --sysroot ${HOT_SCRIPT_SYSROOT})
     endif()
-    # The compiler of the precompiled modules. Default: the build compiler.
-    set(script_cxx "${HOT_SCRIPT_COMPILER}")
-    if(NOT script_cxx)
-        set(script_cxx "${CMAKE_CXX_COMPILER}")
-    endif()
     # hotc at build time takes a Clang resource directory. It does not search PATH. This option
     # is build-time only. It does not go into a host binary. The AOT mode only parses, so it
-    # takes the directory of the build compiler. The precompiled mode also gives the directory
-    # to the module compiler. There it comes from that compiler, and only when it is Clang.
-    if(A_AOT)
-        _hot_resource_dir(res_dir "${CMAKE_CXX_COMPILER}")
-    else()
-        if(script_cxx STREQUAL CMAKE_CXX_COMPILER)
-            set(script_is_clang OFF)
-            if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-                set(script_is_clang ON)
-            endif()
-        else()
-            # An explicit HOT_SCRIPT_COMPILER. Only its file name tells the compiler kind.
-            get_filename_component(script_cxx_name "${script_cxx}" NAME)
-            set(script_is_clang OFF)
-            if(script_cxx_name MATCHES "clang")
-                set(script_is_clang ON)
-            endif()
-        endif()
-        set(res_dir "")
-        if(script_is_clang)
-            _hot_resource_dir(res_dir "${script_cxx}")
-        endif()
-    endif()
+    # takes the directory of the build compiler.
+    _hot_resource_dir(res_dir "${CMAKE_CXX_COMPILER}")
     if(res_dir)
         list(APPEND args --resource-dir ${res_dir})
     endif()
@@ -583,231 +546,172 @@ function(hot_add_scripts)
     set(depfile_args "")
     set(depfile_opts "")
 
-    if(A_AOT)
-        if(NOT A_OUT_DIR)
-            set(A_OUT_DIR ${CMAKE_BINARY_DIR}/hot_aot/${A_TARGET})
-        endif()
-        # A multi-config generator builds many configurations in one tree: each one has its own
-        # files, because the defines and the include dirs can differ.
-        get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-        if(multi_config)
-            set(A_OUT_DIR ${A_OUT_DIR}/$<CONFIG>)
-        endif()
-        # The list file of hotc: one line for each script, "PATH<TAB>UNIT".
-        set(scripts_list ${A_OUT_DIR}/scripts.txt)
-        set(scripts_content "")
-        foreach(abs unit IN ZIP_LISTS scripts units)
-            string(APPEND scripts_content "${abs}\t${unit}\n")
-        endforeach()
-        file(GENERATE OUTPUT ${scripts_list} CONTENT "${scripts_content}")
-        list(LENGTH scripts scripts_count)
-        # PARSE_TARGET: the include dirs and the defines of the target are the parse options of hotc.
-        # The lists are files of the build tree, one entry for each line, for each configuration.
-        set(parse_args "")
-        set(parse_files "")
-        if(A_PARSE_TARGET)
-            if(NOT TARGET ${A_PARSE_TARGET})
-                message(FATAL_ERROR "hot_add_scripts: PARSE_TARGET ${A_PARSE_TARGET} is not a target (target ${A_TARGET})")
-            endif()
-            set(parse_inc ${A_OUT_DIR}/parse_includes.txt)
-            set(parse_def ${A_OUT_DIR}/parse_defines.txt)
-            file(GENERATE OUTPUT ${parse_inc}
-                CONTENT "$<JOIN:$<TARGET_PROPERTY:${A_PARSE_TARGET},INCLUDE_DIRECTORIES>,\n>\n")
-            file(GENERATE OUTPUT ${parse_def}
-                CONTENT "$<JOIN:$<TARGET_PROPERTY:${A_PARSE_TARGET},COMPILE_DEFINITIONS>,\n>\n")
-            set(parse_args --includes-file ${parse_inc} --defines-file ${parse_def})
-            set(parse_files ${parse_inc} ${parse_def})
-        endif()
-        set(sources "")
-        set(iface_headers "")
-        foreach(unit ${units})
-            list(APPEND sources ${A_OUT_DIR}/${unit}.aot.cpp)
-            # The interface header of the script: the TUs of the importers include it.
-            list(APPEND iface_headers ${A_OUT_DIR}/${unit}.iface.h)
-        endforeach()
-        set(registry ${A_OUT_DIR}/hot_aot_registry.cpp)
-        foreach(p ${A_PRELUDES})
-            get_filename_component(abs ${p} ABSOLUTE)
-            list(APPEND args --prelude ${abs})
-        endforeach()
-        set(optimized_args "")
-        if(A_OPTIMIZED)
-            set(optimized_args --aot-optimized)
-        endif()
-        # The table fields of the ROOT form: the patterns and the prelude names.
-        set(table_args "")
-        foreach(p ${A_GLOBS})
-            list(APPEND table_args --aot-include "${p}")
-        endforeach()
-        foreach(p ${A_EXCLUDE})
-            list(APPEND table_args --aot-exclude "${p}")
-        endforeach()
-        foreach(n ${prelude_names})
-            list(APPEND table_args --aot-prelude-name "${n}")
-        endforeach()
-        if(use_depfile)
-            set(depfile ${registry}.d)
-            set(depfile_args --depfile ${depfile})
-            set(depfile_opts DEPFILE ${depfile})
-        endif()
-        # The tool runs on the build host. A prebuilt hotc (HOT_HOTC_EXECUTABLE) replaces the target.
-        if(HOT_HOTC_EXECUTABLE)
-            # A relative path is relative to the top source dir. The file must exist at build time,
-            # not at configure time, so another build can make it.
-            get_filename_component(hotc_path "${HOT_HOTC_EXECUTABLE}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
-            set(hotc_cmd "${hotc_path}")
-            set(hotc_dep "${hotc_path}")
-        elseif(CMAKE_CROSSCOMPILING AND NOT TARGET hot::hotc)
-            message(FATAL_ERROR "hot_add_scripts: this is a cross build and the target ${A_TARGET} needs a hotc "
-                "that runs on the build host. Build hotc in a native build and pass its path: "
-                "-DHOT_HOTC_EXECUTABLE=/path/to/hotc")
-        else()
-            set(hotc_cmd hot::hotc)
-            set(hotc_dep hot::hotc)
-        endif()
-        # The translate step and the migrate target share these arguments, so they cannot drift.
-        set(hotc_args ${parse_args} ${args} ${A_FLAGS} ${format_args} ${A_HOTC_ARGS})
-        add_custom_target(${A_TARGET}_migrate
-            COMMAND ${hotc_cmd} --migrate --check ${scripts} ${hotc_args}
-            COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
-        add_custom_command(
-            OUTPUT ${sources} ${registry} ${iface_headers}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-            COMMAND ${hotc_cmd} --aot ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${depfile_args}
-            ${depfile_opts}
-            DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${A_DEPENDS}
-            COMMENT "hotc --aot: ${A_TARGET} (${scripts_count} scripts)"
-            USES_TERMINAL
-            VERBATIM)
-        # The interface headers are sources too, so the library depends on them.
-        add_library(${A_TARGET} STATIC ${sources} ${registry} ${iface_headers})
-        # Host code that links the library can include the interface headers (<unit name>.iface.h).
-        target_include_directories(${A_TARGET} INTERFACE ${A_OUT_DIR})
-        # The library needs only the core. The program picks hot::aot (no loader) or the loader
-        # (hot::backend; Loader::load_aot takes hot::aot_table). It never links both.
-        # RUNTIME_TARGET: a program that already links the shared runtime gets no second copy.
-        if(A_RUNTIME_TARGET)
-            target_link_libraries(${A_TARGET} PUBLIC ${A_RUNTIME_TARGET})
-        else()
-            target_link_libraries(${A_TARGET} PUBLIC hot::runtime_core)
-        endif()
-        if(forced_flags)
-            target_compile_options(${A_TARGET} PRIVATE ${forced_flags})
-        endif()
-        # hotc does not take -D, so the define of the global AOT mode goes to the compile of the
-        # generated code.
-        if(HOT_SCRIPT_AOT)
-            target_compile_definitions(${A_TARGET} PRIVATE __HOTPP_AOT__)
-        endif()
-        # The symbols of the generated code stay inside the program. A run-time generation of the
-        # same script (a library that a backend makes) defines the same names (Hero_record,
-        # Hero_Shell). Without hidden symbols the dynamic linker binds the library to the AOT code.
-        if(NOT MSVC)
-            target_compile_options(${A_TARGET} PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
-            # A signed overflow wraps in a script. The compiler must not use it as undefined behavior.
-            target_compile_options(${A_TARGET} PRIVATE -fwrapv)
-        endif()
-        # The generated code uses the format library that the effective standard selects (std::format
-        # from C++20). The library gets this standard as a minimum. A higher standard of the
-        # consumer stays, and a consumer that links the library gets the minimum too.
-        target_compile_features(${A_TARGET} PUBLIC cxx_std_${std_num})
-        if(format_lib STREQUAL "fmt")
-            target_link_libraries(${A_TARGET} PUBLIC hot_fmt)
-        endif()
-        # The generated code has parameters that a script does not use.
-        if(MSVC)
-            target_compile_options(${A_TARGET} PRIVATE /wd4100)
-        else()
-            target_compile_options(${A_TARGET} PRIVATE -Wno-unused-parameter)
-        endif()
-        target_include_directories(${A_TARGET} PUBLIC ${A_INCLUDES})
-        # The language server gets a script host with the same scripts and includes.
-        # HOST_TARGET gives the defines, options and include dirs of that target to the host.
-        # PRELUDES and PRELUDE_SUFFIX give the preludes.
-        set(host_args "")
-        if(A_HOST_TARGET)
-            list(APPEND host_args TARGET ${A_HOST_TARGET})
-        endif()
-        if(A_PRELUDE_SUFFIX)
-            list(APPEND host_args PRELUDE_SUFFIX ${A_PRELUDE_SUFFIX})
-        endif()
-        if(game)
-            # The ROOT form: one host for the program. hot-ls finds new files in the script dirs, and it
-            # finds the user preludes with the suffix. The other preludes are scripts of the host too.
-            if(NOT A_PRELUDE_SUFFIX)
-                set(host_preludes ${A_PRELUDES})
-            endif()
-            if(A_EMBEDDED_DIRS)
-                get_property(e_suffix GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
-                get_property(e_prefix GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE)
-                list(APPEND host_args EMBEDDED_SUFFIX ${e_suffix} EMBEDDED_PREFIX_FILE ${e_prefix})
-            endif()
-            hot_script_host(NAME ${game} SCRIPT_DIRS ${root} ${A_EMBEDDED_DIRS} SCRIPTS ${host_preludes}
-                            INCLUDES ${A_INCLUDES} ${fmt_includes} PRELUDES ${host_preludes} ${host_args})
-            _hot_copy_usage_requirements(${game} ${A_TARGET})
-        elseif(scripts)
-            # A table with no script has no host: hot_script_host needs a script.
-            hot_script_host(NAME ${A_TARGET} SCRIPTS ${scripts} INCLUDES ${A_INCLUDES} ${fmt_includes}
-                            PRELUDES ${A_PRELUDES} ${host_args})
-        endif()
-        return()
-    endif()
-
     if(NOT A_OUT_DIR)
-        set(A_OUT_DIR ${CMAKE_BINARY_DIR}/hot_scripts)
+        set(A_OUT_DIR ${CMAKE_BINARY_DIR}/hot_aot/${A_TARGET})
     endif()
-    set(outputs "")
-    foreach(s ${A_SCRIPTS})
-        get_filename_component(stem ${s} NAME_WLE)
-        list(APPEND outputs ${A_OUT_DIR}/${stem}.g${A_GEN}${CMAKE_SHARED_MODULE_SUFFIX})
-    endforeach()
-    # The backend of hotc adds the fmt include directory and the define to the compile.
-    set(all_flags ${A_FLAGS} ${fmt_flags})
-    foreach(f ${A_FLAGS})
-        list(APPEND args --cxxflag ${f})
-    endforeach()
-    list(APPEND args ${format_args})
-    # The translate step and the migrate target share these arguments, so they cannot drift.
-    set(hotc_args --cxx ${script_cxx} ${args} ${A_HOTC_ARGS})
-    add_custom_target(${A_TARGET}_migrate
-        COMMAND hot::hotc --migrate --check ${scripts} ${hotc_args}
-        COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
-    # Windows: a module DLL links the import library of the host, so it reaches the runtime
-    # symbols of the host. So the host builds first.
-    set(host_depends "")
-    set(host_args_hotc "")
-    if(A_HOST AND WIN32)
-        set(host_args_hotc --host-implib $<TARGET_LINKER_FILE:${A_HOST}>)
-        set(host_depends ${A_HOST})
+    # A multi-config generator builds many configurations in one tree: each one has its own
+    # files, because the defines and the include dirs can differ.
+    get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(multi_config)
+        set(A_OUT_DIR ${A_OUT_DIR}/$<CONFIG>)
     endif()
+    # The list file of hotc: one line for each script, "PATH<TAB>UNIT".
+    set(scripts_list ${A_OUT_DIR}/scripts.txt)
+    set(scripts_content "")
+    foreach(abs unit IN ZIP_LISTS scripts units)
+        string(APPEND scripts_content "${abs}\t${unit}\n")
+    endforeach()
+    file(GENERATE OUTPUT ${scripts_list} CONTENT "${scripts_content}")
+    list(LENGTH scripts scripts_count)
+    # PARSE_TARGET: the include dirs and the defines of the target are the parse options of hotc.
+    # The lists are files of the build tree, one entry for each line, for each configuration.
+    set(parse_args "")
+    set(parse_files "")
+    if(A_PARSE_TARGET)
+        if(NOT TARGET ${A_PARSE_TARGET})
+            message(FATAL_ERROR "hot_add_scripts: PARSE_TARGET ${A_PARSE_TARGET} is not a target (target ${A_TARGET})")
+        endif()
+        set(parse_inc ${A_OUT_DIR}/parse_includes.txt)
+        set(parse_def ${A_OUT_DIR}/parse_defines.txt)
+        file(GENERATE OUTPUT ${parse_inc}
+            CONTENT "$<JOIN:$<TARGET_PROPERTY:${A_PARSE_TARGET},INCLUDE_DIRECTORIES>,\n>\n")
+        file(GENERATE OUTPUT ${parse_def}
+            CONTENT "$<JOIN:$<TARGET_PROPERTY:${A_PARSE_TARGET},COMPILE_DEFINITIONS>,\n>\n")
+        set(parse_args --includes-file ${parse_inc} --defines-file ${parse_def})
+        set(parse_files ${parse_inc} ${parse_def})
+    endif()
+    set(sources "")
+    set(iface_headers "")
+    foreach(unit ${units})
+        list(APPEND sources ${A_OUT_DIR}/${unit}.aot.cpp)
+        # The interface header of the script: the TUs of the importers include it.
+        list(APPEND iface_headers ${A_OUT_DIR}/${unit}.iface.h)
+    endforeach()
+    set(registry ${A_OUT_DIR}/hot_aot_registry.cpp)
+    foreach(p ${A_PRELUDES})
+        get_filename_component(abs ${p} ABSOLUTE)
+        list(APPEND args --prelude ${abs})
+    endforeach()
+    set(optimized_args "")
+    if(A_OPTIMIZED)
+        set(optimized_args --aot-optimized)
+    endif()
+    # The table fields of the ROOT form: the patterns and the prelude names.
+    set(table_args "")
+    foreach(p ${A_GLOBS})
+        list(APPEND table_args --aot-include "${p}")
+    endforeach()
+    foreach(p ${A_EXCLUDE})
+        list(APPEND table_args --aot-exclude "${p}")
+    endforeach()
+    foreach(n ${prelude_names})
+        list(APPEND table_args --aot-prelude-name "${n}")
+    endforeach()
     if(use_depfile)
-        list(GET outputs 0 first_output)
-        set(depfile ${first_output}.d)
+        set(depfile ${registry}.d)
         set(depfile_args --depfile ${depfile})
         set(depfile_opts DEPFILE ${depfile})
     endif()
+    # The tool runs on the build host. A prebuilt hotc (HOT_HOTC_EXECUTABLE) replaces the target.
+    if(HOT_HOTC_EXECUTABLE)
+        # A relative path is relative to the top source dir. The file must exist at build time,
+        # not at configure time, so another build can make it.
+        get_filename_component(hotc_path "${HOT_HOTC_EXECUTABLE}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
+        set(hotc_cmd "${hotc_path}")
+        set(hotc_dep "${hotc_path}")
+    elseif(CMAKE_CROSSCOMPILING AND NOT TARGET hot::hotc)
+        message(FATAL_ERROR "hot_add_scripts: this is a cross build and the target ${A_TARGET} needs a hotc "
+            "that runs on the build host. Build hotc in a native build and pass its path: "
+            "-DHOT_HOTC_EXECUTABLE=/path/to/hotc")
+    else()
+        set(hotc_cmd hot::hotc)
+        set(hotc_dep hot::hotc)
+    endif()
+    # The translate step and the migrate target share these arguments, so they cannot drift.
+    set(hotc_args ${parse_args} ${args} ${A_FLAGS} ${format_args} ${A_HOTC_ARGS})
+    add_custom_target(${A_TARGET}_migrate
+        COMMAND ${hotc_cmd} --migrate --check ${scripts} ${hotc_args}
+        COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
     add_custom_command(
-        OUTPUT ${outputs}
+        OUTPUT ${sources} ${registry} ${iface_headers}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-        COMMAND hot::hotc ${scripts} --out-dir ${A_OUT_DIR}
-                ${hotc_args} ${host_args_hotc} --gen ${A_GEN} ${depfile_args}
+        COMMAND ${hotc_cmd} --aot ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${depfile_args}
         ${depfile_opts}
-        DEPENDS hot::hotc ${scripts} ${A_DEPENDS} ${host_depends}
-        COMMENT "hotc: generation ${A_GEN} of ${A_SCRIPTS}"
+        DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${A_DEPENDS}
+        COMMENT "hotc --aot: ${A_TARGET} (${scripts_count} scripts)"
+        USES_TERMINAL
         VERBATIM)
-    # Windows with HOST: the host cannot depend on the target (a cycle), so a full build makes it.
-    set(all_arg "")
-    if(host_depends)
-        set(all_arg ALL)
+    # The interface headers are sources too, so the library depends on them.
+    add_library(${A_TARGET} STATIC ${sources} ${registry} ${iface_headers})
+    # Host code that links the library can include the interface headers (<unit name>.iface.h).
+    target_include_directories(${A_TARGET} INTERFACE ${A_OUT_DIR})
+    # The library needs only the core. The program picks hot::aot (no loader) or the loader
+    # (hot::backend; Loader::load_aot takes hot::aot_table). It never links both.
+    # RUNTIME_TARGET: a program that already links the shared runtime gets no second copy.
+    if(A_RUNTIME_TARGET)
+        target_link_libraries(${A_TARGET} PUBLIC ${A_RUNTIME_TARGET})
+    else()
+        target_link_libraries(${A_TARGET} PUBLIC hot::runtime_core)
     endif()
-    add_custom_target(${A_TARGET} ${all_arg} DEPENDS ${outputs})
-    if(A_AFTER)
-        add_dependencies(${A_TARGET} ${A_AFTER})
+    if(forced_flags)
+        target_compile_options(${A_TARGET} PRIVATE ${forced_flags})
     endif()
-    set(HOT_SCRIPTS_${A_TARGET}_LIBRARIES ${outputs} PARENT_SCOPE)
-    # The language server gets a script host with the same scripts, includes and flags.
-    hot_script_host(NAME ${A_TARGET} SCRIPTS ${scripts}
-                    INCLUDES ${A_INCLUDES} FLAGS ${all_flags} PRELUDES ${A_PRELUDES})
+    # hotc does not take -D, so the define of the global AOT mode goes to the compile of the
+    # generated code.
+    if(HOT_SCRIPT_AOT)
+        target_compile_definitions(${A_TARGET} PRIVATE __HOTPP_AOT__)
+    endif()
+    # The symbols of the generated code stay inside the program. A run-time generation of the
+    # same script (a library that a backend makes) defines the same names (Hero_record,
+    # Hero_Shell). Without hidden symbols the dynamic linker binds the library to the AOT code.
+    if(NOT MSVC)
+        target_compile_options(${A_TARGET} PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
+        # A signed overflow wraps in a script. The compiler must not use it as undefined behavior.
+        target_compile_options(${A_TARGET} PRIVATE -fwrapv)
+    endif()
+    # The generated code uses the format library that the effective standard selects (std::format
+    # from C++20). The library gets this standard as a minimum. A higher standard of the
+    # consumer stays, and a consumer that links the library gets the minimum too.
+    target_compile_features(${A_TARGET} PUBLIC cxx_std_${std_num})
+    if(format_lib STREQUAL "fmt")
+        target_link_libraries(${A_TARGET} PUBLIC hot_fmt)
+    endif()
+    # The generated code has parameters that a script does not use.
+    if(MSVC)
+        target_compile_options(${A_TARGET} PRIVATE /wd4100)
+    else()
+        target_compile_options(${A_TARGET} PRIVATE -Wno-unused-parameter)
+    endif()
+    target_include_directories(${A_TARGET} PUBLIC ${A_INCLUDES})
+    # The language server gets a script host with the same scripts and includes.
+    # HOST_TARGET gives the defines, options and include dirs of that target to the host.
+    # PRELUDES and PRELUDE_SUFFIX give the preludes.
+    set(host_args "")
+    if(A_HOST_TARGET)
+        list(APPEND host_args TARGET ${A_HOST_TARGET})
+    endif()
+    if(A_PRELUDE_SUFFIX)
+        list(APPEND host_args PRELUDE_SUFFIX ${A_PRELUDE_SUFFIX})
+    endif()
+    if(game)
+        # The ROOT form: one host for the program. hot-ls finds new files in the script dirs, and it
+        # finds the user preludes with the suffix. The other preludes are scripts of the host too.
+        if(NOT A_PRELUDE_SUFFIX)
+            set(host_preludes ${A_PRELUDES})
+        endif()
+        if(A_EMBEDDED_DIRS)
+            get_property(e_suffix GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
+            get_property(e_prefix GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE)
+            list(APPEND host_args EMBEDDED_SUFFIX ${e_suffix} EMBEDDED_PREFIX_FILE ${e_prefix})
+        endif()
+        hot_script_host(NAME ${game} SCRIPT_DIRS ${root} ${A_EMBEDDED_DIRS} SCRIPTS ${host_preludes}
+                        INCLUDES ${A_INCLUDES} ${fmt_includes} PRELUDES ${host_preludes} ${host_args})
+        _hot_copy_usage_requirements(${game} ${A_TARGET})
+    elseif(scripts)
+        # A table with no script has no host: hot_script_host needs a script.
+        hot_script_host(NAME ${A_TARGET} SCRIPTS ${scripts} INCLUDES ${A_INCLUDES} ${fmt_includes}
+                        PRELUDES ${A_PRELUDES} ${host_args})
+    endif()
 endfunction()
 
 # hot_export_host: the Windows part of a host executable t with ENABLE_EXPORTS ON. The script

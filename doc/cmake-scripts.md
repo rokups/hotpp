@@ -104,6 +104,8 @@ The custom command depends on these items:
 
 ### Default mode
 
+The default mode calls `hot_add_script_modules` (`cmake/HotScriptModules.cmake`). That function takes the keywords `TARGET`, `SCRIPTS`, `INCLUDES`, `FLAGS`, `DEPENDS`, `OUT_DIR`, `AFTER`, `HOST` and `HOTC_ARGS`. It builds the libraries of the module form, also in an AOT build. Call it directly for libraries that a program loads with `hot::module_from_library`. `HotScripts.cmake` includes the file.
+
 The function makes one custom target `name`. The target makes the library `OUT_DIR/<script name>.g<n>.so` for each script. The script name is the file name without the last extension. `wolf.hot` gives `wolf.g1.so`. The command also writes the generated `.cpp` files and the slot file `OUT_DIR/slots.txt` there. Load a library with `hot::module_from_library`.
 
 Each library gets the compile flags `-fPIC -shared -g -Werror=return-type` and the standard from the section [The C++ standard and the format library](cmake-options.html#the-c-standard-and-the-format-library). The compiler is `CMAKE_CXX_COMPILER`. `hotc` adds no `-O` flag and does not read `CMAKE_CXX_FLAGS`. Give the flags of the host in `FLAGS`.
@@ -139,10 +141,10 @@ In the AOT mode, a multi-config generator adds the part `/<config>` to `OUT_DIR`
 separate_arguments(host_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
 set(engine ${CMAKE_SOURCE_DIR}/engine)
 
-hot_add_scripts(TARGET gen1 SCRIPTS player_v1.hot
-                INCLUDES ${engine} FLAGS ${host_flags} DEPENDS ${engine}/Actor.h)
-hot_add_scripts(TARGET gen2 SCRIPTS player_v2.hot AFTER gen1 HOTC_ARGS --gen 2
-                INCLUDES ${engine} FLAGS ${host_flags} DEPENDS ${engine}/Actor.h)
+hot_add_script_modules(TARGET gen1 SCRIPTS player_v1.hot
+                       INCLUDES ${engine} FLAGS ${host_flags} DEPENDS ${engine}/Actor.h)
+hot_add_script_modules(TARGET gen2 SCRIPTS player_v2.hot AFTER gen1 HOTC_ARGS --gen 2
+                       INCLUDES ${engine} FLAGS ${host_flags} DEPENDS ${engine}/Actor.h)
 
 add_executable(app main.cpp)
 target_link_libraries(app PRIVATE hot_runtime)

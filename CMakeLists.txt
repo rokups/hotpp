@@ -595,6 +595,7 @@ if(HOT_INSTALL)
         ${CMAKE_CURRENT_BINARY_DIR}/HotConfig.cmake
         ${CMAKE_CURRENT_BINARY_DIR}/HotConfigVersion.cmake
         cmake/HotScripts.cmake
+        cmake/HotScriptModules.cmake
         cmake/HotMaskEmbedded.cmake
         cmake/HotFormat.cmake
         cmake/CPM.cmake
