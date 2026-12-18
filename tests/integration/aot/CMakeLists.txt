@@ -270,6 +270,24 @@ if(TARGET integration_aot_parity_tests)
         AOT_COVER_OPT_PATH="$<TARGET_FILE:aot_cover_opt>")
 endif()
 
+# Step 1 of doc/plan-single-aot-mode.md: the unit name of a ".cpp" script (disabled test, fails until
+# step 2), the compile flags and the class size of the AOT code against a run-time override.
+# A plain AOT table has the slots that the override needs, so the optimized build has no such test.
+if(TARGET hot_backend AND NOT HOT_SCRIPT_AOT_OPTIMIZED)
+    hot_add_scripts(TARGET aot_step1_scripts AOT
+        SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/config_probe.cpp
+        INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
+        DEPENDS ${HOT_HEADERS})
+    add_executable(integration_aot_step1_facts_tests aot_step1_facts_tests.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
+    target_include_directories(integration_aot_step1_facts_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/tests/engine)
+    target_link_libraries(integration_aot_step1_facts_tests PRIVATE aot_step1_scripts hot_backend GTest::gtest_main)
+    set_target_properties(integration_aot_step1_facts_tests PROPERTIES ENABLE_EXPORTS ON)
+    target_compile_definitions(integration_aot_step1_facts_tests PRIVATE HOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    hot_gtest(integration_aot_step1_facts_tests PROPERTIES LABELS aot)
+endif()
+
 # Script interfaces in loader-less AOT code (design 41b, B5): the registry builds the id tables.
 # HOT_SCRIPT_MODE=AOT_OPTIMIZED makes this AOT target optimized. hotc does not compile script
 # interfaces in the optimized AOT mode, so that build has no such test.

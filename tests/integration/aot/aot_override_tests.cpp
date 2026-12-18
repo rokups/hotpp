@@ -225,6 +225,21 @@ TEST_F(AotOverride, OverrideSignatureDelegateDetachesAfterTheRevert)
     EXPECT_EQ(hot::detached_call_count(), detached0 + 1) << log;
 }
 
+// Step 1 of doc/plan-single-aot-mode.md, item 1. A closure that the AOT code stored before the
+// override does not call the body of the override. It is stale, and the timer runs nothing.
+TEST_F(AotOverride, StoredAotClosureDoesNotCallTheOverrideBodyAfterTheReload)
+{
+    reinterpret_cast<void (*)(Actor*, World&, float)>(loader.thunk("Alpha::arm"))(
+        static_cast<Actor*>(alpha.native), world, 1.0f);
+    ASSERT_NO_FATAL_FAILURE(override_a(2));
+    const uint64_t stale0 = hot::stale_call_count();
+    testing::internal::CaptureStderr();
+    world.Tick(1.0f);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(hot::stale_call_count(), stale0 + 1) << log;
+    EXPECT_EQ(*field(alpha, "fired"), 0); // the override body would give 1
+}
+
 TEST_F(AotOverride, AotClosureIsLiveAgainAfterTheRevert)
 {
     ASSERT_NO_FATAL_FAILURE(override_a(2));
