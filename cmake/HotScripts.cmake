@@ -520,12 +520,29 @@ function(hot_add_scripts)
             set_property(GLOBAL PROPERTY HOT_HOTC_POOL_DEFINED TRUE)
         endif()
     endif()
+    # One PCH of the probe head for all units (hotc --make-pch). A unit with a PCH that does not fit
+    # parses without it, and the output is the same.
+    set(pch ${A_OUT_DIR}/hot_aot_probe.pch)
+    set(pch_opts "")
+    set(pch_args "")
+    if(use_depfile)
+        set(pch_opts DEPFILE ${pch}.d)
+        set(pch_args --depfile ${pch}.d)
+    endif()
+    add_custom_command(
+        OUTPUT ${pch} ${pch}.txt
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
+        COMMAND ${hotc_cmd} --make-pch --out ${pch} ${pch_args} ${hotc_args}
+        ${pch_opts}
+        DEPENDS ${hotc_dep} ${A_PRELUDES} ${parse_files} ${A_DEPENDS}
+        COMMENT "hotc: probe PCH (${A_TARGET})"
+        VERBATIM)
     set(metas "")
     foreach(abs unit IN ZIP_LISTS scripts units)
         set(out ${A_OUT_DIR}/${unit})
         list(APPEND metas ${out}.aot.meta)
         set(unit_args ${optimized_args})
-        set(unit_deps ${hotc_dep} ${abs} ${A_PRELUDES} ${parse_files} ${A_DEPENDS})
+        set(unit_deps ${hotc_dep} ${abs} ${A_PRELUDES} ${parse_files} ${A_DEPENDS} ${pch})
         if(abs IN_LIST embedded_docs)
             list(APPEND unit_args ${embedded_args})
             list(APPEND unit_deps ${embedded_files})
@@ -542,7 +559,7 @@ function(hot_add_scripts)
             list(APPEND unit_opts JOB_POOL hot_hotc)
         endif()
         set(unit_cmds COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-            COMMAND ${hotc_cmd} --aot-unit ${abs} --unit-name ${unit} --out-dir ${A_OUT_DIR} ${unit_args} ${hotc_args})
+            COMMAND ${hotc_cmd} --aot-unit ${abs} --unit-name ${unit} --out-dir ${A_OUT_DIR} --pch ${pch} ${unit_args} ${hotc_args})
         if(CMAKE_GENERATOR MATCHES "^Unix Makefiles")
             # An unchanged output (only_if_changed) must not rerun the rule at each build.
             list(APPEND unit_cmds COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta)

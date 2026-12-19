@@ -4238,6 +4238,7 @@ void translate_impl(
     for (const std::string& h : entry_headers)
         probe += "#include " + h + "\n";
     std::string shared_probe = probe;
+    const std::string pch_head = probe; // the head of each script with the same preludes
     for (const auto& im : sc.imports)
     {
         probe +=
@@ -4254,6 +4255,18 @@ void translate_impl(
     // No error limit. The facts file can have many errors (one for each unknown type). The default
     // limit of 20 gives a "too many errors" fatal error, and this is not an error of the imports.
     const std::vector<std::string> args = clang_args(opt);
+    // The PCH flags have no include dir of the script: it differs for each script (use_pch checks it).
+    const std::string script_dir = dir_of(opt.input);
+    std::vector<std::string> pch_args = args;
+    pch_args.erase(std::find(pch_args.begin(), pch_args.end(),
+        "-I" + (script_dir == "." ? script_dir : hotc::clang_path(script_dir))));
+    if (in.make_pch)
+    {
+        make_pch(in.pch, pch_args, pch_head);
+        return;
+    }
+    PchUse pch_use{in.pch, {}};
+    const bool with_pch = !in.pch.empty() && use_pch(in.pch, pch_args, probe, script_dir, pch_use.files);
     std::set<std::string> import_paths, base_names;
     for (const auto& im : sc.imports)
         import_paths.insert(im.path);
@@ -4315,7 +4328,7 @@ void translate_impl(
     {
         parse_bases(probe, shared_probe, args, names_in, import_paths, out, files, h, reqs_in, fm, queries_in, qa,
             res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
-            &res.timing, in.body_job, script_class_names);
+            &res.timing, in.body_job, script_class_names, with_pch ? &pch_use : nullptr);
     },
         hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
         &res.timing, in.unknown_marker);
@@ -10994,6 +11007,50 @@ void register_llvm_targets()
 {
     static std::once_flag flag;
     std::call_once(flag, [] { clang_disposeIndex(clang_createIndex(0, 0)); });
+}
+
+std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
+{
+    // The key has the flags of the parse. The stamp of the PCH (use_pch) checks them again.
+    const CXString version = clang_getClangVersion();
+    std::string id = std::string(clang_getCString(version)) + "\n" + opt.resource_dir + "\n" + opt.target + "\n" + opt.sysroot
+        + "\n" + opt.std_version + "\n" + opt.format_lib + "\n" + opt.view_type + "\n";
+    clang_disposeString(version);
+    for (const std::string& d : opt.include_dirs)
+        id += "-I" + d + "\n";
+    for (const std::string& d : opt.defines)
+        id += d + "\n";
+    for (const auto& [name, text] : opt.preludes)
+        id += name + "\n" + std::to_string(text.size()) + "\n" + text;
+    uint64_t h = 14695981039346656037ull; // FNV-1a: the same name in each run
+    for (const unsigned char c : id)
+        h = (h ^ c) * 1099511628211ull;
+    char hex[17];
+    std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(h));
+    const std::string path = dir + "/probe-" + hex + ".pch";
+    std::error_code ec;
+    const auto made = std::filesystem::last_write_time(path, ec);
+    bool fresh = !ec;
+    std::ifstream in(path + ".txt", std::ios::binary);
+    for (std::string line; fresh && std::getline(in, line);)
+        if (line.rfind("file ", 0) == 0)
+            fresh = std::filesystem::last_write_time(line.substr(5), ec) <= made && !ec;
+    in.close();
+    if (fresh)
+        return path;
+    TranslateOptions m = opt;
+    m.script_text.clear();
+    m.script_name = "hotc_pch.hot";
+    m.modules.clear();
+    m.fs = nullptr; // the PCH has the headers of the disk
+    m.body_job = nullptr;
+    m.pch = path;
+    m.make_pch = true;
+    std::filesystem::create_directories(dir, ec);
+    // shortcut: a failed make leaves an empty PCH that no parse uses, and is not tried again until a flag changes.
+    if (!translate(m).ok)
+        std::ofstream(path, std::ios::binary);
+    return path;
 }
 
 TranslateResult translate(const TranslateOptions& in)

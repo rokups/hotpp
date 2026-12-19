@@ -131,6 +131,11 @@ struct TranslateOptions
     // LS only. The generated text has the line "// @hot-shell-end". The text before it depends only on the
     // imports and the preamble. It has the interface blocks of the imports and their function bodies.
     bool split_shell = false;
+    // A PCH of the fixed probe head (hotc --pch). A plain parse of the probe uses it when it fits the
+    // flags, the libclang version and the head. Else the parse goes on without it. The output is the same.
+    std::string pch = {};
+    // True: make the PCH "pch" of the fixed probe head (hotc --make-pch). The script is not translated.
+    bool make_pch = false;
 };
 
 // The scripts of a build: pairs of the name that "#line" uses and the script text.
@@ -716,6 +721,10 @@ std::string rewrite_clang_message(const std::string& message, const IndirectName
 
 // Uses a temporary session: each call parses the headers.
 TranslateResult translate(const TranslateOptions& options);
+
+// The PCH of the probe head for the flags of "opt" (TranslateOptions::pch), in the directory "dir". A missing
+// PCH, or one with a header that is newer, is made again. A PCH that cannot be made is an empty file.
+std::string probe_pch(const TranslateOptions& opt, const std::string& dir);
 
 // The names of the built-in attributes of a stub, a class definition and a module attribute list,
 // for example "native", "weak_handle", "weak_source" and "cpp_overrides". A script attribute tag is not in the list.

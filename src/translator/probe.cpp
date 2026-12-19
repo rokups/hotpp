@@ -1947,13 +1947,96 @@ std::vector<hotc::BodyFact> body_facts(const std::string& full_probe, const std:
     return out;
 }
 
+// The PCH of the fixed probe head (hotc --make-pch, --pch). The file "<pch>.txt" holds the libclang
+// version, the arguments, the head and the headers of the PCH. A use needs the same first three.
+namespace
+{
+std::string pch_stamp(const std::vector<std::string>& args)
+{
+    std::string s = "hotc-pch 1\n" + cxs(clang_getClangVersion()) + "\n";
+    for (const std::string& a : args)
+        s += "arg " + a + "\n";
+    return s + "head\n";
+}
+} // namespace
+
+void make_pch(const std::string& out, const std::vector<std::string>& args, const std::string& head)
+{
+    hotc::register_llvm_targets();
+    const std::string& main_path = probe_main_path();
+    std::vector<const char*> cargs;
+    for (const auto& a : args)
+        cargs.push_back(a.c_str());
+    CXUnsavedFile unsaved{main_path.c_str(), head.c_str(), static_cast<unsigned long>(head.size())};
+    CXIndex idx = clang_createIndex(0, 0);
+    CXTranslationUnit tu = nullptr;
+    // "Incomplete" makes a unit that a later parse can load with "-include-pch" (as c-index-test -write-pch).
+    // A new name, then a rename: a parallel parse never reads a PCH that is half written.
+    const std::string part = out + ".part";
+    const bool ok = clang_parseTranslationUnit2(idx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
+                        &unsaved, 1, CXTranslationUnit_Incomplete, &tu)
+            == CXError_Success
+        && tu && clang_saveTranslationUnit(tu, part.c_str(), CXSaveTranslationUnit_None) == CXSaveError_None;
+    std::vector<std::string> paths;
+    if (ok)
+        clang_getInclusions(
+            tu,
+            [](CXFile f, CXSourceLocation*, unsigned, CXClientData d)
+            { static_cast<std::vector<std::string>*>(d)->push_back(cxs(clang_getFileName(f))); },
+            &paths);
+    std::string text = pch_stamp(args) + head + "end\n";
+    for (const std::string& p : paths)
+        if (p != main_path) // the probe exists only in memory
+            text += "file " + p + "\n";
+    if (tu)
+        clang_disposeTranslationUnit(tu);
+    clang_disposeIndex(idx);
+    if (!ok)
+        fail(0, "libclang cannot make the PCH " + out);
+    std::ofstream(part + ".txt", std::ios::binary) << text;
+    std::error_code ec;
+    std::filesystem::rename(part + ".txt", out + ".txt", ec);
+    if (!ec)
+        std::filesystem::rename(part, out, ec);
+    if (ec)
+        fail(0, "cannot write the PCH " + out + ": " + ec.message());
+}
+
+bool use_pch(const std::string& pch, const std::vector<std::string>& args, const std::string& probe,
+    const std::string& script_dir, std::vector<std::string>& files)
+{
+    std::ifstream in(pch + ".txt", std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string stamp = pch_stamp(args);
+    const size_t end = text.find("\nend\n", stamp.size() - 1);
+    if (text.compare(0, stamp.size(), stamp) != 0 || end == std::string::npos)
+        return false;
+    // The PCH head must start the probe: then the probe includes the same headers in the same order.
+    const size_t head_size = end + 1 - stamp.size();
+    if (probe.compare(0, head_size, text, stamp.size(), head_size) != 0)
+        return false;
+    files.clear();
+    std::istringstream lines(text.substr(end + 5));
+    for (std::string line; std::getline(lines, line);)
+        if (line.rfind("file ", 0) == 0)
+            files.push_back(line.substr(5));
+    // The include dir of the script comes first. A header there that hides a PCH header makes another parse.
+    for (const std::string& f : files)
+        for (const std::string& a : args)
+            if (a.size() > 2 && a.compare(0, 2, "-I") == 0 && f.size() > a.size() - 1 && f.compare(0, a.size() - 2, a, 2) == 0
+                && f[a.size() - 2] == '/' && std::filesystem::exists(script_dir + f.substr(a.size() - 2)))
+                return false;
+    return std::filesystem::exists(pch);
+}
+
 void parse_bases(const std::string& script_probe, const std::string& shared_probe, const std::vector<std::string>& args,
     const std::set<std::string>& names,
     const std::set<std::string>& import_paths, std::map<std::string, BaseInfo>& out, std::vector<FileStamp>& files,
     Hierarchy& hierarchy, const std::vector<FactReq>& reqs, FactMap& facts, const std::vector<std::string>& queries,
     std::map<std::string, std::string>& answers, const VirtualFiles& virtual_files, hot::FileSystem* fs,
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
-    hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes)
+    hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes,
+    const PchUse* pch)
 {
     const auto since = [](std::chrono::steady_clock::time_point& t)
     {
@@ -2066,6 +2149,36 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         if (cache && timing)
             ++timing->preamble_builds;
     };
+    // Only a plain parse uses the PCH: a kept unit has a preamble.
+    const PchUse* used_pch = nullptr;
+    if (!ch.tu && !cache && pch)
+    {
+        cargs.push_back("-include-pch");
+        cargs.push_back(pch->path.c_str());
+        parse_new();
+        cargs.resize(cargs.size() - 2);
+        bool usable = ec == CXError_Success && ch.tu;
+        for (unsigned i = 0, n = usable ? clang_getNumDiagnostics(ch.tu) : 0; i < n && usable; ++i)
+        { // a stale PCH gives a fatal error. An error of the imports makes a plain parse: the messages stay the same.
+            CXDiagnostic d = clang_getDiagnostic(ch.tu, i);
+            CXString file;
+            clang_getPresumedLocation(clang_getDiagnosticLocation(d), &file, nullptr, nullptr);
+            usable = clang_getDiagnosticSeverity(d) < CXDiagnostic_Error || cxs(file) == kFactsFile;
+            clang_disposeDiagnostic(d);
+        }
+        for (size_t i = 0; i < pch->files.size() && usable; ++i)
+            usable = clang_getFile(ch.tu, pch->files[i].c_str()) != nullptr;
+        if (usable)
+            used_pch = pch;
+        else
+        {
+            if (ch.tu)
+                clang_disposeTranslationUnit(ch.tu);
+            clang_disposeIndex(ch.idx);
+            ch.tu = nullptr;
+            ch.idx = nullptr;
+        }
+    }
     if (!ch.tu)
         parse_new();
     // An error of the imports. The facts file has no errors of the imports (see below).
@@ -2167,6 +2280,10 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
         IncludeCtx ctx{&seen, &quoted, &files, fs, &virtual_names, tu, &main_path};
         files.clear();
         clang_getInclusions(tu, on_include, &ctx);
+        // libclang gives no inclusions of a PCH that "-include-pch" loads.
+        if (used_pch)
+            for (const std::string& f : used_pch->files)
+                on_include(clang_getFile(tu, f.c_str()), nullptr, 0, &ctx);
         // The stamps come after the parse.
         for (FileStamp& f : files)
             f.stale = changed_in_parse(fs, f, virtual_files, start_ns);

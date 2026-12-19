@@ -4345,6 +4345,9 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     job.mark("lookup");
     job.translate_start = fs::file_time_type::clock::now();
     hotc::TranslateResult& tr = job.tr;
+    // The probe PCH of these flags lives in the PCH dir of the cache, and the next runs use it again.
+    if (!job.translate_hit && !opt_.cache_dir.empty())
+        to.pch = hotc::probe_pch(to, (fs::path(opt_.cache_dir) / "pch").string());
     tr = job.translate_hit ? std::move(*cached) : hotc::translate(to, *opt_.session);
     job.mark("translate");
     if (tr_cache && !job.translate_hit && tr.ok && tr.diagnostics.empty())

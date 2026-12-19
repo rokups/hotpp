@@ -287,13 +287,25 @@ bool is_global_query(const std::string& q);
 bool is_code_query(const std::string& q);
 const Script& default_stubs();
 std::string alias_type(CXCursor alias);
+// A PCH that the plain parse of the probe uses (use_pch). Its headers get stamps as the other inclusions.
+struct PchUse
+{
+    std::string path;
+    std::vector<std::string> files;
+};
 void parse_bases(const std::string& script_probe, const std::string& shared_probe, const std::vector<std::string>& args,
     const std::set<std::string>& names,
     const std::set<std::string>& import_paths, std::map<std::string, BaseInfo>& out, std::vector<FileStamp>& files,
     Hierarchy& hierarchy, const std::vector<FactReq>& reqs, FactMap& facts, const std::vector<std::string>& queries,
     std::map<std::string, std::string>& answers, const VirtualFiles& virtual_files, hot::FileSystem* fs,
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
-    hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes = {});
+    hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes = {},
+    const PchUse* pch = nullptr);
+// The PCH of the fixed probe head (hotc --make-pch). "args" has no "-I" of the script directory.
+void make_pch(const std::string& out, const std::vector<std::string>& args, const std::string& head);
+// True: the PCH "pch" fits "args" and the start of "probe". "files" then has the headers of the PCH.
+bool use_pch(const std::string& pch, const std::vector<std::string>& args, const std::string& probe,
+    const std::string& script_dir, std::vector<std::string>& files);
 std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, const std::string& key,
     const std::set<std::string>& names, const std::vector<FactReq>& reqs, const std::vector<std::string>& queries,
     const std::function<void(std::map<std::string, BaseInfo>&, std::vector<FileStamp>&, Hierarchy&, FactMap&,

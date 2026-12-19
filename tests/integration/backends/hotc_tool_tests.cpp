@@ -3023,6 +3023,60 @@ TEST(HotcTool, AotUnitDepfileHasOneRule)
     EXPECT_EQ(std::count(d.begin(), d.end(), '\n'), 1) << d;
 }
 
+// A unit with a probe PCH (--pch): the same files as without it, also the meta file and the depfile.
+struct PchUnit
+{
+    TestScratch scratch;
+    std::string dir = scratch.file("hotc_pch");
+    std::string log;
+    PchUnit()
+    {
+        std::filesystem::create_directories(dir);
+        write_text(dir + "/feat.h", "#pragma once\n#include <vector>\nstruct FeatBase {\n    virtual ~FeatBase() = default;\n    int value = 3;\n};\n");
+        write_text(dir + "/feat.hot", "using \"feat.h\";\n\nclass Feat : FeatBase {\n    public int Get() {\n"
+                                      "        return this.value;\n    }\n}\n");
+    }
+    int make(const Args& flags) { return run_hotc(cat({{"--make-pch", "--out", dir + "/p.pch"}, flags, include_args()}), log); }
+    // The output files of the unit with the extra arguments.
+    std::map<std::string, std::string> unit(const Args& extra)
+    {
+        std::filesystem::remove_all(dir + "/out");
+        EXPECT_EQ(run_hotc(cat({{"--aot-unit", dir + "/feat.hot", "--out-dir", dir + "/out", "--depfile", dir + "/out/u.d"},
+                               extra, include_args()}),
+                      log),
+            0)
+            << log;
+        std::map<std::string, std::string> r;
+        for (const auto& e : std::filesystem::recursive_directory_iterator(dir + "/out"))
+            r[e.path().filename().string()] = read_file(e.path().string());
+        return r;
+    }
+};
+
+TEST(HotcTool, AotUnitWithPchGivesTheSameFiles)
+{
+    PchUnit s;
+    ASSERT_EQ(s.make({}), 0) << s.log;
+    ASSERT_TRUE(std::filesystem::exists(s.dir + "/p.pch"));
+    const std::map<std::string, std::string> plain = s.unit({});
+    EXPECT_EQ(plain.size(), 4u); // .aot.cpp, .iface.h, .aot.meta, the depfile
+    EXPECT_NE(plain.at("u.d").find("hot/script.h"), std::string::npos); // a header of the PCH is a dependency
+    EXPECT_EQ(s.unit({"--pch", s.dir + "/p.pch"}), plain);
+    EXPECT_EQ(s.log, "");
+}
+
+TEST(HotcTool, AotUnitIgnoresAPchOfOtherFlags)
+{
+    PchUnit s;
+    ASSERT_EQ(s.make({"-DHOT_PCH_OTHER=1"}), 0) << s.log;
+    const std::map<std::string, std::string> plain = s.unit({});
+    EXPECT_EQ(s.unit({"--pch", s.dir + "/p.pch"}), plain);
+    EXPECT_EQ(s.log, ""); // no message for a PCH that does not fit
+    // A PCH that is not there is not an error either.
+    EXPECT_EQ(s.unit({"--pch", s.dir + "/none.pch"}), plain);
+    EXPECT_EQ(s.log, "");
+}
+
 TEST(HotcTool, AotRegistryNamesTheUnitWithoutAMetaFile)
 {
     AotSplit s;

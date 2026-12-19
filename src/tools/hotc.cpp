@@ -41,6 +41,10 @@
 //   hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]...
 //        [--no-strict-borrowed] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
 // The flag --aot-optimized builds optimized AOT code. It needs --aot.
+// The option --pch FILE gives a PCH of the fixed probe head. The parse of the C++ headers then is faster.
+// A PCH that does not fit the flags is not used. The output is the same with and without the PCH.
+//   hotc --make-pch --out FILE [the options of --aot]
+// makes that PCH, with FILE.txt beside it (the flags and the headers of the PCH).
 // The option --unit-name NAME gives the unit name of a script (doc/module-level.md, "Unit names").
 // The n-th option is for the n-th file. Without it, the unit name of a file is its name without
 // ".hot" (a ".cpp" script keeps ".cpp"). A name that ends with ".cpp.hot" is an error. The
@@ -165,6 +169,7 @@ namespace
         "            [--embedded-handlers file] [--embedded-tag tag]]\n"
         "       hotc --aot-unit <file.hot> [--unit-name name] --out-dir DIR [--depfile f] [the options of --aot]\n"
         "       hotc --aot-registry --scripts-file file --out-dir DIR [the options of --aot]\n"
+        "       hotc --make-pch --out file [the options of --aot]   (use it with --pch file)\n"
         "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
         "       hotc --mask-embedded <in.rml> <prefix-file> -o <out.hot> [--tag script] [--handlers <template-file>]\n"
         "  --defines-file <file> (--aot) one define for each line: NAME or NAME=value; -D and -U lines also work\n"
@@ -252,6 +257,9 @@ struct Args
     bool aot_optimized = false; // --aot-optimized: needs --aot
     bool aot_unit = false; // --aot-unit: translate one script, write <unit>.aot.meta and no registry
     bool aot_registry = false; // --aot-registry: write the registry from the .aot.meta files
+    bool make_pch = false; // --make-pch: write the PCH of the probe head to "out"
+    std::string out; // --out
+    std::string pch; // --pch
     bool has_compiler_option = false; // --cxx, --cxxflag, --slots, --gen, -o
     std::vector<std::string> inputs;
     std::vector<std::string> unit_names; // --unit-name: one for each input, in the order of the inputs
@@ -380,6 +388,12 @@ Args parse_args(int argc, char** argv)
         }
         else if (a == "--resource-dir")
             r.resource_dir = next();
+        else if (a == "--make-pch")
+            r.make_pch = true;
+        else if (a == "--out")
+            r.out = next();
+        else if (a == "--pch")
+            r.pch = next();
         else if (a == "--depfile")
             r.depfile = next();
         else if (a == "--target")
@@ -693,6 +707,7 @@ bool set_translate_options(const Args& args, hotc::TranslateOptions& opt)
     opt.std_version = args.std_version;
     opt.include_dirs = args.include_dirs;
     opt.defines = args.defines;
+    opt.pch = args.pch;
     for (const std::string& file : args.preludes)
     {
         std::string text;
@@ -1265,6 +1280,38 @@ int write_registry(const Args& args, const hotc::TranslateOptions& base, const s
 }
 
 // --aot-registry: the global outputs from the <unit>.aot.meta files of --aot-unit. No translation.
+// Makes the PCH of the probe head: the headers that each script with these options parses first.
+int run_make_pch(const Args& args)
+{
+    if (args.out.empty() || !args.inputs.empty() || args.has_compiler_option)
+        usage();
+    if (args.bad_list_file)
+        return 1;
+    hotc::TranslateOptions opt;
+    if (!set_translate_options(args, opt))
+        return 1;
+    opt.script_name = "hotc_pch.hot";
+    opt.pch = args.out;
+    opt.make_pch = true;
+    hotc::TranslateResult r = hotc::translate(opt);
+    print_diagnostics(args, opt, r);
+    if (!r.ok)
+        return 1;
+    // The headers of the PCH: a change of one makes the PCH again.
+    std::string text;
+    DepRule rule{args.out, {}};
+    if (!args.depfile.empty() && read_file(args.out + ".txt", text))
+    {
+        std::istringstream lines(text);
+        for (std::string line; std::getline(lines, line);)
+            if (line.rfind("file ", 0) == 0)
+                rule.deps.push_back(line.substr(5));
+        if (!write_depfile(args.depfile, {rule}))
+            return 1;
+    }
+    return 0;
+}
+
 int run_registry(const Args& args)
 {
     if (args.has_compiler_option || args.out_dir.empty() || !args.has_scripts_file || args.aot_unit)
@@ -1716,8 +1763,10 @@ int main(int argc, char** argv)
         return run_migrate(args);
     if (args.check)
         usage();
-    if (int(args.aot) + int(args.aot_unit) + int(args.aot_registry) + int(args.emit_cpp) > 1)
+    if (int(args.aot) + int(args.aot_unit) + int(args.aot_registry) + int(args.emit_cpp) + int(args.make_pch) > 1)
         usage();
+    if (args.make_pch)
+        return run_make_pch(args);
     if (args.aot_optimized && !args.aot && !args.aot_unit && !args.aot_registry)
     {
         std::fprintf(stderr, "hotc: --aot-optimized needs --aot\n");
