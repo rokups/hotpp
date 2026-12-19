@@ -68,6 +68,7 @@ if(NOT DEFINED HOT_INCLUDE_DIR)
     set(HOT_INCLUDE_DIR "${_hot_include_dir}" CACHE INTERNAL "The include dir of Hot++")
 endif()
 include(${CMAKE_CURRENT_LIST_DIR}/HotScriptModules.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/HotMod.cmake)
 
 # HOT_HOTC_EXECUTABLE (cache variable): the path of a prebuilt hotc that runs on the build host.
 # The AOT step runs hotc on the host, also in a cross build (web, iOS, Android, UWP). When the

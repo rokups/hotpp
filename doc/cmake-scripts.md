@@ -114,6 +114,29 @@ The stem rule also applies to `.cpp` scripts. A `foo.hot` and a `foo.cpp` in one
 
 The target does not build automatically. Your host target must depend on it: `add_dependencies(app name)`.
 
+### Mod libraries: `hot_add_mod`
+
+`hot_add_mod` (`cmake/HotMod.cmake`) builds a mod library for a shipped game. It uses the module form, and the loader takes it with `hot::module_from_library`. The loader needs no second AOT table.
+
+```cmake
+hot_add_mod(NAME MyMod SDK <game>/hot/sdk ROOT ${CMAKE_CURRENT_SOURCE_DIR}/Scripts GLOBS "*.hot"
+            [EXCLUDE <pattern>...] [OUT_DIR <dir>] [HOST_IMPLIB <game>.lib] [DEPENDS <target>...])
+```
+
+- `SDK` is the mod SDK of the game. It holds `compile_flags.txt` and the packed headers (`hotscript_pack_headers` of Core.HotScript). It also holds `hot_aot_identity.txt`, `hot_aot_slots.txt` and the folder `hot_aot_preludes`. `hotc --aot` writes them next to the AOT table. The mod scripts compile with the preludes of the game.
+- `ROOT` and `GLOBS` use the glob rule of `hot_add_scripts`. The unit name is the path relative to `ROOT` without `.hot`.
+- A unit that the game has replaces the game script through its override slots. Each other unit adds a script. The slot file of the build starts as the slot manifest of the game.
+- The target `MyMod` writes `OUT_DIR/MyMod/mod.json` and one library for each unit: `OUT_DIR/MyMod/<unit>.so` (`.dll` on Windows). `OUT_DIR` defaults to `${CMAKE_BINARY_DIR}/mods`.
+- `mod.json` holds the name, the units, the build identity (`build_id`), the env hash, the platform and the Hot++ ABI version.
+- Each library exports the build identity of the game as the symbol `hot_build_id` (`hotc --sdk-identity`). It exports no generation: the loader gives it the next generation.
+- The tool is `HOT_HOTC_EXECUTABLE`, else `hot::hotc`. The compiler is `HOT_SCRIPT_COMPILER`, else `CMAKE_CXX_COMPILER`.
+- When `SDK/compile_flags.txt` exists at configure time, the function writes `${HOT_HOSTS_DIR}/MyMod.json` for hot-ls. Its include folders are the folders of the pack.
+- Windows: `HOST_IMPLIB` is the import library of the game. This branch is not verified.
+
+The build identity is a hash of the AOT registry text, the parse flags and the content of each header and script that the AOT step read. The game has it in `hot::AotTable::build_id`. A game refuses a mod with a different identity.
+
+Limit: the library has no interface hash. A mod can replace a game script only when no other game script imports it.
+
 ### Generation numbers
 
 The generation `n` in the file name is 1. The option `--gen n` in `HOTC_ARGS` sets another number. The function reads the number for the output names, and `hotc` gets the option. A reload needs a new generation that is newer than the active one. A module with the same number gives `GenerationNotNewer`. The module exports the number as the symbol `hot_module_generation`, and `module_from_library` reads it. A module of a backend has no such symbol: the loader gives it the next number. A second `module_from_library` of a loaded library gives the same code, so a reload with it fails with `BadModule`.
