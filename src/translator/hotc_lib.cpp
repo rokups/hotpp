@@ -11011,6 +11011,8 @@ void register_llvm_targets()
 
 std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
 {
+    if (const char* off = std::getenv("HOT_PROBE_PCH"); off && std::strcmp(off, "0") == 0)
+        return std::string();
     // The key has the flags of the parse. The stamp of the PCH (use_pch) checks them again.
     const CXString version = clang_getClangVersion();
     std::string id = std::string(clang_getCString(version)) + "\n" + opt.resource_dir + "\n" + opt.target + "\n" + opt.sysroot

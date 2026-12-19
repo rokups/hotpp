@@ -1973,10 +1973,17 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
     // "Incomplete" makes a unit that a later parse can load with "-include-pch" (as c-index-test -write-pch).
     // A new name, then a rename: a parallel parse never reads a PCH that is half written.
     const std::string part = out + ".part";
-    const bool ok = clang_parseTranslationUnit2(idx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
-                        &unsaved, 1, CXTranslationUnit_Incomplete, &tu)
+    bool ok = clang_parseTranslationUnit2(idx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
+                  &unsaved, 1, CXTranslationUnit_Incomplete, &tu)
             == CXError_Success
-        && tu && clang_saveTranslationUnit(tu, part.c_str(), CXSaveTranslationUnit_None) == CXSaveError_None;
+        && tu;
+    for (unsigned i = 0, n = ok ? clang_getNumDiagnostics(tu) : 0; i < n && ok; ++i)
+    { // a PCH with an error is of no use: libclang does not load it
+        CXDiagnostic d = clang_getDiagnostic(tu, i);
+        ok = clang_getDiagnosticSeverity(d) < CXDiagnostic_Error;
+        clang_disposeDiagnostic(d);
+    }
+    ok = ok && clang_saveTranslationUnit(tu, part.c_str(), CXSaveTranslationUnit_None) == CXSaveError_None;
     std::vector<std::string> paths;
     if (ok)
         clang_getInclusions(

@@ -897,6 +897,12 @@ private:
             for (const std::string& p : prelude_files(e, d.path))
                 if (const auto text = read_file(p))
                 o.preludes.emplace_back(p, *text);
+        // A closed copy has a plain parse of the probe (no kept unit), so it can use the probe PCH.
+        // The PCH dir follows the index dir: with --index-dir the workspace gets no ".cache".
+        if (d.closed_copy && !opt_.index_dir.empty())
+            o.pch = hotc::probe_pch(o, path_utf8(utf8_path(opt_.index_dir) / "pch"));
+        else if (d.closed_copy && !roots_.empty())
+            o.pch = hotc::probe_pch(o, path_utf8(utf8_path(roots_[0]) / ".cache" / "hot" / "pch"));
         return o;
     }
     // ---- hosts

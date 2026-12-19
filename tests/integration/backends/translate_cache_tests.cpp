@@ -1289,3 +1289,44 @@ TEST(TranslateCacheBackend, ParallelWaveStoresAndHits)
         EXPECT_EQ(backend->cache_stats().translate_misses, wave == 0 ? kUnits : 0u);
     }
 }
+
+// The probe PCH (hotc::probe_pch): made once, used again, made again for a newer header, and an
+// empty file when it cannot be made. The translate output is the same with and without it.
+TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndIgnoredOnFailure)
+{
+    Fixture f;
+    // A forced include of the probe (hot/script.h in an include dir) is a header of the PCH.
+    const std::string forced = f.dir + "/hot/script.h";
+    fs::create_directories(f.dir + "/hot");
+    write_file(forced, "#pragma once\nstruct HotPchMark {};\n");
+    make_old(forced);
+    const std::string pch_dir = f.scratch.file("pch");
+    const std::string pch = hotc::probe_pch(f.options, pch_dir);
+    ASSERT_TRUE(fs::exists(pch)) << pch;
+    ASSERT_GT(fs::file_size(pch), 0u);
+    ASSERT_TRUE(fs::exists(pch + ".txt"));
+    const auto made = fs::last_write_time(pch);
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_EQ(fs::last_write_time(pch), made); // used again
+    hotc::TranslateOptions with = f.options;
+    with.pch = pch;
+    const hotc::TranslateResult plain = f.translate(f.options), fast = f.translate(with);
+    ASSERT_TRUE(plain.ok);
+    EXPECT_EQ(fast.cpp, plain.cpp);
+    EXPECT_EQ(fast.dependencies, plain.dependencies);
+    // A header that is newer than the PCH makes it again.
+    fs::last_write_time(forced, made + std::chrono::seconds(10));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), made);
+    // A head that does not parse: an empty PCH, not made again at the next call, and a plain parse.
+    hotc::TranslateOptions bad = f.options;
+    bad.defines = {"-DHOT_PCH_TEST_BAD=1"};
+    write_file(forced, "#pragma once\n#ifdef HOT_PCH_TEST_BAD\n#error bad head\n#endif\n");
+    const std::string empty = hotc::probe_pch(bad, pch_dir);
+    EXPECT_NE(empty, pch);
+    ASSERT_TRUE(fs::exists(empty));
+    EXPECT_EQ(fs::file_size(empty), 0u);
+    const auto failed = fs::last_write_time(empty);
+    EXPECT_EQ(hotc::probe_pch(bad, pch_dir), empty);
+    EXPECT_EQ(fs::last_write_time(empty), failed);
+}

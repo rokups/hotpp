@@ -724,6 +724,7 @@ TranslateResult translate(const TranslateOptions& options);
 
 // The PCH of the probe head for the flags of "opt" (TranslateOptions::pch), in the directory "dir". A missing
 // PCH, or one with a header that is newer, is made again. A PCH that cannot be made is an empty file.
+// HOT_PROBE_PCH=0 turns it off (empty result).
 std::string probe_pch(const TranslateOptions& opt, const std::string& dir);
 
 // The names of the built-in attributes of a stub, a class definition and a module attribute list,
