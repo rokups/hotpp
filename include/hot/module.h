@@ -20,6 +20,7 @@ namespace hot
 
 class Registry;
 
+struct AotTable;
 struct LoadResult;
 
 // The code of a generation module stays valid while a copy of "keep_alive" exists.
@@ -72,7 +73,21 @@ struct Module
     // The mod ABI version of the library (the symbol "hot_mod_abi"). Valid when has_mod_abi is true.
     unsigned mod_abi = 0;
     bool has_mod_abi = false;
+    // The unit table of a mod library (the symbol "hot_mod_table", hotc --mod-library). Such a
+    // library has no "script_register": register_fn is null. The caller makes one Module for each
+    // script of the table. The pointer stays valid while the library stays loaded.
+    const AotTable* mod_table = nullptr;
 };
+
+// The name of the register function of a unit in a mod library (hotc --mod-library). Each
+// character that is not a letter or a digit becomes "_".
+inline std::string mod_register_symbol(const std::string& unit)
+{
+    std::string id = "hot_mod_register_";
+    for (char c : unit)
+        id += (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_';
+    return id;
+}
 
 // The version of the binary interface between a game and a mod library. Change it when a mod
 // library of an older Hot++ cannot work with the runtime.

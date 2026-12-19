@@ -93,6 +93,9 @@ struct ClangFilesOptions
     std::string translator_id;
     // The build identity of the game for a mod library (TranslateOptions::build_id). Empty: none.
     std::string build_id;
+    // True: each unit is a part of one mod library (hotc --mod-library). The register function of
+    // the unit gets the name hot::mod_register_symbol, and the module exports no symbol.
+    bool mod_member = false;
     // The directory of "compile_commands.json" for the IDE plugins (clangd, hot-ls). Empty: the
     // backend writes no database. The environment variable HOT_COMPILE_COMMANDS_DIR overrides it in
     // make_default_backend. After each good build the backend sets the entry of the unit: the

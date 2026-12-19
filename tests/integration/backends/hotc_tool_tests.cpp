@@ -6,6 +6,7 @@
 //
 // CMake defines these macros: HOT_SOURCE_DIR, HOT_SCRATCH_DIR, HOTC_PATH and HOT_CXX (the script
 // compiler). The tests run each program from an argument list, without a shell.
+#include "hot/aot.h"
 #include "hot/backend.h"
 #include "hot/clang_files_backend.h"
 #include "hot/command_line.h"
@@ -210,6 +211,47 @@ TEST(HotcTool, ModLibraryExportsTheAbiVersion)
     EXPECT_EQ(loaded.module->mod_abi, hot::kModAbiVersion);
     ASSERT_EQ(run_hotc({"--print-abi"}, text), 0) << text;
     EXPECT_EQ(text, std::to_string(hot::kModAbiVersion) + "\n");
+}
+
+// --mod-library links all scripts into one library. It has a unit table and no script_register.
+TEST(HotcTool, ModLibraryHoldsAllUnits)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_mod_lib");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/first.hot") << "class ModFirst {\n    public int n = 1;\n}\n";
+    std::ofstream(dir + "/second.hot") << "class ModSecond {\n    public int n = 2;\n}\n";
+    std::ofstream(dir + "/id.txt") << "build_id 0123456789abcdef\n";
+    const std::string library = module_file(dir, "AllUnits");
+    std::string text;
+    ASSERT_EQ(run_hotc(cat({{dir + "/first.hot", dir + "/second.hot", "--gen", "2", "--out-dir", dir, "--unit-name",
+                               "Scripts/First", "--unit-name", "Scripts/Second", "--sdk-identity", dir + "/id.txt",
+                               "--mod-library", library},
+                          include_args(), {"--cxx", HOT_CXX}}),
+                  text),
+        0)
+        << text;
+    hot::LoadResult loaded = hot::module_from_library(library);
+    ASSERT_TRUE(loaded) << loaded.error;
+    EXPECT_EQ(loaded.module->register_fn, nullptr);
+    EXPECT_EQ(loaded.module->build_id, "0123456789abcdef");
+    EXPECT_TRUE(loaded.module->has_mod_abi);
+    ASSERT_NE(loaded.module->mod_table, nullptr);
+    ASSERT_EQ(loaded.module->mod_table->count, 2u);
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const hot::AotScript& script = loaded.module->mod_table->scripts[i];
+        EXPECT_EQ(std::string(script.name), i == 0 ? "Scripts/First" : "Scripts/Second");
+        hot::Registry reg;
+        ASSERT_NE(script.register_fn, nullptr);
+        script.register_fn(reg);
+        EXPECT_EQ(reg.entries().count(i == 0 ? "ModFirst" : "ModSecond"), 1u);
+    }
+    // Without the identity of the game the option is an error.
+    EXPECT_NE(run_hotc(cat({{dir + "/first.hot", "--gen", "2", "--out-dir", dir, "--mod-library", library}, include_args(),
+                           {"--cxx", HOT_CXX}}),
+                  text),
+        0);
 }
 
 // A second module_from_library of a loaded library gives the same image (dlopen gives the same

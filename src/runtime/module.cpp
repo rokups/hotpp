@@ -189,7 +189,12 @@ LoadResult open_library(const std::string& path, const std::string& origin, bool
 #else
     auto fn = reinterpret_cast<Module::RegisterFn>(dlsym(h, "script_register"));
 #endif
-    if (!fn)
+#ifdef _WIN32
+    auto mod_table = reinterpret_cast<const AotTable*>(GetProcAddress(reinterpret_cast<HMODULE>(h), "hot_mod_table"));
+#else
+    auto mod_table = static_cast<const AotTable*>(dlsym(h, "hot_mod_table"));
+#endif
+    if (!fn && !mod_table)
     {
         r.error = "symbol script_register not found in " + path;
         return r; // "owner" closes the library
@@ -212,6 +217,7 @@ LoadResult open_library(const std::string& path, const std::string& origin, bool
     r.module = Module{fn, std::move(owner), origin, {}, {}};
     r.module->entry_main = entry;
     r.module->generation = gen ? *gen : 0u;
+    r.module->mod_table = mod_table;
 #ifdef _WIN32
     auto build_id = reinterpret_cast<const char*>(GetProcAddress(reinterpret_cast<HMODULE>(h), "hot_build_id"));
 #else

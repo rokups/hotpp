@@ -1876,6 +1876,7 @@ struct Options
     bool aot_optimized = false; // optimized AOT code (see TranslateOptions::aot_optimized)
     bool export_generation = false; // see TranslateOptions::export_generation
     std::string build_id; // see TranslateOptions::build_id
+    std::string register_name; // see TranslateOptions::register_name
 };
 
 struct ManifestEntry
@@ -2291,6 +2292,7 @@ void translate_impl(
     opt.aot_optimized = in.aot_optimized;
     opt.export_generation = in.export_generation;
     opt.build_id = in.build_id;
+    opt.register_name = in.register_name;
     opt.includes = in.include_dirs;
     opt.resource_dir = in.resource_dir;
     opt.target = in.target;
@@ -10484,7 +10486,8 @@ void translate_impl(
 
     // The entry point for the host. The arguments of the script are a view over a vector of strings.
     // An exception of the script is not caught here: it leaves the function (see doc/module-level.md).
-    if (has_main && g_diag.items.empty())
+    // A unit of a mod library has no entry point: the units link into one library.
+    if (has_main && g_diag.items.empty() && opt.register_name.empty())
     {
         const std::string span_type = main_args ? lowered_statics.at("main").method->params.front().type : "";
         o.w("#include <vector>\n");
@@ -10504,13 +10507,15 @@ void translate_impl(
         o.w("}\n\n");
     }
 
-    if (opt.export_generation && !opt.aot && !opt.aot_optimized)
+    const bool own_symbols = !opt.aot && !opt.aot_optimized && opt.register_name.empty();
+    if (opt.export_generation && own_symbols)
         o.w("extern \"C\" HOT_MODULE_EXPORT const uint32_t hot_module_generation = "
             + std::to_string(opt.gen) + ";\n\n");
-    if (!opt.build_id.empty() && !opt.aot && !opt.aot_optimized)
+    if (!opt.build_id.empty() && own_symbols)
         o.w("extern \"C\" HOT_MODULE_EXPORT const char hot_build_id[] = \"" + opt.build_id + "\";\n"
             "extern \"C\" HOT_MODULE_EXPORT const unsigned hot_mod_abi = " + std::to_string(hot::kModAbiVersion) + ";\n\n");
-    o.w("extern \"C\" void script_register(hot::Registry& reg)\n{\n");
+    o.w("extern \"C\" void " + (opt.register_name.empty() ? std::string("script_register") : opt.register_name)
+        + "(hot::Registry& reg)\n{\n");
     o.w("    GEN = reg.generation();\n");
     for (const auto& t : gen_regs)
         o.w(t);

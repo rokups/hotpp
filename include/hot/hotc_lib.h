@@ -57,6 +57,10 @@ struct TranslateOptions
     // The build identity of the game (AotTable::build_id). Not empty: the module exports it as the
     // symbol "hot_build_id" (Module::build_id). AOT code ignores it.
     std::string build_id = {};
+    // Not empty: the name of the register function (hot::mod_register_symbol), for a unit of a mod
+    // library (hotc --mod-library). The module then exports no symbol: no "hot_main", no generation,
+    // no build identity and no ABI version. The table of the library has them. AOT code ignores it.
+    std::string register_name = {};
     // The session keeps the parsed imports in memory (TranslatorSession::import_cache_size). An
     // unchanged import skips the structure parse, the interface text and the import view. The
     // output does not change. Default false.

@@ -4,7 +4,7 @@
 
 # The build step of hot_add_mod (HotMod.cmake). Run it with "cmake -P".
 # Variables (-D): NAME, SDK, SCRIPTS, UNITS, HOTC, CXX, WORK, MOD_DIR, SUFFIX, HOST_IMPLIB.
-# It reads the SDK at build time, runs "hotc" in build mode and writes MOD_DIR/mod.json.
+# It reads the SDK at build time, runs "hotc" in build mode and writes MOD_DIR/<NAME>SUFFIX and MOD_DIR/mod.json.
 cmake_minimum_required(VERSION 3.20)
 include(${CMAKE_CURRENT_LIST_DIR}/HotMod.cmake)
 
@@ -27,7 +27,7 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 file(COPY_FILE "${SDK}/hot_aot_slots.txt" "${WORK}/slots.txt")
 set(args --cxx "${CXX}" --std=c++${std} --gen 2 --out-dir "${WORK}" --slots "${WORK}/slots.txt"
-    --sdk-identity "${SDK}/hot_aot_identity.txt")
+    --sdk-identity "${SDK}/hot_aot_identity.txt" --mod-library "${WORK}/${NAME}${SUFFIX}")
 foreach(i ${includes})
     list(APPEND args -I "${i}")
 endforeach()
@@ -57,8 +57,8 @@ if(NOT code EQUAL 0)
     message(FATAL_ERROR "hot_add_mod: hotc failed for the mod ${NAME}")
 endif()
 
-# The mod folder: one library for each unit and mod.json. mod.json is the one place for the
-# name, the units, the build identity, the env hash, the platform and the ABI version.
+# The mod folder: one library for all units and mod.json. mod.json is the one place for the
+# name, the library, the units, the build identity, the env hash, the platform and the ABI version.
 file(REMOVE_RECURSE "${MOD_DIR}")
 set(json "{}")
 string(JSON json SET "${json}" name "\"${NAME}\"")
@@ -66,13 +66,13 @@ string(JSON json SET "${json}" build_id "\"${id_build_id}\"")
 string(JSON json SET "${json}" env_hash "\"${id_env_hash}\"")
 string(JSON json SET "${json}" platform "\"${id_platform}\"")
 string(JSON json SET "${json}" abi "${hotc_abi}")
+string(JSON json SET "${json}" library "\"${NAME}${SUFFIX}\"")
 string(JSON json SET "${json}" units "[]")
 set(n 0)
 foreach(u ${UNITS})
-    get_filename_component(sub "${MOD_DIR}/${u}" DIRECTORY)
-    file(MAKE_DIRECTORY "${sub}")
-    file(COPY_FILE "${WORK}/${u}.g2${SUFFIX}" "${MOD_DIR}/${u}${SUFFIX}")
-    string(JSON json SET "${json}" units ${n} "{\"unit\": \"${u}\", \"library\": \"${u}${SUFFIX}\"}")
+    string(JSON json SET "${json}" units ${n} "\"${u}\"")
     math(EXPR n "${n} + 1")
 endforeach()
+file(MAKE_DIRECTORY "${MOD_DIR}")
+file(COPY_FILE "${WORK}/${NAME}${SUFFIX}" "${MOD_DIR}/${NAME}${SUFFIX}")
 file(WRITE "${MOD_DIR}/mod.json" "${json}\n")

@@ -116,7 +116,7 @@ The target does not build automatically. Your host target must depend on it: `ad
 
 ### Mod libraries: `hot_add_mod`
 
-`hot_add_mod` (`cmake/HotMod.cmake`) builds a mod library for a shipped game. It uses the module form, and the loader takes it with `hot::module_from_library`. The loader needs no second AOT table.
+`hot_add_mod` (`cmake/HotMod.cmake`) builds a mod library for a shipped game. One call is one group of scripts, and the group gets one library. The loader takes it with `hot::module_from_library` and makes one module for each unit. The loader needs no second AOT table.
 
 ```cmake
 hot_add_mod(NAME MyMod SDK <game>/hot/sdk ROOT ${CMAKE_CURRENT_SOURCE_DIR}/Scripts GLOBS "*.hot"
@@ -126,9 +126,10 @@ hot_add_mod(NAME MyMod SDK <game>/hot/sdk ROOT ${CMAKE_CURRENT_SOURCE_DIR}/Scrip
 - `SDK` is the mod SDK of the game. It holds `compile_flags.txt` and the packed headers (`hotscript_pack_headers` of Core.HotScript). It also holds `hot_aot_identity.txt`, `hot_aot_slots.txt` and the folder `hot_aot_preludes`. `hotc --aot` writes them next to the AOT table. The mod scripts compile with the preludes of the game.
 - `ROOT` and `GLOBS` use the glob rule of `hot_add_scripts`. The unit name is the path relative to `ROOT` without `.hot`.
 - A unit that the game has replaces the game script through its override slots. Each other unit adds a script. The slot file of the build starts as the slot manifest of the game.
-- The target `MyMod` writes `OUT_DIR/MyMod/mod.json` and one library for each unit: `OUT_DIR/MyMod/<unit>.so` (`.dll` on Windows). `OUT_DIR` defaults to `${CMAKE_BINARY_DIR}/mods`.
-- `mod.json` holds the name, the units, the build identity (`build_id`), the env hash, the platform and the Hot++ ABI version.
-- Each library exports the build identity of the game as the symbol `hot_build_id` (`hotc --sdk-identity`). It exports no generation: the loader gives it the next generation.
+- The target `MyMod` writes `OUT_DIR/MyMod/mod.json` and one library for all units: `OUT_DIR/MyMod/MyMod.so` (`.dll` on Windows). `OUT_DIR` defaults to `${CMAKE_BINARY_DIR}/mods`.
+- `mod.json` holds the name, the library, the unit names, the build identity (`build_id`), the env hash, the platform and the Hot++ ABI version.
+- `hotc --mod-library` links the library. The library has no `script_register`. It exports the unit table `hot_mod_table` (a `hot::AotTable`), the build identity of the game as `hot_build_id` (`hotc --sdk-identity`) and `hot_mod_abi`. It exports no generation: the loader gives it the next generation.
+- The loader refuses a mod when the units of `mod.json` and the units of the table differ.
 - The tool is `HOT_HOTC_EXECUTABLE`, else `hot::hotc`. The compiler is `HOT_SCRIPT_COMPILER`, else `CMAKE_CXX_COMPILER`.
 - When `SDK/compile_flags.txt` exists at configure time, the function writes `${HOT_HOSTS_DIR}/MyMod.json` for hot-ls. Its include folders are the folders of the pack.
 - Windows: `HOST_IMPLIB` is the import library of the game. This branch is not verified.

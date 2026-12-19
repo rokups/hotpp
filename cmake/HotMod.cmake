@@ -13,8 +13,8 @@
 # hot_add_scripts. The unit name of a script is its path relative to ROOT without ".hot".
 # A unit that the game has replaces the game script through its override slots. Each other unit
 # adds a script. The function makes the target "name" (in "all"). The target writes
-# OUT_DIR/<name>/mod.json and one module library for each unit: OUT_DIR/<name>/<unit>.so
-# (.dll on Windows). OUT_DIR defaults to ${CMAKE_BINARY_DIR}/mods. Copy the folder <name> to the
+# OUT_DIR/<name>/mod.json and one library for all units: OUT_DIR/<name>/<name>.so (.dll on
+# Windows). One call is one group of scripts and one library. OUT_DIR defaults to ${CMAKE_BINARY_DIR}/mods. Copy the folder <name> to the
 # folder "mods" of the game. DEPENDS: targets that make the SDK (an in-tree test).
 # The tool is HOT_HOTC_EXECUTABLE, else the target hot::hotc. The compiler is HOT_SCRIPT_COMPILER,
 # else CMAKE_CXX_COMPILER. On Linux and macOS this is clang++ (or g++).
@@ -40,7 +40,7 @@ function(hot_add_mod)
     file(GLOB_RECURSE all RELATIVE "${root}" CONFIGURE_DEPENDS "${root}/*.hot" "${root}/*.cpp")
     set(scripts "")
     set(units "")
-    set(outputs ${mod_dir}/mod.json)
+    set(outputs ${mod_dir}/mod.json ${mod_dir}/${A_NAME}${CMAKE_SHARED_MODULE_SUFFIX})
     foreach(rel ${all})
         set(take OFF)
         foreach(p ${A_GLOBS})
@@ -59,7 +59,6 @@ function(hot_add_mod)
             string(REGEX REPLACE "\\.hot$" "" unit "${rel}")
             list(APPEND scripts "${root}/${rel}")
             list(APPEND units "${unit}")
-            list(APPEND outputs "${mod_dir}/${unit}${CMAKE_SHARED_MODULE_SUFFIX}")
         endif()
     endforeach()
     if(NOT scripts)

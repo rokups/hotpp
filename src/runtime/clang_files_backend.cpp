@@ -4311,6 +4311,8 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     // the loader gives it the next generation, so each mod loads as its own batch.
     to.export_generation = !deferred && opt_.build_id.empty();
     to.build_id = opt_.build_id;
+    if (opt_.mod_member)
+        to.register_name = mod_register_symbol(job.unit);
     to.include_dirs = opt_.include_dirs;
     // The translator needs the resource dir for the native headers. A portable build finds it at run time.
     to.resource_dir = opt_.resource_dir.empty() ? default_paths().resource_dir : opt_.resource_dir;
