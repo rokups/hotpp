@@ -36,6 +36,13 @@ endif()
 add_test(NAME hot_add_scripts_defaults
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=defaults -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_defaults
         -DCXX=${CMAKE_CXX_COMPILER} ${_hot_defaults_hotc} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
+# A change of one script runs hotc for that unit and its importers only, then the registry.
+find_program(HOT_NINJA ninja)
+if(TARGET hotc AND HOT_NINJA)
+    add_test(NAME hot_add_scripts_incremental
+        COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_incremental
+            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_incremental.cmake)
+endif()
 # hot_script_host writes the embedded rule of a host.
 add_test(NAME host_embedded
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/host_embedded

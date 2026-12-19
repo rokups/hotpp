@@ -23,7 +23,7 @@ hot_add_script_modules(TARGET name SCRIPTS a.hot b.hot
                        [OUT_DIR dir] [AFTER target] [HOST target] [HOTC_ARGS arg...])
 ```
 
-The function runs `hotc --aot` at build time. Each script compiles ahead of time. The function has two forms: the `ROOT` form for a program, and the `SCRIPTS` form for a static library with a list of scripts. The tests use the `SCRIPTS` form for more than one table. The function also calls `hot_script_host` with the name `TARGET`, so the language server knows the scripts. Call it after `add_subdirectory` of Hot++.
+The function runs `hotc --aot-unit` at build time, one command for each script. Each script compiles ahead of time. The function has two forms: the `ROOT` form for a program, and the `SCRIPTS` form for a static library with a list of scripts. The tests use the `SCRIPTS` form for more than one table. The function also calls `hot_script_host` with the name `TARGET`, so the language server knows the scripts. Call it after `add_subdirectory` of Hot++.
 
 ### Keywords
 
@@ -72,7 +72,7 @@ The function writes one hot-ls host with the name of the program. Its script fol
 
 `hot_register_embedded_type` registers one document type with embedded scripts, for example `.rml`. Each document below an `EMBEDDED_DIRS` folder with the suffix is a unit. The unit name of `<dir>/<path><suffix>` is `<UNIT_PREFIX>/<path><suffix>`. `scripts.txt` gives `hotc` the source path of the document and this unit name. The build does not copy a file.
 
-`hotc --aot` gets the rule with four options:
+`hotc --aot-unit` gets the rule of a document with four options (`hotc --aot-registry` gets them too):
 
 - `--embedded-suffix <suffix>`: an input with this suffix is a document.
 - `--embedded-prefix <file>`: the prefix file. The suffix needs it.
@@ -200,7 +200,7 @@ add_executable(game main.cpp)
 target_link_libraries(game PRIVATE game_scripts)
 ```
 
-The function runs `hotc --aot` and makes the static library `name`. The command line has no script path. The scripts are in the list file `OUT_DIR/scripts.txt` (one line for each script: `PATH` or `PATH<TAB>UNIT_NAME`), which `--scripts-file` reads. CMake writes the file at generate time. A change of the script list runs `hotc` again. `hotc` translates the scripts on many threads (`--jobs`, `HOT_JOBS`, default: the number of cores, capped at 16). `HOTC_ARGS` can pass `--jobs N`. The command has `USES_TERMINAL`, so Ninja shows the progress lines `[i/N] <unit><ext>` (`<ext>` is the extension of the input file) live. Ninja runs only one such command at a time. This is correct, because `hotc` uses all cores itself. The comment of the command is `hotc --aot: <target> (<N> scripts)`. The library has the files `OUT_DIR/<script name>.aot.cpp` and `OUT_DIR/hot_aot_registry.cpp`. The library defines `hot::aot_table` (`include/hot/aot.h`).
+The function adds one custom command for each script and each embedded document (`hotc --aot-unit`, comment `hotc: <unit>`). It adds one registry command (`hotc --aot-registry`, comment `hotc: registry (...)`). The scripts are in the list file `OUT_DIR/scripts.txt` (one line for each script: `PATH` or `PATH<TAB>UNIT_NAME`). CMake writes the file at generate time. Each unit command writes `<unit>.aot.cpp`, `<unit>.iface.h` and `<unit>.aot.meta`. The registry command reads the meta files and writes `hot_aot_registry.cpp`, `hot_aot_identity.txt`, `hot_aot_slots.txt` and `hot_aot_preludes/`. The build tool finds the stale units (a depfile lists the imported scripts and the headers) and runs only their commands. A change of a script body rebuilds that unit and its importers, then the registry. Ninja runs the unit commands in parallel in the job pool `hot_hotc`. Its size is the smaller of the logical cores, 16 and the free memory in GiB (minimum 1). The cache variable `HOT_HOTC_POOL_SIZE` overrides it. `HOT_JOBS` and `--jobs` apply only to the batch command `hotc --aot`. Generators without depfile (Visual Studio, Xcode) rebuild each unit when any script changes. The library has the files `OUT_DIR/<script name>.aot.cpp` and `OUT_DIR/hot_aot_registry.cpp`. The library defines `hot::aot_table` (`include/hot/aot.h`).
 
 The library links `hot_runtime_core` (`PUBLIC`). A program that links `name` and `hot::aot` has no loader, no reload and no Clang. When the build uses fmt, the library also links `hot_fmt`. The function makes only generation 1. Script names and class names must be unique across the scripts of one table.
 

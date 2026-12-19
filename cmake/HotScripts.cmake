@@ -402,8 +402,6 @@ function(hot_add_scripts)
     if(CMAKE_GENERATOR MATCHES "^Ninja|^Unix Makefiles" AND NOT CMAKE_VERSION VERSION_LESS 3.20)
         set(use_depfile TRUE)
     endif()
-    set(depfile_args "")
-    set(depfile_opts "")
 
     if(NOT A_OUT_DIR)
         set(A_OUT_DIR ${CMAKE_BINARY_DIR}/hot_aot/${A_TARGET})
@@ -466,11 +464,6 @@ function(hot_add_scripts)
     foreach(n ${prelude_names})
         list(APPEND table_args --aot-prelude-name "${n}")
     endforeach()
-    if(use_depfile)
-        set(depfile ${registry}.d)
-        set(depfile_args --depfile ${depfile})
-        set(depfile_opts DEPFILE ${depfile})
-    endif()
     # The tool runs on the build host. A prebuilt hotc (HOT_HOTC_EXECUTABLE) replaces the target.
     if(HOT_HOTC_EXECUTABLE)
         # A relative path is relative to the top source dir. The file must exist at build time,
@@ -501,14 +494,75 @@ function(hot_add_scripts)
     add_custom_target(${A_TARGET}_migrate
         COMMAND ${hotc_cmd} --migrate --check ${migrate_scripts} ${hotc_args}
         COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
+    # One command for each unit (hotc --aot-unit): the build tool finds the stale units and runs
+    # them in parallel. The units share one Ninja job pool: each hotc process parses with libclang.
+    set(is_ninja FALSE)
+    if(CMAKE_GENERATOR MATCHES "^Ninja")
+        set(is_ninja TRUE)
+        if(NOT HOT_HOTC_POOL_SIZE)
+            cmake_host_system_information(RESULT cores QUERY NUMBER_OF_LOGICAL_CORES)
+            cmake_host_system_information(RESULT mem_mib QUERY AVAILABLE_PHYSICAL_MEMORY)
+            math(EXPR mem_gib "${mem_mib} / 1024")
+            set(HOT_HOTC_POOL_SIZE ${cores})
+            foreach(cap 16 ${mem_gib})
+                if(HOT_HOTC_POOL_SIZE GREATER cap)
+                    set(HOT_HOTC_POOL_SIZE ${cap})
+                endif()
+            endforeach()
+            if(HOT_HOTC_POOL_SIZE LESS 1)
+                set(HOT_HOTC_POOL_SIZE 1)
+            endif()
+            set(HOT_HOTC_POOL_SIZE ${HOT_HOTC_POOL_SIZE} CACHE STRING "Ninja jobs of hotc in parallel")
+        endif()
+        get_property(pool_done GLOBAL PROPERTY HOT_HOTC_POOL_DEFINED)
+        if(NOT pool_done)
+            set_property(GLOBAL APPEND PROPERTY JOB_POOLS hot_hotc=${HOT_HOTC_POOL_SIZE})
+            set_property(GLOBAL PROPERTY HOT_HOTC_POOL_DEFINED TRUE)
+        endif()
+    endif()
+    set(metas "")
+    foreach(abs unit IN ZIP_LISTS scripts units)
+        set(out ${A_OUT_DIR}/${unit})
+        list(APPEND metas ${out}.aot.meta)
+        set(unit_args ${optimized_args})
+        set(unit_deps ${hotc_dep} ${abs} ${A_PRELUDES} ${parse_files} ${A_DEPENDS})
+        if(abs IN_LIST embedded_docs)
+            list(APPEND unit_args ${embedded_args})
+            list(APPEND unit_deps ${embedded_files})
+        endif()
+        set(unit_opts "")
+        if(use_depfile)
+            list(APPEND unit_opts DEPFILE ${out}.aot.cpp.d)
+            list(APPEND unit_args --depfile ${out}.aot.cpp.d)
+        else()
+            # No depfile: a change of any script (an import) rebuilds each unit.
+            list(APPEND unit_deps ${scripts})
+        endif()
+        if(is_ninja)
+            list(APPEND unit_opts JOB_POOL hot_hotc)
+        endif()
+        set(unit_cmds COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
+            COMMAND ${hotc_cmd} --aot-unit ${abs} --unit-name ${unit} --out-dir ${A_OUT_DIR} ${unit_args} ${hotc_args})
+        if(CMAKE_GENERATOR MATCHES "^Unix Makefiles")
+            # An unchanged output (only_if_changed) must not rerun the rule at each build.
+            list(APPEND unit_cmds COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta)
+        endif()
+        add_custom_command(
+            OUTPUT ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta
+            ${unit_cmds}
+            ${unit_opts}
+            DEPENDS ${unit_deps}
+            COMMENT "hotc: ${unit}"
+            VERBATIM)
+    endforeach()
+    # The registry: reads the meta files, no parse.
     add_custom_command(
-        OUTPUT ${sources} ${registry} ${iface_headers}
+        OUTPUT ${registry}
+        BYPRODUCTS ${A_OUT_DIR}/hot_aot_identity.txt ${A_OUT_DIR}/hot_aot_slots.txt
         COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-        COMMAND ${hotc_cmd} --aot ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${embedded_args} ${depfile_args}
-        ${depfile_opts}
-        DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${embedded_files} ${A_DEPENDS}
-        COMMENT "hotc --aot: ${A_TARGET} (${scripts_count} scripts)"
-        USES_TERMINAL
+        COMMAND ${hotc_cmd} --aot-registry ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${embedded_args}
+        DEPENDS ${hotc_dep} ${metas} ${scripts_list} ${A_PRELUDES} ${A_DEPENDS}
+        COMMENT "hotc: registry (${A_TARGET}, ${scripts_count} scripts)"
         VERBATIM)
     # The interface headers are sources too, so the library depends on them.
     add_library(${A_TARGET} STATIC ${sources} ${registry} ${iface_headers})
