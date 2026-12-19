@@ -70,7 +70,16 @@ The function writes one hot-ls host with the name of the program. Its script fol
 
 `hot_register_script_defaults` stores defaults for each `ROOT` call. A library that hosts the scripts (for example `Core.HotScript`) calls it one time. `RUNTIME_TARGET` and `PRELUDE_SUFFIX` apply when the call does not give them. The default `PRELUDES` go first in the prelude order. Their names in the table are their file names.
 
-`hot_register_embedded_type` registers one document type with embedded scripts, for example `.rml`. A document below an `EMBEDDED_DIRS` folder with the suffix is a unit when a text check finds code: a `<script>` element with a body, or an `on*` handler attribute. The unit name of `<dir>/<path><suffix>` is `<UNIT_PREFIX>/<path><suffix>`. The build runs `hotc --mask-embedded <document> <PREFIX_FILE> --handlers <HANDLERS_FILE>` on each such document. With `EMBEDDED_DIRS`, the scripts are copied to `<binary dir>/<program>_aot_stage`, because all units must be below one root. A second type with a different suffix stops the configure step.
+`hot_register_embedded_type` registers one document type with embedded scripts, for example `.rml`. Each document below an `EMBEDDED_DIRS` folder with the suffix is a unit. The unit name of `<dir>/<path><suffix>` is `<UNIT_PREFIX>/<path><suffix>`. `scripts.txt` gives `hotc` the source path of the document and this unit name. The build does not copy a file.
+
+`hotc --aot` gets the rule with four options:
+
+- `--embedded-suffix <suffix>`: an input with this suffix is a document.
+- `--embedded-prefix <file>`: the prefix file. The suffix needs it.
+- `--embedded-handlers <file>`: the template of the handler stubs (optional).
+- `--embedded-tag <tag>`: the tag of a script block (default `script`).
+
+`hotc` masks each document as `hotc --mask-embedded` does, and translates the masked text. All blocks and handlers of one document go into one unit. The source hash is the hash of the text that the run time makes. A document with no block and no handler is a unit with only the prefix. It has no functions. A second type with a different suffix stops the configure step.
 
 No match is valid. The program then has a table with no script.
 

@@ -129,16 +129,12 @@ endfunction()
 # hot_register_embedded_type(SUFFIX suffix PREFIX_FILE file HANDLERS_FILE file [UNIT_PREFIX prefix])
 #
 # A document type with embedded scripts, for example ".rml" (RmlUI). The EMBEDDED_DIRS of hot_add_scripts
-# hold such documents. A document with code is a unit: "<dir>/<path><suffix>" has the unit name
-# "<UNIT_PREFIX>/<path><suffix>", as the script source of the run time names it. The build runs
-# "hotc --mask-embedded" with PREFIX_FILE and "--handlers HANDLERS_FILE" on each document, so the text
-# and the hash agree with the run time. The hot-ls host gets the rule too.
-#   * CMake must know the unit list at configure time, and hotc writes no file for a document with no code.
-#     So a text check (_hot_embedded_has_code) selects the documents. Each document is a configure
-#     dependency, and the scan runs again at each build. The check can select a document that hotc then
-#     rejects (a rare case). The build step (HotMaskEmbedded.cmake) then stops with a message that names it.
-#   * The units must be below one root, so a staging folder (<binary dir>/<program>_aot_stage) gets a copy
-#     of each script (configure_file, so a change runs CMake again), and hotc writes the masked units in it.
+# hold such documents. Each document is a unit: "<dir>/<path><suffix>" has the unit name
+# "<UNIT_PREFIX>/<path><suffix>", as the script source of the run time names it. scripts.txt gives hotc
+# the source path and the unit name. "hotc --aot" gets the rule (--embedded-suffix, --embedded-prefix,
+# --embedded-handlers), masks each document and translates the masked text. So the text and the hash
+# agree with the run time. A document with no code is a unit with only the prefix. CMake does not read
+# the documents. The hot-ls host gets the rule too.
 # shortcut: one type for each build, register a second suffix when a project needs two.
 function(hot_register_embedded_type)
     cmake_parse_arguments(A "" "SUFFIX;PREFIX_FILE;HANDLERS_FILE;UNIT_PREFIX" "" ${ARGN})
@@ -157,68 +153,10 @@ function(hot_register_embedded_type)
     set_property(GLOBAL PROPERTY HOT_EMBEDDED_UNIT_PREFIX "${A_UNIT_PREFIX}")
 endfunction()
 
-# Sets "out" to TRUE when the document "file" has script code or a handler expression. The check reads
-# <script> elements and "on*" attributes of an XML document.
-function(_hot_embedded_has_code out file)
-    file(READ "${file}" text)
-    string(TOLOWER "${text}" text)
-    # Remove the XML comments. A regex with a repeated group can crash CMake on a long comment,
-    # so this is a loop. An unterminated comment ends at the end of the text, as in hotc.
-    set(clean "")
-    while(TRUE)
-        string(FIND "${text}" "<!--" comment_begin)
-        if(comment_begin EQUAL -1)
-            string(APPEND clean "${text}")
-            break()
-        endif()
-        string(SUBSTRING "${text}" 0 ${comment_begin} head)
-        string(APPEND clean "${head}")
-        math(EXPR comment_body "${comment_begin} + 4")
-        string(SUBSTRING "${text}" ${comment_body} -1 text)
-        string(FIND "${text}" "-->" comment_end)
-        if(comment_end EQUAL -1)
-            break()
-        endif()
-        math(EXPR comment_end "${comment_end} + 3")
-        string(SUBSTRING "${text}" ${comment_end} -1 text)
-    endwhile()
-    set(text "${clean}")
-    set(has_code FALSE)
-    string(REGEX MATCHALL "<script([ \t\r\n][^>]*)?>" tags "${text}")
-    foreach(tag ${tags})
-        if(NOT tag MATCHES "src")
-            set(has_code TRUE)
-        endif()
-    endforeach()
-    # A tag with "src" is a unit only when the body has code.
-    if(text MATCHES "<script[ \t\r\n][^>]*src[^>]*>[ \t\r\n]*[^ \t\r\n<]")
-        set(has_code TRUE)
-    endif()
-    # A handler expression (an "on*" attribute without the prefix "sound:" or "event:") gets a stub
-    # in the inline unit, also in a document without a script block. The name rule is the rule of
-    # hot::append_handler_stubs: "on" and at least one more character. The regex is a cheap filter:
-    # it also selects a handler in a comment or in text, and then the mask step writes an empty unit.
-    # shortcut: only the start of the value counts, so "sound:a.wav; Foo()" in a document without
-    # a script block is not selected and Foo() gets no stub; use a hotc scan here when this is needed.
-    if(NOT has_code)
-        string(REGEX MATCHALL "[ \t\r\n]on[^ \t\r\n=/>\"']+[ \t\r\n]*=[ \t\r\n]*(\"[^\"]*\"|'[^']*')"
-            handlers "${text}")
-        foreach(handler ${handlers})
-            if(NOT handler MATCHES "=[ \t\r\n]*[\"'][ \t]*(sound|event):"
-                AND handler MATCHES "=[ \t\r\n]*[\"'][^\"']*[^ \t\r\n\"']")
-                set(has_code TRUE)
-            endif()
-        endforeach()
-    endif()
-    set(${out} ${has_code} PARENT_SCOPE)
-endfunction()
-
 # The EMBEDDED_DIRS part of the ROOT form (hot_register_embedded_type). It reads the variables of
-# hot_add_scripts and sets A_SCRIPTS, A_UNIT_ROOT and A_EMBEDDED_DIRS there.
+# hot_add_scripts and sets A_EMBEDDED_DIRS, embedded_docs (the document paths) and embedded_units there.
 function(_hot_add_embedded_units)
     get_property(suffix GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
-    get_property(prefix_file GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE)
-    get_property(stub_file GLOBAL PROPERTY HOT_EMBEDDED_HANDLERS_FILE)
     get_property(unit_prefix GLOBAL PROPERTY HOT_EMBEDDED_UNIT_PREFIX)
     if(NOT suffix)
         message(FATAL_ERROR "hot_add_scripts: EMBEDDED_DIRS needs hot_register_embedded_type (target ${game})")
@@ -226,54 +164,23 @@ function(_hot_add_embedded_units)
     if(unit_prefix)
         string(APPEND unit_prefix "/")
     endif()
-    set(stage "${CMAKE_CURRENT_BINARY_DIR}/${game}_aot_stage")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${prefix_file}")
-    if(HOT_HOTC_EXECUTABLE)
-        get_filename_component(hotc_cmd "${HOT_HOTC_EXECUTABLE}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
-        set(hotc_dep "${hotc_cmd}")
-    elseif(CMAKE_CROSSCOMPILING AND NOT TARGET hot::hotc)
-        message(FATAL_ERROR "hot_add_scripts: EMBEDDED_DIRS needs a hotc that runs on the build host. "
-            "Pass its path: -DHOT_HOTC_EXECUTABLE=/path/to/hotc")
-    else()
-        set(hotc_cmd $<TARGET_FILE:hot::hotc>)
-        set(hotc_dep hot::hotc)
-    endif()
-    # The scripts go to the staging folder with the same relative path.
-    set(staged "")
-    foreach(file ${A_SCRIPTS})
-        file(RELATIVE_PATH rel "${root}" "${file}")
-        configure_file("${file}" "${stage}/${rel}" COPYONLY)
-        list(APPEND staged "${stage}/${rel}")
-    endforeach()
-    set(step "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/HotMaskEmbedded.cmake")
     set(dirs "")
+    set(docs "")
+    set(doc_units "")
     foreach(dir ${A_EMBEDDED_DIRS})
         get_filename_component(dir "${dir}" ABSOLUTE)
         list(APPEND dirs "${dir}")
-        file(GLOB_RECURSE docs CONFIGURE_DEPENDS "${dir}/*${suffix}")
-        list(SORT docs)
-        foreach(file ${docs})
-            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
-            _hot_embedded_has_code(has_code "${file}")
-            if(NOT has_code)
-                continue()
-            endif()
+        file(GLOB_RECURSE found CONFIGURE_DEPENDS "${dir}/*${suffix}")
+        list(SORT found)
+        foreach(file ${found})
             file(RELATIVE_PATH rel "${dir}" "${file}")
-            set(masked "${stage}/${unit_prefix}${rel}.hot")
-            get_filename_component(masked_dir "${masked}" DIRECTORY)
-            add_custom_command(OUTPUT "${masked}"
-                COMMAND ${CMAKE_COMMAND} -E make_directory "${masked_dir}"
-                COMMAND ${CMAKE_COMMAND} -DHOTC=${hotc_cmd} -DDOC=${file} -DPREFIX=${prefix_file}
-                    -DHANDLERS=${stub_file} -DOUT=${masked} -P "${step}"
-                DEPENDS ${hotc_dep} "${file}" "${prefix_file}" "${stub_file}" "${step}"
-                COMMENT "hotc --mask-embedded: ${unit_prefix}${rel}"
-                VERBATIM)
-            list(APPEND staged "${masked}")
+            list(APPEND docs "${file}")
+            list(APPEND doc_units "${unit_prefix}${rel}")
         endforeach()
     endforeach()
-    set(A_SCRIPTS ${staged} PARENT_SCOPE)
-    set(A_UNIT_ROOT "${stage}" PARENT_SCOPE)
     set(A_EMBEDDED_DIRS ${dirs} PARENT_SCOPE)
+    set(embedded_docs ${docs} PARENT_SCOPE)
+    set(embedded_units ${doc_units} PARENT_SCOPE)
 endfunction()
 
 # The ROOT form: the scripts library "lib" gets the usage requirements of the program "game": the include
@@ -311,6 +218,8 @@ function(hot_add_scripts)
     # files below ROOT that match a GLOBS pattern and no EXCLUDE pattern.
     set(game "")
     set(prelude_names "")
+    set(embedded_docs "")
+    set(embedded_units "")
     if(DEFINED A_ROOT)
         if(NOT A_TARGET OR NOT A_GLOBS)
             message(FATAL_ERROR "hot_add_scripts: ROOT needs TARGET and GLOBS")
@@ -425,6 +334,17 @@ function(hot_add_scripts)
         list(APPEND seen_scripts "${s}")
         list(APPEND units "${unit}")
     endforeach()
+    # The documents of EMBEDDED_DIRS have their unit names already. They get the same clash check.
+    foreach(s unit IN ZIP_LISTS embedded_docs embedded_units)
+        string(TOLOWER "${unit}" unit_key)
+        list(FIND seen_units "${unit_key}" seen_at)
+        if(NOT seen_at EQUAL -1)
+            list(GET seen_scripts ${seen_at} seen_script)
+            message(FATAL_ERROR "hot_add_scripts: the scripts '${seen_script}' and '${s}' have the same unit name '${unit}' (target ${A_TARGET})")
+        endif()
+        list(APPEND seen_units "${unit_key}")
+        list(APPEND seen_scripts "${s}")
+    endforeach()
     # The format library of "${...}".
     hot_effective_cxx_standard(std_num "")
     hot_format_library(format_lib ${std_num})
@@ -442,6 +362,10 @@ function(hot_add_scripts)
         get_filename_component(abs ${s} ABSOLUTE)
         list(APPEND scripts ${abs})
     endforeach()
+    # The migrate target takes only the scripts. The documents go to the list after this point.
+    set(migrate_scripts ${scripts})
+    list(APPEND scripts ${embedded_docs})
+    list(APPEND units ${embedded_units})
     # The include dir of Hot++ comes first. A caller does not need to pass it in INCLUDES.
     set(args -I ${HOT_INCLUDE_DIR})
     # The target and the sysroot of the parse and of the modules (a cross build, for example MinGW).
@@ -564,15 +488,25 @@ function(hot_add_scripts)
     endif()
     # The translate step and the migrate target share these arguments, so they cannot drift.
     set(hotc_args ${parse_args} ${args} ${A_FLAGS} ${format_args} ${A_HOTC_ARGS})
+    # The rule of the documents of EMBEDDED_DIRS (hot_register_embedded_type).
+    set(embedded_args "")
+    set(embedded_files "")
+    if(embedded_docs)
+        get_property(e_suffix GLOBAL PROPERTY HOT_EMBEDDED_SUFFIX)
+        get_property(e_prefix GLOBAL PROPERTY HOT_EMBEDDED_PREFIX_FILE)
+        get_property(e_handlers GLOBAL PROPERTY HOT_EMBEDDED_HANDLERS_FILE)
+        set(embedded_args --embedded-suffix ${e_suffix} --embedded-prefix ${e_prefix} --embedded-handlers ${e_handlers})
+        set(embedded_files ${e_prefix} ${e_handlers})
+    endif()
     add_custom_target(${A_TARGET}_migrate
-        COMMAND ${hotc_cmd} --migrate --check ${scripts} ${hotc_args}
+        COMMAND ${hotc_cmd} --migrate --check ${migrate_scripts} ${hotc_args}
         COMMENT "hotc --migrate --check (${A_TARGET})" VERBATIM)
     add_custom_command(
         OUTPUT ${sources} ${registry} ${iface_headers}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${A_OUT_DIR}
-        COMMAND ${hotc_cmd} --aot ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${depfile_args}
+        COMMAND ${hotc_cmd} --aot ${optimized_args} ${table_args} --scripts-file ${scripts_list} --out-dir ${A_OUT_DIR} ${hotc_args} ${embedded_args} ${depfile_args}
         ${depfile_opts}
-        DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${A_DEPENDS}
+        DEPENDS ${hotc_dep} ${scripts} ${scripts_list} ${A_PRELUDES} ${parse_files} ${embedded_files} ${A_DEPENDS}
         COMMENT "hotc --aot: ${A_TARGET} (${scripts_count} scripts)"
         USES_TERMINAL
         VERBATIM)

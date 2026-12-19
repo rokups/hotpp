@@ -589,7 +589,6 @@ if(HOT_INSTALL)
         cmake/HotScriptModules.cmake
         cmake/HotMod.cmake
         cmake/HotModBuild.cmake
-        cmake/HotMaskEmbedded.cmake
         cmake/HotFormat.cmake
         cmake/CPM.cmake
         DESTINATION ${HOT_CMAKE_INSTALL_DIR})

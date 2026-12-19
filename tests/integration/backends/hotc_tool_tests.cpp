@@ -2761,6 +2761,98 @@ TEST(HotcTool, MaskEmbeddedHandlersTemplateLosesOneFinalLineEnd)
     EXPECT_EQ(read_bytes_of(dir + "/o.hot"), hot::append_handler_stubs(only, "", "P;", "{name}\n{expr}\n"));
 }
 
+// --aot with an embedded rule: a document is a unit, built from its own path.
+struct AotDocument
+{
+    TestScratch scratch;
+    std::string dir = scratch.file("hotc_aot_doc");
+    std::string tpl = "void {name}() { {expr}; }";
+    std::string log;
+
+    AotDocument()
+    {
+        std::filesystem::create_directories(dir + "/UI");
+        write_bytes_of(dir + "/prefix.txt", "/* p */\n");
+        write_bytes_of(dir + "/tpl.txt", tpl);
+    }
+    // The unit name is "UI/<name>.rml", as scripts.txt of hot_add_scripts gives it.
+    int run(const std::string& name, const std::string& rml, const std::string& out)
+    {
+        write_bytes_of(dir + "/UI/" + name, rml);
+        write_bytes_of(dir + "/list.txt", dir + "/UI/" + name + "\tUI/" + name + "\n");
+        return run_hotc(cat({{"--aot", "--scripts-file", dir + "/list.txt", "--out-dir", dir + "/" + out,
+                                 "--embedded-suffix", ".rml", "--embedded-prefix", dir + "/prefix.txt",
+                                 "--embedded-handlers", dir + "/tpl.txt"},
+                            include_args()}),
+            log);
+    }
+    std::string cpp(const std::string& out, const std::string& unit) { return read_file(dir + "/" + out + "/" + unit + ".aot.cpp"); }
+    std::string row(const std::string& out, const std::string& unit)
+    {
+        return registry_row(read_file(dir + "/" + out + "/hot_aot_registry.cpp"), unit);
+    }
+    // The text of the run time (RmlScriptSource) and of --mask-embedded --handlers.
+    std::string run_time_text(const std::string& rml)
+    {
+        return hot::append_handler_stubs(rml, hot::mask_embedded_scripts(rml, "script", nullptr, "/* p */"), "/* p */", tpl);
+    }
+};
+
+TEST(HotcTool, AotDocumentWithScriptBlocksIsOneUnit)
+{
+    AotDocument d;
+    // Two blocks and a handler merge into one unit. The blocks are in <head>, as RmlUi reads them.
+    const std::string rml = "<rml>\n<head>\n<script>\nint Alpha() { return 1; }\n</script>\n<title>t</title>\n"
+                            "<script>\nint Beta() { return 2; }\n</script>\n</head>\n<body onload=\"Alpha()\"/>\n</rml>\n";
+    ASSERT_EQ(d.run("menu.rml", rml, "o"), 0) << d.log;
+    const std::string cpp = d.cpp("o", "UI/menu.rml");
+    EXPECT_NE(cpp.find("Alpha"), std::string::npos);
+    EXPECT_NE(cpp.find("Beta"), std::string::npos);
+    const std::string want = std::to_string(hot::hash_script_text(d.run_time_text(rml))) + "ull";
+    EXPECT_NE(d.row("o", "UI/menu.rml").find(want), std::string::npos) << d.row("o", "UI/menu.rml") << " " << want;
+    // An error in the second block names the document and its line (line 9).
+    const std::string bad = "<rml>\n<head>\n<script>\nint Alpha() { return 1; }\n</script>\n<title>t</title>\n"
+                            "<script>\n\nint Beta() { return 2 }\n</script>\n</head>\n</rml>\n";
+    EXPECT_EQ(d.run("bad.rml", bad, "b"), 1) << d.log;
+    EXPECT_NE(d.log.find(d.dir + "/UI/bad.rml:9:"), std::string::npos) << d.log;
+}
+
+TEST(HotcTool, AotDocumentWithOnlyAHandlerGetsTheStub)
+{
+    AotDocument d;
+    const std::string rml = "<rml>\n<body>\n<button onclick=\"1 + 1\"/>\n</body>\n</rml>\n";
+    ASSERT_EQ(d.run("only.rml", rml, "o"), 0) << d.log;
+    EXPECT_NE(d.cpp("o", "UI/only.rml").find(hot::handler_stub_name("1 + 1")), std::string::npos) << d.cpp("o", "UI/only.rml");
+    const std::string want = std::to_string(hot::hash_script_text(d.run_time_text(rml))) + "ull";
+    EXPECT_NE(d.row("o", "UI/only.rml").find(want), std::string::npos) << d.row("o", "UI/only.rml");
+}
+
+TEST(HotcTool, AotDocumentWithoutCodeIsAnEmptyUnit)
+{
+    AotDocument d;
+    ASSERT_EQ(d.run("plain.rml", "<rml>\n<body>\n<p>text</p>\n</body>\n</rml>\n", "o"), 0) << d.log;
+    const std::string want = std::to_string(hot::hash_script_text("/* p */")) + "ull";
+    EXPECT_NE(d.row("o", "UI/plain.rml").find(want), std::string::npos) << d.row("o", "UI/plain.rml");
+    // The suffix needs the prefix file.
+    EXPECT_EQ(run_hotc(cat({{"--aot", d.dir + "/UI/plain.rml", "--out-dir", d.dir + "/x", "--embedded-suffix", ".rml"},
+                           include_args()}),
+                  d.log),
+        1);
+}
+
+// The source hash of the table equals the hash of the --mask-embedded output of the same document.
+TEST(HotcTool, AotDocumentHashEqualsTheMaskOutput)
+{
+    AotDocument d;
+    const std::string rml = "<rml>\n<head>\n  <script>int Gamma() { return 3; }\n</script>\n</head>\n"
+                            "<a onclick=\"Gamma(); sound:x\"/>\n</rml>\n";
+    ASSERT_EQ(d.run("g.rml", rml, "o"), 0) << d.log;
+    ASSERT_EQ(run_hotc({"--mask-embedded", d.dir + "/UI/g.rml", d.dir + "/prefix.txt", "-o", d.dir + "/g.hot", "--handlers",
+                  d.dir + "/tpl.txt"}, d.log), 0) << d.log;
+    const std::string want = std::to_string(hot::hash_script_text(read_bytes_of(d.dir + "/g.hot"))) + "ull";
+    EXPECT_NE(d.row("o", "UI/g.rml").find(want), std::string::npos) << d.row("o", "UI/g.rml") << " " << want;
+}
+
 TEST(HotcTool, MaskEmbeddedWithoutPrefixTextAndCustomTag)
 {
     TestScratch scratch;

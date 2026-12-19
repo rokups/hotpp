@@ -55,6 +55,10 @@
 // The options --aot-include PATTERN, --aot-exclude PATTERN and --aot-prelude-name NAME (each one
 // can repeat) write their text into the fields include_patterns, exclude_patterns and prelude_names
 // of the table. The tool does not use the text.
+// The options --embedded-suffix SUFFIX, --embedded-prefix FILE, --embedded-handlers FILE and
+// --embedded-tag TAG (default "script") give one embedded rule. An input with the suffix is a
+// document. The tool masks it as --mask-embedded does and translates the masked text. A document
+// with no block and no stub gives a unit with only the prefix. The suffix needs the prefix file.
 // The option --jobs N (1..4096) sets the count of threads that translate the scripts. Without it,
 // the environment variable HOT_JOBS sets the count. Else the count is min(cores, 16). On Windows the count is 1 and HOT_JOBS has no effect. The tool
 // prints the progress line "[i/N] <unit name><ext>" (ext: the extension of the input file) and the diagnostics of each script in the order
@@ -143,13 +147,16 @@ namespace
         "            [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
         "            [-D<name>[=value]]... [-U<name>]... [--defines-file file] [--includes-file file]\n"
         "            [--scripts-file file] [--jobs N] [--aot-include pattern]... [--aot-exclude pattern]...\n"
-        "            [--aot-prelude-name name]...\n"
+        "            [--aot-prelude-name name]... [--embedded-suffix suffix --embedded-prefix file\n"
+        "            [--embedded-handlers file] [--embedded-tag tag]]\n"
         "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
         "       hotc --mask-embedded <in.rml> <prefix-file> -o <out.hot> [--tag script] [--handlers <template-file>]\n"
         "  --defines-file <file> (--aot) one define for each line: NAME or NAME=value; -D and -U lines also work\n"
         "  --includes-file <file> (--aot) one include directory for each line, as -I\n"
         "  --scripts-file <file> (--aot) one script for each line: PATH or PATH<TAB>UNIT_NAME; not with --unit-name\n"
         "  --aot-include, --aot-exclude <pattern>, --aot-prelude-name <name> (--aot) text for the table fields\n"
+        "  --embedded-suffix <suffix> (--aot) an input with the suffix is a document: mask it, then translate\n"
+        "  --embedded-prefix, --embedded-handlers <file>, --embedded-tag <tag> (--aot) the rule of the documents\n"
         "  --jobs <N>           (--aot) translate on N threads, 1..4096 (default: HOT_JOBS or min(cores, 16); 1 on Windows)\n"
         "  --unit-name <name>   (--aot, --emit-cpp) the unit name of the n-th script (default: the stem)\n"
         "  --mask-embedded      mask the <script> blocks of <in>, write <out.hot>; no block: no file, exit code 0\n"
@@ -165,7 +172,16 @@ namespace
 
 // Reads a whole file as bytes. A false result means a read error. Without "keep_cr", Windows
 // changes CRLF to LF, as a text stream does.
-bool read_file(const std::string& path, std::string& text, [[maybe_unused]] bool keep_cr = false)
+// On Windows changes CRLF to LF, as a text stream does. Other systems keep the text.
+void drop_crlf([[maybe_unused]] std::string& text)
+{
+#ifdef _WIN32
+    for (size_t at = 0; (at = text.find("\r\n", at)) != std::string::npos; ++at)
+        text.erase(at, 1);
+#endif
+}
+
+bool read_file(const std::string& path, std::string& text, bool keep_cr = false)
 {
     std::ifstream f(path, std::ios::binary);
     if (!f)
@@ -175,12 +191,40 @@ bool read_file(const std::string& path, std::string& text, [[maybe_unused]] bool
     if (f.bad())
         return false;
     text = ss.str();
-#ifdef _WIN32
     if (!keep_cr)
-        for (size_t at = 0; (at = text.find("\r\n", at)) != std::string::npos; ++at)
-            text.erase(at, 1);
-#endif
+        drop_crlf(text);
     return true;
+}
+
+// Removes one final line end (LF or CRLF). The prefix and the handler template have no line end.
+void drop_final_eol(std::string& text)
+{
+    if (!text.empty() && text.back() == '\n')
+    {
+        text.pop_back();
+        if (!text.empty() && text.back() == '\r')
+            text.pop_back();
+    }
+}
+
+// The unit text of a document with embedded scripts: the masked blocks, then the handler stubs
+// when "tpl" is not null. "found" is true when a block or a stub exists. --mask-embedded and the
+// AOT documents share it, so the text and the hash agree with the run time.
+std::string mask_document(const std::string& text, const std::string& tag, std::string prefix,
+    const std::string* tpl, bool& found)
+{
+    drop_final_eol(prefix);
+    found = false;
+    std::string masked = hot::mask_embedded_scripts(text, tag, &found, prefix);
+    if (tpl)
+    {
+        std::string stubs = *tpl;
+        drop_final_eol(stubs);
+        bool stubbed = false;
+        masked = hot::append_handler_stubs(text, std::move(masked), prefix, stubs, &stubbed);
+        found = found || stubbed;
+    }
+    return masked;
 }
 
 struct Args
@@ -221,6 +265,8 @@ struct Args
     bool raw_diagnostics = false; // --raw-diagnostics: the compiler text as it is
     std::string compile_commands; // --compile-commands: the directory of compile_commands.json
     std::string depfile; // --depfile: the dependency file of the build system
+    // --embedded-suffix, --embedded-prefix, --embedded-handlers, --embedded-tag (--aot)
+    std::string embedded_suffix, embedded_prefix, embedded_handlers, embedded_tag = "script";
 };
 
 // The lines of a list file without the empty lines and the line end characters. Gives false when
@@ -270,6 +316,15 @@ Args parse_args(int argc, char** argv)
         {
             (a == "--aot-include" ? r.aot_includes : a == "--aot-exclude" ? r.aot_excludes : r.aot_prelude_names)
                 .push_back(next());
+            r.has_aot_only = true;
+        }
+        else if (a == "--embedded-suffix" || a == "--embedded-prefix" || a == "--embedded-handlers"
+            || a == "--embedded-tag")
+        {
+            (a == "--embedded-suffix"     ? r.embedded_suffix
+                : a == "--embedded-prefix" ? r.embedded_prefix
+                : a == "--embedded-handlers" ? r.embedded_handlers
+                                             : r.embedded_tag) = next();
             r.has_aot_only = true;
         }
         else if (a == "--sdk-identity")
@@ -639,6 +694,29 @@ int run_aot(const Args& args)
         return 1;
     base.aot = true;
     base.aot_optimized = args.aot_optimized;
+    // The embedded rule: the files are read once for all documents.
+    std::string embedded_prefix, embedded_tpl;
+    if (!args.embedded_suffix.empty())
+    {
+        if (args.embedded_prefix.empty() || args.embedded_tag.empty())
+        {
+            std::fprintf(stderr, "hotc: error: --embedded-suffix needs --embedded-prefix and a tag\n");
+            return 1;
+        }
+        for (const auto& [file, text] : {std::pair{&args.embedded_prefix, &embedded_prefix},
+                 std::pair{&args.embedded_handlers, &embedded_tpl}})
+            if (!file->empty() && !read_file(*file, *text, true))
+            {
+                std::fprintf(stderr, "hotc: error: cannot read %s\n", file->c_str());
+                return 1;
+            }
+    }
+    auto is_document = [&](const std::string& path)
+    {
+        const std::string& suffix = args.embedded_suffix;
+        return !suffix.empty() && path.size() >= suffix.size()
+            && path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
+    };
     if (args.has_scripts_file && !args.unit_names.empty())
     {
         std::fprintf(stderr, "hotc: error: --unit-name does not work with --scripts-file\n");
@@ -722,10 +800,25 @@ int run_aot(const Args& args)
         opt.script_name = path;
         opt.unit_name = unit_names[input];
         opt.output_name = slot.out;
-        if (!read_file(path, opt.script_text))
+        const bool document = is_document(path);
+        if (!read_file(path, opt.script_text, document))
         {
             slot.diag = "hotc: error: cannot read " + path + "\n";
             return;
+        }
+        if (document)
+        {
+            // A document with no code is a unit with only the prefix: the table lists each document.
+            bool found = false;
+            std::string unit = mask_document(opt.script_text, args.embedded_tag, embedded_prefix,
+                args.embedded_handlers.empty() ? nullptr : &embedded_tpl, found);
+            if (!found)
+            {
+                unit = embedded_prefix;
+                drop_final_eol(unit);
+            }
+            drop_crlf(unit); // the rule of read_file for a script
+            opt.script_text = std::move(unit);
         }
         slot.read_ok = true;
         slot.r = hotc::translate(opt, session);
@@ -1395,32 +1488,14 @@ int run_mask(int argc, char** argv)
         std::fprintf(stderr, "hotc: error: cannot read %s\n", positional[1].c_str());
         return 1;
     }
-    if (!prefix.empty() && prefix.back() == '\n')
+    std::string tpl;
+    if (!handlers.empty() && !read_file(handlers, tpl, true))
     {
-        prefix.pop_back();
-        if (!prefix.empty() && prefix.back() == '\r')
-            prefix.pop_back();
+        std::fprintf(stderr, "hotc: error: cannot read %s\n", handlers.c_str());
+        return 1;
     }
     bool found = false;
-    std::string masked = hot::mask_embedded_scripts(text, tag, &found, prefix);
-    if (!handlers.empty())
-    {
-        std::string tpl;
-        if (!read_file(handlers, tpl, true))
-        {
-            std::fprintf(stderr, "hotc: error: cannot read %s\n", handlers.c_str());
-            return 1;
-        }
-        if (!tpl.empty() && tpl.back() == '\n') // as the prefix: one final line end goes away
-        {
-            tpl.pop_back();
-            if (!tpl.empty() && tpl.back() == '\r')
-                tpl.pop_back();
-        }
-        bool stubbed = false;
-        masked = hot::append_handler_stubs(text, std::move(masked), prefix, tpl, &stubbed);
-        found = found || stubbed;
-    }
+    const std::string masked = mask_document(text, tag, std::move(prefix), handlers.empty() ? nullptr : &tpl, found);
     std::error_code ec;
     if (!found)
     {
