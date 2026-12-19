@@ -547,12 +547,17 @@ function(hot_add_scripts)
             # An unchanged output (only_if_changed) must not rerun the rule at each build.
             list(APPEND unit_cmds COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta)
         endif()
+        # The build line shows the script path below the root, with its suffix.
+        set(unit_label ${unit})
+        if(abs MATCHES "\\.hot$")
+            string(APPEND unit_label ".hot")
+        endif()
         add_custom_command(
             OUTPUT ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta
             ${unit_cmds}
             ${unit_opts}
             DEPENDS ${unit_deps}
-            COMMENT "hotc: ${unit}"
+            COMMENT "${unit_label}"
             VERBATIM)
     endforeach()
     # The registry: reads the meta files, no parse.
