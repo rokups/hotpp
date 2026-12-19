@@ -1859,6 +1859,24 @@ TEST(HotcTool, AotRemovesOldPreludesOfTheOutputDir)
     EXPECT_FALSE(std::filesystem::exists(dir + "/o/hot_aot_preludes/001_B.hot"));
 }
 
+// The identity file names the platform of the target, not the one of the build host. The parse of
+// another target needs its headers, so the test checks the mapping and the host-triple run.
+TEST(HotcTool, AotIdentityNamesThePlatformOfTheTarget)
+{
+    EXPECT_EQ(hot::platform_of_triple("aarch64-linux-gnu"), "linux-arm64");
+    EXPECT_EQ(hot::platform_of_triple("x86_64-pc-windows-msvc"), "windows-x86_64");
+    EXPECT_EQ(hot::platform_of_triple("aarch64-pc-windows-msvc"), "windows-arm64");
+    EXPECT_EQ(hot::platform_of_triple("arm64-apple-darwin"), "macos-arm64");
+    EXPECT_EQ(hot::platform_of_triple("x86_64-pc-linux-gnu"), "linux-x86_64");
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_aot_platform");
+    std::filesystem::create_directories(dir);
+    write_text(dir + "/h.hot", "class H {\n    public int a = 1;\n}\n");
+    std::string text;
+    ASSERT_EQ(run_hotc(cat({{"--aot", dir + "/h.hot", "--out-dir", dir, "--target", "x86_64-pc-linux-gnu"}, include_args()}), text), 0) << text;
+    EXPECT_NE(read_file(dir + "/hot_aot_identity.txt").find("platform linux-x86_64\n"), std::string::npos);
+}
+
 TEST(HotcTool, AotRegistryHasTheSameSourceHashForCrlfAndLf)
 {
     TestScratch scratch;

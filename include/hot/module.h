@@ -93,6 +93,15 @@ inline constexpr const char* platform_name()
 #endif
 }
 
+// The platform name of a target triple, in the form of platform_name(). It is for a cross build
+// (hotc --target), where the target differs from the host.
+inline std::string platform_of_triple(const std::string& triple)
+{
+    auto has = [&](const char* t) { return triple.find(t) != std::string::npos; };
+    const char* os = has("windows") || has("win32") || has("msvc") ? "windows" : has("apple") || has("darwin") || has("macos") ? "macos" : "linux";
+    return std::string(os) + (has("aarch64") || has("arm64") ? "-arm64" : "-x86_64");
+}
+
 // The file suffix of a module library on this platform. macOS uses ".so" too: it is the CMake
 // suffix of a MODULE library there (CMAKE_SHARED_MODULE_SUFFIX), and dlopen takes any name.
 inline constexpr const char* module_suffix()

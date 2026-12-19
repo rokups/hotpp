@@ -982,7 +982,7 @@ int run_aot(const Args& args)
     // The identity and the slot manifest for the mod SDK (hot_add_mod reads them).
     if (!write_file(args.out_dir + "/hot_aot_identity.txt",
             std::string("build_id ") + build_id + "\nenv_hash " + std::to_string(env_hash) + "\nplatform "
-                + hot::platform_name() + "\nabi " + std::to_string(hot::kModAbiVersion) + "\n",
+                + (args.target.empty() ? std::string(hot::platform_name()) : hot::platform_of_triple(args.target)) + "\nabi " + std::to_string(hot::kModAbiVersion) + "\n",
             true)
         || !write_file(args.out_dir + "/hot_aot_slots.txt", args.aot_optimized ? std::string() : slots, true))
         return 1;
