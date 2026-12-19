@@ -135,7 +135,7 @@ hot_add_mod(NAME MyMod SDK <game>/hot/sdk ROOT ${CMAKE_CURRENT_SOURCE_DIR}/Scrip
 
 The build identity is a hash of the AOT registry text, the parse flags and the content of each header and script that the AOT step read. The game has it in `hot::AotTable::build_id`. A game refuses a mod with a different identity.
 
-Limit: the library has no interface hash. A mod can replace a game script only when no other game script imports it.
+Limit: the library has no interface hash. A mod can replace a game script only when no other game script imports it. The SDK has no game script source, so a mod script can import only the scripts of its own mod.
 
 ### Generation numbers
 
