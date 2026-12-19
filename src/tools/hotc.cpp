@@ -1375,6 +1375,12 @@ int run_mask(int argc, char** argv)
 int main(int argc, char** argv)
 {
     for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--print-abi")
+        {
+            std::printf("%u\n", hot::kModAbiVersion);
+            return 0;
+        }
+    for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--mask-embedded")
             return run_mask(argc, argv);
     const Args args = parse_args(argc, argv);

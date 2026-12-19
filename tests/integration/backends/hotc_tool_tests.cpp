@@ -187,6 +187,27 @@ TEST(HotcTool, PrebuiltModuleKeepsTheGenerationOfTheBuild)
     EXPECT_EQ(hot::active_generation, 2u);
 }
 
+// A mod library (build mode with --sdk-identity) exports the ABI version of the hotc that built it.
+TEST(HotcTool, ModLibraryExportsTheAbiVersion)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_mod_abi");
+    std::filesystem::create_directories(dir);
+    const std::string script = dir + "/abiprobe.hot";
+    std::ofstream(script) << "class AbiProbe {\n    public int n = 1;\n}\n";
+    std::ofstream(dir + "/id.txt") << "build_id 0123456789abcdef\nabi 99\n";
+    std::string text;
+    ASSERT_EQ(run_hotc(cat({{script, "--gen", "2", "--out-dir", dir, "--sdk-identity", dir + "/id.txt"}, include_args(),
+                  {"--cxx", HOT_CXX}}),
+                  text),
+        0)
+        << text;
+    EXPECT_NE(read_file(dir + "/abiprobe.g2.cpp").find("hot_mod_abi = " + std::to_string(hot::kModAbiVersion) + ";"),
+        std::string::npos);
+    ASSERT_EQ(run_hotc({"--print-abi"}, text), 0) << text;
+    EXPECT_EQ(text, std::to_string(hot::kModAbiVersion) + "\n");
+}
+
 // A second module_from_library of a loaded library gives the same image (dlopen gives the same
 // handle). A reload with it fails before script_register runs, so the live module keeps its
 // generation.

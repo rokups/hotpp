@@ -25,6 +25,7 @@
 // generations. Native virtuals come first, in the order of the base class.
 // The script functions follow. A function keeps its slot in all later generations.
 #include "hot/hotc_lib.h"
+#include "hot/module.h"
 #include "translator_internal.h"
 
 namespace
@@ -10507,7 +10508,8 @@ void translate_impl(
         o.w("extern \"C\" HOT_MODULE_EXPORT const uint32_t hot_module_generation = "
             + std::to_string(opt.gen) + ";\n\n");
     if (!opt.build_id.empty() && !opt.aot && !opt.aot_optimized)
-        o.w("extern \"C\" HOT_MODULE_EXPORT const char hot_build_id[] = \"" + opt.build_id + "\";\n\n");
+        o.w("extern \"C\" HOT_MODULE_EXPORT const char hot_build_id[] = \"" + opt.build_id + "\";\n"
+            "extern \"C\" HOT_MODULE_EXPORT const unsigned hot_mod_abi = " + std::to_string(hot::kModAbiVersion) + ";\n\n");
     o.w("extern \"C\" void script_register(hot::Registry& reg)\n{\n");
     o.w("    GEN = reg.generation();\n");
     for (const auto& t : gen_regs)
