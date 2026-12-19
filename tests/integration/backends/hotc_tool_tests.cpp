@@ -1836,6 +1836,29 @@ TEST(HotcTool, AotRegistryHasTheSourceHashAndTheEnvironmentHash)
     EXPECT_EQ(read_file(dir + "/o5/hot_aot_registry.cpp").find(want_env + "};"), std::string::npos);
 }
 
+// A new --aot run removes the preludes of an older run: a mod must not see a stale environment.
+TEST(HotcTool, AotRemovesOldPreludesOfTheOutputDir)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_aot_old_preludes");
+    std::filesystem::create_directories(dir);
+    write_text(dir + "/h.hot", "class H {\n    public int a = 1;\n}\n");
+    write_text(dir + "/A.hot", "// a\n");
+    write_text(dir + "/B.hot", "// b\n");
+    write_text(dir + "/C.hot", "// c\n");
+    std::string text;
+    auto run = [&](Args preludes)
+    {
+        return run_hotc(cat({{"--aot", dir + "/h.hot", "--out-dir", dir + "/o"}, preludes, include_args()}), text);
+    };
+    ASSERT_EQ(run({"--prelude", dir + "/A.hot", "--prelude", dir + "/B.hot"}), 0) << text;
+    EXPECT_TRUE(std::filesystem::exists(dir + "/o/hot_aot_preludes/001_B.hot"));
+    ASSERT_EQ(run({"--prelude", dir + "/C.hot"}), 0) << text;
+    EXPECT_TRUE(std::filesystem::exists(dir + "/o/hot_aot_preludes/000_C.hot"));
+    EXPECT_FALSE(std::filesystem::exists(dir + "/o/hot_aot_preludes/000_A.hot"));
+    EXPECT_FALSE(std::filesystem::exists(dir + "/o/hot_aot_preludes/001_B.hot"));
+}
+
 TEST(HotcTool, AotRegistryHasTheSameSourceHashForCrlfAndLf)
 {
     TestScratch scratch;

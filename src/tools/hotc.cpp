@@ -987,6 +987,8 @@ int run_aot(const Args& args)
         || !write_file(args.out_dir + "/hot_aot_slots.txt", args.aot_optimized ? std::string() : slots, true))
         return 1;
     // The preludes in the order of the env hash, for the mod SDK: "<index>_<file name>".
+    // Remove the files of an older run: a mod must compile with the current preludes only.
+    fs::remove_all(args.out_dir + "/hot_aot_preludes", ec);
     for (size_t i = 0; i < base.preludes.size(); ++i)
     {
         char index[8];
