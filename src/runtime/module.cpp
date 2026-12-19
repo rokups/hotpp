@@ -219,6 +219,16 @@ LoadResult open_library(const std::string& path, const std::string& origin, bool
 #endif
     if (build_id)
         r.module->build_id = build_id;
+#ifdef _WIN32
+    auto mod_abi = reinterpret_cast<const unsigned*>(GetProcAddress(reinterpret_cast<HMODULE>(h), "hot_mod_abi"));
+#else
+    auto mod_abi = static_cast<const unsigned*>(dlsym(h, "hot_mod_abi"));
+#endif
+    if (mod_abi)
+    {
+        r.module->mod_abi = *mod_abi;
+        r.module->has_mod_abi = true;
+    }
     return r;
 }
 #endif

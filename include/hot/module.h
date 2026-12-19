@@ -69,6 +69,9 @@ struct Module
     // The build identity of the game that the library is for (the symbol "hot_build_id", hotc
     // --sdk-identity). Empty: the library names none. AotTable::build_id is the value of the game.
     std::string build_id = {};
+    // The mod ABI version of the library (the symbol "hot_mod_abi"). Valid when has_mod_abi is true.
+    unsigned mod_abi = 0;
+    bool has_mod_abi = false;
 };
 
 // The version of the binary interface between a game and a mod library. Change it when a mod

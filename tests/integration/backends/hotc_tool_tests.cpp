@@ -204,6 +204,10 @@ TEST(HotcTool, ModLibraryExportsTheAbiVersion)
         << text;
     EXPECT_NE(read_file(dir + "/abiprobe.g2.cpp").find("hot_mod_abi = " + std::to_string(hot::kModAbiVersion) + ";"),
         std::string::npos);
+    hot::LoadResult loaded = hot::module_from_library(module_file(dir, "abiprobe.g2"));
+    ASSERT_TRUE(loaded) << loaded.error;
+    EXPECT_TRUE(loaded.module->has_mod_abi);
+    EXPECT_EQ(loaded.module->mod_abi, hot::kModAbiVersion);
     ASSERT_EQ(run_hotc({"--print-abi"}, text), 0) << text;
     EXPECT_EQ(text, std::to_string(hot::kModAbiVersion) + "\n");
 }
