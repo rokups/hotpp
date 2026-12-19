@@ -5,6 +5,8 @@
 // The libclang probe of the imports: the parse, the queries and the reuse of a kept unit.
 #include "translator_internal.h"
 
+#include <random>
+
 namespace hotc::detail
 {
 
@@ -1960,6 +1962,17 @@ std::string pch_stamp(const std::vector<std::string>& args)
 }
 } // namespace
 
+std::string unique_temp_name(const std::string& path)
+{
+    static std::atomic<uint64_t> counter{0};
+    static const uint64_t process = std::random_device{}() * 0x100000001ull ^ static_cast<uint64_t>(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    char tag[48];
+    std::snprintf(tag, sizeof tag, ".part.%016llx.%llu", static_cast<unsigned long long>(process),
+        static_cast<unsigned long long>(counter++));
+    return path + tag;
+}
+
 void make_pch(const std::string& out, const std::vector<std::string>& args, const std::string& head)
 {
     hotc::register_llvm_targets();
@@ -1971,8 +1984,8 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
     CXIndex idx = clang_createIndex(0, 0);
     CXTranslationUnit tu = nullptr;
     // "Incomplete" makes a unit that a later parse can load with "-include-pch" (as c-index-test -write-pch).
-    // A new name, then a rename: a parallel parse never reads a PCH that is half written.
-    const std::string part = out + ".part";
+    // A new name for each call, then a rename: a parallel parse never reads a PCH that is half written.
+    const std::string part = unique_temp_name(out);
     bool ok = clang_parseTranslationUnit2(idx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
                   &unsaved, 1, CXTranslationUnit_Incomplete, &tu)
             == CXError_Success
@@ -1998,15 +2011,20 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
     if (tu)
         clang_disposeTranslationUnit(tu);
     clang_disposeIndex(idx);
+    std::error_code ec;
+    if (ok)
+        ok = static_cast<bool>(std::ofstream(part + ".txt", std::ios::binary) << text);
+    // Another maker can win the race. Both have the same key, so its files are as good as these.
+    const auto put = [&](const std::string& from, const std::string& to)
+    {
+        std::filesystem::rename(from, to, ec);
+        return !ec || std::filesystem::file_size(to, ec) > 0;
+    };
+    ok = ok && put(part + ".txt", out + ".txt") && put(part, out);
+    std::filesystem::remove(part, ec);
+    std::filesystem::remove(part + ".txt", ec);
     if (!ok)
         fail(0, "libclang cannot make the PCH " + out);
-    std::ofstream(part + ".txt", std::ios::binary) << text;
-    std::error_code ec;
-    std::filesystem::rename(part + ".txt", out + ".txt", ec);
-    if (!ec)
-        std::filesystem::rename(part, out, ec);
-    if (ec)
-        fail(0, "cannot write the PCH " + out + ": " + ec.message());
 }
 
 bool use_pch(const std::string& pch, const std::vector<std::string>& args, const std::string& probe,

@@ -1294,13 +1294,18 @@ int run_make_pch(const Args& args)
     opt.pch = args.out;
     opt.make_pch = true;
     hotc::TranslateResult r = hotc::translate(opt);
-    print_diagnostics(args, opt, r);
-    if (!r.ok)
-        return 1;
-    // The headers of the PCH: a change of one makes the PCH again.
     std::string text;
     DepRule rule{args.out, {}};
-    if (!args.depfile.empty() && read_file(args.out + ".txt", text))
+    if (!r.ok)
+    { // the PCH is only for speed: empty outputs, and the units parse without it
+        const std::string why = r.diagnostics.substr(0, r.diagnostics.find('\n'));
+        std::fprintf(stderr, "hotc: warning: no probe PCH %s (%s); the units parse without it\n", args.out.c_str(),
+            why.c_str());
+        if (!write_file(args.out, "") || !write_file(args.out + ".txt", ""))
+            return 1;
+    }
+    // The headers of the PCH: a change of one makes the PCH again.
+    if (!args.depfile.empty() && (!r.ok || read_file(args.out + ".txt", text)))
     {
         std::istringstream lines(text);
         for (std::string line; std::getline(lines, line);)

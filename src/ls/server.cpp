@@ -30,6 +30,7 @@
 #include <cstdio>
 #include <cstdlib>
 #ifndef _WIN32
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 #include <cctype>
@@ -624,6 +625,8 @@ public:
         for (TokenWorker& w : warm_workers_)
             if (w.thread.joinable())
                 w.thread.join();
+        if (probe_pch_thread_.joinable())
+            probe_pch_thread_.join();
     }
     int run();
 
@@ -898,11 +901,8 @@ private:
                 if (const auto text = read_file(p))
                 o.preludes.emplace_back(p, *text);
         // A closed copy has a plain parse of the probe (no kept unit), so it can use the probe PCH.
-        // The PCH dir follows the index dir: with --index-dir the workspace gets no ".cache".
-        if (d.closed_copy && !opt_.index_dir.empty())
-            o.pch = hotc::probe_pch(o, path_utf8(utf8_path(opt_.index_dir) / "pch"));
-        else if (d.closed_copy && !roots_.empty())
-            o.pch = hotc::probe_pch(o, path_utf8(utf8_path(roots_[0]) / ".cache" / "hot" / "pch"));
+        if (d.closed_copy)
+            o.pch = probe_pch_for(o);
         return o;
     }
     // ---- hosts
@@ -1133,6 +1133,89 @@ private:
     std::string lite_uri(const Doc& d, const std::string& full, int gen_line0, int wait_ms = kNativeBudgetMs);
     std::string shell_dir_;
     const std::string& shell_dir();
+    // The probe PCH of the closed copies (hotc::probe_pch), by its path. A thread makes or checks it, so a
+    // request never waits: it gets no PCH until the PCH is ready. One check each 30 s for each path.
+    struct ProbePchState
+    {
+        bool ready = false;
+        std::chrono::steady_clock::time_point checked{};
+    };
+    mutable std::mutex probe_pch_mutex_;
+    mutable std::map<std::string, ProbePchState> probe_pch_;
+    mutable bool probe_pch_busy_ = false;
+    mutable std::thread probe_pch_thread_; // joined in the destructor
+    // The workspace is not trusted: libclang reads a PCH with no check of its content. So the PCH is in
+    // the index dir of the options, or in the private cache dir of the user. Empty: no PCH.
+    std::string probe_pch_dir() const
+    {
+        if (!opt_.index_dir.empty())
+            return path_utf8(utf8_path(opt_.index_dir) / "pch");
+#ifdef _WIN32
+        const char* base = std::getenv("LOCALAPPDATA");
+        if (!base || !*base)
+            return std::string();
+        const fs::path dir = utf8_path(base) / "hotpp";
+#else
+        const char* xdg = std::getenv("XDG_CACHE_HOME");
+        const char* home = std::getenv("HOME");
+        const fs::path dir = xdg && *xdg ? fs::path(xdg) / "hotpp" : home && *home ? fs::path(home) / ".cache" / "hotpp" : fs::path();
+        if (dir.empty())
+            return std::string();
+#endif
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+#ifndef _WIN32
+        struct stat st;
+        if (::stat(dir.c_str(), &st) != 0 || st.st_uid != ::getuid())
+            return std::string(); // a dir of another user
+        if ((st.st_mode & 077) != 0)
+            fs::permissions(dir, fs::perms::owner_all, ec);
+        if (ec)
+            return std::string();
+#endif
+        return path_utf8(dir / "pch");
+    }
+    // shortcut: the dir keeps the 8 newest probe PCHs (one for each flag set); a trim by last use needs a use stamp.
+    static void trim_probe_pch(const std::string& dir, const std::string& keep)
+    {
+        std::vector<std::pair<fs::file_time_type, fs::path>> all;
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator(dir, ec))
+            if (e.path().extension() == ".pch" && e.path().filename().string().rfind("probe-", 0) == 0)
+                all.emplace_back(e.last_write_time(ec), e.path());
+        std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        for (size_t i = 8; i < all.size(); ++i)
+            if (all[i].second != utf8_path(keep))
+                for (const char* ext : {"", ".txt", ".bad"})
+                    fs::remove(all[i].second.string() + ext, ec);
+    }
+    std::string probe_pch_for(const hotc::TranslateOptions& o) const
+    {
+        const std::string dir = probe_pch_dir();
+        if (dir.empty())
+            return std::string();
+        const std::string path = hotc::probe_pch_path(o, dir);
+        const auto now = std::chrono::steady_clock::now();
+        std::lock_guard<std::mutex> lock(probe_pch_mutex_);
+        ProbePchState& st = probe_pch_[path];
+        if (!probe_pch_busy_ && (st.checked == std::chrono::steady_clock::time_point{} || now - st.checked >= std::chrono::seconds(30)))
+        {
+            if (probe_pch_thread_.joinable())
+                probe_pch_thread_.join(); // it ended: it clears "busy" as its last step
+            st.checked = now;
+            probe_pch_busy_ = true;
+            probe_pch_thread_ = std::thread(
+                [this, o, dir, path]
+                {
+                    const bool ok = !hotc::probe_pch(o, dir).empty();
+                    trim_probe_pch(dir, path);
+                    std::lock_guard<std::mutex> l(probe_pch_mutex_);
+                    probe_pch_[path].ready = ok;
+                    probe_pch_busy_ = false;
+                });
+        }
+        return st.ready ? path : std::string();
+    }
     // The user prelude files found by the walk of effective_options, for each (suffix, dirs).
     mutable std::mutex prelude_walk_mutex_;
     struct PreludeWalk

@@ -49,6 +49,15 @@ using translator_test::TempDir;
 namespace
 {
 
+#ifndef _WIN32
+// hot-ls puts the probe PCH in the cache dir of the user. The tests use a dir of their own.
+const bool kTestCacheDir = []
+{
+    ::setenv("XDG_CACHE_HOME", (std::filesystem::temp_directory_path() / "hot-ls-tests-cache").c_str(), 1);
+    return true;
+}();
+#endif
+
 // A slow runner writes the lite document name to the clangd log late. Wait up to 10 s for it.
 bool lite_in_clangd_log(const std::filesystem::path& dir)
 {

@@ -301,6 +301,8 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
     hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes = {},
     const PchUse* pch = nullptr);
+// "path" with a suffix that no other call (thread or process) makes: a temporary file for a rename.
+std::string unique_temp_name(const std::string& path);
 // The PCH of the fixed probe head (hotc --make-pch). "args" has no "-I" of the script directory.
 void make_pch(const std::string& out, const std::vector<std::string>& args, const std::string& head);
 // True: the PCH "pch" fits "args" and the start of "probe". "files" then has the headers of the PCH.

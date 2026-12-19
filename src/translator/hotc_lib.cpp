@@ -11009,14 +11009,22 @@ void register_llvm_targets()
     std::call_once(flag, [] { clang_disposeIndex(clang_createIndex(0, 0)); });
 }
 
-std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
+namespace
 {
-    if (const char* off = std::getenv("HOT_PROBE_PCH"); off && std::strcmp(off, "0") == 0)
-        return std::string();
-    // The key has the flags of the parse. The stamp of the PCH (use_pch) checks them again.
+bool is_cpp_name(const std::string& n)
+{
+    return n.size() > 4 && n.compare(n.size() - 4, 4, ".cpp") == 0;
+}
+} // namespace
+
+std::string probe_pch_path(const TranslateOptions& opt, const std::string& dir)
+{
+    // The key has the flags of the parse. The stamp of the PCH (use_pch) checks them again. A ".cpp"
+    // script parses with "-D__HOTSCRIPT__=1", so it has its own PCH.
     const CXString version = clang_getClangVersion();
     std::string id = std::string(clang_getCString(version)) + "\n" + opt.resource_dir + "\n" + opt.target + "\n" + opt.sysroot
-        + "\n" + opt.std_version + "\n" + opt.format_lib + "\n" + opt.view_type + "\n";
+        + "\n" + opt.std_version + "\n" + opt.format_lib + "\n" + opt.view_type + "\n"
+        + (is_cpp_name(opt.script_name) ? "cpp\n" : "hot\n");
     clang_disposeString(version);
     for (const std::string& d : opt.include_dirs)
         id += "-I" + d + "\n";
@@ -11029,30 +11037,65 @@ std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
         h = (h ^ c) * 1099511628211ull;
     char hex[17];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(h));
-    const std::string path = dir + "/probe-" + hex + ".pch";
+    return dir + "/probe-" + hex + ".pch";
+}
+
+std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
+{
+    namespace fs = std::filesystem;
+    if (const char* off = std::getenv("HOT_PROBE_PCH"); off && std::strcmp(off, "0") == 0)
+        return std::string();
+    const std::string path = probe_pch_path(opt, dir);
+    // Fresh: a PCH that is not empty, its list of headers, and no header that is newer than the PCH.
     std::error_code ec;
-    const auto made = std::filesystem::last_write_time(path, ec);
-    bool fresh = !ec;
+    const auto made = fs::last_write_time(path, ec);
+    bool fresh = !ec && fs::file_size(path, ec) > 0 && !ec;
     std::ifstream in(path + ".txt", std::ios::binary);
+    fresh = fresh && in.is_open();
     for (std::string line; fresh && std::getline(in, line);)
         if (line.rfind("file ", 0) == 0)
-            fresh = std::filesystem::last_write_time(line.substr(5), ec) <= made && !ec;
+            fresh = fs::last_write_time(line.substr(5), ec) <= made && !ec;
     in.close();
     if (fresh)
         return path;
+    // The failure marker holds the times of the include dirs. A new time of a dir makes a new try.
+    // shortcut: else a failed make is tried again only after 60 s; a fix deep in a dir waits for that time.
+    std::string state;
+    for (const std::string& d : opt.include_dirs)
+    {
+        const auto t = fs::last_write_time(d, ec);
+        state += d + " " + (ec ? std::string("-") : std::to_string(t.time_since_epoch().count())) + "\n";
+    }
+    const std::string bad = path + ".bad";
+    const auto marked = fs::last_write_time(bad, ec);
+    if (!ec && fs::file_time_type::clock::now() - marked < std::chrono::seconds(60))
+    {
+        std::ifstream b(bad, std::ios::binary);
+        if (std::string((std::istreambuf_iterator<char>(b)), std::istreambuf_iterator<char>()) == state)
+            return std::string();
+    }
     TranslateOptions m = opt;
     m.script_text.clear();
-    m.script_name = "hotc_pch.hot";
+    m.script_name = is_cpp_name(opt.script_name) ? "hotc_pch.cpp" : "hotc_pch.hot";
     m.modules.clear();
     m.fs = nullptr; // the PCH has the headers of the disk
     m.body_job = nullptr;
     m.pch = path;
     m.make_pch = true;
-    std::filesystem::create_directories(dir, ec);
-    // shortcut: a failed make leaves an empty PCH that no parse uses, and is not tried again until a flag changes.
-    if (!translate(m).ok)
-        std::ofstream(path, std::ios::binary);
-    return path;
+    // A new dir is private: the files name the flags and the header paths of the user.
+    if (fs::create_directories(dir, ec))
+        fs::permissions(dir, fs::perms::owner_all, ec);
+    if (translate(m).ok)
+    {
+        fs::remove(bad, ec);
+        return path;
+    }
+    // The marker goes beside the PCH by a rename. A good PCH of another process stays.
+    const std::string part = detail::unique_temp_name(bad);
+    std::ofstream(part, std::ios::binary) << state;
+    fs::rename(part, bad, ec);
+    fs::remove(part, ec);
+    return std::string();
 }
 
 TranslateResult translate(const TranslateOptions& in)

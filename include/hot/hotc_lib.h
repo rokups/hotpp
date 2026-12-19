@@ -723,9 +723,12 @@ std::string rewrite_clang_message(const std::string& message, const IndirectName
 TranslateResult translate(const TranslateOptions& options);
 
 // The PCH of the probe head for the flags of "opt" (TranslateOptions::pch), in the directory "dir". A missing
-// PCH, or one with a header that is newer, is made again. A PCH that cannot be made is an empty file.
-// HOT_PROBE_PCH=0 turns it off (empty result).
+// PCH, or one with a header that is newer, is made again. Empty: no PCH. A failed make writes the marker
+// "<pch>.bad" and is tried again after 60 s or when an include dir changes. A dir that it makes is private
+// (owner only). HOT_PROBE_PCH=0 turns it off.
 std::string probe_pch(const TranslateOptions& opt, const std::string& dir);
+// The path of that PCH, with no file access. A ".cpp" script has another PCH than a ".hot" script.
+std::string probe_pch_path(const TranslateOptions& opt, const std::string& dir);
 
 // The names of the built-in attributes of a stub, a class definition and a module attribute list,
 // for example "native", "weak_handle", "weak_source" and "cpp_overrides". A script attribute tag is not in the list.

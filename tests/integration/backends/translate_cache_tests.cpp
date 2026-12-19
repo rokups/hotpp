@@ -25,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -1290,9 +1291,9 @@ TEST(TranslateCacheBackend, ParallelWaveStoresAndHits)
     }
 }
 
-// The probe PCH (hotc::probe_pch): made once, used again, made again for a newer header, and an
-// empty file when it cannot be made. The translate output is the same with and without it.
-TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndIgnoredOnFailure)
+// The probe PCH (hotc::probe_pch): made once, used again, made again for a newer header. A truncated
+// PCH is ignored. The translate output is the same with and without the PCH.
+TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndATruncatedOneIsIgnored)
 {
     Fixture f;
     // A forced include of the probe (hot/script.h in an include dir) is a header of the PCH.
@@ -1318,15 +1319,69 @@ TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndIgnoredOnFailure)
     fs::last_write_time(forced, made + std::chrono::seconds(10));
     EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
     EXPECT_GT(fs::last_write_time(pch), made);
-    // A head that does not parse: an empty PCH, not made again at the next call, and a plain parse.
+    // A truncated PCH: the parse ignores it, with the same output.
+    const std::string half = f.scratch.file("half.pch");
+    fs::copy_file(pch, half);
+    fs::copy_file(pch + ".txt", half + ".txt");
+    fs::resize_file(half, fs::file_size(half) / 2);
+    hotc::TranslateOptions cut = f.options;
+    cut.pch = half;
+    EXPECT_EQ(f.translate(cut).cpp, plain.cpp);
+}
+
+// A head that does not parse: no PCH and a marker. The next call within 60 s does not try again. An
+// older marker or a new time of an include dir makes a new try.
+TEST(ProbePch, AFailedMakeHasAMarkerAndATryAgainRule)
+{
+    Fixture f;
+    const std::string forced = f.dir + "/hot/script.h";
+    fs::create_directories(f.dir + "/hot");
+    write_file(forced, "#pragma once\n#error bad head\n");
+    const std::string pch_dir = f.scratch.file("pch");
+    const std::string path = hotc::probe_pch_path(f.options, pch_dir);
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), "");
+    EXPECT_FALSE(fs::exists(path));
+    ASSERT_TRUE(fs::exists(path + ".bad"));
+    const auto marked = fs::file_time_type::clock::now() - std::chrono::seconds(5);
+    fs::last_write_time(path + ".bad", marked);
+    write_file(forced, "#pragma once\nstruct HotPchMark {};\n"); // fixed, but the dir time stays
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), ""); // within 60 s: no new try
+    EXPECT_EQ(fs::last_write_time(path + ".bad"), marked);
+    fs::last_write_time(path + ".bad", marked - std::chrono::seconds(120));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), path); // an old marker: a new try
+    EXPECT_FALSE(fs::exists(path + ".bad"));
+    // A new time of an include dir makes a new try at once.
     hotc::TranslateOptions bad = f.options;
     bad.defines = {"-DHOT_PCH_TEST_BAD=1"};
     write_file(forced, "#pragma once\n#ifdef HOT_PCH_TEST_BAD\n#error bad head\n#endif\n");
-    const std::string empty = hotc::probe_pch(bad, pch_dir);
-    EXPECT_NE(empty, pch);
-    ASSERT_TRUE(fs::exists(empty));
-    EXPECT_EQ(fs::file_size(empty), 0u);
-    const auto failed = fs::last_write_time(empty);
-    EXPECT_EQ(hotc::probe_pch(bad, pch_dir), empty);
-    EXPECT_EQ(fs::last_write_time(empty), failed);
+    const std::string bad_path = hotc::probe_pch_path(bad, pch_dir);
+    EXPECT_EQ(hotc::probe_pch(bad, pch_dir), "");
+    ASSERT_TRUE(fs::exists(bad_path + ".bad"));
+    write_file(forced, "#pragma once\n");
+    fs::last_write_time(f.dir, fs::file_time_type::clock::now() + std::chrono::seconds(30));
+    EXPECT_EQ(hotc::probe_pch(bad, pch_dir), bad_path);
+}
+
+// Eight threads make the same PCH in one empty dir: each gets a good PCH, and no temporary file stays.
+TEST(ProbePch, ParallelMakersAllGetAGoodPch)
+{
+    Fixture f;
+    const std::string pch_dir = f.scratch.file("pch");
+    std::vector<std::string> got(8);
+    std::vector<std::thread> threads;
+    for (size_t i = 0; i < got.size(); ++i)
+        threads.emplace_back([&, i] { got[i] = hotc::probe_pch(f.options, pch_dir); });
+    for (std::thread& t : threads)
+        t.join();
+    const std::string path = hotc::probe_pch_path(f.options, pch_dir);
+    for (const std::string& g : got)
+        EXPECT_EQ(g, path);
+    ASSERT_TRUE(fs::exists(path));
+    EXPECT_GT(fs::file_size(path), 0u);
+    EXPECT_GT(fs::file_size(path + ".txt"), 0u);
+    for (const auto& e : fs::directory_iterator(pch_dir))
+        EXPECT_EQ(e.path().string().find(".part"), std::string::npos) << e.path();
+    hotc::TranslateOptions with = f.options;
+    with.pch = path;
+    EXPECT_EQ(f.translate(with).cpp, f.translate(f.options).cpp);
 }

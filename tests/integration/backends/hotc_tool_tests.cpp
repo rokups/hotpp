@@ -3077,6 +3077,20 @@ TEST(HotcTool, AotUnitIgnoresAPchOfOtherFlags)
     EXPECT_EQ(s.log, "");
 }
 
+// A PCH that cannot be made is a warning: empty outputs, exit 0, and the units parse without it.
+TEST(HotcTool, MakePchFailureIsAWarning)
+{
+    PchUnit s;
+    std::filesystem::create_directories(s.dir + "/bad/hot");
+    write_text(s.dir + "/bad/hot/script.h", "#error bad head\n");
+    ASSERT_EQ(s.make({"-I", s.dir + "/bad"}), 0) << s.log;
+    EXPECT_NE(s.log.find("warning: no probe PCH"), std::string::npos) << s.log;
+    EXPECT_EQ(std::filesystem::file_size(s.dir + "/p.pch"), 0u);
+    const std::map<std::string, std::string> plain = s.unit({});
+    EXPECT_EQ(s.unit({"--pch", s.dir + "/p.pch"}), plain);
+    EXPECT_EQ(s.log, "");
+}
+
 TEST(HotcTool, AotRegistryNamesTheUnitWithoutAMetaFile)
 {
     AotSplit s;
