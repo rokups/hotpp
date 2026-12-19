@@ -1175,16 +1175,16 @@ private:
 #endif
         return path_utf8(dir / "pch");
     }
-    // shortcut: the dir keeps the 8 newest probe PCHs (one for each flag set); a trim by last use needs a use stamp.
+    // shortcut: the dir keeps the 32 probe PCHs (one for each flag set) of the last use (the time of the list).
     static void trim_probe_pch(const std::string& dir, const std::string& keep)
     {
         std::vector<std::pair<fs::file_time_type, fs::path>> all;
         std::error_code ec;
         for (const auto& e : fs::directory_iterator(dir, ec))
             if (e.path().extension() == ".pch" && e.path().filename().string().rfind("probe-", 0) == 0)
-                all.emplace_back(e.last_write_time(ec), e.path());
+                all.emplace_back(fs::last_write_time(e.path().string() + ".txt", ec), e.path());
         std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-        for (size_t i = 8; i < all.size(); ++i)
+        for (size_t i = 32; i < all.size(); ++i)
             if (all[i].second != utf8_path(keep))
                 for (const char* ext : {"", ".txt", ".bad"})
                     fs::remove(all[i].second.string() + ext, ec);
@@ -1207,8 +1207,16 @@ private:
             probe_pch_thread_ = std::thread(
                 [this, o, dir, path]
                 {
-                    const bool ok = !hotc::probe_pch(o, dir).empty();
-                    trim_probe_pch(dir, path);
+                    bool ok = false;
+                    try
+                    { // an exception must not end the server: the copy then has no PCH
+                        ok = !hotc::probe_pch(o, dir).empty();
+                        trim_probe_pch(dir, path);
+                    }
+                    catch (...)
+                    {
+                        ok = false;
+                    }
                     std::lock_guard<std::mutex> l(probe_pch_mutex_);
                     probe_pch_[path].ready = ok;
                     probe_pch_busy_ = false;

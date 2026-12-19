@@ -11057,7 +11057,10 @@ std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
             fresh = fs::last_write_time(line.substr(5), ec) <= made && !ec;
     in.close();
     if (fresh)
+    { // the time of the list is the last use (a trim ranks by it); the PCH keeps its time for the check above
+        fs::last_write_time(path + ".txt", fs::file_time_type::clock::now(), ec);
         return path;
+    }
     // The failure marker holds the times of the include dirs. A new time of a dir makes a new try.
     // shortcut: else a failed make is tried again only after 60 s; a fix deep in a dir waits for that time.
     std::string state;
