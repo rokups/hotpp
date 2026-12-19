@@ -32,6 +32,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -2940,6 +2941,106 @@ TEST(HotcTool, MaskEmbeddedRefusesAnOutputThatIsAnInput)
     EXPECT_EQ(read_bytes_of(dir + "/in.rml"), "<rml>no block</rml>");
     EXPECT_EQ(run_hotc({"--mask-embedded", dir + "/in.rml", dir + "/prefix.txt", "-o", dir + "/prefix.txt"}, log), 2) << log;
     EXPECT_EQ(read_bytes_of(dir + "/prefix.txt"), "P");
+}
+
+// --aot-unit for each script, then --aot-registry: the files of the batch --aot.
+struct AotSplit
+{
+    TestScratch scratch;
+    std::string dir = scratch.file("hotc_aot_split");
+    std::string log;
+
+    AotSplit()
+    {
+        std::filesystem::create_directories(dir + "/UI");
+        write_text(dir + "/base_lib.hot", "class BaseLib {\n    public int a = 1;\n}\n");
+        write_text(dir + "/user.hot", "using \"base_lib.hot\";\n\nclass User {\n    public int b = 2;\n}\n");
+        write_text(dir + "/UI/menu.rml", "<rml>\n<head>\n<script>\nint Alpha() { return 1; }\n</script>\n</head>\n"
+                                         "<body onclick=\"Alpha()\"/>\n</rml>\n");
+        write_text(dir + "/prefix.txt", "/* p */\n");
+        write_text(dir + "/tpl.txt", "void {name}() { {expr}; }");
+        write_text(dir + "/p.prelude", "// prelude\n");
+        write_text(dir + "/list.txt", dir + "/base_lib.hot\n" + dir + "/user.hot\n" + dir + "/UI/menu.rml\tUI/menu.rml\n");
+    }
+    Args options(bool optimized) const
+    {
+        Args a = cat({{"--out-dir", dir + "/out", "--embedded-suffix", ".rml", "--embedded-prefix", dir + "/prefix.txt",
+                          "--embedded-handlers", dir + "/tpl.txt", "--prelude", dir + "/p.prelude", "--aot-include", "*.hot"},
+            include_args()});
+        if (optimized)
+            a.push_back("--aot-optimized");
+        return a;
+    }
+    int unit(const std::string& path, const std::string& name, bool optimized = false)
+    {
+        return run_hotc(cat({{"--aot-unit", path, "--unit-name", name}, options(optimized)}), log);
+    }
+    int registry(bool optimized = false)
+    {
+        return run_hotc(cat({{"--aot-registry", "--scripts-file", dir + "/list.txt"}, options(optimized)}), log);
+    }
+    // Each file of the output dir (without the .aot.meta files) by its relative path.
+    std::map<std::string, std::string> files() const
+    {
+        std::map<std::string, std::string> r;
+        for (const auto& e : std::filesystem::recursive_directory_iterator(dir + "/out"))
+            if (e.is_regular_file() && e.path().string().find(".aot.meta") == std::string::npos)
+                r[std::filesystem::relative(e.path(), dir + "/out").generic_string()] = read_file(e.path().string());
+        return r;
+    }
+};
+
+TEST(HotcTool, AotUnitAndRegistryGiveTheFilesOfTheBatch)
+{
+    for (bool optimized : {false, true})
+    {
+        AotSplit s;
+        ASSERT_EQ(run_hotc(cat({{"--aot", "--scripts-file", s.dir + "/list.txt"}, s.options(optimized)}), s.log), 0) << s.log;
+        const std::map<std::string, std::string> batch = s.files();
+        std::filesystem::remove_all(s.dir + "/out");
+        ASSERT_EQ(s.unit(s.dir + "/user.hot", "user", optimized), 0) << s.log;
+        EXPECT_EQ(s.log.find("[1/1]"), std::string::npos) << s.log;
+        ASSERT_EQ(s.unit(s.dir + "/base_lib.hot", "base_lib", optimized), 0) << s.log;
+        ASSERT_EQ(s.unit(s.dir + "/UI/menu.rml", "UI/menu.rml", optimized), 0) << s.log;
+        EXPECT_FALSE(std::filesystem::exists(s.dir + "/out/hot_aot_registry.cpp"));
+        ASSERT_EQ(s.registry(optimized), 0) << s.log;
+        const std::map<std::string, std::string> split = s.files();
+        EXPECT_EQ(batch.size(), 10u); // 3 x (.aot.cpp, .iface.h), the registry, the identity, the slots, 1 prelude
+        ASSERT_EQ(split.size(), batch.size());
+        for (const auto& [name, text] : batch)
+            EXPECT_EQ(split.at(name), text) << name << " optimized=" << optimized;
+    }
+}
+
+TEST(HotcTool, AotUnitDepfileHasOneRule)
+{
+    AotSplit s;
+    ASSERT_EQ(run_hotc(cat({{"--aot-unit", s.dir + "/user.hot", "--depfile", s.dir + "/u.d"}, s.options(false)}), s.log), 0)
+        << s.log;
+    const std::string d = read_file(s.dir + "/u.d");
+    EXPECT_EQ(d.rfind(s.dir + "/out/user.aot.cpp:", 0), 0u) << d;
+    EXPECT_NE(d.find("base_lib.hot"), std::string::npos) << d;
+    EXPECT_EQ(std::count(d.begin(), d.end(), '\n'), 1) << d;
+}
+
+TEST(HotcTool, AotRegistryNamesTheUnitWithoutAMetaFile)
+{
+    AotSplit s;
+    ASSERT_EQ(s.unit(s.dir + "/base_lib.hot", "base_lib"), 0) << s.log;
+    ASSERT_EQ(s.unit(s.dir + "/UI/menu.rml", "UI/menu.rml"), 0) << s.log;
+    EXPECT_EQ(s.registry(), 1) << s.log;
+    EXPECT_NE(s.log.find("the unit user has no meta file"), std::string::npos) << s.log;
+}
+
+TEST(HotcTool, AotRegistryFailsWhenAnImportIsNotInTheList)
+{
+    AotSplit s;
+    // Unit mode does not check the input list.
+    ASSERT_EQ(s.unit(s.dir + "/user.hot", "user"), 0) << s.log;
+    write_text(s.dir + "/list.txt", s.dir + "/user.hot\n");
+    EXPECT_EQ(s.registry(), 1) << s.log;
+    EXPECT_NE(s.log.find("the script user imports the script base_lib, which is not in the input list"), std::string::npos)
+        << s.log;
 }
 
 } // namespace

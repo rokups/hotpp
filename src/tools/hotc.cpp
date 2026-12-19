@@ -66,7 +66,20 @@
 // For each file the tool writes DIR/<unit name>.aot.cpp (generation 1). It also writes
 // DIR/hot_aot_registry.cpp, which defines the constant table hot::aot_table
 // (include/hot/aot.h), and DIR/hot_aot_identity.txt and DIR/hot_aot_slots.txt for the mod SDK.
-// The tool does not compile. The CMake function
+// The tool does not compile.
+//
+// Unit mode (--aot-unit) and registry mode (--aot-registry) split the AOT build into one command
+// for each script and one last command. The outputs are the same as the outputs of --aot.
+//   hotc --aot-unit <file.hot> --unit-name NAME --out-dir DIR [--depfile f] [the options of --aot]
+//   hotc --aot-registry --scripts-file F --out-dir DIR [the options of --aot]
+// Unit mode translates the one script as --aot does. It writes DIR/<unit name>.aot.cpp,
+// DIR/<unit name>.iface.h and DIR/<unit name>.aot.meta. The meta file holds the data of the
+// registry for the unit, and each dependency with the hash of its content. Unit mode does not check
+// that an import is in the input list. It prints no progress line. The depfile has one rule.
+// Registry mode reads the meta file of each script of F and writes the registry, the identity,
+// the slot manifest and the preludes. It checks that each import is in the list. It uses no parse.
+// A missing meta file is an error that names the unit.
+// The CMake function
 // hot_add_scripts with AOT builds a static library from these files. The program links the
 // library and hot_aot. It has no loader.
 //
@@ -121,6 +134,7 @@
 #include <filesystem>
 #include <limits>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -149,6 +163,8 @@ namespace
         "            [--scripts-file file] [--jobs N] [--aot-include pattern]... [--aot-exclude pattern]...\n"
         "            [--aot-prelude-name name]... [--embedded-suffix suffix --embedded-prefix file\n"
         "            [--embedded-handlers file] [--embedded-tag tag]]\n"
+        "       hotc --aot-unit <file.hot> [--unit-name name] --out-dir DIR [--depfile f] [the options of --aot]\n"
+        "       hotc --aot-registry --scripts-file file --out-dir DIR [the options of --aot]\n"
         "       hotc --migrate [--check] <file.hot>... [-I dir]... [--prelude file]... [-D<name>[=value]]...\n"
         "       hotc --mask-embedded <in.rml> <prefix-file> -o <out.hot> [--tag script] [--handlers <template-file>]\n"
         "  --defines-file <file> (--aot) one define for each line: NAME or NAME=value; -D and -U lines also work\n"
@@ -234,6 +250,8 @@ struct Args
     bool migrate = false; // --migrate
     bool check = false; // --check: with --migrate, change no file
     bool aot_optimized = false; // --aot-optimized: needs --aot
+    bool aot_unit = false; // --aot-unit: translate one script, write <unit>.aot.meta and no registry
+    bool aot_registry = false; // --aot-registry: write the registry from the .aot.meta files
     bool has_compiler_option = false; // --cxx, --cxxflag, --slots, --gen, -o
     std::vector<std::string> inputs;
     std::vector<std::string> unit_names; // --unit-name: one for each input, in the order of the inputs
@@ -312,6 +330,14 @@ Args parse_args(int argc, char** argv)
             r.aot = true;
         else if (a == "--aot-optimized")
             r.aot_optimized = true;
+        else if (a == "--aot-unit")
+        {
+            r.aot_unit = true;
+            r.inputs.push_back(next());
+            r.input_units.push_back(std::string());
+        }
+        else if (a == "--aot-registry")
+            r.aot_registry = true;
         else if (a == "--aot-include" || a == "--aot-exclude" || a == "--aot-prelude-name")
         {
             (a == "--aot-include" ? r.aot_includes : a == "--aot-exclude" ? r.aot_excludes : r.aot_prelude_names)
@@ -680,9 +706,160 @@ bool set_translate_options(const Args& args, hotc::TranslateOptions& opt)
     return true;
 }
 
+// The unit name of each input. The C++ names of two units must differ, and so must the file
+// names of the outputs (the unit names). False: an error message is printed.
+bool unit_names_of(const Args& args, std::vector<std::string>& unit_names)
+{
+    if (args.has_scripts_file && !args.unit_names.empty())
+    {
+        std::fprintf(stderr, "hotc: error: --unit-name does not work with --scripts-file\n");
+        return false;
+    }
+    if (!args.unit_names.empty() && args.unit_names.size() != args.inputs.size())
+    {
+        std::fprintf(stderr, "hotc: error: give one --unit-name for each script or none\n");
+        return false;
+    }
+    std::set<std::string> ids, folded; // "folded" holds the lower-case unit names
+    auto fold = [](std::string text)
+    {
+        for (char& c : text)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return text;
+    };
+    for (size_t i = 0; i < args.inputs.size(); ++i)
+    {
+        const std::string given = !args.unit_names.empty() ? args.unit_names[i] : args.input_units[i];
+        const std::string unit = given.empty() ? default_unit(args.inputs[i]) : given;
+        if (unit.empty())
+        {
+            std::fprintf(stderr, "hotc: error: the name %s ends with .cpp.hot\n", args.inputs[i].c_str());
+            return false;
+        }
+        unit_names.push_back(unit);
+        if (!ids.insert(identifier(unit)).second || !folded.insert(fold(unit)).second)
+        {
+            std::fprintf(stderr, "hotc: error: two scripts have the name %s\n", unit_names.back().c_str());
+            return false;
+        }
+    }
+    return true;
+}
+
+// The data of one translated unit that write_registry needs. --aot-unit writes it to the file
+// <unit>.aot.meta, and --aot-registry reads it.
+struct UnitRecord
+{
+    std::string unit;
+    uint64_t iface_hash = 0;
+    uint64_t source_hash = 0;
+    std::vector<std::pair<std::string, uint64_t>> import_hashes;
+    hot::IfaceInfo iface_info;
+    hot::UseInfo use_info;
+    std::vector<std::string> slot_lines; // the lines of slots_out and then of sigs_out
+    bool keeps_fn_table = false;
+    std::vector<std::pair<std::string, uint64_t>> deps; // each dependency: the path and the content hash
+};
+
+UnitRecord make_record(const hotc::TranslateResult& r, uint64_t source_hash)
+{
+    UnitRecord u{r.unit, r.iface_hash, source_hash, r.import_hashes, r.iface_info, r.use_info, {}, r.keeps_fn_table, {}};
+    std::istringstream lines(r.slots_out + r.sigs_out);
+    for (std::string line; std::getline(lines, line);)
+        u.slot_lines.push_back(line);
+    for (const std::string& dep : r.dependencies)
+    {
+        std::string text;
+        read_file(dep, text); // a file that cannot be read has the hash of an empty text
+        u.deps.push_back({dep, hot::hash_script_text(text)});
+    }
+    return u;
+}
+
+// The text of <unit>.aot.meta: one "key value" line for each field. A list has one line for each item.
+std::string encode_record(const UnitRecord& u)
+{
+    std::string t = "unit " + u.unit + "\niface_hash " + std::to_string(u.iface_hash) + "\nsource_hash "
+        + std::to_string(u.source_hash) + "\nkeeps_fn_table " + (u.keeps_fn_table ? "1" : "0") + "\n";
+    if (u.iface_info.known)
+        t += "iface_info " + hot::encode_iface_info(u.iface_info) + "\n";
+    if (u.use_info.known)
+        t += "use_names " + hot::encode_use_names(u.use_info.names) + "\n";
+    for (const std::string& s : u.use_info.strong)
+        t += "use_strong " + s + "\n";
+    for (const auto& [unit, hash] : u.import_hashes)
+        t += "import " + std::to_string(hash) + " " + unit + "\n";
+    for (const std::string& line : u.slot_lines)
+        t += "slot " + line + "\n";
+    for (const auto& [path, hash] : u.deps)
+        t += "dep " + std::to_string(hash) + " " + path + "\n";
+    return t;
+}
+
+// The inverse of encode_record. False for a bad text.
+bool decode_record(const std::string& text, UnitRecord& u)
+{
+    auto number = [](const std::string& s, uint64_t& v)
+    {
+        char* end = nullptr;
+        v = std::strtoull(s.c_str(), &end, 10);
+        return !s.empty() && *end == '\0';
+    };
+    // "<number> <text>": the form of an import and of a dependency.
+    auto pair = [&](const std::string& s, std::vector<std::pair<std::string, uint64_t>>& list)
+    {
+        const size_t sp = s.find(' ');
+        uint64_t v = 0;
+        if (sp == std::string::npos || !number(s.substr(0, sp), v))
+            return false;
+        list.push_back({s.substr(sp + 1), v});
+        return true;
+    };
+    std::istringstream in(text);
+    for (std::string line; std::getline(in, line);)
+    {
+        const size_t sp = line.find(' ');
+        if (sp == std::string::npos)
+            return false;
+        const std::string key = line.substr(0, sp), value = line.substr(sp + 1);
+        uint64_t v = 0;
+        bool ok = true;
+        if (key == "unit")
+            u.unit = value;
+        else if (key == "iface_hash")
+            ok = number(value, u.iface_hash);
+        else if (key == "source_hash")
+            ok = number(value, u.source_hash);
+        else if (key == "keeps_fn_table")
+            ok = number(value, v) && v <= 1 && ((u.keeps_fn_table = v == 1), true);
+        else if (key == "iface_info")
+            ok = hot::decode_iface_info(value, u.iface_info) && u.iface_info.known;
+        else if (key == "use_names")
+            ok = hot::decode_use_names(value, u.use_info.names) && (u.use_info.known = true);
+        else if (key == "use_strong")
+            u.use_info.strong.push_back(value);
+        else if (key == "import")
+            ok = pair(value, u.import_hashes);
+        else if (key == "slot")
+            u.slot_lines.push_back(value);
+        else if (key == "dep")
+            ok = pair(value, u.deps);
+        else
+            ok = false;
+        if (!ok)
+            return false;
+    }
+    return !u.unit.empty();
+}
+
+int write_registry(const Args& args, const hotc::TranslateOptions& base, const std::vector<UnitRecord>& records);
+
 int run_aot(const Args& args)
 {
     if (args.has_compiler_option || args.out_dir.empty())
+        usage();
+    if (args.aot_unit && (args.inputs.size() != 1 || args.has_scripts_file))
         usage();
     if (args.bad_list_file)
         return 1;
@@ -717,43 +894,9 @@ int run_aot(const Args& args)
         return !suffix.empty() && path.size() >= suffix.size()
             && path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
     };
-    if (args.has_scripts_file && !args.unit_names.empty())
-    {
-        std::fprintf(stderr, "hotc: error: --unit-name does not work with --scripts-file\n");
-        return 1;
-    }
-    if (!args.unit_names.empty() && args.unit_names.size() != args.inputs.size())
-    {
-        std::fprintf(stderr, "hotc: error: give one --unit-name for each script or none\n");
-        return 1;
-    }
-    // The unit name of each input. The C++ names of two units must differ, and so must the file
-    // names of the outputs (the unit names).
     std::vector<std::string> unit_names;
-    std::set<std::string> ids, folded; // "folded" holds the lower-case unit names
-    auto fold = [](std::string text)
-    {
-        for (char& c : text)
-            if (c >= 'A' && c <= 'Z')
-                c = static_cast<char>(c - 'A' + 'a');
-        return text;
-    };
-    for (size_t i = 0; i < args.inputs.size(); ++i)
-    {
-        const std::string given = !args.unit_names.empty() ? args.unit_names[i] : args.input_units[i];
-        const std::string unit = given.empty() ? default_unit(args.inputs[i]) : given;
-        if (unit.empty())
-        {
-            std::fprintf(stderr, "hotc: error: the name %s ends with .cpp.hot\n", args.inputs[i].c_str());
-            return 1;
-        }
-        unit_names.push_back(unit);
-        if (!ids.insert(identifier(unit)).second || !folded.insert(fold(unit)).second)
-        {
-            std::fprintf(stderr, "hotc: error: two scripts have the name %s\n", unit_names.back().c_str());
-            return 1;
-        }
-    }
+    if (!unit_names_of(args, unit_names))
+        return 1;
     std::error_code ec;
     fs::create_directories(args.out_dir, ec);
     for (const std::string& unit : unit_names) // a unit name can hold directories
@@ -761,15 +904,7 @@ int run_aot(const Args& args)
 
     hotc::TranslatorSession session;
     session.set_tu_cache_limit(0); // the batch parses each script once
-    std::vector<std::string> names;
-    // The interface hash and the imports of each script, in the order of "names".
-    std::vector<std::pair<uint64_t, std::vector<std::pair<std::string, uint64_t>>>> units;
     std::vector<DepRule> dep_rules;
-    std::vector<uint64_t> source_hashes; // the hash of the text of each script, in the order of "names"
-    std::vector<hot::IfaceInfo> iface_infos; // the fine data of each script, in the order of "names"
-    std::vector<hot::UseInfo> use_infos;
-    std::string slots; // the manifests of all scripts: a class belongs to one script
-    std::set<std::string> seen_slot_lines;
     bool failed = false;
     // The result of one script. A worker fills its own slot only.
     struct Slot
@@ -848,7 +983,8 @@ int run_aot(const Args& args)
             const std::string ext = fs::path(args.inputs[printed]).extension().string();
             if (name.size() < ext.size() || name.compare(name.size() - ext.size(), ext.size(), ext) != 0)
                 name += ext;
-            std::fprintf(stderr, "[%zu/%zu] %s\n", printed + 1, count, name.c_str());
+            if (!args.aot_unit)
+                std::fprintf(stderr, "[%zu/%zu] %s\n", printed + 1, count, name.c_str());
             std::fputs(results[printed].diag.c_str(), stderr);
             ++printed;
         }
@@ -904,8 +1040,8 @@ int run_aot(const Args& args)
         }
         work();
     }
-    // The serial merge, in the order of the scripts.
-    std::vector<std::string> kept_tables; // the units that keep the function table in optimized AOT
+    // The records, in the order of the scripts.
+    std::vector<UnitRecord> records;
     for (size_t input = 0; input < count; ++input)
     {
         Slot& slot = results[input];
@@ -914,26 +1050,53 @@ int run_aot(const Args& args)
             failed = true;
             continue;
         }
-        const hotc::TranslateResult& r = slot.r;
-        // An importer has the lines of the classes of its imports too. A line is in the manifest
-        // once: a backend seeds its slot file with it and makes one enumerator for each line.
-        {
-            std::istringstream lines(r.slots_out + r.sigs_out);
-            for (std::string line; std::getline(lines, line);)
-                if (seen_slot_lines.insert(line).second)
-                    slots += line + "\n";
-        }
-        if (r.keeps_fn_table)
-            kept_tables.push_back(r.unit);
-        names.push_back(r.unit);
-        source_hashes.push_back(slot.source_hash);
-        iface_infos.push_back(r.iface_info);
-        use_infos.push_back(r.use_info);
-        units.push_back({r.iface_hash, r.import_hashes});
-        dep_rules.push_back({slot.out, r.dependencies});
+        records.push_back(make_record(slot.r, slot.source_hash));
+        dep_rules.push_back({slot.out, slot.r.dependencies});
     }
     if (failed)
         return 1;
+    if (args.aot_unit)
+    {
+        if (!write_file(args.out_dir + "/" + unit_names[0] + ".aot.meta", encode_record(records[0]), true))
+            return 1;
+    }
+    else if (write_registry(args, base, records) != 0)
+        return 1;
+    if (!args.depfile.empty() && !write_depfile(args.depfile, dep_rules))
+        return 1;
+    return 0;
+}
+
+// Writes the global outputs of an AOT build from the records of all units, in the order of the
+// scripts: hot_aot_registry.cpp, hot_aot_identity.txt, hot_aot_slots.txt and hot_aot_preludes/.
+int write_registry(const Args& args, const hotc::TranslateOptions& base, const std::vector<UnitRecord>& records)
+{
+    std::vector<std::string> names;
+    // The interface hash and the imports of each script, in the order of "names".
+    std::vector<std::pair<uint64_t, std::vector<std::pair<std::string, uint64_t>>>> units;
+    std::vector<uint64_t> source_hashes; // the hash of the text of each script, in the order of "names"
+    std::vector<hot::IfaceInfo> iface_infos; // the fine data of each script, in the order of "names"
+    std::vector<hot::UseInfo> use_infos;
+    std::string slots; // the manifests of all scripts: a class belongs to one script
+    std::set<std::string> seen_slot_lines;
+    std::vector<std::string> kept_tables; // the units that keep the function table in optimized AOT
+    bool failed = false;
+    std::error_code ec;
+    for (const UnitRecord& r : records)
+    {
+        // An importer has the lines of the classes of its imports too. A line is in the manifest
+        // once: a backend seeds its slot file with it and makes one enumerator for each line.
+        for (const std::string& line : r.slot_lines)
+            if (seen_slot_lines.insert(line).second)
+                slots += line + "\n";
+        if (r.keeps_fn_table)
+            kept_tables.push_back(r.unit);
+        names.push_back(r.unit);
+        source_hashes.push_back(r.source_hash);
+        iface_infos.push_back(r.iface_info);
+        use_infos.push_back(r.use_info);
+        units.push_back({r.iface_hash, r.import_hashes});
+    }
     if (!kept_tables.empty())
     {
         std::string line = "hotc: optimized AOT keeps the function table of " + std::to_string(kept_tables.size()) + " unit(s): ";
@@ -1064,15 +1227,11 @@ int run_aot(const Args& args)
     for (const std::string& f : args.cxxflags)
         id_hash = hot::hash_text(f.c_str(), id_hash);
     {
-        std::set<std::string> deps;
-        for (const DepRule& rule : dep_rules)
-            deps.insert(rule.deps.begin(), rule.deps.end());
-        for (const std::string& dep : deps)
-        {
-            std::string text;
-            read_file(dep, text);
-            id_hash = hot::hash_text(dep.c_str(), hot::hash_script_text(text) ^ id_hash);
-        }
+        std::map<std::string, uint64_t> deps; // the path and the content hash, in the order of the paths
+        for (const UnitRecord& r : records)
+            deps.insert(r.deps.begin(), r.deps.end());
+        for (const auto& [dep, hash] : deps)
+            id_hash = hot::hash_text(dep.c_str(), hash ^ id_hash);
     }
     char build_id[17];
     std::snprintf(build_id, sizeof build_id, "%016llx", static_cast<unsigned long long>(id_hash));
@@ -1102,9 +1261,37 @@ int run_aot(const Args& args)
                 base.preludes[i].second, true))
             return 1;
     }
-    if (!args.depfile.empty() && !write_depfile(args.depfile, dep_rules))
-        return 1;
     return 0;
+}
+
+// --aot-registry: the global outputs from the <unit>.aot.meta files of --aot-unit. No translation.
+int run_registry(const Args& args)
+{
+    if (args.has_compiler_option || args.out_dir.empty() || !args.has_scripts_file || args.aot_unit)
+        usage();
+    if (args.bad_list_file)
+        return 1;
+    hotc::TranslateOptions base;
+    std::vector<std::string> unit_names;
+    if (!set_translate_options(args, base) || !unit_names_of(args, unit_names))
+        return 1;
+    std::vector<UnitRecord> records(unit_names.size());
+    for (size_t i = 0; i < unit_names.size(); ++i)
+    {
+        const std::string path = args.out_dir + "/" + unit_names[i] + ".aot.meta";
+        std::string text;
+        if (!read_file(path, text))
+        {
+            std::fprintf(stderr, "hotc: error: the unit %s has no meta file %s\n", unit_names[i].c_str(), path.c_str());
+            return 1;
+        }
+        if (!decode_record(text, records[i]))
+        {
+            std::fprintf(stderr, "hotc: error: the meta file %s is not valid\n", path.c_str());
+            return 1;
+        }
+    }
+    return write_registry(args, base, records);
 }
 
 // True when the two paths name the same existing file. A missing file is never the same file.
@@ -1529,14 +1716,16 @@ int main(int argc, char** argv)
         return run_migrate(args);
     if (args.check)
         usage();
-    if (args.aot && args.emit_cpp)
+    if (int(args.aot) + int(args.aot_unit) + int(args.aot_registry) + int(args.emit_cpp) > 1)
         usage();
-    if (args.aot_optimized && !args.aot)
+    if (args.aot_optimized && !args.aot && !args.aot_unit && !args.aot_registry)
     {
         std::fprintf(stderr, "hotc: --aot-optimized needs --aot\n");
         usage();
     }
-    if (args.aot)
+    if (args.aot || args.aot_unit)
         return run_aot(args);
+    if (args.aot_registry)
+        return run_registry(args);
     return args.emit_cpp ? run_emit(args) : run_build(args);
 }
