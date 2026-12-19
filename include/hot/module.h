@@ -66,7 +66,32 @@ struct Module
     // loader gives it to script_register (Registry::generation). Zero: the loader picks the
     // number, 1 for a load and the active generation plus 1 for a reload.
     uint32_t generation = 0;
+    // The build identity of the game that the library is for (the symbol "hot_build_id", hotc
+    // --sdk-identity). Empty: the library names none. AotTable::build_id is the value of the game.
+    std::string build_id = {};
 };
+
+// The version of the binary interface between a game and a mod library. Change it when a mod
+// library of an older Hot++ cannot work with the runtime.
+inline constexpr unsigned kModAbiVersion = 1;
+
+// The platform name of a mod library (mod.json "platform"), for example "linux-x86_64".
+inline constexpr const char* platform_name()
+{
+#if defined(_WIN32) && (defined(_M_ARM64) || defined(__aarch64__))
+    return "windows-arm64";
+#elif defined(_WIN32)
+    return "windows-x86_64";
+#elif defined(__APPLE__) && defined(__aarch64__)
+    return "macos-arm64";
+#elif defined(__APPLE__)
+    return "macos-x86_64";
+#elif defined(__aarch64__)
+    return "linux-arm64";
+#else
+    return "linux-x86_64";
+#endif
+}
 
 // The file suffix of a module library on this platform. macOS uses ".so" too: it is the CMake
 // suffix of a MODULE library there (CMAKE_SHARED_MODULE_SUFFIX), and dlopen takes any name.

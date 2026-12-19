@@ -91,6 +91,8 @@ struct ClangFilesOptions
     // with the object cache. HOT_TRANSLATE_CACHE=0 turns only the translate cache off.
     // The cache also keeps the linked modules. HOT_LINK_CACHE=0 turns only that level off.
     std::string translator_id;
+    // The build identity of the game for a mod library (TranslateOptions::build_id). Empty: none.
+    std::string build_id;
     // The directory of "compile_commands.json" for the IDE plugins (clangd, hot-ls). Empty: the
     // backend writes no database. The environment variable HOT_COMPILE_COMMANDS_DIR overrides it in
     // make_default_backend. After each good build the backend sets the entry of the unit: the

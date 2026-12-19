@@ -4307,8 +4307,10 @@ bool ClangFilesBackend::translate_stage(BuildJob& job, const ScriptSource& sourc
     to.output_name = line_name;
     to.generation = static_cast<int>(generation);
     // A build of a named .so (the tool hotc, "deferred" false) names its generation. A load
-    // does not: its text stays free of the generation.
-    to.export_generation = !deferred;
+    // does not: its text stays free of the generation. A mod library (build_id) does not either:
+    // the loader gives it the next generation, so each mod loads as its own batch.
+    to.export_generation = !deferred && opt_.build_id.empty();
+    to.build_id = opt_.build_id;
     to.include_dirs = opt_.include_dirs;
     // The translator needs the resource dir for the native headers. A portable build finds it at run time.
     to.resource_dir = opt_.resource_dir.empty() ? default_paths().resource_dir : opt_.resource_dir;

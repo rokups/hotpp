@@ -54,6 +54,9 @@ struct TranslateOptions
     // leave it false: then the text has no generation and a later generation hits the object cache.
     // AOT code ignores it.
     bool export_generation = false;
+    // The build identity of the game (AotTable::build_id). Not empty: the module exports it as the
+    // symbol "hot_build_id" (Module::build_id). AOT code ignores it.
+    std::string build_id = {};
     // The session keeps the parsed imports in memory (TranslatorSession::import_cache_size). An
     // unchanged import skips the structure parse, the interface text and the import view. The
     // output does not change. Default false.

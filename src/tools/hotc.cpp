@@ -16,6 +16,9 @@
 // The slot file (default DIR/slots.txt) keeps the slot order between generations.
 // Build the generations of one class in order: 1, then 2, and so on.
 // The tool needs no CMake.
+// The option --sdk-identity FILE (build mode) reads the line "build_id <hex>" of the file
+// hot_aot_identity.txt of a game (AOT mode writes it). Each library then exports the build
+// identity of the game as the symbol "hot_build_id". This makes a mod library (hot_add_mod).
 // A compile error speaks script names (design 4.2). --raw-diagnostics prints the text of the
 // compiler as it is. Emit mode has no compiler, so the option has no effect there.
 //
@@ -37,7 +40,8 @@
 // The option --unit-name NAME gives the unit name of a script (doc/module-level.md, "Unit names").
 // The n-th option is for the n-th file. Without it, the unit name of a file is its name without
 // ".hot" (a ".cpp" script keeps ".cpp"). A name that ends with ".cpp.hot" is an error. The
-// option is for --aot and --emit-cpp. The AOT table names each script by its unit name.
+// option is for each mode. The AOT table names each script by its unit name. In build mode the
+// output files get the unit name (DIR/<unit name>.g<N>.so), and the module gets the unit name.
 // The option --scripts-file FILE reads scripts from a list file. Each line is PATH or
 // PATH<TAB>UNIT_NAME. The tool drops empty lines. A relative PATH is relative to the current
 // directory. The list has no comments. A line without a unit name uses the default. The scripts of
@@ -53,7 +57,8 @@
 // of the scripts, so the output is the same for each count of threads.
 // For each file the tool writes DIR/<unit name>.aot.cpp (generation 1). It also writes
 // DIR/hot_aot_registry.cpp, which defines the constant table hot::aot_table
-// (include/hot/aot.h). The tool does not compile. The CMake function
+// (include/hot/aot.h), and DIR/hot_aot_identity.txt and DIR/hot_aot_slots.txt for the mod SDK.
+// The tool does not compile. The CMake function
 // hot_add_scripts with AOT builds a static library from these files. The program links the
 // library and hot_aot. It has no loader.
 //
@@ -106,6 +111,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <fstream>
 #include <mutex>
 #include <set>
@@ -189,6 +195,7 @@ struct Args
     std::string target, sysroot; // --target, --sysroot: empty means the default of the build
     std::string host_implib; // --host-implib: the import library of the host (build mode)
     std::string cache_dir; // --cache-dir: the object cache (build mode)
+    std::string sdk_identity; // --sdk-identity: hot_aot_identity.txt of the game (build mode, a mod library)
     std::string std_version; // --std=: empty means the standard of the host
     std::vector<std::string> include_dirs, preludes, cxxflags;
     // --aot-include, --aot-exclude, --aot-prelude-name: the text of the table fields (include/hot/aot.h)
@@ -259,6 +266,11 @@ Args parse_args(int argc, char** argv)
                 .push_back(next());
             r.has_aot_only = true;
         }
+        else if (a == "--sdk-identity")
+        {
+            r.sdk_identity = next();
+            r.has_build_only = true;
+        }
         else if (a == "--gen")
         {
             r.gen = std::atoi(next().c_str());
@@ -312,12 +324,10 @@ Args parse_args(int argc, char** argv)
         else if (a == "--prelude")
         {
             r.preludes.push_back(next());
-            r.has_emit_only = true;
         }
         else if (a == "--unit-name")
         {
             r.unit_names.push_back(next());
-            r.has_emit_only = true;
         }
         else if (a == "--strict-borrowed")
             r.strict_borrowed = true;
@@ -944,13 +954,48 @@ int run_aot(const Args& args)
     const std::string includes = text_array("kAotIncludes", args.aot_includes);
     const std::string excludes = text_array("kAotExcludes", args.aot_excludes);
     const std::string prelude_names = text_array("kAotPreludeNames", args.aot_prelude_names);
+    // The build identity (decision 21 of doc/plan-single-aot-mode.md): the registry text, the parse
+    // flags and the content of each native header and imported script. A mod library must have the same value.
+    uint64_t id_hash = hot::hash_script_text(reg);
+    for (const std::string& f : args.cxxflags)
+        id_hash = hot::hash_text(f.c_str(), id_hash);
+    {
+        std::set<std::string> deps;
+        for (const DepRule& rule : dep_rules)
+            deps.insert(rule.deps.begin(), rule.deps.end());
+        for (const std::string& dep : deps)
+        {
+            std::string text;
+            read_file(dep, text);
+            id_hash = hot::hash_text(dep.c_str(), hot::hash_script_text(text) ^ id_hash);
+        }
+    }
+    char build_id[17];
+    std::snprintf(build_id, sizeof build_id, "%016llx", static_cast<unsigned long long>(id_hash));
     reg += "}  // namespace\n\nextern const AotTable aot_table;\n";
     reg += "const AotTable aot_table = {kAotScripts, " + std::to_string(names.size()) + ", kAotSlots, "
         + (args.aot_optimized ? "true" : "false") + ", " + std::to_string(env_hash) + "ull, " + includes + ", "
-        + excludes + ", " + prelude_names + "};\n";
+        + excludes + ", " + prelude_names + ", \"" + build_id + "\"};\n";
     reg += "}  // namespace hot\n";
     if (!write_file(args.out_dir + "/hot_aot_registry.cpp", reg, true))
         return 1;
+    // The identity and the slot manifest for the mod SDK (hot_add_mod reads them).
+    if (!write_file(args.out_dir + "/hot_aot_identity.txt",
+            std::string("build_id ") + build_id + "\nenv_hash " + std::to_string(env_hash) + "\nplatform "
+                + hot::platform_name() + "\nabi " + std::to_string(hot::kModAbiVersion) + "\n",
+            true)
+        || !write_file(args.out_dir + "/hot_aot_slots.txt", args.aot_optimized ? std::string() : slots, true))
+        return 1;
+    // The preludes in the order of the env hash, for the mod SDK: "<index>_<file name>".
+    for (size_t i = 0; i < base.preludes.size(); ++i)
+    {
+        char index[8];
+        std::snprintf(index, sizeof index, "%03zu_", i);
+        fs::create_directories(args.out_dir + "/hot_aot_preludes", ec);
+        if (!write_file(args.out_dir + "/hot_aot_preludes/" + index + fs::path(base.preludes[i].first).filename().string(),
+                base.preludes[i].second, true))
+            return 1;
+    }
     if (!args.depfile.empty() && !write_depfile(args.depfile, dep_rules))
         return 1;
     return 0;
@@ -1127,36 +1172,68 @@ int run_build(const Args& args)
     opt.work_dir = out_dir;
     opt.cache_dir = args.cache_dir;
 
-    std::set<std::string> seen;
-    for (const std::string& s : args.inputs)
+    if (!args.unit_names.empty() && args.unit_names.size() != args.inputs.size())
     {
-        if (!seen.insert(fs::path(s).stem().string()).second)
+        std::fprintf(stderr, "hotc: error: give one --unit-name for each script or none\n");
+        return 1;
+    }
+    // The name of the output files: the unit name, else the stem of the script.
+    auto name_of = [&](size_t i)
+    { return args.unit_names.empty() ? fs::path(args.inputs[i]).stem().string() : args.unit_names[i]; };
+    std::set<std::string> seen;
+    for (size_t i = 0; i < args.inputs.size(); ++i)
+    {
+        if (!seen.insert(name_of(i)).second)
         {
-            std::fprintf(stderr, "hotc: error: two scripts have the name %s\n", fs::path(s).stem().string().c_str());
+            std::fprintf(stderr, "hotc: error: two scripts have the name %s\n", name_of(i).c_str());
+            return 1;
+        }
+    }
+    // A mod library names the build identity of the game (the line "build_id <hex>").
+    if (!args.sdk_identity.empty())
+    {
+        std::ifstream in(args.sdk_identity);
+        for (std::string key; in >> key;)
+            if (key == "build_id")
+                in >> opt.build_id;
+            else
+                in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        if (opt.build_id.empty())
+        {
+            std::fprintf(stderr, "hotc: error: %s names no build_id\n", args.sdk_identity.c_str());
             return 1;
         }
     }
 
     // The tool writes the .so and the .cpp, .o and .d next to it. None may be an input file.
-    for (const std::string& s : args.inputs)
+    for (size_t i = 0; i < args.inputs.size(); ++i)
     {
         const std::string so = single_so
             ? args.output
-            : out_dir + "/" + fs::path(s).stem().string() + ".g" + std::to_string(args.gen) + hot::module_suffix();
+            : out_dir + "/" + name_of(i) + ".g" + std::to_string(args.gen) + hot::module_suffix();
         for (const char* ext : {"", ".cpp", ".o", ".d"})
             if (!check_not_input(args, *ext ? fs::path(so).replace_extension(ext).string() : so))
                 return 1;
         // The cache compiles a private copy "<out_dir>/<unit>.cpp".
-        if (!args.cache_dir.empty() && !check_not_input(args, out_dir + "/" + fs::path(s).stem().string() + ".cpp"))
+        if (!args.cache_dir.empty() && !check_not_input(args, out_dir + "/" + name_of(i) + ".cpp"))
             return 1;
     }
 
     hot::ClangFilesBackend backend(opt);
+    // The preludes of the game (a mod library, hot_add_mod).
+    if (!args.preludes.empty())
+    {
+        hotc::TranslateOptions with_preludes;
+        if (!set_translate_options(args, with_preludes))
+            return 1;
+        backend.set_preludes(std::move(with_preludes.preludes));
+    }
     std::vector<hot::CompileCommandEntry> db;
     std::vector<DepRule> dep_rules;
     bool failed = false;
-    for (const std::string& path : args.inputs)
+    for (size_t i = 0; i < args.inputs.size(); ++i)
     {
+        const std::string& path = args.inputs[i];
         std::string text;
         if (!read_file(path, text))
         {
@@ -1164,12 +1241,12 @@ int run_build(const Args& args)
             failed = true;
             continue;
         }
-        const std::string stem = fs::path(path).stem().string();
         const std::string so =
-            single_so ? args.output : out_dir + "/" + stem + ".g" + std::to_string(args.gen) + hot::module_suffix();
+            single_so ? args.output : out_dir + "/" + name_of(i) + ".g" + std::to_string(args.gen) + hot::module_suffix();
         std::string error;
         std::vector<std::string> deps;
-        const bool built = backend.build({path, text, {}}, static_cast<uint32_t>(args.gen), so, error, &deps);
+        const std::string unit = args.unit_names.empty() ? std::string() : args.unit_names[i];
+        const bool built = backend.build({path, text, {}, unit}, static_cast<uint32_t>(args.gen), so, error, &deps);
         if (!built)
         {
             std::fputs(error.c_str(), stderr);

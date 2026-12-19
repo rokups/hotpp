@@ -76,7 +76,8 @@ constexpr auto field_count(int) -> decltype(T{std::declval<A>()..., std::declval
 //   - probe_unit: not in the key. The output does not change: a kept unit gives the facts of a plain parse.
 //   - allow_body_parse: not in the key. Only hot-ls sets it false, and hot-ls has no translate cache.
 //   - body_job: not in the key. A hot-ls job only; it moves the bodies parse out of the translate.
-static_assert(field_count<hotc::TranslateOptions>(0) == 29,
+//   - build_id: in the key only when not empty (a mod library). Other keys stay the same.
+static_assert(field_count<hotc::TranslateOptions>(0) == 30,
     "TranslateOptions has a new field: decide if it goes into the key of the translate cache");
 
 void add_list(Hash64& h, const std::vector<std::string>& v)
@@ -131,6 +132,8 @@ void add_options(Hash64& h, const hotc::TranslateOptions& o, const std::string& 
     h.add_u64(o.aot_optimized);
     h.add_u64(o.split_shell);
     h.add_u64(o.export_generation);
+    if (!o.build_id.empty())
+        h.add_text("build-id:" + o.build_id);
     if (o.import_cache)
         h.add_text("import-cache");
     if (o.lenient_imports)

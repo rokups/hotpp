@@ -1874,6 +1874,7 @@ struct Options
     bool aot = false; // AOT code: each thunk carries its signature key (see TranslateOptions::aot)
     bool aot_optimized = false; // optimized AOT code (see TranslateOptions::aot_optimized)
     bool export_generation = false; // see TranslateOptions::export_generation
+    std::string build_id; // see TranslateOptions::build_id
 };
 
 struct ManifestEntry
@@ -2288,6 +2289,7 @@ void translate_impl(
     opt.aot = in.aot;
     opt.aot_optimized = in.aot_optimized;
     opt.export_generation = in.export_generation;
+    opt.build_id = in.build_id;
     opt.includes = in.include_dirs;
     opt.resource_dir = in.resource_dir;
     opt.target = in.target;
@@ -10504,6 +10506,8 @@ void translate_impl(
     if (opt.export_generation && !opt.aot && !opt.aot_optimized)
         o.w("extern \"C\" HOT_MODULE_EXPORT const uint32_t hot_module_generation = "
             + std::to_string(opt.gen) + ";\n\n");
+    if (!opt.build_id.empty() && !opt.aot && !opt.aot_optimized)
+        o.w("extern \"C\" HOT_MODULE_EXPORT const char hot_build_id[] = \"" + opt.build_id + "\";\n\n");
     o.w("extern \"C\" void script_register(hot::Registry& reg)\n{\n");
     o.w("    GEN = reg.generation();\n");
     for (const auto& t : gen_regs)

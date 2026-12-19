@@ -109,6 +109,9 @@ struct AotTable
     size_t exclude_count = 0;
     const char* const* prelude_names = nullptr;
     size_t prelude_count = 0;
+    // The build identity of the program (hotc --aot, a 16-digit hex text). A mod library must
+    // name the same value (Module::build_id). Null: an older table.
+    const char* build_id = nullptr;
 };
 
 // The glob rule of AotTable: "*" matches each character sequence, also with "/". "?" matches one character.

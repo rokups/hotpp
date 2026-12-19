@@ -212,6 +212,13 @@ LoadResult open_library(const std::string& path, const std::string& origin, bool
     r.module = Module{fn, std::move(owner), origin, {}, {}};
     r.module->entry_main = entry;
     r.module->generation = gen ? *gen : 0u;
+#ifdef _WIN32
+    auto build_id = reinterpret_cast<const char*>(GetProcAddress(reinterpret_cast<HMODULE>(h), "hot_build_id"));
+#else
+    auto build_id = static_cast<const char*>(dlsym(h, "hot_build_id"));
+#endif
+    if (build_id)
+        r.module->build_id = build_id;
     return r;
 }
 #endif
