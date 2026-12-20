@@ -292,6 +292,7 @@ struct PchUse
 {
     std::string path;
     std::vector<std::string> files;
+    std::set<std::string> system; // the files of "files" that are system headers (make_pch records them)
 };
 void parse_bases(const std::string& script_probe, const std::string& shared_probe, const std::vector<std::string>& args,
     const std::set<std::string>& names,
@@ -300,14 +301,14 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     std::map<std::string, std::string>& answers, const VirtualFiles& virtual_files, hot::FileSystem* fs,
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
     hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes = {},
-    const PchUse* pch = nullptr);
+    const PchUse* pch = nullptr, bool want_index = false);
 // "path" with a suffix that no other call (thread or process) makes: a temporary file for a rename.
 std::string unique_temp_name(const std::string& path);
 // The PCH of the fixed probe head (hotc --make-pch). "args" has no "-I" of the script directory.
 void make_pch(const std::string& out, const std::vector<std::string>& args, const std::string& head);
-// True: the PCH "pch" fits "args" and the start of "probe". "files" then has the headers of the PCH.
+// True: the PCH "pch" fits "args" and the start of "probe". "use" then has the headers of the PCH.
 bool use_pch(const std::string& pch, const std::vector<std::string>& args, const std::string& probe,
-    const std::string& script_dir, std::vector<std::string>& files);
+    const std::string& script_dir, PchUse& use);
 std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, const std::string& key,
     const std::set<std::string>& names, const std::vector<FactReq>& reqs, const std::vector<std::string>& queries,
     const std::function<void(std::map<std::string, BaseInfo>&, std::vector<FileStamp>&, Hierarchy&, FactMap&,
@@ -315,17 +316,17 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
         const std::vector<std::string>&, bool, bool, ProbeIndex&)>& parse,
     Hierarchy& hierarchy, FactMap& facts_out, std::map<std::string, std::string>& answers_out, hot::FileSystem* fs,
     std::vector<std::string>* deps, std::vector<std::string>* shadows, int64_t* parse_start_ns,
-    hotc::TranslateTiming* timing, const std::string& marker);
+    hotc::TranslateTiming* timing, const std::string& marker, const std::string& cache_dir = {});
 
 long long now_ns();
-FileStamp stamp_of(hot::FileSystem* fs, const std::string& path);
+// "text" (can be null) gets the content of a file on the disk.
+FileStamp stamp_of(hot::FileSystem* fs, const std::string& path, std::string* text = nullptr);
 bool stamp_fresh(hot::FileSystem* fs, FileStamp& rec);
 bool changed_in_parse(hot::FileSystem* fs, const FileStamp& f,
     const std::vector<std::pair<std::string, std::string>>& parsed, long long start);
 void add_shadow_stamps(hot::FileSystem* fs, const std::string& rel, const std::vector<std::string>& dirs,
     std::set<std::string>& seen, std::vector<FileStamp>& files, long long start);
-void quoted_includes(
-    CXTranslationUnit tu, CXFile f, const std::string& path, std::set<std::pair<std::string, std::string>>& out);
+void quoted_includes(std::string_view text, const std::string& path, std::set<std::pair<std::string, std::string>>& out);
 bool is_global_type_query(const std::string& q);
 bool is_decl_query(const std::string& q);
 extern const char* const kGlobalTypeAll;
@@ -357,6 +358,7 @@ struct TranslatorSession::Impl
         int64_t parse_start_ns = 0;
         uint64_t used = 0; // the LRU tick; the map "mutex" guards it, so "reset" keeps it
         // Clears all data fields. The caller holds "mutex". If you add a field, add it here.
+        // Also add a new field to entry_fields in session_disk.cpp and change kSessionDiskVersion.
         void reset()
         {
             files.clear();

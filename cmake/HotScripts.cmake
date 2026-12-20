@@ -541,7 +541,7 @@ function(hot_add_scripts)
     foreach(abs unit IN ZIP_LISTS scripts units)
         set(out ${A_OUT_DIR}/${unit})
         list(APPEND metas ${out}.aot.meta)
-        set(unit_args ${optimized_args})
+        set(unit_args ${optimized_args} --facts-cache ${A_OUT_DIR}/facts)
         set(unit_deps ${hotc_dep} ${abs} ${A_PRELUDES} ${parse_files} ${A_DEPENDS})
         # A ".cpp" script parses with -D__HOTSCRIPT__=1: the PCH does not fit it.
         if(NOT abs MATCHES "\\.cpp$")

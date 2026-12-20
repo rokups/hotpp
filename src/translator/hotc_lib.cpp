@@ -4265,8 +4265,8 @@ void translate_impl(
         make_pch(in.pch, pch_args, pch_head);
         return;
     }
-    PchUse pch_use{in.pch, {}};
-    const bool with_pch = !in.pch.empty() && use_pch(in.pch, pch_args, probe, script_dir, pch_use.files);
+    PchUse pch_use{in.pch, {}, {}};
+    const bool with_pch = !in.pch.empty() && use_pch(in.pch, pch_args, probe, script_dir, pch_use);
     std::set<std::string> import_paths, base_names;
     for (const auto& im : sc.imports)
         import_paths.insert(im.path);
@@ -4305,6 +4305,8 @@ void translate_impl(
         for (const auto& v : res.virtual_files)
             key += "@" + v.first + "\n";
     }
+    // The key of a host file system has a process id: no other process can use the file.
+    const std::string* disk_dir = fs || in.facts_cache_dir.empty() ? nullptr : &in.facts_cache_dir;
     std::vector<std::string> script_class_names;
     for (const ClassDef& cd : sc.classes)
         script_class_names.push_back(cd.name);
@@ -4328,10 +4330,10 @@ void translate_impl(
     {
         parse_bases(probe, shared_probe, args, names_in, import_paths, out, files, h, reqs_in, fm, queries_in, qa,
             res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
-            &res.timing, in.body_job, script_class_names, with_pch ? &pch_use : nullptr);
+            &res.timing, in.body_job, script_class_names, with_pch ? &pch_use : nullptr, disk_dir != nullptr);
     },
         hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
-        &res.timing, in.unknown_marker);
+        &res.timing, in.unknown_marker, disk_dir ? *disk_dir : std::string());
     for (const LayoutHeads& l : layout_heads) // no answer: the heads differ
         if (const std::string& h = query_answers[kHeadQuery + head_key(l.mine)];
             h.empty() || h != query_answers[kHeadQuery + head_key(l.now)])
@@ -5701,6 +5703,11 @@ void translate_impl(
         }
         return found;
     };
+    // The types of a variable name over all units: one find in "write_own" and not a loop over the units.
+    std::map<std::string, std::vector<std::string>> var_types;
+    for (const auto& [unit, vars] : unit_vars)
+        for (const auto& [name, type] : vars)
+            var_types[name].push_back(type);
     // The written types of the calls of "seeds". The entry "cut" does not follow its call of
     // "cut_name" once: the caller copies nothing that this call writes (HOT-178).
     auto closure = [&](const std::vector<const FnEntry*>& seeds, const FnEntry* cut, const std::string& cut_name,
@@ -5744,6 +5751,14 @@ void translate_impl(
                         found = true;
                     }
                 };
+                auto take_all = [&](const std::string& var)
+                {
+                    if (const auto v = var_types.find(var); v != var_types.end())
+                    {
+                        into.insert(v->second.begin(), v->second.end());
+                        found = true;
+                    }
+                };
                 const ClassDef* d = class_by_name.count(e.owner) ? class_by_name.at(e.owner) : nullptr;
                 for (int depth = 0; d && depth < 64; d = script_parent(*d), ++depth)
                 {
@@ -5761,18 +5776,14 @@ void translate_impl(
                                 into.insert(pr.script_type.empty() ? pr.type : pr.script_type);
                                 found = true;
                             }
-                    for (const auto& u : unit_vars)
-                    {
-                        take(u.first, d->name + "__" + x);
-                        take(u.first, d->name + "____p_" + x);
-                    }
+                    take_all(d->name + "__" + x);
+                    take_all(d->name + "____p_" + x);
                 }
                 if (!found)
                     take(e.unit, x);
                 if (found)
                     return true;
-                for (const auto& u : unit_vars)
-                    take(u.first, x);
+                take_all(x);
                 return false;
             };
             auto write_member = [&](const std::string& g)
@@ -5878,9 +5889,15 @@ void translate_impl(
 
     // The parts of the parameter analysis that do not depend on the class.
     hotc::ParamContext lib_ctx;
-    lib_ctx.class_fields = [&sc, &script_parent, &alias_type, &guard_names](const std::string& type)
+    // The memo skips the scan of all classes per call; guard_names only grows, so no replay is needed.
+    std::map<std::string, std::vector<std::string>> class_fields_memo;
+    lib_ctx.class_fields = [&sc, &script_parent, &alias_type, &guard_names, &class_fields_memo](const std::string& type)
+        -> std::vector<std::string>
     {
-        std::vector<std::string> r;
+        const auto [slot, fresh] = class_fields_memo.try_emplace(type);
+        if (!fresh)
+            return slot->second;
+        std::vector<std::string>& r = slot->second;
         // "$C" is a handle: a write of the field can release the object.
         const std::string name = !type.empty() && type[0] == '$' ? type.substr(1) : type;
         guard_names.insert(name + "#fields"); // a change of the field set of the class makes the importer stale

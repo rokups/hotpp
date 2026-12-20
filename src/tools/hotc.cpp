@@ -133,6 +133,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -148,6 +149,35 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+
+// HOT_TIMING_ALL=1: all TranslateTiming fields of one translate call to stderr.
+static void print_timing_all(const hotc::TranslateTiming& t, std::chrono::steady_clock::duration wall)
+{
+    const auto ms = [](int64_t ns) { return static_cast<double>(ns) / 1e6; };
+    const auto L = [&](const char* n, int64_t ns) { std::fprintf(stderr, "timing %-18s %9.1f ms\n", n, ms(ns)); };
+    const auto C = [&](const char* n, int64_t v) { std::fprintf(stderr, "timing %-18s %9lld\n", n, static_cast<long long>(v)); };
+    L("front_ns", t.front_ns); L("parse_ns", t.parse_ns); L("parse_wait_ns", t.parse_wait_ns);
+    L("reparse_ns", t.reparse_ns); L("stamps_ns", t.stamps_ns); L("disk_load_ns", t.disk_load_ns); L("walk_ns", t.walk_ns);
+    L("body_parse_ns", t.body_parse_ns); L("lower_ns", t.lower_ns); L("check_ns", t.check_ns);
+    L("emit_ns", t.emit_ns); L("import_read_ns", t.import_read_ns); L("import_parse_ns", t.import_parse_ns);
+    L("import_view_ns", t.import_view_ns); L("import_copy_ns", t.import_copy_ns);
+    L("foreign_class_ns", t.foreign_class_ns); L("own_class_ns", t.own_class_ns); L("check_class_ns", t.check_class_ns);
+    C("parses", t.parses); C("absent", t.absent); C("body_parses", t.body_parses); C("body_unknown", t.body_unknown);
+    C("root_walks", t.root_walks); C("unit_reused", t.unit_reused); C("preamble_builds", t.preamble_builds);
+    C("import_cache_hits", t.import_cache_hits); C("import_cache_misses", t.import_cache_misses);
+    C("foreign_classes", t.foreign_classes); C("own_classes", t.own_classes);
+    std::fprintf(stderr, "timing first_absent        %s\n", t.first_absent.empty() ? "-" : t.first_absent.c_str());
+    for (int i = 0; i < 16; ++i)
+        if (t.front_step_ns[i])
+            std::fprintf(stderr, "timing front_step[%d]       %9.1f ms\n", i, ms(t.front_step_ns[i]));
+    for (int r = 0; r < 2; ++r)
+        for (int i = 0; i < 40; ++i)
+            if (t.step_ns[r][i])
+                std::fprintf(stderr, "timing step[%d][%d]          %9.1f ms\n", r, i, ms(t.step_ns[r][i]));
+    L("sum(f+lo+ch+em)", t.front_ns + t.lower_ns + t.check_ns + t.emit_ns);
+    std::fprintf(stderr, "timing wall                %9.1f ms\n",
+        std::chrono::duration<double, std::milli>(wall).count());
+}
 
 namespace
 {
@@ -183,6 +213,7 @@ namespace
         "  --mask-embedded      mask the <script> blocks of <in>, write <out.hot>; no block: no file, exit code 0\n"
         "Each mode also accepts:\n"
         "  --depfile <path>     write the headers and imported scripts that the translation read (Make format)\n"
+        "  --facts-cache <dir>  keep the native facts of the parse in <dir>; a later run reads them\n"
         "  --target <triple>    the target triple of the parse and of the modules (-target)\n"
         "  --sysroot <dir>      the sysroot of the parse and of the modules (--sysroot=)\n"
         "  --host-implib <path> the import library of the host for the link of a module DLL (build mode)\n"
@@ -260,6 +291,7 @@ struct Args
     bool make_pch = false; // --make-pch: write the PCH of the probe head to "out"
     std::string out; // --out
     std::string pch; // --pch
+    std::string facts_cache; // --facts-cache
     bool has_compiler_option = false; // --cxx, --cxxflag, --slots, --gen, -o
     std::vector<std::string> inputs;
     std::vector<std::string> unit_names; // --unit-name: one for each input, in the order of the inputs
@@ -394,6 +426,8 @@ Args parse_args(int argc, char** argv)
             r.out = next();
         else if (a == "--pch")
             r.pch = next();
+        else if (a == "--facts-cache")
+            r.facts_cache = next();
         else if (a == "--depfile")
             r.depfile = next();
         else if (a == "--target")
@@ -708,6 +742,7 @@ bool set_translate_options(const Args& args, hotc::TranslateOptions& opt)
     opt.include_dirs = args.include_dirs;
     opt.defines = args.defines;
     opt.pch = args.pch;
+    opt.facts_cache_dir = args.facts_cache;
     for (const std::string& file : args.preludes)
     {
         std::string text;
@@ -971,7 +1006,10 @@ int run_aot(const Args& args)
             opt.script_text = std::move(unit);
         }
         slot.read_ok = true;
+        const auto wall_start = std::chrono::steady_clock::now();
         slot.r = hotc::translate(opt, session);
+        if (const char* e = std::getenv("HOT_TIMING_ALL"); e && std::string(e) == "1")
+            print_timing_all(slot.r.timing, std::chrono::steady_clock::now() - wall_start);
         slot.diag = diagnostics_text(args, opt, slot.r);
         if (!slot.r.ok)
             return;

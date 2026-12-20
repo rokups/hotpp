@@ -136,6 +136,9 @@ struct TranslateOptions
     std::string pch = {};
     // True: make the PCH "pch" of the fixed probe head (hotc --make-pch). The script is not translated.
     bool make_pch = false;
+    // A directory for the native facts of the session (hotc --facts-cache). A later process reads them and
+    // parses only when a header changed. Empty: off. Not used with "fs".
+    std::string facts_cache_dir = {};
 };
 
 // The scripts of a build: pairs of the name that "#line" uses and the script text.
@@ -418,6 +421,7 @@ struct TranslateTiming
     int body_unknown = 0; // the "stable" facts that allow_body_parse = false left unknown
     int64_t body_parse_ns = 0;
     int64_t stamps_ns = 0;
+    int64_t disk_load_ns = 0; // the read of the facts cache file (TranslateOptions::facts_cache_dir)
     int64_t root_walks = 0; // the walks of the whole probe unit (a delta of a type miss needs none)
     int64_t walk_ns = 0;
     int64_t unit_reused = 0; // the parses that reparsed a kept unit

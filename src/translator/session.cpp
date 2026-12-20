@@ -3,6 +3,7 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 // The caches of a TranslatorSession and the facts that it keeps.
+#include "session_disk.h"
 #include "translator_internal.h"
 
 namespace hotc
@@ -113,7 +114,7 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
         const std::vector<std::string>&, bool, bool, ProbeIndex&)>& parse,
     Hierarchy& hierarchy, FactMap& facts_out, std::map<std::string, std::string>& answers_out, hot::FileSystem* fs,
     std::vector<std::string>* deps, std::vector<std::string>* shadows, int64_t* parse_start_ns,
-    hotc::TranslateTiming* timing, const std::string& marker)
+    hotc::TranslateTiming* timing, const std::string& marker, const std::string& cache_dir)
 {
     // A name with the marker is not declared: it is no miss, and the answer is the one of a failed lookup.
     const auto marked = [&](const std::string& s) { return !marker.empty() && s.find(marker) != std::string::npos; };
@@ -124,6 +125,23 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
         timing->parse_wait_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now() - wait_start).count();
     auto& e = *entry;
+    // A loaded entry is a warm entry: the stamp check below decides if it is fresh.
+    SessionDiskHeader header;
+    std::string disk_file;
+    if (!cache_dir.empty() && !fs)
+    {
+        header = disk_header(key);
+        if (!header.exe_stamp.empty())
+            disk_file = facts_file(cache_dir, key);
+    }
+    if (!disk_file.empty() && e.files.empty())
+    {
+        const auto load_start = std::chrono::steady_clock::now();
+        load_entry_file(disk_file, header, e);
+        if (timing)
+            timing->disk_load_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - load_start).count();
+    }
     const auto stamps_start = std::chrono::steady_clock::now();
     bool fresh = !e.files.empty();
     for (size_t i = 0; fresh && i < e.files.size(); ++i)
@@ -267,6 +285,8 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
         e.queries = std::move(answers);
         // The facts of a fresh entry stay. They come from the earlier parse.
         e.parse_start_ns = e.parse_start_ns != 0 ? std::min(e.parse_start_ns, start) : start;
+        if (!disk_file.empty())
+            save_entry_file(disk_file, header, e);
     }
     for (const FileStamp& f : e.files)
     {

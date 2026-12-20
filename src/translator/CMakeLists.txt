@@ -65,7 +65,7 @@ endif()
 set(HOT_LIBCLANG_VERSION_MAJOR "${_hot_build_major}" CACHE INTERNAL "The major version of libclang in this build")
 # The root file reads these for the SDK package config (HotConfig.cmake).
 set(HOT_LIBCLANG_FILE "${_hot_libclang_file}" CACHE INTERNAL "The libclang file of this build")
-add_library(hotc_lib STATIC hotc_lib.cpp vfs.cpp file_time.cpp emit.cpp lower.cpp types.cpp check.cpp const_infer.cpp nullcheck.cpp await_ptr.cpp alive_flow.cpp borrow_flow.cpp lint.cpp migrate.cpp migrate_bang.cpp migrate_access.cpp migrate_class.cpp migrate_interop.cpp migrate_borrow.cpp migrate_iface.cpp refs.cpp lambda_key.cpp file_stamps.cpp probe.cpp session.cpp diag_rewrite.cpp surface_types.cpp cpp_form.cpp unsafe_gates.cpp
+add_library(hotc_lib STATIC hotc_lib.cpp vfs.cpp file_time.cpp emit.cpp lower.cpp types.cpp check.cpp const_infer.cpp nullcheck.cpp await_ptr.cpp alive_flow.cpp borrow_flow.cpp lint.cpp migrate.cpp migrate_bang.cpp migrate_access.cpp migrate_class.cpp migrate_interop.cpp migrate_borrow.cpp migrate_iface.cpp refs.cpp lambda_key.cpp file_stamps.cpp probe.cpp session.cpp session_disk.cpp diag_rewrite.cpp surface_types.cpp cpp_form.cpp unsafe_gates.cpp
     parser/script_grammar.cpp parser/cpp_frontend.cpp parser/generics.cpp
     parser/expression_grammar.cpp parser/statement_grammar.cpp parser/type_grammar.cpp)
 # The build id of the translator (hotc::translator_build_id): a hash of the translator sources
@@ -99,6 +99,7 @@ target_link_libraries(hotc_lib PUBLIC $<BUILD_INTERFACE:${HOT_LIBCLANG_TARGET}>)
 target_link_libraries(hotc_lib PRIVATE $<BUILD_INTERFACE:foonathan::lexy::core>)
 # hot_runtime has hot::mingw_target_flags (command_line.cpp) for the parse of a MinGW target.
 target_link_libraries(hotc_lib PUBLIC hot_runtime)
+target_link_libraries(hotc_lib PRIVATE ${CMAKE_DL_LIBS}) # dladdr: the stamp of the libclang file
 # The translator builds with the standard of the project (default C++17). The parse of the native
 # headers uses the standard of the host (HOT_CXX_STANDARD, include/hot/config.h).
 hot_effective_cxx_standard(HOT_HOST_CXX_STANDARD hot_runtime_core)

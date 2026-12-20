@@ -80,7 +80,8 @@ constexpr auto field_count(int) -> decltype(T{std::declval<A>()..., std::declval
 //   - register_name: in the key only when not empty (a unit of one mod library).
 //   - pch: not in the key. The output does not change: the parse with the PCH gives the facts of a plain parse.
 //   - make_pch: not in the key. A translate with it makes no output; only hotc --make-pch sets it.
-static_assert(field_count<hotc::TranslateOptions>(0) == 33,
+//   - facts_cache_dir: not in the key. A loaded entry gives the facts of a parse; the stamps check them.
+static_assert(field_count<hotc::TranslateOptions>(0) == 34,
     "TranslateOptions has a new field: decide if it goes into the key of the translate cache");
 
 void add_list(Hash64& h, const std::vector<std::string>& v)

@@ -1955,7 +1955,7 @@ namespace
 {
 std::string pch_stamp(const std::vector<std::string>& args)
 {
-    std::string s = "hotc-pch 1\n" + cxs(clang_getClangVersion()) + "\n";
+    std::string s = "hotc-pch 2\n" + cxs(clang_getClangVersion()) + "\n";
     for (const std::string& a : args)
         s += "arg " + a + "\n";
     return s + "head\n";
@@ -1997,17 +1997,21 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
         clang_disposeDiagnostic(d);
     }
     ok = ok && clang_saveTranslationUnit(tu, part.c_str(), CXSaveTranslationUnit_None) == CXSaveError_None;
-    std::vector<std::string> paths;
+    std::vector<CXFile> found;
     if (ok)
         clang_getInclusions(
-            tu,
-            [](CXFile f, CXSourceLocation*, unsigned, CXClientData d)
-            { static_cast<std::vector<std::string>*>(d)->push_back(cxs(clang_getFileName(f))); },
-            &paths);
-    std::string text = pch_stamp(args) + head + "end\n";
-    for (const std::string& p : paths)
-        if (p != main_path) // the probe exists only in memory
+            tu, [](CXFile f, CXSourceLocation*, unsigned, CXClientData d) { static_cast<std::vector<CXFile>*>(d)->push_back(f); },
+            &found);
+    // The "system" lines save the slow system check of each PCH header in each use (parse_bases).
+    std::string text = pch_stamp(args) + head + "end\n", system;
+    for (const CXFile f : found)
+        if (const std::string p = cxs(clang_getFileName(f)); p != main_path) // the probe exists only in memory
+        {
             text += "file " + p + "\n";
+            if (clang_Location_isInSystemHeader(clang_getLocation(tu, f, 1, 1)))
+                system += "system " + p + "\n";
+        }
+    text += system;
     if (tu)
         clang_disposeTranslationUnit(tu);
     clang_disposeIndex(idx);
@@ -2028,8 +2032,9 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
 }
 
 bool use_pch(const std::string& pch, const std::vector<std::string>& args, const std::string& probe,
-    const std::string& script_dir, std::vector<std::string>& files)
+    const std::string& script_dir, PchUse& use)
 {
+    std::vector<std::string>& files = use.files;
     std::ifstream in(pch + ".txt", std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const std::string stamp = pch_stamp(args);
@@ -2041,10 +2046,13 @@ bool use_pch(const std::string& pch, const std::vector<std::string>& args, const
     if (probe.compare(0, head_size, text, stamp.size(), head_size) != 0)
         return false;
     files.clear();
+    use.system.clear();
     std::istringstream lines(text.substr(end + 5));
     for (std::string line; std::getline(lines, line);)
         if (line.rfind("file ", 0) == 0)
             files.push_back(line.substr(5));
+        else if (line.rfind("system ", 0) == 0)
+            use.system.insert(line.substr(7));
     // The include dir of the script comes first. A header there that hides a PCH header makes another parse.
     for (const std::string& f : files)
         for (const std::string& a : args)
@@ -2061,7 +2069,7 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     std::map<std::string, std::string>& answers, const VirtualFiles& virtual_files, hot::FileSystem* fs,
     hotc::TuCache* cache, const std::string& key, bool reuse, bool delta, ProbeIndex& index,
     hotc::TranslateTiming* timing, hotc::BodyJob* defer, const std::vector<std::string>& script_classes,
-    const PchUse* pch)
+    const PchUse* pch, bool want_index)
 {
     const auto since = [](std::chrono::steady_clock::time_point& t)
     {
@@ -2272,43 +2280,78 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     {
         std::set<std::string> seen;
         std::set<std::pair<std::string, std::string>> quoted; // (directory of the includer, name)
+        // clang_getLocation of a file start searches all source entries: too slow for each header.
+        // An "#include" location of a file gives its system flag fast. A PCH list has the flags of its headers.
+        std::map<std::string, bool> system; // by the name of libclang
+        if (used_pch)
+            for (const std::string& f : used_pch->files)
+                system.emplace(f, used_pch->system.count(f) != 0);
         struct IncludeCtx
         {
-            std::set<std::string>* seen;
-            std::set<std::pair<std::string, std::string>>* quoted;
-            std::vector<FileStamp>* files;
-            hot::FileSystem* fs;
-                const std::map<std::string, std::string>* virtual_names;
-            CXTranslationUnit tu;
-            const std::string* main_path;
+            std::vector<CXFile> found;
+            std::map<std::string, bool>* system;
         };
-        auto on_include = [](CXFile f, CXSourceLocation*, unsigned, CXClientData d)
+        auto on_include = [](CXFile f, CXSourceLocation* stack, unsigned len, CXClientData d)
         {
             auto* v = static_cast<IncludeCtx*>(d);
-            std::string path = cxs(clang_getFileName(f));
-            // The probe file. Not "depth == 0": with a preamble, libclang gives other depths.
-            if (path == *v->main_path)
+            v->found.push_back(f);
+            if (len == 0)
                 return;
-            const auto vn = v->virtual_names->find(path);
-            if (vn != v->virtual_names->end())
-                path = vn->second; // an unsaved file: the stamp uses the path of the file system
-            if (v->seen->insert(path).second)
-            {
-                v->files->push_back(stamp_of(v->fs, path));
-                // The start of the file itself tells if the file is a system header.
-                v->files->back().system = clang_Location_isInSystemHeader(clang_getLocation(v->tu, f, 1, 1)) != 0;
-                // A new file beside a system header is not a usual case: no stamps for it.
-                if (!v->files->back().system)
-                    quoted_includes(v->tu, f, path, *v->quoted);
-            }
+            CXFile includer = nullptr;
+            unsigned offset = 0;
+            clang_getFileLocation(stack[0], &includer, nullptr, nullptr, &offset);
+            // The start of the includer, as clang_getLocation(1, 1) gives it: a "#pragma GCC system_header"
+            // before the "#include" has no effect there. The raw location of a file is its global offset.
+            // shortcut: a file that two include dirs of other kinds both include gets the flag of one of them.
+            CXSourceLocation start = stack[0];
+            start.int_data -= offset;
+            // shortcut: int_data is opaque in the libclang docs, so check that the result is offset 0 of the includer.
+            CXFile f2 = nullptr;
+            unsigned o2 = 1;
+            clang_getFileLocation(start, &f2, nullptr, nullptr, &o2);
+            if (includer && clang_File_isEqual(f2, includer) && o2 == 0)
+                v->system->emplace(cxs(clang_getFileName(includer)), clang_Location_isInSystemHeader(start) != 0);
         };
-        IncludeCtx ctx{&seen, &quoted, &files, fs, &virtual_names, tu, &main_path};
+        IncludeCtx ctx{{}, &system};
         files.clear();
         clang_getInclusions(tu, on_include, &ctx);
         // libclang gives no inclusions of a PCH that "-include-pch" loads.
         if (used_pch)
             for (const std::string& f : used_pch->files)
-                on_include(clang_getFile(tu, f.c_str()), nullptr, 0, &ctx);
+                ctx.found.push_back(clang_getFile(tu, f.c_str()));
+        for (const CXFile f : ctx.found)
+        {
+            const std::string name = cxs(clang_getFileName(f));
+            // The probe file. Not "depth == 0": with a preamble, libclang gives other depths.
+            if (name == main_path)
+                continue;
+            const auto vn = virtual_names.find(name);
+            // An unsaved file: the stamp uses the path of the file system.
+            const std::string& path = vn != virtual_names.end() ? vn->second : name;
+            if (!seen.insert(path).second)
+                continue;
+            // The start of the file itself tells if the file is a system header.
+            const auto sys = system.find(name);
+            const bool is_system = sys != system.end()
+                ? sys->second
+                : clang_Location_isInSystemHeader(clang_getLocation(tu, f, 1, 1)) != 0;
+            std::string text;
+            files.push_back(stamp_of(fs, path, is_system ? nullptr : &text));
+            files.back().system = is_system;
+            // A new file beside a system header is not a usual case: no stamps for it.
+            if (is_system)
+                continue;
+            // The text of a file on the disk is the text of the parse, else the stamp is stale.
+            // clang_getFileContents also searches all source entries.
+            std::string_view parsed = text;
+            if (files.back().virt || vn != virtual_names.end())
+            {
+                size_t size = 0;
+                const char* data = clang_getFileContents(tu, f, &size);
+                parsed = data ? std::string_view(data, size) : std::string_view();
+            }
+            quoted_includes(parsed, path, quoted);
+        }
         // The stamps come after the parse.
         for (FileStamp& f : files)
             f.stale = changed_in_parse(fs, f, virtual_files, start_ns);
@@ -2498,7 +2541,7 @@ void parse_bases(const std::string& script_probe, const std::string& shared_prob
     {
         collect_hierarchy(root, hierarchy);
         index = {};
-        if (keep_unit) // only a kept unit has the slow first walk
+        if (keep_unit || want_index) // a kept unit or a disk entry: the slow first walk pays back in each delta
         {
             index.declared = collect_declared(root);
             fill_code_index(root, index);

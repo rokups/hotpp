@@ -30,7 +30,7 @@ unsigned long long hash_file(const std::string& path)
 
 // Reads the stamp. The stamp has the hash of the content of an existing file.
 // The host file system "fs" (can be null) wins over the disk for the same path.
-FileStamp stamp_of(hot::FileSystem* fs, const std::string& path)
+FileStamp stamp_of(hot::FileSystem* fs, const std::string& path, std::string* text)
 {
     FileStamp f;
     f.path = path;
@@ -58,7 +58,14 @@ FileStamp stamp_of(hot::FileSystem* fs, const std::string& path)
         f.size = static_cast<long long>(t.size);
         f.ino = static_cast<unsigned long long>(t.ino);
         f.hashed = f.mtime_ns > now_ns() - kRecentNs;
-        f.hash = hash_file(path);
+        if (!text)
+            f.hash = hash_file(path);
+        else
+        {
+            std::ifstream in(path, std::ios::binary);
+            text->assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            f.hash = hash_text(*text);
+        }
     }
     return f;
 }
@@ -173,24 +180,21 @@ void add_shadow_stamps(hot::FileSystem* fs, const std::string& rel, const std::v
             return;
         }
         if (seen.insert(cand).second)
-            files.push_back(stamp_of(fs, cand));
+        { // the stamp_of of a missing file, without a second stat
+            files.emplace_back();
+            files.back().path = cand;
+        }
     }
 }
 
 // Adds (directory of "path", name) for each quoted "#include" line of the text of "f". The
 // search of a quoted include starts in the directory of the includer. A line in a comment or in
 // "#if 0" also counts: that costs one stamp only.
-void quoted_includes(
-    CXTranslationUnit tu, CXFile f, const std::string& path, std::set<std::pair<std::string, std::string>>& out)
+void quoted_includes(std::string_view text, const std::string& path, std::set<std::pair<std::string, std::string>>& out)
 {
-    size_t size = 0;
-    const char* data = clang_getFileContents(tu, f, &size);
-    if (!data)
-        return;
     std::string dir = std::filesystem::path(path).parent_path().string();
     if (dir.empty())
         dir = ".";
-    const std::string_view text(data, size);
     for (size_t at = 0; at < text.size();)
     {
         const size_t eol = std::min(text.find('\n', at), text.size());
