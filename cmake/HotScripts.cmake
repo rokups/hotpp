@@ -442,7 +442,7 @@ function(hot_add_scripts)
     foreach(unit ${units})
         list(APPEND sources ${A_OUT_DIR}/${unit}.aot.cpp)
         # The interface header of the script: the TUs of the importers include it.
-        list(APPEND iface_headers ${A_OUT_DIR}/${unit}.iface.h)
+        list(APPEND iface_headers ${A_OUT_DIR}/${unit}.iface.h ${A_OUT_DIR}/${unit}.shell.h)
     endforeach()
     set(registry ${A_OUT_DIR}/hot_aot_registry.cpp)
     foreach(p ${A_PRELUDES})
@@ -567,7 +567,7 @@ function(hot_add_scripts)
             COMMAND ${hotc_cmd} --aot-unit ${abs} --unit-name ${unit} --out-dir ${A_OUT_DIR} ${unit_args} ${hotc_args})
         if(CMAKE_GENERATOR MATCHES "^Unix Makefiles")
             # An unchanged output (only_if_changed) must not rerun the rule at each build.
-            list(APPEND unit_cmds COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta)
+            list(APPEND unit_cmds COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${out}.aot.cpp ${out}.iface.h ${out}.shell.h ${out}.aot.meta)
         endif()
         # The build line shows the script path below the root, with its suffix.
         set(unit_label ${unit})
@@ -575,7 +575,7 @@ function(hot_add_scripts)
             string(APPEND unit_label ".hot")
         endif()
         add_custom_command(
-            OUTPUT ${out}.aot.cpp ${out}.iface.h ${out}.aot.meta
+            OUTPUT ${out}.aot.cpp ${out}.iface.h ${out}.shell.h ${out}.aot.meta
             ${unit_cmds}
             ${unit_opts}
             DEPENDS ${unit_deps}

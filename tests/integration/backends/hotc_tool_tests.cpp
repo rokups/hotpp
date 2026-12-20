@@ -1705,7 +1705,11 @@ TEST(HotcTool, AotModeWritesTheCppAndTheRegistrationFile)
     // Each script gets its interface header. The TU of the script does not include it.
     const std::string iface = read_file(out_dir + "/aot_demo.iface.h");
     EXPECT_NE(iface.find("#pragma once\n"), std::string::npos) << iface;
-    EXPECT_NE(iface.find("struct Fighter_Shell"), std::string::npos) << iface;
+    // The interface header includes the shell header. The shell header has the shells, with no "#line".
+    EXPECT_NE(iface.find("#include \"aot_demo.shell.h\"\n"), std::string::npos) << iface;
+    const std::string shell = read_file(out_dir + "/aot_demo.shell.h");
+    EXPECT_NE(shell.find("struct Fighter_Shell"), std::string::npos) << shell;
+    EXPECT_EQ(shell.find("#line"), std::string::npos) << shell;
     EXPECT_EQ(demo.find("aot_demo.iface.h"), std::string::npos);
     EXPECT_TRUE(std::filesystem::exists(out_dir + "/props_v1.iface.h"));
     const std::string reg = read_file(out_dir + "/hot_aot_registry.cpp");
@@ -2949,6 +2953,7 @@ struct AotSplit
     TestScratch scratch;
     std::string dir = scratch.file("hotc_aot_split");
     std::string log;
+    Args more; // more options of each translate
 
     AotSplit()
     {
@@ -2966,7 +2971,7 @@ struct AotSplit
     {
         Args a = cat({{"--out-dir", dir + "/out", "--embedded-suffix", ".rml", "--embedded-prefix", dir + "/prefix.txt",
                           "--embedded-handlers", dir + "/tpl.txt", "--prelude", dir + "/p.prelude", "--aot-include", "*.hot"},
-            include_args()});
+            include_args(), more});
         if (optimized)
             a.push_back("--aot-optimized");
         return a;
@@ -3005,7 +3010,7 @@ TEST(HotcTool, AotUnitAndRegistryGiveTheFilesOfTheBatch)
         EXPECT_FALSE(std::filesystem::exists(s.dir + "/out/hot_aot_registry.cpp"));
         ASSERT_EQ(s.registry(optimized), 0) << s.log;
         const std::map<std::string, std::string> split = s.files();
-        EXPECT_EQ(batch.size(), 10u); // 3 x (.aot.cpp, .iface.h), the registry, the identity, the slots, 1 prelude
+        EXPECT_EQ(batch.size(), 13u); // 3 x (.aot.cpp, .iface.h, .shell.h), the registry, the identity, the slots, 1 prelude
         ASSERT_EQ(split.size(), batch.size());
         for (const auto& [name, text] : batch)
             EXPECT_EQ(split.at(name), text) << name << " optimized=" << optimized;
@@ -3059,7 +3064,7 @@ TEST(HotcTool, AotUnitWithPchGivesTheSameFiles)
     ASSERT_EQ(s.make({}), 0) << s.log;
     ASSERT_TRUE(std::filesystem::exists(s.dir + "/p.pch"));
     const std::map<std::string, std::string> plain = s.unit({});
-    EXPECT_EQ(plain.size(), 4u); // .aot.cpp, .iface.h, .aot.meta, the depfile
+    EXPECT_EQ(plain.size(), 5u); // .aot.cpp, .iface.h, .shell.h, .aot.meta, the depfile
     EXPECT_NE(plain.at("u.d").find("hot/script.h"), std::string::npos); // a header of the PCH is a dependency
     EXPECT_EQ(s.unit({"--pch", s.dir + "/p.pch"}), plain);
     EXPECT_EQ(s.log, "");
@@ -3109,6 +3114,271 @@ TEST(HotcTool, AotRegistryFailsWhenAnImportIsNotInTheList)
     EXPECT_EQ(s.registry(), 1) << s.log;
     EXPECT_NE(s.log.find("the script user imports the script base_lib, which is not in the input list"), std::string::npos)
         << s.log;
+}
+
+// Non-optimized AOT code: an importer has the full copy of an imported struct only when its code can
+// need the complete type. Else it has a forward declaration, and a field edit of the struct leaves it equal.
+struct AotLeanStruct : AotSplit
+{
+    // The owner script: the struct "Row", the class "Owner" and "extra" (more members of the class).
+    void owner(const std::string& extra = {}, const std::string& file_extra = {})
+    {
+        write_text(dir + "/own.hot", "struct Row {\n    public int a = 1;\n}\n" + file_extra
+                + "class Owner {\n    public ea.vector<Row> rows_;\n    public int n = 0;\n" + extra + "}\n");
+    }
+    // Translates the importer with "body" after the import of "from". Gives the .aot.cpp text.
+    std::string importer(const std::string& body, const std::string& from = "own.hot")
+    {
+        write_text(dir + "/imp.hot", "using \"" + from + "\";\n\n" + body);
+        if (unit(dir + "/imp.hot", "imp") != 0)
+            return "error: " + log;
+        return read_file(dir + "/out/imp.aot.cpp");
+    }
+    static bool full(const std::string& cpp, const std::string& name = "Row")
+    {
+        return cpp.find("struct " + name + " {") != std::string::npos;
+    }
+    static bool lean(const std::string& cpp, const std::string& name = "Row")
+    {
+        return cpp.find("struct " + name + "; // hotc: lean copy.") != std::string::npos
+            && !full(cpp, name);
+    }
+    // Translates own.hot as a unit (when "own") and compiles out/imp.aot.cpp (syntax only). True: no
+    // error. "cc" gets the log. The test has no engine headers: "ea.vector" comes from a small header.
+    bool compiles(std::string& cc, bool own = true)
+    {
+        if (own && unit(dir + "/own.hot", "own") != 0)
+        {
+            cc = log;
+            return false;
+        }
+        write_text(dir + "/ea.h", "#include <vector>\nnamespace ea { using std::vector; }\n");
+        return run_cxx(cat({{"-std=c++20", "-fsyntax-only", "-include", dir + "/ea.h", "-I", dir + "/out"}, include_args(),
+                               {dir + "/out/imp.aot.cpp"}}),
+                   cc)
+            == 0;
+    }
+};
+
+TEST(HotcTool, AotLeanStructIsAForwardDeclaration)
+{
+    AotLeanStruct s;
+    s.owner();
+    const std::string a = s.importer("class User {\n    public int Use(Owner o) {\n        return o.n;\n    }\n}\n");
+    EXPECT_TRUE(AotLeanStruct::lean(a)) << a;
+    EXPECT_NE(a.find("own.shell.h\""), std::string::npos) << a; // a weak importer includes the shell header
+    EXPECT_EQ(a.find("own.iface.h\""), std::string::npos) << a;
+    EXPECT_EQ(read_file(s.dir + "/out/imp.aot.meta").find("slot field Row::"), std::string::npos);
+    const std::string iface = read_file(s.dir + "/out/imp.iface.h");
+    // A field edit and a line edit of the owner do not change the importer.
+    s.owner("", "// a new comment line\n");
+    write_text(s.dir + "/own.hot", "// one more line\n" + read_file(s.dir + "/own.hot"));
+    {
+        std::string t = read_file(s.dir + "/own.hot");
+        t.replace(t.find("public int a = 1;"), 17, "public int a = 1;\n    public int b = 2;");
+        write_text(s.dir + "/own.hot", t);
+    }
+    EXPECT_EQ(s.importer("class User {\n    public int Use(Owner o) {\n        return o.n;\n    }\n}\n"), a);
+    EXPECT_EQ(read_file(s.dir + "/out/imp.iface.h"), iface);
+    // The escape hatch: with --no-lean-structs the importer has the full copy.
+    s.more = {"--no-lean-structs"};
+    EXPECT_TRUE(AotLeanStruct::full(s.importer("class User {\n    public int Use(Owner o) {\n        return o.n;\n    }\n}\n")));
+}
+
+// Each rule that keeps the full copy (rules 1 to 9), and the hazards of a deduced or a called struct.
+TEST(HotcTool, AotLeanStructRulesKeepTheFullCopy)
+{
+    struct Case
+    {
+        const char* what;
+        std::string extra, file_extra, body, name = "Row";
+    };
+    const std::string use = "class User {\n    public int Use(Owner o) {\n        ";
+    const std::vector<Case> cases = {
+        {"1: own type", "", "", "class User {\n    public Row r;\n}\n"},
+        {"1: own local", "", "", use + "Row r = Row();\n        return r.a;\n    }\n}\n"},
+        {"2: imported alias", "", "using RowList = ea.vector<Row>;\n", "class User {\n    public RowList l;\n}\n"},
+        {"3: used member", "", "", use + "return int(o.rows_.size());\n    }\n}\n"},
+        {"3: deduced element", "", "", use + "auto x = o.rows_[0];\n        return x.a;\n    }\n}\n"},
+        {"3: call that returns the struct", "", "Row MakeRow() {\n    return Row();\n}\n",
+            use + "return MakeRow().a;\n    }\n}\n"},
+        {"3: operator on the struct", "", "", use + "return o.rows_[0] == o.rows_[1] ? 1 : 0;\n    }\n}\n"},
+        {"4: constructor", "    public Owner() { }\n    public Owner(in Row r) { }\n", "", use + "return o.n;\n    }\n}\n"},
+        {"5: deduced member", "    public auto Pick() {\n        return 1;\n    }\n", "", use + "return o.n;\n    }\n}\n"},
+        {"6: forwarder by value", "    public void Put(Row r) { }\n", "", use + "return o.n;\n    }\n}\n"},
+        {"7: strong import", "", "", "class User : Owner {\n}\n"},
+        {"8: parameter default", "    public void Put(int k = Row().a) { }\n", "", use + "return o.n;\n    }\n}\n"},
+        {"9: struct in a needed struct", "", "struct Inner {\n    public int v = 0;\n}\nstruct Outer {\n    public Inner i;\n}\n",
+            "class User {\n    public Outer o;\n}\n", "Inner"},
+        {"10: function type in an own alias", "", "", "using Cb = std.function<void(Row)>;\nclass User {\n    public int n = 0;\n}\n"},
+    };
+    for (const Case& c : cases)
+    {
+        AotLeanStruct s;
+        s.owner(c.extra, c.file_extra);
+        const std::string cpp = s.importer(c.body);
+        EXPECT_TRUE(AotLeanStruct::full(cpp, c.name)) << c.what << "\n" << cpp.substr(0, 4000);
+        // A strong importer includes the interface header, a weak importer the shell header.
+        const bool strong = std::string(c.what).rfind("7:", 0) == 0;
+        EXPECT_NE(cpp.find(strong ? "own.iface.h\"" : "own.shell.h\""), std::string::npos) << c.what << "\n" << cpp;
+        // These two fail also with --no-lean-structs: an imported file alias is not in the importer, and
+        // the forwarder of an "auto" method is "call_script<auto(...)>". The lean analysis is not the cause.
+        const bool other_defect = std::string(c.what) == "2: imported alias" || std::string(c.what) == "5: deduced member";
+        std::string cc;
+        EXPECT_TRUE(s.compiles(cc) || other_defect) << c.what << "\n" << cc;
+    }
+}
+
+// A default of an imported constructor: the importer copies it into its P##new declarations. The
+// importer has the full copy of each struct that the default needs, and its code compiles. A class
+// constant is a copied constant ("Limits__Max"), so its struct can stay a forward declaration.
+TEST(HotcTool, AotLeanStructInAConstructorDefault)
+{
+    struct Case
+    {
+        const char* what;
+        std::string ctor, name;
+    };
+    const std::vector<Case> cases = {
+        {"constant of a struct", "    public Owner(int cap = Limits.Max) { }\n", ""},
+        {"member of a struct value", "    public Owner(int cap = Row().a) { }\n", "Row"},
+    };
+    for (const Case& c : cases)
+    {
+        AotLeanStruct s;
+        s.owner(c.ctor, "struct Limits {\n    public static const int Max = 8;\n}\n");
+        const std::string cpp = s.importer("class User {\n    public int Use(Owner o) {\n        return o.n;\n    }\n}\n");
+        if (!c.name.empty())
+            EXPECT_TRUE(AotLeanStruct::full(cpp, c.name)) << c.what << "\n" << cpp.substr(0, 4000);
+        std::string cc;
+        EXPECT_TRUE(s.compiles(cc)) << c.what << "\n" << cc;
+    }
+}
+
+// A struct of an import of an import: an alias or a deduced type of the middle script can name it.
+TEST(HotcTool, AotLeanStructOfAnImportOfAnImport)
+{
+    struct Case
+    {
+        const char* what;
+        std::string mid, body;
+    };
+    const std::vector<Case> cases = {
+        {"alias of the middle script", "using RowList = ea.vector<Row>;\n", "class User {\n    public RowList l;\n}\n"},
+        {"auto method of the middle script", "class Mid {\n    public auto Pick() {\n        return Row();\n    }\n}\n",
+            "class User {\n    public int Use(Mid m) {\n        return 1;\n    }\n}\n"},
+    };
+    for (const Case& c : cases)
+    {
+        AotLeanStruct s;
+        s.owner();
+        write_text(s.dir + "/mid.hot", "using \"own.hot\";\n\n" + c.mid);
+        const std::string cpp = s.importer(c.body, "mid.hot");
+        EXPECT_TRUE(AotLeanStruct::full(cpp)) << c.what << "\n" << cpp.substr(0, 4000);
+    }
+}
+
+// Each owner shape with each importer use: the importer compiles. The test does not check lean or full.
+// A failure that also fails with --no-lean-structs is a defect of the case, else a gap of the analysis.
+TEST(HotcTool, AotLeanStructImportersCompile)
+{
+    struct Shape
+    {
+        const char* what;
+        std::string uses, extra, file_extra, expr, mid = {}, ptype = "Owner";
+    };
+    // The importer uses by letter. "@" is the expression of the shape, "%" the parameter type.
+    const std::map<char, std::pair<const char*, std::string>> uses = {
+        {'n', {"no use", "return 0;"}},
+        {'b', {"by name", "@;\n        return 0;"}},
+        {'a', {"auto", "auto x = @;\n        return 0;"}},
+        {'c', {"chain", "return @.a;"}},
+        {'r', {"range loop", "int t = 0;\n        foreach (var x in o.rows_) {\n            t += x.a;\n        }\n        return t + @.a;"}},
+        {'i', {"interpolation", "var t = $\"{@.a}\";\n        return 0;"}},
+        {'l', {"lambda", "var f = () => {\n            return @.a;\n        };\n        return f();"}},
+        {'w', {"new", "% p = new %();\n        return 0;"}},
+    };
+    const std::string limits = "struct Limits {\n    public static const int Max = 8;\n}\n";
+    // Not in the table: an "auto" method of an import of an import. Its forwarder
+    // "call_script<auto(...)>" fails also with --no-lean-structs.
+    const std::vector<Shape> shapes = {
+        {"field S", "nc", "    public Row r;\n", "", "o.r"},
+        {"field vector<S>", "nar", "", "", "o.rows_[0]"},
+        {"S?", "nc", "    public Row? opt;\n", "", "o.opt"},
+        {"var field", "nbacil", "    public var first = Row();\n", "", "o.first"},
+        {"property", "nc", "    public Row Cur { get; set; }\n", "", "o.Cur"},
+        {"returns S", "nba", "    public Row Get() {\n        return Row();\n    }\n", "", "o.Get()"},
+        {"returns S&", "nc", "    public ref Row At() {\n        return this.rows_[0];\n    }\n", "", "o.At()"},
+        {"returns S*", "nc", "    public Row* Ptr() {\n        return null;\n    }\n", "", "o.Ptr()"},
+        {"S parameter", "nb", "    public Row Echo(Row r) {\n        return r;\n    }\n", "", "o.Echo(o.rows_[0])"},
+        {"method default", "nb", "    public Row Cap(int c = Limits.Max) {\n        return Row();\n    }\n", limits, "o.Cap()"},
+        {"ctor default", "nw", "    public Owner(int cap = Limits.Max) { }\n", limits, "o.rows_[0]"},
+        {"operator", "nc", "    public Vec v;\n",
+            "struct Vec {\n    public int a = 0;\n    public Vec operator+(in Vec w) { return Vec(); }\n}\n", "(o.v + o.v)"},
+        {"static", "nl", "    public static Row Make() {\n        return Row();\n    }\n", "", "Owner.Make()"},
+        {"class constant", "nc", "    public static const int K = 0;\n", "", "o.rows_[Owner.K]"},
+        {"alias", "na", "    public RowList list;\n", "using RowList = ea.vector<Row>;\n", "o.list[0]"},
+        {"alias in F2", "nac", "", "", "o.list[0]",
+            "using RowList = ea.vector<Row>;\nclass Mid {\n    public ea.vector<Row> rows_;\n    public RowList list;\n}\n", "Mid"},
+    };
+    auto fill = [](std::string t, char mark, const std::string& v)
+    {
+        for (size_t i = t.find(mark); i != std::string::npos; i = t.find(mark, i + v.size()))
+            t.replace(i, 1, v);
+        return t;
+    };
+    for (const Shape& sh : shapes)
+    {
+        AotLeanStruct s;
+        s.owner(sh.extra, sh.file_extra);
+        if (!sh.mid.empty())
+            write_text(s.dir + "/mid.hot", "using \"own.hot\";\n\n" + sh.mid);
+        bool own = true; // the owner units are the same for each use: translate them once
+        for (char k : sh.uses)
+        {
+            const auto& [what, use] = uses.at(k);
+            const std::string body = "class User {\n    public int Use(" + sh.ptype + " o) {\n        "
+                + fill(fill(use, '@', sh.expr), '%', sh.ptype) + "\n    }\n}\n";
+            auto run = [&](std::string& cc)
+            {
+                const std::string cpp = s.importer(body, sh.mid.empty() ? "own.hot" : "mid.hot");
+                if (cpp.rfind("error: ", 0) == 0)
+                {
+                    cc = cpp;
+                    return false;
+                }
+                if (own && !sh.mid.empty() && s.unit(s.dir + "/mid.hot", "mid") != 0)
+                {
+                    cc = s.log;
+                    return false;
+                }
+                const bool ok = s.compiles(cc, own);
+                own = !ok;
+                return ok;
+            };
+            std::string cc;
+            if (run(cc))
+                continue;
+            s.more = {"--no-lean-structs"};
+            own = true;
+            std::string full_cc;
+            const bool gap = run(full_cc);
+            s.more.clear();
+            own = true;
+            ADD_FAILURE() << (gap ? "lean gap: " : "invalid case: ") << sh.what << " x " << what << "\n"
+                          << body << "\n" << cc.substr(0, 3000);
+        }
+    }
+}
+
+// Optimized AOT code always has the full copy.
+TEST(HotcTool, AotLeanStructNotInOptimizedCode)
+{
+    AotLeanStruct s;
+    s.owner();
+    write_text(s.dir + "/imp.hot", "using \"own.hot\";\n\nclass User {\n    public int n = 0;\n}\n");
+    ASSERT_EQ(s.unit(s.dir + "/imp.hot", "imp", true), 0) << s.log;
+    EXPECT_TRUE(AotLeanStruct::full(read_file(s.dir + "/out/imp.aot.cpp")));
 }
 
 } // namespace

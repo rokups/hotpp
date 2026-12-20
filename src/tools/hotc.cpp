@@ -40,6 +40,8 @@
 // AOT mode (--aot): translate scripts for an AOT build (design M7).
 //   hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]...
 //        [--no-strict-borrowed] [--view=hot|std] [--resource-dir dir] [--aot-optimized]
+//        [--no-lean-structs]
+// The flag --no-lean-structs gives a full copy of each imported struct (no lean forward declaration).
 // The flag --aot-optimized builds optimized AOT code. It needs --aot.
 // The option --pch FILE gives a PCH of the fixed probe head. The parse of the C++ headers then is faster.
 // A PCH that does not fit the flags is not used. The output is the same with and without the PCH.
@@ -77,7 +79,7 @@
 //   hotc --aot-unit <file.hot> --unit-name NAME --out-dir DIR [--depfile f] [the options of --aot]
 //   hotc --aot-registry --scripts-file F --out-dir DIR [the options of --aot]
 // Unit mode translates the one script as --aot does. It writes DIR/<unit name>.aot.cpp,
-// DIR/<unit name>.iface.h and DIR/<unit name>.aot.meta. The meta file holds the data of the
+// DIR/<unit name>.iface.h, DIR/<unit name>.shell.h and DIR/<unit name>.aot.meta. The meta file holds the data of the
 // registry for the unit, and each dependency with the hash of its content. Unit mode does not check
 // that an import is in the input list. It prints no progress line. The depfile has one rule.
 // Registry mode reads the meta file of each script of F and writes the registry, the identity,
@@ -193,6 +195,7 @@ namespace
         "            [--slots file] [--resource-dir dir] [--std=c++17|c++20|c++23]\n"
         "       hotc --aot <file.hot>... --out-dir DIR [-I dir]... [--prelude file]... [--no-strict-borrowed]\n"
         "            [--view=hot|std] [--resource-dir dir] [--std=c++17|c++20|c++23] [--aot-optimized]\n"
+        "            [--no-lean-structs]\n"
         "            [-D<name>[=value]]... [-U<name>]... [--defines-file file] [--includes-file file]\n"
         "            [--scripts-file file] [--jobs N] [--aot-include pattern]... [--aot-exclude pattern]...\n"
         "            [--aot-prelude-name name]... [--embedded-suffix suffix --embedded-prefix file\n"
@@ -320,6 +323,7 @@ struct Args
     std::string view_type = hot::view_type_name(); // --view=hot|std (default: the view type of this build)
     bool view_given = false; // the flag --view is present
     bool strict_borrowed = true; // --no-strict-borrowed turns it off
+    bool lean_structs = true; // --no-lean-structs turns it off
     bool raw_diagnostics = false; // --raw-diagnostics: the compiler text as it is
     std::string compile_commands; // --compile-commands: the directory of compile_commands.json
     std::string depfile; // --depfile: the dependency file of the build system
@@ -473,6 +477,8 @@ Args parse_args(int argc, char** argv)
             r.strict_borrowed = true;
         else if (a == "--no-strict-borrowed")
             r.strict_borrowed = false;
+        else if (a == "--no-lean-structs")
+            r.lean_structs = false;
         else if (a == "--raw-diagnostics")
             r.raw_diagnostics = true;
         else if (a == "--compile-commands")
@@ -732,6 +738,7 @@ bool set_translate_options(const Args& args, hotc::TranslateOptions& opt)
 {
     opt.generation = 1;
     opt.strict_borrowed = args.strict_borrowed;
+    opt.lean_structs = args.lean_structs;
     opt.format_lib = args.format_lib;
     opt.view_type = args.view_type;
     // Without --resource-dir the translator needs the default. A portable build finds it at run time.
@@ -1023,6 +1030,9 @@ int run_aot(const Args& args)
             slot.write_failed = true;
         // The interface header of the script: the importers include it. The TU does not include it.
         if (!write_file(args.out_dir + "/" + unit_names[input] + ".iface.h", slot.r.iface_header, true, &slot.diag))
+            slot.write_failed = true;
+        // The shell header (empty for optimized AOT code). The build lists it as an output of each unit.
+        if (!write_file(args.out_dir + "/" + unit_names[input] + ".shell.h", slot.r.shell_header, true, &slot.diag))
             slot.write_failed = true;
         slot.source_hash = hot::hash_script_text(opt.script_text);
     };

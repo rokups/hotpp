@@ -218,6 +218,42 @@ TEST_F(LambdaRebind, ChangedStructLayoutDetachesAClassCapture)
     EXPECT_EQ(i(), 5);
 }
 
+// The layout hash is "<needed>" or "<needed>:<all>" (lambda.h). Two hashes with ":" compare the
+// "all" parts. Else the "needed" parts are compared.
+constexpr const char* kLayKeys[] = {"T:lay0", "T:lay1", "T:lay2", "T:lay3"};
+constexpr const char* kLayOld[] = {"B", "B:A1", "B1:A", "B1"};
+constexpr const char* kLayNew[] = {"B:A", "B:A2", "B2:A", "B2:A"};
+template <int N, bool New> struct LayTag
+{
+    static constexpr const char* key = kLayKeys[N];
+    static constexpr const char* names[] = {"p", nullptr};
+    static const uint32_t* live() { return New ? &g_new : &g_old; }
+    static const char* layout() { return New ? kLayNew[N] : kLayOld[N]; }
+};
+
+TEST_F(LambdaRebind, LayoutHashComparesTheAllPartOrTheNeededPart)
+{
+    auto body = [](auto& c) { return std::get<0>(c).x; };
+    auto a = hot::make_lambda<LayTag<0, false>, int()>(9401, hot::caps(Pt{1}), body);
+    auto b = hot::make_lambda<LayTag<1, false>, int()>(9401, hot::caps(Pt{2}), body);
+    auto c = hot::make_lambda<LayTag<2, false>, int()>(9401, hot::caps(Pt{3}), body);
+    auto d = hot::make_lambda<LayTag<3, false>, int()>(9401, hot::caps(Pt{4}), body);
+    NewModule m{{record_of<LayTag<0, true>, int(), std::tuple<Pt>>(body),
+        record_of<LayTag<1, true>, int(), std::tuple<Pt>>(body), record_of<LayTag<2, true>, int(), std::tuple<Pt>>(body),
+        record_of<LayTag<3, true>, int(), std::tuple<Pt>>(body)}};
+    testing::internal::CaptureStderr();
+    const hot::LambdaRebind r = rebind(m);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(r.rebound, 2u);
+    EXPECT_EQ(r.detached, 2u);
+    EXPECT_EQ(log.find("lambda T:lay0:"), std::string::npos) << log; // "B" -> "B:A": the needed parts are equal
+    EXPECT_NE(log.find("lambda T:lay1: capture p depends"), std::string::npos) << log; // "B:A1" -> "B:A2"
+    EXPECT_EQ(log.find("lambda T:lay2:"), std::string::npos) << log; // "B1:A" -> "B2:A": the all parts are equal
+    EXPECT_NE(log.find("lambda T:lay3: capture p depends"), std::string::npos) << log; // "B1" -> "B2:A"
+    EXPECT_EQ(a(), 1);
+    EXPECT_EQ(c(), 3);
+}
+
 // The last release of a closure on a worker thread waits for the end of the commit window. So it
 // never destroys a capture block while the commit changes the box.
 TEST_F(LambdaRebind, ReleaseOnAWorkerWaitsForTheCommitWindow)

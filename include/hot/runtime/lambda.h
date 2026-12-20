@@ -47,7 +47,11 @@ namespace hot
 //
 // The capture layout: "count" captures, the type key of each capture (as FieldInfo::type_key),
 // and a flag for each capture. kCaptureLayoutBound marks a type that can hold a script struct by
-// value. "layout" is the hash of the script struct layouts of the unit. "field" gives the address
+// value. "layout" is the hash of the script struct layouts of the unit: "<needed>" or "<needed>:<all>".
+// "needed" skips the structs that no capture can hold. "all" covers all script structs. The
+// translator adds ":<all>" when the text has complete copies of skipped structs. A text without
+// ":" has only incomplete copies of the skipped structs, so the C++ compiler proves the skip. Two
+// hashes with ":" compare the "all" parts. Else the "needed" parts are compared. "field" gives the address
 // of a capture in a block. "build" makes a new block and move-constructs capture i from src[i].
 // A reload commit uses them to move the captures of a box to the layout of the new generation.
 struct LambdaRecord

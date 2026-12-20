@@ -63,12 +63,16 @@ The translator does not know the result type or the capture types. C++ knows the
 - Then `Loader::switch_live` sets the live flags of the replaced generation to 0. It calls `lambda_rebind_module` for each replaced flag.
 - This occurs after the state migration and before the `onReload` hooks.
 - For each box of the old module, the runtime finds the new record by the key or by an alias key.
-- The record holds the type key and a flag for each capture. It also holds a hash of the script struct layouts of the unit.
+- The record holds the type key and a flag for each capture. It also holds a hash of the script struct layouts of the unit, also of the imported struct copies.
 - The runtime moves each capture with the same name and type key into a new block. It destroys a removed capture.
 - Then the box gets the new captures, entry, record and destroy function. The old block goes with the old destroy function.
 - The name of the box (`what`) stays. It is in the generation that the closure pins.
 - These changes detach the box: the lambda is removed, the signature changed, a capture of a local is added, or a capture changed its type. A removed capture does not detach the box: the rebind destroys its value.
 - A capture of a script struct type also detaches the box if the layout hash changed. The type key does not show a layout change.
+- The hash is `"<needed>"` or `"<needed>:<all>"`. `<needed>` skips the structs that no capture can hold. `<all>` covers all script structs.
+- The invariant: a hash without `:` comes from a text where each skipped struct is incomplete, or none is skipped. The C++ compiler then proves the skip. The lean AOT text is such a text.
+- A text with complete copies of skipped structs (pure JIT, `--no-lean-structs`, reload code) adds `:<all>`.
+- Two hashes with `:` compare the `<all>` parts. Else the runtime compares the `<needed>` parts.
 - The runtime logs one warning for each key: `lambda <key>: <cause>; <n> stored closures are detached`.
 - A bound method group is a lambda box with the key part `m:<object>.<Method>` (see [Method groups](lambdas.html#method-groups)). It uses the same rebind.
 - `__self` is a pointer to the shell object. The shell object stays at the same address over a reload. Thus the pointer moves as a value.
@@ -89,7 +93,7 @@ Limits:
 - A script cannot write the type `LambdaClosure<...>`. A lambda is not allowed in a field or module variable initializer, and a convert hook has no lambda. So no field has this type. A field holds a `std.function`. A lambda in a convert hook is an error, so each lambda has a key from its function.
 
 - A deferred lambda with two target signatures under one key has one record in the registry. A box with the other signature detaches.
-- The layout hash covers only the structs of the unit. A struct of another unit does not change the hash.
+- The layout hash covers only the structs of the unit and its imported struct copies. A struct that the unit does not import does not change the hash.
 
 ## Host re-subscribe (in use)
 

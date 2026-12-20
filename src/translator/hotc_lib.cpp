@@ -1491,17 +1491,36 @@ struct Out
     std::vector<hotc::SourceSegment> segs; // in the order of writing
     // A part of the interface header of AOT code (TranslateResult::iface_header): the text
     // "before", the text of "s" from "begin" to "end", then the text "after".
+    // The part of a piece in non-optimized AOT code. "<unit>.shell.h" gets the head and the shell
+    // parts without "#line". "<unit>.iface.h" includes it and adds the other parts.
+    enum class Part { Head, Shell, State, Def };
     struct Piece
     {
         std::string before;
         size_t begin = 0, end = 0;
         std::string after;
+        Part part = Part::Def;
     };
     std::vector<Piece> pieces; // an insert moves the ranges, as it moves the segments
+    // The ranges of the "#line" directives in "s" that line() writes. The shell header omits them.
+    std::vector<std::pair<size_t, size_t>> line_dirs;
     void w(const std::string& t)
     {
         s += t;
         lines += static_cast<int>(std::count(t.begin(), t.end(), '\n'));
+    }
+    // Writes a "#line" directive and records its range.
+    void line(const std::string& t)
+    {
+        line_dirs.emplace_back(s.size(), s.size() + t.size());
+        w(t);
+    }
+    // Removes the text from "n" to the end and the directive ranges in it.
+    void cut(size_t n)
+    {
+        s.resize(n);
+        while (!line_dirs.empty() && line_dirs.back().first >= n)
+            line_dirs.pop_back();
     }
     // Writes the text of an emitter and records its segments. "script" is the script text. A
     // leaf that is not the same text as the script at its position is a rewritten name (for
@@ -1575,6 +1594,12 @@ struct Out
         for (auto& g : segs)
             if (g.gen_begin >= at)
                 g.gen_begin += static_cast<uint32_t>(t.size());
+        for (auto& d : line_dirs)
+            if (d.first >= at)
+            {
+                d.first += t.size();
+                d.second += t.size();
+            }
         for (Piece& p : pieces)
         {
             if (p.begin >= at && p.begin != p.end)
@@ -1874,6 +1899,7 @@ struct Options
     std::vector<std::string> defines; // the "-D" and "-U" flags of the parse (TranslateOptions::defines)
     bool aot = false; // AOT code: each thunk carries its signature key (see TranslateOptions::aot)
     bool aot_optimized = false; // optimized AOT code (see TranslateOptions::aot_optimized)
+    bool lean_structs = true; // see TranslateOptions::lean_structs
     bool export_generation = false; // see TranslateOptions::export_generation
     std::string build_id; // see TranslateOptions::build_id
     std::string register_name; // see TranslateOptions::register_name
@@ -2290,6 +2316,7 @@ void translate_impl(
     opt.gen = in.generation;
     opt.aot = in.aot;
     opt.aot_optimized = in.aot_optimized;
+    opt.lean_structs = in.lean_structs;
     opt.export_generation = in.export_generation;
     opt.build_id = in.build_id;
     opt.register_name = in.register_name;
@@ -4959,10 +4986,184 @@ void translate_impl(
     // the new slot file (the rename check). A slot file from an old version has no such line.
     std::map<std::string, std::vector<std::string>> old_fields = std::move(slots_read.old_fields);
     std::vector<std::string> field_lines = std::move(slots_read.field_lines);
+    // Non-optimized AOT code of a ".hot" script: an unneeded imported struct is a forward declaration ("lean").
+    // A field edit of the struct then leaves this unit equal.
+    // The needed set is conservative. It comes from the AST and the declared types only.
+    // The invariant: a member that the unit uses goes through named_types.
+    // An exemption is an explicit narrow branch. An unknown scope (a deduced type) sets all_structs.
+    // The analysis runs in all modes: the lambda layout hash must be equal in AOT and reload code.
+    std::set<std::string> unneeded_structs;
+    if (!sc.is_cpp)
+    {
+        auto from_import = [&](uint32_t pos) { return !map.file(pos).empty(); };
+        // The unit writes the name (hot::UseInfo::names).
+        auto used = [&](const std::string& n)
+        {
+            return std::binary_search(
+                res.use_info.names.begin(), res.use_info.names.end(), hot::iface_name_hash(n));
+        };
+        std::set<std::string> need; // the type names that the code of this unit needs complete
+        // A deduced type can be a struct of any import file (imports of imports merge, the bodies of
+        // imported functions are clear). Then all the imported structs are needed.
+        bool all_structs = false;
+        auto merge = [&](const std::set<std::string>& names) { need.insert(names.begin(), names.end()); };
+        // The C++ text and the tree: the text can still be the script form ("S?").
+        auto add = [&](const std::string& t, const hotc::ast::TypeRef& tree = {})
+        {
+            hotc::add_type_names(need, t);
+            hotc::add_tree_names(need, tree);
+        };
+        auto add_value = [&](const std::string& t, const hotc::ast::TypeRef& tree)
+        {
+            if (!hotc::is_borrowed_type(t))
+                add(t, tree);
+        };
+        // A deduced type: the compiler of this unit can meet any struct of the owner unit there.
+        auto names_auto = [](const std::string& t)
+        {
+            std::set<std::string> parts;
+            hotc::add_type_names(parts, t);
+            return parts.count("auto") != 0;
+        };
+        // "var" on a field takes the type of the initializer (decltype of the lowered text).
+        auto deduced = [&](const std::string& t) { return t.empty() || t == "var" || names_auto(t); };
+        // An imported function: a use by name, an operator or a parameter default needs all its types. A
+        // forwarder definition needs the types by value of the parameters and the return.
+        auto imported_fn = [&](const Method& m)
+        {
+            if (names_auto(m.ret)) // an empty return type is "void"
+                all_structs = true;
+            const bool has_def = std::any_of(m.params.begin(), m.params.end(), [](const Param& p) { return bool(p.def); });
+            if (used(m.written_name()) || !m.op.empty() || has_def)
+            {
+                const std::vector<Method> one{m};
+                merge(hotc::named_types(nullptr, &one, nullptr));
+                return;
+            }
+            add_value(m.ret, m.ret_tree);
+            for (const Param& p : m.params)
+                add_value(p.type, p.type_tree);
+        };
+        // The accessor of an imported field names the type of the field (hot::type_key). The class of
+        // the type is then complete, so it needs the types that it holds. A vector of an incomplete
+        // type is complete (C++17): its element needs nothing.
+        std::function<void(const hotc::ast::TypeRef&)> held = [&](const hotc::ast::TypeRef& t)
+        {
+            if (t.vector || (!t.path.empty() && t.path.back() == "vector" && t.args.size() == 1))
+                return;
+            if (!t.path.empty())
+                need.insert(t.path.back());
+            for (const hotc::ast::TypeRef& a : t.args)
+                held(a);
+        };
+        auto imported_field = [&](const auto& f)
+        {
+            if (deduced(f.type))
+                all_structs = true;
+            held(f.type_tree);
+            if (!used(f.name))
+                return;
+            add(f.type, f.type_tree);
+            if constexpr (std::is_same_v<std::decay_t<decltype(f)>, Field>)
+            {
+                const std::vector<Field> one{f}; // with the names of the initializer
+                merge(hotc::named_types(nullptr, nullptr, &one));
+            }
+        };
+        // A used imported alias needs the types that its trees name. With no tree, all imported structs.
+        auto imported_alias = [&](const TypeAlias& al)
+        {
+            if (!used(al.name))
+                return;
+            if (al.type_tree.empty() && al.resolved_tree.empty())
+                all_structs = true;
+            add(al.type, al.type_tree);
+            add(al.resolved, al.resolved_tree);
+        };
+        std::vector<const ClassDef*> structs; // the imported structs
+        for (const ClassDef& c : sc.classes)
+        {
+            if (c.is_value && c.foreign_unit.empty() && from_import(c.pos))
+            {
+                structs.push_back(&c);
+                if (used(c.name))
+                    need.insert(c.name);
+            }
+            else if (c.foreign_unit.empty() || c.iface_parent || types.is_script_interface(c.name))
+                merge(hotc::named_types(&c, nullptr, nullptr)); // own code, a strong import, an interface
+            else
+            {
+                for (const Field& f : c.fields)
+                    imported_field(f);
+                for (const Field& f : c.svars)
+                    imported_field(f);
+                for (const auto* props : {&c.props, &c.sprops})
+                    for (const Property& p : *props)
+                    {
+                        imported_field(p);
+                        add_value(p.type, p.type_tree); // the accessors give the value
+                    }
+                for (const auto* fns : {&c.methods, &c.statics})
+                    for (const Method& m : *fns)
+                        imported_fn(m);
+                for (const hotc::ast::Ctor& k : c.ctors)
+                {
+                    // The importer copies the parameter defaults into its P##new declarations.
+                    if (std::any_of(k.params.begin(), k.params.end(), [](const Param& p) { return bool(p.def); }))
+                    {
+                        std::vector<Method> one(1);
+                        one[0].params = k.params;
+                        merge(hotc::named_types(nullptr, &one, nullptr));
+                    }
+                    for (const Param& p : k.params)
+                        add(p.type, p.type_tree);
+                }
+                for (const TypeAlias& al : c.aliases)
+                    imported_alias(al);
+            }
+        }
+        merge(hotc::named_types(nullptr, &sc.fns, &sc.vars));
+        merge(hotc::named_types(nullptr, nullptr, &sc.consts)); // with the copied constants
+        for (const TypeAlias& al : sc.aliases)
+            if (from_import(al.pos))
+                imported_alias(al);
+            else
+            {
+                add(al.type, al.type_tree);
+                add(al.resolved, al.resolved_tree);
+            }
+        for (const hotc::ast::InterfaceDef& d : sc.interfaces)
+            merge(hotc::named_types(nullptr, &d.methods, nullptr));
+        for (const Method& f : foreign_fns)
+            imported_fn(f);
+        for (const ForeignVar& v : foreign_vars)
+            imported_field(v.field);
+        // A needed struct needs the structs that it names.
+        std::set<std::string> needed;
+        for (bool grow = true; grow;)
+        {
+            grow = false;
+            for (const ClassDef* c : structs)
+                if (!needed.count(c->name) && (all_structs || need.count(c->name)))
+                {
+                    needed.insert(c->name);
+                    merge(hotc::named_types(c, nullptr, nullptr));
+                    grow = true;
+                }
+        }
+        for (const ClassDef* c : structs)
+            if (!needed.count(c->name))
+                unneeded_structs.insert(c->name);
+    }
+    const std::set<std::string> lean_structs = opt.aot && !opt.aot_optimized && !sc.is_cpp && opt.lean_structs
+        ? unneeded_structs
+        : std::set<std::string>{};
     // The field lines of this script, and the rename check: a removed field and an added field of
     // a class look like a rename. The value is lost at reload, unless the new field has [alias].
     for (const auto& cd : sc.classes)
     {
+        if (lean_structs.count(cd.name))
+            continue; // the owner unit has the field lines
         std::vector<const Field*> added;
         std::set<std::string> new_names, aliases;
         for (const auto& f : cd.fields)
@@ -5016,7 +5217,7 @@ void translate_impl(
             { return std::any_of(c.methods.begin(), c.methods.end(), [](const auto& m) { return m.is_async; })
                     || std::any_of(c.statics.begin(), c.statics.end(), [](const auto& m) { return m.is_async; }); }))
         o.w("#if defined(__GNUC__) && !defined(__clang__)\n#pragma GCC diagnostic ignored \"-Wsubobject-linkage\"\n#endif\n");
-    auto reset = [&] { o.w("#line " + std::to_string(o.lines + 2) + " \"" + esc(opt.output) + "\"\n"); };
+    auto reset = [&] { o.line("#line " + std::to_string(o.lines + 2) + " \"" + esc(opt.output) + "\"\n"); };
     // The "#line" of a declaration. "gen" is true for a declaration of an import that holds no user
     // expression: it gets the line of the generated file. A body edit of the import moves the
     // declaration in its file, but the text of the importer stays the same.
@@ -5055,7 +5256,7 @@ void translate_impl(
             const size_t nl = text.find('\n', b);
             const size_t e = nl == std::string::npos ? text.size() : nl + 1;
             if (text[b] != '\n')
-                o.w(directive);
+                o.line(directive);
             o.w(text.substr(b, e - b));
             b = e;
         }
@@ -5065,7 +5266,7 @@ void translate_impl(
     // include or a "using" of an import can come after a body, so it gets the generated line.
     for (const auto& im : sc.is_cpp ? std::vector<hotc::ast::Import>() : sc.imports)
     {
-        o.w(shell_line(im.line, im.pos));
+        o.line(shell_line(im.line, im.pos));
         o.w("#include " + im.target() + "\n");
     }
     // A ".cpp" script: the first run of includes of the file goes here, before the generated
@@ -5089,7 +5290,7 @@ void translate_impl(
     // classes are at file scope too (a ".cpp" script has its own text), so the names are visible there.
     for (const auto& u : sc.using_ns)
     {
-        o.w(shell_line(u.line, u.pos));
+        o.line(shell_line(u.line, u.pos));
         o.w("using namespace " + u.name + ";\n");
     }
     // The built-in value type "Type" of design 15. A script type with the name hides it. The alias
@@ -5103,7 +5304,7 @@ void translate_impl(
     if (opt.aot)
         o.pieces.push_back({"// Generated by hotc from " + opt.input
                 + ". Do not edit.\n// The interface of the public classes. The importers include it.\n#pragma once\n",
-            iface_include_begin, o.s.size(), "\n"});
+            iface_include_begin, o.s.size(), "\n", Out::Part::Head});
     // A ".cpp" script has raw bodies. The function writes the text with the script line of the
     // function. The caller writes the closing brace and the "#line" of the generated file.
     auto write_raw = [&](const Method& m)
@@ -5405,7 +5606,7 @@ void translate_impl(
                     }
     }
     if (opt.aot)
-        o.pieces.push_back({iface_decls, 0, 0, ""});
+        o.pieces.push_back({iface_decls, 0, 0, "", Out::Part::Shell});
 
     // ---- script enums. The enum is a C++ "enum class" with the underlying type of the script.
     {
@@ -5490,7 +5691,11 @@ void translate_impl(
             hotc::lower_expr(f.init, ec, g_diag);
             if (!g_diag.items.empty())
                 throw TranslateAbort{};
-            o.w("\n#line " + std::to_string(f.line) + " \"" + esc(file_at(f.pos)) + "\"\n");
+            // Non-optimized AOT code of a ".hot" script: a copied constant gets the line of the generated
+            // file. A line edit of the import then leaves this unit equal. The owner unit has the same
+            // expression with the script line, and it compiles first.
+            o.w("\n");
+            o.w(line_of(f.line, esc(file_at(f.pos)), opt.aot && !opt.aot_optimized && !sc.is_cpp && imported(f.pos)));
             std::string ct = types.cpp_storage(f.type, hotc::TypeModel::StorageUse::Local);
             // A class constant of a literal type (a number, bool, an enum or a pointer) is
             // "static constexpr". Another type (a string class, a vector) is "static const".
@@ -7088,10 +7293,10 @@ void translate_impl(
                         }
                         const std::string head =
                             "[[maybe_unused]] HOT_HIDDEN static " + ls.ret + " " + ls.symbol + "(" + head_params;
-                        o.w(line_at(h->line));
+                        o.line(line_at(h->line));
                         o.head_segments(head, ls.symbol, *h, all_text);
                         o.w(head + ")\n");
-                        o.w(line_at(h->line));
+                        o.line(line_at(h->line));
                         o.w("{\n");
                         std::string fargs;
                         for (const hotc::ast::Param& p : ls.method->params)
@@ -7122,13 +7327,13 @@ void translate_impl(
                             return;
                         }
                         // The frame guard of a static method and a free function (see the member bodies).
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w("    HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;\n");
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w("    HOT_TRACE_FRAME(\"" + hotc::show_generic_names(ls.where, g_generic_display) + "\", \"" + file + "\");\n");
                         o.w(copies);
                         write_stmts(*h, ls.body.get());
-                        o.w(line_at(end_line));
+                        o.line(line_at(end_line));
                         o.w("}\n");
                         if (!fwd_fn.empty())
                             o.w(ls.ret + " " + fwd_fn + "(" + ls.params + ")\n{\n    return " + ls.symbol + "(" + fargs
@@ -7193,6 +7398,12 @@ void translate_impl(
             write_marks(&block_types);
         }
         const std::string cn = cd.name;
+        if (cd.is_value && lean_structs.count(cn))
+        {
+            o.w("struct " + cn + "; // hotc: lean copy. An 'incomplete type' error for this name is a hotc defect. "
+                "Workaround: --no-lean-structs\n");
+            continue;
+        }
         if (cd.is_value)
         {
             const size_t begin = o.s.size();
@@ -7203,14 +7414,19 @@ void translate_impl(
             bodies.header = false;
             continue;
         }
-        // AOT code: the interface header of the owner unit gives the text of an imported class (the
-        // slot numbers, the record, the shell and the state struct). This TU has no copy of it.
+        // AOT code: the interface header of the owner unit gives the text of an imported class.
+        // That text is the slot numbers, the record, the shell and the state struct. This TU has no copy of it.
         // The include comes before the first class of the unit, after the structs that come first.
         // Optimized AOT code links all units into one program, so a copy gives duplicate symbols.
         const bool from_header = opt.aot && !cd.foreign_unit.empty();
+        // Non-optimized AOT of a ".hot" script: the shell header is enough for a unit that is not a strong import.
+        // A strong import has a parent of a class of this script. A field edit in the shell unit does not change it.
+        const bool strong_unit = std::find(res.use_info.strong.begin(), res.use_info.strong.end(), cd.foreign_unit)
+            != res.use_info.strong.end();
+        const char* iface_ext = !opt.aot_optimized && !sc.is_cpp && !strong_unit ? ".shell.h" : ".iface.h";
         if (from_header && iface_units.insert(cd.foreign_unit).second)
             o.w(std::string(iface_units.size() == 1 ? "#define HOT_IFACE_CLASSES_ONLY 1\n" : "") + "#include \""
-                + esc(cd.foreign_iface) + ".iface.h\"\n");
+                + esc(cd.foreign_iface) + iface_ext + "\"\n");
         // The block of a class in a namespace is in the nested namespace "hot_gen" of the namespace,
         // so the script text in the class finds the names of the namespace.
         if (!cd.ns.empty())
@@ -8555,7 +8771,7 @@ void translate_impl(
                 else
                     value = field_value(f);
                 const std::string decl = "    " + declarator + " = " + value + ";\n";
-                o.w(shell_line(f.line, f.pos));
+                o.line(shell_line(f.line, f.pos));
                 if (f.pos != 0)
                     o.name_segment(decl, 4 + (c_array ? split_c_array(f.type).first.size() : f.type.size()), f.name,
                         all_text, f.pos, f.name);
@@ -8747,7 +8963,7 @@ void translate_impl(
         // An interface parent from the header: the text from the slot numbers to here is in the header.
         if (from_header && cd.iface_parent)
         {
-            o.s.resize(iface_begin);
+            o.cut(iface_begin);
             o.segs.resize(iface_segs);
             o.lines = iface_lines;
             reset();
@@ -8755,8 +8971,16 @@ void translate_impl(
         if (exported)
         {
             const std::string gen = cd.ns.empty() ? std::string() : hotc::ast::gen_namespace(cd.ns);
-            o.pieces.push_back({gen.empty() ? std::string() : "namespace " + gen + " {\n", iface_begin, o.s.size(),
-                gen.empty() ? std::string() : "} // namespace " + gen + "\n"});
+            const std::string open = gen.empty() ? std::string() : "namespace " + gen + " {\n";
+            const std::string close = gen.empty() ? std::string() : "} // namespace " + gen + "\n";
+            // Non-optimized AOT code: the shell goes to the shell header, the state struct to the interface header.
+            if (opt.aot_optimized)
+                o.pieces.push_back({open, iface_begin, o.s.size(), close, Out::Part::Shell});
+            else
+            {
+                o.pieces.push_back({open, iface_begin, foreign_mark, close, Out::Part::Shell});
+                o.pieces.push_back({open, foreign_mark, o.s.size(), close, Out::Part::State});
+            }
         }
         bool state_of_declared = false;
         std::map<std::string, std::string> init_texts; // the lowered initializers, for the init_hash column
@@ -8796,7 +9020,7 @@ void translate_impl(
             }
             declare_foreign_accessors(init);
             init_texts[f.name] = init;
-            o.w(shell_line(f.line, f.pos));
+            o.line(shell_line(f.line, f.pos));
             // A ".cpp" initializer can have a lambda that captures the shell ("[__self]"). The state block
             // starts with the owner, so the function finds the shell there. The lambda reads the state
             // at the time of the call, so the pointer "state" of the shell can be null now.
@@ -8981,7 +9205,7 @@ void translate_impl(
         loop_timer.sub(30);
         if (!cd.foreign_unit.empty() && !cd.iface_parent)
         {
-            o.s.resize(from_header ? iface_begin : foreign_mark);
+            o.cut(from_header ? iface_begin : foreign_mark);
             o.segs.resize(from_header ? iface_segs : foreign_segs);
             // The copy of the shell has the base of the owner unit: the same layout in each unit.
             // The insert comes after the cut: the cut position is after the shell.
@@ -9807,7 +10031,7 @@ void translate_impl(
                     auto line_at = [&](int l) { return line_of(l, file, gen); };
                     if (is_fn)
                     {
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.head_segments(whead, sym, m, all_text);
                         o.w(whead + ")\n");
                         mapped(wbody, m.line, m.pos);
@@ -9816,33 +10040,33 @@ void translate_impl(
                         return;
                     if (is_async)
                     { // the coroutine comes before the member that calls it
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w(co_head);
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w("{\n");
                         // The frame holds a handle of the object until the task ends (as in C#).
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w(aot_optimized ? "    HOT_NODEBUG_LOCAL auto* __st = __self;\n"
                                           : "    HOT_NODEBUG_LOCAL auto* __st = state_of(__self);\n");
                         write_stmts(m, em.get());
-                        o.w(line_at(end_line));
+                        o.line(line_at(end_line));
                         o.w("}\n");
                         reset();
                         o.w("\n");
                     }
-                    o.w(line_at(m.line));
+                    o.line(line_at(m.line));
                     o.head_segments(mhead, bmember, m, all_text, mhead_from);
                     o.w(mhead + ")" + mconst + "\n");
                     // The brace and the check of the generation map to the line of the function. So
                     // the entry row and the prologue end are on this line, and a breakpoint on the
                     // first statement line does not resolve to the function line.
-                    o.w(line_at(m.line));
+                    o.line(line_at(m.line));
                     o.w("{\n");
                     if (!abstract_text.empty())
                     {
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w(abstract_text);
-                        o.w(line_at(end_line));
+                        o.line(line_at(end_line));
                         o.w("}\n");
                         reset();
                         o.w("\n");
@@ -9850,55 +10074,55 @@ void translate_impl(
                     }
                     if (!aot_optimized)
                     {
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w("    if (HOT_UNLIKELY(!hot_live)) {\n");
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w("        hot::stale_call(\"" + hotc::show_generic_names(what, g_generic_display) + "\");\n");
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w(stale_ret);
-                        o.w(line_at(m.line));
+                        o.line(line_at(m.line));
                         o.w("    }\n");
                     }
                     // The two local names and the body forms map to the first statement.
-                    o.w(line_at(first_line));
+                    o.line(line_at(first_line));
                     if (aot_optimized)
                         o.w("    HOT_NODEBUG_LOCAL auto* __self = this;\n");
                     else
                         o.w("    HOT_NODEBUG_LOCAL auto* __self = static_cast<" + shell + "*>(this->__hot_owner);\n");
-                    o.w(line_at(first_line));
+                    o.line(line_at(first_line));
                     o.w("    HOT_NODEBUG_LOCAL auto* __st = this;\n");
                     // The frame guard counts the script frames of the thread and throws "stack overflow"
                     // above the limit (hot/runtime/shell.h). It is a scope object like the trace frame, so a
                     // coroutine has none. A destructor has none: it must not throw.
                     if (!is_coroutine && !is_dtor)
                     {
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w("    HOT_NODEBUG_LOCAL hot::detail::FrameGuard __hot_frame;\n");
                     }
                     // A trace frame is a scope object. A coroutine frame keeps it across a suspension,
                     // so the frames of the thread do not nest then: a coroutine has none.
                     if (!is_coroutine)
                     {
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w("    HOT_TRACE_FRAME(\"" + tname + "\", \"" + file + "\");\n");
                     }
                     for (size_t b = 0; b < body_locals.size();)
                     {
                         const size_t e = body_locals.find('\n', b) + 1;
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w(body_locals.substr(b, e - b));
                         b = e;
                     }
                     if (is_async)
                     {
-                        o.w(line_at(first_line));
+                        o.line(line_at(first_line));
                         o.w(co_call);
                     }
                     else
                     {
                         write_stmts(m, em.get());
                     }
-                    o.w(line_at(end_line));
+                    o.line(line_at(end_line));
                     o.w("}\n");
                     reset();
                     o.w("\n");
@@ -9928,7 +10152,7 @@ void translate_impl(
             bodies.push_back({cd.ns.empty() ? std::string() : hotc::ast::gen_namespace(cd.ns),
                 [&o, &reset, &line_of, gen, &write_stmts, h = body_head(m), em, file, end_line, head]
                 {
-                    o.w(line_of(h->line, file, gen));
+                    o.line(line_of(h->line, file, gen));
                     o.w(head);
                     o.w(line_of(h->line, file, gen) + "{\n");
                     write_stmts(*h, em.get());
@@ -10390,7 +10614,7 @@ void translate_impl(
         {
             while (!gen_regs.empty() && gen_regs.back().find(" " + cn + "_record.") != std::string::npos)
                 gen_regs.pop_back(); // the record text goes: the generation and the constructor hash
-            o.s.resize(record_mark);
+            o.cut(record_mark);
             o.segs.resize(record_segs);
             o.lines = record_lines;
             reset();
@@ -10561,17 +10785,26 @@ void translate_impl(
             tags += t;
         if (!tags.empty())
         {
-            // The hash of the layouts of the script structs of the unit. A capture that can hold
-            // a struct by value moves at a reload only when the hash is the same (lambda.h).
-            std::string text;
-            for (const ClassDef& c : sc.classes)
-                if (types.is_script_value(c.name))
-                    text += value_layout(c.name, 0);
-            const uint64_t h = hash_text(text);
-            char hex[17];
-            std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(h));
+            // The hash of the layouts of the script structs of the unit (lambda.h).
+            // A capture that can hold a struct by value moves at a reload only when the hash is the same.
+            // A capture cannot hold an unneeded struct, so the "needed" hash skips it.
+            // The invariant: a literal without ":" comes from a text where each skipped struct is
+            // incomplete or none is skipped. A text with complete skipped structs adds ":<all>".
+            auto layout_hash = [&](bool skip)
+            {
+                std::string text;
+                for (const ClassDef& c : sc.classes)
+                    if (types.is_script_value(c.name) && !(skip && unneeded_structs.count(c.name)))
+                        text += value_layout(c.name, 0);
+                char hex[17];
+                std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(hash_text(text)));
+                return std::string(hex);
+            };
+            std::string hash = layout_hash(true);
+            if (!unneeded_structs.empty() && lean_structs.empty())
+                hash += ":" + layout_hash(false);
             o.insert(lambda_tag_at,
-                std::string(" namespace { constexpr const char* hot_lambda_layout = \"") + hex + "\"; " + tags + "}");
+                std::string(" namespace { constexpr const char* hot_lambda_layout = \"") + hash + "\"; " + tags + "}");
         }
     }
     // A module with reloadable lambdas gives their records to the registry.
@@ -10768,14 +11001,16 @@ void translate_impl(
         for (size_t i = 0; i < hotc::kStdTypesCount; ++i)
             if ((now.used[i] || entries.used[i]) && now.entry[i].from_user)
                 add(now.entry[i].header);
-        std::string text;
+        std::string text, dir;
         for (const std::string& h : heads)
             text += (text.empty() ? "" : "\n") + std::string("#include ") + h;
         if (heads.size() > 1)
-            text += "\n#line " + std::to_string(std::count(o.s.begin(), o.s.begin() + format_include_pos, '\n') + 2)
+            dir = "\n#line " + std::to_string(std::count(o.s.begin(), o.s.begin() + format_include_pos, '\n') + 2)
                 + " \"" + esc(opt.output) + "\"";
         if (!text.empty())
-            o.insert(format_include_pos, text);
+            o.insert(format_include_pos, text + dir);
+        if (!dir.empty())
+            o.line_dirs.emplace_back(format_include_pos + text.size(), format_include_pos + text.size() + dir.size());
     }
     res.cpp = o.s;
     if (opt.aot)
@@ -10783,6 +11018,46 @@ void translate_impl(
         std::string iface;
         for (const Out::Piece& p : o.pieces)
             iface += p.before + o.s.substr(p.begin, p.end - p.begin) + p.after;
+        // An operator member of a shell can name a struct or an enum of the unit.
+        // Then the shell header cannot come before the definitions.
+        // Such a unit and a ".cpp" script keep the full text in the shell header.
+        const bool shell_names_defs = std::any_of(sc.classes.begin(), sc.classes.end(), [](const ClassDef& c)
+            { return c.foreign_unit.empty() && !c.is_value && !c.is_private && c.name != kModuleName && std::any_of(c.methods.begin(), c.methods.end(),
+                  [](const Method& m) { return !m.op.empty() && !m.overrides_virtual; }); });
+        const std::string shell_include = "#pragma once\n#include \"" + res.unit.substr(res.unit.rfind('/') + 1) + ".shell.h\"\n";
+        if (opt.aot_optimized)
+            ; // the importers include the interface header, the shell header is not used
+        else if (shell_names_defs || sc.is_cpp)
+        {
+            res.shell_header = iface;
+            iface = shell_include;
+        }
+        else
+        {
+            // The shell header: the head and the shells without the "#line" directives. So a field edit
+            // or a new line above a class gives the same text, and an importer does not compile again.
+            std::sort(o.line_dirs.begin(), o.line_dirs.end());
+            std::string shell, rest = shell_include;
+            for (const Out::Piece& p : o.pieces)
+            {
+                if (p.part != Out::Part::Head && p.part != Out::Part::Shell)
+                {
+                    rest += p.before + o.s.substr(p.begin, p.end - p.begin) + p.after;
+                    continue;
+                }
+                shell += p.before;
+                size_t at = p.begin;
+                for (auto d = std::lower_bound(o.line_dirs.begin(), o.line_dirs.end(), std::make_pair(p.begin, size_t(0)));
+                     d != o.line_dirs.end() && d->first < p.end; ++d)
+                {
+                    shell += o.s.substr(at, d->first - at);
+                    at = d->second;
+                }
+                shell += o.s.substr(at, p.end - at) + p.after;
+            }
+            res.shell_header = shell;
+            iface = rest;
+        }
         res.iface_header = iface;
     }
     // A segment of an imported script holds a position of the map. It becomes the file number

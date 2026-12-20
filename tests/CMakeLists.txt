@@ -41,7 +41,10 @@ find_program(HOT_NINJA ninja)
 if(TARGET hotc AND HOT_NINJA)
     add_test(NAME hot_add_scripts_incremental
         COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_incremental
-            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_incremental.cmake)
+            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc>
+            "-DAOT_LIBS=$<TARGET_FILE:hot_aot>|$<TARGET_FILE:hot_runtime_core>"
+            "-DAOT_DEFS=$<JOIN:$<TARGET_PROPERTY:hot_runtime_core,INTERFACE_COMPILE_DEFINITIONS>,|>"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_incremental.cmake)
 endif()
 # hot_script_host writes the embedded rule of a host.
 add_test(NAME host_embedded

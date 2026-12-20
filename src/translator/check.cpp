@@ -5317,29 +5317,44 @@ std::set<std::string> new_targets(const Script& sc)
 
 namespace
 {
-// The type names of a class and of a list of free functions. Each one can be null.
-std::set<std::string> collect_type_names(const ClassDef* cdp, const std::vector<Method>* fns)
+// The type names of a class, of a list of free functions and of a list of fields. Each one can be null.
+// With "names", the set also has the parts of each name expression and the template arguments of a member name.
+// It then also has the parameter defaults, the base, the static members and the aliases of the class.
+std::set<std::string> collect_type_names(const ClassDef* cdp, const std::vector<Method>* fns,
+    const std::vector<Field>* fields = nullptr, bool names = false)
 {
     static const ClassDef none;
     const ClassDef& cd = cdp ? *cdp : none;
     std::set<std::string> out;
-    // Also the type behind a "*" or "&", and the template arguments: the check of a
-    // borrowed pointer asks for the rule of the type behind it.
-    std::function<void(std::string)> add = [&](std::string t)
+    auto add = [&](const std::string& t) { add_type_names(out, t); };
+    // With "names", also the names in the type tree: the text can still be the script form ("S?").
+    auto tree = [&](const TypeRef& t)
     {
-        if (t.empty())
-            return;
-        t = strip_handle_mark(t);
-        out.insert(t);
-        std::string base;
-        if (is_borrowed_form(t, base))
-            add(base);
-        else
-            for (const std::string& a : template_args(t))
-                add(a);
+        if (names)
+            add_tree_names(out, t);
     };
     auto fe = [&](const Expr& e)
     {
+        if (names)
+        {
+            if (auto* n = std::get_if<NewExpr>(&e.v))
+                tree(n->type_tree);
+            if (auto* tt = std::get_if<TypeTestExpr>(&e.v))
+                tree(tt->type_tree);
+            if (auto* u = std::get_if<UnaryExpr>(&e.v))
+                tree(u->type_tree);
+            if (auto* l = std::get_if<LambdaExpr>(&e.v))
+                for (const Param& p : l->params)
+                    tree(p.type_tree);
+            if (auto* n = std::get_if<NameExpr>(&e.v))
+            {
+                out.insert(n->parts.begin(), n->parts.end());
+                if (!n->parts.empty() && !n->template_args.empty())
+                    add(n->parts.back() + n->template_args);
+            }
+            if (auto* m = std::get_if<MemberExpr>(&e.v); m && !m->bare.empty())
+                add(m->name);
+        }
         if (auto* n = std::get_if<NewExpr>(&e.v))
             add(n->type);
         if (auto* tt = std::get_if<TypeTestExpr>(&e.v); tt && (tt->is_as || !tt->bind.empty()))
@@ -5354,23 +5369,65 @@ std::set<std::string> collect_type_names(const ClassDef* cdp, const std::vector<
     auto fs = [&](const Stmt& s)
     {
         if (auto* d = std::get_if<VarDeclStmt>(&s.v))
+        {
             add(d->type);
+            tree(d->type_tree);
+        }
         if (auto* fo = std::get_if<ForOfStmt>(&s.v))
+        {
             add(fo->type);
+            tree(fo->type_tree);
+        }
     };
     auto w = make_walker(fe, fs);
-    for (const Field& f : cd.fields)
+    auto field = [&](const Field& f)
     {
         add(f.type);
+        tree(f.type_tree);
         w.expr(f.init);
-    }
+    };
+    for (const Field& f : cd.fields)
+        field(f);
+    auto params = [&](const std::vector<Param>& ps)
+    {
+        for (const Param& p : ps)
+        {
+            add(p.type);
+            tree(p.type_tree);
+            if (names && p.def && p.def->expr)
+                w.expr(p.def->expr);
+        }
+    };
     auto method = [&](const Method& m)
     {
         add(m.ret);
-        for (const Param& p : m.params)
-            add(p.type);
+        tree(m.ret_tree);
+        params(m.params);
         w.block(m.body);
     };
+    if (fields)
+        for (const Field& f : *fields)
+            field(f);
+    if (names)
+    {
+        add(cd.base);
+        for (const Field& f : cd.svars)
+            field(f);
+        for (const Field& f : cd.consts)
+            field(f);
+        for (const Property& p : cd.sprops)
+        {
+            add(p.type);
+            tree(p.type_tree);
+        }
+        for (const TypeAlias& al : cd.aliases)
+        {
+            add(al.type);
+            add(al.resolved);
+            tree(al.type_tree); // the text does not split a function type: "void(Row)"
+            tree(al.resolved_tree);
+        }
+    }
     for (const Method& m : cd.methods)
         method(m);
     for (const Method& m : cd.statics)
@@ -5382,13 +5439,13 @@ std::set<std::string> collect_type_names(const ClassDef* cdp, const std::vector<
         w.block(d.body);
     for (const Ctor& c : cd.ctors)
     {
-        for (const Param& p : c.params)
-            add(p.type);
+        params(c.params);
         w.block(c.body);
     }
     for (const Property& p : cd.props)
     {
         add(p.type);
+        tree(p.type_tree);
         w.expr(p.init);
         if (p.get_body)
             w.block(*p.get_body);
@@ -5399,6 +5456,42 @@ std::set<std::string> collect_type_names(const ClassDef* cdp, const std::vector<
 }
 
 } // namespace
+
+void add_tree_names(std::set<std::string>& out, const TypeRef& tree)
+{
+    if (!tree.path.empty())
+        out.insert(tree.path.back());
+    for (const TypeRef& a : tree.args)
+        add_tree_names(out, a);
+}
+
+void add_type_names(std::set<std::string>& out, const std::string& type)
+{
+    if (type.empty())
+        return;
+    const std::string t = strip_handle_mark(type);
+    out.insert(t);
+    // Also the type behind a "*" or "&", and the template arguments: the check of a
+    // borrowed pointer asks for the rule of the type behind it.
+    std::string base;
+    if (is_borrowed_form(t, base))
+        add_type_names(out, base);
+    else
+        for (const std::string& a : template_args(t))
+            add_type_names(out, a);
+}
+
+bool is_borrowed_type(const std::string& type)
+{
+    std::string base;
+    return is_borrowed_form(type, base);
+}
+
+std::set<std::string> named_types(
+    const ClassDef* cd, const std::vector<Method>* fns, const std::vector<Field>* fields)
+{
+    return collect_type_names(cd, fns, fields, true);
+}
 
 std::set<std::string> used_type_names(const ClassDef& cd)
 {

@@ -33,8 +33,9 @@ namespace
 // IfaceInfo::copied_names to iface_info. Version 9 adds indirect_names. An entry without the data gives an unknown
 // hot::IfaceInfo and hot::UseInfo: "no fine data" (importer_is_stale rule 2). Version 10 adds the fact hash of each
 // function to the interface text. Version 11 adds the calls on fields ("f.M()") to the fact hash. Version 12 adds
-// the ctime of each disk header. The mtime uses the system clock.
-constexpr int entry_version = 12;
+// the ctime of each disk header. The mtime uses the system clock. Version 13 adds keeps_fn_table.
+// Version 14 adds shell_header.
+constexpr int entry_version = 14;
 // The maximum number of entries of a key. Each entry has other imported texts or slot lines.
 constexpr int entry_count = 4;
 constexpr uint64_t second_seed = 0x9e3779b97f4a7c15ULL;
@@ -81,7 +82,7 @@ constexpr auto field_count(int) -> decltype(T{std::declval<A>()..., std::declval
 //   - pch: not in the key. The output does not change: the parse with the PCH gives the facts of a plain parse.
 //   - make_pch: not in the key. A translate with it makes no output; only hotc --make-pch sets it.
 //   - facts_cache_dir: not in the key. A loaded entry gives the facts of a parse; the stamps check them.
-static_assert(field_count<hotc::TranslateOptions>(0) == 34,
+static_assert(field_count<hotc::TranslateOptions>(0) == 35,
     "TranslateOptions has a new field: decide if it goes into the key of the translate cache");
 
 void add_list(Hash64& h, const std::vector<std::string>& v)
@@ -135,6 +136,7 @@ void add_options(Hash64& h, const hotc::TranslateOptions& o, const std::string& 
     h.add_u64(o.aot);
     h.add_u64(o.aot_optimized);
     h.add_u64(o.split_shell);
+    h.add_u64(o.lean_structs);
     h.add_u64(o.export_generation);
     if (!o.build_id.empty())
         h.add_text("build-id:" + o.build_id);
@@ -453,13 +455,16 @@ std::string first_difference(const hotc::TranslateResult& hit, const hotc::Trans
         return "the new translate has errors";
     for (const std::string& d : {text("cpp", hit.cpp, real.cpp), text("warnings", hit.warnings, real.warnings),
              text("slots_out", hit.slots_out, real.slots_out), text("sigs_out", hit.sigs_out, real.sigs_out),
-             text("iface", hit.iface, real.iface), text("iface_header", hit.iface_header, real.iface_header)})
+             text("iface", hit.iface, real.iface), text("iface_header", hit.iface_header, real.iface_header),
+             text("shell_header", hit.shell_header, real.shell_header)})
         if (!d.empty())
             return d;
     if (hit.iface_hash != real.iface_hash)
         return "iface_hash";
     if (hit.unit != real.unit)
         return "unit";
+    if (hit.keeps_fn_table != real.keeps_fn_table)
+        return "keeps_fn_table";
     if (hit.import_hashes != real.import_hashes)
         return "import_hashes";
     if (!same_indirect_names(hit.indirect_names, real.indirect_names))
@@ -789,11 +794,13 @@ std::optional<hotc::TranslateResult> TranslateCache::lookup_entry(
     const std::string* iface = get_str(data, "iface");
     const std::string* iface_hash = get_str(data, "iface_hash");
     const std::string* iface_header = get_str(data, "iface_header");
+    const std::string* shell_header = get_str(data, "shell_header");
     const std::string* own_manifest = get_str(data, "own_manifest");
     const std::string* own_sigs = get_str(data, "own_sigs");
     const std::string* own_fields = get_str(data, "own_fields");
+    int64_t keeps_fn_table = 0;
     std::vector<std::string> import_files;
-    if (!unit || !warnings || !iface || !iface_hash || !parse_hex64(*iface_hash, r.iface_hash) || !iface_header
+    if (!get_num(data, "keeps_fn_table", keeps_fn_table) || !unit || !warnings || !iface || !iface_hash || !parse_hex64(*iface_hash, r.iface_hash) || !iface_header || !shell_header
         || !own_manifest || !own_sigs || !own_fields || !get_list(data, "dependencies", r.dependencies)
         || !get_list(data, "imports", import_files))
         return std::nullopt;
@@ -887,6 +894,7 @@ std::optional<hotc::TranslateResult> TranslateCache::lookup_entry(
     r.virtual_files = std::move(virtual_files);
     r.iface = *iface;
     r.unit = *unit;
+    r.keeps_fn_table = keeps_fn_table != 0;
     // The fine interface data. A missing or bad field gives unknown data (rule 2), not a miss.
     const std::string* fine = get_str(data, "iface_info");
     if (!fine || !hot::decode_iface_info(*fine, r.iface_info) || r.iface_info.hash != r.iface_hash)
@@ -897,6 +905,7 @@ std::optional<hotc::TranslateResult> TranslateCache::lookup_entry(
     else
         r.use_info = hot::UseInfo{};
     r.iface_header = *iface_header;
+    r.shell_header = *shell_header;
     r.import_lookups = std::move(lookups);
     r.slot_classes = std::move(classes);
     r.slot_keys = std::move(keys);
@@ -1097,10 +1106,12 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
         Writer data;
         data.begin('{');
         data.field("unit", r.unit);
+        data.field("keeps_fn_table", int64_t{r.keeps_fn_table});
         data.field("warnings", r.warnings);
         data.field("iface", r.iface);
         data.field("iface_hash", hex64(r.iface_hash));
         data.field("iface_header", r.iface_header);
+        data.field("shell_header", r.shell_header);
         data.field("own_manifest", own.manifest);
         data.field("own_sigs", own.sigs);
         data.field("own_fields", own.fields);

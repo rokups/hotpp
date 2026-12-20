@@ -221,6 +221,50 @@ A private type is not in the header. An importer has its own copies of the struc
 
 A body edit of a class method does not change the header. A body edit of a struct method changes it, because the host code compiles the struct methods. A struct method in the header can use only the struct and the C++ headers. A call to a free function or a module variable of the script does not compile in host code.
 
+## The shell header and lean structs
+
+In non-optimized AOT code `hotc --aot-unit` writes a second file, `<unit>.shell.h`. In optimized AOT code the file is empty. `<unit>.iface.h` includes it and holds the rest.
+
+The shell header holds the head, the forward declarations, the slot enums, the records, the layout declarations and the shells. It has no `#line`, no state struct and no struct body. A field edit, or a new line above the class, leaves the file byte-equal.
+
+- A weak importer includes `<owner>.shell.h`. It is a non-optimized `.hot` AOT unit whose import is not strong.
+- A strong import (a script parent) includes `<owner>.iface.h`.
+- Fallback: when the owner is a `.cpp` script, or a public class has an operator member, `shell.h` keeps the full text.
+- Host code that includes `<unit>.iface.h` works as before.
+- The SDK header pack skips the AOT output folder, so it does not change.
+
+### Lean structs
+
+In non-optimized AOT code of a `.hot` script, an imported struct that the unit does not need complete is only `struct S;` with a comment line. It has no fields table, no `S_layout`, no `__init_*` and no `slot field S::*` meta line. The owner meta keeps its lines.
+
+A struct is needed complete when one of these rules names it:
+
+1. Own types: the types of the own code of the unit.
+2. Aliases: the type trees of a used alias. With no tree, the rule uses the conservative fallback (all structs).
+3. Members: the declared types of the members that the unit uses.
+4. Operators and constructors: their types, also the types of the parameter defaults.
+5. Deduced types (`auto`, `var`, an empty type): all structs are needed.
+6. Forwarders: the types that a forwarder takes or returns by value.
+7. Strong imports and script interfaces: their types.
+8. Copied defaults and constants: the types that they name.
+9. Field accessors: the accessor of an imported field marks the names in its type as needed, used or not. The element of a vector is not marked.
+10. Fixed point: a needed struct needs the structs that it names.
+
+The invariant: a member that the unit uses goes through the complete walker (`named_types`). An unknown scope sets all structs needed.
+
+In the lean AOT build, a missed rule gives a C++ `incomplete type` error at build time. There it never gives a silent wrong result. Other texts (pure JIT, `--no-lean-structs`, reload code) have complete copies of the skipped structs. The C++ compiler does not prove the skip there. Thus the lambda layout hash of such a text is `"<needed>:<all>"`, and `<all>` covers all script structs. The lean AOT text gives only `"<needed>"`. At a reload, two hashes with `:` compare the `<all>` parts. Else the `<needed>` parts are compared. The workaround is `hotc --no-lean-structs`. Pass it with `HOTC_ARGS` in `hot_add_scripts`. The option is part of the translate cache key. See [hotc options](tools.html#hotc-options-for-aot-units).
+
+Effect: a field edit of a struct that only its owner uses leaves the `.aot.cpp` and `.iface.h` of the importers equal. Only the owner and the registry compile again in C++. Measured on BSW `ConnectScreen_ServerRow` (one run, GCC `-O0`): 11 units and 86.9 s serial compile before, 5.1 s plus 1.0 s for the registry after.
+
+A copied imported constant gets the `#line` of the generated file. A new line above the constants does not change the importers. In an importer, a step into a shell stub or a compile error in a copied constant shows a line of the generated file.
+
+Limits:
+
+- Hot reload stays conservative: a struct edit still makes each importer stale at reload.
+- Optimized AOT code and `.cpp` scripts keep the old behavior.
+- A vector of an incomplete type needs C++17 `std::vector` or an EASTL vector that allows it. The test shim uses `std::vector`.
+- Known defects (they do not come from lean structs): a file-level alias of an imported script is missing in the importer. The forwarder of an imported `auto` method gives `call_script<auto(...)>`.
+
 ## CMake
 
 The page [CMake](cmake.html) describes the targets, the options and the functions `hot_add_host`, `hot_add_scripts` and `hot_script_host`. A complete project is the sample [aot](https://github.com/rokups/hotpp/tree/master/samples/aot).

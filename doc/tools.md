@@ -117,6 +117,12 @@ The `Format` and `Formatter` entries set the format library for `$"{}"` in the C
 
 A file with no block gives no output file. The tool deletes an old file at the output path. It prints `hotc: no script block in <in>` on stdout. It exits with code 0. A CMake custom command checks the output file, so code 0 suits it. A read or write error prints a message and exits with code 1.
 
+## `hotc` options for AOT units
+
+- `--no-lean-structs`: each imported struct is a full copy in the AOT code. Use it when the C++ compile gives an `incomplete type` error for an imported struct. See [Lean structs](embedding-interface.html#the-shell-header-and-lean-structs). `hot_add_scripts` passes it with `HOTC_ARGS`.
+- `--facts-cache DIR`: keeps the native facts of the parse in `DIR`. See the facts cache in `doc/development.md`.
+- `HOT_TIMING_ALL=1`: the environment variable prints all timing fields of the translate call on `stderr`. See [Benchmarks](benchmarks.html).
+
 ## `hotc --aot` list file and jobs
 
 `hotc --aot --scripts-file FILE` reads the scripts from a list file. Each line is `PATH` or `PATH<TAB>UNIT_NAME`. Do not use `--unit-name` with it. `--jobs N` sets the number of translate threads. `HOT_JOBS` is the second choice. The default is the number of cores, capped at 16. On Windows the default is 1 and `HOT_JOBS` has no effect. `hotc` prints `[i/N] <unit><ext>` (`<ext>` is the extension of the input file) on stderr, in script order. `hot_add_scripts` writes the list file `OUT_DIR/scripts.txt` for `--aot-registry`. It does not call the batch mode.

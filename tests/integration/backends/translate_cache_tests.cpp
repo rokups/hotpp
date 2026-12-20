@@ -246,6 +246,20 @@ TEST(TranslateCache, HitKeepsTheIndirectNames)
         hotc::rewrite_clang_message(probe, &real.indirect_names));
 }
 
+// The flag keeps_fn_table survives the cache (the AOT record of hotc reads it).
+TEST(TranslateCache, HitKeepsTheFnTableFlag)
+{
+    Fixture f;
+    hot::TranslateCache c(f.cache);
+    hotc::TranslateResult stored = f.translate(f.options);
+    stored.keeps_fn_table = true;
+    std::string error;
+    ASSERT_TRUE(c.store(f.options, stored, fs::file_time_type::clock::now(), error)) << error;
+    const std::optional<hotc::TranslateResult> hit = c.lookup(f.options);
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_TRUE(hit->keeps_fn_table);
+}
+
 // The copied names of the fine data survive the cache (a struct body names a function).
 TEST(TranslateCache, HitKeepsTheCopiedNames)
 {
@@ -703,7 +717,7 @@ TEST(TranslateCache, CorruptEntryMisses)
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
-// An entry of the version before HOT-216 has no ctime of the headers: it misses.
+// An entry of an older version misses.
 TEST(TranslateCache, EntryOfAnOlderVersionMisses)
 {
     Fixture f;
@@ -715,10 +729,13 @@ TEST(TranslateCache, EntryOfAnOlderVersionMisses)
     in.close();
     const size_t at = text.find("\"version\"");
     ASSERT_NE(at, std::string::npos) << text;
-    const size_t digits = text.find("12", at);
+    // The exact value of the "version" field: the digits after the colon.
+    const size_t digits = text.find_first_not_of(" :", at + 9);
     ASSERT_NE(digits, std::string::npos) << text;
+    const size_t end = text.find_first_not_of("0123456789", digits);
+    ASSERT_EQ(text.substr(digits, end - digits), "14") << text;
     ASSERT_TRUE(c.lookup(f.options).has_value());
-    write_file(json, text.replace(digits, 2, "11"));
+    write_file(json, text.replace(digits, end - digits, "13"));
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 

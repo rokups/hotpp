@@ -150,9 +150,19 @@ struct RebindPlan
     std::string cause;
 };
 
-bool same_text(const char* a, const char* b)
+// The layout hash is "<needed>" or "<needed>:<all>" (lambda.h). Two hashes with ":" compare the
+// "all" parts. Else the "needed" parts are compared.
+bool same_layout(const char* a, const char* b)
 {
-    return a == b || (a && b && std::strcmp(a, b) == 0);
+    if (!a || !b)
+        return a == b;
+    const char* ca = std::strchr(a, ':');
+    const char* cb = std::strchr(b, ':');
+    if (ca && cb)
+        return std::strcmp(ca, cb) == 0;
+    const size_t na = ca ? size_t(ca - a) : std::strlen(a);
+    const size_t nb = cb ? size_t(cb - b) : std::strlen(b);
+    return na == nb && std::strncmp(a, b, na) == 0;
 }
 
 RebindPlan make_plan(const LambdaRecord& o, const LambdaRecord* found)
@@ -174,7 +184,7 @@ RebindPlan make_plan(const LambdaRecord& o, const LambdaRecord* found)
         p.cause = "the captures have no layout";
         return p;
     }
-    const bool layout_changed = !same_text(o.layout, n->layout);
+    const bool layout_changed = !same_layout(o.layout, n->layout);
     for (uint32_t i = 0; i < n->count; ++i)
     {
         uint32_t j = 0;

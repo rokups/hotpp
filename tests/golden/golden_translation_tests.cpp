@@ -499,10 +499,29 @@ void golden_aot(const std::string& name, const std::string& iface_name, bool opt
     ASSERT_TRUE(r.ok) << r.diagnostics;
     check_golden(name, r.cpp);
     check_golden(iface_name, r.iface_header);
+    // Plain AOT code: the shells are in the shell header, with no "#line" and no state struct.
+    std::string tu = r.cpp;
+    if (!optimized)
+    {
+        check_golden("aot_demo.g1.shell.h", r.shell_header);
+        EXPECT_EQ(r.shell_header.find("#line"), std::string::npos);
+        EXPECT_EQ(r.shell_header.find("\nstruct hot_state_"), std::string::npos); // only the friend line names it
+        EXPECT_NE(r.iface_header.find("#include \"aot_demo.shell.h\"\n"), std::string::npos);
+        // The TU without its "#line" lines, for the ODR guard below. A "#line" does not change a definition.
+        std::string bare;
+        for (size_t b = 0; b < tu.size();)
+        {
+            const size_t e = std::min(tu.find('\n', b), tu.size() - 1) + 1;
+            if (tu.compare(b, 6, "#line ") != 0)
+                bare += tu.substr(b, e - b);
+            b = e;
+        }
+        tu = bare;
+    }
     // The ODR guard: the text of each class in the header is the same text as in the TU.
     // The owner TU does not include the header, so a class has one definition in each TU.
     const std::string mark = "\n// ---------------------------------------------------------------- class ";
-    const std::string& h = r.iface_header;
+    const std::string& h = optimized ? r.iface_header : r.shell_header;
     size_t count = 0;
     for (size_t b = h.find(mark); b != std::string::npos; ++count)
     {
@@ -511,7 +530,7 @@ void golden_aot(const std::string& name, const std::string& iface_name, bool opt
         const size_t ns_end = piece.find("\n} // namespace ");
         if (ns_end != std::string::npos)
             piece.resize(ns_end + 1);
-        EXPECT_NE(r.cpp.find(piece), std::string::npos) << "the class text is not in the TU:\n" << piece;
+        EXPECT_NE(tu.find(piece), std::string::npos) << "the class text is not in the TU:\n" << piece;
         b = next;
     }
     EXPECT_EQ(count, 3u) << h; // Fighter, Veteran and Spawner
@@ -529,6 +548,27 @@ TEST(GoldenTranslation, AotDemoAot)
 TEST(GoldenTranslation, AotDemoOptimized)
 {
     golden_aot("aot_demo_opt.g1.cpp", "aot_demo.g1.opt.iface.h", true);
+}
+
+// Plain AOT code: a new field and a new line above the class do not change the shell header.
+// The state struct in the interface header changes. So an importer of the shell header does not compile again.
+TEST(GoldenTranslation, AotShellHeaderStaysOnAFieldEdit)
+{
+    hotc::TranslateOptions o = engine_options("aot_demo.hot", 1);
+    o.script_name = "aot_demo.hot";
+    o.aot = true;
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    const size_t at = o.script_text.find("    public int hp = 100;\n");
+    ASSERT_NE(at, std::string::npos);
+    o.script_text.insert(at, "    public int added = 1;\n");
+    o.script_text.insert(0, "\n");
+    const hotc::TranslateResult r2 = hotc::translate(o);
+    ASSERT_TRUE(r2.ok) << r2.diagnostics;
+    EXPECT_FALSE(r.shell_header.empty());
+    EXPECT_EQ(r2.shell_header, r.shell_header);
+    EXPECT_NE(r2.iface_header, r.iface_header);
+    EXPECT_NE(r2.iface_header.find("int32_t added;"), std::string::npos) << r2.iface_header;
 }
 
 // The interface header has each public type: a struct, an enum, an interface and an attribute struct.

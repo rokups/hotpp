@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstring>
 #include <set>
 #include <string>
 
@@ -941,4 +942,44 @@ TEST(ScriptImportTranslation, ImportedChainGivesTheResultOfASingleScript)
         "class C : B {\n    public C() { }\n}\n");
     // Parent with a constructor parameter, the child does not call base: both give the same error.
     expect_same_as_single_script("class A : Widget {\n    public A(int v) { }\n}\nclass B : A {\n    public int b = 2;\n}\n");
+}
+
+// F1: the importer has a lean struct and a reloadable lambda that captures a handle.
+// The "needed" part of "hot_lambda_layout" is equal in AOT and reload code. A field edit of the lean struct keeps it.
+TEST(ScriptImportTranslation, LambdaLayoutIsEqualInAotAndReloadCodeWithALeanStruct)
+{
+    auto layout = [](const std::string& row, bool aot, bool lean)
+    {
+        TempDir dir;
+        hotc::TranslateOptions o = temp_options(dir,
+            "using \"own.hot\";\n"
+            "class User {\n    public int k = 0;\n"
+            "    public void Run(Owner o) {\n        var f = () => o.n + k;\n        k = f();\n    }\n}\n");
+        o.modules.emplace_back("own.hot", "struct Row {\n    public int a = 1;\n" + row + "}\n"
+            "class Owner {\n    public ea.vector<Row> rows_;\n    public int n = 0;\n}\n");
+        o.aot = aot;
+        o.lean_structs = lean;
+        const hotc::TranslateResult r = hotc::translate(o);
+        EXPECT_TRUE(r.ok) << r.diagnostics;
+        EXPECT_EQ(aot && lean, r.cpp.find("struct Row; // hotc: lean copy.") != std::string::npos) << r.cpp;
+        const size_t at = r.cpp.find("hot_lambda_layout = \"");
+        EXPECT_NE(at, std::string::npos) << r.cpp;
+        if (at == std::string::npos)
+            return std::string();
+        const size_t from = at + std::strlen("hot_lambda_layout = \"");
+        return r.cpp.substr(from, r.cpp.find('"', from) - from);
+    };
+    // The lean AOT text gives "<needed>". A text with the complete copy of Row gives "<needed>:<all>".
+    const std::string lean = layout("", true, true);
+    const std::string reload = layout("", false, true);
+    EXPECT_EQ(lean.size(), 16u) << lean;
+    EXPECT_EQ(reload.size(), 33u) << reload;
+    EXPECT_EQ(reload.substr(0, 17), lean + ":");
+    EXPECT_EQ(layout("", true, false), reload);
+    EXPECT_EQ(layout("", false, false), reload);
+    // The field edit of the lean struct keeps "needed" and changes "all".
+    EXPECT_EQ(layout("    public int b = 2;\n", true, true), lean);
+    const std::string edited = layout("    public int b = 2;\n", false, true);
+    EXPECT_EQ(edited.substr(0, 17), lean + ":");
+    EXPECT_NE(edited.substr(17), reload.substr(17));
 }

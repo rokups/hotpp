@@ -157,6 +157,18 @@ std::set<std::string> block_new_targets(const ast::ClassDef& cd);
 std::set<std::string> used_type_names(const ast::Script& sc);
 // The same for one class. The translator uses it to find the script classes that a class names.
 std::set<std::string> used_type_names(const ast::ClassDef& cd);
+// Adds "type" to "out", and also the type behind a "*" or "&" and the template arguments.
+void add_type_names(std::set<std::string>& out, const std::string& type);
+// Adds the last part of each name in the type tree to "out": the type and the template arguments.
+void add_tree_names(std::set<std::string>& out, const ast::TypeRef& tree);
+// The names of "used_type_names" for a class, free functions and fields. Each one can be null.
+// The set also has the parts of each name expression and the types in the parameter defaults.
+// The AOT code of an importer uses it to find the imported structs that it needs complete.
+// The set is conservative.
+std::set<std::string> named_types(const ast::ClassDef* cd, const std::vector<ast::Method>* fns,
+    const std::vector<ast::Field>* fields);
+// True when the type has a trailing "*" or "&".
+bool is_borrowed_type(const std::string& type);
 // Calls "fn" for the type text of each declaration, "new", "is"/"as" and lambda parameter that
 // "used_type_names" reads, and also for the module variables and constants. "fn" can change the text.
 // "extra_fns" are more lists of functions that the translator holds apart from the script (the

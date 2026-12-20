@@ -120,6 +120,10 @@ struct TranslateOptions
     // Optimized AOT code (hotc --aot-optimized). It needs aot. The generated file defines
     // HOT_AOT_OPTIMIZED. The library has no slots, so no override and no reload is possible.
     bool aot_optimized = false;
+    // Lean imported structs in non-optimized AOT code (hotc_lib.cpp, "lean"). True (the default): an
+    // imported struct that the unit does not need complete is a forward declaration. False
+    // (hotc --no-lean-structs): each imported struct is a full copy.
+    bool lean_structs = true;
     // The table of the resolved names (TranslateResult::refs, AnalyzeResult::refs). False (the
     // default): the translator makes no table. A language server sets it for its analyze calls.
     bool resolve_refs = false;
@@ -542,11 +546,18 @@ struct TranslateResult
     hot::UseInfo use_info;
     // The unit name of the script: TranslateOptions::unit_name, or the stem of the script name.
     std::string unit;
-    // AOT code only (TranslateOptions::aot): the C++ text of "<stem>.iface.h" (the stem of the script file). It holds the shell
-    // and the state struct of each public class, and each public struct, enum and interface, as copies of the text in
-    // "cpp" (doc/embedding-interface.md). The importers
-    // include it. The TU in "cpp" does not include it, so each TU has one definition of a class.
+    // AOT code only (TranslateOptions::aot): the C++ text of "<stem>.iface.h" (the stem of the script file).
+    // It holds the shell and the state struct of each public class. It also holds each public struct,
+    // enum and interface. These are copies of the text in "cpp" (doc/embedding-interface.md).
+    // Non-optimized AOT code: it includes "shell_header" and adds the rest.
+    // An importer with a parent class in the unit includes it. Other importers include the shell header.
+    // The TU in "cpp" does not include it, so each TU has one definition of a class.
     std::string iface_header;
+    // Non-optimized AOT code: the C++ text of "<stem>.shell.h". It holds the slot numbers, the
+    // record and the shell of each public class, with no "#line" and no state struct. "iface_header" includes it.
+    // A field edit does not change it, so an importer that includes it does not compile again. A ".cpp" script or a
+    // class with an operator member keeps the full interface text here. Optimized AOT code: empty.
+    std::string shell_header;
     // The searches for the imported scripts, in the order of the translation. Valid when ok.
     std::vector<ImportLookup> import_lookups;
     // The classes of the script and of its imports: the names and the key names (the names in
