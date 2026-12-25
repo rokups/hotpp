@@ -78,6 +78,8 @@ void adopt(ClassRecord* canon, ClassRecord* in)
     canon->dtor = in->dtor;
     canon->attributes = in->attributes;
     canon->ctors = in->ctors;
+    canon->ctor_hash = in->ctor_hash;
+    canon->super_layout_hash = in->super_layout_hash; // check_links compares a new parent with it
     if (in != canon)
         in->canonical = canon;
 }
