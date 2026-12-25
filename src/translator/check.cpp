@@ -95,10 +95,7 @@ struct PathWalk
         else if (auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             const bool plain = b->op == "=";
-            const bool assign = plain
-                || (b->op.size() >= 2 && b->op.back() == '=' && b->op != "==" && b->op != "!=" && b->op != "<="
-                    && b->op != ">=");
-            if (assign && b->lhs && is_name(*b->lhs, name, true))
+            if (is_assign_op(b->op) && b->lhs && is_name(*b->lhs, name, true))
             {
                 if (!plain)
                     expr(*b->lhs); // "x += 1" reads x
@@ -2352,11 +2349,6 @@ struct Checker
         return std::string();
     }
 
-    static bool is_assign_op(const std::string& op)
-    {
-        return !op.empty() && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=";
-    }
-
     // The own method (a method or a static) of the class that a call names, with a "ref" or "out"
     // parameter at the position "i".
     bool own_ref_param(const std::string& name, size_t argc, size_t i) const
@@ -4127,11 +4119,6 @@ bool is_exactly(const Expr& e, const std::string& name)
     if (auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
         return is_exactly(*u->operand, name);
     return false;
-}
-
-bool is_assign_op(const std::string& op)
-{
-    return op == "=" || (op.size() >= 2 && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=");
 }
 
 } // namespace

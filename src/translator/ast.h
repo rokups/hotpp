@@ -409,6 +409,11 @@ struct BinaryExpr
     // "hot::rearm(p = e, p__g)". Empty: no guard.
     std::string alive_rearm{};
 };
+// True for an assignment operator ("=", "+=" and so on), but not for a comparison.
+inline bool is_assign_op(const std::string& op)
+{
+    return op == "=" || (op.size() >= 2 && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=");
+}
 struct TernaryExpr
 {
     ExprP cond, a, b;

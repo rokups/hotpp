@@ -6794,7 +6794,7 @@ struct Lowerer
             const bool reset = weak_lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v);
             if (weak_lhs)
                 reject_weak_new(b->rhs);
-            if (b->lhs && b->op.back() == '=' && b->op != "==" && b->op != "!=" && b->op != "<=" && b->op != ">=")
+            if (b->lhs && is_assign_op(b->op))
             { // "Length" of an array is read-only
                 const auto* nm = std::get_if<NameExpr>(&b->lhs->v);
                 const auto* mm = std::get_if<MemberExpr>(&b->lhs->v);
@@ -7129,13 +7129,6 @@ struct Lowerer
         nm.pos = nm.last_pos = t->bind_pos;
         *leaf = make_expr(std::move(nm)); // "t" is gone now
         return bd;
-    }
-
-    // True for an assignment operator ("=", "+=" and so on), but not for a comparison.
-    static bool is_assign_op(const std::string& op)
-    {
-        return op == "="
-            || (op.size() >= 2 && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=");
     }
 
     // The innermost "?." in the leftmost chain of the expression of a statement. The chain goes
