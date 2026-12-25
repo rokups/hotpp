@@ -34,8 +34,8 @@ namespace
 // hot::IfaceInfo and hot::UseInfo: "no fine data" (importer_is_stale rule 2). Version 10 adds the fact hash of each
 // function to the interface text. Version 11 adds the calls on fields ("f.M()") to the fact hash. Version 12 adds
 // the ctime of each disk header. The mtime uses the system clock. Version 13 adds keeps_fn_table.
-// Version 14 adds shell_header.
-constexpr int entry_version = 14;
+// Version 14 adds shell_header. Version 15 adds "system": the stamps of the system headers.
+constexpr int entry_version = 15;
 // The maximum number of entries of a key. Each entry has other imported texts or slot lines.
 constexpr int entry_count = 4;
 constexpr uint64_t second_seed = 0x9e3779b97f4a7c15ULL;
@@ -345,6 +345,33 @@ bool disk_stamp(const std::string& path, int64_t& mtime, int64_t& size, int64_t&
     size = static_cast<int64_t>(t.size);
     ctime = static_cast<int64_t>(t.ctime_ns);
     return t.exists;
+}
+
+// True when each file of "system" (lines "mtime size ctime path") has the same stamp. The stat calls run in parallel.
+bool same_system_headers(const std::string& system, hot::FileSystem* fs)
+{
+    std::vector<const char*> lines;
+    for (size_t at = 0, end; (end = system.find('\n', at)) != std::string::npos; at = end + 1)
+        lines.push_back(system.data() + at);
+    std::atomic<bool> same{true};
+    detail::parallel_for(lines.size(), [&](size_t i) {
+        char* p = nullptr;
+        const int64_t mtime = std::strtoll(lines[i], &p, 10);
+        const int64_t size = std::strtoll(p, &p, 10);
+        const int64_t ctime = std::strtoll(p, &p, 10);
+        if (*p != ' ') // a damaged line
+        {
+            same = false;
+            return;
+        }
+        const std::string path(p + 1, std::strchr(p, '\n'));
+        int64_t have_mtime = 0, have_size = 0, have_ctime = 0;
+        // A file of the host file system now hides the disk file.
+        if ((fs && fs->stat(path).exists) || !disk_stamp(path, have_mtime, have_size, have_ctime) || have_mtime != mtime
+            || have_size != size || have_ctime != ctime)
+            same = false;
+    });
+    return same;
 }
 
 // The parts of the slot output that belong to the classes of the script (hotc::SlotCarry).
@@ -773,6 +800,10 @@ std::optional<hotc::TranslateResult> TranslateCache::lookup_entry(
             return std::nullopt;
     }
 
+    const std::string* system = get_str(m, "system");
+    if (!system || !same_system_headers(*system, o.fs.get()))
+        return std::nullopt;
+
     // No file is at a shadow path: the header search finds the same headers.
     ShadowGroups shadows;
     if (!read_shadows(m, shadows) || any_shadow(o.fs.get(), shadows))
@@ -1049,11 +1080,14 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
             int64_t mtime = 0, size = 0, ctime = 0;
             bool ok = false, changed = false;
         };
-        std::vector<Stamp> stamps(r.dependencies.size());
+        // The system headers get the same stamps and the same checks.
+        std::vector<std::string> inputs = r.dependencies;
+        inputs.insert(inputs.end(), r.system_headers.begin(), r.system_headers.end());
+        std::vector<Stamp> stamps(inputs.size());
         detail::parallel_for(stamps.size(), [&](size_t i) {
-            stamps[i].ok = disk_stamp(r.dependencies[i], stamps[i].mtime, stamps[i].size, stamps[i].ctime);
+            stamps[i].ok = disk_stamp(inputs[i], stamps[i].mtime, stamps[i].size, stamps[i].ctime);
             // The stamp comes first: a later change gives a different stamp at the lookup.
-            stamps[i].changed = hotc::disk_changed_since(r.dependencies[i], start_ns);
+            stamps[i].changed = hotc::disk_changed_since(inputs[i], start_ns);
         });
         man.key("deps");
         man.begin('[');
@@ -1093,6 +1127,20 @@ bool TranslateCache::store(const hotc::TranslateOptions& o, const hotc::Translat
             man.end('}');
         }
         man.end(']');
+        // One text, not one object for each file: a unit has about 1000 system headers, and each lookup reads them.
+        std::string system;
+        for (const std::string& d : r.system_headers)
+        {
+            const Stamp stamp = stamps[dep_index++];
+            if (!stamp.ok || stamp.mtime > newest || stamp.changed || d.find('\n') != std::string::npos)
+            {
+                error = "the system header '" + d + "' changed during the translate";
+                return false;
+            }
+            system += std::to_string(stamp.mtime) + ' ' + std::to_string(stamp.size) + ' ' + std::to_string(stamp.ctime)
+                + ' ' + d + '\n';
+        }
+        man.field("system", system);
         // A file at a shadow path now hides a header of the parse.
         write_shadows(man, r.shadow_paths);
         const size_t hidden = detail::find_any_parallel(r.shadow_paths,

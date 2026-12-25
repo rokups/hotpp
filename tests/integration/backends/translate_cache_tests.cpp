@@ -526,6 +526,24 @@ TEST(TranslateCache, TouchedHeaderMisses)
 
 // The slot lines of the classes of the script change the output. The lines of the other
 // classes go through, so a hit gives the output of a translate with the new slot text.
+// A system header (a folder of CPLUS_INCLUDE_PATH here) is no dependency, but a change of it is a miss.
+TEST(TranslateCache, ChangedSystemHeaderMisses)
+{
+    Fixture f;
+    const std::string system = f.scratch.file("system_inc");
+    fs::create_directories(system);
+    fs::rename(f.header, system + "/Widget.h");
+    EnvGuard cplus("CPLUS_INCLUDE_PATH", system.c_str());
+    f.options.include_dirs.clear();
+    hot::TranslateCache c(f.cache);
+    const hotc::TranslateResult real = f.fill(c, f.options);
+    for (const std::string& d : real.dependencies)
+        EXPECT_EQ(d.find("system_inc"), std::string::npos) << d;
+    ASSERT_TRUE(c.lookup(f.options).has_value());
+    write_file(system + "/Widget.h", std::string(kHeader) + "struct Added {};\n");
+    EXPECT_FALSE(c.lookup(f.options).has_value());
+}
+
 TEST(TranslateCache, SlotLinesOfTheScriptClassesAreChecked)
 {
     Fixture f;
@@ -737,9 +755,9 @@ TEST(TranslateCache, EntryOfAnOlderVersionMisses)
     const size_t digits = text.find_first_not_of(" :", at + 9);
     ASSERT_NE(digits, std::string::npos) << text;
     const size_t end = text.find_first_not_of("0123456789", digits);
-    ASSERT_EQ(text.substr(digits, end - digits), "14") << text;
+    ASSERT_EQ(text.substr(digits, end - digits), "15") << text;
     ASSERT_TRUE(c.lookup(f.options).has_value());
-    write_file(json, text.replace(digits, end - digits, "13"));
+    write_file(json, text.replace(digits, end - digits, "14"));
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
@@ -1147,6 +1165,11 @@ TEST(TranslateCache, ShadowPathsOfManyIncludeDirsHaveAShortForm)
             const std::string& root = f.scratch.path();
             for (size_t at = text.find(root); at != std::string::npos; at = text.find(root, at))
                 text.erase(at, root.size());
+            // The header stamps are not shadow paths. The system headers make most of them.
+            const size_t deps = text.find("\"deps\"");
+            const size_t deps_end = text.find("\"shadow", deps);
+            ASSERT_NE(deps_end, std::string::npos) << text;
+            text.erase(deps, deps_end - deps);
             manifest_size += text.size();
         }
     EXPECT_GT(manifest_size, 0u);

@@ -4359,7 +4359,7 @@ void translate_impl(
             res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
             &res.timing, in.body_job, script_class_names, with_pch ? &pch_use : nullptr, disk_dir != nullptr);
     },
-        hier, facts, query_answers, fs, &res.dependencies, &res.shadow_paths, &res.parse_start_ns,
+        hier, facts, query_answers, fs, &res.dependencies, &res.system_headers, &res.shadow_paths, &res.parse_start_ns,
         &res.timing, in.unknown_marker, disk_dir ? *disk_dir : std::string());
     for (const LayoutHeads& l : layout_heads) // no answer: the heads differ
         if (const std::string& h = query_answers[kHeadQuery + head_key(l.mine)];
