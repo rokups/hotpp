@@ -5,15 +5,16 @@
 // Unit tests of the migration (design 4.7 and 6.6) with hand-written records and no backend.
 // The tests cover the plan, the convert hook, the onReload hook with OldState,
 // the warnings, the rejections that stay and the restart request.
+#include "../../../src/runtime/runtime_internal.h"
 #include "hot/runtime.h"
 #include "support/reload_assert.h"
-#include "../../../src/runtime/runtime_internal.h"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <memory>
@@ -53,7 +54,8 @@ struct State2
 template <class T> hot::FieldInfo mk(const char* name, const char* alias, uint32_t off, void (*init)(void*, void*))
 {
     return {name, alias, hot::type_key<T>(), off, sizeof(T), alignof(T), hot::field_flags<T>(), init,
-        hot::move_field<T>, hot::field_destroyer<T>()};
+        hot::move_field<T>, hot::field_destroyer<T>(), nullptr, nullptr, nullptr, hot::field_copy<T>(),
+        hot::field_blank<T>()};
 }
 
 hot::FieldInfo fields1[] = {
@@ -398,7 +400,126 @@ TEST(MigrationPlan, MigrateBlockRunsTheInitializerForAFieldThatCannotMove)
     int to = 0;
     hot::migrate_block(o, n, plan, reinterpret_cast<char*>(&from), reinterpret_cast<char*>(&to));
     EXPECT_FALSE(move_ran);
-    EXPECT_EQ(to, 77); // the initializer ran: the old value is not carried
+    EXPECT_EQ(to, 0); // the blank value: the old value is not carried
+    EXPECT_TRUE(hot::init_block(n, plan, reinterpret_cast<char*>(&to), nullptr));
+    EXPECT_EQ(to, 77);
+}
+
+struct TwoStrings
+{
+    std::string a, b;
+};
+
+TEST(MigrationPlan, ANewFieldIsBlankUntilItsInitializerRunsAndAfterAThrow)
+{
+    hot::FieldInfo nf[] = {
+        mk<std::string>(
+            "a", nullptr, offsetof(TwoStrings, a), [](void*, void*) { throw std::runtime_error("no value"); }),
+        mk<std::string>("b", nullptr, offsetof(TwoStrings, b),
+            [](void* st, void* f) { new (f) std::string("after " + static_cast<TwoStrings*>(st)->a + "|"); }),
+    };
+    hot::StateLayout o{"Two", 1, 1, 0, nullptr};
+    hot::StateLayout n{"Two", sizeof(TwoStrings), alignof(TwoStrings), 2, nf};
+    const hot::MigrationPlan plan = hot::build_plan(o, n);
+    alignas(TwoStrings) char raw[sizeof(TwoStrings)];
+    std::memset(raw, 0xCD, sizeof raw);
+    hot::migrate_block(o, n, plan, nullptr, raw);
+    auto* two = reinterpret_cast<TwoStrings*>(raw);
+    EXPECT_EQ(two->a, "");
+    EXPECT_EQ(two->b, "");
+    testing::internal::CaptureStderr();
+    EXPECT_TRUE(hot::init_block(n, plan, raw, nullptr));
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("ERROR: the initializer of Two.a threw: no value; the field keeps its default value"),
+        std::string::npos)
+        << log;
+    EXPECT_EQ(two->a, "");
+    EXPECT_EQ(two->b, "after |");
+    hot::destroy_fields(&n, raw);
+}
+
+TEST(MigrationPlan, InitBlockStopsWhenTheInitializerDestroysItsObject)
+{
+    static hot::ShellBase* alive;
+    static int ran;
+    Fake object;
+    alive = &object;
+    ran = 0;
+    const auto init = [](void*, void* f)
+    {
+        ++ran;
+        alive = nullptr;
+        new (f) std::string("a long string that does not fit in small string storage");
+    };
+    hot::FieldInfo nf[] = {mk<std::string>("a", nullptr, offsetof(TwoStrings, a), init),
+        mk<std::string>("b", nullptr, offsetof(TwoStrings, b), init)};
+    hot::StateLayout o{"Two", 1, 1, 0, nullptr};
+    hot::StateLayout n{"Two", sizeof(TwoStrings), alignof(TwoStrings), 2, nf};
+    const hot::MigrationPlan plan = hot::build_plan(o, n);
+    alignas(TwoStrings) char raw[sizeof(TwoStrings)];
+    hot::migrate_block(o, n, plan, nullptr, raw);
+    EXPECT_FALSE(hot::init_block(n, plan, raw, &alive));
+    EXPECT_EQ(ran, 1);
+    EXPECT_EQ(reinterpret_cast<TwoStrings*>(raw)->a, ""); // the block is not touched after the death
+    hot::destroy_fields(&n, raw);
+}
+
+struct ScriptLike // as a script struct in the generated code
+{
+    ScriptLike() { ADD_FAILURE() << "a blank value must not run a script constructor"; }
+    explicit ScriptLike(int)
+        : n(3)
+    {
+    }
+    std::string s;
+    int n;
+    static constexpr bool __hot_can_blank() { return true; }
+    static void __hot_blank(void* p)
+    {
+        hot::blank_in<std::string>(&static_cast<ScriptLike*>(p)->s);
+        hot::blank_in<int>(&static_cast<ScriptLike*>(p)->n);
+    }
+};
+struct NoDefault
+{
+    explicit NoDefault(int v)
+        : n(v)
+    {
+    }
+    int n;
+};
+struct NoBlank
+{
+    explicit NoBlank(int) {}
+    std::string s;
+};
+
+template <class T> void check_blank(bool (*good)(const T&))
+{
+    ASSERT_NE(hot::field_blank<T>(), nullptr);
+    alignas(T) char raw[sizeof(T)];
+    std::memset(raw, 0xCD, sizeof raw);
+    hot::field_blank<T>()(raw);
+    EXPECT_TRUE(good(*reinterpret_cast<T*>(raw)));
+    hot::destroy_in<T>(raw);
+}
+
+TEST(FieldBlank, RunsNoScriptConstructorInAnAggregate)
+{
+    check_blank<ScriptLike[2]>([](const ScriptLike(&v)[2]) { return v[1].s.empty() && v[1].n == 0; });
+    check_blank<std::array<ScriptLike, 2>>(
+        [](const std::array<ScriptLike, 2>& v) { return v[1].s.empty() && v[1].n == 0; });
+    check_blank<std::pair<const int, ScriptLike>>(
+        [](const std::pair<const int, ScriptLike>& v) { return v.first == 0 && v.second.s.empty(); });
+    check_blank<std::tuple<ScriptLike, int>>(
+        [](const std::tuple<ScriptLike, int>& v) { return std::get<0>(v).s.empty() && std::get<1>(v) == 0; });
+    check_blank<std::vector<ScriptLike>>([](const std::vector<ScriptLike>& v) { return v.empty(); });
+    check_blank<hot::InlineValue<ScriptLike>>([](const hot::InlineValue<ScriptLike>& v) { return v.get() == nullptr; });
+    check_blank<hot::CellValue<ScriptLike>>([](const hot::CellValue<ScriptLike>& v) { return v.get() == nullptr; });
+    check_blank<NoDefault>([](const NoDefault& v) { return v.n == 0; }); // trivially copyable: zero bytes
+    EXPECT_EQ(hot::field_blank<NoBlank>(), nullptr);
+    EXPECT_EQ((hot::field_blank<std::array<NoBlank, 2>>()), nullptr);
+    EXPECT_EQ((hot::field_blank<std::variant<ScriptLike, int>>()), nullptr);
 }
 
 TEST(MigrationPlan, PlainRemoveWithoutAnyNewFieldWarnsOncePerField)
@@ -490,6 +611,20 @@ TEST(Migration, ConvertDefaultRenameAndOnReloadHook)
     EXPECT_TRUE(g_hook.get_wrong_type_threw);
     EXPECT_TRUE(g_hook.get_missing_threw);
     EXPECT_FALSE(hot::restart_requested());
+}
+
+TEST(Migration, ANewFieldWithoutADefaultValueNeedsAFullReload)
+{
+    Scenario s;
+    ASSERT_NO_FATAL_FAILURE(s.start());
+    void (*const blank)(void*) = std::exchange(fields2[4].blank, nullptr);
+    const hot::ReloadResult r = s.loader.request_reload(module_of(register2, "gen2"));
+    fields2[4].blank = blank;
+    EXPECT_EQ(r.status, hot::ReloadStatus::FullReloadRequired);
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed);
+    EXPECT_NE(r.error.find("the type of the new field extra (int) has no default constructor"), std::string::npos)
+        << r.error;
+    EXPECT_FALSE(s.loader.reload_pending());
 }
 
 TEST(Migration, ATypeChangeWithoutAnyHookStillCommits)
@@ -648,7 +783,8 @@ TEST(ContainerOfValueType, SameLayoutMovesOtherLayoutResets)
     auto row = [](const char* key)
     {
         return hot::FieldInfo{"items", nullptr, key, 0, sizeof(V), alignof(V), hot::field_flags<V>(), nullptr,
-            hot::move_field<V>, hot::field_destroyer<V>()};
+            hot::move_field<V>, hot::field_destroyer<V>(), nullptr, nullptr, nullptr, hot::field_copy<V>(),
+            hot::field_blank<V>()};
     };
     const hot::FieldInfo f1[] = {row(k1)}, f1b[] = {row(k1b)}, f2[] = {row(k2)};
     // The layouts of all generations have the same name: the text has no generation number.

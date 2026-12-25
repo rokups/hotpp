@@ -25,13 +25,6 @@
 #include <utility>
 #include <vector>
 
-#if defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#include <sanitizer/lsan_interface.h>
-#define HOT_TEST_LSAN 1
-#endif
-#endif
-
 namespace
 {
 
@@ -1815,9 +1808,9 @@ TEST_P(FamilyTests, StaticFieldChangesStaleTheImporter)
         static_field_case(k);
 }
 
-// A new field initializer makes an object of an imported class that the batch also changes. The
-// record of the class still has the old layout then. Run the test under ASan.
-TEST_P(FamilyTests, InitializerObjectOfAnImportedClassMigrates)
+// A new field initializer makes an object of an imported class that the batch also changes. The object
+// has the new layout from the start. Run the test under ASan.
+TEST_P(FamilyTests, InitializerObjectOfAnImportedClassHasTheNewLayout)
 {
     const std::string toy1 =
         "class Toy { public int id = 7; public int Len() { return this.id; }\n"
@@ -1850,9 +1843,9 @@ TEST_P(FamilyTests, InitializerObjectOfAnImportedClassMigrates)
     EXPECT_GT(*total, 60);
 }
 
-// A new field initializer calls a new method of an imported class. The object has the old record in
-// step 2, so the slot is past the slot table. The call must throw. Run the test under ASan.
-TEST_P(FamilyTests, InitializerThatCallsANewMethodOfAnImportedClassStopsTheCommit)
+// A new field initializer calls a new method of an imported class. The slot is past the slot table of
+// the old record. The initializer runs after the switch, so the call works. Run the test under ASan.
+TEST_P(FamilyTests, InitializerCallsANewMethodOfAnImportedClass)
 {
     const std::string toy1 = "class Toy { public int id = 7; public int Len() { return this.id; } }\n";
     const std::string toy2 = "class Toy { public int id = 7; public int Len() { return this.id; }\n"
@@ -1867,28 +1860,22 @@ TEST_P(FamilyTests, InitializerThatCallsANewMethodOfAnImportedClassStopsTheCommi
         batch_of(build("toy.hot", toy1, {}, 1), build("keeper.hot", keeper(""), {{"toy.hot", toy1}}, 1)), "Keeper"));
     std::vector<hot::LoadResult> v2 = batch_of(build("toy.hot", toy2, {}, 2),
         build("keeper.hot", keeper("    public int p = new Toy().Power();\n"), {{"toy.hot", toy2}}, 2));
-    for (const hot::LoadResult& r : v2)
-        ASSERT_TRUE(r) << r.error;
-    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(v2)));
-    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
-    const hot::ReloadResult r = s.loader.commit_pending();
-    hot::set_restart_handler(nullptr);
-    hot::clear_restart_request();
-    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(v2)));
+    EXPECT_EQ(*fld<int>(s, "p"), 9);
     s.world.Tick(kDt);
-    EXPECT_EQ(*fld<int>(s, "total"), 7) << "the old generation goes on";
+    EXPECT_EQ(*fld<int>(s, "total"), 14);
 }
 
-// An initializer throws after another one made an object. The new blocks go without a destructor, so
-// that object leaks. No later step may read the record of it. Run the test under ASan.
-TEST_P(FamilyTests, ObjectOfAFailedMigrationDoesNotReachTheNextReload)
+// An initializer throws after another one made an object. The commit logs it and goes on, and the
+// handle stays null: its use throws. The next reload works. Run the test under ASan.
+TEST_P(FamilyTests, ThrowOfAnInitializerDoesNotStopTheCommit)
 {
-    const auto text = [](const char* fields)
+    const auto text = [](const char* fields, const std::string& number, const char* tick)
     {
         return std::string("using \"Actor.h\";\nusing <string>;\nclass Toy { public int id = 7; }\n"
-                           "class Bad { public int n = std.stoi(\"no value\"); }\n"
-                           "class Keeper : Actor {\n    public int total = 1;\n")
-            + fields + "    public override void Tick(float dt) { this.total = this.total + 1; }\n}\n";
+                           "class Bad { public int n = std.stoi(\"") + number + "\"); public int Get() { return this.n; } }\n"
+                             "class Keeper : Actor {\n    public int total = 1;\n"
+            + fields + "    public override void Tick(float dt) { " + tick + " }\n}\n";
     };
     const auto one = [&](const std::string& t, uint32_t gen)
     {
@@ -1897,31 +1884,95 @@ TEST_P(FamilyTests, ObjectOfAFailedMigrationDoesNotReachTheNextReload)
         return v;
     };
     Session s;
-    ASSERT_NO_FATAL_FAILURE(start(s, one(text(""), 1), "Keeper"));
-    std::vector<hot::LoadResult> bad = one(text(
-        "    public Toy toy = new Toy();\n    public Bad bad = new Bad();\n"), 2);
+    ASSERT_NO_FATAL_FAILURE(start(s, one(text("", "1", "this.total = 1;"), 1), "Keeper"));
+    const char* const fields = "    public Toy toy = new Toy();\n    public Bad bad = new Bad();\n";
+    std::vector<hot::LoadResult> bad = one(text(fields, "no value",
+                                               "this.total = this.toy.id; try { this.total = this.bad.Get(); } catch "
+                                               "(NullReferenceException e) { this.total = 100; }"),
+        2);
     ASSERT_TRUE(bad[0]) << bad[0].error;
     ASSERT_RELOAD_OK(s.loader.request_reload(std::move(bad)));
-    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
-#ifdef HOT_TEST_LSAN
-    __lsan_disable(); // the leak is a known limit of the failure path
-#endif
+    testing::internal::CaptureStderr();
     const hot::ReloadResult r = s.loader.commit_pending();
-#ifdef HOT_TEST_LSAN
-    __lsan_enable();
-#endif
-    hot::set_restart_handler(nullptr);
-    hot::clear_restart_request();
-    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
-    EXPECT_EQ(hot::active_generation, 1u);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(r.status, hot::ReloadStatus::Applied) << r.error;
+    EXPECT_EQ(hot::active_generation, 2u);
+    EXPECT_NE(log.find("ERROR: the initializer of Keeper.bad threw"), std::string::npos) << log;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 100) << "the use of the null handle throws";
 
-    ASSERT_NO_FATAL_FAILURE(reload(s, one(text("    public Toy toy = new Toy();\n"), 3)));
+    ASSERT_NO_FATAL_FAILURE(reload(s, one(text(fields, "12", "this.total = this.bad == null ? this.toy.id : 0;"), 3)));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 7);
     for (int i = 0; i < 3; ++i)
         s.world.Tick(kDt);
     s.loader.frame_boundary();
     s.world.Clear();
     std::string error;
     EXPECT_TRUE(s.loader.reset(error)) << error;
+}
+
+// HOT-226, effect b: a new object of a child of an imported class has the new layout from the start.
+TEST_P(FamilyTests, InitializerMakesAChildOfAnImportedClassWithANewLayout)
+{
+    const auto animal = [](bool two)
+    {
+        return std::string("using <string>;\nclass Animal {\n")
+            + (two ? "    public std.string name = \"a long string that does not fit in small string storage\";\n" : "")
+            + "    public int legs = 4;\n    public virtual int Legs() { return this.legs; }\n}\n";
+    };
+    const auto keeper = [](bool two)
+    {
+        return std::string(
+                   "using \"Actor.h\";\nusing \"animal.hot\";\nclass Dog : Animal { public int tail = 1; }\n"
+                   "class Keeper : Actor {\n    public int total = 0;\n")
+            + (two ? "    public Dog? d = new Dog();\n    public int n = new Dog().Legs();\n" : "")
+            + "    public override void Tick(float dt) { this.total = "
+            + (two ? "this.d.Legs() * 10 + this.d.tail" : "0") + "; }\n}\n";
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("animal.hot", animal(false), {}, 1),
+            build("keeper.hot", keeper(false), {{"animal.hot", animal(false)}}, 1)),
+        "Keeper"));
+    ASSERT_NO_FATAL_FAILURE(reload(s,
+        batch_of(build("animal.hot", animal(true), {}, 2),
+            build("keeper.hot", keeper(true), {{"animal.hot", animal(true)}}, 2))));
+    EXPECT_EQ(*fld<int>(s, "n"), 4);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 41);
+}
+
+// HOT-226, effect c: an initializer uses each kind of name that the same reload adds to an import.
+TEST_P(FamilyTests, InitializerUsesNewNamesOfAnImportedUnit)
+{
+    const auto lib = [](bool two)
+    {
+        return std::string("class Toy {\n    public int id = 7;\n    public Toy() { }\n")
+            + (two ? "    public Toy(int v) { this.id = v; }\n    public int Power() { return 9; }\n" : "") + "}\n"
+            + (two ? "class Fresh { public int v = 11; }\nint g_new = 5;\n" : "");
+    };
+    const auto keeper = [](bool two)
+    {
+        return std::string(
+                   "using \"Actor.h\";\nusing \"lib.hot\";\nclass Keeper : Actor {\n    public int total = 0;\n"
+                   "    public Toy toy = new Toy();\n")
+            + (two ? "    public int a = new Fresh().v;\n    public int b = new Toy(3).id;\n    public int c = new "
+                     "Toy().Power();\n"
+                     "    public int d = g_new;\n"
+                   : "")
+            + "    public override void Tick(float dt) { }\n}\n";
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("lib.hot", lib(false), {}, 1), build("keeper.hot", keeper(false), {{"lib.hot", lib(false)}}, 1)),
+        "Keeper"));
+    ASSERT_NO_FATAL_FAILURE(reload(s,
+        batch_of(build("lib.hot", lib(true), {}, 2), build("keeper.hot", keeper(true), {{"lib.hot", lib(true)}}, 2))));
+    EXPECT_EQ(*fld<int>(s, "a"), 11);
+    EXPECT_EQ(*fld<int>(s, "b"), 3);
+    EXPECT_EQ(*fld<int>(s, "c"), 9);
+    EXPECT_EQ(*fld<int>(s, "d"), 5);
 }
 
 INSTANTIATE_TEST_SUITE_P(

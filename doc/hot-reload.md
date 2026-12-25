@@ -119,7 +119,7 @@ A class field can have a move-only type, for example `std.unique_ptr<T>` or `std
 
 - A `convert_` hook gets the old value of a move-only type by a move: `std.shared_ptr<int> convert_level(std.unique_ptr<int> old) { return std.shared_ptr<int>(std.move(old)); }`.
 - In `onReload`, `old.get<T>(name)` of a moved field gives the empty value. Read the new field.
-- A failed migration (a move constructor or an initializer throws) keeps the old objects. A moved field of an old object is then empty.
+- A failed migration (a move constructor or a `convert_` hook throws) keeps the old objects. A moved field of an old object is then empty.
 - A clone of an object with a move-only field throws `std::runtime_error` ("class C is not copyable: field 'f'").
 - A `struct` field cannot have a move-only type, because a copy of a struct copies each field. The error is `a struct field of move-only type '...' is not supported`. Use a class.
 - A `Task` field stays an error: a reload cancels a suspended task of the old code (see [Async](async.html#reload)).
@@ -128,11 +128,19 @@ A class field can have a move-only type, for example `std.unique_ptr<T>` or `std
 
 `void onReload(OldState old)` runs once for each live object, after the migration of all objects. `old.has("hp")` tests the old field name. `old.get<float>("hp")` reads the old value. It throws when the field is absent or has another type.
 
-A hook can destroy a script object, also its own object. The hook of a destroyed object does not run. A hook must not use its own object after it destroys it. A `convert_` hook and a field initializer can destroy a script object too. The commit does not migrate a destroyed object. A `convert_` hook must not destroy the object that it converts.
+A hook can destroy a script object, also its own object. The hook of a destroyed object does not run. A hook must not use its own object after it destroys it. A `convert_` hook can destroy a script object too. A field initializer can destroy a script object, also its own object. The commit does not migrate a destroyed object. A `convert_` hook must not destroy the object that it converts.
 
-A field initializer or a `convert_` hook can make an object of an imported class that is also in the reload. The object gets its values from the old constructor. The commit then migrates it as each other live object, and its `onReload` runs. The initializer or the hook cannot use a class, a constructor, a method, a function or a module variable of an imported unit that the same reload adds. If an object of the class with the initializer is alive, the reload stops, and a restart is needed. A native factory makes an object in the same way. When each such object makes the next one without an end, the reload stops, and a restart is needed.
+A field initializer runs after the switch to the new code. It can use each class, constructor, method and module variable of the reload. An object that it makes is a complete new object, so its `onReload` does not run.
 
-The other objects still have the old layout while the initializers run. So an initializer must not read a field of an object whose class gets a new layout in the same reload. A constructor or a method of the reloaded unit does not run in this phase: the log has the line `stale call ignored`, and the new object keeps its field defaults.
+A `convert_` hook runs before the switch. It must use only its argument. It must not read or write a field of another object. It cannot make a script object: the reload stops, and a restart is needed. Make the object in `onReload`. A method or a constructor of the reloaded unit does not run in a hook: the log has the line `stale call ignored`.
+
+The initializers of the module variables run first. Then the initializers of each live object run, in declaration order. The order of the objects is not fixed. Until its initializer runs, a new field has the default value of its type: 0, `false`, an empty string or container, or a null handle. A `Value<C>` field is empty, and its use throws `NullReferenceException`. When an initializer writes to a new field of another object, the initializer of that field can replace the value.
+
+A new field needs a type with a default value. If the type has no default constructor and its bytes cannot be copied, the reload needs a full reload. A field that has the type already moves to the new layout as usual.
+
+A field initializer and an `onReload` hook must not call `request_reload` or `commit_pending` of the loader: the commit holds the lock of the loader.
+
+A throw from a field initializer is logged, and the reload completes. The field keeps the default value of its type. A handle is then null, and its use throws `NullReferenceException`.
 
 A throw from `onReload` is logged. The object keeps the defaults for the affected fields, and the reload completes. A reload has no rollback after the commit. To undo a change, revert the source. The next reload migrates back with the same rules.
 
