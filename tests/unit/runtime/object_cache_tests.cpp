@@ -103,7 +103,8 @@ struct ObjectCacheStore : ::testing::Test
         started = fs::file_time_type::clock::now();
     }
     std::string depfile() const { return "unit.o: " + (root.path / "work" / "unit.cpp").string() + " " + header.string() + "\n"; }
-    bool store(std::string& error) { return cache.store(key, obj_tmp, depfile(), work_dir, started, error); }
+    bool store(std::string& error) { return cache.store(key, obj_tmp, depfile(), work_dir, started, error, source()); }
+    std::string source() const { return (root.path / "work" / "unit.cpp").string(); }
     fs::path entry(const char* ext) const { return root.path / "cache" / "obj" / (key.hex() + ext); }
 };
 
@@ -287,7 +288,7 @@ TEST_F(ObjectCacheStore, ConcurrentStoresOfOneKeyStillHit)
             write_text(tmp, std::string("OBJECT-BYTES-") + std::string(static_cast<size_t>(i + round % 7), 'x'));
             threads.emplace_back([&, i, tmp] {
                 std::string error;
-                ok[i] = cache.store(key, tmp, depfile(), work_dir, started, error) ? 1 : 0;
+                ok[i] = cache.store(key, tmp, depfile(), work_dir, started, error, source()) ? 1 : 0;
             });
         }
         for (std::thread& t : threads)
