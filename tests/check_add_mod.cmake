@@ -1,5 +1,5 @@
 # hot_add_mod: a change of an SDK file or of a native header builds the mod again.
-# Run it with "cmake -P". Variables (-D): ROOT, WORK, CXX, HOTC. Needs Ninja.
+# Run it with "cmake -P". Variables (-D): ROOT, WORK, CXX, HOTC, GENERATOR.
 function(hot_check_mod expect_work)
     execute_process(COMMAND ${CMAKE_COMMAND} --build ${WORK}/build
                     RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -25,7 +25,7 @@ include(${ROOT}/cmake/HotScripts.cmake)
 include(${ROOT}/cmake/HotMod.cmake)
 hot_add_mod(NAME m SDK \"${SDK}\" ROOT scripts GLOBS \"*.hot\")
 ")
-execute_process(COMMAND ${CMAKE_COMMAND} -G Ninja -S ${WORK}/src -B ${WORK}/build -DCMAKE_CXX_COMPILER=${CXX}
+execute_process(COMMAND ${CMAKE_COMMAND} -G "${GENERATOR}" -S ${WORK}/src -B ${WORK}/build -DCMAKE_CXX_COMPILER=${CXX}
                         -DHOT_HOTC_EXECUTABLE=${HOTC} -DHOT_HOSTS_DIR=${WORK}/build/hosts
                 RESULT_VARIABLE code ERROR_VARIABLE err OUTPUT_QUIET)
 if(NOT code EQUAL 0)
@@ -36,6 +36,7 @@ file(WRITE ${SDK}/include/native.h "#pragma once\nconstexpr int kNative = 1;\n")
 file(WRITE ${SDK}/compile_flags.txt "-std=c++20\n-Iinclude\n")
 file(WRITE ${SDK}/hot_aot_identity.txt "build_id first\n")
 file(WRITE ${SDK}/hot_aot_slots.txt "")
+file(WRITE ${SDK}/hot_aot_preludes/0_core.hot "// first\n")
 
 hot_check_mod(ON)
 hot_check_mod(OFF)
@@ -47,5 +48,9 @@ if(NOT build_id STREQUAL "second")
     message(FATAL_ERROR "mod.json has the build id ${build_id}")
 endif()
 file(WRITE ${SDK}/include/native.h "#pragma once\nconstexpr int kNative = 2;\n")
+hot_check_mod(ON)
+file(WRITE ${SDK}/hot_aot_slots.txt "\n")
+hot_check_mod(ON)
+file(WRITE ${SDK}/hot_aot_preludes/0_core.hot "// second\n")
 hot_check_mod(ON)
 hot_check_mod(OFF)

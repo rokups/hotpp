@@ -47,7 +47,15 @@ if(TARGET hotc AND HOT_NINJA)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_incremental.cmake)
     add_test(NAME hot_add_mod_rebuild
         COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_mod
-            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_mod.cmake)
+            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -DGENERATOR=Ninja
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_mod.cmake)
+    find_program(HOT_MAKE make)
+    if(HOT_MAKE)
+        add_test(NAME hot_add_mod_rebuild_make
+            COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_mod_make
+                -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> "-DGENERATOR=Unix Makefiles"
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_mod.cmake)
+    endif()
 endif()
 # hot_script_host writes the embedded rule of a host.
 add_test(NAME host_embedded
