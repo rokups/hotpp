@@ -2895,6 +2895,249 @@ static bool read_native_bases(const hotc::TranslateOptions& in, hotc::Translator
     return true;
 }
 
+struct PreludeData
+{
+    std::string name;
+    Script script;
+    hotc::LineMap map;
+};
+
+// ---- script attributes. A tag "[Name]" on a script class needs "[attribute] class Name;" in a
+// prelude, in the script or in an imported script.
+static void check_script_attributes(const hotc::LineMap& map, const std::deque<PreludeData>& prelude_data, Script& sc)
+{
+    std::set<std::string> attribute_names;
+    for (const PreludeData& pre : prelude_data)
+        for (const Stub& st : pre.script.attribute_classes)
+            attribute_names.insert(st.name);
+    for (const Stub& st : sc.attribute_classes)
+        attribute_names.insert(st.name);
+    // A name of a C++ attribute that is also a script attribute is ambiguous (design 15:14, 15:59).
+    auto ambiguous = [&](const std::string& a, uint32_t pos)
+    {
+        if (hotc::find_cpp_attr(a) && (attribute_names.count(a) || hotc::attribute_struct(sc, a)))
+            fail_at(map, pos,
+                "the attribute '" + a + "' is ambiguous: it names a C++ attribute and a script attribute; rename "
+                    + "the script attribute");
+    };
+    auto method_uses = [&](const std::vector<Method>& ms)
+    {
+        for (const Method& m : ms)
+            for (const hotc::ast::FieldTag& a : m.cpp_attrs)
+                ambiguous(a.name, a.pos);
+    };
+    method_uses(sc.fns);
+    for (const ClassDef& c : sc.classes)
+    {
+        for (const std::string& a : c.attributes)
+            ambiguous(a, c.pos);
+        method_uses(c.methods);
+        method_uses(c.statics);
+    }
+    // A name of a script attribute class and of a user attribute struct is ambiguous (design 15:14).
+    for (const ClassDef& c : sc.classes)
+        if (c.is_attribute_struct && attribute_names.count(c.name))
+            fail_at(map, c.pos,
+                "the attribute name '" + c.name + "' is ambiguous: it is '[attribute] class " + c.name
+                    + ";' and 'struct " + c.name + " : Attribute'");
+    // A tag "[A]" that names a user attribute struct ("struct A : Attribute") is a use without arguments.
+    for (ClassDef& c : sc.classes)
+    {
+        std::vector<std::string> tags;
+        for (std::string& a : c.attributes)
+            if (attribute_names.count(a) || !hotc::attribute_struct(sc, a))
+                tags.push_back(std::move(a));
+            else
+                c.uses.push_back({a, c.pos, {}, {}});
+        c.attributes = std::move(tags);
+    }
+    for (const ClassDef& c : sc.classes)
+        for (const std::string& a : c.attributes)
+            if (!attribute_names.count(a))
+                fail_at(map, c.pos,
+                    "unknown attribute '" + a + "' on class '" + c.name + "': declare it as '[attribute] class "
+                        + a + ";'");
+    for (const ClassDef& c : sc.classes)
+        for (const Field& f : c.fields)
+            for (const hotc::ast::FieldTag& a : f.attributes)
+                if (!attribute_names.count(a.name))
+                    fail_at(map, a.pos,
+                        "unknown attribute '" + a.name + "' on field '" + c.name + "." + f.name
+                            + "': declare it as '[attribute] class " + a.name + ";'");
+    // A tag on a property: the host reads and writes the value, so the property needs both accessors.
+    for (const ClassDef& c : sc.classes)
+        for (const hotc::ast::Property& p : c.sprops)
+            for (const hotc::ast::FieldTag& a : p.attributes)
+                fail_at(map, a.pos,
+                    "the attribute '" + a.name + "' is not allowed on the static property '" + c.name + "." + p.name
+                        + "': the host needs an object");
+    for (const ClassDef& c : sc.classes)
+        for (const hotc::ast::Property& p : c.props)
+            for (const hotc::ast::FieldTag& a : p.attributes)
+            {
+                if (!attribute_names.count(a.name))
+                    fail_at(map, a.pos,
+                        "unknown attribute '" + a.name + "' on property '" + c.name + "." + p.name
+                            + "': declare it as '[attribute] class " + a.name + ";'");
+                if (p.is_static)
+                    fail_at(map, a.pos,
+                        "the attribute '" + a.name + "' is not allowed on the static property '" + c.name + "."
+                            + p.name + "': the host needs an object");
+                if (!p.has_get || !p.has_set)
+                    fail_at(map, a.pos,
+                        "the attribute '" + a.name + "' on property '" + c.name + "." + p.name + "' needs both 'get' and 'set': the host reads and writes the value");
+            }
+}
+
+// ---- script enums (design 5.3, 7.2). An enum becomes a C++ "enum class". A field of an
+// enum type reloads as its underlying integer type.
+static std::map<std::string, std::string> check_enums(const hotc::LineMap& map, Script& sc)
+{
+    std::map<std::string, std::string> enum_types; // the name and the underlying type
+    {
+        static const std::set<std::string> integer_types = {
+            "int8_t", "uint8_t", "int16_t", "uint16_t", "int32_t", "uint32_t", "int64_t", "uint64_t"};
+        std::set<std::string> class_names;
+        for (const ClassDef& cd : sc.classes)
+            class_names.insert(cd.name);
+        for (hotc::ast::EnumDef& e : sc.enums)
+        {
+            if (class_names.count(e.name))
+                fail_at(map, e.pos, "'" + e.name + "' is a class and an enum");
+            if (e.underlying.empty())
+                e.underlying = "int32_t";
+            if (!integer_types.count(e.underlying))
+                fail_at(map, e.underlying_pos ? e.underlying_pos : e.pos,
+                    "the type of an enum must be sbyte, byte, short, ushort, int, uint, long or ulong");
+            if (!enum_types.emplace(e.name, e.underlying).second)
+                fail_at(map, e.pos, "enum '" + e.name + "' is declared twice");
+            std::set<std::string> names;
+            for (const hotc::ast::Enumerator& m : e.items)
+                if (!names.insert(m.name).second)
+                    fail_at(map, m.pos, "enumerator '" + m.name + "' is declared twice in enum '" + e.name + "'");
+        }
+    }
+    return enum_types;
+}
+
+// ---- method overloads (gap G17). Two methods of a class with one name are an overload group
+// when the parameter types differ. Each member gets a unique key (see Method::src_name). A
+// name with one method keeps its name, so its slot and the slot manifest do not change. An
+// override in a child class gets the key of the parent overload with the same parameter types.
+static void key_method_overloads(const hotc::LineMap& map, Script& sc)
+{
+    std::map<std::string, ClassDef*> by_name;
+    for (ClassDef& c : sc.classes)
+        by_name[c.name] = &c;
+    std::set<std::string> grouped;
+    std::function<void(ClassDef&)> group = [&](ClassDef& cd)
+    {
+        if (!grouped.insert(cd.name).second)
+            return;
+        std::vector<ClassDef*> anc;
+        for (auto it = by_name.find(cd.base); it != by_name.end() && anc.size() < 64; it = by_name.find(it->second->base))
+        {
+            group(*it->second);
+            anc.push_back(it->second);
+        }
+        if (cd.is_value)
+            return;
+        std::map<std::string, std::vector<Method*>> by;
+        for (Method& m : cd.methods)
+            if (m.op.empty() && m.name != "onReload" && m.name.rfind("convert_", 0) != 0)
+                by[m.name].push_back(&m);
+        for (auto& [n, ms] : by)
+        {
+            const ClassDef* gowner = nullptr;
+            for (const ClassDef* a : anc)
+                for (const Method& pm : a->methods)
+                    if (pm.src_name == n)
+                        gowner = a;
+            if (gowner)
+            {
+                for (Method* m : ms)
+                {
+                    const std::string key = overload_key(n, method_sig(*m));
+                    bool hit = false;
+                    for (const ClassDef* a : anc)
+                        for (const Method& pm : a->methods)
+                            hit |= pm.name == key;
+                    if (!hit)
+                        fail_at(map, m->pos,
+                            "function '" + n + "' adds an overload to the overloads of '" + gowner->name
+                                + "'; declare all overloads of a name in one class");
+                    m->src_name = n;
+                    m->name = key;
+                }
+                continue;
+            }
+            if (ms.size() < 2)
+                continue;
+            bool native = false; // overrides of native overloads keep their names
+            std::vector<const ClassDef*> chain{&cd};
+            chain.insert(chain.end(), anc.begin(), anc.end());
+            for (const Method* m : ms)
+                native |= m->is_override && !implements_iface_method(sc.interfaces, chain, *m);
+            if (native)
+                continue;
+            std::set<std::string> keys;
+            for (Method* m : ms)
+            {
+                const std::string key = overload_key(n, method_sig(*m));
+                if (!keys.insert(key).second)
+                    fail_at(map, m->pos, "function '" + n + "' is declared twice with the same parameter types");
+                m->src_name = n;
+                m->name = key;
+            }
+        }
+    };
+    for (ClassDef& c : sc.classes)
+        group(c);
+}
+
+// ---- overloads of static methods and free functions (gap G17). The keys are as for the
+// methods. A name with one function keeps its name, so its key in the function table of the
+// unit does not change. An imported function gets the key of its own module: the signature is
+// the same text. "main" has no overloads.
+static void key_function_overloads(const hotc::LineMap& map, Script& sc, std::vector<Method>& foreign_fns)
+{
+    auto group_fns = [&](const std::vector<Method*>& list)
+    {
+        std::map<std::string, std::vector<Method*>> by;
+        for (Method* m : list)
+            if (m->op.empty() && m->name != "main")
+                by[m->name].push_back(m);
+        for (auto& [n, ms] : by)
+        {
+            if (ms.size() < 2)
+                continue;
+            std::set<std::string> keys;
+            for (Method* m : ms)
+            {
+                const std::string key = overload_key(n, method_sig(*m));
+                if (!keys.insert(key).second)
+                    fail_at(map, m->pos, "function '" + n + "' is declared twice with the same parameter types");
+                m->src_name = n;
+                m->name = key;
+            }
+        }
+    };
+    for (ClassDef& c : sc.classes)
+    {
+        std::vector<Method*> v;
+        for (Method& m : c.statics)
+            v.push_back(&m);
+        group_fns(v);
+    }
+    std::map<std::string, std::vector<Method*>> by_unit;
+    for (Method& f : sc.fns)
+        by_unit[std::string()].push_back(&f);
+    for (Method& f : foreign_fns)
+        by_unit[f.foreign_unit].push_back(&f);
+    for (const auto& [unit, v] : by_unit)
+        group_fns(v);
+}
+
 void translate_impl(
     const hotc::TranslateOptions& in, hotc::TranslatorSession::Impl& session, hotc::TranslateResult& res)
 {
@@ -2947,12 +3190,6 @@ void translate_impl(
     // prelude sets the default of the host, and a later prelude overrides an earlier one. A list in
     // the script overrides the default for the script. An attribute name is valid once in one file.
     // The attribute "lib" adds up.
-    struct PreludeData
-    {
-        std::string name;
-        Script script;
-        hotc::LineMap map;
-    };
     std::deque<PreludeData> prelude_data; // the addresses must stay
     // The STL entries (std_entries.h). The preludes, the script and its imports set them in order:
     // a later file overrides the member. The Array entry is the template of "T[N]".
@@ -3860,118 +4097,9 @@ void translate_impl(
         if (ss.stub->ptr_args)
             ptr_args.insert(ss.stub->name);
     fstep(3);
-    // ---- script attributes. A tag "[Name]" on a script class needs "[attribute] class Name;" in a
-    // prelude, in the script or in an imported script.
-    {
-        std::set<std::string> attribute_names;
-        for (const PreludeData& pre : prelude_data)
-            for (const Stub& st : pre.script.attribute_classes)
-                attribute_names.insert(st.name);
-        for (const Stub& st : sc.attribute_classes)
-            attribute_names.insert(st.name);
-        // A name of a C++ attribute that is also a script attribute is ambiguous (design 15:14, 15:59).
-        auto ambiguous = [&](const std::string& a, uint32_t pos)
-        {
-            if (hotc::find_cpp_attr(a) && (attribute_names.count(a) || hotc::attribute_struct(sc, a)))
-                fail_at(map, pos,
-                    "the attribute '" + a + "' is ambiguous: it names a C++ attribute and a script attribute; rename "
-                        + "the script attribute");
-        };
-        auto method_uses = [&](const std::vector<Method>& ms)
-        {
-            for (const Method& m : ms)
-                for (const hotc::ast::FieldTag& a : m.cpp_attrs)
-                    ambiguous(a.name, a.pos);
-        };
-        method_uses(sc.fns);
-        for (const ClassDef& c : sc.classes)
-        {
-            for (const std::string& a : c.attributes)
-                ambiguous(a, c.pos);
-            method_uses(c.methods);
-            method_uses(c.statics);
-        }
-        // A name of a script attribute class and of a user attribute struct is ambiguous (design 15:14).
-        for (const ClassDef& c : sc.classes)
-            if (c.is_attribute_struct && attribute_names.count(c.name))
-                fail_at(map, c.pos,
-                    "the attribute name '" + c.name + "' is ambiguous: it is '[attribute] class " + c.name
-                        + ";' and 'struct " + c.name + " : Attribute'");
-        // A tag "[A]" that names a user attribute struct ("struct A : Attribute") is a use without arguments.
-        for (ClassDef& c : sc.classes)
-        {
-            std::vector<std::string> tags;
-            for (std::string& a : c.attributes)
-                if (attribute_names.count(a) || !hotc::attribute_struct(sc, a))
-                    tags.push_back(std::move(a));
-                else
-                    c.uses.push_back({a, c.pos, {}, {}});
-            c.attributes = std::move(tags);
-        }
-        for (const ClassDef& c : sc.classes)
-            for (const std::string& a : c.attributes)
-                if (!attribute_names.count(a))
-                    fail_at(map, c.pos,
-                        "unknown attribute '" + a + "' on class '" + c.name + "': declare it as '[attribute] class "
-                            + a + ";'");
-        for (const ClassDef& c : sc.classes)
-            for (const Field& f : c.fields)
-                for (const hotc::ast::FieldTag& a : f.attributes)
-                    if (!attribute_names.count(a.name))
-                        fail_at(map, a.pos,
-                            "unknown attribute '" + a.name + "' on field '" + c.name + "." + f.name
-                                + "': declare it as '[attribute] class " + a.name + ";'");
-        // A tag on a property: the host reads and writes the value, so the property needs both accessors.
-        for (const ClassDef& c : sc.classes)
-            for (const hotc::ast::Property& p : c.sprops)
-                for (const hotc::ast::FieldTag& a : p.attributes)
-                    fail_at(map, a.pos,
-                        "the attribute '" + a.name + "' is not allowed on the static property '" + c.name + "." + p.name
-                            + "': the host needs an object");
-        for (const ClassDef& c : sc.classes)
-            for (const hotc::ast::Property& p : c.props)
-                for (const hotc::ast::FieldTag& a : p.attributes)
-                {
-                    if (!attribute_names.count(a.name))
-                        fail_at(map, a.pos,
-                            "unknown attribute '" + a.name + "' on property '" + c.name + "." + p.name
-                                + "': declare it as '[attribute] class " + a.name + ";'");
-                    if (p.is_static)
-                        fail_at(map, a.pos,
-                            "the attribute '" + a.name + "' is not allowed on the static property '" + c.name + "."
-                                + p.name + "': the host needs an object");
-                    if (!p.has_get || !p.has_set)
-                        fail_at(map, a.pos,
-                            "the attribute '" + a.name + "' on property '" + c.name + "." + p.name + "' needs both 'get' and 'set': the host reads and writes the value");
-                }
-    }
+    check_script_attributes(map, prelude_data, sc);
     fstep(4);
-    // ---- script enums (design 5.3, 7.2). An enum becomes a C++ "enum class". A field of an
-    // enum type reloads as its underlying integer type.
-    std::map<std::string, std::string> enum_types; // the name and the underlying type
-    {
-        static const std::set<std::string> integer_types = {
-            "int8_t", "uint8_t", "int16_t", "uint16_t", "int32_t", "uint32_t", "int64_t", "uint64_t"};
-        std::set<std::string> class_names;
-        for (const ClassDef& cd : sc.classes)
-            class_names.insert(cd.name);
-        for (hotc::ast::EnumDef& e : sc.enums)
-        {
-            if (class_names.count(e.name))
-                fail_at(map, e.pos, "'" + e.name + "' is a class and an enum");
-            if (e.underlying.empty())
-                e.underlying = "int32_t";
-            if (!integer_types.count(e.underlying))
-                fail_at(map, e.underlying_pos ? e.underlying_pos : e.pos,
-                    "the type of an enum must be sbyte, byte, short, ushort, int, uint, long or ulong");
-            if (!enum_types.emplace(e.name, e.underlying).second)
-                fail_at(map, e.pos, "enum '" + e.name + "' is declared twice");
-            std::set<std::string> names;
-            for (const hotc::ast::Enumerator& m : e.items)
-                if (!names.insert(m.name).second)
-                    fail_at(map, m.pos, "enumerator '" + m.name + "' is declared twice in enum '" + e.name + "'");
-        }
-    }
+    std::map<std::string, std::string> enum_types = check_enums(map, sc); // the name and the underlying type
     // The prefix "hot_" is for the generated names, for example the state struct "hot_state_Player".
     for (const ClassDef& cd : sc.classes)
         if (cd.name.compare(0, 4, "hot_") == 0)
@@ -4020,120 +4148,8 @@ void translate_impl(
             fail_at(map, m.pos,
                 "'" + m.name + "' is not a convert hook: the script has no module variable '" + m.name.substr(8) + "'");
     fstep(6);
-    // ---- method overloads (gap G17). Two methods of a class with one name are an overload group
-    // when the parameter types differ. Each member gets a unique key (see Method::src_name). A
-    // name with one method keeps its name, so its slot and the slot manifest do not change. An
-    // override in a child class gets the key of the parent overload with the same parameter types.
-    {
-        std::map<std::string, ClassDef*> by_name;
-        for (ClassDef& c : sc.classes)
-            by_name[c.name] = &c;
-        std::set<std::string> grouped;
-        std::function<void(ClassDef&)> group = [&](ClassDef& cd)
-        {
-            if (!grouped.insert(cd.name).second)
-                return;
-            std::vector<ClassDef*> anc;
-            for (auto it = by_name.find(cd.base); it != by_name.end() && anc.size() < 64; it = by_name.find(it->second->base))
-            {
-                group(*it->second);
-                anc.push_back(it->second);
-            }
-            if (cd.is_value)
-                return;
-            std::map<std::string, std::vector<Method*>> by;
-            for (Method& m : cd.methods)
-                if (m.op.empty() && m.name != "onReload" && m.name.rfind("convert_", 0) != 0)
-                    by[m.name].push_back(&m);
-            for (auto& [n, ms] : by)
-            {
-                const ClassDef* gowner = nullptr;
-                for (const ClassDef* a : anc)
-                    for (const Method& pm : a->methods)
-                        if (pm.src_name == n)
-                            gowner = a;
-                if (gowner)
-                {
-                    for (Method* m : ms)
-                    {
-                        const std::string key = overload_key(n, method_sig(*m));
-                        bool hit = false;
-                        for (const ClassDef* a : anc)
-                            for (const Method& pm : a->methods)
-                                hit |= pm.name == key;
-                        if (!hit)
-                            fail_at(map, m->pos,
-                                "function '" + n + "' adds an overload to the overloads of '" + gowner->name
-                                    + "'; declare all overloads of a name in one class");
-                        m->src_name = n;
-                        m->name = key;
-                    }
-                    continue;
-                }
-                if (ms.size() < 2)
-                    continue;
-                bool native = false; // overrides of native overloads keep their names
-                std::vector<const ClassDef*> chain{&cd};
-                chain.insert(chain.end(), anc.begin(), anc.end());
-                for (const Method* m : ms)
-                    native |= m->is_override && !implements_iface_method(sc.interfaces, chain, *m);
-                if (native)
-                    continue;
-                std::set<std::string> keys;
-                for (Method* m : ms)
-                {
-                    const std::string key = overload_key(n, method_sig(*m));
-                    if (!keys.insert(key).second)
-                        fail_at(map, m->pos, "function '" + n + "' is declared twice with the same parameter types");
-                    m->src_name = n;
-                    m->name = key;
-                }
-            }
-        };
-        for (ClassDef& c : sc.classes)
-            group(c);
-    }
-    // ---- overloads of static methods and free functions (gap G17). The keys are as for the
-    // methods. A name with one function keeps its name, so its key in the function table of the
-    // unit does not change. An imported function gets the key of its own module: the signature is
-    // the same text. "main" has no overloads.
-    {
-        auto group_fns = [&](const std::vector<Method*>& list)
-        {
-            std::map<std::string, std::vector<Method*>> by;
-            for (Method* m : list)
-                if (m->op.empty() && m->name != "main")
-                    by[m->name].push_back(m);
-            for (auto& [n, ms] : by)
-            {
-                if (ms.size() < 2)
-                    continue;
-                std::set<std::string> keys;
-                for (Method* m : ms)
-                {
-                    const std::string key = overload_key(n, method_sig(*m));
-                    if (!keys.insert(key).second)
-                        fail_at(map, m->pos, "function '" + n + "' is declared twice with the same parameter types");
-                    m->src_name = n;
-                    m->name = key;
-                }
-            }
-        };
-        for (ClassDef& c : sc.classes)
-        {
-            std::vector<Method*> v;
-            for (Method& m : c.statics)
-                v.push_back(&m);
-            group_fns(v);
-        }
-        std::map<std::string, std::vector<Method*>> by_unit;
-        for (Method& f : sc.fns)
-            by_unit[std::string()].push_back(&f);
-        for (Method& f : foreign_fns)
-            by_unit[f.foreign_unit].push_back(&f);
-        for (const auto& [unit, v] : by_unit)
-            group_fns(v);
-    }
+    key_method_overloads(map, sc);
+    key_function_overloads(map, sc, foreign_fns);
     // ---- static methods and free functions. One function has one name: there are no overloads.
     // The free functions live in a synthetic class "HotFns" (the member "statics"). It is not in
     // "sc.classes", so no code is made for it as a class.
