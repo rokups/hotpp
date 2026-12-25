@@ -528,4 +528,33 @@ TEST(BorrowFlow, OwnMethodThatWritesThroughASetterIsAKill)
     }
 }
 
+// HOT: a write through "front", "back" or "at" is a write of the container.
+TEST(BorrowFlow, WritesThroughAnElementCallAreKills)
+{
+    const char* writes[] = {"grid.back().clear();", "this.grid.at(0).push_back(1);",
+        "ref var b = grid.back(); b.push_back(1);", "Fill(grid.front());", "grid.front() = grid.back();"};
+    auto script = [](const std::string& write, const std::string& use)
+    {
+        return "using <vector>;\nclass P {\n    public std.vector<std.vector<int>> grid;\n"
+               "    public void Fill(ref std.vector<int> v) { v.push_back(1); }\n"
+               "    public void Wb() { " + write + " }\n"
+               "    public int Prop { get { return 0; } set { " + write + " } }\n"
+               "    public int Last { get { return grid.back().back(); } }\n"
+               "    public void T() {\n        ref var e = grid[0][0];\n" + use + "\n        e = 5;\n    }\n}\n";
+    };
+    for (const char* write : writes)
+        for (const char* use : {"Wb();", "Prop = 1;"})
+        {
+            const hotc::TranslateResult r = translate_text(script(write, use));
+            EXPECT_TRUE(has(r.diagnostics, "'e' is stale")) << write << use << r.diagnostics;
+        }
+    const hotc::TranslateResult direct = translate_text(script("", "grid.back().clear();"));
+    EXPECT_TRUE(has(direct.diagnostics, "'e' is stale")) << direct.diagnostics;
+    for (const char* use : {"int k = Last;", "grid.back() = grid.front();", "int k = grid.back().back();"})
+    {
+        const hotc::TranslateResult r = translate_text(script("", use));
+        EXPECT_TRUE(r.ok) << use << r.diagnostics;
+    }
+}
+
 } // namespace

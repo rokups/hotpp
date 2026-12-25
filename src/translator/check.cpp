@@ -2106,6 +2106,19 @@ struct Checker
 
     std::map<std::string, FieldWrites> field_writes_memo = {};
 
+    // The receiver of an element call ("a.back" or "x.at" of "x.at(0)"), or null. The result is a place
+    // inside the receiver.
+    static const Expr* element_receiver(const Expr& e)
+    {
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        if (!c || !c->callee)
+            return nullptr;
+        if (const auto* n = std::get_if<NameExpr>(&c->callee->v))
+            return n->parts.size() >= 2 && is_element_call(n->parts.back()) ? c->callee.get() : nullptr;
+        const auto* m = std::get_if<MemberExpr>(&c->callee->v);
+        return m && is_element_call(m->name) ? m->obj.get() : nullptr;
+    }
+
     // The field at the base of a place in the body of an own method, or empty. "local": a local name.
     template <class Local>
     std::string field_base(const Expr* e, Local&& local) const
@@ -2128,7 +2141,7 @@ struct Checker
             else if (const auto* u = std::get_if<UnaryExpr>(&e->v))
                 e = u->operand.get();
             else
-                return std::string();
+                e = element_receiver(*e);
         }
         return std::string();
     }
@@ -2226,8 +2239,8 @@ struct Checker
                         else if (cm)
                         {
                             const auto* fm = cm->obj ? std::get_if<MemberExpr>(&cm->obj->v) : nullptr;
-                            if (!(fm && fm->obj && std::holds_alternative<ThisExpr>(fm->obj->v))
-                                || field_call_writes(fm->name, cm->name))
+                            const bool field = fm && fm->obj && std::holds_alternative<ThisExpr>(fm->obj->v);
+                            if (!is_element_call(cm->name) && (!field || field_call_writes(fm->name, cm->name)))
                                 add(cm->obj.get());
                         }
                         if (callee.empty())
@@ -2334,6 +2347,8 @@ struct Checker
             return p->inner ? chain_root(*p->inner) : std::string();
         if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
             return chain_root(*u->operand);
+        if (const Expr* o = element_receiver(e))
+            return chain_root(*o);
         return std::string();
     }
 
@@ -2446,7 +2461,8 @@ struct Checker
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             kill_value_rebuild(e, *b);
-            if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v))
+            if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v)
+                && !element_receiver(*b->lhs))
             {
                 // shortcut: a write to an element keeps the shape of its container; a borrow into the old
                 // element value is not seen. Upgrade when the checker knows element types.
