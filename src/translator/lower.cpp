@@ -1976,6 +1976,61 @@ struct Lowerer
         return type_kind(operand_type(x));
     }
 
+    static const Expr& strip_parens(const Expr& e)
+    {
+        const auto* p = std::get_if<ParenExpr>(&e.v);
+        return p && p->inner ? strip_parens(*p->inner) : e;
+    }
+
+    // True when "e" is a number, a char, a bool or an enum (before its lowering).
+    bool is_number_value(const Expr& e) const
+    {
+        const Expr& x = strip_parens(e);
+        if (std::holds_alternative<NumberExpr>(x.v) || std::holds_alternative<CharExpr>(x.v))
+            return true;
+        if (const std::string* n = simple_name(x); n && !cx.locals.count(*n) && (*n == "true" || *n == "false"))
+            return true;
+        if (const auto* b = std::get_if<BinaryExpr>(&x.v); b && b->lhs && b->rhs && checked_helper(b->op))
+            return !is_assign_op(b->op) && is_number_value(*b->lhs) && is_number_value(*b->rhs);
+        if (const auto* nm = std::get_if<NameExpr>(&x.v);
+            nm && nm->parts.size() == 2 && !cx.locals.count(nm->parts[0]) && cx.script_enums.count(nm->parts[0]))
+            return true; // "Color.Red"
+        const NumKind k = num_kind(x);
+        return k == NumKind::Int || k == NumKind::Float || cx.script_enums.count(operand_type(x));
+    }
+
+    // True when the type text names a string: "string", "std.string", "const ea::string&", "String".
+    static bool is_string_text(std::string t)
+    {
+        while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+            t.pop_back();
+        return t.size() >= 6
+            && (t.compare(t.size() - 6, 6, "string") == 0 || t.compare(t.size() - 6, 6, "String") == 0);
+    }
+
+    // "lit + e" and "lit - e": C++ moves the pointer of the literal (design 02). Gives an error for a
+    // value that does not make text. "add" is true when the type of "e" is not known: hot::lit_add
+    // then checks it in the C++ compile.
+    bool literal_sum(const BinaryExpr& b, bool& add)
+    {
+        const bool lhs = std::holds_alternative<StringExpr>(strip_parens(*b.lhs).v);
+        const bool rhs = std::holds_alternative<StringExpr>(strip_parens(*b.rhs).v);
+        if (!lhs && !rhs)
+            return true;
+        const Expr& other = strip_parens(lhs ? *b.rhs : *b.lhs);
+        const uint32_t pos = b.pos != 0 ? b.pos : pos_of(*b.lhs);
+        if (lhs && rhs)
+            error(pos, "write one string literal");
+        else if ((b.op == "-" && lhs) || is_number_value(other))
+            error(pos, "a string literal plus a number does not make text: write $\"abc{k}\"");
+        else
+        {
+            add = b.op == "+" && !std::holds_alternative<InterpExpr>(other.v) && !is_string_text(operand_type(other));
+            return true;
+        }
+        return false;
+    }
+
     // True when the shift "l op r" is an integer shift: it calls hot::shl or hot::shr. "lk" is the kind of
     // the left operand. A count wraps to the width, so each integer shift needs the helper.
     bool is_int_shift(NumKind lk, const Expr& r) const
@@ -6691,6 +6746,14 @@ struct Lowerer
                 method_group(b->rhs, false);
             if (b->op == "=" && b->lhs)
                 member_chain(b->lhs);
+            bool use_lit_add = false;
+            if ((b->op == "+" || b->op == "-") && b->lhs && b->rhs)
+            {
+                member_chain(b->lhs);
+                member_chain(b->rhs);
+                if (!literal_sum(*b, use_lit_add))
+                    return;
+            }
             const int widen = mixed_sign_operand(*b);
             // MIGRATION-TEMP: remove after migration (the text of the int with uint warning)
             const std::string widen_text = widen != 0 ? print(x) : std::string();
@@ -6750,6 +6813,12 @@ struct Lowerer
                 widen_operand(side);
                 // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
                 warn_new_type(widen_pos, widen_text, "long", "int with uint gives long");
+            }
+            if (use_lit_add)
+            {
+                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+                e = call_of("hot::lit_add", args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+                return;
             }
             // In a checked block "+", "-" and "*" call hot::checked_add, hot::checked_sub and hot::checked_mul. A
             // compound form passes the target by reference.

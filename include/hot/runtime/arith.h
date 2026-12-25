@@ -161,6 +161,17 @@ HOT_HIDDEN constexpr decltype(auto) mod_assign(A& a, B&& b)
     return a %= std::forward<B>(b);
 }
 
+// "text" + v and v + "text" where hotc does not know the type of v. C++ moves the pointer of the
+// literal for a number, so this is an error. Any other type keeps its own operator.
+template <class A, class B> HOT_HIDDEN constexpr auto lit_add(A&& a, B&& b)
+{
+    using X = std::remove_cv_t<std::remove_reference_t<A>>;
+    using Y = std::remove_cv_t<std::remove_reference_t<B>>;
+    static_assert(!std::is_arithmetic_v<X> && !std::is_enum_v<X> && !std::is_arithmetic_v<Y> && !std::is_enum_v<Y>,
+        "a string literal plus a number does not make text: write $\"abc{k}\"");
+    return std::forward<A>(a) + std::forward<B>(b);
+}
+
 // "a << b" for two integral types. The value keeps the low bits of the promoted type.
 // MIGRATION-TEMP: remove after migration (name kept until the lowering stops calling it)
 template <class A, class B, std::enable_if_t<detail::both_integral_v<A, B>, int> = 0>

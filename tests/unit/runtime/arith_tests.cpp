@@ -13,6 +13,7 @@
 #include <list>
 #include <map>
 #include <sstream>
+#include <string>
 #include <type_traits>
 
 TEST(Arith, DivideAndModuloByZeroThrow)
@@ -520,4 +521,20 @@ TEST(ArithChecked, DivisionThrowsAtMinOverMinusOne)
     // outside the `checked` block the case wraps
     EXPECT_EQ(hot::div(INT32_MIN, -1), INT32_MIN);
     EXPECT_EQ(hot::mod(INT32_MIN, -1), 0);
+}
+
+namespace
+{
+struct Sum
+{
+    friend constexpr int operator+(const char*, Sum) { return 1; }
+};
+} // namespace
+
+// hot::lit_add is "l + r" for a type that is not a number. It stays constexpr.
+TEST(Arith, LitAddKeepsTheOperatorOfTheType)
+{
+    static_assert(hot::lit_add("a", Sum{}) == 1);
+    EXPECT_EQ(hot::lit_add("ab", std::string("c")), "abc");
+    EXPECT_EQ(hot::lit_add(std::string("c"), "ab"), "cab");
 }
