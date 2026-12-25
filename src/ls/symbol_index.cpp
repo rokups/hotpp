@@ -547,10 +547,9 @@ bool SymbolIndex::store(const std::string& script_path, const std::string& dig, 
         if (!out)
             return false;
         out << kMagic << ' ' << kFormatVersion << ' ' << dig << ' ' << script_path << '\n' << shard_json(shard).dump();
-        out.flush();
+        out.close(); // a full disk can fail only here
         if (!out)
         {
-            out.close();
             fs::remove(utf8_path(tmp), ec);
             return false;
         }
