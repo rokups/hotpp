@@ -512,7 +512,7 @@ TEST_F(ObjectCacheStore, TrimRemovesOldestEntryOverTheCap)
     for (const ObjectCache::Key& k : {older, newer})
     {
         write_text(obj_tmp, std::string(1000, 'x'));
-        ASSERT_TRUE(small.store(k, obj_tmp, depfile(), work_dir, started, error)) << error;
+        ASSERT_TRUE(small.store(k, obj_tmp, depfile(), work_dir, started, error, source())) << error;
     }
     const fs::path obj = root.path / "cache" / "obj";
     const auto now = fs::file_time_type::clock::now();
