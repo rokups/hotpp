@@ -1404,6 +1404,16 @@ TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndATruncatedOneIsIgnored)
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
     EXPECT_GT(fs::last_write_time(pch), before_size);
+    // A new list beside an old PCH (the second rename did not occur) is not fresh.
+    const std::string kept = f.scratch.file("kept.pch");
+    const auto old_time = fs::last_write_time(pch);
+    fs::copy_file(pch, kept);
+    write_file(forced, "#pragma once\nstruct HotPchMark {};\n");
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    fs::rename(kept, pch);
+    fs::last_write_time(pch, old_time);
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), old_time);
     // A truncated PCH: the parse ignores it, with the same output.
     const std::string half = f.scratch.file("half.pch");
     fs::copy_file(pch, half);
