@@ -1436,6 +1436,33 @@ private:
     // The notification workspace/didChangeWorkspaceFolders.
     void on_workspace_folders(const json& p);
     json on_completion(const Doc& d, const json& p);
+    // The place of a completion request. The word at the cursor is [s, e). The typed prefix is [s, off).
+    struct CompletionSite
+    {
+        const Doc& d;
+        Pos cur;
+        size_t off, s, e;
+        const std::string& prefix;
+        bool after_dot, after_scope;
+    };
+    // The list of a completion. "add" keeps the first item of each name that has the prefix.
+    struct CompletionItems
+    {
+        const std::string& prefix;
+        std::set<int> angle_kinds = {}; // not empty: the only completion kinds that fit
+        json items = json::array();
+        std::set<std::string> names = {};
+        void add(const std::string& name, int kind, const std::string& detail, const std::string& sort);
+    };
+    static const hotc::AnalyzedClass* class_at(const Doc& d, Pos at);
+    std::optional<json> override_completion(const CompletionSite& site);
+    void script_completion(
+        const CompletionSite& site, const CompletionContext& ctx, bool type_only, CompletionItems& out);
+    void probe_completion(const CompletionSite& site, const CompletionContext& ctx, bool type_only,
+        std::chrono::steady_clock::time_point request_start, const std::string& rest);
+    void clangd_completion_items(
+        const CompletionSite& site, bool type_only, CompletionItems& out, std::set<std::string>& clangd_names);
+    static void keyword_completion(bool type_only, bool decl_start, CompletionItems& out);
     json using_completion(const Doc& d, Pos cur, size_t off, size_t line_begin);
     json on_hover(const Doc& d, const json& p);
     json on_signature_help(const Doc& d, const json& p);
@@ -3900,17 +3927,60 @@ static std::string swap_hole_word(const std::string& text, const std::string& fr
     return out;
 }
 
+// False: the cursor is in a comment or in a string that has no completion.
+static bool is_completion_code(const Text& text, Pos cur, size_t off)
+{
+    const std::string& t = text.s;
+    const size_t line_begin = text.starts[static_cast<size_t>(cur.line)];
+    bool block = false;
+    for (int l = 0; l < cur.line; ++l)
+        blank_non_code(text.line(l), block);
+    const bool block_at_line_start = block;
+    const std::string_view before = std::string_view(t).substr(line_begin, off - line_begin);
+    const size_t first = before.find_first_not_of(" \t");
+    // The exemption: the line starts with the word "using" and the cursor is in the first string
+    // of the line. A block comment from an earlier line has no exemption.
+    bool using_line = false;
+    if (!block_at_line_start && first != std::string_view::npos && before.compare(first, 5, "using") == 0
+        && (first + 5 >= before.size() || !is_id_char(before[first + 5])))
+    {
+        const size_t q = before.find('"', first + 5);
+        using_line = q != std::string_view::npos && before.find('"', q + 1) == std::string_view::npos
+            && before.find_first_not_of(" \t", first + 5) == q;
+    }
+    // A sentinel at the cursor shows whether the cursor is in text that the scan blanks.
+    const std::string code = blank_non_code(std::string(before) + "x", block);
+    return code.back() != ' ' || using_line;
+}
+
+// The class whose body holds the position: the last class that starts before it.
+const hotc::AnalyzedClass* Server::class_at(const Doc& d, Pos at)
+{
+    const hotc::AnalyzedClass* cls = nullptr;
+    for (const hotc::AnalyzedClass& c : d.facts.classes)
+        if (Pos{c.begin.line - 1, c.begin.col - 1} < Pos{at.line, at.col + 1})
+            cls = &c;
+    return cls;
+}
+
+void Server::CompletionItems::add(const std::string& name, int kind, const std::string& detail, const std::string& sort)
+{
+    if (!angle_kinds.empty() && !angle_kinds.count(kind))
+        return;
+    if (name.empty() || !has_prefix(name, prefix) || !names.insert(name).second)
+        return;
+    json item = {
+        {"label", name}, {"kind", kind}, {"insertText", name}, {"filterText", name}, {"sortText", sort + name}};
+    if (!detail.empty())
+        item["detail"] = detail;
+    items.push_back(std::move(item));
+}
+
 json Server::on_completion(const Doc& d, const json& p)
 {
     PhaseTimer total("completion total");
     // All the waits for clangd of this request end at one time (completion_budget_ms).
     const auto request_start = std::chrono::steady_clock::now();
-    const auto budget = std::chrono::milliseconds(opt_.completion_budget_ms);
-    const auto completion_end = [&](std::chrono::steady_clock::time_point first_wait)
-    {
-        return std::max(request_start + budget,
-            first_wait + std::min(budget, std::chrono::milliseconds(kCompletionMinClangdMs)));
-    };
     std::optional<PhaseTimer> phase;
     phase.emplace("script facts");
     const Pos cur = from_lsp(d.text, p["position"], utf8_);
@@ -3939,78 +4009,13 @@ json Server::on_completion(const Doc& d, const json& p)
     // No completion in a comment or in a string. The scan starts at the file start, so a block
     // comment from an earlier line counts. The path in a "using" line is text of a string, and it
     // completes.
+    if (!is_completion_code(d.text, cur, off))
+        return empty;
     const size_t line_begin = d.text.starts[static_cast<size_t>(cur.line)];
-    {
-        bool block = false;
-        for (int l = 0; l < cur.line; ++l)
-            blank_non_code(d.text.line(l), block);
-        const bool block_at_line_start = block;
-        const std::string_view before = std::string_view(t).substr(line_begin, off - line_begin);
-        const size_t first = before.find_first_not_of(" \t");
-        // The exemption: the line starts with the word "using" and the cursor is in the first string
-        // of the line. A block comment from an earlier line has no exemption.
-        bool using_line = false;
-        if (!block_at_line_start && first != std::string_view::npos && before.compare(first, 5, "using") == 0
-            && (first + 5 >= before.size() || !is_id_char(before[first + 5])))
-        {
-            const size_t q = before.find('"', first + 5);
-            using_line = q != std::string_view::npos && before.find('"', q + 1) == std::string_view::npos
-                && before.find_first_not_of(" \t", first + 5) == q;
-        }
-        // A sentinel at the cursor shows whether the cursor is in text that the scan blanks.
-        const std::string code = blank_non_code(std::string(before) + "x", block);
-        if (!using_line && code.back() == ' ')
-            return empty;
-    }
+    const CompletionSite site{d, cur, off, s, e, prefix, after_dot, after_scope};
 
-    // After the word "override" in a class body: the virtual methods that the class can override.
-    if (!after_dot && !after_scope)
-    {
-        size_t w = s;
-        while (w > 0 && std::isspace(static_cast<unsigned char>(t[w - 1])))
-            --w;
-        if (w < s && w >= 8 && t.compare(w - 8, 8, "override") == 0 && (w == 8 || !is_id_char(t[w - 9])))
-        {
-            // The class whose body is at the cursor: the cursor is at brace depth 1, and the brace
-            // is the first one after the start of the class. A top-level word and a method body give none.
-            std::vector<size_t> braces;
-            {
-                bool block = false;
-                for (int l = 0; l <= cur.line; ++l)
-                {
-                    const std::string code = blank_non_code(d.text.line(l), block);
-                    const size_t lb = d.text.starts[static_cast<size_t>(l)];
-                    for (size_t i = 0; i < code.size() && lb + i < s; ++i)
-                        if (code[i] == '{')
-                            braces.push_back(lb + i);
-                        else if (code[i] == '}' && !braces.empty())
-                            braces.pop_back();
-                }
-            }
-            const hotc::AnalyzedClass* cls = nullptr;
-            if (braces.size() == 1)
-                for (const hotc::AnalyzedClass& c : d.facts.classes)
-                {
-                    const size_t cb = d.text.starts[static_cast<size_t>(c.begin.line - 1)] + static_cast<size_t>(c.begin.col - 1);
-                    if (cb < braces[0] && t.find('{', cb) == braces[0])
-                        cls = &c;
-                }
-            json list = json::array();
-            if (cls)
-                for (const hotc::VirtualMethod& m : hotc::virtual_methods(t, translate_options(d), session_, cls->name))
-                {
-                    if (!has_prefix(m.name, prefix))
-                        continue;
-                    std::string args;
-                    for (size_t i = 0; i < m.param_types.size(); ++i)
-                        args += (i ? ", " : "") + m.param_types[i] + " " + m.param_names[i];
-                    list.push_back({{"label", m.name}, {"kind", 2}, {"detail", m.ret_script + m.signature + " of " + m.owner},
-                        {"filterText", m.name}, {"sortText", "0" + m.name}, {"insertTextFormat", 2},
-                        {"insertText", m.ret_script + " " + m.name + "(" + args + ") {\n\t$0\n}"}});
-                }
-            return {{"isIncomplete", false}, {"items", list}};
-        }
-    }
+    if (auto list = override_completion(site))
+        return *list;
 
     // "using": a path in a string, or a namespace. A path comes from the directory of the file and
     // the include dirs. A namespace comes from the headers that the file imports and from "std".
@@ -4074,31 +4079,135 @@ json Server::on_completion(const Doc& d, const json& p)
         && !ctx.exprAndType && !after_dot && !after_scope;
     const bool base_only = ctx.kind == CompletionContext::Kind::Base && !after_dot && !after_scope;
     const bool member = after_dot || after_scope;
-    json items = json::array();
-    std::set<std::string> names;
+    CompletionItems out{prefix};
     std::set<std::string> clangd_names; // every name that clangd gave, before the filters
     // In "Weak<", "Ptr<" and "Box<" only one kind of type fits: a class (or an interface), or a struct
     // for Box. "Value<" takes each type. The completion kinds are 7 class, 8 interface and 22 struct.
-    std::set<int> angle_kinds;
+    std::set<int>& angle_kinds = out.angle_kinds;
     const hotc::WrapperType* angle =
         type_only && is_builtin_generic(ctx.angleOf) ? hotc::wrapper_type(ctx.angleOf) : nullptr;
     if (angle && angle->arg != hotc::WrapperArg::Any)
         angle_kinds = angle->arg == hotc::WrapperArg::Struct ? std::set<int>{22} : std::set<int>{7, 8};
-    auto add = [&](const std::string& name, int kind, const std::string& detail, const std::string& sort,
-                   const std::string& label = std::string())
-    {
-        if (!angle_kinds.empty() && !angle_kinds.count(kind))
-            return;
-        if (name.empty() || !has_prefix(name, prefix) || !names.insert(name).second)
-            return;
-        json item = {{"label", label.empty() ? name : label}, {"kind", kind}, {"insertText", name},
-            {"filterText", name}, {"sortText", sort + name}};
-        if (!detail.empty())
-            item["detail"] = detail;
-        items.push_back(std::move(item));
-    };
+    script_completion(site, ctx, type_only, out);
 
-    // ---- the script facts (they work without clangd)
+    // ---- the clangd part. The word at the cursor is replaced by the typed prefix and a placeholder
+    // name, so the statement translates and clangd completes at its generated place. The real text
+    // comes back after. The last answer is reused while only the prefix grows: clangd filters by
+    // the prefix, so an answer that was not cut by the limit holds the longer prefix too.
+    phase.reset();
+    bool incomplete = false;
+    if (clangd_ && clangd_->running())
+    {
+        const Doc::CompletionCache& cc = d.completion;
+        const std::string rest = t.substr(0, s) + '\x01' + t.substr(e);
+        const bool hit =
+            cc.valid && cc.complete && cc.rest == rest && prefix.compare(0, cc.prefix.size(), cc.prefix) == 0;
+        if (!hit)
+            probe_completion(site, ctx, type_only, request_start, rest);
+        incomplete = !cc.complete;
+        phase.emplace("post items");
+        clangd_completion_items(site, type_only, out, clangd_names);
+    }
+
+    // Length of an array T[] or T[N] and of a span: decided by the script type of the receiver, from the
+    // reference table (no clangd request). A receiver with no type there (a field, a call, an index) falls
+    // back to the clangd members "size" and "data" without "c_str".
+    // shortcut: that fallback also offers Length to another type with size and data; upgrade when the table has field
+    // types.
+    if (member && after_dot)
+    {
+        const size_t oe = s >= 2 && (t[s - 2] == '?' || t[s - 2] == '!') ? s - 2 : s - 1;
+        std::string type;
+        if (const auto table = refs_of(d))
+            if (const hotc::ResolvedRef* r = ref_at(*table, static_cast<uint32_t>(oe > 0 ? oe - 1 : 0)))
+            {
+                Text decl_text;
+                const auto decl_table = file_refs(r->decl_file, nullptr, &decl_text);
+                if (const hotc::ResolvedRef* decl = decl_table ? decl_of(*decl_table, r->id) : nullptr)
+                    type = script_type_spelling(decl->type);
+            }
+        auto starts = [&](const char* h) { return type.compare(0, std::strlen(h), h) == 0; };
+        const bool has_length = !type.empty()
+            ? (type.back() == ']' || starts("Span<") || starts("ReadOnlySpan<"))
+            : clangd_names.count("size") && clangd_names.count("data") && !clangd_names.count("c_str");
+        if (has_length)
+            out.add("Length", 10, "int", "1");
+    }
+    if (!member && !base_only)
+        keyword_completion(type_only, type_only && ctx.declStart, out);
+    return {{"isIncomplete", incomplete}, {"items", out.items}};
+}
+
+// After the word "override" in a class body: the virtual methods that the class can override.
+std::optional<json> Server::override_completion(const CompletionSite& site)
+{
+    const Doc& d = site.d;
+    const Pos cur = site.cur;
+    const std::string& t = site.d.text.s;
+    const size_t s = site.s;
+    const std::string& prefix = site.prefix;
+    if (site.after_dot || site.after_scope)
+        return std::nullopt;
+    size_t w = s;
+    while (w > 0 && std::isspace(static_cast<unsigned char>(t[w - 1])))
+        --w;
+    if (w < s && w >= 8 && t.compare(w - 8, 8, "override") == 0 && (w == 8 || !is_id_char(t[w - 9])))
+    {
+        // The class whose body is at the cursor: the cursor is at brace depth 1, and the brace
+        // is the first one after the start of the class. A top-level word and a method body give none.
+        std::vector<size_t> braces;
+        {
+            bool block = false;
+            for (int l = 0; l <= cur.line; ++l)
+            {
+                const std::string code = blank_non_code(d.text.line(l), block);
+                const size_t lb = d.text.starts[static_cast<size_t>(l)];
+                for (size_t i = 0; i < code.size() && lb + i < s; ++i)
+                    if (code[i] == '{')
+                        braces.push_back(lb + i);
+                    else if (code[i] == '}' && !braces.empty())
+                        braces.pop_back();
+            }
+        }
+        const hotc::AnalyzedClass* cls = nullptr;
+        if (braces.size() == 1)
+            for (const hotc::AnalyzedClass& c : d.facts.classes)
+            {
+                const size_t cb =
+                    d.text.starts[static_cast<size_t>(c.begin.line - 1)] + static_cast<size_t>(c.begin.col - 1);
+                if (cb < braces[0] && t.find('{', cb) == braces[0])
+                    cls = &c;
+            }
+        json list = json::array();
+        if (cls)
+            for (const hotc::VirtualMethod& m : hotc::virtual_methods(t, translate_options(d), session_, cls->name))
+            {
+                if (!has_prefix(m.name, prefix))
+                    continue;
+                std::string args;
+                for (size_t i = 0; i < m.param_types.size(); ++i)
+                    args += (i ? ", " : "") + m.param_types[i] + " " + m.param_names[i];
+                list.push_back(
+                    {{"label", m.name}, {"kind", 2}, {"detail", m.ret_script + m.signature + " of " + m.owner},
+                        {"filterText", m.name}, {"sortText", "0" + m.name}, {"insertTextFormat", 2},
+                        {"insertText", m.ret_script + " " + m.name + "(" + args + ") {\n\t$0\n}"}});
+            }
+        return json{{"isIncomplete", false}, {"items", list}};
+    }
+    return std::nullopt;
+}
+
+// The names that the script and its imports give. They work without clangd.
+void Server::script_completion(
+    const CompletionSite& site, const CompletionContext& ctx, bool type_only, CompletionItems& out)
+{
+    const Doc& d = site.d;
+    const Pos cur = site.cur;
+    const std::string& t = site.d.text.s;
+    const size_t s = site.s;
+    const bool after_dot = site.after_dot;
+    const bool member = site.after_dot || site.after_scope;
+    const bool base_only = ctx.kind == CompletionContext::Kind::Base && !member;
     const ScriptScope scope = scan_scope(t, s, s);
     std::vector<int> imported_depth;
     const auto imported = imported_facts(d, t, &imported_depth);
@@ -4126,7 +4235,10 @@ json Server::on_completion(const Doc& d, const json& p)
                 {
                     if (m.is_static || m.kind == "constructor")
                         continue;
-                    add(m.name, m.kind == "method" ? 2 : m.kind == "property" ? 10 : 5,
+                    out.add(m.name,
+                        m.kind == "method"         ? 2
+                            : m.kind == "property" ? 10
+                                                   : 5,
                         (m.type.empty() ? m.kind : m.type) + m.signature + " of " + ic->name, "0");
                 }
                 n = ic->base;
@@ -4142,7 +4254,7 @@ json Server::on_completion(const Doc& d, const json& p)
                 else if (m.kind == "property")
                     kind = 10;
                 if (kind)
-                    add(m.name, kind, "script " + m.kind + " of " + cls->name, "0");
+                    out.add(m.name, kind, "script " + m.kind + " of " + cls->name, "0");
             }
             n = cls->base;
         }
@@ -4155,7 +4267,10 @@ json Server::on_completion(const Doc& d, const json& p)
         {
             if (const auto it = scope.class_statics.find(n); it != scope.class_statics.end())
                 for (const ScopeName& m : it->second)
-                    add(m.name, m.detail == "static method" ? 2 : m.detail == "static const" ? 21 : 5,
+                    out.add(m.name,
+                        m.detail == "static method"      ? 2
+                            : m.detail == "static const" ? 21
+                                                         : 5,
                         m.detail + " of " + n + (m.type.empty() ? "" : ": " + m.type), "0");
             std::string base;
             for (const hotc::AnalyzedClass& c : d.facts.classes)
@@ -4168,22 +4283,18 @@ json Server::on_completion(const Doc& d, const json& p)
                         base = c.base;
                         for (const hotc::ImportMember& m : c.members)
                             if (m.is_static)
-                                add(m.name, m.kind == "method" ? 2 : m.is_const ? 21 : 5,
-                                    std::string(m.is_const ? "static const" : m.kind == "method" ? "static method" : "static field")
+                                out.add(m.name,
+                                    m.kind == "method" ? 2
+                                        : m.is_const   ? 21
+                                                       : 5,
+                                    std::string(m.is_const       ? "static const"
+                                            : m.kind == "method" ? "static method"
+                                                                 : "static field")
                                         + " of " + n + (m.type.empty() ? "" : ": " + m.type) + m.signature,
                                     "0");
                     }
             n = base;
         }
-    };
-    // The class whose body holds the position: the last class that starts before it.
-    auto class_at = [&](Pos at) -> const hotc::AnalyzedClass*
-    {
-        const hotc::AnalyzedClass* cls = nullptr;
-        for (const hotc::AnalyzedClass& c : d.facts.classes)
-            if (Pos{c.begin.line - 1, c.begin.col - 1} < Pos{at.line, at.col + 1})
-                cls = &c;
-        return cls;
     };
     if (after_dot)
     {
@@ -4195,7 +4306,7 @@ json Server::on_completion(const Doc& d, const json& p)
         const std::string obj = t.substr(ob, oe - ob);
         if (obj == "this")
         {
-            if (const hotc::AnalyzedClass* cls = class_at(cur))
+            if (const hotc::AnalyzedClass* cls = class_at(d, cur))
                 add_members(cls->name);
         }
         else if (scope.class_statics.count(obj)
@@ -4211,12 +4322,12 @@ json Server::on_completion(const Doc& d, const json& p)
                 for (const hotc::ImportEnum& e : f->enums)
                     if (e.name == obj)
                         for (const std::string& m : e.enumerators)
-                            add(m, 20, "enumerator of " + obj, "0");
+                            out.add(m, 20, "enumerator of " + obj, "0");
         }
         else if (const auto en = scope.enum_members.find(obj); en != scope.enum_members.end())
         {
             for (const std::string& m : en->second)
-                add(m, 20, "enumerator of " + obj, "0");
+                out.add(m, 20, "enumerator of " + obj, "0");
         }
         else
         {
@@ -4239,7 +4350,7 @@ json Server::on_completion(const Doc& d, const json& p)
                     type = n.type;
             // A field of the class: a field initializer has no generated place for the dot.
             if (type.empty())
-                if (const hotc::AnalyzedClass* cls = class_at(cur))
+                if (const hotc::AnalyzedClass* cls = class_at(d, cur))
                     if (const auto f = scope.class_fields.find(cls->name); f != scope.class_fields.end())
                         for (const ScopeName& n : f->second)
                             if (n.name == obj && type.empty())
@@ -4252,19 +4363,19 @@ json Server::on_completion(const Doc& d, const json& p)
     {
         // Inside a method: the members of the class and of its script bases. The native members of
         // a base come from clangd below.
-        if (const hotc::AnalyzedClass* cls = class_at(cur); cls && !type_only)
+        if (const hotc::AnalyzedClass* cls = class_at(d, cur); cls && !type_only)
         {
             add_members(cls->name);
             add_statics(cls->name);
         }
         for (const ScopeName& n : scope.locals)
             if (!type_only)
-                add(n.name, 6, n.detail + (n.type.empty() ? "" : ": " + n.type), "0");
+                out.add(n.name, 6, n.detail + (n.type.empty() ? "" : ": " + n.type), "0");
         for (const ScopeName& n : scope.module_vars)
             if (!type_only)
-                add(n.name, 6, n.detail + (n.type.empty() ? "" : ": " + n.type), "0");
+                out.add(n.name, 6, n.detail + (n.type.empty() ? "" : ": " + n.type), "0");
         for (const std::string& n : scope.enums)
-            add(n, 13, "script enum", "1");
+            out.add(n, 13, "script enum", "1");
         // The class that the base list declares is not a base of itself.
         std::string declared;
         if (base_only)
@@ -4285,775 +4396,786 @@ json Server::on_completion(const Doc& d, const json& p)
         }
         for (const std::string& n : scope.classes)
             if (n != declared)
-                add(n, 7, "script class", "1");
+                out.add(n, 7, "script class", "1");
         for (const std::string& n : scope.structs)
-            add(n, 22, "script struct", "1");
+            out.add(n, 22, "script struct", "1");
         for (const std::string& n : scope.interfaces)
-            add(n, 8, "script interface", "1");
+            out.add(n, 8, "script interface", "1");
         for (size_t fi = 0; fi < imported.size(); ++fi)
         {
             const auto& f = imported[fi];
             for (const hotc::ImportClass& c : f->classes)
-                add(c.name, c.is_interface ? 8 : c.is_struct ? 22 : 7,
-                    c.is_interface ? "imported interface" : c.is_struct ? "imported struct" : "imported class", "1");
+                out.add(c.name,
+                    c.is_interface    ? 8
+                        : c.is_struct ? 22
+                                      : 7,
+                    c.is_interface    ? "imported interface"
+                        : c.is_struct ? "imported struct"
+                                      : "imported class",
+                    "1");
             for (const hotc::ImportEnum& e : f->enums)
-                add(e.name, 13, "imported enum", "1");
+                out.add(e.name, 13, "imported enum", "1");
             for (const hotc::ImportVar& v : f->vars)
                 if (!type_only && (v.is_const || imported_depth[fi] == 0))
-                    add(v.name, v.is_const ? 21 : 6, std::string(v.is_const ? "imported const" : "imported variable") + ": " + v.type, "0");
+                    out.add(v.name, v.is_const ? 21 : 6,
+                        std::string(v.is_const ? "imported const" : "imported variable") + ": " + v.type, "0");
             for (const hotc::ImportFunction& fn : f->functions)
                 if (!type_only && imported_depth[fi] == 0)
-                    add(fn.name, 3, fn.type + fn.signature + " (imported)", "0");
+                    out.add(fn.name, 3, fn.type + fn.signature + " (imported)", "0");
         }
     }
+}
 
-    // ---- the clangd part. The word at the cursor is replaced by the typed prefix and a placeholder
-    // name, so the statement translates and clangd completes at its generated place. The real text
-    // comes back after. The last answer is reused while only the prefix grows: clangd filters by
-    // the prefix, so an answer that was not cut by the limit holds the longer prefix too.
-    phase.reset();
+// Asks clangd at the place of the word in a patched text. The answer goes to d.completion.
+// "rest" is the text without the word.
+void Server::probe_completion(const CompletionSite& site, const CompletionContext& ctx, bool type_only,
+    std::chrono::steady_clock::time_point request_start, const std::string& rest)
+{
+    const Doc& d = site.d;
+    const Pos cur = site.cur;
+    const std::string& t = site.d.text.s;
+    const size_t s = site.s;
+    const size_t e = site.e;
+    const std::string& prefix = site.prefix;
+    const auto budget = std::chrono::milliseconds(opt_.completion_budget_ms);
+    const auto completion_end = [&](std::chrono::steady_clock::time_point first_wait)
+    {
+        return std::max(
+            request_start + budget, first_wait + std::min(budget, std::chrono::milliseconds(kCompletionMinClangdMs)));
+    };
+    const bool member = site.after_dot || site.after_scope;
+    Doc::CompletionCache& cc = d.completion;
     std::optional<PhaseTimer> pre_round; // HOT-53: the work from the facts to the first probe
     pre_round.emplace("pre round");
-    bool incomplete = false;
-    if (clangd_ && clangd_->running())
+    // Another request drops the calls of the last one. So does the end of a shell hold: they used the
+    // old preamble.
+    const std::string group = d.uri + '\x01' + rest + '\x01' + prefix
+        + (steady_ms() < d.shell_hold_until_ms || d.shell_unconfirmed ? "h" : "");
+    if (group != completion_runs_for_)
+        retire_all();
+    completion_runs_for_ = group;
+    completion_late_ = false;
+    // HOT-52: after the hold of a shell change, the reply is final only when clangd shows the new preamble.
+    confirm_shell_preamble(const_cast<Doc&>(d), ms_left(request_start + budget) / 2);
+    ++completion_translations_;
+    size_t n = e;
+    while (n < t.size() && (t[n] == ' ' || t[n] == '\t' || t[n] == '\r' || t[n] == '\n'))
+        ++n;
+    const bool comment = n + 1 < t.size() && t[n] == '/' && (t[n + 1] == '/' || t[n + 1] == '*');
+    const bool end =
+        !comment && n < t.size() && std::string_view(";),]([+-*/%=<>!&|^?:.").find(t[n]) != std::string_view::npos;
+    // The brackets that the statement before the word leaves open.
+    std::string closers;
+    if (!end)
     {
-        Doc::CompletionCache& cc = d.completion;
-        const std::string rest = t.substr(0, s) + '\x01' + t.substr(e);
-        const bool hit =
-            cc.valid && cc.complete && cc.rest == rest && prefix.compare(0, cc.prefix.size(), cc.prefix) == 0;
-        if (!hit)
+        std::vector<char> open;
+        for (size_t i = s; i > 0 && t[i - 1] != ';' && t[i - 1] != '{' && t[i - 1] != '}'; --i)
         {
-            // Another request drops the calls of the last one. So does the end of a shell hold: they used the
-            // old preamble.
-            const std::string group = d.uri + '\x01' + rest + '\x01' + prefix
-                + (steady_ms() < d.shell_hold_until_ms || d.shell_unconfirmed ? "h" : "");
-            if (group != completion_runs_for_)
-                retire_all();
-            completion_runs_for_ = group;
-            completion_late_ = false;
-            // HOT-52: after the hold of a shell change, the reply is final only when clangd shows the new preamble.
-            confirm_shell_preamble(const_cast<Doc&>(d), ms_left(request_start + budget) / 2);
-            ++completion_translations_;
-            size_t n = e;
-            while (n < t.size() && (t[n] == ' ' || t[n] == '\t' || t[n] == '\r' || t[n] == '\n'))
-                ++n;
-            const bool comment = n + 1 < t.size() && t[n] == '/' && (t[n + 1] == '/' || t[n + 1] == '*');
-            const bool end = !comment && n < t.size()
-                && std::string_view(";),]([+-*/%=<>!&|^?:.").find(t[n]) != std::string_view::npos;
-            // The brackets that the statement before the word leaves open.
-            std::string closers;
-            if (!end)
+            const char c = t[i - 1];
+            if (c == ')' || c == ']')
+                open.push_back(c == ')' ? '(' : '[');
+            else if (c == '(' || c == '[')
             {
-                std::vector<char> open;
-                for (size_t i = s; i > 0 && t[i - 1] != ';' && t[i - 1] != '{' && t[i - 1] != '}'; --i)
-                {
-                    const char c = t[i - 1];
-                    if (c == ')' || c == ']')
-                        open.push_back(c == ')' ? '(' : '[');
-                    else if (c == '(' || c == '[')
-                    {
-                        if (!open.empty() && open.back() == c)
-                            open.pop_back();
-                        else
-                            closers += c == '(' ? ')' : ']';
-                    }
-                }
+                if (!open.empty() && open.back() == c)
+                    open.pop_back();
+                else
+                    closers += c == '(' ? ')' : ']';
             }
-            // The angle brackets that the statement leaves open after a name, as in "a.b<c.".
-            std::string angles;
-            for (size_t i = s; i > 0 && t[i - 1] != ';' && t[i - 1] != '{' && t[i - 1] != '}'; --i)
+        }
+    }
+    // The angle brackets that the statement leaves open after a name, as in "a.b<c.".
+    std::string angles;
+    for (size_t i = s; i > 0 && t[i - 1] != ';' && t[i - 1] != '{' && t[i - 1] != '}'; --i)
+    {
+        if (t[i - 1] == '>' && i > 1 && is_id_char(t[i - 2]))
+            angles += '<';
+        else if (t[i - 1] == '<' && i > 1 && is_id_char(t[i - 2]))
+        {
+            if (!angles.empty() && angles.back() == '<')
+                angles.pop_back();
+            else
+                angles += '>';
+        }
+    }
+    // The first text is the plain hole. When it gives no answer, the hole can be in a type
+    // position (a field, a parameter, a generic argument), where a declaration needs a
+    // name. The next texts add a dummy name.
+    const std::string before = t.substr(0, s) + prefix + kHole;
+    std::vector<std::string> texts = {before + closers + (end ? "" : ";") + t.substr(e)};
+    if (!end)
+    {
+        texts.push_back(before + closers + t.substr(e)); // a name follows: "a.b F()"
+        // HOT-56: the text after the word closes the brackets: "F(in a.b c, int d)".
+        if (!closers.empty())
+            texts.push_back(before + t.substr(e));
+        texts.push_back(before + angles + " hot_hole_" + closers + ";" + t.substr(e));
+        if (!closers.empty())
+            texts.push_back(before + angles + " hot_hole_" + closers + " {}" + t.substr(e));
+    }
+    // HOT-214: a call of a name that the class does not have ("this.hole(x)") does not translate.
+    // The second text has no argument list.
+    if (member && n < t.size() && t[n] == '(')
+    {
+        int depth = 0;
+        for (size_t i = n; i < t.size(); ++i)
+            if (t[i] == '(')
+                ++depth;
+            else if (t[i] == ')' && !--depth)
             {
-                if (t[i - 1] == '>' && i > 1 && is_id_char(t[i - 2]))
-                    angles += '<';
-                else if (t[i - 1] == '<' && i > 1 && is_id_char(t[i - 2]))
-                {
-                    if (!angles.empty() && angles.back() == '<')
-                        angles.pop_back();
-                    else
-                        angles += '>';
-                }
+                texts.push_back(before + t.substr(i + 1));
+                break;
             }
-            // The first text is the plain hole. When it gives no answer, the hole can be in a type
-            // position (a field, a parameter, a generic argument), where a declaration needs a
-            // name. The next texts add a dummy name.
-            const std::string before = t.substr(0, s) + prefix + kHole;
-            std::vector<std::string> texts = {before + closers + (end ? "" : ";") + t.substr(e)};
-            if (!end)
+    }
+    // A type place: the text with a dummy name comes first, the hole is a type in it.
+    if (type_only)
+    {
+        std::vector<std::string> typed;
+        if (!end && !closers.empty())
+            typed.push_back(before + t.substr(e)); // HOT-56: the type is before the real name
+        typed.push_back(before + angles + " hot_hole_" + closers + (end ? "" : ";") + t.substr(e));
+        if (!end && !closers.empty())
+            typed.push_back(before + angles + " hot_hole_" + closers + " {}" + t.substr(e));
+        typed.insert(typed.end(), texts.begin(), texts.end());
+        texts = std::move(typed);
+    }
+    {
+        std::vector<std::string> unique;
+        for (std::string& x : texts)
+            if (std::find(unique.begin(), unique.end(), x) == unique.end())
+                unique.push_back(std::move(x));
+        texts = std::move(unique);
+    }
+    // The last try of a type place: the word is a builtin type, so the text translates, and
+    // a module variable at the file end holds the hole as a type. Its place has no map.
+    size_t probe_index = texts.size();
+    const bool probe = ctx.kind == CompletionContext::Kind::Type || ctx.kind == CompletionContext::Kind::Base;
+    if (probe && ctx.kind == CompletionContext::Kind::Type)
+        texts.push_back(t.substr(0, s) + "int" + closers + (end ? "" : ";") + t.substr(e) + "\n" + prefix + kHole
+            + " hot_hole_;\n");
+    else if (probe)
+    {
+        // A base list: the list goes away, the text translates.
+        size_t colon = s;
+        while (colon > 0 && t[colon - 1] != ':' && t[colon - 1] != '{' && t[colon - 1] != ';' && t[colon - 1] != '}')
+            --colon;
+        // The probe is the first try: a base list gives no native type in the other texts.
+        if (colon > 0 && t[colon - 1] == ':')
+        {
+            // The hole is a field type in the body of the class: clangd gives the native
+            // types there. With no body, the hole is a module variable at the file end.
+            const size_t brace = t.find('{', e);
+            texts.insert(texts.begin(),
+                brace != std::string::npos
+                    ? t.substr(0, colon - 1) + " " + t.substr(e, brace + 1 - e) + "\npublic " + prefix + kHole
+                        + " hot_hole_;" + t.substr(brace + 1)
+                    : t.substr(0, colon - 1) + " " + t.substr(e) + "\n" + prefix + kHole + " hot_hole_;\n");
+            probe_index = 0;
+        }
+    }
+    const Pos hole = {cur.line, static_cast<int>(s - d.text.starts[static_cast<size_t>(cur.line)])};
+    std::optional<json> r;
+    bool mapped = false; // a try had a place for the hole
+    std::optional<std::chrono::steady_clock::time_point> t0; // the start of the clangd waits
+    bool sent = false; // the generated text of a try is in clangd
+    bool lite_sent = false; // the text of a try is in the lite document
+    Doc& md = const_cast<Doc&>(d);
+    // The real generated text goes back once, also when a request throws.
+    struct Restore
+    {
+        std::function<void()> f;
+        ~Restore() { f(); }
+    } restore{[&]
+    {
+        if (!sent)
+            return;
+        std::lock_guard<std::mutex> lock(docs_mutex_);
+        md.gen_version = md.sent_version + 1; // before the send: the diagnostics can come at once
+        send_generated(md, d.gen.s);
+    }};
+    // HOT-51: the probe "this." (below). The cache keeps the members for the class, the bases, the
+    // host options and the shell header. With the cache, clangd gets the empty prefix: the members
+    // do not depend on the word, and the prefix filters them here.
+    const hotc::AnalyzedClass* this_cls = !member && !type_only ? class_at(d, cur) : nullptr;
+    const bool this_cache = this_cls && this_cache_enabled();
+    const auto this_text = [&](const std::string& word)
+    { return t.substr(0, s) + "this." + word + kHole + closers + (end ? "" : ";") + t.substr(e); };
+    std::string this_pre;
+    bool this_bad = false;
+    std::optional<ThisEntry> this_entry;
+    std::future<hotc::AnalyzeResult> this_future;
+    if (this_cache)
+    {
+        const hotc::TranslateOptions o = translate_options(d);
+        // The head of the class has all its bases ("class A : B, C"). "base" holds the first one.
+        std::string pre = this_cls->name;
+        {
+            const size_t line = static_cast<size_t>(std::max(0, this_cls->begin.line - 1));
+            if (line < d.text.starts.size())
             {
-                texts.push_back(before + closers + t.substr(e)); // a name follows: "a.b F()"
-                // HOT-56: the text after the word closes the brackets: "F(in a.b c, int d)".
-                if (!closers.empty())
-                    texts.push_back(before + t.substr(e));
-                texts.push_back(before + angles + " hot_hole_" + closers + ";" + t.substr(e));
-                if (!closers.empty())
-                    texts.push_back(before + angles + " hot_hole_" + closers + " {}" + t.substr(e));
+                const size_t from = std::min(
+                    d.text.s.size(), d.text.starts[line] + static_cast<size_t>(std::max(0, this_cls->begin.col - 1)));
+                const size_t to_brace = d.text.s.find('{', from);
+                pre += ':' + d.text.s.substr(from, to_brace == std::string::npos ? 0 : to_brace - from);
             }
-            // HOT-214: a call of a name that the class does not have ("this.hole(x)") does not translate.
-            // The second text has no argument list.
-            if (member && n < t.size() && t[n] == '(')
+        }
+        std::set<std::string> seen;
+        for (std::string n = this_cls->base; !n.empty() && seen.insert(n).second;)
+        {
+            pre += '<' + n;
+            std::string next;
+            for (const hotc::AnalyzedClass& c : d.facts.classes)
+                if (c.name == n)
+                    next = c.base;
+            n = next;
+        }
+        for (const std::string& x : o.include_dirs)
+            pre += "\n-I" + x;
+        for (const std::string& x : o.defines)
+            pre += "\n" + x;
+        pre += "\n" + o.std_version + "\n" + o.resource_dir;
+        this_pre = std::move(pre);
+        {
+            std::lock_guard<std::mutex> lock(this_mutex_);
+            if (const auto it = this_cache_.find(d.path); it != this_cache_.end() && it->second.pre == this_pre)
+                this_entry = it->second;
+        }
+        this_bad = this_entry && this_entry->bad;
+        // A miss is likely: the analysis of the "this" text runs while the first probe runs. The
+        // clangd calls stay in order: they patch the text of the one document.
+        if (!this_entry)
+        {
+            hotc::TranslateOptions to = translate_options(d);
+            this_future = std::async(std::launch::async, [this, to = std::move(to), text = this_text(std::string())]
             {
-                int depth = 0;
-                for (size_t i = n; i < t.size(); ++i)
-                    if (t[i] == '(')
-                        ++depth;
-                    else if (t[i] == ')' && !--depth)
-                    {
-                        texts.push_back(before + t.substr(i + 1));
-                        break;
-                    }
-            }
-            // A type place: the text with a dummy name comes first, the hole is a type in it.
-            if (type_only)
+                PhaseTimer pt("this analyze");
+                ++this_analyzes_;
+                return timed_translate([&] { return hotc::analyze(text, to, session_); });
+            });
+        }
+    }
+    // HOT-53: the memo text of the last request with the new hole word. The gate counts how often it
+    // equals the real text of the first probe.
+    std::string spec;
+    size_t spec_index = 0;
+    const std::string spec_word = prefix + kHole;
+    {
+        const Doc::SpecMemo& m = d.spec_memo;
+        if (m.valid && m.hole == s && m.shell_hash == d.shell_hash && !d.shell_unconfirmed
+            && steady_ms() >= d.shell_hold_until_ms && !texts.empty())
+        {
+            spec = swap_hole_word(m.cpp, m.word, spec_word);
+            spec_index = m.index;
+            // The shell part of the text must be the shell header that clangd holds.
+            const size_t at = spec.find(kShellEnd);
+            if (at == std::string::npos || std::hash<std::string>()(spec.substr(0, at + 1)) != d.shell_hash)
+                spec.clear();
+        }
+    }
+    // HOT-53: the speculative call. The memo text with the new word goes to clangd now, and the call runs
+    // while the first probe analyzes. An equal real text uses the answer. Else the call is cancelled and the
+    // normal path runs. Not with a dirty document (the generated text of the restore is old), not for a cold
+    // document, and not during the hold of a shell change (spec is empty then).
+    struct Spec
+    {
+        size_t index;
+        hotc::SourcePos place;
+        std::string key;
+        json params;
+    };
+    std::optional<Spec> spec_run;
+    if (!spec.empty() && speculate_enabled() && !d.dirty && d.in_clangd && spec_index < texts.size()
+        && preamble_ready_.count(d.gen_uri) && completion_synced_.count(d.gen_uri))
+    {
+        PhaseTimer ps("spec launch");
+        const Doc::SpecMemo& m = d.spec_memo;
+        t0 = std::chrono::steady_clock::now();
+        const auto budget_end = completion_end(*t0);
+        const auto left = [&]
+        {
+            return std::max(1,
+                static_cast<int>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(budget_end - std::chrono::steady_clock::now())
+                        .count()));
+        };
+        std::string lu = lite_uri(md, spec, m.gline - 1, left());
+        if (lu != d.gen_uri)
+            lite_sent = true;
+        else
+        {
+            sent = true;
+            send_generated(md, spec);
+            lu = lite_uri(md, spec, m.gline - 1, left());
+        }
+        const json params = {{"textDocument", {{"uri", lu}}},
+            {"position",
+                to_lsp(Text(spec), {m.gline - 1, m.gcol - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}};
+        spec_run = Spec{spec_index, {m.gline, m.gcol}, completion_start(spec, params), params};
+    }
+    size_t shell_key = 0; // the hash of the shell header of the first probe that has a place
+    std::vector<std::string> shell_includes; // the includes of that shell header
+    pre_round.reset();
+    for (size_t text_index = 0; text_index < texts.size(); ++text_index)
+    {
+        const std::string& patched = texts[text_index];
+        // A completion needs no null check: the statement ends at the hole, so a local that
+        // is null at this place must not stop the translation.
+        hotc::TranslateOptions to = translate_options(d);
+        hotc::AnalyzeResult facts = [&]
+        {
+            PhaseTimer pt("round analyze");
+            return timed_translate([&] { return hotc::analyze(patched, to, session_); });
+        }();
+        if (text_index == spec_index && !spec.empty() && !facts.cpp.empty())
+        {
             {
-                std::vector<std::string> typed;
-                if (!end && !closers.empty())
-                    typed.push_back(before + t.substr(e)); // HOT-56: the type is before the real name
-                typed.push_back(before + angles + " hot_hole_" + closers + (end ? "" : ";") + t.substr(e));
-                if (!end && !closers.empty())
-                    typed.push_back(before + angles + " hot_hole_" + closers + " {}" + t.substr(e));
-                typed.insert(typed.end(), texts.begin(), texts.end());
-                texts = std::move(typed);
-            }
-            {
-                std::vector<std::string> unique;
-                for (std::string& x : texts)
-                    if (std::find(unique.begin(), unique.end(), x) == unique.end())
-                        unique.push_back(std::move(x));
-                texts = std::move(unique);
-            }
-            // The last try of a type place: the word is a builtin type, so the text translates, and
-            // a module variable at the file end holds the hole as a type. Its place has no map.
-            size_t probe_index = texts.size();
-            const bool probe = ctx.kind == CompletionContext::Kind::Type || ctx.kind == CompletionContext::Kind::Base;
-            if (probe && ctx.kind == CompletionContext::Kind::Type)
-                texts.push_back(t.substr(0, s) + "int" + closers + (end ? "" : ";") + t.substr(e) + "\n" + prefix + kHole
-                    + " hot_hole_;\n");
-            else if (probe)
-            {
-                // A base list: the list goes away, the text translates.
-                size_t colon = s;
-                while (colon > 0 && t[colon - 1] != ':' && t[colon - 1] != '{' && t[colon - 1] != ';' && t[colon - 1] != '}')
-                    --colon;
-                // The probe is the first try: a base list gives no native type in the other texts.
-                if (colon > 0 && t[colon - 1] == ':')
-                {
-                    // The hole is a field type in the body of the class: clangd gives the native
-                    // types there. With no body, the hole is a module variable at the file end.
-                    const size_t brace = t.find('{', e);
-                    texts.insert(texts.begin(),
-                        brace != std::string::npos
-                            ? t.substr(0, colon - 1) + " " + t.substr(e, brace + 1 - e) + "\npublic " + prefix + kHole
-                                + " hot_hole_;" + t.substr(brace + 1)
-                            : t.substr(0, colon - 1) + " " + t.substr(e) + "\n" + prefix + kHole + " hot_hole_;\n");
-                    probe_index = 0;
-                }
-            }
-            const Pos hole = {cur.line, static_cast<int>(s - d.text.starts[static_cast<size_t>(cur.line)])};
-            std::optional<json> r;
-            bool mapped = false; // a try had a place for the hole
-            std::optional<std::chrono::steady_clock::time_point> t0; // the start of the clangd waits
-            bool sent = false; // the generated text of a try is in clangd
-            bool lite_sent = false; // the text of a try is in the lite document
-            Doc& md = const_cast<Doc&>(d);
-            // The real generated text goes back once, also when a request throws.
-            struct Restore
-            {
-                std::function<void()> f;
-                ~Restore() { f(); }
-            } restore{[&]
-                {
-                    if (!sent)
-                        return;
-                    std::lock_guard<std::mutex> lock(docs_mutex_);
-                    md.gen_version = md.sent_version + 1; // before the send: the diagnostics can come at once
-                    send_generated(md, d.gen.s);
-                }};
-            // HOT-51: the probe "this." (below). The cache keeps the members for the class, the bases, the
-            // host options and the shell header. With the cache, clangd gets the empty prefix: the members
-            // do not depend on the word, and the prefix filters them here.
-            const hotc::AnalyzedClass* this_cls = !member && !type_only ? class_at(cur) : nullptr;
-            const bool this_cache = this_cls && this_cache_enabled();
-            const auto this_text = [&](const std::string& word)
-            {
-                return t.substr(0, s) + "this." + word + kHole + closers + (end ? "" : ";") + t.substr(e);
-            };
-            std::string this_pre;
-            bool this_bad = false;
-            std::optional<ThisEntry> this_entry;
-            std::future<hotc::AnalyzeResult> this_future;
-            if (this_cache)
-            {
-                const hotc::TranslateOptions o = translate_options(d);
-                // The head of the class has all its bases ("class A : B, C"). "base" holds the first one.
-                std::string pre = this_cls->name;
-                {
-                    const size_t line = static_cast<size_t>(std::max(0, this_cls->begin.line - 1));
-                    if (line < d.text.starts.size())
-                    {
-                        const size_t from = std::min(d.text.s.size(), d.text.starts[line] + static_cast<size_t>(std::max(0, this_cls->begin.col - 1)));
-                        const size_t to_brace = d.text.s.find('{', from);
-                        pre += ':' + d.text.s.substr(from, to_brace == std::string::npos ? 0 : to_brace - from);
-                    }
-                }
-                std::set<std::string> seen;
-                for (std::string n = this_cls->base; !n.empty() && seen.insert(n).second;)
-                {
-                    pre += '<' + n;
-                    std::string next;
-                    for (const hotc::AnalyzedClass& c : d.facts.classes)
-                        if (c.name == n)
-                            next = c.base;
-                    n = next;
-                }
-                for (const std::string& x : o.include_dirs)
-                    pre += "\n-I" + x;
-                for (const std::string& x : o.defines)
-                    pre += "\n" + x;
-                pre += "\n" + o.std_version + "\n" + o.resource_dir;
-                this_pre = std::move(pre);
-                {
-                    std::lock_guard<std::mutex> lock(this_mutex_);
-                    if (const auto it = this_cache_.find(d.path); it != this_cache_.end() && it->second.pre == this_pre)
-                        this_entry = it->second;
-                }
-                this_bad = this_entry && this_entry->bad;
-                // A miss is likely: the analysis of the "this" text runs while the first probe runs. The
-                // clangd calls stay in order: they patch the text of the one document.
-                if (!this_entry)
-                {
-                    hotc::TranslateOptions to = translate_options(d);
-                    this_future = std::async(std::launch::async,
-                        [this, to = std::move(to), text = this_text(std::string())]
-                        {
-                            PhaseTimer pt("this analyze");
-                            ++this_analyzes_;
-                            return timed_translate([&] { return hotc::analyze(text, to, session_); });
-                        });
-                }
-            }
-            // HOT-53: the memo text of the last request with the new hole word. The gate counts how often it
-            // equals the real text of the first probe.
-            std::string spec;
-            size_t spec_index = 0;
-            const std::string spec_word = prefix + kHole;
-            {
-                const Doc::SpecMemo& m = d.spec_memo;
-                if (m.valid && m.hole == s && m.shell_hash == d.shell_hash && !d.shell_unconfirmed
-                    && steady_ms() >= d.shell_hold_until_ms && !texts.empty())
-                {
-                    spec = swap_hole_word(m.cpp, m.word, spec_word);
-                    spec_index = m.index;
-                    // The shell part of the text must be the shell header that clangd holds.
-                    const size_t at = spec.find(kShellEnd);
-                    if (at == std::string::npos || std::hash<std::string>()(spec.substr(0, at + 1)) != d.shell_hash)
-                        spec.clear();
-                }
-            }
-            // HOT-53: the speculative call. The memo text with the new word goes to clangd now, and the call runs
-            // while the first probe analyzes. An equal real text uses the answer. Else the call is cancelled and the
-            // normal path runs. Not with a dirty document (the generated text of the restore is old), not for a cold
-            // document, and not during the hold of a shell change (spec is empty then).
-            struct Spec
-            {
-                size_t index;
-                hotc::SourcePos place;
-                std::string key;
-                json params;
-            };
-            std::optional<Spec> spec_run;
-            if (!spec.empty() && speculate_enabled() && !d.dirty && d.in_clangd && spec_index < texts.size()
-                && preamble_ready_.count(d.gen_uri) && completion_synced_.count(d.gen_uri))
-            {
-                PhaseTimer ps("spec launch");
-                const Doc::SpecMemo& m = d.spec_memo;
-                t0 = std::chrono::steady_clock::now();
-                const auto budget_end = completion_end(*t0);
-                const auto left = [&]
-                {
-                    return std::max(1, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                        budget_end - std::chrono::steady_clock::now()).count()));
-                };
-                std::string lu = lite_uri(md, spec, m.gline - 1, left());
-                if (lu != d.gen_uri)
-                    lite_sent = true;
+                ++hole_spec_tried_;
+                if (facts.cpp == spec)
+                    ++hole_spec_equal_;
                 else
                 {
-                    sent = true;
-                    send_generated(md, spec);
-                    lu = lite_uri(md, spec, m.gline - 1, left());
+                    const size_t a = find_hole_word(facts.cpp, spec_word), b = find_hole_word(spec, spec_word);
+                    if (a != std::string::npos && a == b && facts.cpp.compare(0, a, spec, 0, a) == 0)
+                        ++hole_spec_prefix_equal_;
                 }
-                const json params = {{"textDocument", {{"uri", lu}}},
-                    {"position",
-                        to_lsp(Text(spec), {m.gline - 1, m.gcol - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}};
-                spec_run = Spec{spec_index, {m.gline, m.gcol}, completion_start(spec, params), params};
             }
-            size_t shell_key = 0; // the hash of the shell header of the first probe that has a place
-            std::vector<std::string> shell_includes; // the includes of that shell header
-            pre_round.reset();
-            for (size_t text_index = 0; text_index < texts.size(); ++text_index)
+        }
+        {
+            const std::string label =
+                "T" + std::to_string(text_index) + (probe && text_index == probe_index ? " probe" : "");
+            probe_timing_line(label.c_str(), facts);
+        }
+        const bool is_probe = probe && text_index == probe_index;
+        std::optional<hotc::SourcePos> g = facts.cpp.empty() || is_probe
+            ? std::nullopt
+            : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1);
+        // A type text has no map of its own place (a field, a parameter, a return type). The
+        // generated code holds the hole name after "::" there.
+        if (!g && !facts.cpp.empty())
+        {
+            const size_t o = facts.cpp.find("::" + prefix + kHole);
+            if (o != std::string::npos)
             {
-                const std::string& patched = texts[text_index];
-                // A completion needs no null check: the statement ends at the hole, so a local that
-                // is null at this place must not stop the translation.
-                hotc::TranslateOptions to = translate_options(d);
-                hotc::AnalyzeResult facts = [&] { PhaseTimer pt("round analyze"); return timed_translate([&] { return hotc::analyze(patched, to, session_); }); }();
-                if (text_index == spec_index && !spec.empty() && !facts.cpp.empty())
+                const auto lc = Text(facts.cpp).pos(o + 2);
+                g = hotc::SourcePos{lc.first + 1, lc.second + 1};
+            }
+        }
+        // A bare partial word of a type ("Nod" of a type position) has no "::" before it.
+        if (!g && !facts.cpp.empty() && (type_only || is_probe))
+        {
+            for (size_t o = facts.cpp.find(prefix + kHole); o != std::string::npos;
+                o = facts.cpp.find(prefix + kHole, o + 1))
+                if (o == 0 || !is_id_char(facts.cpp[o - 1]))
                 {
-                    {
-                        ++hole_spec_tried_;
-                        if (facts.cpp == spec)
-                            ++hole_spec_equal_;
-                        else
-                        {
-                            const size_t a = find_hole_word(facts.cpp, spec_word), b = find_hole_word(spec, spec_word);
-                            if (a != std::string::npos && a == b && facts.cpp.compare(0, a, spec, 0, a) == 0)
-                                ++hole_spec_prefix_equal_;
-                        }
-                    }
-                }
-                {
-                    const std::string label = "T" + std::to_string(text_index) + (probe && text_index == probe_index ? " probe" : "");
-                    probe_timing_line(label.c_str(), facts);
-                }
-                const bool is_probe = probe && text_index == probe_index;
-                std::optional<hotc::SourcePos> g = facts.cpp.empty() || is_probe
-                    ? std::nullopt
-                    : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1);
-                // A type text has no map of its own place (a field, a parameter, a return type). The
-                // generated code holds the hole name after "::" there.
-                if (!g && !facts.cpp.empty())
-                {
-                    const size_t o = facts.cpp.find("::" + prefix + kHole);
-                    if (o != std::string::npos)
-                    {
-                        const auto lc = Text(facts.cpp).pos(o + 2);
-                        g = hotc::SourcePos{lc.first + 1, lc.second + 1};
-                    }
-                }
-                // A bare partial word of a type ("Nod" of a type position) has no "::" before it.
-                if (!g && !facts.cpp.empty() && (type_only || is_probe))
-                {
-                    for (size_t o = facts.cpp.find(prefix + kHole); o != std::string::npos;
-                         o = facts.cpp.find(prefix + kHole, o + 1))
-                        if (o == 0 || !is_id_char(facts.cpp[o - 1]))
-                        {
-                            const auto lc = Text(facts.cpp).pos(o);
-                            g = hotc::SourcePos{lc.first + 1, lc.second + 1};
-                            break;
-                        }
-                }
-                if (!g)
-                    continue;
-                if (!mapped)
-                {
-                    Doc::SpecMemo& m = d.spec_memo;
-                    m.gline = g->line;
-                    m.gcol = g->col;
-                    m.cpp = facts.cpp;
-                    m.word = spec_word;
-                    m.index = text_index;
-                    m.hole = s;
-                    m.shell_hash = d.shell_hash;
-                    m.valid = true;
-                }
-                mapped = true;
-                if (const size_t at = facts.cpp.find(kShellEnd); at != std::string::npos && !shell_key)
-                {
-                    shell_key = std::hash<std::string>()(facts.cpp.substr(0, at + 1));
-                    shell_includes = include_names(facts.cpp.substr(0, at + 1));
-                }
-                const Text gen(facts.cpp);
-                if (spec_run)
-                {
-                    PhaseTimer pw("spec wait");
-                    const bool same = text_index == spec_run->index && facts.cpp == spec && *g == spec_run->place;
-                    if (same)
-                    {
-                        std::optional<json> sr = completion_answer(
-                            spec, spec_run->params, std::max(1, ms_left(completion_end(*t0))));
-                        spec_run.reset();
-                        if (sr)
-                        {
-                            ++hole_spec_used_;
-                            r = std::move(sr);
-                            if (r->is_array() ? !r->empty() : !r->value("items", json::array()).empty())
-                                break;
-                            continue;
-                        }
-                    }
-                    else
-                    {
-                        retire(spec_run->key); // the real text differs: cancel the call
-                        spec_run.reset();
-                    }
-                    ++hole_spec_dropped_;
-                    if (!same)
-                        t0.reset(); // the normal path starts its own budget. An equal text that timed out keeps the budget.
-                    lite_sent = false;
-                }
-                // Before its first preamble, clangd gives only "fallback" words of the file. A
-                // request that needs the AST waits for the preamble. The wait is on the real text,
-                // before the patched text goes to clangd: a new text would restart the preamble.
-                // The wait ends at the budget of the request. After it the reply has the script facts and
-                // "isIncomplete". clangd continues its preamble, so a later request finds it.
-                if (!t0)
-                    t0 = std::chrono::steady_clock::now();
-                const auto budget_end = completion_end(*t0);
-                auto budget_left = [&]
-                {
-                    return std::max(1, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                        budget_end - std::chrono::steady_clock::now()).count()));
-                };
-                // The lite document has the patched text of the own body only. The full document is not touched, so
-                // the request does not wait for its AST.
-                if (std::chrono::steady_clock::now() < budget_end)
-                {
-                    std::string lu;
-                    { PhaseTimer pt("round lite sync"); lu = lite_uri(md, facts.cpp, g->line - 1, budget_left()); }
-                    if (lu != d.gen_uri)
-                    {
-                        lite_sent = true;
-                        PhaseTimer pc("round clangd call");
-                        r = completion_answer(facts.cpp,
-                            {{"textDocument", {{"uri", lu}}},
-                                {"position",
-                                    to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}},
-                            budget_left());
-                        if (r && (r->is_array() ? !r->empty() : !r->value("items", json::array()).empty()))
-                            break;
-                        continue;
-                    }
-                }
-                std::optional<PhaseTimer> full;
-                full.emplace("full sync");
-                if (std::chrono::steady_clock::now() >= budget_end)
+                    const auto lc = Text(facts.cpp).pos(o);
+                    g = hotc::SourcePos{lc.first + 1, lc.second + 1};
                     break;
-                {
-                    PhaseTimer pw("ready wait");
-                    if (!wait_for_native_ready_until(d, budget_end))
-                        break;
                 }
-                sent = true;
-                send_generated(md, facts.cpp);
-                // The first patched text of a document waits for its AST (the budget holds).
-                const bool first_sync = completion_synced_.insert(d.gen_uri).second;
+        }
+        if (!g)
+            continue;
+        if (!mapped)
+        {
+            Doc::SpecMemo& m = d.spec_memo;
+            m.gline = g->line;
+            m.gcol = g->col;
+            m.cpp = facts.cpp;
+            m.word = spec_word;
+            m.index = text_index;
+            m.hole = s;
+            m.shell_hash = d.shell_hash;
+            m.valid = true;
+        }
+        mapped = true;
+        if (const size_t at = facts.cpp.find(kShellEnd); at != std::string::npos && !shell_key)
+        {
+            shell_key = std::hash<std::string>()(facts.cpp.substr(0, at + 1));
+            shell_includes = include_names(facts.cpp.substr(0, at + 1));
+        }
+        const Text gen(facts.cpp);
+        if (spec_run)
+        {
+            PhaseTimer pw("spec wait");
+            const bool same = text_index == spec_run->index && facts.cpp == spec && *g == spec_run->place;
+            if (same)
+            {
+                std::optional<json> sr =
+                    completion_answer(spec, spec_run->params, std::max(1, ms_left(completion_end(*t0))));
+                spec_run.reset();
+                if (sr)
                 {
-                    std::optional<PhaseTimer> fs_timer;
-                    if (first_sync)
-                        fs_timer.emplace("first sync wait");
-                    // The mark stays after a time-out. The next request does not wait for the AST again: the
-                    // restore of the real text cancels that AST, and the completion needs only the preamble.
-                    if (first_sync
-                        && !clangd_result("textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, budget_left()))
+                    ++hole_spec_used_;
+                    r = std::move(sr);
+                    if (r->is_array() ? !r->empty() : !r->value("items", json::array()).empty())
                         break;
-                    if (first_sync)
-                        wait_for_preamble_index(std::min(5000, budget_left()));
+                    continue;
                 }
-                full.reset();
-                full.emplace("full clangd call");
+            }
+            else
+            {
+                retire(spec_run->key); // the real text differs: cancel the call
+                spec_run.reset();
+            }
+            ++hole_spec_dropped_;
+            if (!same)
+                t0.reset(); // the normal path starts its own budget. An equal text that timed out keeps the budget.
+            lite_sent = false;
+        }
+        // Before its first preamble, clangd gives only "fallback" words of the file. A
+        // request that needs the AST waits for the preamble. The wait is on the real text,
+        // before the patched text goes to clangd: a new text would restart the preamble.
+        // The wait ends at the budget of the request. After it the reply has the script facts and
+        // "isIncomplete". clangd continues its preamble, so a later request finds it.
+        if (!t0)
+            t0 = std::chrono::steady_clock::now();
+        const auto budget_end = completion_end(*t0);
+        auto budget_left = [&]
+        {
+            return std::max(1,
+                static_cast<int>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(budget_end - std::chrono::steady_clock::now())
+                        .count()));
+        };
+        // The lite document has the patched text of the own body only. The full document is not touched, so
+        // the request does not wait for its AST.
+        if (std::chrono::steady_clock::now() < budget_end)
+        {
+            std::string lu;
+            {
+                PhaseTimer pt("round lite sync");
+                lu = lite_uri(md, facts.cpp, g->line - 1, budget_left());
+            }
+            if (lu != d.gen_uri)
+            {
+                lite_sent = true;
+                PhaseTimer pc("round clangd call");
                 r = completion_answer(facts.cpp,
-                    {{"textDocument", {{"uri", lite_uri(md, facts.cpp, g->line - 1, budget_left())}}},
+                    {{"textDocument", {{"uri", lu}}},
                         {"position",
                             to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}},
                     budget_left());
-                full.reset();
-                const bool got = r && (r->is_array() ? !r->empty() : !r->value("items", json::array()).empty());
-                if (got)
+                if (r && (r->is_array() ? !r->empty() : !r->value("items", json::array()).empty()))
                     break;
+                continue;
             }
-            if (spec_run)
-                retire(spec_run->key); // no try had a place
-            // The speculation can have put its text in the full document. The fallback below asks at the old
-            // positions, so clangd must hold the real text first.
-            if (!mapped && sent)
+        }
+        std::optional<PhaseTimer> full;
+        full.emplace("full sync");
+        if (std::chrono::steady_clock::now() >= budget_end)
+            break;
+        {
+            PhaseTimer pw("ready wait");
+            if (!wait_for_native_ready_until(d, budget_end))
+                break;
+        }
+        sent = true;
+        send_generated(md, facts.cpp);
+        // The first patched text of a document waits for its AST (the budget holds).
+        const bool first_sync = completion_synced_.insert(d.gen_uri).second;
+        {
+            std::optional<PhaseTimer> fs_timer;
+            if (first_sync)
+                fs_timer.emplace("first sync wait");
+            // The mark stays after a time-out. The next request does not wait for the AST again: the
+            // restore of the real text cancels that AST, and the completion needs only the preamble.
+            if (first_sync
+                && !clangd_result(
+                    "textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, budget_left()))
+                break;
+            if (first_sync)
+                wait_for_preamble_index(std::min(5000, budget_left()));
+        }
+        full.reset();
+        full.emplace("full clangd call");
+        r = completion_answer(facts.cpp,
+            {{"textDocument", {{"uri", lite_uri(md, facts.cpp, g->line - 1, budget_left())}}},
+                {"position", to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(prefix.size())}, clangd_utf8_)}},
+            budget_left());
+        full.reset();
+        const bool got = r && (r->is_array() ? !r->empty() : !r->value("items", json::array()).empty());
+        if (got)
+            break;
+    }
+    if (spec_run)
+        retire(spec_run->key); // no try had a place
+    // The speculation can have put its text in the full document. The fallback below asks at the old
+    // positions, so clangd must hold the real text first.
+    if (!mapped && sent)
+    {
+        restore.f();
+        sent = false;
+    }
+    // The native members of the base are not names in the generated code of a method. A second
+    // try with "this." gives them. Its items join the list.
+    bool this_late = false; // no time for the "this." call: the list is not complete
+    if (this_cls && (sent || lite_sent) && r)
+    {
+        // The answer of clangd for the "this." text of "word". Nothing when no place or no time.
+        const auto this_probe = [&](hotc::AnalyzeResult facts, const std::string& word) -> std::optional<json>
+        {
+            probe_timing_line("this", facts);
+            const auto g =
+                facts.cpp.empty() ? std::nullopt : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1 + 5);
+            const int left = ms_left(completion_end(*t0));
+            if (!g)
+                return std::nullopt;
+            if (left <= 0)
             {
-                restore.f();
-                sent = false;
+                this_late = true;
+                return std::nullopt;
             }
-            // The native members of the base are not names in the generated code of a method. A second
-            // try with "this." gives them. Its items join the list.
-            bool this_late = false; // no time for the "this." call: the list is not complete
-            if (this_cls && (sent || lite_sent) && r)
+            std::string lu;
             {
-                // The answer of clangd for the "this." text of "word". Nothing when no place or no time.
-                const auto this_probe = [&](hotc::AnalyzeResult facts, const std::string& word) -> std::optional<json>
+                PhaseTimer pt("this lite sync");
+                lu = lite_uri(md, facts.cpp, g->line - 1, left);
+            }
+            if (lu == d.gen_uri)
+                send_generated(md, facts.cpp);
+            const Text gen(facts.cpp);
+            PhaseTimer pc("this clangd call");
+            auto answer = completion_answer(facts.cpp,
+                {{"textDocument", {{"uri", lu}}},
+                    {"position", to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(word.size())}, clangd_utf8_)}},
+                left);
+            this_late = this_late || !answer;
+            return answer;
+        };
+        const auto items_of = [](const json& j) { return j.is_array() ? j : j.value("items", json::array()); };
+        std::optional<json> r2;
+        bool from_cache = false;
+        // The headers can change on disk with no event of the client: the stamp has their time and size.
+        bool stamp_ok = false;
+        size_t stamp = 0;
+        if (this_cache && !this_bad && shell_key)
+        {
+            PhaseTimer pt("this stamp");
+            std::vector<std::string> sdirs;
+            {
+                PhaseTimer po("stamp options");
+                sdirs = effective_options(d.path, false).include_dirs;
+            }
+            PhaseTimer pw("stamp walk");
+            stamp = header_stamp(shell_includes, sdirs, path_utf8(fs::path(utf8_path(d.path)).parent_path()), stamp_ok);
+        }
+        if (this_cache && !this_bad && shell_key && stamp_ok && steady_ms() >= this_hold_until_ms_
+            && !d.shell_unconfirmed)
+        {
+            if (this_entry && this_entry->shell == shell_key && this_entry->stamp == stamp)
+            {
+                ++this_hits_;
+                r2 = this_entry->items;
+                from_cache = true;
+            }
+            else
+            {
+                // The shell header is new (an edit of an import or of a class): ask for all the members.
+                hotc::AnalyzeResult facts;
+                if (this_future.valid())
+                    facts = this_future.get();
+                else
                 {
-                    probe_timing_line("this", facts);
-                    const auto g = facts.cpp.empty()
-                        ? std::nullopt
-                        : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1 + 5);
-                    const int left = ms_left(completion_end(*t0));
-                    if (!g)
-                        return std::nullopt;
-                    if (left <= 0)
-                    {
-                        this_late = true;
-                        return std::nullopt;
-                    }
-                    std::string lu;
-                    { PhaseTimer pt("this lite sync"); lu = lite_uri(md, facts.cpp, g->line - 1, left); }
-                    if (lu == d.gen_uri)
-                        send_generated(md, facts.cpp);
-                    const Text gen(facts.cpp);
-                    PhaseTimer pc("this clangd call");
-                    auto answer = completion_answer(facts.cpp,
-                        {{"textDocument", {{"uri", lu}}},
-                            {"position",
-                                to_lsp(gen, {g->line - 1, g->col - 1 + static_cast<int>(word.size())}, clangd_utf8_)}},
-                        left);
-                    this_late = this_late || !answer;
-                    return answer;
-                };
-                const auto items_of = [](const json& j) { return j.is_array() ? j : j.value("items", json::array()); };
-                std::optional<json> r2;
-                bool from_cache = false;
-                // The headers can change on disk with no event of the client: the stamp has their time and size.
-                bool stamp_ok = false;
-                size_t stamp = 0;
-                if (this_cache && !this_bad && shell_key)
-                {
-                    PhaseTimer pt("this stamp");
-                    std::vector<std::string> sdirs;
-                    {
-                        PhaseTimer po("stamp options");
-                        sdirs = effective_options(d.path, false).include_dirs;
-                    }
-                    PhaseTimer pw("stamp walk");
-                    stamp = header_stamp(shell_includes, sdirs,
-                        path_utf8(fs::path(utf8_path(d.path)).parent_path()), stamp_ok);
-                }
-                if (this_cache && !this_bad && shell_key && stamp_ok && steady_ms() >= this_hold_until_ms_
-                    && !d.shell_unconfirmed)
-                {
-                    if (this_entry && this_entry->shell == shell_key && this_entry->stamp == stamp)
-                    {
-                        ++this_hits_;
-                        r2 = this_entry->items;
-                        from_cache = true;
-                    }
-                    else
-                    {
-                        // The shell header is new (an edit of an import or of a class): ask for all the members.
-                        hotc::AnalyzeResult facts;
-                        if (this_future.valid())
-                            facts = this_future.get();
-                        else
-                        {
-                            ++this_analyzes_;
-                            hotc::TranslateOptions to = translate_options(d);
-                            PhaseTimer pt("this analyze");
-                            facts = timed_translate([&] { return hotc::analyze(this_text(std::string()), to, session_); });
-                        }
-                        r2 = this_probe(std::move(facts), std::string());
-                        ThisEntry entry{this_pre, shell_key, stamp, false, json::array()};
-                        // The limit of clangd (--limit-results=1000) cuts a long list: it is not complete.
-                        if (r2 && !(r2->is_object() && r2->value("isIncomplete", false)) && items_of(*r2).size() < 1000)
-                            entry.items = items_of(*r2);
-                        else
-                            entry.bad = true;
-                        if (!this_late) // a time-out says nothing about the class
-                        {
-                            std::lock_guard<std::mutex> lock(this_mutex_);
-                            this_cache_[d.path] = entry;
-                        }
-                        if (entry.bad)
-                            r2.reset(); // the old probe with the prefix follows
-                    }
-                }
-                if (!r2 && !from_cache && !this_late)
-                {
-                    this_future = {};
                     ++this_analyzes_;
                     hotc::TranslateOptions to = translate_options(d);
-                    const std::string with_this = this_text(prefix);
-                    hotc::AnalyzeResult facts = [&] { PhaseTimer pt("this analyze"); return timed_translate([&] { return hotc::analyze(with_this, to, session_); }); }();
-                    r2 = this_probe(std::move(facts), prefix);
+                    PhaseTimer pt("this analyze");
+                    facts = timed_translate([&] { return hotc::analyze(this_text(std::string()), to, session_); });
                 }
-                if (r2)
+                r2 = this_probe(std::move(facts), std::string());
+                ThisEntry entry{this_pre, shell_key, stamp, false, json::array()};
+                // The limit of clangd (--limit-results=1000) cuts a long list: it is not complete.
+                if (r2 && !(r2->is_object() && r2->value("isIncomplete", false)) && items_of(*r2).size() < 1000)
+                    entry.items = items_of(*r2);
+                else
+                    entry.bad = true;
+                if (!this_late) // a time-out says nothing about the class
                 {
-                    json merged = r->is_array() ? *r : r->value("items", json::array());
-                    for (const json& it : items_of(*r2))
-                        merged.push_back(it);
-                    r = merged;
+                    std::lock_guard<std::mutex> lock(this_mutex_);
+                    this_cache_[d.path] = entry;
                 }
+                if (entry.bad)
+                    r2.reset(); // the old probe with the prefix follows
             }
-            // No patched text translates (an error that the analysis cannot cut out). The last good
-            // generated text is in clangd. Ask at the nearest place of the old text that has a map:
-            // the hole, then the earlier positions of the line, then the earlier lines. A member
-            // completion asks only at the hole. No patched text goes to clangd here.
-            if (!mapped && d.map && !d.gen.s.empty())
-            {
-                std::optional<Pos> g = to_gen(d, hole);
-                // The start of a statement line has a map. The lines before the hole come first.
-                auto line_start = [&](int l) -> std::optional<Pos>
-                {
-                    const std::string_view ln = d.text.line(l);
-                    const size_t c = ln.find_first_not_of(" \t");
-                    return c == std::string_view::npos ? std::nullopt : to_gen(d, {l, static_cast<int>(c)});
-                };
-                const int last_line = std::min(static_cast<int>(d.text.starts.size()) - 1, cur.line + 30);
-                // HOT-214: a member completion needs a member place. "this.Take()" lowers to "Hero__Take(...)":
-                // its map is the statement start, and clangd gives all the global names there.
-                if (member && g)
-                {
-                    const std::string_view before_hole = d.gen.line(g->line).substr(0, static_cast<size_t>(g->col));
-                    const auto after = [&](std::string_view op)
-                    { return before_hole.size() >= op.size() && before_hole.substr(before_hole.size() - op.size()) == op; };
-                    if (!after(".") && !after("->") && !after("::"))
-                        g.reset();
-                }
-                for (int l = cur.line - (g ? 99 : 0); !member && !g && l >= std::max(0, cur.line - 30); --l)
-                    g = line_start(l);
-                // The edit can cover the lines before the hole: then the next mapped lines.
-                for (int l = cur.line + 1; !member && !g && l <= last_line; ++l)
-                    g = line_start(l);
-                if (g)
-                {
-                    const auto stale_end = completion_end(std::chrono::steady_clock::now());
-                    if (wait_for_native_ready_until(d, stale_end))
-                    {
-                        const auto stale_left = [&]
-                        {
-                            return std::max(1, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                stale_end - std::chrono::steady_clock::now()).count()));
-                        };
-                        const json comp_params = {{"textDocument", {{"uri", lite_uri(d, d.gen.s, g->line, stale_left())}}},
-                            {"position", gen_pos(d, *g)}};
-                        r = completion_answer(d.gen.s, comp_params, stale_left());
-                        if (r)
-                            lite_check("textDocument/completion", comp_params, d, *r, "completion");
-                    }
-                    mapped = true; // no answer in time: the reply is incomplete
-                }
-            }
-            {
-                PhaseTimer pr("restore");
-                restore.f();
-            }
-            sent = false;
-            if (!completion_late_)
-                retire_all(); // all the calls answered: a later request asks again
-            cc.rest = rest;
-            cc.prefix = prefix;
-            cc.valid = true;
-            cc.list = r ? (r->is_array() ? *r : r->value("items", json::array())) : json::array();
-            // A translation that fails stays failed while the prefix grows. An empty answer is not
-            // complete: clangd gives the names of the headers from its index, and it fills the index
-            // after the preamble. An early answer can be empty, so the next request asks again.
-            // Within the hold after a shell change clangd can answer from the old preamble: the answer is not final.
-            cc.complete = !mapped
-                || (r && !this_late && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
-                    && steady_ms() >= d.shell_hold_until_ms && !d.shell_unconfirmed);
         }
-        incomplete = !cc.complete;
-        phase.emplace("post items");
-        for (const json& it : cc.list)
+        if (!r2 && !from_cache && !this_late)
         {
-            std::string name = it.value("filterText", std::string());
-            if (name.empty())
-                name = it.value("insertText", it.value("label", std::string()));
-            const int kind = it.value("kind", 1);
-            clangd_names.insert(name);
-            // The names of the generated code and of the shell are not script names.
-            if (name.empty() || name.find(kHole) != std::string::npos || is_generated_name(name) || is_generated_class_name(d, name)
-                || name.compare(0, 8, "operator") == 0 || name[0] == '~' || kind == 4
-                || name.find("::") != std::string::npos)
-                continue;
-            if (name == "cls" || name == "state")
-                continue; // hot::ShellBase (runtime/shell.h)
-            // The members of the generated base structs. A script member with such a name is in
-            // "names" already, so it stays.
-            static const std::set<std::string> base_internal = {"creator", "live_next", "live_prev", "shared_from_this",
-                "enable_shared_from_this", "weak_from_this"};
-            if (base_internal.count(name) && !names.count(name))
-                continue;
-            if (!member)
+            this_future = {};
+            ++this_analyzes_;
+            hotc::TranslateOptions to = translate_options(d);
+            const std::string with_this = this_text(prefix);
+            hotc::AnalyzeResult facts = [&]
             {
-                // A name in scope: a variable, a function, a type, an enumerator, a namespace.
-                // Also the members of the class and of its native bases: methods, fields, properties.
-                static const std::set<int> kinds = {2, 3, 5, 6, 7, 9, 10, 13, 20, 21, 22};
-                static const std::set<int> type_kinds = {7, 8, 9, 13, 22, 25};
-                if (type_only && !type_kinds.count(kind))
-                    continue;
-                if (!angle_kinds.empty() && !angle_kinds.count(kind))
-                    continue;
-                if (!kinds.count(kind) || name.compare(0, 2, "__") == 0 || is_libc_name(name))
-                    continue;
-            }
-            std::string label = it.value("label", name);
-            while (!label.empty() && (label[0] == ' '))
-                label.erase(0, 1);
-            if (label.compare(0, 3, "\xE2\x80\xA2") == 0)
-                label.erase(0, 3); // the include bullet
-            if (!has_prefix(name, prefix))
-                continue;
-            // A name from a namespace comes as "std::string": the script form is "std.string".
-            std::string insert = it.value("insertText", name);
-            insert = insert.find("::") != std::string::npos ? hotc::rewrite_generated_names(insert) : name;
-            // The namespace hot is the runtime of the generated code. Its names do not hide a member.
-            if (!member && insert.compare(0, 4, "hot.") == 0)
-                continue;
-            if (!names.insert(name).second)
-                continue;
-            json item = {{"label", script_names(label)}, {"kind", kind}, {"insertText", insert},
-                {"filterText", name}, {"sortText", "2" + it.value("sortText", name)}};
-            if (it.contains("detail"))
-                item["detail"] = script_names(it.value("detail", std::string()));
-            items.push_back(std::move(item));
+                PhaseTimer pt("this analyze");
+                return timed_translate([&] { return hotc::analyze(with_this, to, session_); });
+            }();
+            r2 = this_probe(std::move(facts), prefix);
+        }
+        if (r2)
+        {
+            json merged = r->is_array() ? *r : r->value("items", json::array());
+            for (const json& it : items_of(*r2))
+                merged.push_back(it);
+            r = merged;
         }
     }
-
-    // Length of an array T[] or T[N] and of a span: decided by the script type of the receiver, from the
-    // reference table (no clangd request). A receiver with no type there (a field, a call, an index) falls
-    // back to the clangd members "size" and "data" without "c_str".
-    // shortcut: that fallback also offers Length to another type with size and data; upgrade when the table has field types.
-    if (member && after_dot)
+    // No patched text translates (an error that the analysis cannot cut out). The last good
+    // generated text is in clangd. Ask at the nearest place of the old text that has a map:
+    // the hole, then the earlier positions of the line, then the earlier lines. A member
+    // completion asks only at the hole. No patched text goes to clangd here.
+    if (!mapped && d.map && !d.gen.s.empty())
     {
-        const size_t oe = s >= 2 && (t[s - 2] == '?' || t[s - 2] == '!') ? s - 2 : s - 1;
-        std::string type;
-        if (const auto table = refs_of(d))
-            if (const hotc::ResolvedRef* r = ref_at(*table, static_cast<uint32_t>(oe > 0 ? oe - 1 : 0)))
+        std::optional<Pos> g = to_gen(d, hole);
+        // The start of a statement line has a map. The lines before the hole come first.
+        auto line_start = [&](int l) -> std::optional<Pos>
+        {
+            const std::string_view ln = d.text.line(l);
+            const size_t c = ln.find_first_not_of(" \t");
+            return c == std::string_view::npos ? std::nullopt : to_gen(d, {l, static_cast<int>(c)});
+        };
+        const int last_line = std::min(static_cast<int>(d.text.starts.size()) - 1, cur.line + 30);
+        // HOT-214: a member completion needs a member place. "this.Take()" lowers to "Hero__Take(...)":
+        // its map is the statement start, and clangd gives all the global names there.
+        if (member && g)
+        {
+            const std::string_view before_hole = d.gen.line(g->line).substr(0, static_cast<size_t>(g->col));
+            const auto after = [&](std::string_view op)
+            { return before_hole.size() >= op.size() && before_hole.substr(before_hole.size() - op.size()) == op; };
+            if (!after(".") && !after("->") && !after("::"))
+                g.reset();
+        }
+        for (int l = cur.line - (g ? 99 : 0); !member && !g && l >= std::max(0, cur.line - 30); --l)
+            g = line_start(l);
+        // The edit can cover the lines before the hole: then the next mapped lines.
+        for (int l = cur.line + 1; !member && !g && l <= last_line; ++l)
+            g = line_start(l);
+        if (g)
+        {
+            const auto stale_end = completion_end(std::chrono::steady_clock::now());
+            if (wait_for_native_ready_until(d, stale_end))
             {
-                Text decl_text;
-                const auto decl_table = file_refs(r->decl_file, nullptr, &decl_text);
-                if (const hotc::ResolvedRef* decl = decl_table ? decl_of(*decl_table, r->id) : nullptr)
-                    type = script_type_spelling(decl->type);
+                const auto stale_left = [&]
+                {
+                    return std::max(1,
+                        static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                            stale_end - std::chrono::steady_clock::now())
+                                .count()));
+                };
+                const json comp_params = {{"textDocument", {{"uri", lite_uri(d, d.gen.s, g->line, stale_left())}}},
+                    {"position", gen_pos(d, *g)}};
+                r = completion_answer(d.gen.s, comp_params, stale_left());
+                if (r)
+                    lite_check("textDocument/completion", comp_params, d, *r, "completion");
             }
-        auto starts = [&](const char* h) { return type.compare(0, std::strlen(h), h) == 0; };
-        const bool has_length = !type.empty()
-            ? (type.back() == ']' || starts("Span<") || starts("ReadOnlySpan<"))
-            : clangd_names.count("size") && clangd_names.count("data") && !clangd_names.count("c_str");
-        if (has_length)
-            add("Length", 10, "int", "1");
+            mapped = true; // no answer in time: the reply is incomplete
+        }
     }
-
-    // ---- the keywords and the builtin types
-    if (!member && !base_only)
     {
-        // "self" is a stub attribute. It is also the name of a generated helper, so it is not offered.
-        // A type place has no keyword. A declaration start has the declaration keywords, not the
-        // statement keywords: no statement starts in a file, a namespace, a class or a parameter list.
-        static const std::set<std::string> statement_keywords = {"if", "else", "while", "do", "for", "foreach",
-            "return", "break", "continue", "switch", "case", "default", "try", "catch", "finally", "throw", "await", "checked",
-            "unsafe", "delete", "static_assert"};
-        const bool decl_start = type_only && ctx.declStart;
-        for (const std::string& k : script_keywords())
-            if (k != "self" && (!type_only || (decl_start && !statement_keywords.count(k))))
-                add(k, 14, "keyword", "3");
-        // The global helpers of a script (include/hot/runtime/enumerate.h).
-        for (const std::string& h : script_helpers())
-            if (!type_only)
-                add(h, 3, "global function", "3");
-        for (const std::string& k : builtin_type_names())
-            add(k, 25, "builtin type", "3");
-        for (const std::string& k : builtin_generic_names())
-            add(k, 25, "builtin generic type", "3");
-        for (const std::string& k : view_type_names())
-            add(k, 25, "view type", "3");
+        PhaseTimer pr("restore");
+        restore.f();
     }
-    return {{"isIncomplete", incomplete}, {"items", items}};
+    sent = false;
+    if (!completion_late_)
+        retire_all(); // all the calls answered: a later request asks again
+    cc.rest = rest;
+    cc.prefix = prefix;
+    cc.valid = true;
+    cc.list = r ? (r->is_array() ? *r : r->value("items", json::array())) : json::array();
+    // A translation that fails stays failed while the prefix grows. An empty answer is not
+    // complete: clangd gives the names of the headers from its index, and it fills the index
+    // after the preamble. An early answer can be empty, so the next request asks again.
+    // Within the hold after a shell change clangd can answer from the old preamble: the answer is not final.
+    cc.complete = !mapped
+        || (r && !this_late && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
+            && steady_ms() >= d.shell_hold_until_ms && !d.shell_unconfirmed);
 }
 
+// The items of the clangd answer in d.completion, in the script form. "clangd_names" gets every name,
+// before the filters.
+void Server::clangd_completion_items(
+    const CompletionSite& site, bool type_only, CompletionItems& out, std::set<std::string>& clangd_names)
+{
+    const Doc& d = site.d;
+    const std::string& prefix = site.prefix;
+    const bool member = site.after_dot || site.after_scope;
+    std::set<std::string>& names = out.names;
+    json& items = out.items;
+    const std::set<int>& angle_kinds = out.angle_kinds;
+    for (const json& it : d.completion.list)
+    {
+        std::string name = it.value("filterText", std::string());
+        if (name.empty())
+            name = it.value("insertText", it.value("label", std::string()));
+        const int kind = it.value("kind", 1);
+        clangd_names.insert(name);
+        // The names of the generated code and of the shell are not script names.
+        if (name.empty() || name.find(kHole) != std::string::npos || is_generated_name(name)
+            || is_generated_class_name(d, name) || name.compare(0, 8, "operator") == 0 || name[0] == '~' || kind == 4
+            || name.find("::") != std::string::npos)
+            continue;
+        if (name == "cls" || name == "state")
+            continue; // hot::ShellBase (runtime/shell.h)
+        // The members of the generated base structs. A script member with such a name is in
+        // "names" already, so it stays.
+        static const std::set<std::string> base_internal = {
+            "creator", "live_next", "live_prev", "shared_from_this", "enable_shared_from_this", "weak_from_this"};
+        if (base_internal.count(name) && !names.count(name))
+            continue;
+        if (!member)
+        {
+            // A name in scope: a variable, a function, a type, an enumerator, a namespace.
+            // Also the members of the class and of its native bases: methods, fields, properties.
+            static const std::set<int> kinds = {2, 3, 5, 6, 7, 9, 10, 13, 20, 21, 22};
+            static const std::set<int> type_kinds = {7, 8, 9, 13, 22, 25};
+            if (type_only && !type_kinds.count(kind))
+                continue;
+            if (!angle_kinds.empty() && !angle_kinds.count(kind))
+                continue;
+            if (!kinds.count(kind) || name.compare(0, 2, "__") == 0 || is_libc_name(name))
+                continue;
+        }
+        std::string label = it.value("label", name);
+        while (!label.empty() && (label[0] == ' '))
+            label.erase(0, 1);
+        if (label.compare(0, 3, "\xE2\x80\xA2") == 0)
+            label.erase(0, 3); // the include bullet
+        if (!has_prefix(name, prefix))
+            continue;
+        // A name from a namespace comes as "std::string": the script form is "std.string".
+        std::string insert = it.value("insertText", name);
+        insert = insert.find("::") != std::string::npos ? hotc::rewrite_generated_names(insert) : name;
+        // The namespace hot is the runtime of the generated code. Its names do not hide a member.
+        if (!member && insert.compare(0, 4, "hot.") == 0)
+            continue;
+        if (!names.insert(name).second)
+            continue;
+        json item = {{"label", script_names(label)}, {"kind", kind}, {"insertText", insert}, {"filterText", name},
+            {"sortText", "2" + it.value("sortText", name)}};
+        if (it.contains("detail"))
+            item["detail"] = script_names(it.value("detail", std::string()));
+        items.push_back(std::move(item));
+    }
+}
+
+// The keywords, the global helpers and the builtin types.
+void Server::keyword_completion(bool type_only, bool decl_start, CompletionItems& out)
+{
+    // "self" is a stub attribute. It is also the name of a generated helper, so it is not offered.
+    // A type place has no keyword. A declaration start has the declaration keywords, not the
+    // statement keywords: no statement starts in a file, a namespace, a class or a parameter list.
+    static const std::set<std::string> statement_keywords = {"if", "else", "while", "do", "for", "foreach", "return",
+        "break", "continue", "switch", "case", "default", "try", "catch", "finally", "throw", "await", "checked",
+        "unsafe", "delete", "static_assert"};
+    for (const std::string& k : script_keywords())
+        if (k != "self" && (!type_only || (decl_start && !statement_keywords.count(k))))
+            out.add(k, 14, "keyword", "3");
+    // The global helpers of a script (include/hot/runtime/enumerate.h).
+    for (const std::string& h : script_helpers())
+        if (!type_only)
+            out.add(h, 3, "global function", "3");
+    for (const std::string& k : builtin_type_names())
+        out.add(k, 25, "builtin type", "3");
+    for (const std::string& k : builtin_generic_names())
+        out.add(k, 25, "builtin generic type", "3");
+    for (const std::string& k : view_type_names())
+        out.add(k, 25, "view type", "3");
+}
 
 json Server::on_hover(const Doc& d, const json& p)
 {
