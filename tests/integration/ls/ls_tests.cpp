@@ -13869,3 +13869,115 @@ TEST(LanguageServerClangdExit, APendingRequestEndsAtOnce)
     EXPECT_EQ(exits, 1);
 }
 #endif
+
+namespace
+{
+
+// Six open scripts that use "n.h" and "lib.hot". The idle delay is long: a test sees the state before the idle pass.
+struct StaleCase
+{
+    const EnvGuard idle{"HOT_LS_FLUSH_IDLE_MS", "3000"};
+    TempDir dir;
+    std::filesystem::path root = dir.path();
+    std::vector<std::string> uris;
+    std::unique_ptr<LsClient> client;
+
+    StaleCase()
+    {
+        write_file((root / "n.h").string(), "inline int Twice(int x) { return x * 2; }\n");
+        write_file((root / "lib.hot").string(), "class Lib {\n    public void Go() {\n    }\n}\n");
+        hot::ls::ServerOptions o;
+        o.clangd = HOT_CLANGD_PATH;
+        o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+        client = std::make_unique<LsClient>(o);
+        client->initialize(uri_of(root.string()));
+        for (int i = 0; i < 6; ++i)
+        {
+            const std::string n = std::to_string(i), path = (root / ("a" + n + ".hot")).string();
+            const std::string text = "#include \"n.h\"\nusing \"lib.hot\";\nclass A" + n
+                + " {\n    public int F() {\n        return Twice(1);\n    }\n}\n";
+            write_file(path, text);
+            uris.push_back(uri_of(path));
+            client->open(uris.back(), text);
+        }
+    }
+    json stats() { return client->request("hot/indexStats", {{"noFlush", true}})["result"]; }
+    void changed(const std::vector<std::string>& names)
+    {
+        json changes = json::array();
+        for (const std::string& name : names)
+            changes.push_back({{"uri", uri_of((root / name).string())}, {"type", 2}});
+        client->notify("workspace/didChangeWatchedFiles", {{"changes", changes}});
+    }
+    // The stats when no document waits, or after 60 s.
+    json settled()
+    {
+        json st = stats();
+        for (int i = 0; i < 15 && st["dirtyDocs"] != 0; ++i)
+        {
+            // Longer than the idle delay: a message ends the idle wait.
+            std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+            st = stats();
+        }
+        return st;
+    }
+};
+
+} // namespace
+
+TEST(LanguageServerDisk, ACompletionDoesNotWaitForTheOtherStaleScripts)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    StaleCase c;
+    const int runs = c.stats()["updateRuns"];
+    write_file((c.root / "n.h").string(), "inline int Thrice(int x) { return x * 3; }\n");
+    c.changed({"n.h"});
+    c.changed({"n.h"}); // a second notification joins the same pass
+    EXPECT_EQ(c.stats()["updateRuns"], runs);
+    EXPECT_EQ(c.stats()["dirtyDocs"], 6);
+    c.client->request("textDocument/completion", doc_pos(c.uris[0], 4, 17));
+    const json st = c.stats();
+    EXPECT_EQ(st["updateRuns"], runs + 1) << st.dump();
+    EXPECT_EQ(st["dirtyDocs"], 5) << st.dump();
+    EXPECT_EQ(c.settled()["updateRuns"], runs + 6);
+    for (const std::string& uri : c.uris)
+        EXPECT_FALSE(c.client
+                ->wait_notification("textDocument/publishDiagnostics",
+                    [&](const json& p) { return p["uri"] == uri && !p["diagnostics"].empty(); }, 60000)
+                .is_null())
+            << uri;
+}
+
+TEST(LanguageServerDisk, ManyChangedFilesGiveOneUpdateForEachImporter)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    StaleCase c;
+    const int runs = c.stats()["updateRuns"];
+    std::vector<std::string> names = {"lib.hot"};
+    for (int i = 0; i < 20; ++i)
+    {
+        names.push_back("x" + std::to_string(i) + ".hot");
+        write_file((c.root / names.back()).string(), "class X" + std::to_string(i) + " {\n}\n");
+    }
+    c.changed(names);
+    EXPECT_EQ(c.settled()["updateRuns"], runs + 6);
+    // A request that can read all documents does not leave a stale one.
+    c.changed({"lib.hot"});
+    c.client->request("workspace/symbol", {{"query", "A"}});
+    EXPECT_EQ(c.stats()["dirtyDocs"], 0);
+    EXPECT_EQ(c.stats()["updateRuns"], runs + 12);
+}
+
+TEST(LanguageServerDisk, AShutdownGivesNoMessage)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    hot::ls::ServerOptions o;
+    o.clangd = HOT_CLANGD_PATH;
+    LsClient client(o);
+    client.initialize("file:///tmp");
+    client.request("shutdown", nullptr);
+    EXPECT_TRUE(client.wait_notification("window/showMessage", [](const json&) { return true; }, 500).is_null());
+}

@@ -225,6 +225,9 @@ struct Doc
     // update() analyzes the text again (Server::flush_dirty). Until then "facts", "gen" and "map" belong to "analyzed".
     Text analyzed;
     bool dirty = false;
+    // A file on disk changed (Server::mark_stale_docs): the text is the same, but "facts" can be old. The next
+    // update() clears it. A request for an other document does not wait for this update (Server::needs_flush).
+    bool stale = false;
     // The table of the resolved names of "facts" (Server::file_refs) and its facts_version.
     mutable std::shared_ptr<const FileRefs> table;
     mutable int table_version = -1;
@@ -1122,10 +1125,19 @@ private:
     void mark_stale_docs(const std::set<std::string>& changed, bool all);
     void update(Doc& d);
     void update_cpp(Doc& d);
-    // HOT-51: the live update of each document that has "dirty" set, except "skip". The state thread calls it.
-    void flush_dirty(const Doc* skip = nullptr);
+    // Which documents flush_dirty updates.
+    struct Flush
+    {
+        const Doc* skip = nullptr; // a dirty document that waits
+        const Doc* own = nullptr; // a stale document that does not wait
+        bool all_stale = false; // the other stale documents do not wait
+        bool idle = false; // a waiting message stops the stale updates after one
+    };
+    // HOT-51: the live update of each document that has "dirty" set, and of the "stale" documents that "what"
+    // selects. The state thread calls it.
+    void flush_dirty(const Flush& what);
     // True when the message needs the facts of the last edit: the state thread flushes before it.
-    bool needs_flush(const json& msg, const Doc*& skip);
+    bool needs_flush(const json& msg, Flush& what);
     bool any_dirty_ = false; // the state thread only
     std::atomic<int> update_runs_{0}; // the number of update() calls of the scripts (hot/indexStats)
     void send_generated(Doc& d, const std::string& cpp);
@@ -2620,10 +2632,9 @@ void Server::mark_stale_docs(const std::set<std::string>& changed, bool all)
                 stale = stale || changed.count(f) || importers.count(f);
         if (!stale)
             continue;
-        // As after a didChange: one analyze when the input is quiet or a request needs it.
+        // One analyze when the input is quiet or a request needs it.
         std::lock_guard<std::mutex> lock(docs_mutex_);
-        d->dirty = true;
-        d->set_edit();
+        d->stale = true;
         any_dirty_ = true;
     }
 }
@@ -3278,7 +3289,7 @@ void Server::update(Doc& d)
         std::lock_guard<std::mutex> lock(docs_mutex_);
         d.facts = hotc::AnalyzeResult();
         d.analyzed = d.text;
-        d.dirty = false;
+        d.dirty = d.stale = false;
         ++d.facts_version;
         d.map.reset();
         d.gen = Text();
@@ -3309,7 +3320,7 @@ void Server::update(Doc& d)
         std::lock_guard<std::mutex> lock(docs_mutex_);
         d.facts = std::move(facts);
         d.analyzed = d.text;
-        d.dirty = false;
+        d.dirty = d.stale = false;
         ++d.facts_version;
         if (!cpp.empty())
         {
@@ -9676,7 +9687,7 @@ bool Server::handle_test_hook(const std::string& method, const json& id, const j
             std::lock_guard<std::mutex> lock(docs_mutex_);
             int dirty = 0;
             for (const auto& [uri, doc] : docs_)
-                dirty += doc->dirty ? 1 : 0;
+                dirty += doc->dirty || doc->stale ? 1 : 0;
             out["dirtyDocs"] = dirty;
         }
         if (p.is_object() && p.contains("tables") && p["tables"].is_array())
@@ -10106,57 +10117,76 @@ bool Server::next_message(json& out, bool& idle)
     return true;
 }
 
-void Server::flush_dirty(const Doc* skip)
+void Server::flush_dirty(const Flush& what)
 {
     std::vector<std::shared_ptr<Doc>> todo;
     {
         std::lock_guard<std::mutex> lock(docs_mutex_);
         for (const auto& [uri, doc] : docs_)
-            if (doc->dirty && doc.get() != skip)
+            if (doc->dirty && doc.get() != what.skip)
+                todo.push_back(doc);
+        for (const auto& [uri, doc] : docs_)
+            if (!doc->dirty && doc->stale && (what.all_stale || doc.get() == what.own))
                 todo.push_back(doc);
     }
+    bool analyzed = false;
     for (const std::shared_ptr<Doc>& d : todo)
     {
+        if (what.idle && analyzed && !d->dirty)
+        {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            if (!queue_.empty() || queue_closed_)
+                break;
+        }
+        analyzed = true;
         // The slow worker can hold the state lock. The state thread goes first (lock_fast).
         state_lock_.lock_fast();
         try
         {
             PhaseTimer live("live update");
-            update(*d); // clears "dirty"
+            update(*d); // clears "dirty" and "stale"
         }
         catch (const std::exception&)
         {
             std::lock_guard<std::mutex> lock(docs_mutex_);
-            d->dirty = false; // no loop of a failing analyze
+            d->dirty = d->stale = false; // no loop of a failing analyze
         }
         state_lock_.unlock();
     }
-    any_dirty_ = skip != nullptr && skip->dirty;
+    std::lock_guard<std::mutex> lock(docs_mutex_);
+    any_dirty_ =
+        std::any_of(docs_.begin(), docs_.end(), [](const auto& it) { return it.second->dirty || it.second->stale; });
 }
 
-bool Server::needs_flush(const json& msg, const Doc*& skip)
+bool Server::needs_flush(const json& msg, Flush& what)
 {
     const std::string method = msg.value("method", std::string());
     // A response, a $/ notification, the text change itself and the end of the server need no analyze.
-    // A closing server drops the state. "exit" and "shutdown" never read the facts.
+    // A closing server drops the state. "exit" and "shutdown" never read the facts. A watched-files
+    // notification only marks, so many of them join into one pass.
     if (method.empty() || method == "textDocument/didChange" || method == "shutdown" || method == "exit"
-        || method.compare(0, 2, "$/") == 0)
+        || method == "workspace/didChangeWatchedFiles" || method.compare(0, 2, "$/") == 0)
         return false;
     // The test hook with "noFlush" reads the counters only.
     if (method == "hot/indexStats")
         return !(msg.contains("params") && msg["params"].is_object() && msg["params"].value("noFlush", false));
+    const json params = msg.value("params", json::object());
+    const auto d = params.is_object() ? doc_of(params) : nullptr;
+    what.own = d.get();
+    // These requests read the facts of their own document only. Each other request (rename, references, the
+    // workspace queries) can read the facts of all open documents. A notification reads its own at most.
+    static const std::set<std::string> own_only = {"textDocument/completion", "completionItem/resolve",
+        "textDocument/hover", "textDocument/signatureHelp", "textDocument/definition", "textDocument/documentSymbol",
+        "textDocument/semanticTokens/full", "textDocument/inlayHint", "textDocument/documentHighlight",
+        "textDocument/documentLink", "textDocument/formatting", "textDocument/rangeFormatting"};
+    what.all_stale = msg.contains("id") && !own_only.count(method);
     if (method != "textDocument/completion" || !msg.contains("id"))
         return true;
     // A completion reads the facts of its own document only for the class facts (class_at, the members
     // and the base list), and the text is its own. It skips the flush of this document when the
     // class facts hold for the new text (class_facts_hold). The other documents flush.
-    const json params = msg.value("params", json::object());
-    const auto d = params.is_object() ? doc_of(params) : nullptr;
-    if (!d || !d->dirty)
-        return true;
-    if (!class_facts_hold(d->analyzed, d->text.s, d->facts))
-        return true;
-    skip = d.get();
+    if (d && d->dirty && !d->stale && class_facts_hold(d->analyzed, d->text.s, d->facts))
+        what.skip = d.get();
     return true;
 }
 
@@ -10286,16 +10316,18 @@ int Server::run()
     {
         if (idle)
         {
-            flush_dirty();
+            Flush what;
+            what.all_stale = what.idle = true;
+            flush_dirty(what);
             continue;
         }
         if (msg.value("method", std::string()) == "exit")
             break;
         if (any_dirty_)
         {
-            const Doc* skip = nullptr;
-            if (needs_flush(msg, skip))
-                flush_dirty(skip);
+            Flush what;
+            if (needs_flush(msg, what))
+                flush_dirty(what);
         }
         const std::string key = id_key(msg);
         if (!run_request(msg) && !key.empty())
