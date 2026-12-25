@@ -720,10 +720,13 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
         }
         const std::string work = trim_dir(work_dir);
         // Only the files that the backend writes have no stamp. The work directory can be a project folder.
+        // shortcut: a project folder "<work>/vfs" gets no stamp. Pass the mirror folder when that occurs.
         const auto own = [&, hex = key.hex() + "."](const std::string& d) {
-            return (!source.empty() && slashes(d) == slashes(source)) || is_under(d, work + "/vfs")
-                || is_under(d, work + "/vfs.job")
-                || (is_under(d, work) && d.size() > work.size() && d.compare(work.size() + 1, hex.size(), hex) == 0);
+            if (!source.empty() && slashes(d) == slashes(source))
+                return true;
+            return !work.empty() // the JIT backend has no work directory
+                && (is_under(d, work + "/vfs") || is_under(d, work + "/vfs.job")
+                    || (is_under(d, work) && d.size() > work.size() && d.compare(work.size() + 1, hex.size(), hex) == 0));
         };
         std::vector<Stamp> stamps;
         std::string list;
