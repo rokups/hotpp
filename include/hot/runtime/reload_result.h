@@ -36,6 +36,7 @@ enum class ReloadReason
     MigrationFailed, // the commit could not migrate the state
     ImportMismatch, // an import of a module is not live and not in the batch with the same interface hash
     DependentsStale, // a live unit imports a changed interface and is not in the batch
+    ClassMoved, // a class is in a new unit and its old unit does not have it: only a restart applies this
 };
 
 // The name of a status or a reason, for a log or a test message.
@@ -68,6 +69,7 @@ inline const char* to_string(ReloadReason reason)
     case ReloadReason::MigrationFailed: return "MigrationFailed";
     case ReloadReason::ImportMismatch: return "ImportMismatch";
     case ReloadReason::DependentsStale: return "DependentsStale";
+    case ReloadReason::ClassMoved: return "ClassMoved";
     }
     return "?";
 }

@@ -1559,10 +1559,16 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             if (canon)
             {
                 if (const auto uo = unit_of_.find(name); uo != unit_of_.end() && uo->second != u.module.unit)
-                    return failed(ReloadReason::BadModule,
+                {
+                    // ClassMoved: the old unit no longer has the class. Else two units have it.
+                    bool moved = removed_.count(name) != 0;
+                    for (const PendingUnit& old : p->units)
+                        moved = moved || (old.module.unit == uo->second && !old.staged.find(name));
+                    return failed(moved ? ReloadReason::ClassMoved : ReloadReason::BadModule,
                         "class " + name + " belongs to unit '" + uo->second + "' and cannot move to unit '"
                             + u.module.unit + "'",
                         {name});
+                }
                 const ClassRecord* cur = canon->record;
                 const char* b0 = cur->base_name ? cur->base_name : "";
                 const char* b1 = in.record->base_name ? in.record->base_name : "";

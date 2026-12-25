@@ -67,7 +67,6 @@ struct BuildOutput
     std::map<std::string, UnitState> units; // the table of all units after the build
     std::vector<std::string> dependencies; // the union of the dependencies of all units
     std::set<std::string> attempted; // the units that the build tried
-    bool removed_unit = false;       // the file of a unit does not exist, and the unit left "units"
 };
 
 struct Program::Impl
@@ -254,25 +253,24 @@ bool is_native(const std::string& script_path, const std::string& path)
 }
 
 // True when the write time of a file says that a write happened at or after "start".
-bool written_since(fs::file_time_type time, fs::file_time_type start, bool native)
+bool written_since(fs::file_time_type time, fs::file_time_type start)
 {
-    // A time in whole seconds is from a file system with coarse times (FAT: 2 s). A native header
-    // gets no slack: its change pauses the reload, so a false sign does not end.
+    // A time in whole seconds is from a file system with coarse times (FAT: 2 s).
     // shortcut: a file time can be one clock tick (some ms) behind the clock. A write in the first
     // tick of the build is not seen. Read the start time from the file system if that occurs.
-    const bool coarse = !native && time.time_since_epoch() % std::chrono::seconds(1) == fs::file_time_type::duration::zero();
+    const bool coarse = time.time_since_epoch() % std::chrono::seconds(1) == fs::file_time_type::duration::zero();
     return time >= start - std::chrono::seconds(coarse ? 2 : 0);
 }
 
 // Takes the stamps after a build. "pre" holds the stamps from before the build and "start" the
 // time before the build read the files. A known path keeps its pre-build stamp. Only a new
-// dependency gets a stamp now. A new dependency that a write can have changed during the build
-// gets a stamp that no file matches, so the next scan builds it again. "keep_known" keeps all
+// dependency gets a stamp now. A new script that a write can have changed during the build gets
+// a stamp that no file matches, so the next scan builds it again. A native header keeps its real
+// stamp: a change pauses the reload, and a stamp that no file matches does not end the pause. "keep_known" keeps all
 // paths of "pre": a failed build can give an incomplete list of dependencies.
 std::map<std::string, Stamp> adopt_stamps(const std::string& script_path, const std::vector<std::string>& include_dirs,
-                                          const std::map<std::string, Stamp>& pre,
-                                          const std::vector<std::string>& dependencies, bool keep_known,
-                                          fs::file_time_type start)
+    const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies, bool keep_known,
+    fs::file_time_type start)
 {
     std::map<std::string, Stamp> next;
     if (keep_known)
@@ -289,7 +287,7 @@ std::map<std::string, Stamp> adopt_stamps(const std::string& script_path, const 
             continue;
         }
         Stamp stamp = stat_file(path);
-        if (stamp.exists && written_since(stamp.write_time, start, is_native(script_path, path)))
+        if (stamp.exists && !is_native(script_path, path) && written_since(stamp.write_time, start))
             stamp.size = static_cast<std::uintmax_t>(-1);
         next[path] = stamp;
     }
@@ -438,7 +436,6 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
     out.results = std::move(results);
     for (const std::string& name : gone)
         known.erase(name);
-    out.removed_unit = !gone.empty();
     out.units = std::move(known);
     out.dependencies = all_dependencies(out.units);
     out.ok = true;
@@ -556,7 +553,8 @@ std::unique_ptr<Program> load(const Options& options, const std::string& script_
     impl->debounce_ms = options.debounce_ms;
     impl->request_quit = options.request_quit;
     impl->include_dirs = options.include_dirs;
-    impl->stamps = adopt_stamps(impl->script_path, impl->include_dirs, pre, impl->dependencies, false, impl->build_start);
+    impl->stamps =
+        adopt_stamps(impl->script_path, impl->include_dirs, pre, impl->dependencies, false, impl->build_start);
     impl->seen = impl->stamps;
     return std::unique_ptr<Program>(new Program(std::move(impl)));
 }
@@ -823,10 +821,11 @@ PollStatus Program::poll()
     };
 
     // Takes the stamps of a build. "pre" holds the stamps from before the build read the files.
-    const auto take_stamps = [&](const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies,
-                                 bool keep_known)
+    const auto take_stamps =
+        [&](const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies, bool keep_known)
     {
-        impl.stamps = adopt_stamps(impl.script_path, impl.include_dirs, pre, dependencies, keep_known, impl.build_start);
+        impl.stamps =
+            adopt_stamps(impl.script_path, impl.include_dirs, pre, dependencies, keep_known, impl.build_start);
         impl.seen = impl.stamps;
     };
 
@@ -1024,9 +1023,9 @@ PollStatus Program::poll()
                 {
                     restart_needed = requested.error.empty() ? "the change needs a full restart" : requested.error;
                 }
-                else if (requested.reason == hot::ReloadReason::BadModule && built.removed_unit)
+                else if (requested.reason == hot::ReloadReason::ClassMoved && impl.request_quit)
                 {
-                    // The loader cannot move a class to another unit, so a renamed script needs a restart.
+                    // Without a quit hook, a pending restart ignores all later edits.
                     restart_needed = requested.error;
                 }
                 else

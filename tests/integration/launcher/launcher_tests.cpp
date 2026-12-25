@@ -285,6 +285,8 @@ struct ReloadFixture
     // More members of the class Game, and the quit hook of the options.
     std::string members;
     std::function<void()> request_quit;
+    // open calls it with the folder after it writes the files and before the load.
+    std::function<void(const fs::path&)> before_load;
 
     // Returns false when the load failed. The caller uses ASSERT_TRUE.
     bool open(const std::string& backend, const std::string& step_body, const std::string& imports = "",
@@ -302,6 +304,8 @@ struct ReloadFixture
         options.poll_interval_ms = 0;
         options.debounce_ms = debounce_ms;
         options.request_quit = request_quit;
+        if (before_load)
+            before_load(dir);
         std::string error;
         program = launcher::load(options, script, error);
         if (!program)
@@ -463,7 +467,8 @@ TEST(Launcher, ImportWrittenDuringLoadBuildsAgain)
         const fs::path dir = make_temp_dir();
         const std::string util = write_file(dir, "util.hot", "class Util { public static int One() { return 1; } }\n");
         fs::last_write_time(util, fs::file_time_type::clock::now() + std::chrono::hours(1));
-        const std::string script = write_file(dir, "entry.hot", "using \"util.hot\";\nint main() { return Util.One(); }\n");
+        const std::string script =
+            write_file(dir, "entry.hot", "using \"util.hot\";\nint main() { return Util.One(); }\n");
         launcher::Options options = options_for(backend, dir, nullptr);
         options.poll_interval_ms = 0;
         options.debounce_ms = 0;
@@ -484,7 +489,8 @@ TEST(Launcher, NewImportWrittenDuringReloadBuildsAgain)
         SCOPED_TRACE(backend);
         ReloadFixture f;
         ASSERT_TRUE(f.open(backend, "return 1;")) << f.logs.back();
-        const std::string util = write_file(f.dir, "util.hot", "class Util { public static int One() { return 1; } }\n");
+        const std::string util =
+            write_file(f.dir, "util.hot", "class Util { public static int One() { return 1; } }\n");
         fs::last_write_time(util, fs::file_time_type::clock::now() + std::chrono::hours(1));
         edit_file(f.script, game_script("return Util.One();", "using \"util.hot\";\n"));
         EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied);
@@ -538,15 +544,17 @@ TEST(Launcher, DeletedImportReloadsWithoutUsing)
         ReloadFixture f;
         const std::string both = "using \"base.hot\";\nusing \"util.hot\";\n";
         ASSERT_TRUE(f.open(backend, "return Util.Bonus() + Base.Value();", both,
-                           {{"base.hot", "class Base { public static int Value() { return 0; } }\n"},
-                            {"util.hot", "using \"base.hot\";\nclass Util { public static int Bonus() { return 1 + Base.Value(); } }\n"}}))
+            {{"base.hot", "class Base { public static int Value() { return 0; } }\n"},
+                {"util.hot",
+                    "using \"base.hot\";\nclass Util { public static int Bonus() { return 1 + Base.Value(); } }\n"}}))
             << f.logs.back();
         fs::remove(f.dir / "util.hot");
         EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
         EXPECT_NE(f.logs.back().find("the script 'util.hot' is not found"), std::string::npos) << f.logs.back();
         edit_file(f.script, game_script("return Base.Value();", "using \"base.hot\";\n"));
         EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
-        edit_file(f.dir / "base.hot", "class Base { public static int Value() { return 5; } public static int More() { return 1; } }\n");
+        edit_file(f.dir / "base.hot",
+            "class Base { public static int Value() { return 5; } public static int More() { return 1; } }\n");
         EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
     }
 }
@@ -880,6 +888,81 @@ TEST(Launcher, RenamedImportWithSameClassRestarts)
         EXPECT_EQ(status, launcher::PollStatus::RestartPending) << f.logs.back();
         EXPECT_EQ(total, 10);
         EXPECT_EQ(f.program->poll(), launcher::PollStatus::Idle);
+    }
+}
+
+// Two units with a private class of the same name are a wrong program, not a moved class. The
+// reload fails and the program does not restart.
+TEST(Launcher, SamePrivateClassInTwoImportsDoesNotRestart)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        fs::remove(f.dir / "util.hot");
+        write_file(f.dir, "a.hot", "private class Helper { }\nclass A { public static int V() { return 1; } }\n");
+        write_file(f.dir, "b.hot", "private class Helper { }\nclass B { public static int V() { return 2; } }\n");
+        edit_file(f.script, game_script("return A.V() + B.V();", "using \"a.hot\";\nusing \"b.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        EXPECT_FALSE(f.program->restart_pending());
+        EXPECT_NE(f.logs.back().find("two units"), std::string::npos) << f.logs.back();
+    }
+}
+
+// A native header with a time after the start of the load (clock skew) does not pause the reload.
+TEST(Launcher, FutureHeaderDoesNotPauseReload)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.before_load = [](const fs::path& dir)
+        { fs::last_write_time(dir / "TestHost.h", fs::file_time_type::clock::now() + std::chrono::hours(1)); };
+        ASSERT_TRUE(f.open(backend, "return 1;")) << f.logs.back();
+        edit_file(f.script, game_script("return 10;"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+    }
+}
+
+// A delete in one reload and a new file with the same class in a later reload also moves the class.
+TEST(Launcher, DeleteThenNewFileWithSameClassRestarts)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        fs::remove(f.dir / "util.hot");
+        edit_file(f.script, game_script("return 2;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        write_file(f.dir, "util2.hot", kUtilOne);
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::RestartPending) << f.logs.back();
+    }
+}
+
+// Without a quit hook the program cannot restart. The reload fails, and a later good edit works.
+TEST(Launcher, MovedClassWithoutQuitHookKeepsReloading)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        fs::remove(f.dir / "util.hot");
+        write_file(f.dir, "util2.hot", kUtilOne);
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed) << f.logs.back();
+        EXPECT_FALSE(f.program->restart_pending());
+        edit_file(f.dir / "util2.hot", kUtilTen);
+        edit_file(f.script, game_script("return Util2.Bonus();", "using \"util2.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
     }
 }
 

@@ -113,6 +113,9 @@ void register_a3(hot::Registry& reg)
     reg.set_module_state(&mlayout, &slot_a3);
 }
 // Unit B in a wrong form: the class Fake of unit A, generation 2.
+void register_nothing(hot::Registry&)
+{
+}
 void register_b2_fake(hot::Registry& reg)
 {
     reg.add(&fake2, &create_fake2);
@@ -294,6 +297,22 @@ TEST_F(Units, AClassThatMovesToAnotherUnitMakesTheModuleBad)
     // A move from a named unit to the empty unit is the same change.
     const hot::ReloadResult r2 = loader.request_reload(module_of(register_b2_fake, "X2", ""));
     EXPECT_EQ(r2.reason, hot::ReloadReason::BadModule);
+}
+
+TEST_F(Units, AClassThatTheOldUnitDropsGivesClassMoved)
+{
+    // The old unit is in the batch without the class.
+    ASSERT_RELOAD_OK(loader.load(module_of(register_a1, "A1", "A")));
+    const hot::ReloadResult r =
+        loader.request_reload({module_of(register_nothing, "A0", "A"), module_of(register_b2_fake, "B2", "B")});
+    EXPECT_EQ(r.reason, hot::ReloadReason::ClassMoved) << r.error;
+    // An earlier reload removed the class.
+    ASSERT_RELOAD_OK(loader.request_reload(module_of(register_nothing, "A0b", "A")));
+    testing::internal::CaptureStderr();
+    ASSERT_RELOAD_OK(loader.commit_pending());
+    testing::internal::GetCapturedStderr();
+    const hot::ReloadResult later = loader.request_reload(module_of(register_fake3, "B3", "B"));
+    EXPECT_EQ(later.reason, hot::ReloadReason::ClassMoved) << later.error;
 }
 
 // The units of load_aot share generation 1. The count of the live objects of a module is
