@@ -2603,8 +2603,8 @@ void Server::mark_stale_docs(const std::set<std::string>& changed, bool all)
     };
     if (!changed.empty())
     {
-        add(graph_);          // before this notification: the importers of a deleted file
-        add(import_graph());  // now: the importers of a new file
+        add(graph_); // before this notification: the importers of a deleted file
+        add(import_graph()); // now: the importers of a new file
     }
     for (const auto& [uri, d] : docs_)
     {
@@ -9697,7 +9697,8 @@ bool Server::handle_test_hook(const std::string& method, const json& id, const j
             else
             {
                 const std::string key = index_key(path);
-                const IndexSnapshot snap = index_entries({path}, std::chrono::steady_clock::now() + std::chrono::seconds(2));
+                const IndexSnapshot snap =
+                    index_entries({path}, std::chrono::steady_clock::now() + std::chrono::seconds(2));
                 out["entryOf"] = snap.entries.count(key) ? "valid" : "missing";
             }
         }
@@ -9708,14 +9709,16 @@ bool Server::handle_test_hook(const std::string& method, const json& id, const j
             out["index"] = {{"ready", st.ready}, {"total", st.total}, {"done", st.done}, {"pending", st.pending},
                 {"analyzed", st.analyzed}, {"loaded", st.loaded}, {"readyMs", st.ready_ms}, {"threads", st.threads}};
         }
-        out.update({{"analyzed", closed_analyses_}, {"loaded", index_.loads()}, {"loadMs", index_.load_ms()}, {"stored", index_.stores()},
-            {"dir", index_.dir()}, {"completions", completion_translations_}, {"thisAnalyzes", this_analyzes_.load()}, {"thisHits", this_hits_.load()},
+        out.update({{"analyzed", closed_analyses_}, {"loaded", index_.loads()}, {"loadMs", index_.load_ms()},
+            {"stored", index_.stores()}, {"dir", index_.dir()}, {"completions", completion_translations_},
+            {"thisAnalyzes", this_analyzes_.load()}, {"thisHits", this_hits_.load()},
             {"holeSpecTried", hole_spec_tried_.load()}, {"holeSpecEqual", hole_spec_equal_.load()},
             {"holeSpecPrefixEqual", hole_spec_prefix_equal_.load()}, {"holeSpecUsed", hole_spec_used_.load()},
-            {"holeSpecDropped", hole_spec_dropped_.load()}, {"readyWaits", ready_waits_.load()}, {"probeUnits", session_.probe_cache_size()},
-            {"clangdDiagDocs", clangd_diag_docs_.load()}, {"unversionedDiags", unversioned_diags_.load()},
-            {"tokenRequests", native_token_requests_.load()}, {"bodyWarms", body_warms_.load()}, {"translations", translations_.load()},
-            {"liteHits", lite_hits_.load()}, {"liteFallback", lite_fallbacks_.load()}, {"liteMismatch", lite_mismatches_.load()},
+            {"holeSpecDropped", hole_spec_dropped_.load()}, {"readyWaits", ready_waits_.load()},
+            {"probeUnits", session_.probe_cache_size()}, {"clangdDiagDocs", clangd_diag_docs_.load()},
+            {"unversionedDiags", unversioned_diags_.load()}, {"tokenRequests", native_token_requests_.load()},
+            {"bodyWarms", body_warms_.load()}, {"translations", translations_.load()}, {"liteHits", lite_hits_.load()},
+            {"liteFallback", lite_fallbacks_.load()}, {"liteMismatch", lite_mismatches_.load()},
             {"translateMs", static_cast<double>(translate_us_.load()) / 1000.0}, {"tableHits", table_hits_},
             {"tableAnalyses", table_analyses_}, {"entryHits", entry_hits_}, {"entryMisses", entry_misses_},
             {"nativeMemoHits", native_memo_hits_}, {"nativeMemoMisses", native_memo_misses_}});
@@ -9730,9 +9733,10 @@ bool Server::handle_test_hook(const std::string& method, const json& id, const j
                 {"analyzeMs", ms(last_update_.analyze_ns)}, {"seq", last_update_.seq},
                 {"importReadMs", ms(t.import_read_ns)}, {"importParseMs", ms(t.import_parse_ns)},
                 {"importViewMs", ms(t.import_view_ns)}, {"importCopyMs", ms(t.import_copy_ns)},
-                {"importCacheHits", t.import_cache_hits}, {"importCacheMisses", t.import_cache_misses}, {"foreignClassMs", ms(t.foreign_class_ns)},
-                {"foreignClasses", t.foreign_classes}, {"ownClassMs", ms(t.own_class_ns)},
-                {"ownClasses", t.own_classes}, {"checkClassMs", ms(t.check_class_ns)}};
+                {"importCacheHits", t.import_cache_hits}, {"importCacheMisses", t.import_cache_misses},
+                {"foreignClassMs", ms(t.foreign_class_ns)}, {"foreignClasses", t.foreign_classes},
+                {"ownClassMs", ms(t.own_class_ns)}, {"ownClasses", t.own_classes},
+                {"checkClassMs", ms(t.check_class_ns)}};
             for (int k = 0; k < 16; ++k)
                 out["lastUpdate"]["frontStep" + std::to_string(k) + "Ms"] = ms(t.front_step_ns[k]);
             for (int f = 0; f < 2; ++f)
@@ -9787,7 +9791,8 @@ void Server::handle(const json& msg)
             {"params",
                 {{"type", 2},
                     {"message",
-                        "hot-ls: clangd stopped. Native completion and diagnostics are off until a restart of the server."}}}});
+                        "hot-ls: clangd stopped. Native completion and diagnostics are off until a restart of the "
+                        "server."}}}});
         return;
     }
     if (method == "initialize")

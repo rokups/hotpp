@@ -13785,7 +13785,8 @@ TEST(LanguageServerDisk, ChangedImportAnalyzesTheOpenImporters)
     TempDir dir;
     const std::filesystem::path root = dir.path();
     const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string(), c = (root / "c.hot").string();
-    const std::string text = "using \"c.hot\";\nclass A {\n    public void F() {\n        var b = new B();\n        b.Go();\n    }\n}\n";
+    const std::string text =
+        "using \"c.hot\";\nclass A {\n    public void F() {\n        var b = new B();\n        b.Go();\n    }\n}\n";
     const std::string good = "class B {\n    public void Go() {\n    }\n}\n";
     const std::string bad = "class B {\n    public void Stop() {\n    }\n}\n";
     write_file(a, text);
@@ -13801,8 +13802,8 @@ TEST(LanguageServerDisk, ChangedImportAnalyzesTheOpenImporters)
     const auto diags = [&](bool errors)
     {
         return !client
-                    .wait_notification("textDocument/publishDiagnostics",
-                        [&](const json& p) { return p["uri"] == uri_of(a) && !p["diagnostics"].empty() == errors; }, 30000)
+                    .wait_notification("textDocument/publishDiagnostics", [&](const json& p)
+        { return p["uri"] == uri_of(a) && !p["diagnostics"].empty() == errors; }, 30000)
                     .is_null();
     };
     const auto changed = [&](const std::string& path, const json& type)
