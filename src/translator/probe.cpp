@@ -2023,7 +2023,12 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
     clang_disposeIndex(idx);
     std::error_code ec;
     if (ok)
-        ok = static_cast<bool>(std::ofstream(part + ".txt", std::ios::binary) << text);
+    {
+        std::ofstream list(part + ".txt", std::ios::binary);
+        list << text;
+        list.close(); // the close writes the buffer: a full disk fails here
+        ok = !list.fail();
+    }
     // Another maker can win the race. Both have the same key, so its files are as good as these.
     const auto put = [&](const std::string& from, const std::string& to)
     {
