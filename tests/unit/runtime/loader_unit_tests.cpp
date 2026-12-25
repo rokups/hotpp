@@ -416,6 +416,38 @@ TEST_F(Units, ADuplicateClassWinsOverAFullReload)
     EXPECT_EQ(alone.reason, hot::ReloadReason::NativeBaseChanged) << alone.error;
 }
 
+// HOT-226: the same for a new field and a new module variable without a default value.
+TEST_F(Units, ADuplicateClassWinsOverANewFieldWithoutADefaultValue)
+{
+    static hot::FieldInfo fresh[] = {fields[0]};
+    fresh[0].name = "fresh";
+    fresh[0].blank = nullptr;
+    static const hot::StateLayout grown{"State", sizeof(State), alignof(State), 1, fresh};
+    ASSERT_RELOAD_OK(loader.load({module_of(register_a1, "A1", "A"), module_of(register_y1, "C1", "C")}));
+    const auto duplicate = [] { return module_of(register_other2, "D2", "D"); };
+    const auto check = [&](hot::Module::RegisterFn changed)
+    {
+        const auto module = [&] { return module_of(changed, "A3", "A"); };
+        for (const hot::ReloadResult& r :
+            {loader.request_reload({module(), duplicate()}), loader.request_reload({duplicate(), module()})})
+        {
+            EXPECT_EQ(r.reason, hot::ReloadReason::BadModule) << r.error;
+            EXPECT_NE(r.error.find("Other"), std::string::npos) << r.error;
+        }
+        const hot::ReloadResult alone = loader.request_reload(module());
+        EXPECT_EQ(alone.status, hot::ReloadStatus::FullReloadRequired);
+        EXPECT_EQ(alone.reason, hot::ReloadReason::MigrationFailed) << alone.error;
+    };
+    fake3.layout = &grown;
+    check(register_a3);
+    fake3.layout = &layout;
+    check([](hot::Registry& reg)
+        {
+            reg.add(&fake3, &create_fake3);
+            reg.set_module_state(&grown, &slot_a3);
+        });
+}
+
 // "Fake" of the unreached unit A moves to B. Without the set, A and B are two units.
 TEST_F(Units, AClassOfAnUnreachedUnitIsMoved)
 {

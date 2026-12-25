@@ -496,10 +496,15 @@ TEST_P(BackendTests, ConvertHookThatMakesItsOwnClassStopsTheCommit)
     hot::set_restart_handler(nullptr);
     Util::SetProbe(nullptr);
     EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
-    EXPECT_NE(r.error.find("a convert_ hook cannot make a script object; make it in onReload"), std::string::npos)
+    EXPECT_NE(r.error.find("a convert_ hook or a native constructor cannot make a script object while a reload"),
+        std::string::npos)
         << r.error;
     EXPECT_EQ(g_made.size(), 0u);
     EXPECT_EQ(hot::active_generation, 1u);
+    // The refusal ends with the commit: the old generation can make objects again.
+    const hot::Instance next = g_factory_entry->create();
+    EXPECT_NE(next.native, nullptr);
+    delete static_cast<Actor*>(next.native);
     for (Actor* a : g_made)
         delete a;
     g_made.clear();

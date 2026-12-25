@@ -63,6 +63,30 @@ namespace
 // A removed class also gets it when the generation of its last layout unloads.
 const StateLayout kEmptyLayout = {"", 1, 1, 0, nullptr};
 
+using Imports = std::vector<std::pair<std::string, uint64_t>>;
+
+// The units and all their imports, an imported unit before its importer: an initializer of a module
+// variable can use it. "imports_of" gives null for an unknown unit. Two scripts can import each
+// other: a cycle starts at its first unit in "units".
+std::vector<std::string> import_order(
+    const std::vector<std::string>& units, const std::function<const Imports*(const std::string&)>& imports_of)
+{
+    std::vector<std::string> order;
+    std::unordered_set<std::string> seen;
+    const std::function<void(const std::string&)> visit = [&](const std::string& unit)
+    {
+        if (!seen.insert(unit).second)
+            return;
+        if (const Imports* imports = imports_of(unit))
+            for (const auto& [name, hash] : *imports)
+                visit(name);
+        order.push_back(unit);
+    };
+    for (const std::string& unit : units)
+        visit(unit);
+    return order;
+}
+
 // A new field has a blank value until its initializer runs in the commit. The error text when the
 // type of a new field has no such value, else an empty text.
 std::string no_blank_error(const StateLayout& layout, const MigrationPlan& plan)
@@ -494,22 +518,13 @@ ReloadResult Loader::load(std::vector<Module> modules)
             }
         }
     // An imported unit loads before its importer. A cycle keeps the order of the batch.
-    std::vector<size_t> order;
-    std::vector<int> mark(modules.size(), 0); // 0: new, 1: on the path, 2: done
-    const std::function<void(size_t)> visit = [&](size_t i)
+    std::vector<std::string> names;
+    for (const Module& m : modules)
+        names.push_back(m.unit);
+    for (const std::string& name :
+        import_order(names, [&](const std::string& u) { return &modules[by_unit.at(u)].imports; }))
     {
-        if (mark[i] != 0)
-            return;
-        mark[i] = 1;
-        for (const auto& [unit, hash] : modules[i].imports)
-            visit(by_unit.at(unit));
-        mark[i] = 2;
-        order.push_back(i);
-    };
-    for (size_t i = 0; i < modules.size(); ++i)
-        visit(i);
-    for (size_t i : order)
-    {
+        const size_t i = by_unit.at(name);
         const std::string unit = modules[i].unit;
         ReloadResult r = load_unit(std::move(modules[i]));
         if (!r)
@@ -667,22 +682,13 @@ ReloadResult Loader::load_aot(const AotTable& table)
             }
         }
     // An imported unit loads before its importer: an initializer of a module variable can use it.
-    std::vector<size_t> order;
-    std::vector<int> mark(modules.size(), 0); // 0: new, 1: on the path, 2: done
-    const std::function<void(size_t)> visit = [&](size_t i)
+    std::vector<std::string> names;
+    for (const Module& m : modules)
+        names.push_back(m.unit);
+    for (const std::string& name :
+        import_order(names, [&](const std::string& u) { return &modules[by_unit.at(u)].imports; }))
     {
-        if (mark[i] != 0)
-            return;
-        mark[i] = 1;
-        for (const auto& [unit, hash] : modules[i].imports)
-            visit(by_unit.at(unit));
-        mark[i] = 2;
-        order.push_back(i);
-    };
-    for (size_t i = 0; i < modules.size(); ++i)
-        visit(i);
-    for (size_t i : order)
-    {
+        const size_t i = by_unit.at(name);
         const std::string unit = modules[i].unit;
         const uint64_t iface_hash = modules[i].iface_hash;
         std::vector<std::pair<std::string, uint64_t>> imports = modules[i].imports;
@@ -1677,7 +1683,10 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                 pc.plan = build_plan(*cur->layout, *in.record->layout);
                 pc.plan.ctor_changed = cur->ctor_hash && in.record->ctor_hash && cur->ctor_hash != in.record->ctor_hash;
                 if (std::string error = no_blank_error(*in.record->layout, pc.plan); !error.empty())
-                    return full_reload(ReloadReason::MigrationFailed, std::move(error), name);
+                {
+                    need_restart(ReloadReason::MigrationFailed, std::move(error), name);
+                    continue;
+                }
             }
             u.classes.push_back(std::move(pc));
         }
@@ -1689,8 +1698,9 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                 return failed(ReloadReason::BadModule, "the module state has no slot");
             const auto mb = mod_blocks_.find(u.module.unit);
             u.mod_plan = build_plan(mb != mod_blocks_.end() ? *mb->second.layout : kEmptyLayout, *nms.layout);
-            if (std::string error = no_blank_error(*nms.layout, u.mod_plan); !error.empty())
-                return make_result(ReloadStatus::FullReloadRequired, ReloadReason::MigrationFailed, std::move(error));
+            if (std::string error = no_blank_error(*nms.layout, u.mod_plan); !error.empty() && !restart)
+                restart =
+                    make_result(ReloadStatus::FullReloadRequired, ReloadReason::MigrationFailed, std::move(error));
         }
     }
     if (restart)
@@ -2139,9 +2149,19 @@ ReloadResult Loader::commit_locked()
 
     // Step 5a: run the initializers of the new fields. All objects have the new layout, and the new
     // code is live. The module variables come first, because an initializer of a class can read them.
-    for (BlockWork& bw : blocks)
-        if (const ModuleStateInfo& nms = bw.u->staged.module_state(); nms.layout)
-            init_block(*nms.layout, bw.u->mod_plan, bw.new_mod, nullptr);
+    // The order is the import order, also through a live unit that is not in the batch.
+    std::vector<std::string> batch;
+    for (const PendingUnit& u : P.units)
+        batch.push_back(u.module.unit);
+    const auto live_imports = [&](const std::string& unit)
+    {
+        const auto link = links_.find(unit);
+        return link != links_.end() ? &link->second.imports : nullptr;
+    };
+    for (const std::string& unit : import_order(batch, live_imports))
+        for (BlockWork& bw : blocks)
+            if (const ModuleStateInfo& nms = bw.u->staged.module_state(); nms.layout && bw.u->module.unit == unit)
+                init_block(*nms.layout, bw.u->mod_plan, bw.new_mod, nullptr);
     for (Work& w : work)
         if (w.obj)
             init_block(*w.pc->incoming->layout, w.pc->plan, w.new_block, &w.obj);

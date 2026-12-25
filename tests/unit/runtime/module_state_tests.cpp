@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -124,6 +125,17 @@ TEST(ModuleState, LoadMakesTheBlockWithTheInitializers)
     EXPECT_EQ(m->speed, 2.0f);
     EXPECT_EQ(m->tag, 3);
     EXPECT_EQ(s.loader.module_state().layout, &mlayout1);
+}
+
+TEST(ModuleState, ANewVariableWithoutADefaultValueNeedsAFullReload)
+{
+    Scenario s;
+    ASSERT_NO_FATAL_FAILURE(s.start());
+    void (*const blank)(void*) = std::exchange(mfields2[3].blank, nullptr);
+    const hot::ReloadResult r = s.loader.request_reload(module_of(register2, "gen2"));
+    mfields2[3].blank = blank;
+    EXPECT_EQ(r.status, hot::ReloadStatus::FullReloadRequired);
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
 }
 
 TEST(ModuleState, ReloadMigratesByNameAliasAndConvertHook)

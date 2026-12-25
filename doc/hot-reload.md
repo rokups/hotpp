@@ -134,9 +134,11 @@ A field initializer runs after the switch to the new code. It can use each class
 
 A `convert_` hook runs before the switch. It must use only its argument. It must not read or write a field of another object. It cannot make a script object: the reload stops, and a restart is needed. Make the object in `onReload`. A method or a constructor of the reloaded unit does not run in a hook: the log has the line `stale call ignored`.
 
-The initializers of the module variables run first. Then the initializers of each live object run, in declaration order. The order of the objects is not fixed. Until its initializer runs, a new field has the default value of its type: 0, `false`, an empty string or container, or a null handle. A `Value<C>` field is empty, and its use throws `NullReferenceException`. When an initializer writes to a new field of another object, the initializer of that field can replace the value.
+The initializers of the module variables and the static fields run first. An imported script runs before its importer. When two scripts import each other, their order is not fixed, so their new variables must not read each other. Then the initializers of each live object run, in declaration order. The order of the objects is not fixed. Until its initializer runs, a new field has the default value of its type: 0, `false`, an empty string or container, or a null handle. A `Value<C>` field is empty, and its use throws `NullReferenceException`. When an initializer writes to a new field of another object, the initializer of that field can replace the value.
 
 A new field needs a type with a default value. If the type has no default constructor and its bytes cannot be copied, the reload needs a full reload. A field that has the type already moves to the new layout as usual.
+
+A native type makes its default value with its default constructor. This constructor runs before the switch, also when the field has an initializer. Thus it can run in addition to the constructor of the initializer. If it throws, the commit stops, and a restart is needed. It cannot make a script object.
 
 A field initializer and an `onReload` hook must not call `request_reload` or `commit_pending` of the loader: the commit holds the lock of the loader.
 

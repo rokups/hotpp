@@ -45,7 +45,7 @@ HOT_EXPORT void untrack_object(ShellBase* self);
 namespace detail
 {
 // True while a commit moves the fields to the new blocks. The records are old then, so init_state
-// makes no script object. Only a "convert_" hook and a move constructor can run at that time.
+// makes no script object. Only "convert_" hooks and native constructors can run at that time.
 HOT_EXPORT extern std::atomic<bool> commit_moving;
 } // namespace detail
 
@@ -108,7 +108,9 @@ HOT_HIDDEN void set_owner(const StateLayout* l, char* mem, ShellBase* self)
 HOT_NODEBUG inline void init_state(ShellBase* self, ClassRecord* cls)
 {
     if (HOT_UNLIKELY(detail::commit_moving.load(std::memory_order_relaxed)))
-        throw ScriptError("a convert_ hook cannot make a script object; make it in onReload");
+        throw ScriptError(
+            "a convert_ hook or a native constructor cannot make a script object while a reload moves the fields; make "
+            "it in onReload");
     // A record of a later core module can make the shell (S27). The object uses the canonical record.
     if (cls->canonical)
         cls = cls->canonical;

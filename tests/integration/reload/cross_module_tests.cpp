@@ -2085,6 +2085,104 @@ TEST_P(FamilyTests, InitializerUsesNewNamesOfAnImportedUnit)
     EXPECT_EQ(*fld<int>(s, "d"), 5);
 }
 
+// HOT-226: a new module variable or static field can read a new one of an import. The initializers
+// run in the import order, and the order of the batch has no effect.
+TEST_P(FamilyTests, ModuleInitializersRunInTheImportOrder)
+{
+    const auto lib = [](bool two)
+    {
+        return std::string("using <memory>;\nint g_old = 1;\n")
+            + (two ? "int g_lib = g_old + 4;\nstd.shared_ptr<int> g_ptr = std.make_shared<int>(9);\n" : "")
+            + "class LibBox {\n    public static int s = 2;\n" + (two ? "    public static int t = 20;\n" : "") + "}\n";
+    };
+    const auto mid = [](bool two)
+    {
+        return std::string("using \"lib.hot\";\n") + (two ? "int g_mid = g_lib + 1;\n" : "")
+            + "class MidBox {\n    public static int s = 2;\n"
+            + (two ? "    public static int t = LibBox.t + 1;\n" : "") + "}\n";
+    };
+    const auto app = [](bool two)
+    {
+        return std::string("using \"Actor.h\";\nusing <memory>;\nusing \"lib.hot\";\nusing \"mid.hot\";\n")
+            + (two ? "int g_app = g_mid + 1;\nstd.shared_ptr<int> g_alias = g_ptr;\n" : "")
+            + "class Keeper : Actor {\n    public int total = 0;\n    public int stat = 0;\n    public bool alias = false;\n"
+            + (two ? "    public static int t = MidBox.t + 1;\n" : "") + "    public override void Tick(float dt) { "
+            + (two ? "this.total = g_app; this.stat = t; this.alias = g_alias != null && g_alias == g_ptr;" : "") + " }\n}\n";
+    };
+    for (const std::vector<int>& order : {std::vector<int>{2, 1, 0}, {0, 1, 2}, {1, 2, 0}})
+    {
+        SCOPED_TRACE("first unit " + std::to_string(order[0]));
+        const auto units = [&](bool two)
+        {
+            const uint32_t gen = two ? 2 : 1;
+            std::vector<hot::LoadResult> v;
+            for (int i : order)
+                v.push_back(i == 0 ? build("lib.hot", lib(two), {}, gen)
+                        : i == 1   ? build("mid.hot", mid(two), {{"lib.hot", lib(two)}}, gen)
+                                   : build("app.hot", app(two), {{"lib.hot", lib(two)}, {"mid.hot", mid(two)}}, gen));
+            return v;
+        };
+        Session s;
+        ASSERT_NO_FATAL_FAILURE(start(s, units(false), "Keeper"));
+        ASSERT_NO_FATAL_FAILURE(reload(s, units(true)));
+        s.world.Tick(kDt);
+        EXPECT_EQ(*fld<int>(s, "total"), 7);
+        EXPECT_EQ(*fld<int>(s, "stat"), 22);
+        EXPECT_TRUE(*fld<bool>(s, "alias"));
+    }
+}
+
+// HOT-226: the live importer "mid.hot" is not in the batch. Its variable keeps its value.
+TEST_P(FamilyTests, ModuleInitializersIgnoreALiveImporterOutsideTheBatch)
+{
+    const std::string lib1 = "int g_old = 1;\n", lib2 = lib1 + "int g_lib = 5;\n";
+    const std::string mid = "using \"lib.hot\";\nint g_mid = g_old + 1;\n";
+    const auto app = [](const char* var, const char* tick)
+    {
+        return std::string("using \"Actor.h\";\nusing \"lib.hot\";\nusing \"mid.hot\";\n") + var
+            + "class Keeper : Actor {\n    public int total = 0;\n    public override void Tick(float dt) { " + tick
+            + " }\n}\n";
+    };
+    Session s;
+    std::vector<hot::LoadResult> first =
+        batch_of(build("lib.hot", lib1, {}, 1), build("mid.hot", mid, {{"lib.hot", lib1}}, 1));
+    first.push_back(build("app.hot", app("", "g_mid = 40;"), {{"lib.hot", lib1}, {"mid.hot", mid}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Keeper"));
+    s.world.Tick(kDt);
+    ASSERT_NO_FATAL_FAILURE(reload(s,
+        batch_of(build("app.hot", app("int g_app = g_lib + g_mid;\n", "this.total = g_app;"),
+                     {{"lib.hot", lib2}, {"mid.hot", mid}}, 2),
+            build("lib.hot", lib2, {}, 2))));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 45);
+}
+
+TEST_P(FamilyTests, ThrowOfAModuleInitializerDoesNotStopTheCommit)
+{
+    const auto text = [](const char* vars, const char* tick)
+    {
+        return std::string("using \"Actor.h\";\nusing <string>;\n") + vars
+            + "class Keeper : Actor {\n    public int total = 1;\n    public override void Tick(float dt) { " + tick
+            + " }\n}\n";
+    };
+    Session s;
+    std::vector<hot::LoadResult> first;
+    first.push_back(build("keeper.hot", text("", ""), {}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(first), "Keeper"));
+    hot::LoadResult bad = build("keeper.hot",
+        text("int g_bad = std.stoi(\"no value\");\nint g_next = g_bad + 3;\n", "this.total = g_bad * 10 + g_next;"), {},
+        2);
+    ASSERT_TRUE(bad) << bad.error;
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(bad)));
+    testing::internal::CaptureStderr();
+    const hot::ReloadResult r = s.loader.commit_pending();
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(r.status, hot::ReloadStatus::Applied) << r.error;
+    EXPECT_NE(log.find("g_bad threw"), std::string::npos) << log;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 3);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 INSTANTIATE_TEST_SUITE_P(
