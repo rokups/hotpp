@@ -1686,6 +1686,7 @@ ReloadResult Loader::commit_locked()
         char* old_block;
         char* new_block;
         const PendingClass* pc;
+        bool migrated = false;
     };
     // The module block of one unit of the batch: the old block (if any) and the new block.
     struct BlockWork
@@ -1697,6 +1698,7 @@ ReloadResult Loader::commit_locked()
     };
     std::vector<Work> work;
     std::vector<BlockWork> blocks;
+    LiveObjects::Watch watched; // "obj" of each entry of "work"
     for (PendingUnit& u : P.units)
     {
         BlockWork bw;
@@ -1749,6 +1751,8 @@ ReloadResult Loader::commit_locked()
             set_owner(pc->incoming->layout, b, s);
             work.push_back({s, s->cls->layout, static_cast<char*>(s->state), b, pc});
         }
+        for (Work& w : work)
+            watched.emplace(w.obj, &w.obj);
     }
     catch (...)
     {
@@ -1801,6 +1805,13 @@ ReloadResult Loader::commit_locked()
     // new blocks are freed without a destructor call, because the partial state is unknown.
     // A move-only field (for example std::unique_ptr) of the old object is moved-from after
     // a failed migration. The old object keeps the field, but its value is empty.
+    // Script code of step 2 and of step 5b can destroy an object of the list, also the object that
+    // it works for. g_live sets "obj" of a dead object to null. The watch ends on each path.
+    g_live.watch(&watched);
+    struct Unwatch
+    {
+        ~Unwatch() { g_live.watch(nullptr); }
+    } unwatch;
     try
     {
         // The module blocks come first. A field initializer of a class can read a module variable.
@@ -1812,7 +1823,11 @@ ReloadResult Loader::commit_locked()
                     bw.had_old ? bw.old.block : nullptr, bw.new_mod);
             }
         for (Work& w : work)
-            migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
+            if (w.obj) // a dead object has no old block now
+            {
+                migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
+                w.migrated = true;
+            }
     }
     catch (...)
     {
@@ -1822,8 +1837,24 @@ ReloadResult Loader::commit_locked()
         request_restart(error.c_str());
         return failed(ReloadReason::MigrationFailed, error);
     }
+    // An object that died in step 2: destroy_state freed its old block, and its new block goes now.
+    // The new fields can own more objects of the list, so this comes before the state writes.
+    for (bool more = true; more;)
+    {
+        more = false;
+        for (Work& w : work)
+            if (!w.obj && w.new_block)
+            {
+                if (w.migrated)
+                    destroy_fields(w.pc->incoming->layout, w.new_block);
+                aligned_free(w.new_block);
+                w.new_block = w.old_block = nullptr;
+                more = true;
+            }
+    }
     for (Work& w : work)
-        w.obj->state = w.new_block;
+        if (w.obj)
+            w.obj->state = w.new_block;
 
     // Step 4: swap the dispatch tables and the layouts. Add the new classes.
     for (PendingUnit& u : P.units)
@@ -1864,6 +1895,14 @@ ReloadResult Loader::commit_locked()
             if (!pc.canon)
                 unit_of_.emplace(pc.incoming->name, u.module.unit);
         }
+    // A field initializer of step 2 can make an object. Its record is the one of the new module,
+    // because adopt() had not run. The next reload finds objects by the canonical record.
+    {
+        const LiveObjects::Guard guard(g_live);
+        for (const auto& [s, creator] : g_live)
+            if (s->cls->canonical)
+                s->cls = s->cls->canonical;
+    }
     // A class that the new generation does not have is removed (design 6.1). The record stays
     // in the registry. Each slot points to the handler. The objects keep their state block.
     // The first unit of the batch that removes a class gives the order of the messages. A named
@@ -2024,12 +2063,7 @@ ReloadResult Loader::commit_locked()
 
     // Step 5b: run the onReload hooks (design 4.7, 6.6). They run in the new generation. The
     // old blocks are still alive. A hook that throws is logged. The object stays valid.
-    // A hook can destroy an object of the list, also its own object. g_live sets "obj" to null.
-    // The old block of a dead object stays for step 6.
-    LiveObjects::Watch watched;
-    for (Work& w : work)
-        watched.emplace(w.obj, &w.obj);
-    g_live.watch(&watched);
+    // The old block of an object that dies here stays for step 6.
     for (Work& w : work)
     {
         if (!w.obj || !w.obj->cls->on_reload)
@@ -2049,14 +2083,13 @@ ReloadResult Loader::commit_locked()
         }
     }
 
-    g_live.watch(nullptr);
-
     // Step 6: destroy the old fields and free the old blocks.
     for (Work& w : work)
-    {
-        destroy_fields(w.old_layout, w.old_block);
-        aligned_free(w.old_block);
-    }
+        if (w.old_block)
+        {
+            destroy_fields(w.old_layout, w.old_block);
+            aligned_free(w.old_block);
+        }
     for (BlockWork& bw : blocks)
     {
         if (!bw.had_old)

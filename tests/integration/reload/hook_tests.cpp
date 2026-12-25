@@ -220,6 +220,103 @@ TEST_P(BackendTests, OnReloadHookCanDestroyObjects)
     EXPECT_EQ(notes.find("item"), std::string::npos) << notes; // no hook on the dead Item or on the new one
 }
 
+// A convert hook gets a move-only owner of a script object, and the object dies with the parameter
+// in the migration. The second Keeper owns a Pet that is older than it, so the commit migrated that
+// Pet already. The first Keeper owns a younger Pet. Run the test under ASan.
+TEST_P(BackendTests, ConvertHookCanDestroyObjectsOfTheBatch)
+{
+    const auto script = [](int v)
+    {
+        std::string s =
+            "using \"Actor.h\";\n"
+            "using \"Util.h\";\n"
+            "using <memory>;\n"
+            "class Pet : Actor {\n"
+            "    public std.string tag = \"a long string that does not fit in small string storage\";\n";
+        if (v == 2)
+            s += "    public int extra = 5;\n";
+        s += "    public void onReload(OldState old) { Util.Note(\"pet\"); }\n"
+             "    public ~Pet() { Util.Note(\"dead\"); }\n"
+             "}\n"
+             "class Keeper : Actor {\n"
+             "    public std.shared_ptr<void> other;\n";
+        s += v == 1 ? "    public std.unique_ptr<std.shared_ptr<void>> pet;\n"
+                      "    public void make() {\n"
+                      "        var p = new Pet();\n" // older than "k"
+                      "        var k = new Keeper();\n"
+                      "        k.pet = std.make_unique<std.shared_ptr<void>>(p);\n"
+                      "        this.other = k;\n"
+                      "        this.pet = std.make_unique<std.shared_ptr<void>>(new Pet());\n"
+                      "    }\n"
+                    : "    public int pet = 0;\n"
+                      "    public void make() { }\n"
+                      "    private int convert_pet(std.unique_ptr<std.shared_ptr<void>> old) { return 2; }\n";
+        s += "}\n";
+        return s;
+    };
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_convert_destroy.hot";
+    hot::LoadResult v1 = backend->load({path, script(1), {}}, 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load({path, script(2), {}}, 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    reinterpret_cast<void (*)(Actor*)>(s.loader.thunk("Keeper::make"))(s.actor);
+    Util::ClearNotes();
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    s.world.Tick(kDt);
+    EXPECT_FALSE(s.commit_failed);
+    EXPECT_EQ(*fld<int>(s, "pet"), 2);
+    const std::string notes = Util::Notes();
+    size_t dead = 0;
+    for (size_t p = notes.find("dead"); p != std::string::npos; p = notes.find("dead", p + 1))
+        ++dead;
+    EXPECT_EQ(dead, 2u) << notes;
+    EXPECT_EQ(notes.find("pet"), std::string::npos) << notes; // no hook on a dead object
+}
+
+// A field initializer makes an object during the migration. The next reload migrates that object.
+TEST_P(BackendTests, ObjectOfAFieldInitializerMigratesAtTheNextReload)
+{
+    const auto script = [](int v)
+    {
+        std::string s =
+            "using \"Actor.h\";\n"
+            "using \"Util.h\";\n"
+            "class Toy {\n"
+            "    public int id = 7;\n";
+        if (v == 3)
+            s += "    public int extra = 5;\n";
+        s += "    public void onReload(OldState old) { Util.Note(\"toy\"); }\n"
+             "}\n"
+             "class Keeper : Actor {\n";
+        if (v >= 2)
+            s += "    public Toy? toy = new Toy();\n";
+        s += "}\n";
+        return s;
+    };
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_init_object.hot";
+    Session s;
+    for (int v = 1; v <= 3; ++v)
+    {
+        hot::LoadResult m = backend->load({path, script(v), {}}, static_cast<uint32_t>(v));
+        ASSERT_TRUE(m) << m.error;
+        if (v == 1)
+        {
+            ASSERT_NO_FATAL_FAILURE(s.start(std::move(*m.module), "Keeper"));
+            s.commit_at_frame_boundary();
+            continue;
+        }
+        Util::ClearNotes();
+        ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*m.module)));
+        s.world.Tick(kDt);
+        ASSERT_FALSE(s.commit_failed);
+    }
+    EXPECT_NE(Util::Notes().find("toy"), std::string::npos) << Util::Notes();
+}
+
 // HOT-122: the commit logs a changed initializer, a changed constructor and a removed field.
 std::string init_source(const char* speed, const char* ctor_value, bool with_gone, const char* total, const char* count)
 {

@@ -128,7 +128,7 @@ A class field can have a move-only type, for example `std.unique_ptr<T>` or `std
 
 `void onReload(OldState old)` runs once for each live object, after the migration of all objects. `old.has("hp")` tests the old field name. `old.get<float>("hp")` reads the old value. It throws when the field is absent or has another type.
 
-A hook can destroy a script object, also its own object. The hook of a destroyed object does not run. A hook must not use its own object after it destroys it.
+A hook can destroy a script object, also its own object. The hook of a destroyed object does not run. A hook must not use its own object after it destroys it. A `convert_` hook and a field initializer can destroy a script object too. The commit does not migrate a destroyed object.
 
 A throw from `onReload` is logged. The object keeps the defaults for the affected fields, and the reload completes. A reload has no rollback after the commit. To undo a change, revert the source. The next reload migrates back with the same rules.
 
