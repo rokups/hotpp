@@ -346,6 +346,19 @@ if(NOT HOT_SCRIPT_OPTIMIZED)
         set_target_properties(integration_aot_iface_units_load_tests PROPERTIES ENABLE_EXPORTS ON)
         hot_gtest(integration_aot_iface_units_load_tests TEST_PREFIX load/ PROPERTIES LABELS aot)
     endif()
+
+    # HOT-225: a virtual call on a class of an import that the importer does not derive.
+    set(_hot_vcall ${PROJECT_SOURCE_DIR}/tests/scripts/aot_vcall_units)
+    hot_add_scripts(TARGET aot_vcall_units_scripts
+        SCRIPTS ${_hot_vcall}/aot_vbase.hot ${_hot_vcall}/aot_vtoy.hot ${_hot_vcall}/aot_vkeeper.hot
+        INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
+        DEPENDS ${HOT_HEADERS})
+    add_executable(integration_aot_vcall_units_tests aot_vcall_units_tests.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
+    target_include_directories(integration_aot_vcall_units_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+    target_link_libraries(integration_aot_vcall_units_tests PRIVATE aot_vcall_units_scripts hot::aot GTest::gtest_main)
+    hot_gtest(integration_aot_vcall_units_tests PROPERTIES LABELS aot)
 endif()
 
 # Two scripts as two units (modules step 6): "new", a field, a method, a module variable and an

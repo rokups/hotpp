@@ -891,6 +891,151 @@ TEST(Launcher, RenamedImportWithSameClassRestarts)
     }
 }
 
+// The class "Util" moves to "util2.hot" and "util.hot" stays on disk. No "using" line reaches it,
+// so a new process does not load it: the loader restarts and does not report two units. The way
+// back is the same move.
+TEST(Launcher, ClassMovedFromAnUnreachedImportRestarts)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        std::vector<launcher::PollStatus> statuses;
+        const int total = f.run(1, [&](int)
+        {
+            if (statuses.size() == 2)
+                return;
+            const bool back = !statuses.empty();
+            if (!back)
+                write_file(f.dir, "util2.hot", "class Util { public static int Bonus() { return 10; } }\n");
+            edit_file(f.script,
+                game_script("return Util.Bonus();", back ? "using \"util.hot\";\n" : "using \"util2.hot\";\n"));
+            statuses.push_back(poll_until_settled(*f.program));
+        });
+        ASSERT_EQ(statuses.size(), 2u);
+        EXPECT_EQ(statuses[0], launcher::PollStatus::RestartPending) << f.logs.back();
+        EXPECT_EQ(statuses[1], launcher::PollStatus::RestartPending) << f.logs.back();
+        EXPECT_EQ(total, 1);
+    }
+}
+
+// The first step loads "files" and imports "using_before". Then "edit" changes the files. A class of
+// a unit that no "using" line reaches is declared again: the program restarts.
+void expect_restart_after(const std::string& step, const std::string& using_before,
+    const std::vector<std::pair<std::string, std::string>>& files, const std::function<void(ReloadFixture&)>& edit)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, step, using_before, files)) << f.logs.back();
+        edit(f);
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::RestartPending) << f.logs.back();
+    }
+}
+
+const char* const kUsesBase = "using \"base.hot\";\nclass Util { public static int Bonus() { return Base.V(); } }\n";
+const char* const kBase = "class Base { public static int V() { return 1; } }\n";
+const char* const kUtilAgain = "class Util { public static int Bonus() { return 10; } }\n";
+
+// Two units become unreached: "util.hot" and its import "base.hot".
+TEST(Launcher, ClassMovedFromAnUnreachedImportChainRestarts)
+{
+    expect_restart_after("return Util.Bonus();", "using \"util.hot\";\n",
+        {{"util.hot", kUsesBase}, {"base.hot", kBase}}, [](ReloadFixture& f)
+    {
+        write_file(f.dir, "util2.hot", kUtilAgain);
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+    });
+}
+
+// An earlier edit removed the import of "x.hot". The unit stays loaded.
+TEST(Launcher, ClassMovedAfterAnEarlierRemovedImportRestarts)
+{
+    expect_restart_after("return Util.Bonus();", "using \"util.hot\";\nusing \"x.hot\";\n",
+        {{"util.hot", kUtilOne}, {"x.hot", "class X { }\n"}}, [](ReloadFixture& f)
+    {
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util.hot\";\n"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        write_file(f.dir, "util2.hot", kUtilAgain);
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+    });
+}
+
+// The same edit changes the text of the unreached importer "util.hot", so it is in the batch.
+TEST(Launcher, ClassMovedWithAChangedUnreachedImporterRestarts)
+{
+    expect_restart_after("return Util.Bonus();", "using \"util.hot\";\n",
+        {{"util.hot", kUsesBase}, {"base.hot", kBase}}, [](ReloadFixture& f)
+    {
+        write_file(f.dir, "new.hot", kBase);
+        edit_file(f.dir / "util.hot",
+            "using \"base.hot\";\nclass Util { public static int Bonus() { return Base.V() + 1; } }\n");
+        edit_file(f.script, game_script("return Base.V();", "using \"new.hot\";\n"));
+    });
+}
+
+const char* const kOneField = "class P { public int a = 1; }\n";
+const char* const kTwoFields = "class P { public int a = 1; public int b = 2; }\n";
+
+// The child "M" is outside the batch. Its parent moves and gets one more field.
+TEST(Launcher, MovedParentWithANewLayoutRestarts)
+{
+    expect_restart_after("return 1;", "using \"mid.hot\";\n",
+        {{"mid.hot", "using \"base.hot\";\nclass M : P { }\n"}, {"base.hot", kOneField}}, [](ReloadFixture& f)
+    {
+        write_file(f.dir, "base2.hot", kTwoFields);
+        edit_file(f.script, game_script("return 1;", "using \"base2.hot\";\n"));
+    });
+}
+
+// The batch has two parents "P": the old unit changed its text and is unreached.
+TEST(Launcher, MovedParentWithAChangedOldUnitRestarts)
+{
+    expect_restart_after("return 1;", "using \"util.hot\";\nclass Boss : P { }\n", {{"util.hot", kOneField}},
+        [](ReloadFixture& f)
+    {
+        write_file(f.dir, "new.hot", kTwoFields);
+        edit_file(f.dir / "util.hot", std::string(kOneField) + "class Other { }\n");
+        edit_file(f.script, game_script("return 1;", "using \"new.hot\";\nclass Boss : P { }\n"));
+    });
+}
+
+// An edit that only removes an import does not remove the unit: it reloads live, and a live object
+// of a class of the unit keeps its code.
+TEST(Launcher, RemovedUsingReloadsWithoutRestart)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        f.members = "public std.function<int()> held = null;";
+        ASSERT_TRUE(f.open(backend, "if (held == null) held = Util.Make(); return held();", "using \"util.hot\";\n",
+            {{"util.hot",
+                "class Util {\n"
+                "    public int V() { return 7; }\n"
+                "    public static std.function<int()> Make() { Util u = new Util(); return () => u.V(); }\n"
+                "}\n"}}))
+            << f.logs.back();
+        launcher::PollStatus status = launcher::PollStatus::Idle;
+        const int total = f.run(2, [&](int frame)
+        {
+            if (frame != 2)
+                return;
+            edit_file(f.script, game_script("return held() * 10;", "", f.members));
+            status = poll_until_settled(*f.program);
+        });
+        EXPECT_EQ(status, launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(total, 77);
+        EXPECT_FALSE(f.program->restart_pending());
+    }
+}
+
 // Two units with a private class of the same name are a wrong program, not a moved class. The
 // reload fails and the program does not restart.
 TEST(Launcher, SamePrivateClassInTwoImportsDoesNotRestart)
@@ -934,6 +1079,33 @@ TEST(Launcher, RenameWithDuplicateClassDoesNotRestart)
         EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
         EXPECT_FALSE(f.program->restart_pending());
         EXPECT_NE(f.logs.back().find("Helper"), std::string::npos) << f.logs.back();
+    }
+}
+
+// "B" loses its script parent, and a new file declares the private class of another import. The
+// duplicate is the error: the restart would fail to load it. The corrected file restarts.
+TEST(Launcher, FullReloadWithDuplicateClassDoesNotRestart)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        const std::string base = "class A { public static int V() { return 1; } }\n";
+        ASSERT_TRUE(f.open(backend, "return B.V();", "using \"util.hot\";\nusing \"other.hot\";\n",
+            {{"util.hot", base + "class B : A { }\n"}, {"other.hot", "private class Helper { }\n"}}))
+            << f.logs.back();
+        edit_file(f.dir / "util.hot", base + "class B { public static int V() { return 2; } }\n");
+        write_file(f.dir, "zeta.hot", "private class Helper { }\n");
+        edit_file(
+            f.script, game_script("return B.V();", "using \"util.hot\";\nusing \"other.hot\";\nusing \"zeta.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        EXPECT_FALSE(f.program->restart_pending());
+        EXPECT_NE(f.logs.back().find("Helper"), std::string::npos) << f.logs.back();
+
+        edit_file(f.dir / "zeta.hot", "private class Unused { }\n");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::RestartPending);
+        EXPECT_TRUE(f.program->restart_pending());
     }
 }
 

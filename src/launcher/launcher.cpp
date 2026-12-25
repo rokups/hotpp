@@ -443,6 +443,28 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
     return out;
 }
 
+// The live units that the entry script no longer reaches through the "using" lines. They stay
+// loaded: their live objects keep their code.
+std::set<std::string> unreached_units(const std::map<std::string, UnitState>& units, const std::string& main_unit)
+{
+    std::set<std::string> seen{main_unit};
+    std::vector<std::string> todo{main_unit};
+    while (!todo.empty())
+    {
+        const auto u = units.find(todo.back());
+        todo.pop_back();
+        if (u != units.end())
+            for (const auto& [dep, hash] : u->second.imports)
+                if (seen.insert(dep).second)
+                    todo.push_back(dep);
+    }
+    std::set<std::string> out;
+    for (const auto& [name, u] : units)
+        if (!seen.count(name))
+            out.insert(name);
+    return out;
+}
+
 // Pins a generation while the object lives, also when an exception leaves the scope.
 class PinGuard
 {
@@ -1011,7 +1033,8 @@ PollStatus Program::poll()
                 impl.dependencies = built.dependencies;
                 take_stamps(pre, impl.dependencies, false);
                 std::map<std::string, UnitState> next_units = std::move(built.units);
-                const hot::ReloadResult requested = impl.loader.request_reload(std::move(built.results));
+                const hot::ReloadResult requested =
+                    impl.loader.request_reload(std::move(built.results), unreached_units(next_units, impl.main_unit));
                 if (requested.status != hot::ReloadStatus::Pending)
                     impl.retry.insert(built.attempted.begin(), built.attempted.end());
                 if (requested.status == hot::ReloadStatus::Pending)

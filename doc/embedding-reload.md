@@ -19,7 +19,7 @@ loader.commit_pending();
 loader.frame_boundary();                                        // unloads old generations
 ```
 
-`request_reload` has two overloads. One takes a `Module`. The other takes a `LoadResult`: a failed result becomes a `ReloadResult` without a call of the validation. A backend failure with the reason `SlotsRemoved` becomes `FullReloadRequired`. This is a safety net: the translator does not produce this reason. Any other failure becomes `Failed`.
+`request_reload` takes a `Module`, a `LoadResult` or a batch of them. A batch also takes the optional set `unreached`: the live units that the program no longer imports. A failed `LoadResult` becomes a `ReloadResult` without a call of the validation. A backend failure with the reason `SlotsRemoved` becomes `FullReloadRequired`. This is a safety net: the translator does not produce this reason. Any other failure becomes `Failed`.
 
 `request_reload` returns a `hot::ReloadResult` (`include/hot/runtime/reload_result.h`). It has a `status`, a `reason`, an `error` text and the `classes` involved. The status is one of these:
 
@@ -30,7 +30,7 @@ loader.frame_boundary();                                        // unloads old g
 | `FullReloadRequired` | Hot reload cannot apply the change. The host does a full reload. The reason `MigrationFailed` means that the type of a new field has no default constructor. |
 | `Failed` | The module is not acceptable. The live generation continues. |
 
-The result converts to `true` for `Applied` and `Pending`. The reason is one of `None`, `NativeBaseChanged`, `InterfaceBasesChanged`, `ScriptParentChanged`, `ShellLayoutChanged`, `SlotsRemoved` (a safety net only), `CompileError`, `BadModule`, `GenerationNotNewer`, `Busy`, `MigrationFailed` and `ClassMoved`. `ClassMoved` means that a class is in a new unit and its old unit does not have it. Only a full restart applies this change. `to_string` gives the name.
+The result converts to `true` for `Applied` and `Pending`. The reason is one of `None`, `NativeBaseChanged`, `InterfaceBasesChanged`, `ScriptParentChanged`, `ShellLayoutChanged`, `SlotsRemoved` (a safety net only), `CompileError`, `BadModule`, `GenerationNotNewer`, `Busy`, `MigrationFailed` and `ClassMoved`. `ClassMoved` means that a class is in a new unit and the batch shows that its old unit does not have it: the old unit is in the batch without the class, an earlier reload removed the class, or the old unit is in the `unreached` set. Only a full restart applies this change. The validation checks all classes before it asks for a restart. An error that a restart does not fix, for example a class in two units, gives `Failed` and wins. With more than one full reload change, the result tells the first one. `to_string` gives the name.
 
 `commit_pending` returns `Applied` when it committed. With nothing pending it returns `Failed` with the reason `None` and an empty error. It returns `Busy` when the commit cannot run now, and `MigrationFailed` when the state does not migrate. If the runtime cannot go on (a native move constructor or a `convert_` hook throws, or a `convert_` hook makes a script object), it calls `hot::request_restart`. This calls the handler from `set_restart_handler` and aborts when there is none. When the handler returns, the commit fails, the old generation stays active and `restart_requested()` is true. The module of the failed generation stays loaded until the `Loader` dies. A field initializer that throws does not stop the commit: the log has the error, and the result is `Applied`.
 

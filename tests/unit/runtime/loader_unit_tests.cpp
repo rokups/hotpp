@@ -396,6 +396,46 @@ TEST_F(Units, ADuplicateClassWinsOverAMovedClass)
     EXPECT_FALSE(loader.reload_pending());
 }
 
+// "Fake" of A has a new native base, and D has "Other" of C, which is not in the batch. A restart
+// does not fix the duplicate. Both orders of the batch.
+TEST_F(Units, ADuplicateClassWinsOverAFullReload)
+{
+    fake3.base_name = "Base2";
+    ASSERT_RELOAD_OK(loader.load({module_of(register_a1, "A1", "A"), module_of(register_y1, "C1", "C")}));
+    const auto changed = [] { return module_of(register_a3, "A3", "A"); };
+    const auto duplicate = [] { return module_of(register_other2, "D2", "D"); };
+    for (const hot::ReloadResult& r :
+        {loader.request_reload({changed(), duplicate()}), loader.request_reload({duplicate(), changed()})})
+    {
+        EXPECT_EQ(r.status, hot::ReloadStatus::Failed) << r.error;
+        EXPECT_EQ(r.reason, hot::ReloadReason::BadModule) << r.error;
+        EXPECT_NE(r.error.find("Other"), std::string::npos) << r.error;
+        EXPECT_FALSE(loader.reload_pending());
+    }
+    const hot::ReloadResult alone = loader.request_reload(changed());
+    EXPECT_EQ(alone.reason, hot::ReloadReason::NativeBaseChanged) << alone.error;
+}
+
+// "Fake" of the unreached unit A moves to B. Without the set, A and B are two units.
+TEST_F(Units, AClassOfAnUnreachedUnitIsMoved)
+{
+    ASSERT_RELOAD_OK(loader.load(module_of(register_a1, "A1", "A")));
+    const auto moved = [] { return module_of(register_b2_fake, "B2", "B"); };
+    const hot::ReloadResult plain = loader.request_reload({moved()});
+    EXPECT_EQ(plain.reason, hot::ReloadReason::BadModule) << plain.error;
+    const hot::ReloadResult r = loader.request_reload({moved()}, {"A"});
+    EXPECT_EQ(r.reason, hot::ReloadReason::ClassMoved) << r.error;
+    // The unreached owner is in the batch too.
+    const hot::ReloadResult both = loader.request_reload({module_of(register_a3, "A3", "A"), moved()}, {"A"});
+    EXPECT_EQ(both.reason, hot::ReloadReason::ClassMoved) << both.error;
+    // Two reached units stay an error.
+    const hot::ReloadResult two = loader.request_reload(
+        {module_of(register_a3, "A3", "A"), moved(), module_of(register_fake3, "C3", "C")}, {"A"});
+    EXPECT_EQ(two.reason, hot::ReloadReason::BadModule) << two.error;
+    EXPECT_FALSE(loader.reload_pending());
+    ASSERT_RELOAD_OK(loader.request_reload(module_of(register_a3, "A3", "A")));
+}
+
 // The units of load_aot share generation 1. The count of the live objects of a module is
 // by unit and generation: an object of unit Y does not hold the retired module of unit X.
 TEST_F(Units, UnitsThatShareGenerationOneCountTheirObjectsApart)

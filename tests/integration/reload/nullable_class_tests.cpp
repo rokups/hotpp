@@ -76,4 +76,74 @@ TEST_P(BackendTests, APropertyWriteThroughANullableHandle)
     EXPECT_EQ(field("overflows"), 2);
 }
 
+// A "T?" field can come before T. "P?.x" on a bare property name calls the getter.
+TEST_P(BackendTests, APropertyReadThroughANullableProperty)
+{
+    hot::LoadResult v1 = backend->load(source("nullable_read_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Reader"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    auto field = [&](const char* name)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        EXPECT_NE(p, nullptr) << name;
+        return p ? *p : -100;
+    };
+    EXPECT_EQ(field("none"), 6);
+    EXPECT_EQ(field("bare"), 5);
+    EXPECT_EQ(field("stat"), 5);
+    EXPECT_EQ(field("lambda"), 5);
+    EXPECT_EQ(field("chain"), 5);
+}
+
+// "T? x = this" shares the owner of the object. It does not make a second owner.
+TEST_P(BackendTests, ThisInANullableHandleSharesTheOwner)
+{
+    hot::LoadResult v1 = backend->load(source("nullable_this_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Reader"));
+    s.commit_at_frame_boundary();
+    auto field = [&](const char* name)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        EXPECT_NE(p, nullptr) << name;
+        return p ? *p : -100;
+    };
+    s.world.Tick(kDt);
+    EXPECT_EQ(field("sum"), 6);
+    EXPECT_EQ(field("kept"), 1); // the field keeps the object after the method ends
+    EXPECT_EQ(field("freed"), 1); // no handle is left, so the object is gone
+    // The host owns the "Reader": each use of its "this" as a handle is an error.
+    for (int mode = 1; mode <= 4; ++mode)
+    {
+        *hot::field_ptr<int>(s.inst.shell, "mode") = mode;
+        std::string error;
+        try
+        {
+            s.world.Tick(kDt);
+        }
+        catch (const std::exception& e)
+        {
+            error = e.what();
+        }
+        EXPECT_EQ(error, "'this' is not owned by a handle") << "mode " << mode;
+        EXPECT_EQ(field("mode"), mode); // the object is alive
+    }
+}
+
+TEST_P(BackendTests, ThisInANullableIntrusiveHandleAddsAReference)
+{
+    hot::LoadResult v1 = backend->load(source("nullable_this_intrusive_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Smith"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "ticks"), 2);
+}
+
 } // namespace

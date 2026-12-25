@@ -1,0 +1,28 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "this" in a "T?" of an intrusive handle adds a reference.
+using "Actor.h";
+using "Object.h";
+
+[native, handle("{T}*"), intrusive("AddRef", "Release")] class Object;
+
+class Gem : Item {
+    public Gem() : base(7) {}
+    public Gem? Me() { return this; }
+}
+
+class Smith : Actor {
+    public Gem? held = null;
+    public int ticks = 0;
+
+    public override void Tick(float dt) {
+        if (held == null) {
+            var g = new Gem();
+            held = g.Me();
+        }
+        Gem? local = held?.Me();
+        if (local != null) ticks = ticks + 1;
+    }
+}
