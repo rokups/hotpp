@@ -491,5 +491,51 @@ TEST_F(LambdaClosure, UnusedOwnerLambdaHoldsTheOwnerWhileTheBodyDestroysIt)
     EXPECT_EQ(RunUnusedOwnerDestroyedInCall(true), 6);
 }
 
+struct TagSelf
+{
+    static constexpr const char* key = "Test::Self#0";
+};
+
+// A body that drops the last closure of its box still reads its captures (ASan finds a fault).
+TEST_F(LambdaClosure, BodyCanDropItsOwnClosure)
+{
+    static std::function<void()> cb;
+    static std::vector<std::function<void()>> handlers;
+    static size_t sum;
+    sum = 0;
+    const auto body = [](auto& c)
+    {
+        cb = nullptr;
+        handlers.clear();
+        sum += std::get<0>(c).size();
+        if (std::get<1>(c))
+            throw 1;
+    };
+    const std::string text = "a long string that does not fit in small string storage";
+    const size_t boxes = hot::lambda_box_count();
+
+    cb = hot::make_lambda_deduced<TagSelf>(9301, hot::caps(text, false), body);
+    cb();
+    handlers.push_back(hot::make_lambda_deduced<TagSelf>(9301, hot::caps(text, false), body));
+    handlers.front()();
+    cb = hot::make_lambda_deduced<TagSelf>(9301, hot::caps(text, true), body);
+    EXPECT_THROW(cb(), int);
+
+    EXPECT_EQ(sum, 3 * text.size());
+    EXPECT_EQ(hot::lambda_box_count(), boxes); // each box died after its call
+}
+
+// The same rule for the closure of a host (hot/runtime/closure.h).
+TEST_F(LambdaClosure, HostClosureBodyCanDropItself)
+{
+    static hot::Closure<size_t()> self;
+    self = hot::Closure<size_t()>(9301, "self", [text = std::string(100, 'x')]
+    {
+        self = {};
+        return text.size();
+    });
+    EXPECT_EQ(self(), 100u);
+    EXPECT_FALSE(self);
+}
 
 } // namespace

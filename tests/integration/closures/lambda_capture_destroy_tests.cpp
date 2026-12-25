@@ -161,6 +161,49 @@ TEST_P(LambdaCaptureDestroy, KeptCaptureMovesAndNothingDies)
     EXPECT_EQ(f(1), 71);
 }
 
+// A callback that clears itself, and a handler that clears its list, still hold their captures: the
+// destructor of the captured object runs after the body.
+TEST_P(LambdaCaptureDestroy, CallbackCanClearItself)
+{
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/lambda_capture_destroy.hot";
+    const std::string text =
+        "using \"Actor.h\";\n"
+        "using \"Util.h\";\n"
+        "class Helper {\n"
+        "    public int id = 7;\n"
+        "    public ~Helper() { Util.Note(\"helper\"); }\n"
+        "}\n"
+        "class Cb : Actor {\n"
+        "    public std.function<void()> cb;\n"
+        "    public std.vector<std.function<void()>> handlers;\n"
+        "    public void arm() {\n"
+        "        var h = new Helper();\n"
+        "        this.cb = () => { this.cb = null; if (h.id == 7) Util.Note(\"body\"); };\n"
+        "    }\n"
+        "    public void add() {\n"
+        "        var h = new Helper();\n"
+        "        this.handlers.push_back(() => { this.handlers.clear(); if (h.id == 7) Util.Note(\"body\"); });\n"
+        "    }\n"
+        "    public void fire() { this.cb(); }\n"
+        "    public void raise() { this.handlers[0](); }\n"
+        "}\n";
+    Session s;
+    hot::LoadResult r = backend->load({path, text, {}}, 1);
+    ASSERT_TRUE(r) << r.error;
+    s.start(std::move(*r.module), "Cb");
+    s.commit_at_frame_boundary();
+    for (const auto& [arm, fire] : {std::pair("Cb::arm", "Cb::fire"), std::pair("Cb::add", "Cb::raise")})
+    {
+        reinterpret_cast<void (*)(Actor*)>(s.loader.thunk(arm))(s.actor);
+        Util::ClearNotes();
+        reinterpret_cast<void (*)(Actor*)>(s.loader.thunk(fire))(s.actor);
+        const std::string notes = Util::Notes();
+        ASSERT_NE(notes.find("body"), std::string::npos) << notes;
+        ASSERT_NE(notes.find("helper"), std::string::npos) << notes;
+        EXPECT_LT(notes.find("body"), notes.find("helper")) << fire << ": " << notes;
+    }
+}
+
 const char* kind_name(const ::testing::TestParamInfo<hot::BackendKind>& i)
 {
     return i.param == hot::BackendKind::ClangFiles ? "Files" : "Jit";

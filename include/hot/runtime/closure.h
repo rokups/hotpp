@@ -9,6 +9,7 @@
 #include "hot/runtime/hidden.h"
 #include "hot/runtime/threads.h"
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -83,10 +84,12 @@ template <class R, class... A> struct GuardedOps
     std::function<R(A...)> (*to_function)(void*, bool move);
 };
 
-// The header of a box. The closure holds a pointer to it.
+// The header of a box. The closure holds a pointer to it. "refs" counts the closure and each
+// running call: the body can drop its own closure.
 template <class R, class... A> struct GuardedBox
 {
     const GuardedOps<R, A...>* ops;
+    std::atomic<uint32_t> refs{1};
 };
 
 // The box of one lambda type. "fn" is the GuardedFn that a std::function can hold too.
@@ -101,13 +104,32 @@ template <class F, class R, class... A> struct GuardedBoxOf : GuardedBox<R, A...
     {
     }
 
-    static R invoke(void* p, A... a) { return static_cast<GuardedBoxOf*>(p)->fn(std::forward<A>(a)...); }
-    static void* clone(const void* p) { return new GuardedBoxOf(*static_cast<const GuardedBoxOf*>(p)); }
-    static void destroy(void* p) { delete static_cast<GuardedBoxOf*>(p); }
+    static R invoke(void* p, A... a)
+    {
+        struct Hold
+        {
+            GuardedBoxOf* box;
+            ~Hold() { destroy(box); }
+        };
+        ScriptEntry entry; // the captures of a dropped closure die inside it
+        const Hold hold{static_cast<GuardedBoxOf*>(p)};
+        hold.box->refs.fetch_add(1, std::memory_order_relaxed);
+        return hold.box->fn(std::forward<A>(a)...);
+    }
+    static void* clone(const void* p)
+    {
+        return new GuardedBoxOf(GuardedFn<F, R, A...>(static_cast<const GuardedBoxOf*>(p)->fn));
+    }
+    static void destroy(void* p)
+    {
+        GuardedBoxOf* box = static_cast<GuardedBoxOf*>(p);
+        if (box->refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
+            delete box;
+    }
     static std::function<R(A...)> to_function(void* p, bool move)
     {
         GuardedBoxOf* box = static_cast<GuardedBoxOf*>(p);
-        if (move)
+        if (move && box->refs.load(std::memory_order_acquire) == 1) // a running call keeps its lambda
             return std::function<R(A...)>(std::move(box->fn));
         return std::function<R(A...)>(box->fn);
     }
