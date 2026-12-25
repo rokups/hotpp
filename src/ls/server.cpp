@@ -9794,7 +9794,7 @@ void Server::handle(const json& msg)
 
     if (method == "hot/clangdExited") // from the reader thread of clangd
     {
-        if (clangd_ && clangd_->running())
+        if (shutdown_ || (clangd_ && clangd_->running()))
             return;
         if (clangd_)
             clangd_->stop(); // reaps the process
