@@ -1117,6 +1117,8 @@ private:
     void set_embedded_text(Doc& d, std::string raw);
     // The notification workspace/didChangeWatchedFiles: new, changed and deleted files on disk.
     void on_watched_files(const json& p);
+    // Marks the open scripts that use a file of "changed" ("all": each open script) for a new analyze.
+    void mark_stale_docs(const std::set<std::string>& changed, bool all);
     void update(Doc& d);
     void update_cpp(Doc& d);
     // HOT-51: the live update of each document that has "dirty" set, except "skip". The state thread calls it.
@@ -2487,6 +2489,8 @@ void Server::on_watched_files(const json& p)
             if (!h->prelude_suffix.empty())
                 suffixes.insert(h->prelude_suffix);
     json for_clangd = json::array();
+    std::set<std::string> changed; // the ids of the .hot files of this notification
+    bool header_changed = false;
     for (const json& c : p.value("changes", json::array()))
     {
         if (!c.is_object() || !c.value("uri", json()).is_string())
@@ -2500,6 +2504,7 @@ void Server::on_watched_files(const json& p)
             if (ext == ".h" || ext == ".hpp" || ext == ".hh" || ext == ".inl")
             {
                 for_clangd.push_back(c);
+                header_changed = true;
                 this_hold_until_ms_ = steady_ms() + 5000;
             }
         }
@@ -2514,8 +2519,9 @@ void Server::on_watched_files(const json& p)
             // An open document owns its text. For a closed file, the cache of the analysis goes.
             // A shard of a deleted file goes at the next index_.prune().
             disk_facts_.erase(path);
+            changed.insert(hotc::ref_file_id(path));
             // A new or a deleted file can change the import search of all the scripts.
-            const int type = c["type"].is_number_integer() ? c["type"].get<int>() : 0;
+            const int type = c.contains("type") && c["type"].is_number_integer() ? c["type"].get<int>() : 0;
             drop_import_graph(type == 2 ? path : std::string());
             if (index_active())
             {
@@ -2545,6 +2551,44 @@ void Server::on_watched_files(const json& p)
         clangd_->notify("workspace/didChangeWatchedFiles", {{"changes", for_clangd}});
     if (host_file)
         refresh_hosts(nullptr);
+    if ((!changed.empty() || header_changed) && !docs_.empty())
+        mark_stale_docs(changed, header_changed);
+}
+
+void Server::mark_stale_docs(const std::set<std::string>& changed, bool all)
+{
+    std::set<std::string> importers;
+    const auto add = [&](const ImportGraph& graph)
+    {
+        for (const std::string& id : changed)
+            for (const std::string& f : graph.importers_of(id))
+                importers.insert(f);
+    };
+    if (!changed.empty())
+    {
+        add(graph_);          // before this notification: the importers of a deleted file
+        add(import_graph());  // now: the importers of a new file
+    }
+    for (const auto& [uri, d] : docs_)
+    {
+        if (d->cpp)
+            continue;
+        bool stale = all || importers.count(hotc::ref_file_id(d->path));
+        // The files of the last analyze: the graph can be empty when a file is already gone.
+        for (const hotc::SourceFile& f : d->facts.source_map.files())
+            stale = stale || changed.count(hotc::ref_file_id(f.name));
+        // The graph has no embedded documents.
+        if (!stale && d->embedded && !changed.empty())
+            for (const std::string& f : script_imports(*d, d->text.s))
+                stale = stale || changed.count(f) || importers.count(f);
+        if (!stale)
+            continue;
+        // As after a didChange: one analyze when the input is quiet or a request needs it.
+        std::lock_guard<std::mutex> lock(docs_mutex_);
+        d->dirty = true;
+        d->set_edit();
+        any_dirty_ = true;
+    }
 }
 
 void Server::on_workspace_folders(const json& p)

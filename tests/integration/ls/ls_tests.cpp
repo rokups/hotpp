@@ -13778,3 +13778,50 @@ TEST(LanguageServer, NativeValueObjectConstructionError)
         }
     EXPECT_EQ(n.dump().find("hot::"), std::string::npos) << n.dump();
 }
+
+// AUDIT 15: a file that changes on disk (git checkout) analyzes the open scripts that use it again.
+TEST(LanguageServerDisk, ChangedImportAnalyzesTheOpenImporters)
+{
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string(), c = (root / "c.hot").string();
+    const std::string text = "using \"c.hot\";\nclass A {\n    public void F() {\n        var b = new B();\n        b.Go();\n    }\n}\n";
+    const std::string good = "class B {\n    public void Go() {\n    }\n}\n";
+    const std::string bad = "class B {\n    public void Stop() {\n    }\n}\n";
+    write_file(a, text);
+    write_file(b, good);
+    write_file(c, "using \"b.hot\";\nclass C {\n}\n"); // closed: "a" imports "b" through it
+    hot::ls::ServerOptions o;
+    o.clangd = HOT_CLANGD_PATH; // "Go" is not a member: clangd says it
+    if (o.clangd.empty())
+        GTEST_SKIP() << "no clangd";
+    o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    const auto diags = [&](bool errors)
+    {
+        return !client
+                    .wait_notification("textDocument/publishDiagnostics",
+                        [&](const json& p) { return p["uri"] == uri_of(a) && !p["diagnostics"].empty() == errors; }, 30000)
+                    .is_null();
+    };
+    const auto changed = [&](const std::string& path, const json& type)
+    {
+        client.notify(
+            "workspace/didChangeWatchedFiles", {{"changes", json::array({{{"uri", uri_of(path)}, {"type", type}}})}});
+    };
+    client.open(uri_of(a), text);
+    ASSERT_TRUE(diags(false));
+    write_file(b, bad);
+    changed(b, 2);
+    EXPECT_TRUE(diags(true));
+    write_file(b, good);
+    changed(b, "not a number"); // a wrong type does not stop the server
+    EXPECT_TRUE(diags(false));
+    std::filesystem::remove(b);
+    changed(b, 3);
+    EXPECT_TRUE(diags(true));
+    write_file(b, good);
+    changed(b, 1);
+    EXPECT_TRUE(diags(false));
+}

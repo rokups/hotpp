@@ -219,6 +219,8 @@ A request in the queue with a cancelled id gets the error code -32800 (`RequestC
 
 The server joins a series of `didChange` messages for one URI. The state thread takes a `didChange` and then takes the next `didChange` messages of the same URI from the queue. It keeps only the last text, because the sync is full. The analysis then runs once. The server does not reorder other messages and uses no timer.
 
+A watched-files event (`workspace/didChangeWatchedFiles`) marks the open scripts for a new analysis. A changed `.hot` file marks the open scripts that import it, direct or indirect. A changed header marks all open scripts. The analysis runs as after a `didChange`: one time for each document and each event.
+
 The tests are in `tests/integration/ls/` (`LanguageServer.*`). They run the server on a thread with an LSP client over pipes. The `clangd` tests are skipped when `clangd` is missing. Set `HOT_LS_CLANGD_LOG=file` to get the `clangd` log of a test.
 
 The variable `HOT_TIME_SCALE` (integer 1 to 10, default 1) multiplies the time limits of the server for clangd (the budgets of completion, hover, rename and references, and the waits for the preamble) and the time limits of these tests. Slow machines, such as the CI runners, set a larger value. `kShellHoldMs` is a design delay and stays the same.
