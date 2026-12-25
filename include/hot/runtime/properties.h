@@ -59,6 +59,21 @@ struct op_mod
         return hot::mod(std::forward<A>(a), std::forward<B>(b));
     }
 };
+// The operators of a compound property write in a "checked" block (arith.h).
+#define HOT_PROP_CHECKED(name) \
+    struct op_##name \
+    { \
+        template <class A, class B> HOT_HIDDEN auto operator()(A&& a, B&& b) const \
+        { \
+            return hot::name(std::forward<A>(a), std::forward<B>(b)); \
+        } \
+    };
+HOT_PROP_CHECKED(checked_add)
+HOT_PROP_CHECKED(checked_sub)
+HOT_PROP_CHECKED(checked_mul)
+HOT_PROP_CHECKED(checked_div)
+HOT_PROP_CHECKED(checked_mod)
+#undef HOT_PROP_CHECKED
 
 // A property write that gives a value (lower.h). Each helper evaluates the object once.
 // "o.P = v" gives v. "o.P op= e" and "++o.P" give the new value. "o.P++" gives the old value.

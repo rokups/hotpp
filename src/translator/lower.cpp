@@ -3998,6 +3998,8 @@ struct Lowerer
         const std::string get = op.empty() ? std::string() : accessor(*r->cls, r->name, true, pos, r->via);
         const std::string set = accessor(*r->cls, r->name, false, pos, r->via);
         ExprP recv = receiver(*r, pos);
+        const Property* pr = find_prop(*r->cls, r->name);
+        const NumKind lk = pr ? type_kind(pr->script_type.empty() ? pr->type : pr->script_type) : NumKind::Unknown;
         if (discard && (op.empty() || on_this))
         {
             if (!op.empty())
@@ -4008,8 +4010,6 @@ struct Lowerer
                 // "++P" adds 1 without parentheses. "P op= e" puts e in parentheses.
                 bin.rhs = is_inc ? std::move(value) : make_expr(ParenExpr{std::move(value), pos});
                 bin.pos = pos;
-                const Property* pr = find_prop(*r->cls, r->name);
-                const NumKind lk = pr ? type_kind(pr->script_type.empty() ? pr->type : pr->script_type) : NumKind::Unknown;
                 if ((op == "/" || op == "%") && div_checked(lk, *bin.rhs))
                     value = call_of(std::string("hot::") + (checked_depth > 0 ? "checked_" : "") + (op == "/" ? "div" : "mod"),
                         args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
@@ -4030,7 +4030,15 @@ struct Lowerer
         else
         {
             const std::string helper = postfix && !discard ? "hot::prop_post" : "hot::prop_update";
-            e = call_of(helper + "<hot::" + op_names.at(op) + ">",
+            std::string functor = op_names.at(op);
+            if (checked_depth > 0 && lk != NumKind::Float && lk != NumKind::Other)
+            {
+                if (checked_helper(op))
+                    functor = std::string("op_checked_") + checked_helper(op);
+                else if (op == "/" || op == "%")
+                    functor = op == "/" ? "op_checked_div" : "op_checked_mod";
+            }
+            e = call_of(helper + "<hot::" + functor + ">",
                 args_of(raw(get, pos), raw(set, pos), std::move(recv), std::move(value)), pos);
         }
         return true;

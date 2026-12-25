@@ -538,3 +538,17 @@ TEST(Arith, LitAddKeepsTheOperatorOfTheType)
     EXPECT_EQ(hot::lit_add("ab", std::string("c")), "abc");
     EXPECT_EQ(hot::lit_add(std::string("c"), "ab"), "cab");
 }
+
+// A compound property write in a "checked" block throws on overflow and does not call the setter.
+TEST(ArithChecked, PropertyWriteThrowsOnOverflow)
+{
+    struct Box
+    {
+        int v = INT32_MAX;
+        static int get(Box* b) { return b->v; }
+        static void set(Box* b, int x) { b->v = x; }
+    } b;
+    EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get, Box::set, &b, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_post<hot::op_checked_mul>(Box::get, Box::set, &b, 2), hot::OverflowException);
+    EXPECT_EQ(b.v, INT32_MAX);
+}
