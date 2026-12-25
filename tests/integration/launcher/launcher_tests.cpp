@@ -979,6 +979,32 @@ TEST(Launcher, ClassMovedWithAChangedUnreachedImporterRestarts)
     });
 }
 
+const char* const kOneField = "class P { public int a = 1; }\n";
+const char* const kTwoFields = "class P { public int a = 1; public int b = 2; }\n";
+
+// The child "M" is outside the batch. Its parent moves and gets one more field.
+TEST(Launcher, MovedParentWithANewLayoutRestarts)
+{
+    expect_restart_after("return 1;", "using \"mid.hot\";\n",
+        {{"mid.hot", "using \"base.hot\";\nclass M : P { }\n"}, {"base.hot", kOneField}}, [](ReloadFixture& f)
+    {
+        write_file(f.dir, "base2.hot", kTwoFields);
+        edit_file(f.script, game_script("return 1;", "using \"base2.hot\";\n"));
+    });
+}
+
+// The batch has two parents "P": the old unit changed its text and is unreached.
+TEST(Launcher, MovedParentWithAChangedOldUnitRestarts)
+{
+    expect_restart_after("return 1;", "using \"util.hot\";\nclass Boss : P { }\n", {{"util.hot", kOneField}},
+        [](ReloadFixture& f)
+    {
+        write_file(f.dir, "new.hot", kTwoFields);
+        edit_file(f.dir / "util.hot", std::string(kOneField) + "class Other { }\n");
+        edit_file(f.script, game_script("return 1;", "using \"new.hot\";\nclass Boss : P { }\n"));
+    });
+}
+
 // An edit that only removes an import does not remove the unit: it reloads live, and a live object
 // of a class of the unit keeps its code.
 TEST(Launcher, RemovedUsingReloadsWithoutRestart)

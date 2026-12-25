@@ -1507,13 +1507,19 @@ ReloadResult Loader::check_links(const Pending& p) const
         const auto uo = unit_of_.find(name);
         if (uo != unit_of_.end() && batch.count(uo->second))
             continue;
+        const auto po = unit_of_.find(r->super_name);
         for (const PendingUnit& pu : p.units)
+        {
+            // A parent that another unit declares is a moved class: validate_and_stage tells it.
+            if (po != unit_of_.end() && po->second != pu.module.unit)
+                continue;
             if (const ClassEntry* pe = pu.staged.find(r->super_name);
                 pe && pe->record->layout && layout_hash(pe->record->layout) != r->super_layout_hash)
             {
                 stale.push_back(uo != unit_of_.end() ? uo->second : name);
                 break;
             }
+        }
     }
     if (!stale.empty())
     {
@@ -1568,7 +1574,9 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             {
                 const ClassRecord* parent = nullptr;
                 for (const PendingUnit& pu : p->units)
-                    if (const ClassEntry* pe = pu.staged.find(in.record->super_name))
+                    // A moved parent can be in two units: the one with the compiled layout wins.
+                    if (const ClassEntry* pe = pu.staged.find(in.record->super_name);
+                        pe && (!parent || layout_hash(pe->record->layout) == in.record->super_layout_hash))
                         parent = pe->record;
                 if (!parent)
                     if (const ClassEntry* pe = registry_.find(in.record->super_name); pe && !removed_.count(pe->record->name))
