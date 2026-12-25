@@ -1,0 +1,5 @@
+using "Actor.h";
+using "aot_vbase.hot";
+class VToy : VBase {
+    public override int Twice() { return base.Twice() + 20; }
+}

@@ -1,0 +1,6 @@
+using "Actor.h";
+class VBase : Actor {
+    public int seed = 0;
+    public VBase() { }
+    public virtual int Twice() { return 2; }
+}
