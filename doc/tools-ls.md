@@ -217,6 +217,8 @@ The reader thread handles `$/cancelRequest` at once, before the queue. It record
 
 A request in the queue with a cancelled id gets the error code -32800 (`RequestCancelled`), and the handler does not run. A long handler checks the cancel flag in its loops: the scan of the other scripts for references, the places of a rename, and the scan of the rename. When the flag is set, the handler stops and the server sends -32800. The server sends no partial result. The handler does not serve other requests while it runs.
 
+When `clangd` ends and the server did not stop it, the server sends one `window/showMessage` warning. Native completion and diagnostics are then off until a restart of the server. The server does not restart `clangd`. A pending request to `clangd` ends at once.
+
 The server joins a series of `didChange` messages for one URI. The state thread takes a `didChange` and then takes the next `didChange` messages of the same URI from the queue. It keeps only the last text, because the sync is full. The analysis then runs once. The server does not reorder other messages and uses no timer.
 
 A watched-files event (`workspace/didChangeWatchedFiles`) marks the open scripts for a new analysis. A changed `.hot` file marks the open scripts that import it, direct or indirect. A changed header marks all open scripts. The analysis runs as after a `didChange`: one time for each document and each event.

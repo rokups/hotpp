@@ -13825,3 +13825,46 @@ TEST(LanguageServerDisk, ChangedImportAnalyzesTheOpenImporters)
     changed(b, 1);
     EXPECT_TRUE(diags(false));
 }
+
+#ifndef _WIN32
+// AUDIT 16: clangd that ends on its own gives one warning, leaves no zombie and ends the pending requests.
+TEST(LanguageServerClangdExit, OneWarningAndNoZombie)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string pid_file = (root / "pid").string(), wrapper = (root / "clangd").string();
+    write_file(wrapper, "#!/bin/sh\necho $$ > '" + pid_file + "'\nexec '" HOT_CLANGD_PATH "' \"$@\"\n");
+    std::filesystem::permissions(wrapper, std::filesystem::perms::owner_all);
+    hot::ls::ServerOptions o;
+    o.clangd = wrapper;
+    o.include_dirs = {HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    pid_t pid = 0;
+    std::ifstream(pid_file) >> pid;
+    ASSERT_GT(pid, 0);
+    ASSERT_EQ(::kill(pid, SIGKILL), 0);
+    const auto any = [](const json&) { return true; };
+    const json warning = client.wait_notification("window/showMessage", any, 10000);
+    ASSERT_FALSE(warning.is_null());
+    EXPECT_EQ(warning["params"]["type"], 2);
+    EXPECT_NE(warning["params"]["message"].get<std::string>().find("clangd stopped"), std::string::npos);
+    EXPECT_EQ(::kill(pid, 0), -1); // a zombie still takes the signal
+    EXPECT_TRUE(client.wait_notification("window/showMessage", any, 500).is_null());
+}
+
+TEST(LanguageServerClangdExit, APendingRequestEndsAtOnce)
+{
+    hot::ls::ClangdProcess process;
+    std::atomic<int> exits{0};
+    process.on_exit = [&] { ++exits; };
+    ASSERT_TRUE(process.start("/bin/sh", {"-c", "sleep 0.3"}, std::string(), [](const json&) {}));
+    const auto start = std::chrono::steady_clock::now();
+    EXPECT_TRUE(process.request("initialize", json::object(), 60000).is_null());
+    EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(20));
+    process.stop(); // joins the reader
+    EXPECT_EQ(exits, 1);
+}
+#endif

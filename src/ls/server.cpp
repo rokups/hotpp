@@ -1336,7 +1336,7 @@ private:
         for (;;)
         {
             const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - clock::now());
-            if (left.count() <= 0)
+            if (left.count() <= 0 || !clangd_ || !clangd_->running())
                 return;
             const auto r = clangd_result("workspace/symbol", {{"query", "ShellBase"}}, static_cast<int>(left.count()));
             if (r && r->is_array())
@@ -2210,6 +2210,15 @@ void Server::start_clangd(const json& init)
         args.push_back("--background-index=false");
     }
     auto c = std::make_unique<ClangdProcess>();
+    // The state thread owns clangd: a message in the queue gives it the end.
+    c->on_exit = [this]
+    {
+        {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            queue_.push_back({{"method", "hot/clangdExited"}});
+        }
+        queue_cv_.notify_one();
+    };
     if (!c->start(opt_.clangd, args, opt_.clangd_log, [this](const json& m) { on_clangd_notification(m); }))
         return;
     json params = {
@@ -9539,6 +9548,19 @@ void Server::handle(const json& msg)
         return;
     }
 
+    if (method == "hot/clangdExited") // from the reader thread of clangd
+    {
+        if (clangd_ && clangd_->running())
+            return;
+        if (clangd_)
+            clangd_->stop(); // reaps the process
+        send_client({{"jsonrpc", "2.0"}, {"method", "window/showMessage"},
+            {"params",
+                {{"type", 2},
+                    {"message",
+                        "hot-ls: clangd stopped. Native completion and diagnostics are off until a restart of the server."}}}});
+        return;
+    }
     if (method == "initialize")
         return reply(id, on_initialize(p));
     if (method == "shutdown")

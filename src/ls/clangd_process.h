@@ -37,9 +37,9 @@ public:
     bool start(
         const std::string& path, const std::vector<std::string>& args, const std::string& log, Handler on_notification);
 #ifdef _WIN32
-    bool running() const { return process_ != nullptr && !closed_; }
+    bool running() const { return !closed_ && process_ != nullptr; }
 #else
-    bool running() const { return pid_ > 0 && !closed_; }
+    bool running() const { return !closed_ && pid_ > 0; }
 #endif
 
     // Sends a request and waits for the response. The result is the full response message
@@ -47,6 +47,9 @@ public:
     // Set before start. The request calls it about every 20 ms while it waits. It may throw to end the wait.
     // It runs on each thread that waits, so it must check the thread itself.
     std::function<void()> wait_poll;
+    // Set before start. The reader thread calls it one time when clangd ends and stop() did not cause it.
+    // The process stays until stop() reaps it.
+    std::function<void()> on_exit;
     // With "cancel": when the flag turns true, the request sends "$/cancelRequest" once and keeps waiting for the
     // response, so the document of the request is free when the call returns. "wake_cancel" ends the wait of the poll.
     // "written" is set when the request is on the pipe: a later message cannot overtake it.
@@ -83,6 +86,7 @@ private:
     std::set<int64_t> abandoned_; // the ids of requests that timed out: a late response is dropped
     std::atomic<int64_t> next_id_{1};
     std::atomic<bool> closed_{false};
+    std::atomic<bool> stopping_{false};
     Handler on_notification_;
 };
 
