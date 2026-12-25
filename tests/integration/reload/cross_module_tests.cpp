@@ -1808,6 +1808,41 @@ TEST_P(FamilyTests, StaticFieldChangesStaleTheImporter)
         static_field_case(k);
 }
 
+// A new field initializer makes an object of an imported class that the batch also changes. The
+// record of the class still has the old layout then. Run the test under ASan.
+TEST_P(FamilyTests, InitializerObjectOfAnImportedClassMigrates)
+{
+    const std::string toy1 =
+        "class Toy { public int id = 7; public int Len() { return this.id; }\n"
+        "    public void Set() { } }\n";
+    const std::string toy2 =
+        "using <string>;\n"
+        "class Toy { public int id = 7;\n"
+        "    public std.string name = \"a long string that does not fit in small string storage\";\n"
+        "    public int Len() { return this.id + (int)this.name.size(); }\n"
+        "    public void Set() { this.name = this.name + \"!\"; } }\n";
+    const auto keeper = [](bool two)
+    {
+        std::string s = "using \"Actor.h\";\nusing \"toy.hot\";\nclass Keeper : Actor {\n    public int total = 0;\n";
+        if (two)
+            s += "    public Toy toy = new Toy();\n"
+                 "    public override void Tick(float dt) { this.toy.Set(); this.total = this.toy.Len(); }\n";
+        else
+            s += "    public override void Tick(float dt) { }\n";
+        return s + "}\n";
+    };
+    Session s;
+    std::vector<hot::LoadResult> v1 =
+        batch_of(build("toy.hot", toy1, {}, 1), build("keeper.hot", keeper(false), {{"toy.hot", toy1}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(v1), "Keeper"));
+    ASSERT_NO_FATAL_FAILURE(
+        reload(s, batch_of(build("toy.hot", toy2, {}, 2), build("keeper.hot", keeper(true), {{"toy.hot", toy2}}, 2))));
+    s.world.Tick(kDt);
+    const int* total = hot::field_ptr<int>(s.inst.shell, "total");
+    ASSERT_NE(total, nullptr);
+    EXPECT_GT(*total, 60);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 

@@ -16,6 +16,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -315,6 +316,49 @@ TEST_P(BackendTests, ObjectOfAFieldInitializerMigratesAtTheNextReload)
         ASSERT_FALSE(s.commit_failed);
     }
     EXPECT_NE(Util::Notes().find("toy"), std::string::npos) << Util::Notes();
+}
+
+const hot::ClassEntry* g_factory_entry = nullptr;
+std::vector<Actor*> g_made;
+
+void make_one_more(Actor*)
+{
+    g_made.push_back(static_cast<Actor*>(g_factory_entry->create().native));
+}
+
+// A convert hook makes an object of its own class through a native factory. The commit migrates that
+// object, so its hook makes the next one. The commit must stop this.
+TEST_P(BackendTests, ConvertHookThatMakesItsOwnClassStopsTheCommit)
+{
+    const auto script = [](int v)
+    {
+        std::string s = "using \"Actor.h\";\nusing \"Util.h\";\nclass Spawner : Actor {\n";
+        s += v == 1 ? "    public float x = 0.5f;\n"
+                    : "    public int x = 0;\n"
+                      "    private int convert_x(float old) { Value<Actor> spare = new Actor(); Util.Probe(spare, 0.0f); return 1; }\n";
+        return s + "}\n";
+    };
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_convert_spawn.hot";
+    hot::LoadResult v1 = backend->load({path, script(1), {}}, 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load({path, script(2), {}}, 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Spawner"));
+    s.commit_at_frame_boundary();
+    g_factory_entry = s.loader.find("Spawner");
+    ASSERT_NE(g_factory_entry, nullptr);
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    Util::SetProbe(&make_one_more);
+    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
+    const hot::ReloadResult r = s.loader.commit_pending();
+    hot::set_restart_handler(nullptr);
+    Util::SetProbe(nullptr);
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+    EXPECT_LE(g_made.size(), 4u);
+    for (Actor* a : g_made)
+        delete a;
+    g_made.clear();
 }
 
 // HOT-122: the commit logs a changed initializer, a changed constructor and a removed field.
