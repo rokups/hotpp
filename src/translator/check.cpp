@@ -2410,10 +2410,6 @@ struct Checker
                             const auto* on = std::get_if<NameExpr>(&o.v);
                             return on && on->parts.size() == 1 ? name_type(on->parts[0]) : expr_type(o);
                         }));
-            // The callee gets "this" or the owner object of a ref: it can change the object.
-            if (!is_cpp)
-                for (const ExprP& a : c->args)
-                    kill_argument(e, *c, a.get());
             // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
             if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
@@ -2423,6 +2419,10 @@ struct Checker
                         if (!a.empty() && !(refs.count(a) && root_name(*c->args[i]) == a))
                             kill_root(e, c->pos, a, "'" + root_text(a) + "' passed by 'ref'");
                     }
+            // The callee gets "this" or the owner object of a ref: it can change the object.
+            if (!is_cpp)
+                for (const ExprP& a : c->args)
+                    kill_argument(e, *c, a.get());
             std::string r, method, type;
             if (const auto* cn = std::get_if<NameExpr>(&c->callee->v))
             {

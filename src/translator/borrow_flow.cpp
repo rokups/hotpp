@@ -176,8 +176,7 @@ private:
                 expr(b->rhs, st);
                 st.moved.erase(*w);
             }
-            else if (b->op.size() > 1 && b->op.back() == '=' && b->op != "==" && b->op != "!=" && b->op != "<="
-                && b->op != ">=")
+            else if (is_assign_op(b->op))
             { // "lhs = rhs": the value comes first (C++17), then the target
                 expr(b->rhs, st);
                 expr(b->lhs, st);
