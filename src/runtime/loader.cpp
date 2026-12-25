@@ -2024,23 +2024,32 @@ ReloadResult Loader::commit_locked()
 
     // Step 5b: run the onReload hooks (design 4.7, 6.6). They run in the new generation. The
     // old blocks are still alive. A hook that throws is logged. The object stays valid.
+    // A hook can destroy an object of the list, also its own object. g_live sets "obj" to null.
+    // The old block of a dead object stays for step 6.
+    LiveObjects::Watch watched;
+    for (Work& w : work)
+        watched.emplace(w.obj, &w.obj);
+    g_live.watch(&watched);
     for (Work& w : work)
     {
-        if (!w.obj->cls->on_reload)
+        if (!w.obj || !w.obj->cls->on_reload)
             continue;
+        const char* const name = w.obj->cls->name; // the hook can destroy the object
         try
         {
             w.obj->cls->on_reload(w.obj, OldState(w.old_layout, w.old_block));
         }
         catch (const std::exception& e)
         {
-            std::fprintf(stderr, "[script] ERROR: onReload of %s threw: %s\n", w.obj->cls->name, e.what());
+            std::fprintf(stderr, "[script] ERROR: onReload of %s threw: %s\n", name, e.what());
         }
         catch (...)
         {
-            std::fprintf(stderr, "[script] ERROR: onReload of %s threw an unknown exception\n", w.obj->cls->name);
+            std::fprintf(stderr, "[script] ERROR: onReload of %s threw an unknown exception\n", name);
         }
     }
+
+    g_live.watch(nullptr);
 
     // Step 6: destroy the old fields and free the old blocks.
     for (Work& w : work)
