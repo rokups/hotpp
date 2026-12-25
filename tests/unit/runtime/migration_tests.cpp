@@ -589,6 +589,16 @@ void test_handler(const char* reason)
     g_restart_reason = reason;
 }
 
+// A call with a slot of a newer generation on an older record throws. It reads no table.
+TEST(Migration, ACallOfASlotPastTheTableThrows)
+{
+    hot::ClassRecord rec{"Short", 1, slots, 1, &tlayout, nullptr, "Base", kHash};
+    Fake shell;
+    shell.cls = &rec;
+    EXPECT_THROW(hot::call_script<void(hot::ShellBase*)>(&shell, 1), hot::MissingMethod);
+    EXPECT_THROW(hot::call_parent<void()>(&rec, nullptr, 1), hot::MissingMethod);
+}
+
 TEST(Migration, AThrowingNativeMoveRequestsARestart)
 {
     trecord1 = hot::ClassRecord{"Thrown", 1, slots, 1, &tlayout, nullptr, "Base", kHash};

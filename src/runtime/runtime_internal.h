@@ -9,7 +9,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -122,11 +121,6 @@ private:
 };
 
 extern LiveObjects g_live;
-
-// The records of the new generation that resolve_class and construct_raw use when the old generation
-// has no such class or constructor (registry.cpp). Step 2 of a commit sets them. Null removes them.
-using StagedClasses = std::unordered_map<std::string, ClassRecord*>;
-void set_staged_classes(const StagedClasses* classes); // clears the cache of class_ref
 
 // The count of commits that ran while a thread was in script code (threads.cpp).
 extern std::atomic<uint64_t> g_unsafe_commits;

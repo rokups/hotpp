@@ -1850,73 +1850,33 @@ TEST_P(FamilyTests, InitializerObjectOfAnImportedClassMigrates)
     EXPECT_GT(*total, 60);
 }
 
-// The batch adds the class or the constructor that a new field initializer uses. The old generation
-// has neither. The next reload unloads the generation that made the objects. Run the tests under ASan.
-const char* const kToyBase =
-    "interface INamed { int Id(); }\n"
-    "class Base : INamed { public int id = 7; public override int Id() { return this.id; }\n"
-    "    public int Twice() { return this.id * 2; } }\n";
-const char* const kToyOld = "using \"base.hot\";\nclass Toy { public int id = 7; public int Len() { return this.id; } }\n";
-const char* const kToyNew =
-    "using <string>;\nusing \"base.hot\";\n"
-    "class Toy { public int id = 7;\n"
-    "    public std.string name = \"a long string that does not fit in small string storage\";\n"
-    "    public Toy() { }\n    public Toy(int n) { this.id = n; }\n"
-    "    public int Len() { return this.id + (int)this.name.size(); } }\n"
-    "class Toy2 : Base { public Toy2() { this.id = 100; } public int Len() { return this.id; } }\n";
-
-std::string toy_keeper(const char* classes, const char* fields, const char* tick)
+// A new field initializer calls a new method of an imported class. The object has the old record in
+// step 2, so the slot is past the slot table. The call must throw. Run the test under ASan.
+TEST_P(FamilyTests, InitializerThatCallsANewMethodOfAnImportedClassStopsTheCommit)
 {
-    return std::string("using \"Actor.h\";\nusing \"base.hot\";\nusing \"toy.hot\";\n")
-        + classes + "class Keeper : Actor {\n    public int total = 0;\n" + fields + "    public override void Tick(float dt) { " + tick + " }\n}\n";
-}
-
-TEST_P(FamilyTests, InitializerMakesAnObjectOfAnImportedClassThatIsNew)
-{
-    const std::string old_keeper = toy_keeper("", "", "");
-    const std::string new_keeper = toy_keeper(
-        "class Probe { public int n = 0;\n"
-        "    public Probe(Toy2 t) { INamed i = t; if (t is Base) this.n = t.Twice() + i.Id(); } }\n",
-        "    public Toy2 toy = new Toy2();\n    public Probe early = new Probe(new Toy2());\n",
-        "this.total = this.toy.Len() + this.toy.Twice() + this.early.n;");
-    const auto batch = [&](const char* toy, const std::string& keeper, uint32_t gen)
+    const std::string toy1 = "class Toy { public int id = 7; public int Len() { return this.id; } }\n";
+    const std::string toy2 = "class Toy { public int id = 7; public int Len() { return this.id; }\n"
+                             "    public int Power() { return 9; } }\n";
+    const auto keeper = [](const char* field)
     {
-        return batch_of(build("toy.hot", toy, {{"base.hot", kToyBase}}, gen),
-            build("keeper.hot", keeper, {{"base.hot", kToyBase}, {"toy.hot", toy}}, gen));
+        return std::string("using \"Actor.h\";\nusing \"toy.hot\";\nclass Keeper : Actor {\n    public int total = 0;\n")
+            + field + "    public override void Tick(float dt) { this.total = this.total + new Toy().Len(); }\n}\n";
     };
     Session s;
-    std::vector<hot::LoadResult> v1 = batch(kToyOld, old_keeper, 1);
-    v1.push_back(build("base.hot", kToyBase, {}, 1));
-    ASSERT_NO_FATAL_FAILURE(start(s, std::move(v1), "Keeper"));
-    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 2)));
-    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 3)));
-    for (int i = 0; i < 3; ++i)
-        s.world.Tick(kDt);
-    EXPECT_EQ(*fld<int>(s, "total"), 600) << "the first 300 come from the final object, the others from step 2";
-}
-
-TEST_P(FamilyTests, InitializerUsesANewConstructorOfAnImportedClass)
-{
-    const std::string old_keeper = toy_keeper("", "", "");
-    const std::string new_keeper =
-        toy_keeper("", "    public Toy toy = new Toy(5);\n", "this.total = this.toy.Len();");
-    const auto batch = [&](const char* toy, const std::string& keeper, uint32_t gen)
-    {
-        return batch_of(build("toy.hot", toy, {{"base.hot", kToyBase}}, gen),
-            build("keeper.hot", keeper, {{"base.hot", kToyBase}, {"toy.hot", toy}}, gen));
-    };
-    Session s;
-    std::vector<hot::LoadResult> v1 = batch(kToyOld, old_keeper, 1);
-    v1.push_back(build("base.hot", kToyBase, {}, 1));
-    ASSERT_NO_FATAL_FAILURE(start(s, std::move(v1), "Keeper"));
-    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 2)));
-    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 3)));
-    for (int i = 0; i < 3; ++i)
-        s.world.Tick(kDt);
-    const int* total = fld<int>(s, "total");
-    ASSERT_NE(total, nullptr);
-    EXPECT_GT(*total, 50);
-    EXPECT_LT(*total, 62) << "the new constructor sets id = 5";
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("toy.hot", toy1, {}, 1), build("keeper.hot", keeper(""), {{"toy.hot", toy1}}, 1)), "Keeper"));
+    std::vector<hot::LoadResult> v2 = batch_of(build("toy.hot", toy2, {}, 2),
+        build("keeper.hot", keeper("    public int p = new Toy().Power();\n"), {{"toy.hot", toy2}}, 2));
+    for (const hot::LoadResult& r : v2)
+        ASSERT_TRUE(r) << r.error;
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(v2)));
+    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
+    const hot::ReloadResult r = s.loader.commit_pending();
+    hot::set_restart_handler(nullptr);
+    hot::clear_restart_request();
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 7) << "the old generation goes on";
 }
 
 // An initializer throws after another one made an object. The new blocks go without a destructor, so
