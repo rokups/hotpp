@@ -6,7 +6,7 @@ class VKeeper : Actor {
     public override void Tick(float dt) {
         VToy t = new VToy();
         VBase v = t;
-        this.a = t.Twice();
+        this.a = t.Twice() + t.Same(0);
         this.b = v.Twice();
     }
 }
