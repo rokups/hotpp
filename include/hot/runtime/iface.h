@@ -74,12 +74,6 @@ template <class R, class... P> struct iface_pmf<R(P...)>
 {
     using type = R (StateBase::*)(P...);
 };
-template <class T> struct is_std_shared : std::false_type
-{
-};
-template <class T> struct is_std_shared<std::shared_ptr<T>> : std::true_type
-{
-};
 // The interface name of a key "I.M": the text before the last dot.
 HOT_HIDDEN std::string iface_of_key(const char* key)
 {

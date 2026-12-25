@@ -1,0 +1,60 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "this" where a "T?" handle is expected shares the ownership of the object.
+using "Actor.h";
+
+class Base { public int v = 1; }
+
+class Node : Base {
+    public Node? self = null;
+    public Base? parent = null;
+    public Node? Me() { return this; }
+    public int Take(Node? n) { return n?.v ?? -10; }
+    public int Use() {
+        Node? local = this;
+        self = this;
+        parent = this;
+        Node? me = Me();
+        var read = () => { Node? x = this; return x?.v ?? -10; };
+        int sum = (local?.v ?? -10) + (self?.v ?? -10) + (parent?.v ?? -10) + (me?.v ?? -10) + Take(this) + read();
+        self = null;
+        parent = null;
+        return sum;
+    }
+}
+
+class Reader : Actor {
+    public Node? held = null;
+    public Weak<Node> watch;
+    public int mode = 0;
+    public int sum = 0;
+    public int kept = 0;
+    public int freed = 0;
+
+    public Reader? Me() { return this; }
+    public void Take(Reader? r) {}
+
+    public override void Tick(float dt) {
+        if (mode == 0) {
+            if (true) {
+                var n = new Node();
+                watch = n;
+                sum = n.Use();
+                held = n.Me();
+            }
+            Node? seen = watch;
+            kept = seen?.v ?? 0;
+            seen = null;
+            held = null;
+            Node after = watch;
+            freed = after == null ? 1 : 0;
+        }
+        // The host owns this object, so no handle of it exists.
+        if (mode == 1) { Reader? local = this; }
+        if (mode == 2) { Take(this); }
+        if (mode == 3) { Reader? me = Me(); }
+        if (mode == 4) { var read = () => { Reader? x = this; }; read(); }
+    }
+}
