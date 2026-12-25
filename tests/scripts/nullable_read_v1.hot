@@ -1,0 +1,37 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A "T?" field before the declaration of T (design 07), and "?." on a bare property name.
+using "Actor.h";
+
+class Reader : Actor {
+    public Item? later = null;  // a class that comes later in the file
+    public Item? Prop { get; set; }
+    public static Item? Shared { get; set; }
+    public int none = 0;
+    public int bare = 0;
+    public int stat = 0;
+    public int lambda = 0;
+    public int chain = 0;
+
+    public override void Tick(float dt) {
+        none = (Prop?.V ?? 3) + (Shared?.V ?? 3);
+        later = new Item();
+        later.next = new Item(); // "next" is a self reference
+        Prop = later;
+        Shared = later;
+        bare = Prop?.V ?? 3;
+        chain = later.next?.V ?? 3;
+        stat = Shared?.V ?? 3;
+        var read = () => Prop?.V ?? 3;
+        lambda = read();
+        Prop = null;
+        Shared = null;
+    }
+}
+
+class Item {
+    public Item? next = null;
+    public int V = 5;
+}
