@@ -298,6 +298,15 @@ TEST(MovedLocal, ReadAfterMoveIsAnError)
     EXPECT_TRUE(has(l.diagnostics, "'v' is unassigned after 'std.move(v)' at line 8")) << l.diagnostics;
 }
 
+// C++17 calculates the value of an assignment before its target.
+TEST(MovedLocal, TargetAfterAMoveInTheValueIsAnError)
+{
+    const hotc::TranslateResult r = run("other[0] = std.move(other).size();");
+    EXPECT_TRUE(has(r.diagnostics, kMoved)) << r.diagnostics;
+    const hotc::TranslateResult ok = run("xs[0] = std.move(other).size();");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
 TEST(MovedLocal, AssignmentMakesItValidAgain)
 {
     const hotc::TranslateResult r = run("var a = std.move(other);\nother = a;\nvar n = other.size();");

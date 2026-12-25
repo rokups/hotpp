@@ -157,11 +157,6 @@ bool is_asserted(const Expr& e)
     return u && is_bang(*u);
 }
 
-bool is_assign_op(const std::string& op)
-{
-    return op == "=" || (op.size() >= 2 && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=");
-}
-
 // The names that a statement list assigns, in a lambda too. A "ref r = p;" counts for both names.
 template <class Drive> std::set<std::string> assigned_by(Drive&& drive)
 {

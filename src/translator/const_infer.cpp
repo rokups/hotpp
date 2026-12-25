@@ -21,11 +21,6 @@ namespace
 
 using namespace ast;
 
-bool is_assign_op(const std::string& op)
-{
-    return op == "=" || (op.size() >= 2 && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=");
-}
-
 // The name at the root of an access path. "exact" is true when the path is the bare name
 // (maybe in parentheses). A path through "*", "." or "[]" is not exact. A cast to a reference type
 // keeps the path. Any other cast makes a value, so it has no root.

@@ -6660,226 +6660,7 @@ struct Lowerer
         }
         else if (auto* b = std::get_if<BinaryExpr>(&x.v))
         {
-            if (b->lhs && b->rhs && unwrap_operator(b->op))
-            {
-                implicit_unwrap(b->lhs);
-                implicit_unwrap(b->rhs);
-            }
-            if (b->lhs && b->rhs && (b->op == "&&" || b->op == "||"))
-            {
-                unwrap_bool_optional(b->lhs);
-                unwrap_bool_optional(b->rhs);
-            }
-            if (b->op == "=" && b->lhs && b->rhs)
-            {
-                // A cast "(C)x" is a handle, never the storage of a value object.
-                if (is_value_object(type_of(*b->lhs)) && !std::holds_alternative<UnaryExpr>(b->lhs->v))
-                    return value_object_assign(e, *b);
-                else if (is_value_ref(*b->lhs))
-                    value_wrap(b->rhs, type_of(*b->lhs)); // the object is copied into the box
-                else
-                {
-                    coerce(b->rhs, type_of(*b->lhs));
-                    value_not_to_handle(b->rhs, type_of(*b->lhs));
-                }
-            }
-            else if (b->lhs && b->rhs && b->op.size() == 2 && b->op[1] == '=' && std::strchr("+-*/", b->op[0]))
-                narrow_compound(*b);
-            if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
-            { // "x == null" and "x != null" on a "T?" compare with the empty optional
-                if (std::holds_alternative<NullExpr>(b->rhs->v) && is_optional(type_of(*b->lhs)))
-                    coerce(b->rhs, type_of(*b->lhs));
-                else if (std::holds_alternative<NullExpr>(b->lhs->v) && is_optional(type_of(*b->rhs)))
-                    coerce(b->lhs, type_of(*b->rhs));
-            }
-            // "f == null" and "f != null" on a std.function: "!f" and "static_cast<bool>(f)".
-            if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
-            {
-                ExprP* fn = nullptr;
-                if (std::holds_alternative<NullExpr>(b->rhs->v) && is_function_expr(*b->lhs))
-                    fn = &b->lhs;
-                else if (std::holds_alternative<NullExpr>(b->lhs->v) && is_function_expr(*b->rhs))
-                    fn = &b->rhs;
-                if (fn)
-                {
-                    const uint32_t pos = pos_of(**fn);
-                    expr(*fn);
-                    const std::string text = print(**fn);
-                    const bool plain = text.find_first_not_of(
-                                           "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.:->")
-                        == std::string::npos;
-                    e = raw(b->op == "==" ? "!" + (plain ? text : "(" + text + ")") : "static_cast<bool>(" + text + ")",
-                        pos);
-                    return;
-                }
-            }
-            if (b->lhs && b->rhs && op_on_handle(*b->lhs, b->op, 1, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
-                return;
-            if (b->lhs && b->rhs && is_assign_op(b->op) && op_index_target_error(*b->lhs, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
-                return;
-            if (b->lhs && b->rhs && op_compound_error(*b, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
-                return;
-            if (b->lhs && b->rhs && op_rhs_error(x, *b, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
-                return;
-            if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs
-                && (is_value_ref(*b->lhs) || is_value_ref(*b->rhs))
-                && !(op_use(x) && op_rhs_problem(*op_use(x), *b->rhs).empty()))
-            {
-                error(b->pos != 0 ? b->pos : pos_of(*b->lhs),
-                    "'" + b->op + "' is not valid for a value of a class: it is never null and it has no identity");
-                return;
-            }
-            if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs
-                && (iface_named(type_of(*b->lhs)) || iface_named(type_of(*b->rhs))))
-            {
-                iface_compare(e, *b);
-                return;
-            }
-            if (is_assign_op(b->op) && b->lhs && safe_target(*b->lhs))
-            {
-                error(pos_of(*b->lhs), "'?.' cannot be the target of an assignment inside an expression");
-                return;
-            }
-            if (is_assign_op(b->op) && b->lhs && copy_write_target(*b->lhs, false, pos_of(*b->lhs)))
-                return;
-            if (b->op == "??" && b->lhs && b->rhs
-                && (is_value_object(type_of(*b->lhs)) || is_value_object(type_of(*b->rhs))))
-            {
-                error(b->pos, "a value object is never null: '?\?' does not apply to it");
-                return;
-            }
-            if (b->op == "??" && b->lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v)
-                && is_optional(type_of(*b->lhs)))
-            { // "x ?? null" on a "T?" is "x": the empty optional adds nothing
-                ExprP lhs = std::move(b->lhs);
-                expr(lhs);
-                e = std::move(lhs);
-                return;
-            }
-            // "w = e" writes the weak handle "w": the target is not locked. "w = null" resets it.
-            if (b->op == "=")
-                method_group(b->rhs, false);
-            if (b->op == "=" && b->lhs)
-                member_chain(b->lhs);
-            bool use_lit_add = false;
-            if ((b->op == "+" || b->op == "-") && b->lhs && b->rhs)
-            {
-                member_chain(b->lhs);
-                member_chain(b->rhs);
-                if (!literal_sum(*b, use_lit_add))
-                    return;
-            }
-            const int widen = mixed_sign_operand(*b);
-            // MIGRATION-TEMP: remove after migration (the text of the int with uint warning)
-            const std::string widen_text = widen != 0 ? print(x) : std::string();
-            if (b->lhs && b->rhs && b->op != "<<" && b->op != ">>" && b->op != "<<=" && b->op != ">>=" && b->op != "=")
-            { // a literal takes the type of the other operand
-                lit_neighbor(b->lhs.get(), b->rhs.get());
-                lit_neighbor(b->rhs.get(), b->lhs.get());
-            }
-            const char* checked_name = checked_depth > 0 && b->lhs && b->rhs ? checked_helper(b->op) : nullptr;
-            const bool div_op = (b->op == "/" || b->op == "%" || b->op == "/=" || b->op == "%=") && b->lhs && b->rhs;
-            const bool shift_op = (b->op == "<<" || b->op == ">>" || b->op == "<<=" || b->op == ">>=") && b->lhs && b->rhs;
-            if (div_op || shift_op || checked_name)
-            { // the kinds need the form that the lowering of the name chain gives
-                member_chain(b->lhs);
-                member_chain(b->rhs);
-            }
-            const bool use_checked = checked_name && num_kind(*b->lhs) != NumKind::Float
-                && num_kind(*b->lhs) != NumKind::Other && num_kind(*b->rhs) != NumKind::Float
-                && num_kind(*b->rhs) != NumKind::Other;
-            const bool use_div = div_op && div_checked(num_kind(*b->lhs), *b->rhs);
-            const bool use_shift = shift_op && is_int_shift(num_kind(*b->lhs), *b->rhs);
-            const bool weak_lhs = b->op == "=" && b->lhs && is_weak_handle(*b->lhs);
-            const bool reset = weak_lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v);
-            if (weak_lhs)
-                reject_weak_new(b->rhs);
-            if (b->lhs && b->op.back() == '=' && b->op != "==" && b->op != "!=" && b->op != "<=" && b->op != ">=")
-            { // "Length" of an array is read-only
-                const auto* nm = std::get_if<NameExpr>(&b->lhs->v);
-                const auto* mm = std::get_if<MemberExpr>(&b->lhs->v);
-                if ((nm && nm->parts.size() == 2 && nm->parts[1] == "Length" && array_named(nm->parts[0]))
-                    || (mm && mm->name == "Length" && mm->obj && array_of(*mm->obj)))
-                {
-                    error(pos_of(*b->lhs), "'Length' of an array is read-only: a fixed array has a constant length, and a vector changes it with 'Resize' or 'Add'");
-                    return;
-                }
-            }
-            target_next = weak_lhs;
-            expr(b->lhs);
-            if (reset)
-            {
-                const uint32_t reset_pos = b->pos;
-                std::vector<ExprP> reset_args;
-                reset_args.push_back(std::move(b->lhs));
-                e = call_of("hot::reset_weak", std::move(reset_args), reset_pos);
-                return;
-            }
-            // The right side of "??" is in a lambda: it cannot hold an "await".
-            if (b->op == "??")
-                ++lazy_depth;
-            expr(b->rhs);
-            if (b->op == "??")
-                --lazy_depth;
-            if (widen != 0)
-            {
-                ExprP& side = widen == 1 ? b->lhs : b->rhs;
-                const uint32_t widen_pos = pos_of(*side);
-                widen_operand(side);
-                // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
-                warn_new_type(widen_pos, widen_text, "long", "int with uint gives long");
-            }
-            if (use_lit_add)
-            {
-                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                e = call_of("hot::lit_add", args_of(std::move(b->lhs), std::move(b->rhs)), pos);
-                return;
-            }
-            // In a checked block "+", "-" and "*" call hot::checked_add, hot::checked_sub and hot::checked_mul. A
-            // compound form passes the target by reference.
-            if (use_checked)
-            {
-                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                const bool assign = b->op.back() == '=';
-                e = target_call(std::string("hot::checked_") + checked_name, std::move(b->lhs), std::move(b->rhs), assign, pos);
-                return;
-            }
-            // An integer "/" and "%" call the checked helper. A compound form passes the target by
-            // reference, so the helper evaluates it one time.
-            if (use_div)
-            {
-                const bool assign = b->op.back() == '=';
-                const std::string name = std::string(checked_depth > 0 ? "checked_" : "") + (b->op[0] == '/' ? "div" : "mod")
-                    + (assign ? "_assign" : "");
-                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                e = target_call("hot::" + name, std::move(b->lhs), std::move(b->rhs), assign, pos);
-                return;
-            }
-            // The shifts do the same with hot::shl and hot::shr.
-            if (use_shift)
-            {
-                const bool assign = b->op.back() == '=';
-                const std::string name = std::string(b->op[0] == '<' ? "shl" : "shr") + (assign ? "_assign" : "");
-                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                e = target_call("hot::" + name, std::move(b->lhs), std::move(b->rhs), assign, pos);
-                return;
-            }
-            // "x ?? y" is a call of the runtime helper. The helper reads x one time. The
-            // second argument is a lambda, so y runs only when x is false.
-            if (b->op == "??" && b->lhs && b->rhs)
-            {
-                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
-                ExprP inner = make_expr(ParenExpr{std::move(b->rhs), 0});
-                // A default value is not in a function, so its lambda has no capture. The lambda gives a
-                // value (not a reference), so a temporary on the right side cannot dangle.
-                const std::string open = cx.in_default
-                    ? std::string("[]() -> auto { return ")
-                    : "[&" + binding_captures(bindings, print(*inner), true) + "]() -> auto { return ";
-                ExprP head = make_expr(UnaryExpr{open, std::move(inner), false, 0});
-                ExprP lazy = make_expr(UnaryExpr{"; }", std::move(head), true, 0});
-                e = call_of("hot::coalesce", args_of(std::move(b->lhs), std::move(lazy)), pos);
-                return;
-            }
+            binary_expr(e, b);
         }
         else if (auto* t = std::get_if<TernaryExpr>(&x.v))
         {
@@ -6921,6 +6702,235 @@ struct Lowerer
                 nested_collection(a);
             exprs(co->elems);
             exprs(co->values);
+        }
+    }
+
+    // The binary operator branch of expr(). "b" is the node of "e".
+    void binary_expr(ExprP& e, BinaryExpr* b)
+    {
+        Expr& x = *e;
+        if (b->lhs && b->rhs && unwrap_operator(b->op))
+        {
+            implicit_unwrap(b->lhs);
+            implicit_unwrap(b->rhs);
+        }
+        if (b->lhs && b->rhs && (b->op == "&&" || b->op == "||"))
+        {
+            unwrap_bool_optional(b->lhs);
+            unwrap_bool_optional(b->rhs);
+        }
+        if (b->op == "=" && b->lhs && b->rhs)
+        {
+            // A cast "(C)x" is a handle, never the storage of a value object.
+            if (is_value_object(type_of(*b->lhs)) && !std::holds_alternative<UnaryExpr>(b->lhs->v))
+                return value_object_assign(e, *b);
+            else if (is_value_ref(*b->lhs))
+                value_wrap(b->rhs, type_of(*b->lhs)); // the object is copied into the box
+            else
+            {
+                coerce(b->rhs, type_of(*b->lhs));
+                value_not_to_handle(b->rhs, type_of(*b->lhs));
+            }
+        }
+        else if (b->lhs && b->rhs && b->op.size() == 2 && b->op[1] == '=' && std::strchr("+-*/", b->op[0]))
+            narrow_compound(*b);
+        if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
+        { // "x == null" and "x != null" on a "T?" compare with the empty optional
+            if (std::holds_alternative<NullExpr>(b->rhs->v) && is_optional(type_of(*b->lhs)))
+                coerce(b->rhs, type_of(*b->lhs));
+            else if (std::holds_alternative<NullExpr>(b->lhs->v) && is_optional(type_of(*b->rhs)))
+                coerce(b->lhs, type_of(*b->rhs));
+        }
+        // "f == null" and "f != null" on a std.function: "!f" and "static_cast<bool>(f)".
+        if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs)
+        {
+            ExprP* fn = nullptr;
+            if (std::holds_alternative<NullExpr>(b->rhs->v) && is_function_expr(*b->lhs))
+                fn = &b->lhs;
+            else if (std::holds_alternative<NullExpr>(b->lhs->v) && is_function_expr(*b->rhs))
+                fn = &b->rhs;
+            if (fn)
+            {
+                const uint32_t pos = pos_of(**fn);
+                expr(*fn);
+                const std::string text = print(**fn);
+                const bool plain =
+                    text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.:->")
+                    == std::string::npos;
+                e = raw(
+                    b->op == "==" ? "!" + (plain ? text : "(" + text + ")") : "static_cast<bool>(" + text + ")", pos);
+                return;
+            }
+        }
+        if (b->lhs && b->rhs && op_on_handle(*b->lhs, b->op, 1, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
+            return;
+        if (b->lhs && b->rhs && is_assign_op(b->op)
+            && op_index_target_error(*b->lhs, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
+            return;
+        if (b->lhs && b->rhs && op_compound_error(*b, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
+            return;
+        if (b->lhs && b->rhs && op_rhs_error(x, *b, b->pos != 0 ? b->pos : pos_of(*b->lhs)))
+            return;
+        if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs && (is_value_ref(*b->lhs) || is_value_ref(*b->rhs))
+            && !(op_use(x) && op_rhs_problem(*op_use(x), *b->rhs).empty()))
+        {
+            error(b->pos != 0 ? b->pos : pos_of(*b->lhs),
+                "'" + b->op + "' is not valid for a value of a class: it is never null and it has no identity");
+            return;
+        }
+        if ((b->op == "==" || b->op == "!=") && b->lhs && b->rhs
+            && (iface_named(type_of(*b->lhs)) || iface_named(type_of(*b->rhs))))
+        {
+            iface_compare(e, *b);
+            return;
+        }
+        if (is_assign_op(b->op) && b->lhs && safe_target(*b->lhs))
+        {
+            error(pos_of(*b->lhs), "'?.' cannot be the target of an assignment inside an expression");
+            return;
+        }
+        if (is_assign_op(b->op) && b->lhs && copy_write_target(*b->lhs, false, pos_of(*b->lhs)))
+            return;
+        if (b->op == "??" && b->lhs && b->rhs
+            && (is_value_object(type_of(*b->lhs)) || is_value_object(type_of(*b->rhs))))
+        {
+            error(b->pos, "a value object is never null: '?\?' does not apply to it");
+            return;
+        }
+        if (b->op == "??" && b->lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v)
+            && is_optional(type_of(*b->lhs)))
+        { // "x ?? null" on a "T?" is "x": the empty optional adds nothing
+            ExprP lhs = std::move(b->lhs);
+            expr(lhs);
+            e = std::move(lhs);
+            return;
+        }
+        // "w = e" writes the weak handle "w": the target is not locked. "w = null" resets it.
+        if (b->op == "=")
+            method_group(b->rhs, false);
+        if (b->op == "=" && b->lhs)
+            member_chain(b->lhs);
+        bool use_lit_add = false;
+        if ((b->op == "+" || b->op == "-") && b->lhs && b->rhs)
+        {
+            member_chain(b->lhs);
+            member_chain(b->rhs);
+            if (!literal_sum(*b, use_lit_add))
+                return;
+        }
+        const int widen = mixed_sign_operand(*b);
+        // MIGRATION-TEMP: remove after migration (the text of the int with uint warning)
+        const std::string widen_text = widen != 0 ? print(x) : std::string();
+        if (b->lhs && b->rhs && b->op != "<<" && b->op != ">>" && b->op != "<<=" && b->op != ">>=" && b->op != "=")
+        { // a literal takes the type of the other operand
+            lit_neighbor(b->lhs.get(), b->rhs.get());
+            lit_neighbor(b->rhs.get(), b->lhs.get());
+        }
+        const char* checked_name = checked_depth > 0 && b->lhs && b->rhs ? checked_helper(b->op) : nullptr;
+        const bool div_op = (b->op == "/" || b->op == "%" || b->op == "/=" || b->op == "%=") && b->lhs && b->rhs;
+        const bool shift_op = (b->op == "<<" || b->op == ">>" || b->op == "<<=" || b->op == ">>=") && b->lhs && b->rhs;
+        if (div_op || shift_op || checked_name)
+        { // the kinds need the form that the lowering of the name chain gives
+            member_chain(b->lhs);
+            member_chain(b->rhs);
+        }
+        const bool use_checked = checked_name && num_kind(*b->lhs) != NumKind::Float
+            && num_kind(*b->lhs) != NumKind::Other && num_kind(*b->rhs) != NumKind::Float
+            && num_kind(*b->rhs) != NumKind::Other;
+        const bool use_div = div_op && div_checked(num_kind(*b->lhs), *b->rhs);
+        const bool use_shift = shift_op && is_int_shift(num_kind(*b->lhs), *b->rhs);
+        const bool weak_lhs = b->op == "=" && b->lhs && is_weak_handle(*b->lhs);
+        const bool reset = weak_lhs && b->rhs && std::holds_alternative<NullExpr>(b->rhs->v);
+        if (weak_lhs)
+            reject_weak_new(b->rhs);
+        if (b->lhs && is_assign_op(b->op))
+        { // "Length" of an array is read-only
+            const auto* nm = std::get_if<NameExpr>(&b->lhs->v);
+            const auto* mm = std::get_if<MemberExpr>(&b->lhs->v);
+            if ((nm && nm->parts.size() == 2 && nm->parts[1] == "Length" && array_named(nm->parts[0]))
+                || (mm && mm->name == "Length" && mm->obj && array_of(*mm->obj)))
+            {
+                error(pos_of(*b->lhs),
+                    "'Length' of an array is read-only: a fixed array has a constant length, and a vector changes it "
+                    "with 'Resize' or 'Add'");
+                return;
+            }
+        }
+        target_next = weak_lhs;
+        expr(b->lhs);
+        if (reset)
+        {
+            const uint32_t reset_pos = b->pos;
+            std::vector<ExprP> reset_args;
+            reset_args.push_back(std::move(b->lhs));
+            e = call_of("hot::reset_weak", std::move(reset_args), reset_pos);
+            return;
+        }
+        // The right side of "??" is in a lambda: it cannot hold an "await".
+        if (b->op == "??")
+            ++lazy_depth;
+        expr(b->rhs);
+        if (b->op == "??")
+            --lazy_depth;
+        if (widen != 0)
+        {
+            ExprP& side = widen == 1 ? b->lhs : b->rhs;
+            const uint32_t widen_pos = pos_of(*side);
+            widen_operand(side);
+            // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
+            warn_new_type(widen_pos, widen_text, "long", "int with uint gives long");
+        }
+        if (use_lit_add)
+        {
+            const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+            e = call_of("hot::lit_add", args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+            return;
+        }
+        // In a checked block "+", "-" and "*" call hot::checked_add, hot::checked_sub and hot::checked_mul. A
+        // compound form passes the target by reference.
+        if (use_checked)
+        {
+            const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+            const bool assign = b->op.back() == '=';
+            e = target_call(
+                std::string("hot::checked_") + checked_name, std::move(b->lhs), std::move(b->rhs), assign, pos);
+            return;
+        }
+        // An integer "/" and "%" call the checked helper. A compound form passes the target by
+        // reference, so the helper evaluates it one time.
+        if (use_div)
+        {
+            const bool assign = b->op.back() == '=';
+            const std::string name = std::string(checked_depth > 0 ? "checked_" : "")
+                + (b->op[0] == '/' ? "div" : "mod") + (assign ? "_assign" : "");
+            const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+            e = target_call("hot::" + name, std::move(b->lhs), std::move(b->rhs), assign, pos);
+            return;
+        }
+        // The shifts do the same with hot::shl and hot::shr.
+        if (use_shift)
+        {
+            const bool assign = b->op.back() == '=';
+            const std::string name = std::string(b->op[0] == '<' ? "shl" : "shr") + (assign ? "_assign" : "");
+            const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+            e = target_call("hot::" + name, std::move(b->lhs), std::move(b->rhs), assign, pos);
+            return;
+        }
+        // "x ?? y" is a call of the runtime helper. The helper reads x one time. The
+        // second argument is a lambda, so y runs only when x is false.
+        if (b->op == "??" && b->lhs && b->rhs)
+        {
+            const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+            ExprP inner = make_expr(ParenExpr{std::move(b->rhs), 0});
+            // A default value is not in a function, so its lambda has no capture. The lambda gives a
+            // value (not a reference), so a temporary on the right side cannot dangle.
+            const std::string open = cx.in_default
+                ? std::string("[]() -> auto { return ")
+                : "[&" + binding_captures(bindings, print(*inner), true) + "]() -> auto { return ";
+            ExprP head = make_expr(UnaryExpr{open, std::move(inner), false, 0});
+            ExprP lazy = make_expr(UnaryExpr{"; }", std::move(head), true, 0});
+            e = call_of("hot::coalesce", args_of(std::move(b->lhs), std::move(lazy)), pos);
+            return;
         }
     }
 
@@ -7129,13 +7139,6 @@ struct Lowerer
         nm.pos = nm.last_pos = t->bind_pos;
         *leaf = make_expr(std::move(nm)); // "t" is gone now
         return bd;
-    }
-
-    // True for an assignment operator ("=", "+=" and so on), but not for a comparison.
-    static bool is_assign_op(const std::string& op)
-    {
-        return op == "="
-            || (op.size() >= 2 && op.back() == '=' && op != "==" && op != "!=" && op != "<=" && op != ">=");
     }
 
     // The innermost "?." in the leftmost chain of the expression of a statement. The chain goes
