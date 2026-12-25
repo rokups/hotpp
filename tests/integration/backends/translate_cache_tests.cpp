@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -27,6 +28,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
 
 namespace
 {
@@ -774,6 +778,34 @@ std::unique_ptr<hot::ClangFilesBackend> make_backend(
 }
 
 } // namespace
+
+#ifndef _WIN32
+// A write that fails at the close (a full disk) keeps the old slot file and leaves no temp file.
+TEST(TranslateCacheBackend, AFailedWriteKeepsTheSlotFile)
+{
+    TestScratch scratch;
+    const auto backend = make_backend(scratch, "w", scratch.file("cache"));
+    backend->seed_slots("A 1\n");
+    std::vector<fs::path> files;
+    for (const auto& e : fs::recursive_directory_iterator(scratch.file("w")))
+        if (e.is_regular_file() && fs::file_size(e.path()) == 4)
+            files.push_back(e.path());
+    ASSERT_EQ(files.size(), 1u);
+    struct rlimit old{};
+    ASSERT_EQ(getrlimit(RLIMIT_FSIZE, &old), 0);
+    const auto old_signal = std::signal(SIGXFSZ, SIG_IGN);
+    struct rlimit small = old;
+    small.rlim_cur = 8;
+    ASSERT_EQ(setrlimit(RLIMIT_FSIZE, &small), 0);
+    backend->seed_slots("B 2\nB 3\nB 4\n");
+    setrlimit(RLIMIT_FSIZE, &old);
+    std::signal(SIGXFSZ, old_signal);
+    std::ifstream in(files[0], std::ios::binary);
+    EXPECT_EQ(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()), "A 1\n");
+    for (const auto& e : fs::recursive_directory_iterator(scratch.file("w")))
+        EXPECT_NE(e.path().extension(), ".tmp") << e.path();
+}
+#endif
 
 TEST(TranslateCacheBackend, SecondBackendHits)
 {

@@ -241,7 +241,8 @@ bool write_text(const std::string& path, const std::string& text)
     if (!f)
         return false;
     f << text;
-    return static_cast<bool>(f);
+    f.close(); // the close writes the buffer: a full disk fails here
+    return !f.fail();
 }
 
 // Writes the file through a temp file and a rename, so a reader never sees a part of the text.
@@ -259,9 +260,12 @@ bool write_text_replace(const std::string& path, const std::string& text, int64_
     const unsigned long pid = static_cast<unsigned long>(getpid());
 #endif
     const std::string tmp = path + "." + std::to_string(pid) + "." + std::to_string(counter++) + ".tmp";
-    if (!write_text(tmp, text))
-        return false;
     std::error_code ec;
+    if (!write_text(tmp, text))
+    {
+        fs::remove(tmp, ec);
+        return false;
+    }
     if (mtime && size)
     {
         std::error_code e1, e2;
@@ -583,9 +587,10 @@ void write_text_atomic(const fs::path& path, const std::string& text)
 {
     const fs::path tmp = path.string() + ".tmp" + std::to_string(hot::detail::process_id());
     std::error_code ec;
-    if (write_text(tmp.string(), text))
+    const bool written = write_text(tmp.string(), text);
+    if (written)
         fs::rename(tmp, path, ec);
-    if (ec || !fs::exists(path, ec))
+    if (!written || ec || !fs::exists(path, ec))
         fs::remove(tmp, ec);
 }
 
