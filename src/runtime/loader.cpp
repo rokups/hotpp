@@ -53,6 +53,7 @@ struct PendingUnit
 // A staged reload: one or more units that one commit makes live.
 struct Loader::Pending
 {
+    std::set<std::string> unreached; // see request_reload
     std::vector<PendingUnit> units;
 };
 
@@ -1032,13 +1033,6 @@ unsigned Loader::frame_boundary()
     return unloaded;
 }
 
-std::string Loader::unit_of(const std::string& cls) const
-{
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto it = unit_of_.find(cls);
-    return it != unit_of_.end() ? it->second : std::string();
-}
-
 LoaderStats Loader::stats() const
 {
     LoaderStats st;
@@ -1235,7 +1229,7 @@ ReloadResult Loader::request_reload(LoadResult built)
     return request_reload(std::move(*built.module));
 }
 
-ReloadResult Loader::request_reload(std::vector<LoadResult> built)
+ReloadResult Loader::request_reload(std::vector<LoadResult> built, std::set<std::string> unreached)
 {
     std::vector<Module> modules;
     modules.reserve(built.size());
@@ -1245,7 +1239,7 @@ ReloadResult Loader::request_reload(std::vector<LoadResult> built)
             return request_reload(std::move(r)); // the mapping of a backend failure
         modules.push_back(std::move(*r.module));
     }
-    return request_reload(std::move(modules));
+    return request_reload(std::move(modules), std::move(unreached));
 }
 
 ReloadResult Loader::request_reload(Module module)
@@ -1255,7 +1249,7 @@ ReloadResult Loader::request_reload(Module module)
     return request_reload(std::move(modules));
 }
 
-ReloadResult Loader::request_reload(std::vector<Module> modules)
+ReloadResult Loader::request_reload(std::vector<Module> modules, std::set<std::string> unreached)
 {
     // A module with no generation number gets the next number after the active generation.
     uint32_t next_generation = 0;
@@ -1283,6 +1277,7 @@ ReloadResult Loader::request_reload(std::vector<Module> modules)
         return failed(ReloadReason::BadModule, "the batch has no module");
     auto p = std::make_unique<Pending>();
     p->units.resize(modules.size());
+    p->unreached = std::move(unreached);
     for (size_t i = 0; i < modules.size(); ++i)
     {
         PendingUnit& u = p->units[i];
@@ -1423,8 +1418,20 @@ ReloadResult Loader::check_links(const Pending& p) const
             return failed(ReloadReason::BadModule, "the batch has two modules of unit '" + u.module.unit + "'");
         for (const auto& [name, e] : u.staged.entries())
             if (const auto [it, added] = owner.emplace(name, u.module.unit); !added)
-                return failed(ReloadReason::BadModule,
-                    "class " + name + " is in two units ('" + it->second + "' and '" + u.module.unit + "')", {name});
+            {
+                // One pair is no error: the unreached live owner of the class and a reached unit.
+                // validate_and_stage then gives ClassMoved or an error, never Pending. The map keeps
+                // the reached unit, so a second reached unit is still an error.
+                const auto uo = unit_of_.find(name);
+                const auto left = [&](const std::string& a, const std::string& b)
+                { return uo != unit_of_.end() && uo->second == a && p.unreached.count(a) && !p.unreached.count(b); };
+                if (left(it->second, u.module.unit))
+                    it->second = u.module.unit;
+                else if (!left(u.module.unit, it->second))
+                    return failed(ReloadReason::BadModule,
+                        "class " + name + " is in two units ('" + it->second + "' and '" + u.module.unit + "')",
+                        {name});
+            }
     }
     // An import in the batch or live must have the interface hash that the importer compiled against.
     // An import that is not a unit is bridged: the importer has a copy of it (the load accepts it too).
@@ -1580,8 +1587,8 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             {
                 if (const auto uo = unit_of_.find(name); uo != unit_of_.end() && uo->second != u.module.unit)
                 {
-                    // ClassMoved: the old unit no longer has the class. Else two units have it.
-                    bool moved = removed_.count(name) != 0;
+                    // ClassMoved: the old unit no longer has the class, or is unreached. Else two units have it.
+                    bool moved = removed_.count(name) != 0 || p->unreached.count(uo->second) != 0;
                     for (const PendingUnit& old : p->units)
                         moved = moved || (old.module.unit == uo->second && !old.staged.find(name));
                     ReloadResult r = failed(moved ? ReloadReason::ClassMoved : ReloadReason::BadModule,

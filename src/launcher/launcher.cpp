@@ -307,16 +307,6 @@ std::vector<std::string> all_dependencies(const std::map<std::string, UnitState>
     return out;
 }
 
-// A module without a class: the unit that gets it loses its classes and its imports.
-hot::LoadResult empty_unit(const std::string& unit)
-{
-    hot::LoadResult r;
-    r.module.emplace();
-    r.module->register_fn = [](hot::Registry&) {};
-    r.module->unit = unit;
-    return r;
-}
-
 // Builds the units in "todo" as one batch (design: modules, step 4). Each unit is its own module. A
 // unit that the batch does not know yet (a new import) joins the batch. When the interface hash of a
 // unit changes, its importers join the batch too, until no hash changes. "known" is the table of
@@ -453,8 +443,9 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
     return out;
 }
 
-// The units that the entry script reaches through the "using" lines.
-std::set<std::string> reached_units(const std::map<std::string, UnitState>& units, const std::string& main_unit)
+// The live units that the entry script no longer reaches through the "using" lines. They stay
+// loaded: their live objects keep their code.
+std::set<std::string> unreached_units(const std::map<std::string, UnitState>& units, const std::string& main_unit)
 {
     std::set<std::string> seen{main_unit};
     std::vector<std::string> todo{main_unit};
@@ -467,44 +458,11 @@ std::set<std::string> reached_units(const std::map<std::string, UnitState>& unit
                 if (seen.insert(dep).second)
                     todo.push_back(dep);
     }
-    return seen;
-}
-
-// Asks the loader for the reload. A live unit that the entry script no longer reaches stays loaded:
-// its live objects keep their code. A reached unit can declare a class of it again. That is a moved
-// class and not two units, because a new process does not load the old unit. So the second request
-// has an empty module for each such unit, as for a deleted file.
-hot::ReloadResult request_batch(hot::Loader& loader, std::vector<hot::LoadResult> built,
-    const std::map<std::string, UnitState>& units, const std::string& main_unit)
-{
-    const std::vector<hot::LoadResult> batch = built;
-    const hot::ReloadResult first = loader.request_reload(std::move(built));
-    const std::set<std::string> reached = reached_units(units, main_unit);
-    std::set<std::string> emptied;
-    hot::ReloadResult r = first;
-    while (r.reason == hot::ReloadReason::BadModule && !r.classes.empty())
-    {
-        // Only the owner of a live class replaces a module of the batch: then the loader cannot
-        // accept the batch and remove classes. It can only ask for a restart or fail.
-        const std::string owner = loader.unit_of(r.classes.front());
-        if (owner.empty() || reached.count(owner) || !emptied.insert(owner).second)
-            break;
-        std::vector<hot::LoadResult> again = batch;
-        std::set<std::string> in_batch;
-        for (hot::LoadResult& m : again)
-            if (m.module)
-            {
-                in_batch.insert(m.module->unit);
-                if (emptied.count(m.module->unit))
-                    m = empty_unit(m.module->unit);
-            }
-        for (const auto& [name, u] : units)
-            if (!reached.count(name) && !in_batch.count(name))
-                again.push_back(empty_unit(name));
-        r = loader.request_reload(std::move(again));
-    }
-    const bool restart = r.status == hot::ReloadStatus::FullReloadRequired || r.reason == hot::ReloadReason::ClassMoved;
-    return restart ? r : first;
+    std::set<std::string> out;
+    for (const auto& [name, u] : units)
+        if (!seen.count(name))
+            out.insert(name);
+    return out;
 }
 
 // Pins a generation while the object lives, also when an exception leaves the scope.
@@ -1076,7 +1034,7 @@ PollStatus Program::poll()
                 take_stamps(pre, impl.dependencies, false);
                 std::map<std::string, UnitState> next_units = std::move(built.units);
                 const hot::ReloadResult requested =
-                    request_batch(impl.loader, std::move(built.results), next_units, impl.main_unit);
+                    impl.loader.request_reload(std::move(built.results), unreached_units(next_units, impl.main_unit));
                 if (requested.status != hot::ReloadStatus::Pending)
                     impl.retry.insert(built.attempted.begin(), built.attempted.end());
                 if (requested.status == hot::ReloadStatus::Pending)

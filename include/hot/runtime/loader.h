@@ -236,9 +236,12 @@ public:
     // module block and the new function table of the unit, and the importers find them by name
     // (detail::set_unit_resolver, shell.h). A class reference finds the canonical record, which
     // never changes (detail::set_class_resolver).
-    ReloadResult request_reload(std::vector<Module> modules);
+    // "unreached" names the live units that the program no longer imports. A new process does not
+    // load them. So a class of such a unit that another unit declares is a moved class (ClassMoved),
+    // not a class in two units.
+    ReloadResult request_reload(std::vector<Module> modules, std::set<std::string> unreached = {});
     // The batch form of request_reload(LoadResult). The first failed LoadResult gives the result.
-    ReloadResult request_reload(std::vector<LoadResult> built);
+    ReloadResult request_reload(std::vector<LoadResult> built, std::set<std::string> unreached = {});
     bool reload_pending() const
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -263,8 +266,6 @@ public:
     SyncMode sync_mode() const;
 
     LoaderStats stats() const;
-    // The unit of a live class. Empty when the class is not live or has no unit.
-    std::string unit_of(const std::string& cls) const;
     // Calls "visit" once for each live script object, in no fixed order. The record of the
     // object is self->cls. Its canonical record is self->cls->canonical, or self->cls when that
     // is null. Call it on the main thread only, for example after commit_pending. The walk holds

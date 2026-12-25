@@ -922,7 +922,65 @@ TEST(Launcher, ClassMovedFromAnUnreachedImportRestarts)
     }
 }
 
-// An edit that only removes an import does not remove the unit: it reloads live.
+// The first step loads "files" and imports "using_before". Then "edit" changes the files. A class of
+// a unit that no "using" line reaches is declared again: the program restarts.
+void expect_restart_after(const std::string& step, const std::string& using_before,
+    const std::vector<std::pair<std::string, std::string>>& files, const std::function<void(ReloadFixture&)>& edit)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, step, using_before, files)) << f.logs.back();
+        edit(f);
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::RestartPending) << f.logs.back();
+    }
+}
+
+const char* const kUsesBase = "using \"base.hot\";\nclass Util { public static int Bonus() { return Base.V(); } }\n";
+const char* const kBase = "class Base { public static int V() { return 1; } }\n";
+const char* const kUtilAgain = "class Util { public static int Bonus() { return 10; } }\n";
+
+// Two units become unreached: "util.hot" and its import "base.hot".
+TEST(Launcher, ClassMovedFromAnUnreachedImportChainRestarts)
+{
+    expect_restart_after("return Util.Bonus();", "using \"util.hot\";\n",
+        {{"util.hot", kUsesBase}, {"base.hot", kBase}}, [](ReloadFixture& f)
+    {
+        write_file(f.dir, "util2.hot", kUtilAgain);
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+    });
+}
+
+// An earlier edit removed the import of "x.hot". The unit stays loaded.
+TEST(Launcher, ClassMovedAfterAnEarlierRemovedImportRestarts)
+{
+    expect_restart_after("return Util.Bonus();", "using \"util.hot\";\nusing \"x.hot\";\n",
+        {{"util.hot", kUtilOne}, {"x.hot", "class X { }\n"}}, [](ReloadFixture& f)
+    {
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util.hot\";\n"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        write_file(f.dir, "util2.hot", kUtilAgain);
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+    });
+}
+
+// The same edit changes the text of the unreached importer "util.hot", so it is in the batch.
+TEST(Launcher, ClassMovedWithAChangedUnreachedImporterRestarts)
+{
+    expect_restart_after("return Util.Bonus();", "using \"util.hot\";\n",
+        {{"util.hot", kUsesBase}, {"base.hot", kBase}}, [](ReloadFixture& f)
+    {
+        write_file(f.dir, "new.hot", kBase);
+        edit_file(f.dir / "util.hot",
+            "using \"base.hot\";\nclass Util { public static int Bonus() { return Base.V() + 1; } }\n");
+        edit_file(f.script, game_script("return Base.V();", "using \"new.hot\";\n"));
+    });
+}
+
+// An edit that only removes an import does not remove the unit: it reloads live, and a live object
+// of a class of the unit keeps its code.
 TEST(Launcher, RemovedUsingReloadsWithoutRestart)
 {
     for (const std::string& backend : backends())
@@ -930,10 +988,24 @@ TEST(Launcher, RemovedUsingReloadsWithoutRestart)
         SCOPED_TRACE(backend);
         ReloadFixture f;
         f.request_quit = stop_loop;
-        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+        f.members = "public std.function<int()> held = null;";
+        ASSERT_TRUE(f.open(backend, "if (held == null) held = Util.Make(); return held();", "using \"util.hot\";\n",
+            {{"util.hot",
+                "class Util {\n"
+                "    public int V() { return 7; }\n"
+                "    public static std.function<int()> Make() { Util u = new Util(); return () => u.V(); }\n"
+                "}\n"}}))
             << f.logs.back();
-        edit_file(f.script, game_script("return 5;"));
-        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        launcher::PollStatus status = launcher::PollStatus::Idle;
+        const int total = f.run(2, [&](int frame)
+        {
+            if (frame != 2)
+                return;
+            edit_file(f.script, game_script("return held() * 10;", "", f.members));
+            status = poll_until_settled(*f.program);
+        });
+        EXPECT_EQ(status, launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(total, 77);
         EXPECT_FALSE(f.program->restart_pending());
     }
 }
