@@ -2013,11 +2013,11 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
         {
             text += "file " + p + "\n";
             // probe_pch compares for equality, as libclang does. A missing stamp is "not fresh".
-            std::error_code e1, e2;
-            const auto time = std::filesystem::last_write_time(p, e1);
-            const auto size = std::filesystem::file_size(p, e2);
-            if (!e1 && !e2 && !hotc::disk_changed_since(p, start))
-                text += "stamp " + std::to_string(time.time_since_epoch().count()) + " " + std::to_string(size) + "\n";
+            // The ctime sees a tool that replaces a header and keeps the size and the mtime.
+            const hotc::FileTimes t = hotc::file_times(p);
+            if (t.exists && !hotc::disk_changed_since(p, start))
+                text += "stamp " + std::to_string(t.mtime_ns) + " " + std::to_string(t.size) + " "
+                    + std::to_string(t.ctime_ns) + "\n";
             if (clang_Location_isInSystemHeader(clang_getLocation(tu, f, 1, 1)))
                 system += "system " + p + "\n";
         }

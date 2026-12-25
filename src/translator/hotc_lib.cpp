@@ -11354,8 +11354,10 @@ std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
     for (std::string line; fresh && std::getline(in, line);)
         if (line.rfind("file ", 0) == 0)
         {
-            const std::string now = stamp(line.substr(5));
-            fresh = std::getline(in, line) && !now.empty() && line == "stamp " + now;
+            const FileTimes t = file_times(line.substr(5));
+            fresh = std::getline(in, line) && t.exists
+                && line == "stamp " + std::to_string(t.mtime_ns) + " " + std::to_string(t.size) + " "
+                    + std::to_string(t.ctime_ns);
         }
         else if (line.rfind("pch ", 0) == 0)
             own = line.substr(4) == stamp(path);

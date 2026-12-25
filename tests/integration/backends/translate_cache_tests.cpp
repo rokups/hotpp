@@ -1460,6 +1460,14 @@ TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndATruncatedOneIsIgnored)
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
     EXPECT_GT(fs::last_write_time(pch), before_size);
+    // A header with another text and the same size and mtime (rsync -a) also makes it again.
+    const auto kept_time = fs::last_write_time(forced);
+    write_file(forced, "#pragma once\nstruct HotPchMark { int more; };\n");
+    fs::last_write_time(forced, kept_time);
+    const auto before_ctime = fs::last_write_time(pch);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), before_ctime);
     // A new list beside an old PCH (the second rename did not occur) is not fresh.
     const std::string kept = f.scratch.file("kept.pch");
     const auto old_time = fs::last_write_time(pch);
