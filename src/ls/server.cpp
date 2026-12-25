@@ -604,6 +604,8 @@ struct ClangdRun
     }
 };
 
+static bool write_file_atomic(const fs::path& path, const std::string& text);
+
 class Server
 {
 public:
@@ -2180,10 +2182,7 @@ bool Server::write_cdb_copy(const fs::path& target, const fs::path& copy)
     {
         return false; // a database that is not UTF-8
     }
-    std::ofstream out(copy, std::ios::binary);
-    out << out_text;
-    out.close();
-    return static_cast<bool>(out);
+    return write_file_atomic(copy, out_text); // a failed write keeps the last good copy
 }
 
 // The editor opens a document after a reconfigure. So a new document checks the source.
@@ -2800,11 +2799,13 @@ static bool write_file_atomic(const fs::path& path, const std::string& text)
     tmp += ".tmp" + std::to_string(std::hash<std::thread::id>()(std::this_thread::get_id())) + "_" + std::to_string(counter++);
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f)
-            return false;
         f.write(text.data(), static_cast<std::streamsize>(text.size()));
+        f.close(); // a full disk can fail only here
         if (!f)
+        {
+            fs::remove(tmp, ec);
             return false;
+        }
     }
     fs::rename(tmp, path, ec);
     if (ec)
