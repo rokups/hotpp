@@ -2280,7 +2280,8 @@ struct Lowerer
     // The type of the member "name" of an object of the type "t": a field or a property.
     std::string member_type(const std::string& t, const std::string& name) const
     {
-        const ClassDef* d = class_named(t);
+        // "n.kid" on an "N?" unwraps n, so the member is the one of N.
+        const ClassDef* d = class_named(!t.empty() && t.back() == '?' ? t.substr(0, t.size() - 1) : t);
         if (!d)
             return element_of_type(pair_member_type(t, name));
         if (const Field* f = find_field(*d, name))
@@ -3307,7 +3308,7 @@ struct Lowerer
     const ClassDef* prop_class(const std::string& t) const
     {
         std::string base = t;
-        while (!base.empty() && (base.back() == '*' || base.back() == '&' || base.back() == ' '))
+        while (!base.empty() && (base.back() == '*' || base.back() == '&' || base.back() == ' ' || base.back() == '?'))
             base.pop_back();
         if (base.rfind("const ", 0) == 0)
             base = base.substr(6);
@@ -3378,6 +3379,7 @@ struct Lowerer
     {
         if (!r.obj)
             return raw("__self", 0);
+        implicit_unwrap(*r.obj); // "n.P" on a null "N?" throws (design 07)
         expr(*r.obj);
         CallExpr c;
         c.pos = pos;
@@ -3395,7 +3397,10 @@ struct Lowerer
 
     bool has_prop(const std::string& type, const std::string& name) const
     {
-        const ClassDef* d = class_named(object_type(type));
+        std::string t = object_type(type);
+        while (!t.empty() && (t.back() == '?' || t.back() == ' '))
+            t.pop_back();
+        const ClassDef* d = class_named(t);
         return d && find_prop(*d, name);
     }
 
@@ -3903,7 +3908,8 @@ struct Lowerer
             if (o != "=" && !(o.size() >= 2 && o.back() == '=' && op_names.count(o.substr(0, o.size() - 1))))
                 return false;
             member_chain(b->lhs);
-            if (!(r = prop_ref(*b->lhs)))
+            // "x = (a?.P = v)" is an error. A statement "a?.P = v" has no "?." here (safe_stmt).
+            if (safe_target(*b->lhs) || !(r = prop_ref(*b->lhs)))
                 return false;
             op = o.substr(0, o.size() - 1);
             pos = pos_of(*b->lhs);
@@ -3921,7 +3927,7 @@ struct Lowerer
             if (u->op != "++" && u->op != "--")
                 return false;
             member_chain(u->operand);
-            if (!(r = prop_ref(*u->operand)))
+            if (safe_target(*u->operand) || !(r = prop_ref(*u->operand)))
                 return false;
             op = u->op.substr(0, 1);
             postfix = u->postfix;
