@@ -140,6 +140,7 @@ hot_add_mod(NAME MyMod SDK <game>/hot/sdk ROOT ${CMAKE_CURRENT_SOURCE_DIR}/Scrip
 - `hotc --mod-library` links the library. The library has no `script_register`. It exports the unit table `hot_mod_table` (a `hot::AotTable`), the build identity of the game as `hot_build_id` (`hotc --sdk-identity`) and `hot_mod_abi`. It exports no generation: the loader gives it the next generation.
 - The loader refuses a mod when the units of `mod.json` and the units of the table differ.
 - The tool is `HOT_HOTC_EXECUTABLE`, else `hot::hotc`. The compiler is `HOT_SCRIPT_COMPILER`, else `CMAKE_CXX_COMPILER`.
+- With a Ninja or a Makefile generator, a change of an SDK file or of a header of the scripts builds the mod again. The command writes a depfile for this. With another generator, build the target again after an SDK update.
 - When `SDK/compile_flags.txt` exists at configure time, the function writes `${HOT_HOSTS_DIR}/MyMod.json` for hot-ls. Its include folders are the folders of the pack.
 - Windows: `HOST_IMPLIB` is the import library of the game. This branch is not verified.
 
