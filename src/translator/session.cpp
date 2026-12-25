@@ -296,8 +296,9 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
                 system_headers->push_back(std::filesystem::path(f.path).generic_string());
             continue;
         }
-        // A stamp of a missing file is a shadow path, not a dependency.
-        const bool exists = f.virt || f.mtime_ns >= 0;
+        // A stamp of a missing file is a shadow path, not a dependency. A stale one was deleted in
+        // the parse: it stays a dependency, so the translate cache refuses the entry.
+        const bool exists = f.virt || f.mtime_ns >= 0 || f.stale;
         if (deps && exists)
             deps->push_back(std::filesystem::path(f.path).generic_string()); // a cache hit and a miss; "/" on Windows
         if (shadows && !exists)

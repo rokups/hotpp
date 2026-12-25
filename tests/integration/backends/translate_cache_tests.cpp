@@ -564,6 +564,42 @@ TEST(TranslateCache, DeletedSystemHeaderMisses)
     EXPECT_NE(error.find("Widget.h"), std::string::npos) << error;
 }
 
+// A header that goes away during the parse (here: at its stamp) gives no entry.
+TEST(TranslateCache, HeaderDeletedInTheParseHasNoEntry)
+{
+    struct Deleter : hot::FileSystem
+    {
+        std::string path;
+        int left = 0; // the calls of "stat" before the delete
+        bool read(const std::string&, std::string&) override { return false; }
+        hot::VfsStat stat(const std::string& p) override
+        {
+            if (p == path && left-- == 0)
+                fs::remove(path);
+            return {};
+        }
+    };
+    // The number of the calls before the parse is not fixed. The first count that gives a good translate is the stamp.
+    bool seen = false;
+    for (int left = 0; left < 8 && !seen; ++left)
+    {
+        Fixture f;
+        auto deleter = std::make_shared<Deleter>();
+        deleter->path = f.header;
+        deleter->left = left;
+        f.options.fs = deleter;
+        hot::TranslateCache c(f.cache);
+        const auto started = fs::file_time_type::clock::now();
+        const hotc::TranslateResult r = hotc::translate(f.options);
+        if (!r.ok || fs::exists(f.header))
+            continue;
+        seen = true;
+        std::string error;
+        EXPECT_FALSE(c.store(f.options, r, started, error)) << "delete at call " << left;
+    }
+    EXPECT_TRUE(seen);
+}
+
 TEST(TranslateCache, SlotLinesOfTheScriptClassesAreChecked)
 {
     Fixture f;
