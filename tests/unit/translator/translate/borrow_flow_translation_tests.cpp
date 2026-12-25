@@ -454,4 +454,30 @@ TEST(EvalOrder, ChangeAndUseInOneExpressionIsAnError)
     }
 }
 
+TEST(Unsafe, VarPointersNeedUnsafe)
+{
+    TempDir dir;
+    write_file(dir.path() / "n.h",
+        "#pragma once\n#include <vector>\nstruct W { int v; };\ninline int* Ints() { static int a[2]; return a; }\n"
+        "struct It { using iterator = int*; int a[2]; iterator begin() { return a; } };\n");
+    auto run = [&](const std::string& body)
+    {
+        return hotc::translate(temp_options(dir,
+            "using \"n.h\";\nusing <vector>;\nclass P {\n    private W* Own() { return null; }\n"
+            "    public void T(int* p, W* w, It it, std.vector<int> l) {\n" + body + "\n    }\n}\n"));
+    };
+    for (const char* body : {"var q = Ints(); int k = q[1];", "var q = Ints(); var r = q; r++;", "var q = p; int k = q[1];",
+             "var q = (int*)p; int k = *(q + 1);", "var q = Own(); int k = q[1].v;", "int k = Own()[1].v;"})
+    {
+        const hotc::TranslateResult r = run(body);
+        EXPECT_TRUE(has(r.diagnostics, "needs an 'unsafe { }' block")) << body << r.diagnostics;
+    }
+    for (const char* body : {"var q = it.begin(); q++;", "var q = l.begin(); ++q; int k = *q;", "var q = p;",
+             "unsafe { var q = Ints(); int k = q[1]; }", "var q = w; var r = (W*)q;"})
+    {
+        const hotc::TranslateResult r = run(body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
 } // namespace

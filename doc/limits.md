@@ -138,3 +138,7 @@ These limits come from the type system and the null analysis.
 The order of evaluation is the C++ order. The arguments of a call and the operands of a binary operator have no fixed order: in `F(A(), B())`, `B()` can run first, and compilers differ. An assignment calculates its right side first. Only `&&`, `||`, `??`, `?:` and `,` go from left to right. A local that changes and is used again in one expression is an error. If the order is important, put each step in a local.
 
 `someString + 1` appends a character or does not compile, it does not make text. Use `$"{...}"`.
+
+## `unsafe` and native calls
+
+A `var` local of a raw pointer needs `unsafe { }` for an index and for arithmetic, as a declared `T*` does. An index or arithmetic directly on a native call result (`a.Find()[5]`) does not. A `var` of a container iterator (`begin()`, `end()`, `find()` and the other standard names) does not need `unsafe { }`, also when the iterator is a `T*`.
