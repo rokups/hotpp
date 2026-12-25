@@ -132,3 +132,9 @@ These limits come from the type system and the null analysis.
 - A `.cpp` script that imports a `.hot` script: the classes of the import come after the text of the file. So a class of the `.cpp` script cannot have a script parent from the import.
 - The lldb formatters (`tools/lldb/hot_formatters.py`) do not show fields or frames of optimized AOT code (`OPTIMIZED`, `HOT_SCRIPT_OPTIMIZED`).
 - The lldb summary of a state block shows the generation of the module of the current frame (the variable `GEN`), not the generation of the object. The name of a state block has no generation. A frame of the host shows no generation. The natvis file shows no generation.
+
+## Order of evaluation
+
+The order of evaluation is the C++ order. The arguments of a call and the operands of a binary operator have no fixed order: in `F(A(), B())`, `B()` can run first, and compilers differ. An assignment calculates its right side first. Only `&&`, `||`, `??`, `?:` and `,` go from left to right. A local that changes and is used again in one expression is an error. If the order is important, put each step in a local.
+
+`someString + 1` appends a character or does not compile, it does not make text. Use `$"{...}"`.

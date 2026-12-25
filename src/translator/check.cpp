@@ -626,6 +626,7 @@ struct Checker
     std::string method_ret = {}; // the declared return type of the method in progress
     std::map<std::string, std::string> field_types = {}; // the declared type of each field
     std::set<const Expr*> property_targets = {}; // the property targets of "=": not reads
+    std::set<const Expr*> ordered = {}; // the nodes that check_eval_order has seen
     std::set<const Expr*> callee_names = {}; // names in the callee place of a call
     std::set<const Expr*> arg_names = {}; // the arguments of a call: a method group is valid there
     std::map<std::string, RefInfo> refs = {}; // the "ref" locals that are live in the body in progress
@@ -2472,6 +2473,104 @@ struct Checker
             kill_root(node, c.pos, r, "'" + chain_text(*c.callee) + "(" + root_text(r) + ")'");
     }
 
+    // The locals that an expression changes and uses.
+    struct Effects
+    {
+        std::set<std::string> changes, uses;
+    };
+
+    // C++ gives the operands of one expression no fixed order. So a local that one child changes must not
+    // occur in a different child. "bad": the first such name. Only "&&", "||", "??", "?:" and "," have an order.
+    Effects check_eval_order(const Expr& e, std::string& bad)
+    {
+        ordered.insert(&e);
+        std::vector<Effects> kids;
+        const auto kid = [&](const ExprP& x)
+        {
+            if (x)
+                kids.push_back(check_eval_order(*x, bad));
+        };
+        const auto all = [&](const auto& list)
+        {
+            for (const ExprP& x : list)
+                kid(x);
+        };
+        const auto whole_local = [this](const Expr* x) -> std::string
+        {
+            while (x && std::holds_alternative<ParenExpr>(x->v))
+                x = std::get<ParenExpr>(x->v).inner.get();
+            const auto* n = x ? std::get_if<NameExpr>(&x->v) : nullptr;
+            return n && n->parts.size() == 1 && locals.count(n->parts[0]) ? n->parts[0] : std::string();
+        };
+        Effects out;
+        bool in_order = std::holds_alternative<TernaryExpr>(e.v);
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+        {
+            if (!n->parts.empty() && locals.count(n->parts[0]))
+                out.uses.insert(n->parts[0]);
+        }
+        else if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            kid(m->obj);
+        else if (const auto* c = std::get_if<CallExpr>(&e.v))
+        {
+            kid(c->callee);
+            all(c->args);
+        }
+        else if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+        {
+            kid(ix->obj);
+            kid(ix->index);
+        }
+        else if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+        {
+            kid(u->operand);
+            if (const std::string name = whole_local(u->operand.get()); !name.empty() && (u->op == "++" || u->op == "--"))
+                out.changes.insert(name);
+        }
+        else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+        {
+            kid(b->lhs);
+            kid(b->rhs);
+            in_order = b->op == "&&" || b->op == "||" || b->op == "??" || b->op == ",";
+            if (const std::string name = whole_local(b->lhs.get()); !name.empty() && is_assign_op(b->op))
+            {
+                out.changes.insert(name);
+                if (b->op == "=" && !kids.empty())
+                    kids.front().uses.erase(name); // the target of "=" is not a use
+            }
+        }
+        else if (const auto* t = std::get_if<TernaryExpr>(&e.v))
+        {
+            kid(t->cond);
+            kid(t->a);
+            kid(t->b);
+        }
+        else if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            kid(p->inner);
+        else if (const auto* nw = std::get_if<NewExpr>(&e.v))
+            all(nw->args);
+        else if (const auto* tt = std::get_if<TypeTestExpr>(&e.v))
+            kid(tt->obj);
+        else if (const auto* ip = std::get_if<InterpExpr>(&e.v))
+            all(ip->args);
+        else if (const auto* co = std::get_if<CollectionExpr>(&e.v))
+        {
+            all(co->elems);
+            all(co->values);
+        }
+        for (size_t i = 0; !in_order && bad.empty() && i < kids.size(); ++i)
+            for (const std::string& name : kids[i].changes)
+                for (size_t j = 0; j < kids.size(); ++j)
+                    if (j != i && kids[j].uses.count(name))
+                        bad = name;
+        for (const Effects& k : kids)
+        {
+            out.changes.insert(k.changes.begin(), k.changes.end());
+            out.uses.insert(k.uses.begin(), k.uses.end());
+        }
+        return out;
+    }
+
     // The text of a callee chain for a message: "skeleton.SetNumBones" or "this.items.push_back".
     static std::string chain_text(const Expr& e)
     {
@@ -2728,6 +2827,13 @@ struct Checker
             check_out_write(e);
         if (!is_cpp && !refs.empty())
             check_invalidation(e);
+        if (!is_cpp && !ordered.count(&e))
+        {
+            std::string bad;
+            check_eval_order(e, bad);
+            if (!bad.empty())
+                error(pos_of(e), "'" + bad + "' changes and is used again in one expression: put the change in its own statement");
+        }
         if (auto* un = std::get_if<UnaryExpr>(&e.v))
         {
             check_cast(*un);

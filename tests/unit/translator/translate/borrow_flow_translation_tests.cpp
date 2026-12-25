@@ -435,4 +435,23 @@ TEST(BorrowFlow, HarmlessAccessorAndArgumentAreNotKills)
     }
 }
 
+// A local that changes and occurs again in one expression has no fixed value in C++.
+TEST(EvalOrder, ChangeAndUseInOneExpressionIsAnError)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nvoid F(int a, int b) { }\nclass P {\n    public void T(int i, std.vector<int> l, bool c) {\n"
+            + body + "\n    }\n}\n";
+    };
+    const std::string message = "'i' changes and is used again in one expression: put the change in its own statement";
+    for (const char* body : {"int k = i++ + i;", "F(i++, i);", "l[i] += i++;", "l[i++] = i;", "i += i++;"})
+        EXPECT_TRUE(has(translate_text(script(body)).diagnostics, message)) << body;
+    for (const char* body : {"int k = c ? i++ : i;", "i = i + 1;", "bool b = i++ < 3 && l[i] > 0;", "i = i++;",
+             "var f = () => { int j = 0; j++; }; F(i, 1);", "F(i++, 1);"})
+    {
+        const hotc::TranslateResult r = translate_text(script(body));
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
 } // namespace
