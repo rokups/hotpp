@@ -16,8 +16,8 @@
 #include <deque>
 #include <map>
 #include <set>
-#include <utility>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -168,11 +168,13 @@ struct UnsafeGates
         std::string name;
         if (const auto* n = std::get_if<NameExpr>(&c.callee->v); n && n->parts.size() == 1 && !name_tree(n->parts[0]))
             name = n->parts[0];
-        else if (const auto* m = std::get_if<MemberExpr>(&c.callee->v); m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+        else if (const auto* m = std::get_if<MemberExpr>(&c.callee->v);
+            m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
             name = m->name;
         for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
             for (const Method& m : *list)
-                if (!name.empty() && m.written_name() == name && m.params.size() >= c.args.size() && !m.ret_tree.empty())
+                if (!name.empty() && m.written_name() == name && m.params.size() >= c.args.size()
+                    && !m.ret_tree.empty())
                     return &m.ret_tree;
         return nullptr;
     }

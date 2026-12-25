@@ -409,7 +409,8 @@ std::string stale_script(const std::string& body)
            "    public int Auto { get; set; }\n"
            "    public int Lazy { get { items.push_back(1); return 1; } }\n"
            "    public int Top { get { return n; } set { items.clear(); } }\n"
-           "    public void T() {\n        Bag bag = new Bag();\n" + body + "\n    }\n}\n";
+           "    public void T() {\n        Bag bag = new Bag();\n"
+        + body + "\n    }\n}\n";
 }
 
 TEST(BorrowFlow, AccessorThisAndOwnerArgumentAreKills)
@@ -440,7 +441,8 @@ TEST(EvalOrder, ChangeAndUseInOneExpressionIsAnError)
 {
     auto script = [](const std::string& body)
     {
-        return "using <vector>;\nvoid F(int a, int b) { }\nclass P {\n    public void T(int i, std.vector<int> l, bool c) {\n"
+        return "using <vector>;\nvoid F(int a, int b) { }\nclass P {\n    public void T(int i, std.vector<int> l, bool "
+               "c) {\n"
             + body + "\n    }\n}\n";
     };
     const std::string message = "'i' changes and is used again in one expression: put the change in its own statement";
@@ -464,10 +466,12 @@ TEST(Unsafe, VarPointersNeedUnsafe)
     {
         return hotc::translate(temp_options(dir,
             "using \"n.h\";\nusing <vector>;\nclass P {\n    private W* Own() { return null; }\n"
-            "    public void T(int* p, W* w, It it, std.vector<int> l) {\n" + body + "\n    }\n}\n"));
+            "    public void T(int* p, W* w, It it, std.vector<int> l) {\n"
+                + body + "\n    }\n}\n"));
     };
-    for (const char* body : {"var q = Ints(); int k = q[1];", "var q = Ints(); var r = q; r++;", "var q = p; int k = q[1];",
-             "var q = (int*)p; int k = *(q + 1);", "var q = Own(); int k = q[1].v;", "int k = Own()[1].v;"})
+    for (const char* body :
+        {"var q = Ints(); int k = q[1];", "var q = Ints(); var r = q; r++;", "var q = p; int k = q[1];",
+            "var q = (int*)p; int k = *(q + 1);", "var q = Own(); int k = q[1].v;", "int k = Own()[1].v;"})
     {
         const hotc::TranslateResult r = run(body);
         EXPECT_TRUE(has(r.diagnostics, "needs an 'unsafe { }' block")) << body << r.diagnostics;

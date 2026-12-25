@@ -102,7 +102,8 @@ TEST(Bom, TranslateColumnsAndMigrate)
 {
     const std::string bom = "\xEF\xBB\xBF";
     translator_test::TempDir dir;
-    const hotc::TranslateResult ok = hotc::translate(translator_test::temp_options(dir, bom + "class A { public void F() { } }\n"));
+    const hotc::TranslateResult ok =
+        hotc::translate(translator_test::temp_options(dir, bom + "class A { public void F() { } }\n"));
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
     const std::string bad = "class A { public void F() { int x = y z; } }\n";
     const hotc::TranslateResult with = hotc::translate(translator_test::temp_options(dir, bom + bad));

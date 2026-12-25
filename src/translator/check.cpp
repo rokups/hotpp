@@ -2259,7 +2259,8 @@ struct Checker
             if (!n->parts.empty() && (!setter || n->parts.size() == 1) && !local(n->parts[0]))
                 name = n->parts[0];
         }
-        else if (const auto* m = std::get_if<MemberExpr>(&t->v); m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+        else if (const auto* m = std::get_if<MemberExpr>(&t->v);
+            m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
             name = m->name;
         if (std::none_of(cd.props.begin(), cd.props.end(), [&](const Property& p) { return p.name == name; }))
             return {};
@@ -2524,7 +2525,8 @@ struct Checker
         else if (const auto* u = std::get_if<UnaryExpr>(&e.v))
         {
             kid(u->operand);
-            if (const std::string name = whole_local(u->operand.get()); !name.empty() && (u->op == "++" || u->op == "--"))
+            if (const std::string name = whole_local(u->operand.get());
+                !name.empty() && (u->op == "++" || u->op == "--"))
                 out.changes.insert(name);
         }
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
@@ -2832,7 +2834,8 @@ struct Checker
             std::string bad;
             check_eval_order(e, bad);
             if (!bad.empty())
-                error(pos_of(e), "'" + bad + "' changes and is used again in one expression: put the change in its own statement");
+                error(pos_of(e),
+                    "'" + bad + "' changes and is used again in one expression: put the change in its own statement");
         }
         if (auto* un = std::get_if<UnaryExpr>(&e.v))
         {
