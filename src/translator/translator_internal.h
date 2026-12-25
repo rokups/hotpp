@@ -315,8 +315,9 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
         std::map<std::string, std::string>&, const std::set<std::string>&, const std::vector<FactReq>&,
         const std::vector<std::string>&, bool, bool, ProbeIndex&)>& parse,
     Hierarchy& hierarchy, FactMap& facts_out, std::map<std::string, std::string>& answers_out, hot::FileSystem* fs,
-    std::vector<std::string>* deps, std::vector<std::string>* shadows, int64_t* parse_start_ns,
-    hotc::TranslateTiming* timing, const std::string& marker, const std::string& cache_dir = {});
+    std::vector<std::string>* deps, std::vector<std::string>* system_headers, std::vector<std::string>* shadows,
+    int64_t* parse_start_ns, hotc::TranslateTiming* timing, const std::string& marker,
+    const std::string& cache_dir = {});
 
 long long now_ns();
 // "text" (can be null) gets the content of a file on the disk.

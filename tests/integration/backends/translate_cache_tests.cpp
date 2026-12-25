@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -27,6 +28,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
 
 namespace
 {
@@ -522,6 +526,80 @@ TEST(TranslateCache, TouchedHeaderMisses)
 
 // The slot lines of the classes of the script change the output. The lines of the other
 // classes go through, so a hit gives the output of a translate with the new slot text.
+// A system header (a folder of CPLUS_INCLUDE_PATH here) is no dependency, but a change of it is a miss.
+TEST(TranslateCache, ChangedSystemHeaderMisses)
+{
+    Fixture f;
+    const std::string system = f.scratch.file("system_inc");
+    fs::create_directories(system);
+    fs::rename(f.header, system + "/Widget.h");
+    EnvGuard cplus("CPLUS_INCLUDE_PATH", system.c_str());
+    f.options.include_dirs.clear();
+    hot::TranslateCache c(f.cache);
+    const hotc::TranslateResult real = f.fill(c, f.options);
+    for (const std::string& d : real.dependencies)
+        EXPECT_EQ(d.find("system_inc"), std::string::npos) << d;
+    ASSERT_TRUE(c.lookup(f.options).has_value());
+    write_file(system + "/Widget.h", std::string(kHeader) + "struct Added {};\n");
+    EXPECT_FALSE(c.lookup(f.options).has_value());
+}
+
+// A deleted system header is a miss. A header that goes away before the store gives no entry.
+TEST(TranslateCache, DeletedSystemHeaderMisses)
+{
+    Fixture f;
+    const std::string system = f.scratch.file("system_inc");
+    fs::create_directories(system);
+    fs::rename(f.header, system + "/Widget.h");
+    EnvGuard cplus("CPLUS_INCLUDE_PATH", system.c_str());
+    f.options.include_dirs.clear();
+    hot::TranslateCache c(f.cache);
+    const auto started = fs::file_time_type::clock::now();
+    const hotc::TranslateResult real = f.fill(c, f.options);
+    ASSERT_TRUE(c.lookup(f.options).has_value());
+    fs::remove(system + "/Widget.h");
+    EXPECT_FALSE(c.lookup(f.options).has_value());
+    std::string error;
+    EXPECT_FALSE(c.store(f.options, real, started, error));
+    EXPECT_NE(error.find("Widget.h"), std::string::npos) << error;
+}
+
+// A header that goes away during the parse (here: at its stamp) gives no entry.
+TEST(TranslateCache, HeaderDeletedInTheParseHasNoEntry)
+{
+    struct Deleter : hot::FileSystem
+    {
+        std::string path;
+        int left = 0; // the calls of "stat" before the delete
+        bool read(const std::string&, std::string&) override { return false; }
+        hot::VfsStat stat(const std::string& p) override
+        {
+            if (p == path && left-- == 0)
+                fs::remove(path);
+            return {};
+        }
+    };
+    // The number of the calls before the parse is not fixed. The first count that gives a good translate is the stamp.
+    bool seen = false;
+    for (int left = 0; left < 8 && !seen; ++left)
+    {
+        Fixture f;
+        auto deleter = std::make_shared<Deleter>();
+        deleter->path = f.header;
+        deleter->left = left;
+        f.options.fs = deleter;
+        hot::TranslateCache c(f.cache);
+        const auto started = fs::file_time_type::clock::now();
+        const hotc::TranslateResult r = hotc::translate(f.options);
+        if (!r.ok || fs::exists(f.header))
+            continue;
+        seen = true;
+        std::string error;
+        EXPECT_FALSE(c.store(f.options, r, started, error)) << "delete at call " << left;
+    }
+    EXPECT_TRUE(seen);
+}
+
 TEST(TranslateCache, SlotLinesOfTheScriptClassesAreChecked)
 {
     Fixture f;
@@ -733,9 +811,9 @@ TEST(TranslateCache, EntryOfAnOlderVersionMisses)
     const size_t digits = text.find_first_not_of(" :", at + 9);
     ASSERT_NE(digits, std::string::npos) << text;
     const size_t end = text.find_first_not_of("0123456789", digits);
-    ASSERT_EQ(text.substr(digits, end - digits), "14") << text;
+    ASSERT_EQ(text.substr(digits, end - digits), "15") << text;
     ASSERT_TRUE(c.lookup(f.options).has_value());
-    write_file(json, text.replace(digits, end - digits, "13"));
+    write_file(json, text.replace(digits, end - digits, "14"));
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
@@ -774,6 +852,34 @@ std::unique_ptr<hot::ClangFilesBackend> make_backend(
 }
 
 } // namespace
+
+#ifndef _WIN32
+// A write that fails at the close (a full disk) keeps the old slot file and leaves no temp file.
+TEST(TranslateCacheBackend, AFailedWriteKeepsTheSlotFile)
+{
+    TestScratch scratch;
+    const auto backend = make_backend(scratch, "w", scratch.file("cache"));
+    backend->seed_slots("A 1\n");
+    std::vector<fs::path> files;
+    for (const auto& e : fs::recursive_directory_iterator(scratch.file("w")))
+        if (e.is_regular_file() && fs::file_size(e.path()) == 4)
+            files.push_back(e.path());
+    ASSERT_EQ(files.size(), 1u);
+    struct rlimit old{};
+    ASSERT_EQ(getrlimit(RLIMIT_FSIZE, &old), 0);
+    const auto old_signal = std::signal(SIGXFSZ, SIG_IGN);
+    struct rlimit small = old;
+    small.rlim_cur = 8;
+    ASSERT_EQ(setrlimit(RLIMIT_FSIZE, &small), 0);
+    backend->seed_slots("B 2\nB 3\nB 4\n");
+    setrlimit(RLIMIT_FSIZE, &old);
+    std::signal(SIGXFSZ, old_signal);
+    std::ifstream in(files[0], std::ios::binary);
+    EXPECT_EQ(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()), "A 1\n");
+    for (const auto& e : fs::recursive_directory_iterator(scratch.file("w")))
+        EXPECT_NE(e.path().extension(), ".tmp") << e.path();
+}
+#endif
 
 TEST(TranslateCacheBackend, SecondBackendHits)
 {
@@ -1115,6 +1221,11 @@ TEST(TranslateCache, ShadowPathsOfManyIncludeDirsHaveAShortForm)
             const std::string& root = f.scratch.path();
             for (size_t at = text.find(root); at != std::string::npos; at = text.find(root, at))
                 text.erase(at, root.size());
+            // The header stamps are not shadow paths. The system headers make most of them.
+            const size_t deps = text.find("\"deps\"");
+            const size_t deps_end = text.find("\"shadow", deps);
+            ASSERT_NE(deps_end, std::string::npos) << text;
+            text.erase(deps, deps_end - deps);
             manifest_size += text.size();
         }
     EXPECT_GT(manifest_size, 0u);
@@ -1336,6 +1447,37 @@ TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndATruncatedOneIsIgnored)
     fs::last_write_time(forced, made + std::chrono::seconds(10));
     EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
     EXPECT_GT(fs::last_write_time(pch), made);
+    // As libclang, probe_pch compares for equality: an older time or another size also makes it again.
+    const auto other = fs::last_write_time(forced) - std::chrono::seconds(100);
+    fs::last_write_time(forced, other);
+    const auto before_older = fs::last_write_time(pch);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), before_older);
+    write_file(forced, "#pragma once\nstruct HotPchMark { int more; };\n");
+    fs::last_write_time(forced, other);
+    const auto before_size = fs::last_write_time(pch);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), before_size);
+    // A header with another text and the same size and mtime (rsync -a) also makes it again.
+    const auto kept_time = fs::last_write_time(forced);
+    write_file(forced, "#pragma once\nstruct HotPchMark { int more; };\n");
+    fs::last_write_time(forced, kept_time);
+    const auto before_ctime = fs::last_write_time(pch);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), before_ctime);
+    // A new list beside an old PCH (the second rename did not occur) is not fresh.
+    const std::string kept = f.scratch.file("kept.pch");
+    const auto old_time = fs::last_write_time(pch);
+    fs::copy_file(pch, kept);
+    write_file(forced, "#pragma once\nstruct HotPchMark {};\n");
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    fs::rename(kept, pch);
+    fs::last_write_time(pch, old_time);
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), old_time);
     // A truncated PCH: the parse ignores it, with the same output.
     const std::string half = f.scratch.file("half.pch");
     fs::copy_file(pch, half);

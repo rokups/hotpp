@@ -3,7 +3,7 @@
 # For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 # The build step of hot_add_mod (HotMod.cmake). Run it with "cmake -P".
-# Variables (-D): NAME, SDK, SCRIPTS, UNITS, HOTC, CXX, WORK, MOD_DIR, SUFFIX, HOST_IMPLIB.
+# Variables (-D): NAME, SDK, SCRIPTS, UNITS, HOTC, CXX, WORK, MOD_DIR, SUFFIX, HOST_IMPLIB, DEPFILE.
 # It reads the SDK at build time, runs "hotc" in build mode and writes MOD_DIR/<NAME>SUFFIX and MOD_DIR/mod.json.
 cmake_minimum_required(VERSION 3.20)
 include(${CMAKE_CURRENT_LIST_DIR}/HotMod.cmake)
@@ -52,6 +52,9 @@ string(STRIP "${hotc_abi}" hotc_abi)
 if(NOT abi_code EQUAL 0 OR NOT hotc_abi MATCHES "^[0-9]+$")
     message(FATAL_ERROR "hot_add_mod: ${HOTC} gives no ABI version (--print-abi)")
 endif()
+if(DEPFILE)
+    list(APPEND args --depfile "${WORK}/hotc.d")
+endif()
 execute_process(COMMAND "${HOTC}" ${SCRIPTS} ${args} RESULT_VARIABLE code)
 if(NOT code EQUAL 0)
     message(FATAL_ERROR "hot_add_mod: hotc failed for the mod ${NAME}")
@@ -76,3 +79,35 @@ endforeach()
 file(MAKE_DIRECTORY "${MOD_DIR}")
 file(COPY_FILE "${WORK}/${NAME}${SUFFIX}" "${MOD_DIR}/${NAME}${SUFFIX}")
 file(WRITE "${MOD_DIR}/mod.json" "${json}\n")
+
+# The depfile of the build step: the target is mod.json, the first output. The dependencies are the
+# SDK files and the headers that hotc read (each rule of hotc has all of them).
+if(DEPFILE)
+    set(deps "")
+    if(EXISTS "${WORK}/hotc.d")
+        file(STRINGS "${WORK}/hotc.d" rules ENCODING UTF-8)
+        list(GET rules 0 rule)
+        string(FIND "${rule}" ": " colon)
+        if(NOT colon EQUAL -1)
+            string(SUBSTRING "${rule}" ${colon} -1 deps)
+            string(SUBSTRING "${deps}" 1 -1 deps)
+        endif()
+    endif()
+    # The Make format: a space and a '#' get a backslash, a '$' is doubled.
+    function(hot_dep_path out f)
+        string(REPLACE "$" "$$" f "${f}")
+        string(REPLACE " " "\\ " f "${f}")
+        string(REPLACE "#" "\\#" f "${f}")
+        set(${out} "${f}" PARENT_SCOPE)
+    endfunction()
+    foreach(f compile_flags.txt hot_aot_identity.txt hot_aot_slots.txt)
+        hot_dep_path(d "${SDK}/${f}")
+        string(APPEND deps " ${d}")
+    endforeach()
+    foreach(f ${preludes})
+        hot_dep_path(d "${f}")
+        string(APPEND deps " ${d}")
+    endforeach()
+    hot_dep_path(target "${MOD_DIR}/mod.json")
+    file(WRITE "${DEPFILE}" "${target}:${deps}\n")
+endif()

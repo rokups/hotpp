@@ -509,6 +509,9 @@ struct TranslateResult
     // system or a host uses them to know when to translate again. There is no duplicate. The
     // order is stable. The list is valid when ok is true.
     std::vector<std::string> dependencies;
+    // The system headers on the disk. They are not dependencies: a build system or a host does not
+    // watch them. Only the translate cache checks them. A cache hit does not have the list.
+    std::vector<std::string> system_headers;
     // The shadow paths: the paths that a header search tried before it found the header. These
     // files did not exist at the parse. A new file at one of these paths hides the header that
     // the parse used. There is no duplicate. The list is valid when ok is true.

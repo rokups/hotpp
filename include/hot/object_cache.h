@@ -127,13 +127,15 @@ public:
     std::optional<Hit> lookup(const Key& key);
 
     // Adds an entry. "obj_tmp" is the finished object file: the call moves it into the cache.
-    // "depfile_text" is the text of the depfile (Make syntax). Files under "work_dir" have no
-    // stamp. "started" is the time before the compile (and the translate) started. A header with
+    // "depfile_text" is the text of the depfile (Make syntax). The files that the backend writes
+    // have no stamp: "source" (the compiled file), "<work_dir>/vfs", "<work_dir>/vfs.job" and
+    // "<work_dir>/<key>.*". "started" is the time before the compile (and the translate) started. A header with
     // a time after "started" minus 2 seconds can be newer than the object: then the call writes
     // no entry. On a failure it returns false and sets "error". Two processes can store the same
     // key at the same time.
     bool store(const Key& key, const std::filesystem::path& obj_tmp, const std::string& depfile_text,
-        const std::string& work_dir, std::filesystem::file_time_type started, std::string& error);
+        const std::string& work_dir, std::filesystem::file_time_type started, std::string& error,
+        const std::string& source = std::string());
 
     void remove(const Key& key);
 

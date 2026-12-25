@@ -113,8 +113,8 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
         std::map<std::string, std::string>&, const std::set<std::string>&, const std::vector<FactReq>&,
         const std::vector<std::string>&, bool, bool, ProbeIndex&)>& parse,
     Hierarchy& hierarchy, FactMap& facts_out, std::map<std::string, std::string>& answers_out, hot::FileSystem* fs,
-    std::vector<std::string>* deps, std::vector<std::string>* shadows, int64_t* parse_start_ns,
-    hotc::TranslateTiming* timing, const std::string& marker, const std::string& cache_dir)
+    std::vector<std::string>* deps, std::vector<std::string>* system_headers, std::vector<std::string>* shadows,
+    int64_t* parse_start_ns, hotc::TranslateTiming* timing, const std::string& marker, const std::string& cache_dir)
 {
     // A name with the marker is not declared: it is no miss, and the answer is the one of a failed lookup.
     const auto marked = [&](const std::string& s) { return !marker.empty() && s.find(marker) != std::string::npos; };
@@ -291,9 +291,14 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
     for (const FileStamp& f : e.files)
     {
         if (f.system)
-            continue; // a system header is no dependency
-        // A stamp of a missing file is a shadow path, not a dependency.
-        const bool exists = f.virt || f.mtime_ns >= 0;
+        { // a system header is no dependency: only the translate cache checks it
+            if (system_headers && !f.virt) // a missing one vanished in the parse: no cache entry
+                system_headers->push_back(std::filesystem::path(f.path).generic_string());
+            continue;
+        }
+        // A stamp of a missing file is a shadow path, not a dependency. A stale one was deleted in
+        // the parse: it stays a dependency, so the translate cache refuses the entry.
+        const bool exists = f.virt || f.mtime_ns >= 0 || f.stale;
         if (deps && exists)
             deps->push_back(std::filesystem::path(f.path).generic_string()); // a cache hit and a miss; "/" on Windows
         if (shadows && !exists)

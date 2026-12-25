@@ -20,6 +20,7 @@
 #include "support/process.h"
 #include "support/scratch_dir.h"
 #include "support/script_files.h"
+#include "support/test_env.h"
 #include "support/test_support.h"
 
 #include <gtest/gtest.h>
@@ -253,6 +254,91 @@ TEST(HotcTool, ModLibraryHoldsAllUnits)
                            {"--cxx", HOT_CXX}}),
                   text),
         0);
+}
+
+// "-o a.so" has no folder. The second run takes the object from the cache.
+TEST(HotcTool, BareOutputNameHitsTheObjectCache)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_bare");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/a.hot") << "class Bare {\n    public int n = 1;\n}\n";
+    const std::filesystem::path old = std::filesystem::current_path();
+    std::filesystem::current_path(dir);
+    test_support::set_env("HOT_TIMING", "1");
+    const Args args =
+        cat({{"a.hot", "--gen", "1", "-o", "a.so", "--cache-dir", "cache"}, include_args(), {"--cxx", HOT_CXX}});
+    std::string first, second;
+    const int first_code = run_hotc(args, first);
+    const int second_code = run_hotc(args, second);
+    test_support::unset_env("HOT_TIMING");
+    std::filesystem::current_path(old);
+    ASSERT_EQ(first_code, 0) << first;
+    ASSERT_EQ(second_code, 0) << second;
+    EXPECT_NE(first.find("cache miss"), std::string::npos) << first;
+    EXPECT_EQ(second.find("cache miss"), std::string::npos) << second;
+}
+
+namespace
+{
+
+// Runs hotc in "dir" for a script with a header of "dir/include". Gives the text of HOT_TIMING.
+std::string build_project(const std::string& dir, const std::string& output, const std::string& cache)
+{
+    const std::filesystem::path old = std::filesystem::current_path();
+    std::filesystem::current_path(dir);
+    test_support::set_env("HOT_TIMING", "1");
+    std::string text;
+    // The project folder is the last "-I": the search of no other header passes it, so no shadow path has it.
+    const int code = run_hotc(cat({{"a.hot", "--gen", "1", "-o", output, "--cache-dir", cache}, include_args(),
+                                  {"-I", dir + "/include", "--cxx", HOT_CXX}}),
+        text);
+    test_support::unset_env("HOT_TIMING");
+    std::filesystem::current_path(old);
+    EXPECT_EQ(code, 0) << text;
+    return text;
+}
+
+// A project with a header. A change of "value" does not change the generated C++ text.
+void write_project(const std::string& dir, int value)
+{
+    std::filesystem::create_directories(dir + "/include");
+    std::ofstream(dir + "/a.hot") << "using \"Widget.h\";\nclass A {\n    public int F() { return kWidget; }\n}\n";
+    const std::string header = dir + "/include/Widget.h";
+    std::ofstream(header) << "#pragma once\nconstexpr int kWidget = " << value << ";\n";
+    // Old: a header near the start of the compile gives no cache entry. Each value has another time.
+    std::filesystem::last_write_time(header, std::filesystem::file_time_type::clock::now() - std::chrono::hours(value));
+}
+
+} // namespace
+
+// The work directory of "-o" is the folder of the output. A header below it is still checked.
+TEST(HotcTool, ChangedHeaderBelowTheOutputFolderMisses)
+{
+    TestScratch scratch;
+    for (const bool bare : {true, false})
+    {
+        const std::string dir = scratch.file(bare ? "bare" : "absolute");
+        write_project(dir, 1);
+        const std::string output = bare ? "a.so" : dir + "/a.so";
+        EXPECT_NE(build_project(dir, output, "cache").find("cache miss"), std::string::npos);
+        EXPECT_EQ(build_project(dir, output, "cache").find("cache miss"), std::string::npos);
+        write_project(dir, 2);
+        const std::string third = build_project(dir, output, "cache");
+        EXPECT_NE(third.find("cache miss"), std::string::npos) << third;
+    }
+}
+
+// Two project folders with other headers and one cache folder: no object of the other project.
+TEST(HotcTool, TwoProjectsWithOneCacheFolderDoNotShareAnObject)
+{
+    TestScratch scratch;
+    const std::string cache = scratch.file("shared_cache");
+    write_project(scratch.file("one"), 1);
+    write_project(scratch.file("two"), 2);
+    build_project(scratch.file("one"), "a.so", cache);
+    const std::string two = build_project(scratch.file("two"), "a.so", cache);
+    EXPECT_NE(two.find("cache miss"), std::string::npos) << two;
 }
 
 // A second module_from_library of a loaded library gives the same image (dlopen gives the same

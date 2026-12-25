@@ -1986,6 +1986,10 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
     // "Incomplete" makes a unit that a later parse can load with "-include-pch" (as c-index-test -write-pch).
     // A new name for each call, then a rename: a parallel parse never reads a PCH that is half written.
     const std::string part = unique_temp_name(out);
+    // Taken before the parse: a header that changes after this time gets no stamp.
+    const int64_t start = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::filesystem::file_time_type::clock::now().time_since_epoch())
+                              .count();
     bool ok = clang_parseTranslationUnit2(idx, main_path.c_str(), cargs.data(), static_cast<int>(cargs.size()),
                   &unsaved, 1, CXTranslationUnit_Incomplete, &tu)
             == CXError_Success
@@ -2008,16 +2012,36 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
         if (const std::string p = cxs(clang_getFileName(f)); p != main_path) // the probe exists only in memory
         {
             text += "file " + p + "\n";
+            // probe_pch compares for equality, as libclang does. A missing stamp is "not fresh".
+            // The ctime sees a tool that replaces a header and keeps the size and the mtime.
+            const hotc::FileTimes t = hotc::file_times(p);
+            if (t.exists && !hotc::disk_changed_since(p, start))
+                text += "stamp " + std::to_string(t.mtime_ns) + " " + std::to_string(t.size) + " "
+                    + std::to_string(t.ctime_ns) + "\n";
             if (clang_Location_isInSystemHeader(clang_getLocation(tu, f, 1, 1)))
                 system += "system " + p + "\n";
         }
     text += system;
+    // The stamp of the PCH of this list (a rename keeps it): an old PCH beside a new list is not fresh.
+    if (ok)
+    {
+        std::error_code e1, e2;
+        const auto time = std::filesystem::last_write_time(part, e1);
+        const auto size = std::filesystem::file_size(part, e2);
+        if (!e1 && !e2)
+            text += "pch " + std::to_string(time.time_since_epoch().count()) + " " + std::to_string(size) + "\n";
+    }
     if (tu)
         clang_disposeTranslationUnit(tu);
     clang_disposeIndex(idx);
     std::error_code ec;
     if (ok)
-        ok = static_cast<bool>(std::ofstream(part + ".txt", std::ios::binary) << text);
+    {
+        std::ofstream list(part + ".txt", std::ios::binary);
+        list << text;
+        list.close(); // the close writes the buffer: a full disk fails here
+        ok = !list.fail();
+    }
     // Another maker can win the race. Both have the same key, so its files are as good as these.
     const auto put = [&](const std::string& from, const std::string& to)
     {

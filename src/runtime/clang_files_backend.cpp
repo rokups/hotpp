@@ -241,7 +241,8 @@ bool write_text(const std::string& path, const std::string& text)
     if (!f)
         return false;
     f << text;
-    return static_cast<bool>(f);
+    f.close(); // the close writes the buffer: a full disk fails here
+    return !f.fail();
 }
 
 // Writes the file through a temp file and a rename, so a reader never sees a part of the text.
@@ -259,9 +260,12 @@ bool write_text_replace(const std::string& path, const std::string& text, int64_
     const unsigned long pid = static_cast<unsigned long>(getpid());
 #endif
     const std::string tmp = path + "." + std::to_string(pid) + "." + std::to_string(counter++) + ".tmp";
-    if (!write_text(tmp, text))
-        return false;
     std::error_code ec;
+    if (!write_text(tmp, text))
+    {
+        fs::remove(tmp, ec);
+        return false;
+    }
     if (mtime && size)
     {
         std::error_code e1, e2;
@@ -583,9 +587,10 @@ void write_text_atomic(const fs::path& path, const std::string& text)
 {
     const fs::path tmp = path.string() + ".tmp" + std::to_string(hot::detail::process_id());
     std::error_code ec;
-    if (write_text(tmp.string(), text))
+    const bool written = write_text(tmp.string(), text);
+    if (written)
         fs::rename(tmp, path, ec);
-    if (ec || !fs::exists(path, ec))
+    if (!written || ec || !fs::exists(path, ec))
         fs::remove(tmp, ec);
 }
 
@@ -2418,7 +2423,7 @@ ClangFilesBackend::PchPlan ClangFilesBackend::make_pch_plan(
     inputs.cpp_text = "pch\n" + (shared ? "salt " + shared_pch_salt() + "\n" : std::string()) + text;
     const bool codegen = pch_codegen();
     inputs.args = ObjectCache::normalize_args(
-        pch_build_command(opt_, "@hdr@", "@pch@", "@dep@", script_dir, codegen), opt_.work_dir);
+        pch_build_command(opt_, "@hdr@", "@pch@", "@dep@", script_dir, codegen), opt_.work_dir + "/vfs");
     inputs.compiler_id = compiler_id_;
     inputs.shadow_hash = shadow_hash;
     PchPlan plan;
@@ -3950,7 +3955,7 @@ bool ClangFilesBackend::build_pch(const PchPlan& plan, const std::string& script
     if (!ok)
         error = rc == -1 ? "the PCH build did not run or a signal ended it: " + output.substr(0, 400)
                          : "the PCH build failed (exit code " + std::to_string(rc) + "): " + output.substr(0, 400);
-    // A header in the work directory has no stamp: a PCH of it can be stale. No such PCH.
+    // A mirror header has no stamp: a PCH of it can be stale. No such PCH.
     std::vector<std::string> deps;
     if (ok && !ObjectCache::parse_depfile(dep_text, deps))
     {
@@ -3958,13 +3963,14 @@ bool ClangFilesBackend::build_pch(const PchPlan& plan, const std::string& script
         bad = true;
         error = "cannot parse the depfile of the PCH";
     }
-    const std::string work = fs::path(opt_.work_dir).lexically_normal().string();
+    const std::string work = (fs::path(opt_.work_dir) / "").lexically_normal().generic_string();
     for (const std::string& d : deps)
-        if (ok && fs::path(d).lexically_normal().string().rfind(work, 0) == 0)
+        if (const std::string p = fs::path(d).lexically_normal().generic_string();
+            ok && (p.rfind(work + "vfs/", 0) == 0 || p.rfind(work + "vfs.job/", 0) == 0))
         {
             ok = false;
             bad = true;
-            error = "the PCH reads the file '" + d + "' of the work directory";
+            error = "the PCH reads the mirror file '" + d + "'";
         }
     // The codegen object is ready before the PCH is in the cache: a unit that finds the PCH finds it.
     if (ok && plan.codegen)
@@ -4533,7 +4539,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
         ObjectCache::KeyInputs inputs;
         inputs.cpp_text = tr.cpp;
         inputs.args = ObjectCache::normalize_args(
-            compile_object_command(opt_, "@cpp@", "@obj@", "@dep@", script_dir), opt_.work_dir);
+            compile_object_command(opt_, "@cpp@", "@obj@", "@dep@", script_dir), opt_.work_dir + "/vfs");
         inputs.compiler_id = compiler_id_;
         // The split decision is in the key: an object that the two object split made (joined) must not
         // serve a build without the split, and a new version of the transform makes new keys.
@@ -4569,7 +4575,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
             if (!link_cache_)
                 return std::nullopt;
             return ObjectCache::make_module_key(key,
-                ObjectCache::normalize_args(link_module_command(opt_, "@obj@", "@so@", pch_object), opt_.work_dir),
+                ObjectCache::normalize_args(link_module_command(opt_, "@obj@", "@so@", pch_object), opt_.work_dir + "/vfs"),
                 compiler_id_, library_stamp(opt_.host_import_library) + '\n' + object_stamp);
         };
         std::optional<ObjectCache::Key> module_key;
@@ -5075,7 +5081,7 @@ bool ClangFilesBackend::compile_stage_once(BuildJob& job, bool keep_mirror)
                 }
                 std::string store_error;
                 // The start of the translate: the translated text depends on the headers too.
-                const bool stored = cache_->store(key, tmp, dep_text, opt_.work_dir, translate_start, store_error);
+                const bool stored = cache_->store(key, tmp, dep_text, opt_.work_dir, translate_start, store_error, cpp_path);
                 job.mark("obj_store");
                 if (stored)
                     object = cache_->object_path(key).string();

@@ -438,7 +438,7 @@ ObjectCache::Key ObjectCache::make_key(const KeyInputs& inputs)
     Hash64 h2(second_seed);
     for (Hash64* h : {&h1, &h2})
     {
-        h->add_text("hot-object-cache-1");
+        h->add_text("hot-object-cache-2");
         h->add_text(inputs.cpp_text);
         h->add_u64(inputs.args.size());
         for (const std::string& arg : inputs.args)
@@ -708,7 +708,7 @@ std::optional<ObjectCache::Hit> ObjectCache::lookup(const Key& key)
 }
 
 bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::string& depfile_text,
-    const std::string& work_dir, fs::file_time_type started, std::string& error)
+    const std::string& work_dir, fs::file_time_type started, std::string& error, const std::string& source)
 {
     try
     {
@@ -719,13 +719,22 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
             return false;
         }
         const std::string work = trim_dir(work_dir);
+        // Only the files that the backend writes have no stamp. The work directory can be a project folder.
+        // shortcut: a project folder "<work>/vfs" gets no stamp. Pass the mirror folder when that occurs.
+        const auto own = [&, hex = key.hex() + "."](const std::string& d) {
+            if (!source.empty() && slashes(d) == slashes(source))
+                return true;
+            return !work.empty() // the JIT backend has no work directory
+                && (is_under(d, work + "/vfs") || is_under(d, work + "/vfs.job")
+                    || (is_under(d, work) && d.size() > work.size() && d.compare(work.size() + 1, hex.size(), hex) == 0));
+        };
         std::vector<Stamp> stamps;
         std::string list;
         std::vector<fs::file_time_type> times(deps.size());
         std::vector<uintmax_t> sizes(deps.size());
         std::vector<std::error_code> errors(deps.size());
         detail::parallel_for(deps.size(), [&](size_t i) {
-            if (is_under(deps[i], work))
+            if (own(deps[i]))
                 return;
             std::error_code ec;
             const fs::file_time_type t = fs::last_write_time(fs::path(deps[i]), ec);
@@ -738,7 +747,7 @@ bool ObjectCache::store(const Key& key, const fs::path& obj_tmp, const std::stri
         {
             const std::string& dep = deps[i];
             Stamp st;
-            if (is_under(dep, work))
+            if (own(dep))
                 st.path = work_marker + dep.substr(work.size());
             else
             {

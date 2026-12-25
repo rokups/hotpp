@@ -75,13 +75,28 @@ function(hot_add_mod)
     if(NOT cxx)
         set(cxx "${CMAKE_CXX_COMPILER}")
     endif()
+    # The depfile has the SDK files and the headers of the scripts. A file of it can be absent at configure
+    # time. shortcut: only the Ninja and the Makefile generators support DEPFILE; with another generator,
+    # an SDK update needs a rebuild of the target.
+    set(depfile_args "")
+    set(depfile_opts "")
+    if(CMAKE_GENERATOR MATCHES "^Ninja|^Unix Makefiles" AND NOT CMAKE_VERSION VERSION_LESS 3.20)
+        if(POLICY CMP0116)
+            cmake_policy(SET CMP0116 NEW)
+        endif()
+        set(depfile ${CMAKE_CURRENT_BINARY_DIR}/${A_NAME}_mod.d)
+        set(depfile_args "-DDEPFILE=${depfile}")
+        set(depfile_opts DEPFILE ${depfile})
+    endif()
     add_custom_command(
         OUTPUT ${outputs}
         COMMAND ${CMAKE_COMMAND} "-DNAME=${A_NAME}" "-DSDK=${sdk}" "-DSCRIPTS=${scripts}" "-DUNITS=${units}"
                 "-DHOTC=${hotc}" "-DCXX=${cxx}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/${A_NAME}_mod"
                 "-DMOD_DIR=${mod_dir}" "-DSUFFIX=${CMAKE_SHARED_MODULE_SUFFIX}" "-DHOST_IMPLIB=${A_HOST_IMPLIB}"
+                ${depfile_args}
                 -P ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/HotModBuild.cmake
         DEPENDS ${hotc_dep} ${scripts} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/HotModBuild.cmake ${A_DEPENDS}
+        ${depfile_opts}
         COMMENT "hot_add_mod: ${A_NAME} (${units})"
         VERBATIM)
     add_custom_target(${A_NAME} ALL DEPENDS ${outputs})

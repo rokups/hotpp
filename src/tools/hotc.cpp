@@ -1558,9 +1558,8 @@ int run_build(const Args& args)
     std::string out_dir = args.out_dir;
     if (single_so)
     {
-        out_dir = fs::path(args.output).parent_path().string();
-        if (out_dir.empty())
-            out_dir = ".";
+        // Absolute: the object cache does not know its own generated file below ".".
+        out_dir = fs::absolute(args.output).parent_path().string();
     }
     opt.work_dir = out_dir;
     opt.cache_dir = args.cache_dir;
