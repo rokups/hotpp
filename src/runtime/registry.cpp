@@ -180,6 +180,12 @@ ShellCore* type_new(
     return made;
 }
 
+void throw_missing_slot(const ClassRecord* cls, unsigned slot)
+{
+    throw MissingMethod(std::string("class ") + cls->name + " has no slot " + std::to_string(slot)
+        + " in its live generation");
+}
+
 void note_removed_call()
 {
     g_removed_calls.fetch_add(1, std::memory_order_relaxed);

@@ -132,6 +132,9 @@ HOT_HIDDEN bool record_is(const ClassRecord* r, const char* name)
 // calls (loader.cpp). The call does not run.
 HOT_NODEBUG HOT_EXPORT void detached_call(const ClassRecord* cls, unsigned slot);
 uint64_t detached_call_count();
+// A new module can call a new slot on an object with the old record while a commit migrates. The old
+// tables do not have the slot. Throws MissingMethod.
+[[noreturn]] HOT_NODEBUG HOT_EXPORT void throw_missing_slot(const ClassRecord* cls, unsigned slot);
 // The call of a slot of a removed class (key kRemovedSlotKey): it counts the call. It logs the first
 // call after each commit that removes a class.
 void note_removed_call();
@@ -191,6 +194,8 @@ HOT_HIDDEN typename detail::sig_result<Sig>::type call_script(ShellBase* self, u
 {
     ScriptEntry entry;
     const ClassRecord* cls = self->cls;
+    if (HOT_UNLIKELY(slot >= cls->slot_count))
+        throw_missing_slot(cls, slot);
     if (const char* const* keys = cls->slot_keys; HOT_UNLIKELY(keys != nullptr))
     {
         if (keys[slot] && std::strcmp(keys[slot], typeid(Sig).name()) != 0)
@@ -219,6 +224,8 @@ template <class R, class... P> struct plain_pmf<R(P...)>
 template <class Sig, class... A>
 HOT_HIDDEN typename detail::plain_pmf<Sig>::result call_parent(const ClassRecord* parent, void* state, unsigned slot, A&&... a)
 {
+    if (HOT_UNLIKELY(slot >= parent->slot_count))
+        throw_missing_slot(parent, slot);
     using Pmf = typename detail::plain_pmf<Sig>::type;
     return (static_cast<StateBase*>(state)->*slot_cast<Pmf>(parent->slots[slot]))(std::forward<A>(a)...);
 }

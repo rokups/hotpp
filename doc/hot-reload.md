@@ -128,7 +128,11 @@ A class field can have a move-only type, for example `std.unique_ptr<T>` or `std
 
 `void onReload(OldState old)` runs once for each live object, after the migration of all objects. `old.has("hp")` tests the old field name. `old.get<float>("hp")` reads the old value. It throws when the field is absent or has another type.
 
-A hook can destroy a script object, also its own object. The hook of a destroyed object does not run. A hook must not use its own object after it destroys it.
+A hook can destroy a script object, also its own object. The hook of a destroyed object does not run. A hook must not use its own object after it destroys it. A `convert_` hook and a field initializer can destroy a script object too. The commit does not migrate a destroyed object. A `convert_` hook must not destroy the object that it converts.
+
+A field initializer or a `convert_` hook can make an object of an imported class that is also in the reload. The object gets its values from the old constructor. The commit then migrates it as each other live object, and its `onReload` runs. The initializer or the hook cannot use a class, a constructor, a method, a function or a module variable of an imported unit that the same reload adds. If an object of the class with the initializer is alive, the reload stops, and a restart is needed. A native factory makes an object in the same way. When each such object makes the next one without an end, the reload stops, and a restart is needed.
+
+The other objects still have the old layout while the initializers run. So an initializer must not read a field of an object whose class gets a new layout in the same reload. A constructor or a method of the reloaded unit does not run in this phase: the log has the line `stale call ignored`, and the new object keeps its field defaults.
 
 A throw from `onReload` is logged. The object keeps the defaults for the affected fields, and the reload completes. A reload has no rollback after the commit. To undo a change, revert the source. The next reload migrates back with the same rules.
 

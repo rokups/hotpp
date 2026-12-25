@@ -77,7 +77,7 @@ public:
 
     void insert(ShellBase* s);
     void erase(ShellBase* s); // a shell that is not in the list is ignored
-    // A commit watches its objects while the onReload hooks run. erase() of a watched shell sets
+    // A commit watches its objects while script code runs (migration, onReload). erase() of a watched shell sets
     // the pointer of the commit to null and forgets the shell: a new object can get the same
     // address. A null map stops the watch.
     using Watch = std::unordered_map<const ShellBase*, ShellBase**>;

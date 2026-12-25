@@ -406,6 +406,7 @@ private:
     uint32_t walk_fails_ = 0; // walks in a row that unloaded nothing
     uint64_t walks_ = 0;
     std::unique_ptr<Pending> pending_;
+    std::vector<std::unique_ptr<Pending>> failed_; // the batches whose step 2 failed: their code stays
     // The dispatch tables of the removed classes (design 6.1), by class name. The record of a
     // removed class keeps its place in "registry_" while objects live.
     std::unordered_map<std::string, std::vector<SlotFn>> removed_;

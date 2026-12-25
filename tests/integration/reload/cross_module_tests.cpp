@@ -25,6 +25,13 @@
 #include <utility>
 #include <vector>
 
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#include <sanitizer/lsan_interface.h>
+#define HOT_TEST_LSAN 1
+#endif
+#endif
+
 namespace
 {
 
@@ -1806,6 +1813,115 @@ TEST_P(FamilyTests, StaticFieldChangesStaleTheImporter)
     };
     for (const StaticFieldCase& k : cases)
         static_field_case(k);
+}
+
+// A new field initializer makes an object of an imported class that the batch also changes. The
+// record of the class still has the old layout then. Run the test under ASan.
+TEST_P(FamilyTests, InitializerObjectOfAnImportedClassMigrates)
+{
+    const std::string toy1 =
+        "class Toy { public int id = 7; public int Len() { return this.id; }\n"
+        "    public void Set() { } }\n";
+    const std::string toy2 =
+        "using <string>;\n"
+        "class Toy { public int id = 7;\n"
+        "    public std.string name = \"a long string that does not fit in small string storage\";\n"
+        "    public int Len() { return this.id + (int)this.name.size(); }\n"
+        "    public void Set() { this.name = this.name + \"!\"; } }\n";
+    const auto keeper = [](bool two)
+    {
+        std::string s = "using \"Actor.h\";\nusing \"toy.hot\";\nclass Keeper : Actor {\n    public int total = 0;\n";
+        if (two)
+            s += "    public Toy toy = new Toy();\n"
+                 "    public override void Tick(float dt) { this.toy.Set(); this.total = this.toy.Len(); }\n";
+        else
+            s += "    public override void Tick(float dt) { }\n";
+        return s + "}\n";
+    };
+    Session s;
+    std::vector<hot::LoadResult> v1 =
+        batch_of(build("toy.hot", toy1, {}, 1), build("keeper.hot", keeper(false), {{"toy.hot", toy1}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(v1), "Keeper"));
+    ASSERT_NO_FATAL_FAILURE(
+        reload(s, batch_of(build("toy.hot", toy2, {}, 2), build("keeper.hot", keeper(true), {{"toy.hot", toy2}}, 2))));
+    s.world.Tick(kDt);
+    const int* total = hot::field_ptr<int>(s.inst.shell, "total");
+    ASSERT_NE(total, nullptr);
+    EXPECT_GT(*total, 60);
+}
+
+// A new field initializer calls a new method of an imported class. The object has the old record in
+// step 2, so the slot is past the slot table. The call must throw. Run the test under ASan.
+TEST_P(FamilyTests, InitializerThatCallsANewMethodOfAnImportedClassStopsTheCommit)
+{
+    const std::string toy1 = "class Toy { public int id = 7; public int Len() { return this.id; } }\n";
+    const std::string toy2 = "class Toy { public int id = 7; public int Len() { return this.id; }\n"
+                             "    public int Power() { return 9; } }\n";
+    const auto keeper = [](const char* field)
+    {
+        return std::string("using \"Actor.h\";\nusing \"toy.hot\";\nclass Keeper : Actor {\n    public int total = 0;\n")
+            + field + "    public override void Tick(float dt) { this.total = this.total + new Toy().Len(); }\n}\n";
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("toy.hot", toy1, {}, 1), build("keeper.hot", keeper(""), {{"toy.hot", toy1}}, 1)), "Keeper"));
+    std::vector<hot::LoadResult> v2 = batch_of(build("toy.hot", toy2, {}, 2),
+        build("keeper.hot", keeper("    public int p = new Toy().Power();\n"), {{"toy.hot", toy2}}, 2));
+    for (const hot::LoadResult& r : v2)
+        ASSERT_TRUE(r) << r.error;
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(v2)));
+    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
+    const hot::ReloadResult r = s.loader.commit_pending();
+    hot::set_restart_handler(nullptr);
+    hot::clear_restart_request();
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 7) << "the old generation goes on";
+}
+
+// An initializer throws after another one made an object. The new blocks go without a destructor, so
+// that object leaks. No later step may read the record of it. Run the test under ASan.
+TEST_P(FamilyTests, ObjectOfAFailedMigrationDoesNotReachTheNextReload)
+{
+    const auto text = [](const char* fields)
+    {
+        return std::string("using \"Actor.h\";\nusing <string>;\nclass Toy { public int id = 7; }\n"
+                           "class Bad { public int n = std.stoi(\"no value\"); }\n"
+                           "class Keeper : Actor {\n    public int total = 1;\n")
+            + fields + "    public override void Tick(float dt) { this.total = this.total + 1; }\n}\n";
+    };
+    const auto one = [&](const std::string& t, uint32_t gen)
+    {
+        std::vector<hot::LoadResult> v;
+        v.push_back(build("keeper.hot", t, {}, gen));
+        return v;
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s, one(text(""), 1), "Keeper"));
+    std::vector<hot::LoadResult> bad = one(text(
+        "    public Toy toy = new Toy();\n    public Bad bad = new Bad();\n"), 2);
+    ASSERT_TRUE(bad[0]) << bad[0].error;
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(bad)));
+    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
+#ifdef HOT_TEST_LSAN
+    __lsan_disable(); // the leak is a known limit of the failure path
+#endif
+    const hot::ReloadResult r = s.loader.commit_pending();
+#ifdef HOT_TEST_LSAN
+    __lsan_enable();
+#endif
+    hot::set_restart_handler(nullptr);
+    hot::clear_restart_request();
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+    EXPECT_EQ(hot::active_generation, 1u);
+
+    ASSERT_NO_FATAL_FAILURE(reload(s, one(text("    public Toy toy = new Toy();\n"), 3)));
+    for (int i = 0; i < 3; ++i)
+        s.world.Tick(kDt);
+    s.loader.frame_boundary();
+    s.world.Clear();
+    std::string error;
+    EXPECT_TRUE(s.loader.reset(error)) << error;
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -3,11 +3,10 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 #include "hot/runtime/loader.h"
-#include "hot/iface_compat.h"
 
 #include "hot/backend.h"
+#include "hot/iface_compat.h"
 #include "hot/runtime/iface.h"
-
 #include "runtime_internal.h"
 
 #include <algorithm>
@@ -15,13 +14,14 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <exception>
-#include <stdexcept>
 #include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -1702,6 +1702,7 @@ ReloadResult Loader::commit_locked()
         char* old_block;
         char* new_block;
         const PendingClass* pc;
+        bool migrated = false;
     };
     // The module block of one unit of the batch: the old block (if any) and the new block.
     struct BlockWork
@@ -1711,8 +1712,9 @@ ReloadResult Loader::commit_locked()
         ModBlock old;
         char* new_mod = nullptr;
     };
-    std::vector<Work> work;
+    std::deque<Work> work; // a deque: "watched" points into the entries, and step 2 adds entries
     std::vector<BlockWork> blocks;
+    LiveObjects::Watch watched; // "obj" of each entry of "work"
     for (PendingUnit& u : P.units)
     {
         BlockWork bw;
@@ -1734,6 +1736,29 @@ ReloadResult Loader::commit_locked()
         }
     };
 
+    // Adds each live object of a class that migrates and that "work" does not have yet. It returns
+    // true when it adds an object. It throws std::bad_alloc.
+    std::unordered_map<const ClassRecord*, const PendingClass*> migrating;
+    const auto collect = [&]
+    {
+        const LiveObjects::Guard guard(g_live);
+        const size_t before = work.size();
+        for (const auto& [s, creator] : g_live)
+        {
+            const auto found = migrating.find(s->cls);
+            if (found == migrating.end() || watched.count(s))
+                continue;
+            const PendingClass* pc = found->second;
+            char* b = alloc_state(pc->incoming->layout);
+            if (!b)
+                throw std::bad_alloc();
+            set_owner(pc->incoming->layout, b, s);
+            work.push_back({s, s->cls->layout, static_cast<char*>(s->state), b, pc});
+            watched.emplace(s, &work.back().obj);
+        }
+        return work.size() != before;
+    };
+
     // Step 1: allocate all new blocks. A failure here changes nothing.
     try
     {
@@ -1744,27 +1769,13 @@ ReloadResult Loader::commit_locked()
                 if (!bw.new_mod)
                     throw std::bad_alloc();
             }
-        // The pass holds the lock, but the migration after it does not (it runs script code). So
-        // no thread creates or destroys an object while commit_pending runs (runtime_internal.h).
-        const LiveObjects::Guard guard(g_live);
-        work.reserve(g_live.size());
-        std::unordered_map<const ClassRecord*, const PendingClass*> migrating;
         for (const PendingUnit& u : P.units)
             for (const PendingClass& c : u.classes)
                 if (c.canon)
                     migrating[c.canon->record] = &c;
-        for (const auto& [s, creator] : g_live)
-        {
-            const auto found = migrating.find(s->cls);
-            if (found == migrating.end())
-                continue;
-            const PendingClass* pc = found->second;
-            char* b = alloc_state(pc->incoming->layout);
-            if (!b)
-                throw std::bad_alloc();
-            set_owner(pc->incoming->layout, b, s);
-            work.push_back({s, s->cls->layout, static_cast<char*>(s->state), b, pc});
-        }
+        // The pass holds the lock, but the migration after it does not (it runs script code). So
+        // no other thread creates or destroys an object while commit_pending runs (runtime_internal.h).
+        collect();
     }
     catch (...)
     {
@@ -1817,6 +1828,14 @@ ReloadResult Loader::commit_locked()
     // new blocks are freed without a destructor call, because the partial state is unknown.
     // A move-only field (for example std::unique_ptr) of the old object is moved-from after
     // a failed migration. The old object keeps the field, but its value is empty.
+    // Script code of step 2 and of step 5b can destroy an object of the list. An onReload hook can
+    // also destroy its own object; a convert hook must not (doc/hot-reload.md). g_live sets "obj" of
+    // a dead object to null. The watch ends on each path.
+    g_live.watch(&watched);
+    struct Unwatch
+    {
+        ~Unwatch() { g_live.watch(nullptr); }
+    } unwatch;
     try
     {
         // The module blocks come first. A field initializer of a class can read a module variable.
@@ -1827,19 +1846,66 @@ ReloadResult Loader::commit_locked()
                 migrate_block(bw.had_old ? *bw.old.layout : kEmptyLayout, *nms.layout, bw.u->mod_plan,
                     bw.had_old ? bw.old.block : nullptr, bw.new_mod);
             }
-        for (Work& w : work)
-            migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
+        // Script code of this step can make an object with the record of the old layout: "new" of an
+        // imported class, or a native factory. It migrates as each other object, in a next round.
+        // A chain of such objects without a cycle has at most one round for each class.
+        size_t done = 0;
+        for (size_t round = 0;; ++round)
+        {
+            for (; done < work.size(); ++done)
+                if (Work& w = work[done]; w.obj) // a dead object has no old block now
+                {
+                    migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
+                    w.migrated = true;
+                }
+            // An object that died: destroy_state freed its old block, and its new block goes now.
+            // The new fields can own more objects of the list, so this comes before the state writes.
+            for (bool more = true; more;)
+            {
+                more = false;
+                for (Work& w : work)
+                    if (!w.obj && w.new_block)
+                    {
+                        if (w.migrated)
+                            destroy_fields(w.pc->incoming->layout, w.new_block);
+                        aligned_free(w.new_block);
+                        w.new_block = w.old_block = nullptr;
+                        more = true;
+                    }
+            }
+            if (!collect())
+                break;
+            if (round >= migrating.size())
+                throw std::runtime_error("the initializers make objects of each other without an end");
+        }
     }
     catch (...)
     {
         free_new();
-        pending_.reset();
+        // An object that step 2 made with a staged record leaves g_live: no later walk reads the record.
+        // shortcut: such an object leaks, and its module stays loaded until the loader dies. Destroy the
+        // new fields here when migrate_block tells which fields it made.
+        std::unordered_set<const ClassRecord*> staged;
+        for (const PendingUnit& u : P.units)
+            for (const PendingClass& pc : u.classes)
+                staged.insert(pc.incoming);
+        std::vector<ShellBase*> made;
+        {
+            const LiveObjects::Guard guard(g_live);
+            for (const auto& [s, creator] : g_live)
+                if (staged.count(s->cls))
+                    made.push_back(s);
+        }
+        for (ShellBase* s : made)
+            g_live.erase(s);
+        failed_.push_back(std::move(pending_));
         const std::string error = "FATAL: exception during state migration; a restart is needed";
         request_restart(error.c_str());
         return failed(ReloadReason::MigrationFailed, error);
     }
     for (Work& w : work)
-        w.obj->state = w.new_block;
+        if (w.obj)
+            w.obj->state = w.new_block;
 
     // Step 4: swap the dispatch tables and the layouts. Add the new classes.
     for (PendingUnit& u : P.units)
@@ -1880,6 +1946,14 @@ ReloadResult Loader::commit_locked()
             if (!pc.canon)
                 unit_of_.emplace(pc.incoming->name, u.module.unit);
         }
+    // A field initializer of step 2 can make an object. Its record is the one of the new module,
+    // because adopt() had not run. The next reload finds objects by the canonical record.
+    {
+        const LiveObjects::Guard guard(g_live);
+        for (const auto& [s, creator] : g_live)
+            if (s->cls->canonical)
+                s->cls = s->cls->canonical;
+    }
     // A class that the new generation does not have is removed (design 6.1). The record stays
     // in the registry. Each slot points to the handler. The objects keep their state block.
     // The first unit of the batch that removes a class gives the order of the messages. A named
@@ -2040,12 +2114,7 @@ ReloadResult Loader::commit_locked()
 
     // Step 5b: run the onReload hooks (design 4.7, 6.6). They run in the new generation. The
     // old blocks are still alive. A hook that throws is logged. The object stays valid.
-    // A hook can destroy an object of the list, also its own object. g_live sets "obj" to null.
-    // The old block of a dead object stays for step 6.
-    LiveObjects::Watch watched;
-    for (Work& w : work)
-        watched.emplace(w.obj, &w.obj);
-    g_live.watch(&watched);
+    // The old block of an object that dies here stays for step 6.
     for (Work& w : work)
     {
         if (!w.obj || !w.obj->cls->on_reload)
@@ -2065,14 +2134,13 @@ ReloadResult Loader::commit_locked()
         }
     }
 
-    g_live.watch(nullptr);
-
     // Step 6: destroy the old fields and free the old blocks.
     for (Work& w : work)
-    {
-        destroy_fields(w.old_layout, w.old_block);
-        aligned_free(w.old_block);
-    }
+        if (w.old_block)
+        {
+            destroy_fields(w.old_layout, w.old_block);
+            aligned_free(w.old_block);
+        }
     for (BlockWork& bw : blocks)
     {
         if (!bw.had_old)
