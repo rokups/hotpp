@@ -4,14 +4,20 @@
 
 // The "unsafe" gates (design 06 "Unsafe code"). Safe code is the code outside an "unsafe { }" block.
 // The gates read the declared type trees of the locals, the parameters and the fields. A name with
-// no tree ("var", an import) has no known type: it passes.
+// no tree has no known type: it passes. A "var" local takes the tree of its initializer, else the raw
+// pointer type that libclang gives for it.
+// shortcut: an index or arithmetic directly on a native call ("a.Find()[5]") passes; add a libclang
+// query for each such call when the AST can keep the answer.
 #include "check.h"
 
 #include "ast_walk.h"
+#include "builtin_types.h"
 
+#include <deque>
 #include <map>
-#include <utility>
+#include <set>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -39,6 +45,8 @@ struct UnsafeGates
     std::vector<std::map<std::string, const TypeRef*>> scopes;
     const std::vector<Param>* lambda_params = nullptr; // the parameters of the next block
     int unsafe_depth = 0;
+    std::deque<TypeRef> natives = {}; // the trees that come from a libclang type text
+    std::set<std::string> iterators = {}; // the "var" locals that hold a container iterator
 
     void gate(uint32_t pos, const std::string& what)
     {
@@ -52,6 +60,79 @@ struct UnsafeGates
         const bool known = !t.empty() && !(t.path.size() == 1 && t.path[0] == "auto" && t.marks.empty());
         if (!scopes.empty())
             scopes.back()[name] = known ? &t : nullptr;
+    }
+
+    // The raw pointer tree of the libclang type text "text", or null. A counted handle is not raw.
+    const TypeRef* native_pointer(std::string text)
+    {
+        while (!text.empty() && (text.back() == '&' || text.back() == ' '))
+            text.pop_back();
+        if (text.empty() || text.back() != '*')
+            return nullptr;
+        text.pop_back();
+        while (!text.empty() && text.back() == ' ')
+            text.pop_back();
+        if (text.rfind("const ", 0) == 0)
+            text.erase(0, 6);
+        if (types.is_handle(text) && !types.is_script_class(text))
+            return nullptr;
+        TypeRef t;
+        t.kind = TypeRef::Kind::Name;
+        t.path = {text};
+        t.marks.emplace_back();
+        natives.push_back(std::move(t));
+        return &natives.back();
+    }
+
+    bool is_native(const TypeRef* t) const
+    {
+        for (const TypeRef& n : natives)
+            if (&n == t)
+                return true;
+        return false;
+    }
+
+    static bool builtin(const std::string& name)
+    {
+        for (const BuiltinType& b : builtin_types())
+            if (name == b.script || (b.alias && name == b.alias) || name == b.cpp)
+                return true;
+        return false;
+    }
+
+    // libclang gives "T*" for a pointer iterator ("eastl::vector<T>::iterator"), so the name of the
+    // call tells an iterator from a raw pointer.
+    // shortcut: a list of names; ask libclang for the written return type when this list is wrong.
+    bool is_iterator(const Expr& e) const
+    {
+        if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+            return b->lhs && is_iterator(*b->lhs);
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && is_iterator(*p->inner);
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+            return n->parts.size() == 1 && iterators.count(n->parts[0]) != 0;
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        if (!c || !c->callee)
+            return false;
+        static const std::set<std::string> names{"begin", "end", "cbegin", "cend", "rbegin", "rend", "find", "find_if",
+            "find_as", "lower_bound", "upper_bound", "erase", "insert", "emplace", "min_element", "max_element",
+            "remove", "remove_if", "unique", "partition", "erase_first", "erase_first_unsorted", "erase_last",
+            "erase_last_unsorted", "erase_unsorted", "find_first_of", "adjacent_find", "next", "prev"};
+        const auto* n = std::get_if<NameExpr>(&c->callee->v);
+        const auto* m = std::get_if<MemberExpr>(&c->callee->v);
+        return (n && !n->parts.empty() && names.count(n->parts.back())) || (m && names.count(m->name));
+    }
+
+    // The tree of a "var" local, or null.
+    const TypeRef* var_tree(const VarDeclStmt& d)
+    {
+        const TypeRef* t = d.init ? tree_of(*d.init) : nullptr;
+        if (!t && d.init && is_iterator(*d.init))
+        {
+            iterators.insert(d.name); // shortcut: the set has no scopes; a later same name is not gated
+            return nullptr;
+        }
+        return t ? t : native_pointer(d.native_type);
     }
 
     const TypeRef* name_tree(const std::string& n) const
@@ -75,6 +156,27 @@ struct UnsafeGates
         }
         if (const auto* p = std::get_if<ParenExpr>(&e.v))
             return p->inner ? tree_of(*p->inner) : nullptr;
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && !u->type_tree.empty())
+            return &u->type_tree; // a cast "(T)x"
+        if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
+            return return_tree(*c);
+        return nullptr;
+    }
+
+    // The declared return tree of a call of an own method ("M()" or "this.M()"), or null.
+    const TypeRef* return_tree(const CallExpr& c) const
+    {
+        std::string name;
+        if (const auto* n = std::get_if<NameExpr>(&c.callee->v); n && n->parts.size() == 1 && !name_tree(n->parts[0]))
+            name = n->parts[0];
+        else if (const auto* m = std::get_if<MemberExpr>(&c.callee->v);
+            m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+            name = m->name;
+        for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
+            for (const Method& m : *list)
+                if (!name.empty() && m.written_name() == name && m.params.size() >= c.args.size()
+                    && !m.ret_tree.empty())
+                    return &m.ret_tree;
         return nullptr;
     }
 
@@ -112,6 +214,9 @@ struct UnsafeGates
         const std::string a = pointee(*from);
         if (a == "void")
             gate(u.pos, "a cast from 'void*'");
+        // The libclang name of a class can differ from the script name: such a class is not known.
+        else if (is_native(from) && !(builtin(a) && builtin(type_name(to))))
+            return;
         else if (to.marks.size() != 1 || a.empty() || !related(a, type_name(to)))
             gate(u.pos, "a pointer cast");
     }
@@ -172,7 +277,15 @@ struct UnsafeGates
     void on_stmt(const Stmt& s)
     {
         if (const auto* d = std::get_if<VarDeclStmt>(&s.v))
-            declare(d->name, d->type_tree);
+        {
+            const TypeRef& t = d->type_tree;
+            const bool var = t.empty() || (t.path.size() == 1 && t.path[0] == "auto" && t.marks.empty());
+            const TypeRef* v = var && !scopes.empty() ? var_tree(*d) : nullptr;
+            if (v)
+                scopes.back()[d->name] = v;
+            else
+                declare(d->name, t);
+        }
         else if (const auto* fo = std::get_if<ForOfStmt>(&s.v))
             declare(fo->name, fo->type_tree);
         else if (const auto* b = std::get_if<BlockStmt>(&s.v); b && b->is_unsafe)
@@ -183,6 +296,7 @@ struct UnsafeGates
     void body(const std::vector<Param>& params, const BlockStmt* block, const Expr* init = nullptr)
     {
         scopes.assign(1, {});
+        iterators.clear();
         for (const Param& p : params)
             declare(p.name, p.type_tree);
         auto fe = [&](const Expr& e) { on_expr(e); };
@@ -242,7 +356,7 @@ struct UnsafeGates
 
 void check_unsafe_gates(const ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag)
 {
-    UnsafeGates{cd, types, map, diag, {}, {}, nullptr, 0}.run();
+    UnsafeGates{cd, types, map, diag, {}, {}, nullptr, 0, {}, {}}.run();
 }
 
 } // namespace hotc

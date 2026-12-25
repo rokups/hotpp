@@ -326,7 +326,7 @@ A `.cpp` script method with `[[nodiscard]]` or `[[deprecated]]` gets the same an
 
 ## `[nonnull]`
 
-A `[nonnull]` stub tells the analyzer that a native return of that class is not null. `[nonnull] class *;` sets the default for all stubs. The attribute works on a whole class only. A stub has no members, so `[nonnull]` on a method return, a parameter or a property is not possible in a stub. The members of a native class come from the C++ header (libclang). A contract for a member needs a mark in the header, for example `[[clang::annotate(...)]]`. The frontend already reads annotations for script attributes. This is not done yet.
+A `[nonnull]` stub tells the translator that a native return of that class is not null. The null findings are off, so this has no effect on the errors. `[nonnull] class *;` sets the default for all stubs. The attribute works on a whole class only. A stub has no members, so `[nonnull]` on a method return, a parameter or a property is not possible in a stub. The members of a native class come from the C++ header (libclang). A contract for a member needs a mark in the header, for example `[[clang::annotate(...)]]`. The frontend already reads annotations for script attributes. This is not done yet.
 
 ## Other limits
 

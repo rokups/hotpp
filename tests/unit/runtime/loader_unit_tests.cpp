@@ -113,6 +113,13 @@ void register_a3(hot::Registry& reg)
     reg.set_module_state(&mlayout, &slot_a3);
 }
 // Unit B in a wrong form: the class Fake of unit A, generation 2.
+void register_nothing(hot::Registry&)
+{
+}
+void register_other2(hot::Registry& reg)
+{
+    reg.add(&other2, &create_other2);
+}
 void register_b2_fake(hot::Registry& reg)
 {
     reg.add(&fake2, &create_fake2);
@@ -220,6 +227,68 @@ TEST_F(CrossParent, ParentWithAnotherLayoutIsRejected)
     EXPECT_EQ(r.reason, hot::ReloadReason::ImportMismatch) << r.error;
 }
 
+namespace
+{
+struct State2
+{
+    int secret;
+    int value;
+};
+hot::FieldInfo fields2[] = {
+    {"secret", nullptr, hot::type_key<int>(), offsetof(State2, secret), sizeof(int), alignof(int),
+        hot::field_flags<int>(), [](void*, void* f) { new (f) int(1); }, hot::move_field<int>,
+        hot::field_destroyer<int>()},
+    {"value", nullptr, hot::type_key<int>(), offsetof(State2, value), sizeof(int), alignof(int),
+        hot::field_flags<int>(), [](void*, void* f) { new (f) int(1); }, hot::move_field<int>,
+        hot::field_destroyer<int>()},
+};
+hot::StateLayout layout2{"State", sizeof(State2), alignof(State2), 2, fields2};
+hot::ClassRecord kid2, par3;
+void register_kid2(hot::Registry& reg)
+{
+    reg.add(&kid2, &create_fake2);
+}
+void register_par3(hot::Registry& reg)
+{
+    reg.add(&par3, &create_fake3);
+}
+
+// Loads Par and Kid, reloads both with a new parent field and then requests Par alone.
+hot::ReloadResult reload_parent_alone(hot::Loader& loader, hot::StateLayout* third)
+{
+    std::vector<hot::Module> first;
+    first.push_back(module_of(register_par1, "P1", "P"));
+    first.push_back(module_of(register_kid1, "K1", "K"));
+    EXPECT_RELOAD_OK(loader.load(std::move(first)));
+    par2.layout = &layout2;
+    kid2 = kid1;
+    kid2.generation = 2;
+    kid2.canonical = nullptr;
+    kid2.super = nullptr;
+    kid2.layout = &layout2;
+    kid2.super_layout_hash = hot::layout_hash(&layout2);
+    std::vector<hot::Module> second;
+    second.push_back(module_of(register_par2, "P2", "P"));
+    second.push_back(module_of(register_kid2, "K2", "K"));
+    EXPECT_RELOAD_OK(loader.request_reload(std::move(second)));
+    EXPECT_RELOAD_OK(loader.commit_pending());
+    par3 = hot::ClassRecord{"Par", 3, par2_slots, 2, third, nullptr, "Base", kHash};
+    return loader.request_reload(module_of(register_par3, "P3", "P"));
+}
+} // namespace
+
+// The parent check uses the layout that the live child compiled against, not the first one.
+TEST_F(CrossParent, ParentWithTheLayoutOfTheReloadedChildPasses)
+{
+    ASSERT_RELOAD_OK(reload_parent_alone(loader, &layout2));
+}
+
+TEST_F(CrossParent, ParentWithTheFirstLayoutIsRejectedAfterAReload)
+{
+    const hot::ReloadResult r = reload_parent_alone(loader, &layout);
+    EXPECT_EQ(r.reason, hot::ReloadReason::DependentsStale) << r.error;
+}
+
 TEST_F(Units, ReloadOfOneUnitKeepsTheClassAndTheBlockOfTheOtherUnit)
 {
     ASSERT_RELOAD_OK(loader.load(module_of(register_a1, "A1", "A")));
@@ -294,6 +363,34 @@ TEST_F(Units, AClassThatMovesToAnotherUnitMakesTheModuleBad)
     // A move from a named unit to the empty unit is the same change.
     const hot::ReloadResult r2 = loader.request_reload(module_of(register_b2_fake, "X2", ""));
     EXPECT_EQ(r2.reason, hot::ReloadReason::BadModule);
+}
+
+TEST_F(Units, AClassThatTheOldUnitDropsGivesClassMoved)
+{
+    // The old unit is in the batch without the class.
+    ASSERT_RELOAD_OK(loader.load(module_of(register_a1, "A1", "A")));
+    const hot::ReloadResult r =
+        loader.request_reload({module_of(register_nothing, "A0", "A"), module_of(register_b2_fake, "B2", "B")});
+    EXPECT_EQ(r.reason, hot::ReloadReason::ClassMoved) << r.error;
+    // An earlier reload removed the class.
+    ASSERT_RELOAD_OK(loader.request_reload(module_of(register_nothing, "A0b", "A")));
+    testing::internal::CaptureStderr();
+    ASSERT_RELOAD_OK(loader.commit_pending());
+    testing::internal::GetCapturedStderr();
+    const hot::ReloadResult later = loader.request_reload(module_of(register_fake3, "B3", "B"));
+    EXPECT_EQ(later.reason, hot::ReloadReason::ClassMoved) << later.error;
+}
+
+// "Fake" moved from A to B. D has "Other" of C, which is not in the batch. A restart does not fix
+// that. The loader checks B before D.
+TEST_F(Units, ADuplicateClassWinsOverAMovedClass)
+{
+    ASSERT_RELOAD_OK(loader.load({module_of(register_a1, "A1", "A"), module_of(register_y1, "C1", "C")}));
+    const hot::ReloadResult r = loader.request_reload({module_of(register_nothing, "A0", "A"),
+        module_of(register_b2_fake, "B2", "B"), module_of(register_other2, "D2", "D")});
+    EXPECT_EQ(r.reason, hot::ReloadReason::BadModule) << r.error;
+    EXPECT_NE(r.error.find("Other"), std::string::npos) << r.error;
+    EXPECT_FALSE(loader.reload_pending());
 }
 
 // The units of load_aot share generation 1. The count of the live objects of a module is

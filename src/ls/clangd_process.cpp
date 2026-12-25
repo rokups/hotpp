@@ -315,8 +315,12 @@ void ClangdProcess::reader_loop()
         }
     }
     closed_ = true;
-    std::lock_guard<std::mutex> lock(mutex_);
-    cv_.notify_all();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        cv_.notify_all();
+    }
+    if (!stopping_ && on_exit)
+        on_exit();
 }
 
 void ClangdProcess::wake_cancel()
@@ -395,6 +399,7 @@ void ClangdProcess::stop()
     if (pid_ <= 0)
         return;
 #endif
+    stopping_ = true;
     if (!closed_)
     {
         request("shutdown", nullptr, 3000);

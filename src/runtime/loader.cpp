@@ -20,7 +20,10 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace hot
@@ -78,6 +81,8 @@ void adopt(ClassRecord* canon, ClassRecord* in)
     canon->dtor = in->dtor;
     canon->attributes = in->attributes;
     canon->ctors = in->ctors;
+    canon->ctor_hash = in->ctor_hash;
+    canon->super_layout_hash = in->super_layout_hash; // check_links compares a new parent with it
     if (in != canon)
         in->canonical = canon;
 }
@@ -1522,6 +1527,8 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
         return failed(ReloadReason::Busy, "a reload is already pending");
     if (ReloadResult links = check_links(*p); !links)
         return links;
+    // ClassMoved asks for a restart. It waits for the other classes: a different error wins.
+    std::optional<ReloadResult> class_moved;
     for (PendingUnit& u : p->units)
     {
         // A class that is missing in the new generation is removed (design 6.1): no rejection.
@@ -1559,10 +1566,21 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             if (canon)
             {
                 if (const auto uo = unit_of_.find(name); uo != unit_of_.end() && uo->second != u.module.unit)
-                    return failed(ReloadReason::BadModule,
+                {
+                    // ClassMoved: the old unit no longer has the class. Else two units have it.
+                    bool moved = removed_.count(name) != 0;
+                    for (const PendingUnit& old : p->units)
+                        moved = moved || (old.module.unit == uo->second && !old.staged.find(name));
+                    ReloadResult r = failed(moved ? ReloadReason::ClassMoved : ReloadReason::BadModule,
                         "class " + name + " belongs to unit '" + uo->second + "' and cannot move to unit '"
                             + u.module.unit + "'",
                         {name});
+                    if (!moved)
+                        return r;
+                    if (!class_moved)
+                        class_moved = std::move(r);
+                    continue;
+                }
                 const ClassRecord* cur = canon->record;
                 const char* b0 = cur->base_name ? cur->base_name : "";
                 const char* b1 = in.record->base_name ? in.record->base_name : "";
@@ -1624,6 +1642,8 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             u.mod_plan = build_plan(mb != mod_blocks_.end() ? *mb->second.layout : kEmptyLayout, *nms.layout);
         }
     }
+    if (class_moved)
+        return *class_moved;
     // The modules are valid. The callback "on_accept" runs when the commit makes the generation live.
     pending_ = std::move(p);
     return make_result(ReloadStatus::Pending, ReloadReason::None);
@@ -1728,15 +1748,17 @@ ReloadResult Loader::commit_locked()
         // no thread creates or destroys an object while commit_pending runs (runtime_internal.h).
         const LiveObjects::Guard guard(g_live);
         work.reserve(g_live.size());
+        std::unordered_map<const ClassRecord*, const PendingClass*> migrating;
+        for (const PendingUnit& u : P.units)
+            for (const PendingClass& c : u.classes)
+                if (c.canon)
+                    migrating[c.canon->record] = &c;
         for (const auto& [s, creator] : g_live)
         {
-            const PendingClass* pc = nullptr;
-            for (const PendingUnit& u : P.units)
-                for (const PendingClass& c : u.classes)
-                    if (c.canon && c.canon->record == s->cls)
-                        pc = &c;
-            if (!pc)
+            const auto found = migrating.find(s->cls);
+            if (found == migrating.end())
                 continue;
+            const PendingClass* pc = found->second;
             char* b = alloc_state(pc->incoming->layout);
             if (!b)
                 throw std::bad_alloc();
@@ -1751,6 +1773,9 @@ ReloadResult Loader::commit_locked()
         return failed(ReloadReason::MigrationFailed, "out of memory in commit step 1; the old generation continues");
     }
 
+    std::unordered_map<const PendingClass*, uint32_t> live_objects;
+    for (const Work& w : work)
+        ++live_objects[w.pc];
     for (const PendingUnit& u : P.units)
     {
         for (const std::string& w : u.mod_plan.warnings)
@@ -1773,9 +1798,8 @@ ReloadResult Loader::commit_locked()
         {
             for (const std::string& w : pc.plan.warnings)
                 std::fprintf(stderr, "[script] WARNING: %s\n", w.c_str());
-            uint32_t live = 0;
-            for (const Work& w : work)
-                live += w.pc == &pc;
+            const auto counted = live_objects.find(&pc);
+            const uint32_t live = counted != live_objects.end() ? counted->second : 0;
             if (live)
                 for (const uint32_t i : pc.plan.init_changed)
                     std::fprintf(stderr, "[script] WARNING: %s.%s: the initializer changed; %u live object(s) keep the old value. "
@@ -1858,25 +1882,41 @@ ReloadResult Loader::commit_locked()
         }
     // A class that the new generation does not have is removed (design 6.1). The record stays
     // in the registry. Each slot points to the handler. The objects keep their state block.
-    const auto in_batch = [&](const std::string& name)
+    // The first unit of the batch that removes a class gives the order of the messages. A named
+    // unit removes only its own classes. A unit with no name removes each class.
+    std::unordered_set<std::string> batch_classes;
+    std::unordered_map<std::string, size_t> batch_units;
+    size_t unnamed_unit = P.units.size();
+    for (size_t i = 0; i < P.units.size(); ++i)
     {
-        for (const PendingUnit& u : P.units)
-            if (u.staged.find(name))
-                return true;
-        return false;
-    };
-    for (const PendingUnit& u : P.units)
-        for (auto& [name, entry] : registry_.entries())
+        for (const auto& [name, entry] : P.units[i].staged.entries())
+            batch_classes.insert(name);
+        if (P.units[i].module.unit.empty())
+            unnamed_unit = std::min(unnamed_unit, i);
+        else
+            batch_units.emplace(P.units[i].module.unit, i);
+    }
+    std::vector<std::vector<std::pair<std::string, ClassRecord*>>> gone(P.units.size());
+    for (const auto& [name, entry] : registry_.entries())
+    {
+        if (batch_classes.count(name) || removed_.count(name))
+            continue;
+        size_t first = unnamed_unit;
+        if (const auto un = unit_of_.find(name); un != unit_of_.end())
+            if (const auto i = batch_units.find(un->second); i != batch_units.end())
+                first = std::min(first, i->second);
+        if (first < gone.size())
+            gone[first].emplace_back(name, entry.record);
+    }
+    std::unordered_map<const ClassRecord*, size_t> live_by_class;
+    {
+        const LiveObjects::Guard guard(g_live);
+        for (const auto& [s, creator] : g_live)
+            ++live_by_class[s->cls];
+    }
+    for (const auto& classes : gone)
+        for (const auto& [name, r] : classes)
         {
-            if (in_batch(name) || removed_.count(name))
-                continue;
-            if (!u.module.unit.empty()) // a named unit removes only its own classes
-            {
-                const auto un = unit_of_.find(name);
-                if (un == unit_of_.end() || un->second != u.module.unit)
-                    continue;
-            }
-            ClassRecord* r = entry.record;
             std::vector<SlotFn>& table = removed_[name];
             table.assign(r->slot_count, to_slot(&StateBase::__removed));
             r->slots = table.data();
@@ -1887,12 +1927,8 @@ ReloadResult Loader::commit_locked()
             r->ctors = nullptr; // the same: only the factory makes an object of a removed class
             r->iface_rows = nullptr; // the rows are in the module; the tables of the loader stay
             r->ifaces = session_ifaces(r->ifaces); // the module of the record can unload
-            size_t live = 0;
-            {
-                const LiveObjects::Guard guard(g_live);
-                for (const auto& [s, creator] : g_live)
-                    live += s->cls == r;
-            }
+            const auto counted = live_by_class.find(r);
+            const size_t live = counted != live_by_class.end() ? counted->second : 0;
             std::fprintf(stderr,
                 "[script] WARNING: class %s is removed from the source; %zu live object(s) keep "
                 "their state, and calls of its methods are ignored\n",
@@ -2004,23 +2040,32 @@ ReloadResult Loader::commit_locked()
 
     // Step 5b: run the onReload hooks (design 4.7, 6.6). They run in the new generation. The
     // old blocks are still alive. A hook that throws is logged. The object stays valid.
+    // A hook can destroy an object of the list, also its own object. g_live sets "obj" to null.
+    // The old block of a dead object stays for step 6.
+    LiveObjects::Watch watched;
+    for (Work& w : work)
+        watched.emplace(w.obj, &w.obj);
+    g_live.watch(&watched);
     for (Work& w : work)
     {
-        if (!w.obj->cls->on_reload)
+        if (!w.obj || !w.obj->cls->on_reload)
             continue;
+        const char* const name = w.obj->cls->name; // the hook can destroy the object
         try
         {
             w.obj->cls->on_reload(w.obj, OldState(w.old_layout, w.old_block));
         }
         catch (const std::exception& e)
         {
-            std::fprintf(stderr, "[script] ERROR: onReload of %s threw: %s\n", w.obj->cls->name, e.what());
+            std::fprintf(stderr, "[script] ERROR: onReload of %s threw: %s\n", name, e.what());
         }
         catch (...)
         {
-            std::fprintf(stderr, "[script] ERROR: onReload of %s threw an unknown exception\n", w.obj->cls->name);
+            std::fprintf(stderr, "[script] ERROR: onReload of %s threw an unknown exception\n", name);
         }
     }
+
+    g_live.watch(nullptr);
 
     // Step 6: destroy the old fields and free the old blocks.
     for (Work& w : work)

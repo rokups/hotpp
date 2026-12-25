@@ -217,7 +217,14 @@ The reader thread handles `$/cancelRequest` at once, before the queue. It record
 
 A request in the queue with a cancelled id gets the error code -32800 (`RequestCancelled`), and the handler does not run. A long handler checks the cancel flag in its loops: the scan of the other scripts for references, the places of a rename, and the scan of the rename. When the flag is set, the handler stops and the server sends -32800. The server sends no partial result. The handler does not serve other requests while it runs.
 
+When `clangd` ends and the server did not stop it, the server sends one `window/showMessage` warning. Native completion and diagnostics are then off until a restart of the server. The server does not restart `clangd`. A pending request to `clangd` ends at once.
+
 The server joins a series of `didChange` messages for one URI. The state thread takes a `didChange` and then takes the next `didChange` messages of the same URI from the queue. It keeps only the last text, because the sync is full. The analysis then runs once. The server does not reorder other messages and uses no timer.
+
+A watched-files event (`workspace/didChangeWatchedFiles`) marks the open scripts for a new analysis. A changed `.hot` file marks the open scripts that import it, direct or indirect. A changed header marks all open scripts. The event itself starts no analysis, so many events can join into one pass. The analysis runs in these two cases:
+
+- No message waits. The server then analyzes one marked document at a time, and takes a waiting message between two documents.
+- A request needs the document. A request on a marked document analyzes it first. A completion, a hover and the other requests on one document do not wait for the other marked documents. Each other request (for example rename, references and `workspace/symbol`) analyzes all marked documents first. For a short time after a file changes on disk, a definition can go to the declaration in the base class, until the idle pass analyzes the other open scripts.
 
 The tests are in `tests/integration/ls/` (`LanguageServer.*`). They run the server on a thread with an LSP client over pipes. The `clangd` tests are skipped when `clangd` is missing. Set `HOT_LS_CLANGD_LOG=file` to get the `clangd` log of a test.
 
@@ -267,6 +274,7 @@ Environment variables:
   - The script facts of the completion that are not class facts (locals, fields, statics, imports) come from the new text, not from the facts.
   - The probe texts of a completion are always analyzed from the new text. After the probes the server puts the old generated text back in clangd. The analysis that follows sends the new one.
   - A `didClose` and every other request run the analysis first.
+  - A document that only a watched-files event marked follows the rules of "Threads, cancel and debounce".
   - `hot/indexStats` has the counts `updateRuns` and `dirtyDocs`. The parameter `noFlush` keeps the dirty documents dirty (for tests).
 - `HOT_LS_LITE_CHECK=1` asks the full document too for hover, completion and definition. The server logs each difference. `hot/indexStats` has the counts `liteHits`, `liteFallback` and `liteMismatch`.
 - `HOT_LS_SHELL_DIR=<dir>` sets the directory of the header files (the tests use it).

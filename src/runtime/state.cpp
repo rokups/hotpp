@@ -74,6 +74,12 @@ void LiveObjects::erase(ShellBase* s)
     s->live_next = nullptr;
     --size_;
     ++erased_;
+    if (watch_)
+        if (const auto it = watch_->find(s); it != watch_->end())
+        {
+            *it->second = nullptr;
+            watch_->erase(it);
+        }
 }
 
 void track_object(ShellBase* self)

@@ -13778,3 +13778,287 @@ TEST(LanguageServer, NativeValueObjectConstructionError)
         }
     EXPECT_EQ(n.dump().find("hot::"), std::string::npos) << n.dump();
 }
+
+// AUDIT 15: a file that changes on disk (git checkout) analyzes the open scripts that use it again.
+TEST(LanguageServerDisk, ChangedImportAnalyzesTheOpenImporters)
+{
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string(), c = (root / "c.hot").string();
+    const std::string text =
+        "using \"c.hot\";\nclass A {\n    public void F() {\n        var b = new B();\n        b.Go();\n    }\n}\n";
+    const std::string good = "class B {\n    public void Go() {\n    }\n}\n";
+    const std::string bad = "class B {\n    public void Stop() {\n    }\n}\n";
+    write_file(a, text);
+    write_file(b, good);
+    write_file(c, "using \"b.hot\";\nclass C {\n}\n"); // closed: "a" imports "b" through it
+    hot::ls::ServerOptions o;
+    o.clangd = HOT_CLANGD_PATH; // "Go" is not a member: clangd says it
+    if (o.clangd.empty())
+        GTEST_SKIP() << "no clangd";
+    o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    const auto diags = [&](bool errors)
+    {
+        return !client
+                    .wait_notification("textDocument/publishDiagnostics", [&](const json& p)
+        { return p["uri"] == uri_of(a) && !p["diagnostics"].empty() == errors; }, 30000)
+                    .is_null();
+    };
+    const auto changed = [&](const std::string& path, const json& type)
+    {
+        client.notify(
+            "workspace/didChangeWatchedFiles", {{"changes", json::array({{{"uri", uri_of(path)}, {"type", type}}})}});
+    };
+    client.open(uri_of(a), text);
+    ASSERT_TRUE(diags(false));
+    write_file(b, bad);
+    changed(b, 2);
+    EXPECT_TRUE(diags(true));
+    write_file(b, good);
+    changed(b, "not a number"); // a wrong type does not stop the server
+    EXPECT_TRUE(diags(false));
+    std::filesystem::remove(b);
+    changed(b, 3);
+    EXPECT_TRUE(diags(true));
+    write_file(b, good);
+    changed(b, 1);
+    EXPECT_TRUE(diags(false));
+}
+
+#ifndef _WIN32
+// AUDIT 16: clangd that ends on its own gives one warning, leaves no zombie and ends the pending requests.
+TEST(LanguageServerClangdExit, OneWarningAndNoZombie)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string pid_file = (root / "pid").string(), wrapper = (root / "clangd").string();
+    write_file(wrapper, "#!/bin/sh\necho $$ > '" + pid_file + "'\nexec '" HOT_CLANGD_PATH "' \"$@\"\n");
+    std::filesystem::permissions(wrapper, std::filesystem::perms::owner_all);
+    hot::ls::ServerOptions o;
+    o.clangd = wrapper;
+    o.include_dirs = {HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    pid_t pid = 0;
+    std::ifstream(pid_file) >> pid;
+    ASSERT_GT(pid, 0);
+    ASSERT_EQ(::kill(pid, SIGKILL), 0);
+    const auto any = [](const json&) { return true; };
+    const json warning = client.wait_notification("window/showMessage", any, 10000);
+    ASSERT_FALSE(warning.is_null());
+    EXPECT_EQ(warning["params"]["type"], 2);
+    EXPECT_NE(warning["params"]["message"].get<std::string>().find("clangd stopped"), std::string::npos);
+    EXPECT_EQ(::kill(pid, 0), -1); // a zombie still takes the signal
+    EXPECT_TRUE(client.wait_notification("window/showMessage", any, 500).is_null());
+}
+
+TEST(LanguageServerClangdExit, APendingRequestEndsAtOnce)
+{
+    hot::ls::ClangdProcess process;
+    std::atomic<int> exits{0};
+    process.on_exit = [&] { ++exits; };
+    ASSERT_TRUE(process.start("/bin/sh", {"-c", "sleep 0.3"}, std::string(), [](const json&) {}));
+    const auto start = std::chrono::steady_clock::now();
+    EXPECT_TRUE(process.request("initialize", json::object(), 60000).is_null());
+    EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(20));
+    process.stop(); // joins the reader
+    EXPECT_EQ(exits, 1);
+}
+#endif
+
+namespace
+{
+
+// Six open scripts that use "n.h" and "lib.hot". The idle delay is long: a test sees the state before the idle pass.
+struct StaleCase
+{
+    const EnvGuard idle{"HOT_LS_FLUSH_IDLE_MS", "3000"};
+    TempDir dir;
+    std::filesystem::path root = dir.path();
+    std::vector<std::string> uris;
+    std::unique_ptr<LsClient> client;
+
+    StaleCase()
+    {
+        write_file((root / "n.h").string(), "inline int Twice(int x) { return x * 2; }\n");
+        write_file((root / "lib.hot").string(), "class Lib {\n    public void Go() {\n    }\n}\n");
+        hot::ls::ServerOptions o;
+        o.clangd = HOT_CLANGD_PATH;
+        o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+        client = std::make_unique<LsClient>(o);
+        client->initialize(uri_of(root.string()));
+        for (int i = 0; i < 6; ++i)
+        {
+            const std::string n = std::to_string(i), path = (root / ("a" + n + ".hot")).string();
+            const std::string text = "#include \"n.h\"\nusing \"lib.hot\";\nclass A" + n
+                + " {\n    public int F() {\n        return Twice(1);\n    }\n}\n";
+            write_file(path, text);
+            uris.push_back(uri_of(path));
+            client->open(uris.back(), text);
+        }
+    }
+    json stats() { return client->request("hot/indexStats", {{"noFlush", true}})["result"]; }
+    void changed(const std::vector<std::string>& names)
+    {
+        json changes = json::array();
+        for (const std::string& name : names)
+            changes.push_back({{"uri", uri_of((root / name).string())}, {"type", 2}});
+        client->notify("workspace/didChangeWatchedFiles", {{"changes", changes}});
+    }
+    // The stats when no document waits, or after 60 s.
+    json settled()
+    {
+        json st = stats();
+        for (int i = 0; i < 15 && st["dirtyDocs"] != 0; ++i)
+        {
+            // Longer than the idle delay: a message ends the idle wait.
+            std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+            st = stats();
+        }
+        return st;
+    }
+};
+
+} // namespace
+
+TEST(LanguageServerDisk, ACompletionDoesNotWaitForTheOtherStaleScripts)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    StaleCase c;
+    const int runs = c.stats()["updateRuns"];
+    write_file((c.root / "n.h").string(), "inline int Thrice(int x) { return x * 3; }\n");
+    c.changed({"n.h"});
+    c.changed({"n.h"}); // a second notification joins the same pass
+    EXPECT_EQ(c.stats()["updateRuns"], runs);
+    EXPECT_EQ(c.stats()["dirtyDocs"], 6);
+    const json first = {{"textDocument", {{"uri", c.uris[0]}}}};
+    json action = first;
+    action["range"] = {{"start", {{"line", 4}, {"character", 0}}}, {"end", {{"line", 4}, {"character", 0}}}};
+    action["context"] = {{"diagnostics", json::array()}};
+    c.client->request("textDocument/codeAction", action);
+    c.client->request("textDocument/codeLens", first);
+    c.client->request("textDocument/completion", doc_pos(c.uris[0], 4, 17));
+    const json st = c.stats();
+    EXPECT_EQ(st["updateRuns"], runs + 1) << st.dump();
+    EXPECT_EQ(st["dirtyDocs"], 5) << st.dump();
+    EXPECT_EQ(c.settled()["updateRuns"], runs + 6);
+    for (const std::string& uri : c.uris)
+        EXPECT_FALSE(c.client
+                ->wait_notification("textDocument/publishDiagnostics",
+                    [&](const json& p) { return p["uri"] == uri && !p["diagnostics"].empty(); }, 60000)
+                .is_null())
+            << uri;
+}
+
+TEST(LanguageServerDisk, ManyChangedFilesGiveOneUpdateForEachImporter)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    StaleCase c;
+    const int runs = c.stats()["updateRuns"];
+    std::vector<std::string> names = {"lib.hot"};
+    for (int i = 0; i < 20; ++i)
+    {
+        names.push_back("x" + std::to_string(i) + ".hot");
+        write_file((c.root / names.back()).string(), "class X" + std::to_string(i) + " {\n}\n");
+    }
+    c.changed(names);
+    EXPECT_EQ(c.settled()["updateRuns"], runs + 6);
+    // A request that can read all documents does not leave a stale one.
+    c.changed({"lib.hot"});
+    c.client->request("workspace/symbol", {{"query", "A"}});
+    EXPECT_EQ(c.stats()["dirtyDocs"], 0);
+    EXPECT_EQ(c.stats()["updateRuns"], runs + 12);
+}
+
+TEST(LanguageServerDisk, AShutdownGivesNoMessage)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    hot::ls::ServerOptions o;
+    o.clangd = HOT_CLANGD_PATH;
+    LsClient client(o);
+    client.initialize("file:///tmp");
+    client.request("shutdown", nullptr);
+    EXPECT_TRUE(client.wait_notification("window/showMessage", [](const json&) { return true; }, 500).is_null());
+}
+
+// A byte order mark in a closed script moves no column on line 1.
+TEST(LanguageServerDisk, AClosedImportWithAByteOrderMarkHasCorrectColumns)
+{
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string();
+    const std::string text = "using \"b.hot\";\nclass B {\n    public void F(A x) {\n    }\n}\n";
+    write_file(a, text);
+    write_file(b,
+        "\xEF\xBB\xBF"
+        "class A {\n}\n");
+    hot::ls::ServerOptions o;
+    o.clangd = "";
+    o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    client.open(uri_of(a), text);
+    const json at = {{"textDocument", {{"uri", uri_of(a)}}}, {"position", {{"line", 2}, {"character", 18}}}};
+    const json expected = {{"start", {{"line", 0}, {"character", 6}}}, {"end", {{"line", 0}, {"character", 7}}}};
+    json def = client.request("textDocument/definition", at)["result"];
+    if (def.is_array())
+        def = def.at(0);
+    EXPECT_EQ(def["range"], expected) << def.dump();
+    json params = at;
+    params["newName"] = "Boss";
+    const json r = client.request("textDocument/rename", params);
+    ASSERT_TRUE(r.contains("result")) << r.dump();
+    const json& result = r["result"];
+    json edits = json::array();
+    if (result.contains("changes"))
+        edits = result["changes"].value(uri_of(b), json::array());
+    else
+        for (const json& c : result.value("documentChanges", json::array()))
+            if (c["textDocument"]["uri"] == uri_of(b))
+                edits = c["edits"];
+    ASSERT_EQ(edits.size(), 1u) << r.dump();
+    EXPECT_EQ(edits[0]["range"], expected) << r.dump();
+}
+
+// The source map has the import text with its byte order mark: a place on line 1 does not count it.
+TEST(LanguageServerDisk, AByteOrderMarkMovesNoPlaceFromTheSourceMap)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    const EnvGuard split("HOT_LS_SPLIT_SHELL", "0"); // the imported bodies are in the unit
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string();
+    const std::string text = "using \"b.hot\";\nclass B : A {\n    public void G() {\n        F();\n    }\n}\n";
+    write_file(a, text);
+    write_file(b,
+        "\xEF\xBB\xBF"
+        "class A { public void F() { int y = 1; } }\n");
+    hot::ls::ServerOptions o;
+    o.clangd = HOT_CLANGD_PATH;
+    o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    client.open(uri_of(a), text);
+    // The first place of the unit that comes from "b.hot" is the name "F".
+    json found;
+    for (int line = 0; line < 600 && found.is_null(); ++line)
+        for (int col = 0; col < 60 && found.is_null(); col += 4)
+        {
+            const json r = client
+                               .request("hot/toScript",
+                                   {{"textDocument", {{"uri", uri_of(a + ".cpp")}}},
+                                       {"position", {{"line", line}, {"character", col}}}})
+                               .value("result", json());
+            if (r.is_object() && r["uri"] == uri_of(b))
+                found = r["range"]["start"];
+        }
+    EXPECT_EQ(found, (json{{"line", 0}, {"character", 22}}));
+}

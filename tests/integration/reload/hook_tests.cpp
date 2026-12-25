@@ -4,6 +4,7 @@
 
 // Reload tests of the hooks (design 4.7 and 6.6) with the backend that HOT_BACKEND selected:
 // onReload(OldState), the convert hook, a type change without a hook and a rename without [alias].
+#include "Util.h"
 #include "hot/backend.h"
 #include "support/backend_fixture.h"
 #include "support/reload_assert.h"
@@ -12,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <set>
 #include <string>
 
@@ -138,6 +140,84 @@ TEST_P(BackendTests, EachObjectVisitsLiveObjectsAfterCommit)
     EXPECT_EQ(others, 0);
     EXPECT_EQ(seen.size(), 2u);
     EXPECT_TRUE(seen.count(static_cast<hot::ShellBase*>(s.inst.shell)));
+}
+
+// The native owners of the script objects. The probe releases them from inside a hook. A script
+// field is no good owner here: the old state block keeps a copy of each handle up to step 6.
+std::shared_ptr<void> g_owned_item;
+std::shared_ptr<void> g_owned_self;
+int g_releases = 0;
+
+// The hook of Keeper runs first and the hook of Loop second.
+void release_owned(Actor*)
+{
+    (g_releases++ == 0 ? g_owned_item : g_owned_self).reset();
+}
+
+// A hook can destroy an object that waits for its own hook, and it can destroy its own object.
+// The commit skips the dead objects. Run the test under ASan to find a use after free.
+TEST_P(BackendTests, OnReloadHookCanDestroyObjects)
+{
+    const auto script = [](int v)
+    {
+        std::string s =
+            "using \"Actor.h\";\n"
+            "using \"Util.h\";\n"
+            "using <stdexcept>;\n"
+            "class Item {\n"
+            "    public std.string tag = \"a long string that does not fit in small string storage\";\n";
+        if (v == 2)
+            s += "    public int extra = 5;\n";
+        s += "    public void onReload(OldState old) { Util.Note(\"item\"); }\n"
+             "    public ~Item() { Util.Note(\"dead\"); }\n"
+             "}\n"
+             "class Loop {\n"
+             "    public void onReload(OldState old) {\n"
+             "        Value<Keeper> spare = new Keeper();\n" // Probe uses its argument after the release
+             "        Util.Probe(spare, 0.0f);\n"
+             "        throw std.runtime_error(\"after the last handle\");\n"
+             "    }\n"
+             "}\n"
+             "class Keeper : Actor {\n"
+             "    public void give(ref std.shared_ptr<void> item, ref std.shared_ptr<void> self) {\n"
+             "        var i = new Item();\n"
+             "        var l = new Loop();\n"
+             "        item = i;\n"
+             "        self = l;\n"
+             "    }\n"
+             // The new Item can get the address of the old one.
+             "    public void onReload(OldState old) { Util.Probe(this, 0.0f); var i = new Item(); }\n"
+             "}\n";
+        return s;
+    };
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_destroy.hot";
+    hot::LoadResult v1 = backend->load({path, script(1), {}}, 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load({path, script(2), {}}, 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    using Give = void (*)(Actor*, std::shared_ptr<void>&, std::shared_ptr<void>&);
+    const auto give = reinterpret_cast<Give>(s.loader.thunk("Keeper::give"));
+    ASSERT_NE(give, nullptr);
+    give(s.actor, g_owned_item, g_owned_self);
+    g_releases = 0;
+    Util::SetProbe(&release_owned);
+    Util::ClearNotes();
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    testing::internal::CaptureStderr();
+    s.world.Tick(kDt);
+    const std::string log = testing::internal::GetCapturedStderr();
+    Util::SetProbe(nullptr);
+    EXPECT_FALSE(s.commit_failed);
+    EXPECT_EQ(g_owned_item, nullptr);
+    EXPECT_EQ(g_owned_self, nullptr);
+    EXPECT_NE(log.find("ERROR: onReload of Loop threw"), std::string::npos) << log;
+    const std::string notes = Util::Notes();
+    EXPECT_NE(notes.find("dead"), std::string::npos) << notes;
+    EXPECT_EQ(notes.find("item"), std::string::npos) << notes; // no hook on the dead Item or on the new one
 }
 
 // HOT-122: the commit logs a changed initializer, a changed constructor and a removed field.

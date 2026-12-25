@@ -29,7 +29,7 @@ This page records an approved design for the types of HotScript. It is a design 
 | `T` (builtin, struct, native class) | `T` | A value. |
 | `Value<T>` (script class) | `hot::InlineValue<T_Shell>` (a local), `hot::CellValue<T_Shell>` (a field) | The object by value. See the notes below. |
 | `T` (native class with a `handle` stub or a `default_handle`, or a script class with a native base) | The handle form of the stub. | A handle. It can be null. A field or a local with no initializer gets `new T()`. |
-| `T*` | `T*` | Borrowed. The analyzer treats it as nullable. |
+| `T*` | `T*` | Borrowed. It can be null. |
 | `const T*` | `const T*` | Only in casts. |
 | `T` (script class) | The handle form of the type rule. The default is `std::shared_ptr<T>`. | A shared owner. It can be null. A field with no initializer is null. |
 | `Box<S>` (struct) | `std::shared_ptr<S>` | A shared owner of a struct. It can be null. |
@@ -216,43 +216,21 @@ Note: the stale check does not see an alias change. See doc/limits.md.
 ## Nullability
 
 - `T*` and a handle `T` can be null.
-- A nullable value cannot be accessed before a null check. Access means `.m`, a call, an index or a dereference. An argument to a `[nonnull]` parameter is not checked yet.
-- These values are known as non null:
-  - `this`.
-  - The result of `new T(...)`. A `Value<T>` is never null.
-  - A name bound by `is T name`.
-  - A narrowed name.
-  - A `[nonnull]` stub return.
-- The narrowing forms are:
-  - `if (p == null) return;`. This also works with `break`, `continue` and `throw`.
-  - `if (p != null) {}`.
-  - `p != null && p.m`.
-  - `p == null || p.m`.
-  - `p is T q`.
-  - `p?.m`.
-  - `p ?? d`.
-- An assignment clears the narrowing.
-- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, and an `await` does not either, so the run-time null check stays at each access. A `ref` to a field ends the narrowing of that field in the function. A `Weak<T>` field, a property, a field of another object and a lambda body with a test outside it have no narrowing.
-- A lambda body starts with no narrowing.
+- The null findings are off. A null access throws `hot::NullReferenceException` at run time. The translator reports only `a ref cannot bind to a nullable field`.
 - A lambda that writes a local or a plain parameter makes it a shared cell (`hot::make_cell`, G06). The const inference finds the writes. The function reads the cell through a `T&` local, so the type of the name does not change.
-- A `ref` to a nullable name disables the narrowing of both names.
 - A `ref` to a nullable field is an error.
+- `(T)x` for a `T?` is not a cast.
 - `?.` works on any expression. It gives a nullable result: a pointer or a handle member stays that type. A value member gives `T?`. The lowering is `hot::safe_access`.
 - `x ?? y` gives `y` when `x` is null. When `y` is not null, the result is not null.
 - `x is T name` binds a non null name.
 - `x as T` gives a nullable result.
 - A cast `(C)h`, `(T*)p`, an up-cast and a cast to the same type change the type only. They never test for null and never throw. The translator writes `hot::cast_ptr<T*>(p)` for `(T*)p`. For a handle `h` of a derived class, `(Base*)h` gives the raw pointer of the object, converted to `Base*`.
 - A down-cast `(Derived)h` keeps `hot::as_script`. The result can be null.
-- A cast keeps the null state of its operand. `(T)x` for a `T?` is not a cast. So `(C)h.m()` with a possibly null `h` is an error: check `h` first.
 - A value `T?` as an operand of an arithmetic or bitwise operator converts with an implicit check. `==` and `!=` keep the optional.
-- The error text is `"p" can be null here; check it with "if (p != null)" or use "p?.m"`.
-- A comparison with `null` is never a warning.
 - Imports from libclang are nullable.
-- A stub declares `[nonnull]` on a class. The returns of that class are not null. A stub has no members, so a member form is not possible. The members come from the C++ header. A member contract needs a header mark that libclang reads (see `doc/native-interop-attributes.md`). This is not done yet.
-- `[nonnull] class *;` sets a library default.
+- A stub can declare `[nonnull]` on a class, and `[nonnull] class *;` sets a library default. Without null findings, these have no effect on the errors.
 - No script annotation exists.
-- The analyzer uses the existing Diagnostics (add, warn). Each finding is an error.
-- Null access never crashes. It is an analyzer error at compile time, or `hot::NullReference` at run time.
+- Null access never crashes. It throws `hot::NullReferenceException` at run time.
 
 ## Native declarations
 
@@ -294,7 +272,7 @@ The design removes no project keyword. These keywords stay: `struct`, `enum`, `i
 | `const` on a local, a field or a script method | Remove it. | The translator infers `const`. A cast and a `[native]` stub still name it. |
 | `new {T}(args)` on a script class | `new T(args)` | `new T(args)` gives a handle. A `Value<T>` target takes the new object. |
 | Old unsized view `T[]` | `Span<T>`, or `ReadOnlySpan<T>` for a const source | `T[]` is now the same type as `std.vector<T>`. The spans are the borrowed views (`hot::span<T>`, or `std::span<T>` with `HOT_VIEW_TYPE=std`). |
-| A checked pointer in script text | `T*`. It is borrowed and the analyzer treats it as nullable. | The null analysis checks each access at compile time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
-| `--null-errors` | None. A null finding is an error by default.. | The default is the strict form. |
+| A checked pointer in script text | `T*`. It is borrowed and it can be null. | A null access throws at run time. A `T*` field of a native class with a weak source is still `hot::CheckedPtr<T>` in the C++ output. |
+| `--null-errors` | None. The null findings are off. | A null access throws at run time. |
 | An `extern` block | A `[native]` stub or a header import (`using "x.h";`) | `extern` is a reserved word only. It has no syntax. |
 | `[native]` stubs | They stay. | A stub gives the handle rule and the attributes. |

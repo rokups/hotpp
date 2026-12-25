@@ -31,13 +31,18 @@ Known gaps of the checker: a call can still store its borrowed argument in a col
 
 ## Stale borrows
 
-A `ref` or `out` borrow (also a `foreach` variable) goes stale in three cases:
+A `ref` or `out` borrow (also a `foreach` variable) goes stale in these cases:
 
 - A call of a member that is not `readonly` on its source. A call with no facts counts as not readonly.
 - An assignment to the source. A builtin scalar is the exception.
 - The root passed as a `ref` argument.
+- A use of an own property with an accessor body that writes the borrowed field.
+- A call with the argument `this`.
+- A call with the owner of the borrow as an argument, when the owner type is replaceable or unknown.
 
-A module function call, or an own method that does not write the borrowed field, is not a kill. The error is at the use of the stale borrow: `'r' is stale: 'xs.clear()' at line 25 can free its target. Copy the value with 'var', or move the use before the call`. A `var` copy never goes stale. A `T*` local gets no compile-time stale error.
+A module function call is not a kill, unless it gets `this` or the owner object. An own method that does not write the borrowed field is not a kill. A method call on an element, for example `grid[0].size()` or `grid.back().size()`, counts as a write of the container. The error is at the use of the stale borrow: `'r' is stale: 'xs.clear()' at line 25 can free its target. Copy the value with 'var', or move the use before the call`. A `var` copy never goes stale. A `T*` local gets no compile-time stale error.
+
+So `foreach (ref var x in items) { Eat(x, this); }` is an error, because `Eat` can change `items`. Pass only what the callee needs, or loop over the indexes: `for (int i = 0; i < items.size(); i++) { Eat(items[i], this); }`. In the loop form, `Eat` must take `x` by value, or `Eat` must not change `items`.
 
 A stable borrow stays valid: a field path, or an inline getter that returns one field path of `this`. A receiver with an element step is not stable. Assigning a new handle to the owner ends the stable borrows below it.
 

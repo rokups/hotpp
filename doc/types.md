@@ -44,7 +44,8 @@ Integer operations have no undefined behavior in a script, except where this sec
 - A divide or modulo by zero throws `DivideByZeroException`. `INT_MIN / -1` wraps.
 - `<<` and `>>` (and `<<=` and `>>=`) wrap the shift count. The count is `n & (bits - 1)`, also for a negative count. The width is the bit width of the promoted left operand. A `byte` or `short` operand promotes to `int`, so its width is 32. `1 << 32` is `1`.
 - An `int` with a `uint` gives a `long`. Both operands convert to `long`, so `i + u` does not wrap at 32 bits. A shift takes the type of the left operand.
-- A `checked { ... }` block makes `+`, `-`, `*` and unary `-` on integers throw `OverflowException("integer overflow")` when the result does not fit the type. `+=`, `-=` and `*=` also check. A float operand and a literal-only expression stay plain. A division keeps its own zero check.
+- A string literal plus or minus a number, a `char`, a `bool` or an enum is an error, because C++ moves the pointer of the literal. Write `$"abc{k}"`. When `hotc` does not know the type of the other operand, the C++ compiler reports the error for `+`.
+- A `checked { ... }` block makes `+`, `-`, `*` and unary `-` on integers throw `OverflowException("integer overflow")` when the result does not fit the type. `+=`, `-=`, `*=`, `++` and `--` also check, also on a property. A float operand and a literal-only expression stay plain. A division keeps its own zero check.
 - A value `T?` as an operand of an arithmetic or bitwise operator converts with an implicit null check. `==` and `!=` keep the optional.
 - A left shift keeps the low bits. A shift of a negative value, or into the sign bit, wraps: `1 << 31` is `INT_MIN`.
 - A right shift of a negative value is an arithmetic shift: `-8 >> 1` is `-4`.

@@ -121,10 +121,9 @@ The check of `InvalidCastException` (HOT-129) is not in this table yet.
 
 ## Limits
 
-These limits come from the type system and the null analysis.
+These limits come from the type system. The null findings are off: a null access throws at run time.
 
 - A member-level `[nonnull]` is not available in a stub. A stub has no members. Use `[nonnull]` on a whole class.
-- The analyzer does not check an argument to a `[nonnull]` parameter.
 - `h.reset(rawptr)` is always an error. A shared pointer cannot come from a raw pointer.
 - `NativeBase b = this;` is an error, unless `enable_shared_from_this` is known for the native base.
 - `Span<T>` is `hot::span<T>` and works with C++17. The option `HOT_VIEW_TYPE=std` selects `std::span<T>`, which needs C++20. The choice is one constant for the whole build. See [The view type](types.html#the-view-type).
@@ -132,3 +131,13 @@ These limits come from the type system and the null analysis.
 - A `.cpp` script that imports a `.hot` script: the classes of the import come after the text of the file. So a class of the `.cpp` script cannot have a script parent from the import.
 - The lldb formatters (`tools/lldb/hot_formatters.py`) do not show fields or frames of optimized AOT code (`OPTIMIZED`, `HOT_SCRIPT_OPTIMIZED`).
 - The lldb summary of a state block shows the generation of the module of the current frame (the variable `GEN`), not the generation of the object. The name of a state block has no generation. A frame of the host shows no generation. The natvis file shows no generation.
+
+## Order of evaluation
+
+The order of evaluation is the C++ order. The arguments of a call and the operands of a binary operator have no fixed order: in `F(A(), B())`, `B()` can run first, and compilers differ. An assignment calculates its right side first. Only `&&`, `||`, `??`, `?:` and `,` go from left to right. A local that changes and is used again in one expression is an error. If the order is important, put each step in a local.
+
+`someString + 1` appends a character or does not compile, it does not make text. Use `$"{...}"`.
+
+## `unsafe` and native calls
+
+A `var` local of a raw pointer needs `unsafe { }` for an index and for arithmetic, as a declared `T*` does. An index or arithmetic directly on a native call result (`a.Find()[5]`) does not. A `var` of a container iterator (`begin()`, `end()`, `find()` and the other standard names) does not need `unsafe { }`, also when the iterator is a `T*`.

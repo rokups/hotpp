@@ -1976,6 +1976,61 @@ struct Lowerer
         return type_kind(operand_type(x));
     }
 
+    static const Expr& strip_parens(const Expr& e)
+    {
+        const auto* p = std::get_if<ParenExpr>(&e.v);
+        return p && p->inner ? strip_parens(*p->inner) : e;
+    }
+
+    // True when "e" is a number, a char, a bool or an enum (before its lowering).
+    bool is_number_value(const Expr& e) const
+    {
+        const Expr& x = strip_parens(e);
+        if (std::holds_alternative<NumberExpr>(x.v) || std::holds_alternative<CharExpr>(x.v))
+            return true;
+        if (const std::string* n = simple_name(x); n && !cx.locals.count(*n) && (*n == "true" || *n == "false"))
+            return true;
+        if (const auto* b = std::get_if<BinaryExpr>(&x.v); b && b->lhs && b->rhs && checked_helper(b->op))
+            return !is_assign_op(b->op) && is_number_value(*b->lhs) && is_number_value(*b->rhs);
+        if (const auto* nm = std::get_if<NameExpr>(&x.v);
+            nm && nm->parts.size() == 2 && !cx.locals.count(nm->parts[0]) && cx.script_enums.count(nm->parts[0]))
+            return true; // "Color.Red"
+        const NumKind k = num_kind(x);
+        return k == NumKind::Int || k == NumKind::Float || cx.script_enums.count(operand_type(x));
+    }
+
+    // True when the type text names a string: "string", "std.string", "const ea::string&", "String".
+    static bool is_string_text(std::string t)
+    {
+        while (!t.empty() && (t.back() == '&' || t.back() == ' '))
+            t.pop_back();
+        return t.size() >= 6
+            && (t.compare(t.size() - 6, 6, "string") == 0 || t.compare(t.size() - 6, 6, "String") == 0);
+    }
+
+    // "lit + e" and "lit - e": C++ moves the pointer of the literal (design 02). Gives an error for a
+    // value that does not make text. "add" is true when the type of "e" is not known: hot::lit_add
+    // then checks it in the C++ compile.
+    bool literal_sum(const BinaryExpr& b, bool& add)
+    {
+        const bool lhs = std::holds_alternative<StringExpr>(strip_parens(*b.lhs).v);
+        const bool rhs = std::holds_alternative<StringExpr>(strip_parens(*b.rhs).v);
+        if (!lhs && !rhs)
+            return true;
+        const Expr& other = strip_parens(lhs ? *b.rhs : *b.lhs);
+        const uint32_t pos = b.pos != 0 ? b.pos : pos_of(*b.lhs);
+        if (lhs && rhs)
+            error(pos, "write one string literal");
+        else if ((b.op == "-" && lhs) || is_number_value(other))
+            error(pos, "a string literal plus a number does not make text: write $\"abc{k}\"");
+        else
+        {
+            add = b.op == "+" && !std::holds_alternative<InterpExpr>(other.v) && !is_string_text(operand_type(other));
+            return true;
+        }
+        return false;
+    }
+
     // True when the shift "l op r" is an integer shift: it calls hot::shl or hot::shr. "lk" is the kind of
     // the left operand. A count wraps to the width, so each integer shift needs the helper.
     bool is_int_shift(NumKind lk, const Expr& r) const
@@ -2280,7 +2335,8 @@ struct Lowerer
     // The type of the member "name" of an object of the type "t": a field or a property.
     std::string member_type(const std::string& t, const std::string& name) const
     {
-        const ClassDef* d = class_named(t);
+        // "n.kid" on an "N?" unwraps n, so the member is the one of N.
+        const ClassDef* d = class_named(!t.empty() && t.back() == '?' ? t.substr(0, t.size() - 1) : t);
         if (!d)
             return element_of_type(pair_member_type(t, name));
         if (const Field* f = find_field(*d, name))
@@ -3307,7 +3363,7 @@ struct Lowerer
     const ClassDef* prop_class(const std::string& t) const
     {
         std::string base = t;
-        while (!base.empty() && (base.back() == '*' || base.back() == '&' || base.back() == ' '))
+        while (!base.empty() && (base.back() == '*' || base.back() == '&' || base.back() == ' ' || base.back() == '?'))
             base.pop_back();
         if (base.rfind("const ", 0) == 0)
             base = base.substr(6);
@@ -3378,6 +3434,12 @@ struct Lowerer
     {
         if (!r.obj)
             return raw("__self", 0);
+        // "n.P" on a null "N?" throws (design 07). "N??" has two levels, so unwrap each one.
+        for (const Expr* before = nullptr; before != r.obj->get();)
+        {
+            before = r.obj->get();
+            implicit_unwrap(*r.obj);
+        }
         expr(*r.obj);
         CallExpr c;
         c.pos = pos;
@@ -3395,7 +3457,10 @@ struct Lowerer
 
     bool has_prop(const std::string& type, const std::string& name) const
     {
-        const ClassDef* d = class_named(object_type(type));
+        std::string t = object_type(type);
+        while (!t.empty() && (t.back() == '?' || t.back() == ' '))
+            t.pop_back();
+        const ClassDef* d = class_named(t);
         return d && find_prop(*d, name);
     }
 
@@ -3903,7 +3968,8 @@ struct Lowerer
             if (o != "=" && !(o.size() >= 2 && o.back() == '=' && op_names.count(o.substr(0, o.size() - 1))))
                 return false;
             member_chain(b->lhs);
-            if (!(r = prop_ref(*b->lhs)))
+            // "x = (a?.P = v)" is an error. A statement "a?.P = v" has no "?." here (safe_stmt).
+            if (safe_target(*b->lhs) || !(r = prop_ref(*b->lhs)))
                 return false;
             op = o.substr(0, o.size() - 1);
             pos = pos_of(*b->lhs);
@@ -3921,7 +3987,7 @@ struct Lowerer
             if (u->op != "++" && u->op != "--")
                 return false;
             member_chain(u->operand);
-            if (!(r = prop_ref(*u->operand)))
+            if (safe_target(*u->operand) || !(r = prop_ref(*u->operand)))
                 return false;
             op = u->op.substr(0, 1);
             postfix = u->postfix;
@@ -3937,6 +4003,8 @@ struct Lowerer
         const std::string get = op.empty() ? std::string() : accessor(*r->cls, r->name, true, pos, r->via);
         const std::string set = accessor(*r->cls, r->name, false, pos, r->via);
         ExprP recv = receiver(*r, pos);
+        const Property* pr = find_prop(*r->cls, r->name);
+        const NumKind lk = pr ? type_kind(pr->script_type.empty() ? pr->type : pr->script_type) : NumKind::Unknown;
         if (discard && (op.empty() || on_this))
         {
             if (!op.empty())
@@ -3947,15 +4015,15 @@ struct Lowerer
                 // "++P" adds 1 without parentheses. "P op= e" puts e in parentheses.
                 bin.rhs = is_inc ? std::move(value) : make_expr(ParenExpr{std::move(value), pos});
                 bin.pos = pos;
-                const Property* pr = find_prop(*r->cls, r->name);
-                const NumKind lk = pr ? type_kind(pr->script_type.empty() ? pr->type : pr->script_type) : NumKind::Unknown;
                 if ((op == "/" || op == "%") && div_checked(lk, *bin.rhs))
-                    value = call_of(std::string("hot::") + (checked_depth > 0 ? "checked_" : "") + (op == "/" ? "div" : "mod"),
-                        args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
+                    value =
+                        call_of(checked_depth > 0 ? std::string("hot::op_checked_") + (op == "/" ? "div{}" : "mod{}")
+                                                  : std::string(op == "/" ? "hot::div" : "hot::mod"),
+                            args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else if ((op == "<<" || op == ">>") && is_int_shift(lk, *bin.rhs))
                     value = call_of(op == "<<" ? "hot::shl" : "hot::shr", args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else if (checked_depth > 0 && checked_helper(op) && lk != NumKind::Float && lk != NumKind::Other)
-                    value = call_of(std::string("hot::checked_") + checked_helper(op),
+                    value = call_of(std::string("hot::op_checked_") + checked_helper(op) + "{}",
                         args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else
                     value = make_expr(std::move(bin));
@@ -3969,7 +4037,15 @@ struct Lowerer
         else
         {
             const std::string helper = postfix && !discard ? "hot::prop_post" : "hot::prop_update";
-            e = call_of(helper + "<hot::" + op_names.at(op) + ">",
+            std::string functor = op_names.at(op);
+            if (checked_depth > 0 && lk != NumKind::Float && lk != NumKind::Other)
+            {
+                if (checked_helper(op))
+                    functor = std::string("op_checked_") + checked_helper(op);
+                else if (op == "/" || op == "%")
+                    functor = op == "/" ? "op_checked_div" : "op_checked_mod";
+            }
+            e = call_of(helper + "<hot::" + functor + ">",
                 args_of(raw(get, pos), raw(set, pos), std::move(recv), std::move(value)), pos);
         }
         return true;
@@ -6685,6 +6761,14 @@ struct Lowerer
                 method_group(b->rhs, false);
             if (b->op == "=" && b->lhs)
                 member_chain(b->lhs);
+            bool use_lit_add = false;
+            if ((b->op == "+" || b->op == "-") && b->lhs && b->rhs)
+            {
+                member_chain(b->lhs);
+                member_chain(b->rhs);
+                if (!literal_sum(*b, use_lit_add))
+                    return;
+            }
             const int widen = mixed_sign_operand(*b);
             // MIGRATION-TEMP: remove after migration (the text of the int with uint warning)
             const std::string widen_text = widen != 0 ? print(x) : std::string();
@@ -6744,6 +6828,12 @@ struct Lowerer
                 widen_operand(side);
                 // MIGRATION-TEMP: remove after migration (the warning of the int with uint rule)
                 warn_new_type(widen_pos, widen_text, "long", "int with uint gives long");
+            }
+            if (use_lit_add)
+            {
+                const uint32_t pos = b->pos != 0 ? b->pos : pos_of(*b->lhs);
+                e = call_of("hot::lit_add", args_of(std::move(b->lhs), std::move(b->rhs)), pos);
+                return;
             }
             // In a checked block "+", "-" and "*" call hot::checked_add, hot::checked_sub and hot::checked_mul. A
             // compound form passes the target by reference.
@@ -7557,10 +7647,16 @@ struct Lowerer
         BlockStmt blk;
         blk.pos = es.pos;
         ExprP cond;
+        // A property is a call of the getter, so it goes in a temporary too. "P?.x" is "this.P?.x":
+        // the temporary then has the type of the property.
+        if (const auto* pn = std::get_if<NameExpr>(&m->obj->v);
+            pn && pn->parts.size() == 1 && !cx.locals.count(pn->parts[0]) && cx.cls && find_prop(*cx.cls, pn->parts[0]))
+        {
+            const std::string name = pn->parts[0];
+            const uint32_t at = pn->pos;
+            m->obj = make_expr(MemberExpr{make_expr(ThisExpr{at}), name, at, at});
+        }
         const auto* nm = std::get_if<NameExpr>(&m->obj->v);
-        // A property is a call of the getter, so it goes in a temporary too.
-        const bool is_prop =
-            nm && nm->parts.size() == 1 && !cx.locals.count(nm->parts[0]) && cx.cls && find_prop(*cx.cls, nm->parts[0]);
         if (element_receiver(es, m->obj))
         {
             // No reference to the element lives across the right side or an argument: the statement
@@ -7573,7 +7669,7 @@ struct Lowerer
             }
             cond = m->obj; // a deep copy
         }
-        else if (nm && nm->parts.size() == 1 && nm->template_args.empty() && !is_prop)
+        else if (nm && nm->parts.size() == 1 && nm->template_args.empty())
         {
             cond = copy_name(*nm);
         }

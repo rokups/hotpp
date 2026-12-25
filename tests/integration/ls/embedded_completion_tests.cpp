@@ -351,3 +351,22 @@ TEST(EmbeddedCompletion, CrLfLineEnds)
             EXPECT_EQ(it["textEdit"]["range"]["start"]["character"], 3 + 1 + 4 + 8 + 7) << it.dump();
         }
 }
+
+// AUDIT 15: the graph has no embedded documents. A changed import analyzes them also.
+TEST(EmbeddedCompletion, AChangedImportAnalyzesTheDocument)
+{
+    REQUIRE_CLANGD();
+    Comp c;
+    const auto lib = c.dir.path() / "lib.hot";
+    write_bytes(lib, "class Lib {\n    public void Go() {\n    }\n}\n");
+    c.open(
+        "<rml>\n<script>\nusing \"lib.hot\";\nclass Foo { public void f() { var l = new Lib(); l.Go(); } "
+        "}\n</script>\n</rml>\n");
+    write_bytes(lib, "class Lib {\n    public void Stop() {\n    }\n}\n");
+    c.client->notify(
+        "workspace/didChangeWatchedFiles", {{"changes", json::array({{{"uri", uri_of(lib.string())}, {"type", 2}}})}});
+    EXPECT_FALSE(c.client
+            ->wait_notification("textDocument/publishDiagnostics",
+                [&](const json& p) { return p["uri"] == c.uri && !p["diagnostics"].empty(); }, 60000)
+            .is_null());
+}

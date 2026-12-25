@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 
 namespace hot
@@ -76,6 +77,15 @@ public:
 
     void insert(ShellBase* s);
     void erase(ShellBase* s); // a shell that is not in the list is ignored
+    // A commit watches its objects while the onReload hooks run. erase() of a watched shell sets
+    // the pointer of the commit to null and forgets the shell: a new object can get the same
+    // address. A null map stops the watch.
+    using Watch = std::unordered_map<const ShellBase*, ShellBase**>;
+    void watch(Watch* w)
+    {
+        const Guard guard(*this);
+        watch_ = w;
+    }
     size_t size() const { return size_; }
     uint64_t erased() const { return erased_; } // objects that left the list, ever
     bool empty() const { return size_ == 0; }
@@ -107,6 +117,7 @@ private:
     ShellBase* tail_ = nullptr;
     size_t size_ = 0;
     uint64_t erased_ = 0;
+    Watch* watch_ = nullptr;
 };
 
 extern LiveObjects g_live;

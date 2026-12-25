@@ -400,4 +400,174 @@ TEST(BorrowFlow, OutOfAPartOfATemporaryIsAnError)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// HOT: an accessor body, a "this" argument and an owner argument can change the object.
+std::string stale_script(const std::string& body)
+{
+    return "using <vector>;\nclass Bag { public std.vector<int> v; }\nvoid Grow(Bag b) { b.v.push_back(1); }\n"
+           "void Touch(P p) { p.items.push_back(1); }\nvoid Log(int k) { }\n"
+           "class P {\n    public std.vector<int> items; public std.vector<int> other; public int n = 0;\n"
+           "    public int Auto { get; set; }\n"
+           "    public int Lazy { get { items.push_back(1); return 1; } }\n"
+           "    public int Top { get { return n; } set { items.clear(); } }\n"
+           "    public void T() {\n        Bag bag = new Bag();\n"
+        + body + "\n    }\n}\n";
+}
+
+TEST(BorrowFlow, AccessorThisAndOwnerArgumentAreKills)
+{
+    const char* head = "ref var e = items[0];\n";
+    for (const char* use : {"int k = Lazy;", "int k = this.Lazy;", "Top = 2;", "this.Top += 1;", "Top++;",
+             "Touch(this);", "Touch((this));", "Touch((P)this);"})
+    {
+        const hotc::TranslateResult r = translate_text(stale_script(head + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(has(r.diagnostics, "'e' is stale")) << use << r.diagnostics;
+    }
+    const hotc::TranslateResult r = translate_text(stale_script("ref var e = bag.v[0];\nGrow(bag);\ne = 5;"));
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'Grow(bag)'")) << r.diagnostics;
+}
+
+TEST(BorrowFlow, HarmlessAccessorAndArgumentAreNotKills)
+{
+    const char* head = "ref var e = items[0];\n";
+    for (const char* use : {"int k = Auto;", "Auto = 2;", "int k = Top;", "Log(n);", "Log(items[0]);"})
+    {
+        const hotc::TranslateResult r = translate_text(stale_script(head + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(r.ok) << use << r.diagnostics;
+    }
+}
+
+// A local that changes and occurs again in one expression has no fixed value in C++.
+TEST(EvalOrder, ChangeAndUseInOneExpressionIsAnError)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nvoid F(int a, int b) { }\nclass P {\n    public void T(int i, std.vector<int> l, bool "
+               "c) {\n"
+            + body + "\n    }\n}\n";
+    };
+    const std::string message = "'i' changes and is used again in one expression: put the change in its own statement";
+    for (const char* body : {"int k = i++ + i;", "F(i++, i);", "l[i] += i++;", "l[i++] = i;", "i += i++;",
+             "P p = new P(); p.Add(i++).Add(i++);"})
+        EXPECT_TRUE(has(translate_text(script(body)).diagnostics, message)) << body;
+    for (const char* body : {"int k = c ? i++ : i;", "i = i + 1;", "bool b = i++ < 3 && l[i] > 0;", "i = i++;",
+             "var f = () => { int j = 0; j++; }; F(i, 1);", "F(i++, 1);"})
+    {
+        const hotc::TranslateResult r = translate_text(script(body));
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
+TEST(Unsafe, VarPointersNeedUnsafe)
+{
+    TempDir dir;
+    write_file(dir.path() / "n.h",
+        "#pragma once\n#include <vector>\nstruct W { int v; };\ninline int* Ints() { static int a[2]; return a; }\n"
+        "struct It { using iterator = int*; int a[2]; iterator begin() { return a; } iterator erase_first(int) { "
+        "return a; } };\n");
+    auto run = [&](const std::string& body)
+    {
+        return hotc::translate(temp_options(dir,
+            "using \"n.h\";\nusing <vector>;\nclass P {\n    private W* Own() { return null; }\n"
+            "    public void T(int* p, W* w, It it, std.vector<int> l) {\n"
+                + body + "\n    }\n}\n"));
+    };
+    for (const char* body :
+        {"var q = Ints(); int k = q[1];", "var q = Ints(); var r = q; r++;", "var q = p; int k = q[1];",
+            "var q = (int*)p; int k = *(q + 1);", "var q = Own(); int k = q[1].v;", "int k = Own()[1].v;"})
+    {
+        const hotc::TranslateResult r = run(body);
+        EXPECT_TRUE(has(r.diagnostics, "needs an 'unsafe { }' block")) << body << r.diagnostics;
+    }
+    for (const char* body :
+        {"var q = it.begin(); q++;", "var q = it.erase_first(1); q++;", "var q = l.begin(); ++q; int k = *q;",
+            "var q = p;", "unsafe { var q = Ints(); int k = q[1]; }", "var q = w; var r = (W*)q;"})
+    {
+        const hotc::TranslateResult r = run(body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
+// HOT: a call that only reads a field is no change. A setter write through an own method is one.
+std::string reader_script(const std::string& body)
+{
+    return "using <vector>;\nclass P {\n    public std.vector<int> items;\n"
+           "    public int Count { get { return (int)items.size(); } }\n"
+           "    public bool Any { get { return !items.empty(); } }\n"
+           "    public int Last { get { return items.back() + items[items.size() - 1]; } }\n"
+           "    public int Top { get { return Size(); } set { int k = Size() + value; } }\n"
+           "    public int Clear { get { return 0; } set { items.clear(); } }\n"
+           "    public int Size() { return (int)this.items.size(); }\n"
+           "    public void Set() { Clear = 1; }\n"
+           "    public void Set2() { Set(); }\n"
+           "    public void Read() { int k = Count; }\n"
+           "    public void T() {\n"
+        + body + "\n    }\n}\n";
+}
+
+TEST(BorrowFlow, ReaderCallsInAccessorsAreNotKills)
+{
+    for (const char* use :
+        {"int k = Count;", "bool k = Any;", "int k = Last;", "Top = 2;", "int k = Top;", "int k = Size();", "Read();"})
+    {
+        const hotc::TranslateResult r =
+            translate_text(reader_script("ref var e = items[0];\n" + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(r.ok) << use << r.diagnostics;
+    }
+    const hotc::TranslateResult r =
+        translate_text(reader_script("foreach (ref var e in items) { if (e < Count) e = 5; }"));
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(BorrowFlow, OwnMethodThatWritesThroughASetterIsAKill)
+{
+    for (const char* use : {"Set();", "Set2();", "this.Set2();"})
+    {
+        const hotc::TranslateResult r =
+            translate_text(reader_script("ref var e = items[0];\n" + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(has(r.diagnostics, "'e' is stale")) << use << r.diagnostics;
+    }
+}
+
+// HOT: a write through "front", "back" or "at" is a write of the container.
+TEST(BorrowFlow, WritesThroughAnElementCallAreKills)
+{
+    const char* writes[] = {"grid.back().clear();", "this.grid.at(0).push_back(1);",
+        "ref var b = grid.back(); b.push_back(1);", "Fill(grid.front());", "grid.front() = grid.back();"};
+    auto script = [](const std::string& write, const std::string& use)
+    {
+        return "using <vector>;\nclass P {\n    public std.vector<std.vector<int>> grid;\n"
+               "    public void Fill(ref std.vector<int> v) { v.push_back(1); }\n"
+               "    public void Wb() { " + write + " }\n"
+               "    public int Prop { get { return 0; } set { " + write + " } }\n"
+               "    public int Last { get { return grid.back().back(); } }\n"
+               "    public void T() {\n        ref var e = grid[0][0];\n" + use + "\n        e = 5;\n    }\n}\n";
+    };
+    for (const char* write : writes)
+        for (const char* use : {"Wb();", "Prop = 1;"})
+        {
+            const hotc::TranslateResult r = translate_text(script(write, use));
+            EXPECT_TRUE(has(r.diagnostics, "'e' is stale")) << write << use << r.diagnostics;
+        }
+    const hotc::TranslateResult direct = translate_text(script("", "grid.back().clear();"));
+    EXPECT_TRUE(has(direct.diagnostics, "'e' is stale")) << direct.diagnostics;
+    for (const char* use : {"int k = Last;", "grid.back() = grid.front();", "int k = grid.back().back();"})
+    {
+        const hotc::TranslateResult r = translate_text(script("", use));
+        EXPECT_TRUE(r.ok) << use << r.diagnostics;
+    }
+}
+
+TEST(BorrowFlow, OwnMethodThatWritesAModuleElementIsAKill)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nstd.vector<std.vector<int>> gGrid;\nclass P {\n    public void Ob() { " + body
+            + " }\n    public void T() {\n        ref var e = gGrid[0][0];\n        Ob();\n        e = 5;\n    }\n}\n";
+    };
+    const hotc::TranslateResult write = translate_text(script("gGrid.back().clear();"));
+    EXPECT_TRUE(has(write.diagnostics, "'e' is stale")) << write.diagnostics;
+    const hotc::TranslateResult read = translate_text(script("int k = gGrid.back().back();"));
+    EXPECT_TRUE(read.ok) << read.diagnostics;
+}
+
 } // namespace

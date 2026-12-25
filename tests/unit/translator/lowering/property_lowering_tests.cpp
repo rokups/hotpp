@@ -176,3 +176,27 @@ TEST(PropertyLowering, PropertyInFieldInitializerIsAnError)
     ASSERT_EQ(f.errors().size(), 1u);
     EXPECT_EQ(f.errors()[0], "1:1: property 'Hp' is not allowed in a field initializer");
 }
+
+// A "checked" block also checks a property of another object, and a write that gives a value.
+TEST(PropertyLowering, CheckedCompoundWriteOfAProperty)
+{
+    Fixture f;
+    add_props(f);
+    f.cd.props[0].type = "int"; // "Hp": a float stays plain
+    f.param("p");
+    const std::string sh = "hot::shell_of<Player_Shell>(p, \"Player\")";
+    const std::string acc = "(Player__get_Hp, Player__set_Hp, " + sh + ", ";
+    const auto in_block = [](const std::string& s) { return "{ " + s + " }"; };
+    EXPECT_EQ(f.body("checked { p.Hp += 2; }"), in_block("hot::prop_update<hot::op_checked_add>" + acc + "2);"));
+    EXPECT_EQ(f.body("checked { p.Hp -= 2; }"), in_block("hot::prop_update<hot::op_checked_sub>" + acc + "2);"));
+    EXPECT_EQ(f.body("checked { p.Hp *= 2; }"), in_block("hot::prop_update<hot::op_checked_mul>" + acc + "2);"));
+    EXPECT_EQ(f.body("checked { p.Hp /= 2 - 3; }"), in_block("hot::prop_update<hot::op_checked_div>" + acc + "-1);"));
+    EXPECT_EQ(f.body("checked { p.Hp++; }"), in_block("hot::prop_update<hot::op_checked_add>" + acc + "1);"));
+    EXPECT_EQ(f.body("checked { --p.Hp; }"), in_block("hot::prop_update<hot::op_checked_sub>" + acc + "1);"));
+    EXPECT_EQ(
+        f.body("checked { var a = p.Hp++; }"), in_block("auto a = hot::prop_post<hot::op_checked_add>" + acc + "1);"));
+    EXPECT_EQ(f.body("p.Hp += 2;"), "hot::prop_update<hot::op_add>" + acc + "2);");
+    f.cd.props[0].type = "float";
+    EXPECT_EQ(f.body("checked { p.Hp += 2; }"), in_block("hot::prop_update<hot::op_add>" + acc + "2);"));
+    EXPECT_EQ(f.diag.items.size(), 0u) << f.errors()[0];
+}

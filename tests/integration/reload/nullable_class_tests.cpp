@@ -55,4 +55,25 @@ TEST_P(BackendTests, NullableClassFieldReloads)
     EXPECT_EQ(field("changed_count"), 10);
 }
 
+// "n?.P = F()" on null does not call F. "n.P = 1" on null throws. A non-null handle gets the setter.
+TEST_P(BackendTests, APropertyWriteThroughANullableHandle)
+{
+    hot::LoadResult v1 = backend->load(source("nullable_write_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Writer"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    auto field = [&](const char* name)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        EXPECT_NE(p, nullptr) << name;
+        return p ? *p : -100;
+    };
+    EXPECT_EQ(field("calls"), 1); // only "some.V = Make()"
+    EXPECT_EQ(field("thrown"), 1);
+    EXPECT_EQ(field("written"), 9);
+    EXPECT_EQ(field("overflows"), 2);
+}
+
 } // namespace

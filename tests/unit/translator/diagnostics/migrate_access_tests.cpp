@@ -96,3 +96,18 @@ TEST(MigrateAccess, DestructorGivesNoEdit)
     EXPECT_EQ(migrated("class A {\n    int x;\n    ~A() { }\n}\n"), "class A {\n    public int x;\n    ~A() { }\n}\n");
     EXPECT_EQ(migrated("class A {\n    public ~A() { }\n}\n"), "class A {\n    public ~A() { }\n}\n");
 }
+
+// A byte order mark: the script translates, the columns do not count it and the migration keeps it.
+TEST(Bom, TranslateColumnsAndMigrate)
+{
+    const std::string bom = "\xEF\xBB\xBF";
+    translator_test::TempDir dir;
+    const hotc::TranslateResult ok =
+        hotc::translate(translator_test::temp_options(dir, bom + "class A { public void F() { } }\n"));
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+    const std::string bad = "class A { public void F() { int x = y z; } }\n";
+    const hotc::TranslateResult with = hotc::translate(translator_test::temp_options(dir, bom + bad));
+    EXPECT_FALSE(with.ok);
+    EXPECT_EQ(with.diagnostics, hotc::translate(translator_test::temp_options(dir, bad)).diagnostics);
+    EXPECT_EQ(migrated(bom + "class A { int x; }\n"), bom + "class A { public int x; }\n");
+}

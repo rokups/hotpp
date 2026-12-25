@@ -155,6 +155,20 @@ template <class Sig> class LambdaClosure;
 
 namespace detail
 {
+// One reference of a box for the time of a call: the body can drop the last closure of the box.
+struct BoxHold
+{
+    LambdaBox* box;
+    HOT_HIDDEN explicit BoxHold(LambdaBox* b)
+        : box(b)
+    {
+        box->refs.fetch_add(1, std::memory_order_relaxed);
+    }
+    HOT_HIDDEN ~BoxHold() { lambda_box_release(box); }
+    BoxHold(const BoxHold&) = delete;
+    BoxHold& operator=(const BoxHold&) = delete;
+};
+
 // The function takes a reference to each live box under the list lock. Then it releases the lock
 // and calls "fn" for each box. So "fn" can detach, make and release boxes.
 HOT_EXPORT void for_each_lambda_box_impl(void (*fn)(LambdaBox*, void*), void* ctx);
@@ -539,13 +553,15 @@ public:
     HOT_HIDDEN R operator()(A... a) const
     {
         ScriptEntry entry;
-        void* fn = box_ ? box_->entry.load(std::memory_order_acquire) : nullptr;
+        LambdaBox* const box = box_; // the body can destroy this closure, so it does not read "this"
+        void* fn = box ? box->entry.load(std::memory_order_acquire) : nullptr;
         if (HOT_UNLIKELY(!fn))
         {
-            stale_call(box_ && box_->what ? box_->what : "lambda");
+            stale_call(box && box->what ? box->what : "lambda");
             return R();
         }
-        return reinterpret_cast<R (*)(void*, A...)>(fn)(box_->caps, std::forward<A>(a)...);
+        const detail::BoxHold hold(box); // the release comes before "entry" ends (lambda_box_release)
+        return reinterpret_cast<R (*)(void*, A...)>(fn)(box->caps, std::forward<A>(a)...);
     }
 
     // Conversion to an engine delegate type that binds a std::function. The std::function holds a
