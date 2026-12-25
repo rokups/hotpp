@@ -400,4 +400,39 @@ TEST(BorrowFlow, OutOfAPartOfATemporaryIsAnError)
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
 
+// HOT: an accessor body, a "this" argument and an owner argument can change the object.
+std::string stale_script(const std::string& body)
+{
+    return "using <vector>;\nclass Bag { public std.vector<int> v; }\nvoid Grow(Bag b) { b.v.push_back(1); }\n"
+           "void Touch(P p) { p.items.push_back(1); }\nvoid Log(int k) { }\n"
+           "class P {\n    public std.vector<int> items; public std.vector<int> other; public int n = 0;\n"
+           "    public int Auto { get; set; }\n"
+           "    public int Lazy { get { items.push_back(1); return 1; } }\n"
+           "    public int Top { get { return n; } set { items.clear(); } }\n"
+           "    public void T() {\n        Bag bag = new Bag();\n" + body + "\n    }\n}\n";
+}
+
+TEST(BorrowFlow, AccessorThisAndOwnerArgumentAreKills)
+{
+    const char* head = "ref var e = items[0];\n";
+    for (const char* use : {"int k = Lazy;", "int k = this.Lazy;", "Top = 2;", "this.Top += 1;", "Top++;",
+             "Touch(this);", "Touch((this));", "Touch((P)this);"})
+    {
+        const hotc::TranslateResult r = translate_text(stale_script(head + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(has(r.diagnostics, "'e' is stale")) << use << r.diagnostics;
+    }
+    const hotc::TranslateResult r = translate_text(stale_script("ref var e = bag.v[0];\nGrow(bag);\ne = 5;"));
+    EXPECT_TRUE(has(r.diagnostics, "'e' is stale: 'Grow(bag)'")) << r.diagnostics;
+}
+
+TEST(BorrowFlow, HarmlessAccessorAndArgumentAreNotKills)
+{
+    const char* head = "ref var e = items[0];\n";
+    for (const char* use : {"int k = Auto;", "Auto = 2;", "int k = Top;", "Log(n);", "Log(items[0]);"})
+    {
+        const hotc::TranslateResult r = translate_text(stale_script(head + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(r.ok) << use << r.diagnostics;
+    }
+}
+
 } // namespace

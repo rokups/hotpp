@@ -625,6 +625,7 @@ struct Checker
     std::set<std::string> fixed_fields = {}, fixed_locals = {};
     std::string method_ret = {}; // the declared return type of the method in progress
     std::map<std::string, std::string> field_types = {}; // the declared type of each field
+    std::set<const Expr*> property_targets = {}; // the property targets of "=": not reads
     std::set<const Expr*> callee_names = {}; // names in the callee place of a call
     std::set<const Expr*> arg_names = {}; // the arguments of a call: a method group is valid there
     std::map<std::string, RefInfo> refs = {}; // the "ref" locals that are live in the body in progress
@@ -2172,7 +2173,7 @@ struct Checker
                     if (const std::string f = field_base(e, local); !f.empty())
                         fw.fields.insert(f);
                 };
-                std::set<const Expr*> member_objs;
+                std::set<const Expr*> member_objs, prop_targets;
                 auto fs = [&](const Stmt& st)
                 {
                     if (const auto* d = std::get_if<VarDeclStmt>(&st.v); d && d->is_ref)
@@ -2182,6 +2183,7 @@ struct Checker
                 };
                 auto fe = [&](const Expr& x)
                 {
+                    property_use(x, prop_targets, local, fw);
                     if (const auto* me = std::get_if<MemberExpr>(&x.v))
                         member_objs.insert(me->obj.get());
                     else if ((std::holds_alternative<ThisExpr>(x.v) && !member_objs.count(&x))
@@ -2227,6 +2229,45 @@ struct Checker
                 make_walker(fe, fs).block(m.body);
             }
         return field_writes_memo[name] = fw;
+    }
+
+    // shortcut: the const inference does not see a property write, so a call of an own method that writes
+    // only through a setter gives no kill. Teach self_writing_methods (const_infer.cpp) the properties.
+    // Adds the fields that an accessor can change at the node "x", and returns the property. A write of
+    // "K" or "this.K" runs the setter, and each other use runs the getter. "targets": the targets of "=".
+    template <class Local>
+    std::string property_use(const Expr& x, std::set<const Expr*>& targets, Local&& local, FieldWrites& fw)
+    {
+        const Expr* t = nullptr;
+        bool setter = false;
+        const auto* b = std::get_if<BinaryExpr>(&x.v);
+        const auto* u = std::get_if<UnaryExpr>(&x.v);
+        if (b && is_assign_op(b->op))
+            t = b->lhs.get(), setter = true;
+        else if (u && (u->op == "++" || u->op == "--"))
+            t = u->operand.get(), setter = true;
+        else if (!targets.count(&x))
+            t = &x;
+        while (t && std::holds_alternative<ParenExpr>(t->v))
+            t = std::get<ParenExpr>(t->v).inner.get();
+        if (!t)
+            return {};
+        std::string name;
+        if (const auto* n = std::get_if<NameExpr>(&t->v))
+        {
+            if (!n->parts.empty() && (!setter || n->parts.size() == 1) && !local(n->parts[0]))
+                name = n->parts[0];
+        }
+        else if (const auto* m = std::get_if<MemberExpr>(&t->v); m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+            name = m->name;
+        if (std::none_of(cd.props.begin(), cd.props.end(), [&](const Property& p) { return p.name == name; }))
+            return {};
+        if (b && b->op == "=")
+            targets.insert(t); // not a read
+        const FieldWrites& o = own_field_writes((setter ? "set_" : "get_") + name);
+        fw.all = fw.all || o.all;
+        fw.fields.insert(o.fields.begin(), o.fields.end());
+        return name;
     }
 
     // True when the call "M()" on a receiver of the type can change the receiver: a method of a script
@@ -2314,6 +2355,13 @@ struct Checker
     // The kills of the stale rule (borrow_flow.h). The flow pass gives the error at a later use.
     void check_invalidation(const Expr& e)
     {
+        if (!is_cpp)
+        {
+            FieldWrites fw;
+            const auto local = [this](const std::string& n) { return locals.count(n) != 0; };
+            if (const std::string prop = property_use(e, property_targets, local, fw); !prop.empty())
+                kill_this(e, pos_of(e), "the property '" + prop + "'", &fw);
+        }
         if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
         {
             auto is_element_call = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
@@ -2336,6 +2384,10 @@ struct Checker
                             const auto* on = std::get_if<NameExpr>(&o.v);
                             return on && on->parts.size() == 1 ? name_type(on->parts[0]) : expr_type(o);
                         }));
+            // The callee gets "this" or the owner object of a ref: it can change the object.
+            if (!is_cpp)
+                for (const ExprP& a : c->args)
+                    kill_argument(e, *c, a.get());
             // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
             if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
@@ -2388,6 +2440,36 @@ struct Checker
                         direct == r && is_replaceable_type(t));
             }
         }
+    }
+
+    void kill_argument(const Expr& node, const CallExpr& c, const Expr* a)
+    {
+        while (a)
+        {
+            if (const auto* p = std::get_if<ParenExpr>(&a->v))
+                a = p->inner.get();
+            else if (const auto* u = std::get_if<UnaryExpr>(&a->v); u && !u->op.empty() && u->op.front() == '(')
+                a = u->operand.get();
+            else if (const auto* b = std::get_if<BinaryExpr>(&a->v); b && b->op == "as")
+                a = b->lhs.get();
+            else
+                break;
+        }
+        if (!a)
+            return;
+        if (std::holds_alternative<ThisExpr>(a->v))
+        {
+            kill_this(node, c.pos, "'" + chain_text(*c.callee) + "(this)'");
+            return;
+        }
+        const auto* n = std::get_if<NameExpr>(&a->v);
+        const auto* m = std::get_if<MemberExpr>(&a->v);
+        if (!(n && n->parts.size() == 1) && !(m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v)))
+            return;
+        const std::string type = n ? name_type(n->parts[0]) : expr_type(*a);
+        const std::string r = chain_root(*a);
+        if (!r.empty() && (type.empty() || is_replaceable_type(type)))
+            kill_root(node, c.pos, r, "'" + chain_text(*c.callee) + "(" + root_text(r) + ")'");
     }
 
     // The text of a callee chain for a message: "skeleton.SetNumBones" or "this.items.push_back".
