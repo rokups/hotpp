@@ -912,6 +912,31 @@ TEST(Launcher, SamePrivateClassInTwoImportsDoesNotRestart)
     }
 }
 
+// "Alpha" moves to a renamed file, and a new file declares the private class of another import.
+// The duplicate is the error: a restart does not fix it. The units load in name order, so the
+// loader sees "Alpha" first.
+TEST(Launcher, RenameWithDuplicateClassDoesNotRestart)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        const std::string alpha = "class Alpha { public static int V() { return 1; } }\n";
+        ASSERT_TRUE(f.open(backend, "return Alpha.V();", "using \"util.hot\";\nusing \"other.hot\";\n",
+                           {{"util.hot", alpha}, {"other.hot", "private class Helper { }\n"}}))
+            << f.logs.back();
+        fs::remove(f.dir / "util.hot");
+        write_file(f.dir, "util2.hot", alpha);
+        write_file(f.dir, "zeta.hot", "private class Helper { }\n");
+        edit_file(f.script,
+            game_script("return Alpha.V();", "using \"util2.hot\";\nusing \"other.hot\";\nusing \"zeta.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        EXPECT_FALSE(f.program->restart_pending());
+        EXPECT_NE(f.logs.back().find("Helper"), std::string::npos) << f.logs.back();
+    }
+}
+
 // A native header with a time after the start of the load (clock skew) does not pause the reload.
 TEST(Launcher, FutureHeaderDoesNotPauseReload)
 {

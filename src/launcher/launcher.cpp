@@ -266,11 +266,12 @@ bool written_since(fs::file_time_type time, fs::file_time_type start)
 // time before the build read the files. A known path keeps its pre-build stamp. Only a new
 // dependency gets a stamp now. A new script that a write can have changed during the build gets
 // a stamp that no file matches, so the next scan builds it again. A native header keeps its real
-// stamp: a change pauses the reload, and a stamp that no file matches does not end the pause. "keep_known" keeps all
-// paths of "pre": a failed build can give an incomplete list of dependencies.
+// stamp: a change pauses the reload, and a stamp that no file matches does not end the pause.
+// "keep_known" keeps all paths of "pre": a failed build can give an incomplete list of dependencies.
 std::map<std::string, Stamp> adopt_stamps(const std::string& script_path, const std::vector<std::string>& include_dirs,
-    const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies, bool keep_known,
-    fs::file_time_type start)
+                                          const std::map<std::string, Stamp>& pre,
+                                          const std::vector<std::string>& dependencies, bool keep_known,
+                                          fs::file_time_type start)
 {
     std::map<std::string, Stamp> next;
     if (keep_known)
@@ -821,8 +822,8 @@ PollStatus Program::poll()
     };
 
     // Takes the stamps of a build. "pre" holds the stamps from before the build read the files.
-    const auto take_stamps =
-        [&](const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies, bool keep_known)
+    const auto take_stamps = [&](const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies,
+                                 bool keep_known)
     {
         impl.stamps =
             adopt_stamps(impl.script_path, impl.include_dirs, pre, dependencies, keep_known, impl.build_start);

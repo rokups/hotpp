@@ -116,6 +116,10 @@ void register_a3(hot::Registry& reg)
 void register_nothing(hot::Registry&)
 {
 }
+void register_other2(hot::Registry& reg)
+{
+    reg.add(&other2, &create_other2);
+}
 void register_b2_fake(hot::Registry& reg)
 {
     reg.add(&fake2, &create_fake2);
@@ -313,6 +317,18 @@ TEST_F(Units, AClassThatTheOldUnitDropsGivesClassMoved)
     testing::internal::GetCapturedStderr();
     const hot::ReloadResult later = loader.request_reload(module_of(register_fake3, "B3", "B"));
     EXPECT_EQ(later.reason, hot::ReloadReason::ClassMoved) << later.error;
+}
+
+// "Fake" moved from A to B. D has "Other" of C, which is not in the batch. A restart does not fix
+// that. The loader checks B before D.
+TEST_F(Units, ADuplicateClassWinsOverAMovedClass)
+{
+    ASSERT_RELOAD_OK(loader.load({module_of(register_a1, "A1", "A"), module_of(register_y1, "C1", "C")}));
+    const hot::ReloadResult r = loader.request_reload({module_of(register_nothing, "A0", "A"),
+        module_of(register_b2_fake, "B2", "B"), module_of(register_other2, "D2", "D")});
+    EXPECT_EQ(r.reason, hot::ReloadReason::BadModule) << r.error;
+    EXPECT_NE(r.error.find("Other"), std::string::npos) << r.error;
+    EXPECT_FALSE(loader.reload_pending());
 }
 
 // The units of load_aot share generation 1. The count of the live objects of a module is

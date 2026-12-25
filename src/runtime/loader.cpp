@@ -20,6 +20,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -1522,6 +1523,8 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
         return failed(ReloadReason::Busy, "a reload is already pending");
     if (ReloadResult links = check_links(*p); !links)
         return links;
+    // ClassMoved asks for a restart. It waits for the other classes: a different error wins.
+    std::optional<ReloadResult> class_moved;
     for (PendingUnit& u : p->units)
     {
         // A class that is missing in the new generation is removed (design 6.1): no rejection.
@@ -1564,10 +1567,15 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                     bool moved = removed_.count(name) != 0;
                     for (const PendingUnit& old : p->units)
                         moved = moved || (old.module.unit == uo->second && !old.staged.find(name));
-                    return failed(moved ? ReloadReason::ClassMoved : ReloadReason::BadModule,
+                    ReloadResult r = failed(moved ? ReloadReason::ClassMoved : ReloadReason::BadModule,
                         "class " + name + " belongs to unit '" + uo->second + "' and cannot move to unit '"
                             + u.module.unit + "'",
                         {name});
+                    if (!moved)
+                        return r;
+                    if (!class_moved)
+                        class_moved = std::move(r);
+                    continue;
                 }
                 const ClassRecord* cur = canon->record;
                 const char* b0 = cur->base_name ? cur->base_name : "";
@@ -1630,6 +1638,8 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             u.mod_plan = build_plan(mb != mod_blocks_.end() ? *mb->second.layout : kEmptyLayout, *nms.layout);
         }
     }
+    if (class_moved)
+        return *class_moved;
     // The modules are valid. The callback "on_accept" runs when the commit makes the generation live.
     pending_ = std::move(p);
     return make_result(ReloadStatus::Pending, ReloadReason::None);
