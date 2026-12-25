@@ -13987,3 +13987,42 @@ TEST(LanguageServerDisk, AShutdownGivesNoMessage)
     client.request("shutdown", nullptr);
     EXPECT_TRUE(client.wait_notification("window/showMessage", [](const json&) { return true; }, 500).is_null());
 }
+
+// A byte order mark in a closed script moves no column on line 1.
+TEST(LanguageServerDisk, AClosedImportWithAByteOrderMarkHasCorrectColumns)
+{
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string();
+    const std::string text = "using \"b.hot\";\nclass B {\n    public void F(A x) {\n    }\n}\n";
+    write_file(a, text);
+    write_file(b,
+        "\xEF\xBB\xBF"
+        "class A {\n}\n");
+    hot::ls::ServerOptions o;
+    o.clangd = "";
+    o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    client.open(uri_of(a), text);
+    const json at = {{"textDocument", {{"uri", uri_of(a)}}}, {"position", {{"line", 2}, {"character", 18}}}};
+    const json expected = {{"start", {{"line", 0}, {"character", 6}}}, {"end", {{"line", 0}, {"character", 7}}}};
+    json def = client.request("textDocument/definition", at)["result"];
+    if (def.is_array())
+        def = def.at(0);
+    EXPECT_EQ(def["range"], expected) << def.dump();
+    json params = at;
+    params["newName"] = "Boss";
+    const json r = client.request("textDocument/rename", params);
+    ASSERT_TRUE(r.contains("result")) << r.dump();
+    const json& result = r["result"];
+    json edits = json::array();
+    if (result.contains("changes"))
+        edits = result["changes"].value(uri_of(b), json::array());
+    else
+        for (const json& c : result.value("documentChanges", json::array()))
+            if (c["textDocument"]["uri"] == uri_of(b))
+                edits = c["edits"];
+    ASSERT_EQ(edits.size(), 1u) << r.dump();
+    EXPECT_EQ(edits[0]["range"], expected) << r.dump();
+}

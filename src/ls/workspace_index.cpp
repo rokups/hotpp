@@ -249,6 +249,8 @@ bool read_whole(const std::string& path, std::string& out)
     if (!in)
         return false;
     out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    if (out.rfind("\xEF\xBB\xBF", 0) == 0) // as read_file (server.cpp): a column does not count the mark
+        out.erase(0, 3);
     return true;
 }
 } // namespace

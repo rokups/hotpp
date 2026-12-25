@@ -193,7 +193,11 @@ std::optional<std::string> read_file(const std::string& path)
         return std::nullopt;
     std::stringstream ss;
     ss << in.rdbuf();
-    return ss.str();
+    std::string text = ss.str();
+    // The translator and the editor do not count a byte order mark. clangd counts it, so a C++ file keeps it.
+    if (path.size() > 4 && path.compare(path.size() - 4, 4, ".hot") == 0 && text.rfind("\xEF\xBB\xBF", 0) == 0)
+        text.erase(0, 3);
+    return text;
 }
 
 // One open .hot document and its state in clangd. A ".cpp" document is also a Doc, but with "cpp"
