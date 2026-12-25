@@ -20,6 +20,7 @@
 #include "support/process.h"
 #include "support/scratch_dir.h"
 #include "support/script_files.h"
+#include "support/test_env.h"
 #include "support/test_support.h"
 
 #include <gtest/gtest.h>
@@ -253,6 +254,29 @@ TEST(HotcTool, ModLibraryHoldsAllUnits)
                            {"--cxx", HOT_CXX}}),
                   text),
         0);
+}
+
+// "-o a.so" has no folder. The second run takes the object from the cache.
+TEST(HotcTool, BareOutputNameHitsTheObjectCache)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_bare");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/a.hot") << "class Bare {\n    public int n = 1;\n}\n";
+    const std::filesystem::path old = std::filesystem::current_path();
+    std::filesystem::current_path(dir);
+    test_support::set_env("HOT_TIMING", "1");
+    const Args args =
+        cat({{"a.hot", "--gen", "1", "-o", "a.so", "--cache-dir", "cache"}, include_args(), {"--cxx", HOT_CXX}});
+    std::string first, second;
+    const int first_code = run_hotc(args, first);
+    const int second_code = run_hotc(args, second);
+    test_support::unset_env("HOT_TIMING");
+    std::filesystem::current_path(old);
+    ASSERT_EQ(first_code, 0) << first;
+    ASSERT_EQ(second_code, 0) << second;
+    EXPECT_NE(first.find("cache miss"), std::string::npos) << first;
+    EXPECT_EQ(second.find("cache miss"), std::string::npos) << second;
 }
 
 // A second module_from_library of a loaded library gives the same image (dlopen gives the same
