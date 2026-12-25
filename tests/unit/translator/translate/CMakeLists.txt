@@ -15,6 +15,8 @@ add_executable(unit_translator_translate_tests
     span_translation_tests.cpp
     vector_array_translation_tests.cpp
     number_context_translation_tests.cpp
+    nullable_property_translation_tests.cpp
+    literal_sum_translation_tests.cpp
     access_translation_tests.cpp
     alias_translation_tests.cpp
     collection_switch_translation_tests.cpp

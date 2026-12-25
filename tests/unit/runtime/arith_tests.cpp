@@ -7,13 +7,16 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <list>
 #include <map>
 #include <sstream>
+#include <string>
 #include <type_traits>
+#include <vector>
 
 TEST(Arith, DivideAndModuloByZeroThrow)
 {
@@ -520,4 +523,59 @@ TEST(ArithChecked, DivisionThrowsAtMinOverMinusOne)
     // outside the `checked` block the case wraps
     EXPECT_EQ(hot::div(INT32_MIN, -1), INT32_MIN);
     EXPECT_EQ(hot::mod(INT32_MIN, -1), 0);
+}
+
+namespace
+{
+struct Sum
+{
+    friend constexpr int operator+(const char*, Sum) { return 1; }
+};
+} // namespace
+
+// A class that converts to a number moves the pointer too: hot::lit_add refuses it.
+static_assert(hot::detail::sum_is_pointer_v<const char (&)[2], std::vector<bool>::reference>);
+static_assert(hot::detail::sum_is_pointer_v<const char (&)[2], std::atomic<int>&>);
+static_assert(!hot::detail::sum_is_pointer_v<const char (&)[2], std::string>);
+
+// hot::lit_add is "l + r" for a type that is not a number. It stays constexpr.
+TEST(Arith, LitAddKeepsTheOperatorOfTheType)
+{
+    static_assert(hot::lit_add("a", Sum{}) == 1);
+    EXPECT_EQ(hot::lit_add("ab", std::string("c")), "abc");
+    EXPECT_EQ(hot::lit_add(std::string("c"), "ab"), "cab");
+}
+
+// A compound property write in a "checked" block throws on overflow and does not call the setter.
+TEST(ArithChecked, PropertyWriteThrowsOnOverflow)
+{
+    struct Box
+    {
+        int v = INT32_MAX;
+        static int get(Box* b) { return b->v; }
+        static void set(Box* b, int x) { b->v = x; }
+    } b;
+    EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get, Box::set, &b, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_post<hot::op_checked_mul>(Box::get, Box::set, &b, 2), hot::OverflowException);
+    EXPECT_EQ(b.v, INT32_MAX);
+}
+
+// A checked property write also checks the range of a small property type.
+TEST(ArithChecked, PropertyWriteThrowsForASmallType)
+{
+    struct Box
+    {
+        uint8_t b = UINT8_MAX;
+        int16_t s = INT16_MAX;
+        static uint8_t get_b(Box* x) { return x->b; }
+        static void set_b(Box* x, uint8_t v) { x->b = v; }
+        static int16_t get_s(Box* x) { return x->s; }
+        static void set_s(Box* x, int16_t v) { x->s = v; }
+    } x;
+    EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get_b, Box::set_b, &x, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_post<hot::op_checked_add>(Box::get_b, Box::set_b, &x, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get_s, Box::set_s, &x, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_post<hot::op_checked_add>(Box::get_s, Box::set_s, &x, 1), hot::OverflowException);
+    EXPECT_EQ(x.b, UINT8_MAX);
+    EXPECT_EQ(x.s, INT16_MAX);
 }

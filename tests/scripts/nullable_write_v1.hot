@@ -1,0 +1,56 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A property write through a "T?" of a class (design 07).
+using "Actor.h";
+
+class Box {
+    public int v = 0;
+    public byte small = 255;
+    public int V { get => v; set => v = value; }
+    public byte Small { get => small; set => small = value; }
+}
+
+class Writer : Actor {
+    public Box? none = null;
+    public Box? some = new Box();
+    public Box? Some { get => some; }
+    public int calls = 0;
+    public int thrown = 0;
+    public int overflows = 0;
+    public int written = -1;
+
+    public int Make() {
+        calls = calls + 1;
+        return 7;
+    }
+
+    public override void Tick(float dt) {
+        calls = 0;
+        thrown = 0;
+        overflows = 0;
+        none?.V = Make();
+        try {
+            none.V = 1;
+        } catch (NullReferenceException e) {
+            thrown = thrown + 1;
+        }
+        some.V = Make();
+        some?.V += 1;
+        Some?.V += 1;
+        checked {
+            try {
+                some.Small += 1;
+            } catch (OverflowException e) {
+                overflows = overflows + 1;
+            }
+            try {
+                some.Small++;
+            } catch (OverflowException e) {
+                overflows = overflows + 1;
+            }
+        }
+        written = some.V;
+    }
+}
