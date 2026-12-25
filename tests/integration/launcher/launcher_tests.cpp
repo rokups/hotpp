@@ -937,6 +937,33 @@ TEST(Launcher, RenameWithDuplicateClassDoesNotRestart)
     }
 }
 
+// "B" loses its script parent, and a new file declares the private class of another import. The
+// duplicate is the error: the restart would fail to load it. The corrected file restarts.
+TEST(Launcher, FullReloadWithDuplicateClassDoesNotRestart)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        const std::string base = "class A { public static int V() { return 1; } }\n";
+        ASSERT_TRUE(f.open(backend, "return B.V();", "using \"util.hot\";\nusing \"other.hot\";\n",
+            {{"util.hot", base + "class B : A { }\n"}, {"other.hot", "private class Helper { }\n"}}))
+            << f.logs.back();
+        edit_file(f.dir / "util.hot", base + "class B { public static int V() { return 2; } }\n");
+        write_file(f.dir, "zeta.hot", "private class Helper { }\n");
+        edit_file(
+            f.script, game_script("return B.V();", "using \"util.hot\";\nusing \"other.hot\";\nusing \"zeta.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        EXPECT_FALSE(f.program->restart_pending());
+        EXPECT_NE(f.logs.back().find("Helper"), std::string::npos) << f.logs.back();
+
+        edit_file(f.dir / "zeta.hot", "private class Unused { }\n");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::RestartPending);
+        EXPECT_TRUE(f.program->restart_pending());
+    }
+}
+
 // A native header with a time after the start of the load (clock skew) does not pause the reload.
 TEST(Launcher, FutureHeaderDoesNotPauseReload)
 {

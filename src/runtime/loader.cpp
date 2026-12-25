@@ -1527,8 +1527,14 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
         return failed(ReloadReason::Busy, "a reload is already pending");
     if (ReloadResult links = check_links(*p); !links)
         return links;
-    // ClassMoved asks for a restart. It waits for the other classes: a different error wins.
-    std::optional<ReloadResult> class_moved;
+    // A restart result waits for all classes: an error that a restart does not fix wins.
+    // A full reload wins over ClassMoved. The first result of each kind gives the message.
+    std::optional<ReloadResult> restart, class_moved;
+    const auto need_restart = [&](ReloadReason reason, std::string error, const std::string& cls)
+    {
+        if (!restart)
+            restart = full_reload(reason, std::move(error), cls);
+    };
     for (PendingUnit& u : p->units)
     {
         // A class that is missing in the new generation is removed (design 6.1): no rejection.
@@ -1590,21 +1596,26 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                     // (design 4.4). An added or removed interface base changes the shell (5.3: RECONSTRUCT).
                     const std::string s0 = b0, s1 = b1;
                     if (s0.substr(0, s0.find(',')) == s1.substr(0, s1.find(',')))
-                        return full_reload(ReloadReason::InterfaceBasesChanged,
+                        need_restart(ReloadReason::InterfaceBasesChanged,
                             "class " + name + ": native interface bases changed (" + s0 + " -> " + s1
                                 + "; RECONSTRUCT change)",
                             name);
-                    return full_reload(ReloadReason::NativeBaseChanged,
-                        "class " + name + ": base class changed (" + s0 + " -> " + s1 + ")", name);
+                    else
+                        need_restart(ReloadReason::NativeBaseChanged,
+                            "class " + name + ": base class changed (" + s0 + " -> " + s1 + ")", name);
+                    continue;
                 }
                 // A change of the script parent changes the shell hierarchy (design 5.3: RECONSTRUCT).
                 const char* p0 = parent_name(cur);
                 const char* p1 = parent_name(in.record);
                 if (std::strcmp(p0, p1) != 0)
-                    return full_reload(ReloadReason::ScriptParentChanged,
+                {
+                    need_restart(ReloadReason::ScriptParentChanged,
                         "class " + name + ": script parent class changed (" + (*p0 ? p0 : "none") + " -> "
                             + (*p1 ? p1 : "none") + "; RECONSTRUCT change)",
                         name);
+                    continue;
+                }
                 if (cur->shell_hash != in.record->shell_hash)
                 {
                     std::string error;
@@ -1620,11 +1631,15 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                                 "layout changes (RECONSTRUCT change). Restart the program";
                     else
                         error = "class " + name + ": shell layout hash differs (RECONSTRUCT change)";
-                    return full_reload(ReloadReason::ShellLayoutChanged, std::move(error), name);
+                    need_restart(ReloadReason::ShellLayoutChanged, std::move(error), name);
+                    continue;
                 }
                 if (in.record->slot_count < cur->slot_count)
-                    return full_reload(
+                {
+                    need_restart(
                         ReloadReason::SlotsRemoved, "class " + name + ": the new generation has fewer slots", name);
+                    continue;
+                }
                 // A type change does not reject the reload (design 4.7): the plan converts the
                 // field or uses the default value. The commit logs the warnings of the plan.
                 pc.plan = build_plan(*cur->layout, *in.record->layout);
@@ -1642,6 +1657,8 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
             u.mod_plan = build_plan(mb != mod_blocks_.end() ? *mb->second.layout : kEmptyLayout, *nms.layout);
         }
     }
+    if (restart)
+        return *restart;
     if (class_moved)
         return *class_moved;
     // The modules are valid. The callback "on_accept" runs when the commit makes the generation live.
