@@ -2672,7 +2672,7 @@ struct Checker
             else if (const auto* u = std::get_if<UnaryExpr>(&e->v))
                 e = u->operand.get();
             else
-                return std::string();
+                e = element_receiver(*e);
         }
         return std::string();
     }

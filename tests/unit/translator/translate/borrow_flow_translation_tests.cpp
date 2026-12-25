@@ -557,4 +557,17 @@ TEST(BorrowFlow, WritesThroughAnElementCallAreKills)
     }
 }
 
+TEST(BorrowFlow, OwnMethodThatWritesAModuleElementIsAKill)
+{
+    auto script = [](const std::string& body)
+    {
+        return "using <vector>;\nstd.vector<std.vector<int>> gGrid;\nclass P {\n    public void Ob() { " + body
+            + " }\n    public void T() {\n        ref var e = gGrid[0][0];\n        Ob();\n        e = 5;\n    }\n}\n";
+    };
+    const hotc::TranslateResult write = translate_text(script("gGrid.back().clear();"));
+    EXPECT_TRUE(has(write.diagnostics, "'e' is stale")) << write.diagnostics;
+    const hotc::TranslateResult read = translate_text(script("int k = gGrid.back().back();"));
+    EXPECT_TRUE(read.ok) << read.diagnostics;
+}
+
 } // namespace
