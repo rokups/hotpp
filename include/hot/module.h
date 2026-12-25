@@ -91,7 +91,7 @@ inline std::string mod_register_symbol(const std::string& unit)
 
 // The version of the binary interface between a game and a mod library. Change it when a mod
 // library of an older Hot++ cannot work with the runtime.
-inline constexpr unsigned kModAbiVersion = 1;
+inline constexpr unsigned kModAbiVersion = 2;
 
 // The platform name of a mod library (mod.json "platform"), for example "linux-x86_64".
 inline constexpr const char* platform_name()

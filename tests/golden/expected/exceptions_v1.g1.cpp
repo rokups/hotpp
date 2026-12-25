@@ -44,11 +44,12 @@ struct AppError : hot::ScriptError {
     template <class S_ = AppError> bool operator==(const AppError& o) const { const auto& __o = static_cast<const S_&>(o); return this->code == __o.code; }
     template <class S_ = AppError> bool operator!=(const AppError& o) const { return !(*this == static_cast<const S_&>(o)); }
 #line 47 "exceptions_v1.hot.cpp"
+    static constexpr bool __hot_can_blank() { return false; }
 };
 
 #line 7 "exceptions_v1.hot"
 static void AppError__init_code(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 52 "exceptions_v1.hot.cpp"
+#line 53 "exceptions_v1.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -58,7 +59,7 @@ static void AppError__init_code(void*, void* f) { using T = int32_t; new (f) T(0
 #endif
 static const hot::FieldInfo AppError_fields[] = {
     {"code", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(AppError, code), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), AppError__init_code, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), AppError__init_code, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -91,12 +92,13 @@ struct NetError : AppError {
  { NetError__ctor(this, p); }
     template <class S_ = NetError> bool operator==(const NetError& o) const { const auto& __o = static_cast<const S_&>(o); return this->port == __o.port; }
     template <class S_ = NetError> bool operator!=(const NetError& o) const { return !(*this == static_cast<const S_&>(o)); }
-#line 95 "exceptions_v1.hot.cpp"
+#line 96 "exceptions_v1.hot.cpp"
+    static constexpr bool __hot_can_blank() { return false; }
 };
 
 #line 15 "exceptions_v1.hot"
 static void NetError__init_port(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 100 "exceptions_v1.hot.cpp"
+#line 102 "exceptions_v1.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -106,7 +108,7 @@ static void NetError__init_port(void*, void* f) { using T = int32_t; new (f) T(0
 #endif
 static const hot::FieldInfo NetError_fields[] = {
     {"port", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(NetError, port), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), NetError__init_port, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), NetError__init_port, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -146,7 +148,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
     }
 #line 22 "exceptions_v1.hot"
     ~Thrower_Shell() override { hot::destroy_state(this); }
-#line 150 "exceptions_v1.hot.cpp"
+#line 152 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 22 "exceptions_v1.hot"
@@ -155,7 +157,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 22 "exceptions_v1.hot"
     }
-#line 159 "exceptions_v1.hot.cpp"
+#line 161 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 22 "exceptions_v1.hot"
@@ -164,7 +166,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 22 "exceptions_v1.hot"
     }
-#line 168 "exceptions_v1.hot.cpp"
+#line 170 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 22 "exceptions_v1.hot"
@@ -173,7 +175,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 22 "exceptions_v1.hot"
     }
-#line 177 "exceptions_v1.hot.cpp"
+#line 179 "exceptions_v1.hot.cpp"
 
 #line 22 "exceptions_v1.hot"
     void Tick(float a0) override
@@ -183,7 +185,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Thrower_SLOT_Tick, a0);
 #line 22 "exceptions_v1.hot"
     }
-#line 187 "exceptions_v1.hot.cpp"
+#line 189 "exceptions_v1.hot.cpp"
 
 #line 22 "exceptions_v1.hot"
     void TakeDamage(float a0) override
@@ -193,7 +195,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Thrower_SLOT_TakeDamage_f, a0);
 #line 22 "exceptions_v1.hot"
     }
-#line 197 "exceptions_v1.hot.cpp"
+#line 199 "exceptions_v1.hot.cpp"
 
 #line 22 "exceptions_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -203,7 +205,7 @@ struct Thrower_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Thrower_SLOT_TakeDamage_Af, a0, a1);
 #line 22 "exceptions_v1.hot"
     }
-#line 207 "exceptions_v1.hot.cpp"
+#line 209 "exceptions_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -221,7 +223,7 @@ struct hot_state_Thrower {
         return static_cast<Thrower_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 22 "exceptions_v1.hot"
     }
-#line 225 "exceptions_v1.hot.cpp"
+#line 227 "exceptions_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 22 "exceptions_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -231,7 +233,7 @@ struct hot_state_Thrower {
         return static_cast<Thrower_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 22 "exceptions_v1.hot"
     }
-#line 235 "exceptions_v1.hot.cpp"
+#line 237 "exceptions_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 22 "exceptions_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -241,7 +243,7 @@ struct hot_state_Thrower {
         return static_cast<Thrower_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 22 "exceptions_v1.hot"
     }
-#line 245 "exceptions_v1.hot.cpp"
+#line 247 "exceptions_v1.hot.cpp"
 };
 
 
@@ -289,7 +291,7 @@ HOT_HIDDEN static auto Thrower__plan()
     return std::make_pair(Thrower__super_args(), std::tuple<>());
 #line 22 "exceptions_v1.hot"
 }
-#line 293 "exceptions_v1.hot.cpp"
+#line 295 "exceptions_v1.hot.cpp"
 using Thrower_SuperArgs = decltype(Thrower__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -314,7 +316,7 @@ HOT_NODEBUG static hot::ShellBase* Thrower__construct(void* mem, const char* key
     return nullptr;
 #line 22 "exceptions_v1.hot"
 }
-#line 318 "exceptions_v1.hot.cpp"
+#line 320 "exceptions_v1.hot.cpp"
 
 static const char* const Thrower__construct_keys[] = {typeid(Thrower_SuperArgs).name(), nullptr};
 
@@ -332,7 +334,7 @@ HOT_HIDDEN static Thrower_Shell* Thrower__build([[maybe_unused]] bool __note)
     return __self;
 #line 22 "exceptions_v1.hot"
 }
-#line 336 "exceptions_v1.hot.cpp"
+#line 338 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Thrower_Shell* Thrower__build_value(void* __mem)
 #line 22 "exceptions_v1.hot"
@@ -345,7 +347,7 @@ HOT_HIDDEN static Thrower_Shell* Thrower__build([[maybe_unused]] bool __note)
     return __self;
 #line 22 "exceptions_v1.hot"
 }
-#line 349 "exceptions_v1.hot.cpp"
+#line 351 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Thrower_Shell* Thrower__new()
 #line 22 "exceptions_v1.hot"
@@ -354,7 +356,7 @@ HOT_HIDDEN static Thrower_Shell* Thrower__build([[maybe_unused]] bool __note)
     return Thrower__build(true);
 #line 22 "exceptions_v1.hot"
 }
-#line 358 "exceptions_v1.hot.cpp"
+#line 360 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
 template <class __H>
 #line 22 "exceptions_v1.hot"
@@ -371,7 +373,7 @@ template <class __H>
     return __h;
 #line 22 "exceptions_v1.hot"
 }
-#line 375 "exceptions_v1.hot.cpp"
+#line 377 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
 template <int = 0>
 #line 22 "exceptions_v1.hot"
@@ -386,7 +388,7 @@ template <int = 0>
     return __h;
 #line 22 "exceptions_v1.hot"
 }
-#line 390 "exceptions_v1.hot.cpp"
+#line 392 "exceptions_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -400,7 +402,7 @@ static int32_t Thrower__caught__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Thrower_SLOT_caught);
 #line 23 "exceptions_v1.hot"
 }
-#line 404 "exceptions_v1.hot.cpp"
+#line 406 "exceptions_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -414,7 +416,7 @@ static void Thrower__escape__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, Thrower_SLOT_escape);
 #line 32 "exceptions_v1.hot"
 }
-#line 418 "exceptions_v1.hot.cpp"
+#line 420 "exceptions_v1.hot.cpp"
 
 static void* Thrower___native__thunk(hot::ShellCore* __s)
 {
@@ -458,7 +460,7 @@ HOT_NODEBUG static hot::Instance Thrower_create()
     return {static_cast<Actor*>(p), p};
 #line 22 "exceptions_v1.hot"
 }
-#line 462 "exceptions_v1.hot.cpp"
+#line 464 "exceptions_v1.hot.cpp"
 
 #line 22 "exceptions_v1.hot"
 HOT_NODEBUG static hot::Instance Thrower__make_0([[maybe_unused]] void** __a)
@@ -468,7 +470,7 @@ HOT_NODEBUG static hot::Instance Thrower__make_0([[maybe_unused]] void** __a)
     return Thrower_create();
 #line 22 "exceptions_v1.hot"
 }
-#line 472 "exceptions_v1.hot.cpp"
+#line 474 "exceptions_v1.hot.cpp"
 #line 22 "exceptions_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Thrower__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 22 "exceptions_v1.hot"
@@ -479,7 +481,7 @@ HOT_NODEBUG static hot::ShellCore* Thrower__make_at_0([[maybe_unused]] void* __m
     return static_cast<Thrower_Shell* (*)(void*)>(&Thrower__build_value)(__mem);
 #line 22 "exceptions_v1.hot"
 }
-#line 483 "exceptions_v1.hot.cpp"
+#line 485 "exceptions_v1.hot.cpp"
 
 static const hot::CtorEntry Thrower__constructors[] = {
     {hot::ctor_key<>(), &Thrower__make_0, hot::ctor_write_mask<>(), &Thrower__make_at_0},
@@ -496,7 +498,7 @@ static void AppError__ctor(AppError* __self, hot::In<std::string> message)
     __st->code = 7;
 #line 11 "exceptions_v1.hot"
 }
-#line 500 "exceptions_v1.hot.cpp"
+#line 502 "exceptions_v1.hot.cpp"
 
 #line 17 "exceptions_v1.hot"
 static void NetError__ctor(NetError* __self, int32_t p)
@@ -508,7 +510,7 @@ static void NetError__ctor(NetError* __self, int32_t p)
     __st->port = p;
 #line 19 "exceptions_v1.hot"
 }
-#line 512 "exceptions_v1.hot.cpp"
+#line 514 "exceptions_v1.hot.cpp"
 
 #line 23 "exceptions_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Thrower__caught(Thrower_Shell* __self)
@@ -518,7 +520,7 @@ static void NetError__ctor(NetError* __self, int32_t p)
     return state_of(__self)->caught();
 #line 23 "exceptions_v1.hot"
 }
-#line 522 "exceptions_v1.hot.cpp"
+#line 524 "exceptions_v1.hot.cpp"
 #line 23 "exceptions_v1.hot"
 int32_t hot_state_Thrower::caught()
 #line 23 "exceptions_v1.hot"
@@ -561,7 +563,7 @@ int32_t hot_state_Thrower::caught()
     return 0;
 #line 30 "exceptions_v1.hot"
 }
-#line 565 "exceptions_v1.hot.cpp"
+#line 567 "exceptions_v1.hot.cpp"
 
 #line 32 "exceptions_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Thrower__escape(Thrower_Shell* __self)
@@ -571,7 +573,7 @@ int32_t hot_state_Thrower::caught()
     return state_of(__self)->escape();
 #line 32 "exceptions_v1.hot"
 }
-#line 575 "exceptions_v1.hot.cpp"
+#line 577 "exceptions_v1.hot.cpp"
 #line 32 "exceptions_v1.hot"
 void hot_state_Thrower::escape()
 #line 32 "exceptions_v1.hot"
@@ -598,7 +600,7 @@ void hot_state_Thrower::escape()
     throw AppError("app down");
 #line 34 "exceptions_v1.hot"
 }
-#line 602 "exceptions_v1.hot.cpp"
+#line 604 "exceptions_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -116,7 +116,7 @@ static void Money__init_cents(void*, void* f) { using T = int32_t; new (f) T(0);
 static_assert(offsetof(hot_state_Money, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Money_fields[] = {
     {"cents", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Money, cents), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Money__init_cents, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Money__init_cents, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -544,13 +544,13 @@ static void Holder__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0)
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<hot::CellValue<Money_Shell>>).name(), offsetof(hot_state_Holder, a), sizeof(hot::CellValue<Money_Shell>),
-     alignof(hot::CellValue<Money_Shell>), hot::field_flags<hot::CellValue<Money_Shell>>(), Holder__init_a, hot::move_field<hot::CellValue<Money_Shell>>, hot::field_destroyer<hot::CellValue<Money_Shell>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::CellValue<Money_Shell>>(), nullptr, 9966195494982043814ull},
+     alignof(hot::CellValue<Money_Shell>), hot::field_flags<hot::CellValue<Money_Shell>>(), Holder__init_a, hot::move_field<hot::CellValue<Money_Shell>>, hot::field_destroyer<hot::CellValue<Money_Shell>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::CellValue<Money_Shell>>(), hot::field_blank<hot::CellValue<Money_Shell>>(), nullptr, 9966195494982043814ull},
     {"b", nullptr, typeid(hot::typekey_t<hot::CellValue<Money_Shell>>).name(), offsetof(hot_state_Holder, b), sizeof(hot::CellValue<Money_Shell>),
-     alignof(hot::CellValue<Money_Shell>), hot::field_flags<hot::CellValue<Money_Shell>>(), Holder__init_b, hot::move_field<hot::CellValue<Money_Shell>>, hot::field_destroyer<hot::CellValue<Money_Shell>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::CellValue<Money_Shell>>(), nullptr, 11895614712583390194ull},
+     alignof(hot::CellValue<Money_Shell>), hot::field_flags<hot::CellValue<Money_Shell>>(), Holder__init_b, hot::move_field<hot::CellValue<Money_Shell>>, hot::field_destroyer<hot::CellValue<Money_Shell>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::CellValue<Money_Shell>>(), hot::field_blank<hot::CellValue<Money_Shell>>(), nullptr, 11895614712583390194ull},
     {"c", nullptr, typeid(hot::typekey_t<hot::CellValue<Money_Shell>>).name(), offsetof(hot_state_Holder, c), sizeof(hot::CellValue<Money_Shell>),
-     alignof(hot::CellValue<Money_Shell>), hot::field_flags<hot::CellValue<Money_Shell>>(), Holder__init_c, hot::move_field<hot::CellValue<Money_Shell>>, hot::field_destroyer<hot::CellValue<Money_Shell>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::CellValue<Money_Shell>>(), nullptr, 9966195494982043814ull},
+     alignof(hot::CellValue<Money_Shell>), hot::field_flags<hot::CellValue<Money_Shell>>(), Holder__init_c, hot::move_field<hot::CellValue<Money_Shell>>, hot::field_destroyer<hot::CellValue<Money_Shell>>(), nullptr, nullptr, nullptr, hot::field_copy<hot::CellValue<Money_Shell>>(), hot::field_blank<hot::CellValue<Money_Shell>>(), nullptr, 9966195494982043814ull},
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

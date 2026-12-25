@@ -71,6 +71,9 @@ public:
     InlineValue() { value_default<S>::build(static_cast<void*>(bytes_)); }
     InlineValue(const InlineValue&) = delete;
     InlineValue& operator=(const InlineValue&) = delete;
+    // The blank value of a field (field_blank in state.h): an empty storage.
+    static constexpr bool __hot_can_blank() { return true; }
+    static void __hot_blank(void* mem) { ::new (mem) InlineValue(Empty{}); }
     ~InlineValue()
     {
         if (empty_)
@@ -105,10 +108,17 @@ public:
     const S& operator*() const noexcept { return *get(); }
 
 private:
+    struct Empty
+    {
+    };
+    explicit InlineValue(Empty)
+        : empty_(true)
+    {
+    }
     S* object() noexcept { return std::launder(reinterpret_cast<S*>(bytes_)); }
 
     alignas(S) unsigned char bytes_[sizeof(S)];
-    bool empty_ = false; // true only after a rebuild that threw
+    bool empty_ = false; // true after a rebuild that threw, and in a blank field
 };
 
 // A script object in its own allocation. The move gives the pointer to the new cell, so the
@@ -146,6 +156,9 @@ public:
     }
     CellValue(const CellValue&) = delete;
     CellValue& operator=(const CellValue&) = delete;
+    // The blank value of a field (field_blank in state.h): an empty cell.
+    static constexpr bool __hot_can_blank() { return true; }
+    static void __hot_blank(void* mem) { ::new (mem) CellValue(nullptr); }
     ~CellValue() { reset(); }
 
     // As InlineValue::rebuild. The cell keeps its allocation, so the object keeps its address.
@@ -180,6 +193,7 @@ public:
     }
 
 private:
+    explicit CellValue(std::nullptr_t) {}
     void reset() noexcept
     {
         if (S* p = std::exchange(p_, nullptr))

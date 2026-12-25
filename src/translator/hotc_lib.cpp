@@ -6806,6 +6806,22 @@ void translate_impl(
                 }
             }
             reset();
+            // The blank value for a reload (hot::field_blank): each field gets its own blank value, and no
+            // script code runs. An exception struct has a native base, so it has no blank value.
+            if (!opt.aot_optimized)
+            {
+                std::string can, make;
+                for (const Field& f : cd.fields)
+                {
+                    can += (can.empty() ? "" : " && ") + ("hot::can_blank<decltype(" + cn + "::" + f.name + ")>()");
+                    make += " hot::blank_member(s->" + f.name + ");";
+                }
+                if (exc)
+                    can = "false";
+                o.w("    static constexpr bool __hot_can_blank() { return " + (can.empty() ? std::string("true") : can) + "; }\n");
+                if (!exc)
+                    o.w("    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<" + cn + "*>(p);" + make + " }\n");
+            }
             o.w("};\n\n");
         }
         // A convert hook of a module variable (design 4.7). The wrapper builds the new value.
@@ -6862,10 +6878,11 @@ void translate_impl(
                     o.w(", " + field_key(hk->second->params[0].type) + ", " + P + hk->second->name + "_hook");
                 else
                     o.w(", nullptr, nullptr");
-                // The last two members: the layout of a box field, and the copy function.
+                // The last members: the layout of a box field, the copy function and the blank function.
                 std::string unused;
                 const std::string tags = emit_field_tags(unused, P, f);
-                o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
+                o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">(), "
+                    + (opt.aot_optimized ? std::string("nullptr") : "hot::field_blank<" + T + ">()")
                     + (!f.attributes.empty() ? ", " + tags : opt.aot_optimized ? "" : ", nullptr")
                     + (opt.aot_optimized ? "" : ", " + std::to_string(token_hash(inits[fi])) + "ull") + "},\n");
             }
@@ -9196,11 +9213,11 @@ void translate_impl(
                 row += ", " + field_key(cv->second->params[0].type) + ", " + P + cv->second->name + "_hook";
             else
                 row += ", nullptr, nullptr";
-            // The last two members: the layout of a box field, and the copy function.
+            // The last members: the layout of a box field, the copy function and the blank function.
             std::string tag_tables;
             // A row without a tag leaves out the last member: FieldInfo::attributes is null then.
             const std::string tags = emit_field_tags(tag_tables, P, f);
-            row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
+            row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">(), hot::field_blank<" + T + ">()"
                 + (!f.attributes.empty() ? ", " + tags : opt.aot_optimized || !init_texts.count(f.name) ? "" : ", nullptr");
             // Optimized AOT has no reload, so it has no hash. Plain AOT needs it: an override compares it.
             if (!opt.aot_optimized && init_texts.count(f.name))

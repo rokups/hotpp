@@ -70,7 +70,7 @@ static void Item__init_v(void*, void* f) { using T = int32_t; new (f) T(0); }
 static_assert(offsetof(hot_state_Item, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Item_fields[] = {
     {"v", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Item, v), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Item__init_v, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Item__init_v, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -406,19 +406,19 @@ static void Holder__init_grid_sum(void*, void* f) { using T = int32_t; new (f) T
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"xs", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Holder, xs), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Holder__init_xs, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Holder__init_xs, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), hot::field_blank<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
     {"maybe", nullptr, typeid(hot::typekey_t<std::optional<std::vector<int32_t>>>).name(), offsetof(hot_state_Holder, maybe), sizeof(std::optional<std::vector<int32_t>>),
-     alignof(std::optional<std::vector<int32_t>>), hot::field_flags<std::optional<std::vector<int32_t>>>(), Holder__init_maybe, hot::move_field<std::optional<std::vector<int32_t>>>, hot::field_destroyer<std::optional<std::vector<int32_t>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<std::vector<int32_t>>>(), nullptr, 1469598103934665603ull},
+     alignof(std::optional<std::vector<int32_t>>), hot::field_flags<std::optional<std::vector<int32_t>>>(), Holder__init_maybe, hot::move_field<std::optional<std::vector<int32_t>>>, hot::field_destroyer<std::optional<std::vector<int32_t>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<std::vector<int32_t>>>(), hot::field_blank<std::optional<std::vector<int32_t>>>(), nullptr, 1469598103934665603ull},
     {"sum", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, sum), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"span_sum", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, span_sum), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_span_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_span_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"index_fault", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, index_fault), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_index_fault, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_index_fault, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"items_sum", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, items_sum), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_items_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_items_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"grid_sum", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, grid_sum), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_grid_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_grid_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

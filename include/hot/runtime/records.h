@@ -187,6 +187,10 @@ struct FieldInfo
     // Copy-constructs the field in raw memory "dst" from the field "src". Null when the type
     // cannot be copied (hot::field_copy in state.h). The copy of a [value] object uses it.
     void (*copy)(void* dst, const void* src) = nullptr;
+    // Makes a blank value in raw memory: the default value of the type. It runs no script code. A
+    // commit gives it to a new field until the initializer runs. Null when the type has no such
+    // value (hot::field_blank in state.h): a reload that adds the field stops.
+    void (*blank)(void* field) = nullptr;
     // The script attribute tags of the field in source order, or null. The list ends with a
     // row with "name" null. The text lives in the module of the record.
     const AttributeTag* attributes = nullptr;
