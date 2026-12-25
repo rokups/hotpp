@@ -2,4 +2,7 @@ using "Actor.h";
 class VBase : Actor {
     public virtual int Twice() { return 2; }
     public int Same(int a) { return a; }
+    public void Out(out int o) { o = 1; }
+    public static void Given(out int o) { o = 2; }
 }
+void giveThree(out int o) { o = 3; }

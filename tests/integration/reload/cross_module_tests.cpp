@@ -496,6 +496,51 @@ TEST_P(FamilyTests, ChildOfAnImportedClassForwardsValueParameters)
     EXPECT_EQ(*fld<int>(s, "outside"), 1 + 1 + 2 + 4 + 2 + 6 + 5 + 2 + 5);
 }
 
+// HOT-231: an import has no bodies, so only its own unit checks the "out" parameters.
+const char* const kOutA = R"(
+using "Actor.h";
+class OA : Actor {
+    public OA() { }
+    public void G(out int o) { o = 1; }
+    public static void St(out int o) { o = 2; }
+}
+void giveOut(out int o) { o = 3; }
+)";
+
+const char* const kOutB = R"(
+using "Actor.h";
+using "oa.hot";
+class OB : OA {
+    public int q = 0;
+    public override void Tick(float dt) {
+        int a = 0;
+        int b = 0;
+        int c = 0;
+        int d = 0;
+        OA other = new OA();
+        other.G(a);
+        base.G(b);
+        OA.St(c);
+        giveOut(d);
+        this.q = a * 1000 + b * 100 + c * 10 + d;
+    }
+}
+)";
+
+TEST_P(FamilyTests, ImporterOfOutParametersCompilesAndRuns)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(
+        s, batch_of(build("oa.hot", kOutA, {}, 1), build("ob.hot", kOutB, {{"oa.hot", kOutA}}, 1)), "OB"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "q"), 1123);
+    std::string bad = kOutA;
+    bad.replace(bad.find("o = 1;"), 6, "");
+    const hot::LoadResult r = build("oa.hot", bad, {}, 2);
+    ASSERT_FALSE(r);
+    EXPECT_NE(r.error.find("is not assigned on every path"), std::string::npos) << r.error;
+}
+
 // G23: the owner unit "lib.hot" holds the static fields of "Counter" in its module block.
 const char* kStaticLib1 = R"(
 class Counter {
