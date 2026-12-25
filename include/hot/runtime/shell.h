@@ -501,6 +501,21 @@ namespace detail
 template <class T> struct no_shared_this
 {
 };
+// The optional of the types file: the C++ type of "T?".
+template <class T, class = void> struct is_optional_handle : std::false_type
+{
+};
+template <class T>
+struct is_optional_handle<T, std::void_t<typename T::value_type, decltype(std::declval<const T&>().has_value())>>
+    : std::true_type
+{
+};
+template <class H> struct is_std_shared : std::false_type
+{
+};
+template <class T> struct is_std_shared<std::shared_ptr<T>> : std::true_type
+{
+};
 } // namespace detail
 // The base of a script child whose parent is in another unit: std::enable_shared_from_this of the
 // child, if the shell of the parent has no shared_from_this. Two such bases make the call ambiguous.
@@ -515,7 +530,10 @@ template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
 {
     if (is_by_value(self))
         throw ScriptError(kValueOwnerError);
-    if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
+    // "T?": make the handle of T. "H(self)" would make a second owner of the object.
+    if constexpr (detail::is_optional_handle<H>::value)
+        return H(handle_from_this<typename H::value_type>(self));
+    else if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
     {
         try
         {
@@ -528,6 +546,7 @@ template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
     }
     else
     {
+        static_assert(!detail::is_std_shared<H>::value, "a std::shared_ptr cannot come from a raw pointer");
         return H(self);
     }
 }
@@ -538,7 +557,12 @@ template <class H, class S> HOT_HIDDEN H hold_this(S* self)
 {
     if (is_by_value(self))
         return H();
-    if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
+    if constexpr (detail::is_optional_handle<H>::value)
+    {
+        auto h = hold_this<typename H::value_type>(self);
+        return h ? H(std::move(h)) : H();
+    }
+    else if constexpr (detail::has_element_type<H>::value && detail::has_shared_from_this<S>::value)
         return std::static_pointer_cast<typename H::element_type>(self->weak_from_this().lock());
     else if constexpr (detail::has_element_type<H>::value)
         return H(); // a shared pointer cannot come from a raw pointer
