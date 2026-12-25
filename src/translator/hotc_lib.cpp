@@ -2282,25 +2282,623 @@ static std::string attr_constant(const hotc::ast::Expr& e)
     return nm.parts.size() == 2 ? nm.parts[0] + "::" + nm.parts[1] : nm.parts[0];
 }
 
+// The phase clock: each next() ends the open phase and starts the next one. The destructor
+// ends the last phase, also when the translate aborts.
+struct PhaseTimer
+{
+    int64_t* open;
+    std::chrono::steady_clock::time_point mark = std::chrono::steady_clock::now();
+    void next(int64_t* phase)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (open)
+            *open += std::chrono::duration_cast<std::chrono::nanoseconds>(now - mark).count();
+        open = phase;
+        mark = now;
+    }
+    ~PhaseTimer() { next(nullptr); }
+};
+
+struct ForeignVar
+{
+    Field field;
+    std::string unit;
+};
+
+struct LayoutHeads
+{
+    std::vector<std::string> mine, now;
+    uint32_t pos;
+    std::string msg;
+};
+
+struct StubSrc
+{
+    const Stub* stub;
+    const hotc::LineMap* map;
+    std::string file; // empty: the script
+};
+
+struct CheckedSpec
+{
+    std::string name; // the qualified name with the placeholder, no arguments
+    std::string text; // the specialization
+    const StubSrc* src = nullptr; // the stub, or null for an entry
+    bool pattern = false; // the stub is "Name<*>"
+    bool handle = false; // a hot::is_handle specialization: written for a class template only
+    std::string kind = {}; // not empty: the spec is written only for this kind of the name
+    int entry = -1; // the StdTypes member of an entry spec: written only when the unit uses the entry
+};
+
+// The key of a "@head:" query for a head path.
+static std::string head_key(const std::vector<std::string>& path)
+{
+    std::string key;
+    for (size_t i = 0; i < path.size(); ++i)
+        key += (i ? "::" : "") + path[i];
+    return key;
+}
+
+static bool is_exact(const std::string& n)
+{
+    return n != "*" && n.find('*') == std::string::npos;
+}
+
+// What translate_impl asks libclang about the native types and names.
+struct ClangQuestions
+{
+    std::map<std::string, std::set<std::string>> asked; // type text, member names
+    std::set<std::string> alias_asked; // the types that get the stub handle template question
+    std::vector<std::pair<std::string, const StubSrc*>> pattern_uses;
+    hotc::NativeQueries native_q;
+    std::vector<std::string> query_texts;
+    std::map<std::string, std::vector<std::string>> bare_cands; // the name, the qualified candidates
+    std::vector<CheckedSpec> checked_specs;
+    std::vector<FactReq> reqs;
+    std::vector<std::string> handle_tpls;
+};
+
+// The answers of libclang. The later steps hold references into it.
+struct ClangFacts
+{
+    Hierarchy hier; // must outlive every use of "types"
+    FactMap facts;
+    hotc::ParamMemo param_memo; // the parameter analysis of the classes that are done (S25)
+    std::map<std::string, std::string> query_answers;
+    std::map<std::string, BaseInfo> bases;
+};
+
+// The questions about the types and the native members that the script uses.
+static void ask_types(Script& sc, hotc::TypeModel& types, const std::vector<StubSrc>& all_stubs,
+    const std::string& all_text, ClangQuestions& q)
+{
+    auto& asked = q.asked;
+    auto& alias_asked = q.alias_asked;
+    auto& pattern_uses = q.pattern_uses;
+    auto& native_q = q.native_q;
+    auto& query_texts = q.query_texts;
+
+    // ---- the questions for libclang about the types (design 7.10.7 and the stub "class *;")
+    for (const StubSrc& ss : all_stubs)
+    {
+        const Stub& st = *ss.stub;
+        if (!is_exact(st.name))
+            continue;
+        asked[st.name];
+        if (!st.intrusive_add.empty() || !st.intrusive_release.empty())
+        {
+            asked[st.name].insert(st.intrusive_add);
+            asked[st.name].insert(st.intrusive_release);
+        }
+        else if (!st.handle.empty())
+        {
+            asked[handle_type(st.handle, st.name)];
+        }
+    }
+    for (const std::string& t : hotc::used_type_names(sc))
+        if (types.wants_facts(t))
+        {
+            asked[t];
+            alias_asked.insert(t); // a C++ alias of a stub handle template: the unsafe gate of operator*
+        }
+    // A pattern stub ("std.vector<*>") gets the 7.10.7 checks for each instantiation that the
+    // script writes (S20b). The rule can change after the parse (a base stub wins), so the check
+    // looks the rule up again later.
+    for (const std::string& t : hotc::used_type_names(sc))
+    {
+        const hotc::TypeRule r = types.lookup(t);
+        if (r.owner.empty() || r.owner == "*" || r.owner.find('*') == std::string::npos)
+            continue;
+        const StubSrc* src = nullptr;
+        for (const StubSrc& ss : all_stubs)
+            if (ss.stub->name == r.owner)
+                src = &ss; // a later list overrides an earlier one
+        if (!src)
+            continue;
+        const Stub& st = *src->stub;
+        asked[t];
+        if (!st.intrusive_add.empty() || !st.intrusive_release.empty())
+        {
+            asked[t].insert(st.intrusive_add);
+            asked[t].insert(st.intrusive_release);
+        }
+        else if (!st.handle.empty())
+        {
+            asked[handle_type(st.handle, t)];
+        }
+        pattern_uses.emplace_back(t, src);
+    }
+    // The native type queries (S20b): the type of a "var" local from a native call or member,
+    // and the constness of the member functions that a body calls on a value parameter.
+    native_q = hotc::collect_native_queries(sc);
+    for (const auto& [t, ms] : native_q.methods)
+    {
+        std::set<std::string>& a = asked[t]; // an empty set asks the type facts only
+        for (const std::string& m : ms)
+            a.insert("const:" + m);
+    }
+    // The "stable" fact needs the bodies: a second parse answers it (parse_bases), only for a borrow.
+    for (const auto& [t, ms] : native_q.stable_methods)
+        for (const std::string& m : ms)
+            asked[t].insert("stable:" + m);
+    {
+        std::set<std::string> uniq;
+        for (const auto& [d, q] : native_q.vars)
+            if (uniq.insert(q).second)
+            {
+                query_texts.push_back(q);
+                query_texts.push_back(kVarHeadQuery + q);
+            }
+        for (const std::string& k : native_q.fn_keys)
+        {
+            query_texts.push_back(kFnQuery + k);
+            query_texts.push_back(kFnParamQuery + k);
+        }
+    }
+    // The helpers "enumerate" and "range" are the last fallback of a bare call. A native name in
+    // the global namespace wins, so the translator asks the headers about each name that the
+    // script calls.
+    for (const char* helper : {"enumerate", "range"})
+    {
+        const std::string h = helper;
+        for (size_t at = all_text.find(h); at != std::string::npos; at = all_text.find(h, at + 1))
+        {
+            const size_t end = at + h.size();
+            const bool word_start = at == 0
+                || !(std::isalnum(static_cast<unsigned char>(all_text[at - 1])) || all_text[at - 1] == '_'
+                    || all_text[at - 1] == '.');
+            if (!word_start || end >= all_text.size() || !(all_text[end] == '(' || all_text[end] == ' '))
+                continue;
+            query_texts.push_back(kGlobalQuery + h);
+            break;
+        }
+    }
+}
+
+// The questions about bare names, callees, code pointers and traits. Then the fact requests.
+static void ask_names(const hotc::TranslateOptions& in, Script& sc, hotc::TypeModel& types, hotc::StdEntries& entries,
+    const std::vector<StubSrc>& all_stubs, const std::vector<LayoutHeads>& layout_heads,
+    std::vector<Method>& foreign_fns, const std::vector<ForeignVar>& foreign_vars, std::vector<Method>& mod_hooks,
+    const std::set<std::vector<std::string>>& targ_callees,
+    const std::function<std::vector<std::string>(const std::vector<std::string>&)>& callee_names,
+    const std::function<bool(hotc::StdTypes)>& entry_moved, ClangQuestions& q)
+{
+    auto& asked = q.asked;
+    auto& alias_asked = q.alias_asked;
+    auto& native_q = q.native_q;
+    auto& query_texts = q.query_texts;
+    auto& bare_cands = q.bare_cands;
+    auto& checked_specs = q.checked_specs;
+    auto& reqs = q.reqs;
+    auto& handle_tpls = q.handle_tpls;
+
+    // ---- a bare native type name under "using ns;" (doc/module-level.md). In a type position it
+    // means "ns::Name", as when the script writes the prefix. The probe tells which namespace
+    // declares the name. The rewrite comes after the probe.
+    if (!sc.is_cpp && !sc.using_ns.empty())
+    {
+        std::set<std::string> script_names;
+        for (const ClassDef& cd : sc.classes)
+        {
+            script_names.insert(cd.name);
+            for (const TypeAlias& al : cd.aliases)
+                script_names.insert(al.name);
+        }
+        for (const auto& i : sc.interfaces)
+            script_names.insert(i.name);
+        for (const auto& al : sc.aliases)
+            script_names.insert(al.name);
+        for (const auto& en : sc.enums)
+            script_names.insert(en.name);
+        for (const auto& g : sc.generic_names)
+            script_names.insert(g);
+        for (const auto& g : sc.generic_display)
+            script_names.insert(g.first);
+        static const std::set<std::string> words = {"const", "volatile", "void", "var", "auto", "string", "unsigned",
+            "signed", "struct", "class", "typename", "enum", "std", "hot", "decltype"};
+        auto note = [&](const std::string& t)
+        {
+            for_each_bare_ident(t, [&](const std::string& id, size_t, size_t)
+            {
+                if (bare_cands.count(id) || script_names.count(id) || words.count(id) || hotc::builtin_cpp_name(id)
+                    || !types.lookup(id).owner.empty())
+                    return;
+                std::vector<std::string>& quals = bare_cands[id];
+                for (const auto& u : sc.using_ns)
+                {
+                    const std::string q = u.name + "::" + id;
+                    if (std::find(quals.begin(), quals.end(), q) == quals.end())
+                        quals.push_back(q);
+                }
+            });
+        };
+        for (const std::string& t : hotc::used_type_names(sc))
+            note(t);
+        for (const ForeignVar& v : foreign_vars)
+            note(v.field.type);
+        hotc::edit_type_texts(sc, [&](std::string& t) { note(t); }, {&foreign_fns, &mod_hooks});
+        for (const ClassDef& cd : sc.classes)
+        {
+            note(cd.base);
+            for (const std::string& i : cd.interfaces)
+                note(i);
+        }
+        std::set<std::string> uniq;
+        for (const auto& [n, quals] : bare_cands)
+        {
+            query_texts.push_back(kDeclQuery + n);
+            for (const std::string& q : quals)
+            {
+                if (uniq.insert(q).second)
+                    query_texts.push_back(kDeclQuery + q);
+                if (types.wants_facts(q))
+                    asked[q];
+                if (auto m = native_q.methods.find(n); m != native_q.methods.end())
+                    for (const std::string& name : m->second)
+                        asked[q].insert("const:" + name);
+                if (auto m = native_q.stable_methods.find(n); m != native_q.stable_methods.end())
+                    for (const std::string& name : m->second)
+                        asked[q].insert("stable:" + name);
+            }
+        }
+    }
+    // The probe tells if the callee of "X<A>(...)" is a native type or a function template (the second flip).
+    // A bare name can also be a name of each "using ns;".
+    for (const std::vector<std::string>& parts : targ_callees)
+        for (const std::string& q : callee_names(parts))
+            query_texts.push_back(kDeclQuery + q);
+    // S26: the native structs that the script uses. A cursor walk checks them for a code pointer.
+    {
+        std::set<std::string> script_class_names;
+        for (const ClassDef& cd : sc.classes)
+            script_class_names.insert(cd.name);
+        std::set<std::string> uniq;
+        for (const std::string& t : hotc::used_type_names(sc))
+        {
+            if (t.empty() || !(std::isalpha(static_cast<unsigned char>(t[0])) || t[0] == '_' || t[0] == ':'))
+                continue;
+            if (t.find_first_of("*&< ") != std::string::npos || t.rfind("std::", 0) == 0)
+                continue;
+            if (script_class_names.count(t) || hotc::builtin_cpp_name(t) || t == "void" || t == "var" || t == "string")
+                continue;
+            if (uniq.insert(t).second)
+                query_texts.push_back(kCodeQuery + t);
+        }
+    }
+    // A script type with the name of a C++ type from the headers binds to the host (task 42).
+    {
+        std::set<std::string> uniq;
+        for (const ClassDef& cd : sc.classes)
+            if (uniq.insert(cd.name).second)
+                query_texts.push_back(kGlobalTypeQuery + cd.name);
+        for (const hotc::ast::EnumDef& e : sc.enums)
+            if (uniq.insert(e.name).second)
+                query_texts.push_back(kGlobalTypeQuery + e.name);
+    }
+    // Task 37: the types with a bounds test for "a[i]". A stub with [checked] and the entries Vector
+    // and Array give a specialization of hot::checked_index. The module header gets it only when the headers declare the
+    // name (the query "@decl:"): the name of a stub can be a type that the script does not include.
+    // The entries that name a type, not a value, a function or a namespace.
+    auto entry_is_type = [](hotc::StdTypes m)
+    {
+        using M = hotc::StdTypes;
+        return m != M::Nullopt && m != M::MakeShared && m != M::Format && (m < M::Get || m > M::Data); // Get to Data: the helper functions
+    };
+    if (!sc.is_cpp)
+    {
+        std::map<std::string, const StubSrc*> checked; // a later stub of the same name wins
+        for (const StubSrc& ss : all_stubs)
+            if (!ss.stub->derived && !ss.stub->is_struct)
+                checked[ss.stub->name] = ss.stub->checked_index ? &ss : nullptr;
+        for (const auto& [name, src] : checked)
+        {
+            if (!src)
+                continue;
+            const bool pattern = name.size() > 3 && name.compare(name.size() - 3, 3, "<*>") == 0;
+            const std::string base = pattern ? name.substr(0, name.size() - 3) : name;
+            const std::string plain = "template <> struct checked_index< ::" + base + "> : std::true_type {};";
+            const std::string tpl = "template <class... A> struct checked_index< ::" + base + "<A...>> : std::true_type {};";
+            if (src->stub->bare)
+            {
+                // The probe tells a class ("1") from a class template ("t").
+                checked_specs.push_back({base, plain, src, false, false, "1"});
+                checked_specs.push_back({base, tpl, src, true, false, "t"});
+            }
+            else
+                checked_specs.push_back({base, pattern ? tpl : plain, src, pattern});
+        }
+        // The traits of the entries (std_entries.h) for the probe kind of the head: "t" type
+        // parameters only, "o" a non-type parameter, "1" a class. The runtime has the traits of the
+        // std types (deref.h, state.h, handles.h), so an entry with the default head gives no text.
+        // The allocator, the hash and the order of a container count as free of code.
+        const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
+        // The text of an entry spec has the marker "\x02" for the head. The head is the answer of the
+        // query "@head:" for the written head: an alias ("ea::vector") or a typedef ("eastl::string")
+        // gives the real class template ("eastl::vector", "eastl::basic_string").
+        auto entry_spec = [&](hotc::StdTypes m, const char* kind, const std::string& pre, const std::string& args,
+                              const std::string& base, bool handle = false)
+        {
+            if (!entry_moved(m))
+                return;
+            CheckedSpec spec;
+            spec.name = head_key(entries.entry[static_cast<size_t>(m)].type.path);
+            spec.text = pre + " ::\x02" + args + "> : " + base + " {};";
+            spec.kind = handle ? "" : kind;
+            spec.handle = handle;
+            spec.entry = static_cast<int>(m);
+            checked_specs.push_back(std::move(spec));
+        };
+        using M = hotc::StdTypes;
+        entry_spec(M::Vector, "t", "template <class... A> struct checked_index<", "<A...>", "std::true_type");
+        entry_spec(M::Array, "o", "template <class T, auto N> struct checked_index<", "<T, N>", "std::true_type");
+        // The non-type parameters of "eastl::deque" and "eastl::span". A view is also a span: no copy.
+        entry_spec(M::Deque, "o", "template <class T, class A, auto N> struct checked_index<", "<T, A, N>", "std::true_type");
+        for (const char* trait : {"checked_index<", "detail::is_span<"})
+            entry_spec(M::Span, "o", std::string("template <class T, auto N> struct ") + trait, "<T, N>", "std::true_type");
+        // The pack "<A...>" fits a template with one parameter too. The element types come from the members.
+        auto member_of = [&](M, const char* member) { return std::string("typename ::\x02<A...>::") + member; };
+        for (M m : {M::Vector, M::Optional})
+            entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
+                "holds_no_code<" + member_of(m, "value_type") + ">");
+        // The runtime puts the std::array trait in default_holds_no_code, so an alias of std::array is no redefinition.
+        entry_spec(M::Array, "o", "template <class T, auto N> struct holds_no_code<", "<T, N>", "holds_no_code<T>");
+        entry_spec(M::String, "t", "template <class... R> struct holds_no_code<", "<R...>", "std::true_type");
+        entry_spec(M::String, "1", "template <> struct holds_no_code<", "", "std::true_type");
+        for (M m : {M::Map, M::UnorderedMap})
+            entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
+                "std::bool_constant<holds_no_code<" + member_of(m, "key_type") + ">::value && holds_no_code<"
+                    + member_of(m, "mapped_type") + ">::value>");
+        entry_spec(M::Function, "t", "template <class... A> struct holds_no_code<", "<A...>", "std::false_type");
+        entry_spec(M::SharedPtr, "t", "template <class T> struct is_handle<", "<T>", "std::true_type", true);
+        // A custom handle template "Name<$T>" of a stub, for example an intrusive smart pointer of
+        // the host: hot::is_handle is true for it, so "h.x" reads through the handle.
+        for (const std::string& head : types.custom_handle_templates())
+        {
+            CheckedSpec spec;
+            spec.name = head;
+            spec.text = "template <class T> struct is_handle< ::" + head + "<T>> : std::true_type {};";
+            spec.handle = true;
+            checked_specs.push_back(std::move(spec));
+        }
+        // A stub with a handle that has a weak type is a weak source: hot::CheckedPtr<T> keeps a
+        // pointer field of T. A class with weak_from_this() has its own traits: the guard skips it.
+        for (const hotc::TypeModel::StubWeakSource& w : types.stub_weak_sources())
+        {
+            CheckedSpec spec;
+            spec.name = w.name;
+            spec.text = "template <class U> struct weak_ref_traits<U, std::enable_if_t<std::is_same_v<U, ::" + w.name
+                + "> && !detail::has_weak_from_this<U>::value>> : " + w.bases + " {};";
+            spec.kind = "1";
+            checked_specs.push_back(std::move(spec));
+        }
+        std::set<std::string> uniq;
+        for (const CheckedSpec& c : checked_specs)
+        {
+            if (const std::string q = c.entry >= 0 ? kHeadQuery + c.name : kDeclQuery + c.name;
+                uniq.insert(q).second)
+                query_texts.push_back(q);
+            // The head of a bare stub: a stub of an entry type needs the header of the entry (see the end).
+            if (c.src && c.src->stub->bare && uniq.insert(kHeadQuery + c.name).second)
+                query_texts.push_back(kHeadQuery + c.name);
+        }
+        // The heads of the moved entries, of their defaults and of the written types: a written type
+        // uses an entry when both have the same head (see the end).
+        for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
+            if (entry_moved(static_cast<hotc::StdTypes>(m)) && entry_is_type(static_cast<hotc::StdTypes>(m)))
+            {
+                for (const std::vector<std::string>* path : {&std::as_const(entries.entry[m].type.path), &std_defaults.entry[m].type.path})
+                    if (uniq.insert(kHeadQuery + head_key(*path)).second)
+                        query_texts.push_back(kHeadQuery + head_key(*path));
+                for (const std::vector<std::string>& path : entries.heads)
+                    if (uniq.insert(kHeadQuery + head_key(path)).second)
+                        query_texts.push_back(kHeadQuery + head_key(path));
+            }
+        for (const StubSrc& ss : all_stubs)
+            if (ss.stub->ptr_args && uniq.insert(ss.stub->name).second)
+                query_texts.push_back(kDeclQuery + ss.stub->name);
+        for (const LayoutHeads& l : layout_heads)
+            for (const std::vector<std::string>* path : {&l.mine, &l.now})
+                if (uniq.insert(kHeadQuery + head_key(*path)).second)
+                    query_texts.push_back(kHeadQuery + head_key(*path));
+    }
+    handle_tpls = types.custom_handle_templates();
+    for (auto& [t, ms] : asked)
+        reqs.push_back({t, std::vector<std::string>(ms.begin(), ms.end()),
+            alias_asked.count(t) ? handle_tpls : std::vector<std::string>()});
+}
+
+// Parses the imports with libclang and reads the native base classes and the facts.
+// False: the call only made the PCH, and the translate ends.
+static bool read_native_bases(const hotc::TranslateOptions& in, hotc::TranslatorSession::Impl& session,
+    hotc::TranslateResult& res, PhaseTimer& phases, const Options& opt, const hotc::StdEntries& entries,
+    const hotc::LineMap& map, const std::vector<LayoutHeads>& layout_heads, bool is_cpp_script, const Script& sc,
+    const std::function<const std::string&(uint32_t)>& file_at, hotc::TypeModel& types,
+    const std::map<std::string, ClassDef*>& class_by_name, const ClangQuestions& q, ClangFacts& cf)
+{
+    const auto& bare_cands = q.bare_cands;
+    const auto& query_texts = q.query_texts;
+    const auto& reqs = q.reqs;
+    const auto& handle_tpls = q.handle_tpls;
+    Hierarchy& hier = cf.hier;
+    FactMap& facts = cf.facts;
+    std::map<std::string, std::string>& query_answers = cf.query_answers;
+    const auto& bases = cf.bases;
+
+    // ---- libclang: parse the imports and read the native base classes.
+    // The headers of the entries that a file sets. The probe includes them.
+    std::vector<std::string> entry_headers;
+    for (const hotc::StdEntry& e : entries.entry)
+        if (e.from_user && !e.header.empty()
+            && std::find(entry_headers.begin(), entry_headers.end(), e.header) == entry_headers.end())
+            entry_headers.push_back(e.header);
+    // The native headers that only the file system of the host holds go to libclang in memory.
+    if (!is_cpp_script)
+    {
+        std::vector<std::string> dirs{dir_of(opt.input)};
+        for (const std::string& d : in.include_dirs)
+            dirs.push_back(d);
+        res.virtual_files = collect_virtual_headers(in.fs.get(), sc.imports, dirs);
+    }
+    // The generated file includes the standard headers of kStdPrelude before the imports. The probe
+    // includes them too. Then a type such as "std.string" is complete in the facts as in the output.
+    // "shared_probe" has no "#line" of the script: a kept unit (probe_unit) then has the same preamble for
+    // all scripts with the same imports. Its messages come from a plain parse of "probe" (see parse_bases).
+    std::string probe = std::string(kStdPrelude) + kProbeRuntimeStd;
+    // The probe then knows the head of each entry.
+    for (const std::string& h : entry_headers)
+        probe += "#include " + h + "\n";
+    std::string shared_probe = probe;
+    const std::string pch_head = probe; // the head of each script with the same preludes
+    for (const auto& im : sc.imports)
+    {
+        probe +=
+            "#line " + std::to_string(im.line) + " \"" + esc(file_at(im.pos)) + "\"\n#include " + im.target() + "\n";
+        shared_probe += "#include " + im.target() + "\n";
+    }
+    // The namespaces of "using ns;" come after the includes. The facts then find a name of a namespace.
+    for (const auto& u : sc.using_ns)
+    {
+        probe += "#line " + std::to_string(u.line) + " \"" + esc(file_at(u.pos)) + "\"\nusing namespace "
+            + u.name + ";\n";
+        shared_probe += "using namespace " + u.name + ";\n";
+    }
+    // No error limit. The facts file can have many errors (one for each unknown type). The default
+    // limit of 20 gives a "too many errors" fatal error, and this is not an error of the imports.
+    const std::vector<std::string> args = clang_args(opt);
+    // The PCH flags have no include dir of the script: it differs for each script (use_pch checks it).
+    const std::string script_dir = dir_of(opt.input);
+    std::vector<std::string> pch_args = args;
+    pch_args.erase(std::find(pch_args.begin(), pch_args.end(),
+        "-I" + (script_dir == "." ? script_dir : hotc::clang_path(script_dir))));
+    if (in.make_pch)
+    {
+        make_pch(in.pch, pch_args, pch_head);
+        return false;
+    }
+    PchUse pch_use{in.pch, {}, {}};
+    const bool with_pch = !in.pch.empty() && use_pch(in.pch, pch_args, probe, script_dir, pch_use);
+    std::set<std::string> import_paths, base_names;
+    for (const auto& im : sc.imports)
+        import_paths.insert(im.path);
+    for (const auto& cd : sc.classes)
+    {
+        if (!cd.base.empty() && !class_by_name.count(cd.base) && !(cd.is_value && hotc::is_exception_base(cd.base)))
+            base_names.insert(cd.base);
+        for (const std::string& i : cd.interfaces)
+            base_names.insert(i);
+        for (const std::string& n : {cd.base}) // the qualified forms of a bare base name
+            if (auto bc = bare_cands.find(n); bc != bare_cands.end())
+                base_names.insert(bc->second.begin(), bc->second.end());
+        for (const std::string& i : cd.interfaces)
+            if (auto bc = bare_cands.find(i); bc != bare_cands.end())
+                base_names.insert(bc->second.begin(), bc->second.end());
+    }
+    // The key: the flags, the current directory, the imports (the order does not matter), the headers of
+    // the entries and the handle templates.
+    std::string key = std::filesystem::current_path().string() + "\n";
+    for (const auto& a : args)
+        key += a + "\n";
+    for (const auto& p : import_paths)
+        key += "#" + p + "\n";
+    for (const auto& u : sc.using_ns)
+        key += "using " + u.name + "\n";
+    for (const std::string& h : entry_headers)
+        key += "entry " + h + "\n";
+    for (const std::string& h : handle_tpls)
+        key += "handle " + h + "\n";
+    // A host file system gives other files than the disk. Another file system, or another set of
+    // virtual headers, is another key. The stamps of the entry then check the versions.
+    hot::FileSystem* fs = in.fs.get();
+    if (fs)
+    {
+        key += "fs:" + std::to_string(fs->id()) + "\n";
+        for (const auto& v : res.virtual_files)
+            key += "@" + v.first + "\n";
+    }
+    // The key of a host file system has a process id: no other process can use the file.
+    const std::string* disk_dir = fs || in.facts_cache_dir.empty() ? nullptr : &in.facts_cache_dir;
+    std::vector<std::string> script_class_names;
+    for (const ClassDef& cd : sc.classes)
+        script_class_names.push_back(cd.name);
+    phases.next(nullptr); // the parse and the lock wait have their own fields
+    // Without the bodies parse the "stable" fact is not asked: a cached answer still reaches "facts".
+    std::vector<FactReq> reqs_run = reqs;
+    if (!in.allow_body_parse)
+        for (FactReq& r : reqs_run)
+            r.members.erase(std::remove_if(r.members.begin(), r.members.end(),
+                                [](const std::string& m) { return m.rfind("stable:", 0) == 0; }),
+                r.members.end());
+    cf.bases = session_bases(session, key, base_names, reqs_run, query_texts,
+        [&](std::map<std::string, BaseInfo>& out, std::vector<FileStamp>& files, Hierarchy& h, FactMap& fm,
+            std::map<std::string, std::string>& qa, const std::set<std::string>& names_in,
+            const std::vector<FactReq>& reqs_in, const std::vector<std::string>& queries_in, bool fresh, bool delta,
+            ProbeIndex& index)
+    {
+        parse_bases(probe, shared_probe, args, names_in, import_paths, out, files, h, reqs_in, fm, queries_in, qa,
+            res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
+            &res.timing, in.body_job, script_class_names, with_pch ? &pch_use : nullptr, disk_dir != nullptr);
+    },
+        hier, facts, query_answers, fs, &res.dependencies, &res.system_headers, &res.shadow_paths, &res.parse_start_ns,
+        &res.timing, in.unknown_marker, disk_dir ? *disk_dir : std::string());
+    for (const LayoutHeads& l : layout_heads) // no answer: the heads differ
+        if (const std::string& h = query_answers[kHeadQuery + head_key(l.mine)];
+            h.empty() || h != query_answers[kHeadQuery + head_key(l.now)])
+            fail_at(map, l.pos, l.msg);
+    if (!in.allow_body_parse) // the facts that no earlier bodies parse answered: the stale rule takes them as stable
+        for (const FactReq& r : reqs)
+            for (const std::string& m : r.members)
+                if (m.rfind("stable:", 0) == 0 && !facts[r.type].members.count(m))
+                    ++res.timing.body_unknown;
+    for (const auto& [bname, bi] : bases)
+        for (const NativeVirtual& v : bi.virtuals)
+        {
+            hotc::VirtualMethod m;
+            m.name = v.name;
+            m.owner = v.owner;
+            // The Hot++ form of the type (design 04): "readonly Node*", "in T", "T" for a counted pointer.
+            const bool forms = v.forms.ok && v.forms.params.size() == v.ptypes.size();
+            m.ret_script = forms ? hotc::form_text(hotc::with_model(v.forms.result, types)) : hotc::script_type_text(v.ret);
+            std::string sig = "(";
+            for (size_t i = 0; i < v.ptypes.size(); ++i)
+            {
+                m.param_types.push_back(forms ? hotc::form_text(hotc::with_model(v.forms.params[i], types))
+                                              : hotc::script_type_text(v.ptypes[i]));
+                m.param_names.push_back(i < v.param_names.size() ? v.param_names[i] : "arg" + std::to_string(i));
+                sig += (i ? ", " : "") + m.param_types.back() + " " + m.param_names.back();
+            }
+            m.signature = sig + ")";
+            m.is_const = v.is_const;
+            m.pure = v.pure;
+            m.native = true;
+            res.base_virtuals[bname].push_back(std::move(m));
+        }
+    return true;
+}
+
 void translate_impl(
     const hotc::TranslateOptions& in, hotc::TranslatorSession::Impl& session, hotc::TranslateResult& res)
 {
-    // The phase clock: each next() ends the open phase and starts the next one. The destructor
-    // ends the last phase, also when the translate aborts.
-    struct PhaseTimer
-    {
-        int64_t* open;
-        std::chrono::steady_clock::time_point mark = std::chrono::steady_clock::now();
-        void next(int64_t* phase)
-        {
-            const auto now = std::chrono::steady_clock::now();
-            if (open)
-                *open += std::chrono::duration_cast<std::chrono::nanoseconds>(now - mark).count();
-            open = phase;
-            mark = now;
-        }
-        ~PhaseTimer() { next(nullptr); }
-    } phases{&res.timing.front_ns};
+    PhaseTimer phases{&res.timing.front_ns};
     auto fstep_last = std::chrono::steady_clock::now();
     auto fstep = [&](int k)
     {
@@ -2469,12 +3067,6 @@ void translate_impl(
     };
     // A layout entry of an import with another head than the program: the probe tells if the two
     // heads name one class ("ea::vector" and "eastl::vector"). Else the error "msg" at "pos".
-    struct LayoutHeads
-    {
-        std::vector<std::string> mine, now;
-        uint32_t pos;
-        std::string msg;
-    };
     std::vector<LayoutHeads> layout_heads;
     // An attribute name is valid once in the script.
     auto check_repeats = [&map](const Script& file)
@@ -2605,11 +3197,6 @@ void translate_impl(
     // The free functions and the module variables of the direct imports. They stay in their own
     // module: the importer gets declarations and calls them through hot::call_fn and hot::mod_var.
     std::vector<Method> foreign_fns;
-    struct ForeignVar
-    {
-        Field field;
-        std::string unit;
-    };
     std::vector<ForeignVar> foreign_vars;
     // The public free functions and module variables of the imports of the imports. The import is
     // not transitive: they get no reference. A C++ error hint names the unit of each one.
@@ -3220,12 +3807,6 @@ void translate_impl(
     // The Forward entry for the forwarding of the parameters of a script function or method.
     auto forward_head = [&entry_text] { return entry_text(hotc::StdTypes::Forward, {}); };
     // A stub with the place that holds it. The checks of the stubs (7.10.7) report there.
-    struct StubSrc
-    {
-        const Stub* stub;
-        const hotc::LineMap* map;
-        std::string file; // empty: the script
-    };
     std::vector<StubSrc> all_stubs;
     // The file of the last stub of each key. A later stub with the same key merges into the rule.
     std::map<std::string, std::pair<const hotc::LineMap*, std::string>> stub_origin;
@@ -3867,180 +4448,13 @@ void translate_impl(
             unit_parents.insert(par->name);
 
     fstep(9);
-    // ---- the questions for libclang about the types (design 7.10.7 and the stub "class *;")
-    std::map<std::string, std::set<std::string>> asked; // type text, member names
-    std::set<std::string> alias_asked; // the types that get the stub handle template question
-    auto is_exact = [](const std::string& n) { return n != "*" && n.find('*') == std::string::npos; };
-    for (const StubSrc& ss : all_stubs)
+    // The key of a "@head:" query for a head path, and "the entry is not the default".
+    const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
+    auto entry_moved = [&](hotc::StdTypes m)
     {
-        const Stub& st = *ss.stub;
-        if (!is_exact(st.name))
-            continue;
-        asked[st.name];
-        if (!st.intrusive_add.empty() || !st.intrusive_release.empty())
-        {
-            asked[st.name].insert(st.intrusive_add);
-            asked[st.name].insert(st.intrusive_release);
-        }
-        else if (!st.handle.empty())
-        {
-            asked[handle_type(st.handle, st.name)];
-        }
-    }
-    for (const std::string& t : hotc::used_type_names(sc))
-        if (types.wants_facts(t))
-        {
-            asked[t];
-            alias_asked.insert(t); // a C++ alias of a stub handle template: the unsafe gate of operator*
-        }
-    // A pattern stub ("std.vector<*>") gets the 7.10.7 checks for each instantiation that the
-    // script writes (S20b). The rule can change after the parse (a base stub wins), so the check
-    // looks the rule up again later.
-    std::vector<std::pair<std::string, const StubSrc*>> pattern_uses;
-    for (const std::string& t : hotc::used_type_names(sc))
-    {
-        const hotc::TypeRule r = types.lookup(t);
-        if (r.owner.empty() || r.owner == "*" || r.owner.find('*') == std::string::npos)
-            continue;
-        const StubSrc* src = nullptr;
-        for (const StubSrc& ss : all_stubs)
-            if (ss.stub->name == r.owner)
-                src = &ss; // a later list overrides an earlier one
-        if (!src)
-            continue;
-        const Stub& st = *src->stub;
-        asked[t];
-        if (!st.intrusive_add.empty() || !st.intrusive_release.empty())
-        {
-            asked[t].insert(st.intrusive_add);
-            asked[t].insert(st.intrusive_release);
-        }
-        else if (!st.handle.empty())
-        {
-            asked[handle_type(st.handle, t)];
-        }
-        pattern_uses.emplace_back(t, src);
-    }
-    // The native type queries (S20b): the type of a "var" local from a native call or member,
-    // and the constness of the member functions that a body calls on a value parameter.
-    hotc::NativeQueries native_q = hotc::collect_native_queries(sc);
-    for (const auto& [t, ms] : native_q.methods)
-    {
-        std::set<std::string>& a = asked[t]; // an empty set asks the type facts only
-        for (const std::string& m : ms)
-            a.insert("const:" + m);
-    }
-    // The "stable" fact needs the bodies: a second parse answers it (parse_bases), only for a borrow.
-    for (const auto& [t, ms] : native_q.stable_methods)
-        for (const std::string& m : ms)
-            asked[t].insert("stable:" + m);
-    std::vector<std::string> query_texts;
-    {
-        std::set<std::string> uniq;
-        for (const auto& [d, q] : native_q.vars)
-            if (uniq.insert(q).second)
-            {
-                query_texts.push_back(q);
-                query_texts.push_back(kVarHeadQuery + q);
-            }
-        for (const std::string& k : native_q.fn_keys)
-        {
-            query_texts.push_back(kFnQuery + k);
-            query_texts.push_back(kFnParamQuery + k);
-        }
-    }
-    // The helpers "enumerate" and "range" are the last fallback of a bare call. A native name in
-    // the global namespace wins, so the translator asks the headers about each name that the
-    // script calls.
-    for (const char* helper : {"enumerate", "range"})
-    {
-        const std::string h = helper;
-        for (size_t at = all_text.find(h); at != std::string::npos; at = all_text.find(h, at + 1))
-        {
-            const size_t end = at + h.size();
-            const bool word_start = at == 0
-                || !(std::isalnum(static_cast<unsigned char>(all_text[at - 1])) || all_text[at - 1] == '_'
-                    || all_text[at - 1] == '.');
-            if (!word_start || end >= all_text.size() || !(all_text[end] == '(' || all_text[end] == ' '))
-                continue;
-            query_texts.push_back(kGlobalQuery + h);
-            break;
-        }
-    }
-    fstep(10);
-    // ---- a bare native type name under "using ns;" (doc/module-level.md). In a type position it
-    // means "ns::Name", as when the script writes the prefix. The probe tells which namespace
-    // declares the name. The rewrite comes after the probe.
-    std::map<std::string, std::vector<std::string>> bare_cands; // the name, the qualified candidates
-    if (!sc.is_cpp && !sc.using_ns.empty())
-    {
-        std::set<std::string> script_names;
-        for (const ClassDef& cd : sc.classes)
-        {
-            script_names.insert(cd.name);
-            for (const TypeAlias& al : cd.aliases)
-                script_names.insert(al.name);
-        }
-        for (const auto& i : sc.interfaces)
-            script_names.insert(i.name);
-        for (const auto& al : sc.aliases)
-            script_names.insert(al.name);
-        for (const auto& en : sc.enums)
-            script_names.insert(en.name);
-        for (const auto& g : sc.generic_names)
-            script_names.insert(g);
-        for (const auto& g : sc.generic_display)
-            script_names.insert(g.first);
-        static const std::set<std::string> words = {"const", "volatile", "void", "var", "auto", "string", "unsigned",
-            "signed", "struct", "class", "typename", "enum", "std", "hot", "decltype"};
-        auto note = [&](const std::string& t)
-        {
-            for_each_bare_ident(t, [&](const std::string& id, size_t, size_t)
-            {
-                if (bare_cands.count(id) || script_names.count(id) || words.count(id) || hotc::builtin_cpp_name(id)
-                    || !types.lookup(id).owner.empty())
-                    return;
-                std::vector<std::string>& quals = bare_cands[id];
-                for (const auto& u : sc.using_ns)
-                {
-                    const std::string q = u.name + "::" + id;
-                    if (std::find(quals.begin(), quals.end(), q) == quals.end())
-                        quals.push_back(q);
-                }
-            });
-        };
-        for (const std::string& t : hotc::used_type_names(sc))
-            note(t);
-        for (const ForeignVar& v : foreign_vars)
-            note(v.field.type);
-        hotc::edit_type_texts(sc, [&](std::string& t) { note(t); }, {&foreign_fns, &mod_hooks});
-        for (const ClassDef& cd : sc.classes)
-        {
-            note(cd.base);
-            for (const std::string& i : cd.interfaces)
-                note(i);
-        }
-        std::set<std::string> uniq;
-        for (const auto& [n, quals] : bare_cands)
-        {
-            query_texts.push_back(kDeclQuery + n);
-            for (const std::string& q : quals)
-            {
-                if (uniq.insert(q).second)
-                    query_texts.push_back(kDeclQuery + q);
-                if (types.wants_facts(q))
-                    asked[q];
-                if (auto m = native_q.methods.find(n); m != native_q.methods.end())
-                    for (const std::string& name : m->second)
-                        asked[q].insert("const:" + name);
-                if (auto m = native_q.stable_methods.find(n); m != native_q.stable_methods.end())
-                    for (const std::string& name : m->second)
-                        asked[q].insert("stable:" + name);
-            }
-        }
-    }
-    // The probe tells if the callee of "X<A>(...)" is a native type or a function template (the second flip).
-    // A bare name can also be a name of each "using ns;".
+        const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
+        return !path.empty() && path != std_defaults.entry[static_cast<size_t>(m)].type.path;
+    };
     const auto callee_names = [&](const std::vector<std::string>& parts)
     {
         std::string joined;
@@ -4052,347 +4466,26 @@ void translate_impl(
                 out.push_back(u.name + "::" + joined);
         return out;
     };
-    for (const std::vector<std::string>& parts : targ_callees)
-        for (const std::string& q : callee_names(parts))
-            query_texts.push_back(kDeclQuery + q);
-    // S26: the native structs that the script uses. A cursor walk checks them for a code pointer.
-    {
-        std::set<std::string> script_class_names;
-        for (const ClassDef& cd : sc.classes)
-            script_class_names.insert(cd.name);
-        std::set<std::string> uniq;
-        for (const std::string& t : hotc::used_type_names(sc))
-        {
-            if (t.empty() || !(std::isalpha(static_cast<unsigned char>(t[0])) || t[0] == '_' || t[0] == ':'))
-                continue;
-            if (t.find_first_of("*&< ") != std::string::npos || t.rfind("std::", 0) == 0)
-                continue;
-            if (script_class_names.count(t) || hotc::builtin_cpp_name(t) || t == "void" || t == "var" || t == "string")
-                continue;
-            if (uniq.insert(t).second)
-                query_texts.push_back(kCodeQuery + t);
-        }
-    }
-    // A script type with the name of a C++ type from the headers binds to the host (task 42).
-    {
-        std::set<std::string> uniq;
-        for (const ClassDef& cd : sc.classes)
-            if (uniq.insert(cd.name).second)
-                query_texts.push_back(kGlobalTypeQuery + cd.name);
-        for (const hotc::ast::EnumDef& e : sc.enums)
-            if (uniq.insert(e.name).second)
-                query_texts.push_back(kGlobalTypeQuery + e.name);
-    }
-    // Task 37: the types with a bounds test for "a[i]". A stub with [checked] and the entries Vector
-    // and Array give a specialization of hot::checked_index. The module header gets it only when the headers declare the
-    // name (the query "@decl:"): the name of a stub can be a type that the script does not include.
-    struct CheckedSpec
-    {
-        std::string name; // the qualified name with the placeholder, no arguments
-        std::string text; // the specialization
-        const StubSrc* src = nullptr; // the stub, or null for an entry
-        bool pattern = false; // the stub is "Name<*>"
-        bool handle = false; // a hot::is_handle specialization: written for a class template only
-        std::string kind = {}; // not empty: the spec is written only for this kind of the name
-        int entry = -1; // the StdTypes member of an entry spec: written only when the unit uses the entry
-    };
-    std::vector<CheckedSpec> checked_specs;
-    // The key of a "@head:" query for a head path, and "the entry is not the default".
-    const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
-    auto head_key = [](const std::vector<std::string>& path)
-    {
-        std::string key;
-        for (size_t i = 0; i < path.size(); ++i)
-            key += (i ? "::" : "") + path[i];
-        return key;
-    };
-    // The entries that name a type, not a value, a function or a namespace.
-    auto entry_is_type = [](hotc::StdTypes m)
-    {
-        using M = hotc::StdTypes;
-        return m != M::Nullopt && m != M::MakeShared && m != M::Format && (m < M::Get || m > M::Data); // Get to Data: the helper functions
-    };
-    auto entry_moved = [&](hotc::StdTypes m)
-    {
-        const auto& path = entries.entry[static_cast<size_t>(m)].type.path;
-        return !path.empty() && path != std_defaults.entry[static_cast<size_t>(m)].type.path;
-    };
-    if (!sc.is_cpp)
-    {
-        std::map<std::string, const StubSrc*> checked; // a later stub of the same name wins
-        for (const StubSrc& ss : all_stubs)
-            if (!ss.stub->derived && !ss.stub->is_struct)
-                checked[ss.stub->name] = ss.stub->checked_index ? &ss : nullptr;
-        for (const auto& [name, src] : checked)
-        {
-            if (!src)
-                continue;
-            const bool pattern = name.size() > 3 && name.compare(name.size() - 3, 3, "<*>") == 0;
-            const std::string base = pattern ? name.substr(0, name.size() - 3) : name;
-            const std::string plain = "template <> struct checked_index< ::" + base + "> : std::true_type {};";
-            const std::string tpl = "template <class... A> struct checked_index< ::" + base + "<A...>> : std::true_type {};";
-            if (src->stub->bare)
-            {
-                // The probe tells a class ("1") from a class template ("t").
-                checked_specs.push_back({base, plain, src, false, false, "1"});
-                checked_specs.push_back({base, tpl, src, true, false, "t"});
-            }
-            else
-                checked_specs.push_back({base, pattern ? tpl : plain, src, pattern});
-        }
-        // The traits of the entries (std_entries.h) for the probe kind of the head: "t" type
-        // parameters only, "o" a non-type parameter, "1" a class. The runtime has the traits of the
-        // std types (deref.h, state.h, handles.h), so an entry with the default head gives no text.
-        // The allocator, the hash and the order of a container count as free of code.
-        const hotc::StdEntries std_defaults = hotc::StdEntries::defaults(in.format_lib, in.view_type);
-        // The text of an entry spec has the marker "\x02" for the head. The head is the answer of the
-        // query "@head:" for the written head: an alias ("ea::vector") or a typedef ("eastl::string")
-        // gives the real class template ("eastl::vector", "eastl::basic_string").
-        auto entry_spec = [&](hotc::StdTypes m, const char* kind, const std::string& pre, const std::string& args,
-                              const std::string& base, bool handle = false)
-        {
-            if (!entry_moved(m))
-                return;
-            CheckedSpec spec;
-            spec.name = head_key(entries.entry[static_cast<size_t>(m)].type.path);
-            spec.text = pre + " ::\x02" + args + "> : " + base + " {};";
-            spec.kind = handle ? "" : kind;
-            spec.handle = handle;
-            spec.entry = static_cast<int>(m);
-            checked_specs.push_back(std::move(spec));
-        };
-        using M = hotc::StdTypes;
-        entry_spec(M::Vector, "t", "template <class... A> struct checked_index<", "<A...>", "std::true_type");
-        entry_spec(M::Array, "o", "template <class T, auto N> struct checked_index<", "<T, N>", "std::true_type");
-        // The non-type parameters of "eastl::deque" and "eastl::span". A view is also a span: no copy.
-        entry_spec(M::Deque, "o", "template <class T, class A, auto N> struct checked_index<", "<T, A, N>", "std::true_type");
-        for (const char* trait : {"checked_index<", "detail::is_span<"})
-            entry_spec(M::Span, "o", std::string("template <class T, auto N> struct ") + trait, "<T, N>", "std::true_type");
-        // The pack "<A...>" fits a template with one parameter too. The element types come from the members.
-        auto member_of = [&](M, const char* member) { return std::string("typename ::\x02<A...>::") + member; };
-        for (M m : {M::Vector, M::Optional})
-            entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
-                "holds_no_code<" + member_of(m, "value_type") + ">");
-        // The runtime puts the std::array trait in default_holds_no_code, so an alias of std::array is no redefinition.
-        entry_spec(M::Array, "o", "template <class T, auto N> struct holds_no_code<", "<T, N>", "holds_no_code<T>");
-        entry_spec(M::String, "t", "template <class... R> struct holds_no_code<", "<R...>", "std::true_type");
-        entry_spec(M::String, "1", "template <> struct holds_no_code<", "", "std::true_type");
-        for (M m : {M::Map, M::UnorderedMap})
-            entry_spec(m, "t", "template <class... A> struct holds_no_code<", "<A...>",
-                "std::bool_constant<holds_no_code<" + member_of(m, "key_type") + ">::value && holds_no_code<"
-                    + member_of(m, "mapped_type") + ">::value>");
-        entry_spec(M::Function, "t", "template <class... A> struct holds_no_code<", "<A...>", "std::false_type");
-        entry_spec(M::SharedPtr, "t", "template <class T> struct is_handle<", "<T>", "std::true_type", true);
-        // A custom handle template "Name<$T>" of a stub, for example an intrusive smart pointer of
-        // the host: hot::is_handle is true for it, so "h.x" reads through the handle.
-        for (const std::string& head : types.custom_handle_templates())
-        {
-            CheckedSpec spec;
-            spec.name = head;
-            spec.text = "template <class T> struct is_handle< ::" + head + "<T>> : std::true_type {};";
-            spec.handle = true;
-            checked_specs.push_back(std::move(spec));
-        }
-        // A stub with a handle that has a weak type is a weak source: hot::CheckedPtr<T> keeps a
-        // pointer field of T. A class with weak_from_this() has its own traits: the guard skips it.
-        for (const hotc::TypeModel::StubWeakSource& w : types.stub_weak_sources())
-        {
-            CheckedSpec spec;
-            spec.name = w.name;
-            spec.text = "template <class U> struct weak_ref_traits<U, std::enable_if_t<std::is_same_v<U, ::" + w.name
-                + "> && !detail::has_weak_from_this<U>::value>> : " + w.bases + " {};";
-            spec.kind = "1";
-            checked_specs.push_back(std::move(spec));
-        }
-        std::set<std::string> uniq;
-        for (const CheckedSpec& c : checked_specs)
-        {
-            if (const std::string q = c.entry >= 0 ? kHeadQuery + c.name : kDeclQuery + c.name;
-                uniq.insert(q).second)
-                query_texts.push_back(q);
-            // The head of a bare stub: a stub of an entry type needs the header of the entry (see the end).
-            if (c.src && c.src->stub->bare && uniq.insert(kHeadQuery + c.name).second)
-                query_texts.push_back(kHeadQuery + c.name);
-        }
-        // The heads of the moved entries, of their defaults and of the written types: a written type
-        // uses an entry when both have the same head (see the end).
-        for (size_t m = 0; m < hotc::kStdTypesCount; ++m)
-            if (entry_moved(static_cast<hotc::StdTypes>(m)) && entry_is_type(static_cast<hotc::StdTypes>(m)))
-            {
-                for (const std::vector<std::string>* path : {&std::as_const(entries.entry[m].type.path), &std_defaults.entry[m].type.path})
-                    if (uniq.insert(kHeadQuery + head_key(*path)).second)
-                        query_texts.push_back(kHeadQuery + head_key(*path));
-                for (const std::vector<std::string>& path : entries.heads)
-                    if (uniq.insert(kHeadQuery + head_key(path)).second)
-                        query_texts.push_back(kHeadQuery + head_key(path));
-            }
-        for (const StubSrc& ss : all_stubs)
-            if (ss.stub->ptr_args && uniq.insert(ss.stub->name).second)
-                query_texts.push_back(kDeclQuery + ss.stub->name);
-        for (const LayoutHeads& l : layout_heads)
-            for (const std::vector<std::string>* path : {&l.mine, &l.now})
-                if (uniq.insert(kHeadQuery + head_key(*path)).second)
-                    query_texts.push_back(kHeadQuery + head_key(*path));
-    }
-    std::vector<FactReq> reqs;
-    const std::vector<std::string> handle_tpls = types.custom_handle_templates();
-    for (auto& [t, ms] : asked)
-        reqs.push_back({t, std::vector<std::string>(ms.begin(), ms.end()),
-            alias_asked.count(t) ? handle_tpls : std::vector<std::string>()});
-
+    ClangQuestions questions;
+    ask_types(sc, types, all_stubs, all_text, questions);
+    fstep(10);
+    ask_names(in, sc, types, entries, all_stubs, layout_heads, foreign_fns, foreign_vars, mod_hooks, targ_callees,
+        callee_names, entry_moved, questions);
     fstep(11);
-    // ---- libclang: parse the imports and read the native base classes.
-    // The headers of the entries that a file sets. The probe includes them.
-    std::vector<std::string> entry_headers;
-    for (const hotc::StdEntry& e : entries.entry)
-        if (e.from_user && !e.header.empty()
-            && std::find(entry_headers.begin(), entry_headers.end(), e.header) == entry_headers.end())
-            entry_headers.push_back(e.header);
-    // The native headers that only the file system of the host holds go to libclang in memory.
-    if (!is_cpp_script)
-    {
-        std::vector<std::string> dirs{dir_of(opt.input)};
-        for (const std::string& d : in.include_dirs)
-            dirs.push_back(d);
-        res.virtual_files = collect_virtual_headers(in.fs.get(), sc.imports, dirs);
-    }
-    // The generated file includes the standard headers of kStdPrelude before the imports. The probe
-    // includes them too. Then a type such as "std.string" is complete in the facts as in the output.
-    // "shared_probe" has no "#line" of the script: a kept unit (probe_unit) then has the same preamble for
-    // all scripts with the same imports. Its messages come from a plain parse of "probe" (see parse_bases).
-    std::string probe = std::string(kStdPrelude) + kProbeRuntimeStd;
-    // The probe then knows the head of each entry.
-    for (const std::string& h : entry_headers)
-        probe += "#include " + h + "\n";
-    std::string shared_probe = probe;
-    const std::string pch_head = probe; // the head of each script with the same preludes
-    for (const auto& im : sc.imports)
-    {
-        probe +=
-            "#line " + std::to_string(im.line) + " \"" + esc(file_at(im.pos)) + "\"\n#include " + im.target() + "\n";
-        shared_probe += "#include " + im.target() + "\n";
-    }
-    // The namespaces of "using ns;" come after the includes. The facts then find a name of a namespace.
-    for (const auto& u : sc.using_ns)
-    {
-        probe += "#line " + std::to_string(u.line) + " \"" + esc(file_at(u.pos)) + "\"\nusing namespace "
-            + u.name + ";\n";
-        shared_probe += "using namespace " + u.name + ";\n";
-    }
-    // No error limit. The facts file can have many errors (one for each unknown type). The default
-    // limit of 20 gives a "too many errors" fatal error, and this is not an error of the imports.
-    const std::vector<std::string> args = clang_args(opt);
-    // The PCH flags have no include dir of the script: it differs for each script (use_pch checks it).
-    const std::string script_dir = dir_of(opt.input);
-    std::vector<std::string> pch_args = args;
-    pch_args.erase(std::find(pch_args.begin(), pch_args.end(),
-        "-I" + (script_dir == "." ? script_dir : hotc::clang_path(script_dir))));
-    if (in.make_pch)
-    {
-        make_pch(in.pch, pch_args, pch_head);
+    ClangFacts native;
+    if (!read_native_bases(in, session, res, phases, opt, entries, map, layout_heads, is_cpp_script, sc, file_at, types,
+            class_by_name, questions, native))
         return;
-    }
-    PchUse pch_use{in.pch, {}, {}};
-    const bool with_pch = !in.pch.empty() && use_pch(in.pch, pch_args, probe, script_dir, pch_use);
-    std::set<std::string> import_paths, base_names;
-    for (const auto& im : sc.imports)
-        import_paths.insert(im.path);
-    for (const auto& cd : sc.classes)
-    {
-        if (!cd.base.empty() && !class_by_name.count(cd.base) && !(cd.is_value && hotc::is_exception_base(cd.base)))
-            base_names.insert(cd.base);
-        for (const std::string& i : cd.interfaces)
-            base_names.insert(i);
-        for (const std::string& n : {cd.base}) // the qualified forms of a bare base name
-            if (auto bc = bare_cands.find(n); bc != bare_cands.end())
-                base_names.insert(bc->second.begin(), bc->second.end());
-        for (const std::string& i : cd.interfaces)
-            if (auto bc = bare_cands.find(i); bc != bare_cands.end())
-                base_names.insert(bc->second.begin(), bc->second.end());
-    }
-    // The key: the flags, the current directory, the imports (the order does not matter), the headers of
-    // the entries and the handle templates.
-    std::string key = std::filesystem::current_path().string() + "\n";
-    for (const auto& a : args)
-        key += a + "\n";
-    for (const auto& p : import_paths)
-        key += "#" + p + "\n";
-    for (const auto& u : sc.using_ns)
-        key += "using " + u.name + "\n";
-    for (const std::string& h : entry_headers)
-        key += "entry " + h + "\n";
-    for (const std::string& h : handle_tpls)
-        key += "handle " + h + "\n";
-    // A host file system gives other files than the disk. Another file system, or another set of
-    // virtual headers, is another key. The stamps of the entry then check the versions.
-    hot::FileSystem* fs = in.fs.get();
-    if (fs)
-    {
-        key += "fs:" + std::to_string(fs->id()) + "\n";
-        for (const auto& v : res.virtual_files)
-            key += "@" + v.first + "\n";
-    }
-    // The key of a host file system has a process id: no other process can use the file.
-    const std::string* disk_dir = fs || in.facts_cache_dir.empty() ? nullptr : &in.facts_cache_dir;
-    std::vector<std::string> script_class_names;
-    for (const ClassDef& cd : sc.classes)
-        script_class_names.push_back(cd.name);
-    Hierarchy hier; // must outlive every use of "types"
-    FactMap facts;
-    hotc::ParamMemo param_memo; // the parameter analysis of the classes that are done (S25)
-    std::map<std::string, std::string> query_answers;
-    phases.next(nullptr); // the parse and the lock wait have their own fields
-    // Without the bodies parse the "stable" fact is not asked: a cached answer still reaches "facts".
-    std::vector<FactReq> reqs_run = reqs;
-    if (!in.allow_body_parse)
-        for (FactReq& r : reqs_run)
-            r.members.erase(std::remove_if(r.members.begin(), r.members.end(),
-                                [](const std::string& m) { return m.rfind("stable:", 0) == 0; }),
-                r.members.end());
-    const std::map<std::string, BaseInfo> bases = session_bases(session, key, base_names, reqs_run, query_texts,
-        [&](std::map<std::string, BaseInfo>& out, std::vector<FileStamp>& files, Hierarchy& h, FactMap& fm,
-            std::map<std::string, std::string>& qa, const std::set<std::string>& names_in,
-            const std::vector<FactReq>& reqs_in, const std::vector<std::string>& queries_in, bool fresh, bool delta,
-            ProbeIndex& index)
-    {
-        parse_bases(probe, shared_probe, args, names_in, import_paths, out, files, h, reqs_in, fm, queries_in, qa,
-            res.virtual_files, fs, in.probe_unit ? &session.probe_cache : nullptr, key, fresh, delta, index,
-            &res.timing, in.body_job, script_class_names, with_pch ? &pch_use : nullptr, disk_dir != nullptr);
-    },
-        hier, facts, query_answers, fs, &res.dependencies, &res.system_headers, &res.shadow_paths, &res.parse_start_ns,
-        &res.timing, in.unknown_marker, disk_dir ? *disk_dir : std::string());
-    for (const LayoutHeads& l : layout_heads) // no answer: the heads differ
-        if (const std::string& h = query_answers[kHeadQuery + head_key(l.mine)];
-            h.empty() || h != query_answers[kHeadQuery + head_key(l.now)])
-            fail_at(map, l.pos, l.msg);
-    if (!in.allow_body_parse) // the facts that no earlier bodies parse answered: the stale rule takes them as stable
-        for (const FactReq& r : reqs)
-            for (const std::string& m : r.members)
-                if (m.rfind("stable:", 0) == 0 && !facts[r.type].members.count(m))
-                    ++res.timing.body_unknown;
-    for (const auto& [bname, bi] : bases)
-        for (const NativeVirtual& v : bi.virtuals)
-        {
-            hotc::VirtualMethod m;
-            m.name = v.name;
-            m.owner = v.owner;
-            // The Hot++ form of the type (design 04): "readonly Node*", "in T", "T" for a counted pointer.
-            const bool forms = v.forms.ok && v.forms.params.size() == v.ptypes.size();
-            m.ret_script = forms ? hotc::form_text(hotc::with_model(v.forms.result, types)) : hotc::script_type_text(v.ret);
-            std::string sig = "(";
-            for (size_t i = 0; i < v.ptypes.size(); ++i)
-            {
-                m.param_types.push_back(forms ? hotc::form_text(hotc::with_model(v.forms.params[i], types))
-                                              : hotc::script_type_text(v.ptypes[i]));
-                m.param_names.push_back(i < v.param_names.size() ? v.param_names[i] : "arg" + std::to_string(i));
-                sig += (i ? ", " : "") + m.param_types.back() + " " + m.param_names.back();
-            }
-            m.signature = sig + ")";
-            m.is_const = v.is_const;
-            m.pure = v.pure;
-            m.native = true;
-            res.base_virtuals[bname].push_back(std::move(m));
-        }
+    auto& pattern_uses = questions.pattern_uses;
+    auto& native_q = questions.native_q;
+    auto& query_texts = questions.query_texts;
+    auto& bare_cands = questions.bare_cands;
+    auto& checked_specs = questions.checked_specs;
+    auto& hier = native.hier;
+    auto& facts = native.facts;
+    auto& param_memo = native.param_memo;
+    auto& query_answers = native.query_answers;
+    const auto& bases = native.bases;
     fstep(12);
     phases.next(&res.timing.lower_ns);
     // The rewrite of the bare names (see bare_cands). A name that two namespaces declare is an error.
