@@ -108,6 +108,8 @@ The translator gives each lambda a key (`src/translator/lambda_key.h`). The gene
 
 ## Lambdas and reload
 
+A lambda body can clear or replace the variable that holds the lambda, for example `this.cb = null;` or `this.handlers.clear();`. The captures stay alive until the call returns.
+
 Native code can keep a lambda, for example a timer. The reload commit gives a kept lambda the new body when its key, its signature and its captures agree. Else the kept lambda detaches: a call does nothing and logs a stale call. See [Rebind at the commit](lambda-hot-reload.html#rebind-at-the-commit).
 
 ```hot
