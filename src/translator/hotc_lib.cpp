@@ -9346,9 +9346,17 @@ void translate_impl(
                                 + ");\n}\n");
                 }
                 else if (!m.overrides_virtual && hook_of(m) != Hook::Convert)
-                    o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.name + "(" + shell + "* __self"
-                        + param_decl_def(m) + ")\n{\n    return hot::call_script<" + fn_ret(m) + "(" + B + "*" + type_list(m)
-                        + ")>(__self, " + slot_id(m.name) + fwd_args(m.params) + ");\n}\n");
+                {
+                    // An override has no slot of its own: it reads the slot of the "virtual" class. That
+                    // class also needs the dispatcher "_virt", which the calls of this unit name.
+                    const std::string slot
+                        = m.is_override ? m.vslot_owner + "_SLOT_" + m.name : slot_id(m.name);
+                    for (const std::string& sfx : {std::string(), std::string("_virt")})
+                        if (sfx.empty() || (m.vslot_owner == cn && !m.is_override))
+                            o.w("[[maybe_unused]] HOT_HIDDEN static " + fn_ret(m) + " " + P + m.name + sfx + "("
+                                + shell + "* __self" + param_decl_def(m) + ")\n{\n    return hot::call_script<" + fn_ret(m)
+                                + "(" + B + "*" + type_list(m) + ")>(__self, " + slot + fwd_args(m.params) + ");\n}\n");
+                }
             loop_timer.sub(34);
             // The forwarders of an overload group (gap G17), as in the class of the unit.
             for (const Method& m : cd.methods)

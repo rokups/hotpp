@@ -297,6 +297,116 @@ TEST_P(FamilyTests, ChainOverThreeUnitsAndBodyReloadOfTheRoot)
     EXPECT_EQ(*fld<int>(s, "total"), 115 + 6000 + 10);
 }
 
+// HOT-225: "vbase.hot" declares virtual methods. "vtoy.hot" derives VToy2 and "vtoy3.hot" derives
+// VToy3. "vkeeper.hot" calls the methods and derives none of these classes.
+const char* const kVBase = R"(
+using "Actor.h";
+class VBase : Actor {
+    public virtual int Twice() { return 2; }
+    public virtual int Plus(int a) { return a + 1; }
+    public virtual int Plus(int a, int b) { return a + b; }
+    protected virtual int Hidden() { return 0; }
+}
+)";
+
+const char* const kVToyPlain = R"(
+using "Actor.h";
+using "vbase.hot";
+class VToy2 : VBase {
+}
+)";
+
+const char* const kVToyOver = R"(
+using "Actor.h";
+using "vbase.hot";
+class VToy2 : VBase {
+    public override int Twice() { return base.Twice() + 20; }
+}
+)";
+
+const char* const kVToy3 = R"(
+using "Actor.h";
+using "vtoy.hot";
+class VToy3 : VToy2 {
+    public override int Twice() { return base.Twice() + 300; }
+}
+)";
+
+const char* const kVKeeper = R"(
+using "Actor.h";
+using "vtoy.hot";
+using "vtoy3.hot";
+class VKeeper : Actor {
+    public VToy2 toy = new VToy2();
+    public int direct = 0;
+    public int viaBase = 0;
+    public int third = 0;
+    public int group = 0;
+    public override void Tick(float dt) {
+        VBase b = this.toy;
+        this.direct = this.toy.Twice();
+        this.viaBase = b.Twice();
+        VToy3 t3 = new VToy3();
+        VToy2 as2 = t3;
+        this.third = t3.Twice() * 1000 + as2.Twice();
+        this.group = this.toy.Plus(1) * 10 + b.Plus(2, 3);
+    }
+}
+)";
+
+class VirtualImportTests : public FamilyTests
+{
+public:
+    std::vector<hot::LoadResult> units(const char* toy, uint32_t gen)
+    {
+        std::vector<hot::LoadResult> v;
+        v.push_back(build("vbase.hot", kVBase, {}, gen));
+        v.push_back(build("vtoy.hot", toy, {{"vbase.hot", kVBase}}, gen));
+        v.push_back(build("vtoy3.hot", kVToy3, {{"vtoy.hot", toy}, {"vbase.hot", kVBase}}, gen));
+        v.push_back(build("vkeeper.hot", kVKeeper,
+            {{"vtoy.hot", toy}, {"vtoy3.hot", kVToy3}, {"vbase.hot", kVBase}}, gen));
+        return v;
+    }
+    void expect(Session& s, int twice)
+    {
+        s.world.Tick(kDt);
+        EXPECT_EQ(*fld<int>(s, "direct"), twice);
+        EXPECT_EQ(*fld<int>(s, "viaBase"), twice);
+        EXPECT_EQ(*fld<int>(s, "third"), (twice + 300) * 1001);
+        EXPECT_EQ(*fld<int>(s, "group"), 25);
+    }
+};
+
+TEST_P(VirtualImportTests, ImportedClassWithoutAnOverrideRunsTheBaseMethod)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s, units(kVToyPlain, 1), "VKeeper"));
+    expect(s, 2);
+}
+
+TEST_P(VirtualImportTests, ImportedOverrideRunsAndAReloadChangesIt)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s, units(kVToyOver, 1), "VKeeper"));
+    expect(s, 22);
+    std::string changed = kVToyOver;
+    changed.replace(changed.find("+ 20"), 4, "+ 40");
+    std::vector<hot::LoadResult> toy;
+    toy.push_back(build("vtoy.hot", changed, {{"vbase.hot", kVBase}}, 2));
+    ASSERT_NO_FATAL_FAILURE(reload(s, std::move(toy)));
+    expect(s, 42); // the live VToy2 of the keeper runs the new override
+}
+
+TEST_P(VirtualImportTests, ProtectedVirtualMethodOfAnImportStaysAnError)
+{
+    const std::string user = "using \"Actor.h\";\nusing \"vtoy.hot\";\n"
+                             "class VPeek : Actor {\n    public int Peek(VToy2 t) { return t.Hidden(); }\n}\n";
+    const hot::LoadResult r =
+        build("vpeek.hot", user, {{"vtoy.hot", kVToyPlain}, {"vbase.hot", kVBase}}, 1);
+    ASSERT_FALSE(r);
+    EXPECT_NE(r.error.find("protected"), std::string::npos) << r.error;
+}
+
 // G23: the owner unit "lib.hot" holds the static fields of "Counter" in its module block.
 const char* kStaticLib1 = R"(
 class Counter {
@@ -1926,5 +2036,7 @@ TEST_P(FamilyTests, ObjectOfAFailedMigrationDoesNotReachTheNextReload)
 
 INSTANTIATE_TEST_SUITE_P(
     Backends, FamilyTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
+INSTANTIATE_TEST_SUITE_P(
+    Backends, VirtualImportTests, ::testing::Values(hot::BackendKind::Jit, hot::BackendKind::ClangFiles), kind_name);
 
 } // namespace
