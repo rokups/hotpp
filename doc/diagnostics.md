@@ -99,43 +99,17 @@ These messages are new:
 
 ## Null checks
 
-The analyzer finds an access to a value that can be null. It runs on `.hot` scripts only. Each finding is an error.
+The null findings are off. A null access throws `hot::NullReferenceException` at run time. The translator reports only one null error:
 
 ```
-p.hot:12:9: error: "p" can be null here; check it with "if (p != null)" or use "p?.m"
+a ref cannot bind to a nullable field
 ```
 
-A field or an expression with no simple name uses the expression text. Sometimes the text is `this value can be null here; copy it to a local and check it`.
+It is the error of `ref var r = this.f;` with a nullable field `f`. Copy the field to a local first.
 
 - A value of `T*`, `T` or `T?` can be null.
-- An access is `p.m`, a call, an index or a dereference.
-- A value is not null in these cases: `this`, `new T(...)`, an `is T name` binding, a `Value<C>` object or a value local, a string literal, and a narrowed name.
-- A native return is not null if its stub has `[nonnull]`. `[nonnull] class *;` sets a default for all stubs. A return is the `var` local type or a `this.f()` call.
-- A comparison with `null` never gives a warning.
-- An unknown type never gives a warning.
-
-These forms narrow a name:
-
-- `if (p == null) return;`. This also works with `break`, `continue` and `throw`.
-- `if (p != null) { ... }` and the `else` branch of `if (p == null)`.
-- `while (p != null)`.
-- `p != null && p.m`, `p == null || p.m`, `p != null ? p.m : d` and `!`.
-- `p is T q`, `p?.m` and `p ?? d`.
-- A cast keeps the null state of its operand, so `(C)h.m()` with a possibly null `h` is an error: check `h` first. A downcast result can be null.
+- Test a value with `if (x != null)`, or use `x?.m` or `x ?? d`.
 - Warning: `a cast to the same type has no effect`. It is permanent. It shows for `(T*)p` where `p` is `T*`, and for `(C)h` where `h` is `C`.
-- The result of `p?.m` can be null: a handle member stays nullable, a value member gives `T?`.
-
-Other rules:
-
-- An assignment clears the narrowing. An assignment of a value that is not null sets it.
-- A field of `this` narrows after a null test, as a local does, until a write to that field in the same function. The forms are `f != null`, `this.f != null`, an early `return` and an assignment of a non null value. A call does not end the narrowing, so the run-time null check stays at each access. A `[weak]` field, a property, a field of another object and a lambda body with a test outside it have no narrowing.
-- A lambda body starts with no narrowing. A lambda that assigns a captured name removes its narrowing.
-- A loop keeps the narrowing from the entry. It drops the narrowing of each name that the loop assigns.
-- The narrowing from a `try` body does not hold in `catch`.
-- `ref var r = p;` to a nullable name disables the narrowing of both names.
-- `ref var r = this.f;` to a nullable field is always an error: `a ref cannot bind to a nullable field`. Copy the field to a local first.
-
-Limits: a stub has no members, so `[nonnull]` works on a whole class only. A bare call to a native base method has an unknown type. A native `ref` or `out` argument does not clear the narrowing.
 
 ## Lint warnings
 

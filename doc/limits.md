@@ -121,10 +121,9 @@ The check of `InvalidCastException` (HOT-129) is not in this table yet.
 
 ## Limits
 
-These limits come from the type system and the null analysis.
+These limits come from the type system. The null findings are off: a null access throws at run time.
 
 - A member-level `[nonnull]` is not available in a stub. A stub has no members. Use `[nonnull]` on a whole class.
-- The analyzer does not check an argument to a `[nonnull]` parameter.
 - `h.reset(rawptr)` is always an error. A shared pointer cannot come from a raw pointer.
 - `NativeBase b = this;` is an error, unless `enable_shared_from_this` is known for the native base.
 - `Span<T>` is `hot::span<T>` and works with C++17. The option `HOT_VIEW_TYPE=std` selects `std::span<T>`, which needs C++20. The choice is one constant for the whole build. See [The view type](types.html#the-view-type).
