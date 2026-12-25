@@ -646,6 +646,7 @@ private:
         send_client({{"jsonrpc", "2.0"}, {"id", id}, {"error", {{"code", code}, {"message", message}}}});
     }
     void handle(const json& msg);
+    bool handle_test_hook(const std::string& method, const json& id, const json& p);
 
     // ---- the reader thread, the queue and the cancel (HOT-36)
     // A request that the client cancels leaves its handler with this exception. The run loop
@@ -9523,6 +9524,112 @@ json Server::on_gen_at(const Doc& d, const json& p)
 
 // ------------------------------------------------------------------ dispatch
 
+// The requests that only the tests send. Gives true when "method" is one of them.
+bool Server::handle_test_hook(const std::string& method, const json& id, const json& p)
+{
+    if (method == "hot/headerStamp")
+    {
+        // The test hook of HOT-53: the stamp with the memo and the stamp of the full probe.
+        std::vector<std::string> names, dirs;
+        for (const json& n : p.value("names", json::array()))
+            names.push_back(n.get<std::string>());
+        for (const json& n : p.value("dirs", json::array()))
+            dirs.push_back(n.get<std::string>());
+        const std::string dd = p.value("docDir", std::string());
+        bool ok1 = false, ok2 = false;
+        const size_t memo = header_stamp(names, dirs, dd, ok1, true);
+        const size_t full = header_stamp(names, dirs, dd, ok2, false);
+        reply(id, {{"memo", std::to_string(memo)}, {"full", std::to_string(full)}, {"ok", ok1 && ok2}});
+        return true;
+    }
+    if (method == "hot/indexStats")
+    {
+        // The test hook: "tables" (an array of URIs) gets the number of refs of each table;
+        // "importersOf" (a URI) gets the importers of that script.
+        json out;
+        out["slowRunning"] = slow_running_.load();
+        out["updateRuns"] = update_runs_.load();
+        out["preludeWalks"] = prelude_walk_runs_.load();
+        {
+            std::lock_guard<std::mutex> lock(docs_mutex_);
+            int dirty = 0;
+            for (const auto& [uri, doc] : docs_)
+                dirty += doc->dirty ? 1 : 0;
+            out["dirtyDocs"] = dirty;
+        }
+        if (p.is_object() && p.contains("tables") && p["tables"].is_array())
+        {
+            out["tableRefs"] = json::array();
+            for (const json& u : p["tables"])
+            {
+                const auto t = u.is_string() ? file_refs(uri_to_path(u.get<std::string>())) : nullptr;
+                out["tableRefs"].push_back(t ? static_cast<int>(t->refs.size()) : -1);
+            }
+        }
+        if (const std::string of = json_str(p, "entryOf"); !of.empty())
+        {
+            // The test probe: "open", "valid" or "missing".
+            const std::string path = uri_to_path(of);
+            if (open_doc_at(path))
+                out["entryOf"] = "open";
+            else
+            {
+                const std::string key = index_key(path);
+                const IndexSnapshot snap = index_entries({path}, std::chrono::steady_clock::now() + std::chrono::seconds(2));
+                out["entryOf"] = snap.entries.count(key) ? "valid" : "missing";
+            }
+        }
+        if (const std::string of = json_str(p, "importersOf"); !of.empty())
+            out["importers"] = import_graph().importers_of(hotc::ref_file_id(uri_to_path(of)));
+        {
+            const IndexStats st = windex_.stats();
+            out["index"] = {{"ready", st.ready}, {"total", st.total}, {"done", st.done}, {"pending", st.pending},
+                {"analyzed", st.analyzed}, {"loaded", st.loaded}, {"readyMs", st.ready_ms}, {"threads", st.threads}};
+        }
+        out.update({{"analyzed", closed_analyses_}, {"loaded", index_.loads()}, {"loadMs", index_.load_ms()}, {"stored", index_.stores()},
+            {"dir", index_.dir()}, {"completions", completion_translations_}, {"thisAnalyzes", this_analyzes_.load()}, {"thisHits", this_hits_.load()},
+            {"holeSpecTried", hole_spec_tried_.load()}, {"holeSpecEqual", hole_spec_equal_.load()},
+            {"holeSpecPrefixEqual", hole_spec_prefix_equal_.load()}, {"holeSpecUsed", hole_spec_used_.load()},
+            {"holeSpecDropped", hole_spec_dropped_.load()}, {"readyWaits", ready_waits_.load()}, {"probeUnits", session_.probe_cache_size()},
+            {"clangdDiagDocs", clangd_diag_docs_.load()}, {"unversionedDiags", unversioned_diags_.load()},
+            {"tokenRequests", native_token_requests_.load()}, {"bodyWarms", body_warms_.load()}, {"translations", translations_.load()},
+            {"liteHits", lite_hits_.load()}, {"liteFallback", lite_fallbacks_.load()}, {"liteMismatch", lite_mismatches_.load()},
+            {"translateMs", static_cast<double>(translate_us_.load()) / 1000.0}, {"tableHits", table_hits_},
+            {"tableAnalyses", table_analyses_}, {"entryHits", entry_hits_}, {"entryMisses", entry_misses_},
+            {"nativeMemoHits", native_memo_hits_}, {"nativeMemoMisses", native_memo_misses_}});
+        {
+            // The last update() of an open script, in ms. Additive fields for the measurement.
+            std::lock_guard<std::mutex> lock(last_update_mutex_);
+            const auto ms = [](long long ns) { return static_cast<double>(ns) / 1e6; };
+            const hotc::TranslateTiming& t = last_update_.timing;
+            out["lastUpdate"] = {{"frontMs", ms(t.front_ns)}, {"lowerMs", ms(t.lower_ns)}, {"checkMs", ms(t.check_ns)},
+                {"emitMs", ms(t.emit_ns)}, {"parseMs", ms(t.parse_ns)}, {"parseWaitMs", ms(t.parse_wait_ns)},
+                {"parses", t.parses}, {"passes", last_update_.passes}, {"postWorkMs", ms(last_update_.post_ns)},
+                {"analyzeMs", ms(last_update_.analyze_ns)}, {"seq", last_update_.seq},
+                {"importReadMs", ms(t.import_read_ns)}, {"importParseMs", ms(t.import_parse_ns)},
+                {"importViewMs", ms(t.import_view_ns)}, {"importCopyMs", ms(t.import_copy_ns)},
+                {"importCacheHits", t.import_cache_hits}, {"importCacheMisses", t.import_cache_misses}, {"foreignClassMs", ms(t.foreign_class_ns)},
+                {"foreignClasses", t.foreign_classes}, {"ownClassMs", ms(t.own_class_ns)},
+                {"ownClasses", t.own_classes}, {"checkClassMs", ms(t.check_class_ns)}};
+            for (int k = 0; k < 16; ++k)
+                out["lastUpdate"]["frontStep" + std::to_string(k) + "Ms"] = ms(t.front_step_ns[k]);
+            for (int f = 0; f < 2; ++f)
+                for (int k = 0; k < 40; ++k)
+                    out["lastUpdate"][std::string(f ? "ownStep" : "foreignStep") + std::to_string(k) + "Ms"] =
+                        ms(t.step_ns[f][k]);
+        }
+        reply(id, out);
+        return true;
+    }
+    if (method == "hot/genAt")
+    {
+        const auto d = doc_of(p);
+        reply(id, d ? on_gen_at(*d, p) : json(nullptr));
+        return true;
+    }
+    return false;
+}
+
 void Server::handle(const json& msg)
 {
     const std::string method = msg.value("method", std::string());
@@ -9702,106 +9809,10 @@ void Server::handle(const json& msg)
         return; // $/cancelRequest and other notifications
     if (method == "workspace/symbol")
         return reply(id, on_workspace_symbol(p));
-    if (method == "hot/headerStamp")
-    {
-        // The test hook of HOT-53: the stamp with the memo and the stamp of the full probe.
-        std::vector<std::string> names, dirs;
-        for (const json& n : p.value("names", json::array()))
-            names.push_back(n.get<std::string>());
-        for (const json& n : p.value("dirs", json::array()))
-            dirs.push_back(n.get<std::string>());
-        const std::string dd = p.value("docDir", std::string());
-        bool ok1 = false, ok2 = false;
-        const size_t memo = header_stamp(names, dirs, dd, ok1, true);
-        const size_t full = header_stamp(names, dirs, dd, ok2, false);
-        return reply(id, {{"memo", std::to_string(memo)}, {"full", std::to_string(full)}, {"ok", ok1 && ok2}});
-    }
-    if (method == "hot/indexStats")
-    {
-        // The test hook: "tables" (an array of URIs) gets the number of refs of each table;
-        // "importersOf" (a URI) gets the importers of that script.
-        json out;
-        out["slowRunning"] = slow_running_.load();
-        out["updateRuns"] = update_runs_.load();
-        out["preludeWalks"] = prelude_walk_runs_.load();
-        {
-            std::lock_guard<std::mutex> lock(docs_mutex_);
-            int dirty = 0;
-            for (const auto& [uri, doc] : docs_)
-                dirty += doc->dirty ? 1 : 0;
-            out["dirtyDocs"] = dirty;
-        }
-        if (p.is_object() && p.contains("tables") && p["tables"].is_array())
-        {
-            out["tableRefs"] = json::array();
-            for (const json& u : p["tables"])
-            {
-                const auto t = u.is_string() ? file_refs(uri_to_path(u.get<std::string>())) : nullptr;
-                out["tableRefs"].push_back(t ? static_cast<int>(t->refs.size()) : -1);
-            }
-        }
-        if (const std::string of = json_str(p, "entryOf"); !of.empty())
-        {
-            // The test probe: "open", "valid" or "missing".
-            const std::string path = uri_to_path(of);
-            if (open_doc_at(path))
-                out["entryOf"] = "open";
-            else
-            {
-                const std::string key = index_key(path);
-                const IndexSnapshot snap = index_entries({path}, std::chrono::steady_clock::now() + std::chrono::seconds(2));
-                out["entryOf"] = snap.entries.count(key) ? "valid" : "missing";
-            }
-        }
-        if (const std::string of = json_str(p, "importersOf"); !of.empty())
-            out["importers"] = import_graph().importers_of(hotc::ref_file_id(uri_to_path(of)));
-        {
-            const IndexStats st = windex_.stats();
-            out["index"] = {{"ready", st.ready}, {"total", st.total}, {"done", st.done}, {"pending", st.pending},
-                {"analyzed", st.analyzed}, {"loaded", st.loaded}, {"readyMs", st.ready_ms}, {"threads", st.threads}};
-        }
-        out.update({{"analyzed", closed_analyses_}, {"loaded", index_.loads()}, {"loadMs", index_.load_ms()}, {"stored", index_.stores()},
-            {"dir", index_.dir()}, {"completions", completion_translations_}, {"thisAnalyzes", this_analyzes_.load()}, {"thisHits", this_hits_.load()},
-            {"holeSpecTried", hole_spec_tried_.load()}, {"holeSpecEqual", hole_spec_equal_.load()},
-            {"holeSpecPrefixEqual", hole_spec_prefix_equal_.load()}, {"holeSpecUsed", hole_spec_used_.load()},
-            {"holeSpecDropped", hole_spec_dropped_.load()}, {"readyWaits", ready_waits_.load()}, {"probeUnits", session_.probe_cache_size()},
-            {"clangdDiagDocs", clangd_diag_docs_.load()}, {"unversionedDiags", unversioned_diags_.load()},
-            {"tokenRequests", native_token_requests_.load()}, {"bodyWarms", body_warms_.load()}, {"translations", translations_.load()},
-            {"liteHits", lite_hits_.load()}, {"liteFallback", lite_fallbacks_.load()}, {"liteMismatch", lite_mismatches_.load()},
-            {"translateMs", static_cast<double>(translate_us_.load()) / 1000.0}, {"tableHits", table_hits_},
-            {"tableAnalyses", table_analyses_}, {"entryHits", entry_hits_}, {"entryMisses", entry_misses_},
-            {"nativeMemoHits", native_memo_hits_}, {"nativeMemoMisses", native_memo_misses_}});
-        {
-            // The last update() of an open script, in ms. Additive fields for the measurement.
-            std::lock_guard<std::mutex> lock(last_update_mutex_);
-            const auto ms = [](long long ns) { return static_cast<double>(ns) / 1e6; };
-            const hotc::TranslateTiming& t = last_update_.timing;
-            out["lastUpdate"] = {{"frontMs", ms(t.front_ns)}, {"lowerMs", ms(t.lower_ns)}, {"checkMs", ms(t.check_ns)},
-                {"emitMs", ms(t.emit_ns)}, {"parseMs", ms(t.parse_ns)}, {"parseWaitMs", ms(t.parse_wait_ns)},
-                {"parses", t.parses}, {"passes", last_update_.passes}, {"postWorkMs", ms(last_update_.post_ns)},
-                {"analyzeMs", ms(last_update_.analyze_ns)}, {"seq", last_update_.seq},
-                {"importReadMs", ms(t.import_read_ns)}, {"importParseMs", ms(t.import_parse_ns)},
-                {"importViewMs", ms(t.import_view_ns)}, {"importCopyMs", ms(t.import_copy_ns)},
-                {"importCacheHits", t.import_cache_hits}, {"importCacheMisses", t.import_cache_misses}, {"foreignClassMs", ms(t.foreign_class_ns)},
-                {"foreignClasses", t.foreign_classes}, {"ownClassMs", ms(t.own_class_ns)},
-                {"ownClasses", t.own_classes}, {"checkClassMs", ms(t.check_class_ns)}};
-            for (int k = 0; k < 16; ++k)
-                out["lastUpdate"]["frontStep" + std::to_string(k) + "Ms"] = ms(t.front_step_ns[k]);
-            for (int f = 0; f < 2; ++f)
-                for (int k = 0; k < 40; ++k)
-                    out["lastUpdate"][std::string(f ? "ownStep" : "foreignStep") + std::to_string(k) + "Ms"] =
-                        ms(t.step_ns[f][k]);
-        }
-        return reply(id, out);
-    }
+    if (handle_test_hook(method, id, p))
+        return;
     if (method == "hot/toScript")
         return reply(id, on_to_script(p));
-    if (method == "hot/genAt")
-    {
-        const auto d = doc_of(p);
-        return reply(id, d ? on_gen_at(*d, p) : json(nullptr));
-    }
-
     // These requests carry an item of a call hierarchy, not a text document.
     if (method == "callHierarchy/incomingCalls" || method == "callHierarchy/outgoingCalls")
         return reply(id, on_call_hierarchy(method, p));
