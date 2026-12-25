@@ -70,17 +70,19 @@ struct Vec2 {
     Vec2& operator+=(const Vec2& o) { *this = *this + o; return *this; }
     Vec2& operator*=(float f) { *this = *this * f; return *this; }
 #line 73 "operators_struct.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Vec2::x)>() && hot::can_blank<decltype(Vec2::y)>() && hot::can_blank<decltype(Vec2::data)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Vec2*>(p); hot::blank_member(s->x); hot::blank_member(s->y); hot::blank_member(s->data); }
 };
 
 #line 8 "operators_struct.hot"
 static void Vec2__init_x(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 78 "operators_struct.hot.cpp"
+#line 80 "operators_struct.hot.cpp"
 #line 9 "operators_struct.hot"
 static void Vec2__init_y(void*, void* f) { using T = float; new (f) T(0.0f); }
-#line 81 "operators_struct.hot.cpp"
+#line 83 "operators_struct.hot.cpp"
 #line 10 "operators_struct.hot"
 static void Vec2__init_data(void*, void* f) { using T = std::array<float, 2>; new (f) T(); }
-#line 84 "operators_struct.hot.cpp"
+#line 86 "operators_struct.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -90,11 +92,11 @@ static void Vec2__init_data(void*, void* f) { using T = std::array<float, 2>; ne
 #endif
 static const hot::FieldInfo Vec2_fields[] = {
     {"x", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(Vec2, x), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Vec2__init_x, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
+     alignof(float), hot::field_flags<float>(), Vec2__init_x, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), hot::field_blank<float>(), nullptr, 692265921308711371ull},
     {"y", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(Vec2, y), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Vec2__init_y, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 692265921308711371ull},
+     alignof(float), hot::field_flags<float>(), Vec2__init_y, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), hot::field_blank<float>(), nullptr, 692265921308711371ull},
     {"data", nullptr, typeid(hot::typekey_t<std::array<float, 2>>).name(), offsetof(Vec2, data), sizeof(std::array<float, 2>),
-     alignof(std::array<float, 2>), hot::field_flags<std::array<float, 2>>(), Vec2__init_data, hot::move_field<std::array<float, 2>>, hot::field_destroyer<std::array<float, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 2>>(), nullptr, 1469598103934665603ull},
+     alignof(std::array<float, 2>), hot::field_flags<std::array<float, 2>>(), Vec2__init_data, hot::move_field<std::array<float, 2>>, hot::field_destroyer<std::array<float, 2>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 2>>(), hot::field_blank<std::array<float, 2>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -127,21 +129,23 @@ struct Pair {
  {}
     template <class S_ = Pair> bool operator==(const Pair& o) const { const auto& __o = static_cast<const S_&>(o); return this->a == __o.a && this->v == __o.v && this->arr == __o.arr && this->list == __o.list; }
     template <class S_ = Pair> bool operator!=(const Pair& o) const { return !(*this == static_cast<const S_&>(o)); }
-#line 131 "operators_struct.hot.cpp"
+#line 133 "operators_struct.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Pair::a)>() && hot::can_blank<decltype(Pair::v)>() && hot::can_blank<decltype(Pair::arr)>() && hot::can_blank<decltype(Pair::list)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Pair*>(p); hot::blank_member(s->a); hot::blank_member(s->v); hot::blank_member(s->arr); hot::blank_member(s->list); }
 };
 
 #line 26 "operators_struct.hot"
 static void Pair__init_a(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 136 "operators_struct.hot.cpp"
+#line 140 "operators_struct.hot.cpp"
 #line 27 "operators_struct.hot"
 static void Pair__init_v(void*, void* f) { using T = Vec2; new (f) T(); }
-#line 139 "operators_struct.hot.cpp"
+#line 143 "operators_struct.hot.cpp"
 #line 28 "operators_struct.hot"
 static void Pair__init_arr(void*, void* f) { using T = std::array<int32_t, 3>; new (f) T(); }
-#line 142 "operators_struct.hot.cpp"
+#line 146 "operators_struct.hot.cpp"
 #line 29 "operators_struct.hot"
 static void Pair__init_list(void*, void* f) { using T = std::vector<int32_t>; new (f) T(); }
-#line 145 "operators_struct.hot.cpp"
+#line 149 "operators_struct.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -151,13 +155,13 @@ static void Pair__init_list(void*, void* f) { using T = std::vector<int32_t>; ne
 #endif
 static const hot::FieldInfo Pair_fields[] = {
     {"a", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pair, a), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pair__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pair__init_a, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"v", nullptr, typeid(hot::typekey_t<Vec2>).name(), offsetof(Pair, v), sizeof(Vec2),
-     alignof(Vec2), hot::value_field_flags<Vec2>(), Pair__init_v, hot::move_field<Vec2>, hot::field_destroyer<Vec2>(), nullptr, nullptr, &Vec2_layout, hot::field_copy<Vec2>(), nullptr, 1469598103934665603ull},
+     alignof(Vec2), hot::value_field_flags<Vec2>(), Pair__init_v, hot::move_field<Vec2>, hot::field_destroyer<Vec2>(), nullptr, nullptr, &Vec2_layout, hot::field_copy<Vec2>(), hot::field_blank<Vec2>(), nullptr, 1469598103934665603ull},
     {"arr", nullptr, typeid(hot::typekey_t<std::array<int32_t, 3>>).name(), offsetof(Pair, arr), sizeof(std::array<int32_t, 3>),
-     alignof(std::array<int32_t, 3>), hot::field_flags<std::array<int32_t, 3>>(), Pair__init_arr, hot::move_field<std::array<int32_t, 3>>, hot::field_destroyer<std::array<int32_t, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<int32_t, 3>>(), nullptr, 1469598103934665603ull},
+     alignof(std::array<int32_t, 3>), hot::field_flags<std::array<int32_t, 3>>(), Pair__init_arr, hot::move_field<std::array<int32_t, 3>>, hot::field_destroyer<std::array<int32_t, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<int32_t, 3>>(), hot::field_blank<std::array<int32_t, 3>>(), nullptr, 1469598103934665603ull},
     {"list", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(Pair, list), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Pair__init_list, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Pair__init_list, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), hot::field_blank<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -195,7 +199,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
     }
 #line 32 "operators_struct.hot"
     ~Holder_Shell() override { hot::destroy_state(this); }
-#line 199 "operators_struct.hot.cpp"
+#line 203 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 32 "operators_struct.hot"
@@ -204,7 +208,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 32 "operators_struct.hot"
     }
-#line 208 "operators_struct.hot.cpp"
+#line 212 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 32 "operators_struct.hot"
@@ -213,7 +217,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 32 "operators_struct.hot"
     }
-#line 217 "operators_struct.hot.cpp"
+#line 221 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
     void Tick(float a0) override
@@ -223,7 +227,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_Tick, a0);
 #line 32 "operators_struct.hot"
     }
-#line 227 "operators_struct.hot.cpp"
+#line 231 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
     void TakeDamage(float a0) override
@@ -233,7 +237,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_TakeDamage_f, a0);
 #line 32 "operators_struct.hot"
     }
-#line 237 "operators_struct.hot.cpp"
+#line 241 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -243,7 +247,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Holder_SLOT_TakeDamage_Af, a0, a1);
 #line 32 "operators_struct.hot"
     }
-#line 247 "operators_struct.hot.cpp"
+#line 251 "operators_struct.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -273,7 +277,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 32 "operators_struct.hot"
     }
-#line 277 "operators_struct.hot.cpp"
+#line 281 "operators_struct.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 32 "operators_struct.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -283,48 +287,48 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 32 "operators_struct.hot"
     }
-#line 287 "operators_struct.hot.cpp"
+#line 291 "operators_struct.hot.cpp"
 };
 
 #line 33 "operators_struct.hot"
 static void Holder__init_ticks(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 292 "operators_struct.hot.cpp"
+#line 296 "operators_struct.hot.cpp"
 #line 34 "operators_struct.hot"
 static void Holder__init_r_add(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 295 "operators_struct.hot.cpp"
+#line 299 "operators_struct.hot.cpp"
 #line 35 "operators_struct.hot"
 static void Holder__init_r_neg(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 298 "operators_struct.hot.cpp"
+#line 302 "operators_struct.hot.cpp"
 #line 36 "operators_struct.hot"
 static void Holder__init_r_mul(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 301 "operators_struct.hot.cpp"
+#line 305 "operators_struct.hot.cpp"
 #line 37 "operators_struct.hot"
 static void Holder__init_r_lt(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 304 "operators_struct.hot.cpp"
+#line 308 "operators_struct.hot.cpp"
 #line 38 "operators_struct.hot"
 static void Holder__init_r_gt(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 307 "operators_struct.hot.cpp"
+#line 311 "operators_struct.hot.cpp"
 #line 39 "operators_struct.hot"
 static void Holder__init_r_index(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 310 "operators_struct.hot.cpp"
+#line 314 "operators_struct.hot.cpp"
 #line 40 "operators_struct.hot"
 static void Holder__init_r_compound(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 313 "operators_struct.hot.cpp"
+#line 317 "operators_struct.hot.cpp"
 #line 41 "operators_struct.hot"
 static void Holder__init_r_eq(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 316 "operators_struct.hot.cpp"
+#line 320 "operators_struct.hot.cpp"
 #line 42 "operators_struct.hot"
 static void Holder__init_r_ne(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 319 "operators_struct.hot.cpp"
+#line 323 "operators_struct.hot.cpp"
 #line 43 "operators_struct.hot"
 static void Holder__init_r_pair_eq(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 322 "operators_struct.hot.cpp"
+#line 326 "operators_struct.hot.cpp"
 #line 44 "operators_struct.hot"
 static void Holder__init_r_pair_ne(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 325 "operators_struct.hot.cpp"
+#line 329 "operators_struct.hot.cpp"
 #line 45 "operators_struct.hot"
 static void Holder__init_r_sorted(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 328 "operators_struct.hot.cpp"
+#line 332 "operators_struct.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -336,31 +340,31 @@ static void Holder__init_r_sorted(void*, void* f) { using T = int32_t; new (f) T
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"ticks", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, ticks), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_ticks, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_add", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_add), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_add, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_add, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_neg", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_neg), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_neg, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_neg, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_mul", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_mul), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_mul, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_mul, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_lt", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_lt), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_lt, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_lt, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_gt", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_gt), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_gt, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_gt, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_index", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_index), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_index, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_index, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_compound", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_compound), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_compound, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_compound, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_eq", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_eq), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_eq, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_eq, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_ne", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_ne), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_ne, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_ne, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_pair_eq", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_pair_eq), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_pair_eq, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_pair_eq, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_pair_ne", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_pair_ne), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_pair_ne, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_pair_ne, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"r_sorted", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, r_sorted), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_sorted, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_r_sorted, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -395,7 +399,7 @@ HOT_HIDDEN static auto Holder__plan()
     return std::make_pair(Holder__super_args(), std::tuple<>());
 #line 32 "operators_struct.hot"
 }
-#line 399 "operators_struct.hot.cpp"
+#line 403 "operators_struct.hot.cpp"
 using Holder_SuperArgs = decltype(Holder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -420,7 +424,7 @@ HOT_NODEBUG static hot::ShellBase* Holder__construct(void* mem, const char* key,
     return nullptr;
 #line 32 "operators_struct.hot"
 }
-#line 424 "operators_struct.hot.cpp"
+#line 428 "operators_struct.hot.cpp"
 
 static const char* const Holder__construct_keys[] = {typeid(Holder_SuperArgs).name(), nullptr};
 
@@ -438,7 +442,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 32 "operators_struct.hot"
 }
-#line 442 "operators_struct.hot.cpp"
+#line 446 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__build_value(void* __mem)
 #line 32 "operators_struct.hot"
@@ -451,7 +455,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 32 "operators_struct.hot"
 }
-#line 455 "operators_struct.hot.cpp"
+#line 459 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 32 "operators_struct.hot"
@@ -460,7 +464,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 32 "operators_struct.hot"
 }
-#line 464 "operators_struct.hot.cpp"
+#line 468 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 template <class __H>
 #line 32 "operators_struct.hot"
@@ -477,7 +481,7 @@ template <class __H>
     return __h;
 #line 32 "operators_struct.hot"
 }
-#line 481 "operators_struct.hot.cpp"
+#line 485 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 template <int = 0>
 #line 32 "operators_struct.hot"
@@ -492,7 +496,7 @@ template <int = 0>
     return __h;
 #line 32 "operators_struct.hot"
 }
-#line 496 "operators_struct.hot.cpp"
+#line 500 "operators_struct.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -534,7 +538,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 32 "operators_struct.hot"
 }
-#line 538 "operators_struct.hot.cpp"
+#line 542 "operators_struct.hot.cpp"
 
 #line 32 "operators_struct.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -544,7 +548,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 32 "operators_struct.hot"
 }
-#line 548 "operators_struct.hot.cpp"
+#line 552 "operators_struct.hot.cpp"
 #line 32 "operators_struct.hot"
 HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 32 "operators_struct.hot"
@@ -555,7 +559,7 @@ HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __me
     return static_cast<Holder_Shell* (*)(void*)>(&Holder__build_value)(__mem);
 #line 32 "operators_struct.hot"
 }
-#line 559 "operators_struct.hot.cpp"
+#line 563 "operators_struct.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>(), &Holder__make_at_0},
@@ -574,7 +578,7 @@ static void Vec2__ctor(Vec2* __self, float ax, float ay)
     __st->y = ay;
 #line 15 "operators_struct.hot"
 }
-#line 578 "operators_struct.hot.cpp"
+#line 582 "operators_struct.hot.cpp"
 
 #line 16 "operators_struct.hot"
 static Vec2 Vec2__op_add(Vec2* __self, const Vec2& o)
@@ -586,7 +590,7 @@ static Vec2 Vec2__op_add(Vec2* __self, const Vec2& o)
     return Vec2(__st->x + hot::deref(o).x, __st->y + hot::deref(o).y);
 #line 16 "operators_struct.hot"
 }
-#line 590 "operators_struct.hot.cpp"
+#line 594 "operators_struct.hot.cpp"
 
 #line 17 "operators_struct.hot"
 static Vec2 Vec2__op_neg(Vec2* __self)
@@ -598,7 +602,7 @@ static Vec2 Vec2__op_neg(Vec2* __self)
     return Vec2(-__st->x, -__st->y);
 #line 17 "operators_struct.hot"
 }
-#line 602 "operators_struct.hot.cpp"
+#line 606 "operators_struct.hot.cpp"
 
 #line 18 "operators_struct.hot"
 static Vec2 Vec2__op_mul(Vec2* __self, float f)
@@ -610,7 +614,7 @@ static Vec2 Vec2__op_mul(Vec2* __self, float f)
     return Vec2(__st->x * f, __st->y * f);
 #line 18 "operators_struct.hot"
 }
-#line 614 "operators_struct.hot.cpp"
+#line 618 "operators_struct.hot.cpp"
 
 #line 19 "operators_struct.hot"
 static bool Vec2__op_lt(Vec2* __self, const Vec2& o)
@@ -622,7 +626,7 @@ static bool Vec2__op_lt(Vec2* __self, const Vec2& o)
     return __st->x < hot::deref(o).x;
 #line 19 "operators_struct.hot"
 }
-#line 626 "operators_struct.hot.cpp"
+#line 630 "operators_struct.hot.cpp"
 
 #line 20 "operators_struct.hot"
 static bool Vec2__op_gt(Vec2* __self, const Vec2& o)
@@ -634,7 +638,7 @@ static bool Vec2__op_gt(Vec2* __self, const Vec2& o)
     return __st->x > hot::deref(o).x;
 #line 20 "operators_struct.hot"
 }
-#line 638 "operators_struct.hot.cpp"
+#line 642 "operators_struct.hot.cpp"
 
 #line 21 "operators_struct.hot"
 static float& Vec2__op_index(Vec2* __self, int32_t i)
@@ -646,7 +650,7 @@ static float& Vec2__op_index(Vec2* __self, int32_t i)
     return hot::index(__st->data, i);
 #line 21 "operators_struct.hot"
 }
-#line 650 "operators_struct.hot.cpp"
+#line 654 "operators_struct.hot.cpp"
 
 #line 47 "operators_struct.hot"
 void hot_state_Holder::Tick(float dt)
@@ -806,7 +810,7 @@ void hot_state_Holder::Tick(float dt)
     __st->r_sorted = (hot::deref(hot::index(list, 0)).x == 1.0f && hot::deref(hot::index(list, 1)).x == 3.0f && hot::deref(hot::index(list, 2)).x == 4.0f) ? 1 : 0;
 #line 82 "operators_struct.hot"
 }
-#line 810 "operators_struct.hot.cpp"
+#line 814 "operators_struct.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

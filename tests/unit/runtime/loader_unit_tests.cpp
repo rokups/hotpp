@@ -37,7 +37,8 @@ struct State
 hot::FieldInfo fields[] = {
     {"value", nullptr, hot::type_key<int>(), offsetof(State, value), sizeof(int), alignof(int),
         hot::field_flags<int>(), [](void*, void* f) { new (f) int(1); }, hot::move_field<int>,
-        hot::field_destroyer<int>()},
+        hot::field_destroyer<int>(),
+        nullptr, nullptr, nullptr, hot::field_copy<int>(), hot::field_blank<int>()},
 };
 hot::StateLayout layout{"State", sizeof(State), alignof(State), 1, fields};
 
@@ -237,10 +238,12 @@ struct State2
 hot::FieldInfo fields2[] = {
     {"secret", nullptr, hot::type_key<int>(), offsetof(State2, secret), sizeof(int), alignof(int),
         hot::field_flags<int>(), [](void*, void* f) { new (f) int(1); }, hot::move_field<int>,
-        hot::field_destroyer<int>()},
+        hot::field_destroyer<int>(),
+        nullptr, nullptr, nullptr, hot::field_copy<int>(), hot::field_blank<int>()},
     {"value", nullptr, hot::type_key<int>(), offsetof(State2, value), sizeof(int), alignof(int),
         hot::field_flags<int>(), [](void*, void* f) { new (f) int(1); }, hot::move_field<int>,
-        hot::field_destroyer<int>()},
+        hot::field_destroyer<int>(),
+        nullptr, nullptr, nullptr, hot::field_copy<int>(), hot::field_blank<int>()},
 };
 hot::StateLayout layout2{"State", sizeof(State2), alignof(State2), 2, fields2};
 hot::ClassRecord kid2, par3;
@@ -499,7 +502,8 @@ hot::FieldInfo holder_fields[] = {
     {"p", nullptr, hot::type_key<std::shared_ptr<int>>(), offsetof(HolderState, p), sizeof(std::shared_ptr<int>),
         alignof(std::shared_ptr<int>), hot::field_flags<std::shared_ptr<int>>(),
         [](void*, void* f) { new (f) std::shared_ptr<int>(); }, hot::move_field<std::shared_ptr<int>>,
-        hot::field_destroyer<std::shared_ptr<int>>()},
+        hot::field_destroyer<std::shared_ptr<int>>(),
+        nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<int>>(), hot::field_blank<std::shared_ptr<int>>()},
 };
 hot::StateLayout holder_layout{"HolderState", sizeof(HolderState), alignof(HolderState), 1, holder_fields};
 } // namespace

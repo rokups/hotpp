@@ -33,7 +33,8 @@ struct Mod2
 template <class T> hot::FieldInfo mk(const char* name, const char* alias, uint32_t off, void (*init)(void*, void*))
 {
     return {name, alias, hot::type_key<T>(), off, sizeof(T), alignof(T), hot::field_flags<T>(), init,
-        hot::move_field<T>, hot::field_destroyer<T>()};
+        hot::move_field<T>, hot::field_destroyer<T>(),
+        nullptr, nullptr, nullptr, hot::field_copy<T>(), hot::field_blank<T>()};
 }
 
 hot::FieldInfo mfields1[] = {

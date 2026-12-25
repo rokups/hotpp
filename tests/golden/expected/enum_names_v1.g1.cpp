@@ -116,9 +116,9 @@ static void Probe__init_access(void*, void* f) { using T = Access; new (f) T(Acc
 static_assert(offsetof(hot_state_Probe, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Probe_fields[] = {
     {"mode", nullptr, typeid(hot::typekey_t<std::underlying_type_t<Mode>>).name(), offsetof(hot_state_Probe, mode), sizeof(Mode),
-     alignof(Mode), hot::field_flags<Mode>(), Probe__init_mode, hot::move_field<Mode>, hot::field_destroyer<Mode>(), nullptr, nullptr, nullptr, hot::field_copy<Mode>(), nullptr, 11329280660279475881ull},
+     alignof(Mode), hot::field_flags<Mode>(), Probe__init_mode, hot::move_field<Mode>, hot::field_destroyer<Mode>(), nullptr, nullptr, nullptr, hot::field_copy<Mode>(), hot::field_blank<Mode>(), nullptr, 11329280660279475881ull},
     {"access", nullptr, typeid(hot::typekey_t<std::underlying_type_t<Access>>).name(), offsetof(hot_state_Probe, access), sizeof(Access),
-     alignof(Access), hot::field_flags<Access>(), Probe__init_access, hot::move_field<Access>, hot::field_destroyer<Access>(), nullptr, nullptr, nullptr, hot::field_copy<Access>(), nullptr, 3855388630727774644ull},
+     alignof(Access), hot::field_flags<Access>(), Probe__init_access, hot::move_field<Access>, hot::field_destroyer<Access>(), nullptr, nullptr, nullptr, hot::field_copy<Access>(), hot::field_blank<Access>(), nullptr, 3855388630727774644ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
