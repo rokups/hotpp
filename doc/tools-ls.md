@@ -224,7 +224,7 @@ The server joins a series of `didChange` messages for one URI. The state thread 
 A watched-files event (`workspace/didChangeWatchedFiles`) marks the open scripts for a new analysis. A changed `.hot` file marks the open scripts that import it, direct or indirect. A changed header marks all open scripts. The event itself starts no analysis, so many events can join into one pass. The analysis runs in these two cases:
 
 - No message waits. The server then analyzes one marked document at a time, and takes a waiting message between two documents.
-- A request needs the document. A request on a marked document analyzes it first. A completion, a hover and the other requests on one document do not wait for the other marked documents. Each other request (for example rename, references and `workspace/symbol`) analyzes all marked documents first.
+- A request needs the document. A request on a marked document analyzes it first. A completion, a hover and the other requests on one document do not wait for the other marked documents. Each other request (for example rename, references and `workspace/symbol`) analyzes all marked documents first. For a short time after a file changes on disk, a definition can go to the declaration in the base class, until the idle pass analyzes the other open scripts.
 
 The tests are in `tests/integration/ls/` (`LanguageServer.*`). They run the server on a thread with an LSP client over pipes. The `clangd` tests are skipped when `clangd` is missing. Set `HOT_LS_CLANGD_LOG=file` to get the `clangd` log of a test.
 

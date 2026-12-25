@@ -10178,7 +10178,8 @@ bool Server::needs_flush(const json& msg, Flush& what)
     static const std::set<std::string> own_only = {"textDocument/completion", "completionItem/resolve",
         "textDocument/hover", "textDocument/signatureHelp", "textDocument/definition", "textDocument/documentSymbol",
         "textDocument/semanticTokens/full", "textDocument/inlayHint", "textDocument/documentHighlight",
-        "textDocument/documentLink", "textDocument/formatting", "textDocument/rangeFormatting"};
+        "textDocument/documentLink", "textDocument/formatting", "textDocument/rangeFormatting",
+        "textDocument/codeAction", "textDocument/codeLens"};
     what.all_stale = msg.contains("id") && !own_only.count(method);
     if (method != "textDocument/completion" || !msg.contains("id"))
         return true;

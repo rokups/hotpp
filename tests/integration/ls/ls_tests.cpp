@@ -13936,6 +13936,12 @@ TEST(LanguageServerDisk, ACompletionDoesNotWaitForTheOtherStaleScripts)
     c.changed({"n.h"}); // a second notification joins the same pass
     EXPECT_EQ(c.stats()["updateRuns"], runs);
     EXPECT_EQ(c.stats()["dirtyDocs"], 6);
+    const json first = {{"textDocument", {{"uri", c.uris[0]}}}};
+    json action = first;
+    action["range"] = {{"start", {{"line", 4}, {"character", 0}}}, {"end", {{"line", 4}, {"character", 0}}}};
+    action["context"] = {{"diagnostics", json::array()}};
+    c.client->request("textDocument/codeAction", action);
+    c.client->request("textDocument/codeLens", first);
     c.client->request("textDocument/completion", doc_pos(c.uris[0], 4, 17));
     const json st = c.stats();
     EXPECT_EQ(st["updateRuns"], runs + 1) << st.dump();
