@@ -4,6 +4,8 @@
 
 #include "hot/runtime/registry.h"
 
+#include "runtime_internal.h"
+
 #include "hot/runtime/errors.h"
 #include "hot/runtime/shell.h"
 #include "hot/runtime/state.h"
@@ -42,6 +44,16 @@ detail::ClassResolver g_class_resolver = nullptr;
 detail::UnitResolver g_unit_resolver = nullptr;
 std::unordered_map<std::string, ClassRecord*> g_class_cache;
 std::atomic<uint64_t> g_fn_table_id{0};
+std::atomic<const StagedClasses*> g_staged_classes{nullptr};
+
+ClassRecord* staged_class(const char* name) // null outside step 2 of a commit
+{
+    const StagedClasses* classes = g_staged_classes.load(std::memory_order_acquire);
+    if (!classes)
+        return nullptr;
+    const auto it = classes->find(name);
+    return it == classes->end() ? nullptr : it->second;
+}
 
 // The type records of the session (types_add). An entry never goes, so a Type id stays valid.
 // "rec" and "live" are null when the entry is dropped. The deque keeps each "name" at its address.
@@ -318,6 +330,13 @@ OwnerHook*& owner_hook_slot() noexcept
     return slot;
 }
 
+void set_staged_classes(const StagedClasses* classes)
+{
+    std::lock_guard<std::mutex> lock(g_resolver_mutex);
+    g_staged_classes.store(classes, std::memory_order_release);
+    g_class_cache.clear();
+}
+
 namespace detail
 {
 
@@ -351,6 +370,8 @@ ClassRecord* resolve_class(const char* name)
     }
     // The resolver runs without the lock: it can take locks of the loader.
     ClassRecord* rec = resolver ? resolver(name) : nullptr;
+    if (!rec)
+        rec = staged_class(name);
     if (!rec)
         throw ScriptError(std::string("unknown script class '") + name + "' of another unit");
     if (rec->canonical)
@@ -410,18 +431,25 @@ ShellCore* construct_raw(
     const ClassRecord* rec = cls.record;
     if (!rec)
         throw ScriptError(std::string("construct of the null class reference '") + (cls.name ? cls.name : "") + "'");
-    const CtorEntry* found = nullptr;
-    if (rec->ctors)
-        for (const CtorEntry* c = rec->ctors; c->key; ++c)
-            if (std::strcmp(c->key, key) == 0)
-            {
-                found = c;
-                break;
-            }
+    const auto find = [key](const ClassRecord* r) -> const CtorEntry*
+    {
+        if (r->ctors)
+            for (const CtorEntry* c = r->ctors; c->key; ++c)
+                if (std::strcmp(c->key, key) == 0)
+                    return c;
+        return nullptr;
+    };
+    const ClassRecord* staged = staged_class(rec->name);
+    const CtorEntry* found = find(rec);
     if (!found)
     {
         if (count == 0 && rec->new_default && !mem)
             return rec->new_default();
+        if (staged && (found = find(staged)))
+            rec = staged;
+    }
+    if (!found)
+    {
         throw MissingMethod(std::string("class ") + rec->name + " has no constructor for the arguments (" +
             key + ")");
     }
@@ -432,9 +460,12 @@ ShellCore* construct_raw(
     {
         if (!found->make_at)
             throw ScriptError(std::string("class ") + rec->name + " cannot be a value object (" + key + ")");
-        return found->make_at(mem, args);
     }
-    return found->make(args).shell;
+    ShellCore* made = mem ? found->make_at(mem, args) : found->make(args).shell;
+    // The staged module has the vtable of the object, so its generation stays loaded.
+    if (rec == staged)
+        note_creator(static_cast<ShellBase*>(made), rec->generation);
+    return made;
 }
 
 } // namespace detail

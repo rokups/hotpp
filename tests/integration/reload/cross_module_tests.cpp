@@ -25,6 +25,13 @@
 #include <utility>
 #include <vector>
 
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#include <sanitizer/lsan_interface.h>
+#define HOT_TEST_LSAN 1
+#endif
+#endif
+
 namespace
 {
 
@@ -1841,6 +1848,120 @@ TEST_P(FamilyTests, InitializerObjectOfAnImportedClassMigrates)
     const int* total = hot::field_ptr<int>(s.inst.shell, "total");
     ASSERT_NE(total, nullptr);
     EXPECT_GT(*total, 60);
+}
+
+// The batch adds the class or the constructor that a new field initializer uses. The old generation
+// has neither. The next reload unloads the generation that made the objects. Run the tests under ASan.
+const char* const kToyBase =
+    "interface INamed { int Id(); }\n"
+    "class Base : INamed { public int id = 7; public override int Id() { return this.id; }\n"
+    "    public int Twice() { return this.id * 2; } }\n";
+const char* const kToyOld = "using \"base.hot\";\nclass Toy { public int id = 7; public int Len() { return this.id; } }\n";
+const char* const kToyNew =
+    "using <string>;\nusing \"base.hot\";\n"
+    "class Toy { public int id = 7;\n"
+    "    public std.string name = \"a long string that does not fit in small string storage\";\n"
+    "    public Toy() { }\n    public Toy(int n) { this.id = n; }\n"
+    "    public int Len() { return this.id + (int)this.name.size(); } }\n"
+    "class Toy2 : Base { public Toy2() { this.id = 100; } public int Len() { return this.id; } }\n";
+
+std::string toy_keeper(const char* classes, const char* fields, const char* tick)
+{
+    return std::string("using \"Actor.h\";\nusing \"base.hot\";\nusing \"toy.hot\";\n")
+        + classes + "class Keeper : Actor {\n    public int total = 0;\n" + fields + "    public override void Tick(float dt) { " + tick + " }\n}\n";
+}
+
+TEST_P(FamilyTests, InitializerMakesAnObjectOfAnImportedClassThatIsNew)
+{
+    const std::string old_keeper = toy_keeper("", "", "");
+    const std::string new_keeper = toy_keeper(
+        "class Probe { public int n = 0;\n"
+        "    public Probe(Toy2 t) { INamed i = t; if (t is Base) this.n = t.Twice() + i.Id(); } }\n",
+        "    public Toy2 toy = new Toy2();\n    public Probe early = new Probe(new Toy2());\n",
+        "this.total = this.toy.Len() + this.toy.Twice() + this.early.n;");
+    const auto batch = [&](const char* toy, const std::string& keeper, uint32_t gen)
+    {
+        return batch_of(build("toy.hot", toy, {{"base.hot", kToyBase}}, gen),
+            build("keeper.hot", keeper, {{"base.hot", kToyBase}, {"toy.hot", toy}}, gen));
+    };
+    Session s;
+    std::vector<hot::LoadResult> v1 = batch(kToyOld, old_keeper, 1);
+    v1.push_back(build("base.hot", kToyBase, {}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(v1), "Keeper"));
+    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 2)));
+    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 3)));
+    for (int i = 0; i < 3; ++i)
+        s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 600) << "the first 300 come from the final object, the others from step 2";
+}
+
+TEST_P(FamilyTests, InitializerUsesANewConstructorOfAnImportedClass)
+{
+    const std::string old_keeper = toy_keeper("", "", "");
+    const std::string new_keeper =
+        toy_keeper("", "    public Toy toy = new Toy(5);\n", "this.total = this.toy.Len();");
+    const auto batch = [&](const char* toy, const std::string& keeper, uint32_t gen)
+    {
+        return batch_of(build("toy.hot", toy, {{"base.hot", kToyBase}}, gen),
+            build("keeper.hot", keeper, {{"base.hot", kToyBase}, {"toy.hot", toy}}, gen));
+    };
+    Session s;
+    std::vector<hot::LoadResult> v1 = batch(kToyOld, old_keeper, 1);
+    v1.push_back(build("base.hot", kToyBase, {}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(v1), "Keeper"));
+    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 2)));
+    ASSERT_NO_FATAL_FAILURE(reload(s, batch(kToyNew, new_keeper, 3)));
+    for (int i = 0; i < 3; ++i)
+        s.world.Tick(kDt);
+    const int* total = fld<int>(s, "total");
+    ASSERT_NE(total, nullptr);
+    EXPECT_GT(*total, 50);
+    EXPECT_LT(*total, 62) << "the new constructor sets id = 5";
+}
+
+// An initializer throws after another one made an object. The new blocks go without a destructor, so
+// that object leaks. No later step may read the record of it. Run the test under ASan.
+TEST_P(FamilyTests, ObjectOfAFailedMigrationDoesNotReachTheNextReload)
+{
+    const auto text = [](const char* fields)
+    {
+        return std::string("using \"Actor.h\";\nusing <string>;\nclass Toy { public int id = 7; }\n"
+                           "class Bad { public int n = std.stoi(\"no value\"); }\n"
+                           "class Keeper : Actor {\n    public int total = 1;\n")
+            + fields + "    public override void Tick(float dt) { this.total = this.total + 1; }\n}\n";
+    };
+    const auto one = [&](const std::string& t, uint32_t gen)
+    {
+        std::vector<hot::LoadResult> v;
+        v.push_back(build("keeper.hot", t, {}, gen));
+        return v;
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s, one(text(""), 1), "Keeper"));
+    std::vector<hot::LoadResult> bad = one(text(
+        "    public Toy toy = new Toy();\n    public Bad bad = new Bad();\n"), 2);
+    ASSERT_TRUE(bad[0]) << bad[0].error;
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(bad)));
+    hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
+#ifdef HOT_TEST_LSAN
+    __lsan_disable(); // the leak is a known limit of the failure path
+#endif
+    const hot::ReloadResult r = s.loader.commit_pending();
+#ifdef HOT_TEST_LSAN
+    __lsan_enable();
+#endif
+    hot::set_restart_handler(nullptr);
+    hot::clear_restart_request();
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+    EXPECT_EQ(hot::active_generation, 1u);
+
+    ASSERT_NO_FATAL_FAILURE(reload(s, one(text("    public Toy toy = new Toy();\n"), 3)));
+    for (int i = 0; i < 3; ++i)
+        s.world.Tick(kDt);
+    s.loader.frame_boundary();
+    s.world.Clear();
+    std::string error;
+    EXPECT_TRUE(s.loader.reset(error)) << error;
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -54,7 +54,51 @@ struct PendingUnit
 struct Loader::Pending
 {
     std::vector<PendingUnit> units;
+    // Data of step 2 (Pending::link_staged).
+    StagedClasses staged_classes;
+    std::vector<std::pair<ClassRecord*, ClassRecord>> originals;
+    std::vector<std::vector<uint32_t>> iface_tables;
+    std::vector<std::vector<SlotFn>> slot_tables;
+
+    void link_staged(Registry& live);
 };
+
+// Script code of step 2 can make and call objects with a staged record. So the record gets the
+// interface table, the parent of another unit and the inherited slots now. Step 4 needs the originals.
+void Loader::Pending::link_staged(Registry& live)
+{
+    std::unordered_set<std::string> batch;
+    for (const PendingUnit& u : units)
+        for (const PendingClass& pc : u.classes)
+            batch.insert(pc.incoming->name);
+    for (const PendingUnit& u : units)
+        for (const PendingClass& pc : u.classes)
+        {
+            ClassRecord* r = pc.incoming;
+            originals.emplace_back(r, *r);
+            const std::vector<uint32_t>& ifaces = iface_tables.emplace_back(build_iface_table(r->iface_rows));
+            r->iface_slots = ifaces.data();
+            r->iface_slot_count = static_cast<uint32_t>(ifaces.size());
+            if (!r->super_name || batch.count(r->super_name))
+                continue;
+            r->super = live.find(r->super_name)->record; // validate_and_stage found it
+            std::vector<SlotFn>& slots = slot_tables.emplace_back(r->slots, r->slots + r->slot_count);
+            for (uint32_t i = 0; i < r->slot_count && i < r->super->slot_count; ++i)
+                if (!slots[i])
+                    slots[i] = r->super->slots[i];
+            r->slots = slots.data();
+        }
+    // shortcut: a class whose parent is in another unit of the batch has no staged record, because its
+    // constructor calls the old parent constructor. Switch the unit links before step 2 if it must work.
+    for (const auto& [r, original] : originals)
+    {
+        const ClassRecord* top = r;
+        while (top->super)
+            top = top->super;
+        if (!top->super_name)
+            staged_classes.emplace(r->name, r);
+    }
+}
 
 namespace
 {
@@ -1776,6 +1820,7 @@ ReloadResult Loader::commit_locked()
         // The pass holds the lock, but the migration after it does not (it runs script code). So
         // no other thread creates or destroys an object while commit_pending runs (runtime_internal.h).
         collect();
+        P.link_staged(registry_);
     }
     catch (...)
     {
@@ -1836,8 +1881,22 @@ ReloadResult Loader::commit_locked()
     {
         ~Unwatch() { g_live.watch(nullptr); }
     } unwatch;
+    std::vector<uint32_t*> lit;
     try
     {
+        // The old record stays the first choice: the old functions of its unit read the old layout.
+        set_staged_classes(&P.staged_classes);
+        struct Unstage
+        {
+            ~Unstage() { set_staged_classes(nullptr); }
+        } unstage;
+        // The constructors and the methods of the new modules check this flag. The old modules stay live.
+        for (const PendingUnit& u : P.units)
+            if (uint32_t* const live = u.staged.live_flag(); live && !*live)
+            {
+                *live = 1;
+                lit.push_back(live);
+            }
         // The module blocks come first. A field initializer of a class can read a module variable.
         for (BlockWork& bw : blocks)
             if (const ModuleStateInfo& nms = bw.u->staged.module_state(); nms.layout)
@@ -1882,7 +1941,24 @@ ReloadResult Loader::commit_locked()
     catch (...)
     {
         free_new();
-        pending_.reset();
+        for (uint32_t* const live : lit)
+            *live = 0;
+        // An object that step 2 made with a staged record leaves g_live: no later walk reads the record.
+        // shortcut: such an object leaks, and its module stays loaded until the loader dies. Destroy the
+        // new fields here when migrate_block tells which fields it made.
+        std::unordered_set<const ClassRecord*> staged;
+        for (const auto& [r, original] : P.originals)
+            staged.insert(r);
+        std::vector<ShellBase*> made;
+        {
+            const LiveObjects::Guard guard(g_live);
+            for (const auto& [s, creator] : g_live)
+                if (staged.count(s->cls))
+                    made.push_back(s);
+        }
+        for (ShellBase* s : made)
+            g_live.erase(s);
+        failed_.push_back(std::move(pending_));
         const std::string error = "FATAL: exception during state migration; a restart is needed";
         request_restart(error.c_str());
         return failed(ReloadReason::MigrationFailed, error);
@@ -1890,6 +1966,8 @@ ReloadResult Loader::commit_locked()
     for (Work& w : work)
         if (w.obj)
             w.obj->state = w.new_block;
+    for (const auto& [r, original] : P.originals)
+        *r = original;
 
     // Step 4: swap the dispatch tables and the layouts. Add the new classes.
     for (PendingUnit& u : P.units)
