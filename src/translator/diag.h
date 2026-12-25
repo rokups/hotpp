@@ -17,11 +17,18 @@
 namespace hotc
 {
 
+// The bytes of a UTF-8 byte order mark at the start of "text". An editor does not count them.
+inline uint32_t bom_size(std::string_view text)
+{
+    return text.rfind("\xEF\xBB\xBF", 0) == 0 ? 3 : 0;
+}
+
 // Maps a byte offset to a 1-based line and a 1-based byte column.
 struct LineMap
 {
     explicit LineMap(std::string_view text)
     {
+        bom_ = bom_size(text);
         starts_.push_back(0);
         for (size_t i = 0; i < text.size(); ++i)
             if (text[i] == '\n')
@@ -36,6 +43,7 @@ struct LineMap
     {
         Region r;
         r.base = base;
+        r.bom = bom_size(text);
         r.file = std::move(file);
         r.starts.push_back(base);
         for (size_t i = 0; i < text.size(); ++i)
@@ -56,7 +64,16 @@ struct LineMap
 
     int col(uint32_t pos) const
     {
-        return static_cast<int>(pos - starts_of(pos)[static_cast<size_t>(line(pos) - 1)]) + 1;
+        const int l = line(pos);
+        uint32_t start = starts_of(pos)[static_cast<size_t>(l - 1)];
+        if (l == 1)
+        {
+            const Region* r = region_of(pos);
+            const uint32_t bom = r ? r->bom : bom_;
+            if (pos >= start + bom)
+                start += bom;
+        }
+        return static_cast<int>(pos - start) + 1;
     }
 
     // The file of a position: empty for the main script, else the name of the imported script.
@@ -73,6 +90,7 @@ private:
         uint32_t base = 0;
         std::string file;
         std::vector<uint32_t> starts;
+        uint32_t bom = 0;
     };
     const Region* region_of(uint32_t pos) const
     {
@@ -86,6 +104,7 @@ private:
         const Region* r = region_of(pos);
         return r ? r->starts : starts_;
     }
+    uint32_t bom_ = 0;
     std::vector<uint32_t> starts_; // the byte offset of the first char of each line
     std::vector<Region> regions_; // the imported scripts, by increasing base
 };
