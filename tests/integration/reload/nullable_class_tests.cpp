@@ -76,4 +76,26 @@ TEST_P(BackendTests, APropertyWriteThroughANullableHandle)
     EXPECT_EQ(field("overflows"), 2);
 }
 
+// A "T?" field can come before T. "P?.x" on a bare property name calls the getter.
+TEST_P(BackendTests, APropertyReadThroughANullableProperty)
+{
+    hot::LoadResult v1 = backend->load(source("nullable_read_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Reader"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    auto field = [&](const char* name)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        EXPECT_NE(p, nullptr) << name;
+        return p ? *p : -100;
+    };
+    EXPECT_EQ(field("none"), 6);
+    EXPECT_EQ(field("bare"), 5);
+    EXPECT_EQ(field("stat"), 5);
+    EXPECT_EQ(field("lambda"), 5);
+    EXPECT_EQ(field("chain"), 5);
+}
+
 } // namespace

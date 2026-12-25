@@ -5692,7 +5692,9 @@ void add_type_names(std::set<std::string>& out, const std::string& type)
 {
     if (type.empty())
         return;
-    const std::string t = strip_handle_mark(type);
+    std::string t = strip_handle_mark(type);
+    while (!t.empty() && t.back() == '?') // "N?" uses N: the translator declares N for it
+        t.pop_back();
     out.insert(t);
     // Also the type behind a "*" or "&", and the template arguments: the check of a
     // borrowed pointer asks for the rule of the type behind it.

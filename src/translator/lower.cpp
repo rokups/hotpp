@@ -2133,6 +2133,16 @@ struct Lowerer
                 const Field* f = cx.allow_this && cx.cls ? find_field(*cx.cls, *n) : nullptr;
                 if (f)
                     return type_text(*f);
+                // A bare property name is a read through the getter, so it has the type of the property.
+                if (cx.cls)
+                {
+                    const Property* pr = cx.allow_this ? find_prop(*cx.cls, *n) : nullptr;
+                    for (const Property& sp : cx.cls->sprops)
+                        if (sp.name == *n)
+                            pr = &sp;
+                    if (pr)
+                        return pr->script_type.empty() ? pr->type : pr->script_type;
+                }
                 // A module variable (G11): its script type can hold a script class handle.
                 auto mv = cx.module_vars.find(*n);
                 return mv != cx.module_vars.end() ? mv->second : std::string();
