@@ -357,14 +357,14 @@ class VKeeper : Actor {
 class VirtualImportTests : public FamilyTests
 {
 public:
-    std::vector<hot::LoadResult> units(const char* toy, uint32_t gen)
+    std::vector<hot::LoadResult> units(const char* toy, uint32_t gen, const std::string& base = kVBase)
     {
         std::vector<hot::LoadResult> v;
-        v.push_back(build("vbase.hot", kVBase, {}, gen));
-        v.push_back(build("vtoy.hot", toy, {{"vbase.hot", kVBase}}, gen));
-        v.push_back(build("vtoy3.hot", kVToy3, {{"vtoy.hot", toy}, {"vbase.hot", kVBase}}, gen));
+        v.push_back(build("vbase.hot", base, {}, gen));
+        v.push_back(build("vtoy.hot", toy, {{"vbase.hot", base}}, gen));
+        v.push_back(build("vtoy3.hot", kVToy3, {{"vtoy.hot", toy}, {"vbase.hot", base}}, gen));
         v.push_back(build("vkeeper.hot", kVKeeper,
-            {{"vtoy.hot", toy}, {"vtoy3.hot", kVToy3}, {"vbase.hot", kVBase}}, gen));
+            {{"vtoy.hot", toy}, {"vtoy3.hot", kVToy3}, {"vbase.hot", base}}, gen));
         return v;
     }
     void expect(Session& s, int twice)
@@ -397,6 +397,19 @@ TEST_P(VirtualImportTests, ImportedOverrideRunsAndAReloadChangesIt)
     expect(s, 42); // the live VToy2 of the keeper runs the new override
 }
 
+// A new virtual method before "Twice": the call of the keeper still runs "Twice".
+TEST_P(VirtualImportTests, NewVirtualMethodBeforeTheCalledOneKeepsTheImporter)
+{
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s, units(kVToyOver, 1), "VKeeper"));
+    expect(s, 22);
+    std::string base = kVBase;
+    base.insert(base.find("    public virtual int Twice"), "    public virtual int First() { return 9; }\n");
+    // The keeper has the same text. It makes objects of the children, so the loader needs it in the batch.
+    ASSERT_NO_FATAL_FAILURE(reload(s, units(kVToyOver, 2, base)));
+    expect(s, 22);
+}
+
 TEST_P(VirtualImportTests, ProtectedVirtualMethodOfAnImportStaysAnError)
 {
     const std::string user = "using \"Actor.h\";\nusing \"vtoy.hot\";\n"
@@ -405,6 +418,82 @@ TEST_P(VirtualImportTests, ProtectedVirtualMethodOfAnImportStaysAnError)
         build("vpeek.hot", user, {{"vtoy.hot", kVToyPlain}, {"vbase.hot", kVBase}}, 1);
     ASSERT_FALSE(r);
     EXPECT_NE(r.error.find("protected"), std::string::npos) << r.error;
+}
+
+// HOT-227: a child of an imported class forwards the by-value parameters of the parent methods.
+const char* const kParamA = R"(
+using "Actor.h";
+using <memory>;
+using <string>;
+using <functional>;
+class PItem {
+    public int v = 4;
+}
+class PA : Actor {
+    public int seed = 0;
+    public PA(int a) { this.seed = a; }
+    public int F(int a) { return a; }
+    public int Zero() { return 1; }
+    public int Text(std.string s) { return (int)s.size(); }
+    public void Up(ref int r) { r = r + 1; }
+    public int Item(PItem i) { return i.v; }
+    public int Maybe(PItem? i) { return i != null ? 2 : 3; }
+    public int Call(std.function<int(int)> f) { return f(2); }
+    public int Owned(std.unique_ptr<int> p) { return p != null ? 5 : 6; }
+    public int Over(int a) { return a + 1; }
+    public int Over(int a, int b) { return a + b; }
+    protected int Prot(int a) { return a + 7; }
+    public static int Stat(int a) { return a + 8; }
+}
+)";
+
+const char* const kParamB = R"(
+using "Actor.h";
+using "pa.hot";
+class PB : PA {
+    public PB(int a) : base(a) { }
+}
+)";
+
+const char* const kParamC = R"(
+using "Actor.h";
+using <memory>;
+using <string>;
+using "pb.hot";
+class PC : PB {
+    public int own = 0;
+    public int viaBase = 0;
+    public int outside = 0;
+    public PC() : base(100) { }
+    public override void Tick(float dt) {
+        PItem i = new PItem();
+        int n = 0;
+        Up(n);
+        base.Up(n);
+        this.own = F(1) + Zero() + Text("ab") + Item(i) + Maybe(i) + Call((int x) => x * 3)
+            + Owned(std.make_unique<int>(1)) + Over(1) + Over(2, 3) + Prot(1) + PA.Stat(1) + n + this.seed;
+        this.viaBase = base.F(1) + base.Zero() + base.Text("ab") + base.Item(i) + base.Maybe(i)
+            + base.Call((int x) => x * 3) + base.Owned(std.make_unique<int>(1)) + base.Over(1) + base.Over(2, 3)
+            + base.Prot(1);
+        PB b = new PB(1);
+        this.outside = b.F(1) + b.Zero() + b.Text("ab") + b.Item(i) + b.Maybe(i) + b.Call((int x) => x * 3)
+            + b.Owned(std.make_unique<int>(1)) + b.Over(1) + b.Over(2, 3);
+    }
+}
+)";
+
+TEST_P(FamilyTests, ChildOfAnImportedClassForwardsValueParameters)
+{
+    Session s;
+    std::vector<hot::LoadResult> units;
+    units.push_back(build("pa.hot", kParamA, {}, 1));
+    units.push_back(build("pb.hot", kParamB, {{"pa.hot", kParamA}}, 1));
+    units.push_back(build("pc.hot", kParamC, {{"pb.hot", kParamB}, {"pa.hot", kParamA}}, 1));
+    ASSERT_NO_FATAL_FAILURE(start(s, std::move(units), "PC"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "own"), 1 + 1 + 2 + 4 + 2 + 6 + 5 + 2 + 5 + 8 + 9 + 2 + 100);
+    EXPECT_EQ(*fld<int>(s, "viaBase"), 1 + 1 + 2 + 4 + 2 + 6 + 5 + 2 + 5 + 8);
+    EXPECT_EQ(*fld<int>(s, "outside"), 1 + 1 + 2 + 4 + 2 + 6 + 5 + 2 + 5);
 }
 
 // G23: the owner unit "lib.hot" holds the static fields of "Counter" in its module block.

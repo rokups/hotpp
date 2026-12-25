@@ -6837,7 +6837,8 @@ void translate_impl(
         o.w("#if defined(__clang__)\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored \"-Winvalid-offsetof\"\n#elif defined(__GNUC__)\n#pragma GCC diagnostic push\n#pragma GCC diagnostic ignored \"-Winvalid-offsetof\"\n#endif\n");
         if (cd.fields.empty())
         {
-            o.w("static const hot::FieldInfo* const " + cn + "_fields = nullptr;\n");
+            o.w((cd.iface_parent ? "[[maybe_unused]] " : "") + std::string("static const hot::FieldInfo* const ") + cn
+                + "_fields = nullptr;\n");
         }
         else
         {
@@ -9209,7 +9210,8 @@ void translate_impl(
         }
         if (info.rows.empty())
         {
-            o.w("static const hot::FieldInfo* const " + cn + "_fields = nullptr;\n");
+            o.w((cd.iface_parent ? "[[maybe_unused]] " : "") + std::string("static const hot::FieldInfo* const ") + cn
+                + "_fields = nullptr;\n");
         }
         else
         {
@@ -9789,8 +9791,8 @@ void translate_impl(
                 // The functions of a constructor overload map to the line of the constructor.
                 const int cline = cm.line > 0 ? cm.line : cd.line;
                 const uint32_t cpos = cm.pos != 0 ? cm.pos : cd.pos;
-                std::string build_text = "HOT_HIDDEN static " + shell + "* " + P + "build([[maybe_unused]] bool __note"
-                    + param_decl(cm) + ")\n{\n";
+                std::string build_text = std::string(cd.iface_parent ? "[[maybe_unused]] " : "") + "HOT_HIDDEN static "
+                    + shell + "* " + P + "build([[maybe_unused]] bool __note" + param_decl(cm) + ")\n{\n";
                 std::string create = "    auto __plan = " + P + "plan("
                     + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
                 // The optimized code has one generation: the shell is a plain "new" of the class.
@@ -10036,11 +10038,12 @@ void translate_impl(
             // The const inference gives "const" to a parameter that the body never writes. The text
             // has the "const" after the type ("T* const p"). A reference, a function pointer and an
             // array stay as they are. The slot does not change: it is the form of the declaration.
-            auto body_const = [](const Param& p, const std::string& type)
+            auto body_const = [&cd](const Param& p, const std::string& type)
             {
                 const size_t e = type.find_last_not_of(" \t");
                 // "hot::In<T>" is a "const T&" for a type that is not small: no "const" then.
-                if (!p.body_const || e == std::string::npos || type[e] == '&' || type.find('(') != std::string::npos
+                // An interface parent only forwards its parameters: "const" would stop the move.
+                if (cd.iface_parent || !p.body_const || e == std::string::npos || type[e] == '&' || type.find('(') != std::string::npos
                     || type.find('[') != std::string::npos || type.find("hot::In<") != std::string::npos)
                     return type;
                 return type + " const";
