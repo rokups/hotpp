@@ -3036,6 +3036,13 @@ ast::Script parse_script(
     std::string_view text_in, const LineMap& map, Diagnostics& diag, std::string_view array_tpl, uint32_t origin)
 {
     ast::Script script;
+    // A byte order mark reads as three spaces, so no offset moves. LineMap::col does not count it.
+    std::string no_bom;
+    if (text_in.rfind("\xEF\xBB\xBF", 0) == 0)
+    {
+        no_bom.assign(text_in).replace(0, 3, 3, ' ');
+        text_in = no_bom;
+    }
     const size_t first_item = diag.items.size();
     // The uses of Value<C> and Box<S> go to the script (surface_types.h).
     struct SurfaceSink

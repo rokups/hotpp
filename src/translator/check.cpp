@@ -585,6 +585,7 @@ struct FieldWrites
 {
     std::set<std::string> fields;
     bool all = false;
+    bool by_property = false; // a setter or a getter writes, also through a called own method
 };
 
 struct Checker
@@ -625,6 +626,8 @@ struct Checker
     std::set<std::string> fixed_fields = {}, fixed_locals = {};
     std::string method_ret = {}; // the declared return type of the method in progress
     std::map<std::string, std::string> field_types = {}; // the declared type of each field
+    std::set<const Expr*> property_targets = {}; // the property targets of "=": not reads
+    std::set<const Expr*> ordered = {}; // the nodes that check_eval_order has seen
     std::set<const Expr*> callee_names = {}; // names in the callee place of a call
     std::set<const Expr*> arg_names = {}; // the arguments of a call: a method group is valid there
     std::map<std::string, RefInfo> refs = {}; // the "ref" locals that are live in the body in progress
@@ -2103,6 +2106,19 @@ struct Checker
 
     std::map<std::string, FieldWrites> field_writes_memo = {};
 
+    // The receiver of an element call ("a.back" or "x.at" of "x.at(0)"), or null. The result is a place
+    // inside the receiver.
+    static const Expr* element_receiver(const Expr& e)
+    {
+        const auto* c = std::get_if<CallExpr>(&e.v);
+        if (!c || !c->callee)
+            return nullptr;
+        if (const auto* n = std::get_if<NameExpr>(&c->callee->v))
+            return n->parts.size() >= 2 && is_element_call(n->parts.back()) ? c->callee.get() : nullptr;
+        const auto* m = std::get_if<MemberExpr>(&c->callee->v);
+        return m && is_element_call(m->name) ? m->obj.get() : nullptr;
+    }
+
     // The field at the base of a place in the body of an own method, or empty. "local": a local name.
     template <class Local>
     std::string field_base(const Expr* e, Local&& local) const
@@ -2125,10 +2141,19 @@ struct Checker
             else if (const auto* u = std::get_if<UnaryExpr>(&e->v))
                 e = u->operand.get();
             else
-                return std::string();
+                e = element_receiver(*e);
         }
         return std::string();
     }
+
+    // True when a call of "method" on the field can change it. An element call reads like an index.
+    bool field_call_writes(const std::string& field, const std::string& method)
+    {
+        auto f = field_types.find(field);
+        return f == field_types.end() || (!is_element_call(method) && call_writes(f->second, method));
+    }
+
+    static bool is_element_call(const std::string& n) { return n == "front" || n == "back" || n == "at"; }
 
     // The fields that the own method "name" (each overload) can change, through the calls of own methods too.
     const FieldWrites& own_field_writes(const std::string& name)
@@ -2172,7 +2197,7 @@ struct Checker
                     if (const std::string f = field_base(e, local); !f.empty())
                         fw.fields.insert(f);
                 };
-                std::set<const Expr*> member_objs;
+                std::set<const Expr*> member_objs, prop_targets;
                 auto fs = [&](const Stmt& st)
                 {
                     if (const auto* d = std::get_if<VarDeclStmt>(&st.v); d && d->is_ref)
@@ -2182,6 +2207,7 @@ struct Checker
                 };
                 auto fe = [&](const Expr& x)
                 {
+                    property_use(x, prop_targets, local, fw);
                     if (const auto* me = std::get_if<MemberExpr>(&x.v))
                         member_objs.insert(me->obj.get());
                     else if ((std::holds_alternative<ThisExpr>(x.v) && !member_objs.count(&x))
@@ -2206,15 +2232,24 @@ struct Checker
                             member_objs.insert(cm->obj.get());
                         }
                         else if (cn && cn->parts.size() >= 2)
-                            add(c->callee.get());
+                        {
+                            if (cn->parts.size() > 2 || field_call_writes(cn->parts[0], cn->parts[1]))
+                                add(c->callee.get());
+                        }
                         else if (cm)
-                            add(cm->obj.get());
+                        {
+                            const auto* fm = cm->obj ? std::get_if<MemberExpr>(&cm->obj->v) : nullptr;
+                            const bool field = fm && fm->obj && std::holds_alternative<ThisExpr>(fm->obj->v);
+                            if (!is_element_call(cm->name) && (!field || field_call_writes(fm->name, cm->name)))
+                                add(cm->obj.get());
+                        }
                         if (callee.empty())
                             return;
                         if (has_own_method(callee))
                         {
                             const FieldWrites& o = own_field_writes(callee);
                             fw.all = fw.all || o.all;
+                            fw.by_property = fw.by_property || o.by_property;
                             fw.fields.insert(o.fields.begin(), o.fields.end());
                         }
                         else if (!cd.base.empty() && !types.is_script_class(fact_type(cd.base)))
@@ -2227,6 +2262,45 @@ struct Checker
                 make_walker(fe, fs).block(m.body);
             }
         return field_writes_memo[name] = fw;
+    }
+
+    // Adds the fields that an accessor can change at the node "x", and returns the property. A write of
+    // "K" or "this.K" runs the setter, and each other use runs the getter. "targets": the targets of "=".
+    template <class Local>
+    std::string property_use(const Expr& x, std::set<const Expr*>& targets, Local&& local, FieldWrites& fw)
+    {
+        const Expr* t = nullptr;
+        bool setter = false;
+        const auto* b = std::get_if<BinaryExpr>(&x.v);
+        const auto* u = std::get_if<UnaryExpr>(&x.v);
+        if (b && is_assign_op(b->op))
+            t = b->lhs.get(), setter = true;
+        else if (u && (u->op == "++" || u->op == "--"))
+            t = u->operand.get(), setter = true;
+        else if (!targets.count(&x))
+            t = &x;
+        while (t && std::holds_alternative<ParenExpr>(t->v))
+            t = std::get<ParenExpr>(t->v).inner.get();
+        if (!t)
+            return {};
+        std::string name;
+        if (const auto* n = std::get_if<NameExpr>(&t->v))
+        {
+            if (!n->parts.empty() && (!setter || n->parts.size() == 1) && !local(n->parts[0]))
+                name = n->parts[0];
+        }
+        else if (const auto* m = std::get_if<MemberExpr>(&t->v);
+            m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
+            name = m->name;
+        if (std::none_of(cd.props.begin(), cd.props.end(), [&](const Property& p) { return p.name == name; }))
+            return {};
+        if (b && b->op == "=")
+            targets.insert(t); // not a read
+        const FieldWrites& o = own_field_writes((setter ? "set_" : "get_") + name);
+        fw.all = fw.all || o.all;
+        fw.by_property = fw.by_property || o.all || !o.fields.empty();
+        fw.fields.insert(o.fields.begin(), o.fields.end());
+        return name;
     }
 
     // True when the call "M()" on a receiver of the type can change the receiver: a method of a script
@@ -2273,6 +2347,8 @@ struct Checker
             return p->inner ? chain_root(*p->inner) : std::string();
         if (const auto* u = std::get_if<UnaryExpr>(&e.v); u && is_bang(*u))
             return chain_root(*u->operand);
+        if (const Expr* o = element_receiver(e))
+            return chain_root(*o);
         return std::string();
     }
 
@@ -2314,9 +2390,15 @@ struct Checker
     // The kills of the stale rule (borrow_flow.h). The flow pass gives the error at a later use.
     void check_invalidation(const Expr& e)
     {
+        if (!is_cpp)
+        {
+            FieldWrites fw;
+            const auto local = [this](const std::string& n) { return locals.count(n) != 0; };
+            if (const std::string prop = property_use(e, property_targets, local, fw); !prop.empty())
+                kill_this(e, pos_of(e), "the property '" + prop + "'", &fw);
+        }
         if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
         {
-            auto is_element_call = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
             // An unqualified call "M()" or "this.M()": an own method that writes, or a native base method.
             const std::string own = own_callee_name(*c);
             const bool base_call = !own.empty() && !own_ref_method(own) && !locals.count(own) && !is_cpp
@@ -2325,7 +2407,7 @@ struct Checker
                     || facts->method(fact_type(cd.base), own) == '?');
             if (!own.empty() && !is_cpp && base_call)
                 kill_this(e, c->pos, "'" + own + "()'");
-            else if (!own.empty() && !is_cpp && own_method_writes(own))
+            else if (!own.empty() && !is_cpp && (own_method_writes(own) || own_field_writes(own).by_property))
                 kill_this(e, c->pos, "'" + own + "()'", &own_field_writes(own));
             else if (!own.empty() && !is_cpp && !has_own_method(own) && (locals.count(own) || field_names.count(own)))
                 kill_this(e, c->pos, "'" + own + "()'"); // a delegate can run any code
@@ -2336,6 +2418,10 @@ struct Checker
                             const auto* on = std::get_if<NameExpr>(&o.v);
                             return on && on->parts.size() == 1 ? name_type(on->parts[0]) : expr_type(o);
                         }));
+            // The callee gets "this" or the owner object of a ref: it can change the object.
+            if (!is_cpp)
+                for (const ExprP& a : c->args)
+                    kill_argument(e, *c, a.get());
             // An argument at a "ref" or "out" parameter of an own method can change the shape of the container.
             if (!own.empty())
                 for (size_t i = 0; i < c->args.size(); ++i)
@@ -2375,7 +2461,8 @@ struct Checker
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             kill_value_rebuild(e, *b);
-            if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v))
+            if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v)
+                && !element_receiver(*b->lhs))
             {
                 // shortcut: a write to an element keeps the shape of its container; a borrow into the old
                 // element value is not seen. Upgrade when the checker knows element types.
@@ -2388,6 +2475,136 @@ struct Checker
                         direct == r && is_replaceable_type(t));
             }
         }
+    }
+
+    void kill_argument(const Expr& node, const CallExpr& c, const Expr* a)
+    {
+        while (a)
+        {
+            if (const auto* p = std::get_if<ParenExpr>(&a->v))
+                a = p->inner.get();
+            else if (const auto* u = std::get_if<UnaryExpr>(&a->v); u && !u->op.empty() && u->op.front() == '(')
+                a = u->operand.get();
+            else if (const auto* b = std::get_if<BinaryExpr>(&a->v); b && b->op == "as")
+                a = b->lhs.get();
+            else
+                break;
+        }
+        if (!a)
+            return;
+        if (std::holds_alternative<ThisExpr>(a->v))
+        {
+            kill_this(node, c.pos, "'" + chain_text(*c.callee) + "(this)'");
+            return;
+        }
+        const auto* n = std::get_if<NameExpr>(&a->v);
+        const auto* m = std::get_if<MemberExpr>(&a->v);
+        if (!(n && n->parts.size() == 1) && !(m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v)))
+            return;
+        const std::string type = n ? name_type(n->parts[0]) : expr_type(*a);
+        const std::string r = chain_root(*a);
+        if (!r.empty() && (type.empty() || is_replaceable_type(type)))
+            kill_root(node, c.pos, r, "'" + chain_text(*c.callee) + "(" + root_text(r) + ")'");
+    }
+
+    // The locals that an expression changes and uses.
+    struct Effects
+    {
+        std::set<std::string> changes, uses;
+    };
+
+    // C++ gives the operands of one expression no fixed order. So a local that one child changes must not
+    // occur in a different child. "bad": the first such name. Only "&&", "||", "??", "?:" and "," have an order.
+    Effects check_eval_order(const Expr& e, std::string& bad)
+    {
+        ordered.insert(&e);
+        std::vector<Effects> kids;
+        const auto kid = [&](const ExprP& x)
+        {
+            if (x)
+                kids.push_back(check_eval_order(*x, bad));
+        };
+        const auto all = [&](const auto& list)
+        {
+            for (const ExprP& x : list)
+                kid(x);
+        };
+        const auto whole_local = [this](const Expr* x) -> std::string
+        {
+            while (x && std::holds_alternative<ParenExpr>(x->v))
+                x = std::get<ParenExpr>(x->v).inner.get();
+            const auto* n = x ? std::get_if<NameExpr>(&x->v) : nullptr;
+            return n && n->parts.size() == 1 && locals.count(n->parts[0]) ? n->parts[0] : std::string();
+        };
+        Effects out;
+        bool in_order = std::holds_alternative<TernaryExpr>(e.v);
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+        {
+            if (!n->parts.empty() && locals.count(n->parts[0]))
+                out.uses.insert(n->parts[0]);
+        }
+        else if (const auto* m = std::get_if<MemberExpr>(&e.v))
+            kid(m->obj);
+        else if (const auto* c = std::get_if<CallExpr>(&e.v))
+        {
+            kid(c->callee);
+            all(c->args);
+        }
+        else if (const auto* ix = std::get_if<IndexExpr>(&e.v))
+        {
+            kid(ix->obj);
+            kid(ix->index);
+        }
+        else if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+        {
+            kid(u->operand);
+            if (const std::string name = whole_local(u->operand.get());
+                !name.empty() && (u->op == "++" || u->op == "--"))
+                out.changes.insert(name);
+        }
+        else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
+        {
+            kid(b->lhs);
+            kid(b->rhs);
+            in_order = b->op == "&&" || b->op == "||" || b->op == "??" || b->op == ",";
+            if (const std::string name = whole_local(b->lhs.get()); !name.empty() && is_assign_op(b->op))
+            {
+                out.changes.insert(name);
+                if (b->op == "=" && !kids.empty())
+                    kids.front().uses.erase(name); // the target of "=" is not a use
+            }
+        }
+        else if (const auto* t = std::get_if<TernaryExpr>(&e.v))
+        {
+            kid(t->cond);
+            kid(t->a);
+            kid(t->b);
+        }
+        else if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            kid(p->inner);
+        else if (const auto* nw = std::get_if<NewExpr>(&e.v))
+            all(nw->args);
+        else if (const auto* tt = std::get_if<TypeTestExpr>(&e.v))
+            kid(tt->obj);
+        else if (const auto* ip = std::get_if<InterpExpr>(&e.v))
+            all(ip->args);
+        else if (const auto* co = std::get_if<CollectionExpr>(&e.v))
+        {
+            all(co->elems);
+            all(co->values);
+        }
+        // A callee is a child too: the lowering passes the receiver of a script method as an argument.
+        for (size_t i = 0; !in_order && bad.empty() && i < kids.size(); ++i)
+            for (const std::string& name : kids[i].changes)
+                for (size_t j = 0; j < kids.size(); ++j)
+                    if (j != i && kids[j].uses.count(name))
+                        bad = name;
+        for (const Effects& k : kids)
+        {
+            out.changes.insert(k.changes.begin(), k.changes.end());
+            out.uses.insert(k.uses.begin(), k.uses.end());
+        }
+        return out;
     }
 
     // The text of a callee chain for a message: "skeleton.SetNumBones" or "this.items.push_back".
@@ -2455,7 +2672,7 @@ struct Checker
             else if (const auto* u = std::get_if<UnaryExpr>(&e->v))
                 e = u->operand.get();
             else
-                return std::string();
+                e = element_receiver(*e);
         }
         return std::string();
     }
@@ -2646,6 +2863,14 @@ struct Checker
             check_out_write(e);
         if (!is_cpp && !refs.empty())
             check_invalidation(e);
+        if (!is_cpp && !ordered.count(&e))
+        {
+            std::string bad;
+            check_eval_order(e, bad);
+            if (!bad.empty())
+                error(pos_of(e),
+                    "'" + bad + "' changes and is used again in one expression: put the change in its own statement");
+        }
         if (auto* un = std::get_if<UnaryExpr>(&e.v))
         {
             check_cast(*un);
@@ -4568,6 +4793,8 @@ struct QueryCollector
     std::map<std::string, QType> env = {};
     std::map<std::string, std::string> value_params = {}; // name to the type: the parameters for "methods"
     bool borrow_body = false; // the body in progress has a "ref" or "out" local or "foreach" variable
+    // A body of the class has a borrow: the stale rule reads the calls of each body of the class then.
+    bool class_borrows = false;
     std::map<std::string, std::string> fact_keys = {}; // a local: container_fact_key of its type
     std::set<std::string> param_names = {}; // the by-value parameters of the body in progress
 
@@ -4863,7 +5090,8 @@ struct QueryCollector
         if (auto* n = std::get_if<NameExpr>(&c.callee->v))
         {
             // "M()" of a native base in a body with a borrow: the stale rule asks the base
-            if (n->parts.size() == 1 && borrow_body && cls && !cls->base.empty() && !locals.count(n->parts[0]))
+            if (n->parts.size() == 1 && (borrow_body || class_borrows) && cls && !cls->base.empty()
+                && !locals.count(n->parts[0]))
                 out.methods[cls->base].insert(n->parts[0]);
             if (n->parts.size() != 2)
                 return;
@@ -4896,10 +5124,10 @@ struct QueryCollector
         auto it = value_params.find(obj);
         if (it != value_params.end() && !fn.empty())
             out.methods[it->second].insert(fn);
-        else if (borrow_body && !fn.empty() && fact_keys.count(obj))
+        else if ((borrow_body || class_borrows) && !fn.empty() && fact_keys.count(obj))
             out.methods[fact_keys[obj]].insert(fn);
-        else if (borrow_body && !fn.empty() && !obj.empty())
-        { // the stale rule asks the receiver of each call in a body with a borrow (borrow_flow.h)
+        else if ((borrow_body || class_borrows) && !fn.empty() && !obj.empty())
+        { // the stale rule asks the receiver of each call (borrow_flow.h)
             const QType q = name_type(obj);
             // a script type in the text would break the probe of all facts
             if (!q.cpp.empty() && q.cpp.rfind("decltype", 0) != 0 && !mentions_script(q.cpp))
@@ -5028,6 +5256,20 @@ struct QueryCollector
         return n && n->parts.size() == 1 ? &n->parts[0] : nullptr;
     }
 
+    static bool has_borrow(const BlockStmt& block)
+    {
+        bool found = false;
+        auto be = [](const Expr&) {};
+        auto bs = [&](const Stmt& st)
+        {
+            const auto* d = std::get_if<VarDeclStmt>(&st.v);
+            const auto* fo = std::get_if<ForOfStmt>(&st.v);
+            found = found || (d && d->is_ref) || (fo && fo->is_ref);
+        };
+        make_walker(be, bs).block(block);
+        return found;
+    }
+
     void body(const std::vector<Param>& params, const BlockStmt& block, const std::vector<Param>* extra = nullptr)
     {
         locals.clear();
@@ -5035,15 +5277,7 @@ struct QueryCollector
         value_params.clear();
         param_names.clear();
         fact_keys.clear();
-        borrow_body = false;
-        auto be = [](const Expr&) {};
-        auto bs = [&](const Stmt& st)
-        {
-            const auto* d = std::get_if<VarDeclStmt>(&st.v);
-            const auto* fo = std::get_if<ForOfStmt>(&st.v);
-            borrow_body = borrow_body || (d && d->is_ref) || (fo && fo->is_ref);
-        };
-        make_walker(be, bs).block(block);
+        borrow_body = has_borrow(block);
         auto add = [&](const Param& p)
         {
             const std::string& t = p.script_type.empty() ? p.type : p.script_type;
@@ -5145,6 +5379,8 @@ struct QueryCollector
         {
             cls = &c;
             allow_this = true;
+            class_borrows =
+                std::any_of(c.methods.begin(), c.methods.end(), [](const Method& m) { return has_borrow(m.body); });
             for (const Method& m : c.methods)
                 body(m.params, m.body);
             // A static method has no object: a bare name is never a member of the class.
