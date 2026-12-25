@@ -314,12 +314,13 @@ void ClangdProcess::reader_loop()
             cv_.notify_all();
         }
     }
+    const bool own_end = !stopping_; // read before the wake: the woken caller can call stop() at once
     closed_ = true;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         cv_.notify_all();
     }
-    if (!stopping_ && on_exit)
+    if (own_end && on_exit)
         on_exit();
 }
 

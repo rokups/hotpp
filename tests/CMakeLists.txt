@@ -19,7 +19,7 @@ add_test(NAME module_link_options
 # A script name that ends with ".cpp.hot" stops the configure step.
 add_test(NAME hot_add_scripts_cpp_hot_name
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_cpp_hot_name.cmake)
-set_tests_properties(hot_add_scripts_cpp_hot_name PROPERTIES PASS_REGULAR_EXPRESSION "ends with \\.cpp\\.hot")
+set_tests_properties(hot_add_scripts_cpp_hot_name PROPERTIES PASS_REGULAR_EXPRESSION "ends[ \n]+with[ \n]+\\.cpp\\.hot") # CMake breaks a long line
 # The ROOT form of hot_add_scripts: ROOT with SCRIPTS, and a second table for one program, stop the configure step.
 add_test(NAME hot_add_scripts_root_and_scripts
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=both -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
