@@ -446,7 +446,8 @@ TEST(EvalOrder, ChangeAndUseInOneExpressionIsAnError)
             + body + "\n    }\n}\n";
     };
     const std::string message = "'i' changes and is used again in one expression: put the change in its own statement";
-    for (const char* body : {"int k = i++ + i;", "F(i++, i);", "l[i] += i++;", "l[i++] = i;", "i += i++;"})
+    for (const char* body : {"int k = i++ + i;", "F(i++, i);", "l[i] += i++;", "l[i++] = i;", "i += i++;",
+             "P p = new P(); p.Add(i++).Add(i++);"})
         EXPECT_TRUE(has(translate_text(script(body)).diagnostics, message)) << body;
     for (const char* body : {"int k = c ? i++ : i;", "i = i + 1;", "bool b = i++ < 3 && l[i] > 0;", "i = i++;",
              "var f = () => { int j = 0; j++; }; F(i, 1);", "F(i++, 1);"})
@@ -461,7 +462,8 @@ TEST(Unsafe, VarPointersNeedUnsafe)
     TempDir dir;
     write_file(dir.path() / "n.h",
         "#pragma once\n#include <vector>\nstruct W { int v; };\ninline int* Ints() { static int a[2]; return a; }\n"
-        "struct It { using iterator = int*; int a[2]; iterator begin() { return a; } };\n");
+        "struct It { using iterator = int*; int a[2]; iterator begin() { return a; } iterator erase_first(int) { "
+        "return a; } };\n");
     auto run = [&](const std::string& body)
     {
         return hotc::translate(temp_options(dir,
@@ -476,11 +478,53 @@ TEST(Unsafe, VarPointersNeedUnsafe)
         const hotc::TranslateResult r = run(body);
         EXPECT_TRUE(has(r.diagnostics, "needs an 'unsafe { }' block")) << body << r.diagnostics;
     }
-    for (const char* body : {"var q = it.begin(); q++;", "var q = l.begin(); ++q; int k = *q;", "var q = p;",
-             "unsafe { var q = Ints(); int k = q[1]; }", "var q = w; var r = (W*)q;"})
+    for (const char* body :
+        {"var q = it.begin(); q++;", "var q = it.erase_first(1); q++;", "var q = l.begin(); ++q; int k = *q;",
+            "var q = p;", "unsafe { var q = Ints(); int k = q[1]; }", "var q = w; var r = (W*)q;"})
     {
         const hotc::TranslateResult r = run(body);
         EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+}
+
+// HOT: a call that only reads a field is no change. A setter write through an own method is one.
+std::string reader_script(const std::string& body)
+{
+    return "using <vector>;\nclass P {\n    public std.vector<int> items;\n"
+           "    public int Count { get { return (int)items.size(); } }\n"
+           "    public bool Any { get { return !items.empty(); } }\n"
+           "    public int Last { get { return items.back() + items[items.size() - 1]; } }\n"
+           "    public int Top { get { return Size(); } set { int k = Size() + value; } }\n"
+           "    public int Clear { get { return 0; } set { items.clear(); } }\n"
+           "    public int Size() { return (int)this.items.size(); }\n"
+           "    public void Set() { Clear = 1; }\n"
+           "    public void Set2() { Set(); }\n"
+           "    public void Read() { int k = Count; }\n"
+           "    public void T() {\n"
+        + body + "\n    }\n}\n";
+}
+
+TEST(BorrowFlow, ReaderCallsInAccessorsAreNotKills)
+{
+    for (const char* use :
+        {"int k = Count;", "bool k = Any;", "int k = Last;", "Top = 2;", "int k = Top;", "int k = Size();", "Read();"})
+    {
+        const hotc::TranslateResult r =
+            translate_text(reader_script("ref var e = items[0];\n" + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(r.ok) << use << r.diagnostics;
+    }
+    const hotc::TranslateResult r =
+        translate_text(reader_script("foreach (ref var e in items) { if (e < Count) e = 5; }"));
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+TEST(BorrowFlow, OwnMethodThatWritesThroughASetterIsAKill)
+{
+    for (const char* use : {"Set();", "Set2();", "this.Set2();"})
+    {
+        const hotc::TranslateResult r =
+            translate_text(reader_script("ref var e = items[0];\n" + std::string(use) + "\ne = 5;"));
+        EXPECT_TRUE(has(r.diagnostics, "'e' is stale")) << use << r.diagnostics;
     }
 }
 

@@ -116,7 +116,8 @@ struct UnsafeGates
             return false;
         static const std::set<std::string> names{"begin", "end", "cbegin", "cend", "rbegin", "rend", "find", "find_if",
             "find_as", "lower_bound", "upper_bound", "erase", "insert", "emplace", "min_element", "max_element",
-            "remove", "remove_if", "unique", "partition"};
+            "remove", "remove_if", "unique", "partition", "erase_first", "erase_first_unsorted", "erase_last",
+            "erase_last_unsorted", "erase_unsorted", "find_first_of", "adjacent_find", "next", "prev"};
         const auto* n = std::get_if<NameExpr>(&c->callee->v);
         const auto* m = std::get_if<MemberExpr>(&c->callee->v);
         return (n && !n->parts.empty() && names.count(n->parts.back())) || (m && names.count(m->name));

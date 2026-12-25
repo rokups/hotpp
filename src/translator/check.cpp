@@ -585,6 +585,7 @@ struct FieldWrites
 {
     std::set<std::string> fields;
     bool all = false;
+    bool by_property = false; // a setter or a getter writes, also through a called own method
 };
 
 struct Checker
@@ -2132,6 +2133,15 @@ struct Checker
         return std::string();
     }
 
+    // True when a call of "method" on the field can change it. An element call reads like an index.
+    bool field_call_writes(const std::string& field, const std::string& method)
+    {
+        auto f = field_types.find(field);
+        return f == field_types.end() || (!is_element_call(method) && call_writes(f->second, method));
+    }
+
+    static bool is_element_call(const std::string& n) { return n == "front" || n == "back" || n == "at"; }
+
     // The fields that the own method "name" (each overload) can change, through the calls of own methods too.
     const FieldWrites& own_field_writes(const std::string& name)
     {
@@ -2209,15 +2219,24 @@ struct Checker
                             member_objs.insert(cm->obj.get());
                         }
                         else if (cn && cn->parts.size() >= 2)
-                            add(c->callee.get());
+                        {
+                            if (cn->parts.size() > 2 || field_call_writes(cn->parts[0], cn->parts[1]))
+                                add(c->callee.get());
+                        }
                         else if (cm)
-                            add(cm->obj.get());
+                        {
+                            const auto* fm = cm->obj ? std::get_if<MemberExpr>(&cm->obj->v) : nullptr;
+                            if (!(fm && fm->obj && std::holds_alternative<ThisExpr>(fm->obj->v))
+                                || field_call_writes(fm->name, cm->name))
+                                add(cm->obj.get());
+                        }
                         if (callee.empty())
                             return;
                         if (has_own_method(callee))
                         {
                             const FieldWrites& o = own_field_writes(callee);
                             fw.all = fw.all || o.all;
+                            fw.by_property = fw.by_property || o.by_property;
                             fw.fields.insert(o.fields.begin(), o.fields.end());
                         }
                         else if (!cd.base.empty() && !types.is_script_class(fact_type(cd.base)))
@@ -2232,8 +2251,6 @@ struct Checker
         return field_writes_memo[name] = fw;
     }
 
-    // shortcut: the const inference does not see a property write, so a call of an own method that writes
-    // only through a setter gives no kill. Teach self_writing_methods (const_infer.cpp) the properties.
     // Adds the fields that an accessor can change at the node "x", and returns the property. A write of
     // "K" or "this.K" runs the setter, and each other use runs the getter. "targets": the targets of "=".
     template <class Local>
@@ -2268,6 +2285,7 @@ struct Checker
             targets.insert(t); // not a read
         const FieldWrites& o = own_field_writes((setter ? "set_" : "get_") + name);
         fw.all = fw.all || o.all;
+        fw.by_property = fw.by_property || o.all || !o.fields.empty();
         fw.fields.insert(o.fields.begin(), o.fields.end());
         return name;
     }
@@ -2366,7 +2384,6 @@ struct Checker
         }
         if (const auto* c = std::get_if<CallExpr>(&e.v); c && c->callee)
         {
-            auto is_element_call = [](const std::string& n) { return n == "front" || n == "back" || n == "at"; };
             // An unqualified call "M()" or "this.M()": an own method that writes, or a native base method.
             const std::string own = own_callee_name(*c);
             const bool base_call = !own.empty() && !own_ref_method(own) && !locals.count(own) && !is_cpp
@@ -2375,7 +2392,7 @@ struct Checker
                     || facts->method(fact_type(cd.base), own) == '?');
             if (!own.empty() && !is_cpp && base_call)
                 kill_this(e, c->pos, "'" + own + "()'");
-            else if (!own.empty() && !is_cpp && own_method_writes(own))
+            else if (!own.empty() && !is_cpp && (own_method_writes(own) || own_field_writes(own).by_property))
                 kill_this(e, c->pos, "'" + own + "()'", &own_field_writes(own));
             else if (!own.empty() && !is_cpp && !has_own_method(own) && (locals.count(own) || field_names.count(own)))
                 kill_this(e, c->pos, "'" + own + "()'"); // a delegate can run any code
@@ -2560,6 +2577,7 @@ struct Checker
             all(co->elems);
             all(co->values);
         }
+        // A callee is a child too: the lowering passes the receiver of a script method as an argument.
         for (size_t i = 0; !in_order && bad.empty() && i < kids.size(); ++i)
             for (const std::string& name : kids[i].changes)
                 for (size_t j = 0; j < kids.size(); ++j)
@@ -4759,6 +4777,8 @@ struct QueryCollector
     std::map<std::string, QType> env = {};
     std::map<std::string, std::string> value_params = {}; // name to the type: the parameters for "methods"
     bool borrow_body = false; // the body in progress has a "ref" or "out" local or "foreach" variable
+    // A body of the class has a borrow: the stale rule reads the calls of each body of the class then.
+    bool class_borrows = false;
     std::map<std::string, std::string> fact_keys = {}; // a local: container_fact_key of its type
     std::set<std::string> param_names = {}; // the by-value parameters of the body in progress
 
@@ -5054,7 +5074,8 @@ struct QueryCollector
         if (auto* n = std::get_if<NameExpr>(&c.callee->v))
         {
             // "M()" of a native base in a body with a borrow: the stale rule asks the base
-            if (n->parts.size() == 1 && borrow_body && cls && !cls->base.empty() && !locals.count(n->parts[0]))
+            if (n->parts.size() == 1 && (borrow_body || class_borrows) && cls && !cls->base.empty()
+                && !locals.count(n->parts[0]))
                 out.methods[cls->base].insert(n->parts[0]);
             if (n->parts.size() != 2)
                 return;
@@ -5087,10 +5108,10 @@ struct QueryCollector
         auto it = value_params.find(obj);
         if (it != value_params.end() && !fn.empty())
             out.methods[it->second].insert(fn);
-        else if (borrow_body && !fn.empty() && fact_keys.count(obj))
+        else if ((borrow_body || class_borrows) && !fn.empty() && fact_keys.count(obj))
             out.methods[fact_keys[obj]].insert(fn);
-        else if (borrow_body && !fn.empty() && !obj.empty())
-        { // the stale rule asks the receiver of each call in a body with a borrow (borrow_flow.h)
+        else if ((borrow_body || class_borrows) && !fn.empty() && !obj.empty())
+        { // the stale rule asks the receiver of each call (borrow_flow.h)
             const QType q = name_type(obj);
             // a script type in the text would break the probe of all facts
             if (!q.cpp.empty() && q.cpp.rfind("decltype", 0) != 0 && !mentions_script(q.cpp))
@@ -5219,6 +5240,20 @@ struct QueryCollector
         return n && n->parts.size() == 1 ? &n->parts[0] : nullptr;
     }
 
+    static bool has_borrow(const BlockStmt& block)
+    {
+        bool found = false;
+        auto be = [](const Expr&) {};
+        auto bs = [&](const Stmt& st)
+        {
+            const auto* d = std::get_if<VarDeclStmt>(&st.v);
+            const auto* fo = std::get_if<ForOfStmt>(&st.v);
+            found = found || (d && d->is_ref) || (fo && fo->is_ref);
+        };
+        make_walker(be, bs).block(block);
+        return found;
+    }
+
     void body(const std::vector<Param>& params, const BlockStmt& block, const std::vector<Param>* extra = nullptr)
     {
         locals.clear();
@@ -5226,15 +5261,7 @@ struct QueryCollector
         value_params.clear();
         param_names.clear();
         fact_keys.clear();
-        borrow_body = false;
-        auto be = [](const Expr&) {};
-        auto bs = [&](const Stmt& st)
-        {
-            const auto* d = std::get_if<VarDeclStmt>(&st.v);
-            const auto* fo = std::get_if<ForOfStmt>(&st.v);
-            borrow_body = borrow_body || (d && d->is_ref) || (fo && fo->is_ref);
-        };
-        make_walker(be, bs).block(block);
+        borrow_body = has_borrow(block);
         auto add = [&](const Param& p)
         {
             const std::string& t = p.script_type.empty() ? p.type : p.script_type;
@@ -5336,6 +5363,8 @@ struct QueryCollector
         {
             cls = &c;
             allow_this = true;
+            class_borrows =
+                std::any_of(c.methods.begin(), c.methods.end(), [](const Method& m) { return has_borrow(m.body); });
             for (const Method& m : c.methods)
                 body(m.params, m.body);
             // A static method has no object: a bare name is never a member of the class.

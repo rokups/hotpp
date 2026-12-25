@@ -42,6 +42,8 @@ A `ref` or `out` borrow (also a `foreach` variable) goes stale in these cases:
 
 A module function call is not a kill, unless it gets `this` or the owner object. An own method that does not write the borrowed field is not a kill. The error is at the use of the stale borrow: `'r' is stale: 'xs.clear()' at line 25 can free its target. Copy the value with 'var', or move the use before the call`. A `var` copy never goes stale. A `T*` local gets no compile-time stale error.
 
+So `foreach (ref var x in items) { Eat(x, this); }` is an error, because `Eat` can change `items`. Pass only what the callee needs, or loop over the indexes: `for (int i = 0; i < items.size(); i++) { Eat(items[i], this); }`. In the loop form, `Eat` must take `x` by value, or `Eat` must not change `items`.
+
 A stable borrow stays valid: a field path, or an inline getter that returns one field path of `this`. A receiver with an element step is not stable. Assigning a new handle to the owner ends the stable borrows below it.
 
 ## Pin and references
