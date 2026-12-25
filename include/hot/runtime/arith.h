@@ -161,6 +161,15 @@ HOT_HIDDEN constexpr decltype(auto) mod_assign(A& a, B&& b)
     return a %= std::forward<B>(b);
 }
 
+namespace detail
+{
+// True when "a + b" gives a pointer: a class that converts to a number moves the literal too.
+template <class A, class B, class = void> constexpr bool sum_is_pointer_v = false;
+template <class A, class B>
+constexpr bool sum_is_pointer_v<A, B, std::void_t<decltype(std::declval<A>() + std::declval<B>())>> =
+    std::is_pointer_v<std::decay_t<decltype(std::declval<A>() + std::declval<B>())>>;
+} // namespace detail
+
 // "text" + v and v + "text" where hotc does not know the type of v. C++ moves the pointer of the
 // literal for a number, so this is an error. Any other type keeps its own operator.
 template <class A, class B> HOT_HIDDEN constexpr auto lit_add(A&& a, B&& b)
@@ -169,6 +178,8 @@ template <class A, class B> HOT_HIDDEN constexpr auto lit_add(A&& a, B&& b)
     using Y = std::remove_cv_t<std::remove_reference_t<B>>;
     static_assert(!std::is_arithmetic_v<X> && !std::is_enum_v<X> && !std::is_arithmetic_v<Y> && !std::is_enum_v<Y>,
         "a string literal plus a number does not make text: write $\"abc{k}\"");
+    static_assert(
+        !detail::sum_is_pointer_v<A, B>, "a string literal plus a number does not make text: write $\"abc{k}\"");
     return std::forward<A>(a) + std::forward<B>(b);
 }
 

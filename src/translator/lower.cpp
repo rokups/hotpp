@@ -3434,7 +3434,12 @@ struct Lowerer
     {
         if (!r.obj)
             return raw("__self", 0);
-        implicit_unwrap(*r.obj); // "n.P" on a null "N?" throws (design 07)
+        // "n.P" on a null "N?" throws (design 07). "N??" has two levels, so unwrap each one.
+        for (const Expr* before = nullptr; before != r.obj->get();)
+        {
+            before = r.obj->get();
+            implicit_unwrap(*r.obj);
+        }
         expr(*r.obj);
         CallExpr c;
         c.pos = pos;
@@ -4011,12 +4016,14 @@ struct Lowerer
                 bin.rhs = is_inc ? std::move(value) : make_expr(ParenExpr{std::move(value), pos});
                 bin.pos = pos;
                 if ((op == "/" || op == "%") && div_checked(lk, *bin.rhs))
-                    value = call_of(std::string("hot::") + (checked_depth > 0 ? "checked_" : "") + (op == "/" ? "div" : "mod"),
-                        args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
+                    value =
+                        call_of(checked_depth > 0 ? std::string("hot::op_checked_") + (op == "/" ? "div{}" : "mod{}")
+                                                  : std::string(op == "/" ? "hot::div" : "hot::mod"),
+                            args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else if ((op == "<<" || op == ">>") && is_int_shift(lk, *bin.rhs))
                     value = call_of(op == "<<" ? "hot::shl" : "hot::shr", args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else if (checked_depth > 0 && checked_helper(op) && lk != NumKind::Float && lk != NumKind::Other)
-                    value = call_of(std::string("hot::checked_") + checked_helper(op),
+                    value = call_of(std::string("hot::op_checked_") + checked_helper(op) + "{}",
                         args_of(std::move(bin.lhs), std::move(bin.rhs)), pos);
                 else
                     value = make_expr(std::move(bin));
@@ -7640,10 +7647,16 @@ struct Lowerer
         BlockStmt blk;
         blk.pos = es.pos;
         ExprP cond;
+        // A property is a call of the getter, so it goes in a temporary too. "P?.x" is "this.P?.x":
+        // the temporary then has the type of the property.
+        if (const auto* pn = std::get_if<NameExpr>(&m->obj->v);
+            pn && pn->parts.size() == 1 && !cx.locals.count(pn->parts[0]) && cx.cls && find_prop(*cx.cls, pn->parts[0]))
+        {
+            const std::string name = pn->parts[0];
+            const uint32_t at = pn->pos;
+            m->obj = make_expr(MemberExpr{make_expr(ThisExpr{at}), name, at, at});
+        }
         const auto* nm = std::get_if<NameExpr>(&m->obj->v);
-        // A property is a call of the getter, so it goes in a temporary too.
-        const bool is_prop =
-            nm && nm->parts.size() == 1 && !cx.locals.count(nm->parts[0]) && cx.cls && find_prop(*cx.cls, nm->parts[0]);
         if (element_receiver(es, m->obj))
         {
             // No reference to the element lives across the right side or an argument: the statement
@@ -7656,7 +7669,7 @@ struct Lowerer
             }
             cond = m->obj; // a deep copy
         }
-        else if (nm && nm->parts.size() == 1 && nm->template_args.empty() && !is_prop)
+        else if (nm && nm->parts.size() == 1 && nm->template_args.empty())
         {
             cond = copy_name(*nm);
         }

@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -15,6 +16,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 TEST(Arith, DivideAndModuloByZeroThrow)
 {
@@ -531,6 +533,11 @@ struct Sum
 };
 } // namespace
 
+// A class that converts to a number moves the pointer too: hot::lit_add refuses it.
+static_assert(hot::detail::sum_is_pointer_v<const char (&)[2], std::vector<bool>::reference>);
+static_assert(hot::detail::sum_is_pointer_v<const char (&)[2], std::atomic<int>&>);
+static_assert(!hot::detail::sum_is_pointer_v<const char (&)[2], std::string>);
+
 // hot::lit_add is "l + r" for a type that is not a number. It stays constexpr.
 TEST(Arith, LitAddKeepsTheOperatorOfTheType)
 {
@@ -551,4 +558,24 @@ TEST(ArithChecked, PropertyWriteThrowsOnOverflow)
     EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get, Box::set, &b, 1), hot::OverflowException);
     EXPECT_THROW(hot::prop_post<hot::op_checked_mul>(Box::get, Box::set, &b, 2), hot::OverflowException);
     EXPECT_EQ(b.v, INT32_MAX);
+}
+
+// A checked property write also checks the range of a small property type.
+TEST(ArithChecked, PropertyWriteThrowsForASmallType)
+{
+    struct Box
+    {
+        uint8_t b = UINT8_MAX;
+        int16_t s = INT16_MAX;
+        static uint8_t get_b(Box* x) { return x->b; }
+        static void set_b(Box* x, uint8_t v) { x->b = v; }
+        static int16_t get_s(Box* x) { return x->s; }
+        static void set_s(Box* x, int16_t v) { x->s = v; }
+    } x;
+    EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get_b, Box::set_b, &x, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_post<hot::op_checked_add>(Box::get_b, Box::set_b, &x, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_update<hot::op_checked_add>(Box::get_s, Box::set_s, &x, 1), hot::OverflowException);
+    EXPECT_THROW(hot::prop_post<hot::op_checked_add>(Box::get_s, Box::set_s, &x, 1), hot::OverflowException);
+    EXPECT_EQ(x.b, UINT8_MAX);
+    EXPECT_EQ(x.s, INT16_MAX);
 }

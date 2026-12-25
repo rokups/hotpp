@@ -58,6 +58,22 @@ TEST(NullablePropertyTranslation, AWriteCallsTheSetter)
         << r.cpp;
 }
 
+// "Prop?.V" on a bare property of "this" calls the setter. "N??" unwraps each level.
+TEST(NullablePropertyTranslation, AWriteThroughAPropertyAndTwoLevels)
+{
+    TempDir dir;
+    const hotc::TranslateResult r = hotc::translate(temp_options(dir,
+        "class N {\n    public int v = 0;\n    public int V { get => v; set => v = value; }\n}\n"
+        "class M {\n    public N? kept;\n    public N?? twice;\n    public N? Prop { get => kept; }\n"
+        "    public void Run(N?? nn) {\n        Prop?.V = 5;\n        Prop?.V += 5;\n"
+        "        nn.V = 1;\n        nn?.V = 2;\n        twice.V += 1;\n    }\n}\n"));
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    expect(r, "if (__safe0) N__set_V(");
+    expect(r, "if (__safe1) hot::prop_update<hot::op_add>(N__get_V, N__set_V, ");
+    expect(r, "hot::nonnull(hot::nonnull(nn, ");
+    expect(r, "hot::nonnull(hot::nonnull(__st->twice, ");
+}
+
 TEST(NullablePropertyTranslation, ASafeWriteInsideAnExpressionIsAnError)
 {
     for (const char* body : {"        int a = (n?.V = 1);", "        int a = (n?.V += 1);", "        ++n?.V;"})

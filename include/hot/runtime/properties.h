@@ -59,13 +59,18 @@ struct op_mod
         return hot::mod(std::forward<A>(a), std::forward<B>(b));
     }
 };
-// The operators of a compound property write in a "checked" block (arith.h).
+// The operators of a compound property write in a "checked" block (arith.h). "a" has the type of the
+// property. An integer result must fit that type: "byte" 255 + 1 is an int before the write.
 #define HOT_PROP_CHECKED(name) \
     struct op_##name \
     { \
         template <class A, class B> HOT_HIDDEN auto operator()(A&& a, B&& b) const \
         { \
-            return hot::name(std::forward<A>(a), std::forward<B>(b)); \
+            using T = detail::bare_t<A>; \
+            if constexpr (detail::checked_pair_v<A, B>) \
+                return detail::narrow_checked<T>(hot::name(std::forward<A>(a), std::forward<B>(b))); \
+            else \
+                return hot::name(std::forward<A>(a), std::forward<B>(b)); \
         } \
     };
 HOT_PROP_CHECKED(checked_add)
