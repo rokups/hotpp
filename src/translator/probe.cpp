@@ -2008,6 +2008,12 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
         if (const std::string p = cxs(clang_getFileName(f)); p != main_path) // the probe exists only in memory
         {
             text += "file " + p + "\n";
+            // probe_pch compares for equality, as libclang does. A missing stamp is "not fresh".
+            std::error_code e1, e2;
+            const auto time = std::filesystem::last_write_time(p, e1);
+            const auto size = std::filesystem::file_size(p, e2);
+            if (!e1 && !e2)
+                text += "stamp " + std::to_string(time.time_since_epoch().count()) + " " + std::to_string(size) + "\n";
             if (clang_Location_isInSystemHeader(clang_getLocation(tu, f, 1, 1)))
                 system += "system " + p + "\n";
         }

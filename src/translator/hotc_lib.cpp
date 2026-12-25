@@ -11338,18 +11338,24 @@ std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
     if (const char* off = std::getenv("HOT_PROBE_PCH"); off && std::strcmp(off, "0") == 0)
         return std::string();
     const std::string path = probe_pch_path(opt, dir);
-    // Fresh: a PCH that is not empty, its list of headers, and no header that is newer than the PCH.
+    // Fresh: a PCH that is not empty, its list of headers, and each header with the time and the size of the list.
     std::error_code ec;
-    const auto made = fs::last_write_time(path, ec);
-    bool fresh = !ec && fs::file_size(path, ec) > 0 && !ec;
+    bool fresh = fs::file_size(path, ec) > 0 && !ec;
     std::ifstream in(path + ".txt", std::ios::binary);
     fresh = fresh && in.is_open();
     for (std::string line; fresh && std::getline(in, line);)
         if (line.rfind("file ", 0) == 0)
-            fresh = fs::last_write_time(line.substr(5), ec) <= made && !ec;
+        {
+            const std::string file = line.substr(5);
+            std::error_code e1, e2;
+            const auto time = fs::last_write_time(file, e1);
+            const auto size = fs::file_size(file, e2);
+            fresh = std::getline(in, line) && !e1 && !e2
+                && line == "stamp " + std::to_string(time.time_since_epoch().count()) + " " + std::to_string(size);
+        }
     in.close();
     if (fresh)
-    { // the time of the list is the last use (a trim ranks by it); the PCH keeps its time for the check above
+    { // the time of the list is the last use (a trim ranks by it)
         fs::last_write_time(path + ".txt", fs::file_time_type::clock::now(), ec);
         return path;
     }

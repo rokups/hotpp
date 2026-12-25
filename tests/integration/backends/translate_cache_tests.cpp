@@ -1391,6 +1391,19 @@ TEST(ProbePch, MadeOnceUsedAgainMadeAgainAndATruncatedOneIsIgnored)
     fs::last_write_time(forced, made + std::chrono::seconds(10));
     EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
     EXPECT_GT(fs::last_write_time(pch), made);
+    // As libclang, probe_pch compares for equality: an older time or another size also makes it again.
+    const auto other = fs::last_write_time(forced) - std::chrono::seconds(100);
+    fs::last_write_time(forced, other);
+    const auto before_older = fs::last_write_time(pch);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), before_older);
+    write_file(forced, "#pragma once\nstruct HotPchMark { int more; };\n");
+    fs::last_write_time(forced, other);
+    const auto before_size = fs::last_write_time(pch);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    EXPECT_EQ(hotc::probe_pch(f.options, pch_dir), pch);
+    EXPECT_GT(fs::last_write_time(pch), before_size);
     // A truncated PCH: the parse ignores it, with the same output.
     const std::string half = f.scratch.file("half.pch");
     fs::copy_file(pch, half);
