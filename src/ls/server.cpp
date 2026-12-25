@@ -3556,8 +3556,12 @@ json Server::imported_location(const Doc& d, const json& gen_lsp_pos, bool whole
     if (!loc || loc->file == 0 || loc->file > d.map->files().size())
         return nullptr;
     const hotc::SourceFile& f = d.map->files()[loc->file - 1];
-    const Text t(f.text);
-    const Pos b{loc->pos.line - 1, loc->pos.col - 1};
+    // The map has the text from disk. A column of the editor does not count a byte order mark.
+    const bool mark = f.text.rfind("\xEF\xBB\xBF", 0) == 0;
+    const Text t(f.text.substr(mark ? 3 : 0));
+    Pos b{loc->pos.line - 1, loc->pos.col - 1};
+    if (mark && b.line == 0)
+        b.col = std::max(0, b.col - 3);
     const std::string_view text = t.line(b.line);
     int end = std::min<int>(b.col, static_cast<int>(text.size()));
     if (whole_word)

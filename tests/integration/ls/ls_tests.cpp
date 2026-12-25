@@ -14026,3 +14026,39 @@ TEST(LanguageServerDisk, AClosedImportWithAByteOrderMarkHasCorrectColumns)
     ASSERT_EQ(edits.size(), 1u) << r.dump();
     EXPECT_EQ(edits[0]["range"], expected) << r.dump();
 }
+
+// The source map has the import text with its byte order mark: a place on line 1 does not count it.
+TEST(LanguageServerDisk, AByteOrderMarkMovesNoPlaceFromTheSourceMap)
+{
+    if (std::string(HOT_CLANGD_PATH).empty())
+        GTEST_SKIP() << "no clangd";
+    const EnvGuard split("HOT_LS_SPLIT_SHELL", "0"); // the imported bodies are in the unit
+    TempDir dir;
+    const std::filesystem::path root = dir.path();
+    const std::string a = (root / "a.hot").string(), b = (root / "b.hot").string();
+    const std::string text = "using \"b.hot\";\nclass B : A {\n    public void G() {\n        F();\n    }\n}\n";
+    write_file(a, text);
+    write_file(b,
+        "\xEF\xBB\xBF"
+        "class A { public void F() { int y = 1; } }\n");
+    hot::ls::ServerOptions o;
+    o.clangd = HOT_CLANGD_PATH;
+    o.include_dirs = {root.string(), HOT_SOURCE_DIR "/include"};
+    LsClient client(o);
+    client.initialize(uri_of(root.string()));
+    client.open(uri_of(a), text);
+    // The first place of the unit that comes from "b.hot" is the name "F".
+    json found;
+    for (int line = 0; line < 600 && found.is_null(); ++line)
+        for (int col = 0; col < 60 && found.is_null(); col += 4)
+        {
+            const json r = client
+                               .request("hot/toScript",
+                                   {{"textDocument", {{"uri", uri_of(a + ".cpp")}}},
+                                       {"position", {{"line", line}, {"character", col}}}})
+                               .value("result", json());
+            if (r.is_object() && r["uri"] == uri_of(b))
+                found = r["range"]["start"];
+        }
+    EXPECT_EQ(found, (json{{"line", 0}, {"character", 22}}));
+}
