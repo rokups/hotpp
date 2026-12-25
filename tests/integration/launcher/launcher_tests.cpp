@@ -891,6 +891,53 @@ TEST(Launcher, RenamedImportWithSameClassRestarts)
     }
 }
 
+// The class "Util" moves to "util2.hot" and "util.hot" stays on disk. No "using" line reaches it,
+// so a new process does not load it: the loader restarts and does not report two units. The way
+// back is the same move.
+TEST(Launcher, ClassMovedFromAnUnreachedImportRestarts)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        std::vector<launcher::PollStatus> statuses;
+        const int total = f.run(1, [&](int)
+        {
+            if (statuses.size() == 2)
+                return;
+            const bool back = !statuses.empty();
+            if (!back)
+                write_file(f.dir, "util2.hot", "class Util { public static int Bonus() { return 10; } }\n");
+            edit_file(f.script,
+                game_script("return Util.Bonus();", back ? "using \"util.hot\";\n" : "using \"util2.hot\";\n"));
+            statuses.push_back(poll_until_settled(*f.program));
+        });
+        ASSERT_EQ(statuses.size(), 2u);
+        EXPECT_EQ(statuses[0], launcher::PollStatus::RestartPending) << f.logs.back();
+        EXPECT_EQ(statuses[1], launcher::PollStatus::RestartPending) << f.logs.back();
+        EXPECT_EQ(total, 1);
+    }
+}
+
+// An edit that only removes an import does not remove the unit: it reloads live.
+TEST(Launcher, RemovedUsingReloadsWithoutRestart)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        edit_file(f.script, game_script("return 5;"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_FALSE(f.program->restart_pending());
+    }
+}
+
 // Two units with a private class of the same name are a wrong program, not a moved class. The
 // reload fails and the program does not restart.
 TEST(Launcher, SamePrivateClassInTwoImportsDoesNotRestart)

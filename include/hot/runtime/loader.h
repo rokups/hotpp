@@ -263,6 +263,8 @@ public:
     SyncMode sync_mode() const;
 
     LoaderStats stats() const;
+    // The unit of a live class. Empty when the class is not live or has no unit.
+    std::string unit_of(const std::string& cls) const;
     // Calls "visit" once for each live script object, in no fixed order. The record of the
     // object is self->cls. Its canonical record is self->cls->canonical, or self->cls when that
     // is null. Call it on the main thread only, for example after commit_pending. The walk holds

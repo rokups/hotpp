@@ -1032,6 +1032,13 @@ unsigned Loader::frame_boundary()
     return unloaded;
 }
 
+std::string Loader::unit_of(const std::string& cls) const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = unit_of_.find(cls);
+    return it != unit_of_.end() ? it->second : std::string();
+}
+
 LoaderStats Loader::stats() const
 {
     LoaderStats st;
