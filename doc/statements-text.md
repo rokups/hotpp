@@ -82,13 +82,12 @@ A cast changes the type. It never tests for null. A cast to a handle type of a s
 - `(T*)p` writes `hot::cast_ptr<T*>(p)`.
 - `(C)h` for an up-cast keeps the handle conversion.
 - A down-cast `(Derived)h` to a script class writes `hot::cast_script`. A wrong class throws `hot::InvalidCast` (a `ScriptError`). The message is `cannot cast 'From' to 'To'` and names the two classes. A null `h` gives null. The throw is always on. Write `h as Derived` to test the class: it gives null for a wrong class.
-- `(const T*)p` keeps the null state of `p`.
 - `(T)x` for `x` of type `T?` is not a cast.
 
 A null check happens at first use. The postfix `x!` does not exist.
 
 - A `?.` handles a value that can be null: `a?.b`.
-- A check with `if (x != null)` narrows `x` (see [Type design](type-design.html)).
+- A check with `if (x != null)` handles it too.
 - A use of a null pointer or handle throws `hot::NullReferenceException`.
 
 ```hot
