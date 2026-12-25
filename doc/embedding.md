@@ -120,6 +120,8 @@ The engine calls `Program::poll()` on the main thread, once for each frame, at t
 - `Options::poll_interval_ms` (default 200): `poll` scans the files at most once in this time. 0 scans on each call.
 - `Options::debounce_ms` (default 100): `poll` waits this time after the last seen change before it builds. 0 builds at once.
 - A file that changes during a build starts a new build after the first one ends.
+- A new import or header with a write time at or after the start of the build (or of `load`) builds one more time. The reason is that the build can have the old text.
+- You can rename or delete an imported script. Change the `using` lines too. A line that still names the old file gives the error `the script 'util.hot' is not found`. The classes of a removed script follow the rules of a removed class. A class cannot move to another script in a live reload. So a rename that keeps a class name does a full restart.
 - The destructor of `Program` waits for a running build. A build can take seconds.
 - `generation()` is 1 after `load` and grows with each applied reload.
 

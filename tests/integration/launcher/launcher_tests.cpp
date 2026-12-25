@@ -440,6 +440,134 @@ TEST(Launcher, EditDuringBuildIsNotLost)
     }
 }
 
+// Polls until the status is not Idle. The scan after a build starts the next build.
+launcher::PollStatus poll_next(launcher::Program& program)
+{
+    const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    launcher::PollStatus status = poll_until_settled(program);
+    while (status == launcher::PollStatus::Idle && std::chrono::steady_clock::now() < limit)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        status = poll_until_settled(program);
+    }
+    return status;
+}
+
+// A write time after the start of a build is the sign of an edit during that build. A future time
+// gives this sign without a race. The program builds one more time, and only one time.
+TEST(Launcher, ImportWrittenDuringLoadBuildsAgain)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        const fs::path dir = make_temp_dir();
+        const std::string util = write_file(dir, "util.hot", "class Util { public static int One() { return 1; } }\n");
+        fs::last_write_time(util, fs::file_time_type::clock::now() + std::chrono::hours(1));
+        const std::string script = write_file(dir, "entry.hot", "using \"util.hot\";\nint main() { return Util.One(); }\n");
+        launcher::Options options = options_for(backend, dir, nullptr);
+        options.poll_interval_ms = 0;
+        options.debounce_ms = 0;
+        std::string error;
+        auto program = launcher::load(options, script, error);
+        ASSERT_NE(program, nullptr) << error;
+        EXPECT_EQ(poll_next(*program), launcher::PollStatus::Applied);
+        for (int i = 0; i < 3; ++i)
+            EXPECT_EQ(poll_until_settled(*program), launcher::PollStatus::Idle);
+        EXPECT_EQ(program->generation(), 2u);
+    }
+}
+
+TEST(Launcher, NewImportWrittenDuringReloadBuildsAgain)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return 1;")) << f.logs.back();
+        const std::string util = write_file(f.dir, "util.hot", "class Util { public static int One() { return 1; } }\n");
+        fs::last_write_time(util, fs::file_time_type::clock::now() + std::chrono::hours(1));
+        edit_file(f.script, game_script("return Util.One();", "using \"util.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied);
+        EXPECT_EQ(poll_next(*f.program), launcher::PollStatus::Applied);
+        for (int i = 0; i < 3; ++i)
+            EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Idle);
+        EXPECT_EQ(f.program->generation(), 3u);
+    }
+}
+
+const char* const kUtilOne = "class Util { public static int Bonus() { return 1; } }\n";
+const char* const kUtilTen = "class Util2 { public static int Bonus() { return 10; } }\n";
+
+// A rename of an import with the new "using" line reloads. The old file leaves the table.
+// A later change of the new file reloads too.
+TEST(Launcher, RenamedImportReloads)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        std::vector<launcher::PollStatus> statuses;
+        const int total = f.run(3, [&](int frame)
+        {
+            if (frame == 2)
+            {
+                fs::remove(f.dir / "util.hot");
+                write_file(f.dir, "util2.hot", kUtilTen);
+                edit_file(f.script, game_script("return Util2.Bonus();", "using \"util2.hot\";\n"));
+            }
+            else if (frame == 3)
+                edit_file(f.dir / "util2.hot", "class Util2 { public static int Bonus() { return 100; } }\n");
+            statuses.push_back(poll_until_settled(*f.program));
+        });
+        ASSERT_EQ(statuses.size(), 3u);
+        EXPECT_EQ(statuses[1], launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(statuses[2], launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(total, 111);
+    }
+}
+
+// A deleted import that a "using" line still names is a translator error. Without the line, the
+// reload works. The removed unit imports "base.hot": a later change of "base.hot" reloads too.
+TEST(Launcher, DeletedImportReloadsWithoutUsing)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        const std::string both = "using \"base.hot\";\nusing \"util.hot\";\n";
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus() + Base.Value();", both,
+                           {{"base.hot", "class Base { public static int Value() { return 0; } }\n"},
+                            {"util.hot", "using \"base.hot\";\nclass Util { public static int Bonus() { return 1 + Base.Value(); } }\n"}}))
+            << f.logs.back();
+        fs::remove(f.dir / "util.hot");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        EXPECT_NE(f.logs.back().find("the script 'util.hot' is not found"), std::string::npos) << f.logs.back();
+        edit_file(f.script, game_script("return Base.Value();", "using \"base.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        edit_file(f.dir / "base.hot", "class Base { public static int Value() { return 5; } public static int More() { return 1; } }\n");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+    }
+}
+
+// An editor can replace a file: the file is missing for a moment.
+TEST(Launcher, ReplacedImportRecovers)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        fs::remove(f.dir / "util.hot");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        write_file(f.dir, "util.hot", "class Util { public static int Bonus() { return 100; } }\n");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(f.run(1, [](int) {}), 100);
+    }
+}
+
 TEST(Launcher, CompileErrorKeepsOldCode)
 {
     for (const std::string& backend : backends())
@@ -723,6 +851,34 @@ TEST(Launcher, ScriptParentChangeRestarts)
         EXPECT_EQ(count_logs(f.logs, "[hot] full restart: "), 2); // "waiting" and the restart itself
         EXPECT_EQ(count_logs(f.logs, "[hot] full restart needed: "), 1);
         // The program goes on after the restart: no change, no status.
+        EXPECT_EQ(f.program->poll(), launcher::PollStatus::Idle);
+    }
+}
+
+// A renamed file can keep its class names. The loader cannot move a class to another unit, so the
+// launcher does a full restart. Frame 1 of v1 gives 1. The restarted "main" gives 10.
+TEST(Launcher, RenamedImportWithSameClassRestarts)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        f.request_quit = stop_loop;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        int starts = 0;
+        launcher::PollStatus status = launcher::PollStatus::Idle;
+        const int total = f.run(1, [&](int)
+        {
+            if (++starts != 1)
+                return;
+            fs::remove(f.dir / "util.hot");
+            write_file(f.dir, "util2.hot", "class Util { public static int Bonus() { return 10; } }\n");
+            edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+            status = poll_until_settled(*f.program);
+        });
+        EXPECT_EQ(status, launcher::PollStatus::RestartPending) << f.logs.back();
+        EXPECT_EQ(total, 10);
         EXPECT_EQ(f.program->poll(), launcher::PollStatus::Idle);
     }
 }

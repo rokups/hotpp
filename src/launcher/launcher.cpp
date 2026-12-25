@@ -67,6 +67,7 @@ struct BuildOutput
     std::map<std::string, UnitState> units; // the table of all units after the build
     std::vector<std::string> dependencies; // the union of the dependencies of all units
     std::set<std::string> attempted; // the units that the build tried
+    bool removed_unit = false;       // the file of a unit does not exist, and the unit left "units"
 };
 
 struct Program::Impl
@@ -79,6 +80,7 @@ struct Program::Impl
     std::string script_path;
     hot::Module::EntryMainFn entry_main = nullptr;
     std::function<void(const std::string&)> log;
+    fs::file_time_type build_start{}; // the time before the last build read the files
 
     // The state of poll. All of it belongs to the main thread.
     using Clock = std::chrono::steady_clock;
@@ -243,12 +245,34 @@ std::map<std::string, Stamp> stat_known(const std::map<std::string, Stamp>& know
     return now;
 }
 
-// Takes the stamps after a build. "pre" holds the stamps from before the build. A known path keeps
-// its pre-build stamp. Only a new dependency gets a stamp now. "keep_known" keeps all paths of
-// "pre": a failed build can give an incomplete list of dependencies.
+// True for a dependency that is not a ".hot" file (a native header). The entry script is a script.
+bool is_native(const std::string& script_path, const std::string& path)
+{
+    if (path == script_path)
+        return false;
+    return !(path.size() >= 4 && path.compare(path.size() - 4, 4, ".hot") == 0);
+}
+
+// True when the write time of a file says that a write happened at or after "start".
+bool written_since(fs::file_time_type time, fs::file_time_type start, bool native)
+{
+    // A time in whole seconds is from a file system with coarse times (FAT: 2 s). A native header
+    // gets no slack: its change pauses the reload, so a false sign does not end.
+    // shortcut: a file time can be one clock tick (some ms) behind the clock. A write in the first
+    // tick of the build is not seen. Read the start time from the file system if that occurs.
+    const bool coarse = !native && time.time_since_epoch() % std::chrono::seconds(1) == fs::file_time_type::duration::zero();
+    return time >= start - std::chrono::seconds(coarse ? 2 : 0);
+}
+
+// Takes the stamps after a build. "pre" holds the stamps from before the build and "start" the
+// time before the build read the files. A known path keeps its pre-build stamp. Only a new
+// dependency gets a stamp now. A new dependency that a write can have changed during the build
+// gets a stamp that no file matches, so the next scan builds it again. "keep_known" keeps all
+// paths of "pre": a failed build can give an incomplete list of dependencies.
 std::map<std::string, Stamp> adopt_stamps(const std::string& script_path, const std::vector<std::string>& include_dirs,
                                           const std::map<std::string, Stamp>& pre,
-                                          const std::vector<std::string>& dependencies, bool keep_known)
+                                          const std::vector<std::string>& dependencies, bool keep_known,
+                                          fs::file_time_type start)
 {
     std::map<std::string, Stamp> next;
     if (keep_known)
@@ -259,7 +283,15 @@ std::map<std::string, Stamp> adopt_stamps(const std::string& script_path, const 
     {
         const std::string path = resolve_path(script_path, include_dirs, d);
         const auto it = pre.find(path);
-        next[path] = it != pre.end() ? it->second : stat_file(path);
+        if (it != pre.end())
+        {
+            next[path] = it->second;
+            continue;
+        }
+        Stamp stamp = stat_file(path);
+        if (stamp.exists && written_since(stamp.write_time, start, is_native(script_path, path)))
+            stamp.size = static_cast<std::uintmax_t>(-1);
+        next[path] = stamp;
     }
     return next;
 }
@@ -282,12 +314,17 @@ std::vector<std::string> all_dependencies(const std::map<std::string, UnitState>
 // the live units. "texts" has the text of files that the caller read before the build (by path):
 // the build uses that text, so an edit during the build is a change for the next build. It runs on
 // the worker thread and uses only its arguments.
+//
+// A known import whose file does not exist builds as an empty script and then leaves the table. The
+// loader has no unload, so the empty module removes the classes and the imports of the unit. A
+// "using" line that still names the file gives the translator error of its importer.
 BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, const std::vector<std::string>& include_dirs,
                         const std::string& main_unit, std::map<std::string, UnitState> known, std::set<std::string> todo,
                         uint32_t generation, hot::LoadMode mode, const std::map<std::string, std::string>& texts = {})
 {
     BuildOutput out;
     std::map<std::string, std::unique_ptr<hot::PendingLoad>> pending;
+    std::set<std::string> gone; // known units without a file
     const auto fail = [&](std::string error, const std::vector<std::string>& deps)
     {
         out.error = std::move(error);
@@ -309,7 +346,9 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
                 names.push_back(name);
         todo.clear();
         std::vector<hot::ScriptSource> sources;
+        std::vector<std::string> source_names;
         std::string read_error;
+        std::string read_failed; // the unit of "read_error"
         for (const std::string& name : names)
         {
             const auto old = known.find(name);
@@ -321,16 +360,33 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
                 text = t->second;
             else if (!read_file(path, text))
             {
-                // The units before this one still run, so that the first error is the serial one.
-                read_error = "cannot read the script '" + path + "'";
-                break;
+                std::error_code ec;
+                if (name != main_unit && !fs::exists(path, ec) && !ec)
+                {
+                    // A new unit without a file is a retry of an earlier failure. Drop it.
+                    if (old == known.end())
+                        continue;
+                    gone.insert(name);
+                    for (const auto& [unit, u] : known)
+                        for (const auto& [dep, hash] : u.imports)
+                            if (dep == name && unit != name && !pending.count(unit))
+                                todo.insert(unit);
+                }
+                else
+                {
+                    // The units before this one still run, so that the first error is the serial one.
+                    read_error = "cannot read the script '" + path + "'";
+                    read_failed = name;
+                    break;
+                }
             }
             sources.push_back(hot::ScriptSource{path, std::move(text), {}, name});
+            source_names.push_back(name);
         }
         std::vector<std::unique_ptr<hot::PendingLoad>> wave = backend.begin_load_many(sources, generation, mode);
         for (size_t i = 0; i < wave.size(); ++i)
         {
-            const std::string& name = names[i];
+            const std::string& name = source_names[i];
             const std::string& path = sources[i].name;
             const auto old = known.find(name);
             out.attempted.insert(name);
@@ -352,7 +408,7 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
         }
         if (!read_error.empty())
         {
-            out.attempted.insert(names[sources.size()]);
+            out.attempted.insert(read_failed);
             return fail(read_error, {});
         }
     }
@@ -380,18 +436,13 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
         results.push_back(std::move(r));
     }
     out.results = std::move(results);
+    for (const std::string& name : gone)
+        known.erase(name);
+    out.removed_unit = !gone.empty();
     out.units = std::move(known);
     out.dependencies = all_dependencies(out.units);
     out.ok = true;
     return out;
-}
-
-// True for a dependency that is not a ".hot" file (a native header). The entry script is a script.
-bool is_native(const std::string& script_path, const std::string& path)
-{
-    if (path == script_path)
-        return false;
-    return !(path.size() >= 4 && path.compare(path.size() - 4, 4, ".hot") == 0);
 }
 
 // Pins a generation while the object lives, also when an exception leaves the scope.
@@ -469,6 +520,7 @@ std::unique_ptr<Program> load(const Options& options, const std::string& script_
         impl->backend = hot::make_default_backend(backend_options);
         std::error_code ec;
         impl->main_unit = fs::absolute(script_path, ec).lexically_normal().replace_extension().generic_string();
+        impl->build_start = fs::file_time_type::clock::now();
         BuildOutput built = build_batch(*impl->backend, script_path, options.include_dirs, impl->main_unit, {},
                                         {impl->main_unit}, 1, hot::LoadMode::Reload);
         impl->dependencies = built.dependencies;
@@ -504,7 +556,7 @@ std::unique_ptr<Program> load(const Options& options, const std::string& script_
     impl->debounce_ms = options.debounce_ms;
     impl->request_quit = options.request_quit;
     impl->include_dirs = options.include_dirs;
-    impl->stamps = adopt_stamps(impl->script_path, impl->include_dirs, pre, impl->dependencies, false);
+    impl->stamps = adopt_stamps(impl->script_path, impl->include_dirs, pre, impl->dependencies, false, impl->build_start);
     impl->seen = impl->stamps;
     return std::unique_ptr<Program>(new Program(std::move(impl)));
 }
@@ -774,7 +826,7 @@ PollStatus Program::poll()
     const auto take_stamps = [&](const std::map<std::string, Stamp>& pre, const std::vector<std::string>& dependencies,
                                  bool keep_known)
     {
-        impl.stamps = adopt_stamps(impl.script_path, impl.include_dirs, pre, dependencies, keep_known);
+        impl.stamps = adopt_stamps(impl.script_path, impl.include_dirs, pre, dependencies, keep_known, impl.build_start);
         impl.seen = impl.stamps;
     };
 
@@ -783,6 +835,7 @@ PollStatus Program::poll()
     const auto start_build = [&](hot::LoadMode mode, std::map<std::string, Stamp> pre) -> PollStatus
     {
         const std::string prefix = fail_prefix(mode);
+        impl.build_start = fs::file_time_type::clock::now();
         std::string text;
         if (!read_file(impl.script_path, text))
         {
@@ -970,6 +1023,11 @@ PollStatus Program::poll()
                 else if (requested.status == hot::ReloadStatus::FullReloadRequired)
                 {
                     restart_needed = requested.error.empty() ? "the change needs a full restart" : requested.error;
+                }
+                else if (requested.reason == hot::ReloadReason::BadModule && built.removed_unit)
+                {
+                    // The loader cannot move a class to another unit, so a renamed script needs a restart.
+                    restart_needed = requested.error;
                 }
                 else
                 {
