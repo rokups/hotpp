@@ -544,6 +544,26 @@ TEST(TranslateCache, ChangedSystemHeaderMisses)
     EXPECT_FALSE(c.lookup(f.options).has_value());
 }
 
+// A deleted system header is a miss. A header that goes away before the store gives no entry.
+TEST(TranslateCache, DeletedSystemHeaderMisses)
+{
+    Fixture f;
+    const std::string system = f.scratch.file("system_inc");
+    fs::create_directories(system);
+    fs::rename(f.header, system + "/Widget.h");
+    EnvGuard cplus("CPLUS_INCLUDE_PATH", system.c_str());
+    f.options.include_dirs.clear();
+    hot::TranslateCache c(f.cache);
+    const auto started = fs::file_time_type::clock::now();
+    const hotc::TranslateResult real = f.fill(c, f.options);
+    ASSERT_TRUE(c.lookup(f.options).has_value());
+    fs::remove(system + "/Widget.h");
+    EXPECT_FALSE(c.lookup(f.options).has_value());
+    std::string error;
+    EXPECT_FALSE(c.store(f.options, real, started, error));
+    EXPECT_NE(error.find("Widget.h"), std::string::npos) << error;
+}
+
 TEST(TranslateCache, SlotLinesOfTheScriptClassesAreChecked)
 {
     Fixture f;

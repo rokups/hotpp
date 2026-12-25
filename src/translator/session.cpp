@@ -292,7 +292,7 @@ std::map<std::string, BaseInfo> session_bases(hotc::TranslatorSession::Impl& S, 
     {
         if (f.system)
         { // a system header is no dependency: only the translate cache checks it
-            if (system_headers && !f.virt && f.mtime_ns >= 0)
+            if (system_headers && !f.virt) // a missing one vanished in the parse: no cache entry
                 system_headers->push_back(std::filesystem::path(f.path).generic_string());
             continue;
         }
