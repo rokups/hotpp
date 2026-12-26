@@ -15,11 +15,13 @@ struct Tagged {
     template <class S_ = Tagged> bool operator==(const Tagged& o) const { const auto& __o = static_cast<const S_&>(o); return this->Order == __o.Order; }
     template <class S_ = Tagged> bool operator!=(const Tagged& o) const { return !(*this == static_cast<const S_&>(o)); }
 #line 44 "aot_demo.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Tagged::Order)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Tagged*>(p); hot::blank_member(s->Order); }
 };
 
 #line 8 "aot_demo.hot"
 static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T(); }
-#line 49 "aot_demo.hot.cpp"
+#line 51 "aot_demo.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -29,7 +31,7 @@ static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T();
 #endif
 static const hot::FieldInfo Tagged_fields[] = {
     {"Order", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Tagged, Order), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 1469598103934665603ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -68,7 +70,7 @@ struct hot_state_Fighter {
         return static_cast<Fighter_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 10 "aot_demo.hot"
     }
-#line 183 "aot_demo.hot.cpp"
+#line 185 "aot_demo.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -102,7 +104,7 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 70 "aot_demo.hot"
     }
-#line 1155 "aot_demo.hot.cpp"
+#line 1157 "aot_demo.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 70 "aot_demo.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -112,6 +114,6 @@ struct hot_state_Spawner {
         return static_cast<Spawner_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 70 "aot_demo.hot"
     }
-#line 1165 "aot_demo.hot.cpp"
+#line 1167 "aot_demo.hot.cpp"
 };
 

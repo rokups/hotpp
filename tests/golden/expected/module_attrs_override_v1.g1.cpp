@@ -151,9 +151,9 @@ static void Counter__init_history(void*, void* f) { using T = std::vector<int32_
 static_assert(offsetof(hot_state_Counter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Counter_fields[] = {
     {"label", nullptr, typeid(hot::typekey_t<std::string>).name(), offsetof(hot_state_Counter, label), sizeof(std::string),
-     alignof(std::string), hot::field_flags<std::string>(), Counter__init_label, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), nullptr, 1472497856633518533ull},
+     alignof(std::string), hot::field_flags<std::string>(), Counter__init_label, hot::move_field<std::string>, hot::field_destroyer<std::string>(), nullptr, nullptr, nullptr, hot::field_copy<std::string>(), hot::field_blank<std::string>(), nullptr, 1472497856633518533ull},
     {"history", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Counter, history), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Counter__init_history, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 5323037204789020081ull},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Counter__init_history, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), hot::field_blank<std::vector<int32_t>>(), nullptr, 5323037204789020081ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

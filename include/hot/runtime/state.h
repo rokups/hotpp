@@ -42,6 +42,13 @@ namespace hot
 HOT_EXPORT void track_object(ShellBase* self);
 HOT_EXPORT void untrack_object(ShellBase* self);
 
+namespace detail
+{
+// True while a commit moves the fields to the new blocks. The records are old then, so init_state
+// makes no script object. Only "convert_" hooks and native constructors can run at that time.
+HOT_EXPORT extern std::atomic<bool> commit_moving;
+} // namespace detail
+
 // An aligned block and its free function. A block from aligned_alloc must go to aligned_free.
 // The "size" must be a multiple of "align" for std::aligned_alloc.
 HOT_HIDDEN void* aligned_alloc(size_t align, size_t size)
@@ -100,6 +107,10 @@ HOT_HIDDEN void set_owner(const StateLayout* l, char* mem, ShellBase* self)
 // Makes the state block of a new object and runs the field initializers.
 HOT_NODEBUG inline void init_state(ShellBase* self, ClassRecord* cls)
 {
+    if (HOT_UNLIKELY(detail::commit_moving.load(std::memory_order_relaxed)))
+        throw ScriptError(
+            "a convert_ hook or a native constructor cannot make a script object while a reload moves the fields; make "
+            "it in onReload");
     // A record of a later core module can make the shell (S27). The object uses the canonical record.
     if (cls->canonical)
         cls = cls->canonical;
@@ -403,6 +414,105 @@ template <class T> HOT_HIDDEN constexpr auto field_copy()
         return &copy_into<T>;
     else
         return static_cast<void (*)(void*, const void*)>(nullptr);
+}
+
+// A type that has its own blank value has the static members "__hot_can_blank" and "__hot_blank":
+// a script struct (generated code) and a value storage (inline_value.h). Its default constructor
+// runs script code.
+template <class T, class = void> struct has_own_blank : std::false_type
+{
+};
+template <class T> struct has_own_blank<T, std::void_t<decltype(T::__hot_can_blank())>> : std::true_type
+{
+};
+
+template <class T> HOT_HIDDEN constexpr bool can_blank();
+
+// The blank value of a type that is not an aggregate of other fields. "T()" is safe for it.
+// shortcut: a native template that holds a script struct in its own bytes (not std::array, std::pair
+// or std::tuple) runs the constructor of the struct here; add a specialization when a case shows
+template <class T> struct blank_parts
+{
+    static constexpr bool ok = std::is_default_constructible_v<T> || std::is_trivially_copyable_v<T>;
+    static void make(void* p)
+    {
+        if constexpr (std::is_default_constructible_v<T>)
+            ::new (p) T();
+        else
+            std::memset(p, 0, sizeof(T)); // trivially copyable: the destructor does nothing
+    }
+};
+template <class T> HOT_NODEBUG inline void blank_in(void* p)
+{
+    using U = std::remove_cv_t<T>;
+    if constexpr (std::is_array_v<U>)
+    {
+        using E = std::remove_extent_t<U>;
+        for (size_t i = 0; i < std::extent_v<U>; ++i)
+            blank_in<E>(static_cast<char*>(p) + i * sizeof(E));
+    }
+    else if constexpr (has_own_blank<U>::value)
+        U::__hot_blank(p);
+    else
+        blank_parts<U>::make(p);
+}
+template <class T> HOT_NODEBUG inline void blank_member(T& member)
+{
+    blank_in<T>(const_cast<void*>(static_cast<const volatile void*>(std::addressof(member))));
+}
+template <class T, size_t N> struct blank_parts<std::array<T, N>>
+{
+    static constexpr bool ok = N == 0 || can_blank<T>();
+    static void make(void* p)
+    {
+        for (size_t i = 0; i < N; ++i)
+            blank_in<T>(static_cast<char*>(p) + i * sizeof(T));
+    }
+};
+template <class A, class B> struct blank_parts<std::pair<A, B>>
+{
+    static constexpr bool ok = can_blank<A>() && can_blank<B>();
+    static void make(void* p)
+    {
+        auto* v = static_cast<std::pair<A, B>*>(p);
+        blank_member(v->first);
+        blank_member(v->second);
+    }
+};
+template <class... Ts> struct blank_parts<std::tuple<Ts...>>
+{
+    static constexpr bool ok = (can_blank<Ts>() && ...);
+    template <size_t... I> static void each([[maybe_unused]] std::tuple<Ts...>* v, std::index_sequence<I...>)
+    {
+        (blank_member(std::get<I>(*v)), ...);
+    }
+    static void make(void* p) { each(static_cast<std::tuple<Ts...>*>(p), std::index_sequence_for<Ts...>{}); }
+};
+// The default constructor of a variant makes the first alternative.
+template <class T, class... Ts> struct blank_parts<std::variant<T, Ts...>>
+{
+    static constexpr bool ok = std::is_default_constructible_v<T> && !has_own_blank<T>::value;
+    static void make(void* p) { ::new (p) std::variant<T, Ts...>(); }
+};
+
+template <class T> HOT_HIDDEN constexpr bool can_blank()
+{
+    using U = std::remove_cv_t<std::remove_all_extents_t<T>>;
+    if constexpr (std::is_reference_v<T>)
+        return false;
+    else if constexpr (has_own_blank<U>::value)
+        return U::__hot_can_blank();
+    else
+        return blank_parts<U>::ok;
+}
+
+// The blank function of a field of type T for FieldInfo::blank, or null.
+template <class T> HOT_HIDDEN constexpr void (*field_blank())(void*)
+{
+    if constexpr (can_blank<T>())
+        return &blank_in<T>;
+    else
+        return nullptr;
 }
 
 // The hash of the first "n" fields of a state layout and of the size "size" (modules step 5). The

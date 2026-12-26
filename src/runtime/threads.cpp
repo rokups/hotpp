@@ -16,6 +16,7 @@ namespace hot
 
 uint32_t active_generation = 0;
 std::atomic<uint32_t> link_epoch{1};
+std::atomic<bool> detail::commit_moving{false};
 
 namespace detail
 {

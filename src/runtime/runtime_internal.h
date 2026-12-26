@@ -125,7 +125,13 @@ extern LiveObjects g_live;
 // The count of commits that ran while a thread was in script code (threads.cpp).
 extern std::atomic<uint64_t> g_unsafe_commits;
 
-// Fills a new state block (migration.cpp).
+// Fills a new state block (migration.cpp). A field that waits for its initializer gets a blank value.
 void migrate_block(const StateLayout& o, const StateLayout& n, const MigrationPlan& plan, char* from, char* to);
+// The first field that waits for its initializer and has no blank value, or null.
+const FieldInfo* field_without_blank(const StateLayout& n, const MigrationPlan& plan);
+// Runs the initializers that migrate_block left. A throw is logged, and the field keeps its blank
+// value. "alive" is null for a module block. Else "*alive" is the object, and null when an
+// initializer destroyed it: the function stops and gives false, because the block is gone.
+bool init_block(const StateLayout& n, const MigrationPlan& plan, char* block, ShellBase* const* alive);
 
 } // namespace hot

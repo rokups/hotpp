@@ -63,6 +63,40 @@ namespace
 // A removed class also gets it when the generation of its last layout unloads.
 const StateLayout kEmptyLayout = {"", 1, 1, 0, nullptr};
 
+using Imports = std::vector<std::pair<std::string, uint64_t>>;
+
+// The units and all their imports, an imported unit before its importer: an initializer of a module
+// variable can use it. "imports_of" gives null for an unknown unit. Two scripts can import each
+// other: a cycle starts at its first unit in "units".
+std::vector<std::string> import_order(
+    const std::vector<std::string>& units, const std::function<const Imports*(const std::string&)>& imports_of)
+{
+    std::vector<std::string> order;
+    std::unordered_set<std::string> seen;
+    const std::function<void(const std::string&)> visit = [&](const std::string& unit)
+    {
+        if (!seen.insert(unit).second)
+            return;
+        if (const Imports* imports = imports_of(unit))
+            for (const auto& [name, hash] : *imports)
+                visit(name);
+        order.push_back(unit);
+    };
+    for (const std::string& unit : units)
+        visit(unit);
+    return order;
+}
+
+// A new field has a blank value until its initializer runs in the commit. The error text when the
+// type of a new field has no such value, else an empty text.
+std::string no_blank_error(const StateLayout& layout, const MigrationPlan& plan)
+{
+    const FieldInfo* f = field_without_blank(layout, plan);
+    return !f ? std::string()
+              : readable_layout(layout.name) + ": the type of the new field " + f->name + " ("
+            + readable_type(f->type_key) + ") has no default constructor, so a reload cannot add the field";
+}
+
 // The name of the script parent of "r", in this unit or in another unit, or "".
 const char* parent_name(const ClassRecord* r)
 {
@@ -484,22 +518,13 @@ ReloadResult Loader::load(std::vector<Module> modules)
             }
         }
     // An imported unit loads before its importer. A cycle keeps the order of the batch.
-    std::vector<size_t> order;
-    std::vector<int> mark(modules.size(), 0); // 0: new, 1: on the path, 2: done
-    const std::function<void(size_t)> visit = [&](size_t i)
+    std::vector<std::string> names;
+    for (const Module& m : modules)
+        names.push_back(m.unit);
+    for (const std::string& name :
+        import_order(names, [&](const std::string& u) { return &modules[by_unit.at(u)].imports; }))
     {
-        if (mark[i] != 0)
-            return;
-        mark[i] = 1;
-        for (const auto& [unit, hash] : modules[i].imports)
-            visit(by_unit.at(unit));
-        mark[i] = 2;
-        order.push_back(i);
-    };
-    for (size_t i = 0; i < modules.size(); ++i)
-        visit(i);
-    for (size_t i : order)
-    {
+        const size_t i = by_unit.at(name);
         const std::string unit = modules[i].unit;
         ReloadResult r = load_unit(std::move(modules[i]));
         if (!r)
@@ -657,22 +682,13 @@ ReloadResult Loader::load_aot(const AotTable& table)
             }
         }
     // An imported unit loads before its importer: an initializer of a module variable can use it.
-    std::vector<size_t> order;
-    std::vector<int> mark(modules.size(), 0); // 0: new, 1: on the path, 2: done
-    const std::function<void(size_t)> visit = [&](size_t i)
+    std::vector<std::string> names;
+    for (const Module& m : modules)
+        names.push_back(m.unit);
+    for (const std::string& name :
+        import_order(names, [&](const std::string& u) { return &modules[by_unit.at(u)].imports; }))
     {
-        if (mark[i] != 0)
-            return;
-        mark[i] = 1;
-        for (const auto& [unit, hash] : modules[i].imports)
-            visit(by_unit.at(unit));
-        mark[i] = 2;
-        order.push_back(i);
-    };
-    for (size_t i = 0; i < modules.size(); ++i)
-        visit(i);
-    for (size_t i : order)
-    {
+        const size_t i = by_unit.at(name);
         const std::string unit = modules[i].unit;
         const uint64_t iface_hash = modules[i].iface_hash;
         std::vector<std::pair<std::string, uint64_t>> imports = modules[i].imports;
@@ -1666,6 +1682,11 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                 // field or uses the default value. The commit logs the warnings of the plan.
                 pc.plan = build_plan(*cur->layout, *in.record->layout);
                 pc.plan.ctor_changed = cur->ctor_hash && in.record->ctor_hash && cur->ctor_hash != in.record->ctor_hash;
+                if (std::string error = no_blank_error(*in.record->layout, pc.plan); !error.empty())
+                {
+                    need_restart(ReloadReason::MigrationFailed, std::move(error), name);
+                    continue;
+                }
             }
             u.classes.push_back(std::move(pc));
         }
@@ -1677,6 +1698,9 @@ ReloadResult Loader::validate_and_stage(std::unique_ptr<Pending> p)
                 return failed(ReloadReason::BadModule, "the module state has no slot");
             const auto mb = mod_blocks_.find(u.module.unit);
             u.mod_plan = build_plan(mb != mod_blocks_.end() ? *mb->second.layout : kEmptyLayout, *nms.layout);
+            if (std::string error = no_blank_error(*nms.layout, u.mod_plan); !error.empty() && !restart)
+                restart =
+                    make_result(ReloadStatus::FullReloadRequired, ReloadReason::MigrationFailed, std::move(error));
         }
     }
     if (restart)
@@ -1751,7 +1775,7 @@ ReloadResult Loader::commit_locked()
         ModBlock old;
         char* new_mod = nullptr;
     };
-    std::deque<Work> work; // a deque: "watched" points into the entries, and step 2 adds entries
+    std::deque<Work> work; // a deque: "watched" points into the entries, and step 1 adds entries
     std::vector<BlockWork> blocks;
     LiveObjects::Watch watched; // "obj" of each entry of "work"
     for (PendingUnit& u : P.units)
@@ -1775,29 +1799,6 @@ ReloadResult Loader::commit_locked()
         }
     };
 
-    // Adds each live object of a class that migrates and that "work" does not have yet. It returns
-    // true when it adds an object. It throws std::bad_alloc.
-    std::unordered_map<const ClassRecord*, const PendingClass*> migrating;
-    const auto collect = [&]
-    {
-        const LiveObjects::Guard guard(g_live);
-        const size_t before = work.size();
-        for (const auto& [s, creator] : g_live)
-        {
-            const auto found = migrating.find(s->cls);
-            if (found == migrating.end() || watched.count(s))
-                continue;
-            const PendingClass* pc = found->second;
-            char* b = alloc_state(pc->incoming->layout);
-            if (!b)
-                throw std::bad_alloc();
-            set_owner(pc->incoming->layout, b, s);
-            work.push_back({s, s->cls->layout, static_cast<char*>(s->state), b, pc});
-            watched.emplace(s, &work.back().obj);
-        }
-        return work.size() != before;
-    };
-
     // Step 1: allocate all new blocks. A failure here changes nothing.
     try
     {
@@ -1808,13 +1809,27 @@ ReloadResult Loader::commit_locked()
                 if (!bw.new_mod)
                     throw std::bad_alloc();
             }
+        std::unordered_map<const ClassRecord*, const PendingClass*> migrating;
         for (const PendingUnit& u : P.units)
             for (const PendingClass& c : u.classes)
                 if (c.canon)
                     migrating[c.canon->record] = &c;
         // The pass holds the lock, but the migration after it does not (it runs script code). So
         // no other thread creates or destroys an object while commit_pending runs (runtime_internal.h).
-        collect();
+        const LiveObjects::Guard guard(g_live);
+        for (const auto& [s, creator] : g_live)
+        {
+            const auto found = migrating.find(s->cls);
+            if (found == migrating.end())
+                continue;
+            const PendingClass* pc = found->second;
+            char* b = alloc_state(pc->incoming->layout);
+            if (!b)
+                throw std::bad_alloc();
+            set_owner(pc->incoming->layout, b, s);
+            work.push_back({s, s->cls->layout, static_cast<char*>(s->state), b, pc});
+            watched.emplace(s, &work.back().obj);
+        }
     }
     catch (...)
     {
@@ -1861,23 +1876,39 @@ ReloadResult Loader::commit_locked()
         }
     }
 
-    // Step 2: migrate. A throwing move constructor (or initializer) is fatal (design 6.6): the
-    // runtime cannot undo a partial move of native objects. The runtime requests a restart.
-    // If the handler returns, the old objects and the old generation stay as they are. The
-    // new blocks are freed without a destructor call, because the partial state is unknown.
-    // A move-only field (for example std::unique_ptr) of the old object is moved-from after
-    // a failed migration. The old object keeps the field, but its value is empty.
-    // Script code of step 2 and of step 5b can destroy an object of the list. An onReload hook can
-    // also destroy its own object; a convert hook must not (doc/hot-reload.md). g_live sets "obj" of
-    // a dead object to null. The watch ends on each path.
+    // Step 2: move the fields to the new blocks. A field that waits for its initializer gets a blank
+    // value: the initializers run in step 5a. The records, the links and the other objects are still
+    // old, so a convert hook makes no script object (init_state throws).
+    // A throwing move constructor or convert hook is fatal (design 6.6): the runtime cannot undo a
+    // partial move of native objects. The runtime requests a restart. If the handler returns, the
+    // old objects and the old generation stay as they are. The new blocks are freed without a
+    // destructor call, because the partial state is unknown. A move-only field (for example
+    // std::unique_ptr) of the old object is moved-from after a failed migration. The old object
+    // keeps the field, but its value is empty.
+    // Script code of the steps 2, 5a and 5b can destroy an object of the list. An initializer and an
+    // onReload hook can also destroy the own object; a convert hook must not (doc/hot-reload.md).
+    // g_live sets "obj" of a dead object to null. The watch ends on each path.
     g_live.watch(&watched);
     struct Unwatch
     {
         ~Unwatch() { g_live.watch(nullptr); }
     } unwatch;
+    const auto stop = [&](const std::string& what)
+    {
+        free_new();
+        failed_.push_back(std::move(pending_));
+        const std::string error = "FATAL: exception during state migration; a restart is needed: " + what;
+        request_restart(error.c_str());
+        return failed(ReloadReason::MigrationFailed, error);
+    };
     try
     {
-        // The module blocks come first. A field initializer of a class can read a module variable.
+        struct Moving
+        {
+            Moving() { detail::commit_moving = true; }
+            ~Moving() { detail::commit_moving = false; }
+        } moving;
+        // The module blocks come first. A convert hook of a class can read a module variable.
         for (BlockWork& bw : blocks)
             if (const ModuleStateInfo& nms = bw.u->staged.module_state(); nms.layout)
             {
@@ -1885,62 +1916,35 @@ ReloadResult Loader::commit_locked()
                 migrate_block(bw.had_old ? *bw.old.layout : kEmptyLayout, *nms.layout, bw.u->mod_plan,
                     bw.had_old ? bw.old.block : nullptr, bw.new_mod);
             }
-        // Script code of this step can make an object with the record of the old layout: "new" of an
-        // imported class, or a native factory. It migrates as each other object, in a next round.
-        // A chain of such objects without a cycle has at most one round for each class.
-        size_t done = 0;
-        for (size_t round = 0;; ++round)
-        {
-            for (; done < work.size(); ++done)
-                if (Work& w = work[done]; w.obj) // a dead object has no old block now
-                {
-                    migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
-                    w.migrated = true;
-                }
-            // An object that died: destroy_state freed its old block, and its new block goes now.
-            // The new fields can own more objects of the list, so this comes before the state writes.
-            for (bool more = true; more;)
+        for (Work& w : work)
+            if (w.obj) // a dead object has no old block now
             {
-                more = false;
-                for (Work& w : work)
-                    if (!w.obj && w.new_block)
-                    {
-                        if (w.migrated)
-                            destroy_fields(w.pc->incoming->layout, w.new_block);
-                        aligned_free(w.new_block);
-                        w.new_block = w.old_block = nullptr;
-                        more = true;
-                    }
+                migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
+                w.migrated = true;
             }
-            if (!collect())
-                break;
-            if (round >= migrating.size())
-                throw std::runtime_error("the initializers make objects of each other without an end");
+        // An object that died: destroy_state freed its old block, and its new block goes now.
+        // The new fields can own more objects of the list, so this comes before the state writes.
+        for (bool more = true; more;)
+        {
+            more = false;
+            for (Work& w : work)
+                if (!w.obj && w.new_block)
+                {
+                    if (w.migrated)
+                        destroy_fields(w.pc->incoming->layout, w.new_block);
+                    aligned_free(w.new_block);
+                    w.new_block = w.old_block = nullptr;
+                    more = true;
+                }
         }
+    }
+    catch (const std::exception& e)
+    {
+        return stop(e.what());
     }
     catch (...)
     {
-        free_new();
-        // An object that step 2 made with a staged record leaves g_live: no later walk reads the record.
-        // shortcut: such an object leaks, and its module stays loaded until the loader dies. Destroy the
-        // new fields here when migrate_block tells which fields it made.
-        std::unordered_set<const ClassRecord*> staged;
-        for (const PendingUnit& u : P.units)
-            for (const PendingClass& pc : u.classes)
-                staged.insert(pc.incoming);
-        std::vector<ShellBase*> made;
-        {
-            const LiveObjects::Guard guard(g_live);
-            for (const auto& [s, creator] : g_live)
-                if (staged.count(s->cls))
-                    made.push_back(s);
-        }
-        for (ShellBase* s : made)
-            g_live.erase(s);
-        failed_.push_back(std::move(pending_));
-        const std::string error = "FATAL: exception during state migration; a restart is needed";
-        request_restart(error.c_str());
-        return failed(ReloadReason::MigrationFailed, error);
+        return stop("unknown exception");
     }
     for (Work& w : work)
         if (w.obj)
@@ -1985,14 +1989,6 @@ ReloadResult Loader::commit_locked()
             if (!pc.canon)
                 unit_of_.emplace(pc.incoming->name, u.module.unit);
         }
-    // A field initializer of step 2 can make an object. Its record is the one of the new module,
-    // because adopt() had not run. The next reload finds objects by the canonical record.
-    {
-        const LiveObjects::Guard guard(g_live);
-        for (const auto& [s, creator] : g_live)
-            if (s->cls->canonical)
-                s->cls = s->cls->canonical;
-    }
     // A class that the new generation does not have is removed (design 6.1). The record stays
     // in the registry. Each slot points to the handler. The objects keep their state block.
     // The first unit of the batch that removes a class gives the order of the messages. A named
@@ -2150,6 +2146,25 @@ ReloadResult Loader::commit_locked()
                     hash = u.module.iface_hash;
     }
     ++link_epoch;
+
+    // Step 5a: run the initializers of the new fields. All objects have the new layout, and the new
+    // code is live. The module variables come first, because an initializer of a class can read them.
+    // The order is the import order, also through a live unit that is not in the batch.
+    std::vector<std::string> batch;
+    for (const PendingUnit& u : P.units)
+        batch.push_back(u.module.unit);
+    const auto live_imports = [&](const std::string& unit)
+    {
+        const auto link = links_.find(unit);
+        return link != links_.end() ? &link->second.imports : nullptr;
+    };
+    for (const std::string& unit : import_order(batch, live_imports))
+        for (BlockWork& bw : blocks)
+            if (const ModuleStateInfo& nms = bw.u->staged.module_state(); nms.layout && bw.u->module.unit == unit)
+                init_block(*nms.layout, bw.u->mod_plan, bw.new_mod, nullptr);
+    for (Work& w : work)
+        if (w.obj)
+            init_block(*w.pc->incoming->layout, w.pc->plan, w.new_block, &w.obj);
 
     // Step 5b: run the onReload hooks (design 4.7, 6.6). They run in the new generation. The
     // old blocks are still alive. A hook that throws is logged. The object stays valid.

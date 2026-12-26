@@ -39,11 +39,13 @@ struct Vec3 {
     template <class S_ = Vec3> bool operator==(const Vec3& o) const { const auto& __o = static_cast<const S_&>(o); return this->data == __o.data; }
     template <class S_ = Vec3> bool operator!=(const Vec3& o) const { return !(*this == static_cast<const S_&>(o)); }
 #line 42 "ref_return_v1.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Vec3::data)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Vec3*>(p); hot::blank_member(s->data); }
 };
 
 #line 3 "ref_return_v1.hot"
 static void Vec3__init_data(void*, void* f) { using T = std::array<float, 3>; new (f) T(); }
-#line 47 "ref_return_v1.hot.cpp"
+#line 49 "ref_return_v1.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -53,7 +55,7 @@ static void Vec3__init_data(void*, void* f) { using T = std::array<float, 3>; ne
 #endif
 static const hot::FieldInfo Vec3_fields[] = {
     {"data", nullptr, typeid(hot::typekey_t<std::array<float, 3>>).name(), offsetof(Vec3, data), sizeof(std::array<float, 3>),
-     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Vec3__init_data, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>(), nullptr, 1469598103934665603ull},
+     alignof(std::array<float, 3>), hot::field_flags<std::array<float, 3>>(), Vec3__init_data, hot::move_field<std::array<float, 3>>, hot::field_destroyer<std::array<float, 3>>(), nullptr, nullptr, nullptr, hot::field_copy<std::array<float, 3>>(), hot::field_blank<std::array<float, 3>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -91,7 +93,7 @@ struct Unit_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 15 "ref_return_v1.hot"
     ~Unit_Shell() override { hot::destroy_state(this); }
-#line 95 "ref_return_v1.hot.cpp"
+#line 97 "ref_return_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -107,10 +109,10 @@ struct hot_state_Unit {
 
 #line 16 "ref_return_v1.hot"
 static void Unit__init_hp(void*, void* f) { using T = int32_t; new (f) T(5); }
-#line 111 "ref_return_v1.hot.cpp"
+#line 113 "ref_return_v1.hot.cpp"
 #line 17 "ref_return_v1.hot"
 static void Unit__init_pos(void*, void* f) { using T = Vec3; new (f) T(); }
-#line 114 "ref_return_v1.hot.cpp"
+#line 116 "ref_return_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -122,9 +124,9 @@ static void Unit__init_pos(void*, void* f) { using T = Vec3; new (f) T(); }
 static_assert(offsetof(hot_state_Unit, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Unit_fields[] = {
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Unit, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Unit__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953219431746326082ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Unit__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953219431746326082ull},
     {"pos", nullptr, typeid(hot::typekey_t<Vec3>).name(), offsetof(hot_state_Unit, pos), sizeof(Vec3),
-     alignof(Vec3), hot::value_field_flags<Vec3>(), Unit__init_pos, hot::move_field<Vec3>, hot::field_destroyer<Vec3>(), nullptr, nullptr, &Vec3_layout, hot::field_copy<Vec3>(), nullptr, 1469598103934665603ull},
+     alignof(Vec3), hot::value_field_flags<Vec3>(), Unit__init_pos, hot::move_field<Vec3>, hot::field_destroyer<Vec3>(), nullptr, nullptr, &Vec3_layout, hot::field_copy<Vec3>(), hot::field_blank<Vec3>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -167,7 +169,7 @@ HOT_HIDDEN static auto Unit__plan()
     return std::make_pair(Unit__super_args(), std::tuple<>());
 #line 15 "ref_return_v1.hot"
 }
-#line 171 "ref_return_v1.hot.cpp"
+#line 173 "ref_return_v1.hot.cpp"
 using Unit_SuperArgs = decltype(Unit__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -192,7 +194,7 @@ HOT_NODEBUG static hot::ShellBase* Unit__construct(void* mem, const char* key, c
     return nullptr;
 #line 15 "ref_return_v1.hot"
 }
-#line 196 "ref_return_v1.hot.cpp"
+#line 198 "ref_return_v1.hot.cpp"
 
 static const char* const Unit__construct_keys[] = {typeid(Unit_SuperArgs).name(), nullptr};
 
@@ -210,7 +212,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note)
     return __self;
 #line 15 "ref_return_v1.hot"
 }
-#line 214 "ref_return_v1.hot.cpp"
+#line 216 "ref_return_v1.hot.cpp"
 #line 15 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Unit_Shell* Unit__build_value(void* __mem)
 #line 15 "ref_return_v1.hot"
@@ -223,7 +225,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note)
     return __self;
 #line 15 "ref_return_v1.hot"
 }
-#line 227 "ref_return_v1.hot.cpp"
+#line 229 "ref_return_v1.hot.cpp"
 #line 15 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Unit_Shell* Unit__new()
 #line 15 "ref_return_v1.hot"
@@ -232,7 +234,7 @@ HOT_HIDDEN static Unit_Shell* Unit__build([[maybe_unused]] bool __note)
     return Unit__build(true);
 #line 15 "ref_return_v1.hot"
 }
-#line 236 "ref_return_v1.hot.cpp"
+#line 238 "ref_return_v1.hot.cpp"
 #line 15 "ref_return_v1.hot"
 template <class __H>
 #line 15 "ref_return_v1.hot"
@@ -249,7 +251,7 @@ template <class __H>
     return __h;
 #line 15 "ref_return_v1.hot"
 }
-#line 253 "ref_return_v1.hot.cpp"
+#line 255 "ref_return_v1.hot.cpp"
 #line 15 "ref_return_v1.hot"
 template <int = 0>
 #line 15 "ref_return_v1.hot"
@@ -264,7 +266,7 @@ template <int = 0>
     return __h;
 #line 15 "ref_return_v1.hot"
 }
-#line 268 "ref_return_v1.hot.cpp"
+#line 270 "ref_return_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -278,7 +280,7 @@ static int32_t& Unit__Hp__thunk(hot::PlainObject* __a)
     return hot::call<int32_t&(hot::PlainObject*)>(__self, Unit_SLOT_Hp);
 #line 19 "ref_return_v1.hot"
 }
-#line 282 "ref_return_v1.hot.cpp"
+#line 284 "ref_return_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -292,7 +294,7 @@ static int32_t& Unit__Choose__thunk(hot::PlainObject* __a, int32_t& a)
     return hot::call<int32_t&(hot::PlainObject*, int32_t&)>(__self, Unit_SLOT_Choose, a);
 #line 27 "ref_return_v1.hot"
 }
-#line 296 "ref_return_v1.hot.cpp"
+#line 298 "ref_return_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -306,7 +308,7 @@ static void Unit__Run__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, Unit_SLOT_Run);
 #line 31 "ref_return_v1.hot"
 }
-#line 310 "ref_return_v1.hot.cpp"
+#line 312 "ref_return_v1.hot.cpp"
 
 static void* Unit___native__thunk(hot::ShellCore* __s)
 {
@@ -348,7 +350,7 @@ HOT_NODEBUG static hot::Instance Unit_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 15 "ref_return_v1.hot"
 }
-#line 352 "ref_return_v1.hot.cpp"
+#line 354 "ref_return_v1.hot.cpp"
 
 #line 15 "ref_return_v1.hot"
 HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
@@ -358,7 +360,7 @@ HOT_NODEBUG static hot::Instance Unit__make_0([[maybe_unused]] void** __a)
     return Unit_create();
 #line 15 "ref_return_v1.hot"
 }
-#line 362 "ref_return_v1.hot.cpp"
+#line 364 "ref_return_v1.hot.cpp"
 #line 15 "ref_return_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Unit__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 15 "ref_return_v1.hot"
@@ -369,7 +371,7 @@ HOT_NODEBUG static hot::ShellCore* Unit__make_at_0([[maybe_unused]] void* __mem,
     return static_cast<Unit_Shell* (*)(void*)>(&Unit__build_value)(__mem);
 #line 15 "ref_return_v1.hot"
 }
-#line 373 "ref_return_v1.hot.cpp"
+#line 375 "ref_return_v1.hot.cpp"
 
 static const hot::CtorEntry Unit__constructors[] = {
     {hot::ctor_key<>(), &Unit__make_0, hot::ctor_write_mask<>(), &Unit__make_at_0},
@@ -378,7 +380,7 @@ static const hot::CtorEntry Unit__constructors[] = {
 // ---------------------------------------------------------------- static methods and free functions
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__s_Pick(int32_t& a, int32_t& b);
 
-#line 382 "ref_return_v1.hot.cpp"
+#line 384 "ref_return_v1.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 5 "ref_return_v1.hot"
 static float& Vec3__At(Vec3* __self, int32_t i)
@@ -390,7 +392,7 @@ static float& Vec3__At(Vec3* __self, int32_t i)
     return hot::index(__st->data, i);
 #line 7 "ref_return_v1.hot"
 }
-#line 394 "ref_return_v1.hot.cpp"
+#line 396 "ref_return_v1.hot.cpp"
 
 #line 9 "ref_return_v1.hot"
 static void Vec3__Fill(Vec3* __self)
@@ -404,7 +406,7 @@ static void Vec3__Fill(Vec3* __self)
     r = 1;
 #line 12 "ref_return_v1.hot"
 }
-#line 408 "ref_return_v1.hot.cpp"
+#line 410 "ref_return_v1.hot.cpp"
 
 #line 19 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__Hp(Unit_Shell* __self)
@@ -414,7 +416,7 @@ static void Vec3__Fill(Vec3* __self)
     return state_of(__self)->Hp();
 #line 19 "ref_return_v1.hot"
 }
-#line 418 "ref_return_v1.hot.cpp"
+#line 420 "ref_return_v1.hot.cpp"
 #line 19 "ref_return_v1.hot"
 int32_t& hot_state_Unit::Hp()
 #line 19 "ref_return_v1.hot"
@@ -441,7 +443,7 @@ int32_t& hot_state_Unit::Hp()
     return __st->hp;
 #line 21 "ref_return_v1.hot"
 }
-#line 445 "ref_return_v1.hot.cpp"
+#line 447 "ref_return_v1.hot.cpp"
 
 #line 27 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__Choose(Unit_Shell* __self, int32_t& a)
@@ -451,7 +453,7 @@ int32_t& hot_state_Unit::Hp()
     return state_of(__self)->Choose(std::forward<int32_t&>(a));
 #line 27 "ref_return_v1.hot"
 }
-#line 455 "ref_return_v1.hot.cpp"
+#line 457 "ref_return_v1.hot.cpp"
 #line 27 "ref_return_v1.hot"
 int32_t& hot_state_Unit::Choose(int32_t& a)
 #line 27 "ref_return_v1.hot"
@@ -478,7 +480,7 @@ int32_t& hot_state_Unit::Choose(int32_t& a)
     return Unit__s_Pick(a, __st->hp);
 #line 29 "ref_return_v1.hot"
 }
-#line 482 "ref_return_v1.hot.cpp"
+#line 484 "ref_return_v1.hot.cpp"
 
 #line 31 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Unit__Run(Unit_Shell* __self)
@@ -488,7 +490,7 @@ int32_t& hot_state_Unit::Choose(int32_t& a)
     return state_of(__self)->Run();
 #line 31 "ref_return_v1.hot"
 }
-#line 492 "ref_return_v1.hot.cpp"
+#line 494 "ref_return_v1.hot.cpp"
 #line 31 "ref_return_v1.hot"
 void hot_state_Unit::Run()
 #line 31 "ref_return_v1.hot"
@@ -527,7 +529,7 @@ void hot_state_Unit::Run()
     k = 3;
 #line 36 "ref_return_v1.hot"
 }
-#line 531 "ref_return_v1.hot.cpp"
+#line 533 "ref_return_v1.hot.cpp"
 
 #line 23 "ref_return_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t& Unit__s_Pick(int32_t& a, int32_t& b)
@@ -543,7 +545,7 @@ void hot_state_Unit::Run()
     return a > 0 ? a : b;
 #line 25 "ref_return_v1.hot"
 }
-#line 547 "ref_return_v1.hot.cpp"
+#line 549 "ref_return_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

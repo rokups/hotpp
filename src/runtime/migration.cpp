@@ -6,9 +6,11 @@
 
 #include "runtime_internal.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #if defined(__has_include)
     #if __has_include(<cxxabi.h>)
         #include <cxxabi.h>
@@ -260,51 +262,189 @@ MigrationPlan build_plan(const StateLayout& o, const StateLayout& n)
     return plan;
 }
 
-// Fills a new block: moves and conversions first, then initializers in declaration order.
-// The old block stays valid. The caller destroys its fields later.
-void migrate_block(const StateLayout& o, const StateLayout& n, const MigrationPlan& plan, char* from, char* to)
+namespace
+{
+// True when the initializer of the field runs in place of a move.
+bool waits_for_init(const FieldInfo& nf, FieldAction a)
+{
+    return a == FieldAction::Init || (a == FieldAction::Move && (nf.flags & kNotMovable));
+}
+
+// Runs "make" into a buffer. Then its result replaces the value of the field. When "make" throws,
+// the field keeps its value. "*alive" null: "make" destroyed the object, so the field is gone.
+template <class F> void replace_value(const FieldInfo& f, char* field, ShellBase* const* alive, F&& make)
+{
+    const auto destroy = [&](void* p)
+    {
+        if (f.destroy)
+            f.destroy(p);
+    };
+    if (f.flags & kNotMovable)
+    {
+        // shortcut: "make" writes to the field itself, so an initializer that destroys its own object
+        // writes to a freed block; keep the block alive for the call when a case shows
+        destroy(field);
+        try
+        {
+            make(field);
+        }
+        catch (...)
+        {
+            f.blank(field);
+            throw;
+        }
+        return;
+    }
+    alignas(std::max_align_t) char small[128];
+    char* buf = small;
+    if (f.size > sizeof small || f.align > alignof(std::max_align_t))
+        buf = static_cast<char*>(aligned_alloc(f.align, (f.size + f.align - 1) & ~size_t(f.align - 1)));
+    if (!buf)
+        throw std::bad_alloc();
+    struct Free
+    {
+        char *p, *small;
+        ~Free()
+        {
+            if (p != small)
+                aligned_free(p);
+        }
+    } free_buf{buf, small};
+    make(buf);
+    if (alive && !*alive)
+    {
+        destroy(buf);
+        return;
+    }
+    destroy(field);
+    try
+    {
+        f.move(field, buf);
+    }
+    catch (...)
+    {
+        destroy(buf);
+        if (f.blank)
+            f.blank(field);
+        else
+            std::memset(field, 0, f.size); // a handle: the null value (kNeverNull)
+        throw;
+    }
+    destroy(buf);
+}
+
+// Moves the kept fields. Each other field gets a blank value, so no field is raw memory.
+void move_fields(const StateLayout& o, const StateLayout& n, const MigrationPlan& plan, char* from, char* to)
 {
     for (uint32_t i = 0; i < n.field_count; ++i)
     {
         const FieldStep& s = plan.steps[i];
-        if (s.action == FieldAction::Init)
-            continue;
         const FieldInfo& nf = n.fields[i];
+        if (s.action == FieldAction::Convert || waits_for_init(nf, s.action))
+        {
+            if (nf.blank)
+                nf.blank(to + nf.offset);
+            continue;
+        }
         const FieldInfo& of = o.fields[s.old_index];
-        if (s.action == FieldAction::Convert)
-        {
-            nf.convert(to + nf.offset, from + of.offset);
-            continue;
-        }
         if (s.action == FieldAction::Nested)
-        {
-            migrate_block(*of.sub, *nf.sub, *s.nested, from + of.offset, to + nf.offset);
-            continue;
-        }
-        if (nf.flags & kNotMovable)
-            continue; // the second loop runs the initializer
-        if ((nf.flags & kTriviallyCopyable) && (of.flags & kTriviallyCopyable))
+            move_fields(*of.sub, *nf.sub, *s.nested, from + of.offset, to + nf.offset);
+        else if ((nf.flags & kTriviallyCopyable) && (of.flags & kTriviallyCopyable))
             std::memcpy(to + nf.offset, from + of.offset, nf.size);
         else
             nf.move(to + nf.offset, from + of.offset);
     }
+}
+
+void convert_fields(const StateLayout& o, const StateLayout& n, const MigrationPlan& plan, char* from, char* to)
+{
+    for (uint32_t i = 0; i < n.field_count; ++i)
+    {
+        const FieldStep& s = plan.steps[i];
+        if (s.action != FieldAction::Convert && s.action != FieldAction::Nested)
+            continue;
+        const FieldInfo& nf = n.fields[i];
+        const FieldInfo& of = o.fields[s.old_index];
+        char* const dst = to + nf.offset;
+        if (s.action == FieldAction::Nested)
+            convert_fields(*of.sub, *nf.sub, *s.nested, from + of.offset, dst);
+        else if (nf.blank)
+            replace_value(nf, dst, nullptr, [&](char* p) { nf.convert(p, from + of.offset); });
+        else
+            nf.convert(dst, from + of.offset); // raw memory: the type has no blank value
+    }
+}
+} // namespace
+
+// Fills a new block. The convert hooks run last, so a hook sees a complete module block. The old
+// block stays valid. The caller destroys its fields later.
+void migrate_block(const StateLayout& o, const StateLayout& n, const MigrationPlan& plan, char* from, char* to)
+{
+    move_fields(o, n, plan, from, to);
+    convert_fields(o, n, plan, from, to);
+}
+
+const FieldInfo* field_without_blank(const StateLayout& n, const MigrationPlan& plan)
+{
     for (uint32_t i = 0; i < n.field_count; ++i)
     {
         const FieldInfo& nf = n.fields[i];
-        const FieldAction a = plan.steps[i].action;
+        const FieldStep& s = plan.steps[i];
+        if (s.action == FieldAction::Nested)
+        {
+            if (const FieldInfo* f = field_without_blank(*nf.sub, *s.nested))
+                return f;
+        }
+        else if (waits_for_init(nf, s.action) && nf.init && !nf.blank)
+            return &nf;
+    }
+    return nullptr;
+}
+
+bool init_block(const StateLayout& n, const MigrationPlan& plan, char* block, ShellBase* const* alive)
+{
+    for (uint32_t i = 0; i < n.field_count; ++i)
+    {
+        const FieldInfo& nf = n.fields[i];
+        const FieldStep& s = plan.steps[i];
+        char* const field = block + nf.offset;
+        if (s.action == FieldAction::Nested)
+        {
+            if (!init_block(*nf.sub, *s.nested, field, alive))
+                return false;
+            continue;
+        }
+        const bool waits = waits_for_init(nf, s.action);
         // shortcut: a handle holds its pointer in the first word (shared_ptr, intrusive pointer); upgrade if a handle type breaks this
-        const bool nulled = a == FieldAction::Move && (nf.flags & kNeverNull) && nf.size >= sizeof(void*)
-            && !*reinterpret_cast<const void* const*>(to + nf.offset);
-        if (a != FieldAction::Init && !nulled && !(a == FieldAction::Move && (nf.flags & kNotMovable)))
+        const bool nulled = !waits && s.action == FieldAction::Move && (nf.flags & kNeverNull)
+            && nf.size >= sizeof(void*) && !*reinterpret_cast<const void* const*>(field);
+        if (!nf.init || (!waits && !nulled))
             continue;
         if (nulled)
             std::fprintf(stderr, "[script] %s.%s: the old value is null, the field is never null: the initializer ran\n",
                 readable_layout(n.name).c_str(), nf.name);
-        if (nulled && nf.destroy)
-            nf.destroy(to + nf.offset);
-        if (nf.init)
-            nf.init(to, to + nf.offset);
+        const auto log = [&](const char* what)
+        {
+            std::fprintf(stderr,
+                "[script] ERROR: the initializer of %s.%s threw: %s; the field keeps its default value\n",
+                readable_layout(n.name).c_str(), nf.name, what);
+        };
+        try
+        {
+            replace_value(nf, field, alive, [&](char* p) { nf.init(block, p); });
+        }
+        catch (const std::exception& e)
+        {
+            log(e.what());
+        }
+        catch (...)
+        {
+            log("an unknown exception");
+        }
+        if (alive && !*alive)
+            return false;
     }
+    return true;
 }
 
 } // namespace hot

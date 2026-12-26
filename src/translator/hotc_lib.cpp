@@ -6806,6 +6806,22 @@ void translate_impl(
                 }
             }
             reset();
+            // The blank value for a reload (hot::field_blank): each field gets its own blank value, and no
+            // script code runs. An exception struct has a native base, so it has no blank value.
+            if (!opt.aot_optimized)
+            {
+                std::string can, make;
+                for (const Field& f : cd.fields)
+                {
+                    can += (can.empty() ? "" : " && ") + ("hot::can_blank<decltype(" + cn + "::" + f.name + ")>()");
+                    make += " hot::blank_member(s->" + f.name + ");";
+                }
+                if (exc)
+                    can = "false";
+                o.w("    static constexpr bool __hot_can_blank() { return " + (can.empty() ? std::string("true") : can) + "; }\n");
+                if (!exc)
+                    o.w("    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<" + cn + "*>(p);" + make + " }\n");
+            }
             o.w("};\n\n");
         }
         // A convert hook of a module variable (design 4.7). The wrapper builds the new value.
@@ -6837,7 +6853,8 @@ void translate_impl(
         o.w("#if defined(__clang__)\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored \"-Winvalid-offsetof\"\n#elif defined(__GNUC__)\n#pragma GCC diagnostic push\n#pragma GCC diagnostic ignored \"-Winvalid-offsetof\"\n#endif\n");
         if (cd.fields.empty())
         {
-            o.w("static const hot::FieldInfo* const " + cn + "_fields = nullptr;\n");
+            o.w((cd.iface_parent ? "[[maybe_unused]] " : "") + std::string("static const hot::FieldInfo* const ") + cn
+                + "_fields = nullptr;\n");
         }
         else
         {
@@ -6861,10 +6878,11 @@ void translate_impl(
                     o.w(", " + field_key(hk->second->params[0].type) + ", " + P + hk->second->name + "_hook");
                 else
                     o.w(", nullptr, nullptr");
-                // The last two members: the layout of a box field, and the copy function.
+                // The last members: the layout of a box field, the copy function and the blank function.
                 std::string unused;
                 const std::string tags = emit_field_tags(unused, P, f);
-                o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
+                o.w(", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">(), "
+                    + (opt.aot_optimized ? std::string("nullptr") : "hot::field_blank<" + T + ">()")
                     + (!f.attributes.empty() ? ", " + tags : opt.aot_optimized ? "" : ", nullptr")
                     + (opt.aot_optimized ? "" : ", " + std::to_string(token_hash(inits[fi])) + "ull") + "},\n");
             }
@@ -9195,11 +9213,11 @@ void translate_impl(
                 row += ", " + field_key(cv->second->params[0].type) + ", " + P + cv->second->name + "_hook";
             else
                 row += ", nullptr, nullptr";
-            // The last two members: the layout of a box field, and the copy function.
+            // The last members: the layout of a box field, the copy function and the blank function.
             std::string tag_tables;
             // A row without a tag leaves out the last member: FieldInfo::attributes is null then.
             const std::string tags = emit_field_tags(tag_tables, P, f);
-            row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">()"
+            row += ", " + (sub ? "&" + T + "_layout" : std::string("nullptr")) + ", hot::field_copy<" + T + ">(), hot::field_blank<" + T + ">()"
                 + (!f.attributes.empty() ? ", " + tags : opt.aot_optimized || !init_texts.count(f.name) ? "" : ", nullptr");
             // Optimized AOT has no reload, so it has no hash. Plain AOT needs it: an override compares it.
             if (!opt.aot_optimized && init_texts.count(f.name))
@@ -9209,7 +9227,8 @@ void translate_impl(
         }
         if (info.rows.empty())
         {
-            o.w("static const hot::FieldInfo* const " + cn + "_fields = nullptr;\n");
+            o.w((cd.iface_parent ? "[[maybe_unused]] " : "") + std::string("static const hot::FieldInfo* const ") + cn
+                + "_fields = nullptr;\n");
         }
         else
         {
@@ -9790,8 +9809,8 @@ void translate_impl(
                 // The functions of a constructor overload map to the line of the constructor.
                 const int cline = cm.line > 0 ? cm.line : cd.line;
                 const uint32_t cpos = cm.pos != 0 ? cm.pos : cd.pos;
-                std::string build_text = "HOT_HIDDEN static " + shell + "* " + P + "build([[maybe_unused]] bool __note"
-                    + param_decl(cm) + ")\n{\n";
+                std::string build_text = std::string(cd.iface_parent ? "[[maybe_unused]] " : "") + "HOT_HIDDEN static "
+                    + shell + "* " + P + "build([[maybe_unused]] bool __note" + param_decl(cm) + ")\n{\n";
                 std::string create = "    auto __plan = " + P + "plan("
                     + (ctor_fwd.empty() ? std::string() : ctor_fwd.substr(2)) + ");\n";
                 // The optimized code has one generation: the shell is a plain "new" of the class.
@@ -10037,11 +10056,12 @@ void translate_impl(
             // The const inference gives "const" to a parameter that the body never writes. The text
             // has the "const" after the type ("T* const p"). A reference, a function pointer and an
             // array stay as they are. The slot does not change: it is the form of the declaration.
-            auto body_const = [](const Param& p, const std::string& type)
+            auto body_const = [&cd](const Param& p, const std::string& type)
             {
                 const size_t e = type.find_last_not_of(" \t");
                 // "hot::In<T>" is a "const T&" for a type that is not small: no "const" then.
-                if (!p.body_const || e == std::string::npos || type[e] == '&' || type.find('(') != std::string::npos
+                // An interface parent only forwards its parameters: "const" would stop the move.
+                if (cd.iface_parent || !p.body_const || e == std::string::npos || type[e] == '&' || type.find('(') != std::string::npos
                     || type.find('[') != std::string::npos || type.find("hot::In<") != std::string::npos)
                     return type;
                 return type + " const";

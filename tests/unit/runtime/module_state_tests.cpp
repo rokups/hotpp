@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -33,7 +34,8 @@ struct Mod2
 template <class T> hot::FieldInfo mk(const char* name, const char* alias, uint32_t off, void (*init)(void*, void*))
 {
     return {name, alias, hot::type_key<T>(), off, sizeof(T), alignof(T), hot::field_flags<T>(), init,
-        hot::move_field<T>, hot::field_destroyer<T>()};
+        hot::move_field<T>, hot::field_destroyer<T>(),
+        nullptr, nullptr, nullptr, hot::field_copy<T>(), hot::field_blank<T>()};
 }
 
 hot::FieldInfo mfields1[] = {
@@ -123,6 +125,17 @@ TEST(ModuleState, LoadMakesTheBlockWithTheInitializers)
     EXPECT_EQ(m->speed, 2.0f);
     EXPECT_EQ(m->tag, 3);
     EXPECT_EQ(s.loader.module_state().layout, &mlayout1);
+}
+
+TEST(ModuleState, ANewVariableWithoutADefaultValueNeedsAFullReload)
+{
+    Scenario s;
+    ASSERT_NO_FATAL_FAILURE(s.start());
+    void (*const blank)(void*) = std::exchange(mfields2[3].blank, nullptr);
+    const hot::ReloadResult r = s.loader.request_reload(module_of(register2, "gen2"));
+    mfields2[3].blank = blank;
+    EXPECT_EQ(r.status, hot::ReloadStatus::FullReloadRequired);
+    EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
 }
 
 TEST(ModuleState, ReloadMigratesByNameAliasAndConvertHook)
