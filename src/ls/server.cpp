@@ -1254,17 +1254,29 @@ private:
     };
     mutable std::map<std::pair<std::string, std::vector<std::string>>, PreludeWalk> prelude_walks_;
     mutable std::atomic<int> prelude_walk_runs_{0}; // the walks (hot/indexStats "preludeWalks")
-    // After an in-place change of the shell header (HOT-52): true when the new preamble is shown. After the hold,
-    // one documentSymbol request waits for the AST, which needs the new preamble. A time-out keeps the doc
-    // unconfirmed, so the next request asks again. A confirmed or stable-free document costs nothing.
+    // The name that the shell header with this text declares. The index has it when the preamble with this text is
+    // built.
+    static std::string shell_stamp_name(size_t hash)
+    {
+        char name[48];
+        std::snprintf(name, sizeof name, "Hot_Shell_%016zx", hash);
+        return name;
+    }
+    // After an in-place change of the shell header (HOT-52): true when clangd has the new preamble. After the hold, the
+    // index must have the stamp name of the new header. The AST alone does not show it: clangd can build the AST with
+    // the old preamble. The documentSymbol request then passes the queue of the document, which takes the new preamble
+    // first. A time-out keeps the doc unconfirmed, so the next request asks again. A confirmed or stable-free document
+    // costs nothing.
     bool confirm_shell_preamble(Doc& d, int wait_ms)
     {
         if (!d.shell_unconfirmed)
             return true;
         if (steady_ms() < d.shell_hold_until_ms || wait_ms < 1)
             return false;
-        if (!clangd_ || !clangd_->running()
-            || !clangd_result("textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, wait_ms))
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms);
+        if (!wait_for_preamble_index(std::min(wait_ms, 100 * time_scale()), shell_stamp_name(d.shell_hash))
+            || !clangd_result(
+                "textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, std::max(1, ms_left(end))))
             return false;
         d.shell_unconfirmed = false;
         return true;
@@ -1348,7 +1360,8 @@ private:
     // the index. Each generated file includes "hot/runtime.h" (hot::ShellBase).
     // Limit: an earlier preamble of an other document can give the symbol before this preamble.
     // The wait has a limit of 5 s in total. Each request gets only the time that remains.
-    void wait_for_preamble_index(int limit_ms = 5000 * time_scale())
+    // Gives true when the index has "name".
+    bool wait_for_preamble_index(int limit_ms = 5000 * time_scale(), const std::string& name = "ShellBase")
     {
         using clock = std::chrono::steady_clock;
         const auto deadline = clock::now() + std::chrono::milliseconds(limit_ms);
@@ -1356,14 +1369,17 @@ private:
         {
             const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - clock::now());
             if (left.count() <= 0 || !clangd_ || !clangd_->running())
-                return;
-            const auto r = clangd_result("workspace/symbol", {{"query", "ShellBase"}}, static_cast<int>(left.count()));
+                return false;
+            const auto r = clangd_result("workspace/symbol", {{"query", name}}, static_cast<int>(left.count()));
             if (r && r->is_array())
                 for (const json& s : *r)
-                    if (s.value("name", std::string()) == "ShellBase")
-                        return;
+                    if (s.value("name", std::string()) == name)
+                    {
+                        index_seen_ = true;
+                        return true;
+                    }
             if (clock::now() + std::chrono::milliseconds(20) >= deadline)
-                return;
+                return false;
             {
                 Yield yield(*this);
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -1803,6 +1819,7 @@ private:
     bool utf8_ = false, clangd_utf8_ = false, shutdown_ = false;
     std::vector<std::string> clangd_token_types_; // the legend of the semantic tokens of clangd
     std::set<std::string> preamble_ready_;
+    std::atomic<bool> index_seen_{false}; // the index of clangd has the names of a preamble (wait_for_preamble_index)
     // The documents whose patched completion text has had an AST wait (see on_completion).
     std::set<std::string> completion_synced_;
     // The facts of the imported scripts ("using "x.hot";") by file. An entry is valid while the text
@@ -3089,7 +3106,7 @@ std::string Server::unit_for_clangd(Doc& d, const std::string& cpp)
                 clangd_->set_uri_alias(path_to_uri(d.shell_path), d.gen_uri);
                 return *sunit;
             }
-            if (write_file_atomic(spath, shell))
+            if (write_file_atomic(spath, shell + "struct " + shell_stamp_name(hash) + " {};\n"))
             {
                 d.shell_path = spath;
                 d.shell_hash = hash;
@@ -4446,6 +4463,42 @@ void Server::script_completion(
     }
 }
 
+// HOT-246: the texts that can take the place of the text from the word at "at" on, when that text has an error. The
+// first one drops the rest of the body that holds the word, and keeps the lines. The last one drops all the text, for
+// braces that do not match. "cls_brace" is the open brace of the class before the word.
+static std::vector<std::string> cut_tails(const Text& text, size_t at, size_t cls_brace)
+{
+    std::vector<size_t> braces;
+    bool block = false;
+    for (size_t l = 0; l < text.starts.size(); ++l)
+    {
+        const std::string code = blank_non_code(text.line(static_cast<int>(l)), block);
+        for (size_t i = code.find_first_of("{}"); i != std::string::npos; i = code.find_first_of("{}", i + 1))
+            braces.push_back(text.starts[l] + i);
+    }
+    std::vector<size_t> open;
+    size_t i = 0;
+    for (; i < braces.size() && braces[i] < at; ++i)
+        if (text.s[braces[i]] == '{')
+            open.push_back(braces[i]);
+        else if (!open.empty())
+            open.pop_back();
+    std::vector<std::string> out;
+    const size_t outer = !open.empty() && open[0] == cls_brace ? 1 : 0; // the braces around the body
+    for (size_t depth = open.size(); i < braces.size() && depth > outer; ++i)
+    {
+        depth = text.s[braces[i]] == '{' ? depth + 1 : depth - 1;
+        if (depth == outer)
+            out.push_back(";"
+                + std::string(static_cast<size_t>(std::count(text.s.begin() + static_cast<std::ptrdiff_t>(at),
+                                  text.s.begin() + static_cast<std::ptrdiff_t>(braces[i]), '\n')),
+                    '\n')
+                + std::string(open.size() - outer, '}') + text.s.substr(braces[i] + 1));
+    }
+    out.push_back(";" + std::string(open.size(), '}') + "\n");
+    return out;
+}
+
 // Asks clangd at the place of the word in a patched text. The answer goes to d.completion.
 // "rest" is the text without the word.
 void Server::probe_completion(const CompletionSite& site, const CompletionContext& ctx, bool type_only,
@@ -4477,6 +4530,10 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     completion_late_ = false;
     // HOT-52: after the hold of a shell change, the reply is final only when clangd shows the new preamble.
     confirm_shell_preamble(const_cast<Doc&>(d), ms_left(request_start + budget) / 2);
+    // The first wait for the index can end with no index (a slow machine). Until the index is there, the answers of
+    // clangd have no native global names, so they are not final.
+    if (!index_seen_ && preamble_ready_.count(d.gen_uri))
+        wait_for_preamble_index(std::clamp(ms_left(request_start + budget), 0, 100 * time_scale()));
     ++completion_translations_;
     size_t n = e;
     while (n < t.size() && (t[n] == ' ' || t[n] == '\t' || t[n] == '\r' || t[n] == '\n'))
@@ -4606,7 +4663,7 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
         ~Restore() { f(); }
     } restore{[&]
     {
-        if (!sent)
+        if (!sent || d.gen.s.empty()) // no text translated yet: an empty text would only drop the preamble
             return;
         std::lock_guard<std::mutex> lock(docs_mutex_);
         md.gen_version = md.sent_version + 1; // before the send: the diagnostics can come at once
@@ -4617,8 +4674,9 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     // do not depend on the word, and the prefix filters them here.
     const hotc::AnalyzedClass* this_cls = !member && !type_only ? class_at(d, cur) : nullptr;
     const bool this_cache = this_cls && this_cache_enabled();
+    std::string tail = (end ? "" : ";") + t.substr(e); // the text after the word and the closers
     const auto this_text = [&](const std::string& word)
-    { return t.substr(0, s) + "this." + word + kHole + closers + (end ? "" : ";") + t.substr(e); };
+    { return t.substr(0, s) + "this." + word + kHole + closers + tail; };
     std::string this_pre;
     bool this_bad = false;
     std::optional<ThisEntry> this_entry;
@@ -4734,8 +4792,27 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     size_t shell_key = 0; // the hash of the shell header of the first probe that has a place
     std::vector<std::string> shell_includes; // the includes of that shell header
     pre_round.reset();
-    for (size_t text_index = 0; text_index < texts.size(); ++text_index)
+    const size_t cut_index = texts.size();
+    std::vector<std::string> cuts;
+    for (size_t text_index = 0;; ++text_index)
     {
+        // HOT-246: no text has a place. An error after the word can be the cause: drop the text after the word.
+        if (text_index >= cut_index)
+        {
+            if (mapped || type_only)
+                break;
+            if (text_index == cut_index)
+            {
+                const hotc::AnalyzedClass* cls = class_at(d, cur);
+                cuts = cut_tails(d.text, s,
+                    cls ? t.find('{', d.text.offset(cls->begin.line - 1, cls->begin.col - 1)) : std::string::npos);
+            }
+            if (text_index - cut_index == cuts.size())
+                break;
+            this_future = {}; // it has the text with the error
+            tail = cuts[text_index - cut_index];
+            texts.push_back(before + closers + tail);
+        }
         const std::string& patched = texts[text_index];
         // A completion needs no null check: the statement ends at the hole, so a local that
         // is null at this place must not stop the translation.
@@ -4793,6 +4870,12 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
         }
         if (!g)
             continue;
+        // shortcut: the last cut can drop declarations, and a new shell header needs a new preamble in each request, so
+        // the old text answers then. Upgrade when a cut can keep the declarations after braces that do not match.
+        if (!cuts.empty() && text_index - cut_index == cuts.size() - 1 && d.in_clangd)
+            if (const size_t at = facts.cpp.find(kShellEnd);
+                at != std::string::npos && std::hash<std::string>()(facts.cpp.substr(0, at + 1)) != d.shell_hash)
+                continue;
         if (!mapped)
         {
             Doc::SpecMemo& m = d.spec_memo;
@@ -4927,6 +5010,7 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     // The native members of the base are not names in the generated code of a method. A second
     // try with "this." gives them. Its items join the list.
     bool this_late = false; // no time for the "this." call: the list is not complete
+    bool early = false; // the answer for the word is empty: the members of "this" do not make the list complete
     if (this_cls && (sent || lite_sent) && r)
     {
         // The answer of clangd for the "this." text of "word". Nothing when no place or no time.
@@ -4999,13 +5083,15 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
                     facts = timed_translate([&] { return hotc::analyze(this_text(std::string()), to, session_); });
                 }
                 r2 = this_probe(std::move(facts), std::string());
+                // The shell of a class always has members: with no member, clangd has not resolved the class yet.
+                this_late = this_late || (r2 && items_of(*r2).empty());
                 ThisEntry entry{this_pre, shell_key, stamp, false, json::array()};
                 // The limit of clangd (--limit-results=1000) cuts a long list: it is not complete.
                 if (r2 && !(r2->is_object() && r2->value("isIncomplete", false)) && items_of(*r2).size() < 1000)
                     entry.items = items_of(*r2);
                 else
                     entry.bad = true;
-                if (!this_late) // a time-out says nothing about the class
+                if (!this_late) // a time-out or an empty list says nothing about the class
                 {
                     std::lock_guard<std::mutex> lock(this_mutex_);
                     this_cache_[d.path] = entry;
@@ -5030,6 +5116,9 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
         if (r2)
         {
             json merged = r->is_array() ? *r : r->value("items", json::array());
+            early = merged.empty();
+            // shortcut: the merged list drops the "isIncomplete" of clangd (more than 1000 names), so each next
+            // character needs no new request. Upgrade when a new request for each character is fast.
             for (const json& it : items_of(*r2))
                 merged.push_back(it);
             r = merged;
@@ -5102,8 +5191,9 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     // after the preamble. An early answer can be empty, so the next request asks again.
     // Within the hold after a shell change clangd can answer from the old preamble: the answer is not final.
     cc.complete = !mapped
-        || (r && !this_late && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
-            && steady_ms() >= d.shell_hold_until_ms && !d.shell_unconfirmed);
+        || (r && !this_late && !early && index_seen_ && !cc.list.empty()
+            && !(r->is_object() && r->value("isIncomplete", false)) && steady_ms() >= d.shell_hold_until_ms
+            && !d.shell_unconfirmed);
 }
 
 // The items of the clangd answer in d.completion, in the script form. "clangd_names" gets every name,
@@ -6036,7 +6126,8 @@ json Server::on_locations(const Doc& d, const json& p, const std::string& method
     // The references request waits longer: "no references" would be wrong. The other requests answer in 1 s.
     const bool is_ref = method == "textDocument/references";
     const auto deadline = std::chrono::steady_clock::now()
-        + std::chrono::milliseconds(is_ref ? kNativeConflictBudgetMs : kInteractiveBudgetMs);
+        + std::chrono::milliseconds(
+            is_ref ? std::max(kNativeConflictBudgetMs, opt_.reference_budget_ms) : kInteractiveBudgetMs);
     json out = json::array();
     const Pos here = from_lsp(d.text, p["position"], utf8_);
     const std::string here_word = word(d, here);
