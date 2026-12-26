@@ -1,0 +1,48 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A "ref" borrow through a "T?" module variable or static field pins the object (design 06, "Pin").
+using "Actor.h";
+
+class Node {
+    public int V = 1;
+    public Node? next = null;
+}
+
+Node? g = null;
+Node h;
+
+class Reader : Actor {
+    public static Node? Sf = null;
+    public int direct = 0;
+    public int called = 0;
+    public int deep = 0;
+    public int statics = 0;
+
+    private void Clear() { g = null; }
+
+    public override void Tick(float dt) {
+        g = new Node();
+        ref var a = g.V;
+        g = null;
+        a = 3;
+        direct = a;
+        g = new Node();
+        ref var b = g.V;
+        Clear();
+        b = 4;
+        called = b;
+        h = new Node();
+        h.next = new Node();
+        ref var c = h.next.V;
+        h.next = null;
+        c = 5;
+        deep = c;
+        Sf = new Node();
+        ref var d = Sf.V;
+        Sf = null;
+        d = 6;
+        statics = d;
+    }
+}

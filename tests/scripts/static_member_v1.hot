@@ -1,0 +1,57 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "Name.M()" is the static method "M" when a member has the name of its own type (the C# rule).
+using "Actor.h";
+
+class Base {
+    public int Both() { return 2; }
+}
+
+class Item : Base {
+    public int V = 5;
+    public static int Make() { return 100; }
+    public static int Both() { return 200; }
+    public int Inst() { return V; }
+}
+
+class Other {
+    public int Make() { return 30; }
+}
+
+class Box {
+    public static int Make() { return 1000; }
+}
+
+class Owner {
+    public Item Item = new Item();
+    public int Run() { return Item.Make() + Item.V + Item.Inst() + Item.Both(); }
+}
+
+class Reader : Actor {
+    public Item? Item { get; set; }
+    public Other Box = new Other();
+    public int field = 0;
+    public int prop = 0;
+    public int lambda = 0;
+    public int other = 0;
+    public int local = 0;
+
+    public override void Tick(float dt) {
+        Owner o = new Owner();
+        field = o.Run();
+        prop = Item.Make();
+        Item = new Item();
+        prop += Item.V + Item.Inst();
+        var make = () => Item.Make();
+        lambda = make();
+        other = Box.Make();
+        local = Hidden();
+    }
+
+    private int Hidden() {
+        Other Item = new Other();
+        return Item.Make();
+    }
+}

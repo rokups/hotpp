@@ -400,3 +400,16 @@ TEST(OptionalTranslation, ImplicitUnwrapInterpolationAndFunctionObject)
     EXPECT_TRUE(has(r.cpp, "hot::nonnull(o, \"t.hot:6: 'o' is null\")")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "hot::nonnull(o, \"t.hot:7: 'o' is null\")")) << r.cpp;
 }
+
+// "op=" on a "T?" reads its target two times: the receiver must have no effect, and the value of "x++" is
+// not used.
+TEST(OptionalTranslation, CompoundAssignmentNeedsASimpleTarget)
+{
+    const std::string base = "    public int? x;\n    public Foo Me() { return this; }\n";
+    for (const char* body : {"Me().x += 1;", "int? y = x++;"})
+    {
+        const hotc::TranslateResult r = script(base + "    public void F() { " + body + " }\n");
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_TRUE(has(r.diagnostics, "on a 'T?' needs a simple target: write 'x = x + ")) << r.diagnostics;
+    }
+}

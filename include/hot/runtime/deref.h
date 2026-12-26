@@ -256,6 +256,13 @@ HOT_HIDDEN auto safe_access(P&& p, F&& f)
     }
 }
 
+// The handle in the optional of a "T?", or an empty handle. "x is T" on a "T?" uses it.
+template <class O> HOT_HIDDEN auto handle_or_empty(const O& o)
+{
+    using H = detail::remove_cvref_t<decltype(*o)>;
+    return o ? *o : H();
+}
+
 // The script writes "*p" for a pointer and for a handle. The translator writes "hot::star(p)".
 // The helper has the same null test as hot::deref. Any other type uses its own operator*.
 template <class T> HOT_HIDDEN T& star(T* p)

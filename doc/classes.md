@@ -255,6 +255,7 @@ Call forms:
 - `C.F(x)` works in another module that imports `C`. The call goes through `hot::call_fn` to the owner module.
 - A lambda in the class can call `F(x)` and `C.F(x)`.
 - `obj.F(x)` is an error.
+- A field or a property can have the name of its own class, as in `public Item? Item`. `Item.F(x)` then calls the static method `F`, if the class has `F` and has no method `F` of the object. Otherwise `Item` is the member. A local or a parameter `Item` always wins.
 
 The translator writes a static method as a plain C++ `static` function. The name is `<Class>__s_<name>`. For `Clamp` in `Hero`, the name is `Hero__s_Clamp`. The function has no slot, no thunk and no manifest entry. The host cannot call it through `Loader::thunk`. Put the call in an instance method if the host must start it.
 
