@@ -675,6 +675,20 @@ struct Lowerer
         return it == cx.classes.end() ? nullptr : it->second;
     }
 
+    // True when the type text names a script class, also as an argument of a container or of "?".
+    bool names_script_object(const std::string& t) const
+    {
+        static const char* const word = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$";
+        for (size_t b = t.find_first_of(word); b != std::string::npos; b = t.find_first_of(word, b))
+        {
+            const size_t e = std::min(t.find_first_not_of(word, b), t.size());
+            if (const ClassDef* d = class_named(t.substr(b, e - b)); d && !d->is_value)
+                return true;
+            b = e;
+        }
+        return false;
+    }
+
     // The C++ head text of an entry. Without a type model it is the default table.
     std::string head(StdTypes m) const { return cx.types ? cx.types->entry_head(m) : TypeModel().entry_head(m); }
 
@@ -950,6 +964,20 @@ struct Lowerer
                     + "': the prototype of the function comes after the declaration");
         if (owner)
             check_member(fn.access, *owner, name, pos);
+        // A static function has no stale test: it runs the new code on a block with the old layout.
+        if (cx.convert_hook)
+            for (size_t i = 0; i < c.args.size() && i < fn.params.size(); ++i)
+            {
+                const Param& p = fn.params[i];
+                if (std::holds_alternative<NullExpr>(c.args[i]->v)
+                    || !(names_script_object(p.script_type.empty() ? p.type : p.script_type)
+                        || names_script_object(type_of(*c.args[i]))))
+                    continue;
+                error(pos,
+                    "a 'convert_' hook cannot pass a script object to '" + (owner ? owner->name + "." : "") + name
+                        + "': the object can have the old layout. Do this in 'onReload'");
+                break;
+            }
         // An overload group has C++ forwarders of the written name (see the emitter). The
         // arguments get the coercion of the one overload that fits their number.
         // The symbol ends with the written name ("C__s_F"). The prefix keeps the segment at "pos".

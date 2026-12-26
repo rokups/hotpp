@@ -480,4 +480,47 @@ TEST(ClassScopeTranslation, ConvertHookCannotUseAFieldOfAScriptObject)
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
 }
 
+// HOT-235: a static function has no stale test, so it must not get a script object from a convert hook.
+TEST(ClassScopeTranslation, ConvertHookCannotPassAScriptObjectToAStaticFunction)
+{
+    TempDir dir;
+    write_file(dir.path() / "Lib.hot", "class Lib { public static int Peek(Lib l) { return 0; } }\n");
+    auto translate = [&](const std::string& param, const std::string& body)
+    {
+        return translate_script(dir,
+            "using <vector>;\nusing <memory>;\nusing \"Lib.hot\";\n"
+            "class N { public int V = 0; public static void Set(N q) { q.V = 5; } }\n"
+            "int total;\n"
+            "int peek(N n) { return n.V; }\n"
+            "int first(std.vector<N> l) { return 0; }\n"
+            "int maybe(N? n) { return 0; }\n"
+            "int twice(int x) { return x * 2; }\n"
+            "class A { public int pet = 0;\n    private int convert_pet("
+                + param + " old) " + body + "\n}\n");
+    };
+    const std::pair<const char*, const char*> bad[] = {{"N", "{ N.Set(old); return 1; }"},
+        {"N", "{ return peek(old); }"}, {"std.vector<N>", "{ return first(old); }"}, {"N?", "{ return maybe(old); }"},
+        {"Lib", "{ return Lib.Peek(old); }"}};
+    for (const auto& [param, body] : bad)
+    {
+        const hotc::TranslateResult r = translate(param, body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot pass a script object to '")) << body << r.diagnostics;
+    }
+    // A number, "null", a native function and a module variable that is not a script object are valid.
+    const std::pair<const char*, const char*> good[] = {{"int", "{ return twice(old) + total; }"},
+        {"int", "{ return maybe(null); }"},
+        {"std.shared_ptr<N>", "{ std.shared_ptr<N> c = std.move(old); return 1; }"}};
+    for (const auto& [param, body] : good)
+    {
+        const hotc::TranslateResult r = translate(param, body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+    // A convert hook of a module variable cannot read a module variable.
+    const hotc::TranslateResult module_hook =
+        translate_script(dir, "int total;\nint count;\nint convert_count(int old) { return old + total; }\n");
+    EXPECT_TRUE(has(module_hook.diagnostics, "the module variable 'total' cannot be used in a convert hook"))
+        << module_hook.diagnostics;
+}
+
 } // namespace

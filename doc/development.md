@@ -79,7 +79,7 @@ Windows notes:
 - The class hierarchy comes from `libclang`. A class in a system header, a nested class and a template are not in the map.
 - The generated file always includes `<cstddef>`, `<cstdint>`, `<cstdio>`, `<new>`, `<string>`, `<type_traits>`, `<typeinfo>`, `<utility>` and `hot/runtime.h`. Add `using` for any other standard header.
 - A script can call a non-inline function of the host. The host executable must export it (`ENABLE_EXPORTS`, `-rdynamic`).
-- A module variable is a native type, an enum or a struct. A convert hook of a module variable is `T convert_<var>(Old old) { ... }` at file level and cannot read a module variable. See `tests/scripts/modconv_v1.hot` and `modconv_v2.hot`.
+- A module variable is a native type, an enum or a struct. A convert hook of a module variable is `T convert_<var>(Old old) { ... }` at file level and cannot read a module variable. A convert hook of a class field can. See `tests/scripts/modconv_v1.hot` and `modconv_v2.hot`.
 
 ### Native interface bases
 

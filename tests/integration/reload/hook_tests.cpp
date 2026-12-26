@@ -314,6 +314,61 @@ TEST_P(BackendTests, ConvertHookCanDestroyItsOwnObject)
         }
 }
 
+// HOT-235: two hooks of one object release the same object, and the destructor of that object destroys
+// a second object of the list. Run the test under ASan.
+TEST_P(BackendTests, ConvertHookCanReleaseItsOwnObjectTwice)
+{
+    const auto script = [](int v)
+    {
+        std::string s =
+            "using \"Actor.h\";\nusing \"Util.h\";\nusing <memory>;\nusing <vector>;\n"
+            "class Pet {\n";
+        for (const std::string name : {"key", "again"})
+            s += v == 1 ? "    public std.shared_ptr<std.vector<Pet>> " + name + ";\n"
+                        : "    public int " + name + " = 0;\n"
+                          "    private int convert_" + name + "(std.shared_ptr<std.vector<Pet>> old) "
+                          "{ if (old != null) old.clear(); return 1; }\n";
+        s += "    public std.shared_ptr<std.vector<Pet>> other;\n"
+             "    public std.string tag = \"a long string that does not fit in small string storage\";\n"
+             "    ~Pet() { Util.Note(\"dead\"); if (other != null) other.clear(); }\n"
+             "}\n"
+             "class Keeper : Actor {\n"
+             "    public std.shared_ptr<std.vector<Pet>> box;\n";
+        s += v == 2 ? "    public void make() { }\n"
+                    : "    public void make() {\n"
+                      "        var b = std.make_shared<std.vector<Pet>>();\n"
+                      "        var o = std.make_shared<std.vector<Pet>>();\n"
+                      "        o.push_back(new Pet());\n"
+                      "        var p = new Pet();\n"
+                      "        p.key = b;\n"
+                      "        p.again = b;\n"
+                      "        p.other = o;\n"
+                      "        b.push_back(p);\n"
+                      "        box = b;\n"
+                      "    }\n";
+        return s + "}\n";
+    };
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_convert_twice.hot";
+    hot::LoadResult v1 = backend->load({path, script(1), {}}, 1);
+    ASSERT_TRUE(v1) << v1.error;
+    hot::LoadResult v2 = backend->load({path, script(2), {}}, 2);
+    ASSERT_TRUE(v2) << v2.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+    s.commit_at_frame_boundary();
+    reinterpret_cast<void (*)(Actor*)>(s.loader.thunk("Keeper::make"))(s.actor);
+    Util::ClearNotes();
+
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+    s.world.Tick(kDt);
+    EXPECT_FALSE(s.commit_failed);
+    const std::string notes = Util::Notes(); // two objects, and each destructor runs one time
+    size_t dead = 0;
+    for (size_t p = notes.find("dead"); p != std::string::npos; p = notes.find("dead", p + 1))
+        ++dead;
+    EXPECT_EQ(dead, 2u) << notes;
+}
+
 // A convert hook gets a move-only owner of a script object, and the object dies with the parameter
 // in the migration. The second Keeper owns a Pet that is older than it, so the commit migrated that
 // Pet already. The first Keeper owns a younger Pet. Run the test under ASan.
