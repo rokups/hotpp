@@ -94,6 +94,8 @@ class Bag {
 }
 ```
 
+A `ref`, `in` or `out` argument of a script function or method also holds its object: in `Set(g.V)`, the object of `g` lives to the end of the call, also when `Set` runs `g = null`. A handle in a local gets no such copy, because the caller holds the object.
+
 ## Moved locals
 
 `std.move(x)` of a whole local or parameter makes `x` unassigned until an assignment. A read in this state is an error: `'a' is unassigned after 'std.move(a)' at line 4: assign it before this use`. A whole-name call argument counts as an assignment, because it can bind to `out`. A field and an element are not tracked. A lambda read is not checked.

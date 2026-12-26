@@ -2202,6 +2202,20 @@ TEST_P(BackendTests, RefGuardThrowsAfterAContainerChange)
         "loop=23;switch=!;try=-1;list=6;listsum=5;deque=9;pair=13;pairgone=!;bind=7;");
 }
 
+// "Set(g.V)" and Set releases g: the object of the argument lives to the end of the call. Each case
+// has the value, the dead objects at the end of the callee and the dead objects after the call.
+TEST_P(BackendTests, RefArgumentKeepsItsObjectAlive)
+{
+    hot::LoadResult r = backend->load(test_support::source("ref_arg_hold.hot"), 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Player"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<std::string>(s.inst.shell, "log"),
+        "module=0,0,1;field=0,0,1;chain=0,1,2;static=0,0,1;element=0,0,1;effect=0,0,1;free=0,0,1;in=3,0,1;local=3,0,0;");
+}
+
 // A foreach over a member of a temporary. Each case gives ContainerChanged or a defined
 // value. Each case is a separate test: ASan shows each old use after free.
 namespace

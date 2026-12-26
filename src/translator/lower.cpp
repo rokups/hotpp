@@ -6571,6 +6571,7 @@ struct Lowerer
                     return;
                 }
             }
+            hold_ref_args(*c);
             if (element_call(x))
                 return lower_element_call(e, discard);
             cpp_attr_use(*c, discard);
@@ -7488,6 +7489,32 @@ struct Lowerer
         st->v = std::move(c);
         pre.push_back(std::move(st));
         declare(pin, t);
+    }
+
+    // A script call "Set(g.V)" with a reference parameter: the callee can release "g". The argument
+    // names a copy of the handle, "hot::held(g)", which lives to the end of the full expression.
+    // shortcut: a native call and a constructor get no copy; add them when a script needs it.
+    void hold_ref_args(CallExpr& c)
+    {
+        const auto* name = c.callee ? std::get_if<NameExpr>(&c.callee->v) : nullptr;
+        const std::optional<NameExpr> written = name ? std::optional<NameExpr>(*name) : std::nullopt;
+        const Method* fn = callee_method(c);
+        if (written) // callee_method makes a chain of members of "a.b"
+            c.callee = make_expr(NameExpr(*written));
+        for (size_t i = 0; fn && i < c.args.size() && i < fn->params.size(); ++i)
+        {
+            const std::string& t = fn->params[i].type;
+            std::vector<StmtP> pre;
+            if (t.empty() || t.back() != '&' || !c.args[i] || !weak_root(*c.args[i]).empty())
+                continue;
+            pin_place(c.args[i], std::string(), pre, c.pos);
+            if (pre.empty())
+                continue;
+            const auto& pin = std::get<VarDeclStmt>(pre[0]->v);
+            const auto* n = std::get_if<NameExpr>(&pin.init->v);
+            const bool local = n && cx.locals.count(n->parts[0]); // the caller holds the handle
+            cx.path_names[pin.name] = local ? print(*pin.init) : "hot::held(" + print(*pin.init) + ")";
+        }
     }
 
     // "enumerate" or "range" for a call of the global helper, else empty.

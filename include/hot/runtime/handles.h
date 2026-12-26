@@ -250,4 +250,11 @@ template <class W> HOT_HIDDEN auto lock(const W& w) -> decltype(detail::lock_wea
     return detail::lock_weak(w, 0);
 }
 
+// A copy of a handle that lives to the end of the full expression: "Set(g.V)" is
+// "Set(deref(hot::held(g)).V)", so "g = null" in Set does not free the object of the argument.
+template <class H> HOT_HIDDEN H held(const H& h)
+{
+    return h;
+}
+
 } // namespace hot

@@ -209,6 +209,29 @@ TEST(ValueObjectTranslation, HeapContainerFieldsAndLocalForms)
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
+// HOT-234: a reference argument of a script call holds its object. A local handle, "this", a value
+// parameter and a native call get no copy.
+TEST(ValueObjectTranslation, ReferenceArgumentHoldsTheObject)
+{
+    const auto body = [](const std::string& call)
+    {
+        const hotc::TranslateResult r = run("class Thing : Counted {\n    public int v = 1;\n}\n"
+                                            "class User : Widget {\n"
+                                            "    public Thing t = new Thing();\n    public int k = 0;\n"
+                                            "    public void Inc(ref int x) { x = x + 1; }\n"
+                                            "    public int Get(in int x) { return x; }\n"
+                                            "    public int Val(int x) { return x; }\n"
+                                            "    public void F(Thing p) { Thing l = t; " + call + " }\n"
+                                            "}\n");
+        EXPECT_TRUE(r.ok) << call << r.diagnostics;
+        return r.cpp;
+    };
+    for (const char* call : {"Inc(t.v);", "Inc(this.t.v);", "Get(t.v);"})
+        EXPECT_TRUE(has(body(call), "hot::held(")) << call;
+    for (const char* call : {"Inc(l.v);", "Inc(p.v);", "Inc(k);", "Val(t.v);", "std.max(t.v, k);"})
+        EXPECT_FALSE(has(body(call), "hot::held(")) << call;
+}
+
 // A pin holds a counted pointer: a value object member in the place is no pin target (HOT-159).
 TEST(ValueObjectTranslation, PinSkipsTheValueObject)
 {

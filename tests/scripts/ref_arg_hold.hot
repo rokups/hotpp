@@ -1,0 +1,39 @@
+// A reference argument through a handle that the callee releases: "Set(g.V)" (HOT-234).
+using "Actor.h"; using <vector>; using <string>;
+struct P { public int x = 1; public int y = 2; }
+class N {
+    public int V = 1;
+    public P p;
+    public std.vector<int> xs = [1, 2];
+    public N? next = null;
+    public ~N() { dead += 1; }
+}
+int dead = 0;
+N? g = null;
+class Keep { public static N? s = null; }
+void drop(ref int x) { g = null; x = 3; seen = dead; }
+int seen = 0;
+class Player : Actor {
+    public N? fld = null;
+    public std.string log;
+    public std.string Log() { return log; }
+    private void Clear() { fld = null; g = null; Keep.s = null; }
+    private void Set(ref int x) { Clear(); x = 3; seen = dead; }
+    private void Both(ref int x, int y) { Clear(); x += y; seen = dead; }
+    private int Read(in P p) { Clear(); return p.x + p.y; }
+    private int Next() { return 4; }
+    private void Note(std.string name, int value) { log += $"{name}={value},{seen},{dead};"; dead = 0; seen = 0; }
+    public override void Tick(float dt) {
+        log = "";
+        dead = 0;
+        g = new N(); Set(g.V); Note("module", 0);
+        fld = new N(); Set(this.fld.V); Note("field", 0);
+        fld = new N(); fld.next = new N(); Set(fld.next.V); Note("chain", 0);
+        Keep.s = new N(); Set(Keep.s.V); Note("static", 0);
+        fld = new N(); Set(fld.xs[1]); Note("element", 0);
+        g = new N(); Both(g.V, Next()); Note("effect", 0);
+        g = new N(); drop(g.V); Note("free", 0);
+        fld = new N(); int r = Read(fld.p); Note("in", r);
+        N l = new N(); Set(l.V); Note("local", l.V);
+    }
+}
