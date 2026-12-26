@@ -615,6 +615,78 @@ TEST(Launcher, FailedImportThatIsRemovedBuildsWhenImportedAgain)
     }
 }
 
+// One save edits "util.hot", removes its import and breaks the script. The good build skips the unit,
+// so a log line tells that its edit is not live.
+TEST(Launcher, SkippedEditOfAnUnreachedUnitIsLogged)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        write_file(f.dir, "util.hot", "class Util { public static int Bonus() { return 100; } }\n");
+        edit_file(f.script, game_script("return x;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        const auto lines = [&]
+        {
+            return std::count_if(f.logs.begin(), f.logs.end(), [](const std::string& line)
+                { return line.find("util.hot was in a failed build") != std::string::npos; });
+        };
+        edit_file(f.script, game_script("return 8;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(lines(), 1);
+        edit_file(f.script, game_script("return 9;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(lines(), 1);
+    }
+}
+
+// The failed save removes "using b" from "a.hot" and breaks "b.hot". The next build does not follow
+// the old "using" line of "a.hot" to "b.hot".
+TEST(Launcher, OldUsingOfARetryUnitIsNotFollowed)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return A.V();", "using \"a.hot\";\n",
+            {{"a.hot", "using \"b.hot\";\nclass A { public static int V() { return B.V(); } }\n"},
+                {"b.hot", "class B { public static int V() { return 1; } }\n"}}))
+            << f.logs.back();
+        write_file(f.dir, "a.hot", "class A { public static int V() { return 100; } }\n");
+        write_file(f.dir, "b.hot", "class B { public static int V() { return x; } }\n");
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        edit_file(f.script, game_script("return A.V() + 1;", "using \"a.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(f.run(1, [](int) {}), 101);
+    }
+}
+
+// A change of a new unit maps to no live unit. A broken unreached unit does not block that build.
+TEST(Launcher, UnmappedChangeSkipsABrokenUnreachedUnit)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", "using \"util.hot\";\n", {{"util.hot", kUtilOne}}))
+            << f.logs.back();
+        // "util.hot" stays broken, live and unreached.
+        write_file(f.dir, "util.hot", "class Util { public static int Bonus() { return x; } }\n");
+        edit_file(f.script, game_script("return 6;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        edit_file(f.script, game_script("return 7;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        write_file(f.dir, "new.hot", "class N { public static int V() { return x; } }\n");
+        edit_file(f.script, game_script("return N.V();", "using \"new.hot\";\n"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        write_file(f.dir, "new.hot", "class N { public static int V() { return 100; } }\n");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(f.run(1, [](int) {}), 100);
+    }
+}
+
 TEST(Launcher, CompileErrorKeepsOldCode)
 {
     for (const std::string& backend : backends())

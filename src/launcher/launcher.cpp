@@ -67,6 +67,7 @@ struct BuildOutput
     std::map<std::string, UnitState> units; // the table of all units after the build
     std::vector<std::string> dependencies; // the union of the dependencies of all units
     std::set<std::string> attempted; // the units that the build tried
+    std::vector<std::string> skipped; // the paths of the live retry units that are not in the batch
 };
 
 struct Program::Impl
@@ -478,6 +479,9 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
         results.push_back(std::move(r));
     }
     out.results = std::move(results);
+    for (const std::string& name : retry)
+        if (const auto u = known.find(name); u != known.end() && !pending.count(name))
+            out.skipped.push_back(u->second.path);
     for (const std::string& name : gone)
         known.erase(name);
     out.units = std::move(known);
@@ -908,7 +912,8 @@ PollStatus Program::poll()
                         todo.insert(name), mapped = true;
                 if (!mapped && !is_native(impl.script_path, path))
                     for (const auto& [name, u] : known)
-                        todo.insert(name);
+                        if (!unreached_units(known, impl.main_unit).count(name))
+                            todo.insert(name);
             }
             if (todo.empty())
                 todo.insert(impl.main_unit);
@@ -1059,6 +1064,10 @@ PollStatus Program::poll()
                     impl.retry.insert(built.attempted.begin(), built.attempted.end());
                 if (requested.status == hot::ReloadStatus::Pending)
                 {
+                    // The stamps hold the new file, so no later build takes its edit.
+                    for (const std::string& path : built.skipped)
+                        impl.log("[hot] " + path +
+                                 " was in a failed build, but no script imports it: its objects keep the old code");
                     impl.pending_units = std::move(next_units);
                     impl.pending_generation = generation;
                     status = finish_commit();
