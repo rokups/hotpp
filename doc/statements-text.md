@@ -49,6 +49,8 @@ For a checked cast to a script class, use `as` (see "is and as").
 
 `??=` is not available. Write `a = a ?? b;`.
 
+On a value `T?`, `a += b` is `a = a + b`, and `a++` is `a = a + 1`. This applies to each compound operator. It throws `NullReference` when `a` is null. The part before the last name or index of `a` must have no effect. The value of `a++` or `a--` cannot be used. Otherwise write `x = x + e`.
+
 `a ?? b` works for a pointer, a handle and a `T?`. When `b` is known as not null, the result is known as not null too.
 
 `?.` works on any expression: `a?.b`, `a?.F(x)`, `a?.b?.c`, `var n = a?.b;`, `return a?.b;` and an argument. The receiver `a` runs one time. The result type is the member type made nullable:

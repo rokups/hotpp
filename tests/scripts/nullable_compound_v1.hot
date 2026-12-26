@@ -1,0 +1,45 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "op=", "++" and "--" on a "T?" are "a = a op b". A null "a" throws.
+using "Actor.h";
+
+class Reader : Actor {
+    public int? i = null;
+    public int? P { get; set; }
+    public int gets = 0;
+    public int? Q { get { gets++; return i; } set { i = value; } }
+    public int field = 0;
+    public int prop = 0;
+    public int local = 0;
+    public int counted = 0;
+    public int value = 0;
+    public int thrown = 0;
+
+    public override void Tick(float dt) {
+        try { i += 1; } catch (std.runtime_error e) { thrown++; }
+        try { P++; } catch (std.runtime_error e) { thrown++; }
+        try { int? n = null; n -= 1; } catch (std.runtime_error e) { thrown++; }
+        i = 20;
+        i += 4; i -= 2; i *= 3; i /= 2; i %= 20; i &= 29; i |= 2; i ^= 1; i <<= 2; i >>= 1;
+        i++; ++i; i--; --i;
+        field = i;
+        P = 5;
+        P += 2;
+        P++;
+        --P;
+        P *= 3;
+        prop = P;
+        int? l = 1;
+        l += i;
+        l++;
+        local = l;
+        i = 1;
+        Q += 2;
+        this.Q++;
+        counted = gets * 100 + i;
+        int? k = 8;
+        value = ++k;
+    }
+}

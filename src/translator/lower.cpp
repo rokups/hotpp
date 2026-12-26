@@ -2201,6 +2201,9 @@ struct Lowerer
                 }
                 return t;
             }
+            if (u->op == "++" || u->op == "--") // the value of "++x" on a value "T?" is "x"
+                if (const std::string t = type_of(*u->operand); is_value_optional(t))
+                    return t;
             // "($C)h" has the class "C" when "C" is a script class: a member call on it is a script call.
             if (u->op.size() > 3 && u->op[0] == '(' && u->op[1] == '$' && u->op.back() == ')')
                 if (const std::string to = u->op.substr(2, u->op.size() - 3); class_named(to))
@@ -2210,7 +2213,12 @@ struct Lowerer
         if (auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             if (b->op != "??" && b->lhs && b->rhs)
+            { // the value of "x = v" and "x op= v" on a value "T?" is "x"
+                if (is_assign_op(b->op))
+                    if (const std::string t = type_of(*b->lhs); is_value_optional(t))
+                        return t;
                 return op_result_type(e);
+            }
             if (b->op != "??" || !b->lhs || !b->rhs)
                 return {};
             if (std::holds_alternative<NullExpr>(b->rhs->v)) // "x ?? null" keeps the type "T?" of "x"
@@ -4024,6 +4032,47 @@ struct Lowerer
     // write on "this" is "Cls__set_P(self, Cls__get_P(self) op (e))".
     // Else a helper of runtime.h makes the write. The helper gives the C# value and
     // evaluates the object once: hot::prop_set, hot::prop_update or hot::prop_post.
+    // "a op= b", "++a" and "a--" on a value "T?" become "a = a op b": a null "a" throws (07-null-safety).
+    // The new form reads the receiver of "a" two times, so the receiver must have no effect.
+    void lifted_write(ExprP& e, bool discard)
+    {
+        static const std::set<std::string> ops = {"+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="};
+        auto* b = std::get_if<BinaryExpr>(&e->v);
+        auto* u = std::get_if<UnaryExpr>(&e->v);
+        const bool inc = u && (u->op == "++" || u->op == "--");
+        if (!inc && !(b && ops.count(b->op)))
+            return;
+        ExprP& target = inc ? u->operand : b->lhs;
+        if (!target || !is_value_optional(object_type(type_of(*target))))
+            return;
+        const std::string written = inc ? u->op : b->op;
+        const std::string op = inc ? u->op.substr(0, 1) : b->op.substr(0, b->op.size() - 1);
+        const uint32_t pos = pos_of(*target);
+        bool simple = false;
+        if (const auto* n = std::get_if<NameExpr>(&target->v))
+            simple = n->parts.size() < 2 || pure_value(NameExprView(*n, n->parts.size() - 1));
+        else if (const auto* m = std::get_if<MemberExpr>(&target->v))
+            simple = m->obj && pure_value(*m->obj);
+        else
+            simple = pure_value(*target);
+        if (!simple || (inc && u->postfix && !discard))
+        {
+            error(pos, "'" + written + "' on a 'T?' needs a simple target: write 'x = x " + op + " " + (inc ? "1" : "e") + "'");
+            return;
+        }
+        BinaryExpr value;
+        value.op = op;
+        value.lhs = target; // a deep copy
+        value.rhs = inc ? make_expr(NumberExpr{"1", pos}) : make_expr(ParenExpr{std::move(b->rhs), pos});
+        value.pos = pos;
+        BinaryExpr assign;
+        assign.op = "=";
+        assign.lhs = std::move(target);
+        assign.rhs = make_expr(std::move(value));
+        assign.pos = pos;
+        e = make_expr(std::move(assign));
+    }
+
     bool prop_write(ExprP& e, bool discard)
     {
         static const std::map<std::string, std::string> op_names = {{"+", "op_add"}, {"-", "op_sub"}, {"*", "op_mul"},
@@ -6439,6 +6488,7 @@ struct Lowerer
             return;
         if (auto* c = std::get_if<CallExpr>(&e->v); c && copy_write_call(*c))
             return;
+        lifted_write(e, discard);
         member_chain(e);
         if (prop_write(e, discard))
             return;
