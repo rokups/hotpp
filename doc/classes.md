@@ -46,7 +46,8 @@ Do not write `const` on a field or on a method. A field is never const. A method
 
 - An index, `front()`, `back()`, `at()` and a call of a native `const` method on a field are reads. A native method that is not `const`, or that has no facts, counts as a write.
 - A write through a handle field, a `ref` to a field and a field at a `ref` parameter or at a native parameter count as writes.
-- A call of a method of a field with a script class type is a read when that method is `readonly` or writes nothing.
+- A call of a method of a field with a script class type is a read when that method is `readonly`. For another method the check is conservative: a body that has a native call or an index on a field (`return (int)xs.size();`) counts as a write. Write `readonly` on the called method.
+- `begin()`, `rbegin()` and `data()` of an own `std` field count as writes, because the result can change the elements. A method of a native class with a `const` and a non-`const` form counts as a write too.
 - An inherited field, an inherited method and a property accessor count only for a sure write: an assignment, or a call that changes a `std` container.
 - When more than one overload can take the number of arguments, the call is an error only when each of them writes.
 
