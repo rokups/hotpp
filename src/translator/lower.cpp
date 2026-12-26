@@ -4044,7 +4044,15 @@ struct Lowerer
         if (!inc && !(b && ops.count(b->op)))
             return;
         ExprP& target = inc ? u->operand : b->lhs;
-        if (!target || !is_value_optional(object_type(type_of(*target))))
+        if (!target)
+            return;
+        std::string type = object_type(type_of(*target));
+        // type_of does not give the type of an "int?" element: unwrap the read of the element here.
+        const auto* ix = std::get_if<IndexExpr>(&target->v);
+        const bool element = type.empty() && ix && ix->obj;
+        if (element)
+            type = container_element_type(object_type(type_of(*ix->obj)), false);
+        if (!is_value_optional(type))
             return;
         const std::string written = inc ? u->op : b->op;
         const std::string op = inc ? u->op.substr(0, 1) : b->op.substr(0, b->op.size() - 1);
@@ -4066,6 +4074,14 @@ struct Lowerer
         BinaryExpr value;
         value.op = op;
         value.lhs = target; // a deep copy
+        if (element)
+        {
+            UnaryExpr unwrap{"!", nullptr, true, pos};
+            unwrap.op_pos = pos;
+            unwrap.text = script_text(*value.lhs);
+            unwrap.operand = std::move(value.lhs);
+            value.lhs = make_expr(std::move(unwrap));
+        }
         value.rhs = inc ? make_expr(NumberExpr{"1", pos}) : make_expr(ParenExpr{std::move(b->rhs), pos});
         value.pos = pos;
         BinaryExpr assign;

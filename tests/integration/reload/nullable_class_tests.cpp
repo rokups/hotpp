@@ -262,7 +262,7 @@ TEST_P(BackendTests, AStaticCallThroughAMemberWithTheNameOfItsNullableType)
 TEST_P(BackendTests, ACompoundAssignmentOnANullableValue)
 {
     tick_reader(*backend, "nullable_compound_v1.hot",
-        {{"thrown", 3}, {"field", 28}, {"prop", 21}, {"local", 30}, {"counted", 204}, {"value", 9}});
+        {{"thrown", 3}, {"field", 28}, {"prop", 21}, {"local", 30}, {"element", 8}, {"counted", 204}, {"value", 9}});
 }
 
 } // namespace
