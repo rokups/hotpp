@@ -42,7 +42,7 @@ Do not write `const` on a field or on a method. A field is never const. A method
 
 ## Method modifiers
 
-`readonly` on a method says that the method does not change the object. A body that assigns a field, or that calls a method that does, is an error: `readonly method 'A' changes the object`. The check includes the inherited fields and methods. It does not see the body of a method from another file or of a property accessor.
+`readonly` on a method says that the method does not change the object. A body that assigns a field, or that calls a method that does, is an error: `readonly method 'A' changes the object`. The check covers the fields and the methods of the class itself. It does not see a change of an inherited field, a call of an inherited method, a call of an overloaded method or a property accessor.
 
 `internal` on a method hides it from a script that imports the file. The class and its other methods stay visible. A call from the importer is an error.
 

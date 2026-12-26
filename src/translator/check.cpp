@@ -667,6 +667,13 @@ struct Checker
         return !locals.count(n) && field_names.count(n) ? "this." + n : n;
     }
 
+    // The root of a dotted name. "me.xs" is the field "this.xs" when the local "me" is "this".
+    std::string parts_root(const std::vector<std::string>& parts) const
+    {
+        return parts.size() > 1 && this_locals.count(parts[0]) && field_names.count(parts[1]) ? "this." + parts[1]
+                                                                                              : name_root(parts[0]);
+    }
+
     // The declared type of a local, a parameter or a field. Empty when not known (a "var" local).
     std::string name_type(const std::string& n) const
     {
@@ -846,8 +853,9 @@ struct Checker
     }
 
     // The place of a plain name that starts a chain. "stepped" is true when the chain goes on with ".member".
-    void name_place(const std::string& first, bool stepped, Place& out) const
+    void name_place(const std::vector<std::string>& parts, bool stepped, Place& out) const
     {
+        const std::string& first = parts[0];
         out = Place();
         auto it = refs.find(first);
         if (it != refs.end())
@@ -859,6 +867,7 @@ struct Checker
             return;
         }
         out.roots.insert(name_root(first)); // an unknown name is a module variable: a valid root
+        out.roots.insert(parts_root(parts)); // "me.xs": a new value of "me" and a change of "this.xs" end the ref
         if (stepped)
         {
             const std::string t = name_type(first);
@@ -909,7 +918,7 @@ struct Checker
         {
             if (n->parts.empty())
                 return temp();
-            name_place(n->parts[0], n->parts.size() > 1, out);
+            name_place(n->parts, n->parts.size() > 1, out);
             return true;
         }
         if (std::holds_alternative<ThisExpr>(e.v) || std::holds_alternative<BaseExpr>(e.v))
@@ -977,7 +986,7 @@ struct Checker
                 // "xs.back()": the container is the first part of the name.
                 if (cn->parts.size() >= 2 && is_element_call(cn->parts.back()))
                 {
-                    name_place(cn->parts[0], true, out);
+                    name_place(cn->parts, true, out);
                     out.element = true;
                     return true;
                 }
@@ -990,7 +999,7 @@ struct Checker
                         if (cn->parts.size() == 1)
                             obj.roots.insert("this");
                         else
-                            name_place(cn->parts[0], true, obj);
+                            name_place(cn->parts, true, obj);
                     }
                     return call_place(*c, *om, obj, out);
                 }
@@ -1007,7 +1016,7 @@ struct Checker
                         {
                             Place obj; // a static method has no object: only the arguments are roots
                             if (!rm.is_static)
-                                name_place(first, true, obj);
+                                name_place(cn->parts, true, obj);
                             return call_place(*c, *rm.m, obj, out);
                         }
                     }
@@ -1021,7 +1030,7 @@ struct Checker
                     const std::string t = cn->parts.size() == 2 && is_var ? name_type(first) : std::string();
                     if ((is_var || !types.is_script_class(first)) && (cn->parts.size() > 2 || is_native_receiver(t)))
                     {
-                        name_place(first, true, out);
+                        name_place(cn->parts, true, out);
                         out.element = true;
                         return true;
                     }
@@ -1843,8 +1852,11 @@ struct Checker
                 return;
             }
             record_local(d->name, d->type, d->weak);
-            if (d->init && std::holds_alternative<ThisExpr>(d->init->v))
+            if (!cd.is_value && d->init && std::holds_alternative<ThisExpr>(d->init->v)) // a struct: a copy
                 this_locals.insert(d->name);
+            if (const auto* n = d->is_ref && d->init ? std::get_if<NameExpr>(&d->init->v) : nullptr;
+                n && n->parts.size() == 1)
+                this_locals.erase(n->parts[0]); // a write through the "ref" gives it a new value
             forget_ref(d->name);
             if (is_fixed_tree(d->type_tree))
                 fixed_locals.insert(d->name);
@@ -2094,9 +2106,17 @@ struct Checker
         return nullptr;
     }
 
-    // The bodies that a call in a body of the class "from" reaches, each overload of the name. "dyn" is the
-    // class of the object. The form: ' ' is "M()", '^' is "base.M()", '=' is a property use.
-    std::vector<Target> reach(const ClassDef& dyn, const ClassDef& from, const std::string& name, char form) const
+    // True when a call with "argc" arguments can select the method.
+    static bool takes(const Method& m, size_t argc)
+    {
+        return argc <= m.params.size() && (argc == m.params.size() || m.params[argc].def);
+    }
+
+    // The bodies that a call in a body of the class "from" reaches: each overload of the name that can take
+    // "argc" arguments. "dyn" is the class of the object. The form: ' ' is "M()", '^' is "base.M()", '=' is a property
+    // use.
+    std::vector<Target> reach(
+        const ClassDef& dyn, const ClassDef& from, const std::string& name, char form, size_t argc) const
     {
         const ClassDef* start = form == '^' ? script_parent_of(from) : &from;
         if (!start)
@@ -2105,7 +2125,9 @@ struct Checker
         const auto it = methods.find(name);
         if (it == methods.end())
             return {};
-        std::vector<Target> out = it->second;
+        std::vector<Target> out;
+        std::copy_if(it->second.begin(), it->second.end(), std::back_inserter(out),
+            [&](const Target& t) { return it->second.size() == 1 || takes(*t.m, argc); });
         for (Target& t : out)
         {
             t.accessor = form == '=';
@@ -2171,8 +2193,8 @@ struct Checker
                     todo.push_back(n);
                 }
             };
-            for (const auto& [name, form] : t.m->facts->calls)
-                add(reach(dyn, *t.owner, name, form));
+            for (const auto& [name, form, argc] : t.m->facts->calls)
+                add(reach(dyn, *t.owner, name, form, argc));
             if (t.m->facts->unseen)
                 add(overrides_for_import(dyn));
         }
@@ -2184,17 +2206,17 @@ struct Checker
         bool writes = false; // the object can change
         NameWrites fields, vars;
     };
-    std::map<std::tuple<const ClassDef*, std::string, char>, CallEffects> effects_memo = {};
+    std::map<std::tuple<const ClassDef*, std::string, char, size_t>, CallEffects> effects_memo = {};
 
     // "from": the class where the lookup starts.
-    const CallEffects& effects(const ClassDef& from, const std::string& name, char form)
+    const CallEffects& effects(const ClassDef& from, const std::string& name, char form, size_t argc)
     {
-        const std::tuple<const ClassDef*, std::string, char> key{&from, name, form};
+        const std::tuple<const ClassDef*, std::string, char, size_t> key{&from, name, form, argc};
         if (auto it = effects_memo.find(key); it != effects_memo.end())
             return it->second;
         CallEffects out;
         bool accessor_writes = false; // the const inference does not see the use of a property
-        const std::vector<Target> first = reach(cd, from, name, form);
+        const std::vector<Target> first = reach(cd, from, name, form, argc);
         each_body(cd, first, [&](const Target& t)
         {
             const BodyFacts& f = *t.m->facts;
@@ -2217,9 +2239,9 @@ struct Checker
     // True when a call of the method on another object of the class "k" can change that object.
     // shortcut: a method of an import and an accessor that the method uses are not seen; add them when
     // the borrow of another object keeps the field that it points into.
-    bool class_method_writes(const ClassDef& k, const std::string& name) const
+    bool class_method_writes(const ClassDef& k, const std::string& name, size_t argc) const
     {
-        const std::vector<Target> first = reach(k, k, name, ' ');
+        const std::vector<Target> first = reach(k, k, name, ' ', argc);
         bool writes = false;
         each_body(k, first, [&](const Target& t)
         {
@@ -2287,23 +2309,19 @@ struct Checker
         const std::set<std::string> names = declared_names(m);
         const auto local = [&](const std::string& n) { return names.count(n) != 0; };
         if (!m.is_static)
-        {
-            const SelfWrites w = self_writes(m, v.fields, v.names, const_context(k));
-            f.writes = w.object;
-            f.writes_target = w.object || w.target;
-        }
+            f.writes = self_writes(m, v.fields, v.names, const_context(k)).object;
         std::set<const Expr*> targets;
         auto fe = [&](const Expr& x)
         {
             if (const std::string a = accessor_use(x, targets, local, k); !a.empty())
-                f.calls.insert({a, '='});
+                f.calls.insert({a, '=', 0});
             const auto* c = std::get_if<CallExpr>(&x.v);
             if (!c || !c->callee)
                 return;
             const auto* n = std::get_if<NameExpr>(&c->callee->v);
-            const auto call = own_callee(*c, k);
-            if (!call.first.empty() && !(n && local(n->parts[0])))
-                f.calls.insert(call);
+            const auto [callee, form] = own_callee(*c, k);
+            if (!callee.empty() && !(n && local(n->parts[0])))
+                f.calls.insert({callee, form, c->args.size()});
         };
         auto fs = [](const Stmt&) {};
         make_walker(fe, fs).block(m.body);
@@ -2395,10 +2413,10 @@ struct Checker
     }
 
     // True when a call of "method" on the field of the class "k" can change it. An element call reads like an index.
-    bool field_call_writes(const ClassDef& k, const std::string& field, const std::string& method) const
+    bool field_call_writes(const ClassDef& k, const std::string& field, const std::string& method, size_t argc) const
     {
         const auto f = visible(k).fields.find(field);
-        return f == visible(k).fields.end() || (!is_element_call(method) && call_writes(f->second->type, method));
+        return f == visible(k).fields.end() || (!is_element_call(method) && call_writes(f->second->type, method, argc));
     }
 
     static bool is_element_call(const std::string& n) { return n == "front" || n == "back" || n == "at"; }
@@ -2464,7 +2482,7 @@ struct Checker
                 const auto [callee, form] = own_callee(*c, k);
                 if (!callee.empty() && !(cn && local(cn->parts[0])))
                 {
-                    if (!reach(k, k, callee, form).empty()) // "each_body" follows the call
+                    if (!reach(k, k, callee, form, c->args.size()).empty()) // "each_body" follows the call
                     {
                         if (form == '^')
                             member_objs.insert(cm->obj.get());
@@ -2477,14 +2495,15 @@ struct Checker
                 }
                 else if (cn && cn->parts.size() >= 2)
                 {
-                    if (cn->parts.size() > 2 || field_call_writes(k, cn->parts[0], cn->parts[1]))
+                    if (cn->parts.size() > 2 || field_call_writes(k, cn->parts[0], cn->parts[1], c->args.size()))
                         add(c->callee.get());
                 }
                 else if (cm)
                 {
                     const auto* fm = cm->obj ? std::get_if<MemberExpr>(&cm->obj->v) : nullptr;
                     const bool field = fm && fm->obj && std::holds_alternative<ThisExpr>(fm->obj->v);
-                    if (!is_element_call(cm->name) && (!field || field_call_writes(k, fm->name, cm->name)))
+                    if (!is_element_call(cm->name)
+                        && (!field || field_call_writes(k, fm->name, cm->name, c->args.size())))
                         add(cm->obj.get());
                 }
             }
@@ -2532,7 +2551,7 @@ struct Checker
     // True when the call "M()" on a receiver of the type can change the receiver: a method of a script
     // class that the const inference finds as a writer, a native method that is not const, or a
     // method of a type without facts.
-    bool call_writes(const std::string& type, const std::string& method) const
+    bool call_writes(const std::string& type, const std::string& method, size_t argc) const
     {
         std::string t = fact_type(type);
         // A call on "T?" is a call on the "T". These members change the optional itself.
@@ -2547,24 +2566,18 @@ struct Checker
         if (classes)
             for (const ClassDef& k : *classes)
                 if (k.name == t)
-                    return class_method_writes(k, method);
+                    return class_method_writes(k, method, argc);
         if (types.is_script_class(t))
             return true;
         const char f = facts && facts->method ? facts->method(t, method) : '?';
         return f != 'c';
     }
 
-    // The root of a dotted name. "me.xs" is the field "this.xs" when the local "me" is "this".
-    std::string parts_root(const NameExpr& n) const
-    {
-        return n.parts.size() > 1 && this_locals.count(n.parts[0]) ? "this." + n.parts[1] : name_root(n.parts[0]);
-    }
-
     // The root of the place that an expression changes: "a.b[i].c" gives the root of "a".
     std::string chain_root(const Expr& e) const
     {
         if (const auto* n = std::get_if<NameExpr>(&e.v))
-            return n->parts.empty() || !n->template_args.empty() ? std::string() : parts_root(*n);
+            return n->parts.empty() || !n->template_args.empty() ? std::string() : parts_root(n->parts);
         if (const auto* m = std::get_if<MemberExpr>(&e.v))
         {
             if (!m->obj)
@@ -2588,7 +2601,7 @@ struct Checker
     // parameter at the position "i".
     bool own_ref_param(const std::string& name, size_t argc, size_t i) const
     {
-        for (const Target& t : reach(cd, cd, name, ' '))
+        for (const Target& t : reach(cd, cd, name, ' ', argc))
             if (t.m->params.size() >= argc && i < t.m->params.size()
                 && (t.m->params[i].mode == ParamMode::Ref || t.m->params[i].mode == ParamMode::Out))
                 return true;
@@ -2624,7 +2637,7 @@ struct Checker
             const auto local = [this](const std::string& n) { return locals.count(n) != 0; };
             if (const std::string a = accessor_use(e, property_targets, local, cd); !a.empty())
             {
-                const CallEffects& fx = effects(cd, a, '=');
+                const CallEffects& fx = effects(cd, a, '=', 0);
                 kill_this(e, pos_of(e), "the property '" + a.substr(4) + "'", &fx.fields);
                 kill_module(e, pos_of(e), "the property '" + a.substr(4) + "'", fx.vars);
             }
@@ -2651,7 +2664,7 @@ struct Checker
                 });
                 if (!callee.empty())
                 {
-                    const CallEffects& fx = effects(cd, callee, form);
+                    const CallEffects& fx = effects(cd, callee, form, c->args.size());
                     if (fx.writes)
                         kill_this(e, c->pos, (form == '^' ? "'base." : "'") + callee + "()'", &fx.fields);
                     merge(vars, fx.vars);
@@ -2663,7 +2676,9 @@ struct Checker
                     const std::vector<const ClassDef*> line = lineage(cd);
                     const auto from =
                         std::find_if(line.begin(), line.end(), [&](const ClassDef* k) { return k->name == type; });
-                    if (const CallEffects& fx = effects(from == line.end() ? cd : **from, n->parts[1], ' '); fx.writes)
+                    if (const CallEffects& fx =
+                            effects(from == line.end() ? cd : **from, n->parts[1], ' ', c->args.size());
+                        fx.writes)
                         kill_this(e, c->pos, "'" + chain_text(*c->callee) + "()'", &fx.fields);
                 }
                 kill_module(e, c->pos, "'" + chain_text(*c->callee) + "()'", vars);
@@ -2686,7 +2701,7 @@ struct Checker
             {
                 if (cn->parts.size() >= 2) // "c.items.push_back(x)" changes the shape of its root "c"
                 {
-                    r = parts_root(*cn);
+                    r = parts_root(cn->parts);
                     method = cn->parts.back();
                     if (cn->parts.size() == 3 && this_locals.count(cn->parts[0]) && field_types.count(cn->parts[1]))
                         type = field_types[cn->parts[1]];
@@ -2707,7 +2722,7 @@ struct Checker
                 }
             }
             // An element call reads like an index: it is not a kill.
-            if (!r.empty() && !is_cpp && !is_element_call(method) && call_writes(type, method))
+            if (!r.empty() && !is_cpp && !is_element_call(method) && call_writes(type, method, c->args.size()))
                 kill_root(e, c->pos, r, "'" + chain_text(*c->callee) + "()'");
         }
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
@@ -2930,7 +2945,8 @@ struct Checker
             return fw;
         const auto field = [&](const std::string& n) { return own && visible(*own).fields.count(n) != 0; };
         if (own)
-            if (const auto [n, form] = own_callee(c, *own); !names.count(n) && !reach(*own, *own, n, form).empty())
+            if (const auto [n, form] = own_callee(c, *own);
+                !names.count(n) && !reach(*own, *own, n, form, c.args.size()).empty())
                 return fw;
         auto named = [&](const std::string& n)
         {
@@ -2950,9 +2966,9 @@ struct Checker
                 const auto* on = std::get_if<NameExpr>(&obj->v);
                 if (method != "front" && method != "back" && method != "at"
                     && call_writes((on && on->parts.size() == 1) || std::holds_alternative<RawExpr>(obj->v)
-                                       ? module->vars.at(v)
-                                       : type_of(*obj),
-                        method))
+                            ? module->vars.at(v)
+                            : type_of(*obj),
+                        method, c.args.size()))
                     fw.names.insert(v);
                 return;
             }
@@ -3108,6 +3124,8 @@ struct Checker
         };
         if (const auto* b = std::get_if<BinaryExpr>(&e.v); b && is_assign_op(b->op))
             forget(b->lhs.get());
+        else if (const auto* t = std::get_if<TypeTestExpr>(&e.v))
+            this_locals.erase(t->bind); // "o is K me": a new local
         else if (const auto* c = std::get_if<CallExpr>(&e.v))
             for (const ExprP& a : c->args)
                 forget(a.get());
@@ -3478,21 +3496,13 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     if (!is_cpp)
     {
         c.fill_facts();
-        for (const Method& m : cd.methods)
-        {
-            bool writes = false; // also through a handle or pointer field
-            if (m.is_readonly && m.op.empty() && cd.foreign_unit.empty())
-                c.each_body(cd, {{&m, &cd}}, [&](const Checker::Target& t)
-                {
-                    // shortcut: an accessor and a method of an import are not checked, add them when the
-                    // interface of a unit shows the writes.
-                    const bool seen = !t.accessor && !t.m->facts->unseen;
-                    writes = writes || (seen && t.m->facts->writes_target);
-                    return seen;
-                });
-            if (writes)
-                diag.add(m.pos, map, "readonly method '" + m.written_name() + "' changes the object");
-        }
+        // shortcut: only the own fields and methods. The const inference takes "xs.size()" as a write, so an
+        // inherited field would give false errors; add it when the check reads the native method facts.
+        ConstContext strict = c.const_context(cd);
+        strict.handle_fields_write = true;
+        for (const Method* m : self_writers(cd, strict))
+            if (m->is_readonly)
+                diag.add(m->pos, map, "readonly method '" + m->name + "' changes the object");
     }
     c.run();
     if (!is_cpp)

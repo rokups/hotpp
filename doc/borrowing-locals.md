@@ -42,7 +42,7 @@ A `ref` or `out` borrow (also a `foreach` variable) goes stale in these cases:
 
 A module function call is not a kill, unless it gets `this` or the owner object. An own method that does not write the borrowed field is not a kill. A method call on an element, for example `grid[0].size()` or `grid.back().size()`, counts as a write of the container. The error is at the use of the stale borrow: `'r' is stale: 'xs.clear()' at line 25 can free its target. Copy the value with 'var', or move the use before the call`. A `var` copy never goes stale. A `T*` local gets no compile-time stale error.
 
-The check follows a call of a method of the object into its body, and into the bodies that this body calls. It uses the body that runs: the override of the class, or the own method of the parent when the class hides it with `new`. `base.M()` starts at the parent. A property use runs its accessor.
+The check follows a call of a method of the object into its body, and into the bodies that this body calls. It uses the body that runs: the override of the class, or the own method of the parent when the class hides it with `new`. `base.M()` starts at the parent. A property use runs its accessor. A call of an overloaded method has the writes of each overload that can take the number of arguments: the check does not compare the types.
 
 A script parent in another file has no body here. A call of its method makes these borrows stale, unless the method is `readonly`:
 

@@ -58,6 +58,8 @@ struct ConstContext
     // True when the parameters of the method can get "const" in the body. Null: all methods
     // that are not virtual, not override, not abstract and not async.
     std::function<bool(const ast::Method&)> params_ok;
+    // True for the "readonly" check: a write through a handle or pointer field changes the object.
+    bool handle_fields_write = false;
     // True for a struct: the pass sets "Method::self_const" on the plain methods.
     bool self_const = false;
 };
@@ -82,11 +84,14 @@ bool is_mutable_view(const std::string& type);
 struct SelfWrites
 {
     bool object = false; // the body changes the object
-    bool target = false; // the body changes the target of a handle or pointer field
     std::set<std::string> calls; // the names from "methods" that the body calls on the object
 };
 SelfWrites self_writes(const ast::Method& m, const std::map<std::string, const ast::Field*>& fields,
     const std::set<std::string>& methods, const ConstContext& ctx);
+
+// The plain methods of the class that change its own fields, also through its own methods. The pass is
+// conservative: a use that is not surely a read changes the object.
+std::set<const ast::Method*> self_writers(const ast::ClassDef& cd, const ConstContext& ctx);
 
 // Sets the flags for each body of the class: the methods, the constructors and the destructors.
 void infer_const(ast::ClassDef& cd, const ConstContext& ctx);

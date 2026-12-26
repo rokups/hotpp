@@ -532,6 +532,14 @@ TEST(ReferenceTranslation, RefMadeStaleByACallThatReachesAParentOrAnOverride)
             nullptr},
         {"c_ovlall", "}", "public void Clear() { items.clear(); } public void Clear(int a) { items.clear(); }", "items",
             "Clear(1)", "'Clear()'"},
+        {"overload count", "public int Value() { return 1; } public void Value(int v) { items.clear(); } }", "",
+            "items", "k = Value()", nullptr},
+        {"overload in a method", "public int Value() { return 1; } public void Value(int v) { items.clear(); } }",
+            "public void Step() { k = Value(); }", "items", "Step()", nullptr},
+        {"overload writes", "public int Value() { return 1; } public void Value(int v) { items.clear(); } }", "",
+            "items", "Value(3)", "'Value()'"},
+        {"overload default", "public void Value(int v, int w = 2) { items.clear(); } public void Value() { } }", "",
+            "items", "Value(3)", "'Value()'"},
         {"d_ovlnames", "public void Set(int a) { items.clear(); } public void Set(float a) { items.clear(); } }", "",
             "items", "base.Set(2)", "'base.Set()'"},
         {"d_ovlstep", "public void Set(int a) { items.clear(); } public void Set(float a) { items.clear(); } }",
@@ -567,14 +575,50 @@ TEST(ReferenceTranslation, RefMadeStaleByACallThatReachesAParentOrAnOverride)
                           "foreach (ref var x in items) { Go(); s += x; } return s; } }\n")
                         .diagnostics,
         "'x' is stale: 'Go()'"));
-    // d_ro2: a "readonly" method changes an inherited field, itself or through an inherited method.
-    for (const char* body : {"Clear(); return 1;", "items.clear(); return 1;", "Set(1); return 1;"})
+    // al_master: a "ref" that starts at a name of "this". The last event is a new value of the name.
+    for (const char* event : {"me.Clear()", "me.items.push_back(3)", "me.P = 3", "Clear()", "me = new K()"})
     {
-        const std::string d = translate_text(head + "public void Clear() { items.clear(); } public void Set(int a) { Clear(); }"
-                                                    " public void Set(float a) { } }\nclass B : A { public readonly int G() { "
-            + body + " } }\n").diagnostics;
-        EXPECT_TRUE(has(d, "readonly method 'G' changes the object")) << body << d;
+        const std::string d = translate_text(
+            "class K { public std.vector<int> items; public void Clear() { items.clear(); }\n"
+            " public int P { get { return 1; } set { items.clear(); } }\n public int F() { "
+            "items.push_back(1); K me = this; ref var r = me.items[0]; "
+            + std::string(event) + "; return r; } }\n")
+                                  .diagnostics;
+        EXPECT_TRUE(has(d, "'r' is stale: ")) << event << d;
     }
+    // Valid: a struct copy of "this", and an "is" binding or a "ref" that is not "this" any more.
+    for (const char* script :
+        {"struct S { public std.vector<int> items; public void Clear() { items.clear(); }\n public int F() { "
+         "items.push_back(1); ref var r = items[0]; S me = this; me.Clear(); me.items.clear(); return r; } }\n",
+            "class K { public std.vector<int> items; public void Clear() { items.clear(); }\n public int F(K o) { "
+            "items.push_back(1); { K me = this; me.Clear(); } ref var r = items[0]; if (o is K me) { me.Clear(); } "
+            "return r; }\n public int G(K o) { items.push_back(1); K me = this; ref K z = me; z = o; ref var r = "
+            "items[0]; "
+            "me.Clear(); return r; } }\n"})
+    {
+        const hotc::TranslateResult r = translate_text(script);
+        EXPECT_TRUE(r.ok) << script << r.diagnostics;
+    }
+    // A "readonly" method reads an inherited container and calls one overload of a pair.
+    const std::string bag =
+        "class Bag { protected std.vector<int> xs; protected int gold = 5;\n"
+        " public int Value() { return gold; } public void Value(int v) { gold = v; } }\n";
+    const std::string shop =
+        "class Shop : Bag { public readonly int A() { return (int)xs.size() + xs[0] + Value(); }\n"
+        " public readonly bool B() { out var r = xs[0]; return xs.empty() || r == 1; } }\n";
+    const hotc::TranslateResult one_file = translate_text(bag + shop);
+    EXPECT_TRUE(one_file.ok) << one_file.diagnostics;
+    hotc::TranslateOptions o;
+    o.script_name = "t.hot";
+    o.generation = 1;
+    o.modules = {{"bag.hot", bag}};
+    o.script_text = "using \"bag.hot\";\n" + shop;
+    const hotc::TranslateResult two_files = hotc::translate(o);
+    EXPECT_TRUE(two_files.ok) << two_files.diagnostics;
+    EXPECT_TRUE(has(translate_text("class K { private int n = 0; public void Set() { n = 1; }\n"
+                                   " public readonly int G() { Set(); return 1; } }\n")
+                        .diagnostics,
+        "readonly method 'G' changes the object"));
 }
 
 // R3: a "ref" cannot be live across an "await".

@@ -15,6 +15,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -818,11 +819,11 @@ struct NameWrites
 struct BodyFacts
 {
     bool writes = false; // the body can change the object (the const inference rules)
-    bool writes_target = false; // the same, and also a write through a handle or pointer field
     bool unseen = false; // the body is in another unit: it can run each override of its class
     NameWrites fields, vars; // the fields of "this", the module variables
-    // The methods of the object that the body calls: the written name and the form ("own_callee").
-    std::set<std::pair<std::string, char>> calls;
+    // The methods of the object that the body calls: the written name, the form ("own_callee") and the
+    // number of arguments.
+    std::set<std::tuple<std::string, char, size_t>> calls;
 };
 
 struct Method
