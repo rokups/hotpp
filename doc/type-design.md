@@ -140,7 +140,7 @@ Rules:
 - R1 Bind. A `ref` local or `ref` loop variable needs a root with a lifetime. A temporary is an error.
 - R2 Reference. A `ref` local is a C++ reference (`auto&`). An `out` local is `const auto&`. The translator evaluates the place one time. A place with an element step has a run-time guard: `auto __el0 = hot::elem<hot::Step::Index>(xs, i); auto& r = __el0.ref();`, and each use of `r` is `__el0(r)`. See [Guard of a ref](borrowing-locals.html#guard-of-a-ref).
   - A shape change or a new owner of a root while the borrow lives makes it stale. A use of a stale borrow is an error (design 06, "Stale").
-  - Pin. A place with a step through a counted pointer (a script class handle, a native handle, a `std.shared_ptr`) gets a hidden copy of that pointer: `const auto r__pin = p;`. The copy keeps the object alive to the end of the scope of the borrow.
+  - Pin. A place with a step through a counted pointer (a script class handle, a native handle, a `std.shared_ptr` of a known type, see [Limits](limits.html)) gets a hidden copy of that pointer: `const auto r__pin = p;`. The copy keeps the object alive to the end of the scope of the borrow.
   - A step through `this`, through a local that the body never writes, through a `T*`, through a `ref T` or through a `std.unique_ptr` gets no pin.
   - `foreach (ref var x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html). The pin of its range comes before the loop.
 - R3 Escape. A `ref` cannot leave its block. It cannot go into a field, module variable, container element, `T?`, tuple, handle or lambda. It cannot cross an `await`. A type with `ref` inside is an error.
