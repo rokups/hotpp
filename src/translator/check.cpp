@@ -2432,10 +2432,13 @@ struct Checker
                         return object_call_write(o, method, argc, false);
             if (types.is_script_class(t))
                 return CallWrite::Maybe;
+            // "ea" is the usual short name of "eastl".
+            // shortcut: the name is a text, resolve the namespace alias when a project uses another name.
+            const bool library = is_prelude_container(t) || t.rfind("ea.", 0) == 0 || t.rfind("ea::", 0) == 0;
             // The result can write the elements: "std.sort(xs.begin(), xs.end())". The other calls of a "std" type
             // with a const twin ("find", "end") are reads, so "m.find(k) != m.end()" is valid.
-            if (is_prelude_container(t) ? method == "begin" || method == "rbegin" || method == "data"
-                                        : facts && facts->twin && !is_element_call(method) && facts->twin(t, method))
+            if (library ? method == "begin" || method == "rbegin" || method == "data"
+                        : facts && facts->twin && !is_element_call(method) && facts->twin(t, method))
                 return CallWrite::Maybe;
             if (is_element_call(method) || !call_writes(t, method, argc))
                 return CallWrite::None;
@@ -2446,7 +2449,7 @@ struct Checker
             const char w = fact(t) == '?' && !key.empty() ? fact(key) : fact(t);
             if (w == 'c')
                 return CallWrite::None;
-            return is_prelude_container(t) && w == 'w' ? CallWrite::Sure : CallWrite::Maybe;
+            return library && w == 'w' ? CallWrite::Sure : CallWrite::Maybe;
         };
         return cc;
     }
