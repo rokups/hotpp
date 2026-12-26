@@ -1,0 +1,38 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "g.V" and "g.M()" on a module variable of a script class, "T" and "T?".
+using "Actor.h";
+
+class Node {
+    public int V = 4;
+    public Node? next = null;
+    public int Twice() { return V * 2; }
+}
+
+Node? g = null;
+Node h;
+
+class Reader : Actor {
+    public int thrown = 0;
+    public int read = 0;
+    public int written = 0;
+    public int called = 0;
+    public int plain = 0;
+
+    public override void Tick(float dt) {
+        try { read = g.V; }
+        catch (std.runtime_error e) { thrown = 1; }
+        g = new Node();
+        if (g == null) { return; }
+        read = g.V;
+        g.V = 9;
+        written = g.V;
+        g.next = new Node();
+        called = g.Twice() + g.next.Twice();
+        h = new Node();
+        h.V = 6;
+        plain = h.V + h.Twice();
+    }
+}

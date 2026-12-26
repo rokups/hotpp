@@ -6348,7 +6348,8 @@ struct Lowerer
         head.parts = {n.parts[0]};
         head.pos = pos;
         head.alive = n.alive;
-        ExprP chain = module_head ? module_ref(n.parts[0], pos) : make_expr(std::move(head));
+        // A module variable head stays a name: type_of knows its type, and expr() gives module_ref.
+        ExprP chain = make_expr(std::move(head));
         if (this_head)
             chain = make_expr(MemberExpr{make_expr(ThisExpr{pos}), n.parts[0], pos, pos});
         for (size_t i = 1; i < n.parts.size(); ++i)

@@ -216,4 +216,10 @@ TEST_P(BackendTests, ASafeChainOverNullableMembers)
         {{"empty", 6}, {"shorter", 6}, {"field", 67}, {"prop", 67}, {"local", 67}});
 }
 
+TEST_P(BackendTests, AMemberOfANullableModuleVariable)
+{
+    tick_reader(*backend, "nullable_module_v1.hot",
+        {{"thrown", 1}, {"read", 4}, {"written", 9}, {"called", 26}, {"plain", 18}});
+}
+
 } // namespace
