@@ -47,6 +47,10 @@ namespace detail
 // True while a commit moves the fields to the new blocks. The records are old then, so init_state
 // makes no script object. Only "convert_" hooks and native constructors can run at that time.
 HOT_EXPORT extern std::atomic<bool> commit_moving;
+// The old block that the commit reads now. A "convert_" hook can destroy the object of this block.
+// destroy_state then sets the flag and does not free the block: the commit frees it after the move.
+HOT_EXPORT extern std::atomic<void*> commit_block;
+HOT_EXPORT extern std::atomic<bool> commit_block_dead;
 } // namespace detail
 
 // An aligned block and its free function. A block from aligned_alloc must go to aligned_free.
@@ -164,6 +168,12 @@ HOT_NODEBUG inline void destroy_state(ShellBase* self)
     }
     untrack_object(self);
     char* mem = static_cast<char*>(self->state);
+    if (HOT_UNLIKELY(mem == detail::commit_block.load(std::memory_order_relaxed)))
+    {
+        detail::commit_block_dead = true;
+        self->state = nullptr;
+        return;
+    }
     destroy_fields(self->cls->layout, mem);
     hot::aligned_free(mem);
     self->state = nullptr;

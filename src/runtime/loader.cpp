@@ -1886,7 +1886,7 @@ ReloadResult Loader::commit_locked()
     // std::unique_ptr) of the old object is moved-from after a failed migration. The old object
     // keeps the field, but its value is empty.
     // Script code of the steps 2, 5a and 5b can destroy an object of the list. An initializer and an
-    // onReload hook can also destroy the own object; a convert hook must not (doc/hot-reload.md).
+    // onReload hook can also destroy the own object, and also a convert hook (see "Keep" below).
     // g_live sets "obj" of a dead object to null. The watch ends on each path.
     g_live.watch(&watched);
     struct Unwatch
@@ -1919,6 +1919,25 @@ ReloadResult Loader::commit_locked()
         for (Work& w : work)
             if (w.obj) // a dead object has no old block now
             {
+                // A hook can destroy this object. The old block then lives until the move ends.
+                struct Keep
+                {
+                    const Work& w;
+                    explicit Keep(const Work& work) : w(work)
+                    {
+                        detail::commit_block_dead = false;
+                        detail::commit_block = w.old_block;
+                    }
+                    ~Keep()
+                    {
+                        detail::commit_block = nullptr;
+                        if (detail::commit_block_dead)
+                        {
+                            destroy_fields(w.old_layout, w.old_block);
+                            aligned_free(w.old_block);
+                        }
+                    }
+                } keep(w);
                 migrate_block(*w.old_layout, *w.pc->incoming->layout, w.pc->plan, w.old_block, w.new_block);
                 w.migrated = true;
             }

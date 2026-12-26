@@ -450,4 +450,34 @@ TEST(ClassScopeTranslation, ModuleVariableScriptClassErrors)
         "a module variable initializer cannot create the script object 'PlayerScore'"));
 }
 
+// HOT-235: a convert hook runs before the switch. Another script object can have the old layout.
+TEST(ClassScopeTranslation, ConvertHookCannotUseAFieldOfAScriptObject)
+{
+    TempDir dir;
+    auto translate = [&](const std::string& body, const std::string& file_level = "")
+    {
+        return translate_script(dir,
+            "using <vector>;\nusing <utility>;\n"
+            "class N { public int V = 0; public N? next; }\n"
+            "struct S { public int X; }\n"
+            "N? g;\nstd.vector<N> list;\nS s;\nstd.pair<int, int> pair;\n"
+                + file_level + "class A { public int pet = 0;\n" + body + "}\n");
+    };
+    const std::string hook = "    private int convert_pet(N? old) ";
+    for (const char* bad : {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }",
+             "{ var x = g; return x == null ? 0 : x.V; }", "{ N n = list[0]; return n.V; }", "{ return list[0].V; }",
+             "{ old.V = 1; return 0; }", "{ old.V += 1; return 0; }", "{ return old.next == null ? 0 : 1; }"})
+    {
+        const hotc::TranslateResult r = translate(hook + bad + "\n");
+        EXPECT_FALSE(r.ok) << bad;
+        EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot use the field")) << bad << r.diagnostics;
+    }
+    const hotc::TranslateResult module_hook = translate("", "int count;\nint convert_count(N old) { return old.V; }\n");
+    EXPECT_FALSE(module_hook.ok);
+    EXPECT_TRUE(has(module_hook.diagnostics, "a 'convert_' hook cannot use the field 'V'")) << module_hook.diagnostics;
+    const hotc::TranslateResult ok = translate(
+        hook + "{ if (old == null) return s.X + pair.first; N? copy = old; g = copy; S t = s; return t.X; }\n");
+    EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
 } // namespace
