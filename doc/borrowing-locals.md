@@ -62,18 +62,18 @@ A stable borrow stays valid: a field path, or an inline getter that returns one 
 
 A `ref` is `auto&`. An `out` is `const auto&`. A local that names a container element also has a [guard](#guard-of-a-ref). `out var x = <value>` extends the temporary to the end of the scope.
 
-A place with a step through a counted pointer gets a hidden strong copy `<name>__pin`. It lives to the end of the scope. A `foreach` range gets the same pin before the loop, and the run-time guard stays. No pin is made for `this`, a const local that the body never writes, `T*`, `ref T` and a `[weak]` handle. A `ref` through a weak handle is an error.
+A place with a step through a counted pointer (a script handle, a native handle, a `std.shared_ptr`) gets a hidden strong copy `<name>__pin`. It lives to the end of the scope. A `foreach` range gets the same pin before the loop, and the run-time guard stays. No pin is made for `this`, a const local that the body never writes, `T*`, `std.unique_ptr`, `ref T` and a `[weak]` handle. A `ref` through a weak handle is an error.
 
 ## Guard of a ref
 
-A `ref` or `out` local has a run-time guard when its place has an element step: `c[i]`, `c.at(i)`, `c.front()`, `c.back()`, also with fields after it (`xs[i].pos.x`) and in a nested container (`rows[i][j]`, `m[k].list[j]`). A `ref` of such a `ref`, or of a `foreach (ref var x in c)` variable, has it too. The index or the key runs one time.
+A `ref` or `out` local has a run-time guard when its place has an element step: `c[i]`, `c.at(i)`, `c.front()`, `c.back()`, also with value fields after it (`xs[i].pos.x`) and in a nested container (`rows[i][j]`, `m[k].list[j]`). A `ref` of such a `ref`, or of a `foreach (ref var x in c)` variable, has it too. The index or the key runs one time.
 
 Each use of the local finds the element again through the container. After a change that the stale rule does not see, the use gives one of these results:
 
 | Container | Change | Result of a use |
 |---|---|---|
 | `std.vector`, `std.string`, an array, `ea.vector` | The size is different | `InvalidOperationException` |
-| the same | The size is the same (`reserve`, or `clear` and `push_back`) | The element that is now at the index |
+| the same | The size is the same (`reserve`, `clear` and `push_back`, or `swap` with a container of the same size) | The element that is now at the index |
 | `std.map`, `std.unordered_map` | The key exists | The element of the key |
 | the same | The key does not exist | `InvalidOperationException` |
 | `std.deque`, `std.list` | The element exists | The same element |
@@ -94,7 +94,7 @@ class Bag {
 }
 ```
 
-A `ref`, `in` or `out` argument of a script function or method also holds its object: in `Set(g.V)`, the object of `g` lives to the end of the call, also when `Set` runs `g = null`. A handle in a local gets no such copy, because the caller holds the object.
+A `ref`, `in` or `out` argument of a script function or method also holds its object: in `Set(g.V)`, the object of `g` lives to the end of the call, also when `Set` runs `g = null`. The argument can also go through a `std.shared_ptr`. A handle in a by-value local gets no such copy, because the caller holds the object.
 
 ## Moved locals
 

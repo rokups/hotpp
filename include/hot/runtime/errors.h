@@ -130,7 +130,8 @@ public:
 class HOT_EXPORT ContainerChanged : public ScriptError
 {
 public:
-    explicit ContainerChanged(const char* text = "container changed during foreach");
+    ContainerChanged(); // "container changed during foreach"; an older module imports this symbol
+    explicit ContainerChanged(const char* text);
     ~ContainerChanged() override;
 };
 

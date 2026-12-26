@@ -422,6 +422,62 @@ TEST(Elem, OtherElementsAndContainers)
     EXPECT_EQ(n.v[1], 7);
 }
 
+// The iteration of a native container can give pairs or values: then the guard compares the size only.
+struct Registry
+{
+    std::vector<std::pair<std::string, int>> v;
+    std::size_t size() const { return v.size(); }
+    auto begin() { return v.begin(); }
+    auto end() { return v.end(); }
+    int& operator[](std::size_t i) { return v[i].second; }
+};
+struct ByValue
+{
+    struct It
+    {
+        int* p;
+        int operator*() const { return *p; }
+        It& operator++() { return ++p, *this; }
+        bool operator!=(const It& o) const { return p != o.p; }
+    };
+    std::vector<int> v;
+    std::size_t size() const { return v.size(); }
+    It begin() { return {v.data()}; }
+    It end() { return {v.data() + v.size()}; }
+    int& operator[](std::size_t i) { return v[i]; }
+};
+TEST(Elem, IterationOfPairsOrValues)
+{
+    Registry r{{{"a", 1}}};
+    auto gr = hot::elem<hot::Step::Index>(r, 0);
+    auto& x = gr.ref();
+    r.v.reserve(100);
+    gr(x) = 2;
+    EXPECT_EQ(r.v[0].second, 2);
+    r.v.clear();
+    EXPECT_THROW(gr(x) = 1, hot::ContainerChanged);
+    ByValue p{{1}};
+    auto gp = hot::elem<hot::Step::Index>(p, 0);
+    auto& y = gp.ref();
+    p.v.reserve(100);
+    gp(y) = 3;
+    EXPECT_EQ(p.v[0], 3);
+    p.v.clear();
+    EXPECT_THROW(gp(y) = 1, hot::ContainerChanged);
+}
+
+// The guard has no copy of the text of a view key, so such a map has no guard.
+TEST(Elem, MapWithAViewKeyHasNoGuard)
+{
+    const std::string name = "a key that is longer than the small buffer";
+    std::map<std::string_view, int> m{{name, 1}, {"b", 2}};
+    auto g = hot::elem<hot::Step::Index>(m, std::string(name)); // the text of this key is a temporary
+    auto& r = g.ref();
+    m.erase("b");
+    g(r) = 5;
+    EXPECT_EQ(m[name], 5);
+}
+
 // A place behind a raw pointer in the element is not a part of the element: it stays.
 TEST(Elem, ATargetOutsideTheElementStays)
 {

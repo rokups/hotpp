@@ -317,10 +317,23 @@ template <class C, class = void> struct has_data : std::is_array<C>
 template <class C> struct has_data<C, std::void_t<decltype(std::declval<C&>().data())>> : std::true_type
 {
 };
-template <class C, class = void> struct has_begin : std::false_type
+// True when the iteration gives the elements "E&" themselves, not pairs or values.
+template <class C, class E, class = void> struct iterates : std::false_type
 {
 };
-template <class C> struct has_begin<C, std::void_t<begin_t<C>>> : std::true_type
+template <class C, class E>
+struct iterates<C, E, std::void_t<decltype(*std::declval<begin_t<C>>())>>
+    : std::is_same<decltype(*std::declval<begin_t<C>>()), E&>
+{
+};
+// A map with a view key (std::string_view): the view can name freed memory after an erase.
+template <class C, bool = is_map_v<C>> struct has_view_key : std::false_type
+{
+};
+template <class C>
+struct has_view_key<C, true>
+    : std::bool_constant<!std::is_pointer_v<typename C::key_type> && std::is_trivially_copyable_v<typename C::key_type>
+          && has_data<typename C::key_type>::value>
 {
 };
 
@@ -368,19 +381,21 @@ template <Step W, class C, class K> HOT_HIDDEN decltype(auto) elem_step(C&& c, c
 //  - A container with "data()" (std::vector, std::string, an array) compares the address and the size.
 //  - Another container (std::deque, std::list) keeps the elements in place when it grows. When the
 //    size or the element is different, the guard looks for the address of the element.
-//  - A container with no "size()", and an element that is a value or a proxy, have no guard. Then
-//    "ref()" is the plain step, and "operator()" gives "r".
+//  - A container with no "size()", a map with a view key, and an element that is a value or a proxy
+//    have no guard. Then "ref()" is the plain step, and "operator()" gives "r".
 template <Step W, class S, class K> class Elem
 {
     using CR = decltype(detail::elem_container<W>(std::declval<S&>()));
     using C = std::remove_reference_t<CR>;
-    static constexpr bool kMap = (W == Step::Index || W == Step::At) && detail::is_map_v<std::remove_const_t<C>>;
+    static constexpr bool kViewKey = detail::has_view_key<std::remove_const_t<C>>::value;
+    static constexpr bool kMap =
+        (W == Step::Index || W == Step::At) && detail::is_map_v<std::remove_const_t<C>> && !kViewKey;
     using Key = typename detail::elem_key<C, kMap>::template type<K>;
     using R = decltype(detail::elem_step<W>(std::declval<CR>(), std::declval<const Key&>()));
     using E = std::remove_reference_t<R>;
     static constexpr bool kGuarded = std::is_lvalue_reference_v<CR> && std::is_lvalue_reference_v<R>
-        && (W == Step::Same || kMap || detail::has_size<C>::value);
-    static constexpr bool kScan = W != Step::Same && !detail::has_data<C>::value && detail::has_begin<C>::value;
+        && (W == Step::Same || kMap || (detail::has_size<C>::value && !kViewKey));
+    static constexpr bool kScan = W != Step::Same && !detail::has_data<C>::value && detail::iterates<C, E>::value;
 
     static constexpr const char* kChanged = "container changed while a 'ref' is in use";
 

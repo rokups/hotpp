@@ -7536,7 +7536,7 @@ struct Lowerer
         std::string t = type_of(e);
         if (is_handle_optional(t)) // a "C?" holds the same counted pointer as a "C"
             t.pop_back();
-        return !is_value_object(t) && counted_text(t);
+        return !is_value_object(t) && (counted_text(t) || strong_handle_text(t));
     }
     // Design 06, "Pin": a borrow of the place "e" through a counted pointer holds a strong copy of
     // the deepest such pointer for its scope. The copy goes into "pre" as "const auto <pin> = p;"
@@ -7627,18 +7627,22 @@ struct Lowerer
         const Method* fn = callee_method(c);
         if (written) // callee_method makes a chain of members of "a.b"
             c.callee = make_expr(NameExpr(*written));
+        const auto by_ref = [](const auto& p) { return !p.type.empty() && p.type.back() == '&'; };
+        const auto refs = fn ? std::count_if(fn->params.begin(), fn->params.end(), by_ref) : 0;
         for (size_t i = 0; fn && i < c.args.size() && i < fn->params.size(); ++i)
         {
-            const std::string& t = fn->params[i].type;
             std::vector<StmtP> pre;
-            if (t.empty() || t.back() != '&' || !c.args[i] || !weak_root(*c.args[i]).empty())
+            if (!by_ref(fn->params[i]) || !c.args[i] || !weak_root(*c.args[i]).empty())
                 continue;
             pin_place(c.args[i], std::string(), pre, c.pos);
             if (pre.empty())
                 continue;
             const auto& pin = std::get<VarDeclStmt>(pre[0]->v);
             const auto* n = std::get_if<NameExpr>(&pin.init->v);
-            const bool local = n && cx.locals.count(n->parts[0]); // the caller holds the handle
+            // Only a by-value local holds the handle for the call. A "ref" local, a loop variable, a
+            // parameter and a local that a lambda or another argument changes refer to a handle that can go.
+            const bool local = n && n->parts.size() == 1 && refs == 1 && cx.plain_locals.count(n->parts[0])
+                && !cx.path_names.count(n->parts[0]) && !cx.cell_locals.count(n->parts[0]);
             cx.path_names[pin.name] = local ? print(*pin.init) : "hot::held(" + print(*pin.init) + ")";
         }
     }
@@ -7673,16 +7677,25 @@ struct Lowerer
         return std::holds_alternative<CallExpr>(r.v);
     }
 
+    // True when a member of "x" is outside the place that holds "x": a handle, "T*", a unique_ptr.
+    bool owner_object(Expr& x)
+    {
+        const std::string t = object_text(x);
+        const size_t at = t.find("unique_ptr<");
+        return handle_object(x) || (at != std::string::npos && t.find('<') > at);
+    }
+
     // True when the place "e" of a "ref" local can have the guard hot::Elem (foreach.h): members,
     // elements and at the root a name or "this". "step" is set for an element step, and for a root
-    // that has a guard. A call at the root, a property and "*p" have no guard.
+    // that has a guard. A call at the root, a property and "*p" have no guard. A place behind an
+    // owner in the last element is not a part of the element, so a guard would check nothing.
     bool element_place(ExprP& e, bool& step)
     {
         member_chain(e);
         if (auto* p = std::get_if<ParenExpr>(&e->v))
             return element_place(p->inner, step);
         if (auto* m = std::get_if<MemberExpr>(&e->v))
-            return m->obj && !m->safe && !getter(*m) && element_place(m->obj, step);
+            return m->obj && !m->safe && !getter(*m) && (step || !owner_object(*m->obj)) && element_place(m->obj, step);
         MemberExpr* am = element_access(*e);
         if (auto* ix = std::get_if<IndexExpr>(&e->v); ix || am)
         {

@@ -1,5 +1,5 @@
 // A reference argument through a handle that the callee releases: "Set(g.V)" (HOT-234).
-using "Actor.h"; using <vector>; using <string>;
+using "Actor.h"; using <vector>; using <string>; using <memory>; using <functional>;
 struct P { public int x = 1; public int y = 2; }
 class N {
     public int V = 1;
@@ -13,6 +13,40 @@ N? g = null;
 class Keep { public static N? s = null; }
 void drop(ref int x) { g = null; x = 3; seen = dead; }
 int seen = 0;
+struct S { public int x = 1; }
+// The callee releases the object through another name of this bag. The name in the argument, or the
+// "ref" local, only refers to the handle of the bag.
+class Bag {
+    public std.vector<N> ns = [new N()];
+    public N? one = new N();
+    public std.vector<std.shared_ptr<S>> sp = [std.make_shared<S>()];
+    public std.shared_ptr<S> so = std.make_shared<S>();
+    public std.weak_ptr<S> watch;
+    public std.function<void()> done;
+    public Bag? self = null;
+    public void Wipe() { ns.clear(); one = null; sp.clear(); so = null; if (done) { done(); } }
+    private int Count() { return dead + 10 * (int)watch.use_count(); } // 10: the S lives
+    private void Set(ref int x) { self.Wipe(); x = 3; seen = Count(); }
+    private void Two(ref N? n, ref int x) { n = null; x = 3; seen = dead; }
+    public void RefLocal() { ref var n = ns[0]; Set(n.V); }
+    public void OutLocal() { out var n = ns[0]; Set(n.V); }
+    public void PinOutLocal() { out var n = ns[0]; ref var r = n.V; self.Wipe(); r = 3; seen = dead; }
+    public void PlainLoop() { foreach (var n in ns) { Set(n.V); return; } }
+    public void PlainParam(N p) { Set(p.V); }
+    public void RefLoop() { foreach (ref var n in ns) { Set(n.V); return; } }
+    public void OutLoop() { foreach (out var n in ns) { Set(n.V); return; } }
+    public void Param(ref N? p) { Set(p.V); }
+    public void Captured() { N? l = new N(); done = () => { l = null; }; Set(l.V); }
+    public void SameCall() { N? l = new N(); Two(l, l.V); }
+    public void Front() { Set(ns.front().V); }
+    public void Shared() { watch = sp[0]; Set(sp[0].x); }
+    public void SharedField() { watch = so; Set(so.x); }
+    public void SharedRef() { watch = sp[0]; ref var s = sp[0]; Set(s.x); }
+    public void PinFront() { ref var r = ns.front().V; self.Wipe(); r = 3; seen = dead; }
+    public void PinShared() { watch = sp[0]; ref var x = sp[0].x; self.Wipe(); x = 3; seen = Count(); }
+    public void PinSharedField() { watch = so; ref var x = so.x; self.Wipe(); x = 3; seen = Count(); }
+    public void PinSharedRef() { watch = sp[0]; ref var s = sp[0]; ref var x = s.x; self.Wipe(); x = 3; seen = Count(); }
+}
 class Player : Actor {
     public N? fld = null;
     public std.string log;
@@ -23,6 +57,15 @@ class Player : Actor {
     private int Read(in P p) { Clear(); return p.x + p.y; }
     private int Next() { return 4; }
     private void Note(std.string name, int value) { log += $"{name}={value},{seen},{dead};"; dead = 0; seen = 0; }
+    private void Run(std.string name, std.function<void(Bag)> f) {
+        Bag b = new Bag();
+        b.self = b;
+        dead = 0;
+        f(b);
+        Note(name, 0);
+        b.self = null; // end the cycle
+        b.done = null;
+    }
     public override void Tick(float dt) {
         log = "";
         dead = 0;
@@ -35,5 +78,23 @@ class Player : Actor {
         g = new N(); drop(g.V); Note("free", 0);
         fld = new N(); int r = Read(fld.p); Note("in", r);
         N l = new N(); Set(l.V); Note("local", l.V);
+        Run("RefLocal", (Bag b) => { b.RefLocal(); });
+        Run("OutLocal", (Bag b) => { b.OutLocal(); });
+        Run("PinOutLocal", (Bag b) => { b.PinOutLocal(); });
+        Run("PlainLoop", (Bag b) => { b.PlainLoop(); });
+        Run("PlainParam", (Bag b) => { b.PlainParam(b.one); });
+        Run("RefLoop", (Bag b) => { b.RefLoop(); });
+        Run("OutLoop", (Bag b) => { b.OutLoop(); });
+        Run("Param", (Bag b) => { b.Param(b.one); });
+        Run("Captured", (Bag b) => { b.Captured(); });
+        Run("SameCall", (Bag b) => { b.SameCall(); });
+        Run("Front", (Bag b) => { b.Front(); });
+        Run("Shared", (Bag b) => { b.Shared(); });
+        Run("SharedField", (Bag b) => { b.SharedField(); });
+        Run("SharedRef", (Bag b) => { b.SharedRef(); });
+        Run("PinFront", (Bag b) => { b.PinFront(); });
+        Run("PinShared", (Bag b) => { b.PinShared(); });
+        Run("PinSharedField", (Bag b) => { b.PinSharedField(); });
+        Run("PinSharedRef", (Bag b) => { b.PinSharedRef(); });
     }
 }

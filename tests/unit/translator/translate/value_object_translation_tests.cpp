@@ -226,9 +226,9 @@ TEST(ValueObjectTranslation, ReferenceArgumentHoldsTheObject)
         EXPECT_TRUE(r.ok) << call << r.diagnostics;
         return r.cpp;
     };
-    for (const char* call : {"Inc(t.v);", "Inc(this.t.v);", "Get(t.v);"})
+    for (const char* call : {"Inc(t.v);", "Inc(this.t.v);", "Get(t.v);", "Inc(p.v);", "ref var r = l; Inc(r.v);"})
         EXPECT_TRUE(has(body(call), "hot::held(")) << call;
-    for (const char* call : {"Inc(l.v);", "Inc(p.v);", "Inc(k);", "Val(t.v);", "std.max(t.v, k);"})
+    for (const char* call : {"Inc(l.v);", "Inc(k);", "Val(t.v);", "std.max(t.v, k);"})
         EXPECT_FALSE(has(body(call), "hot::held(")) << call;
 }
 

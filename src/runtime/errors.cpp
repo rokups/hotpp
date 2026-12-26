@@ -54,6 +54,10 @@ IndexOutOfRange::IndexOutOfRange(std::size_t index, std::size_t size)
 }
 IndexOutOfRange::~IndexOutOfRange() = default;
 
+ContainerChanged::ContainerChanged()
+    : ContainerChanged("container changed during foreach")
+{
+}
 ContainerChanged::ContainerChanged(const char* text)
     : ScriptError(text)
 {
