@@ -7090,6 +7090,14 @@ struct Lowerer
         expr(t.obj);
         CallExpr c;
         c.pos = pos;
+        // The tests take a handle, not the optional of a "T?". An empty optional gives a null handle.
+        if (is_handle_optional(obj_type))
+        {
+            const std::string fn = cx.types && cx.types->optional_custom()
+                ? "hot::safe_access<" + cx.types->optional_ns() + "::optional>"
+                : "hot::safe_access";
+            t.obj = call_of(fn, args_of(std::move(t.obj), raw("[](auto&& __o) { return *__o; }", pos)), pos);
+        }
         if (iface_named(type))
         { // "x is I" and "x as I" use the interface list of the class record
             c.callee = raw(t.is_as ? "hot::as_iface<" + type + "__iface>" : std::string("hot::is_iface"), pos);

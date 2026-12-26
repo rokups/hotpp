@@ -1,0 +1,34 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "x is T n" on a "T?" property, field and local. An empty "T?" is not a T.
+using "Actor.h";
+
+class Node {
+    public int V = 5;
+}
+
+class Reader : Actor {
+    public Node? fld = null;
+    public Node? Prop { get { gets++; return fld; } }
+    public int gets = 0;
+    public int none = 0;
+    public int prop = 0;
+    public int field = 0;
+    public int local = 0;
+    public int plain = 0;
+
+    public override void Tick(float dt) {
+        if (Prop is Node a) { none += a.V; }
+        if (fld is Node b) { none += b.V; }
+        gets = 0;
+        fld = new Node();
+        if (Prop is Node n) { prop = n.V; }
+        int once = gets;
+        if (fld is Node m) { field = m.V; }
+        Node? l = fld;
+        if (l is Node k) { local = k.V; }
+        plain = Prop is Node ? once : 0;
+    }
+}

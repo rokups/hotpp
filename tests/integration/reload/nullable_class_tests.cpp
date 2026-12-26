@@ -205,4 +205,9 @@ TEST_P(BackendTests, NewWithANullableTemplateArgument)
     tick_reader(*backend, "nullable_vector_v1.hot", {{"flat", 2}, {"nested", 2}, {"ternary", 1}});
 }
 
+TEST_P(BackendTests, ATypeTestOnANullableSource)
+{
+    tick_reader(*backend, "nullable_is_v1.hot", {{"none", 0}, {"prop", 5}, {"field", 5}, {"local", 5}, {"plain", 1}});
+}
+
 } // namespace
