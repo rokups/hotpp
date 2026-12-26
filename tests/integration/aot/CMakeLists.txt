@@ -139,19 +139,28 @@ set_target_properties(integration_aot_alive_tests PROPERTIES ENABLE_EXPORTS ON)
 hot_gtest(integration_aot_alive_tests PROPERTIES LABELS aot)
 endif()
 
-# The pin of a borrow: the object of a "ref" local lives for the scope (design 06, "Pin").
+# The pin and the guard of a "ref" local in plain and in optimized AOT code (design 06, "Pin", and foreach.h).
 if(TARGET hot_backend)
-hot_add_scripts(TARGET aot_pin_scripts
-    SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/borrow_ref_v1.hot
-    INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
-    DEPENDS ${HOT_HEADERS})
-add_executable(integration_aot_pin_tests aot_pin_tests.cpp
-    ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
-    ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
-target_include_directories(integration_aot_pin_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/tests/engine)
-target_link_libraries(integration_aot_pin_tests PRIVATE aot_pin_scripts hot_backend GTest::gtest_main)
-set_target_properties(integration_aot_pin_tests PROPERTIES ENABLE_EXPORTS ON)
-hot_gtest(integration_aot_pin_tests PROPERTIES LABELS aot)
+foreach(variant "" _opt)
+    set(optimized)
+    if(variant)
+        set(optimized OPTIMIZED)
+        set(names TEST_PREFIX opt/ PROPERTIES LABELS aot-opt)
+    else()
+        set(names PROPERTIES LABELS aot)
+    endif()
+    hot_add_scripts(TARGET aot_pin${variant}_scripts ${optimized}
+        SCRIPTS ${PROJECT_SOURCE_DIR}/tests/scripts/borrow_ref_v1.hot ${PROJECT_SOURCE_DIR}/tests/scripts/ref_guard.hot
+        INCLUDES ${PROJECT_SOURCE_DIR}/tests/engine
+        DEPENDS ${HOT_HEADERS})
+    add_executable(integration_aot_pin${variant}_tests aot_pin_tests.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Actor.cpp
+        ${PROJECT_SOURCE_DIR}/tests/engine/Util.cpp)
+    target_include_directories(integration_aot_pin${variant}_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/tests/engine)
+    target_link_libraries(integration_aot_pin${variant}_tests PRIVATE aot_pin${variant}_scripts hot_backend GTest::gtest_main)
+    set_target_properties(integration_aot_pin${variant}_tests PROPERTIES ENABLE_EXPORTS ON)
+    hot_gtest(integration_aot_pin${variant}_tests ${names})
+endforeach()
 endif()
 
 # The module attribute [implicit_base("RefBase")] (HOT-159) in an AOT library. The script has a script

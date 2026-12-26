@@ -2187,6 +2187,21 @@ class Player : Actor {
     EXPECT_TRUE(types.empty());
 }
 
+// The guard of a "ref" local (hot::Elem in foreach.h). ASan shows a read of freed memory.
+TEST_P(BackendTests, RefGuardThrowsAfterAContainerChange)
+{
+    hot::LoadResult r = backend->load(test_support::source("ref_guard.hot"), 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Player"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<std::string>(s.inst.shell, "log"),
+        "other=1;param=!;field=!;free=!;stored=!;dtor=!;write=!;front=!;back=!;at=!;out=!;typed=!;"
+        "ret=7;nested=!;tail=!;maptail=!;refref=!;loopref=!;kept=42;index=43;mapkept=11;whole=20;"
+        "loop=23;switch=!;try=-1;list=6;listsum=5;deque=9;pair=13;pairgone=!;bind=7;");
+}
+
 // A foreach over a member of a temporary. Each case gives ContainerChanged or a defined
 // value. Each case is a separate test: ASan shows each old use after free.
 namespace

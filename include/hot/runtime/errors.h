@@ -126,12 +126,11 @@ public:
     ~Overflow() override;
 };
 
-// A "foreach" loop saw a change of the shape of its container (foreach.h). The text is
-// "container changed during foreach".
+// A "foreach" loop or a "ref" local saw a change of the shape of its container (foreach.h).
 class HOT_EXPORT ContainerChanged : public ScriptError
 {
 public:
-    ContainerChanged();
+    explicit ContainerChanged(const char* text = "container changed during foreach");
     ~ContainerChanged() override;
 };
 

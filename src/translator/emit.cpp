@@ -163,8 +163,12 @@ struct ExprPrinter
     void operator()(const NameExpr& n) const
     {
         if (!n.emit_as.empty())
-        { // a "foreach" variable that the guard gives at each use (foreach.h)
-            e.put(n.emit_as, n.pos);
+        { // a variable that a guard gives at each use (foreach.h)
+            const size_t at = n.parts.size() == 1 ? n.emit_as.find("(" + n.parts[0] + ")") : std::string::npos;
+            if (at != std::string::npos) // "__el0(r)": the language server maps the word "r"
+                e.put_named(n.emit_as, n.pos, at + 1, n.pos);
+            else
+                e.put(n.emit_as, n.pos);
             return;
         }
         std::string t;
@@ -518,9 +522,15 @@ void close_paren(Emitter& e)
 void sub_stmt(const Stmt& s, Emitter& e)
 {
     const bool plain = !std::holds_alternative<BlockStmt>(s.v);
+    const auto* d = std::get_if<VarDeclStmt>(&s.v);
+    const bool many = d && (!d->pre.empty() || !d->guards.empty()); // a pin or a guard is a statement too
+    if (many)
+        e.put("{ ");
     e.depth += plain ? 1 : 0;
     emit_stmt(s, e);
     e.depth -= plain ? 1 : 0;
+    if (many)
+        e.put(" }");
 }
 
 struct StmtPrinter
@@ -539,6 +549,22 @@ struct StmtPrinter
         { // the pin of a borrow
             emit_stmt(*c, e);
             e.space();
+        }
+        for (const ElemGuard& g : n.guards)
+        {
+            e.put("HOT_NODEBUG_LOCAL auto " + g.name + " = hot::elem" + (g.path ? "_path" : "") + "<hot::Step::" + g.step + ">(",
+                n.pos);
+            if (g.path)
+                e.put("[&" + g.captures + "]() -> decltype(auto) { return (");
+            emit_expr(*g.container, e);
+            if (g.path)
+                e.put("); }");
+            if (g.key)
+            {
+                e.put(", ");
+                emit_expr(*g.key, e);
+            }
+            e.put("); ");
         }
         decl(n, e);
         e.put(";");

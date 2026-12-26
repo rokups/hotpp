@@ -7520,6 +7520,96 @@ struct Lowerer
         return std::holds_alternative<CallExpr>(r.v);
     }
 
+    // True when the place "e" of a "ref" local can have the guard hot::Elem (foreach.h): members,
+    // elements and at the root a name or "this". "step" is set for an element step, and for a root
+    // that has a guard. A call at the root, a property and "*p" have no guard.
+    bool element_place(ExprP& e, bool& step)
+    {
+        member_chain(e);
+        if (auto* p = std::get_if<ParenExpr>(&e->v))
+            return element_place(p->inner, step);
+        if (auto* m = std::get_if<MemberExpr>(&e->v))
+            return m->obj && !m->safe && !getter(*m) && element_place(m->obj, step);
+        MemberExpr* am = element_access(*e);
+        if (auto* ix = std::get_if<IndexExpr>(&e->v); ix || am)
+        {
+            step = true;
+            return element_place(ix ? ix->obj : am->obj, step);
+        }
+        if (const auto* n = std::get_if<NameExpr>(&e->v))
+        {
+            step = step || (n->parts.size() == 1 && cx.path_names.count(n->parts[0]));
+            return pure_value(*e);
+        }
+        return std::holds_alternative<ThisExpr>(e->v) || std::holds_alternative<RawExpr>(e->v);
+    }
+
+    // Takes each element step out of the lowered place "e" into a guard, the inner container first.
+    // The place keeps "<guard>.ref()". A root that has a guard gets one with the step "Same".
+    void take_steps(ExprP& e, std::vector<ast::ElemGuard>& out, uint32_t pos)
+    {
+        ast::ElemGuard g;
+        ExprP* obj = nullptr;
+        if (auto* p = std::get_if<ParenExpr>(&e->v))
+            return take_steps(p->inner, out, pos);
+        if (auto* m = std::get_if<MemberExpr>(&e->v))
+            return take_steps(m->obj, out, pos);
+        if (auto* ix = std::get_if<IndexExpr>(&e->v))
+        {
+            g.step = "Index";
+            obj = &ix->obj;
+            g.key = std::move(ix->index);
+        }
+        else if (auto* c = std::get_if<CallExpr>(&e->v); c && std::holds_alternative<MemberExpr>(c->callee->v))
+        { // "hot::deref(xs).at(i)": the type of "xs" is not known
+            auto& cm = std::get<MemberExpr>(c->callee->v);
+            g.step = cm.name == "at" ? "At" : cm.name == "front" ? "Front" : "Back";
+            obj = &cm.obj;
+            if (!c->args.empty())
+                g.key = std::move(c->args[0]);
+        }
+        else if (c && !c->args.empty())
+        {
+            const auto* fn = std::get_if<RawExpr>(&c->callee->v);
+            const std::string t = fn ? fn->text : std::string();
+            g.step = t == "hot::at" ? "At" : t == "hot::front" ? "Front" : t == "hot::back" ? "Back" : "";
+            if (g.step.empty()) // "hot::deref(x)"
+                return take_steps(c->args[0], out, pos);
+            obj = &c->args[0];
+            if (c->args.size() > 1)
+                g.key = std::move(c->args[1]);
+        }
+        else if (const auto* n = std::get_if<NameExpr>(&e->v); n && !n->emit_as.empty())
+        {
+            g.step = "Same";
+            obj = &e;
+        }
+        if (!obj)
+            return;
+        if (g.step != "Same")
+            take_steps(*obj, out, pos);
+        g.container = std::move(*obj);
+        const auto* root = std::get_if<NameExpr>(&g.container->v);
+        g.path = !root || !root->emit_as.empty();
+        if (g.path)
+            g.captures = binding_captures(bindings, print(*g.container), true);
+        g.name = "__el" + std::to_string(safe_count++);
+        e = raw(g.name + ".ref()", pos);
+        out.push_back(std::move(g));
+    }
+
+    // The lowered "ref" local "d" names a container element: each use of the local goes through the guard.
+    void guard_element(VarDeclStmt& d)
+    {
+        take_steps(d.init, d.guards, pos_of(*d.init));
+        if (d.guards.empty())
+            return;
+        for (const std::string& n : d.names)
+            cx.path_names[n] = d.guards.back().name + "(" + n + ")";
+        if (d.names.empty())
+            cx.path_names[d.name] = d.guards.back().name + "(" + d.name + ")";
+    }
+
     // The call or the "new" at the root of a member or index chain, with one step or more above
     // it: "this.Make().items". Null: no such root.
     static ExprP* temp_root(ExprP& r)
@@ -8196,11 +8286,15 @@ struct Lowerer
             // A view local is a borrow too (design 05): "Span<int> s = a.xs;" pins "a".
             if ((d->is_ref || view_tree(d->type_tree)) && d->init && weak_root(*d->init).empty())
                 pin_place(d->init, d->name, d->pre, d->pos);
+            bool guarded = false;
+            guarded = d->is_ref && d->init && element_place(d->init, guarded) && guarded;
             if (!d->names.empty())
             { // a structured binding: the names are plain locals
                 for (const std::string& n : d->names)
                     declare(n, std::string());
                 expr(d->init);
+                if (guarded)
+                    guard_element(*d);
                 bindings.insert(bindings.end(), d->names.begin(), d->names.end());
                 return;
             }
@@ -8300,6 +8394,8 @@ struct Lowerer
                         ? cx.types->cpp_storage("$" + object_type(d->type), TypeModel::StorageUse::Local)
                         : cx.types->value_storage(object_type(d->type));
                 expr(d->init);
+                if (guarded)
+                    guard_element(*d);
                 return;
             }
             if (d->weak)
@@ -8326,6 +8422,8 @@ struct Lowerer
             else if (cx.types && !d->type.empty())
                 d->type = cpp_type(d->type, TypeModel::StorageUse::Local, d->pos);
             expr(d->init);
+            if (guarded)
+                guard_element(*d);
         }
         else if (auto* i = std::get_if<IfStmt>(&x.v))
         {

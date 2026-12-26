@@ -217,10 +217,12 @@ TEST(ValueObjectTranslation, PinSkipsTheValueObject)
                                         "    public Holder h = new Holder();\n"
                                         "    public void Inc(ref int x) { x = x + 1; }\n"
                                         "    public void F() { ref int r = h.pet.v; Inc(r); }\n"
+                                        "    public void G(bool b) { if (b) ref int q = h.pet.v; }\n"
                                         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const auto r__pin = h;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "(r__pin, \"Holder\"))->pet, \"Pet\"))->v;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "if (b) { const auto q__pin = h; ")) << r.cpp; // one statement in C++ too
 }
 
 // A handle template holds the class: "RefP<Bird>" and "Weak<Bird>" keep "Bird" (HOT-159).

@@ -4544,6 +4544,24 @@ TEST(LanguageServer, CompletionAfterADotOnALocalAndOnAFieldListsTheMembers)
     EXPECT_TRUE(fp.has("x")) << fp.result.dump();
 }
 
+// HOT-234: each use of a guarded "ref" local is "__el0(r)" in the C++. The word "r" maps to it.
+TEST(LanguageServer, HoverAndCompletionOnAGuardedRefLocal)
+{
+    REQUIRE_CLANGD();
+    std::string text = "using <vector>;\n" + std::string(kCompleteScript);
+    text.replace(text.find("        int counter = 1;\n"), 25,
+        "        int counter = 1;\n        std.vector<Point> pts = [new Point()];\n        ref var elem = pts[0];\n"
+        "        elem.x = 2;\n");
+    const Completion c = complete_at(true, text, "elem.");
+    EXPECT_TRUE(c.has("x")) << c.result.dump();
+    text.replace(text.find('@'), 1, "");
+    Session s(true, text);
+    const size_t use = text.find("        elem.x");
+    const int line = static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(use), '\n'));
+    const json r = s.client->request_answered("textDocument/hover", doc_pos(s.uri, line, 9));
+    EXPECT_NE(r.dump().find("Point"), std::string::npos) << r.dump();
+}
+
 TEST(LanguageServer, CompletionAfterADotOnAHandleLocalSetToNullListsTheMembers)
 {
     REQUIRE_CLANGD();

@@ -547,6 +547,17 @@ struct ExprStmt
     ExprP expr;
     uint32_t pos = 0;
 };
+// The run-time guard of a "ref" or "out" local (hot::Elem in foreach.h):
+// "auto __el0 = hot::elem<hot::Step::Index>(xs, i);".
+struct ElemGuard
+{
+    std::string name;
+    std::string step; // "Index", "At", "Front", "Back" or "Same"
+    ExprP container;
+    ExprP key; // null: the step has no argument
+    bool path = false; // the container is a path: "hot::elem_path" evaluates it again
+    std::string captures; // the captures of the path after "&"
+};
 struct VarDeclStmt
 {
     // True when the const inference (const_infer.h) finds that the body never writes the local. The
@@ -569,6 +580,8 @@ struct VarDeclStmt
     std::vector<uint32_t> name_poss{}; // the byte offset of each name in "names"
     // The statements before the declaration: the pin of a borrow (design 06, "Pin"): "const auto r__pin = <counted pointer>;".
     std::vector<StmtP> pre{};
+    // The lowering: the guards of a "ref" to a container element, after "pre".
+    std::vector<ElemGuard> guards{};
     // "[weak] T x = e": the local holds a weak handle (task 38). The storage is a weak_ptr.
     bool weak = false;
     uint32_t weak_pos = 0; // the byte offset of "weak" (0: not known)

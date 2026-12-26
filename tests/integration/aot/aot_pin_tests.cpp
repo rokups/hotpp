@@ -25,7 +25,12 @@ protected:
         backend = hot::make_default_backend();
         backend->seed_slots(hot::aot_table.slots);
         ASSERT_TRUE(loader.load_aot(hot::aot_table));
-        const hot::ClassEntry* e = loader.find("Holder");
+        start("Holder");
+    }
+    void start(const char* cls)
+    {
+        delete actor;
+        const hot::ClassEntry* e = loader.find(cls);
         ASSERT_NE(e, nullptr);
         inst = e->create();
         actor = static_cast<Actor*>(inst.native);
@@ -57,6 +62,17 @@ TEST_F(AotPin, PinKeepsTheObjectOfARefLocalAlive)
     EXPECT_EQ(field("Holder::Seen"), before);
     EXPECT_EQ(field("Holder::Dead"), before + 1);
     EXPECT_EQ(field("Holder::Result"), 16);
+}
+
+// The guard of a "ref" local (HOT-234). The optimizer sees the script code of this library.
+TEST_F(AotPin, RefGuardThrowsAfterAContainerChange)
+{
+    ASSERT_NO_FATAL_FAILURE(start("Player"));
+    actor->Tick(0.016f);
+    EXPECT_EQ(call<std::string>("Player::Log"),
+        "other=1;param=!;field=!;free=!;stored=!;dtor=!;write=!;front=!;back=!;at=!;out=!;typed=!;"
+        "ret=7;nested=!;tail=!;maptail=!;refref=!;loopref=!;kept=42;index=43;mapkept=11;whole=20;"
+        "loop=23;switch=!;try=-1;list=6;listsum=5;deque=9;pair=13;pairgone=!;bind=7;");
 }
 
 } // namespace

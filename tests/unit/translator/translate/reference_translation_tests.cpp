@@ -455,7 +455,8 @@ TEST(ReferenceTranslation, RefMadeStaleByACallThatReachesAParentOrAnOverride)
         " public int Half { get { return Health / 2; } }\n public void Log() { logs += 1; }\n"
         " public readonly int Read() { return logs; }\n public static void Wipe() { shared.clear(); }\n"
         " public void Set(int a) { items.clear(); }\n public void Set(float a) { items.clear(); }\n"
-        " public virtual void Hit() { }\n public void Fire() { Hit(); }\n}\n";
+        " public virtual void Hit() { }\n public void Fire() { Hit(); }\n"
+        " public void Each(std.function<void()> f) { f(); }\n}\n";
     struct Case
     {
         const char* name;
@@ -488,6 +489,8 @@ TEST(ReferenceTranslation, RefMadeStaleByACallThatReachesAParentOrAnOverride)
         {"import variable", "", "", "shared", "Log()", "'Log()'"},
         {"un1", "", "public override void Hit() { mine.clear(); }", "mine", "Fire()", "'Fire()'"},
         {"un1 base", "", "public override void Hit() { mine.clear(); }", "mine", "base.Fire()", "'base.Fire()'"},
+        // HOT-234: the rule does not see the lambda. The run-time guard does (RefGuardSeesAChangeThroughAnotherFile).
+        {"lambda argument", "", "", "mine", "Each(() => { mine.clear(); })", nullptr},
         {"override of a variable", "std.vector<int> own;\n", "public override void Hit() { own.clear(); }", "own",
             "Fire()", "'Fire()'"},
         {"c_dele", "", "", "items", "Game me = this; me.items.clear()", "'me.items.clear()'"},
@@ -1081,8 +1084,8 @@ TEST(ReferenceTranslation, ForeachVariableThatHidesARefGivesItBack)
         "using <vector>;\nclass A {\n    public std.vector<int> xs;\n    public std.vector<int> ys;\n"
         "    public void T() { ref var r = xs[0]; foreach (var r in ys) { } r = 2; }\n}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
-    EXPECT_TRUE(has(r.cpp, "auto& r = hot::index(xs, 0);")) << r.cpp;
-    EXPECT_TRUE(has(r.cpp, "HOT_TRACE_LINE(); r = 2;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "auto& r = __el0.ref();")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "HOT_TRACE_LINE(); __el0(r) = 2;")) << r.cpp;
 }
 
 // A "ref" argument of a call through "this" or the class name can change the shape of the container.
