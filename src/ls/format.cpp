@@ -48,7 +48,7 @@ bool is_space(char c)
 // The length of the longest punctuation token at the start of the text.
 size_t punct_len(sv s)
 {
-    static const char* const three[] = {"<<=", "...", "?\?="};
+    static const char* const three[] = {"<<=", ">>=", "<=>", "...", "?\?="};
     static const char* const two[] = {"::", "->", "++", "--",
         "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "&&", "||", "<<", "&=", "|=", "^=", "=>", "??", "..",
         "?."};
@@ -412,7 +412,7 @@ bool Formatter::is_binary(size_t i) const
     if (t_[i].kind != Kind::Punct)
         return false;
     static const std::set<sv> ops = {"=", "==", "!=", "<=", ">=", "||", "|", "^", "/", "%", "<<",
-        "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", "=>", "??", "?\?="};
+        "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "<=>", "=>", "??", "?\?="};
     const sv x = txt(i);
     if (ops.count(x))
         return true;
@@ -516,15 +516,15 @@ bool Formatter::op_continues(size_t i, size_t p) const
 {
     if (p == npos || t_[p].kind != Kind::Punct)
         return false;
-    static const std::set<sv> ends = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", "?\?=", "+", "-", "/",
-        "%", "||", "&&", "|", "^", "==", "!=", "<=", ">=", "<<", "=>", "??", "?", ".", "?."};
+    static const std::set<sv> ends = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "?\?=", "+", "-",
+        "/", "%", "<=>", "||", "&&", "|", "^", "==", "!=", "<=", ">=", "<<", "=>", "??", "?", ".", "?."};
     if (ends.count(txt(p)))
         return true;
     static const std::set<sv> opens = {";", "{", "}", ",", "(", "[", ":"};
     if (opens.count(txt(p)) || t_[i].kind != Kind::Punct)
         return false;
     static const std::set<sv> starts = {
-        "&&", "||", "?", ".", "?.", "??", "=>", "==", "!=", "<=", ">=", "+", "-", "/", "%", "|", "^", ":"};
+        "&&", "||", "?", ".", "?.", "??", "=>", "==", "!=", "<=", ">=", "<=>", "+", "-", "/", "%", "|", "^", ":"};
     return starts.count(txt(i)) != 0;
 }
 

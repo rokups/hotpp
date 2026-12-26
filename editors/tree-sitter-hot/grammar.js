@@ -39,6 +39,7 @@ module.exports = grammar({
 
   conflicts: ($) => [
     [$.type, $._item],
+    [$.attribute, $.punctuation],
   ],
 
   rules: {
@@ -91,7 +92,7 @@ module.exports = grammar({
     enumerator: ($) => alias($.identifier, 'enumerator'),
 
     // [weak] and [native, handle("Actor")] at the start of a member.
-    attribute: ($) => prec(5, seq(
+    attribute: ($) => prec.dynamic(5, seq(
       '[',
       sep1(seq(field('name', $.attribute_name), optional($.attribute_arguments)), ','),
       ']',

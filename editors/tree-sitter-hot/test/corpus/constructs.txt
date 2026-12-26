@@ -754,3 +754,31 @@ int x;
   (field_declaration
     (type)
     (identifier)))
+
+================================================================================
+member initializer with a list of generic calls
+================================================================================
+
+class A {
+    public var q = [std.make_shared<S>()];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    (class_body
+      (identifier)
+      (operator)
+      (punctuation)
+      (identifier)
+      (punctuation)
+      (identifier)
+      (operator)
+      (identifier)
+      (operator)
+      (punctuation)
+      (punctuation)
+      (punctuation)
+      (punctuation))))
