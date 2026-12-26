@@ -14,7 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <initializer_list>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -178,6 +180,29 @@ TEST_P(BackendTests, ThisAsAHandleWithASharedFromThisNativeBase)
         }
         EXPECT_EQ(error, "'this' is not owned by a handle") << "mode " << mode;
     }
+}
+
+// Loads a script and runs one tick of its "Reader". Then it reads the int fields of "Reader".
+template <typename Backend>
+void tick_reader(Backend& backend, const char* script, std::initializer_list<std::pair<const char*, int>> expected)
+{
+    hot::LoadResult v1 = backend.load(source(script), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Reader"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    for (const auto& [name, value] : expected)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        ASSERT_NE(p, nullptr) << name;
+        EXPECT_EQ(*p, value) << name;
+    }
+}
+
+TEST_P(BackendTests, NewWithANullableTemplateArgument)
+{
+    tick_reader(*backend, "nullable_vector_v1.hot", {{"flat", 2}, {"nested", 2}, {"ternary", 1}});
 }
 
 } // namespace

@@ -1,0 +1,28 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "new" with a "T?" template argument. A ternary with "<" and ">" stays a ternary.
+using "Actor.h";
+
+class Node {
+}
+
+class Reader : Actor {
+    public int flat = 0;
+    public int nested = 0;
+    public int ternary = 0;
+
+    public override void Tick(float dt) {
+        var v = new std.vector<Node?>();
+        v.push_back(null);
+        v.push_back(new Node());
+        flat = (int)v.size();
+        var w = new std.vector<std.vector<Node? > >();
+        w.push_back(v);
+        nested = (int)w[0].size();
+        int lo = 1;
+        int hi = 2;
+        ternary = (lo < hi ? hi > (lo) : false) ? 1 : 0;
+    }
+}
