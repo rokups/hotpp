@@ -2191,6 +2191,9 @@ struct Lowerer
                 return op_result_type(e);
             if (b->op != "??" || !b->lhs || !b->rhs)
                 return {};
+            if (std::holds_alternative<NullExpr>(b->rhs->v)) // "x ?? null" keeps the type "T?" of "x"
+                if (std::string t = type_of(*b->lhs); is_optional(t))
+                    return t;
             const std::string t = common_type(type_of(*b->lhs), type_of(*b->rhs));
             const ClassDef* d = class_named(t);
             return d && !d->is_value ? t : std::string();

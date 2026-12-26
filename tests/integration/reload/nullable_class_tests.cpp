@@ -243,4 +243,9 @@ TEST_P(BackendTests, ARefThroughANullableModuleVariablePinsTheObject)
     tick_reader(*backend, "nullable_pin_v1.hot", {{"direct", 3}, {"called", 4}, {"deep", 5}, {"statics", 6}});
 }
 
+TEST_P(BackendTests, ACoalescingOfANullableAndNull)
+{
+    tick_reader(*backend, "nullable_coalesce_v2.hot", {{"none", 6}, {"some", 3}});
+}
+
 } // namespace
