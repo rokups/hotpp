@@ -9,7 +9,9 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -77,9 +79,9 @@ TEST_F(Closure, ConvertsToStdFunctionAndToADelegate)
     EXPECT_EQ(hot::pin_count(9001), 3u); // c, d, f
 }
 
-// A std::function from a closure holds the guarded lambda, not the closure. So its call has one
-// indirect call. The pin and the guard stay with the std::function.
-TEST_F(Closure, StdFunctionHoldsTheGuardedLambda)
+// A std::function from a closure holds its own closure. The pin and the guard stay with the
+// std::function.
+TEST_F(Closure, StdFunctionHoldsItsOwnClosure)
 {
     int runs = 0;
     hot::Closure<int(int)> c(9001, "c", [&runs](int x)
@@ -92,7 +94,7 @@ TEST_F(Closure, StdFunctionHoldsTheGuardedLambda)
     std::function<int(int)> from_const = cref;
     std::function<int(int)> from_rvalue = hot::make_closure(9001, "r", [](int x) { return x * 2; });
     for (const std::function<int(int)>* f : {&from_lvalue, &from_const, &from_rvalue})
-        EXPECT_NE(f->target_type(), typeid(hot::Closure<int(int)>));
+        EXPECT_EQ(f->target_type(), typeid(hot::Closure<int(int)>));
     EXPECT_EQ(hot::pin_count(9001), 4u); // c, from_lvalue, from_const, from_rvalue
     EXPECT_EQ(from_lvalue(1), 2);
     EXPECT_EQ(from_rvalue(3), 6);
@@ -145,6 +147,107 @@ TEST_F(Closure, PinCountIsAtomic)
     for (auto& t : threads)
         t.join();
     EXPECT_EQ(hot::pin_count(9100), 0u);
+}
+
+// The body of the next tests reads its capture after it drops its std::function.
+TEST_F(Closure, FunctionClearedByItsBodyKeepsTheLambda)
+{
+    static const uint32_t live = 1;
+    std::function<int()> f;
+    std::weak_ptr<int> captured;
+    {
+        auto keep = std::make_shared<int>(7);
+        captured = keep;
+        f = hot::Closure<int()>(0, &live, "t", [&f, keep]
+        {
+            f = nullptr;
+            return *keep;
+        }).to_function();
+    }
+    EXPECT_EQ(f(), 7);
+    EXPECT_TRUE(captured.expired()); // the lambda goes after the call
+}
+
+TEST_F(Closure, FunctionAssignedByItsBodyKeepsTheLambda)
+{
+    static const uint32_t live = 1;
+    std::function<int()> f;
+    f = hot::Closure<int()>(0, &live, "t", [&f, keep = std::make_shared<int>(7)]
+    {
+        f = hot::Closure<int()>(0, &live, "u", [] { return 8; }).to_function();
+        return *keep;
+    }).to_function();
+    EXPECT_EQ(f(), 7);
+    EXPECT_EQ(f(), 8);
+}
+
+TEST_F(Closure, FunctionClearedByItsBodyThatThrows)
+{
+    static const uint32_t live = 1;
+    std::function<void()> f;
+    std::weak_ptr<int> captured;
+    {
+        auto keep = std::make_shared<int>(7);
+        captured = keep;
+        f = hot::Closure<void()>(0, &live, "t", [&f, keep]
+        {
+            f = nullptr;
+            throw *keep;
+        }).to_function();
+    }
+    EXPECT_THROW(f(), int);
+    EXPECT_TRUE(captured.expired());
+}
+
+TEST_F(Closure, FunctionClearedByARecursiveCallKeepsTheLambda)
+{
+    static const uint32_t live = 1;
+    std::function<int(int)> f;
+    f = hot::Closure<int(int)>(0, &live, "t", [&f, keep = std::make_shared<int>(7)](int depth)
+    {
+        if (depth == 0)
+        {
+            f = nullptr;
+            return *keep;
+        }
+        const int inner = f(depth - 1);
+        return inner + *keep;
+    }).to_function();
+    EXPECT_EQ(f(1), 14);
+    EXPECT_FALSE(f);
+}
+
+// Another thread drops the std::function during the call. The calling thread then drops the box.
+TEST_F(Closure, FunctionClearedByAnotherThreadDuringACall)
+{
+    static const uint32_t live = 1;
+    std::atomic<int> step{0};
+    std::function<int()> f = hot::Closure<int()>(0, &live, "t", [&step, keep = std::make_shared<int>(7)]
+    {
+        step = 1;
+        while (step != 2)
+            std::this_thread::yield();
+        return *keep;
+    }).to_function();
+    int result = 0;
+    std::thread caller([&] { result = f(); });
+    while (step != 1)
+        std::this_thread::yield();
+    f = nullptr;
+    step = 2;
+    caller.join();
+    EXPECT_EQ(result, 7);
+}
+
+TEST_F(Closure, EachStdFunctionCopyHasItsOwnCaptures)
+{
+    static const uint32_t live = 1;
+    std::function<int()> f = hot::Closure<int()>(0, &live, "t", [n = 0]() mutable { return ++n; });
+    EXPECT_EQ(f(), 1);
+    std::function<int()> g = f;
+    EXPECT_EQ(f(), 2);
+    EXPECT_EQ(f(), 3);
+    EXPECT_EQ(g(), 2);
 }
 
 } // namespace

@@ -52,8 +52,7 @@ struct GenerationPin
     }
 };
 
-// The lambda of a closure with its pin and its guard. A std::function holds it directly, so a
-// call through the std::function is one indirect call. The pin is the first member, so it goes
+// The lambda of a closure with its pin and its guard. The pin is the first member, so it goes
 // last: the lambda goes first (its captures can use the generation code).
 template <class F, class R, class... A> struct GuardedFn
 {
@@ -80,8 +79,6 @@ template <class R, class... A> struct GuardedOps
     R (*invoke)(void*, A...);
     void* (*clone)(const void*);
     void (*destroy)(void*);
-    // A std::function that holds a copy of the guarded lambda, or (move) the lambda itself.
-    std::function<R(A...)> (*to_function)(void*, bool move);
 };
 
 // The header of a box. The closure holds a pointer to it. "refs" counts the closure and each
@@ -92,7 +89,7 @@ template <class R, class... A> struct GuardedBox
     std::atomic<uint32_t> refs{1};
 };
 
-// The box of one lambda type. "fn" is the GuardedFn that a std::function can hold too.
+// The box of one lambda type.
 // The ops functions are not HOT_HIDDEN: the table holds their addresses.
 template <class F, class R, class... A> struct GuardedBoxOf : GuardedBox<R, A...>
 {
@@ -126,16 +123,9 @@ template <class F, class R, class... A> struct GuardedBoxOf : GuardedBox<R, A...
         if (box->refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
             delete box;
     }
-    static std::function<R(A...)> to_function(void* p, bool move)
-    {
-        GuardedBoxOf* box = static_cast<GuardedBoxOf*>(p);
-        if (move && box->refs.load(std::memory_order_acquire) == 1) // a running call keeps its lambda
-            return std::function<R(A...)>(std::move(box->fn));
-        return std::function<R(A...)>(box->fn);
-    }
     static const GuardedOps<R, A...>* ops()
     {
-        static const GuardedOps<R, A...> table = {&invoke, &clone, &destroy, &to_function};
+        static const GuardedOps<R, A...> table = {&invoke, &clone, &destroy};
         return &table;
     }
 };
@@ -152,8 +142,9 @@ template <class F, class R, class... A> struct GuardedBoxOf : GuardedBox<R, A...
 // captures a closure fit in the small buffer of a native Signal::Subscribe.
 //
 // The closure converts to std::function and to an engine delegate type D that has
-// Bind(std::function<Sig>). The std::function holds a copy of the guarded lambda, not the closure,
-// so its call has one indirect call and not two.
+// Bind(std::function<Sig>). The std::function holds a copy of the closure, and so its own box and
+// captures. A call goes through the box, which keeps the lambda alive: the body can clear or assign
+// the std::function.
 // The closure code lives in the generation module. Destroy the last copy on the
 // main thread, before the frame boundary at which the generation can unload.
 template <class Sig> class Closure;
@@ -222,17 +213,10 @@ public:
     HOT_HIDDEN explicit operator bool() const { return gen_ != 0; }
     HOT_HIDDEN uint32_t generation() const { return gen_; }
 
-    // A std::function that holds a copy of the guarded lambda (and so one more pin). An
-    // empty closure gives a std::function that logs a stale call.
-    HOT_HIDDEN Function to_function() const& { return box_ ? box_->ops->to_function(box_, false) : Function(Closure()); }
-    HOT_HIDDEN Function to_function() && { return box_ ? take() : Function(Closure()); }
-
-    // The conversion to std::function. The three forms match the reference binding of the
-    // constructor template of std::function. So "std::function<Sig> f = closure" selects this
-    // conversion, not that constructor: a template loses a tie.
-    HOT_HIDDEN operator Function() & { return to_function(); }
-    HOT_HIDDEN operator Function() const& { return to_function(); }
-    HOT_HIDDEN operator Function() && { return std::move(*this).to_function(); }
+    // A std::function that holds a copy of the closure (and so one more pin). An empty closure
+    // gives a std::function that logs a stale call. std::function also converts implicitly.
+    HOT_HIDDEN Function to_function() const& { return Function(*this); }
+    HOT_HIDDEN Function to_function() && { return Function(std::move(*this)); }
 
     // Conversion to an engine delegate type that binds a std::function.
     template <class D, std::enable_if_t<detail::has_bind<D, Function>::value, int> = 0> HOT_HIDDEN operator D() const
@@ -243,17 +227,6 @@ public:
     }
 
 private:
-    // Moves the guarded lambda out of the box and frees the box. The moved pin has generation 0,
-    // so the pin count does not change.
-    HOT_HIDDEN Function take()
-    {
-        Function f = box_->ops->to_function(box_, true);
-        box_->ops->destroy(box_);
-        box_ = nullptr;
-        gen_ = 0;
-        return f;
-    }
-
     detail::GuardedBox<R, A...>* box_ = nullptr; // a detail::GuardedBoxOf, or null
     uint32_t gen_ = 0;
 };
