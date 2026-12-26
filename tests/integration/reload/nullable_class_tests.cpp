@@ -161,7 +161,7 @@ TEST_P(BackendTests, ThisAsAHandleWithASharedFromThisNativeBase)
         return p ? *p : -100;
     };
     s.world.Tick(kDt);
-    EXPECT_EQ(field("sum"), 13);
+    EXPECT_EQ(field("sum"), 16);
     EXPECT_EQ(field("kept"), 1);
     EXPECT_EQ(field("freed"), 1);
     for (int mode = 1; mode <= 2; ++mode)

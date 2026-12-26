@@ -146,6 +146,19 @@ bool implements_iface_method(const std::vector<hotc::ast::InterfaceDef>& ifaces,
     return false;
 }
 
+// True for "std::enable_shared_from_this<T>", also in an inline namespace of "std".
+bool is_std_shared_from_this(CXType canonical)
+{
+    const CXCursor decl = clang_getTypeDeclaration(canonical);
+    if (cxs(clang_getCursorSpelling(decl)) != "enable_shared_from_this")
+        return false;
+    CXCursor ns = clang_getCursorSemanticParent(decl);
+    while (clang_Cursor_isInlineNamespace(ns))
+        ns = clang_getCursorSemanticParent(ns);
+    return cxs(clang_getCursorSpelling(ns)) == "std"
+        && clang_getCursorKind(clang_getCursorSemanticParent(ns)) == CXCursor_TranslationUnit;
+}
+
 CXCursor base_definition(CXCursor spec)
 {
     CXCursor decl = clang_getTypeDeclaration(clang_getCursorType(spec));
@@ -552,7 +565,7 @@ void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int d
                 if (b.find("type-parameter") == std::string::npos)
                     info.bases.push_back(b);
             }
-            if (info.walk_public && cxs(clang_getCursorSpelling(def)) == "enable_shared_from_this")
+            if (info.walk_public && is_std_shared_from_this(clang_getCanonicalType(clang_getCursorType(c))))
                 info.esft = true;
             struct Restore
             {

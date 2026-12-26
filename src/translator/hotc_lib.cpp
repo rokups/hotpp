@@ -7663,6 +7663,7 @@ void translate_impl(
                 bi.virtuals.push_back(std::move(v));
             }
             bi.members.insert(ib.members.begin(), ib.members.end());
+            bi.esft = bi.esft || ib.esft;
             BL += ", " + iname;
         }
         // The host overrides these virtuals in the cpp_prelude text of the shell. Like a final

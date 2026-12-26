@@ -20,6 +20,21 @@ class Stone : Relic {
     public Stone Get() { Stone s = this; return s; }
 }
 
+class Sham : Fake {
+    public int v = 1;
+    public Sham Get() { Sham s = this; return s; }
+}
+
+class Page : Scroll {
+    public int v = 1;
+    public Page Get() { Page s = this; return s; }
+}
+
+class Tagged : Label, Amulet {
+    public int v = 1;
+    public Tagged Get() { Tagged s = this; return s; }
+}
+
 class Reader : Watcher {
     public Mine? held = null;
     public Weak<Mine> watch;
@@ -34,7 +49,8 @@ class Reader : Watcher {
                 var m = new Mine();
                 watch = m;
                 Stone s = new Stone();
-                sum = m.Get().v + (m.Find()?.v ?? -10) + m.Read() + s.Get().v;
+                sum = m.Get().v + (m.Find()?.v ?? -10) + m.Read() + s.Get().v
+                    + new Sham().Get().v + new Page().Get().v + new Tagged().Get().v;
                 held = m.Get();
             }
             Mine seen = watch;

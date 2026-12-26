@@ -27,3 +27,32 @@ class Idol : std::enable_shared_from_this<Idol>
 public:
     virtual ~Idol() = default;
 };
+
+// Only the name is equal to the std template.
+namespace other
+{
+template <class T> struct enable_shared_from_this
+{
+};
+} // namespace other
+class Fake : public other::enable_shared_from_this<Fake>
+{
+public:
+    virtual ~Fake() = default;
+};
+
+// The base has an alias name.
+class Scroll;
+using ScrollShare = std::enable_shared_from_this<Scroll>;
+class Scroll : public ScrollShare
+{
+public:
+    virtual ~Scroll() = default;
+};
+
+// A first base with no weak source, before "Amulet".
+class Label
+{
+public:
+    virtual ~Label() = default;
+};
