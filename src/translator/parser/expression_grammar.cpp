@@ -45,6 +45,7 @@ HOT_ERROR_TAG(e_expected_expr, "expected an expression");
 HOT_ERROR_TAG(e_end_of_expr, "expected end of expression");
 HOT_ERROR_TAG(e_test_array, "is and as do not accept an array type");
 HOT_ERROR_TAG(e_brace_init, "brace initialization is not supported; use parentheses");
+HOT_ERROR_TAG(e_coalesce_assign, "'?\?=' is not available. Write 'a = a ?? b;'");
 HOT_ERROR_TAG(e_new_paren, "expected '(' after the type of 'new'");
 HOT_ERROR_TAG(e_targs, "not a template argument list");
 HOT_ERROR_TAG(e_attr_lambda, "an attribute before '(' needs a lambda: write [name(\"x\")] (params) => body");
@@ -734,7 +735,12 @@ template <int N> struct targs_body : lexy::token_production
     {
         auto plain = dsl::ascii::alnum / dsl::lit_c<'_'> / dsl::lit_c<' '> / dsl::lit_c<'\t'> / dsl::lit_c<','>
             / dsl::lit_c<'*'> / dsl::lit_c<'.'> / dsl::lit_c<'&'> / dsl::lit_c<'$'>;
-        auto head = dsl::lit_c<'>'> >> dsl::break_ | LEXY_LIT("&&") >> dsl::error<e_targs> | LEXY_LIT("::") | plain;
+        // "N?" is the last part of an argument. "a < b ? c > (d)" stays a ternary.
+        auto blanks = dsl::while_(dsl::lit_c<' '> / dsl::lit_c<'\t'>);
+        auto nullable =
+            dsl::peek(dsl::lit_c<'?'> + blanks + dsl::literal_set(dsl::lit_c<'>'>, dsl::lit_c<','>)) >> dsl::lit_c<'?'>;
+        auto head =
+            dsl::lit_c<'>'> >> dsl::break_ | LEXY_LIT("&&") >> dsl::error<e_targs> | LEXY_LIT("::") | nullable | plain;
         if constexpr (N > 0)
             return dsl::loop(head | dsl::lit_c<'<'> >> dsl::p<targs_body<N - 1>> | dsl::else_ >> dsl::error<e_targs>);
         else
@@ -1476,7 +1482,7 @@ template <bool Full> struct expr_g : lexy::expression_production
     {
         static constexpr auto op = HOT_BIN_NF("=", cc_eq) / HOT_BIN("+=") / HOT_BIN("-=") / HOT_BIN("*=")
             / HOT_BIN("/=") / HOT_BIN("%=") / HOT_BIN("<<=") / HOT_BIN(">>=") / HOT_BIN("&=") / HOT_BIN("|=")
-            / HOT_BIN("^=");
+            / HOT_BIN("^=") / dsl::op<Bin<HOT_CH3("?\?=")>>(LEXY_LIT("?\?=") >> dsl::error<e_coalesce_assign>);
         using operand = cond_lvl;
     };
 

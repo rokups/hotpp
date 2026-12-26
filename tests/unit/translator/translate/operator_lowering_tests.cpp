@@ -299,10 +299,12 @@ TEST(OperatorLowering, CompoundOnAHandleIsAnError)
     EXPECT_TRUE(has_error(r, "operator '+=' needs a value, not a handle")) << r.diagnostics;
 }
 
-TEST(OperatorLowering, CompoundOnAnOptionalIsAnError)
+// "a += b" on a "T?" is "a = a + b" (07-null-safety).
+TEST(OperatorLowering, CompoundOnAnOptionalUnwraps)
 {
     const hotc::TranslateResult r = translate_with(kStruct, "    public void F(Pt? a, Pt b) { a += b; }\n");
-    EXPECT_TRUE(has_error(r, "operator '+=' needs a value, not an optional")) << r.diagnostics;
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "hot::nonnull(a, \"")) << r.cpp;
 }
 
 // An optional operand has the implicit checked unwrap of "x!" (07-null-safety).

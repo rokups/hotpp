@@ -687,6 +687,43 @@ TEST(Launcher, UnmappedChangeSkipsABrokenUnreachedUnit)
     }
 }
 
+// A reload before run_main: run_main calls the "main" of the new module and pins its generation.
+TEST(Launcher, RunMainAfterReloadCallsTheLiveMain)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        const std::string uses = "using \"util.hot\";\n";
+        ASSERT_TRUE(f.open(backend, "return 1;", uses, {{"util.hot", kUtilOne}})) << f.logs.back();
+        const auto script = [&](int base)
+        {
+            return game_script("return count;", uses) + "int Value() { return " + std::to_string(base) +
+                   " + Util.Bonus(); }\n";
+        };
+        const auto with_main = [&](int base)
+        {
+            std::string text = script(base);
+            const std::string old_main = "return g.Run(); }";
+            text.replace(text.find(old_main), old_main.size(), "g.Run(); return Value(); }");
+            return text;
+        };
+        // The pin keeps the first module loaded, so an old "main" gives a wrong value and no crash.
+        const uint32_t first = f.program->generation();
+        hot::pin(first);
+        edit_file(f.script, with_main(10));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        const uint32_t entry = f.program->generation();
+        // This reload does not build the entry script. "main" stays and calls the new "util".
+        write_file(f.dir, "util.hot", "class Util { public static int Bonus() { return 5; } }\n");
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        uint32_t pins = 0;
+        EXPECT_EQ(f.run(1, [&](int) { pins = hot::pin_count(entry); }), 15);
+        EXPECT_GT(pins, 0u);
+        hot::unpin(first);
+    }
+}
+
 TEST(Launcher, CompileErrorKeepsOldCode)
 {
     for (const std::string& backend : backends())

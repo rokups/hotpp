@@ -1,0 +1,41 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// A "?." chain of two and three steps over "T?" members, with "??".
+using "Actor.h";
+
+class Node {
+    public int V = 0;
+    public Node? next = null;
+    public Node? Next { get { return next; } }
+}
+
+class Reader : Actor {
+    public Node? fld = null;
+    public Node? Prop { get { return fld; } }
+    public int empty = 0;
+    public int shorter = 0;
+    public int field = 0;
+    public int prop = 0;
+    public int local = 0;
+
+    public override void Tick(float dt) {
+        empty = (fld?.next?.V ?? 3) + (Prop?.Next?.next?.V ?? 3);
+        fld = new Node();
+        shorter = (fld?.next?.V ?? 3) + (fld?.next?.next?.V ?? 3);
+        Node a = new Node();
+        Node b = new Node();
+        Node c = new Node();
+        c.V = 7;
+        b.next = c;
+        b.V = 6;
+        a.next = b;
+        a.V = 5;
+        fld = a;
+        field = (fld?.next?.V ?? 3) * 10 + (fld?.next?.next?.V ?? 3);
+        prop = (Prop?.Next?.V ?? 3) * 10 + (Prop?.Next?.Next?.V ?? 3);
+        Node? l = a;
+        local = (l?.next?.V ?? 3) * 10 + (l?.Next?.next?.V ?? 3);
+    }
+}

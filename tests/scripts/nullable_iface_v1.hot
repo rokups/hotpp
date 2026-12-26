@@ -1,0 +1,41 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "this" as an "I?": a declaration, an argument and a return. The handle shares the owner.
+using "Actor.h";
+
+interface I {
+    int G();
+}
+
+class Node : I {
+    public static I? kept = null;
+    public override int G() { return 4; }
+    public int Decl() { I? f = this; return f == null ? 0 : f.G(); }
+    public int Arg() { return Take(this); }
+    private int Take(I? f) { return f == null ? 0 : f.G(); }
+    public I? Self() { return this; }
+    public void Keep() { kept = this; }
+}
+
+class Reader : Actor {
+    public int decl = 0;
+    public int arg = 0;
+    public int ret = 0;
+    public int alive = 0;
+
+    public override void Tick(float dt) {
+        Node? n = new Node();
+        decl = n.Decl();
+        arg = n.Arg();
+        I? r = n.Self();
+        n.Keep();
+        n = null;
+        ret = r == null ? 0 : r.G();
+        r = null;
+        I? k = Node.kept;
+        alive = k == null ? 0 : k.G();
+        Node.kept = null;
+    }
+}

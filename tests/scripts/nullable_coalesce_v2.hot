@@ -1,0 +1,29 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "x ?? null" stays a "T?". A "?." over a null receiver gives null.
+using "Actor.h";
+
+class Node {
+    public Node? next = null;
+    public std.string? name = null;
+}
+
+class Reader : Actor {
+    public Node? fld = null;
+    public int none = 0;
+    public int some = 0;
+
+    public override void Tick(float dt) {
+        var z = fld?.next ?? null;
+        Node? y = fld?.next ?? null;
+        none = (z == null ? 1 : 0) + (y == null ? 1 : 0) + (fld?.next == null ? 1 : 0) + (fld?.name == null ? 1 : 0);
+        fld = new Node();
+        none += (fld?.next == null ? 1 : 0) + (fld?.name == null ? 1 : 0);
+        fld.next = new Node();
+        fld.name = "a";
+        var w = fld?.next ?? null;
+        some = (w != null ? 1 : 0) + (fld?.next != null ? 1 : 0) + (fld?.name != null ? 1 : 0);
+    }
+}

@@ -2084,6 +2084,25 @@ struct Checker
         return out;
     }
 
+    mutable std::map<const ClassDef*, std::vector<const ClassDef*>> derived_memo = {};
+
+    // The classes of this unit that derive from "k", without "k". One pass finds a class after its parent.
+    const std::vector<const ClassDef*>& derived(const ClassDef& k) const
+    {
+        const auto [it, added] = derived_memo.try_emplace(&k);
+        if (!added || !classes)
+            return it->second;
+        std::set<std::string> names = {k.name};
+        for (size_t before = 0; before != names.size();)
+        {
+            before = names.size();
+            for (const ClassDef& d : *classes)
+                if (!d.base.empty() && names.count(d.base) && names.insert(d.name).second && d.foreign_unit.empty())
+                    it->second.push_back(&d);
+        }
+        return it->second;
+    }
+
     const Visible& visible(const ClassDef& k) const
     {
         if (auto it = visible_memo.find(&k); it != visible_memo.end())
@@ -2225,8 +2244,10 @@ struct Checker
         const ClassDef& k, const ClassDef& from, const std::string& name, char form, size_t argc) const
     {
         CallEffects out;
+        if (derived(k).empty())
+            return out;
         const std::vector<Target> first = reach(k, from, name, form, argc);
-        if (!classes || first.size() != 1 || gives_ref(first))
+        if (first.size() != 1 || gives_ref(first))
             return out;
         const auto has = [](const std::vector<const ClassDef*>& line, const ClassDef* c)
         { return std::any_of(line.begin(), line.end(), [&](const ClassDef* d) { return d->name == c->name; }); };
@@ -2236,10 +2257,9 @@ struct Checker
             const auto it = visible(c).fields.find(n);
             return it == visible(c).fields.end() ? nullptr : it->second;
         };
-        for (const ClassDef& d : *classes)
+        for (const ClassDef* dp : derived(k))
         {
-            if (!d.foreign_unit.empty() || d.name == k.name || !has(lineage(d), &k))
-                continue;
+            const ClassDef& d = *dp;
             each_body(d, reach(d, from, name, form, argc), [&](const Target& t)
             {
                 if (!t.owner->foreign_unit.empty() || has(line, t.owner))
@@ -2287,12 +2307,9 @@ struct Checker
                 return true;
             });
         };
-        for (const ClassDef& d : *classes)
-        {
-            const std::vector<const ClassDef*> line = lineage(d);
-            if (std::find(line.begin(), line.end(), &k) != line.end())
-                run(d);
-        }
+        run(k);
+        for (const ClassDef* d : derived(k))
+            run(*d);
         return out;
     }
 
@@ -2415,6 +2432,14 @@ struct Checker
                         return object_call_write(o, method, argc, false);
             if (types.is_script_class(t))
                 return CallWrite::Maybe;
+            // "ea" is the usual short name of "eastl".
+            // shortcut: the name is a text, resolve the namespace alias when a project uses another name.
+            const bool library = is_prelude_container(t) || t.rfind("ea.", 0) == 0 || t.rfind("ea::", 0) == 0;
+            // The result can write the elements: "std.sort(xs.begin(), xs.end())". The other calls of a "std" type
+            // with a const twin ("find", "end") are reads, so "m.find(k) != m.end()" is valid.
+            if (library ? method == "begin" || method == "rbegin" || method == "data"
+                        : facts && facts->twin && !is_element_call(method) && facts->twin(t, method))
+                return CallWrite::Maybe;
             if (is_element_call(method) || !call_writes(t, method, argc))
                 return CallWrite::None;
             // The probe cannot name a script type: a container of one has the facts of its key.
@@ -2424,7 +2449,7 @@ struct Checker
             const char w = fact(t) == '?' && !key.empty() ? fact(key) : fact(t);
             if (w == 'c')
                 return CallWrite::None;
-            return is_prelude_container(t) && w == 'w' ? CallWrite::Sure : CallWrite::Maybe;
+            return library && w == 'w' ? CallWrite::Sure : CallWrite::Maybe;
         };
         return cc;
     }

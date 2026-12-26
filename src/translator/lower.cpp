@@ -905,11 +905,33 @@ struct Lowerer
     // module variable hides.
     const Method* scope_static(const NameExpr& n, const ClassDef** owner = nullptr) const
     {
-        if (n.parts.size() != 2 || !n.template_args.empty() || cx.locals.count(n.parts[0]) || is_module_var(n.parts[0])
-            || is_this_member(n.parts[0]))
+        if (n.parts.size() != 2 || !n.template_args.empty() || cx.locals.count(n.parts[0]) || is_module_var(n.parts[0]))
             return nullptr;
         const ClassDef* d = class_named(n.parts[0]);
-        return d && !d->name.empty() && n.parts[0] == d->name ? find_static(*d, n.parts[1], owner) : nullptr;
+        if (!d || d->name.empty() || n.parts[0] != d->name
+            || (is_this_member(n.parts[0]) && !(member_of_own_type(*d) && !find_fn(*d, n.parts[1]))))
+            return nullptr;
+        return find_static(*d, n.parts[1], owner);
+    }
+
+    // True when the class "d" is also the name of a field or a property of the type "d" or "d?".
+    // "d.M" is then the static method "M" if "d" has no method "M" of the object (the C# rule).
+    bool member_of_own_type(const ClassDef& d) const
+    {
+        if (!cx.cls)
+            return false;
+        std::string t;
+        if (const Field* f = find_field(*cx.cls, d.name))
+            t = type_text(*f);
+        else if (const Property* p = find_prop(*cx.cls, d.name))
+            t = p->script_type.empty() ? p->type : p->script_type;
+        else
+            for (const Property& sp : cx.cls->sprops)
+                if (sp.name == d.name)
+                    t = sp.script_type.empty() ? sp.type : sp.script_type;
+        if (!t.empty() && t.back() == '?') // "Item? Item": the class is the same
+            t.pop_back();
+        return class_named(t) == &d;
     }
 
     static std::string static_hint(const ClassDef& owner, const std::string& n)
@@ -1058,7 +1080,8 @@ struct Lowerer
     // is null). Any other type becomes an optional in the C++ code, so it is not known here.
     std::string safe_result_type(const std::string& t) const
     {
-        if (iface_named(t))
+        // A "T?" member stays "T?": the next step of the chain unwraps it.
+        if (iface_named(t) || is_handle_optional(t))
             return t;
         const ClassDef* d = class_named(t);
         return d && !d->is_value ? t : std::string();
@@ -2206,6 +2229,9 @@ struct Lowerer
                 }
                 return t;
             }
+            if (u->op == "++" || u->op == "--") // the value of "++x" on a value "T?" is "x"
+                if (const std::string t = type_of(*u->operand); is_value_optional(t))
+                    return t;
             // "($C)h" has the class "C" when "C" is a script class: a member call on it is a script call.
             if (u->op.size() > 3 && u->op[0] == '(' && u->op[1] == '$' && u->op.back() == ')')
                 if (const std::string to = u->op.substr(2, u->op.size() - 3); class_named(to))
@@ -2215,9 +2241,17 @@ struct Lowerer
         if (auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             if (b->op != "??" && b->lhs && b->rhs)
+            { // the value of "x = v" and "x op= v" on a value "T?" is "x"
+                if (is_assign_op(b->op))
+                    if (const std::string t = type_of(*b->lhs); is_value_optional(t))
+                        return t;
                 return op_result_type(e);
+            }
             if (b->op != "??" || !b->lhs || !b->rhs)
                 return {};
+            if (std::holds_alternative<NullExpr>(b->rhs->v)) // "x ?? null" keeps the type "T?" of "x"
+                if (std::string t = type_of(*b->lhs); is_optional(t))
+                    return t;
             const std::string t = common_type(type_of(*b->lhs), type_of(*b->rhs));
             const ClassDef* d = class_named(t);
             return d && !d->is_value ? t : std::string();
@@ -3271,6 +3305,41 @@ struct Lowerer
         e = call_of("hot::as_ptr", args_of(std::move(e)), pos);
     }
 
+    // The target "I?" is the optional of an interface handle. A source of a script class gives the handle of
+    // the object, or the empty optional for a null handle. "this" is never null.
+    bool class_to_nullable_iface(ExprP& e, const std::string& type)
+    {
+        const std::string iface = iface_target(type.substr(0, type.size() - 1));
+        if (iface.empty() || !cx.types)
+            return false;
+        if (std::holds_alternative<ThisExpr>(e->v))
+        {
+            to_iface_conv(e, iface);
+            return true;
+        }
+        std::string from = object_type(type_of(*e));
+        const bool optional = is_handle_optional(from);
+        if (optional)
+            from.pop_back();
+        const ClassDef* d = class_named(from);
+        if (!d || d->is_value)
+            return false;
+        const uint32_t pos = pos_of(*e);
+        if (!class_lists_iface(*d, iface))
+        {
+            error(pos, "the class '" + d->name + "' does not implement the interface '" + iface + "'");
+            return true;
+        }
+        const std::string lambda = "[](auto&& __o) { return "
+            + cx.types->cpp_storage(type, TypeModel::StorageUse::Local) + "(hot::to_iface<" + iface + "__iface>("
+            + (optional ? "*__o" : "__o") + ")); }";
+        const std::string fn = cx.types->optional_custom()
+            ? "hot::safe_access<" + cx.types->optional_ns() + "::optional>"
+            : "hot::safe_access";
+        e = call_of(fn, args_of(std::move(e), raw(lambda, pos)), pos);
+        return true;
+    }
+
     // "unwrap" false: the type is not a declared target ("var"), so a "T?" stays a "T?".
     void coerce(ExprP& e, const std::string& type, bool unwrap = true)
     {
@@ -3290,6 +3359,8 @@ struct Lowerer
                 error(pos_of(*e), kNullValueError);
                 return;
             }
+        if (e && !type.empty() && type.back() == '?' && class_to_nullable_iface(e, type))
+            return;
         if (e && !type.empty())
             if (const std::string iface = iface_target(type); !iface.empty())
             {
@@ -3990,6 +4061,49 @@ struct Lowerer
     // write on "this" is "Cls__set_P(self, Cls__get_P(self) op (e))".
     // Else a helper of runtime.h makes the write. The helper gives the C# value and
     // evaluates the object once: hot::prop_set, hot::prop_update or hot::prop_post.
+    // "a op= b", "++a" and "a--" on a value "T?" become "a = a op b": a null "a" throws (07-null-safety).
+    // The new form reads the receiver of "a" two times, so the receiver must have no effect.
+    void lifted_write(ExprP& e, bool discard)
+    {
+        static const std::set<std::string> ops = {"+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="};
+        auto* b = std::get_if<BinaryExpr>(&e->v);
+        auto* u = std::get_if<UnaryExpr>(&e->v);
+        const bool inc = u && (u->op == "++" || u->op == "--");
+        if (!inc && !(b && ops.count(b->op)))
+            return;
+        ExprP& target = inc ? u->operand : b->lhs;
+        if (!target || !is_value_optional(object_type(type_of(*target))))
+            return;
+        const std::string written = inc ? u->op : b->op;
+        const std::string op = inc ? u->op.substr(0, 1) : b->op.substr(0, b->op.size() - 1);
+        const uint32_t pos = pos_of(*target);
+        bool simple = false;
+        if (const auto* n = std::get_if<NameExpr>(&target->v))
+            simple = n->parts.size() < 2 || pure_value(NameExprView(*n, n->parts.size() - 1));
+        else if (const auto* m = std::get_if<MemberExpr>(&target->v))
+            simple = m->obj && pure_value(*m->obj);
+        else
+            simple = pure_value(*target);
+        if (!simple || (inc && u->postfix && !discard))
+        {
+            error(pos,
+                "'" + written + "' on a 'T?' needs a simple target: write 'x = x " + op + " " + (inc ? "1" : "e")
+                    + "'");
+            return;
+        }
+        BinaryExpr value;
+        value.op = op;
+        value.lhs = target; // a deep copy
+        value.rhs = inc ? make_expr(NumberExpr{"1", pos}) : make_expr(ParenExpr{std::move(b->rhs), pos});
+        value.pos = pos;
+        BinaryExpr assign;
+        assign.op = "=";
+        assign.lhs = std::move(target);
+        assign.rhs = make_expr(std::move(value));
+        assign.pos = pos;
+        e = make_expr(std::move(assign));
+    }
+
     bool prop_write(ExprP& e, bool discard)
     {
         static const std::map<std::string, std::string> op_names = {{"+", "op_add"}, {"-", "op_sub"}, {"*", "op_mul"},
@@ -6379,7 +6493,8 @@ struct Lowerer
         head.parts = {n.parts[0]};
         head.pos = pos;
         head.alive = n.alive;
-        ExprP chain = module_head ? module_ref(n.parts[0], pos) : make_expr(std::move(head));
+        // A module variable head stays a name: type_of knows its type, and expr() gives module_ref.
+        ExprP chain = make_expr(std::move(head));
         if (this_head)
             chain = make_expr(MemberExpr{make_expr(ThisExpr{pos}), n.parts[0], pos, pos});
         for (size_t i = 1; i < n.parts.size(); ++i)
@@ -6408,6 +6523,7 @@ struct Lowerer
             return;
         if (auto* c = std::get_if<CallExpr>(&e->v); c && copy_write_call(*c))
             return;
+        lifted_write(e, discard);
         member_chain(e);
         if (prop_write(e, discard))
             return;
@@ -7118,10 +7234,15 @@ struct Lowerer
             return;
         }
         const std::string obj_type = object_type(type_of(*t.obj)); // before the lowering of the object
-        const bool from_iface = iface_named(obj_type) != nullptr;
+        const bool optional = is_optional(obj_type);
+        const std::string value_type = optional ? obj_type.substr(0, obj_type.size() - 1) : obj_type;
+        const bool from_iface = iface_named(value_type) != nullptr;
         expr(t.obj);
         CallExpr c;
         c.pos = pos;
+        // The tests take a handle, not the optional of a "T?". An empty optional gives an empty handle.
+        if (optional && (from_iface || is_handle_optional(obj_type)))
+            t.obj = call_of("hot::handle_or_empty", args_of(std::move(t.obj)), pos);
         if (iface_named(type))
         { // "x is I" and "x as I" use the interface list of the class record
             c.callee = raw(t.is_as ? "hot::as_iface<" + type + "__iface>" : std::string("hot::is_iface"), pos);
@@ -7317,7 +7438,9 @@ struct Lowerer
         // shortcut: a native base field has no type here ("this.held"), so it gets no pin; add the
         // native field types to RCtx when a game needs a borrow through one.
         // A value object is no counted pointer: the pin goes to the pointer before it (HOT-159).
-        const std::string t = type_of(e);
+        std::string t = type_of(e);
+        if (is_handle_optional(t)) // a "C?" holds the same counted pointer as a "C"
+            t.pop_back();
         return !is_value_object(t) && counted_text(t);
     }
     // Design 06, "Pin": a borrow of the place "e" through a counted pointer holds a strong copy of

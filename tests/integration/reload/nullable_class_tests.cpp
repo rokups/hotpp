@@ -14,7 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <initializer_list>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -178,6 +180,89 @@ TEST_P(BackendTests, ThisAsAHandleWithASharedFromThisNativeBase)
         }
         EXPECT_EQ(error, "'this' is not owned by a handle") << "mode " << mode;
     }
+}
+
+// Loads a script and runs one tick of its "Reader". Then it reads the int fields of "Reader".
+template <typename Backend>
+void tick_reader(Backend& backend, const char* script, std::initializer_list<std::pair<const char*, int>> expected)
+{
+    hot::LoadResult v1 = backend.load(source(script), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Reader"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    for (const auto& [name, value] : expected)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        ASSERT_NE(p, nullptr) << name;
+        EXPECT_EQ(*p, value) << name;
+    }
+}
+
+TEST_P(BackendTests, NewWithANullableTemplateArgument)
+{
+    tick_reader(*backend, "nullable_vector_v1.hot", {{"flat", 2}, {"nested", 2}, {"ternary", 1}});
+}
+
+TEST_P(BackendTests, ATypeTestOnANullableSource)
+{
+    tick_reader(*backend, "nullable_is_v1.hot", {{"none", 0}, {"prop", 5}, {"field", 5}, {"local", 5}, {"plain", 1}});
+}
+
+TEST_P(BackendTests, ASafeChainOverNullableMembers)
+{
+    tick_reader(*backend, "nullable_chain_v1.hot",
+        {{"empty", 6}, {"shorter", 6}, {"field", 67}, {"prop", 67}, {"local", 67}});
+}
+
+TEST_P(BackendTests, AMemberOfANullableModuleVariable)
+{
+    tick_reader(*backend, "nullable_module_v1.hot",
+        {{"thrown", 1}, {"read", 4}, {"written", 9}, {"called", 26}, {"plain", 18}});
+}
+
+TEST_P(BackendTests, ThisAsANullableInterface)
+{
+    tick_reader(*backend, "nullable_iface_v1.hot", {{"decl", 4}, {"arg", 4}, {"ret", 4}, {"alive", 4}});
+}
+
+TEST_P(BackendTests, AClassHandleAsANullableInterface)
+{
+    tick_reader(*backend, "nullable_iface_v2.hot",
+        {{"local", 8}, {"field", 4}, {"arg", 8}, {"ret", 8}, {"fresh", 4}, {"none", 4}});
+}
+
+TEST_P(BackendTests, ANullableCoalescingAssignment)
+{
+    tick_reader(*backend, "nullable_coalesce_v1.hot", {{"handle", 4}, {"number", 7}});
+}
+
+TEST_P(BackendTests, ARefThroughANullableModuleVariablePinsTheObject)
+{
+    tick_reader(*backend, "nullable_pin_v1.hot", {{"direct", 3}, {"called", 4}, {"deep", 5}, {"statics", 6}});
+}
+
+TEST_P(BackendTests, ACoalescingOfANullableAndNull)
+{
+    tick_reader(*backend, "nullable_coalesce_v2.hot", {{"none", 6}, {"some", 3}});
+}
+
+TEST_P(BackendTests, ATypeTestOnANullableInterface)
+{
+    tick_reader(*backend, "nullable_is_v2.hot", {{"none", 0}, {"some", 1116}});
+}
+
+TEST_P(BackendTests, AStaticCallThroughAMemberWithTheNameOfItsNullableType)
+{
+    tick_reader(*backend, "static_member_v1.hot",
+        {{"field", 112}, {"prop", 110}, {"lambda", 100}, {"other", 30}, {"local", 30}});
+}
+
+TEST_P(BackendTests, ACompoundAssignmentOnANullableValue)
+{
+    tick_reader(*backend, "nullable_compound_v1.hot",
+        {{"thrown", 3}, {"field", 28}, {"prop", 21}, {"local", 30}, {"counted", 204}, {"value", 9}});
 }
 
 } // namespace

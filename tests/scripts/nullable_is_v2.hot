@@ -1,0 +1,41 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "is" and "as" on a "I?" of a script interface and on a "T?" of a class.
+using "Actor.h";
+
+interface I {
+    int G();
+}
+
+interface J {
+    int H();
+}
+
+class Node : I, J {
+    public int V = 5;
+    public override int G() { return 4; }
+    public override int H() { return 6; }
+}
+
+class Reader : Actor {
+    public I? held = null;
+    public int none = 0;
+    public int some = 0;
+
+    public override void Tick(float dt) {
+        I? i = null;
+        if (i is Node a) { none += 1; }
+        if (i is J b) { none += 1; }
+        if (held is Node c) { none += 1; }
+        none += (i as Node == null ? 0 : 1) + (i is Node ? 1 : 0) + (i is J ? 1 : 0);
+        held = new Node();
+        i = held;
+        if (i is Node n) { some += n.V; }
+        if (i is J j) { some += j.H(); }
+        if (held is Node m) { some += m.V; }
+        Node? k = i as Node;
+        some += (k == null ? 0 : 100) + (i is J ? 1000 : 0);
+    }
+}
