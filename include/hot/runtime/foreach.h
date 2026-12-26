@@ -326,14 +326,21 @@ struct iterates<C, E, std::void_t<decltype(*std::declval<begin_t<C>>())>>
     : std::is_same<decltype(*std::declval<begin_t<C>>()), E&>
 {
 };
-// A map with a view key (std::string_view): the view can name freed memory after an erase.
+// A view (std::string_view) gives the same "data()" when it is const. A std::array does not.
+template <class K, class = void> struct is_view_key : std::false_type
+{
+};
+template <class K>
+struct is_view_key<K,
+    std::enable_if_t<std::is_trivially_copyable_v<K>, std::void_t<decltype(std::declval<K&>().data())>>>
+    : std::is_same<decltype(std::declval<K&>().data()), decltype(std::declval<const K&>().data())>
+{
+};
+// A map with a view key: the view can name freed memory after an erase.
 template <class C, bool = is_map_v<C>> struct has_view_key : std::false_type
 {
 };
-template <class C>
-struct has_view_key<C, true>
-    : std::bool_constant<!std::is_pointer_v<typename C::key_type> && std::is_trivially_copyable_v<typename C::key_type>
-          && has_data<typename C::key_type>::value>
+template <class C> struct has_view_key<C, true> : is_view_key<typename C::key_type>
 {
 };
 

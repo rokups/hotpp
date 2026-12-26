@@ -476,6 +476,11 @@ TEST(Elem, MapWithAViewKeyHasNoGuard)
     m.erase("b");
     g(r) = 5;
     EXPECT_EQ(m[name], 5);
+    std::map<std::array<int, 2>, int> owned{{{1, 2}, 3}}; // an array is not a view
+    auto go = hot::elem<hot::Step::Index>(owned, std::array<int, 2>{1, 2});
+    auto& ro = go.ref();
+    owned.clear();
+    EXPECT_THROW(go(ro) = 1, hot::ContainerChanged);
 }
 
 // A place behind a raw pointer in the element is not a part of the element: it stays.
