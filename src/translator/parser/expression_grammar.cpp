@@ -45,6 +45,7 @@ HOT_ERROR_TAG(e_expected_expr, "expected an expression");
 HOT_ERROR_TAG(e_end_of_expr, "expected end of expression");
 HOT_ERROR_TAG(e_test_array, "is and as do not accept an array type");
 HOT_ERROR_TAG(e_brace_init, "brace initialization is not supported; use parentheses");
+HOT_ERROR_TAG(e_coalesce_assign, "'?\?=' is not available. Write 'a = a ?? b;'");
 HOT_ERROR_TAG(e_new_paren, "expected '(' after the type of 'new'");
 HOT_ERROR_TAG(e_targs, "not a template argument list");
 HOT_ERROR_TAG(e_attr_lambda, "an attribute before '(' needs a lambda: write [name(\"x\")] (params) => body");
@@ -1481,7 +1482,7 @@ template <bool Full> struct expr_g : lexy::expression_production
     {
         static constexpr auto op = HOT_BIN_NF("=", cc_eq) / HOT_BIN("+=") / HOT_BIN("-=") / HOT_BIN("*=")
             / HOT_BIN("/=") / HOT_BIN("%=") / HOT_BIN("<<=") / HOT_BIN(">>=") / HOT_BIN("&=") / HOT_BIN("|=")
-            / HOT_BIN("^=");
+            / HOT_BIN("^=") / dsl::op<Bin<HOT_CH3("?\?=")>>(LEXY_LIT("?\?=") >> dsl::error<e_coalesce_assign>);
         using operand = cond_lvl;
     };
 

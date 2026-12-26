@@ -233,4 +233,9 @@ TEST_P(BackendTests, AClassHandleAsANullableInterface)
         {{"local", 8}, {"field", 4}, {"arg", 8}, {"ret", 8}, {"fresh", 4}, {"none", 4}});
 }
 
+TEST_P(BackendTests, ANullableCoalescingAssignment)
+{
+    tick_reader(*backend, "nullable_coalesce_v1.hot", {{"handle", 4}, {"number", 7}});
+}
+
 } // namespace
