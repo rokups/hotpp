@@ -752,6 +752,24 @@ class A : P {
     EXPECT_TRUE(has(translate_text(own).diagnostics, "readonly method 'B1' changes the object through 'xs.clear()'"));
 }
 
+// HOT-237: a call that gives write access to the elements is a write, and "find" is a read.
+TEST(ReferenceTranslation, ReadonlyMethodThatGivesAwayItsElementsIsAnError)
+{
+    const std::string d = translate_text(
+        "using <map>; using <algorithm>;\n"
+        "class K { private std.vector<int> xs; private std.map<int, int> m;\n"
+        " public readonly void B1() { std.sort(xs.begin(), xs.end()); }\n"
+        " public readonly void B2() { var p = xs.data(); p[0] = 3; }\n"
+        " public readonly void B3() { var it = m.begin(); it.second = 3; }\n"
+        " public readonly void B4() { std.reverse(xs.rbegin(), xs.rend()); }\n"
+        " public readonly bool G() { return m.find(3) != m.end(); } }\n")
+                              .diagnostics;
+    for (const char* c : {"'B1' changes the object through 'xs.begin()'", "'B2' changes the object through 'xs.data()'",
+             "'B3' changes the object through 'm.begin()'", "'B4' changes the object through 'xs.rbegin()'"})
+        EXPECT_TRUE(has(d, c)) << c << d;
+    EXPECT_FALSE(has(d, "'G'")) << d;
+}
+
 // HOT-237: "readonly" is about the object only. A method of an import can change a variable of its module.
 TEST(ReferenceTranslation, ReadonlyMethodOfAnImportCanWriteAModuleVariable)
 {
