@@ -4755,9 +4755,6 @@ TEST(LanguageServer, CompletionFallsBackToTheScriptFactsWhenTheTranslationFails)
 TEST(LanguageServer, CompletionUsesTheStaleTextWhenNoTextTranslates)
 {
     REQUIRE_CLANGD();
-#ifdef _WIN32
-    GTEST_SKIP() << "HOT-220: the fallback to the stale text misses the native names on Windows";
-#endif
     // The first text is good. Then a "using" of a missing header fails the translation, also of
     // every patched text. The completion asks clangd at the old place of the old text.
     std::string good = kCompleteScript;
@@ -12982,9 +12979,6 @@ TEST(LanguageServer, CompletionIsIncompleteWhileTheClassHasNoMembers)
 TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
 {
     REQUIRE_CLANGD();
-#ifdef _WIN32
-    GTEST_SKIP() << "HOT-220: the speculation answer misses the script members on Windows";
-#endif
     std::vector<std::string> answers[2];
     for (int spec = 0; spec < 2; ++spec)
     {
@@ -13016,7 +13010,8 @@ TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
             for (const json& i : r["result"].value("items", json::array()))
             {
                 const std::string t = i.value("insertText", i.value("label", ""));
-                if (t.find('.') == std::string::npos) // a qualified index name of clangd: its time is free
+                // A qualified name and a C math name ("nan") come from the index of clangd: their time is free.
+                if (t.find('.') == std::string::npos && t.rfind("nan", 0) != 0)
                     answers[spec].push_back(t);
             }
             if (contains_name(answers[spec], "Name"))
