@@ -155,7 +155,7 @@ When `Options::request_quit` is empty, `poll` logs `[hot] restart needed, but th
 - Destroy all script objects before the engine loop returns, and let `main` release its handles. Else `Loader::reset` fails with `N live objects remain: ...`.
 - Keep no closure, task or `hot::pin` of a script generation. A script task pins its generation, and `reset` fails while a task is alive.
 - Keep no pointer into the old script code (function pointers, closures, thunks). They dangle after the restart.
-- `run_main` pins the generation of the running `main` frame. The frame stays on the stack, so `frame_boundary` must not unload its library. A reload does not refresh this `main`. Only a restart takes a new one. The pin ends before the restart.
+- `run_main` pins the generation of the running `main` frame. The frame stays on the stack, so `frame_boundary` must not unload its library. A reload does not change the `main` that runs. A later call uses the `main` of the newest module of the entry script: a `run_main` after a reload calls it. When a reload does not build the entry script, `main` stays the same and calls the new code of the other units. The pin ends before the restart.
 
 ### Limits
 

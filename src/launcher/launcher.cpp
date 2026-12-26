@@ -104,7 +104,9 @@ struct Program::Impl
     uint32_t pending_generation = 0; // the number of a pending reload, 0: none
     bool busy_logged = false;        // the log has the Busy line for the pending reload
     uint32_t active_generation = 1; // the generation that new calls reach
-    uint32_t main_generation = 1;   // the generation that holds the frame of "main"
+    uint32_t main_generation = 1;   // the generation of "entry_main"
+    // The "main" of a pending reload. It has no value when the reload does not build the entry script.
+    std::optional<hot::Module::EntryMainFn> pending_main;
 
     // The build on the worker thread. One worker runs at a time: "worker.joinable()" is the guard.
     // The worker runs only Backend::load. It writes "build_result" and "build_done" under "mutex"
@@ -699,8 +701,8 @@ int run_main(Program& program, const std::vector<std::string>& args)
         // call frames. After a reload, the generation of "main" is retired, and frame_boundary
         // could unload its library while "main" still runs in it. A pin keeps a generation loaded:
         // frame_boundary skips a pinned generation. The pin takes the generation number.
-        // A reload does not refresh entry_main, because "main" does not run again. Only the
-        // restart below takes a new one. The pin ends before the restart.
+        // A reload during the run does not change this frame. It sets entry_main for the next call.
+        // The pin ends before the restart.
         try
         {
             const PinGuard pin(impl.main_generation);
@@ -839,6 +841,12 @@ PollStatus Program::poll()
         if (committed.status == hot::ReloadStatus::Applied)
         {
             impl.active_generation = impl.pending_generation;
+            // The reload retires the old module of the entry script, so its "main" can unload.
+            if (impl.pending_main)
+            {
+                impl.entry_main = *impl.pending_main;
+                impl.main_generation = impl.pending_generation;
+            }
             impl.next_generation = impl.pending_generation + 1;
             impl.units = std::move(impl.pending_units);
             impl.pending_units.clear();
@@ -1058,6 +1066,10 @@ PollStatus Program::poll()
                 impl.dependencies = built.dependencies;
                 take_stamps(pre, impl.dependencies, false);
                 std::map<std::string, UnitState> next_units = std::move(built.units);
+                impl.pending_main.reset();
+                for (const hot::LoadResult& r : built.results)
+                    if (r.module->unit == impl.main_unit)
+                        impl.pending_main = r.module->entry_main;
                 const hot::ReloadResult requested =
                     impl.loader.request_reload(std::move(built.results), unreached_units(next_units, impl.main_unit));
                 if (requested.status != hot::ReloadStatus::Pending)
