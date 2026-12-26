@@ -447,9 +447,14 @@ TEST(OptionalTranslation, CompoundAssignmentOnAnElementNeedsASimpleIndex)
 // A right side with "await" stays outside the lambda.
 TEST(OptionalTranslation, CompoundAssignmentWithAnAwaitedRightSide)
 {
-    const hotc::TranslateResult r = script(
-        "    public int? x = 1;\n    public async Task<int> Get() { return 2; }\n"
-        "    public async void F() { x += await Get(); }\n");
+    hotc::TranslateOptions o;
+    o.script_name = "t.hot";
+    o.script_text =
+        "class Foo {\n    public async int Get() { return 2; }\n"
+        "    public async void F() { int? x = 1; x += await Get(); } }\n";
+    o.generation = 1;
+    o.std_version = "c++20";
+    const hotc::TranslateResult r = hotc::translate(o);
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "(co_await ")) << r.cpp;
 }
