@@ -3114,6 +3114,44 @@ TEST(HotcTool, AotUnitCompilesANullableClassBeforeItsDeclaration)
         << s.log;
 }
 
+// The native base has std::enable_shared_from_this. The child is in another unit.
+TEST(HotcTool, AotUnitsWithASharedFromThisNativeBaseCompile)
+{
+    for (bool optimized : {false, true})
+    {
+        AotSplit s;
+        write_text(s.dir + "/root.hot",
+            "using \"Charm230.h\";\n\nclass Root : Amulet {\n    public void F() {\n        Root r = this;\n"
+            "        var f = () => { Root? m = this; };\n    }\n}\n");
+        write_text(s.dir + "/kid.hot",
+            "using \"root.hot\";\n\nclass Kid : Root {\n    public void G() {\n        Kid k = this;\n    }\n}\n");
+        for (const char* name : {"root", "kid"})
+        {
+            ASSERT_EQ(s.unit(s.dir + "/" + name + ".hot", name, optimized), 0) << s.log;
+        }
+        for (const char* name : {"root", "kid"})
+            EXPECT_EQ(run_cxx(cat({kCxx17Flags, include_args(),
+                                  {"-I", s.dir + "/out", s.dir + "/out/" + name + ".aot.cpp"}}),
+                          s.log),
+                0)
+                << s.log;
+    }
+}
+
+// A private std::enable_shared_from_this base: the error text names the cause.
+TEST(HotcTool, APrivateSharedFromThisBaseGivesAnError)
+{
+    TestScratch scratch;
+    const std::string dir = scratch.file("hotc_private_esft");
+    std::filesystem::create_directories(dir);
+    write_text(dir + "/idol.hot",
+        "using \"Charm230.h\";\n\nclass Gold : Idol {\n    public void F() {\n        Gold g = this;\n    }\n}\n");
+    std::string text;
+    EXPECT_EQ(run_hotc(cat({{dir + "/idol.hot", "--gen", "1", "--out-dir", dir}, include_args(), {"--cxx", HOT_CXX}}), text), 1)
+        << text;
+    EXPECT_NE(text.find("native base must be public"), std::string::npos) << text;
+}
+
 TEST(HotcTool, AotUnitDepfileHasOneRule)
 {
     AotSplit s;

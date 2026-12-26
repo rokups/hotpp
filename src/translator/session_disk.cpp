@@ -53,8 +53,8 @@ template <class V, class F> void virtual_fields(V& v, F& f)
 }
 template <class B, class F> void base_fields(B& b, F& f)
 {
-    f(b.name, b.virtuals, b.members, b.virtual_dtor, b.ctor_kind, b.default_ctor, b.any_ctor, b.final_cls,
-        b.too_deep, b.bases, b.walk_public);
+    f(b.name, b.virtuals, b.members, b.virtual_dtor, b.ctor_kind, b.default_ctor, b.any_ctor, b.final_cls, b.too_deep,
+        b.bases, b.walk_public, b.esft);
 }
 template <class T, class F> void facts_fields(T& t, F& f)
 {

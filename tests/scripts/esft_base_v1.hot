@@ -1,0 +1,67 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// "this" as a handle when the native base has std::enable_shared_from_this.
+using "Charm230.h";
+
+class Mine : Amulet {
+    public int v = 1;
+    public Mine Get() { Mine m = this; return m; }
+    public Mine? Find() { Mine? m = this; return m; }
+    public int Read() {
+        var read = () => { Mine m = this; return m.v; };
+        return read();
+    }
+}
+
+class Stone : Relic {
+    public int v = 10;
+    public Stone Get() { Stone s = this; return s; }
+}
+
+class Sham : Fake {
+    public int v = 1;
+    public Sham Get() { Sham s = this; return s; }
+}
+
+class Page : Scroll {
+    public int v = 1;
+    public Page Get() { Page s = this; return s; }
+}
+
+class Tagged : Label, Amulet {
+    public int v = 1;
+    public Tagged Get() { Tagged s = this; return s; }
+}
+
+class Reader : Watcher {
+    public Mine? held = null;
+    public Weak<Mine> watch;
+    public int mode = 0;
+    public int sum = 0;
+    public int kept = 0;
+    public int freed = 0;
+
+    public override void Tick(float dt) {
+        if (mode == 0) {
+            if (true) {
+                var m = new Mine();
+                watch = m;
+                Stone s = new Stone();
+                sum = m.Get().v + (m.Find()?.v ?? -10) + m.Read() + s.Get().v
+                    + new Sham().Get().v + new Page().Get().v + new Tagged().Get().v;
+                held = m.Get();
+            }
+            Mine seen = watch;
+            kept = seen.v;
+            seen = null;
+            held = null;
+            Mine after = watch;
+            freed = after == null ? 1 : 0;
+        }
+        // The host owns the "Reader": no handle of it exists.
+        if (mode == 1) { Reader r = this; }
+        if (mode == 2) { Reader? r = this; }
+    }
+}

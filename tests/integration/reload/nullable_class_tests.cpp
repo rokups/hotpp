@@ -146,4 +146,38 @@ TEST_P(BackendTests, ThisInANullableIntrusiveHandleAddsAReference)
     EXPECT_EQ(*hot::field_ptr<int>(s.inst.shell, "ticks"), 2);
 }
 
+// A native base with std::enable_shared_from_this gives shared_from_this to the shell.
+TEST_P(BackendTests, ThisAsAHandleWithASharedFromThisNativeBase)
+{
+    hot::LoadResult v1 = backend->load(source("esft_base_v1.hot"), 1);
+    ASSERT_TRUE(v1) << v1.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Reader"));
+    s.commit_at_frame_boundary();
+    auto field = [&](const char* name)
+    {
+        int* p = hot::field_ptr<int>(s.inst.shell, name);
+        EXPECT_NE(p, nullptr) << name;
+        return p ? *p : -100;
+    };
+    s.world.Tick(kDt);
+    EXPECT_EQ(field("sum"), 16);
+    EXPECT_EQ(field("kept"), 1);
+    EXPECT_EQ(field("freed"), 1);
+    for (int mode = 1; mode <= 2; ++mode)
+    {
+        *hot::field_ptr<int>(s.inst.shell, "mode") = mode;
+        std::string error;
+        try
+        {
+            s.world.Tick(kDt);
+        }
+        catch (const std::exception& e)
+        {
+            error = e.what();
+        }
+        EXPECT_EQ(error, "'this' is not owned by a handle") << "mode " << mode;
+    }
+}
+
 } // namespace
