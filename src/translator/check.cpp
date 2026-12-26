@@ -522,6 +522,7 @@ struct RefInfo
     bool indexed = false; // the place has an element step: an index, an element call or a call that is not stable
     bool view = false; // a view local ("Span<T> s = v;"): a borrow of the elements of its source
     bool whole = false; // "ref x = y" names the whole local "y" (not a ref): it is in no object
+    std::string member = {}; // the first member of the path: "items" in "ref x = o.items[0]"
 };
 
 // A ".hot" script has no named casts. Calls "report(pos, message)" when the call is a named cast.
@@ -575,6 +576,14 @@ std::string container_fact_key(TypeRef t)
     t.mode = ParamMode::Plain;
     t.readonly = false;
     return changed ? render(t) : std::string();
+}
+
+// The same key for a field. A "T[]" field is a "std::vector<T>".
+std::string field_fact_key(const Field& f)
+{
+    const TypeRef& t = f.type_tree;
+    const bool list = t.marks.size() == 1 && t.marks[0].kind == TypeRef::Mark::Kind::Array && !t.marks[0].fixed();
+    return list ? "std::vector<int>" : container_fact_key(t);
 }
 
 struct Checker
@@ -980,7 +989,6 @@ struct Checker
         {
             if (!c->callee)
                 return temp();
-            auto is_element_call = [](const std::string& name) { return name == "front" || name == "back" || name == "at"; };
             if (const auto* cn = std::get_if<NameExpr>(&c->callee->v))
             {
                 // "xs.back()": the container is the first part of the name.
@@ -1190,6 +1198,7 @@ struct Checker
         RefInfo info{pl, d.pos, d.type.empty() ? expr_type(*d.init) : d.type, &d, !pl.element || stable_call(*d.init),
             has_element_step(*d.init)};
         const auto* whole = std::get_if<NameExpr>(&d.init->v);
+        info.member = first_member(*d.init);
         info.whole = whole && whole->parts.size() == 1 && !refs.count(whole->parts[0]) && !fixed_fields.count(whole->parts[0])
             && local_types.count(whole->parts[0]);
         stale.borrows.insert(&d); // a stable borrow too: the interim rule of kill_root can end it
@@ -1906,6 +1915,7 @@ struct Checker
             { // The "await" rule sees the variable. The run-time guard checks the shape (foreach.h).
                 range.element = true; // an element of the range is never stable
                 RefInfo info{range, fo->pos, std::string(), fo, !placed, true};
+                info.member = fo->range ? first_member(*fo->range) : std::string();
                 if (placed)
                     stale.borrows.insert(fo);
                 if (!fo->name.empty())
@@ -2208,6 +2218,84 @@ struct Checker
     };
     std::map<std::tuple<const ClassDef*, std::string, char, size_t>, CallEffects> effects_memo = {};
 
+    // The effects of the overrides in the classes of this unit that derive from "k": the object can be one of
+    // them. Only a sure change of the shape counts, because the object can also be a "k".
+    // shortcut: a call with more than one possible overload is not seen; compare the types when a script needs it.
+    CallEffects override_effects(
+        const ClassDef& k, const ClassDef& from, const std::string& name, char form, size_t argc) const
+    {
+        CallEffects out;
+        const std::vector<Target> first = reach(k, from, name, form, argc);
+        if (!classes || first.size() != 1 || gives_ref(first))
+            return out;
+        const auto has = [](const std::vector<const ClassDef*>& line, const ClassDef* c)
+        { return std::any_of(line.begin(), line.end(), [&](const ClassDef* d) { return d->name == c->name; }); };
+        const std::vector<const ClassDef*> line = lineage(k);
+        const auto field = [this](const ClassDef& c, const std::string& n)
+        {
+            const auto it = visible(c).fields.find(n);
+            return it == visible(c).fields.end() ? nullptr : it->second;
+        };
+        for (const ClassDef& d : *classes)
+        {
+            if (!d.foreign_unit.empty() || d.name == k.name || !has(lineage(d), &k))
+                continue;
+            each_body(d, reach(d, from, name, form, argc), [&](const Target& t)
+            {
+                if (!t.owner->foreign_unit.empty() || has(line, t.owner))
+                    return true;
+                for (const std::string& n : t.m->facts->readonly.reshaped)
+                    if (field(*t.owner, n) == field(k, n)) // not a new field with the same name
+                        out.fields.names.insert(n);
+                out.vars.names.insert(t.m->facts->vars.reshaped.begin(), t.m->facts->vars.reshaped.end());
+                return true;
+            });
+        }
+        out.writes = !out.fields.names.empty();
+        return out;
+    }
+
+    // The class of this unit that a handle type names, or null.
+    const ClassDef* unit_class(const std::string& type) const
+    {
+        std::string t = fact_type(type);
+        if (!t.empty() && t.back() == '?')
+            t.pop_back();
+        if (classes)
+            for (const ClassDef& k : *classes)
+                if (k.name == t && k.foreign_unit.empty())
+                    return &k;
+        return nullptr;
+    }
+
+    // The module variables that the destructor of an object of the class "k" can write. The object can be of a
+    // class of this unit that derives from "k".
+    NameWrites dtor_writes(const ClassDef& k) const
+    {
+        NameWrites out;
+        const auto run = [&](const ClassDef& dyn)
+        {
+            std::vector<Target> todo;
+            for (const ClassDef* c : lineage(dyn))
+                for (const Method& m : c->dtors)
+                    if (m.facts)
+                        todo.push_back({&m, c});
+            each_body(dyn, todo, [&](const Target& t)
+            {
+                if (t.owner->foreign_unit.empty())
+                    out.names.insert(t.m->facts->vars.reshaped.begin(), t.m->facts->vars.reshaped.end());
+                return true;
+            });
+        };
+        for (const ClassDef& d : *classes)
+        {
+            const std::vector<const ClassDef*> line = lineage(d);
+            if (std::find(line.begin(), line.end(), &k) != line.end())
+                run(d);
+        }
+        return out;
+    }
+
     // "from": the class where the lookup starts.
     const CallEffects& effects(const ClassDef& from, const std::string& name, char form, size_t argc)
     {
@@ -2227,6 +2315,15 @@ struct Checker
             return true;
         });
         out.writes = (out.writes && !gives_ref(first)) || accessor_writes;
+        const CallEffects later = override_effects(cd, from, name, form, argc);
+        if (later.writes)
+        {
+            if (!out.writes)
+                out.fields = NameWrites();
+            out.writes = true;
+            merge(out.fields, later.fields);
+        }
+        merge(out.vars, later.vars);
         return effects_memo[key] = std::move(out);
     }
 
@@ -2241,7 +2338,11 @@ struct Checker
     // the borrow of another object keeps the field that it points into.
     bool class_method_writes(const ClassDef& k, const std::string& name, size_t argc) const
     {
-        const std::vector<Target> first = reach(k, k, name, ' ', argc);
+        return body_writes(k, reach(k, k, name, ' ', argc));
+    }
+
+    bool body_writes(const ClassDef& k, const std::vector<Target>& first) const
+    {
         bool writes = false;
         each_body(k, first, [&](const Target& t)
         {
@@ -2255,6 +2356,7 @@ struct Checker
     {
         to.all = to.all || from.all;
         to.names.insert(from.names.begin(), from.names.end());
+        to.reshaped.insert(from.reshaped.begin(), from.reshaped.end());
     }
 
     ConstContext const_context(const ClassDef& k) const
@@ -2276,6 +2378,118 @@ struct Checker
         return cc;
     }
 
+    // The rules of the "readonly" check for the bodies of the class "k".
+    ConstContext readonly_context(const ClassDef& k) const
+    {
+        ConstContext cc = const_context(k);
+        cc.own = &k;
+        cc.script_fn = [this, &k](const std::string& n) -> const Method*
+        {
+            const auto it = visible(k).methods.find(n);
+            const Method* longest = nullptr;
+            if (it != visible(k).methods.end())
+                for (const Target& t : it->second)
+                {
+                    // shortcut: one overload with a "ref" parameter makes each argument of the name a write; compare
+                    // the types when a script needs it.
+                    if (it->second.size() > 1 && std::any_of(t.m->params.begin(), t.m->params.end(), is_ref_param))
+                        return nullptr;
+                    if (!longest || longest->params.size() < t.m->params.size())
+                        longest = t.m;
+                }
+            return longest;
+        };
+        cc.call_write = [this, &k](const std::string& field, const std::string& method, size_t argc)
+        {
+            if (field == "this")
+                return object_call_write(k, method, argc, true);
+            const auto f = visible(k).fields.find(field);
+            if (f == visible(k).fields.end())
+                return CallWrite::Maybe;
+            std::string t = fact_type(f->second->type);
+            if (!t.empty() && t.back() == '?' && method != "reset" && method != "emplace" && method != "swap")
+                t.pop_back(); // see "call_writes"
+            if (classes)
+                for (const ClassDef& o : *classes)
+                    if (o.name == t)
+                        return object_call_write(o, method, argc, false);
+            if (types.is_script_class(t))
+                return CallWrite::Maybe;
+            if (is_element_call(method) || !call_writes(t, method, argc))
+                return CallWrite::None;
+            // The probe cannot name a script type: a container of one has the facts of its key.
+            const std::string key = field_fact_key(*f->second);
+            const auto fact = [&](const std::string& type)
+            { return facts && facts->method ? facts->method(type, method) : '?'; };
+            const char w = fact(t) == '?' && !key.empty() ? fact(key) : fact(t);
+            if (w == 'c')
+                return CallWrite::None;
+            return is_prelude_container(t) && w == 'w' ? CallWrite::Sure : CallWrite::Maybe;
+        };
+        return cc;
+    }
+
+    // What the call "M()" on an object of the class "k" does to the object. "self": the object is "this", and
+    // "check_readonly" follows a call that has a body here.
+    CallWrite object_call_write(const ClassDef& k, const std::string& method, size_t argc, bool self) const
+    {
+        const std::vector<Target> ts = reach(k, k, method, ' ', argc);
+        if (ts.empty())
+        {
+            const std::string base = fact_type(lineage(k).back()->base);
+            return facts && facts->method && facts->method(base, method) == 'c' ? CallWrite::None : CallWrite::Maybe;
+        }
+        const auto reads = [&](const Target& t)
+        { return t.m->is_readonly || (t.owner->foreign_unit.empty() && (self || !body_writes(k, {t}))); };
+        return std::any_of(ts.begin(), ts.end(), reads) ? CallWrite::None : CallWrite::Maybe;
+    }
+
+    // The error of a "readonly" method that changes the object, also through the methods that it calls.
+    // An own method counts each write that is possible. An inherited method and an accessor count a sure
+    // write only: their unit can be correct without a "readonly".
+    void check_readonly()
+    {
+        std::map<const Method*, ReadonlyFacts> found;
+        std::vector<Target> bodies;
+        for (const Method& m : cd.methods)
+            if (m.is_readonly && m.op.empty())
+                each_body(cd, {{&m, &cd}}, [&](const Target& t)
+                {
+                    if (found.emplace(t.m, t.m->facts->readonly).second)
+                        bodies.push_back(t);
+                    return true;
+                });
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            for (const Target& t : bodies)
+                for (const auto& [name, form, argc] : t.m->facts->calls)
+                {
+                    const std::vector<Target> next = reach(cd, *t.owner, name, form, argc);
+                    ReadonlyFacts& f = found[t.m];
+                    // More than one overload can take the call: it is a write when each one writes.
+                    const bool sure = !next.empty()
+                        && std::all_of(next.begin(), next.end(), [&](const Target& n) { return found[n.m].sure; });
+                    const bool maybe = sure
+                        || (!next.empty() && form == ' ' && std::all_of(next.begin(), next.end(), [&](const Target& n) {
+                        return n.owner == &cd ? found[n.m].maybe : found[n.m].sure;
+                    }));
+                    if ((sure && !f.sure) || (maybe && !f.maybe))
+                    {
+                        if (!f.maybe)
+                            f.what = form == '=' ? name.substr(4) : name + "()";
+                        f.sure = f.sure || sure;
+                        f.maybe = changed = true;
+                    }
+                }
+        }
+        for (const Method& m : cd.methods)
+            if (const auto f = found.find(&m); m.is_readonly && f != found.end() && f->second.maybe)
+                error(m.pos,
+                    "readonly method '" + m.written_name() + "' changes the object"
+                        + (f->second.what.empty() ? "" : " through '" + f->second.what + "'"));
+    }
+
     // Fills the facts of each method of the unit. It runs before the lowering of the first class: a
     // lowered body does not show its writes.
     void fill_facts()
@@ -2283,7 +2497,7 @@ struct Checker
         std::vector<Target> todo;
         const auto add = [&](const ClassDef& k)
         {
-            for (const std::vector<Method>* list : {&k.methods, &k.statics})
+            for (const std::vector<Method>* list : {&k.methods, &k.statics, &k.dtors})
                 for (const Method& m : *list)
                     if (!m.facts)
                     {
@@ -2340,13 +2554,15 @@ struct Checker
                 f = BodyFacts();
                 if (m.name[0] == 's')
                     f.fields.names.insert("__p_" + p.name);
-                f.writes = m.name[0] == 's';
+                f.writes = f.readonly.maybe = f.readonly.sure = m.name[0] == 's';
                 return;
             }
-        if (m.is_readonly || m.is_abstract)
+        if (m.is_abstract)
             return;
         if (module)
             f.vars.names = module->foreign_vars;
+        if (m.is_readonly) // the object only
+            return;
         if (m.is_static)
             return;
         f.unseen = true;
@@ -2386,6 +2602,25 @@ struct Checker
         return m && is_element_call(m->name) ? m->obj.get() : nullptr;
     }
 
+    // The first member of a path on a local or a field: "items" in "o.items[0].x". Else empty.
+    static std::string first_member(const Expr& e)
+    {
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+            return n->parts.size() >= 2 ? n->parts[1] : std::string();
+        if (const auto* m = std::get_if<MemberExpr>(&e.v); m && m->obj)
+        {
+            const std::string inner = first_member(*m->obj);
+            return inner.empty() && !std::holds_alternative<ThisExpr>(m->obj->v) ? m->name : inner;
+        }
+        if (const auto* ix = std::get_if<IndexExpr>(&e.v); ix && ix->obj)
+            return first_member(*ix->obj);
+        if (const auto* p = std::get_if<ParenExpr>(&e.v); p && p->inner)
+            return first_member(*p->inner);
+        if (const Expr* o = element_receiver(e))
+            return first_member(*o);
+        return std::string();
+    }
+
     // The field at the base of a place in a body of the class "k", or empty. "local": a local name.
     template <class Local> std::string field_base(const Expr* e, Local&& local, const ClassDef& k) const
     {
@@ -2418,8 +2653,6 @@ struct Checker
         const auto f = visible(k).fields.find(field);
         return f == visible(k).fields.end() || (!is_element_call(method) && call_writes(f->second->type, method, argc));
     }
-
-    static bool is_element_call(const std::string& n) { return n == "front" || n == "back" || n == "at"; }
 
     // The fields and the module variables that the body of the method "m" of the class "k" changes itself.
     void fill_writes(const Method& m, const ClassDef& k)
@@ -2511,6 +2744,8 @@ struct Checker
         make_walker(fe, fs).block(m.body);
         if (m.is_static)
             f.fields = NameWrites(); // a static method has no object
+        else
+            f.readonly = self_writes(m, visible(k).fields, visible(k).names, readonly_context(k)).readonly;
     }
 
     // The accessor that the node "x" in a body of the class "k" runs, or empty. A write of "K" or "this.K"
@@ -2724,10 +2959,26 @@ struct Checker
             // An element call reads like an index: it is not a kill.
             if (!r.empty() && !is_cpp && !is_element_call(method) && call_writes(type, method, c->args.size()))
                 kill_root(e, c->pos, r, "'" + chain_text(*c->callee) + "()'");
+            else if (const ClassDef* k = r.empty() || is_cpp ? nullptr : unit_class(type))
+            {
+                // An override in a later class: only a ref into a field that it writes is stale.
+                const CallEffects later = override_effects(*k, *k, method, ' ', c->args.size());
+                for (const auto& [n, info] : refs)
+                    if (!info.stable && info.key && info.place.shape_root(r) && later.fields.names.count(info.member))
+                        add_kill(e, info.key,
+                            "'" + chain_text(*c->callee) + "()' at line " + std::to_string(map.line(c->pos)));
+            }
         }
         else if (const auto* b = std::get_if<BinaryExpr>(&e.v))
         {
             kill_value_rebuild(e, *b);
+            // shortcut: an assignment to a handle counts as the release of its last owner, and a release in a called
+            // body or at the end of a scope is not seen; add them when a script needs it.
+            if (b->op == "=" && b->lhs && !is_cpp && !weak_target(*b->lhs))
+                if (const ClassDef* k = is_replaceable_type(handle_target_type(*b->lhs))
+                        ? unit_class(handle_target_type(*b->lhs))
+                        : nullptr)
+                    kill_module(e, b->pos, "the destructor of '" + k->name + "'", dtor_writes(*k));
             if (is_assign_op(b->op) && b->lhs && !std::holds_alternative<IndexExpr>(b->lhs->v)
                 && !element_receiver(*b->lhs))
             {
@@ -2742,6 +2993,30 @@ struct Checker
                         direct == r && is_replaceable_type(t));
             }
         }
+    }
+
+    // True when the target is a weak local or a weak field: an assignment to it releases no object.
+    bool weak_target(const Expr& e) const
+    {
+        const auto* n = std::get_if<NameExpr>(&e.v);
+        const auto* m = std::get_if<MemberExpr>(&e.v);
+        if (!n && !m)
+            return false;
+        const std::string& name = n ? n->parts.back() : m->name;
+        if (n && locals.count(name))
+            return weak_locals.count(name) != 0;
+        const auto f = visible(cd).fields.find(name);
+        return f != visible(cd).fields.end() && f->second->weak;
+    }
+
+    // The declared type of the target of an assignment: a local, a field or a module variable.
+    std::string handle_target_type(const Expr& e) const
+    {
+        const auto* n = std::get_if<NameExpr>(&e.v);
+        if (n && n->parts.size() == 1 && module && !locals.count(n->parts[0]) && !field_names.count(n->parts[0]))
+            if (const auto v = module->vars.find(n->parts[0]); v != module->vars.end())
+                return v->second;
+        return expr_type(e);
     }
 
     void kill_argument(const Expr& node, const CallExpr& c, const Expr* a)
@@ -2933,6 +3208,28 @@ struct Checker
         }
         return std::string();
     }
+    // True when the place is a whole module variable: not an element or a member of it.
+    static bool whole_name(const Expr& e)
+    {
+        const auto* n = std::get_if<NameExpr>(&e.v);
+        return (n && n->parts.size() == 1) || std::holds_alternative<RawExpr>(e.v);
+    }
+
+    // The native fact of "v.M()" on a module variable of this unit (see NativeMethodFacts).
+    char module_var_fact(const std::string& v, const std::string& method) const
+    {
+        if (!facts || !facts->method)
+            return '?';
+        const char f = facts->method(module->vars.at(v), method);
+        if (f == '?' && classes)
+            for (const ClassDef& k : *classes)
+                if (k.name == kModuleClassName)
+                    for (const Field& d : k.fields)
+                        if (const std::string key = d.name == v ? field_fact_key(d) : std::string(); !key.empty())
+                            return facts->method(key, method);
+        return f;
+    }
+
     // The module variables that the call "c" can change. "own": the class of the body, or
     // null. The result does not have the writes of an own method: "each_body" follows the call.
     // "type_of": the type of a receiver, or empty when not known. A delegate, a script object
@@ -2969,7 +3266,11 @@ struct Checker
                             ? module->vars.at(v)
                             : type_of(*obj),
                         method, c.args.size()))
+                {
                     fw.names.insert(v);
+                    if (whole_name(*obj) && module_var_fact(v, method) == 'w')
+                        fw.reshaped.insert(v);
+                }
                 return;
             }
             const bool object = names.count(root) || field(root);
@@ -3006,7 +3307,11 @@ struct Checker
         const Expr* target, const std::set<std::string>& names, const ClassDef* own, NameWrites& fw) const
     {
         if (const std::string v = module_root(target, names, own); !v.empty())
+        {
             fw.names.insert(v);
+            if (whole_name(*target))
+                fw.reshaped.insert(v);
+        }
         // A lowered body can hold the target as C++ text with no name ("a?.b = x"): each variable.
         while (target)
         {
@@ -3496,13 +3801,7 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     if (!is_cpp)
     {
         c.fill_facts();
-        // shortcut: only the own fields and methods. The const inference takes "xs.size()" as a write, so an
-        // inherited field would give false errors; add it when the check reads the native method facts.
-        ConstContext strict = c.const_context(cd);
-        strict.handle_fields_write = true;
-        for (const Method* m : self_writers(cd, strict))
-            if (m->is_readonly)
-                diag.add(m->pos, map, "readonly method '" + m->name + "' changes the object");
+        c.check_readonly();
     }
     c.run();
     if (!is_cpp)
@@ -5071,7 +5370,7 @@ struct QueryCollector
     std::map<std::string, QType> env = {};
     std::map<std::string, std::string> value_params = {}; // name to the type: the parameters for "methods"
     bool borrow_body = false; // the body in progress has a "ref" or "out" local or "foreach" variable
-    // A body of the class has a borrow: the stale rule reads the calls of each body of the class then.
+    // A body of a class has a borrow, or a method is "readonly": the checks read the calls of each body then.
     bool class_borrows = false;
     std::map<std::string, std::string> fact_keys = {}; // a local: container_fact_key of its type
     std::set<std::string> param_names = {}; // the by-value parameters of the body in progress
@@ -5408,7 +5707,25 @@ struct QueryCollector
         else if ((borrow_body || class_borrows) && !fn.empty() && fact_keys.count(obj))
             out.methods[fact_keys[obj]].insert(fn);
         else if (!fn.empty() && !obj.empty())
-            ask_receiver(name_type(obj), fn);
+        {
+            const Field* f = cls && !locals.count(obj) ? field_of(*cls, obj) : nullptr;
+            if (const auto mod = classes.find(kModuleClassName); !f && mod != classes.end() && !locals.count(obj))
+                f = field_of(*mod->second, obj); // a module variable
+            ask_receiver(f && !name_type(obj).known() ? of_text(stype(*f)) : name_type(obj), fn);
+            if (class_borrows && f)
+                if (const std::string k = field_fact_key(*f); !k.empty() && !mentions_script(k))
+                    out.methods[k].insert(fn);
+        }
+    }
+
+    const Field* field_of(const ClassDef& c, const std::string& name) const
+    {
+        int depth = 0;
+        for (const ClassDef* d = &c; d && depth < 64; d = parent_of(*d), ++depth)
+            for (const Field& f : d->fields)
+                if (f.name == name)
+                    return &f;
+        return nullptr;
     }
 
     // The stale rule asks the receiver of each call (borrow_flow.h).
@@ -5660,20 +5977,16 @@ struct QueryCollector
         }
         for (const EnumDef& en : sc.enums)
             script_names.insert(en.name);
+        // A borrow needs the facts of the calls in the parents, in the overrides and in the destructors.
+        class_borrows = std::any_of(sc.classes.begin(), sc.classes.end(), [](const ClassDef& c)
+        {
+            return std::any_of(c.methods.begin(), c.methods.end(),
+                [](const Method& m) { return m.is_readonly || has_borrow(m.body); });
+        });
         for (const ClassDef& c : sc.classes)
         {
             cls = &c;
             allow_this = true;
-            // A borrow in a child also needs the facts of the calls in its parents.
-            class_borrows = std::any_of(sc.classes.begin(), sc.classes.end(), [&](const ClassDef& k)
-                {
-                    const ClassDef* d = &k;
-                    for (int depth = 0; d && d != &c && depth < 64; ++depth)
-                        d = parent_of(*d);
-                    return d == &c && std::any_of(k.methods.begin(), k.methods.end(), [](const Method& m) {
-                        return has_borrow(m.body);
-                    });
-                });
             for (const Method& m : c.methods)
                 body(m.params, m.body);
             // A static method has no object: a bare name is never a member of the class.

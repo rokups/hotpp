@@ -17,12 +17,18 @@ This list shows what version 1 does not support.
 - A `ref` local is a C++ reference (rule R2 in [Type design](type-design.html#lifetime-of-a-ref)). It has these limits:
   - The stale rule does not see a change through an alias (another name for the same container or owner). A use after such a change is undefined behavior.
   - A `ref` through a field of a native base class gets no pin: the translator does not know the type of that field.
+- The `readonly` check of a method (see [Method modifiers](classes.html#method-modifiers)) has these limits:
+  - A local hides the field of the same name in the whole body. A write of the field outside the scope of the local is not seen. Write `this.n`.
+  - A call `M()` of a native base method, or of a method from another file that is not `readonly`, is not seen. The form `this.M()` is an error, unless the native method is `const`.
+  - A call on a longer path (`a.b.M()`, `xs[0].M()`) counts as a write.
+  - An `async` method cannot be `readonly`.
 - The stale rule (rule R6 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
   - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check. One alias is known: a local of a class with the declaration `A me = this;`, for `me.M()` and for a field `me.items`, until it gets a new value, gets a `ref` or goes to a call. An alias in the body of a called method is not known.
-  - It does not see a change by an override in a class that derives from the class of the body, by a destructor, or by a delegate that a script parent in another file holds.
+  - It does not see a change by a delegate that a script parent in another file holds.
+  - It sees an override in a class that derives from the class of the body only when that class is in the same file, the change is sure (an assignment to the whole container, or a call that changes a `std` container) and the call has one possible overload.
+  - It sees a destructor only at an assignment to a handle of a script class of the same file (`t = null;`), and only its sure changes of module variables. The error also comes when the handle is null or the object has a second owner. The destructor of a native object, of an object in a container and of an object that a called method releases is not seen.
   - A call `o.M()` on another object does not see the writes of a method from another file.
   - A call on a parameter or a field that is the same object as `this`, or a module function that gets such a field, is not seen.
-  - A `readonly` method from another file that clears a module variable is not seen.
   - After `A me = this;`, a `ref` to a plain field through `me` (`ref var r = me.n;`) can give a false error. Use the field without `me`.
   - A kill is the call of a member that is not `readonly` on the source. A call on a type with no facts counts as a kill. This can give a false error.
   - Interim kill rule: an assignment of a new handle to the owner ends the stable borrows below it, also with a pin, because the borrow names the old object.

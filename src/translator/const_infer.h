@@ -49,6 +49,13 @@
 namespace hotc
 {
 
+enum class CallWrite
+{
+    None,
+    Maybe,
+    Sure
+};
+
 struct ConstContext
 {
     // The script function of the class (and of its script parents) with a name. Null: not known.
@@ -58,8 +65,10 @@ struct ConstContext
     // True when the parameters of the method can get "const" in the body. Null: all methods
     // that are not virtual, not override, not abstract and not async.
     std::function<bool(const ast::Method&)> params_ok;
-    // True for the "readonly" check: a write through a handle or pointer field changes the object.
-    bool handle_fields_write = false;
+    // Set for the "readonly" check only: what the call "field.M()" (or "this.M()") with "argc" arguments does.
+    std::function<CallWrite(const std::string& field, const std::string& method, size_t argc)> call_write;
+    // The class of the body, for the "readonly" check. A field that is not in it is inherited.
+    const ast::ClassDef* own = nullptr;
     // True for a struct: the pass sets "Method::self_const" on the plain methods.
     bool self_const = false;
 };
@@ -76,6 +85,12 @@ struct DirectWrites
 };
 DirectWrites direct_writes(const ast::Method& m);
 
+// True for a parameter that can write its argument: "ref", "out", "T&" and a "T[]" view.
+bool is_ref_param(const ast::Param& p);
+
+// True for a member that gives a place in its container, like an index: "front", "back" and "at".
+bool is_element_call(const std::string& method);
+
 // True for the type "T[]" (a view of mutable elements), also in the C++ form "hot::span<T>" or
 // "std::span<T>". A "const T[]" and a view of const elements cannot write.
 bool is_mutable_view(const std::string& type);
@@ -85,13 +100,10 @@ struct SelfWrites
 {
     bool object = false; // the body changes the object
     std::set<std::string> calls; // the names from "methods" that the body calls on the object
+    ast::ReadonlyFacts readonly; // only with "ConstContext::call_write"
 };
 SelfWrites self_writes(const ast::Method& m, const std::map<std::string, const ast::Field*>& fields,
     const std::set<std::string>& methods, const ConstContext& ctx);
-
-// The plain methods of the class that change its own fields, also through its own methods. The pass is
-// conservative: a use that is not surely a read changes the object.
-std::set<const ast::Method*> self_writers(const ast::ClassDef& cd, const ConstContext& ctx);
 
 // Sets the flags for each body of the class: the methods, the constructors and the destructors.
 void infer_const(ast::ClassDef& cd, const ConstContext& ctx);

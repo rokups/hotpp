@@ -42,7 +42,15 @@ Do not write `const` on a field or on a method. A field is never const. A method
 
 ## Method modifiers
 
-`readonly` on a method says that the method does not change the object. A body that assigns a field, or that calls a method that does, is an error: `readonly method 'A' changes the object`. The check covers the fields and the methods of the class itself. It does not see a change of an inherited field, a call of an inherited method, a call of an overloaded method or a property accessor.
+`readonly` on a method says that the method does not change the object. A body that assigns a field, or that calls a method that does, is an error: `readonly method 'A' changes the object through 'n'`. The rules:
+
+- An index, `front()`, `back()`, `at()` and a call of a native `const` method on a field are reads. A native method that is not `const`, or that has no facts, counts as a write.
+- A write through a handle field, a `ref` to a field and a field at a `ref` parameter or at a native parameter count as writes.
+- A call of a method of a field with a script class type is a read when that method is `readonly` or writes nothing.
+- An inherited field, an inherited method and a property accessor count only for a sure write: an assignment, or a call that changes a `std` container.
+- When more than one overload can take the number of arguments, the call is an error only when each of them writes.
+
+`readonly` is about the object only. The method can change a module variable.
 
 `internal` on a method hides it from a script that imports the file. The class and its other methods stay visible. A call from the importer is an error.
 

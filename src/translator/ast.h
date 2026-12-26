@@ -813,11 +813,22 @@ struct NameWrites
 {
     std::set<std::string> names;
     bool all = false;
+    std::set<std::string> reshaped; // module variables only: the names from "names" with a sure change of the shape
+};
+
+// The write of the object that the "readonly" check finds in one body. A "maybe" is an own field that an
+// unknown call, a "ref" or a write through a handle can change. A "sure" also covers an inherited field.
+struct ReadonlyFacts
+{
+    bool maybe = false, sure = false;
+    std::string what; // the first write: "xs" or "xs.clear()"
+    std::set<std::string> reshaped; // the fields with a sure change of the shape: "xs = ys" or "xs.clear()"
 };
 
 // What the body of one method does itself, without the methods that it calls.
 struct BodyFacts
 {
+    ReadonlyFacts readonly;
     bool writes = false; // the body can change the object (the const inference rules)
     bool unseen = false; // the body is in another unit: it can run each override of its class
     NameWrites fields, vars; // the fields of "this", the module variables

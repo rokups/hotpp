@@ -28,10 +28,27 @@ struct Root
 {
     const std::string* name = nullptr;
     bool exact = false;
+    bool of_this = false; // "this.f": a local cannot hide it
+    size_t depth = 0; // the number of the steps after the name
 };
 
-Root root_of(const Expr& e, bool this_paths = false)
+// The calls that a path goes through: none, "front()", "back()" and "at()", or each call on an object.
+enum class Through
 {
+    None,
+    Element,
+    Any
+};
+
+Root root_of(const Expr& e, bool this_paths = false, Through calls = Through::None)
+{
+    const auto step = [&](const ExprP& obj)
+    {
+        Root r = obj ? root_of(*obj, this_paths, calls) : Root{};
+        r.exact = false;
+        ++r.depth;
+        return r;
+    };
     // "this": with "this_paths" the root is the name "this".
     static const std::string kThis = "this";
     if (this_paths && std::holds_alternative<ThisExpr>(e.v))
@@ -40,37 +57,42 @@ Root root_of(const Expr& e, bool this_paths = false)
     {
         if (n->parts.empty())
             return {};
-        return {&n->parts[0], n->parts.size() == 1};
+        return {&n->parts[0], n->parts.size() == 1, false, n->parts.size() - 1};
     }
     if (auto* m = std::get_if<MemberExpr>(&e.v))
     {
         // "this.f": with "this_paths" the root is the field "f".
         if (this_paths && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
-            return {&m->name, true};
-        Root r = m->obj ? root_of(*m->obj, this_paths) : Root{};
-        r.exact = false;
-        return r;
+            return {&m->name, true, true};
+        return step(m->obj);
     }
     if (auto* ix = std::get_if<IndexExpr>(&e.v))
+        return step(ix->obj);
+    if (auto* c = std::get_if<CallExpr>(&e.v); c && c->callee && calls != Through::None)
     {
-        Root r = ix->obj ? root_of(*ix->obj, this_paths) : Root{};
-        r.exact = false;
-        return r;
+        auto* n = std::get_if<NameExpr>(&c->callee->v);
+        auto* m = std::get_if<MemberExpr>(&c->callee->v);
+        const bool on_object = n ? n->parts.size() >= 2 : m && m->obj && !std::holds_alternative<ThisExpr>(m->obj->v);
+        const bool element = on_object && is_element_call(n ? n->parts.back() : m->name);
+        if (element || (on_object && calls == Through::Any))
+        {
+            Root r = root_of(*c->callee, this_paths, calls); // the name of the method is the step
+            r.depth += !element; // the result can be in another object
+            return r;
+        }
     }
     if (auto* p = std::get_if<ParenExpr>(&e.v))
-        return p->inner ? root_of(*p->inner, this_paths) : Root{};
+        return p->inner ? root_of(*p->inner, this_paths, calls) : Root{};
     if (auto* u = std::get_if<UnaryExpr>(&e.v))
     {
         if (is_bang(*u))
-            return root_of(*u->operand, this_paths);
+            return root_of(*u->operand, this_paths, calls);
         if (u->postfix || !u->operand)
             return {};
         const bool ref_cast = u->op.size() > 2 && u->op.front() == '(' && u->op.compare(u->op.size() - 2, 2, "&)") == 0;
         if (u->op == "*" || ref_cast)
         {
-            Root r = root_of(*u->operand, this_paths);
-            r.exact = false;
-            return r;
+            return step(u->operand);
         }
     }
     return {};
@@ -98,6 +120,11 @@ bool is_builtin_scalar(const std::string& type)
 
 } // namespace
 
+bool is_element_call(const std::string& method)
+{
+    return method == "front" || method == "back" || method == "at";
+}
+
 // True for the type "T[]" (a view of mutable elements). A "const T[]" and a "std::span<const T>"
 // view cannot write. The parser can write the script text or the C++ text of the type.
 bool is_mutable_view(const std::string& type)
@@ -107,6 +134,12 @@ bool is_mutable_view(const std::string& type)
     if (type.compare(0, 10, "hot::span<") == 0)
         return type.compare(0, 16, "hot::span<const ") != 0;
     return type.compare(0, 10, "std::span<") == 0 && type.compare(0, 16, "std::span<const ") != 0;
+}
+
+bool is_ref_param(const Param& p)
+{
+    return p.mode == ParamMode::Ref || p.mode == ParamMode::Out || is_ref_type(p.type)
+        || is_mutable_view(p.script_type.empty() ? p.type : p.script_type);
 }
 
 namespace
@@ -131,9 +164,42 @@ struct BodyInfo
     // the object goes to "self_calls" and not to "written".
     bool self_mode = false;
     const std::set<std::string>* self_methods = nullptr;
+    const std::map<std::string, const Field*>* self_fields = nullptr;
     std::set<std::string> self_calls = {};
+    ReadonlyFacts readonly = {};
 
-    Root root(const Expr& e) const { return root_of(e, self_mode); }
+    Root root(const Expr& e, Through calls = Through::Element) const
+    {
+        return root_of(e, self_mode, ctx.call_write ? calls : Through::None);
+    }
+
+    // The "readonly" check: a write of the object through the path. "method": the call that writes, or empty.
+    void note(const Root& r, bool sure, const std::string& method = {})
+    {
+        if (!ctx.call_write || !r.name || (declared.count(*r.name) && !r.of_this))
+            return;
+        const bool own = *r.name == "this"
+            || std::any_of(
+                ctx.own->fields.begin(), ctx.own->fields.end(), [&](const Field& f) { return f.name == *r.name; });
+        if (!own && !sure)
+            return;
+        if (!readonly.maybe && !readonly.sure)
+            readonly.what = *r.name + (method.empty() ? "" : "." + method + "()");
+        readonly.maybe = true;
+        readonly.sure = readonly.sure || sure;
+        if (sure && r.depth == 0)
+            readonly.reshaped.insert(*r.name);
+    }
+
+    // True when an assignment to the path surely changes the field at its root, and not an object behind it.
+    bool sure_target(const Root& r) const
+    {
+        if (!r.name || !self_fields || !self_fields->count(*r.name))
+            return false;
+        const Field* f = self_fields->at(*r.name);
+        const std::string& t = f->script_type.empty() ? f->type : f->script_type;
+        return r.exact || (r.depth == 1 && !f->weak && !handle_type(t, false) && t.find("_ptr<") == std::string::npos);
+    }
 
     // True for a call "M()" or "this.M()" of a plain method of the struct.
     bool self_call(const CallExpr& c)
@@ -204,6 +270,7 @@ struct BodyInfo
     {
         if (!r.name)
             return;
+        note(r, false);
         if (r.exact || !is_handle_name(*r.name))
             written.insert(*r.name);
     }
@@ -213,7 +280,33 @@ struct BodyInfo
     {
         if (r.name && (r.exact || !is_handle_name(*r.name)))
             assigned.insert(*r.name);
+        note(r, sure_target(r));
         write_through(r);
+    }
+
+    // The write that the call itself makes on the object. The arguments are not in it.
+    void note_call(const CallExpr& c, bool own)
+    {
+        if (auto* n = std::get_if<NameExpr>(&c.callee->v))
+        {
+            if (n->parts.size() == 1 && !own)
+                note({&n->parts[0], true}, false); // a delegate field can run any code
+            else if (n->parts.size() >= 2)
+                note_field_call({&n->parts[0], false, false, n->parts.size() - 2}, n->parts.back(), c.args.size());
+        }
+        else if (auto* m = std::get_if<MemberExpr>(&c.callee->v); m && m->obj)
+            note_field_call(root(*m->obj, Through::Any), m->name, c.args.size());
+    }
+
+    void note_field_call(const Root& r, const std::string& method, size_t argc)
+    {
+        if (!r.name || (r.depth != 0 && is_element_call(method)))
+            return;
+        // shortcut: the type of a longer path is not known, so the call counts as a write; add the types when a
+        // script needs it.
+        const CallWrite w = r.depth == 0 ? ctx.call_write(*r.name, method, argc) : CallWrite::Maybe;
+        if (w != CallWrite::None)
+            note(r, w == CallWrite::Sure, method);
     }
 
     // The script function that a call names, when the callee is not a local.
@@ -222,8 +315,12 @@ struct BodyInfo
         if (!ctx.script_fn || !c.callee)
             return nullptr;
         if (auto* n = std::get_if<NameExpr>(&c.callee->v))
+        {
             if (n->parts.size() == 1 && n->template_args.empty() && !declared.count(n->parts[0]))
                 return ctx.script_fn(n->parts[0]);
+            if (ctx.own && n->parts.size() == 2 && n->parts[0] == ctx.own->name && !declared.count(n->parts[0]))
+                return ctx.script_fn(n->parts[1]);
+        }
         if (auto* m = std::get_if<MemberExpr>(&c.callee->v))
             if (m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
                 return ctx.script_fn(m->name);
@@ -280,7 +377,7 @@ struct BodyInfo
             if (auto* b = std::get_if<BinaryExpr>(&e.v))
             {
                 if (is_assign_op(b->op) && b->lhs)
-                    assign_through(root(*b->lhs));
+                    assign_through(root(*b->lhs, Through::Any));
                 // "s << x" and "s >> x" can be stream operators: they change the left operand, and ">>" the
                 // right operand. A number does not change.
                 else if ((b->op == "<<" || b->op == ">>") && b->lhs && b->rhs)
@@ -296,7 +393,7 @@ struct BodyInfo
             else if (auto* u = std::get_if<UnaryExpr>(&e.v))
             {
                 if (u->operand && (u->op == "++" || u->op == "--"))
-                    assign_through(root(*u->operand));
+                    assign_through(root(*u->operand, Through::Any));
                 // "await t": the members of an awaiter are not const.
                 else if (u->operand && u->op == "await" && !u->postfix)
                     write_through(root(*u->operand));
@@ -307,7 +404,8 @@ struct BodyInfo
             else if (auto* ix = std::get_if<IndexExpr>(&e.v))
             {
                 // "x[i]" can call a non-const operator[] (std::map inserts a missing key).
-                if (ix->obj)
+                // The "readonly" check takes it as a read: a read of a missing key throws.
+                if (ix->obj && !ctx.call_write)
                 {
                     Root r = root(*ix->obj);
                     r.exact = false;
@@ -320,8 +418,10 @@ struct BodyInfo
                     return;
                 // "M()" and "this.M()" of a plain method of the struct: the pass checks "M" later.
                 const bool own = self_call(*c);
+                if (ctx.call_write)
+                    note_call(*c, own);
                 // "x.M()": the member function can change the object.
-                if (own)
+                if (own || ctx.call_write)
                 {
                 }
                 else if (auto* n = std::get_if<NameExpr>(&c->callee->v))
@@ -346,11 +446,7 @@ struct BodyInfo
                         continue;
                     if (callee && i < callee->params.size())
                     {
-                        const Param& p = callee->params[i];
-                        // A "T[]" parameter is a view that can write the source.
-                        const bool by_ref = p.mode == ParamMode::Ref || p.mode == ParamMode::Out || is_ref_type(p.type)
-                            || is_mutable_view(p.script_type.empty() ? p.type : p.script_type);
-                        if (!by_ref)
+                        if (!is_ref_param(callee->params[i]))
                             continue;
                     }
                     write_through(r);
@@ -370,13 +466,15 @@ struct BodyInfo
             {
                 // "ref r = x;" and "T& r = x;" bind a writable alias.
                 // A local "T[] s = x;" is a view that can write "x".
-                if (d->init && (d->is_ref || is_ref_type(d->type) || is_mutable_view(d->type)))
-                    write_through(root(*d->init));
+                if (d->init
+                    && ((d->is_ref && !(d->is_out && ctx.call_write)) || is_ref_type(d->type)
+                        || is_mutable_view(d->type)))
+                    write_through(root(*d->init, Through::Any));
             }
             else if (auto* fo = std::get_if<ForOfStmt>(&s.v))
             {
-                if (fo->is_ref && fo->range)
-                    write_through(root(*fo->range));
+                if (fo->is_ref && !(fo->is_out && ctx.call_write) && fo->range)
+                    write_through(root(*fo->range, Through::Any));
             }
             else if (auto* r = std::get_if<ReturnStmt>(&s.v))
             {
@@ -609,26 +707,34 @@ SelfWrites self_writes(const Method& m, const std::map<std::string, const Field*
     if (m.raw || m.is_async || m.is_coroutine || m.is_static || returns_access(m))
     {
         out.object = true;
+        out.readonly.maybe = !m.is_static;
         return out;
     }
     BodyInfo info{ctx, {}, {}, {}, {}};
     info.self_mode = true;
     info.self_methods = &methods;
+    info.self_fields = &fields;
     // The facts of the fields: a handle field keeps its value when the code changes its
     // target. A local with the same name joins the facts (see "declare").
     for (const auto& [name, f] : fields)
     {
         const std::string& t = f->script_type.empty() ? f->type : f->script_type;
-        info.handle[name] = !ctx.handle_fields_write && !f->weak && info.handle_type(t, false);
+        info.handle[name] = !f->weak && info.handle_type(t, false);
         info.scalar[name] = is_builtin_scalar(t);
     }
     info.run(m.params, m.body);
     const auto own = [&](const std::string& n) { return n == "this" || fields.count(n) != 0; };
     out.object = std::any_of(info.written.begin(), info.written.end(), own);
     out.calls = std::move(info.self_calls);
+    out.readonly = std::move(info.readonly);
     return out;
 }
 
+namespace
+{
+
+// The plain methods of the class that change its own fields, also through its own methods. The pass is
+// conservative: a use that is not surely a read changes the object.
 std::set<const Method*> self_writers(const ClassDef& cd, const ConstContext& ctx)
 {
     std::map<std::string, const Field*> fields;
@@ -661,9 +767,6 @@ std::set<const Method*> self_writers(const ClassDef& cd, const ConstContext& ctx
             out.insert(m);
     return out;
 }
-
-namespace
-{
 
 // Sets "Method::self_const" on each plain method of a struct that never changes the object.
 void infer_self_const(ClassDef& cd, const ConstContext& ctx)

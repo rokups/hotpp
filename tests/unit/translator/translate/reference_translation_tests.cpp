@@ -621,6 +621,241 @@ TEST(ReferenceTranslation, RefMadeStaleByACallThatReachesAParentOrAnOverride)
         "readonly method 'G' changes the object"));
 }
 
+// HOT-237: a "readonly" method reads fields of each kind. The methods with "G" are valid.
+TEST(ReferenceTranslation, ReadonlyMethodThatOnlyReadsIsValid)
+{
+    const std::string own = R"(
+using <map>;
+class N { public int V; public N? next; public std.vector<int> q; public readonly int Peek() { return (int)q.size(); } public int Get() { return V; } public static N? Create() { return null; } }
+struct V { public float x; public readonly float Len() { return x * x; } }
+class A {
+    private std.vector<V> vs; private V[] va; private std.vector<N> ns; private V pos;
+    private std.vector<int> xs; private std.map<int,int> m; private int n = 0; private N? h; private std.string name; private int[] arr;
+    public int P { get; set; } public int L { get { return n + 1; } }
+    public readonly int G1() { return (int)xs.size(); }
+    public readonly int G2() { return xs[0]; }
+    public readonly bool G3() { return xs.empty(); }
+    public readonly int G4() { out var r = xs[0]; return r; }
+    public readonly int G5() { int n = 0; n += 1; return n; }
+    public readonly int G6() { return P + L; }
+    public readonly int G7() { return (int)this.xs.size() + this.xs[0] + this.n; }
+    public readonly int G8() { return xs.front() + xs.back() + xs.at(0); }
+    public readonly int G9() { return m[3]; }
+    public readonly int G10() { return h.Peek() + h.V; }
+    public readonly int G11() { return h.Get(); }
+    public readonly bool G12(A o) { return o == this; }
+    public readonly A G13() { return this; }
+    public readonly int G14() { int s = 0; foreach (var x in xs) { s += x; } foreach (out var y in xs) { s += y; } return s; }
+    public readonly int G15() { var c = xs; c.clear(); return n << 2; }
+    public readonly int G16() { return (int)name.length() + (int)arr.size(); }
+    public int Ov(int a) { return n + a; } public int Ov(int a, int b) { n = a; return b; }
+    public readonly int G17() { return Ov(1) + this.Ov(2); }
+    public readonly int G18() { return Ov((int)xs.size()) + Ov(n); }
+    public static int St(int a) { return a; }
+    public readonly int G19() { return St(n) + A.St(n); }
+    public readonly int G21() { return (int)vs.size() + (int)va.size() + (int)this.ns.size(); }
+    public readonly float G22() { return pos.Len() + pos.x + vs[0].x + va[0].x; }
+    public readonly bool G20() { return m.find(3) != m.end(); }
+}
+)";
+    const hotc::TranslateResult r = translate_text(own);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    // An inherited method that does not surely write gives no error.
+    const std::string inherited = R"(
+using <map>;
+class N { public int V; public void Add() { V++; } public std.vector<int> q; }
+int freeFn(std.vector<int> v) { return 1; }
+class P { protected std.vector<int> xs; protected std.map<int,int> m; protected int n = 0; protected N? h; protected std.vector<N> ns;
+    public bool Has(int k) { return m.find(k) != m.end(); } public int Fr() { return freeFn(xs); } public int F0() { return xs.front(); }
+    public void Touch() { h.V = 1; } public void Touch2() { ns[0].V = 1; } public void Touch3() { h.Add(); }
+    public int L { get { return freeFn(xs); } } public int Ov(int a) { n = a; return 1; } public int Ov(float a) { return n; }
+    public virtual int Vi() { n = 1; return 1; } public int Rr() { ref var r = xs[0]; return r; } }
+class A : P {
+    public override int Vi() { return 2; }
+    public readonly int G1() { return (int)xs.size() + xs[0] + n; }
+    public readonly bool G2() { return Has(1) && this.Has(2) && base.Has(1); }
+    public readonly int G3() { return freeFn(xs) + Fr() + F0() + L; }
+    public readonly int G4() { Touch(); Touch2(); Touch3(); return h.V; }
+    public readonly int G5() { return Ov(1); }
+    public readonly int G6() { return Vi(); }
+    public readonly int G7() { int n = 0; n = 2; return n + Rr(); }
+}
+)";
+    const hotc::TranslateResult p = translate_text(inherited);
+    EXPECT_TRUE(p.ok) << p.diagnostics;
+}
+
+// HOT-237: each method with "B" changes the object.
+TEST(ReferenceTranslation, ReadonlyMethodThatWritesIsAnError)
+{
+    const std::string own = R"(
+class N { public int V; public std.vector<int> q; public void Add() { q.push_back(1); } public std.vector<int> back() { q.clear(); return q; } }
+struct S { public int a; }
+class A {
+    private std.vector<int> xs; private std.vector<std.vector<int>> vv; private int n = 0; private N? h; private S s; private int[] arr;
+    public int P { get; set; }
+    public readonly void B1() { xs.clear(); }
+    public readonly void B2() { xs[0] = 1; }
+    public readonly void B3() { ref var r = xs[0]; r = 2; }
+    public readonly void B4() { this.n = 1; }
+    public readonly void B5(int n) { this.n = n; }
+    public readonly void B6() { P = 1; }
+    public readonly void B7() { h.V = 1; }
+    public readonly void B8() { h.Add(); }
+    public readonly void B9() { xs.front() = 3; }
+    public readonly void B10() { vv.back().clear(); }
+    public readonly void B11() { vv[0].clear(); }
+    public readonly void B12() { this.xs.push_back(1); }
+    public readonly void B13() { s.a = 1; }
+    public void W() { n++; } public readonly void B14() { W(); }
+    public readonly void B15() { this.W(); }
+    public void Ov(int a) { n = a; } public void Ov(float a) { n = 3; }
+    public readonly void B16() { Ov(1); }
+    public void Fill(ref int x) { x = 1; }
+    public readonly void B17() { Fill(n); }
+    public readonly void B18() { foreach (ref var x in xs) { x = 1; } }
+    public readonly void B19() { var f = () => { n = 2; }; f(); }
+    public readonly void B20() { h.back(); }
+    public readonly void B21() { arr.push_back(1); }
+    public readonly void B22() { this.P = 2; }
+    public readonly void B23() { xs.at(0)++; }
+    public readonly void B24() { out var q = xs[0]; ref var z = xs.back(); z = 2; }
+    private std.vector<S> ss;
+    public readonly void B25() { ss.clear(); }
+}
+)";
+    const std::string inherited = R"(
+class P { protected std.vector<int> xs; protected int n = 0; private int c = 0; protected int[] arr;
+    public int H { get; set; } public int Lazy { get { c += 1; return c; } } public void Clear() { xs.clear(); } public void Set2() { Set1(); } public void Set1() { xs[0] = 1; }
+    public void Ov(int a) { n = a; } public void Ov(float a) { n = 1; } public virtual void Vi() { } public void CallVi() { Vi(); } }
+class A : P {
+    public override void Vi() { n = 1; }
+    public readonly void B1() { n = 1; }
+    public readonly void B2() { xs.clear(); }
+    public readonly void B3() { Clear(); }
+    public readonly void B4() { base.Clear(); }
+    public readonly void B5() { this.Set2(); }
+    public readonly void B6() { H = 1; }
+    public readonly void B7() { Ov(1); }
+    public readonly void B8() { CallVi(); }
+    public readonly void B9() { arr.push_back(1); }
+    public readonly void B10() { this.n++; }
+    public readonly void B11() { xs[0] += 1; }
+}
+)";
+    for (const auto& [script, count] : {std::pair{own, 25}, std::pair{inherited, 11}})
+    {
+        const std::string d = translate_text(script).diagnostics;
+        for (int i = 1; i <= count; ++i)
+            EXPECT_TRUE(has(d, "readonly method 'B" + std::to_string(i) + "' changes the object")) << i << "\n" << d;
+    }
+    EXPECT_TRUE(has(translate_text(own).diagnostics, "readonly method 'B1' changes the object through 'xs.clear()'"));
+}
+
+// HOT-237: "readonly" is about the object only. A method of an import can change a variable of its module.
+TEST(ReferenceTranslation, ReadonlyMethodOfAnImportCanWriteAModuleVariable)
+{
+    hotc::TranslateOptions o;
+    o.script_name = "t.hot";
+    o.generation = 1;
+    o.modules = {{"bag.hot",
+        "std.vector<int> shared;\nclass Bag { protected int n = 0; public readonly void Wipe() { shared.clear(); }\n"
+        " public int Count() { return n; } public int H { get; set; } }\n"}};
+    o.script_text =
+        "using \"bag.hot\";\nclass K : Bag { public int A() { ref var r = shared[0]; Wipe(); return r; } }\n";
+    EXPECT_TRUE(has(hotc::translate(o).diagnostics, "'r' is stale: 'Wipe()'"));
+    // The body of "Count" is not known here, so it is not an error. The setter surely writes.
+    o.script_text = "using \"bag.hot\";\nclass K : Bag { public readonly int A() { return Count() + n + H; } }\n";
+    const hotc::TranslateResult r = hotc::translate(o);
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+    o.script_text = "using \"bag.hot\";\nclass K : Bag { public readonly void A() { H = 1; } }\n";
+    EXPECT_TRUE(has(hotc::translate(o).diagnostics, "readonly method 'A' changes the object through 'H'"));
+}
+
+// HOT-233: an override in a later class of the file, and the destructor of an object that a handle releases.
+TEST(ReferenceTranslation, RefMadeStaleByALaterOverrideOrADestructor)
+{
+    struct Case
+    {
+        const char* name;
+        const char* before; // the text before the class "A"
+        const char* call;
+        const char* later; // the text after the class "A"
+        const char* cause; // null: the script is valid
+        const char* source = "items"; // the container of the "ref"
+    };
+    const char* dtor = "class T { ~T() { pool.clear(); } }\nclass U : T { }\n";
+    const Case cases[] = {
+        {"override", "", "Hit()", "class B : A { public override void Hit() { items.clear(); } }", "'Hit()'"},
+        {"override two levels down", "", "Hit()",
+            "class B : A { }\nclass C : B { public override void Hit() { Do(); } private void Do() { "
+            "items.push_back(1); } }",
+            "'Hit()'"},
+        {"through an own method", "", "Fire()", "class B : A { public override void Hit() { items.clear(); } }",
+            "'Fire()'"},
+        {"property", "", "P = 1", "class B : A { public override void Hit() { items.clear(); } }", "the property 'P'"},
+        {"module variable", "", "Hit()", "class B : A { public override void Hit() { pool.clear(); } }", "'Hit()'",
+            "pool"},
+        {"other object", "", "o.Hit()", "class B : A { public override void Hit() { items.clear(); } }", "'o.Hit()'",
+            "o.items"},
+        {"override of another field", "", "Hit()", "class B : A { public override void Hit() { n = 1; } }", nullptr},
+        {"override that reads", "", "Hit()",
+            "class B : A { public override void Hit() { n = (int)items.size() + items[0]; out var q = items[0]; } }",
+            nullptr},
+        {"own field of the later class", "", "Hit()",
+            "class B : A { private std.vector<int> mine; public override void Hit() { mine.clear(); } }", nullptr},
+        {"override that writes an element", "", "Hit()",
+            "class B : A { public override void Hit() { items[0] = 1; pool[0] = 2; } }", nullptr},
+        {"override that writes an element of a variable", "", "Hit()",
+            "class B : A { public override void Hit() { items[0] = 1; pool[0] = (int)pool.size(); } }", nullptr,
+            "pool"},
+        {"elements of a script type", "", "Hit()", "class B : A { public override void Hit() { ts.clear(); } }",
+            "'Hit()'", "ts"},
+        {"a read of elements of a script type", "", "Hit()",
+            "class B : A { public override void Hit() { n = (int)ts.size() + (int)vts.size(); } }", nullptr, "vts"},
+        {"a variable with elements of a script type", "", "Hit()",
+            "class B : A { public override void Hit() { vts.clear(); } }", "'Hit()'", "vts"},
+        {"new method", "", "Hit()", "class B : A { public new void Hit() { items.clear(); } }", nullptr},
+        {"a class that is not derived", "", "Hit()",
+            "class B { private std.vector<int> items; public void Hit() { items.clear(); } }", nullptr},
+        {"other object, another field", "", "o.Hit()", "class B : A { public override void Hit() { n = 1; } }", nullptr,
+            "o.items"},
+        {"other object, a container of the later class", "", "o.Hit()",
+            "class B : A { private std.vector<int> mine; public override void Hit() { mine.clear(); } }", nullptr,
+            "o.items"},
+        {"destructor", dtor, "t = null", "", "the destructor of 'T'", "pool"},
+        {"destructor of the parent", dtor, "u = null", "", "the destructor of 'U'", "pool"},
+        {"destructor of a derived class", "class T { }\nclass U : T { ~U() { pool.clear(); } }\n", "t = null", "",
+            "the destructor of 'T'", "pool"},
+        {"destructor of a local", dtor, "T? x = new T(); x = null", "", "the destructor of 'T'", "pool"},
+        {"destructor of a module variable", dtor, "gt = null", "", "the destructor of 'T'", "pool"},
+        {"destructor, another variable", dtor, "t = null", "", nullptr},
+        {"destructor that reads", "class T { ~T() { count = (int)pool.size(); } }\nclass U : T { }\n", "t = null", "",
+            nullptr, "pool"},
+        {"no destructor", "class T { }\nclass U : T { }\n", "t = null", "", nullptr, "pool"},
+        {"weak field", dtor, "w = null", "", nullptr, "pool"},
+    };
+    for (const Case& c : cases)
+    {
+        const std::string before = *c.before ? c.before : "class T { }\nclass U : T { }\n";
+        const std::string script = "std.vector<int> pool;\nint count = 0;\nstruct P { public int v; }\nstd.vector<P> vts;\nT? gt;\n" + before
+            + "class A {\n protected std.vector<int> items;\n protected std.vector<P> ts;\n protected int n = 0;\n"
+              " public T? t;\n public U? u;\n public Weak<T> w;\n public int P { get { return 1; } set { Hit(); } }\n"
+              " public virtual void Hit() { }\n public void Fire() { Hit(); }\n"
+              " public int F(A o) { ref var r = "
+            + c.source + "[0]" + (has(c.source, "ts") ? ".v; " : "; ") + c.call + "; return r; }\n}\n" + c.later + "\n";
+        const hotc::TranslateResult r = translate_text(script);
+        EXPECT_EQ(r.ok, c.cause == nullptr) << c.name << "\n" << script << r.diagnostics;
+        if (c.cause)
+            EXPECT_TRUE(has(r.diagnostics, std::string("'r' is stale: ") + c.cause)) << c.name << r.diagnostics;
+    }
+    EXPECT_TRUE(has(translate_text("abstract class A { public std.vector<int> items; public abstract void Hit();\n"
+                                   " public int F() { ref var r = items[0]; Hit(); return r; } }\n"
+                                   "class B : A { public override void Hit() { items.clear(); } }\n")
+                        .diagnostics,
+        "'r' is stale: 'Hit()'"));
+}
+
 // R3: a "ref" cannot be live across an "await".
 static hotc::TranslateResult translate_cpp20(const std::string& script)
 {

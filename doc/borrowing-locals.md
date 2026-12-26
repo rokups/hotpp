@@ -44,6 +44,8 @@ A module function call is not a kill, unless it gets `this` or the owner object.
 
 The check follows a call of a method of the object into its body, and into the bodies that this body calls. It uses the body that runs: the override of the class, or the own method of the parent when the class hides it with `new`. `base.M()` starts at the parent. A property use runs its accessor. A call of an overloaded method has the writes of each overload that can take the number of arguments: the check does not compare the types.
 
+A call of a virtual method also has the writes of each override in a class of the same file that derives from the class of the body. An assignment to a handle of a script class of the same file is a call of the destructor of that class, and of its derived classes in the file. It counts the changes of the shape of module variables. A write of an element is not a change of the shape.
+
 A script parent in another file has no body here. A call of its method makes these borrows stale, unless the method is `readonly`:
 
 - a borrow of a field of that parent or of its parents that is not `private`
