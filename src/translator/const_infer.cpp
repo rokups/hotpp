@@ -602,24 +602,27 @@ bool returns_access(const Method& m)
 
 // The plain methods of the class that change the object. The pass is conservative: a use that is
 // not surely a read changes the object.
-std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstContext& ctx)
+// "unseen": methods without a body here. Each one changes the object.
+std::set<const Method*> self_writing_methods_of(const std::vector<const Method*>& methods,
+    const std::vector<const Field*>& fields, const std::set<const Method*>& unseen, const ConstContext& ctx)
 {
     std::set<std::string> names; // the plain methods of the struct
-    for (const Method& m : cd.methods)
-        if (m.op.empty())
-            names.insert(m.name);
+    for (const Method* m : methods)
+        if (m->op.empty())
+            names.insert(m->name);
     std::set<std::string> own; // the fields and "this"
     own.insert("this");
-    for (const Field& f : cd.fields)
-        own.insert(f.name);
+    for (const Field* f : fields)
+        own.insert(f->name);
     // The direct result of each method, and the methods of the struct that it calls.
     std::map<const Method*, bool> writes;
     std::map<const Method*, std::set<std::string>> calls;
-    for (const Method& m : cd.methods)
+    for (const Method* mp : methods)
     {
+        const Method& m = *mp;
         if (!m.op.empty())
             continue;
-        if (m.raw || m.is_async || m.is_coroutine || m.is_static || returns_access(m))
+        if (unseen.count(mp) || m.raw || m.is_async || m.is_coroutine || m.is_static || returns_access(m))
         {
             writes[&m] = true;
             continue;
@@ -629,8 +632,9 @@ std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstC
         info.self_methods = &names;
         // The facts of the fields: a handle field keeps its value when the code changes its
         // target. A local with the same name joins the facts (see "declare").
-        for (const Field& f : cd.fields)
+        for (const Field* fp : fields)
         {
+            const Field& f = *fp;
             const std::string& t = f.script_type.empty() ? f.type : f.script_type;
             info.handle[f.name] = !ctx.handle_fields_write && !f.weak && info.handle_type(t, false);
             info.scalar[f.name] = is_builtin_scalar(t);
@@ -646,21 +650,32 @@ std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstC
     for (bool changed = true; changed;)
     {
         changed = false;
-        for (const Method& m : cd.methods)
+        for (const Method* m : methods)
         {
-            if (!m.op.empty() || writes[&m])
+            if (!m->op.empty() || writes[m])
                 continue;
-            for (const std::string& c : calls[&m])
-                for (const Method& o : cd.methods)
-                    if (o.op.empty() && o.name == c && writes[&o] && !writes[&m])
-                        writes[&m] = changed = true;
+            for (const std::string& c : calls[m])
+                for (const Method* o : methods)
+                    if (o->op.empty() && o->name == c && writes[o] && !writes[m])
+                        writes[m] = changed = true;
         }
     }
     std::set<const Method*> out;
-    for (const Method& m : cd.methods)
-        if (m.op.empty() && writes[&m])
-            out.insert(&m);
+    for (const Method* m : methods)
+        if (m->op.empty() && writes[m])
+            out.insert(m);
     return out;
+}
+
+std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstContext& ctx)
+{
+    std::vector<const Method*> methods;
+    for (const Method& m : cd.methods)
+        methods.push_back(&m);
+    std::vector<const Field*> fields;
+    for (const Field& f : cd.fields)
+        fields.push_back(&f);
+    return self_writing_methods_of(methods, fields, {}, ctx);
 }
 
 // Sets "Method::self_const" on each plain method of a struct that never changes the object.
@@ -677,6 +692,15 @@ std::set<std::string> self_writing_methods(const ast::ClassDef& cd, const ConstC
 {
     std::set<std::string> out;
     for (const Method* m : self_writing_methods_of(cd, ctx))
+        out.insert(m->name);
+    return out;
+}
+
+std::set<std::string> self_writing_methods(const std::vector<const Method*>& methods,
+    const std::vector<const ast::Field*>& fields, const std::set<const Method*>& unseen, const ConstContext& ctx)
+{
+    std::set<std::string> out;
+    for (const Method* m : self_writing_methods_of(methods, fields, unseen, ctx))
         out.insert(m->name);
     return out;
 }

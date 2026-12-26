@@ -396,6 +396,56 @@ TEST(ReferenceTranslation, LambdaCannotCaptureARefParameter)
     EXPECT_TRUE(has(r.diagnostics, "the lambda captures the 'ref' 'v'")) << r.diagnostics;
 }
 
+// HOT-232: a method of a script parent can make a "ref" of the child stale.
+TEST(ReferenceTranslation, RefMadeStaleByAParentMethodIsAnError)
+{
+    const std::string decl[] = {
+        // the container is a field of the parent
+        "class A {\n public std.vector<int> items; public std.vector<int> other;\n",
+        // the container is a module variable
+        "std.vector<int> items;\nstd.vector<int> other;\nclass A {\n",
+    };
+    const std::string parent = " public void Clear() { items.clear(); }\n public void Other() { other.clear(); }\n"
+                               " public int Size() { return (int)items.size(); }\n}\nclass Mid : A { }\n";
+    auto run = [&](const std::string& head, const std::string& members, const std::string& call, const char* var)
+    {
+        hotc::TranslateOptions o;
+        o.script_name = "t.hot";
+        o.generation = 1;
+        o.script_text = head + parent + "class B : Mid {\n" + members + " public int F() { items.push_back(7); " + var
+            + " r = items[0]; " + call + "; return r; }\n}\n";
+        return hotc::translate(o);
+    };
+    const std::pair<const char*, const char*> stale[] = {
+        {"", "Clear()"},
+        {"", "base.Clear()"},
+        {" public void G() { Clear(); }\n", "G()"},
+        {" public void G() { base.Clear(); }\n", "G()"},
+        {"", "var x = () => { Clear(); }; x()"},
+    };
+    for (const std::string& head : decl)
+    {
+        for (const auto& [members, call] : stale)
+        {
+            const hotc::TranslateResult r = run(head, members, call, "ref var");
+            EXPECT_FALSE(r.ok) << call << head;
+            EXPECT_NE(r.diagnostics.find("'r' is stale"), std::string::npos) << call << ": " << r.diagnostics;
+        }
+        const hotc::TranslateResult copy = run(head, "", "Clear()", "var");
+        EXPECT_TRUE(copy.ok) << copy.diagnostics;
+        const hotc::TranslateResult hidden = run(head, " public new void Clear() { }\n", "Clear()", "ref var");
+        EXPECT_TRUE(hidden.ok) << hidden.diagnostics;
+    }
+    // A field: a method that writes a different container or only reads keeps the "ref".
+    for (const char* call : {"this.Clear()"})
+        EXPECT_FALSE(run(decl[0], "", call, "ref var").ok);
+    for (const char* call : {"Other()", "base.Other()", "Size()"})
+    {
+        const hotc::TranslateResult r = run(decl[0], "", call, "ref var");
+        EXPECT_TRUE(r.ok) << call << ": " << r.diagnostics;
+    }
+}
+
 // R3: a "ref" cannot be live across an "await".
 static hotc::TranslateResult translate_cpp20(const std::string& script)
 {

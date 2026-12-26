@@ -577,14 +577,6 @@ std::string container_fact_key(TypeRef t)
     return changed ? render(t) : std::string();
 }
 
-// The fields of "this" that an own method can change (the stale rule). "all": any field, or not known.
-struct FieldWrites
-{
-    std::set<std::string> fields;
-    bool all = false;
-    bool by_property = false; // a setter or a getter writes, also through a called own method
-};
-
 struct Checker
 {
     const ClassDef& cd;
@@ -2031,17 +2023,62 @@ struct Checker
     // A name that is not an own plain method (a native or inherited method) is not known: false.
     bool own_method_writes(const std::string& name) { return class_method_writes(cd, name); }
 
+    // The members that a call in the class "k" resolves to: its own, then those of its script
+    // parents that it does not replace. "owner" gives the class of each method.
+    struct Visible
+    {
+        std::vector<const Method*> methods; // also the statics
+        std::vector<const Field*> fields;
+        std::vector<const Property*> props;
+        std::map<const Method*, const ClassDef*> owner;
+    };
+    mutable std::map<const ClassDef*, Visible> visible_memo = {};
+
+    const ClassDef* script_parent_of(const ClassDef& k) const
+    {
+        if (classes && !k.base.empty())
+            for (const ClassDef& p : *classes)
+                if (p.name == k.base && &p != &k)
+                    return &p;
+        return nullptr;
+    }
+
+    const Visible& visible(const ClassDef& k) const
+    {
+        if (auto it = visible_memo.find(&k); it != visible_memo.end())
+            return it->second;
+        Visible v;
+        std::set<std::string> seen;
+        int depth = 0;
+        for (const ClassDef* d = &k; d && depth < 64; d = script_parent_of(*d), ++depth)
+        {
+            for (const std::vector<Method>* list : {&d->methods, &d->statics})
+                for (const Method& m : *list)
+                    if (seen.insert(m.name).second)
+                        v.methods.push_back(&m), v.owner[&m] = d;
+            for (const Field& f : d->fields)
+                if (d == &k || f.access != Access::Private)
+                    v.fields.push_back(&f);
+            for (const Property& p : d->props)
+                v.props.push_back(&p);
+        }
+        return visible_memo[&k] = std::move(v);
+    }
+
+    // True for a method of an imported class: it has no body here, so it can write each member.
+    static bool no_body_here(const Visible& v, const Method* m) { return !v.owner.at(m)->foreign_unit.empty(); }
+
     // The names of the methods of the class "k" that change the object. A later class of the unit
     // is lowered after its own check, so "ClassDef::writers" keeps the result of the raw body.
     ConstContext const_context(const ClassDef& k, bool handle_fields_write)
     {
         ConstContext cc;
         cc.handle_fields_write = handle_fields_write;
-        cc.script_fn = [&k](const std::string& n) -> const Method*
+        cc.script_fn = [this, &k](const std::string& n) -> const Method*
         {
-            for (const Method& m : k.methods)
-                if (m.name == n)
-                    return &m;
+            for (const Method* m : visible(k).methods)
+                if (m->name == n && !m->is_static)
+                    return m;
             return nullptr;
         };
         cc.is_handle = [this](const std::string& t)
@@ -2056,15 +2093,42 @@ struct Checker
     const std::set<std::string>& writers_of(const ClassDef& k)
     {
         if (!k.writers)
-            k.writers = self_writing_methods(k, const_context(k, false));
+        {
+            const Visible& v = visible(k);
+            std::vector<const Method*> methods;
+            std::set<const Method*> unseen;
+            for (const Method* m : v.methods)
+            {
+                if (m->is_static)
+                    continue;
+                methods.push_back(m);
+                if (v.owner.at(m) != &k && no_body_here(v, m) && !m->is_readonly && !m->is_abstract)
+                    unseen.insert(m);
+                // "base.M()" in the body: M of the parent of the owner can change the object.
+                if (const ClassDef* par = script_parent_of(*v.owner.at(m)))
+                {
+                    auto fe = [&](const Expr& x)
+                    {
+                        const auto* c = std::get_if<CallExpr>(&x.v);
+                        const auto* cm = c && c->callee ? std::get_if<MemberExpr>(&c->callee->v) : nullptr;
+                        if (cm && cm->obj && std::holds_alternative<BaseExpr>(cm->obj->v)
+                            && class_method_writes(*par, cm->name))
+                            unseen.insert(m);
+                    };
+                    auto fs = [](const Stmt&) {};
+                    make_walker(fe, fs).block(m->body);
+                }
+            }
+            k.writers = self_writing_methods(methods, v.fields, unseen, const_context(k, false));
+        }
         return *k.writers;
     }
 
     bool class_method_writes(const ClassDef& k, const std::string& name)
     {
         // A method with a "ref" return counts as a writer in the rules, but a call of it keeps a ref.
-        for (const Method& m : k.methods)
-            if (m.name == name && is_ref_ret(m))
+        for (const Method* m : visible(k).methods)
+            if (m->name == name && is_ref_ret(*m))
                 return false;
         return writers_of(k).count(name) > 0;
     }
@@ -2102,7 +2166,7 @@ struct Checker
         }
     }
 
-    std::map<std::string, FieldWrites> field_writes_memo = {};
+    hotc::ast::FieldWritesMap field_writes_memo = {};
 
     // The receiver of an element call ("a.back" or "x.at" of "x.at(0)"), or null. The result is a place
     // inside the receiver.
@@ -2154,17 +2218,23 @@ struct Checker
     static bool is_element_call(const std::string& n) { return n == "front" || n == "back" || n == "at"; }
 
     // The fields that the own method "name" (each overload) can change, through the calls of own methods too.
-    const FieldWrites& own_field_writes(const std::string& name)
+    // "from": the class where the lookup starts: the parent for "base.M()".
+    const FieldWrites& own_field_writes(const std::string& name, const ClassDef* from = nullptr)
     {
-        if (auto it = field_writes_memo.find(name); it != field_writes_memo.end())
+        const std::pair<const ClassDef*, std::string> key{from, name};
+        if (auto it = field_writes_memo.find(key); it != field_writes_memo.end())
             return it->second;
-        field_writes_memo[name].all = true; // a cycle: any field
+        field_writes_memo[key].all = true; // a cycle: any field
         FieldWrites fw;
-        for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
-            for (const Method& m : *list)
+        {
+            const Visible& v = visible(from ? *from : cd);
+            for (const Method* mp : v.methods)
             {
+                const Method& m = *mp;
                 if (m.written_name() != name)
                     continue;
+                if (no_body_here(v, mp) && !m.is_readonly && !m.is_abstract)
+                    fw.all = true;
                 // shortcut: a name that is a local anywhere in the body hides the field everywhere in it.
                 std::set<std::string> local_names;
                 for (const Param& p : m.params)
@@ -2259,7 +2329,8 @@ struct Checker
                 };
                 make_walker(fe, fs).block(m.body);
             }
-        return field_writes_memo[name] = fw;
+        }
+        return field_writes_memo[key] = fw;
     }
 
     // Adds the fields that an accessor can change at the node "x", and returns the property. A write of
@@ -2290,7 +2361,8 @@ struct Checker
         else if (const auto* m = std::get_if<MemberExpr>(&t->v);
             m && m->obj && std::holds_alternative<ThisExpr>(m->obj->v))
             name = m->name;
-        if (std::none_of(cd.props.begin(), cd.props.end(), [&](const Property& p) { return p.name == name; }))
+        const auto& props = visible(cd).props;
+        if (std::none_of(props.begin(), props.end(), [&](const Property* p) { return p->name == name; }))
             return {};
         if (b && b->op == "=")
             targets.insert(t); // not a read
@@ -2354,11 +2426,10 @@ struct Checker
     // parameter at the position "i".
     bool own_ref_param(const std::string& name, size_t argc, size_t i) const
     {
-        for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
-            for (const Method& m : *list)
-                if (m.written_name() == name && m.params.size() >= argc && i < m.params.size()
-                    && (m.params[i].mode == ParamMode::Ref || m.params[i].mode == ParamMode::Out))
-                    return true;
+        for (const Method* m : visible(cd).methods)
+            if (m->written_name() == name && m->params.size() >= argc && i < m->params.size()
+                && (m->params[i].mode == ParamMode::Ref || m->params[i].mode == ParamMode::Out))
+                return true;
         return false;
     }
 
@@ -2404,6 +2475,15 @@ struct Checker
                 kill_this(e, c->pos, "'" + own + "()'", &own_field_writes(own));
             else if (!own.empty() && !is_cpp && !has_own_method(own) && (locals.count(own) || field_names.count(own)))
                 kill_this(e, c->pos, "'" + own + "()'"); // a delegate can run any code
+            // "base.M()": the lookup starts at the parent.
+            const auto* bm = std::get_if<MemberExpr>(&c->callee->v);
+            const ClassDef* par = script_parent_of(cd);
+            if (!is_cpp && bm && bm->obj && std::holds_alternative<BaseExpr>(bm->obj->v) && par)
+            {
+                const FieldWrites& fw = own_field_writes(bm->name, par);
+                if (class_method_writes(*par, bm->name) || (!par->foreign_unit.empty() && fw.all) || fw.by_property)
+                    kill_this(e, c->pos, "'base." + bm->name + "()'", &fw);
+            }
             if (!is_cpp)
                 kill_module(e, c->pos, "'" + chain_text(*c->callee) + "()'",
                     call_module_writes(*c, locals, true, [this](const Expr& o)
@@ -2624,10 +2704,9 @@ struct Checker
     // True when the class has a method or static of this name (any return form).
     bool has_own_method(const std::string& name) const
     {
-        for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
-            for (const Method& m : *list)
-                if (m.written_name() == name)
-                    return true;
+        for (const Method* m : visible(cd).methods)
+            if (m->written_name() == name)
+                return true;
         return false;
     }
 
@@ -2678,14 +2757,20 @@ struct Checker
         FieldWrites fw;
         if (!module || !c.callee)
             return fw;
-        auto named = [&](const std::string& n)
+        auto named = [&](const std::string& n, const ClassDef* from = nullptr)
         {
             bool found = false;
             if (own)
-                for (const std::vector<Method>* list : {&cd.methods, &cd.statics})
-                    for (const Method& m : *list)
-                        if (m.written_name() == n)
-                            merge(fw, module_writes(m, true)), found = true;
+            {
+                const Visible& v = visible(from ? *from : cd);
+                for (const Method* m : v.methods)
+                    if (m->written_name() == n)
+                    {
+                        if (no_body_here(v, m))
+                            fw.all = true;
+                        merge(fw, module_writes(*m, true)), found = true;
+                    }
+            }
             for (const std::vector<Method>* list : module->fns)
                 for (const Method& m : *list)
                     if (!found && m.written_name() == n)
@@ -2732,6 +2817,8 @@ struct Checker
         {
             if (std::holds_alternative<ThisExpr>(m->obj->v))
                 named(m->name);
+            else if (own && std::holds_alternative<BaseExpr>(m->obj->v) && script_parent_of(cd))
+                named(m->name, script_parent_of(cd));
             else
                 on_object(m->obj.get(), std::string(), m->name);
         }
@@ -3100,6 +3187,21 @@ struct Checker
         }
     }
 
+    // The names and types of the fields that the class sees.
+    void collect_fields()
+    {
+        for (const Field* fp : visible(cd).fields)
+        {
+            const Field& f = *fp;
+            field_names.insert(f.name);
+            field_types[f.name] = f.type;
+            if (is_fixed_tree(f.type_tree))
+                fixed_fields.insert("this." + f.name);
+            if (f.weak)
+                weak_fields.insert(f.name);
+        }
+    }
+
     void run()
     {
         // A field and a method with one name collide in the state struct (a ".hot" script only).
@@ -3112,15 +3214,7 @@ struct Checker
         for (const Method& m : cd.methods)
             if (!m.overrides_virtual)
                 fn_names.insert(m.name);
-        for (const Field& f : cd.fields)
-        {
-            field_names.insert(f.name);
-            field_types[f.name] = f.type;
-            if (is_fixed_tree(f.type_tree))
-                fixed_fields.insert("this." + f.name);
-            if (f.weak)
-                weak_fields.insert(f.name);
-        }
+        collect_fields();
 
         for (const Field& f : cd.fields)
         {
@@ -3205,7 +3299,27 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     c.module = module;
     if (classes && !is_cpp)
         for (const ClassDef& k : *classes) // before the first class is lowered
+        {
             c.writers_of(k);
+            // A lowered body of a parent does not show its field writes: keep the summaries of a child now.
+            const ClassDef* par = c.script_parent_of(k);
+            if (!par || k.field_writes || !k.foreign_unit.empty())
+                continue;
+            Checker s{k, types, map, diag, strict_borrowed, is_cpp, std_below_20};
+            s.classes = classes;
+            s.facts = facts;
+            s.module = module;
+            s.collect_fields();
+            for (const Method* m : s.visible(k).methods)
+                s.own_field_writes(m->written_name());
+            for (const Method* m : s.visible(*par).methods)
+                s.own_field_writes(m->written_name(), par);
+            k.field_writes = std::move(s.field_writes_memo);
+        }
+    if (classes && !is_cpp)
+        for (const ClassDef& k : *classes)
+            if (k.name == cd.name && k.field_writes)
+                c.field_writes_memo = *k.field_writes;
     if (!is_cpp)
     {
         // A write through a handle or pointer field also changes the object.
@@ -5367,8 +5481,16 @@ struct QueryCollector
         {
             cls = &c;
             allow_this = true;
-            class_borrows =
-                std::any_of(c.methods.begin(), c.methods.end(), [](const Method& m) { return has_borrow(m.body); });
+            // A borrow in a child also needs the facts of the calls in its parents.
+            class_borrows = std::any_of(sc.classes.begin(), sc.classes.end(), [&](const ClassDef& k)
+                {
+                    const ClassDef* d = &k;
+                    for (int depth = 0; d && d != &c && depth < 64; ++depth)
+                        d = parent_of(*d);
+                    return d == &c && std::any_of(k.methods.begin(), k.methods.end(), [](const Method& m) {
+                        return has_borrow(m.body);
+                    });
+                });
             for (const Method& m : c.methods)
                 body(m.params, m.body);
             // A static method has no object: a bare name is never a member of the class.

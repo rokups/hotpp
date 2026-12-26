@@ -83,6 +83,9 @@ bool is_mutable_view(const std::string& type);
 // The names of the plain methods of the class that can change the object (the rules of "self_const").
 // The checker uses it for the "ref" lifetime rule. It does not change the class.
 std::set<std::string> self_writing_methods(const ast::ClassDef& cd, const ConstContext& ctx);
+// The same over the methods and fields that a class sees, also of its parents. "unseen": writers.
+std::set<std::string> self_writing_methods(const std::vector<const ast::Method*>& methods,
+    const std::vector<const ast::Field*>& fields, const std::set<const ast::Method*>& unseen, const ConstContext& ctx);
 
 // Sets the flags for each body of the class: the methods, the constructors and the destructors.
 void infer_const(ast::ClassDef& cd, const ConstContext& ctx);

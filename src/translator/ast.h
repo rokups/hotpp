@@ -971,6 +971,16 @@ struct TypeAlias
     TypeRef type_tree{}, resolved_tree{}; // the trees of "type" and "resolved"
 };
 
+// The fields of "this" that an own method can change (the stale rule). "all": any field, or not known.
+struct FieldWrites
+{
+    std::set<std::string> fields;
+    bool all = false;
+    bool by_property = false; // a setter or a getter writes, also through a called own method
+};
+
+using FieldWritesMap = std::map<std::pair<const struct ClassDef*, std::string>, FieldWrites>;
+
 struct ClassDef
 {
     std::string name, base;
@@ -1006,6 +1016,9 @@ struct ClassDef
     // The methods that change the object (the checker fills it from the raw bodies before the lowering).
     // Not thread safe: fill it before the class is shared.
     mutable std::optional<std::set<std::string>> writers;
+    // The same for the fields that each method of a child class can change. The key: the parent for
+    // "base.M()", else null, and the method name.
+    mutable std::optional<FieldWritesMap> field_writes;
     bool is_abstract = false; // "abstract class C { }": the class can have abstract methods
     bool is_sealed = false; // "sealed class C { }": no class derives from it
     bool is_private = false; // "private class C { }" at file level: importers do not see the class
