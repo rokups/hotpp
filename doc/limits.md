@@ -22,11 +22,12 @@ This list shows what version 1 does not support.
   - A call `M()` of a native base method, or of a method from another file that is not `readonly`, is not seen. The form `this.M()` is an error, unless the native method is `const`.
   - A call on a longer path (`a.b.M()`, `xs[0].M()`) counts as a write.
   - An `async` method cannot be `readonly`.
+  - A write through a stored result of `find()` or of a similar call (`var it = m.find(1); it.second = 3;`), or through `end()` (`*(xs.end() - 1) = 3;`), is not seen.
 - The stale rule (rule R6 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
   - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check. One alias is known: a local of a class with the declaration `A me = this;`, for `me.M()` and for a field `me.items`, until it gets a new value, gets a `ref` or goes to a call. An alias in the body of a called method is not known.
   - It does not see a change by a delegate that a script parent in another file holds.
   - It sees an override in a class that derives from the class of the body only when that class is in the same file, the change is sure (an assignment to the whole container, or a call that changes a `std` container) and the call has one possible overload.
-  - It sees a destructor only at an assignment to a handle of a script class of the same file (`t = null;`), and only its sure changes of module variables. The error also comes when the handle is null or the object has a second owner. The destructor of a native object, of an object in a container and of an object that a called method releases is not seen.
+  - It sees a destructor only at an assignment to a handle of a script class of the same file (`t = null;`), and only its sure changes of module variables. The error also comes when the handle is null or the object has a second owner. The destructor of a native object, of an object in a container and of an object that a called method releases is not seen. A release through a local with an inferred type (`var c = t; c = null;`) is not seen.
   - A call `o.M()` on another object does not see the writes of a method from another file.
   - A call on a parameter or a field that is the same object as `this`, or a module function that gets such a field, is not seen.
   - After `A me = this;`, a `ref` to a plain field through `me` (`ref var r = me.n;`) can give a false error. Use the field without `me`.

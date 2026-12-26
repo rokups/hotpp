@@ -46,7 +46,7 @@ The check follows a call of a method of the object into its body, and into the b
 
 A call of a virtual method also has the writes of each override in a class of the same file that derives from the class of the body. An assignment to a handle of a script class of the same file is a call of the destructor of that class, and of its derived classes in the file. It counts the changes of the shape of module variables. A write of an element is not a change of the shape.
 
-A script parent in another file has no body here. A call of its method makes these borrows stale, unless the method is `readonly`:
+A script parent in another file has no body here. A call of its method makes these borrows stale. When the method is `readonly`, only the borrow of a module variable goes stale:
 
 - a borrow of a field of that parent or of its parents that is not `private`
 - a borrow of a module variable of an imported file

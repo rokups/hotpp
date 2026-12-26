@@ -48,6 +48,8 @@ struct NativeMethodFacts
 {
     std::function<char(const std::string& type, const std::string& method)> method;
     std::function<bool(const std::string& type, const std::string& method)> stable;
+    // True when a non-const member function has a const twin ("data"): "method" gives 'c' for it.
+    std::function<bool(const std::string& type, const std::string& method)> twin;
 };
 void check_class(const ast::ClassDef& cd, const TypeModel& types, const LineMap& map, Diagnostics& diag,
     bool strict_borrowed, bool is_cpp = false, bool std_below_20 = false,
