@@ -265,4 +265,9 @@ TEST_P(BackendTests, ACompoundAssignmentOnANullableValue)
         {{"thrown", 3}, {"field", 28}, {"prop", 21}, {"local", 30}, {"element", 8}, {"counted", 204}, {"value", 9}});
 }
 
+TEST_P(BackendTests, ANullableCompoundAssignmentRunsItsRightSideFirst)
+{
+    tick_reader(*backend, "nullable_compound_v2.hot", {{"element", 1}, {"thrown", 1}, {"value", 208}});
+}
+
 } // namespace

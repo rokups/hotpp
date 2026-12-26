@@ -1,0 +1,42 @@
+// Copyright (c) 2026 the Hot++ project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+// The right side of "op=" on a "T?" runs before the read of the target: it can move or clear the target.
+using "Actor.h";
+
+class Reader : Actor {
+    public std.vector<std.string?> vs;
+    public std.string? ss = null;
+    public int? module = 1;
+    public int element = 0;
+    public int thrown = 0;
+    public int value = 0;
+
+    private std.string GrowS() {
+        for (int i = 0; i < 100; i++) { vs.push_back("another string that is long"); }
+        return "-the second long string";
+    }
+
+    private std.string ClearS() {
+        ss = null;
+        return "-the second long string";
+    }
+
+    private int Count() { value++; return 2; }
+
+    public override void Tick(float dt) {
+        vs.clear();
+        vs.shrink_to_fit();
+        vs.push_back("the first long string");
+        vs.shrink_to_fit();
+        vs[0] += GrowS();
+        element = (vs[0] ?? "") == "the first long string-the second long string" ? 1 : 0;
+        ss = "the first long string";
+        try { ss += ClearS(); } catch (std.runtime_error e) { thrown++; }
+        int? n = 3;
+        n += Count();
+        module += Count() + n;
+        value = value * 100 + module;
+    }
+}

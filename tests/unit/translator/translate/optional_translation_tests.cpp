@@ -433,3 +433,23 @@ TEST(OptionalTranslation, AStaticCallThroughAMemberIsNoWriteOfAReadonlyMethod)
         "    public readonly int RO() { return Item.Two(); } }\n");
     EXPECT_TRUE(r.ok) << r.diagnostics;
 }
+
+// An element with an index that has an effect: "v[0] = v[0] + 1" does not compile, so the text differs.
+TEST(OptionalTranslation, CompoundAssignmentOnAnElementNeedsASimpleIndex)
+{
+    const hotc::TranslateResult r = script(
+        "    public std.vector<int?> v;\n    public int Next() { return 0; }\n"
+        "    public void F() { v[Next()] += 1; }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "copy the index or the container to a local first")) << r.diagnostics;
+}
+
+// A right side with "await" stays outside the lambda.
+TEST(OptionalTranslation, CompoundAssignmentWithAnAwaitedRightSide)
+{
+    const hotc::TranslateResult r = script(
+        "    public int? x = 1;\n    public async Task<int> Get() { return 2; }\n"
+        "    public async void F() { x += await Get(); }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "(co_await ")) << r.cpp;
+}
