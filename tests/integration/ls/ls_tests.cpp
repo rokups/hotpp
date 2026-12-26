@@ -12776,11 +12776,28 @@ TEST(LanguageServer, SpeculationGivesTheSameCompletionAsSerial)
 }
 
 // HOT-246: an error after the word, and no earlier answer for "this.". The list has the members of the base.
+void expect_base_member(Session& s, int character, const std::string& state)
+{
+    std::vector<std::string> names;
+    for (int i = 0; i < 40 && !contains_name(names, "Move"); ++i)
+    {
+        if (i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        names.clear();
+        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, character));
+        ASSERT_TRUE(r.contains("result")) << r.dump();
+        for (const json& it : r["result"].value("items", json::array()))
+            names.push_back(it.value("insertText", it.value("label", "")));
+    }
+    EXPECT_TRUE(contains_name(names, "Move"))
+        << "no member of the base after 40 requests, " << state << ", " << names.size() << " names";
+}
+
 TEST(LanguageServer, CompletionWithABrokenTextAfterTheWordListsTheBaseMembers)
 {
     REQUIRE_CLANGD();
-    // shortcut: "(;" after the word gives no member yet (no generated line maps), add it when HOT-246 is complete
-    for (const char* tail : {"\n        foo(;", "\n        }}"})
+    for (const char* tail :
+        {"\n        int x = (;", " = (;", "\n        foo(;", "\n        }}", "\n        if (", " + ;"})
         for (int cache = 0; cache < 2; ++cache)
         {
             const EnvGuard env("HOT_LS_THIS_CACHE", cache ? "1" : "0");
@@ -12788,19 +12805,21 @@ TEST(LanguageServer, CompletionWithABrokenTextAfterTheWordListsTheBaseMembers)
             std::string text = this_script("Base", "Mo", 1);
             text.insert(text.find("Mo\n") + 2, tail);
             s.client->change(s.uri, 2, text);
-            std::vector<std::string> names;
-            for (int i = 0; i < 40 && !contains_name(names, "Move"); ++i)
-            {
-                names.clear();
-                const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, 10));
-                ASSERT_TRUE(r.contains("result")) << r.dump();
-                for (const json& it : r["result"].value("items", json::array()))
-                    names.push_back(it.value("insertText", it.value("label", "")));
-                std::this_thread::sleep_for(std::chrono::milliseconds(250));
-            }
-            EXPECT_TRUE(contains_name(names, "Move")) << "no member of the base after 40 requests, cache " << cache
-                                                      << ", tail " << tail << ", " << names.size() << " names";
+            expect_base_member(s, 10, "cache " + std::to_string(cache) + ", tail " + tail);
         }
+}
+
+// HOT-246: the text has the error at the open, so no text translated before. A class follows the broken body.
+TEST(LanguageServer, CompletionInATextThatIsBrokenAtTheOpenListsTheBaseMembers)
+{
+    REQUIRE_CLANGD();
+    for (const std::string& word : {std::string("Mo"), std::string("this.Mo")})
+    {
+        std::string text = this_script("Base", word, 1) + "class After { public int x = 1; }\n";
+        text.insert(text.find("Mo\n") + 2, "\n        int x = (;");
+        Session s(true, text, nullptr, nullptr, {{"base.hot", kThisBase}});
+        expect_base_member(s, 8 + static_cast<int>(word.size()), "word " + word);
+    }
 }
 
 // HOT-53: the speculation sent its text to the full document, and then no patched text translates. The fallback asks at
