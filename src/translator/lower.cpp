@@ -517,16 +517,22 @@ struct Lowerer
 
     // The script text of an expression before the lowering, for the message of an implicit unwrap.
     // The parser keeps the source text only for "x!". The usual forms give the same text.
-    static std::string script_text(const Expr& e)
+    // The place that each pin copies: a message names the place, not the pin.
+    std::map<std::string, std::string> pin_texts = {};
+
+    std::string script_text(const Expr& e) const
     {
-        const auto t = [](const ExprP& p) { return p ? script_text(*p) : std::string(); };
+        const auto t = [this](const ExprP& p) { return p ? script_text(*p) : std::string(); };
         if (std::holds_alternative<ThisExpr>(e.v))
             return "this";
         if (const auto* n = std::get_if<NameExpr>(&e.v))
         {
             std::string s;
             for (const std::string& p : n->parts)
-                s += (s.empty() ? "" : ".") + p;
+            {
+                const auto pin = pin_texts.find(p);
+                s += (s.empty() ? "" : ".") + (pin != pin_texts.end() ? pin->second : p);
+            }
             return s + n->template_args;
         }
         if (const auto* m = std::get_if<MemberExpr>(&e.v))
@@ -7494,6 +7500,10 @@ struct Lowerer
         if (!sub)
             return;
         const std::string t = type_of(*sub);
+        const auto* bare = std::get_if<NameExpr>(&sub->v);
+        const bool member = bare && bare->parts.size() == 1 && !cx.locals.count(bare->parts[0])
+            && !is_module_var(bare->parts[0]) && is_this_member(bare->parts[0]);
+        pin_texts[pin] = (member ? "this." : "") + script_text(*sub);
         VarDeclStmt c;
         c.name = pin;
         c.is_const = true;

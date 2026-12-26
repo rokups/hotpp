@@ -464,9 +464,10 @@ TEST(ClassScopeTranslation, ConvertHookCannotUseAFieldOfAScriptObject)
                 + file_level + "class A { public int pet = 0;\n" + body + "}\n");
     };
     const std::string hook = "    private int convert_pet(N? old) ";
-    for (const char* bad : {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }",
-             "{ var x = g; return x == null ? 0 : x.V; }", "{ N n = list[0]; return n.V; }", "{ return list[0].V; }",
-             "{ old.V = 1; return 0; }", "{ old.V += 1; return 0; }", "{ return old.next == null ? 0 : 1; }"})
+    for (const char* bad :
+        {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }", "{ var x = g; return x == null ? 0 : x.V; }",
+            "{ return g.V; }", "{ N n = list[0]; return n.V; }", "{ return list[0].V; }", "{ old.V = 1; return 0; }",
+            "{ old.V += 1; return 0; }", "{ return old.next == null ? 0 : 1; }"})
     {
         const hotc::TranslateResult r = translate(hook + bad + "\n");
         EXPECT_FALSE(r.ok) << bad;

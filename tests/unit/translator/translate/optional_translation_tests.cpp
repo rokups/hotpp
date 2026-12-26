@@ -414,6 +414,17 @@ TEST(OptionalTranslation, CompoundAssignmentNeedsASimpleTarget)
     }
 }
 
+// The pin of a "ref" borrow is a hidden local. The null message names the place of the script.
+TEST(OptionalTranslation, TheNullMessageOfAPinNamesThePlace)
+{
+    const hotc::TranslateResult r = script(
+        "    public int x = 0;\n    public Foo? fld = null;\n"
+        "    public void F() { ref var q = fld.x; q = 1; }\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "'this.fld' is null")) << r.cpp;
+    EXPECT_FALSE(has(r.cpp, "__pin' is null")) << r.cpp;
+}
+
 TEST(OptionalTranslation, AStaticCallThroughAMemberIsNoWriteOfAReadonlyMethod)
 {
     const hotc::TranslateResult r = translate_text(
