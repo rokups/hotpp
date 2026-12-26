@@ -158,7 +158,7 @@ static void Leaf__init_n(void*, void* f) { using T = int32_t; new (f) T(1); }
 static_assert(offsetof(hot_state_Leaf, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Leaf_fields[] = {
     {"n", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Leaf, n), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Leaf__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953215033699813238ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Leaf__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953215033699813238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

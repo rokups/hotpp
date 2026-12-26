@@ -38,7 +38,8 @@ struct V2
 template <class T> hot::FieldInfo mk(const char* name, uint32_t off)
 {
     return {name, nullptr, hot::type_key<T>(), off, sizeof(T), alignof(T), hot::field_flags<T>(), nullptr,
-        hot::move_field<T>, hot::field_destroyer<T>()};
+        hot::move_field<T>, hot::field_destroyer<T>(),
+        nullptr, nullptr, nullptr, hot::field_copy<T>(), hot::field_blank<T>()};
 }
 
 hot::FieldInfo fields1[] = {mk<int>("a", offsetof(V1, a)), mk<float>("b", offsetof(V1, b))};

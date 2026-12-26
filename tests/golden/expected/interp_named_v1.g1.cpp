@@ -77,9 +77,9 @@ static void Meter__init_count(void*, void* f) { using T = int32_t; new (f) T(3);
 static_assert(offsetof(hot_state_Meter, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Meter_fields[] = {
     {"level", nullptr, typeid(hot::typekey_t<float>).name(), offsetof(hot_state_Meter, level), sizeof(float),
-     alignof(float), hot::field_flags<float>(), Meter__init_level, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), nullptr, 687496239866478178ull},
+     alignof(float), hot::field_flags<float>(), Meter__init_level, hot::move_field<float>, hot::field_destroyer<float>(), nullptr, nullptr, nullptr, hot::field_copy<float>(), hot::field_blank<float>(), nullptr, 687496239866478178ull},
     {"count", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Meter, count), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Meter__init_count, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953212834676556816ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Meter__init_count, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953212834676556816ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

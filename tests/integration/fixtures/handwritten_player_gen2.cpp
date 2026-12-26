@@ -93,7 +93,7 @@ static const hot::FieldInfo Player_fields[] = {
     {"speed", nullptr, typeid(float).name(), offsetof(PlayerState_g2, speed), sizeof(float), alignof(float),
         kFloatFlags, init_speed, move_float, nullptr},
     {"shield", nullptr, typeid(float).name(), offsetof(PlayerState_g2, shield), sizeof(float), alignof(float),
-        kFloatFlags, init_shield, move_float, nullptr},
+        kFloatFlags, init_shield, move_float, nullptr, nullptr, nullptr, nullptr, nullptr, hot::field_blank<float>()},
 };
 
 static const hot::StateLayout Player_layout = {

@@ -37,11 +37,13 @@ struct Pt {
     template <class S_ = Pt> bool operator==(const Pt& o) const { const auto& __o = static_cast<const S_&>(o); return this->x == __o.x; }
     template <class S_ = Pt> bool operator!=(const Pt& o) const { return !(*this == static_cast<const S_&>(o)); }
 #line 40 "implicit_unwrap_v1.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Pt::x)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Pt*>(p); hot::blank_member(s->x); }
 };
 
 #line 7 "implicit_unwrap_v1.hot"
 static void Pt__init_x(void*, void* f) { using T = int32_t; new (f) T(1); }
-#line 45 "implicit_unwrap_v1.hot.cpp"
+#line 47 "implicit_unwrap_v1.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -51,7 +53,7 @@ static void Pt__init_x(void*, void* f) { using T = int32_t; new (f) T(1); }
 #endif
 static const hot::FieldInfo Pt_fields[] = {
     {"x", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Pt, x), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Pt__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953215033699813238ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Pt__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953215033699813238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -87,7 +89,7 @@ struct Item_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 10 "implicit_unwrap_v1.hot"
     ~Item_Shell() override { hot::destroy_state(this); }
-#line 91 "implicit_unwrap_v1.hot.cpp"
+#line 93 "implicit_unwrap_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -100,7 +102,7 @@ struct hot_state_Item {
 
 #line 11 "implicit_unwrap_v1.hot"
 static void Item__init_count(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 104 "implicit_unwrap_v1.hot.cpp"
+#line 106 "implicit_unwrap_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -112,7 +114,7 @@ static void Item__init_count(void*, void* f) { using T = int32_t; new (f) T(0); 
 static_assert(offsetof(hot_state_Item, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Item_fields[] = {
     {"count", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Item, count), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Item__init_count, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Item__init_count, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -148,7 +150,7 @@ HOT_HIDDEN static auto Item__plan()
     return std::make_pair(Item__super_args(), std::tuple<>());
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 152 "implicit_unwrap_v1.hot.cpp"
+#line 154 "implicit_unwrap_v1.hot.cpp"
 using Item_SuperArgs = decltype(Item__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -173,7 +175,7 @@ HOT_NODEBUG static hot::ShellBase* Item__construct(void* mem, const char* key, c
     return nullptr;
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 177 "implicit_unwrap_v1.hot.cpp"
+#line 179 "implicit_unwrap_v1.hot.cpp"
 
 static const char* const Item__construct_keys[] = {typeid(Item_SuperArgs).name(), nullptr};
 
@@ -191,7 +193,7 @@ HOT_HIDDEN static Item_Shell* Item__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 195 "implicit_unwrap_v1.hot.cpp"
+#line 197 "implicit_unwrap_v1.hot.cpp"
 #line 10 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Item_Shell* Item__build_value(void* __mem)
 #line 10 "implicit_unwrap_v1.hot"
@@ -204,7 +206,7 @@ HOT_HIDDEN static Item_Shell* Item__build([[maybe_unused]] bool __note)
     return __self;
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 208 "implicit_unwrap_v1.hot.cpp"
+#line 210 "implicit_unwrap_v1.hot.cpp"
 #line 10 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Item_Shell* Item__new()
 #line 10 "implicit_unwrap_v1.hot"
@@ -213,7 +215,7 @@ HOT_HIDDEN static Item_Shell* Item__build([[maybe_unused]] bool __note)
     return Item__build(true);
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 217 "implicit_unwrap_v1.hot.cpp"
+#line 219 "implicit_unwrap_v1.hot.cpp"
 #line 10 "implicit_unwrap_v1.hot"
 template <class __H>
 #line 10 "implicit_unwrap_v1.hot"
@@ -230,7 +232,7 @@ template <class __H>
     return __h;
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 234 "implicit_unwrap_v1.hot.cpp"
+#line 236 "implicit_unwrap_v1.hot.cpp"
 #line 10 "implicit_unwrap_v1.hot"
 template <int = 0>
 #line 10 "implicit_unwrap_v1.hot"
@@ -245,7 +247,7 @@ template <int = 0>
     return __h;
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 249 "implicit_unwrap_v1.hot.cpp"
+#line 251 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -259,7 +261,7 @@ static void Item__Bump__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, Item_SLOT_Bump);
 #line 12 "implicit_unwrap_v1.hot"
 }
-#line 263 "implicit_unwrap_v1.hot.cpp"
+#line 265 "implicit_unwrap_v1.hot.cpp"
 
 static void* Item___native__thunk(hot::ShellCore* __s)
 {
@@ -299,7 +301,7 @@ HOT_NODEBUG static hot::Instance Item_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 303 "implicit_unwrap_v1.hot.cpp"
+#line 305 "implicit_unwrap_v1.hot.cpp"
 
 #line 10 "implicit_unwrap_v1.hot"
 HOT_NODEBUG static hot::Instance Item__make_0([[maybe_unused]] void** __a)
@@ -309,7 +311,7 @@ HOT_NODEBUG static hot::Instance Item__make_0([[maybe_unused]] void** __a)
     return Item_create();
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 313 "implicit_unwrap_v1.hot.cpp"
+#line 315 "implicit_unwrap_v1.hot.cpp"
 #line 10 "implicit_unwrap_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Item__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 10 "implicit_unwrap_v1.hot"
@@ -320,7 +322,7 @@ HOT_NODEBUG static hot::ShellCore* Item__make_at_0([[maybe_unused]] void* __mem,
     return static_cast<Item_Shell* (*)(void*)>(&Item__build_value)(__mem);
 #line 10 "implicit_unwrap_v1.hot"
 }
-#line 324 "implicit_unwrap_v1.hot.cpp"
+#line 326 "implicit_unwrap_v1.hot.cpp"
 
 static const hot::CtorEntry Item__constructors[] = {
     {hot::ctor_key<>(), &Item__make_0, hot::ctor_write_mask<>(), &Item__make_at_0},
@@ -357,7 +359,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
     }
 #line 15 "implicit_unwrap_v1.hot"
     ~Holder_Shell() override { hot::destroy_state(this); }
-#line 361 "implicit_unwrap_v1.hot.cpp"
+#line 363 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
     HOT_NODEBUG void __hot_base_Tick(float a0)
 #line 15 "implicit_unwrap_v1.hot"
@@ -366,7 +368,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::Tick(a0);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 370 "implicit_unwrap_v1.hot.cpp"
+#line 372 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 15 "implicit_unwrap_v1.hot"
@@ -375,7 +377,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 379 "implicit_unwrap_v1.hot.cpp"
+#line 381 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 15 "implicit_unwrap_v1.hot"
@@ -384,7 +386,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 388 "implicit_unwrap_v1.hot.cpp"
+#line 390 "implicit_unwrap_v1.hot.cpp"
 
 #line 15 "implicit_unwrap_v1.hot"
     void Tick(float a0) override
@@ -394,7 +396,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_Tick, a0);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 398 "implicit_unwrap_v1.hot.cpp"
+#line 400 "implicit_unwrap_v1.hot.cpp"
 
 #line 15 "implicit_unwrap_v1.hot"
     void TakeDamage(float a0) override
@@ -404,7 +406,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Holder_SLOT_TakeDamage_f, a0);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 408 "implicit_unwrap_v1.hot.cpp"
+#line 410 "implicit_unwrap_v1.hot.cpp"
 
 #line 15 "implicit_unwrap_v1.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -414,7 +416,7 @@ struct Holder_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Holder_SLOT_TakeDamage_Af, a0, a1);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 418 "implicit_unwrap_v1.hot.cpp"
+#line 420 "implicit_unwrap_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -439,7 +441,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_Tick(a0);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 443 "implicit_unwrap_v1.hot.cpp"
+#line 445 "implicit_unwrap_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 15 "implicit_unwrap_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_f(float a0)
@@ -449,7 +451,7 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 453 "implicit_unwrap_v1.hot.cpp"
+#line 455 "implicit_unwrap_v1.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 15 "implicit_unwrap_v1.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -459,24 +461,24 @@ struct hot_state_Holder {
         return static_cast<Holder_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 15 "implicit_unwrap_v1.hot"
     }
-#line 463 "implicit_unwrap_v1.hot.cpp"
+#line 465 "implicit_unwrap_v1.hot.cpp"
 };
 
 #line 16 "implicit_unwrap_v1.hot"
 static void Holder__init_o(void*, void* f) { using T = std::optional<int32_t>; new (f) T(std::nullopt); }
-#line 468 "implicit_unwrap_v1.hot.cpp"
+#line 470 "implicit_unwrap_v1.hot.cpp"
 #line 17 "implicit_unwrap_v1.hot"
 static void Holder__init_p(void*, void* f) { using T = std::optional<Pt>; new (f) T(std::nullopt); }
-#line 471 "implicit_unwrap_v1.hot.cpp"
+#line 473 "implicit_unwrap_v1.hot.cpp"
 #line 18 "implicit_unwrap_v1.hot"
 static void Holder__init_arr(void*, void* f) { using T = std::vector<int32_t>; new (f) T(); }
-#line 474 "implicit_unwrap_v1.hot.cpp"
+#line 476 "implicit_unwrap_v1.hot.cpp"
 #line 19 "implicit_unwrap_v1.hot"
 static void Holder__init_n(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 477 "implicit_unwrap_v1.hot.cpp"
+#line 479 "implicit_unwrap_v1.hot.cpp"
 #line 20 "implicit_unwrap_v1.hot"
 static void Holder__init_it(void*, void* f) { using T = std::optional<std::shared_ptr<Item>>; new (f) T(std::nullopt); }
-#line 480 "implicit_unwrap_v1.hot.cpp"
+#line 482 "implicit_unwrap_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -488,15 +490,15 @@ static void Holder__init_it(void*, void* f) { using T = std::optional<std::share
 static_assert(offsetof(hot_state_Holder, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Holder_fields[] = {
     {"o", nullptr, typeid(hot::typekey_t<std::optional<int32_t>>).name(), offsetof(hot_state_Holder, o), sizeof(std::optional<int32_t>),
-     alignof(std::optional<int32_t>), hot::field_flags<std::optional<int32_t>>(), Holder__init_o, hot::move_field<std::optional<int32_t>>, hot::field_destroyer<std::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<int32_t>>(), nullptr, 4632549291958952238ull},
+     alignof(std::optional<int32_t>), hot::field_flags<std::optional<int32_t>>(), Holder__init_o, hot::move_field<std::optional<int32_t>>, hot::field_destroyer<std::optional<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<int32_t>>(), hot::field_blank<std::optional<int32_t>>(), nullptr, 4632549291958952238ull},
     {"p", nullptr, hot::layout_keyed(typeid(hot::typekey_t<std::optional<Pt>>).name(), "84059b7e8cf15e03"), offsetof(hot_state_Holder, p), sizeof(std::optional<Pt>),
-     alignof(std::optional<Pt>), hot::field_flags<std::optional<Pt>>(), Holder__init_p, hot::move_field<std::optional<Pt>>, hot::field_destroyer<std::optional<Pt>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<Pt>>(), nullptr, 4632549291958952238ull},
+     alignof(std::optional<Pt>), hot::field_flags<std::optional<Pt>>(), Holder__init_p, hot::move_field<std::optional<Pt>>, hot::field_destroyer<std::optional<Pt>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<Pt>>(), hot::field_blank<std::optional<Pt>>(), nullptr, 4632549291958952238ull},
     {"arr", nullptr, typeid(hot::typekey_t<std::vector<int32_t>>).name(), offsetof(hot_state_Holder, arr), sizeof(std::vector<int32_t>),
-     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Holder__init_arr, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
+     alignof(std::vector<int32_t>), hot::field_flags<std::vector<int32_t>>(), Holder__init_arr, hot::move_field<std::vector<int32_t>>, hot::field_destroyer<std::vector<int32_t>>(), nullptr, nullptr, nullptr, hot::field_copy<std::vector<int32_t>>(), hot::field_blank<std::vector<int32_t>>(), nullptr, 1469598103934665603ull},
     {"n", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Holder, n), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Holder__init_n, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"it", nullptr, typeid(hot::typekey_t<std::optional<std::shared_ptr<Item>>>).name(), offsetof(hot_state_Holder, it), sizeof(std::optional<std::shared_ptr<Item>>),
-     alignof(std::optional<std::shared_ptr<Item>>), hot::field_flags<std::optional<std::shared_ptr<Item>>>(), Holder__init_it, hot::move_field<std::optional<std::shared_ptr<Item>>>, hot::field_destroyer<std::optional<std::shared_ptr<Item>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<std::shared_ptr<Item>>>(), nullptr, 4632549291958952238ull},
+     alignof(std::optional<std::shared_ptr<Item>>), hot::field_flags<std::optional<std::shared_ptr<Item>>>(), Holder__init_it, hot::move_field<std::optional<std::shared_ptr<Item>>>, hot::field_destroyer<std::optional<std::shared_ptr<Item>>>(), nullptr, nullptr, nullptr, hot::field_copy<std::optional<std::shared_ptr<Item>>>(), hot::field_blank<std::optional<std::shared_ptr<Item>>>(), nullptr, 4632549291958952238ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -535,7 +537,7 @@ HOT_HIDDEN static auto Holder__plan()
     return std::make_pair(Holder__super_args(), std::tuple<>());
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 539 "implicit_unwrap_v1.hot.cpp"
+#line 541 "implicit_unwrap_v1.hot.cpp"
 using Holder_SuperArgs = decltype(Holder__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -560,7 +562,7 @@ HOT_NODEBUG static hot::ShellBase* Holder__construct(void* mem, const char* key,
     return nullptr;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 564 "implicit_unwrap_v1.hot.cpp"
+#line 566 "implicit_unwrap_v1.hot.cpp"
 
 static const char* const Holder__construct_keys[] = {typeid(Holder_SuperArgs).name(), nullptr};
 
@@ -578,7 +580,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 582 "implicit_unwrap_v1.hot.cpp"
+#line 584 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__build_value(void* __mem)
 #line 15 "implicit_unwrap_v1.hot"
@@ -591,7 +593,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return __self;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 595 "implicit_unwrap_v1.hot.cpp"
+#line 597 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Holder_Shell* Holder__new()
 #line 15 "implicit_unwrap_v1.hot"
@@ -600,7 +602,7 @@ HOT_HIDDEN static Holder_Shell* Holder__build([[maybe_unused]] bool __note)
     return Holder__build(true);
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 604 "implicit_unwrap_v1.hot.cpp"
+#line 606 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 template <class __H>
 #line 15 "implicit_unwrap_v1.hot"
@@ -617,7 +619,7 @@ template <class __H>
     return __h;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 621 "implicit_unwrap_v1.hot.cpp"
+#line 623 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 template <int = 0>
 #line 15 "implicit_unwrap_v1.hot"
@@ -632,7 +634,7 @@ template <int = 0>
     return __h;
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 636 "implicit_unwrap_v1.hot.cpp"
+#line 638 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -646,7 +648,7 @@ static void Holder__Take__thunk(Actor* __a, int32_t a)
     return hot::call<void(Actor*, int32_t)>(__self, Holder_SLOT_Take, a);
 #line 22 "implicit_unwrap_v1.hot"
 }
-#line 650 "implicit_unwrap_v1.hot.cpp"
+#line 652 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -660,7 +662,7 @@ static void Holder__TakeItem__thunk(Actor* __a, const std::shared_ptr<Item>& a)
     return hot::call<void(Actor*, const std::shared_ptr<Item>&)>(__self, Holder_SLOT_TakeItem, a);
 #line 23 "implicit_unwrap_v1.hot"
 }
-#line 664 "implicit_unwrap_v1.hot.cpp"
+#line 666 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -674,7 +676,7 @@ static int32_t Holder__Get__thunk(Actor* __a)
     return hot::call<int32_t(Actor*)>(__self, Holder_SLOT_Get);
 #line 25 "implicit_unwrap_v1.hot"
 }
-#line 678 "implicit_unwrap_v1.hot.cpp"
+#line 680 "implicit_unwrap_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -688,7 +690,7 @@ static void Holder__Run__thunk(Actor* __a)
     return hot::call<void(Actor*)>(__self, Holder_SLOT_Run);
 #line 29 "implicit_unwrap_v1.hot"
 }
-#line 692 "implicit_unwrap_v1.hot.cpp"
+#line 694 "implicit_unwrap_v1.hot.cpp"
 
 static void* Holder___native__thunk(hot::ShellCore* __s)
 {
@@ -734,7 +736,7 @@ HOT_NODEBUG static hot::Instance Holder_create()
     return {static_cast<Actor*>(p), p};
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 738 "implicit_unwrap_v1.hot.cpp"
+#line 740 "implicit_unwrap_v1.hot.cpp"
 
 #line 15 "implicit_unwrap_v1.hot"
 HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
@@ -744,7 +746,7 @@ HOT_NODEBUG static hot::Instance Holder__make_0([[maybe_unused]] void** __a)
     return Holder_create();
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 748 "implicit_unwrap_v1.hot.cpp"
+#line 750 "implicit_unwrap_v1.hot.cpp"
 #line 15 "implicit_unwrap_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 15 "implicit_unwrap_v1.hot"
@@ -755,7 +757,7 @@ HOT_NODEBUG static hot::ShellCore* Holder__make_at_0([[maybe_unused]] void* __me
     return static_cast<Holder_Shell* (*)(void*)>(&Holder__build_value)(__mem);
 #line 15 "implicit_unwrap_v1.hot"
 }
-#line 759 "implicit_unwrap_v1.hot.cpp"
+#line 761 "implicit_unwrap_v1.hot.cpp"
 
 static const hot::CtorEntry Holder__constructors[] = {
     {hot::ctor_key<>(), &Holder__make_0, hot::ctor_write_mask<>(), &Holder__make_at_0},
@@ -770,7 +772,7 @@ static const hot::CtorEntry Holder__constructors[] = {
     return state_of(__self)->Bump();
 #line 12 "implicit_unwrap_v1.hot"
 }
-#line 774 "implicit_unwrap_v1.hot.cpp"
+#line 776 "implicit_unwrap_v1.hot.cpp"
 #line 12 "implicit_unwrap_v1.hot"
 void hot_state_Item::Bump()
 #line 12 "implicit_unwrap_v1.hot"
@@ -797,7 +799,7 @@ void hot_state_Item::Bump()
     count = count + 1;
 #line 12 "implicit_unwrap_v1.hot"
 }
-#line 801 "implicit_unwrap_v1.hot.cpp"
+#line 803 "implicit_unwrap_v1.hot.cpp"
 
 #line 22 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__Take(Holder_Shell* __self, int32_t a)
@@ -807,7 +809,7 @@ void hot_state_Item::Bump()
     return state_of(__self)->Take(std::forward<int32_t>(a));
 #line 22 "implicit_unwrap_v1.hot"
 }
-#line 811 "implicit_unwrap_v1.hot.cpp"
+#line 813 "implicit_unwrap_v1.hot.cpp"
 #line 22 "implicit_unwrap_v1.hot"
 void hot_state_Holder::Take(int32_t const a)
 #line 22 "implicit_unwrap_v1.hot"
@@ -834,7 +836,7 @@ void hot_state_Holder::Take(int32_t const a)
     n = a;
 #line 22 "implicit_unwrap_v1.hot"
 }
-#line 838 "implicit_unwrap_v1.hot.cpp"
+#line 840 "implicit_unwrap_v1.hot.cpp"
 
 #line 23 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__TakeItem(Holder_Shell* __self, const std::shared_ptr<Item>& a)
@@ -844,7 +846,7 @@ void hot_state_Holder::Take(int32_t const a)
     return state_of(__self)->TakeItem(std::forward<const std::shared_ptr<Item>&>(a));
 #line 23 "implicit_unwrap_v1.hot"
 }
-#line 848 "implicit_unwrap_v1.hot.cpp"
+#line 850 "implicit_unwrap_v1.hot.cpp"
 #line 23 "implicit_unwrap_v1.hot"
 void hot_state_Holder::TakeItem(const std::shared_ptr<Item>& a)
 #line 23 "implicit_unwrap_v1.hot"
@@ -871,7 +873,7 @@ void hot_state_Holder::TakeItem(const std::shared_ptr<Item>& a)
     n = state_of(hot::shell_of<Item_Shell>(a, "Item"))->count;
 #line 23 "implicit_unwrap_v1.hot"
 }
-#line 875 "implicit_unwrap_v1.hot.cpp"
+#line 877 "implicit_unwrap_v1.hot.cpp"
 
 #line 25 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Holder__Get(Holder_Shell* __self)
@@ -881,7 +883,7 @@ void hot_state_Holder::TakeItem(const std::shared_ptr<Item>& a)
     return state_of(__self)->Get();
 #line 25 "implicit_unwrap_v1.hot"
 }
-#line 885 "implicit_unwrap_v1.hot.cpp"
+#line 887 "implicit_unwrap_v1.hot.cpp"
 #line 25 "implicit_unwrap_v1.hot"
 int32_t hot_state_Holder::Get()
 #line 25 "implicit_unwrap_v1.hot"
@@ -908,7 +910,7 @@ int32_t hot_state_Holder::Get()
     return hot::nonnull(o, "implicit_unwrap_v1.hot:26: 'o' is null");
 #line 27 "implicit_unwrap_v1.hot"
 }
-#line 912 "implicit_unwrap_v1.hot.cpp"
+#line 914 "implicit_unwrap_v1.hot.cpp"
 
 #line 29 "implicit_unwrap_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Holder__Run(Holder_Shell* __self)
@@ -918,7 +920,7 @@ int32_t hot_state_Holder::Get()
     return state_of(__self)->Run();
 #line 29 "implicit_unwrap_v1.hot"
 }
-#line 922 "implicit_unwrap_v1.hot.cpp"
+#line 924 "implicit_unwrap_v1.hot.cpp"
 #line 29 "implicit_unwrap_v1.hot"
 void hot_state_Holder::Run()
 #line 29 "implicit_unwrap_v1.hot"
@@ -1049,7 +1051,7 @@ void hot_state_Holder::Run()
     it = std::nullopt;
 #line 57 "implicit_unwrap_v1.hot"
 }
-#line 1053 "implicit_unwrap_v1.hot.cpp"
+#line 1055 "implicit_unwrap_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -36,11 +36,13 @@ struct Vec {
     template <class S_ = Vec> bool operator==(const Vec& o) const { const auto& __o = static_cast<const S_&>(o); return this->x == __o.x; }
     template <class S_ = Vec> bool operator!=(const Vec& o) const { return !(*this == static_cast<const S_&>(o)); }
 #line 39 "functions_v2.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Vec::x)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Vec*>(p); hot::blank_member(s->x); }
 };
 
 #line 25 "functions_v2.hot"
 static void Vec__init_x(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 44 "functions_v2.hot.cpp"
+#line 46 "functions_v2.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -50,7 +52,7 @@ static void Vec__init_x(void*, void* f) { using T = int32_t; new (f) T(0); }
 #endif
 static const hot::FieldInfo Vec_fields[] = {
     {"x", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Vec, x), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Vec__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Vec__init_x, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -88,7 +90,7 @@ struct Hero_Shell final : Actor, hot::ShellBase {
     }
 #line 32 "functions_v2.hot"
     ~Hero_Shell() override { hot::destroy_state(this); }
-#line 92 "functions_v2.hot.cpp"
+#line 94 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 32 "functions_v2.hot"
@@ -97,7 +99,7 @@ struct Hero_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 32 "functions_v2.hot"
     }
-#line 101 "functions_v2.hot.cpp"
+#line 103 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 32 "functions_v2.hot"
@@ -106,7 +108,7 @@ struct Hero_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 32 "functions_v2.hot"
     }
-#line 110 "functions_v2.hot.cpp"
+#line 112 "functions_v2.hot.cpp"
 
 #line 32 "functions_v2.hot"
     void Tick(float a0) override
@@ -116,7 +118,7 @@ struct Hero_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Hero_SLOT_Tick, a0);
 #line 32 "functions_v2.hot"
     }
-#line 120 "functions_v2.hot.cpp"
+#line 122 "functions_v2.hot.cpp"
 
 #line 32 "functions_v2.hot"
     void TakeDamage(float a0) override
@@ -126,7 +128,7 @@ struct Hero_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Hero_SLOT_TakeDamage_f, a0);
 #line 32 "functions_v2.hot"
     }
-#line 130 "functions_v2.hot.cpp"
+#line 132 "functions_v2.hot.cpp"
 
 #line 32 "functions_v2.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -136,7 +138,7 @@ struct Hero_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Hero_SLOT_TakeDamage_Af, a0, a1);
 #line 32 "functions_v2.hot"
     }
-#line 140 "functions_v2.hot.cpp"
+#line 142 "functions_v2.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -159,7 +161,7 @@ struct hot_state_Hero {
         return static_cast<Hero_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 32 "functions_v2.hot"
     }
-#line 163 "functions_v2.hot.cpp"
+#line 165 "functions_v2.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 32 "functions_v2.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -169,27 +171,27 @@ struct hot_state_Hero {
         return static_cast<Hero_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 32 "functions_v2.hot"
     }
-#line 173 "functions_v2.hot.cpp"
+#line 175 "functions_v2.hot.cpp"
 };
 
 #line 33 "functions_v2.hot"
 static void Hero__init_sum(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 178 "functions_v2.hot.cpp"
+#line 180 "functions_v2.hot.cpp"
 #line 34 "functions_v2.hot"
 static void Hero__init_weight(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 181 "functions_v2.hot.cpp"
+#line 183 "functions_v2.hot.cpp"
 #line 35 "functions_v2.hot"
 static void Hero__init_fact(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 184 "functions_v2.hot.cpp"
+#line 186 "functions_v2.hot.cpp"
 #line 36 "functions_v2.hot"
 static void Hero__init_scaled(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 187 "functions_v2.hot.cpp"
+#line 189 "functions_v2.hot.cpp"
 #line 37 "functions_v2.hot"
 static void Hero__init_scaled2(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 190 "functions_v2.hot.cpp"
+#line 192 "functions_v2.hot.cpp"
 #line 38 "functions_v2.hot"
 static void Hero__init_twice(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 193 "functions_v2.hot.cpp"
+#line 195 "functions_v2.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -201,17 +203,17 @@ static void Hero__init_twice(void*, void* f) { using T = int32_t; new (f) T(0); 
 static_assert(offsetof(hot_state_Hero, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Hero_fields[] = {
     {"sum", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Hero, sum), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_sum, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"weight", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Hero, weight), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_weight, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_weight, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"fact", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Hero, fact), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_fact, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_fact, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"scaled", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Hero, scaled), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_scaled, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_scaled, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"scaled2", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Hero, scaled2), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_scaled2, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_scaled2, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
     {"twice", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Hero, twice), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Hero__init_twice, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -246,7 +248,7 @@ HOT_HIDDEN static auto Hero__plan()
     return std::make_pair(Hero__super_args(), std::tuple<>());
 #line 32 "functions_v2.hot"
 }
-#line 250 "functions_v2.hot.cpp"
+#line 252 "functions_v2.hot.cpp"
 using Hero_SuperArgs = decltype(Hero__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -271,7 +273,7 @@ HOT_NODEBUG static hot::ShellBase* Hero__construct(void* mem, const char* key, c
     return nullptr;
 #line 32 "functions_v2.hot"
 }
-#line 275 "functions_v2.hot.cpp"
+#line 277 "functions_v2.hot.cpp"
 
 static const char* const Hero__construct_keys[] = {typeid(Hero_SuperArgs).name(), nullptr};
 
@@ -289,7 +291,7 @@ HOT_HIDDEN static Hero_Shell* Hero__build([[maybe_unused]] bool __note)
     return __self;
 #line 32 "functions_v2.hot"
 }
-#line 293 "functions_v2.hot.cpp"
+#line 295 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Hero_Shell* Hero__build_value(void* __mem)
 #line 32 "functions_v2.hot"
@@ -302,7 +304,7 @@ HOT_HIDDEN static Hero_Shell* Hero__build([[maybe_unused]] bool __note)
     return __self;
 #line 32 "functions_v2.hot"
 }
-#line 306 "functions_v2.hot.cpp"
+#line 308 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Hero_Shell* Hero__new()
 #line 32 "functions_v2.hot"
@@ -311,7 +313,7 @@ HOT_HIDDEN static Hero_Shell* Hero__build([[maybe_unused]] bool __note)
     return Hero__build(true);
 #line 32 "functions_v2.hot"
 }
-#line 315 "functions_v2.hot.cpp"
+#line 317 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
 template <class __H>
 #line 32 "functions_v2.hot"
@@ -328,7 +330,7 @@ template <class __H>
     return __h;
 #line 32 "functions_v2.hot"
 }
-#line 332 "functions_v2.hot.cpp"
+#line 334 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
 template <int = 0>
 #line 32 "functions_v2.hot"
@@ -343,7 +345,7 @@ template <int = 0>
     return __h;
 #line 32 "functions_v2.hot"
 }
-#line 347 "functions_v2.hot.cpp"
+#line 349 "functions_v2.hot.cpp"
 
 static void* Hero___native__thunk(hot::ShellCore* __s)
 {
@@ -385,7 +387,7 @@ HOT_NODEBUG static hot::Instance Hero_create()
     return {static_cast<Actor*>(p), p};
 #line 32 "functions_v2.hot"
 }
-#line 389 "functions_v2.hot.cpp"
+#line 391 "functions_v2.hot.cpp"
 
 #line 32 "functions_v2.hot"
 HOT_NODEBUG static hot::Instance Hero__make_0([[maybe_unused]] void** __a)
@@ -395,7 +397,7 @@ HOT_NODEBUG static hot::Instance Hero__make_0([[maybe_unused]] void** __a)
     return Hero_create();
 #line 32 "functions_v2.hot"
 }
-#line 399 "functions_v2.hot.cpp"
+#line 401 "functions_v2.hot.cpp"
 #line 32 "functions_v2.hot"
 HOT_NODEBUG static hot::ShellCore* Hero__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 32 "functions_v2.hot"
@@ -406,7 +408,7 @@ HOT_NODEBUG static hot::ShellCore* Hero__make_at_0([[maybe_unused]] void* __mem,
     return static_cast<Hero_Shell* (*)(void*)>(&Hero__build_value)(__mem);
 #line 32 "functions_v2.hot"
 }
-#line 410 "functions_v2.hot.cpp"
+#line 412 "functions_v2.hot.cpp"
 
 static const hot::CtorEntry Hero__constructors[] = {
     {hot::ctor_key<>(), &Hero__make_0, hot::ctor_write_mask<>(), &Hero__make_at_0},
@@ -439,7 +441,7 @@ struct Helper_Shell final : Actor, hot::ShellBase {
     }
 #line 55 "functions_v2.hot"
     ~Helper_Shell() override { hot::destroy_state(this); }
-#line 443 "functions_v2.hot.cpp"
+#line 445 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_f(float a0)
 #line 55 "functions_v2.hot"
@@ -448,7 +450,7 @@ struct Helper_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0);
 #line 55 "functions_v2.hot"
     }
-#line 452 "functions_v2.hot.cpp"
+#line 454 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
     HOT_NODEBUG void __hot_base_TakeDamage_Af(Actor& a0, float a1)
 #line 55 "functions_v2.hot"
@@ -457,7 +459,7 @@ struct Helper_Shell final : Actor, hot::ShellBase {
         return Actor::TakeDamage(a0, a1);
 #line 55 "functions_v2.hot"
     }
-#line 461 "functions_v2.hot.cpp"
+#line 463 "functions_v2.hot.cpp"
 
 #line 55 "functions_v2.hot"
     void Tick(float a0) override
@@ -467,7 +469,7 @@ struct Helper_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Helper_SLOT_Tick, a0);
 #line 55 "functions_v2.hot"
     }
-#line 471 "functions_v2.hot.cpp"
+#line 473 "functions_v2.hot.cpp"
 
 #line 55 "functions_v2.hot"
     void TakeDamage(float a0) override
@@ -477,7 +479,7 @@ struct Helper_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, float)>(this, Helper_SLOT_TakeDamage_f, a0);
 #line 55 "functions_v2.hot"
     }
-#line 481 "functions_v2.hot.cpp"
+#line 483 "functions_v2.hot.cpp"
 
 #line 55 "functions_v2.hot"
     void TakeDamage(Actor& a0, float a1) override
@@ -487,7 +489,7 @@ struct Helper_Shell final : Actor, hot::ShellBase {
         return hot::call<void(Actor*, Actor&, float)>(this, Helper_SLOT_TakeDamage_Af, a0, a1);
 #line 55 "functions_v2.hot"
     }
-#line 491 "functions_v2.hot.cpp"
+#line 493 "functions_v2.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -505,7 +507,7 @@ struct hot_state_Helper {
         return static_cast<Helper_Shell*>(__hot_owner)->__hot_base_TakeDamage_f(a0);
 #line 55 "functions_v2.hot"
     }
-#line 509 "functions_v2.hot.cpp"
+#line 511 "functions_v2.hot.cpp"
     // Not overridden: call the implementation of Actor.
 #line 55 "functions_v2.hot"
     HOT_NODEBUG void __fwd_TakeDamage_Af(Actor& a0, float a1)
@@ -515,12 +517,12 @@ struct hot_state_Helper {
         return static_cast<Helper_Shell*>(__hot_owner)->__hot_base_TakeDamage_Af(a0, a1);
 #line 55 "functions_v2.hot"
     }
-#line 519 "functions_v2.hot.cpp"
+#line 521 "functions_v2.hot.cpp"
 };
 
 #line 56 "functions_v2.hot"
 static void Helper__init_seen(void*, void* f) { using T = int32_t; new (f) T(0); }
-#line 524 "functions_v2.hot.cpp"
+#line 526 "functions_v2.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -532,7 +534,7 @@ static void Helper__init_seen(void*, void* f) { using T = int32_t; new (f) T(0);
 static_assert(offsetof(hot_state_Helper, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Helper_fields[] = {
     {"seen", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Helper, seen), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Helper__init_seen, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953216133211441449ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Helper__init_seen, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953216133211441449ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -567,7 +569,7 @@ HOT_HIDDEN static auto Helper__plan()
     return std::make_pair(Helper__super_args(), std::tuple<>());
 #line 55 "functions_v2.hot"
 }
-#line 571 "functions_v2.hot.cpp"
+#line 573 "functions_v2.hot.cpp"
 using Helper_SuperArgs = decltype(Helper__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -592,7 +594,7 @@ HOT_NODEBUG static hot::ShellBase* Helper__construct(void* mem, const char* key,
     return nullptr;
 #line 55 "functions_v2.hot"
 }
-#line 596 "functions_v2.hot.cpp"
+#line 598 "functions_v2.hot.cpp"
 
 static const char* const Helper__construct_keys[] = {typeid(Helper_SuperArgs).name(), nullptr};
 
@@ -610,7 +612,7 @@ HOT_HIDDEN static Helper_Shell* Helper__build([[maybe_unused]] bool __note)
     return __self;
 #line 55 "functions_v2.hot"
 }
-#line 614 "functions_v2.hot.cpp"
+#line 616 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Helper_Shell* Helper__build_value(void* __mem)
 #line 55 "functions_v2.hot"
@@ -623,7 +625,7 @@ HOT_HIDDEN static Helper_Shell* Helper__build([[maybe_unused]] bool __note)
     return __self;
 #line 55 "functions_v2.hot"
 }
-#line 627 "functions_v2.hot.cpp"
+#line 629 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static Helper_Shell* Helper__new()
 #line 55 "functions_v2.hot"
@@ -632,7 +634,7 @@ HOT_HIDDEN static Helper_Shell* Helper__build([[maybe_unused]] bool __note)
     return Helper__build(true);
 #line 55 "functions_v2.hot"
 }
-#line 636 "functions_v2.hot.cpp"
+#line 638 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
 template <class __H>
 #line 55 "functions_v2.hot"
@@ -649,7 +651,7 @@ template <class __H>
     return __h;
 #line 55 "functions_v2.hot"
 }
-#line 653 "functions_v2.hot.cpp"
+#line 655 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
 template <int = 0>
 #line 55 "functions_v2.hot"
@@ -664,7 +666,7 @@ template <int = 0>
     return __h;
 #line 55 "functions_v2.hot"
 }
-#line 668 "functions_v2.hot.cpp"
+#line 670 "functions_v2.hot.cpp"
 
 static void* Helper___native__thunk(hot::ShellCore* __s)
 {
@@ -706,7 +708,7 @@ HOT_NODEBUG static hot::Instance Helper_create()
     return {static_cast<Actor*>(p), p};
 #line 55 "functions_v2.hot"
 }
-#line 710 "functions_v2.hot.cpp"
+#line 712 "functions_v2.hot.cpp"
 
 #line 55 "functions_v2.hot"
 HOT_NODEBUG static hot::Instance Helper__make_0([[maybe_unused]] void** __a)
@@ -716,7 +718,7 @@ HOT_NODEBUG static hot::Instance Helper__make_0([[maybe_unused]] void** __a)
     return Helper_create();
 #line 55 "functions_v2.hot"
 }
-#line 720 "functions_v2.hot.cpp"
+#line 722 "functions_v2.hot.cpp"
 #line 55 "functions_v2.hot"
 HOT_NODEBUG static hot::ShellCore* Helper__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 55 "functions_v2.hot"
@@ -727,7 +729,7 @@ HOT_NODEBUG static hot::ShellCore* Helper__make_at_0([[maybe_unused]] void* __me
     return static_cast<Helper_Shell* (*)(void*)>(&Helper__build_value)(__mem);
 #line 55 "functions_v2.hot"
 }
-#line 731 "functions_v2.hot.cpp"
+#line 733 "functions_v2.hot.cpp"
 
 static const hot::CtorEntry Helper__constructors[] = {
     {hot::ctor_key<>(), &Helper__make_0, hot::ctor_write_mask<>(), &Helper__make_at_0},
@@ -740,7 +742,7 @@ static const hot::CtorEntry Helper__constructors[] = {
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Fact(int32_t n);
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Scale(int32_t x, int32_t k = 3);
 
-#line 744 "functions_v2.hot.cpp"
+#line 746 "functions_v2.hot.cpp"
 // ---------------------------------------------------------------- function bodies
 #line 44 "functions_v2.hot"
 void hot_state_Hero::Tick(float dt)
@@ -788,7 +790,7 @@ void hot_state_Hero::Tick(float dt)
     __st->twice = Vec__s_Twice(21);
 #line 51 "functions_v2.hot"
 }
-#line 792 "functions_v2.hot.cpp"
+#line 794 "functions_v2.hot.cpp"
 
 #line 58 "functions_v2.hot"
 void hot_state_Helper::Tick(float dt)
@@ -816,7 +818,7 @@ void hot_state_Helper::Tick(float dt)
     __st->seen = Hero__s_Weight(100) + hot_fn_Add(1, 1);
 #line 60 "functions_v2.hot"
 }
-#line 820 "functions_v2.hot.cpp"
+#line 822 "functions_v2.hot.cpp"
 
 #line 27 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Vec__s_Twice(int32_t v)
@@ -832,7 +834,7 @@ void hot_state_Helper::Tick(float dt)
     return v * 2;
 #line 29 "functions_v2.hot"
 }
-#line 836 "functions_v2.hot.cpp"
+#line 838 "functions_v2.hot.cpp"
 
 #line 40 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Hero__s_Weight(int32_t m)
@@ -848,7 +850,7 @@ void hot_state_Helper::Tick(float dt)
     return m + 2;
 #line 42 "functions_v2.hot"
 }
-#line 852 "functions_v2.hot.cpp"
+#line 854 "functions_v2.hot.cpp"
 
 #line 9 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Add(int32_t a, int32_t b)
@@ -864,7 +866,7 @@ void hot_state_Helper::Tick(float dt)
     return a + b + 100;
 #line 11 "functions_v2.hot"
 }
-#line 868 "functions_v2.hot.cpp"
+#line 870 "functions_v2.hot.cpp"
 
 #line 13 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Fact(int32_t n)
@@ -890,7 +892,7 @@ void hot_state_Helper::Tick(float dt)
     return n * hot_fn_Fact(n - 1);
 #line 18 "functions_v2.hot"
 }
-#line 894 "functions_v2.hot.cpp"
+#line 896 "functions_v2.hot.cpp"
 
 #line 20 "functions_v2.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t hot_fn_Scale(int32_t x, int32_t k)
@@ -906,7 +908,7 @@ void hot_state_Helper::Tick(float dt)
     return x * k;
 #line 22 "functions_v2.hot"
 }
-#line 910 "functions_v2.hot.cpp"
+#line 912 "functions_v2.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

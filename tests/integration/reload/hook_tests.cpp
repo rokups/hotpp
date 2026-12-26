@@ -278,7 +278,7 @@ TEST_P(BackendTests, ConvertHookCanDestroyObjectsOfTheBatch)
     EXPECT_EQ(notes.find("pet"), std::string::npos) << notes; // no hook on a dead object
 }
 
-// A field initializer makes an object during the migration. The next reload migrates that object.
+// A field initializer makes an object during the commit. The next reload migrates that object.
 TEST_P(BackendTests, ObjectOfAFieldInitializerMigratesAtTheNextReload)
 {
     const auto script = [](int v)
@@ -318,6 +318,147 @@ TEST_P(BackendTests, ObjectOfAFieldInitializerMigratesAtTheNextReload)
     EXPECT_NE(Util::Notes().find("toy"), std::string::npos) << Util::Notes();
 }
 
+// HOT-226: the initializers run after all objects have the new layout and after the switch to the new
+// code. Loads "v1", makes a Keeper, runs one frame and reloads to "v2".
+void reload_keeper(hot::Backend& backend, Session& s, const std::string& v1, const std::string& v2)
+{
+    const std::string path = std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_init_order.hot";
+    hot::LoadResult m1 = backend.load({path, v1, {}}, 1);
+    ASSERT_TRUE(m1) << m1.error;
+    hot::LoadResult m2 = backend.load({path, v2, {}}, 2);
+    ASSERT_TRUE(m2) << m2.error;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*m1.module), "Keeper"));
+    s.world.Tick(kDt);
+    s.commit_at_frame_boundary();
+    ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*m2.module)));
+    const hot::ReloadResult r = s.loader.commit_pending();
+    ASSERT_EQ(r.status, hot::ReloadStatus::Applied) << r.error;
+}
+
+// Effects a and e: the initializer reads a moved field of a live object, and it changes the object.
+TEST_P(BackendTests, InitializerReadsAndChangesALiveObjectWithTheNewLayout)
+{
+    const auto script = [](bool two)
+    {
+        return std::string("using \"Actor.h\";\nusing <string>;\nclass Reg {\n")
+            + (two ? "    public std.string pad = \"a long string that does not fit in small string storage\";\n" : "")
+            + "    public int count = 41;\n    public int Bump() { this.count = this.count + 1; return this.count; }\n}\n"
+              "Reg? g_reg;\nclass Fn {\n    public int Peek() { Reg? r = g_reg; return r.count; }\n"
+              "    public int Bump() { Reg? r = g_reg; return r.Bump(); }\n}\n"
+              "class Keeper : Actor {\n    public int total = 0;\n"
+            + (two ? "    public int c = new Fn().Peek();\n    public int e = new Fn().Bump();\n" : "")
+            + "    public override void Tick(float dt) { if (g_reg == null) g_reg = new Reg(); this.total = new Fn().Peek(); }\n}\n";
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(reload_keeper(*backend, s, script(false), script(true)));
+    ASSERT_NE(fld<int>(s, "c"), nullptr);
+    EXPECT_EQ(*fld<int>(s, "c"), 41);
+    EXPECT_EQ(*fld<int>(s, "e"), 42);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 42);
+}
+
+// Effect d: a constructor and a method of the own unit run. The constructor of a
+// value struct runs one time for each value: the blank value does not run it.
+TEST_P(BackendTests, InitializerRunsTheCodeOfItsOwnUnit)
+{
+    const auto script = [](bool two)
+    {
+        return std::string(
+                   "using \"Actor.h\";\nusing \"Util.h\";\nusing <array>;\n"
+                   "class Toy {\n    public int id = 1;\n    public Toy() { }\n"
+                   "    public Toy(int v) { this.id = v; }\n    public int Twice() { return this.id * 2; }\n}\n"
+                   "struct Slot {\n    public int n = 2;\n    public Slot() { this.n = 5; Util.Note(\"slot\"); }\n}\n")
+            + (two ? "Slot g_slot = new Slot();\n" : "") + "class Keeper : Actor {\n    public int total = 0;\n"
+            + (two ? "    public Toy t = new Toy(3);\n    public int m = new Toy(10).Twice();\n"
+                     "    public Slot slot = new Slot();\n    public std.array<Slot, 2> slots;\n"
+                     "    public Value<Toy> v = new Toy(6);\n"
+                   : "")
+            + "    public override void Tick(float dt) { this.total = "
+            + (two ? "this.t.id + g_slot.n * 10 + this.slot.n * 100 + this.slots[1].n * 1000 + this.v.id * 10000" : "1")
+            + "; }\n}\n";
+    };
+    Session s;
+    const uint64_t stale = hot::stale_call_count();
+    Util::ClearNotes();
+    ASSERT_NO_FATAL_FAILURE(reload_keeper(*backend, s, script(false), script(true)));
+    ASSERT_NE(fld<int>(s, "m"), nullptr);
+    EXPECT_EQ(*fld<int>(s, "m"), 20);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 65553);
+    EXPECT_EQ(hot::stale_call_count(), stale);
+    const std::string notes = Util::Notes();
+    size_t slots = 0;
+    for (size_t p = notes.find("slot"); p != std::string::npos; p = notes.find("slot", p + 1))
+        ++slots;
+    EXPECT_EQ(slots, 4u) << notes;
+}
+
+// A new field has the default value of its type until its initializer runs. The Keeper is older than
+// the Node, so its initializers run first. An empty value object throws at its use.
+TEST_P(BackendTests, InitializerSeesTheDefaultValueOfANewFieldOfAnotherObject)
+{
+    const auto script = [](bool two)
+    {
+        return std::string("using \"Actor.h\";\nusing <string>;\nclass Extra { public int n = 3; }\n"
+                           "class Node {\n    public int id = 1;\n")
+            + (two ? "    public std.string text = \"abc\";\n    public Value<Extra> extra = new Extra();\n" : "")
+            + "}\nclass Box { public Node node = new Node(); }\nBox? g_box;\n"
+              "class Fn {\n    public int Peek() { Box? b = g_box; "
+            + (two ? "return (int)b.node.text.size() + b.node.id * 10; }\n    public int PeekValue() {\n        Box? b = g_box;\n"
+                     "        try { return b.node.extra.n; } catch (NullReferenceException e) { return 100; }\n    }\n"
+                   : "return b.node.id; }\n")
+            + "}\nclass Keeper : Actor {\n    public int total = 0;\n"
+            + (two ? "    public int c = new Fn().Peek();\n    public int d = new Fn().PeekValue();\n" : "")
+            + "    public override void Tick(float dt) {\n        "
+            + "if (g_box == null) g_box = new Box();\n        "
+            + (two ? "this.total = new Fn().Peek() * 10 + new Fn().PeekValue();" : "") + "\n    }\n}\n";
+    };
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(reload_keeper(*backend, s, script(false), script(true)));
+    EXPECT_EQ(*fld<int>(s, "c"), 10);
+    EXPECT_EQ(*fld<int>(s, "d"), 100);
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 133);
+}
+
+// An initializer destroys another object of the batch, and one destroys its own object. The new
+// fields after it and the hooks of a dead object do not run. The holder has move-only fields: the old
+// block of a copied handle keeps the object alive until the end of the commit. Run it under ASan.
+TEST_P(BackendTests, InitializerCanDestroyObjectsOfTheBatch)
+{
+    const auto script = [](bool two)
+    {
+        const std::string text = "\"a long string that does not fit in small string storage\"";
+        return std::string("using \"Actor.h\";\nusing \"Util.h\";\nusing <string>;\nusing <memory>;\n"
+                           "class Holder {\n    public std.unique_ptr<std.shared_ptr<void>> own;\n"
+                           "    public std.unique_ptr<std.shared_ptr<void>> killer;\n"
+                           "    public std.unique_ptr<std.shared_ptr<void>> victim;\n}\nHolder? g_h;\n"
+                           "class Fn {\n    public std.string KillOwn() { Holder? h = g_h; h.own = null; return ") + text + "; }\n"
+              "    public std.string KillVictim() { Holder? h = g_h; h.victim = null; return " + text + "; }\n"
+              "    public int Note() { Util.Note(\"after\"); return 1; }\n}\n"
+              "class Own {\n    public std.string name = " + text + ";\n"
+            + (two ? "    public std.string s = new Fn().KillOwn();\n    public int after = new Fn().Note();\n" : "")
+            + "    public void onReload(OldState old) { Util.Note(\"own hook\"); }\n}\n"
+              "class Killer {\n    public int id = 1;\n" + (two ? "    public std.string s = new Fn().KillVictim();\n" : "")
+            + "}\nclass Victim {\n    public std.string name = " + text + ";\n"
+            + (two ? "    public int after = new Fn().Note();\n    public std.string more = " + text + ";\n" : "")
+            + "    public void onReload(OldState old) { Util.Note(\"victim hook\"); }\n}\n"
+              "class Keeper : Actor {\n    public int total = 0;\n    public override void Tick(float dt) {\n        "
+            + "if (g_h == null) {\n            Holder? n = new Holder();\n"
+              "            n.own = std.make_unique<std.shared_ptr<void>>(new Own());\n"
+              "            n.killer = std.make_unique<std.shared_ptr<void>>(new Killer());\n"
+              "            n.victim = std.make_unique<std.shared_ptr<void>>(new Victim());\n            g_h = n;\n        }\n        "
+            + (two ? "Holder? h = g_h; this.total = (h.own ? 0 : 1) + (h.victim ? 0 : 2);" : "") + "\n    }\n}\n";
+    };
+    Session s;
+    Util::ClearNotes();
+    ASSERT_NO_FATAL_FAILURE(reload_keeper(*backend, s, script(false), script(true)));
+    EXPECT_EQ(Util::Notes(), "");
+    s.world.Tick(kDt);
+    EXPECT_EQ(*fld<int>(s, "total"), 3);
+}
+
 const hot::ClassEntry* g_factory_entry = nullptr;
 std::vector<Actor*> g_made;
 
@@ -326,8 +467,8 @@ void make_one_more(Actor*)
     g_made.push_back(static_cast<Actor*>(g_factory_entry->create().native));
 }
 
-// A convert hook makes an object of its own class through a native factory. The commit migrates that
-// object, so its hook makes the next one. The commit must stop this.
+// A convert hook makes an object of its own class through a native factory. The records are old then,
+// so the runtime refuses it, and the commit stops.
 TEST_P(BackendTests, ConvertHookThatMakesItsOwnClassStopsTheCommit)
 {
     const auto script = [](int v)
@@ -355,7 +496,15 @@ TEST_P(BackendTests, ConvertHookThatMakesItsOwnClassStopsTheCommit)
     hot::set_restart_handler(nullptr);
     Util::SetProbe(nullptr);
     EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
-    EXPECT_LE(g_made.size(), 4u);
+    EXPECT_NE(r.error.find("a convert_ hook or a native constructor cannot make a script object while a reload"),
+        std::string::npos)
+        << r.error;
+    EXPECT_EQ(g_made.size(), 0u);
+    EXPECT_EQ(hot::active_generation, 1u);
+    // The refusal ends with the commit: the old generation can make objects again.
+    const hot::Instance next = g_factory_entry->create();
+    EXPECT_NE(next.native, nullptr);
+    delete static_cast<Actor*>(next.native);
     for (Actor* a : g_made)
         delete a;
     g_made.clear();

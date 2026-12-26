@@ -41,11 +41,13 @@ struct Rack {
     template <class S_ = Rack> bool operator==(const Rack& o) const { const auto& __o = static_cast<const S_&>(o); return this->held == __o.held; }
     template <class S_ = Rack> bool operator!=(const Rack& o) const { return !(*this == static_cast<const S_&>(o)); }
 #line 44 "weak_handle_v1.hot.cpp"
+    static constexpr bool __hot_can_blank() { return hot::can_blank<decltype(Rack::held)>(); }
+    static void __hot_blank(void* p) { [[maybe_unused]] auto* s = static_cast<Rack*>(p); hot::blank_member(s->held); }
 };
 
 #line 9 "weak_handle_v1.hot"
 static void Rack__init_held(void*, void* f) { using T = std::weak_ptr<Weapon>; new (f) T(); }
-#line 49 "weak_handle_v1.hot.cpp"
+#line 51 "weak_handle_v1.hot.cpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
@@ -55,7 +57,7 @@ static void Rack__init_held(void*, void* f) { using T = std::weak_ptr<Weapon>; n
 #endif
 static const hot::FieldInfo Rack_fields[] = {
     {"held", nullptr, typeid(hot::typekey_t<std::weak_ptr<Weapon>>).name(), offsetof(Rack, held), sizeof(std::weak_ptr<Weapon>),
-     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Rack__init_held, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
+     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Rack__init_held, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), hot::field_blank<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -99,7 +101,7 @@ struct Node_Shell final : hot::PlainObject, hot::ShellBase {
     }
 #line 13 "weak_handle_v1.hot"
     ~Node_Shell() override { hot::destroy_state(this); }
-#line 103 "weak_handle_v1.hot.cpp"
+#line 105 "weak_handle_v1.hot.cpp"
 };
 
 // ---------------------------------------------------------------- state
@@ -123,16 +125,16 @@ struct hot_state_Node {
 
 #line 14 "weak_handle_v1.hot"
 static void Node__init_child(void*, void* f) { using T = std::shared_ptr<Node>; new (f) T(nullptr); }
-#line 127 "weak_handle_v1.hot.cpp"
+#line 129 "weak_handle_v1.hot.cpp"
 #line 15 "weak_handle_v1.hot"
 static void Node__init_parent(void*, void* f) { using T = std::weak_ptr<Node>; new (f) T(); }
-#line 130 "weak_handle_v1.hot.cpp"
+#line 132 "weak_handle_v1.hot.cpp"
 #line 16 "weak_handle_v1.hot"
 static void Node__init_seen(void*, void* f) { using T = std::weak_ptr<Weapon>; new (f) T(); }
-#line 133 "weak_handle_v1.hot.cpp"
+#line 135 "weak_handle_v1.hot.cpp"
 #line 17 "weak_handle_v1.hot"
 static void Node__init_hp(void*, void* f) { using T = int32_t; new (f) T(5); }
-#line 136 "weak_handle_v1.hot.cpp"
+#line 138 "weak_handle_v1.hot.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -144,13 +146,13 @@ static void Node__init_hp(void*, void* f) { using T = int32_t; new (f) T(5); }
 static_assert(offsetof(hot_state_Node, __hot_owner) == 0, "the owner pointer must be the first member");
 static const hot::FieldInfo Node_fields[] = {
     {"child", nullptr, typeid(hot::typekey_t<std::shared_ptr<Node>>).name(), offsetof(hot_state_Node, child), sizeof(std::shared_ptr<Node>),
-     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_child, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>(), nullptr, 12016174467795742688ull},
+     alignof(std::shared_ptr<Node>), hot::field_flags<std::shared_ptr<Node>>(), Node__init_child, hot::move_field<std::shared_ptr<Node>>, hot::field_destroyer<std::shared_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::shared_ptr<Node>>(), hot::field_blank<std::shared_ptr<Node>>(), nullptr, 12016174467795742688ull},
     {"parent", nullptr, typeid(hot::typekey_t<std::weak_ptr<Node>>).name(), offsetof(hot_state_Node, parent), sizeof(std::weak_ptr<Node>),
-     alignof(std::weak_ptr<Node>), hot::field_flags<std::weak_ptr<Node>>(), Node__init_parent, hot::move_field<std::weak_ptr<Node>>, hot::field_destroyer<std::weak_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Node>>(), nullptr, 1469598103934665603ull},
+     alignof(std::weak_ptr<Node>), hot::field_flags<std::weak_ptr<Node>>(), Node__init_parent, hot::move_field<std::weak_ptr<Node>>, hot::field_destroyer<std::weak_ptr<Node>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Node>>(), hot::field_blank<std::weak_ptr<Node>>(), nullptr, 1469598103934665603ull},
     {"seen", nullptr, typeid(hot::typekey_t<std::weak_ptr<Weapon>>).name(), offsetof(hot_state_Node, seen), sizeof(std::weak_ptr<Weapon>),
-     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Node__init_seen, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
+     alignof(std::weak_ptr<Weapon>), hot::field_flags<std::weak_ptr<Weapon>>(), Node__init_seen, hot::move_field<std::weak_ptr<Weapon>>, hot::field_destroyer<std::weak_ptr<Weapon>>(), nullptr, nullptr, nullptr, hot::field_copy<std::weak_ptr<Weapon>>(), hot::field_blank<std::weak_ptr<Weapon>>(), nullptr, 1469598103934665603ull},
     {"hp", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(hot_state_Node, hp), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Node__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr, 4953219431746326082ull},
+     alignof(int32_t), hot::field_flags<int32_t>(), Node__init_hp, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), hot::field_blank<int32_t>(), nullptr, 4953219431746326082ull},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -194,7 +196,7 @@ HOT_HIDDEN static auto Node__plan()
     return std::make_pair(Node__super_args(), std::tuple<>());
 #line 13 "weak_handle_v1.hot"
 }
-#line 198 "weak_handle_v1.hot.cpp"
+#line 200 "weak_handle_v1.hot.cpp"
 using Node_SuperArgs = decltype(Node__plan().first);
 // Makes the shell with the base arguments. Only the first generation of the class runs it.
 // "key" names the type of the arguments. An unknown key gives nullptr. "mem" null
@@ -219,7 +221,7 @@ HOT_NODEBUG static hot::ShellBase* Node__construct(void* mem, const char* key, c
     return nullptr;
 #line 13 "weak_handle_v1.hot"
 }
-#line 223 "weak_handle_v1.hot.cpp"
+#line 225 "weak_handle_v1.hot.cpp"
 
 static const char* const Node__construct_keys[] = {typeid(Node_SuperArgs).name(), nullptr};
 
@@ -237,7 +239,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
     return __self;
 #line 13 "weak_handle_v1.hot"
 }
-#line 241 "weak_handle_v1.hot.cpp"
+#line 243 "weak_handle_v1.hot.cpp"
 #line 13 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Node_Shell* Node__build_value(void* __mem)
 #line 13 "weak_handle_v1.hot"
@@ -250,7 +252,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
     return __self;
 #line 13 "weak_handle_v1.hot"
 }
-#line 254 "weak_handle_v1.hot.cpp"
+#line 256 "weak_handle_v1.hot.cpp"
 #line 13 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static Node_Shell* Node__new()
 #line 13 "weak_handle_v1.hot"
@@ -259,7 +261,7 @@ HOT_HIDDEN static Node_Shell* Node__build([[maybe_unused]] bool __note)
     return Node__build(true);
 #line 13 "weak_handle_v1.hot"
 }
-#line 263 "weak_handle_v1.hot.cpp"
+#line 265 "weak_handle_v1.hot.cpp"
 #line 13 "weak_handle_v1.hot"
 template <class __H>
 #line 13 "weak_handle_v1.hot"
@@ -276,7 +278,7 @@ template <class __H>
     return __h;
 #line 13 "weak_handle_v1.hot"
 }
-#line 280 "weak_handle_v1.hot.cpp"
+#line 282 "weak_handle_v1.hot.cpp"
 #line 13 "weak_handle_v1.hot"
 template <int = 0>
 #line 13 "weak_handle_v1.hot"
@@ -291,7 +293,7 @@ template <int = 0>
     return __h;
 #line 13 "weak_handle_v1.hot"
 }
-#line 295 "weak_handle_v1.hot.cpp"
+#line 297 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -305,7 +307,7 @@ static void Node__Adopt__thunk(hot::PlainObject* __a, const std::shared_ptr<Node
     return hot::call<void(hot::PlainObject*, const std::shared_ptr<Node>&)>(__self, Node_SLOT_Adopt, kid);
 #line 19 "weak_handle_v1.hot"
 }
-#line 309 "weak_handle_v1.hot.cpp"
+#line 311 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -319,7 +321,7 @@ static void Node__SetParent__thunk(hot::PlainObject* __a, std::weak_ptr<Node> p)
     return hot::call<void(hot::PlainObject*, std::weak_ptr<Node>)>(__self, Node_SLOT_SetParent, p);
 #line 26 "weak_handle_v1.hot"
 }
-#line 323 "weak_handle_v1.hot.cpp"
+#line 325 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -333,7 +335,7 @@ static void Node__AdoptBySet__thunk(hot::PlainObject* __a, const std::shared_ptr
     return hot::call<void(hot::PlainObject*, const std::shared_ptr<Node>&)>(__self, Node_SLOT_AdoptBySet, kid);
 #line 28 "weak_handle_v1.hot"
 }
-#line 337 "weak_handle_v1.hot.cpp"
+#line 339 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -347,7 +349,7 @@ static int32_t Node__ParentHp__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, Node_SLOT_ParentHp);
 #line 34 "weak_handle_v1.hot"
 }
-#line 351 "weak_handle_v1.hot.cpp"
+#line 353 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -361,7 +363,7 @@ static void Node__See__thunk(hot::PlainObject* __a, std::weak_ptr<Weapon> w)
     return hot::call<void(hot::PlainObject*, std::weak_ptr<Weapon>)>(__self, Node_SLOT_See, w);
 #line 40 "weak_handle_v1.hot"
 }
-#line 365 "weak_handle_v1.hot.cpp"
+#line 367 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -375,7 +377,7 @@ static int32_t Node__Watch__thunk(hot::PlainObject* __a)
     return hot::call<int32_t(hot::PlainObject*)>(__self, Node_SLOT_Watch);
 #line 49 "weak_handle_v1.hot"
 }
-#line 379 "weak_handle_v1.hot.cpp"
+#line 381 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -389,7 +391,7 @@ static int32_t Node__Try__thunk(hot::PlainObject* __a, std::weak_ptr<Weapon> w)
     return hot::call<int32_t(hot::PlainObject*, std::weak_ptr<Weapon>)>(__self, Node_SLOT_Try, w);
 #line 55 "weak_handle_v1.hot"
 }
-#line 393 "weak_handle_v1.hot.cpp"
+#line 395 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -403,7 +405,7 @@ static int32_t Node__Racks__thunk(hot::PlainObject* __a, const std::shared_ptr<W
     return hot::call<int32_t(hot::PlainObject*, const std::shared_ptr<Weapon>&)>(__self, Node_SLOT_Racks, w);
 #line 57 "weak_handle_v1.hot"
 }
-#line 407 "weak_handle_v1.hot.cpp"
+#line 409 "weak_handle_v1.hot.cpp"
 
 // The thunk has the same address in each generation (section 4.11). The
 // generation that adds the function emits it. It reads the slot at call time.
@@ -417,7 +419,7 @@ static void Node__Forget__thunk(hot::PlainObject* __a)
     return hot::call<void(hot::PlainObject*)>(__self, Node_SLOT_Forget);
 #line 66 "weak_handle_v1.hot"
 }
-#line 421 "weak_handle_v1.hot.cpp"
+#line 423 "weak_handle_v1.hot.cpp"
 
 static void* Node___native__thunk(hot::ShellCore* __s)
 {
@@ -465,7 +467,7 @@ HOT_NODEBUG static hot::Instance Node_create()
     return {static_cast<hot::PlainObject*>(p), p};
 #line 13 "weak_handle_v1.hot"
 }
-#line 469 "weak_handle_v1.hot.cpp"
+#line 471 "weak_handle_v1.hot.cpp"
 
 #line 13 "weak_handle_v1.hot"
 HOT_NODEBUG static hot::Instance Node__make_0([[maybe_unused]] void** __a)
@@ -475,7 +477,7 @@ HOT_NODEBUG static hot::Instance Node__make_0([[maybe_unused]] void** __a)
     return Node_create();
 #line 13 "weak_handle_v1.hot"
 }
-#line 479 "weak_handle_v1.hot.cpp"
+#line 481 "weak_handle_v1.hot.cpp"
 #line 13 "weak_handle_v1.hot"
 HOT_NODEBUG static hot::ShellCore* Node__make_at_0([[maybe_unused]] void* __mem, [[maybe_unused]] void** __a)
 #line 13 "weak_handle_v1.hot"
@@ -486,7 +488,7 @@ HOT_NODEBUG static hot::ShellCore* Node__make_at_0([[maybe_unused]] void* __mem,
     return static_cast<Node_Shell* (*)(void*)>(&Node__build_value)(__mem);
 #line 13 "weak_handle_v1.hot"
 }
-#line 490 "weak_handle_v1.hot.cpp"
+#line 492 "weak_handle_v1.hot.cpp"
 
 static const hot::CtorEntry Node__constructors[] = {
     {hot::ctor_key<>(), &Node__make_0, hot::ctor_write_mask<>(), &Node__make_at_0},
@@ -503,7 +505,7 @@ static int32_t Rack__Dmg(Rack* __self)
     return hot::lock(__st->held) != nullptr ? hot::deref(hot::lock(__st->held)).dmg : 0;
 #line 10 "weak_handle_v1.hot"
 }
-#line 507 "weak_handle_v1.hot.cpp"
+#line 509 "weak_handle_v1.hot.cpp"
 
 #line 19 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Node__Adopt(Node_Shell* __self, std::shared_ptr<Node> kid)
@@ -513,7 +515,7 @@ static int32_t Rack__Dmg(Rack* __self)
     return state_of(__self)->Adopt(std::forward<std::shared_ptr<Node>>(kid));
 #line 19 "weak_handle_v1.hot"
 }
-#line 517 "weak_handle_v1.hot.cpp"
+#line 519 "weak_handle_v1.hot.cpp"
 #line 19 "weak_handle_v1.hot"
 void hot_state_Node::Adopt(const std::shared_ptr<Node>& __kid)
 #line 19 "weak_handle_v1.hot"
@@ -550,7 +552,7 @@ void hot_state_Node::Adopt(const std::shared_ptr<Node>& __kid)
     state_of(hot::shell_of<Node_Shell>(kid, "Node"))->parent = hot::handle_from_this<std::shared_ptr<Node>>(__self);
 #line 23 "weak_handle_v1.hot"
 }
-#line 554 "weak_handle_v1.hot.cpp"
+#line 556 "weak_handle_v1.hot.cpp"
 
 #line 26 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Node__SetParent(Node_Shell* __self, std::weak_ptr<Node> p)
@@ -560,7 +562,7 @@ void hot_state_Node::Adopt(const std::shared_ptr<Node>& __kid)
     return state_of(__self)->SetParent(std::forward<std::weak_ptr<Node>>(p));
 #line 26 "weak_handle_v1.hot"
 }
-#line 564 "weak_handle_v1.hot.cpp"
+#line 566 "weak_handle_v1.hot.cpp"
 #line 26 "weak_handle_v1.hot"
 void hot_state_Node::SetParent(std::weak_ptr<Node> p)
 #line 26 "weak_handle_v1.hot"
@@ -587,7 +589,7 @@ void hot_state_Node::SetParent(std::weak_ptr<Node> p)
     parent = hot::lock(p);
 #line 26 "weak_handle_v1.hot"
 }
-#line 591 "weak_handle_v1.hot.cpp"
+#line 593 "weak_handle_v1.hot.cpp"
 
 #line 28 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Node__AdoptBySet(Node_Shell* __self, std::shared_ptr<Node> kid)
@@ -597,7 +599,7 @@ void hot_state_Node::SetParent(std::weak_ptr<Node> p)
     return state_of(__self)->AdoptBySet(std::forward<std::shared_ptr<Node>>(kid));
 #line 28 "weak_handle_v1.hot"
 }
-#line 601 "weak_handle_v1.hot.cpp"
+#line 603 "weak_handle_v1.hot.cpp"
 #line 28 "weak_handle_v1.hot"
 void hot_state_Node::AdoptBySet(const std::shared_ptr<Node>& __kid)
 #line 28 "weak_handle_v1.hot"
@@ -634,7 +636,7 @@ void hot_state_Node::AdoptBySet(const std::shared_ptr<Node>& __kid)
     Node__SetParent(hot::shell_of<Node_Shell>(kid, "Node"), hot::handle_from_this<std::shared_ptr<Node>>(__self));
 #line 32 "weak_handle_v1.hot"
 }
-#line 638 "weak_handle_v1.hot.cpp"
+#line 640 "weak_handle_v1.hot.cpp"
 
 #line 34 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__ParentHp(Node_Shell* __self)
@@ -644,7 +646,7 @@ void hot_state_Node::AdoptBySet(const std::shared_ptr<Node>& __kid)
     return state_of(__self)->ParentHp();
 #line 34 "weak_handle_v1.hot"
 }
-#line 648 "weak_handle_v1.hot.cpp"
+#line 650 "weak_handle_v1.hot.cpp"
 #line 34 "weak_handle_v1.hot"
 int32_t hot_state_Node::ParentHp()
 #line 34 "weak_handle_v1.hot"
@@ -677,7 +679,7 @@ int32_t hot_state_Node::ParentHp()
     return state_of(hot::shell_of<Node_Shell>(hot::lock(__st->parent), "Node"))->hp;
 #line 38 "weak_handle_v1.hot"
 }
-#line 681 "weak_handle_v1.hot.cpp"
+#line 683 "weak_handle_v1.hot.cpp"
 
 #line 40 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Node__See(Node_Shell* __self, std::weak_ptr<Weapon> w)
@@ -687,7 +689,7 @@ int32_t hot_state_Node::ParentHp()
     return state_of(__self)->See(std::forward<std::weak_ptr<Weapon>>(w));
 #line 40 "weak_handle_v1.hot"
 }
-#line 691 "weak_handle_v1.hot.cpp"
+#line 693 "weak_handle_v1.hot.cpp"
 #line 40 "weak_handle_v1.hot"
 void hot_state_Node::See(std::weak_ptr<Weapon> w)
 #line 40 "weak_handle_v1.hot"
@@ -732,7 +734,7 @@ void hot_state_Node::See(std::weak_ptr<Weapon> w)
     hot::reset_weak(local);
 #line 47 "weak_handle_v1.hot"
 }
-#line 736 "weak_handle_v1.hot.cpp"
+#line 738 "weak_handle_v1.hot.cpp"
 
 #line 49 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__Watch(Node_Shell* __self)
@@ -742,7 +744,7 @@ void hot_state_Node::See(std::weak_ptr<Weapon> w)
     return state_of(__self)->Watch();
 #line 49 "weak_handle_v1.hot"
 }
-#line 746 "weak_handle_v1.hot.cpp"
+#line 748 "weak_handle_v1.hot.cpp"
 #line 49 "weak_handle_v1.hot"
 int32_t hot_state_Node::Watch()
 #line 49 "weak_handle_v1.hot"
@@ -773,7 +775,7 @@ int32_t hot_state_Node::Watch()
     return f();
 #line 52 "weak_handle_v1.hot"
 }
-#line 777 "weak_handle_v1.hot.cpp"
+#line 779 "weak_handle_v1.hot.cpp"
 
 #line 55 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__Try(Node_Shell* __self, std::weak_ptr<Weapon> w)
@@ -783,7 +785,7 @@ int32_t hot_state_Node::Watch()
     return state_of(__self)->Try(std::forward<std::weak_ptr<Weapon>>(w));
 #line 55 "weak_handle_v1.hot"
 }
-#line 787 "weak_handle_v1.hot.cpp"
+#line 789 "weak_handle_v1.hot.cpp"
 #line 55 "weak_handle_v1.hot"
 int32_t hot_state_Node::Try(std::weak_ptr<Weapon> w)
 #line 55 "weak_handle_v1.hot"
@@ -810,7 +812,7 @@ int32_t hot_state_Node::Try(std::weak_ptr<Weapon> w)
     return hot::lock(w) != nullptr ? hot::deref(hot::lock(w)).dmg : 0;
 #line 55 "weak_handle_v1.hot"
 }
-#line 814 "weak_handle_v1.hot.cpp"
+#line 816 "weak_handle_v1.hot.cpp"
 
 #line 57 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static int32_t Node__Racks(Node_Shell* __self, std::shared_ptr<Weapon> w)
@@ -820,7 +822,7 @@ int32_t hot_state_Node::Try(std::weak_ptr<Weapon> w)
     return state_of(__self)->Racks(std::forward<std::shared_ptr<Weapon>>(w));
 #line 57 "weak_handle_v1.hot"
 }
-#line 824 "weak_handle_v1.hot.cpp"
+#line 826 "weak_handle_v1.hot.cpp"
 #line 57 "weak_handle_v1.hot"
 int32_t hot_state_Node::Racks(const std::shared_ptr<Weapon>& __w)
 #line 57 "weak_handle_v1.hot"
@@ -869,7 +871,7 @@ int32_t hot_state_Node::Racks(const std::shared_ptr<Weapon>& __w)
     return n + Node__Try(__self, std::weak_ptr<Weapon>()) + Node__Try(__self) + Node__Try(__self, h);
 #line 64 "weak_handle_v1.hot"
 }
-#line 873 "weak_handle_v1.hot.cpp"
+#line 875 "weak_handle_v1.hot.cpp"
 
 #line 66 "weak_handle_v1.hot"
 [[maybe_unused]] HOT_HIDDEN static void Node__Forget(Node_Shell* __self)
@@ -879,7 +881,7 @@ int32_t hot_state_Node::Racks(const std::shared_ptr<Weapon>& __w)
     return state_of(__self)->Forget();
 #line 66 "weak_handle_v1.hot"
 }
-#line 883 "weak_handle_v1.hot.cpp"
+#line 885 "weak_handle_v1.hot.cpp"
 #line 66 "weak_handle_v1.hot"
 void hot_state_Node::Forget()
 #line 66 "weak_handle_v1.hot"
@@ -910,7 +912,7 @@ void hot_state_Node::Forget()
     hot::reset_weak(__st->seen);
 #line 69 "weak_handle_v1.hot"
 }
-#line 914 "weak_handle_v1.hot.cpp"
+#line 916 "weak_handle_v1.hot.cpp"
 
 extern "C" void script_register(hot::Registry& reg)
 {

@@ -54,7 +54,7 @@ static void Tagged__init_Order(void*, void* f) { using T = int32_t; new (f) T();
 #endif
 static const hot::FieldInfo Tagged_fields[] = {
     {"Order", nullptr, typeid(hot::typekey_t<int32_t>).name(), offsetof(Tagged, Order), sizeof(int32_t),
-     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>()},
+     alignof(int32_t), hot::field_flags<int32_t>(), Tagged__init_Order, hot::move_field<int32_t>, hot::field_destroyer<int32_t>(), nullptr, nullptr, nullptr, hot::field_copy<int32_t>(), nullptr},
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop
