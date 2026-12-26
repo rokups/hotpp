@@ -772,6 +772,90 @@ TEST(ReferenceTranslation, ReadonlyMethodOfAnImportCanWriteAModuleVariable)
     EXPECT_TRUE(has(hotc::translate(o).diagnostics, "readonly method 'A' changes the object through 'H'"));
 }
 
+// HOT-233: an override in a later class of the file, and the destructor of an object that a handle releases.
+TEST(ReferenceTranslation, RefMadeStaleByALaterOverrideOrADestructor)
+{
+    struct Case
+    {
+        const char* name;
+        const char* before; // the text before the class "A"
+        const char* call;
+        const char* later; // the text after the class "A"
+        const char* cause; // null: the script is valid
+        const char* source = "items"; // the container of the "ref"
+    };
+    const char* dtor = "class T { ~T() { pool.clear(); } }\nclass U : T { }\n";
+    const Case cases[] = {
+        {"override", "", "Hit()", "class B : A { public override void Hit() { items.clear(); } }", "'Hit()'"},
+        {"override two levels down", "", "Hit()",
+            "class B : A { }\nclass C : B { public override void Hit() { Do(); } private void Do() { "
+            "items.push_back(1); } }",
+            "'Hit()'"},
+        {"through an own method", "", "Fire()", "class B : A { public override void Hit() { items.clear(); } }",
+            "'Fire()'"},
+        {"property", "", "P = 1", "class B : A { public override void Hit() { items.clear(); } }", "the property 'P'"},
+        {"module variable", "", "Hit()", "class B : A { public override void Hit() { pool.clear(); } }", "'Hit()'",
+            "pool"},
+        {"other object", "", "o.Hit()", "class B : A { public override void Hit() { items.clear(); } }", "'o.Hit()'",
+            "o.items"},
+        {"override of another field", "", "Hit()", "class B : A { public override void Hit() { n = 1; } }", nullptr},
+        {"override that reads", "", "Hit()",
+            "class B : A { public override void Hit() { n = (int)items.size() + items[0]; out var q = items[0]; } }",
+            nullptr},
+        {"own field of the later class", "", "Hit()",
+            "class B : A { private std.vector<int> mine; public override void Hit() { mine.clear(); } }", nullptr},
+        {"override that writes an element", "", "Hit()",
+            "class B : A { public override void Hit() { items[0] = 1; pool[0] = 2; } }", nullptr},
+        {"override that writes an element of a variable", "", "Hit()",
+            "class B : A { public override void Hit() { items[0] = 1; pool[0] = (int)pool.size(); } }", nullptr,
+            "pool"},
+        {"elements of a script type", "", "Hit()", "class B : A { public override void Hit() { ts.clear(); } }",
+            "'Hit()'", "ts"},
+        {"a read of elements of a script type", "", "Hit()",
+            "class B : A { public override void Hit() { n = (int)ts.size() + (int)vts.size(); } }", nullptr, "vts"},
+        {"a variable with elements of a script type", "", "Hit()",
+            "class B : A { public override void Hit() { vts.clear(); } }", "'Hit()'", "vts"},
+        {"new method", "", "Hit()", "class B : A { public new void Hit() { items.clear(); } }", nullptr},
+        {"a class that is not derived", "", "Hit()",
+            "class B { private std.vector<int> items; public void Hit() { items.clear(); } }", nullptr},
+        {"other object, another field", "", "o.Hit()", "class B : A { public override void Hit() { n = 1; } }", nullptr,
+            "o.items"},
+        {"other object, a container of the later class", "", "o.Hit()",
+            "class B : A { private std.vector<int> mine; public override void Hit() { mine.clear(); } }", nullptr,
+            "o.items"},
+        {"destructor", dtor, "t = null", "", "the destructor of 'T'", "pool"},
+        {"destructor of the parent", dtor, "u = null", "", "the destructor of 'U'", "pool"},
+        {"destructor of a derived class", "class T { }\nclass U : T { ~U() { pool.clear(); } }\n", "t = null", "",
+            "the destructor of 'T'", "pool"},
+        {"destructor of a local", dtor, "T? x = new T(); x = null", "", "the destructor of 'T'", "pool"},
+        {"destructor of a module variable", dtor, "gt = null", "", "the destructor of 'T'", "pool"},
+        {"destructor, another variable", dtor, "t = null", "", nullptr},
+        {"destructor that reads", "class T { ~T() { count = (int)pool.size(); } }\nclass U : T { }\n", "t = null", "",
+            nullptr, "pool"},
+        {"no destructor", "class T { }\nclass U : T { }\n", "t = null", "", nullptr, "pool"},
+        {"weak field", dtor, "w = null", "", nullptr, "pool"},
+    };
+    for (const Case& c : cases)
+    {
+        const std::string before = *c.before ? c.before : "class T { }\nclass U : T { }\n";
+        const std::string script = "std.vector<int> pool;\nint count = 0;\nstruct P { public int v; }\nstd.vector<P> vts;\nT? gt;\n" + before
+            + "class A {\n protected std.vector<int> items;\n protected std.vector<P> ts;\n protected int n = 0;\n"
+              " public T? t;\n public U? u;\n public Weak<T> w;\n public int P { get { return 1; } set { Hit(); } }\n"
+              " public virtual void Hit() { }\n public void Fire() { Hit(); }\n"
+              " public int F(A o) { ref var r = "
+            + c.source + "[0]" + (has(c.source, "ts") ? ".v; " : "; ") + c.call + "; return r; }\n}\n" + c.later + "\n";
+        const hotc::TranslateResult r = translate_text(script);
+        EXPECT_EQ(r.ok, c.cause == nullptr) << c.name << "\n" << script << r.diagnostics;
+        if (c.cause)
+            EXPECT_TRUE(has(r.diagnostics, std::string("'r' is stale: ") + c.cause)) << c.name << r.diagnostics;
+    }
+    EXPECT_TRUE(has(translate_text("abstract class A { public std.vector<int> items; public abstract void Hit();\n"
+                                   " public int F() { ref var r = items[0]; Hit(); return r; } }\n"
+                                   "class B : A { public override void Hit() { items.clear(); } }\n")
+                        .diagnostics,
+        "'r' is stale: 'Hit()'"));
+}
+
 // R3: a "ref" cannot be live across an "await".
 static hotc::TranslateResult translate_cpp20(const std::string& script)
 {

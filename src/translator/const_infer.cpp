@@ -187,6 +187,8 @@ struct BodyInfo
             readonly.what = *r.name + (method.empty() ? "" : "." + method + "()");
         readonly.maybe = true;
         readonly.sure = readonly.sure || sure;
+        if (sure && r.depth == 0)
+            readonly.reshaped.insert(*r.name);
     }
 
     // True when an assignment to the path surely changes the field at its root, and not an object behind it.
