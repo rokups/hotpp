@@ -144,7 +144,8 @@ TEST(SyntaxErrorDiagnostics, Nameof)
 
 TEST(SyntaxErrorDiagnostics, CoalescingAssignment)
 {
-    for (const char* body : {"Foo a = null; a ?\?= new Foo();", "int? a = null; a ?\?= 1;", "Value<Foo> a; a ?\?= new Foo();"})
+    for (const char* body :
+        {"Foo a = null; a ?\?= new Foo();", "int? a = null; a ?\?= 1;", "Value<Foo> a; a ?\?= new Foo();"})
     {
         const std::string d = body_diag(body);
         EXPECT_NE(d.find("error: '?\?=' is not available. Write 'a = a ?? b;'"), std::string::npos) << d;

@@ -3302,8 +3302,9 @@ struct Lowerer
             error(pos, "the class '" + d->name + "' does not implement the interface '" + iface + "'");
             return true;
         }
-        const std::string lambda = "[](auto&& __o) { return " + cx.types->cpp_storage(type, TypeModel::StorageUse::Local)
-            + "(hot::to_iface<" + iface + "__iface>(" + (optional ? "*__o" : "__o") + ")); }";
+        const std::string lambda = "[](auto&& __o) { return "
+            + cx.types->cpp_storage(type, TypeModel::StorageUse::Local) + "(hot::to_iface<" + iface + "__iface>("
+            + (optional ? "*__o" : "__o") + ")); }";
         const std::string fn = cx.types->optional_custom()
             ? "hot::safe_access<" + cx.types->optional_ns() + "::optional>"
             : "hot::safe_access";
@@ -4057,7 +4058,9 @@ struct Lowerer
             simple = pure_value(*target);
         if (!simple || (inc && u->postfix && !discard))
         {
-            error(pos, "'" + written + "' on a 'T?' needs a simple target: write 'x = x " + op + " " + (inc ? "1" : "e") + "'");
+            error(pos,
+                "'" + written + "' on a 'T?' needs a simple target: write 'x = x " + op + " " + (inc ? "1" : "e")
+                    + "'");
             return;
         }
         BinaryExpr value;
