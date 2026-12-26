@@ -1,12 +1,19 @@
 using "Actor.h";
 using "aot_vtoy.hot";
+using "aot_vbase.hot";
 class VKeeper : Actor {
     public int a = 0;
     public int b = 0;
     public override void Tick(float dt) {
         VToy t = new VToy();
         VBase v = t;
-        this.a = t.Twice() + t.Same(0);
+        int x = 0;
+        int y = 0;
+        int z = 0;
+        t.Out(x);
+        VBase.Given(y);
+        giveThree(z);
+        this.a = t.Twice() + t.Same(x + y + z);
         this.b = v.Twice();
     }
 }

@@ -18,6 +18,6 @@ TEST(AotVirtualCallUnits, ImporterCallsTheMostDerivedMethod)
     world.Tick(0.5f);
     auto* shell = dynamic_cast<hot::ShellCore*>(keeper);
     ASSERT_NE(shell, nullptr);
-    EXPECT_EQ(*hot::field_ptr<int>(shell, "a"), 22);
+    EXPECT_EQ(*hot::field_ptr<int>(shell, "a"), 28);
     EXPECT_EQ(*hot::field_ptr<int>(shell, "b"), 22);
 }

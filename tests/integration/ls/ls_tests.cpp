@@ -626,6 +626,21 @@ TEST(LanguageServer, TranslatorErrorInAnImportedScriptIsPublishedForThatScript)
     EXPECT_EQ(d["source"], "hot");
 }
 
+// An import has no bodies. Its "out" parameters give no diagnostic: the importer gets only its own error.
+TEST(LanguageServer, OutParameterOfAnImportedScriptGivesNoDiagnostic)
+{
+    const char* const text = "using \"base.hot\";\n"
+                             "class Kid {\n"
+                             "    public void Mine(out int o) { }\n"
+                             "}\n";
+    Session s(false, text);
+    write_file(s.dir.path() / "base.hot", "class Base {\n    public void G(out int o) { o = 1; }\n}\n");
+    s.client->change(s.uri, 2, text);
+    const json n = s.diagnostics([](const json& d) { return has_source(d, "hot"); });
+    ASSERT_FALSE(n.is_null()) << "no diagnostics for the importer";
+    EXPECT_EQ(n["params"]["diagnostics"][0]["range"]["start"]["line"], 2) << n.dump();
+}
+
 // The definition of a method of an imported script is in that script, at the real line and column.
 TEST(LanguageServer, DefinitionInAnImportedScriptIsInThatScript)
 {

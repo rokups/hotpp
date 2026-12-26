@@ -1510,7 +1510,8 @@ struct Checker
         in_readonly = false;
         method_ret.clear();
         method_ret_ref = false;
-        if (!is_cpp && !m.is_abstract)
+        // An import has no bodies here: its own unit checks them.
+        if (!is_cpp && !m.is_abstract && cd.foreign_unit.empty() && m.foreign_unit.empty())
             check_out_params(m.params, m.body, m.body.end_pos ? m.body.end_pos : m.pos,
                 [&](uint32_t pos, const std::string& msg) { error(pos, msg); });
         in_async = in_async_void = false;
@@ -3182,7 +3183,7 @@ struct Checker
                 ref_storage(param_inner(p), c.pos);
             }
             body(c.params, c.body);
-            if (!is_cpp)
+            if (!is_cpp && cd.foreign_unit.empty())
                 check_out_params(c.params, c.body, c.body.end_pos ? c.body.end_pos : c.pos,
                     [&](uint32_t pos, const std::string& msg) { error(pos, msg); });
         }
