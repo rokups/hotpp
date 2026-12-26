@@ -92,6 +92,9 @@ TEST(Formatter, SpacesAroundBinaryOperatorsAndAfterCommas)
     // A unary operator takes no space. A binary one takes it.
     EXPECT_EQ(format_hot("x = - y;\nz = a-b;\nw = a - -b;\nq = !  p;\ni ++;\n"),
         "x = -y;\nz = a - b;\nw = a - -b;\nq = !p;\ni++;\n");
+    // One operator stays one token. "> >=" is not valid code.
+    EXPECT_EQ(format_hot("x>>=1;\ny=a<=>b;\n"), "x >>= 1;\ny = a <=> b;\n");
+    EXPECT_EQ(format_hot("public static int operator<=>(A a, A b);\n"), "public static int operator<=>(A a, A b);\n");
 }
 
 TEST(Formatter, PostfixBangTakesNoSpaceAndNotEqualIsUnchanged)
