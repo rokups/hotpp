@@ -52,9 +52,17 @@
 // The default limit of the script call depth (hot::set_max_call_depth changes it at run time). A
 // script function called above this depth throws ScriptError "stack overflow". The check is always
 // on. The largest value is 65519. The macro has an effect only when the runtime library is compiled.
-// The default is 10000. On Windows the main thread stack is 1 MB, so the default is 1000.
+// The default is 10000. On Windows the main thread stack is 1 MB, so the default is 1000. ASan and
+// TSan make the stack frames larger, so the default of such a build is 1000 too.
 #ifndef HOT_MAX_CALL_DEPTH
-    #ifdef _WIN32
+    #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+        #define HOT_SANITIZED 1 // GCC and MSVC
+    #elif defined(__has_feature)
+        #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+            #define HOT_SANITIZED 1 // clang
+        #endif
+    #endif
+    #if defined(_WIN32) || defined(HOT_SANITIZED)
         #define HOT_MAX_CALL_DEPTH 1000
     #else
         #define HOT_MAX_CALL_DEPTH 10000
