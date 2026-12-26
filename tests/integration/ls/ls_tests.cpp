@@ -12766,6 +12766,34 @@ TEST(LanguageServer, SpeculationGivesTheSameCompletionAsSerial)
     }
 }
 
+// HOT-246: an error after the word, and no earlier answer for "this.". The list has the members of the base.
+TEST(LanguageServer, CompletionWithABrokenTextAfterTheWordListsTheBaseMembers)
+{
+    REQUIRE_CLANGD();
+    // shortcut: "(;" after the word gives no member yet (no generated line maps), add it when HOT-246 is complete
+    for (const char* tail : {"\n        foo(;", "\n        }}"})
+        for (int cache = 0; cache < 2; ++cache)
+        {
+            const EnvGuard env("HOT_LS_THIS_CACHE", cache ? "1" : "0");
+            Session s(true, this_script("Base", "Mo", 1), nullptr, nullptr, {{"base.hot", kThisBase}});
+            std::string text = this_script("Base", "Mo", 1);
+            text.insert(text.find("Mo\n") + 2, tail);
+            s.client->change(s.uri, 2, text);
+            std::vector<std::string> names;
+            for (int i = 0; i < 40 && !contains_name(names, "Move"); ++i)
+            {
+                names.clear();
+                const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, 10));
+                ASSERT_TRUE(r.contains("result")) << r.dump();
+                for (const json& it : r["result"].value("items", json::array()))
+                    names.push_back(it.value("insertText", it.value("label", "")));
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            }
+            EXPECT_TRUE(contains_name(names, "Move")) << "no member of the base after 40 requests, cache " << cache
+                                                      << ", tail " << tail << ", " << names.size() << " names";
+        }
+}
+
 // HOT-53: the speculation sent its text to the full document, and then no patched text translates. The fallback asks at
 // the old positions, so clangd must hold the real text: the items equal the serial items.
 TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)

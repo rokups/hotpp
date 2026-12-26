@@ -4597,7 +4597,6 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     bool mapped = false; // a try had a place for the hole
     std::optional<std::chrono::steady_clock::time_point> t0; // the start of the clangd waits
     bool sent = false; // the generated text of a try is in clangd
-    bool lite_sent = false; // the text of a try is in the lite document
     Doc& md = const_cast<Doc&>(d);
     // The real generated text goes back once, also when a request throws.
     struct Restore
@@ -4718,9 +4717,7 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
                         .count()));
         };
         std::string lu = lite_uri(md, spec, m.gline - 1, left());
-        if (lu != d.gen_uri)
-            lite_sent = true;
-        else
+        if (lu == d.gen_uri)
         {
             sent = true;
             send_generated(md, spec);
@@ -4838,7 +4835,6 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
             ++hole_spec_dropped_;
             if (!same)
                 t0.reset(); // the normal path starts its own budget. An equal text that timed out keeps the budget.
-            lite_sent = false;
         }
         // Before its first preamble, clangd gives only "fallback" words of the file. A
         // request that needs the AST waits for the preamble. The wait is on the real text,
@@ -4866,7 +4862,6 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
             }
             if (lu != d.gen_uri)
             {
-                lite_sent = true;
                 PhaseTimer pc("round clangd call");
                 r = completion_answer(facts.cpp,
                     {{"textDocument", {{"uri", lu}}},
@@ -4924,20 +4919,107 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
         restore.f();
         sent = false;
     }
+    const bool patched = mapped; // a patched text translated
+    // No patched text translates (an error that the analysis cannot cut out). The last good
+    // generated text is in clangd. Ask at the nearest place of the old text that has a map:
+    // the hole, then the earlier positions of the line, then the earlier lines. A member
+    // completion asks only at the hole. No patched text goes to clangd here.
+    if (!mapped && d.map && !d.gen.s.empty())
+    {
+        std::optional<Pos> g = to_gen(d, hole);
+        // The start of a statement line has a map. The lines before the hole come first.
+        auto line_start = [&](int l) -> std::optional<Pos>
+        {
+            const std::string_view ln = d.text.line(l);
+            const size_t c = ln.find_first_not_of(" \t");
+            return c == std::string_view::npos ? std::nullopt : to_gen(d, {l, static_cast<int>(c)});
+        };
+        const int last_line = std::min(static_cast<int>(d.text.starts.size()) - 1, cur.line + 30);
+        // HOT-214: a member completion needs a member place. "this.Take()" lowers to "Hero__Take(...)":
+        // its map is the statement start, and clangd gives all the global names there.
+        if (member && g)
+        {
+            const std::string_view before_hole = d.gen.line(g->line).substr(0, static_cast<size_t>(g->col));
+            const auto after = [&](std::string_view op)
+            { return before_hole.size() >= op.size() && before_hole.substr(before_hole.size() - op.size()) == op; };
+            if (!after(".") && !after("->") && !after("::"))
+                g.reset();
+        }
+        for (int l = cur.line - (g ? 99 : 0); !member && !g && l >= std::max(0, cur.line - 30); --l)
+            g = line_start(l);
+        // The edit can cover the lines before the hole: then the next mapped lines.
+        for (int l = cur.line + 1; !member && !g && l <= last_line; ++l)
+            g = line_start(l);
+        if (g)
+        {
+            const auto stale_end = completion_end(std::chrono::steady_clock::now());
+            if (wait_for_native_ready_until(d, stale_end))
+            {
+                const auto stale_left = [&]
+                {
+                    return std::max(1,
+                        static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                            stale_end - std::chrono::steady_clock::now())
+                                .count()));
+                };
+                const json comp_params = {{"textDocument", {{"uri", lite_uri(d, d.gen.s, g->line, stale_left())}}},
+                    {"position", gen_pos(d, *g)}};
+                r = completion_answer(d.gen.s, comp_params, stale_left());
+                if (r)
+                    lite_check("textDocument/completion", comp_params, d, *r, "completion");
+            }
+            mapped = true; // no answer in time: the reply is incomplete
+        }
+    }
     // The native members of the base are not names in the generated code of a method. A second
     // try with "this." gives them. Its items join the list.
     bool this_late = false; // no time for the "this." call: the list is not complete
-    if (this_cls && (sent || lite_sent) && r)
+    bool this_cut = false; // the answer is from the text with no code after the word
+    // HOT-246: also when the patched texts did not translate. Then the old text gave an answer or no answer.
+    // With no patched text, this call has its own time budget, as the call with the old text has.
+    if (this_cls && !patched)
+        t0 = std::chrono::steady_clock::now();
+    if (this_cls && (r || wait_for_native_ready_until(d, completion_end(*t0))))
     {
+        // HOT-246: an error after the word can leave the "this." text with no place. The second text ends after
+        // the word and closes the open braces.
+        const auto cut_text = [&](const std::string& word)
+        {
+            int depth = 0;
+            bool block = false;
+            for (size_t at = 0, nl = 0; at < s; at = nl + 1)
+            {
+                nl = std::min(t.find('\n', at), s);
+                for (const char c : blank_non_code(std::string_view(t).substr(at, nl - at), block))
+                    depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+            }
+            return t.substr(0, s) + "this." + word + kHole + closers + ";"
+                + std::string(static_cast<size_t>(std::max(depth, 0)), '}') + "\n";
+        };
         // The answer of clangd for the "this." text of "word". Nothing when no place or no time.
         const auto this_probe = [&](hotc::AnalyzeResult facts, const std::string& word) -> std::optional<json>
         {
-            probe_timing_line("this", facts);
-            const auto g =
-                facts.cpp.empty() ? std::nullopt : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1 + 5);
-            const int left = ms_left(completion_end(*t0));
+            const auto place = [&]
+            {
+                probe_timing_line("this", facts);
+                return facts.cpp.empty() ? std::nullopt
+                                         : facts.source_map.map_to_generated(hole.line + 1, hole.col + 1 + 5);
+            };
+            auto g = place();
+            if (!g)
+            {
+                this_cut = true;
+                ++this_analyzes_;
+                const hotc::TranslateOptions to = translate_options(d);
+                PhaseTimer pt("this analyze");
+                facts = timed_translate([&] { return hotc::analyze(cut_text(word), to, session_); });
+                g = place();
+            }
             if (!g)
                 return std::nullopt;
+            if (!patched) // the analysis does not use the time of clangd
+                t0 = std::chrono::steady_clock::now();
+            const int left = ms_left(completion_end(*t0));
             if (left <= 0)
             {
                 this_late = true;
@@ -4949,7 +5031,10 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
                 lu = lite_uri(md, facts.cpp, g->line - 1, left);
             }
             if (lu == d.gen_uri)
+            {
+                sent = true; // the real text goes back
                 send_generated(md, facts.cpp);
+            }
             const Text gen(facts.cpp);
             PhaseTimer pc("this clangd call");
             auto answer = completion_answer(facts.cpp,
@@ -5005,7 +5090,8 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
                     entry.items = items_of(*r2);
                 else
                     entry.bad = true;
-                if (!this_late) // a time-out says nothing about the class
+                // A time-out says nothing about the class. A cut text can miss members that follow the word.
+                if (!this_late && !this_cut)
                 {
                     std::lock_guard<std::mutex> lock(this_mutex_);
                     this_cache_[d.path] = entry;
@@ -5029,61 +5115,10 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
         }
         if (r2)
         {
-            json merged = r->is_array() ? *r : r->value("items", json::array());
+            json merged = !r ? json::array() : r->is_array() ? *r : r->value("items", json::array());
             for (const json& it : items_of(*r2))
                 merged.push_back(it);
             r = merged;
-        }
-    }
-    // No patched text translates (an error that the analysis cannot cut out). The last good
-    // generated text is in clangd. Ask at the nearest place of the old text that has a map:
-    // the hole, then the earlier positions of the line, then the earlier lines. A member
-    // completion asks only at the hole. No patched text goes to clangd here.
-    if (!mapped && d.map && !d.gen.s.empty())
-    {
-        std::optional<Pos> g = to_gen(d, hole);
-        // The start of a statement line has a map. The lines before the hole come first.
-        auto line_start = [&](int l) -> std::optional<Pos>
-        {
-            const std::string_view ln = d.text.line(l);
-            const size_t c = ln.find_first_not_of(" \t");
-            return c == std::string_view::npos ? std::nullopt : to_gen(d, {l, static_cast<int>(c)});
-        };
-        const int last_line = std::min(static_cast<int>(d.text.starts.size()) - 1, cur.line + 30);
-        // HOT-214: a member completion needs a member place. "this.Take()" lowers to "Hero__Take(...)":
-        // its map is the statement start, and clangd gives all the global names there.
-        if (member && g)
-        {
-            const std::string_view before_hole = d.gen.line(g->line).substr(0, static_cast<size_t>(g->col));
-            const auto after = [&](std::string_view op)
-            { return before_hole.size() >= op.size() && before_hole.substr(before_hole.size() - op.size()) == op; };
-            if (!after(".") && !after("->") && !after("::"))
-                g.reset();
-        }
-        for (int l = cur.line - (g ? 99 : 0); !member && !g && l >= std::max(0, cur.line - 30); --l)
-            g = line_start(l);
-        // The edit can cover the lines before the hole: then the next mapped lines.
-        for (int l = cur.line + 1; !member && !g && l <= last_line; ++l)
-            g = line_start(l);
-        if (g)
-        {
-            const auto stale_end = completion_end(std::chrono::steady_clock::now());
-            if (wait_for_native_ready_until(d, stale_end))
-            {
-                const auto stale_left = [&]
-                {
-                    return std::max(1,
-                        static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                            stale_end - std::chrono::steady_clock::now())
-                                .count()));
-                };
-                const json comp_params = {{"textDocument", {{"uri", lite_uri(d, d.gen.s, g->line, stale_left())}}},
-                    {"position", gen_pos(d, *g)}};
-                r = completion_answer(d.gen.s, comp_params, stale_left());
-                if (r)
-                    lite_check("textDocument/completion", comp_params, d, *r, "completion");
-            }
-            mapped = true; // no answer in time: the reply is incomplete
         }
     }
     {
@@ -5101,7 +5136,7 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     // complete: clangd gives the names of the headers from its index, and it fills the index
     // after the preamble. An early answer can be empty, so the next request asks again.
     // Within the hold after a shell change clangd can answer from the old preamble: the answer is not final.
-    cc.complete = !mapped
+    cc.complete = (!mapped && !this_late)
         || (r && !this_late && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
             && steady_ms() >= d.shell_hold_until_ms && !d.shell_unconfirmed);
 }
