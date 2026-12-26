@@ -114,6 +114,8 @@ struct RCtx
     bool in_dtor = false;
     bool in_free_fn = false;
     std::string static_name;
+    // True in a "convert_" hook: the other script objects can have the old layout.
+    bool convert_hook = false;
     // The free functions of the script ("T name(args) { }" at file level). A bare call "F(args)"
     // finds a static method of the class (or of a script parent) first, then a free function.
     const std::vector<ast::Method>* free_fns = nullptr;

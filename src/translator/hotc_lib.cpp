@@ -6535,6 +6535,7 @@ void translate_impl(
                     fail_at(map, m.pos, "'" + m.name + "' is a convert hook. It must return the new variable type");
                 if (!hooks.emplace(m.name.substr(8), &m).second)
                     fail_at(map, m.pos, "the convert hook '" + m.name + "' is declared twice");
+                m.params[0].script_type = m.params[0].type; // the lowering finds the script class from it
                 m.params[0].type =
                     cpp_type_or_fail(types, map, m.pos, m.params[0].type, hotc::TypeModel::StorageUse::Return);
                 m.ret = cpp_type_or_fail(types, map, m.pos, m.ret, hotc::TypeModel::StorageUse::Return);
@@ -6950,6 +6951,7 @@ void translate_impl(
             cx.allow_this = false;
             cx.in_module_init = false;
             cx.in_module_hook = true;
+            cx.convert_hook = true;
             hotc::add_params(cx, m->params);
             std::shared_ptr<hotc::ast::Emitter> em = lower_body(*m, cx, false);
             if (!g_diag.items.empty())
@@ -10276,6 +10278,7 @@ void translate_impl(
             RCtx cx = base_cx;
             cx.where = body_what(cd.key_name(), m);
             cx.allow_this = false;
+            cx.convert_hook = true;
             cx.field_type.clear();
             cx.fns.clear();
             hotc::add_params(cx, m.params);

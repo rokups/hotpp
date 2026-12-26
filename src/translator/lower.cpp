@@ -5591,6 +5591,10 @@ struct Lowerer
         {
             if (find_field(*d, m.name))
             { // a field of a script object behind a handle
+                if (cx.convert_hook)
+                    error(m.name_pos ? m.name_pos : obj_pos, "a 'convert_' hook cannot use the field '" + m.name
+                            + "' of a script object: the object can have the old layout. Use only the argument, "
+                              "or do this in 'onReload'");
                 const bool weak = weak_field_of(*d, m.name);
                 expr(m.obj);
                 const ClassDef* fowner = nullptr;
