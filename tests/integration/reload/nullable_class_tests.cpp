@@ -227,4 +227,10 @@ TEST_P(BackendTests, ThisAsANullableInterface)
     tick_reader(*backend, "nullable_iface_v1.hot", {{"decl", 4}, {"arg", 4}, {"ret", 4}, {"alive", 4}});
 }
 
+TEST_P(BackendTests, AClassHandleAsANullableInterface)
+{
+    tick_reader(*backend, "nullable_iface_v2.hot",
+        {{"local", 8}, {"field", 4}, {"arg", 8}, {"ret", 8}, {"fresh", 4}, {"none", 4}});
+}
+
 } // namespace

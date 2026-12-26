@@ -3244,6 +3244,40 @@ struct Lowerer
         e = call_of("hot::as_ptr", args_of(std::move(e)), pos);
     }
 
+    // The target "I?" is the optional of an interface handle. A source of a script class gives the handle of
+    // the object, or the empty optional for a null handle. "this" is never null.
+    bool class_to_nullable_iface(ExprP& e, const std::string& type)
+    {
+        const std::string iface = iface_target(type.substr(0, type.size() - 1));
+        if (iface.empty() || !cx.types)
+            return false;
+        if (std::holds_alternative<ThisExpr>(e->v))
+        {
+            to_iface_conv(e, iface);
+            return true;
+        }
+        std::string from = object_type(type_of(*e));
+        const bool optional = is_handle_optional(from);
+        if (optional)
+            from.pop_back();
+        const ClassDef* d = class_named(from);
+        if (!d || d->is_value)
+            return false;
+        const uint32_t pos = pos_of(*e);
+        if (!class_lists_iface(*d, iface))
+        {
+            error(pos, "the class '" + d->name + "' does not implement the interface '" + iface + "'");
+            return true;
+        }
+        const std::string lambda = "[](auto&& __o) { return " + cx.types->cpp_storage(type, TypeModel::StorageUse::Local)
+            + "(hot::to_iface<" + iface + "__iface>(" + (optional ? "*__o" : "__o") + ")); }";
+        const std::string fn = cx.types->optional_custom()
+            ? "hot::safe_access<" + cx.types->optional_ns() + "::optional>"
+            : "hot::safe_access";
+        e = call_of(fn, args_of(std::move(e), raw(lambda, pos)), pos);
+        return true;
+    }
+
     // "unwrap" false: the type is not a declared target ("var"), so a "T?" stays a "T?".
     void coerce(ExprP& e, const std::string& type, bool unwrap = true)
     {
@@ -3263,12 +3297,10 @@ struct Lowerer
                 error(pos_of(*e), kNullValueError);
                 return;
             }
+        if (e && !type.empty() && type.back() == '?' && class_to_nullable_iface(e, type))
+            return;
         if (e && !type.empty())
-            // "I?" is the optional of an interface handle. "this" becomes the handle, and the optional takes it.
-            if (const std::string iface = iface_target(std::holds_alternative<ThisExpr>(e->v) && type.back() == '?'
-                        ? type.substr(0, type.size() - 1)
-                        : type);
-                !iface.empty())
+            if (const std::string iface = iface_target(type); !iface.empty())
             {
                 to_iface_conv(e, iface);
                 return;
