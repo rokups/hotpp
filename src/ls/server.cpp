@@ -1361,7 +1361,10 @@ private:
             if (r && r->is_array())
                 for (const json& s : *r)
                     if (s.value("name", std::string()) == "ShellBase")
+                    {
+                        index_seen_ = true;
                         return;
+                    }
             if (clock::now() + std::chrono::milliseconds(20) >= deadline)
                 return;
             {
@@ -1803,6 +1806,7 @@ private:
     bool utf8_ = false, clangd_utf8_ = false, shutdown_ = false;
     std::vector<std::string> clangd_token_types_; // the legend of the semantic tokens of clangd
     std::set<std::string> preamble_ready_;
+    std::atomic<bool> index_seen_{false}; // the index of clangd has the names of a preamble (wait_for_preamble_index)
     // The documents whose patched completion text has had an AST wait (see on_completion).
     std::set<std::string> completion_synced_;
     // The facts of the imported scripts ("using "x.hot";") by file. An entry is valid while the text
@@ -4513,6 +4517,10 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     completion_late_ = false;
     // HOT-52: after the hold of a shell change, the reply is final only when clangd shows the new preamble.
     confirm_shell_preamble(const_cast<Doc&>(d), ms_left(request_start + budget) / 2);
+    // The first wait for the index can end with no index (a slow machine). Until the index is there, the answers of
+    // clangd have no native global names, so they are not final.
+    if (!index_seen_ && preamble_ready_.count(d.gen_uri))
+        wait_for_preamble_index(std::clamp(ms_left(request_start + budget), 0, 100));
     ++completion_translations_;
     size_t n = e;
     while (n < t.size() && (t[n] == ' ' || t[n] == '\t' || t[n] == '\r' || t[n] == '\n'))
@@ -5168,8 +5176,9 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     // after the preamble. An early answer can be empty, so the next request asks again.
     // Within the hold after a shell change clangd can answer from the old preamble: the answer is not final.
     cc.complete = !mapped
-        || (r && !this_late && !early && !cc.list.empty() && !(r->is_object() && r->value("isIncomplete", false))
-            && steady_ms() >= d.shell_hold_until_ms && !d.shell_unconfirmed);
+        || (r && !this_late && !early && index_seen_ && !cc.list.empty()
+            && !(r->is_object() && r->value("isIncomplete", false)) && steady_ms() >= d.shell_hold_until_ms
+            && !d.shell_unconfirmed);
 }
 
 // The items of the clangd answer in d.completion, in the script form. "clangd_names" gets every name,
@@ -6102,7 +6111,8 @@ json Server::on_locations(const Doc& d, const json& p, const std::string& method
     // The references request waits longer: "no references" would be wrong. The other requests answer in 1 s.
     const bool is_ref = method == "textDocument/references";
     const auto deadline = std::chrono::steady_clock::now()
-        + std::chrono::milliseconds(is_ref ? kNativeConflictBudgetMs : kInteractiveBudgetMs);
+        + std::chrono::milliseconds(
+            is_ref ? std::max(kNativeConflictBudgetMs, opt_.reference_budget_ms) : kInteractiveBudgetMs);
     json out = json::array();
     const Pos here = from_lsp(d.text, p["position"], utf8_);
     const std::string here_word = word(d, here);

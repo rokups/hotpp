@@ -12822,6 +12822,69 @@ TEST(LanguageServer, CompletionInATextThatIsBrokenAtTheOpenListsTheBaseMembers)
     }
 }
 
+#ifndef _WIN32
+// HOT-248: the index of clangd has no names of the preamble yet (a slow machine). The list is not complete until it
+// has.
+TEST(LanguageServer, CompletionIsIncompleteUntilTheIndexHasThePreamble)
+{
+    REQUIRE_CLANGD();
+    if (std::system("python3 -c \"\" >/dev/null 2>&1") != 0)
+        GTEST_SKIP() << "python3 is not installed";
+    TempDir tools;
+    const std::string gate = (tools.path() / "gate").string();
+    const std::string proxy = (tools.path() / "late_index.py").string();
+    write_file(proxy,
+        "import os, subprocess, sys\n"
+        "p = subprocess.Popen(sys.argv[2:], stdin=subprocess.PIPE)\n"
+        "src = sys.stdin.buffer\n"
+        "while True:\n"
+        "    head = b''\n"
+        "    while not head.endswith(b'\\r\\n\\r\\n'):\n"
+        "        c = src.read(1)\n"
+        "        if not c:\n"
+        "            p.stdin.close()\n"
+        "            p.wait()\n"
+        "            sys.exit(0)\n"
+        "        head += c\n"
+        "    size = 0\n"
+        "    for line in head.split(b'\\r\\n'):\n"
+        "        if line.lower().startswith(b'content-length:'):\n"
+        "            size = int(line.split(b':')[1])\n"
+        "    body = src.read(size)\n"
+        "    if b'\"workspace/symbol\"' in body and not os.path.exists(sys.argv[1]):\n"
+        "        body = body.replace(b'ShellBase', b'NoSuchOne')\n" // the same length
+        "    p.stdin.write(head + body)\n"
+        "    p.stdin.flush()\n");
+    const std::string clangd = (tools.path() / "late_clangd").string();
+    write_file(clangd, "#!/bin/sh\nexec python3 '" + proxy + "' '" + gate + "' '" HOT_CLANGD_PATH "' \"$@\"\n");
+    std::filesystem::permissions(clangd, std::filesystem::perms::owner_all, std::filesystem::perm_options::add);
+    TempDir dir;
+    hot::ls::ServerOptions o = options(dir, true);
+    o.clangd = clangd;
+    Session s(true, this_script("Base", "Mo", 1), &o, nullptr, {{"base.hot", kThisBase}});
+    const auto incomplete = [&]
+    {
+        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, 10));
+        EXPECT_TRUE(r.contains("result")) << r.dump();
+        return r.value("result", json::object()).value("isIncomplete", false);
+    };
+    for (int i = 0; i < 20; ++i)
+    {
+        ASSERT_TRUE(incomplete()) << "request " << i;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    write_file(gate, "");
+    bool complete = false;
+    for (int i = 0; i < 40 && !complete; ++i)
+    {
+        complete = !incomplete();
+        if (!complete)
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    EXPECT_TRUE(complete) << "the list is incomplete after 40 requests";
+}
+#endif
+
 // HOT-53: the speculation sent its text to the full document, and then no patched text translates. The fallback asks at
 // the old positions, so clangd must hold the real text: the items equal the serial items.
 TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
@@ -13012,8 +13075,9 @@ TEST(LanguageServer, ThisCacheDropsTheMembersWhenTheImportedBaseChanges)
         "using \"Actor.h\";\nusing \"Damageable.h\";\nclass Base : Actor, ITagged { }\n");
     // The header changes (HOT-52): clangd answers from the old preamble for a time, and the reply is not stored.
     // Like a client, the test asks again. The text changes each time, so each request is a new one.
+    // Old members in the cache never go away with time, so a long limit does not hide them.
     std::vector<std::string> after;
-    for (int i = 0; i < hot::ls::kShellHoldMs / 250 + 16 && !contains_name(after, "Tag"); ++i)
+    for (int i = 0; i < hot::ls::kShellHoldMs / 250 + 140 && !contains_name(after, "Tag"); ++i)
     {
         after = this_names(s, version + i, "Base", "Ta", text_n + i);
         if (!contains_name(after, "Tag"))
@@ -13279,10 +13343,25 @@ json deferred_features(const char* defer)
     field.replace(field.find("    public float hp = 100.0;"), 28, "    public float hp = 100.0;\n    public float mana = 1.0;");
     edit(field);
     out["new_field"] = completion_labels(s, 8, 13);
-    // Hover, definition, references and rename right after an edit.
+    // Hover, definition, references and rename right after an edit. A loaded machine can use all of the budget of 1 s,
+    // and the answer is then empty: ask again (at most 40 times). An early empty answer is an error of the server.
+    const auto ask = [&](const char* method, const json& params)
+    {
+        json r;
+        for (int i = 0; i < 40; ++i)
+        {
+            const auto t0 = std::chrono::steady_clock::now();
+            r = s.client->request(method, params);
+            const bool early =
+                std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(900 * hot::ls::time_scale());
+            if (early || !r.contains("result") || !r["result"].empty())
+                break;
+        }
+        return scrub(r, s);
+    };
     edit(with_line7("        this.heal(1.0); "));
-    out["hover"] = scrub(s.client->request("textDocument/hover", doc_pos(s.uri, 11, 15)), s);
-    out["definition"] = scrub(s.client->request("textDocument/definition", doc_pos(s.uri, 7, 15)), s);
+    out["hover"] = ask("textDocument/hover", doc_pos(s.uri, 11, 15));
+    out["definition"] = ask("textDocument/definition", doc_pos(s.uri, 7, 15));
     edit(with_line7("        this.heal(1.0);  "));
     out["references"] = scrub(s.client->request("textDocument/references",
         {{"textDocument", {{"uri", s.uri}}}, {"position", pos(11, 15)}, {"context", {{"includeDeclaration", true}}}}), s);
