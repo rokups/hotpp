@@ -577,6 +577,14 @@ std::string container_fact_key(TypeRef t)
     return changed ? render(t) : std::string();
 }
 
+// The same key for a field. A "T[]" field is a "std::vector<T>".
+std::string field_fact_key(const Field& f)
+{
+    const TypeRef& t = f.type_tree;
+    const bool list = t.marks.size() == 1 && t.marks[0].kind == TypeRef::Mark::Kind::Array && !t.marks[0].fixed();
+    return list ? "std::vector<int>" : container_fact_key(t);
+}
+
 struct Checker
 {
     const ClassDef& cd;
@@ -980,7 +988,6 @@ struct Checker
         {
             if (!c->callee)
                 return temp();
-            auto is_element_call = [](const std::string& name) { return name == "front" || name == "back" || name == "at"; };
             if (const auto* cn = std::get_if<NameExpr>(&c->callee->v))
             {
                 // "xs.back()": the container is the first part of the name.
@@ -2241,7 +2248,11 @@ struct Checker
     // the borrow of another object keeps the field that it points into.
     bool class_method_writes(const ClassDef& k, const std::string& name, size_t argc) const
     {
-        const std::vector<Target> first = reach(k, k, name, ' ', argc);
+        return body_writes(k, reach(k, k, name, ' ', argc));
+    }
+
+    bool body_writes(const ClassDef& k, const std::vector<Target>& first) const
+    {
         bool writes = false;
         each_body(k, first, [&](const Target& t)
         {
@@ -2274,6 +2285,118 @@ struct Checker
             return b != std::string::npos && (t[b] == '$' || t[e] == '*' || types.is_handle(t));
         };
         return cc;
+    }
+
+    // The rules of the "readonly" check for the bodies of the class "k".
+    ConstContext readonly_context(const ClassDef& k) const
+    {
+        ConstContext cc = const_context(k);
+        cc.own = &k;
+        cc.script_fn = [this, &k](const std::string& n) -> const Method*
+        {
+            const auto it = visible(k).methods.find(n);
+            const Method* longest = nullptr;
+            if (it != visible(k).methods.end())
+                for (const Target& t : it->second)
+                {
+                    // shortcut: one overload with a "ref" parameter makes each argument of the name a write; compare
+                    // the types when a script needs it.
+                    if (it->second.size() > 1 && std::any_of(t.m->params.begin(), t.m->params.end(), is_ref_param))
+                        return nullptr;
+                    if (!longest || longest->params.size() < t.m->params.size())
+                        longest = t.m;
+                }
+            return longest;
+        };
+        cc.call_write = [this, &k](const std::string& field, const std::string& method, size_t argc)
+        {
+            if (field == "this")
+                return object_call_write(k, method, argc, true);
+            const auto f = visible(k).fields.find(field);
+            if (f == visible(k).fields.end())
+                return CallWrite::Maybe;
+            std::string t = fact_type(f->second->type);
+            if (!t.empty() && t.back() == '?' && method != "reset" && method != "emplace" && method != "swap")
+                t.pop_back(); // see "call_writes"
+            if (classes)
+                for (const ClassDef& o : *classes)
+                    if (o.name == t)
+                        return object_call_write(o, method, argc, false);
+            if (types.is_script_class(t))
+                return CallWrite::Maybe;
+            if (is_element_call(method) || !call_writes(t, method, argc))
+                return CallWrite::None;
+            // The probe cannot name a script type: a container of one has the facts of its key.
+            const std::string key = field_fact_key(*f->second);
+            const auto fact = [&](const std::string& type)
+            { return facts && facts->method ? facts->method(type, method) : '?'; };
+            const char w = fact(t) == '?' && !key.empty() ? fact(key) : fact(t);
+            if (w == 'c')
+                return CallWrite::None;
+            return is_prelude_container(t) && w == 'w' ? CallWrite::Sure : CallWrite::Maybe;
+        };
+        return cc;
+    }
+
+    // What the call "M()" on an object of the class "k" does to the object. "self": the object is "this", and
+    // "check_readonly" follows a call that has a body here.
+    CallWrite object_call_write(const ClassDef& k, const std::string& method, size_t argc, bool self) const
+    {
+        const std::vector<Target> ts = reach(k, k, method, ' ', argc);
+        if (ts.empty())
+        {
+            const std::string base = fact_type(lineage(k).back()->base);
+            return facts && facts->method && facts->method(base, method) == 'c' ? CallWrite::None : CallWrite::Maybe;
+        }
+        const auto reads = [&](const Target& t)
+        { return t.m->is_readonly || (t.owner->foreign_unit.empty() && (self || !body_writes(k, {t}))); };
+        return std::any_of(ts.begin(), ts.end(), reads) ? CallWrite::None : CallWrite::Maybe;
+    }
+
+    // The error of a "readonly" method that changes the object, also through the methods that it calls.
+    // An own method counts each write that is possible. An inherited method and an accessor count a sure
+    // write only: their unit can be correct without a "readonly".
+    void check_readonly()
+    {
+        std::map<const Method*, ReadonlyFacts> found;
+        std::vector<Target> bodies;
+        for (const Method& m : cd.methods)
+            if (m.is_readonly && m.op.empty())
+                each_body(cd, {{&m, &cd}}, [&](const Target& t)
+                {
+                    if (found.emplace(t.m, t.m->facts->readonly).second)
+                        bodies.push_back(t);
+                    return true;
+                });
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            for (const Target& t : bodies)
+                for (const auto& [name, form, argc] : t.m->facts->calls)
+                {
+                    const std::vector<Target> next = reach(cd, *t.owner, name, form, argc);
+                    ReadonlyFacts& f = found[t.m];
+                    // More than one overload can take the call: it is a write when each one writes.
+                    const bool sure = !next.empty()
+                        && std::all_of(next.begin(), next.end(), [&](const Target& n) { return found[n.m].sure; });
+                    const bool maybe = sure
+                        || (!next.empty() && form == ' ' && std::all_of(next.begin(), next.end(), [&](const Target& n) {
+                        return n.owner == &cd ? found[n.m].maybe : found[n.m].sure;
+                    }));
+                    if ((sure && !f.sure) || (maybe && !f.maybe))
+                    {
+                        if (!f.maybe)
+                            f.what = form == '=' ? name.substr(4) : name + "()";
+                        f.sure = f.sure || sure;
+                        f.maybe = changed = true;
+                    }
+                }
+        }
+        for (const Method& m : cd.methods)
+            if (const auto f = found.find(&m); m.is_readonly && f != found.end() && f->second.maybe)
+                error(m.pos,
+                    "readonly method '" + m.written_name() + "' changes the object"
+                        + (f->second.what.empty() ? "" : " through '" + f->second.what + "'"));
     }
 
     // Fills the facts of each method of the unit. It runs before the lowering of the first class: a
@@ -2340,13 +2463,15 @@ struct Checker
                 f = BodyFacts();
                 if (m.name[0] == 's')
                     f.fields.names.insert("__p_" + p.name);
-                f.writes = m.name[0] == 's';
+                f.writes = f.readonly.maybe = f.readonly.sure = m.name[0] == 's';
                 return;
             }
-        if (m.is_readonly || m.is_abstract)
+        if (m.is_abstract)
             return;
         if (module)
             f.vars.names = module->foreign_vars;
+        if (m.is_readonly) // the object only
+            return;
         if (m.is_static)
             return;
         f.unseen = true;
@@ -2418,8 +2543,6 @@ struct Checker
         const auto f = visible(k).fields.find(field);
         return f == visible(k).fields.end() || (!is_element_call(method) && call_writes(f->second->type, method, argc));
     }
-
-    static bool is_element_call(const std::string& n) { return n == "front" || n == "back" || n == "at"; }
 
     // The fields and the module variables that the body of the method "m" of the class "k" changes itself.
     void fill_writes(const Method& m, const ClassDef& k)
@@ -2511,6 +2634,8 @@ struct Checker
         make_walker(fe, fs).block(m.body);
         if (m.is_static)
             f.fields = NameWrites(); // a static method has no object
+        else
+            f.readonly = self_writes(m, visible(k).fields, visible(k).names, readonly_context(k)).readonly;
     }
 
     // The accessor that the node "x" in a body of the class "k" runs, or empty. A write of "K" or "this.K"
@@ -3496,13 +3621,7 @@ void check_class(const ClassDef& cd, const TypeModel& types, const LineMap& map,
     if (!is_cpp)
     {
         c.fill_facts();
-        // shortcut: only the own fields and methods. The const inference takes "xs.size()" as a write, so an
-        // inherited field would give false errors; add it when the check reads the native method facts.
-        ConstContext strict = c.const_context(cd);
-        strict.handle_fields_write = true;
-        for (const Method* m : self_writers(cd, strict))
-            if (m->is_readonly)
-                diag.add(m->pos, map, "readonly method '" + m->name + "' changes the object");
+        c.check_readonly();
     }
     c.run();
     if (!is_cpp)
@@ -5073,6 +5192,7 @@ struct QueryCollector
     bool borrow_body = false; // the body in progress has a "ref" or "out" local or "foreach" variable
     // A body of the class has a borrow: the stale rule reads the calls of each body of the class then.
     bool class_borrows = false;
+    bool class_readonly = false; // the class or a class that derives from it has a "readonly" method
     std::map<std::string, std::string> fact_keys = {}; // a local: container_fact_key of its type
     std::set<std::string> param_names = {}; // the by-value parameters of the body in progress
 
@@ -5408,7 +5528,23 @@ struct QueryCollector
         else if ((borrow_body || class_borrows) && !fn.empty() && fact_keys.count(obj))
             out.methods[fact_keys[obj]].insert(fn);
         else if (!fn.empty() && !obj.empty())
+        {
             ask_receiver(name_type(obj), fn);
+            if (class_readonly && cls && !locals.count(obj))
+                if (const Field* f = field_of(*cls, obj))
+                    if (const std::string k = field_fact_key(*f); !k.empty() && !mentions_script(k))
+                        out.methods[k].insert(fn);
+        }
+    }
+
+    const Field* field_of(const ClassDef& c, const std::string& name) const
+    {
+        int depth = 0;
+        for (const ClassDef* d = &c; d && depth < 64; d = parent_of(*d), ++depth)
+            for (const Field& f : d->fields)
+                if (f.name == name)
+                    return &f;
+        return nullptr;
     }
 
     // The stale rule asks the receiver of each call (borrow_flow.h).
@@ -5664,16 +5800,19 @@ struct QueryCollector
         {
             cls = &c;
             allow_this = true;
-            // A borrow in a child also needs the facts of the calls in its parents.
-            class_borrows = std::any_of(sc.classes.begin(), sc.classes.end(), [&](const ClassDef& k)
+            // A borrow or a "readonly" method in a child also needs the facts of the calls in its parents.
+            const auto any_method = [&](auto&& test)
+            {
+                return std::any_of(sc.classes.begin(), sc.classes.end(), [&](const ClassDef& k)
                 {
                     const ClassDef* d = &k;
                     for (int depth = 0; d && d != &c && depth < 64; ++depth)
                         d = parent_of(*d);
-                    return d == &c && std::any_of(k.methods.begin(), k.methods.end(), [](const Method& m) {
-                        return has_borrow(m.body);
-                    });
+                    return d == &c && std::any_of(k.methods.begin(), k.methods.end(), test);
                 });
+            };
+            class_readonly = any_method([](const Method& m) { return m.is_readonly; });
+            class_borrows = class_readonly || any_method([](const Method& m) { return has_borrow(m.body); });
             for (const Method& m : c.methods)
                 body(m.params, m.body);
             // A static method has no object: a bare name is never a member of the class.
