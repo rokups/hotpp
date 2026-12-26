@@ -3264,7 +3264,11 @@ struct Lowerer
                 return;
             }
         if (e && !type.empty())
-            if (const std::string iface = iface_target(type); !iface.empty())
+            // "I?" is the optional of an interface handle. "this" becomes the handle, and the optional takes it.
+            if (const std::string iface = iface_target(std::holds_alternative<ThisExpr>(e->v) && type.back() == '?'
+                        ? type.substr(0, type.size() - 1)
+                        : type);
+                !iface.empty())
             {
                 to_iface_conv(e, iface);
                 return;

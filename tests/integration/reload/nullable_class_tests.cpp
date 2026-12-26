@@ -222,4 +222,9 @@ TEST_P(BackendTests, AMemberOfANullableModuleVariable)
         {{"thrown", 1}, {"read", 4}, {"written", 9}, {"called", 26}, {"plain", 18}});
 }
 
+TEST_P(BackendTests, ThisAsANullableInterface)
+{
+    tick_reader(*backend, "nullable_iface_v1.hot", {{"decl", 4}, {"arg", 4}, {"ret", 4}, {"alive", 4}});
+}
+
 } // namespace
