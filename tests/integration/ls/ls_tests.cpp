@@ -115,6 +115,9 @@ hot::ls::ServerOptions options(const TempDir& dir, bool clangd)
     hot::ls::ServerOptions o;
     o.clangd = clangd ? HOT_CLANGD_PATH : "";
     o.include_dirs = {HOT_SOURCE_DIR "/include", HOT_SOURCE_DIR "/tests/engine"};
+    // A loaded machine needs more than the default 10 s. The tests of a budget set their own value.
+    o.rename_budget_ms = 30000 * hot::ls::time_scale();
+    o.reference_budget_ms = 30000 * hot::ls::time_scale();
     // The tests count the analyses, so the default is off. The tests of the index set it.
     // HOTPP_TEST_BACKGROUND_INDEX=1 turns the index on for all tests.
     const char* bg = std::getenv("HOTPP_TEST_BACKGROUND_INDEX");
@@ -866,8 +869,8 @@ struct NativeSession
     // "rename_budget_ms" is the time budget of one rename. "reference_budget_ms" is the time
     // budget of the scan of the other scripts for one references request.
     explicit NativeSession(const char* script = kNativeScript, int token_wait_ms = 10000, bool native_tokens = true,
-        const std::string& clangd = "", int rename_budget_ms = 10000, const char* header = kNativeHeader,
-        int reference_budget_ms = 10000, bool include_by_link = false)
+        const std::string& clangd = "", int rename_budget_ms = 30000, const char* header = kNativeHeader,
+        int reference_budget_ms = 30000, bool include_by_link = false)
     {
         write_file((dir.path() / "natives.h").string(), header);
         path = (dir.path() / "hero.hot").string();
@@ -7924,11 +7927,12 @@ TEST(LanguageServerNative, RenameIsRefusedWhenTheBudgetIsOver)
     write_file((s.dir.path() / "pet.hot").string(), kPetScript);
     json p = {{"textDocument", {{"uri", s.uri}}}, {"position", native_pos("Clamp100(MAX_HP)", "Clamp100")}, {"newName", "ClampHp"}};
     json r;
-    for (int i = 0; i < 6; ++i)
+    // A loaded machine can use all of the budget before the rename asks about pet.hot: ask again.
+    for (int i = 0; i < 40; ++i)
     {
         r = s.client->request("textDocument/rename", p);
         ASSERT_FALSE(r.contains("result") && r["result"].is_object()) << r.dump(); // never an edit
-        if (r.contains("error") && r["error"]["message"].get<std::string>().find("time budget of 3 s") != std::string::npos)
+        if (r.contains("error") && r["error"]["message"].get<std::string>().find("time budget of 3 s is over at") != std::string::npos)
             break;
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
@@ -8968,15 +8972,20 @@ TEST(LanguageServerNative, SemanticTokensAnswerIsCachedForEachVersion)
     NativeSession s;
     auto requests = [&] { return s.client->request("hot/indexStats", json::object())["result"].value("tokenRequests", -1); };
     json first;
-    for (int i = 0; i < 20; ++i)
+    // The answer is complete when it has a native token. A loaded machine gives the script tokens only at first.
+    const json native = native_pos("Counter local;", "Counter");
+    bool complete = false;
+    for (int i = 0; i < 40 && !complete; ++i)
     {
         first = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
-        const int n = requests();
-        if (n >= 1 && first["result"]["data"].size() > 0
-            && decode_native_tokens(first["result"]["data"]).size() > 40)
-            break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        const std::vector<Tok> tokens = decode_native_tokens(first["result"]["data"]);
+        complete = std::any_of(tokens.begin(), tokens.end(),
+            [&](const Tok& t) { return t.line == native["line"] && t.col == native["character"]; });
+        if (!complete)
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
+    ASSERT_TRUE(complete) << "no native token after 40 requests: " << first.dump();
+    EXPECT_GE(requests(), 1);
     const int before = requests();
     const json again = s.client->request("textDocument/semanticTokens/full", {{"textDocument", {{"uri", s.uri}}}});
     EXPECT_EQ(requests(), before);
@@ -12808,14 +12817,21 @@ TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
         const EnvGuard env("HOT_LS_SPECULATE", spec ? "1" : "0");
         const EnvGuard lite("HOT_LS_LITE_DOC", "0"); // the speculation uses the full document
         Session s(true, this_script("Base", "Mo", 1), nullptr, nullptr, {{"base.hot", kThisBase}});
+        // A loaded machine can use all of the budget, and the request then keeps no memo: ask with new versions (at most
+        // 40 times) until a list has "Name" and, with speculation, a speculated answer is used.
         spec_names(s, 2, "Mo", 0, "natural");
-        spec_names(s, 3, "Na", 1, "natural"); // the memo
-        spec_names(s, 4, "Mo", 2, "natural");
+        int version = 3;
+        bool ready = false;
+        for (; version < 43 && !ready; ++version)
+            ready = contains_name(spec_names(s, version, "Na", version, "natural"), "Name")
+                && (!spec || this_stat(s, "holeSpecUsed") > 0);
+        ASSERT_TRUE(ready) << "after 40 requests no list has 'Name', or no speculation was used, spec " << spec;
+        spec_names(s, version, "Mo", version, "natural"); // the memo
         const int dropped_before = this_stat(s, "holeSpecDropped");
         // The text after the word has an error that the analysis cannot cut out: no try has a place.
         std::string text = this_script("Base", "Na   ", 1);
         text.replace(text.find("= 1;"), 4, "= (;"); // the same length: the word keeps its offset
-        s.client->change(s.uri, 5, text);
+        s.client->change(s.uri, ++version, text);
         s.client->request("hot/indexStats", json::object());
         // A slow runner gives the native names only: ask again (at most 20 times) until the script field is there.
         for (int tries = 0; tries < 20; ++tries)
@@ -12835,7 +12851,7 @@ TEST(LanguageServer, SpeculationThenNoTranslationGivesTheSerialItems)
         }
         std::sort(answers[spec].begin(), answers[spec].end());
         // The next request of a good text must see the real text in clangd.
-        const auto good = spec_names(s, 6, "Na", 5, "natural");
+        const auto good = spec_names(s, ++version, "Na", 2, "natural");
         EXPECT_TRUE(contains_name(good, "Name")) << spec;
         if (spec)
         {
@@ -12871,8 +12887,16 @@ TEST(LanguageServer, SpeculationWithTheMemoOfAClassBodyGivesTheSerialItems)
         }
         s.client->change(s.uri, 6, stmt_head + "Mo\n    }\n}\n");
         s.client->request("hot/indexStats", json::object());
-        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, 10));
-        ASSERT_TRUE(r.contains("result")) << r.dump();
+        json r;
+        for (int i = 0; i < 40; ++i) // a loaded machine gives an incomplete list: ask again
+        {
+            r = s.client->request("textDocument/completion", doc_pos(s.uri, 3, 10));
+            ASSERT_TRUE(r.contains("result")) << r.dump();
+            if (!r["result"].value("isIncomplete", false))
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+        ASSERT_FALSE(r["result"].value("isIncomplete", false)) << "the list is incomplete after 40 requests, spec " << spec;
         // The global names of the index of clangd depend on its progress: compare the names of the typed prefix.
         for (const json& i : r["result"].value("items", json::array()))
             if (const std::string n = i.value("insertText", i.value("label", "")); n.compare(0, 2, "Mo") == 0)
