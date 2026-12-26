@@ -13,7 +13,15 @@
 
 #include <gtest/gtest.h>
 
+#if defined(__has_feature)
+    #if __has_feature(address_sanitizer)
+        #include <sanitizer/lsan_interface.h>
+        #define HOT_TEST_LSAN
+    #endif
+#endif
+
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -219,6 +227,91 @@ TEST_P(BackendTests, OnReloadHookCanDestroyObjects)
     const std::string notes = Util::Notes();
     EXPECT_NE(notes.find("dead"), std::string::npos) << notes;
     EXPECT_EQ(notes.find("item"), std::string::npos) << notes; // no hook on the dead Item or on the new one
+}
+
+// HOT-235: a convert hook releases the last owner of the object that it converts. The owner is in a
+// module variable or in a field of another object. The commit reads the old block after the hook, so
+// the block must live until the move ends. The destructor runs one time. Run the test under ASan.
+TEST_P(BackendTests, ConvertHookCanDestroyItsOwnObject)
+{
+    int run = 0;
+    for (const bool module_owner : {true, false})
+        for (const bool throws : {false, true})
+        {
+            SCOPED_TRACE(std::string(module_owner ? "module variable" : "field") + (throws ? ", throws" : ""));
+            const auto script = [&](int v)
+            {
+                std::string s =
+                    "using \"Actor.h\";\nusing \"Util.h\";\n"
+                    "using <memory>;\nusing <vector>;\nusing <stdexcept>;\n"
+                    "std.shared_ptr<std.vector<Pet>> hold;\n"
+                    "class Pet {\n";
+                const std::string end = throws ? "throw std.runtime_error(\"boom\"); " : "return 1; ";
+                if (module_owner)
+                    s += v == 1 ? "    public int key = 7;\n"
+                                : "    public float key = 0;\n"
+                                  "    private float convert_key(int old) { hold.clear(); "
+                            + end + "}\n";
+                else
+                    s += v == 1 ? "    public std.shared_ptr<std.vector<Pet>> key;\n"
+                                : "    public int key = 0;\n"
+                                  "    private int convert_key(std.shared_ptr<std.vector<Pet>> old) { old.clear(); "
+                            + end + "}\n";
+                // The hook of "tail" runs after the hook of "key": it reads the old block.
+                s += v == 1
+                    ? "    public std.string tail = \"a long string that does not fit in small string storage\";\n"
+                    : "    public int tail = 0;\n"
+                      "    private int convert_tail(std.string old) { return old.empty() ? 0 : 1; }\n";
+                s += "    ~Pet() { Util.Note(\"dead\"); }\n"
+                     "}\n"
+                     "class Keeper : Actor {\n"
+                     "    public std.shared_ptr<std.vector<Pet>> box;\n";
+                if (v == 2)
+                    s += "    public void make() { }\n";
+                else if (module_owner)
+                    s += "    public void make() { hold = std.make_shared<std.vector<Pet>>(); hold.push_back(new "
+                         "Pet()); }\n";
+                else
+                    s += "    public void make() {\n"
+                         "        var b = std.make_shared<std.vector<Pet>>();\n"
+                         "        var p = new Pet();\n"
+                         "        p.key = b;\n"
+                         "        b.push_back(p);\n"
+                         "        box = b;\n"
+                         "    }\n";
+                return s + "}\n";
+            };
+            const std::string path =
+                std::string(HOT_SOURCE_DIR) + "/tests/scripts/hook_convert_self_" + std::to_string(run++) + ".hot";
+            backend = hot::make_default_backend();
+            hot::LoadResult v1 = backend->load({path, script(1), {}}, 1);
+            ASSERT_TRUE(v1) << v1.error;
+            hot::LoadResult v2 = backend->load({path, script(2), {}}, 2);
+            ASSERT_TRUE(v2) << v2.error;
+            Session s;
+            ASSERT_NO_FATAL_FAILURE(s.start(std::move(*v1.module), "Keeper"));
+            s.commit_at_frame_boundary();
+#ifdef HOT_TEST_LSAN
+            // A failed migration does not destroy the new blocks (design 6.6), so it leaks by design.
+            std::optional<__lsan::ScopedDisabler> no_leak_check;
+            if (throws)
+                no_leak_check.emplace();
+#endif
+            reinterpret_cast<void (*)(Actor*)>(s.loader.thunk("Keeper::make"))(s.actor);
+            Util::ClearNotes();
+
+            ASSERT_RELOAD_OK(s.loader.request_reload(std::move(*v2.module)));
+            hot::set_restart_handler([](const char*) {}); // without a handler the process aborts
+            const hot::ReloadResult r = s.loader.commit_pending();
+            hot::set_restart_handler(nullptr);
+            if (throws)
+                EXPECT_EQ(r.reason, hot::ReloadReason::MigrationFailed) << r.error;
+            else
+                EXPECT_TRUE(r) << r.error;
+            const std::string notes = Util::Notes(); // the destructor runs one time
+            EXPECT_NE(notes.find("dead"), std::string::npos) << notes;
+            EXPECT_EQ(notes.find("dead"), notes.rfind("dead")) << notes;
+        }
 }
 
 // A convert hook gets a move-only owner of a script object, and the object dies with the parameter
