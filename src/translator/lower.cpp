@@ -1030,7 +1030,8 @@ struct Lowerer
     // is null). Any other type becomes an optional in the C++ code, so it is not known here.
     std::string safe_result_type(const std::string& t) const
     {
-        if (iface_named(t))
+        // A "T?" member stays "T?": the next step of the chain unwraps it.
+        if (iface_named(t) || is_handle_optional(t))
             return t;
         const ClassDef* d = class_named(t);
         return d && !d->is_value ? t : std::string();

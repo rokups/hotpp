@@ -210,4 +210,10 @@ TEST_P(BackendTests, ATypeTestOnANullableSource)
     tick_reader(*backend, "nullable_is_v1.hot", {{"none", 0}, {"prop", 5}, {"field", 5}, {"local", 5}, {"plain", 1}});
 }
 
+TEST_P(BackendTests, ASafeChainOverNullableMembers)
+{
+    tick_reader(*backend, "nullable_chain_v1.hot",
+        {{"empty", 6}, {"shorter", 6}, {"field", 67}, {"prop", 67}, {"local", 67}});
+}
+
 } // namespace
