@@ -770,6 +770,29 @@ TEST(ReferenceTranslation, ReadonlyMethodThatGivesAwayItsElementsIsAnError)
     EXPECT_FALSE(has(d, "'G'")) << d;
 }
 
+// HOT-237, HOT-233: a container with the name "ea." has the rules of "eastl.".
+TEST(ReferenceTranslation, EaContainersHaveTheWriteFactsOfEastl)
+{
+    translator_test::TempDir dir;
+    translator_test::write_file(
+        dir.path() / "w.h", "#include <map>\n#include <vector>\nnamespace eastl = std;\nnamespace ea = eastl;\n");
+    const auto diagnostics = [&](const std::string& script)
+    { return hotc::translate(translator_test::temp_options(dir, "using \"w.h\";\n" + script)).diagnostics; };
+    const std::string parent = "class A { protected ea.vector<int> items; public virtual void Hit() { }";
+    EXPECT_TRUE(has(diagnostics(parent
+                        + " public int F() { ref var r = items[0]; Hit(); return r; } }\n"
+                          "class B : A { public override void Hit() { items.clear(); } }\n"),
+        "'r' is stale: 'Hit()'"));
+    EXPECT_TRUE(has(diagnostics(parent + " }\nclass B : A { public readonly void I() { items.clear(); } }\n"),
+        "readonly method 'I' changes the object through 'items.clear()'"));
+    const std::string d = diagnostics(
+        "class K { private ea.vector<int> xs; private ea.map<int, int> m;\n"
+        " public readonly bool G() { return m.find(3) != m.end(); }\n"
+        " public readonly void H() { var p = xs.data(); p[0] = 3; } }\n");
+    EXPECT_FALSE(has(d, "'G'")) << d;
+    EXPECT_TRUE(has(d, "readonly method 'H' changes the object through 'xs.data()'")) << d;
+}
+
 // HOT-237: "readonly" is about the object only. A method of an import can change a variable of its module.
 TEST(ReferenceTranslation, ReadonlyMethodOfAnImportCanWriteAModuleVariable)
 {

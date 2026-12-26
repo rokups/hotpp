@@ -22,7 +22,7 @@ This list shows what version 1 does not support.
   - A call `M()` of a native base method, or of a method from another file that is not `readonly`, is not seen. The form `this.M()` is an error, unless the native method is `const`.
   - A call on a longer path (`a.b.M()`, `xs[0].M()`) counts as a write.
   - An `async` method cannot be `readonly`.
-  - A write through a stored result of `find()` (`var it = m.find(1); it.second = 3;`) is not seen.
+  - A write through a stored result of `find()` or of a similar call (`var it = m.find(1); it.second = 3;`) is not seen.
 - The stale rule (rule R6 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
   - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check. One alias is known: a local of a class with the declaration `A me = this;`, for `me.M()` and for a field `me.items`, until it gets a new value, gets a `ref` or goes to a call. An alias in the body of a called method is not known.
   - It does not see a change by a delegate that a script parent in another file holds.
