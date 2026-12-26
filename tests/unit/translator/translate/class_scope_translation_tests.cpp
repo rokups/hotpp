@@ -509,7 +509,7 @@ TEST(ClassScopeTranslation, ConvertHookCannotPassAScriptObjectToAStaticFunction)
     }
     // HOT-235: each argument counts, also in an overload group, and also an interface handle.
     const std::string lib =
-        "using <memory>;\nusing <utility>;\n"
+        "using <memory>;\nusing <string>;\nusing <utility>;\n"
         "interface I { int V(); }\n"
         "class N : I { public int big = 0; public override int V() { return 0; } }\n"
         "class Item { }\n"
@@ -517,6 +517,7 @@ TEST(ClassScopeTranslation, ConvertHookCannotPassAScriptObjectToAStaticFunction)
         "int rev(N k) { return 0; }\nint rev(int k) { return k; }\n"
         "int ovl(int k) { return k; }\nint ovl(N k) { return 0; }\n"
         "int setI(I i) { return 0; }\nint viaI2(I i) { return 0; }\n"
+        "int txt(N k) { return 0; }\nint txt(std.string k) { return 0; }\n"
         "int erased(std.shared_ptr<void> p) { return 0; }\n";
     auto hook = [&](const std::string& param, const std::string& body)
     {
@@ -531,8 +532,10 @@ TEST(ClassScopeTranslation, ConvertHookCannotPassAScriptObjectToAStaticFunction)
         const hotc::TranslateResult r = hook(param, body);
         EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot pass a script object to '")) << body << r.diagnostics;
     }
-    const std::pair<const char*, const char*> more_good[] = {
-        {"int", "{ return rev(3) + two(old) + ovl(old); }"}, {"std.shared_ptr<void>", "{ return erased(old); }"}};
+    const std::pair<const char*, const char*> more_good[] = {{"int", "{ return rev(3) + two(old) + ovl(old); }"},
+        {"std.shared_ptr<void>", "{ return erased(old); }"},
+        {"N", "{ return rev(-3) + rev((2 + 3)) + rev(true) + rev(old == null) + rev(!(old == null)); }"},
+        {"N", "{ return txt(\"a\") + txt($\"a{1}\"); }"}};
     for (const auto& [param, body] : more_good)
     {
         const hotc::TranslateResult r = hook(param, body);

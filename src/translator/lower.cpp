@@ -675,11 +675,27 @@ struct Lowerer
         return it == cx.classes.end() ? nullptr : it->second;
     }
 
+    // True when the form of the expression shows that it is null, a number, a text or a bool.
+    static bool plain_value(const Expr& e)
+    {
+        if (std::holds_alternative<NullExpr>(e.v) || std::holds_alternative<StringExpr>(e.v)
+            || std::holds_alternative<CharExpr>(e.v) || std::holds_alternative<InterpExpr>(e.v) || constant_tree(e))
+            return true;
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && plain_value(*p->inner);
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+            return n->parts.size() == 1 && (n->parts[0] == "true" || n->parts[0] == "false");
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return !u->postfix && u->op == "!";
+        const auto* b = std::get_if<BinaryExpr>(&e.v);
+        return b && (b->op == "==" || b->op == "!=" || b->op == "&&" || b->op == "||");
+    }
+
     // True when the argument "a" can give a script object to a static function. A known argument type
     // decides. Else each overload that takes "argc" arguments counts, so no case stays open.
     bool passes_script_object(const Expr& a, size_t i, size_t argc, const Method& fn, const std::vector<Method>* group)
     {
-        if (std::holds_alternative<NullExpr>(a.v) || std::holds_alternative<NumberExpr>(a.v))
+        if (plain_value(a))
             return false;
         if (const std::string t = type_of(a); !t.empty())
             return names_script_object(t);
